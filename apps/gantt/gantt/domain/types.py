@@ -7,6 +7,7 @@ Two groups:
 - The plan: `GanttDataShape` of the design system's index.d.ts (design-system/index.d.ts), the contract GanttApp
   draws from; keys keep the design system's camelCase.
 """
+
 from __future__ import annotations
 
 from typing import Literal, NotRequired, Required, TypedDict
@@ -20,23 +21,27 @@ from vekhacommon.jira import RawOption, RawUser, RawWorklog
 class RawFields(CommonFields, total=False):
     """The issue fields the chart reads besides the common ones (vekhacommon.jira.RawFields)."""
 
-    customfield_10044: RawOption | None   # the field «Project»
-    customfield_10015: str | None         # start date
+    customfield_10044: RawOption | None  # the field «Project»
+    customfield_10015: str | None  # start date
     labels: list[str]
     created: str
     resolutiondate: str | None
-    timeoriginalestimate: int | None      # seconds
-    timespent: int | None                 # seconds
+    timeoriginalestimate: int | None  # seconds
+    timespent: int | None  # seconds
 
 
-RawChange = TypedDict("RawChange", {
-    "field": str,
-    "fieldId": str,
-    "from": str | None,
-    "to": str | None,
-    "fromString": str | None,
-    "toString": str | None,
-}, total=False)
+RawChange = TypedDict(
+    "RawChange",
+    {
+        "field": str,
+        "fieldId": str,
+        "from": str | None,
+        "to": str | None,
+        "fromString": str | None,
+        "toString": str | None,
+    },
+    total=False,
+)
 
 
 class RawHistory(TypedDict, total=False):
@@ -125,13 +130,16 @@ ItemType = Literal["epic", "story", "task", "bug", "subtask"]
 JiraStatus = Literal["To Do", "In Progress", "In Review", "Blocked", "Done", "Canceled"]
 StatusCat = Literal["todo", "progress", "done"]
 
-DateChange = TypedDict("DateChange", {
-    "field": Literal["start", "due"],
-    "from": str | None,
-    "to": str | None,
-    "by": str | None,
-    "at": str | None,
-})
+DateChange = TypedDict(
+    "DateChange",
+    {
+        "field": Literal["start", "due"],
+        "from": str | None,
+        "to": str | None,
+        "by": str | None,
+        "at": str | None,
+    },
+)
 
 
 class GanttItem(TypedDict):
@@ -207,16 +215,17 @@ class LogEntry[A: str](TypedDict):
     comment: str
 
 
-type PaymentLogEntry = LogEntry[PaymentAction]
+class Change[A: str](TypedDict):
+    """What a form sends with a change to a payment or a procurement (index.d.ts PaymentChange, CostChange)."""
 
-
-class PaymentChange(TypedDict):
-    """What the receipt form sends with a payment (index.d.ts PaymentChange)."""
-
-    action: PaymentAction
+    action: A
     by: str
     comment: str
     summary: str
+
+
+type PaymentLogEntry = LogEntry[PaymentAction]
+type PaymentChange = Change[PaymentAction]
 
 
 class GanttPayment(TypedDict):
@@ -241,38 +250,33 @@ CostAction = Literal["cost.add", "cost.edit", "cost.delete"]
 
 
 type CostLogEntry = LogEntry[CostAction]
-
-
-class CostChange(TypedDict):
-    """What the procurement window sends with a procurement (index.d.ts CostChange)."""
-
-    action: CostAction
-    by: str
-    comment: str
-    summary: str
+type CostChange = Change[CostAction]
 
 
 # A procurement or a referral fee (index.d.ts GanttCost); `from` is a keyword, hence the functional form.
 # `id` None: a new one, its id given by the server. `payments`: a fee only, the client payments it was paid for.
-GanttCost = TypedDict("GanttCost", {
-    "id": str | None,
-    "kind": CostKind,
-    "title": str,
-    "vendor": str,
-    "project": str | None,
-    "payments": NotRequired[list[str]],
-    "rate": NotRequired[float | None],
-    "rateSource": NotRequired[RateSource],
-    "amount": float,
-    "currency": str,
-    "billing": CostBilling,
-    "from": str,
-    "to": str | None,
-    "seats": int | None,
-    "owner": str | None,
-    "note": str,
-    "log": list[CostLogEntry],
-})
+GanttCost = TypedDict(
+    "GanttCost",
+    {
+        "id": str | None,
+        "kind": CostKind,
+        "title": str,
+        "vendor": str,
+        "project": str | None,
+        "payments": NotRequired[list[str]],
+        "rate": NotRequired[float | None],
+        "rateSource": NotRequired[RateSource],
+        "amount": float,
+        "currency": str,
+        "billing": CostBilling,
+        "from": str,
+        "to": str | None,
+        "seats": int | None,
+        "owner": str | None,
+        "note": str,
+        "log": list[CostLogEntry],
+    },
+)
 
 
 class GanttFinance(TypedDict):

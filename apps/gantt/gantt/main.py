@@ -19,6 +19,7 @@
 - `DATABASE_URL`: the Gantt's PostgreSQL (compose.yaml's `db`); required. Migrations run at start.
   `DATABASE_PASSWORD_FILE`: its password, read from this file (a Docker secret) and kept out of the URL.
 """
+
 from __future__ import annotations
 
 import os
@@ -81,13 +82,23 @@ def wire(env: Mapping[str, str]) -> Wired:
         page = env.get("PRIORITIES_PAGE_ID")
         priorities = ConfluencePriorities(site, session, page) if page else None
     payments, costs = DbPayments(connections), DbCosts(connections)
-    plan = PlanService(jira=jira, team=team_file, payments=payments, clock=clock,
-                       priorities=priorities, calendar=time_off_calendar(env, tz), costs=costs,
-                       jira_base=f"{site}/browse/" if site else "")
-    services = Services(plan=plan, settings=DbSettings(connections),
-                        money=PaymentsService(payments, plan, clock),
-                        rates=RateService(NbuApi(requests.Session()), DbRates(connections), clock),
-                        costs=CostsService(costs, payments, plan, clock))
+    plan = PlanService(
+        jira=jira,
+        team=team_file,
+        payments=payments,
+        clock=clock,
+        priorities=priorities,
+        calendar=time_off_calendar(env, tz),
+        costs=costs,
+        jira_base=f"{site}/browse/" if site else "",
+    )
+    services = Services(
+        plan=plan,
+        settings=DbSettings(connections),
+        money=PaymentsService(payments, plan, clock),
+        rates=RateService(NbuApi(requests.Session()), DbRates(connections), clock),
+        costs=CostsService(costs, payments, plan, clock),
+    )
     return Wired(services, JsonPaymentsFile(Path(env.get("PAYMENTS_FILE", "/finance/payments.json")), tz))
 
 

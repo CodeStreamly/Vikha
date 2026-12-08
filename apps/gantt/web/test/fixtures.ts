@@ -1,21 +1,45 @@
 // Invented plans for the page's tests: no client data.
+import type { GanttCost } from '../../design-system/index.d.ts';
 import type { PlanSource, SharedSettings } from '../src/application/ports.ts';
 import type { ServerPlan } from '../src/domain/plan.ts';
 
 export function plan(items: string[] = ['CR-1', 'CR-2']): ServerPlan {
   return {
-    today: '2026-12-03', asOf: '2026-12-03T19:40', paymentsAsOf: '2026-12-03T19:41', historyStart: '2026-11-09',
-    jiraBase: 'https://example.atlassian.net/browse/', people: [], timeOff: [], projects: [],
+    today: '2026-12-03',
+    asOf: '2026-12-03T19:40',
+    paymentsAsOf: '2026-12-03T19:41',
+    historyStart: '2026-11-09',
+    jiraBase: 'https://example.atlassian.net/browse/',
+    people: [],
+    timeOff: [],
+    projects: [],
     items: items.map((key) => ({
-      key, type: 'task', title: key, project: 'p1', parent: null, epic: null, start: null, due: null,
-      status: 'To Do', cat: 'todo', assignee: null, estimate: null, spent: null, blocks: [], created: '2026-11-09',
-      closed: null, history: [],
+      key,
+      type: 'task',
+      title: key,
+      project: 'p1',
+      parent: null,
+      epic: null,
+      start: null,
+      due: null,
+      status: 'To Do',
+      cat: 'todo',
+      assignee: null,
+      estimate: null,
+      spent: null,
+      blocks: [],
+      created: '2026-11-09',
+      closed: null,
+      history: [],
     })),
   };
 }
 
 /** A PlanSource whose answers are given: a plan, or an error. */
-export function source(refreshAnswer: ServerPlan | Error, lastAnswer: ServerPlan | Error): PlanSource & { calls: string[] } {
+export function source(
+  refreshAnswer: ServerPlan | Error,
+  lastAnswer: ServerPlan | Error,
+): PlanSource & { calls: string[] } {
   const calls: string[] = [];
   const answer = async (name: string, a: ServerPlan | Error): Promise<ServerPlan> => {
     calls.push(name);
@@ -28,8 +52,10 @@ export function source(refreshAnswer: ServerPlan | Error, lastAnswer: ServerPlan
 /** A local server that answers every request with this status and JSON body, and records what was asked. */
 interface FakeServer {
   calls: string[];
-  fetchFn: (input: string, init: { method: string; body?: string }) =>
-    Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+  fetchFn: (
+    input: string,
+    init: { method: string; body?: string },
+  ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 }
 
 export function fakeServer(status: number, body: unknown): FakeServer {
@@ -41,10 +67,48 @@ export function fakeServer(status: number, body: unknown): FakeServer {
   return { calls, fetchFn };
 }
 
-
 /** The shared settings as the design system keeps them, every field set; `over` changes some of them. */
 export function shared(over: Partial<SharedSettings> = {}): SharedSettings {
-  return { blockedLimit: 3, horizonWeeks: 6, emptyMonths: 'show', hiddenProjects: [], emptyProjects: 'show',
-    hiddenMoney: 'count', hiddenPeople: [], peopleOrder: [], priorities: { a: 90 }, people: { p: { hours: 100 } },
-    deadlines: {}, loadUnder: 70, loadOver: 100, labelW: null, colW: {}, rail: false, summary: true, ...over };
+  return {
+    blockedLimit: 3,
+    horizonWeeks: 6,
+    emptyMonths: 'show',
+    hiddenProjects: [],
+    emptyProjects: 'show',
+    hiddenMoney: 'count',
+    hiddenPeople: [],
+    peopleOrder: [],
+    priorities: { a: 90 },
+    people: { p: { hours: 100 } },
+    deadlines: {},
+    loadUnder: 70,
+    loadOver: 100,
+    labelW: null,
+    colW: {},
+    rail: false,
+    summary: true,
+    ...over,
+  };
+}
+
+/** A new referral fee, not yet kept (no id), paid once for one client payment. */
+export function fee(over: Partial<GanttCost> = {}): GanttCost {
+  return {
+    id: null,
+    kind: 'fee',
+    title: 'Referral fee',
+    vendor: '',
+    project: null,
+    payments: ['PL-044'],
+    amount: 300,
+    currency: 'USD',
+    billing: 'once',
+    from: '2026-02-01',
+    to: null,
+    seats: null,
+    owner: null,
+    note: '',
+    log: [],
+    ...over,
+  };
 }

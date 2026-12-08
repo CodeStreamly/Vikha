@@ -3,6 +3,7 @@
 An event counts for a person when its title holds their name or one of their aliases as a whole word,
 e.g. «Vacation — Anna».
 """
+
 from __future__ import annotations
 
 import re
@@ -16,6 +17,7 @@ class TimeOff(NamedTuple):
 
     `creator`: who put the event in the calendar (their Google email; "" when the source does not say, as the
     iCal address never does). `hours`: for an event inside one day, how long it lasts; None for whole days."""
+
     summary: str
     first: date
     last: date

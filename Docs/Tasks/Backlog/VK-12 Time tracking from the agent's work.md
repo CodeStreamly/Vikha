@@ -12,6 +12,7 @@ A Claude Code plugin (`plugins/vekha-time`), installed once per machine, so it w
 agent opens: `/take <key>` makes a task active (else the key comes from the branch name), hooks record each prompt
 and the end of each turn, a gap over 15 minutes is a pause, `/pause` ends a stretch, `/time` shows today per task.
 Steps:
+
 1. Record only, to `~/.vekha/time/events.jsonl`; try it for a week on one project and compare with real hours.
 2. A day summary the developer corrects and confirms; then a Jira worklog in their name.
 3. Through Vekha (VK-5): time entries stored in Vekha, Jira worklogs as a connector.

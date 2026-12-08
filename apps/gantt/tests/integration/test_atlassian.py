@@ -1,4 +1,5 @@
 """Jira pulled into the cache, the Confluence priorities table. The network is a fake: no real call is made."""
+
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -42,10 +43,16 @@ class LoggedJira(FakeJira):
     def get(self, url: str, *, params: Params | None = None, timeout: float = 0) -> requests.Response:
         if url.endswith("/worklog"):
             start = int((params or {}).get("startAt", 0))
-            logs = [{"author": {"accountId": "dev-1"}, "started": f"2026-12-0{n}T10:00:00.000+0200",
-                     "timeSpentSeconds": 3600} for n in (1, 2, 3)]
+            logs = [
+                {
+                    "author": {"accountId": "dev-1"},
+                    "started": f"2026-12-0{n}T10:00:00.000+0200",
+                    "timeSpentSeconds": 3600,
+                }
+                for n in (1, 2, 3)
+            ]
             self.fetched.append(f"worklog@{start}")
-            return response({"worklogs": logs[start:start + 2], "startAt": start, "total": 3})
+            return response({"worklogs": logs[start : start + 2], "startAt": start, "total": 3})
         key = url.rsplit("/", 1)[1]
         self.fetched.append(key)
         fields: dict[str, object] = {"summary": key, "timespent": 10800 if key == "CR-2" else None}
@@ -67,7 +74,7 @@ def test_a_cache_of_an_older_schema_is_fetched_again_once(tmp_path: Path, old_sc
     cache = JiraCache(tmp_path)
     mirror = JiraMirror(JiraApi("https://x", fake, "CR"), cache, ZoneInfo("Europe/Kyiv"))
     mirror.pull()
-    cache.write_state({**cache.state(), "schema": old_schema})   # as an older chart left it
+    cache.write_state({**cache.state(), "schema": old_schema})  # as an older chart left it
     fake.fetched = []
     mirror.pull()
     assert sorted(fake.fetched) == ["CR-1", "CR-2"]
@@ -79,8 +86,13 @@ def test_a_cache_of_an_older_schema_is_fetched_again_once(tmp_path: Path, old_sc
 def test_the_cache_keeps_a_users_account_type(tmp_path: Path) -> None:
     cache = JiraCache(tmp_path)
     bot: RawUser = {"accountId": "bot-1", "displayName": "Automation for Jira", "accountType": "app"}
-    cache.save({"key": "CR-9", "fields": {"summary": "x"}, "changelog": {"histories": [
-        {"created": "2026-12-01T10:00:00.000+0200", "author": bot, "items": []}]}})
+    cache.save(
+        {
+            "key": "CR-9",
+            "fields": {"summary": "x"},
+            "changelog": {"histories": [{"created": "2026-12-01T10:00:00.000+0200", "author": bot, "items": []}]},
+        }
+    )
     assert cache.items()[0]["changelog"]["histories"][0]["author"] == bot
 
 
@@ -106,10 +118,12 @@ def test_an_answer_of_the_wrong_shape_fails_at_the_boundary(tmp_path: Path) -> N
 
 
 def test_priorities_table() -> None:
-    html = ("<table><tbody><tr><th><p>Project</p></th><th><p>Priority</p></th></tr>"
-            "<tr><td><p>Acme &mdash; Website</p></td><td><p>9</p></td></tr>"
-            "<tr><td><p>Zeta</p></td><td><p>1 ❓ (confirm)</p></td></tr>"
-            "<tr><td><p>Unset</p></td><td><p>❓ not set yet</p></td></tr></tbody></table>")
+    html = (
+        "<table><tbody><tr><th><p>Project</p></th><th><p>Priority</p></th></tr>"
+        "<tr><td><p>Acme &mdash; Website</p></td><td><p>9</p></td></tr>"
+        "<tr><td><p>Zeta</p></td><td><p>1 ❓ (confirm)</p></td></tr>"
+        "<tr><td><p>Unset</p></td><td><p>❓ not set yet</p></td></tr></tbody></table>"
+    )
     assert parse_priorities(html) == {"Acme — Website": 9, "Zeta": 1}
 
 

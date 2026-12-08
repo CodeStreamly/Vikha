@@ -23,11 +23,16 @@ const NPM = ['npm', 'npm-dev', 'npm-optional', 'npm-peer', 'npm-no-pkg', 'npm-un
 module.exports = {
   forbidden: [
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
-    { name: 'no-orphans', severity: 'error', from: { orphan: true, pathNot: ['\\.d\\.m?ts$', '\\.test\\.ts$'] }, to: {} },
+    {
+      name: 'no-orphans',
+      severity: 'error',
+      from: { orphan: true, pathNot: ['\\.d\\.m?ts$', '\\.test\\.ts$'] },
+      to: {},
+    },
     { name: 'not-to-unresolvable', severity: 'error', from: {}, to: { couldNotResolve: true } },
     {
       name: 'domain-is-pure',
-      comment: 'The domain imports nothing but itself and the design system\'s types.',
+      comment: "The domain imports nothing but itself and the design system's types.",
       severity: 'error',
       from: { path: layer('domain') },
       to: { pathNot: [layer('domain'), '^\\.\\./design-system/index\\.d\\.ts$'] },
@@ -60,7 +65,8 @@ module.exports = {
     },
     {
       name: 'no-non-package-json',
-      comment: 'Every npm import, tests included, is named in package.json, so it resolves from this package and not by ' +
+      comment:
+        'Every npm import, tests included, is named in package.json, so it resolves from this package and not by ' +
         'luck. The vendored design system has no package.json: its React types come through tsconfig paths from ' +
         "this package's own @types/react.",
       severity: 'error',
@@ -142,8 +148,10 @@ module.exports = {
       comment: 'At run time React and the design system are globals; src/ may import types from npm only.',
       severity: 'error',
       from: { path: '^src/' },
-      to: { dependencyTypes: ['npm', 'npm-dev', 'npm-optional', 'npm-peer', 'npm-no-pkg', 'npm-unknown'],
-            dependencyTypesNot: ['type-only'] },
+      to: {
+        dependencyTypes: ['npm', 'npm-dev', 'npm-optional', 'npm-peer', 'npm-no-pkg', 'npm-unknown'],
+        dependencyTypesNot: ['type-only'],
+      },
     },
   ],
   options: {

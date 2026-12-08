@@ -37,6 +37,7 @@ from it; everything else stays as stored. The receipts must fit the action (one 
 a day not after today, an amount above zero, and for a contract not in dollars a rate above zero with its source.
 The author must be a person of the plan; the comment is required.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -45,13 +46,14 @@ from typing import Literal
 
 from gantt.domain.plan import slug
 from gantt.domain.types import (
+    Change,
     GanttFinance,
     GanttInvoice,
     GanttItem,
     GanttPayment,
     GanttReceipt,
+    LogEntry,
     PaymentChange,
-    PaymentLogEntry,
     RawInvoice,
     RawPayment,
     RawPaymentsDoc,
@@ -76,7 +78,7 @@ class Attached:
     payments: list[GanttPayment]
     finance: GanttFinance
     unplaced: list[UnplacedPayment] = field(default_factory=list)  # no project, or no date: listed apart
-    gaps: list[str] = field(default_factory=list)   # what could not be placed exactly, one line each
+    gaps: list[str] = field(default_factory=list)  # what could not be placed exactly, one line each
 
 
 @dataclass
@@ -163,16 +165,26 @@ def _stored(p: RawPayment, pid: str | None, rates: dict[str, float], gaps: list[
     if not due:
         first = sorted(i["date"] for i in invoices)
         due = first[0] if first else None
-        gaps.append(f"{p['id']}: no date by contract; " + ("the first invoice's date is used" if first
-                                                            else "no invoice date either; kept without a date"))
+        gaps.append(
+            f"{p['id']}: no date by contract; "
+            + ("the first invoice's date is used" if first else "no invoice date either; kept without a date")
+        )
     currency = p.get("currency") or REPORTING
     return {
-        "id": p["id"], "project": pid, "label": (p.get("project") or p.get("client") or "").strip(),
+        "id": p["id"],
+        "project": pid,
+        "label": (p.get("project") or p.get("client") or "").strip(),
         "title": p.get("what") or p["id"],
-        "epic": None if p.get("trigger") == "monthly" else p.get("milestone_epic"), "task": p.get("jira_invoice"),
-        "amount": p.get("amount") or 0.0, "currency": currency, "dueByContract": due,
-        "termsDays": p.get("terms_days") or 0, "trigger": "before" if p.get("trigger") == "start" else "after",
-        "invoices": invoices, "received": _receipts(p, currency, rates, gaps), "log": [],
+        "epic": None if p.get("trigger") == "monthly" else p.get("milestone_epic"),
+        "task": p.get("jira_invoice"),
+        "amount": p.get("amount") or 0.0,
+        "currency": currency,
+        "dueByContract": due,
+        "termsDays": p.get("terms_days") or 0,
+        "trigger": "before" if p.get("trigger") == "start" else "after",
+        "invoices": invoices,
+        "received": _receipts(p, currency, rates, gaps),
+        "log": [],
     }
 
 
@@ -198,25 +210,35 @@ def imported(doc: RawPaymentsDoc, items: list[GanttItem], project_ids: dict[str,
         if pid is None:
             gaps.append(f"{p['id']}: no Jira project matches «{p.get('project')}»; kept without a project")
         out.append(_stored(p, pid, rates, gaps))
-    return Imported(payments=out, rates=rates,
-                    paid_share=settings.get("paid_when_received_share", PAID_SHARE), gaps=gaps)
+    return Imported(
+        payments=out, rates=rates, paid_share=settings.get("paid_when_received_share", PAID_SHARE), gaps=gaps
+    )
 
 
 def shown(p: StoredPayment, project: str, due: str, by_key: dict[str, GanttItem]) -> GanttPayment:
     """A stored payment as the chart draws it: the epic and invoice task only when Jira has them."""
     out: GanttPayment = {
-        "id": p["id"], "project": project, "title": p["title"],
-        "epic": p["epic"] if p["epic"] in by_key else None, "task": p["task"] if p["task"] in by_key else None,
-        "amount": p["amount"], "currency": p["currency"], "dueByContract": due,
-        "termsDays": p["termsDays"], "trigger": p["trigger"], "invoices": p["invoices"], "received": p["received"],
+        "id": p["id"],
+        "project": project,
+        "title": p["title"],
+        "epic": p["epic"] if p["epic"] in by_key else None,
+        "task": p["task"] if p["task"] in by_key else None,
+        "amount": p["amount"],
+        "currency": p["currency"],
+        "dueByContract": due,
+        "termsDays": p["termsDays"],
+        "trigger": p["trigger"],
+        "invoices": p["invoices"],
+        "received": p["received"],
     }
     if p["log"]:
         out["log"] = p["log"]
     return out
 
 
-def place(stored: list[StoredPayment], finance: StoredFinance, items: list[GanttItem],
-          project_ids: set[str]) -> Attached:
+def place(
+    stored: list[StoredPayment], finance: StoredFinance, items: list[GanttItem], project_ids: set[str]
+) -> Attached:
     """The database's payments on the plan; what cannot be placed is listed, never guessed."""
     by_key = {it["key"]: it for it in items}
     gaps: list[str] = []
@@ -229,16 +251,32 @@ def place(stored: list[StoredPayment], finance: StoredFinance, items: list[Gantt
             continue
         if p["project"] not in project_ids or due is None:
             reason: Literal["noProject", "noDate"] = "noProject" if p["project"] not in project_ids else "noDate"
-            gaps.append(f"{p['id']}: " + (f"no Jira project for «{p['label']}»" if reason == "noProject"
-                                           else "no date") + "; listed as not on the chart")
-            unplaced.append({"id": p["id"], "label": p["label"], "title": p["title"], "amount": p["amount"],
-                             "currency": p["currency"], "dueByContract": due, "received": p["received"],
-                             "reason": reason})
+            gaps.append(
+                f"{p['id']}: "
+                + (f"no Jira project for «{p['label']}»" if reason == "noProject" else "no date")
+                + "; listed as not on the chart"
+            )
+            unplaced.append(
+                {
+                    "id": p["id"],
+                    "label": p["label"],
+                    "title": p["title"],
+                    "amount": p["amount"],
+                    "currency": p["currency"],
+                    "dueByContract": due,
+                    "received": p["received"],
+                    "reason": reason,
+                }
+            )
             continue
         gaps += [f"{p['id']}: {key} is not in Jira CR" for key in (p["epic"], p["task"]) if key and key not in by_key]
         out.append(shown(p, p["project"] or "", due, by_key))
-    return Attached(payments=out, unplaced=unplaced, gaps=gaps, finance={
-        "reporting": finance["reporting"], "rates": finance["rates"], "paidShare": finance["paidShare"]})
+    return Attached(
+        payments=out,
+        unplaced=unplaced,
+        gaps=gaps,
+        finance={"reporting": finance["reporting"], "rates": finance["rates"], "paidShare": finance["paidShare"]},
+    )
 
 
 def _receipt_problem(r: GanttReceipt, currency: str, today: date) -> str | None:
@@ -255,8 +293,9 @@ def _receipt_problem(r: GanttReceipt, currency: str, today: date) -> str | None:
     return None
 
 
-def record(stored: StoredPayment, received: list[GanttReceipt], change: PaymentChange, people: set[str],
-           today: date) -> list[GanttReceipt]:
+def record(
+    stored: StoredPayment, received: list[GanttReceipt], change: PaymentChange, people: set[str], today: date
+) -> list[GanttReceipt]:
     """The receipts to keep for this change, checked; raises RefusedError with the reason the form shows."""
     if change["by"] not in people:
         msg = "who enters it is not a person of the plan"
@@ -277,7 +316,13 @@ def record(stored: StoredPayment, received: list[GanttReceipt], change: PaymentC
     return sorted(received, key=_receipt_order)
 
 
-def logged(change: PaymentChange, at: str) -> PaymentLogEntry:
-    """The log entry for a kept change, at «2026-12-03T14:05» in the team's time zone."""
-    return {"at": at, "by": change["by"], "action": change["action"], "summary": change["summary"].strip(),
-            "comment": change["comment"].strip()}
+def logged[A: str](change: Change[A], at: str) -> LogEntry[A]:
+    """The log entry for a kept change to a payment or a procurement, at «2026-12-03T14:05» in the team's time
+    zone."""
+    return {
+        "at": at,
+        "by": change["by"],
+        "action": change["action"],
+        "summary": change["summary"].strip(),
+        "comment": change["comment"].strip(),
+    }

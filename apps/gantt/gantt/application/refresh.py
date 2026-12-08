@@ -6,6 +6,7 @@ read does not cost the plan: the plan is built without it and the reason is list
 shows them). Jira failing on a pull is an error:
 the caller keeps the last plan and the page says the refresh failed.
 """
+
 from __future__ import annotations
 
 import threading
@@ -33,9 +34,17 @@ class Built:
 
 
 class PlanService:
-    def __init__(self, jira: JiraItems, team: TeamFile, payments: PaymentsStore, clock: Clock,
-                 priorities: Priorities | None = None, calendar: TimeOffCalendar | None = None,
-                 costs: CostsStore | None = None, jira_base: str = "") -> None:
+    def __init__(
+        self,
+        jira: JiraItems,
+        team: TeamFile,
+        payments: PaymentsStore,
+        clock: Clock,
+        priorities: Priorities | None = None,
+        calendar: TimeOffCalendar | None = None,
+        costs: CostsStore | None = None,
+        jira_base: str = "",
+    ) -> None:
         self._jira, self._team, self._payments, self._clock, self._costs = jira, team, payments, clock, costs
         self._priorities, self._calendar, self._jira_base = priorities, calendar, jira_base
         self._known_priorities: dict[str, int] = {}
@@ -85,9 +94,17 @@ class PlanService:
             except Exception as exc:  # noqa: BLE001 - time off is not worth losing the plan
                 notes.append(f"Time off calendar not read: {exc}")
         now = self._clock.now()
-        plan = build_plan(Sources(items=self._jira.items(), team=self._team.read(), time_off=events,
-                                  priorities=self._known_priorities, today=now.date(),
-                                  as_of=self._jira.pulled_at(), jira_base=self._jira_base))
+        plan = build_plan(
+            Sources(
+                items=self._jira.items(),
+                team=self._team.read(),
+                time_off=events,
+                priorities=self._known_priorities,
+                today=now.date(),
+                as_of=self._jira.pulled_at(),
+                jira_base=self._jira_base,
+            )
+        )
         return Built(plan=plan, notes=notes + self._attach(plan))
 
     def _attach(self, plan: GanttPlan) -> list[str]:

@@ -1,4 +1,5 @@
 """What the chart needs from outside, as interfaces. Infrastructure implements them; tests give fakes."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

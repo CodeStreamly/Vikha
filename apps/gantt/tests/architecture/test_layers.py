@@ -1,4 +1,5 @@
 """The domain reads no clock (import-linter, in pyproject.toml, checks it imports no I/O)."""
+
 from pathlib import Path
 
 import pytest

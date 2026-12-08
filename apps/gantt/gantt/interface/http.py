@@ -17,6 +17,7 @@ Every request must name one of the allowed hosts in its Host header (and, when i
 it sends one), else it gets 403: a page on another site cannot reach the server through a DNS name it points at
 127.0.0.1 (DNS rebinding) nor make the browser write here (cross-site requests).
 """
+
 from __future__ import annotations
 
 import json
@@ -72,9 +73,17 @@ class Services:
     money: PaymentsService
     rates: RateService
     costs: CostsService
-STATIC_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-                ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".woff": "font/woff",
-                ".svg": "image/svg+xml", ".json": "application/json"}
+
+
+STATIC_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+    ".svg": "image/svg+xml",
+    ".json": "application/json",
+}
 
 
 def static_file(root: Path, url_path: str) -> Path | None:

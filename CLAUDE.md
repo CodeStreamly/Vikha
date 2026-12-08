@@ -5,6 +5,7 @@ person's load, problems and payments, over a team's task tracker, with the PM's 
 product of CodeStreamly, in a private repository; one day it may be opened as open source.
 
 Read, in this order, before any work:
+
 1. `.claude/rules/product.md`: what Vekha is becoming and every decision the owner has made. Do not re-ask them.
 2. `.claude/rules/design.md`: the look comes only from the design system; how to take a new version; how to ask
    the designer for what is missing.

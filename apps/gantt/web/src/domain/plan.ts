@@ -21,7 +21,14 @@ export function prepare(plan: ServerPlan): GanttDataShape {
 /** A plan with nothing in it, for the loading and error states, so GanttApp never draws its sample data. */
 export function emptyPlan(today: string): GanttDataShape {
   return {
-    today, asOf: '', historyStart: today, jiraBase: '',
-    people: [], timeOff: [], projects: [], items: [], byKey: {},
+    today,
+    asOf: '',
+    historyStart: today,
+    jiraBase: '',
+    people: [],
+    timeOff: [],
+    projects: [],
+    items: [],
+    byKey: {},
   };
 }

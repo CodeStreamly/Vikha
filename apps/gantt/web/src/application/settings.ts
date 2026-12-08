@@ -25,8 +25,11 @@ export async function openSettings(store: SettingsStore): Promise<Partial<Shared
 
 /** Open the page: the plan starts loading at once, the page is drawn only once the settings are in, then again with
  * the plan. `saved` null: the server could not be reached (GanttApp keeps the settings in this browser). */
-export async function startPage<P>(store: SettingsStore, loadPlan: () => Promise<P>,
-  draw: (opened: P | 'loading', saved: Partial<SharedSettings> | null) => void): Promise<void> {
+export async function startPage<P>(
+  store: SettingsStore,
+  loadPlan: () => Promise<P>,
+  draw: (opened: P | 'loading', saved: Partial<SharedSettings> | null) => void,
+): Promise<void> {
   const plan = loadPlan();
   const saved = await openSettings(store);
   draw('loading', saved);

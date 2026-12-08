@@ -4,6 +4,7 @@ and the PM's payments file.
 Both are mounted read-only into the container (compose.yaml); nothing here writes either. Both are validated
 (gantt.infrastructure.parse) before the domain sees them.
 """
+
 from __future__ import annotations
 
 import tomllib
@@ -36,8 +37,10 @@ class JsonPaymentsFile:
     def read(self) -> PaymentsDocument | None:
         if not self.path.exists():
             return None
-        return PaymentsDocument(doc=parse.PAYMENTS.validate_json(self.path.read_bytes(), strict=True),
-                                changed=datetime.fromtimestamp(self.path.stat().st_mtime, self.tz))
+        return PaymentsDocument(
+            doc=parse.PAYMENTS.validate_json(self.path.read_bytes(), strict=True),
+            changed=datetime.fromtimestamp(self.path.stat().st_mtime, self.tz),
+        )
 
 
 class SystemClock:

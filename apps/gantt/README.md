@@ -26,14 +26,14 @@ watchfiles, the page rebuilds under esbuild's watch); `up -d --build` again only
 
 What it needs, all on this Mac (`compose.yaml` wires it):
 
-| What | Where it comes from |
-| --- | --- |
-| Atlassian account (Jira + Confluence, read) | `$VEKHA_SECRETS/confluence.env`, or `ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` in `apps/gantt/.env` |
-| Time off calendar (optional) | `TIME_OFF_ICS_URL` in `apps/gantt/.env` |
-| Payments | our PostgreSQL (`db`, volume `gantt-db`); imported once from `$VEKHA_FINANCE/payments.json` |
-| Database password | `apps/gantt/.secrets/db_password` (ignored by git), a Docker secret |
-| Daily backups | `$VEKHA_BACKUPS/gantt-<date>.dump`, the last 30 (never in git) |
-| People and norms | `$VEKHA_TEAM/config.toml`; the folder is mounted read-only (a folder, so a `git pull` there does not leave the app pointing at a deleted file) |
+| What                                        | Where it comes from                                                                                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Atlassian account (Jira + Confluence, read) | `$VEKHA_SECRETS/confluence.env`, or `ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` in `apps/gantt/.env`                                             |
+| Time off calendar (optional)                | `TIME_OFF_ICS_URL` in `apps/gantt/.env`                                                                                                        |
+| Payments                                    | our PostgreSQL (`db`, volume `gantt-db`); imported once from `$VEKHA_FINANCE/payments.json`                                                    |
+| Database password                           | `apps/gantt/.secrets/db_password` (ignored by git), a Docker secret                                                                            |
+| Daily backups                               | `$VEKHA_BACKUPS/gantt-<date>.dump`, the last 30 (never in git)                                                                                 |
+| People and norms                            | `$VEKHA_TEAM/config.toml`; the folder is mounted read-only (a folder, so a `git pull` there does not leave the app pointing at a deleted file) |
 
 `.env` is ignored by git; `.env.example` lists its keys.
 

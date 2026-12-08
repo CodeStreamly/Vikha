@@ -1,15 +1,10 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": [
-      "ES2022",
-      "DOM"
-    ],
+    "lib": ["ES2022", "DOM"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
@@ -28,20 +23,10 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": false,
     "paths": {
-      "react": [
-        "./node_modules/@types/react/index.d.ts"
-      ],
-      "react-dom": [
-        "./node_modules/@types/react-dom/index.d.ts"
-      ],
-      "react-dom/client": [
-        "./node_modules/@types/react-dom/client.d.ts"
-      ]
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react-dom": ["./node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/client": ["./node_modules/@types/react-dom/client.d.ts"]
     }
   },
-  "include": [
-    "src/**/*.ts",
-    "test/**/*.ts",
-    "vendor/**/*.d.mts"
-  ]
+  "include": ["src/**/*.ts", "test/**/*.ts", "vendor/**/*.d.mts"]
 }

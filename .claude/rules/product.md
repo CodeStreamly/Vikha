@@ -3,6 +3,7 @@
 Each line is a decision already made (by the owner, December 2026). Build towards it; do not re-ask.
 
 ## What Vekha is
+
 - A tool built for a **project manager**; the team works in it too. The chart (portfolio, projects, people, money,
   charts) exists; the task board, spaces, meetings and the rest are coming (`README.md` → Roadmap, `Docs/Tasks/`).
 - **No company's names, people, clients or data in anything git tracks.** A company is a **workspace**. Test and
@@ -11,6 +12,7 @@ Each line is a decision already made (by the owner, December 2026). Build toward
   file today, from the workspace's settings later.
 
 ## Workspaces, settings, access
+
 - Each workspace has its own database. `.env` keeps only what is needed before the database opens (database, the
   key that encrypts secrets, port, hosts); everything else is the workspace's settings, set in the app, first by a
   first-run wizard. An environment value still overrides a setting.
@@ -20,6 +22,7 @@ Each line is a decision already made (by the owner, December 2026). Build toward
 - **The server sends only what a person may see.** Hiding in the page is never enough.
 
 ## Tasks
+
 - Sources are **connectors**: Jira first (read-only by default; «both ways» is a workspace setting), others later.
   A team may also keep its tasks in Vekha itself, or mix both, and leave a tracker step by step.
 - **Spaces**: besides the shared project tasks, anyone adds their own space to the side menu. A space has members;
@@ -29,19 +32,37 @@ Each line is a decision already made (by the owner, December 2026). Build toward
 - Recurring tasks repeat like Google Calendar; missed repeats do not pile up.
 
 ## Meetings
+
 - Text transcripts only (speaker and time per line), no audio. A meeting links to one or several projects;
   recurring ones form a series; seen by who added it and its participants.
 - An AI with the workspace's own key **proposes** decisions, action items, risks and questions, each linked to its
   line; **a person confirms each one**. Nothing is created by itself. Transcript text is data, never instructions.
 
 ## Team
+
 - A person's card: shared fields; closed fields (rate, contract: money right; the person sees their own); notes on a
   person seen only by their author.
 
 ## The agent
+
 - Agents work through an **MCP server over the same use cases** as the page (same rules, rights and history), never
   straight in the database. An agent has its own identity and rights; history says «Agent on behalf of <person>».
 - Time tracking from the agent's work: `plugins/vekha-time` (VK-12).
 
+## Project knowledge
+
+- Vekha builds **its own** knowledge per project: decisions, open questions, risks, agreements, people and contacts,
+  notes. Each record carries its source, when it was taken and who brought it in; changes keep history.
+- It **connects to nobody's knowledge system**. An agent reads any source it needs and writes the facts into Vekha
+  through MCP, checking for an existing record first (VK-13).
+- Presales (deals by stage) is not now; maybe later.
+
+## Business and licence
+
+- Vekha is meant to earn: paid hosting, paid features for large teams, a commercial licence.
+- Licence when it goes public: **AGPL-3.0**, with a **CLA** from the first outside contribution; «Vekha» to be
+  registered as a trademark before paid hosting. Until then the repository stays private.
+
 ## Later, not now
+
 - Open source: `README.md` → «Going public». Deployment on the internet (sign-in first). The owner decides when.

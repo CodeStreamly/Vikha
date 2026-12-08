@@ -4,6 +4,7 @@ the NBU rate of a day.
 Recording keeps the receipts and the log entry in one transaction, then puts the saved payment into the last
 plan, so the next page load shows it without pulling Jira again.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -61,14 +62,17 @@ class CostsService:
         window). Returns it as kept, with its log (for a delete, the one removed, its log ending with the delete)."""
         plan = self._plans.last().plan
         now = self._clock.now()
-        known = costs.Known(people=frozenset(p["id"] for p in plan["people"]),
-                            projects=frozenset(p["id"] for p in plan["projects"]),
-                            payments=frozenset(p["id"] for p in self._payments.all()), today=now.date())
+        known = costs.Known(
+            people=frozenset(p["id"] for p in plan["people"]),
+            projects=frozenset(p["id"] for p in plan["projects"]),
+            payments=frozenset(p["id"] for p in self._payments.all()),
+            today=now.date(),
+        )
         kept = costs.checked(cost, change, known)
         held = kept["id"]
         if held is not None and self._store.get(held) is None:
             raise NotFoundError(held)
-        entry = costs.logged(change, now.strftime("%Y-%m-%dT%H:%M"))
+        entry = logged(change, now.strftime("%Y-%m-%dT%H:%M"))
         if change["action"] == "cost.delete" and held is not None:
             saved: GanttCost = {**kept, "log": self._store.remove(held, entry)}
         else:

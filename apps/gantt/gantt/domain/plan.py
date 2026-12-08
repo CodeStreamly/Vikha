@@ -15,6 +15,7 @@ Jira conventions the chart depends on (the design system's TSDoc of src/data/gan
 Nothing here reads the network, the disk or the clock: the caller passes the items, the other sources and
 «today», so the same input always gives the same plan (tests/test_plan.py).
 """
+
 from __future__ import annotations
 
 import re
@@ -43,15 +44,45 @@ from vekhacommon.timeoff import TimeOff, is_for
 
 F_PROJECT = "customfield_10044"
 F_START = "customfield_10015"
-JIRA_FIELDS = ["summary", "issuetype", "status", "parent", F_PROJECT, F_START, "duedate", "assignee", "labels",
-               "issuelinks", "created", "resolutiondate", "timeoriginalestimate", "timespent", "comment", "updated"]
+JIRA_FIELDS = [
+    "summary",
+    "issuetype",
+    "status",
+    "parent",
+    F_PROJECT,
+    F_START,
+    "duedate",
+    "assignee",
+    "labels",
+    "issuelinks",
+    "created",
+    "resolutiondate",
+    "timeoriginalestimate",
+    "timespent",
+    "comment",
+    "updated",
+]
 
-TYPES: dict[str, ItemType] = {"Epic": "epic", "Story": "story", "Task": "task", "Bug": "bug", "Sub-task": "subtask",
-                              "Subtask": "subtask"}
+TYPES: dict[str, ItemType] = {
+    "Epic": "epic",
+    "Story": "story",
+    "Task": "task",
+    "Bug": "bug",
+    "Sub-task": "subtask",
+    "Subtask": "subtask",
+}
 # Jira status -> the chart's JiraStatus. Our review steps (Ready For QA, In Testing) are the chart's «In Review».
 STATUSES: dict[str, JiraStatus] = {
-    "To Do": "To Do", "In Progress": "In Progress", "Ready For QA": "In Review", "In Testing": "In Review",
-    "In Review": "In Review", "Blocked": "Blocked", "Done": "Done", "Canceled": "Canceled", "Cancelled": "Canceled"}
+    "To Do": "To Do",
+    "In Progress": "In Progress",
+    "Ready For QA": "In Review",
+    "In Testing": "In Review",
+    "In Review": "In Review",
+    "Blocked": "Blocked",
+    "Done": "Done",
+    "Canceled": "Canceled",
+    "Cancelled": "Canceled",
+}
 CATEGORY_STATUS: dict[str, JiraStatus] = {"indeterminate": "In Progress", "done": "Done"}
 CATEGORIES: dict[str, StatusCat] = {"new": "todo", "indeterminate": "progress", "done": "done"}
 DATE_FIELDS: dict[str, Literal["start", "due"]] = {"duedate": "due", F_START: "start", "Start date": "start"}
@@ -65,13 +96,13 @@ HUMAN = "atlassian"  # Jira's accountType of a person; «app» is a bot, «custo
 class Sources:
     """Everything a plan is built from, read by the caller."""
 
-    items: list[RawItem]              # raw Jira items: {key, fields, changelog}
+    items: list[RawItem]  # raw Jira items: {key, fields, changelog}
     team: Team
-    time_off: list[TimeOff]           # the shared calendar's events
-    priorities: dict[str, int]        # project name -> 1..10, from Confluence «Which project goes first?»
+    time_off: list[TimeOff]  # the shared calendar's events
+    priorities: dict[str, int]  # project name -> 1..10, from Confluence «Which project goes first?»
     today: date
-    as_of: str                        # when Jira was pulled, «2026-12-03T19:40» Kyiv
-    jira_base: str = ""                # «<site>/browse/», from ATLASSIAN_SITE
+    as_of: str  # when Jira was pulled, «2026-12-03T19:40» Kyiv
+    jira_base: str = ""  # «<site>/browse/», from ATLASSIAN_SITE
 
 
 def slug(name: str) -> str:
@@ -112,8 +143,15 @@ def _history(raw: RawItem) -> list[DateChange]:
         for change in h.get("items", []):
             field = DATE_FIELDS.get(change.get("fieldId", "")) or DATE_FIELDS.get(change.get("field", ""))
             if field is not None:
-                out.append({"field": field, "from": day(change.get("from")), "to": day(change.get("to")),
-                            "by": h.get("author", {}).get("accountId"), "at": day(h.get("created"))})
+                out.append(
+                    {
+                        "field": field,
+                        "from": day(change.get("from")),
+                        "to": day(change.get("to")),
+                        "by": h.get("author", {}).get("accountId"),
+                        "at": day(h.get("created")),
+                    }
+                )
     return out
 
 
@@ -127,8 +165,11 @@ def _blocked_since(raw: RawItem) -> str | None:
 
 
 def _blocks(fields: RawFields) -> list[str]:
-    return sorted(link["outwardIssue"]["key"] for link in fields.get("issuelinks", [])
-                  if link.get("type", {}).get("name") == "Blocks" and "outwardIssue" in link)
+    return sorted(
+        link["outwardIssue"]["key"]
+        for link in fields.get("issuelinks", [])
+        if link.get("type", {}).get("name") == "Blocks" and "outwardIssue" in link
+    )
 
 
 def _status(b: Basics) -> tuple[JiraStatus, StatusCat]:
@@ -145,10 +186,16 @@ def _item(raw: RawItem) -> GanttItem:
     labels = sorted(f.get("labels", []))
     title = b.summary
     item: GanttItem = {
-        "key": raw["key"], "type": kind, "title": title,
-        "project": None, "parent": b.parent, "epic": None,
-        "start": day(f.get("customfield_10015")), "due": b.due,
-        "status": status, "cat": cat,
+        "key": raw["key"],
+        "type": kind,
+        "title": title,
+        "project": None,
+        "parent": b.parent,
+        "epic": None,
+        "start": day(f.get("customfield_10015")),
+        "due": b.due,
+        "status": status,
+        "cat": cat,
         "assignee": b.assignee,
         "estimate": _hours(f.get("timeoriginalestimate")) if kind == "subtask" else None,
         "spent": _hours(f.get("timespent")) if kind == "subtask" else None,
@@ -184,6 +231,7 @@ def _short(name: str) -> str:
 
 def _place(raws: dict[str, RawItem], items: dict[str, GanttItem]) -> dict[str, str]:
     """Give each item its project and epic, from itself or its parent chain; returns project id -> name."""
+
     def walk(key: str, seen: frozenset[str]) -> tuple[str | None, str | None]:
         it = items.get(key)
         if it is None or key in seen:
@@ -219,8 +267,12 @@ def build_plan(src: Sources) -> GanttPlan:
         return -src.priorities.get(kv[1], 0), kv[1]
 
     projects: list[GanttProject] = [
-        {"id": pid, "name": name, "priority": src.priorities.get(name, 0),
-         "team": sorted({a for it in items.values() if it["project"] == pid and (a := it["assignee"])})}
+        {
+            "id": pid,
+            "name": name,
+            "priority": src.priorities.get(name, 0),
+            "team": sorted({a for it in items.values() if it["project"] == pid and (a := it["assignee"])}),
+        }
         for pid, name in sorted(names.items(), key=by_priority)
     ]
     days = [d for it in items.values() for h in it["history"] if (d := h["at"])]
@@ -246,9 +298,12 @@ def _worklogs(src: Sources, keys: set[str]) -> list[Worklog]:
     since = (src.today - timedelta(weeks=WORKLOG_WEEKS)).isoformat()
     out: list[Worklog] = [
         {"person": who, "date": d, "hours": round(w.get("timeSpentSeconds", 0) / 3600, 2), "key": raw["key"]}
-        for raw in src.items if raw["key"] in keys
+        for raw in src.items
+        if raw["key"] in keys
         for w in raw.get("worklogs", [])
-        if (who := w.get("author", {}).get("accountId")) and (d := day(w.get("started"))) and d >= since
+        if (who := w.get("author", {}).get("accountId"))
+        and (d := day(w.get("started")))
+        and d >= since
         and w.get("timeSpentSeconds", 0) > 0
     ]
     return sorted(out, key=_worklog_order)
@@ -285,8 +340,11 @@ def _people(src: Sources, raws: dict[str, RawItem]) -> list[GanttPerson]:
         name = _display_name(jira_names.get(m.id), m.name)
         out.append({"id": m.id, "name": name, "short": _short(name), "norm": m.week_hours})
     known = src.team.by_id()
-    out += [{"id": pid, "name": name, "short": _short(name), "norm": DEFAULT_NORM}
-            for pid, name in sorted(jira_names.items(), key=_second) if pid not in known]
+    out += [
+        {"id": pid, "name": name, "short": _short(name), "norm": DEFAULT_NORM}
+        for pid, name in sorted(jira_names.items(), key=_second)
+        if pid not in known
+    ]
     return out
 
 
@@ -304,13 +362,23 @@ def _time_off(src: Sources, people: list[GanttPerson]) -> list[TimeOffEntry]:
         if not whose and ev.creator.lower() in creators:
             whose = [creators[ev.creator.lower()]]
         hours = [None if ev.hours is None else round(min(ev.hours, norms[pid] / 5), 2) for pid in whose]
-        out += [{"person": pid, "from": ev.first.isoformat(), "to": ev.last.isoformat(), "note": ev.summary.strip(),
-                 "hours": h} for pid, h in zip(whose, hours, strict=True)]
+        out += [
+            {
+                "person": pid,
+                "from": ev.first.isoformat(),
+                "to": ev.last.isoformat(),
+                "note": ev.summary.strip(),
+                "hours": h,
+            }
+            for pid, h in zip(whose, hours, strict=True)
+        ]
     for p in people:
         member = members.get(p["id"])
         if member:
-            out += [{"person": p["id"], "from": first.isoformat(), "to": last.isoformat(), "note": "Day off",
-                     "hours": None} for first, last in member.away]
+            out += [
+                {"person": p["id"], "from": first.isoformat(), "to": last.isoformat(), "note": "Day off", "hours": None}
+                for first, last in member.away
+            ]
     return sorted(out, key=_off_order)
 
 

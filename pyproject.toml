@@ -8,7 +8,7 @@ requires-python = ">=3.12,<3.13"
 [dependency-groups]
 # The checks `pnpm run quality` runs over all apps and packages (scripts/quality.sh).
 lint = ["ruff", "mypy", "import-linter", "types-requests",
-        "pydantic"]
+        "pydantic", "pytest", "pytest-cov", "pytest-randomly"]
 
 [tool.uv]
 package = false
@@ -28,6 +28,7 @@ constraint-dependencies = [
     "pydantic==2.14.2",
     "pytest==8.3.3",
     "pytest-cov==7.1.0",
+    "pytest-randomly==5.1.0",
     "requests==2.32.3",
     "ruff==0.14.7",
     "types-requests==2.32.4.20250913",
@@ -80,6 +81,12 @@ forbidden_modules = ["requests", "icalendar", "pydantic", "psycopg", "psycopg_po
 line-length = 120
 target-version = "py312"
 
+# `ruff format` (stage format): Black's style at the line length above; the check fails on any file it would change.
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "lf"
+docstring-code-format = true
+
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
@@ -116,7 +123,7 @@ disallow_any_decorated = true
 disallow_any_unimported = true
 plugins = ["pydantic.mypy"]
 
-mypy_path = "apps/gantt:apps/gantt/tests:packages/common/src:packages/test-tooling/src:scripts/checks"
+mypy_path = "apps/gantt:apps/gantt/tests:packages/common/src:packages/test-tooling/src:scripts/checks:scripts/checks/tests"
 # Checked: every app and package, tests included (scripts/quality.sh, stages mypy:*).
 explicit_package_bases = true
 # mutmut's working copies (gitignored) are not code of the repository.
@@ -125,7 +132,7 @@ exclude = ["/mutants/"]
 # The boundary: libraries typed with Any come in only here, and every value is validated or converted on the
 # spot (TOML -> pydantic; iCal -> TimeOff; HTTP headers -> int). Nothing else may touch Any.
 [[tool.mypy.overrides]]
-module = ["gantt.infrastructure.files", "gantt.infrastructure.database", "vekhacommon.ics", "vekhacommon.http", "mutation", "catalog"]
+module = ["gantt.infrastructure.files", "gantt.infrastructure.database", "vekhacommon.ics", "vekhacommon.http", "mutation", "catalog", "commit_gate"]
 disallow_any_expr = false
 
 # google-auth's credentials and session are untyped, and google-auth-oauthlib ships no types: the calendar adapter

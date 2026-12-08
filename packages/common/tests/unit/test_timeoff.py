@@ -1,4 +1,5 @@
 """Who a time off event is for, and a person's days off as config.toml writes them."""
+
 from datetime import date
 
 import pytest

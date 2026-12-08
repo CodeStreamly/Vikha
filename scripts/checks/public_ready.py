@@ -12,6 +12,7 @@ A history that holds a finding is not fixed by a new commit: the repository goes
 Not a stage of every quality run: until the design system drops the old names it fails by design
 (scripts/quality.sh public-ready runs it on demand).
 """
+
 from __future__ import annotations
 
 import os
@@ -44,8 +45,14 @@ def private_words() -> list[str]:
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True,  # noqa: S603, S607 - git, fixed
-                          text=True, errors="replace").stdout
+    return subprocess.run(  # noqa: S603 - git, fixed arguments
+        ["git", *args],  # noqa: S607 - git from PATH
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+        text=True,
+        errors="replace",
+    ).stdout
 
 
 def patterns(words: list[str]) -> dict[str, re.Pattern[str]]:

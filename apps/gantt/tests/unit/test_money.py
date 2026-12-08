@@ -1,4 +1,5 @@
 """Money use cases (application.money): the one-time import, recording money received, the NBU rate of a day."""
+
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -58,11 +59,19 @@ def test_import_needs_the_file() -> None:
 def test_save_logs_the_change_and_returns_the_payment_as_drawn() -> None:
     store = loaded_payments()
     money, _ = service(store)
-    saved = money.save("PL-5", [], {"action": "receipt.delete", "by": "dev-1", "comment": "duplicate",
-                                    "summary": "Удалено 100 $"})
-    assert saved["received"] == [] and saved["epic"] is None   # CR-999 is not in Jira
-    assert saved.get("log") == [{"at": "2026-12-03T20:15", "by": "dev-1", "action": "receipt.delete",
-                                 "summary": "Удалено 100 $", "comment": "duplicate"}]
+    saved = money.save(
+        "PL-5", [], {"action": "receipt.delete", "by": "dev-1", "comment": "duplicate", "summary": "Удалено 100 $"}
+    )
+    assert saved["received"] == [] and saved["epic"] is None  # CR-999 is not in Jira
+    assert saved.get("log") == [
+        {
+            "at": "2026-12-03T20:15",
+            "by": "dev-1",
+            "action": "receipt.delete",
+            "summary": "Удалено 100 $",
+            "comment": "duplicate",
+        }
+    ]
 
 
 def test_only_payments_on_the_chart_can_be_saved() -> None:
@@ -95,16 +104,27 @@ def costs_service() -> tuple[CostsService, MemoryCosts, PlanService]:
 
 
 def cost_change(action: str) -> CostChange:
-    return {"action": action, "by": "dev-1", "comment": "from Payments 2026",  # type: ignore[typeddict-item]
-            "summary": action}
+    return {
+        "action": action,  # type: ignore[typeddict-item]
+        "by": "dev-1",
+        "comment": "from Payments 2026",
+        "summary": action,
+    }
 
 
 def test_a_fee_is_added_with_an_id_and_its_log_and_shown_in_the_next_plan() -> None:
     money, _, plans = costs_service()
     saved = money.save(a_fee(), cost_change("cost.add"))
     assert saved["id"] == "CO-001" and saved["payments"] == ["PL-1"]
-    assert saved["log"] == [{"at": "2026-12-03T20:15", "by": "dev-1", "action": "cost.add", "summary": "cost.add",
-                             "comment": "from Payments 2026"}]
+    assert saved["log"] == [
+        {
+            "at": "2026-12-03T20:15",
+            "by": "dev-1",
+            "action": "cost.add",
+            "summary": "cost.add",
+            "comment": "from Payments 2026",
+        }
+    ]
     assert [c["id"] for c in plans.last().plan.get("costs", [])] == ["CO-001"]
     assert money.save(a_fee(), cost_change("cost.add"))["id"] == "CO-002"
 

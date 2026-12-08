@@ -1,4 +1,5 @@
 """The shared modules every app may use in its pure layers do no I/O (import-linter holds the same rule)."""
+
 import ast
 from pathlib import Path
 

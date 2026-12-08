@@ -3,29 +3,20 @@
     "apps/gantt/tests",
     "apps/gantt/web/test",
     "packages/common/tests",
-    "packages/test-tooling/tests"
+    "packages/test-tooling/tests",
+    "scripts/checks/tests"
   ],
-  "format": [
-    "python",
-    "typescript"
-  ],
-  "ignore": [
-    "**/fixtures/**",
-    "**/node_modules/**"
-  ],
+  "format": ["python", "typescript"],
+  "ignore": ["**/fixtures/**", "**/node_modules/**"],
   "gitignore": true,
   "mode": "weak",
   "minTokens": 40,
   "minLines": 5,
-  "ignorePattern": [
-    "(?m)^\\s*(import|from)\\b.*$"
-  ],
+  "ignorePattern": ["(?m)^\\s*(import|from)\\b.*$"],
   "ignoreIdentifiers": "consistent",
   "ignoreAnnotations": true,
   "threshold": 0,
   "exitCode": 1,
   "absolute": true,
-  "reporters": [
-    "console"
-  ]
+  "reporters": ["console"]
 }

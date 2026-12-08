@@ -1,5 +1,6 @@
 """The time off calendar through the Google Calendar API: what is asked, how events become days and hours, who
 created them, and the one-time consent (a fake session and a fake flow, never the network or a browser)."""
+
 from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -26,25 +27,39 @@ class Session:
         return self.pages.pop(0)
 
 
-def event(summary: str, start: dict[str, str], end: dict[str, str], creator: str = "Nadia.S@acme.example",
-          status: str = "confirmed") -> dict[str, object]:
+def event(
+    summary: str,
+    start: dict[str, str],
+    end: dict[str, str],
+    creator: str = "Nadia.S@acme.example",
+    status: str = "confirmed",
+) -> dict[str, object]:
     return {"status": status, "summary": summary, "creator": {"email": creator}, "start": start, "end": end}
 
 
 def test_events_over_every_page_with_creator_and_hours() -> None:
     session = Session(
-        response({"items": [event("Day off — Lucas", {"date": "2026-12-02"}, {"date": "2026-12-04"})],
-                  "nextPageToken": "p2"}),
-        response({"items": [
-            event("Appointment with doctor ", {"dateTime": "2026-12-02T15:00:00+01:00", "timeZone": "Europe/Brussels"},
-                  {"dateTime": "2026-12-02T20:00:00+01:00"}),
-            event("Moved", {"date": "2026-12-09"}, {"date": "2026-12-10"}, status="cancelled"),
-        ]}),
+        response(
+            {"items": [event("Day off — Lucas", {"date": "2026-12-02"}, {"date": "2026-12-04"})], "nextPageToken": "p2"}
+        ),
+        response(
+            {
+                "items": [
+                    event(
+                        "Appointment with doctor ",
+                        {"dateTime": "2026-12-02T15:00:00+01:00", "timeZone": "Europe/Brussels"},
+                        {"dateTime": "2026-12-02T20:00:00+01:00"},
+                    ),
+                    event("Moved", {"date": "2026-12-09"}, {"date": "2026-12-10"}, status="cancelled"),
+                ]
+            }
+        ),
     )
     assert GoogleCalendar(session, CAL, KYIV).events() == [
         TimeOff("Day off — Lucas", date(2026, 12, 2), date(2026, 12, 3), creator="nadia.s@acme.example"),
-        TimeOff("Appointment with doctor ", date(2026, 12, 2), date(2026, 12, 2), creator="nadia.s@acme.example",
-                hours=5.0),
+        TimeOff(
+            "Appointment with doctor ", date(2026, 12, 2), date(2026, 12, 2), creator="nadia.s@acme.example", hours=5.0
+        ),
     ]
     url, first = session.asked[0]
     assert url == "https://www.googleapis.com/calendar/v3/calendars/c_abc%40group.calendar.google.com/events"
@@ -53,11 +68,19 @@ def test_events_over_every_page_with_creator_and_hours() -> None:
 
 
 def test_a_timed_event_over_midnight_covers_both_days_whole() -> None:
-    session = Session(response({"items": [
-        event("Trip", {"dateTime": "2026-12-02T22:00:00+02:00"}, {"dateTime": "2026-12-03T10:00:00+02:00"}),
-        event("Instant", {"dateTime": "2026-12-05T10:00:00+02:00"}, {"dateTime": "2026-12-05T10:00:00+02:00"}),
-        event("No time", {}, {}),
-    ]}))
+    session = Session(
+        response(
+            {
+                "items": [
+                    event("Trip", {"dateTime": "2026-12-02T22:00:00+02:00"}, {"dateTime": "2026-12-03T10:00:00+02:00"}),
+                    event(
+                        "Instant", {"dateTime": "2026-12-05T10:00:00+02:00"}, {"dateTime": "2026-12-05T10:00:00+02:00"}
+                    ),
+                    event("No time", {}, {}),
+                ]
+            }
+        )
+    )
     assert GoogleCalendar(session, CAL, KYIV).events() == [
         TimeOff("Trip", date(2026, 12, 2), date(2026, 12, 3), creator="nadia.s@acme.example"),
         TimeOff("Instant", date(2026, 12, 5), date(2026, 12, 5), creator="nadia.s@acme.example", hours=0.0),

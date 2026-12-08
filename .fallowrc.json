@@ -1,15 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "entry": [
-    "apps/gantt/web/test/**/*.test.ts",
-    "apps/gantt/web/build.mjs",
-    "apps/gantt/web/eslint.config.mjs"
-  ],
-  "ignorePatterns": [
-    "apps/gantt/web/src/index.html",
-    "apps/gantt/design-system/**",
-    "plugins/**"
-  ],
+  "entry": ["apps/gantt/web/test/**/*.test.ts", "apps/gantt/web/build.mjs", "apps/gantt/web/eslint.config.mjs"],
+  "ignorePatterns": ["apps/gantt/web/src/index.html", "apps/gantt/design-system/**", "plugins/**"],
   "duplicates": {
     "mode": "semantic",
     "near": true,
@@ -31,82 +23,53 @@
     "zones": [
       {
         "name": "main",
-        "patterns": [
-          "apps/gantt/web/src/main.ts"
-        ]
+        "patterns": ["apps/gantt/web/src/main.ts"]
       },
       {
         "name": "presentation",
-        "patterns": [
-          "apps/gantt/web/src/presentation/**"
-        ]
+        "patterns": ["apps/gantt/web/src/presentation/**"]
       },
       {
         "name": "infrastructure",
-        "patterns": [
-          "apps/gantt/web/src/infrastructure/**"
-        ]
+        "patterns": ["apps/gantt/web/src/infrastructure/**"]
       },
       {
         "name": "application",
-        "patterns": [
-          "apps/gantt/web/src/application/**"
-        ]
+        "patterns": ["apps/gantt/web/src/application/**"]
       },
       {
         "name": "domain",
-        "patterns": [
-          "apps/gantt/web/src/domain/**"
-        ]
+        "patterns": ["apps/gantt/web/src/domain/**"]
       },
       {
         "name": "globals",
-        "patterns": [
-          "apps/gantt/web/src/globals.d.ts"
-        ]
+        "patterns": ["apps/gantt/web/src/globals.d.ts"]
       },
       {
         "name": "vendor",
-        "patterns": [
-          "apps/gantt/web/vendor/**"
-        ]
+        "patterns": ["apps/gantt/web/vendor/**"]
       },
       {
         "name": "tests",
-        "patterns": [
-          "apps/gantt/web/test/**"
-        ]
+        "patterns": ["apps/gantt/web/test/**"]
       }
     ],
     "rules": [
       {
         "from": "main",
-        "allow": [
-          "presentation",
-          "infrastructure",
-          "application",
-          "domain"
-        ]
+        "allow": ["presentation", "infrastructure", "application", "domain"]
       },
       {
         "from": "presentation",
-        "allow": [
-          "application",
-          "domain"
-        ]
+        "allow": ["application", "domain"]
       },
       {
         "from": "infrastructure",
-        "allow": [
-          "application",
-          "domain"
-        ]
+        "allow": ["application", "domain"]
       },
       {
         "from": "application",
-        "allow": [
-          "domain"
-        ]
+        "allow": ["domain"]
       },
       {
         "from": "domain",
@@ -122,13 +85,7 @@
       },
       {
         "from": "tests",
-        "allow": [
-          "presentation",
-          "infrastructure",
-          "application",
-          "domain",
-          "vendor"
-        ]
+        "allow": ["presentation", "infrastructure", "application", "domain", "vendor"]
       }
     ],
     "coverage": {
@@ -141,8 +98,5 @@
       ]
     }
   },
-  "ignoreDependencies": [
-    "@fontsource/ibm-plex-mono",
-    "@fontsource/ibm-plex-sans"
-  ]
+  "ignoreDependencies": ["@fontsource/ibm-plex-mono", "@fontsource/ibm-plex-sans"]
 }

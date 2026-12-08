@@ -1,4 +1,5 @@
 """Reading the time off calendar from its secret iCal address."""
+
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta

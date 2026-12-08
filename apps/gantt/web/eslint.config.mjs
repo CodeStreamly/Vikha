@@ -7,7 +7,10 @@ const drawsNothing = {
   selector: "CallExpression[callee.property.name='createElement']",
   message: 'The page draws nothing of its own: every element comes from the design system (presentation/ganttPage.ts).',
 };
-const noDom = { selector: "MemberExpression[object.name='document']", message: 'The DOM is reached only in presentation/.' };
+const noDom = {
+  selector: "MemberExpression[object.name='document']",
+  message: 'The DOM is reached only in presentation/.',
+};
 
 export default tseslint.config(
   { ignores: ['dist/', 'build.mjs', 'eslint.config.mjs', '.dependency-cruiser.cjs'] },
@@ -23,7 +26,10 @@ export default tseslint.config(
       '@typescript-eslint/no-import-type-side-effects': 'error',
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       'no-restricted-syntax': ['error', drawsNothing, noDom],
-      'no-restricted-globals': ['error', { name: 'fetch', message: 'The network is reached only in infrastructure/ (main.ts passes fetch in).' }],
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'The network is reached only in infrastructure/ (main.ts passes fetch in).' },
+      ],
       eqeqeq: 'error',
       'no-console': 'error',
       // `const { dark: _derived, ...rest } = x` drops a field on purpose; every other unused name stays an error.

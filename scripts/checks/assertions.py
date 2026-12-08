@@ -5,6 +5,7 @@ A test function asserts when its body has an `assert`, a `pytest.raises` / `pyte
 call to a helper whose name starts with `assert` or `expect` (such a helper does the check). Run from the
 repository root: `uv run python scripts/checks/assertions.py`.
 """
+
 from __future__ import annotations
 
 import ast
@@ -41,10 +42,13 @@ def asserts(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
 def silent_tests(path: Path) -> list[str]:
     """`file:line name` of each test function in the file that asserts nothing."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    return [f"{path.relative_to(ROOT)}:{node.lineno} {node.name}"
-            for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test")
-            and not asserts(node)]
+    return [
+        f"{path.relative_to(ROOT)}:{node.lineno} {node.name}"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.name.startswith("test")
+        and not asserts(node)
+    ]
 
 
 def main() -> int:
@@ -53,8 +57,10 @@ def main() -> int:
         print("No test files found: the check is pointed at the wrong folders", file=sys.stderr)
         return 1
     found = [line for f in files for line in silent_tests(f)]
-    return report([f"{line}: the test asserts nothing" for line in found],
-                  f"{len(files)} test files, {len(found)} tests without an assertion")
+    return report(
+        [f"{line}: the test asserts nothing" for line in found],
+        f"{len(files)} test files, {len(found)} tests without an assertion",
+    )
 
 
 if __name__ == "__main__":

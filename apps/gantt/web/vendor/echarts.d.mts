@@ -18,9 +18,16 @@ export interface ChartInstance {
 
 /** ECharts' entry point, with only the parts the page registers. */
 export declare const echarts: {
-  init(dom: HTMLElement | null, theme: string | null, opts: {
-    renderer: 'svg' | 'canvas'; ssr?: boolean; width?: number; height?: number;
-  }): ChartInstance;
+  init(
+    dom: HTMLElement | null,
+    theme: string | null,
+    opts: {
+      renderer: 'svg' | 'canvas';
+      ssr?: boolean;
+      width?: number;
+      height?: number;
+    },
+  ): ChartInstance;
 };
 
 /** The names of the registered parts, by kind, in the order they are registered. */

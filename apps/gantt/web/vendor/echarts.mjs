@@ -16,8 +16,15 @@
 import * as echarts from 'echarts/core';
 import { BarChart, CustomChart, HeatmapChart, LineChart, SankeyChart } from 'echarts/charts';
 import {
-  AriaComponent, DataZoomComponent, DatasetComponent, GridComponent, LegendComponent, MarkAreaComponent,
-  MarkLineComponent, TooltipComponent, VisualMapComponent,
+  AriaComponent,
+  DataZoomComponent,
+  DatasetComponent,
+  GridComponent,
+  LegendComponent,
+  MarkAreaComponent,
+  MarkLineComponent,
+  TooltipComponent,
+  VisualMapComponent,
 } from 'echarts/components';
 import { LabelLayout, UniversalTransition } from 'echarts/features';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
@@ -26,8 +33,15 @@ const parts = {
   renderers: { SVGRenderer, CanvasRenderer },
   charts: { LineChart, BarChart, HeatmapChart, SankeyChart, CustomChart },
   components: {
-    GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, MarkAreaComponent, DataZoomComponent,
-    VisualMapComponent, AriaComponent, DatasetComponent,
+    GridComponent,
+    TooltipComponent,
+    LegendComponent,
+    MarkLineComponent,
+    MarkAreaComponent,
+    DataZoomComponent,
+    VisualMapComponent,
+    AriaComponent,
+    DatasetComponent,
   },
   features: { LabelLayout, UniversalTransition },
 };
