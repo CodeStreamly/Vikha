@@ -3,7 +3,7 @@
  *
  * @remarks
  * As strict as typescript-eslint gets (strictTypeChecked and stylisticTypeChecked), the comment rules of `docs.ts`,
- * and the page's own rules: it draws nothing of its own (only `presentation/` creates elements, and only the design
+ * the size limits of `size.ts`, and the page's own rules: it draws nothing of its own (only `presentation/` creates elements, and only the design
  * system's GanttApp), reaches the DOM only in `presentation/` and the network only in `infrastructure/`.
  */
 import path from 'node:path';
@@ -11,6 +11,7 @@ import type { Linter } from 'eslint';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 import { configDocs, sourceDocs, testDocs, typeChecked } from './docs.ts';
+import { codeSize, shorterFiles, testSize } from './size.ts';
 
 /** Elements come from the design system, never from the page. */
 const DRAWS_NOTHING = {
@@ -47,7 +48,15 @@ export const pageConfig: Linter.Config[] = defineConfig(
     files: ['test/**/*.ts'],
     rules: { '@typescript-eslint/explicit-function-return-type': 'off', '@typescript-eslint/require-await': 'off' },
   },
+  {
+    files: ['src/infrastructure/telemetry/**/*.ts'],
+    rules: { 'no-console': ['error', { allow: ['error'] }] },
+  },
   sourceDocs(['src/**/*.ts', 'lint/**/*.ts']),
   testDocs(['test/**/*.ts']),
   configDocs(['*.mjs']),
+  codeSize(['**/*.ts', '**/*.tsx', '**/*.mjs']),
+  shorterFiles(['src/presentation/**/*.ts', '**/*.tsx'], 'presentation'),
+  testSize(['test/**/*.ts']),
+  shorterFiles(['test/fixtures.ts', 'test/**/fixtures*.ts'], 'fixture'),
 );

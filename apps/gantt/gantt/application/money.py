@@ -7,12 +7,13 @@ plan, so the next page load shows it without pulling Jira again.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 
 from gantt.application.ports import Clock, CostsStore, NbuRates, PaymentsFile, PaymentsStore, RatesCache
 from gantt.application.refresh import PlanService
 from gantt.domain import costs
-from gantt.domain.payments import REPORTING, RefusedError, imported, logged, record, shown
+from gantt.domain.payments import REPORTING, Recording, RefusedError, imported, logged, record, shown
 from gantt.domain.types import CostChange, GanttCost, GanttPayment, GanttReceipt, PaymentChange
 
 
@@ -20,9 +21,18 @@ class NotFoundError(LookupError):
     """No such payment, or one the plan does not show."""
 
 
+@dataclass(frozen=True)
+class Books:
+    """What recording money needs: the payments in our database, the plan they are drawn on, and the clock."""
+
+    payments: PaymentsStore
+    plans: PlanService
+    clock: Clock
+
+
 class PaymentsService:
-    def __init__(self, store: PaymentsStore, plans: PlanService, clock: Clock) -> None:
-        self._store, self._plans, self._clock = store, plans, clock
+    def __init__(self, books: Books) -> None:
+        self._store, self._plans, self._clock = books.payments, books.plans, books.clock
 
     def import_file(self, file: PaymentsFile) -> list[str]:
         """Add the PM's payments file's payments the database does not hold yet (by id; nothing held is changed);
@@ -45,17 +55,17 @@ class PaymentsService:
         if stored is None or due is None or stored["project"] not in {p["id"] for p in plan["projects"]}:
             raise NotFoundError(payment_id)
         now = self._clock.now()
-        kept = record(stored, received, change, {p["id"] for p in plan["people"]}, now.date())
+        kept = record(stored, received, Recording(change, frozenset(p["id"] for p in plan["people"]), now.date()))
         saved = self._store.keep_receipts(payment_id, kept, logged(change, now.strftime("%Y-%m-%dT%H:%M")))
         self._plans.reload_payments()
-        return shown(saved, saved["project"] or "", due, {it["key"]: it for it in plan["items"]})
+        return shown(saved, due, {it["key"]: it for it in plan["items"]})
 
 
 class CostsService:
     """Recording procurements and referral fees (GanttApp onCostSave)."""
 
-    def __init__(self, store: CostsStore, payments: PaymentsStore, plans: PlanService, clock: Clock) -> None:
-        self._store, self._payments, self._plans, self._clock = store, payments, plans, clock
+    def __init__(self, store: CostsStore, books: Books) -> None:
+        self._store, self._payments, self._plans, self._clock = store, books.payments, books.plans, books.clock
 
     def save(self, cost: GanttCost, change: CostChange) -> GanttCost:
         """Add, change or delete one procurement; raises NotFoundError or RefusedError (its message goes to the

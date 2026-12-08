@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -11,23 +12,30 @@ from repo import ROOT
 README = "# Project\n\n## Roadmap\n\n<!-- roadmap:start -->\nold\n<!-- roadmap:end -->\n\n## License\n"
 
 
-def task(root: Path, name: str, *, folder: str = "Backlog", needs: str = "[]", milestone: str = "Foundation") -> None:
-    task_id = name.split(" ")[0]
-    path = root / "Docs/Tasks" / folder / f"{name}.md"
+@dataclass(frozen=True)
+class Task:
+    name: str
+    folder: str = "Backlog"
+    needs: str = "[]"
+    milestone: str = "Foundation"
+
+
+def task(root: Path, spec: Task) -> None:
+    path = root / "Docs/Tasks" / spec.folder / f"{spec.name}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
-    lines = ["---", f"id: {task_id}", "created: 2026-12-08", f"needs: {needs}"]
-    if milestone:
-        lines.append(f"milestone: {milestone}")
-    path.write_text("\n".join([*lines, "design: none", "---", "", f"# {name}", ""]), encoding="utf-8")
+    lines = ["---", f"id: {spec.name.split(' ')[0]}", "created: 2026-12-08", f"needs: {spec.needs}"]
+    if spec.milestone:
+        lines.append(f"milestone: {spec.milestone}")
+    path.write_text("\n".join([*lines, "design: none", "---", "", f"# {spec.name}", ""]), encoding="utf-8")
 
 
 def tree(tmp_path: Path) -> Path:
     """Three tasks: VK-1 done, VK-2 needs it (next), VK-3 needs VK-2 (later)."""
     (tmp_path / "Docs/Tasks/Backlog").mkdir(parents=True)
     (tmp_path / "README.md").write_text(README, encoding="utf-8")
-    task(tmp_path, "VK-1 Local database", folder="Done")
-    task(tmp_path, "VK-2 Settings", needs="[VK-1]", milestone="Workspace and access")
-    task(tmp_path, 'VK-3 The "board" page', needs="[VK-2, VK-1]", milestone="Tasks")
+    task(tmp_path, Task("VK-1 Local database", folder="Done"))
+    task(tmp_path, Task("VK-2 Settings", needs="[VK-1]", milestone="Workspace and access"))
+    task(tmp_path, Task('VK-3 The "board" page', needs="[VK-2, VK-1]", milestone="Tasks"))
     return tmp_path
 
 
@@ -57,20 +65,20 @@ def test_the_check_passes_once_written_and_fails_after_a_change(tmp_path: Path) 
     assert roadmap.check(root) == 1
     roadmap.write(root)
     assert roadmap.check(root) == 0
-    task(root, "VK-4 Recurring tasks", needs="[VK-3]", milestone="Tasks")
+    task(root, Task("VK-4 Recurring tasks", needs="[VK-3]", milestone="Tasks"))
     assert roadmap.check(root) == 1
 
 
 def test_the_tasks_are_ordered_by_number_not_by_name(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    task(root, "VK-10 Later one", needs="[VK-3]")
+    task(root, Task("VK-10 Later one", needs="[VK-3]"))
     tasks, problems = roadmap.load(root)
     assert problems == []
     assert [t.id for t in tasks] == ["VK-1", "VK-2", "VK-3", "VK-10"]
 
 
 @pytest.mark.parametrize(
-    ("needs", "milestone", "expected"),
+    "case",
     [
         ("[]", "", "Docs/Tasks/Backlog/VK-5 Odd.md: no `milestone`"),
         ("[]", "Someday", "`milestone: Someday` is not one of Foundation, Workspace and access, Tasks, Agent"),
@@ -79,9 +87,10 @@ def test_the_tasks_are_ordered_by_number_not_by_name(tmp_path: Path) -> None:
         ("[VK-9]", "Tasks", "Docs/Tasks/Backlog/VK-5 Odd.md: needs VK-9, which is no task"),
     ],
 )
-def test_a_wrong_task_is_named(tmp_path: Path, needs: str, milestone: str, expected: str) -> None:
+def test_a_wrong_task_is_named(tmp_path: Path, case: tuple[str, str, str]) -> None:
+    needs, milestone, expected = case
     root = tree(tmp_path)
-    task(root, "VK-5 Odd", needs=needs, milestone=milestone)
+    task(root, Task("VK-5 Odd", needs=needs, milestone=milestone))
     _, problems = roadmap.load(root)
     assert len(problems) == 1
     assert expected in problems[0]
@@ -89,14 +98,14 @@ def test_a_wrong_task_is_named(tmp_path: Path, needs: str, milestone: str, expec
 
 def test_a_cycle_of_needs_is_named(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    task(root, "VK-1 Local database", folder="Done", needs="[VK-3]")
+    task(root, Task("VK-1 Local database", folder="Done", needs="[VK-3]"))
     _, problems = roadmap.load(root)
     assert problems == ["`needs` form a cycle: VK-1 -> VK-3 -> VK-2 -> VK-1"]
 
 
 def test_a_task_needing_itself_is_a_cycle(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    task(root, "VK-2 Settings", needs="[VK-2]", milestone="Tasks")
+    task(root, Task("VK-2 Settings", needs="[VK-2]", milestone="Tasks"))
     assert roadmap.load(root)[1] == ["`needs` form a cycle: VK-2 -> VK-2"]
 
 
@@ -117,14 +126,14 @@ def test_a_file_name_id_or_front_matter_out_of_shape_is_named(tmp_path: Path) ->
 
 def test_a_repeated_id_is_named(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    task(root, "VK-2 Settings again", folder="Done", milestone="Tasks")
+    task(root, Task("VK-2 Settings again", folder="Done", milestone="Tasks"))
     _, problems = roadmap.load(root)
     assert problems == ["Docs/Tasks/Done/VK-2 Settings again.md: VK-2 is also Docs/Tasks/Backlog/VK-2 Settings.md"]
 
 
 def test_problems_stop_both_the_check_and_the_write(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    task(root, "VK-5 Odd", milestone="")
+    task(root, Task("VK-5 Odd", milestone=""))
     assert roadmap.check(root) == 1
     assert roadmap.write(root) == 1
     assert "old" in (root / "README.md").read_text(encoding="utf-8")

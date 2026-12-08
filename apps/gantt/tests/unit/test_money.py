@@ -6,8 +6,8 @@ from zoneinfo import ZoneInfo
 import pytest
 from support import FIXTURES, FakeNbu, MemoryCosts, MemoryPayments, MemoryRates, a_fee, loaded_payments, raw_items, team
 
-from gantt.application.money import CostsService, NotFoundError, PaymentsService, RateService
-from gantt.application.refresh import PlanService
+from gantt.application.money import Books, CostsService, NotFoundError, PaymentsService, RateService
+from gantt.application.refresh import PlanService, PlanSources
 from gantt.domain.payments import RefusedError
 from gantt.domain.team import Team
 from gantt.domain.types import CostChange, RawItem
@@ -37,8 +37,8 @@ class TeamFile:
 
 
 def service(store: MemoryPayments) -> tuple[PaymentsService, PlanService]:
-    plans = PlanService(jira=Jira(), team=TeamFile(), payments=store, clock=Clock())
-    return PaymentsService(store, plans, Clock()), plans
+    plans = PlanService(PlanSources(jira=Jira(), team=TeamFile(), payments=store, clock=Clock()))
+    return PaymentsService(Books(store, plans, Clock())), plans
 
 
 def test_import_fills_the_store_and_the_plan() -> None:
@@ -99,8 +99,8 @@ def test_dollars_unknown_currencies_and_the_future() -> None:
 
 def costs_service() -> tuple[CostsService, MemoryCosts, PlanService]:
     store, payments = MemoryCosts(), loaded_payments()
-    plans = PlanService(jira=Jira(), team=TeamFile(), payments=payments, clock=Clock(), costs=store)
-    return CostsService(store, payments, plans, Clock()), store, plans
+    plans = PlanService(PlanSources(jira=Jira(), team=TeamFile(), payments=payments, clock=Clock(), costs=store))
+    return CostsService(store, Books(payments, plans, Clock())), store, plans
 
 
 def cost_change(action: str) -> CostChange:

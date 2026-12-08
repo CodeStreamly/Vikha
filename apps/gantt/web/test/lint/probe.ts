@@ -1,6 +1,8 @@
 /**
  * Lints a snippet with one of the repository's own rules and nothing else, so a rule's test sees only that rule.
  */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { vikha } from '../../lint/plugin.ts';
@@ -35,4 +37,24 @@ function verify(rule: string, code: string, file: string): Linter.LintMessage[] 
     { files: ['**/*.ts', '**/*.js'], plugins: { vikha }, rules: { [`vikha/${rule}`]: 'error' } },
   ];
   return linter.verify(code, config, file);
+}
+
+/**
+ * One test per row of a rule's tables: each reported snippet gives exactly its findings, each allowed one none.
+ *
+ * @remarks
+ * A reported row is the case's name, the snippet and its `line:messageId` findings; an allowed row the name and the
+ * snippet.
+ */
+export function ruleTable(rule: string, reported: [string, string, string[]][], allowed: [string, string][]): void {
+  for (const [what, code, expected] of reported) {
+    void test(`reports ${what}`, () => {
+      assert.deepEqual(findings(rule, code), expected);
+    });
+  }
+  for (const [what, code] of allowed) {
+    void test(`leaves ${what} alone`, () => {
+      assert.deepEqual(findings(rule, code), []);
+    });
+  }
 }

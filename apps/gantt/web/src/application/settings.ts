@@ -9,15 +9,18 @@
  * @invariant GanttApp mounts only once the server's copy is in: it reports its settings as soon as it mounts and the
  * host keeps what it reports, so mounted with none it would report its defaults over everyone's settings.
  */
-import type { SettingsStore, SharedSettings } from './ports.ts';
+import { orReported } from './fallback.ts';
+import type { ErrorReporter, SettingsStore, SharedSettings } from './ports.ts';
 
 /** The settings to open with: the server's (`{}` before anyone saved any), or null when it cannot be reached. */
-export async function openSettings(store: SettingsStore): Promise<Partial<SharedSettings> | null> {
-  try {
-    return (await store.read()) ?? {};
-  } catch {
-    return null;
-  }
+export function openSettings(store: SettingsStore, reporter: ErrorReporter): Promise<Partial<SharedSettings> | null> {
+  return orReported(async () => (await store.read()) ?? {}, reporter, { action: 'read the settings' });
+}
+
+/** The settings and the reporter their failures go to. */
+interface SettingsPorts {
+  readonly store: SettingsStore;
+  readonly reporter: ErrorReporter;
 }
 
 /**
@@ -27,12 +30,12 @@ export async function openSettings(store: SettingsStore): Promise<Partial<Shared
  * `saved` is null when the server could not be reached: GanttApp then keeps the settings in this browser.
  */
 export async function startPage<P>(
-  store: SettingsStore,
+  ports: SettingsPorts,
   loadPlan: () => Promise<P>,
   draw: (opened: P | 'loading', saved: Partial<SharedSettings> | null) => void,
 ): Promise<void> {
   const plan = loadPlan();
-  const saved = await openSettings(store);
+  const saved = await openSettings(ports.store, ports.reporter);
   draw('loading', saved);
   draw(await plan, saved);
 }

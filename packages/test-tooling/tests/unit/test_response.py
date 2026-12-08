@@ -1,6 +1,6 @@
 """The fake network answer reads like a real one."""
 
-from vikhatest.http import response
+from vikhatest.http import Text, response
 
 
 def test_a_json_body_with_status_and_headers() -> None:
@@ -11,4 +11,4 @@ def test_a_json_body_with_status_and_headers() -> None:
 
 
 def test_a_text_body() -> None:
-    assert response(text="BEGIN:VCALENDAR").text == "BEGIN:VCALENDAR"
+    assert response(Text("BEGIN:VCALENDAR")).text == "BEGIN:VCALENDAR"

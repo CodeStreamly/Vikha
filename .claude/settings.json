@@ -15,6 +15,11 @@
             "if": "Bash(git commit *)",
             "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/commit_message.py\" hook",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/git_guard.py\" hook",
+            "timeout": 10
           }
         ]
       },
@@ -35,6 +40,33 @@
             "type": "command",
             "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/version_guard.py\" hook",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/content_guard.py\" hook",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/config_guard.py\" hook",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/weakened_tests.py\" hook",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/post_lint.py\" hook",
+            "timeout": 30
           }
         ]
       }

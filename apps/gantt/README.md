@@ -63,7 +63,9 @@ gantt/                      the server (Python)
                             money received, NBU rates)
   infrastructure/           atlassian.py (Jira pull into the cache, Confluence), database.py (PostgreSQL, migrations/),
                             nbu.py (NBU rates), files.py (config.toml, the payments file, clock)
-  interface/http.py         the page, /api/plan, /api/refresh, /api/settings, /api/payments/<id>, /api/rates, /health
+  interface/http.py         the page, /api/plan, /api/refresh, /api/settings, /api/payments/<id>, /api/rates,
+                            /api/errors (the page's error reports), /health; answering.py: JSON answers, request ids
+  infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set
   main.py                   the composition root: environment -> adapters -> service -> server
 web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types
@@ -81,6 +83,19 @@ GanttApp is mounted.
 The look is the design system's and nothing else: a change of the design comes from Design as a new published
 version (a `canvas-…` record in the design system's `dialogs/archive`), copied into `design-system/` unchanged.
 Anything the build needs from the design is asked as a thread in the design system's `dialogs/`.
+
+## Errors, logs and reports
+
+- Every request has an id: the caller's `X-Request-Id` when it is safe (`[A-Za-z0-9._-]`, 8 to 64), else a new one;
+  it comes back in `X-Request-Id`, and is in every log line (one JSON object per line on stderr) and every report.
+- What the caller can fix is a 4xx `{"error": "<readable>"}`; Jira or the NBU failing is a 502 with a readable
+  message; anything else is a 500 `{"error": "Something went wrong on the server", "code": "<request id>"}`. No body
+  holds a stack trace.
+- The unexpected (in a request, in any thread, in the server) goes to the ErrorReporter (`application/ports.py`),
+  scrubbed of money, secrets and emails (`application/scrub.py`). The page sends what it catches to `/api/errors`.
+- Reports are JSON lines on stderr; with `VIKHA_TELEMETRY_ENDPOINT` (an OTLP/HTTP traces URL) or the standard
+  `OTEL_EXPORTER_OTLP_ENDPOINT` set, also OpenTelemetry spans (`OTEL_SERVICE_NAME`, vikha by default). Which service
+  receives them is that endpoint alone.
 
 ## Tests
 

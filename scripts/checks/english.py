@@ -19,6 +19,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from parsing import parse_json
 from repo import ROOT, scan, text_of
 
 # Cyrillic, Cyrillic Supplement, Cyrillic Extended-A/B/C/D.
@@ -77,10 +78,8 @@ def target(tool_input: dict[str, object], root: Path) -> str | None:
         return None
     path = Path(raw)
     path = path if path.is_absolute() else root / path
-    try:
-        return path.resolve().relative_to(root.resolve()).as_posix()
-    except ValueError:
-        return None
+    resolved, base = path.resolve(), root.resolve()
+    return resolved.relative_to(base).as_posix() if resolved.is_relative_to(base) else None
 
 
 def decide(event: dict[str, object], root: Path = ROOT) -> str | None:
@@ -101,10 +100,7 @@ def decide(event: dict[str, object], root: Path = ROOT) -> str | None:
 
 def hook(stdin: str, decider: Callable[[dict[str, object]], str | None] | None = None) -> int:
     """A PreToolUse hook over a Write or Edit call: deny it when `decider` (this file's `decide`) gives a reason."""
-    try:
-        event = json.loads(stdin)
-    except json.JSONDecodeError:
-        return 0
+    event = parse_json(stdin)
     reason = (decider or decide)(event) if isinstance(event, dict) else None
     if reason is None:
         return 0

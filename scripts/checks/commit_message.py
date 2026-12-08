@@ -29,13 +29,13 @@ Standard library only: git's hook and GitHub Actions run it on the system's pyth
 from __future__ import annotations
 
 import re
-import shlex
 import subprocess
 import sys
-from dataclasses import dataclass, field
 from pathlib import Path
 
+from breaking import breaking_reasons
 from commit_gate import ROOT, actions_in, bash_call, deny, git, worktree_tree
+from parsing import shell_words
 
 TYPES: tuple[str, ...] = ("feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore", "style", "revert")
 HEADER = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^()]*)\))?(?P<bang>!)?:(?P<subject>(?: .*)?)$")
@@ -47,12 +47,7 @@ SCISSORS = "# ------------------------ >8 ------------------------"
 EXAMPLE = "feat(VK-16): the server answers its version"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
-ENV_NAME = re.compile(r"^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=")
-DESTRUCTIVE = re.compile(r"\bDROP\b|\bRENAME\b|\bALTER\b.*\bTYPE\b", re.IGNORECASE)
-ROUTE = re.compile(r"""["'](/(?:api|mcp|health|v\d+)(?:/[^"'\s]*)?)["']""")
-TOOL = re.compile(r"""(?:registerTool|\.tool)\(\s*["']([\w.-]+)["']""")
 SHORT_M = re.compile(r"-[a-zA-Z]*m")  # -m, or short flags ending in it: -am
-SOURCE = (".py", ".ts", ".tsx", ".mts", ".js", ".mjs")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n[ \t]*\2(?!\w)", re.DOTALL)
 
 
@@ -115,64 +110,6 @@ def marked_breaking(message: str) -> bool:
     return bool(match and match.group("bang")) or bool(FOOTER.search("\n".join(lines)))
 
 
-@dataclass
-class FileChange:
-    """The lines one file gains and loses in a diff."""
-
-    added: list[str] = field(default_factory=list)
-    removed: list[str] = field(default_factory=list)
-
-
-def files_of(diff: str) -> dict[str, FileChange]:
-    """A unified diff (`git diff`), file by file: each file's path in the new tree (the old one when deleted)."""
-    files: dict[str, FileChange] = {}
-    current: FileChange | None = None
-    in_hunk = False
-    old_path = ""
-    for line in diff.splitlines():
-        if line.startswith("diff --git "):
-            current, in_hunk = None, False
-        elif not in_hunk and line.startswith("--- "):
-            old_path = line[4:].removeprefix("a/")
-        elif not in_hunk and line.startswith("+++ "):
-            new_path = line[4:].removeprefix("b/")
-            current = files.setdefault(old_path if new_path == "/dev/null" else new_path, FileChange())
-        elif line.startswith("@@"):
-            in_hunk = True
-        elif current is not None and in_hunk and line.startswith("+"):
-            current.added.append(line[1:])
-        elif current is not None and in_hunk and line.startswith("-"):
-            current.removed.append(line[1:])
-    return files
-
-
-def is_source(path: str) -> bool:
-    """Code that serves routes or tools: not a test."""
-    parts = path.split("/")
-    return path.endswith(SOURCE) and "tests" not in parts and "test" not in parts and ".test." not in path
-
-
-def breaking_reasons(diff: str) -> list[str]:
-    """Why the diff is a change a self-hoster must act on; empty when it is not."""
-    reasons: list[str] = []
-    gone: set[str] = set()
-    back: set[str] = set()
-    for path, change in files_of(diff).items():
-        if path.endswith(".env.example"):
-            added = {m.group(1) for line in change.added if (m := ENV_NAME.match(line))}
-            removed = {m.group(1) for line in change.removed if (m := ENV_NAME.match(line))}
-            reasons += [f"{path} adds the setting {name}" for name in sorted(added - removed)]
-        if "/migrations/" in f"/{path}" and path.endswith(".sql"):
-            statements = [line.split("--")[0] for line in change.added]
-            reasons += [f"{path}: `{s.strip()}`" for s in statements if DESTRUCTIVE.search(s)]
-        if is_source(path):
-            for pattern in (ROUTE, TOOL):
-                gone |= {m for line in change.removed for m in pattern.findall(line)}
-                back |= {m for line in change.added for m in pattern.findall(line)}
-    reasons += [f"the route or MCP tool `{name}` is removed" for name in sorted(gone - back)]
-    return reasons
-
-
 def verdict(message: str, diff: str) -> str | None:
     """Everything wrong with the message for this diff, with exactly what to write instead; None when it passes."""
     found = problems(message)
@@ -198,9 +135,8 @@ def message_in(command: str) -> str | None:
     start = command.find("commit")
     if heredoc := HEREDOC.search(command, start):
         return heredoc.group(3)
-    try:
-        words = shlex.split(command[start:])
-    except ValueError:
+    words = shell_words(command[start:])
+    if not isinstance(words, list):
         return None
     parts: list[str] = []
     for i, word in enumerate(words):
@@ -217,10 +153,14 @@ def message_in(command: str) -> str | None:
 
 def worktree_diff(repo: Path) -> str:
     """What a commit of everything would change: HEAD against the working tree, new files included."""
-    try:
-        base = git(repo, "rev-parse", "--verify", "-q", "HEAD^{tree}")
-    except subprocess.CalledProcessError:
-        base = EMPTY_TREE
+    head = subprocess.run(
+        ["git", "rev-parse", "--verify", "-q", "HEAD^{tree}"],  # noqa: S607 - git from PATH, fixed arguments
+        cwd=repo,
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+    base = head.stdout.strip() if head.returncode == 0 else EMPTY_TREE
     return git(repo, "diff", "--no-color", "--no-ext-diff", "-U0", base, worktree_tree(repo))
 
 

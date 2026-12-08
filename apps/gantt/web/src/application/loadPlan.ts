@@ -8,7 +8,8 @@
 import type { GanttLoadResult } from '../../../design-system/index.d.ts';
 import { prepare } from '../domain/plan.ts';
 import type { ServerPlan } from '../domain/plan.ts';
-import type { PlanSource } from './ports.ts';
+import { orReported } from './fallback.ts';
+import type { ErrorReporter, PlanSource } from './ports.ts';
 
 /** What GanttApp shows in place of the chart, if anything: the chart itself, the empty state, the error state. */
 type DataState = 'ready' | 'empty' | 'error';
@@ -27,19 +28,19 @@ function stateOf(plan: ServerPlan): DataState {
   return plan.items.length > 0 ? 'ready' : 'empty';
 }
 
-/** Open the chart: pull Jira; on failure fall back to the last plan; with neither, the error state. */
-export async function open(source: PlanSource): Promise<Opened> {
-  try {
-    const plan = await source.refresh();
-    return { plan, strip: '', state: stateOf(plan) };
-  } catch {
-    try {
-      const plan = await source.last();
-      return { plan, strip: 'refreshFailed', state: stateOf(plan) };
-    } catch {
-      return { plan: null, strip: '', state: 'error' };
-    }
-  }
+/**
+ * Open the chart: pull Jira; on failure fall back to the last plan; with neither, the error state.
+ *
+ * @remarks
+ * Each failure goes to the reporter before the fallback, so the page shows what it can and nothing is lost.
+ */
+export async function open(source: PlanSource, reporter: ErrorReporter): Promise<Opened> {
+  const fresh = await orReported(() => source.refresh(), reporter, { action: 'refresh the plan' });
+  if (fresh !== null) return { plan: fresh, strip: '', state: stateOf(fresh) };
+  const last = await orReported(() => source.last(), reporter, { action: 'read the last plan' });
+  return last === null
+    ? { plan: null, strip: '', state: 'error' }
+    : { plan: last, strip: 'refreshFailed', state: stateOf(last) };
 }
 
 /**

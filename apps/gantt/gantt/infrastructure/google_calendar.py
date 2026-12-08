@@ -18,6 +18,7 @@ event's `end.date` is the day after its last day; `dateTime` is RFC 3339 with an
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Protocol
@@ -118,12 +119,19 @@ class Consent(Protocol):
     def to_json(self) -> str: ...
 
 
-def authorize(
-    client_file: Path, token_file: Path, port: int, run_flow: Callable[[Path, int], Consent] | None = None
-) -> None:
+@dataclass(frozen=True)
+class OAuthFiles:
+    """The OAuth client the consent is asked with, and where the token it gives is saved."""
+
+    client: Path
+    token: Path
+
+
+def authorize(files: OAuthFiles, port: int, run_flow: Callable[[Path, int], Consent] | None = None) -> None:
     """Ask the PM's consent once (in their browser) and save the refresh token next to the client, readable by the
     owner only. `run_flow` is google_auth_oauthlib's local-server flow; tests pass a fake."""
-    consent = (run_flow or _local_server_flow)(client_file, port)
+    consent = (run_flow or _local_server_flow)(files.client, port)
+    token_file = files.token
     token_file.touch(mode=0o600)
     token_file.chmod(0o600)  # before the secret goes in, whatever the file was
     token_file.write_text(consent.to_json())

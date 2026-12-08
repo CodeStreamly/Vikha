@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
@@ -120,3 +121,12 @@ class SettingsStore(Protocol):
     def keep(self, document: bytes) -> Settings:
         """Validate the settings the page sent (JSON) and keep them for everyone. Raises ValueError on a bad
         document; nothing is kept then."""
+
+
+class ErrorReporter(Protocol):
+    """Where an error nobody expected goes: one report each, scrubbed of money, secrets and emails before it leaves.
+
+    `context` names what was going on (`request_id`, `method`, `path`, `source`); an adapter never raises.
+    """
+
+    def report(self, error: BaseException, context: Mapping[str, str]) -> None: ...

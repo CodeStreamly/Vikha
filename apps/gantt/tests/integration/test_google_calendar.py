@@ -9,10 +9,10 @@ import pytest
 import requests
 
 import gantt.main
-from gantt.infrastructure.google_calendar import GoogleCalendar, authorize, session_from
+from gantt.infrastructure.google_calendar import GoogleCalendar, OAuthFiles, authorize, session_from
 from vikhacommon.ics import IcsCalendar
 from vikhacommon.timeoff import TimeOff
-from vikhatest.http import response
+from vikhatest.http import Text, response
 
 KYIV = ZoneInfo("Europe/Kyiv")
 CAL = "c_abc@group.calendar.google.com"
@@ -27,30 +27,31 @@ class Session:
         return self.pages.pop(0)
 
 
-def event(
-    summary: str,
-    start: dict[str, str],
-    end: dict[str, str],
-    creator: str = "Nadia.S@acme.example",
-    status: str = "confirmed",
-) -> dict[str, object]:
-    return {"status": status, "summary": summary, "creator": {"email": creator}, "start": start, "end": end}
+def event(summary: str, span: tuple[dict[str, str], dict[str, str]], **fields: str) -> dict[str, object]:
+    """A calendar event of `span` (start, end); `creator` and `status` may be given."""
+    creator, status = fields.get("creator", "Nadia.S@acme.example"), fields.get("status", "confirmed")
+    return {"status": status, "summary": summary, "creator": {"email": creator}, "start": span[0], "end": span[1]}
+
+
+APPOINTMENT = (
+    {"dateTime": "2026-12-02T15:00:00+01:00", "timeZone": "Europe/Brussels"},
+    {"dateTime": "2026-12-02T20:00:00+01:00"},
+)
 
 
 def test_events_over_every_page_with_creator_and_hours() -> None:
     session = Session(
         response(
-            {"items": [event("Day off — Lucas", {"date": "2026-12-02"}, {"date": "2026-12-04"})], "nextPageToken": "p2"}
+            {
+                "items": [event("Day off — Lucas", ({"date": "2026-12-02"}, {"date": "2026-12-04"}))],
+                "nextPageToken": "p2",
+            }
         ),
         response(
             {
                 "items": [
-                    event(
-                        "Appointment with doctor ",
-                        {"dateTime": "2026-12-02T15:00:00+01:00", "timeZone": "Europe/Brussels"},
-                        {"dateTime": "2026-12-02T20:00:00+01:00"},
-                    ),
-                    event("Moved", {"date": "2026-12-09"}, {"date": "2026-12-10"}, status="cancelled"),
+                    event("Appointment with doctor ", APPOINTMENT),
+                    event("Moved", ({"date": "2026-12-09"}, {"date": "2026-12-10"}), status="cancelled"),
                 ]
             }
         ),
@@ -72,11 +73,14 @@ def test_a_timed_event_over_midnight_covers_both_days_whole() -> None:
         response(
             {
                 "items": [
-                    event("Trip", {"dateTime": "2026-12-02T22:00:00+02:00"}, {"dateTime": "2026-12-03T10:00:00+02:00"}),
                     event(
-                        "Instant", {"dateTime": "2026-12-05T10:00:00+02:00"}, {"dateTime": "2026-12-05T10:00:00+02:00"}
+                        "Trip", ({"dateTime": "2026-12-02T22:00:00+02:00"}, {"dateTime": "2026-12-03T10:00:00+02:00"})
                     ),
-                    event("No time", {}, {}),
+                    event(
+                        "Instant",
+                        ({"dateTime": "2026-12-05T10:00:00+02:00"}, {"dateTime": "2026-12-05T10:00:00+02:00"}),
+                    ),
+                    event("No time", ({}, {})),
                 ]
             }
         )
@@ -89,7 +93,7 @@ def test_a_timed_event_over_midnight_covers_both_days_whole() -> None:
 
 def test_an_error_answer_raises() -> None:
     with pytest.raises(requests.HTTPError):
-        GoogleCalendar(Session(response(text="no", status=401)), CAL, KYIV).events()
+        GoogleCalendar(Session(response(Text("no"), status=401)), CAL, KYIV).events()
 
 
 class Consent:
@@ -107,7 +111,7 @@ def test_authorize_saves_the_token_for_the_owner_only(tmp_path: Path) -> None:
         asked.append((client, port))
         return Consent()
 
-    authorize(tmp_path / "client.json", token, 8765, flow)
+    authorize(OAuthFiles(tmp_path / "client.json", token), 8765, flow)
     assert asked == [(tmp_path / "client.json", 8765)]
     assert token.read_text() == Consent().to_json()
     assert token.stat().st_mode & 0o777 == 0o600
@@ -131,8 +135,8 @@ def test_the_chart_reads_the_api_once_consent_is_saved_else_the_ical_address(tmp
 def test_the_authorize_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[tuple[Path, Path, int]] = []
 
-    def fake(client: Path, token: Path, port: int) -> None:
-        asked.append((client, token, port))
+    def fake(files: OAuthFiles, port: int) -> None:
+        asked.append((files.client, files.token, port))
 
     monkeypatch.setattr(gantt.main, "authorize", fake)
     env = {"GOOGLE_OAUTH_CLIENT_FILE": str(tmp_path / "c.json"), "GOOGLE_CALENDAR_TOKEN_FILE": str(tmp_path / "t.json")}

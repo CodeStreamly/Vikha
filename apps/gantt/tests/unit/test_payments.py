@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 from support import imported_doc, payments_doc, sources
 
-from gantt.domain.payments import Attached, Imported, RefusedError, imported, logged, place, record
+from gantt.domain.payments import Attached, Imported, Recording, RefusedError, imported, logged, place, record
 from gantt.domain.plan import build_plan
 from gantt.domain.types import (
     GanttPayment,
@@ -19,7 +19,7 @@ from gantt.domain.types import (
 )
 
 TODAY = date(2026, 12, 3)
-PEOPLE = {"dev-1", "pm-1"}
+PEOPLE = frozenset({"dev-1", "pm-1"})
 
 
 def stored(pid: str, doc: Imported | None = None) -> StoredPayment:
@@ -35,7 +35,7 @@ def attach(payments: list[StoredPayment], got: Imported) -> Attached:
         "paidShare": got.paid_share,
         "since": "2026-12-01T10:00",
     }
-    return place(payments, finance, plan["items"], {p["id"] for p in plan["projects"]})
+    return place(payments, finance, plan)
 
 
 def placed() -> dict[str, GanttPayment]:
@@ -145,28 +145,31 @@ def test_a_project_named_differently_is_found_by_its_client() -> None:
 EUR_RECEIPT: GanttReceipt = {"date": "2026-12-03", "amount": 200, "rate": 1.07, "rateSource": "nbu"}
 
 
-def change(
-    action: PaymentAction = "receipt.add",
-    *,
-    by: str = "pm-1",
-    comment: str = "bank statement",
-    summary: str = "Received 200 € on 3 Dec",
-) -> PaymentChange:
-    return {"action": action, "by": by, "comment": comment, "summary": summary}
+def change(action: PaymentAction = "receipt.add", **fields: str) -> PaymentChange:
+    """A change by pm-1 with its comment and summary; `by`, `comment` and `summary` may be given."""
+    return {
+        "action": action,
+        "by": fields.get("by", "pm-1"),
+        "comment": fields.get("comment", "bank statement"),
+        "summary": fields.get("summary", "Received 200 € on 3 Dec"),
+    }
 
 
 def test_a_receipt_is_kept_in_day_order() -> None:
     p = stored("PL-1")
-    kept = record(p, [EUR_RECEIPT, *p["received"]], change(), PEOPLE, TODAY)
+    kept = record(p, [EUR_RECEIPT, *p["received"]], Recording(change(), PEOPLE, TODAY))
     assert [r["date"] for r in kept] == ["2026-12-02", "2026-12-03"]
 
 
 def test_fixing_and_removing_keep_the_count_the_action_says() -> None:
     p = stored("PL-1")
-    assert record(p, [{**p["received"][0], "amount": 900}], change("receipt.edit"), PEOPLE, TODAY)[0]["amount"] == 900
-    assert record(p, [], change("receipt.delete"), PEOPLE, TODAY) == []
+    assert (
+        record(p, [{**p["received"][0], "amount": 900}], Recording(change("receipt.edit"), PEOPLE, TODAY))[0]["amount"]
+        == 900
+    )
+    assert record(p, [], Recording(change("receipt.delete"), PEOPLE, TODAY)) == []
     with pytest.raises(RefusedError, match="does not match"):
-        record(p, [], change("receipt.edit"), PEOPLE, TODAY)
+        record(p, [], Recording(change("receipt.edit"), PEOPLE, TODAY))
 
 
 @pytest.mark.parametrize(
@@ -181,12 +184,12 @@ def test_fixing_and_removing_keep_the_count_the_action_says() -> None:
 def test_a_receipt_that_cannot_be_right_is_refused(receipt: GanttReceipt, reason: str) -> None:
     p = stored("PL-1")
     with pytest.raises(RefusedError, match=reason):
-        record(p, [receipt, *p["received"]], change(), PEOPLE, TODAY)
+        record(p, [receipt, *p["received"]], Recording(change(), PEOPLE, TODAY))
 
 
 def test_dollars_need_no_rate() -> None:
     p = stored("PL-5")
-    kept = record(p, [*p["received"], {"date": "2026-12-01", "amount": 50}], change(), PEOPLE, TODAY)
+    kept = record(p, [*p["received"], {"date": "2026-12-01", "amount": 50}], Recording(change(), PEOPLE, TODAY))
     assert kept[-1] == {"date": "2026-12-01", "amount": 50}
 
 
@@ -201,7 +204,7 @@ def test_dollars_need_no_rate() -> None:
 def test_who_why_and_what_are_required(bad: PaymentChange, reason: str) -> None:
     p = stored("PL-1")
     with pytest.raises(RefusedError, match=reason):
-        record(p, [EUR_RECEIPT, *p["received"]], bad, PEOPLE, TODAY)
+        record(p, [EUR_RECEIPT, *p["received"]], Recording(bad, PEOPLE, TODAY))
 
 
 def test_the_log_entry_says_who_when_what_and_why() -> None:

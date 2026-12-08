@@ -8,6 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import breaking
 import commit_message as cm
 import pytest
 from gitrepo import new_repo, run_git
@@ -70,15 +71,18 @@ def test_breaking_is_marked_by_the_bang_or_the_footer(message: str, expected: bo
     assert cm.marked_breaking(message) is expected
 
 
-def diff_of(path: str, added: list[str] = [], removed: list[str] = [], *, deleted: bool = False) -> str:  # noqa: B006
-    lines = [f"diff --git a/{path} b/{path}", f"--- a/{path}", "+++ /dev/null" if deleted else f"+++ b/{path}"]
-    lines.append("@@ -1 +1 @@")
+def diff_of(path: str, added: list[str] = [], removed: list[str] = []) -> str:  # noqa: B006
+    lines = [f"diff --git a/{path} b/{path}", f"--- a/{path}", f"+++ b/{path}", "@@ -1 +1 @@"]
     return "\n".join([*lines, *(f"-{r}" for r in removed), *(f"+{a}" for a in added)]) + "\n"
 
 
+def deleted_diff(path: str) -> str:
+    return f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ /dev/null\n@@ -1 +1 @@\n"
+
+
 def test_the_diff_is_read_file_by_file_even_where_a_line_looks_like_a_header() -> None:
-    diff = diff_of("a.sql", ["-- added comment"], ["-- removed comment", "++ odd"]) + diff_of("gone.py", deleted=True)
-    files = cm.files_of(diff + "+stray line outside any file\n")
+    diff = diff_of("a.sql", ["-- added comment"], ["-- removed comment", "++ odd"]) + deleted_diff("gone.py")
+    files = breaking.files_of(diff + "+stray line outside any file\n")
     assert files["a.sql"].added == ["-- added comment"]
     assert files["a.sql"].removed == ["-- removed comment", "++ odd"]
     assert "gone.py" in files
@@ -106,7 +110,7 @@ def test_the_diff_is_read_file_by_file_even_where_a_line_looks_like_a_header() -
     ],
 )
 def test_breaking_changes_are_found_in_the_diff(diff: str, expected: int) -> None:
-    assert len(cm.breaking_reasons(diff)) == expected
+    assert len(breaking.breaking_reasons(diff)) == expected
 
 
 def test_the_verdict_says_exactly_what_to_write() -> None:

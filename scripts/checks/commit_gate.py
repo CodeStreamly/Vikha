@@ -25,12 +25,13 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from parsing import parse_json, shell_words
 
 ROOT = Path(__file__).resolve().parents[2]
 GREEN = Path(".quality-reports") / "green"
@@ -133,27 +134,27 @@ def actions(command: str) -> list[tuple[str, str | None]]:
 
 def unquote(word: str) -> str:
     """A shell word as the shell would pass it (quotes removed); the word itself when it does not parse."""
-    try:
-        parts = shlex.split(word)
-    except ValueError:
-        return word
-    return parts[0] if parts else word
+    parts = shell_words(word)
+    return parts[0] if isinstance(parts, list) and parts else word
 
 
 def repo_of(folder: Path) -> Path | None:
     """The top folder of the git repository `folder` is in, if any."""
-    try:
-        return Path(git(folder, "rev-parse", "--show-toplevel")).resolve()
-    except (subprocess.CalledProcessError, FileNotFoundError, NotADirectoryError):
+    if not folder.is_dir():
         return None
+    done = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],  # noqa: S607 - git from PATH, fixed arguments
+        cwd=folder,
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+    return Path(done.stdout.strip()).resolve() if done.returncode == 0 else None
 
 
 def bash_call(payload: str) -> tuple[str, Path] | None:
     """A Bash tool call's command and the folder it runs in; None when the payload is not one."""
-    try:
-        call = json.loads(payload)
-    except json.JSONDecodeError:
-        return None
+    call = parse_json(payload)
     if not isinstance(call, dict):
         return None
     tool_input = call.get("tool_input")

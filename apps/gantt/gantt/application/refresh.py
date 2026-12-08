@@ -33,20 +33,25 @@ class Built:
     notes: list[str] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class PlanSources:
+    """Where the plan comes from: Jira, the team, our database, the clock, and the sources it can do without."""
+
+    jira: JiraItems
+    team: TeamFile
+    payments: PaymentsStore
+    clock: Clock
+    priorities: Priorities | None = None
+    calendar: TimeOffCalendar | None = None
+    costs: CostsStore | None = None
+    jira_base: str = ""
+
+
 class PlanService:
-    def __init__(
-        self,
-        jira: JiraItems,
-        team: TeamFile,
-        payments: PaymentsStore,
-        clock: Clock,
-        priorities: Priorities | None = None,
-        calendar: TimeOffCalendar | None = None,
-        costs: CostsStore | None = None,
-        jira_base: str = "",
-    ) -> None:
-        self._jira, self._team, self._payments, self._clock, self._costs = jira, team, payments, clock, costs
-        self._priorities, self._calendar, self._jira_base = priorities, calendar, jira_base
+    def __init__(self, sources: PlanSources) -> None:
+        s = sources
+        self._jira, self._team, self._payments, self._clock, self._costs = s.jira, s.team, s.payments, s.clock, s.costs
+        self._priorities, self._calendar, self._jira_base = s.priorities, s.calendar, s.jira_base
         self._known_priorities: dict[str, int] = {}
         self._lock = threading.Lock()
         self._last: Built | None = None
@@ -120,7 +125,7 @@ class PlanService:
         if finance is None:
             return ["Payments: none imported yet; the chart shows no payments"]
         stored = self._payments.all()
-        got = place(stored, finance, plan["items"], {p["id"] for p in plan["projects"]})
+        got = place(stored, finance, plan)
         plan["payments"], plan["finance"] = got.payments, got.finance
         if got.unplaced:
             plan["unplaced"] = got.unplaced

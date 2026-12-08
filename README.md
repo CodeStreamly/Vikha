@@ -76,6 +76,7 @@ flowchart LR
     VK15["VK-15 Local Supabase"]:::done
     VK16["VK-16 The TypeScript stack"]:::next
     VK17["VK-17 The version in Settings"]:::later
+    VK18["VK-18 Strict types, no swallowed errors, guard rails"]:::done
   end
   subgraph M2["2. Workspace and access"]
     VK2["VK-2 Workspace settings in the database"]:::later
@@ -112,6 +113,7 @@ flowchart LR
   VK2 --> VK11
   VK5 --> VK13
   VK15 --> VK16
+  VK18 --> VK16
   VK1 --> VK17
 ```
 
@@ -119,12 +121,13 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 
 ### 1. Foundation
 
-| Task                               | Status |
-| ---------------------------------- | ------ |
-| VK-1 Take the latest design system | next   |
-| VK-15 Local Supabase               | done   |
-| VK-16 The TypeScript stack         | next   |
-| VK-17 The version in Settings      | later  |
+| Task                                                 | Status |
+| ---------------------------------------------------- | ------ |
+| VK-1 Take the latest design system                   | next   |
+| VK-15 Local Supabase                                 | done   |
+| VK-16 The TypeScript stack                           | next   |
+| VK-17 The version in Settings                        | later  |
+| VK-18 Strict types, no swallowed errors, guard rails | done   |
 
 ### 2. Workspace and access
 

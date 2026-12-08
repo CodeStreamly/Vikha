@@ -31,7 +31,7 @@ function inSource(code: string): string[] {
 
 /** Whether a rule's setting, as ESLint resolved it, turns the rule on. */
 function on(setting: unknown): boolean {
-  const level: unknown = Array.isArray(setting) ? setting[0] : setting;
+  const level: unknown = [setting].flat()[0];
   return level !== 0 && level !== 'off';
 }
 
@@ -40,9 +40,8 @@ async function rulesFor(file: string): Promise<string[]> {
   const config: unknown = await new ESLint({ cwd: PAGE }).calculateConfigForFile(file);
   const rules: unknown = typeof config === 'object' && config !== null && 'rules' in config ? config.rules : null;
   if (typeof rules !== 'object' || rules === null) return [];
-  return Object.entries(rules)
-    .filter(([, setting]) => on(setting))
-    .map(([name]) => name);
+  const entries: [string, unknown][] = Object.entries(rules);
+  return entries.filter(([, setting]) => on(setting)).map(([name]) => name);
 }
 
 /** Source snippets that break the comment rules, and the rules that report them. */
@@ -151,6 +150,41 @@ void test('the page applies the source rules to src and lint, the test rules to 
       [true, true, false, true],
       [true, true, true, true],
       [false, true, false, false],
+    ],
+  );
+});
+
+/** The rules every source and test file of the page must have on, whatever the presets do. */
+const HELD = [
+  '@typescript-eslint/no-floating-promises',
+  '@typescript-eslint/no-misused-promises',
+  '@typescript-eslint/only-throw-error',
+  '@typescript-eslint/prefer-promise-reject-errors',
+  '@typescript-eslint/use-unknown-in-catch-callback-variable',
+  'vikha/no-swallowed-error',
+  'complexity',
+  'max-depth',
+  'max-params',
+  'max-nested-callbacks',
+  'max-lines',
+];
+
+void test('no error is swallowed and the size limits hold in source, lint code and tests alike', async () => {
+  const files = ['src/probe.ts', 'lint/probe.ts', 'test/probe.test.ts'];
+  const perFile = await Promise.all(files.map(rulesFor));
+  assert.deepEqual(
+    perFile.map((rules) => HELD.filter((rule) => !rules.includes(rule))),
+    [[], [], []],
+  );
+});
+
+void test('a function is held to 40 lines in source, and in tests a test to 30 by vikha/max-test-lines', async () => {
+  const perFile = await Promise.all(['src/probe.ts', 'test/probe.test.ts'].map(rulesFor));
+  assert.deepEqual(
+    perFile.map((rules) => [rules.includes('max-lines-per-function'), rules.includes('vikha/max-test-lines')]),
+    [
+      [true, false],
+      [false, true],
     ],
   );
 });

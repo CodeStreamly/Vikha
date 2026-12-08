@@ -95,7 +95,7 @@ const DOCUMENTED_EXPORTS: Linter.RulesRecord = {
   ],
 };
 
-/** TypeScript checked with its types, as strict as typescript-eslint gets, for the files of one tsconfig. */
+/** TypeScript checked with its types, as strict as typescript-eslint gets, no error swallowed, for one tsconfig's files. */
 export function typeChecked(tsconfigRootDir: string): Linter.Config[] {
   return defineConfig(
     js.configs.recommended,
@@ -109,10 +109,16 @@ export function typeChecked(tsconfigRootDir: string): Linter.Config[] {
         '@typescript-eslint/consistent-type-imports': 'error',
         '@typescript-eslint/no-import-type-side-effects': 'error',
         '@typescript-eslint/switch-exhaustiveness-check': 'error',
+        '@typescript-eslint/no-floating-promises': 'error',
+        '@typescript-eslint/no-misused-promises': 'error',
+        '@typescript-eslint/only-throw-error': 'error',
+        '@typescript-eslint/prefer-promise-reject-errors': 'error',
+        '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
         eqeqeq: 'error',
         'no-console': 'error',
       },
     },
+    { plugins: { vikha }, rules: { 'vikha/no-swallowed-error': 'error' } },
   );
 }
 

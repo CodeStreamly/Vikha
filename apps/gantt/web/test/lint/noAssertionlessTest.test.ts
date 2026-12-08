@@ -1,9 +1,7 @@
 /**
  * The rule `vikha/no-assertionless-test`: every `node:test` test reaches an assertion of its own.
  */
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { findings } from './probe.ts';
+import { ruleTable } from './probe.ts';
 
 /** Tests the rule reports, by what they do. */
 const REPORTED: [string, string, string[]][] = [
@@ -42,14 +40,4 @@ const ALLOWED: [string, string][] = [
   ['a called callee', "make()('a', () => {});\n"],
 ];
 
-for (const [what, code, expected] of REPORTED) {
-  void test(`reports ${what}`, () => {
-    assert.deepEqual(findings('no-assertionless-test', code), expected);
-  });
-}
-
-for (const [what, code] of ALLOWED) {
-  void test(`leaves ${what} alone`, () => {
-    assert.deepEqual(findings('no-assertionless-test', code), []);
-  });
-}
+ruleTable('no-assertionless-test', REPORTED, ALLOWED);
