@@ -7,7 +7,8 @@
   ],
   "ignorePatterns": [
     "apps/gantt/web/src/index.html",
-    "apps/gantt/design-system/**"
+    "apps/gantt/design-system/**",
+    "plugins/**"
   ],
   "duplicates": {
     "mode": "semantic",
