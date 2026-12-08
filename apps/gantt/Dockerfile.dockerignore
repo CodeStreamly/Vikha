@@ -1,0 +1,20 @@
+# Allow-list for the chart's image (BuildKit reads <Dockerfile>.dockerignore before the root .dockerignore).
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!pyproject.toml
+!uv.lock
+!packages/common/
+!apps/gantt/
+apps/gantt/tests/
+apps/gantt/data/
+apps/gantt/.env
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.venv
+**/mutants
+**/reports
+**/.stryker-tmp

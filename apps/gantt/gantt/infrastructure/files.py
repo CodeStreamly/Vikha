@@ -1,0 +1,49 @@
+"""The two files the chart reads on this Mac: the bot's config.toml (the team) and the PM's payments file.
+
+Both are mounted read-only into the container (compose.yaml); nothing here writes either. Both are validated
+(gantt.infrastructure.parse) before the domain sees them.
+"""
+from __future__ import annotations
+
+import tomllib
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from gantt.application.ports import PaymentsDocument
+from gantt.domain.team import Team, team_from
+from gantt.infrastructure import parse
+
+
+class TomlTeamFile:
+    """The team file, config.toml (application.ports.TeamFile)."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def read(self) -> Team:
+        with self.path.open("rb") as f:
+            return team_from(parse.TEAM.validate_python(tomllib.load(f), strict=True))
+
+
+class JsonPaymentsFile:
+    """me/finance/payments.json (application.ports.PaymentsFile); read again on every build."""
+
+    def __init__(self, path: Path, tz: ZoneInfo) -> None:
+        self.path, self.tz = path, tz
+
+    def read(self) -> PaymentsDocument | None:
+        if not self.path.exists():
+            return None
+        return PaymentsDocument(doc=parse.PAYMENTS.validate_json(self.path.read_bytes(), strict=True),
+                                changed=datetime.fromtimestamp(self.path.stat().st_mtime, self.tz))
+
+
+class SystemClock:
+    """application.ports.Clock: now, in the team's time zone."""
+
+    def __init__(self, tz: ZoneInfo) -> None:
+        self.tz = tz
+
+    def now(self) -> datetime:
+        return datetime.now(self.tz)

@@ -1,0 +1,33 @@
+/**
+ * Reading the local server's JSON answers: the answer when it is complete, else a rejection naming the server's
+ * `error` or the HTTP status. Shared by every HTTP adapter of the page.
+ * @module
+ */
+
+/** What fetch's response gives this module. */
+export interface Reply {
+  readonly ok: boolean;
+  readonly status: number;
+  json(): Promise<unknown>;
+}
+
+/** A JSON request to the local server: the method, the headers and the body as text. */
+export function jsonRequest<M extends string>(method: M, body: unknown):
+  { method: M; headers: Record<string, string>; body: string } {
+  return { method, headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+}
+
+function isObject<A>(value: unknown): value is Partial<A> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** The answer, when the request succeeded and `complete` accepts it; otherwise rejects with the reason. */
+export async function answered<A extends { error?: string }>(
+  reply: Reply, complete: (answer: Partial<A>) => answer is A): Promise<A> {
+  const body: unknown = await reply.json().catch(() => null);
+  const answer: Partial<A> = isObject<A>(body) ? body : {};
+  if (!reply.ok || !complete(answer)) {
+    throw new Error(answer.error ?? `HTTP ${String(reply.status)}`);
+  }
+  return answer;
+}

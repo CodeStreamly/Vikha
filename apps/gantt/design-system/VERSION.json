@@ -1,0 +1,20 @@
+{
+  "what": "The CONE RED Gantt design system, vendored as published: the page draws only with it (CR-772: nothing redrawn).",
+  "source": "https://claude.ai/artifact/AfTm65xnMKz1eaXCqb5Spz",
+  "version": "1796412702-d9dc",
+  "files": {
+    "bundle.js": "project/components/bundle.js",
+    "bundle.css": "project/components/bundle.css",
+    "tokens.css": "project/tokens.css",
+    "index.d.ts": "project/components/index.d.ts"
+  },
+  "update": "Take a newer version only from a change record in the design system's dialogs/archive (canvas-…); copy these files unchanged, write its version here, run the tests (they check the files against the sha256 below).",
+  "sha256": {
+    "bundle.js": "0bc18dac78c51eaa00fd466b1dacff33796d7ff3e90ea20165e6cb6ee6f8b85d",
+    "bundle.css": "e3bc0901eaa635c0f29cb2e26a55ecaab2fbe267d4025e571348dd8e27ad6f80",
+    "tokens.css": "145053ed8b999c97ae0d7981835208b7b3be2569a899916fdfd2bf33279bfa44",
+    "index.d.ts": "73585145388a6f815b00702d1c9cf1f50854f9d5794140aaaae13f0e8e82d823"
+  },
+  "changeRecord": "dialogs/archive/canvas-2026-12-04-earned-value-chart.json (design system 1796412662-b2d9; served as 1796412702-d9dc): the earned-value curve redrawn on ECharts - cost overrun band, budget line, forecast range, milestones on the axis, SPI/CPI in the tooltip; Dev (1796417541-b868 + filter): «Общие — вся компания» in the «Закупки» project filter (FilterBar showShared)",
+  "library": "The chart library, Apache ECharts 6.1.0 as window.echarts (design-system.json libraries), is not copied from the design system's components/lib/echarts.min.js: the page builds it from npm (pnpm catalog), with the same parts, in web/vendor/echarts.mjs."
+}

@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { SettingsStore, SharedSettings } from '../../../src/application/ports.ts';
+import { keepSettings, openSettings, startPage } from '../../../src/application/settings.ts';
+import { shared } from '../../fixtures.ts';
+
+const kept: SharedSettings = shared({ blockedLimit: 5, emptyMonths: 'hide', hiddenProjects: ['beta'],
+  emptyProjects: 'hide', peopleOrder: ['dev-1'], priorities: { beta: 40 }, people: { 'dev-1': { hours: 120 } },
+  deadlines: { beta: 'ongoing' } });
+
+function store(read: () => Promise<Partial<SharedSettings> | null>) {
+  const saved: SharedSettings[] = [];
+  const s: SettingsStore = { read, save: (x) => { saved.push(x); return Promise.resolve(); } };
+  return { s, saved };
+}
+
+void test("open with the server's settings", async () => {
+  assert.deepEqual(await openSettings(store(() => Promise.resolve(kept)).s), kept);
+});
+
+void test('nothing saved yet: open with none, so the defaults apply and are kept for everyone', async () => {
+  assert.deepEqual(await openSettings(store(() => Promise.resolve(null)).s), {});
+});
+
+void test('no server: null, so the browser keeps them and nothing is saved over everyone\'s', async () => {
+  assert.equal(await openSettings(store(() => Promise.reject(new Error('offline'))).s), null);
+});
+
+void test('the page is drawn only once the settings are in, while the plan loads at once', async () => {
+  const events: string[] = [];
+  let settle: (v: Partial<SharedSettings>) => void = () => undefined;
+  const st = store(() => new Promise((resolve) => { settle = resolve; }));
+  const started = startPage(st.s, () => { events.push('plan asked'); return Promise.resolve('plan'); },
+    (opened, saved) => { events.push(`${opened} ${JSON.stringify(saved)}`); });
+  await Promise.resolve();
+  assert.deepEqual(events, ['plan asked']);   // nothing drawn before the settings
+  settle(kept);
+  await started;
+  assert.deepEqual(events, ['plan asked', `loading ${JSON.stringify(kept)}`, `plan ${JSON.stringify(kept)}`]);
+});
+
+void test('the shared settings are kept as they come', async () => {
+  const st = store(() => Promise.resolve(null));
+  await keepSettings(st.s, kept);
+  assert.deepEqual(st.saved, [kept]);
+});
+
+void test('a change the server refuses rejects, never passes silently', async () => {
+  const s: SettingsStore = { read: () => Promise.resolve(null), save: () => Promise.reject(new Error('HTTP 400')) };
+  await assert.rejects(keepSettings(s, kept), /HTTP 400/);
+});

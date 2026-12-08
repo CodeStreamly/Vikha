@@ -1,0 +1,2 @@
+# The image is built by apps/gantt/Dockerfile with its own apps/gantt/Dockerfile.dockerignore; nothing else is built here.
+**

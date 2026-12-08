@@ -1,0 +1,20 @@
+__pycache__/
+.pytest_cache/
+.venv/
+.env
+node_modules/
+apps/gantt/web/dist/
+apps/gantt/data/
+
+# Mutation testing (Stryker, mutmut): reports and working copies
+**/reports/mutation/
+**/.stryker-tmp/
+**/mutants/
+
+# scripts/quality.sh writes each stage's log here
+.quality-reports/
+
+# coverage data (pytest-cov)
+.coverage
+.coverage.*
+apps/gantt/.secrets/

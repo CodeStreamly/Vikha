@@ -1,0 +1,161 @@
+# Vekha on this Mac only (OrbStack): https://vekha.local or http://127.0.0.1:63200
+# Port 63200: an unusual block, so it meets no other local project. Bound to 127.0.0.1 only: the plan holds the
+# PM's money and is never reachable from the network.
+#   cd apps/gantt && docker compose up -d --build      once; again only when uv.lock or pnpm-lock.yaml change
+# Nothing has to stay open: the app reads its code from this checkout (mounted read-only) and picks up changes by
+# itself. `gantt` runs under watchfiles, which restarts the server when its Python or SQL changes; `web` runs
+# esbuild in watch mode and rebuilds the page into the shared `gantt-dist` volume. Both restart with Docker.
+#   docker compose exec gantt python -m gantt import-payments    once: a payments file into the empty database
+#
+# The workspace: everything company-specific comes from .env here (git ignores it; .env.example lists the keys),
+# never from the repository:
+#   - VEKHA_SECRETS: a folder with confluence.env (CONFLUENCE_EMAIL, CONFLUENCE_TOKEN: the Atlassian account, read
+#     only) and, for the time off calendar through the Google Calendar API, google-oauth-client.json and the
+#     consent saved once by   docker compose run --rm --service-ports calendar-auth
+#   - VEKHA_TEAM: the folder holding config.toml (people, norms, timezone). The FOLDER is mounted, not the file:
+#     git replaces a changed file with a new one, and a single-file mount keeps pointing at the old, deleted one
+#   - VEKHA_FINANCE: the folder holding payments.json, read once by `import-payments`; from then on the database
+#     is the master of payments and money received
+#   - VEKHA_BACKUPS: where `backup` writes a pg_dump of the database once a day, the last 30 kept (never in git).
+#     Restore: pg_restore --clean -d gantt <file>.
+#   - ATLASSIAN_SITE, JIRA_PROJECT, PRIORITIES_PAGE_ID, TIME_OFF_CALENDAR_ID (or TIME_OFF_ICS_URL): which Jira,
+#     which project, which page ranks the projects, which calendar holds time off
+# The database: its own PostgreSQL (`db`), data in the `gantt-db` volume, never in git; the schema is
+# gantt/infrastructure/migrations, applied when the app starts. Not published on any port. Its password is a file
+# made once on this Mac:
+#       mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password
+name: vekha
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gantt
+      POSTGRES_DB: gantt
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - gantt-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gantt -d gantt"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: gantt
+      PGDATABASE: gantt
+      PGPASSFILE: /tmp/pgpass
+    secrets: [db_password]
+    volumes:
+      - ${VEKHA_BACKUPS:?set VEKHA_BACKUPS in .env}:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        printf 'db:5432:gantt:gantt:%s\n' "$$(cat /run/secrets/db_password)" > /tmp/pgpass && chmod 600 /tmp/pgpass
+        while true; do
+          file=/backups/gantt-$$(date +%Y-%m-%d).dump
+          pg_dump --format=custom --file="$$file.part" && mv "$$file.part" "$$file" && echo "backup: $$file"
+          find /backups -name 'gantt-*.dump' -mtime +30 -exec rm -f {} +
+          sleep 86400
+        done
+
+  # The page, built live: esbuild in watch mode over the checkout's web/src and design-system, into `gantt-dist`.
+  web:
+    build:
+      context: ../..
+      dockerfile: apps/gantt/Dockerfile
+      target: web
+    image: vekha-web:local
+    restart: unless-stopped
+    # node --watch restarts the builder itself when build.mjs changes (what it copies, e.g. a new design-system file)
+    working_dir: /repo/apps/gantt/web
+    command: ["node", "--watch", "build.mjs", "--watch"]
+    volumes:
+      - ./web/src:/repo/apps/gantt/web/src:ro
+      - ./web/build.mjs:/repo/apps/gantt/web/build.mjs:ro
+      - ./web/vendor:/repo/apps/gantt/web/vendor:ro
+      - ./design-system:/repo/apps/gantt/design-system:ro
+      - gantt-dist:/repo/apps/gantt/web/dist
+
+  gantt:
+    build:
+      context: ../..
+      dockerfile: apps/gantt/Dockerfile
+    image: vekha:local
+    # Live code (github.com/samuelcolvin/watchfiles): the checkout's source is mounted over the installed package
+    # (PYTHONPATH comes before site-packages) and the server restarts on any change to it. Polling, since file
+    # events from the Mac's folders do not always reach the container.
+    command: ["watchfiles", "--sigint-timeout", "10", "python -m gantt", "/app/apps/gantt/gantt",
+              "/app/packages/common/src"]
+    restart: unless-stopped
+    env_file:
+      - path: ${VEKHA_SECRETS:?set VEKHA_SECRETS in .env}/confluence.env
+        required: false
+      - path: .env
+        required: false
+    environment:
+      PAYMENTS_FILE: /finance/payments.json
+      TEAM_FILE: /team/config.toml
+      CACHE_DIR: /data
+      DATABASE_URL: postgresql://gantt@db:5432/gantt
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      PYTHONPATH: /app/apps/gantt:/app/packages/common/src
+      WATCHFILES_FORCE_POLLING: "true"
+      GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
+    secrets: [db_password]
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+    volumes:
+      - ${VEKHA_FINANCE:?set VEKHA_FINANCE in .env}:/finance:ro
+      - ${VEKHA_SECRETS}:/secrets:ro
+      - ${VEKHA_TEAM:?set VEKHA_TEAM in .env}:/team:ro
+      - gantt-data:/data
+      - ./gantt:/app/apps/gantt/gantt:ro
+      - ../../packages/common/src:/app/packages/common/src:ro
+      - gantt-dist:/app/apps/gantt/web/dist:ro
+    ports:
+      - "127.0.0.1:63200:8080"
+    labels:
+      - dev.orbstack.domains=vekha.local
+      - dev.orbstack.http-port=8080
+
+  # Once, and again only if the consent is revoked: the PM's consent to read the time off calendar. Prints an
+  # address; open it in the browser, sign in as your work account, allow; Google comes back to localhost:8765,
+  # which this service publishes, and the token is saved in the desk's me/secrets. Then `docker compose up -d`.
+  calendar-auth:
+    image: vekha:local
+    profiles: [tools]
+    command: ["python", "-m", "gantt", "authorize-calendar"]
+    environment:
+      GOOGLE_OAUTH_CLIENT_FILE: /secrets/google-oauth-client.json
+      GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
+      OAUTH_PORT: "8765"
+      PYTHONPATH: /app/apps/gantt:/app/packages/common/src
+    volumes:
+      - ${VEKHA_SECRETS}:/secrets
+      - ./gantt:/app/apps/gantt/gantt:ro
+      - ../../packages/common/src:/app/packages/common/src:ro
+    ports:
+      - "127.0.0.1:8765:8765"
+
+volumes:
+  gantt-data: {}
+  gantt-db: {}
+  gantt-dist: {}
+
+secrets:
+  db_password:
+    file: .secrets/db_password

@@ -1,0 +1,16 @@
+timezone = "Europe/Kyiv"
+not_checked = ["Pat"]
+
+[[person]]
+name = "Dana"
+jira = "dev-1"
+slack = "U1"
+week_hours = 30
+aliases = ["Danka"]
+email = "Dana@Acme.example"
+away = ["2026-12-24..2026-12-26"]
+
+[[person]]
+name = "Pat"
+jira = "pm-1"
+slack = "U2"

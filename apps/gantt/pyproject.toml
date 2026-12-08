@@ -1,0 +1,56 @@
+# Vekha: a local server on the PM's Mac (OrbStack) that pulls the workspace's Jira project, joins the PM's
+# payments and serves the chart drawn by the Vekha design system. Run its commands from this folder.
+[project]
+name = "vekha"
+version = "0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "vekha-common",
+    "google-auth",
+    "google-auth-oauthlib",
+    "psycopg-pool",
+    "psycopg[binary]",
+    "pydantic",
+    "requests",
+    "watchfiles",
+]
+
+[dependency-groups]
+dev = [
+    "vekha-test-tooling",
+    "mutmut",
+    "pytest",
+    "pytest-cov",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+vekha-common = { workspace = true }
+vekha-test-tooling = { workspace = true }
+
+# Line and branch coverage of the code (not the tests), checked on every test run. The floor is the
+# measured coverage and only goes up: when tests raise it, raise the floor in the same commit.
+[tool.coverage.run]
+source = ["gantt"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 98.2
+precision = 2
+show_missing = true
+skip_covered = true
+
+# Mutation testing (mutmut): `uv run mutmut run`, then `uv run mutmut results`.
+[tool.mutmut]
+paths_to_mutate = ["gantt/"]
+tests_dir = ["tests/"]
+also_copy = ["pytest.ini"]
+# The repository and smoke tiers read files outside the package (the bot's config.toml, the whole repository);
+# they guard the setup, not the logic, so the mutants run without them.
+pytest_add_cli_args = ["--no-cov", "-p", "no:cacheprovider", "--ignore=tests/smoke", "--ignore=tests/architecture"]
+
+# The measured mutation score (scripts/checks/mutation.py); it only goes up.
+[tool.vekha-mutation]
+floor = 77.2

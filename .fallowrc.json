@@ -1,0 +1,147 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "entry": [
+    "apps/gantt/web/test/**/*.test.ts",
+    "apps/gantt/web/build.mjs",
+    "apps/gantt/web/eslint.config.mjs"
+  ],
+  "ignorePatterns": [
+    "apps/gantt/web/src/index.html",
+    "apps/gantt/design-system/**"
+  ],
+  "duplicates": {
+    "mode": "semantic",
+    "near": true,
+    "minTokens": 40,
+    "minLines": 5,
+    "minOccurrences": 2,
+    "crossLanguage": true
+  },
+  "rules": {
+    "unused-files": "error",
+    "unused-exports": "error",
+    "unused-types": "error",
+    "unused-dependencies": "error",
+    "unused-dev-dependencies": "error",
+    "circular-dependency": "error",
+    "boundary-violation": "error"
+  },
+  "boundaries": {
+    "zones": [
+      {
+        "name": "main",
+        "patterns": [
+          "apps/gantt/web/src/main.ts"
+        ]
+      },
+      {
+        "name": "presentation",
+        "patterns": [
+          "apps/gantt/web/src/presentation/**"
+        ]
+      },
+      {
+        "name": "infrastructure",
+        "patterns": [
+          "apps/gantt/web/src/infrastructure/**"
+        ]
+      },
+      {
+        "name": "application",
+        "patterns": [
+          "apps/gantt/web/src/application/**"
+        ]
+      },
+      {
+        "name": "domain",
+        "patterns": [
+          "apps/gantt/web/src/domain/**"
+        ]
+      },
+      {
+        "name": "globals",
+        "patterns": [
+          "apps/gantt/web/src/globals.d.ts"
+        ]
+      },
+      {
+        "name": "vendor",
+        "patterns": [
+          "apps/gantt/web/vendor/**"
+        ]
+      },
+      {
+        "name": "tests",
+        "patterns": [
+          "apps/gantt/web/test/**"
+        ]
+      }
+    ],
+    "rules": [
+      {
+        "from": "main",
+        "allow": [
+          "presentation",
+          "infrastructure",
+          "application",
+          "domain"
+        ]
+      },
+      {
+        "from": "presentation",
+        "allow": [
+          "application",
+          "domain"
+        ]
+      },
+      {
+        "from": "infrastructure",
+        "allow": [
+          "application",
+          "domain"
+        ]
+      },
+      {
+        "from": "application",
+        "allow": [
+          "domain"
+        ]
+      },
+      {
+        "from": "domain",
+        "allow": []
+      },
+      {
+        "from": "globals",
+        "allow": []
+      },
+      {
+        "from": "vendor",
+        "allow": []
+      },
+      {
+        "from": "tests",
+        "allow": [
+          "presentation",
+          "infrastructure",
+          "application",
+          "domain",
+          "vendor"
+        ]
+      }
+    ],
+    "coverage": {
+      "requireAllFiles": true,
+      "allowUnmatched": [
+        "apps/gantt/web/build.mjs",
+        "apps/gantt/web/eslint.config.mjs",
+        "apps/gantt/web/.dependency-cruiser.cjs",
+        "apps/gantt/web/src/index.html"
+      ]
+    }
+  },
+  "ignoreDependencies": [
+    "@fontsource/ibm-plex-mono",
+    "@fontsource/ibm-plex-sans"
+  ]
+}

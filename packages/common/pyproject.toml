@@ -1,0 +1,49 @@
+# Code more than one app needs: HTTP retries and the shared time off calendar.
+[project]
+name = "vekha-common"
+version = "0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "requests",
+    "icalendar",
+]
+
+[dependency-groups]
+dev = [
+    "vekha-test-tooling",
+    "mutmut",
+    "pytest",
+    "pytest-cov",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vekhacommon"]
+
+# Line and branch coverage of the code (not the tests), checked on every test run. The floor is the
+# measured coverage and only goes up: when tests raise it, raise the floor in the same commit.
+[tool.coverage.run]
+source = ["vekhacommon"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95.8
+precision = 2
+show_missing = true
+skip_covered = true
+
+[tool.uv.sources]
+vekha-test-tooling = { workspace = true }
+
+# Mutation testing (mutmut): `uv run mutmut run`, then `uv run mutmut results`.
+[tool.mutmut]
+paths_to_mutate = ["src/vekhacommon/"]
+tests_dir = ["tests/"]
+pytest_add_cli_args = ["--no-cov", "-p", "no:cacheprovider"]
+
+# The measured mutation score (scripts/checks/mutation.py); it only goes up.
+[tool.vekha-mutation]
+floor = 80.2

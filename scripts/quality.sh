@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Every quality stage of the repository, each run to the end, then one summary. Exit 1 if any stage failed.
+# This is the gate: run it before every push (GitHub runs no checks on a push).
+#
+# No fail-fast on purpose: a chain of `&&` stops at the first red stage and hides every stage after it, so the
+# log looks like one problem when there may be five. Each stage's output goes to .quality-reports/<stage>.log.
+#
+#   scripts/quality.sh                  every stage
+#   scripts/quality.sh ruff mypy:gantt    only the named stages
+#   scripts/quality.sh --node           only the stages that need Node alone
+#   scripts/quality.sh --mutation       also the mutation stages (minutes; before a merge)
+#   scripts/quality.sh --list           the stage names
+#
+# The semantic duplicate scan needs its embedding model (pnpm exec jscpd --semantic-download, 548 MB, once); it
+# runs only where the model is on this machine.
+#
+# The Gantt's database tests need a PostgreSQL: TEST_DATABASE_URL if set, else a throwaway postgres:18 container
+# for this run (Docker), removed at the end. Without either, test:gantt fails rather than skip them.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOGS="${ROOT}/.quality-reports"
+cd "${ROOT}" || exit 2
+
+# name|folder|command - the folder is relative to the root.
+STAGES=(
+  "catalog|.|uv run python scripts/checks/catalog.py"
+  "unicode|.|uv run python scripts/checks/unicode.py"
+  "assertions|.|uv run python scripts/checks/assertions.py"
+  "ruff|.|uv run ruff check apps packages scripts"
+  "import-linter|.|env PYTHONPATH=apps/gantt:packages/common/src:packages/test-tooling/src uv run lint-imports"
+  "mypy:gantt|.|uv run mypy apps/gantt/gantt apps/gantt/tests"
+  "mypy:common|.|uv run mypy packages/common/src packages/common/tests"
+  "mypy:test-tooling|.|uv run mypy packages/test-tooling/src packages/test-tooling/tests"
+  "mypy:scripts|.|uv run mypy scripts/checks"
+  "dup:code|.|pnpm run dup:code"
+  "dup:similar|.|pnpm run dup:similar"
+  "dup:tests|.|pnpm run dup:tests"
+  "fallow:dead-code|.|pnpm exec fallow dead-code --fail-on-issues"
+  "fallow:dupes|.|pnpm exec fallow dupes --fail-on-issues"
+  "fallow:architecture|.|pnpm exec fallow architecture"
+  "web:typecheck|apps/gantt/web|pnpm run typecheck"
+  "web:lint|apps/gantt/web|pnpm run lint"
+  "web:depcruise|apps/gantt/web|pnpm run depcruise"
+  "web:test|apps/gantt/web|pnpm test"
+  "web:build|apps/gantt/web|pnpm run build"
+  "test:common|packages/common|uv run pytest -q"
+  "test:test-tooling|packages/test-tooling|uv run pytest -q"
+  "test:gantt|apps/gantt|uv run pytest -q"
+)
+SEMANTIC="dup:semantic|.|pnpm run dup:semantic"
+MUTATION=(
+  "mutation:common|packages/common|uv run mutmut run >/dev/null && uv run python ../../scripts/checks/mutation.py"
+  "mutation:gantt|apps/gantt|uv run mutmut run >/dev/null && uv run python ../../scripts/checks/mutation.py"
+  "mutation:web|apps/gantt/web|pnpm run mutation"
+)
+
+if [[ -d "${HOME}/.cache/jscpd/models/nomic-ai--CodeRankEmbed" ]]; then STAGES+=("${SEMANTIC}"); fi
+
+selected=()
+node_only=0
+for arg in "$@"; do
+  case "${arg}" in
+    --node) node_only=1 ;;
+    --mutation) STAGES+=("${MUTATION[@]}") ;;
+    --list) for s in "${STAGES[@]}" "${SEMANTIC}" "${MUTATION[@]}"; do printf '%s\n' "${s%%|*}"; done; exit 0 ;;
+    *) selected+=("${arg}") ;;
+  esac
+done
+
+wanted() {
+  [[ ${#selected[@]} -eq 0 ]] && return 0
+  local s
+  for s in "${selected[@]}"; do [[ "${s}" == "$1" ]] && return 0; done
+  return 1
+}
+
+# A throwaway PostgreSQL for the Gantt's database tests, when none is given and test:gantt is in this run.
+TEST_DB_CONTAINER=""
+stop_test_db() { [[ -n "${TEST_DB_CONTAINER}" ]] && docker rm -f "${TEST_DB_CONTAINER}" >/dev/null 2>&1; }
+trap stop_test_db EXIT
+if [[ -z "${TEST_DATABASE_URL:-}" && ${node_only} -eq 0 ]] && wanted "test:gantt" && command -v docker >/dev/null \
+   && docker info >/dev/null 2>&1; then
+  TEST_DB_CONTAINER=$(docker run -d --rm -e POSTGRES_PASSWORD=quality -p 127.0.0.1::5432 postgres:18)
+  port=$(docker port "${TEST_DB_CONTAINER}" 5432/tcp | head -1 | sed 's/.*://')
+  until docker exec "${TEST_DB_CONTAINER}" pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done
+  export TEST_DATABASE_URL="postgresql://postgres:quality@127.0.0.1:${port}/postgres"
+fi
+
+mkdir -p "${LOGS}"
+names=() results=() seconds=()
+for stage in "${STAGES[@]}"; do
+  IFS='|' read -r name folder command <<< "${stage}"
+  wanted "${name}" || continue
+  [[ ${node_only} -eq 1 && "${command}" != pnpm* ]] && continue
+  printf '%-22s ' "${name}"
+  start=$(date +%s)
+  (cd "${ROOT}/${folder}" && CI=true bash -c "${command}") > "${LOGS}/${name//:/-}.log" 2>&1
+  code=$?
+  took=$(( $(date +%s) - start ))
+  if [[ ${code} -eq 0 ]]; then printf 'ok    %4ss\n' "${took}"; else printf 'FAIL  %4ss  (.quality-reports/%s.log)\n' "${took}" "${name//:/-}"; fi
+  names+=("${name}") results+=("${code}") seconds+=("${took}")
+done
+
+failed=0
+for i in "${!names[@]}"; do [[ ${results[$i]} -ne 0 ]] && failed=$((failed + 1)); done
+printf '\n%s stages, %s failed\n' "${#names[@]}" "${failed}"
+if [[ ${#selected[@]} -gt 0 && ${#names[@]} -eq 0 ]]; then
+  printf 'No stage matches: %s (scripts/quality.sh --list)\n' "${selected[*]}" >&2
+  exit 2
+fi
+[[ ${failed} -eq 0 ]]
