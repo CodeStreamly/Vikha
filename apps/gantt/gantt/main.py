@@ -14,6 +14,8 @@
 - `PAYMENTS_FILE`: the PM's payments file (/finance/payments.json), read only by `import-payments`: our database is
   the master of payments from then on.
 - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page (web/dist). `PORT`: 8080.
+- `ALLOWED_HOSTS`: host names the server answers on besides 127.0.0.1 and localhost, comma-separated
+  (compose.yaml: vekha.local and OrbStack's own name); any other Host header gets 403.
 - `DATABASE_URL`: the Gantt's PostgreSQL (compose.yaml's `db`); required. Migrations run at start.
   `DATABASE_PASSWORD_FILE`: its password, read from this file (a Docker secret) and kept out of the URL.
 """
@@ -114,7 +116,8 @@ def authorize_calendar(env: Mapping[str, str]) -> int:
 def start(env: Mapping[str, str]) -> ThreadingHTTPServer:
     """Wire everything and bind the server (not serving yet)."""
     static = Path(env.get("STATIC_DIR", str(APP / "web" / "dist")))
-    return serve(wire(env).services, static, int(env.get("PORT", "8080")))
+    hosts = frozenset(h.strip().lower() for h in env.get("ALLOWED_HOSTS", "").split(",") if h.strip())
+    return serve(wire(env).services, static, int(env.get("PORT", "8080")), hosts)
 
 
 def import_payments(env: Mapping[str, str]) -> int:

@@ -107,6 +107,7 @@ services:
       PAYMENTS_FILE: /finance/payments.json
       TEAM_FILE: /team/config.toml
       CACHE_DIR: /data
+      ALLOWED_HOSTS: vekha.local,gantt.vekha.orb.local
       DATABASE_URL: postgresql://gantt@db:5432/gantt
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       PYTHONPATH: /app/apps/gantt:/app/packages/common/src

@@ -13,6 +13,9 @@
 - `GET /health`: ok, and when Jira was last pulled.
 
 The plan holds the PM's money: it is served on this machine only and never written anywhere but the cache.
+Every request must name one of the allowed hosts in its Host header (and, when it writes, in its Origin header if
+it sends one), else it gets 403: a page on another site cannot reach the server through a DNS name it points at
+127.0.0.1 (DNS rebinding) nor make the browser write here (cross-site requests).
 """
 from __future__ import annotations
 
@@ -88,8 +91,21 @@ class PlanHandler(BaseHTTPRequestHandler):
 
     services: ClassVar[Services]
     static: ClassVar[Path]
+    hosts: ClassVar[frozenset[str]]
+
+    def _refused(self, *, writes: bool) -> bool:
+        """403 unless the Host header (and, for a write, the Origin header when sent) names an allowed host."""
+        host = urlsplit("//" + (self.headers.get("Host") or "")).hostname or ""
+        origin = self.headers.get("Origin")
+        foreign = writes and origin is not None and (urlsplit(origin).hostname or "") not in self.hosts
+        if host in self.hosts and not foreign:
+            return False
+        self._json(403, {"error": "This server answers only on this machine"})
+        return True
 
     def do_GET(self) -> None:
+        if self._refused(writes=False):
+            return
         path = self.path.split("?")[0]
         if path == "/health":
             self._json(200, {"status": "ok", "jiraAsOf": self.services.plan.pulled_at()})
@@ -103,6 +119,8 @@ class PlanHandler(BaseHTTPRequestHandler):
             self._static(path)
 
     def do_POST(self) -> None:
+        if self._refused(writes=True):
+            return
         path = self.path.split("?")[0]
         saving = PAYMENT_PATH.match(path)
         if path == "/api/refresh":
@@ -115,6 +133,8 @@ class PlanHandler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_PUT(self) -> None:
+        if self._refused(writes=True):
+            return
         if self.path.split("?")[0] != "/api/settings":
             self.send_error(404)
             return
@@ -213,16 +233,20 @@ class PlanHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def make_handler(services: Services, static: Path) -> type[PlanHandler]:
-    """A PlanHandler bound to these services and the page's folder."""
-    bound_services, bound_static = services, static
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost"})
+
+
+def make_handler(services: Services, static: Path, hosts: frozenset[str] = LOCAL_HOSTS) -> type[PlanHandler]:
+    """A PlanHandler bound to these services, the page's folder and the hosts it answers on."""
+    bound_services, bound_static, bound_hosts = services, static, LOCAL_HOSTS | hosts
 
     class BoundPlanHandler(PlanHandler):
         services = bound_services
         static = bound_static
+        hosts = bound_hosts
 
     return BoundPlanHandler
 
 
-def serve(services: Services, static: Path, port: int) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("0.0.0.0", port), make_handler(services, static))  # noqa: S104 - inside the container
+def serve(services: Services, static: Path, port: int, hosts: frozenset[str] = LOCAL_HOSTS) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(("0.0.0.0", port), make_handler(services, static, hosts))  # noqa: S104 - inside the container

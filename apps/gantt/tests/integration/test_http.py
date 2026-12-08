@@ -94,12 +94,13 @@ def server(tmp_path: Path) -> Iterator[str]:
 
 
 def get(url: str, method: str = "GET", body: bytes | None = None,
-        ctype: str = "application/json") -> tuple[int, bytes]:
+        ctype: str = "application/json", headers: dict[str, str] | None = None) -> tuple[int, bytes]:
     host_port, _, path = url.removeprefix("http://").partition("/")
     host, _, port = host_port.partition(":")
     conn = http.client.HTTPConnection(host, int(port), timeout=10)
     try:
-        conn.request(method, "/" + path, body=body, headers={"Content-Type": ctype} if body is not None else {})
+        sent = ({"Content-Type": ctype} if body is not None else {}) | (headers or {})
+        conn.request(method, "/" + path, body=body, headers=sent)
         r = conn.getresponse()
         return r.status, r.read()
     finally:
@@ -233,3 +234,17 @@ def test_a_cost_that_cannot_be_kept_says_why(tmp_path: Path) -> None:
     assert refused[0] == 422 and "PL-404" in TypeAdapter(ErrorAnswer).validate_json(refused[1])["error"]
     assert malformed[0] == 400 and "not a procurement" in TypeAdapter(ErrorAnswer).validate_json(malformed[1])["error"]
     assert unknown[0] == 404
+
+
+def test_a_foreign_host_is_refused(tmp_path: Path) -> None:
+    with server(tmp_path) as url:
+        assert get(url + "/api/plan", headers={"Host": "attacker.example:63200"})[0] == 403
+        assert get(url + "/health", headers={"Host": "localhost:63200"})[0] == 200
+
+
+def test_a_write_from_another_site_is_refused(tmp_path: Path) -> None:
+    with server(tmp_path) as url:
+        status, _ = get(url + "/api/settings", "PUT", b"{}", headers={"Origin": "https://attacker.example"})
+        assert status == 403
+        status, _ = get(url + "/api/refresh", "POST", b"", headers={"Origin": "http://127.0.0.1:63200"})
+        assert status != 403
