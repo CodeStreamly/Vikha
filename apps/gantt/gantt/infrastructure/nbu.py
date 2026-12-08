@@ -1,7 +1,7 @@
 """The National Bank of Ukraine's official exchange rates (application.ports.NbuRates).
 
 `GET https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?valcode=EUR&date=20261201&json` answers
-`[{"r030": 978, "txt": "Євро", "rate": 48.12, "cc": "EUR", "exchangedate": "01.12.2026"}]`: hryvnias per one unit
+`[{"r030": 978, "txt": "Euro", "rate": 48.12, "cc": "EUR", "exchangedate": "01.12.2026"}]`: hryvnias per one unit
 (https://bank.gov.ua/ua/open-data/api-dev). An empty list means the NBU sets no rate for that currency (USDT, for
 one). The page waits on this while a person fills the receipt form, so it is asked once with a short timeout and
 no retries: the form says the NBU did not answer and asks for the bank's rate.

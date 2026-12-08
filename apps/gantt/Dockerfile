@@ -1,4 +1,4 @@
-# Vekha on the PM's Mac (OrbStack). Built from the repository root by apps/gantt/compose.yaml;
+# Vikha on the PM's Mac (OrbStack). Built from the repository root by apps/gantt/compose.yaml;
 # Dockerfile.dockerignore next to this file lets in only what the chart needs. Never deployed to a server.
 
 # 1. The page: the host script, the vendored design system, React and the fonts, exactly as pnpm-lock.yaml says.
@@ -7,10 +7,10 @@ WORKDIR /repo
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/gantt/web/package.json apps/gantt/web/
-RUN pnpm install --frozen-lockfile --filter vekha-web
+RUN pnpm install --frozen-lockfile --filter vikha-web
 COPY apps/gantt/web apps/gantt/web
 COPY apps/gantt/design-system apps/gantt/design-system
-RUN pnpm --filter vekha-web run build
+RUN pnpm --filter vikha-web run build
 
 # 2. The server: Python as locked in uv.lock, no dev group.
 FROM python:3.12-slim
@@ -22,10 +22,10 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY apps/gantt/pyproject.toml apps/gantt/
 COPY packages/common/pyproject.toml packages/common/
-RUN uv sync --package vekha --no-dev --no-install-workspace
+RUN uv sync --package vikha --no-dev --no-install-workspace
 COPY packages/common packages/common
 COPY apps/gantt/gantt apps/gantt/gantt
-RUN uv sync --package vekha --no-dev --no-editable
+RUN uv sync --package vikha --no-dev --no-editable
 COPY --from=web /repo/apps/gantt/web/dist apps/gantt/web/dist
 
 ENV PATH=/app/.venv/bin:$PATH

@@ -1,8 +1,8 @@
 {
-  "name": "vekha-web",
+  "name": "vikha-web",
   "private": true,
   "type": "module",
-  "description": "The Vekha page: the design system's GanttApp (vendored, ../design-system) mounted with the plan from the local server. Clean architecture: domain <- application <- infrastructure | presentation <- main.",
+  "description": "The Vikha page: the design system's GanttApp (vendored, ../design-system) mounted with the plan from the local server. Clean architecture: domain <- application <- infrastructure | presentation <- main.",
   "scripts": {
     "build": "node build.mjs",
     "watch": "node --watch build.mjs --watch",

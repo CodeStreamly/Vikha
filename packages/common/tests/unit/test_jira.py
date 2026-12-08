@@ -1,6 +1,6 @@
-"""What every app reads from a Jira issue the same way (vekhacommon.jira)."""
+"""What every app reads from a Jira issue the same way (vikhacommon.jira)."""
 
-from vekhacommon.jira import (
+from vikhacommon.jira import (
     AdfNode,
     Basics,
     RawFields,

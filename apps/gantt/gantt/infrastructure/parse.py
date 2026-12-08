@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 
 from gantt.domain.team import TeamToml
 from gantt.domain.types import RawChangelogPage, RawItem, RawPaymentsDoc, RawSearchPage, Settings
-from vekhacommon.jira import RawWorklogPage
+from vikhacommon.jira import RawWorklogPage
 
 ITEM = TypeAdapter(RawItem)
 WORKLOG_PAGE = TypeAdapter(RawWorklogPage)

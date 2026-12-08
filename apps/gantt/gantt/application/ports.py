@@ -19,7 +19,7 @@ from gantt.domain.types import (
     StoredFinance,
     StoredPayment,
 )
-from vekhacommon.timeoff import TimeOff
+from vikhacommon.timeoff import TimeOff
 
 
 @dataclass(frozen=True)

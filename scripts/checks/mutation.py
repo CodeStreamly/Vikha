@@ -3,7 +3,7 @@
 Run in the package's folder after `uv run mutmut run`:
 `uv run python ../../scripts/checks/mutation.py` (from apps/<app> or packages/<package>).
 Score = killed mutants / all mutants (a mutant no test reaches counts as survived). The floor is the measured
-score, written in the package's pyproject.toml (`[tool.vekha-mutation] floor`), and only goes up.
+score, written in the package's pyproject.toml (`[tool.vikha-mutation] floor`), and only goes up.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ class Floor(TypedDict):
 
 
 class Tool(TypedDict):
-    vekha_mutation: Floor
+    vikha_mutation: Floor
 
 
 class Project(TypedDict):
@@ -47,8 +47,8 @@ def main() -> int:
         capture_output=True,
     )
     stats = STATS.validate_json((here / "mutants" / "mutmut-cicd-stats.json").read_bytes())
-    text = (here / "pyproject.toml").read_text().replace("[tool.vekha-mutation]", "[tool.vekha_mutation]")
-    floor = PROJECT.validate_python(tomllib.loads(text))["tool"]["vekha_mutation"]["floor"]
+    text = (here / "pyproject.toml").read_text().replace("[tool.vikha-mutation]", "[tool.vikha_mutation]")
+    floor = PROJECT.validate_python(tomllib.loads(text))["tool"]["vikha_mutation"]["floor"]
     score = round(100 * stats["killed"] / stats["total"], 2) if stats["total"] else 0.0
     print(f"{here.name}: mutation score {score}% ({stats['killed']} of {stats['total']} killed), floor {floor}%")
     if score < floor:

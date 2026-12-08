@@ -8,8 +8,8 @@ from zoneinfo import ZoneInfo
 import requests
 from icalendar import Calendar
 
-from vekhacommon.http import HTTP_TIMEOUT, with_retries
-from vekhacommon.timeoff import TimeOff
+from vikhacommon.http import HTTP_TIMEOUT, with_retries
+from vikhacommon.timeoff import TimeOff
 
 
 def _as_date(value: date) -> date:

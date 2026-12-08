@@ -39,8 +39,8 @@ from gantt.domain.types import (
     TimeOffEntry,
     Worklog,
 )
-from vekhacommon.jira import AdfNode, Basics, basics, day
-from vekhacommon.timeoff import TimeOff, is_for
+from vikhacommon.jira import AdfNode, Basics, basics, day
+from vikhacommon.timeoff import TimeOff, is_for
 
 F_PROJECT = "customfield_10044"
 F_START = "customfield_10015"

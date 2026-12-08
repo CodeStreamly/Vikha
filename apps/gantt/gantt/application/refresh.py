@@ -24,7 +24,7 @@ from gantt.application.ports import (
 from gantt.domain.payments import place
 from gantt.domain.plan import Sources, build_plan
 from gantt.domain.types import GanttPlan
-from vekhacommon.timeoff import TimeOff
+from vikhacommon.timeoff import TimeOff
 
 
 @dataclass(frozen=True)

@@ -4,10 +4,10 @@ requires-python = "==3.12.*"
 
 [manifest]
 members = [
-    "vekha",
-    "vekha-common",
-    "vekha-test-tooling",
-    "vekha-workspace",
+    "vikha",
+    "vikha-common",
+    "vikha-test-tooling",
+    "vikha-workspace",
 ]
 constraints = [
     { name = "google-auth", specifier = "==2.63.3" },
@@ -861,7 +861,7 @@ wheels = [
 ]
 
 [[package]]
-name = "vekha"
+name = "vikha"
 version = "0"
 source = { virtual = "apps/gantt" }
 dependencies = [
@@ -871,7 +871,7 @@ dependencies = [
     { name = "psycopg-pool" },
     { name = "pydantic" },
     { name = "requests" },
-    { name = "vekha-common" },
+    { name = "vikha-common" },
     { name = "watchfiles" },
 ]
 
@@ -881,7 +881,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-randomly" },
-    { name = "vekha-test-tooling" },
+    { name = "vikha-test-tooling" },
 ]
 
 [package.metadata]
@@ -892,7 +892,7 @@ requires-dist = [
     { name = "psycopg-pool" },
     { name = "pydantic" },
     { name = "requests" },
-    { name = "vekha-common", editable = "packages/common" },
+    { name = "vikha-common", editable = "packages/common" },
     { name = "watchfiles" },
 ]
 
@@ -902,11 +902,11 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-randomly" },
-    { name = "vekha-test-tooling", editable = "packages/test-tooling" },
+    { name = "vikha-test-tooling", editable = "packages/test-tooling" },
 ]
 
 [[package]]
-name = "vekha-common"
+name = "vikha-common"
 version = "0"
 source = { editable = "packages/common" }
 dependencies = [
@@ -920,7 +920,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-randomly" },
-    { name = "vekha-test-tooling" },
+    { name = "vikha-test-tooling" },
 ]
 
 [package.metadata]
@@ -935,11 +935,11 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-randomly" },
-    { name = "vekha-test-tooling", editable = "packages/test-tooling" },
+    { name = "vikha-test-tooling", editable = "packages/test-tooling" },
 ]
 
 [[package]]
-name = "vekha-test-tooling"
+name = "vikha-test-tooling"
 version = "0"
 source = { editable = "packages/test-tooling" }
 dependencies = [
@@ -964,7 +964,7 @@ dev = [
 ]
 
 [[package]]
-name = "vekha-workspace"
+name = "vikha-workspace"
 version = "0"
 source = { virtual = "." }
 

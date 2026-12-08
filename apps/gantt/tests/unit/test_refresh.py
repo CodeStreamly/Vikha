@@ -9,7 +9,7 @@ from support import MemoryPayments, imported_doc, loaded_payments, raw_items
 from gantt.application.refresh import PlanService
 from gantt.domain.team import Member, Team
 from gantt.domain.types import RawItem
-from vekhacommon.timeoff import TimeOff
+from vikhacommon.timeoff import TimeOff
 
 NOW = datetime(2026, 12, 3, 19, 40, tzinfo=ZoneInfo("Europe/Kyiv"))
 TEAM = Team(timezone="Europe/Kyiv", members=(Member(id="dev-1", name="Dana"),))
@@ -110,7 +110,7 @@ def test_a_saved_receipt_reaches_the_last_plan_without_a_pull() -> None:
     store.keep_receipts(
         "PL-5",
         [],
-        {"at": "2026-12-03T20:10", "by": "dev-1", "action": "receipt.delete", "summary": "Удалено", "comment": "wrong"},
+        {"at": "2026-12-03T20:10", "by": "dev-1", "action": "receipt.delete", "summary": "Removed", "comment": "wrong"},
     )
     service.reload_payments()
     plan = service.last().plan

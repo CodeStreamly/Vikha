@@ -1,4 +1,4 @@
-"""Temporary failures are retried; definite answers and risky repeats are not (vekhacommon.http)."""
+"""Temporary failures are retried; definite answers and risky repeats are not (vikhacommon.http)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from contextlib import contextmanager
 import pytest
 import requests
 
-from vekhacommon import http
-from vekhacommon.http import RETRY_WAITS, with_retries
-from vekhatest.http import response
+from vikhacommon import http
+from vikhacommon.http import RETRY_WAITS, with_retries
+from vikhatest.http import response
 
 
 @contextmanager

@@ -1,6 +1,6 @@
 # Tasks
 
-Vekha's own tasks, one Markdown file each. No epics, no stages: a task is in `Backlog/` until it is done, then it
+Vikha's own tasks, one Markdown file each. No epics, no stages: a task is in `Backlog/` until it is done, then it
 moves to `Done/` (`git mv`) unchanged. Search `Done/` before starting something next to it.
 
 - File name: `VK-<n> <title>.md`; the next number is one more than the highest in both folders.

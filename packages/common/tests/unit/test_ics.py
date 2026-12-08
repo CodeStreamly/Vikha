@@ -1,10 +1,10 @@
-"""Reading the time off calendar: which local days each event covers (vekhacommon.ics)."""
+"""Reading the time off calendar: which local days each event covers (vikhacommon.ics)."""
 
 from datetime import date
 from zoneinfo import ZoneInfo
 
-from vekhacommon.ics import time_off_events
-from vekhacommon.timeoff import TimeOff
+from vikhacommon.ics import time_off_events
+from vikhacommon.timeoff import TimeOff
 
 KYIV = ZoneInfo("Europe/Kyiv")
 
@@ -18,7 +18,7 @@ DTEND;VALUE=DATE:20261128
 END:VEVENT
 BEGIN:VEVENT
 UID:2
-SUMMARY:Sick leave — Стас
+SUMMARY:Sick leave — Stas
 DTSTART;VALUE=DATE:20261119
 DTEND;VALUE=DATE:20261120
 END:VEVENT
@@ -48,7 +48,7 @@ END:VCALENDAR
 def test_time_off_events_all_day_end_is_exclusive() -> None:
     evs = time_off_events(ICS, KYIV)
     assert TimeOff("Vacation — Omar", date(2026, 11, 23), date(2026, 11, 27)) in evs
-    assert TimeOff("Sick leave — Стас", date(2026, 11, 19), date(2026, 11, 19)) in evs
+    assert TimeOff("Sick leave — Stas", date(2026, 11, 19), date(2026, 11, 19)) in evs
     assert all("Lucas" not in e.summary for e in evs)  # cancelled
 
 

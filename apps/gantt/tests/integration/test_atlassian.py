@@ -15,8 +15,8 @@ from gantt.infrastructure.atlassian import (
     Params,
     parse_priorities,
 )
-from vekhacommon.jira import RawUser
-from vekhatest.http import response
+from vikhacommon.jira import RawUser
+from vikhatest.http import response
 
 
 class FakeJira:

@@ -60,7 +60,7 @@ def test_save_logs_the_change_and_returns_the_payment_as_drawn() -> None:
     store = loaded_payments()
     money, _ = service(store)
     saved = money.save(
-        "PL-5", [], {"action": "receipt.delete", "by": "dev-1", "comment": "duplicate", "summary": "Удалено 100 $"}
+        "PL-5", [], {"action": "receipt.delete", "by": "dev-1", "comment": "duplicate", "summary": "Removed 100 $"}
     )
     assert saved["received"] == [] and saved["epic"] is None  # CR-999 is not in Jira
     assert saved.get("log") == [
@@ -68,7 +68,7 @@ def test_save_logs_the_change_and_returns_the_payment_as_drawn() -> None:
             "at": "2026-12-03T20:15",
             "by": "dev-1",
             "action": "receipt.delete",
-            "summary": "Удалено 100 $",
+            "summary": "Removed 100 $",
             "comment": "duplicate",
         }
     ]

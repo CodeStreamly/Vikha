@@ -8,7 +8,7 @@ from support import raw_items, sources
 
 from gantt.domain.plan import Sources, build_plan
 from gantt.domain.types import GanttItem, GanttPlan
-from vekhacommon.timeoff import TimeOff
+from vikhacommon.timeoff import TimeOff
 
 
 def plan_of(src: Sources) -> tuple[GanttPlan, dict[str, GanttItem]]:

@@ -11,6 +11,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/english.py\" hook",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

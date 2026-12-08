@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "vekhacommon"
-IO = {"requests", "icalendar", "os", "vekhacommon.http", "vekhacommon.ics"}
+SRC = Path(__file__).resolve().parents[2] / "src" / "vikhacommon"
+IO = {"requests", "icalendar", "os", "vikhacommon.http", "vikhacommon.ics"}
 
 
 def imports(path: Path) -> set[str]:

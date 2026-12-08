@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from vekhacommon.timeoff import TimeOff, day_range, is_for
+from vikhacommon.timeoff import TimeOff, day_range, is_for
 
 
 def test_whole_word_any_case_any_alias() -> None:

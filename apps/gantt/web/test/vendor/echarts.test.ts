@@ -67,14 +67,14 @@ void test('the screen-reader description is on: aria fills its sentence template
   const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 100, height: 100 });
   try {
     chart.setOption({
-      aria: { enabled: true, label: { description: 'Освоенный объём по неделям' } },
+      aria: { enabled: true, label: { description: 'Earned value by week' } },
       xAxis: { type: 'category', data: weeks },
       yAxis: {},
       series: [{ type: 'line', data: [1, 2, 3] }],
     });
     const { aria } = chart.getOption() as { aria?: { label: { description: string; general?: unknown } } };
     assert.ok(aria, 'the aria option is kept');
-    assert.equal(aria.label.description, 'Освоенный объём по неделям');
+    assert.equal(aria.label.description, 'Earned value by week');
     assert.ok(aria.label.general, 'AriaComponent registered: its default sentences are merged in');
   } finally {
     chart.dispose();

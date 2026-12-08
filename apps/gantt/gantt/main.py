@@ -1,7 +1,7 @@
 """The composition root: reads the environment, builds every adapter, wires them into the service, serves.
 
 - `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` (or the desk's `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN`): the Atlassian
-  account, read only. Without it the chart serves the cache and «Обновить» says why it failed.
+  account, read only. Without it the chart serves the cache and «Refresh» says why it failed.
 - `ATLASSIAN_SITE`: the workspace's Atlassian site, e.g. https://example.atlassian.net; required with the account.
 - `JIRA_PROJECT`: the Jira project key the chart reads; required with the account.
 - `PRIORITIES_PAGE_ID`: the Confluence page whose table ranks the projects; without it no priorities.
@@ -15,7 +15,7 @@
   the master of payments from then on.
 - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page (web/dist). `PORT`: 8080.
 - `ALLOWED_HOSTS`: host names the server answers on besides 127.0.0.1 and localhost, comma-separated
-  (compose.yaml: vekha.local and OrbStack's own name); any other Host header gets 403.
+  (compose.yaml: vikha.local and OrbStack's own name); any other Host header gets 403.
 - `DATABASE_URL`: the Gantt's PostgreSQL (compose.yaml's `db`); required. Migrations run at start.
   `DATABASE_PASSWORD_FILE`: its password, read from this file (a Docker secret) and kept out of the URL.
 """
@@ -41,7 +41,7 @@ from gantt.infrastructure.files import JsonPaymentsFile, SystemClock, TomlTeamFi
 from gantt.infrastructure.google_calendar import GoogleCalendar, authorize, session_from
 from gantt.infrastructure.nbu import NbuApi
 from gantt.interface.http import Services, serve
-from vekhacommon.ics import IcsCalendar
+from vikhacommon.ics import IcsCalendar
 
 APP = Path(__file__).resolve().parents[1]
 
@@ -149,6 +149,6 @@ def main(argv: list[str] | None = None) -> int:
     if args == ["authorize-calendar"]:
         return authorize_calendar(dict(os.environ))
     server = start(dict(os.environ))
-    print(f"Vekha on port {server.server_address[1]}", file=sys.stderr, flush=True)
+    print(f"Vikha on port {server.server_address[1]}", file=sys.stderr, flush=True)
     server.serve_forever()
     return 0

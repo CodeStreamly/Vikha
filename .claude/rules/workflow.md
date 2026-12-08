@@ -18,7 +18,7 @@
 
 ## Running it
 
-- `cd apps/gantt && docker compose up -d --build` (OrbStack): https://vekha.local, http://127.0.0.1:63200. The
+- `cd apps/gantt && docker compose up -d --build` (OrbStack): https://vikha.local, http://127.0.0.1:63200. The
   server and the page reload by themselves on a change; rebuild only when a lock file changes.
 - The workspace comes from `apps/gantt/.env` (git ignores it; `.env.example` lists the keys). It points at folders
   outside the repository for secrets, the team file, payments and backups. Never copy anything from them into git.

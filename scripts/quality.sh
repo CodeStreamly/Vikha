@@ -33,12 +33,13 @@ cd "${ROOT}" || exit 2
 STAGES=(
   "catalog|.|uv run python scripts/checks/catalog.py"
   "unicode|.|uv run python scripts/checks/unicode.py"
+  "english|.|uv run python scripts/checks/english.py"
   "assertions|.|uv run python scripts/checks/assertions.py"
   "ruff|.|uv run ruff check apps packages scripts"
   "format:python|.|uv run ruff format --check apps packages scripts"
   "format:prettier|.|pnpm run format"
   "lint:shell|.|bash scripts/checks/lint_shell.sh"
-  "plugin|.|claude plugin validate plugins/vekha-time && pnpm exec tsc -p plugins/vekha-time/tsconfig.json"
+  "plugin|.|claude plugin validate plugins/vikha-time && pnpm exec tsc -p plugins/vikha-time/tsconfig.json"
   "import-linter|.|env PYTHONPATH=apps/gantt:packages/common/src:packages/test-tooling/src uv run lint-imports"
   "mypy:gantt|.|uv run mypy apps/gantt/gantt apps/gantt/tests"
   "mypy:common|.|uv run mypy packages/common/src packages/common/tests"
@@ -61,7 +62,7 @@ STAGES=(
   "test:gantt|apps/gantt|uv run pytest -q"
 )
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
-# Before the repository goes public (README.md, «Going public»); needs VEKHA_PRIVATE_WORDS. Run by name only.
+# Before the repository goes public (README.md, «Going public»); needs VIKHA_PRIVATE_WORDS. Run by name only.
 PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"
 MUTATION=(
   "mutation:common|packages/common|uv run mutmut run >/dev/null && uv run python ../../scripts/checks/mutation.py"

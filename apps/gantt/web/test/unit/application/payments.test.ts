@@ -17,7 +17,7 @@ const payment: GanttPayment = {
   invoices: [],
   received: [{ date: '2026-12-02', amount: 200, rate: 1.07, rateSource: 'nbu' }],
 };
-const change: PaymentChange = { action: 'receipt.add', by: 'dev-1', comment: 'bank', summary: 'Получено 200 €' };
+const change: PaymentChange = { action: 'receipt.add', by: 'dev-1', comment: 'bank', summary: 'Received 200 €' };
 
 function store(
   rate: () => Promise<number | null>,
