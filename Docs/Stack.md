@@ -2,7 +2,7 @@
 
 The owner's and the technical decisions of 8 December 2026, with their reasons. An agent builds towards this and
 does not re-open it; a change of stack is a new decision recorded here, with its date and reason. Until VK-16 is
-done, the code still runs the old stack (Python server, plain PostgreSQL in Docker): `architecture.md` describes
+done, the code still runs the old stack (Python server; its PostgreSQL is already the local Supabase's, VK-15): `architecture.md` describes
 what is there today, this file what it becomes.
 
 ## The decision

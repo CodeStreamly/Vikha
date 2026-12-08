@@ -20,7 +20,8 @@ Dependencies point inward only. The gates check it on every run; a red gate is f
 - `domain/`: pure rules and types. No I/O, no clock, no environment, no framework.
 - `application/`: use cases and `ports.py` (what is needed from outside, as Protocols). Every action of the page and
   of an agent is a use case here; the HTTP handler and the MCP tool both call it.
-- `infrastructure/`: adapters behind the ports (PostgreSQL with migrations in `migrations/`, Jira, the NBU, files).
+- `infrastructure/`: adapters behind the ports (PostgreSQL, today the local Supabase's, with migrations in
+  `migrations/`; Jira, the NBU, files).
 - `interface/`: HTTP (and later MCP): parse, call a use case, answer. No rules here.
 - `main.py`: the composition root, the only place that reads the environment and wires adapters.
 - Data from outside is validated with pydantic `TypeAdapter`; mypy strict, no `Any`; Ruff with every rule;
@@ -64,7 +65,7 @@ Dependencies point inward only. The gates check it on every run; a red gate is f
 ## Tests
 
 - Tiers: `tests/unit` (pure, fakes for every port), `tests/integration` (adapters against fakes or a throwaway
-  PostgreSQL), `tests/architecture`, `tests/smoke`; the page: `test/unit`, `test/integration`.
+  database on the local Supabase's Postgres), `tests/architecture`, `tests/smoke`; the page: `test/unit`, `test/integration`.
 - Every test asserts. Coverage and mutation floors are in the config and only go up.
 - Tests run in a random order (pytest-randomly, `node --test --test-randomize`): none may depend on another's
   leftovers. A failure names its seed; repeat it with `--randomly-seed=<n>` / `--test-random-seed=<n>`.

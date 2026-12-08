@@ -1,7 +1,7 @@
 """The Gantt's database on a real PostgreSQL: migrations and the settings store.
 
-Needs TEST_DATABASE_URL (scripts/quality.sh starts a throwaway postgres:18 container when it is not set; any server you may create databases on). Each test
-gets a database of its own, dropped afterwards.
+Needs TEST_DATABASE_URL (scripts/quality.sh gives the local Supabase's Postgres when it is not set; any server you
+may create databases on). Each test gets a database of its own, dropped afterwards.
 """
 
 import os
@@ -24,7 +24,7 @@ from gantt.main import import_payments, start
 
 ADMIN = os.environ.get("TEST_DATABASE_URL", "")
 if not ADMIN and os.environ.get("CI"):
-    msg = "The quality run must run the database tests: set TEST_DATABASE_URL, or have Docker running"
+    msg = "The quality run must run the database tests: set TEST_DATABASE_URL, or `supabase start --workdir apps/gantt`"
     raise RuntimeError(msg)
 pytestmark = pytest.mark.skipif(not ADMIN, reason="TEST_DATABASE_URL is not set: no PostgreSQL to test against")
 

@@ -1,7 +1,7 @@
-"""The Gantt's own database (PostgreSQL, compose.yaml): what people enter in the chart, kept for every browser.
+"""The Gantt's own database (the local Supabase's PostgreSQL, compose.yaml): what people enter in the chart.
 
 The schema is the numbered SQL files in `migrations/`, applied in order at start under an advisory lock, each
-exactly once (`schema_migrations`). The data lives in the database's Docker volume and never in git.
+exactly once (`schema_migrations`), as the app's own role. The data lives in the Supabase stack's volume, never in git.
 
 A boundary module: psycopg returns rows typed with Any, so every value read here is validated before it leaves.
 """

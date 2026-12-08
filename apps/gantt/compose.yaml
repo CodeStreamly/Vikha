@@ -16,43 +16,35 @@
 #     git replaces a changed file with a new one, and a single-file mount keeps pointing at the old, deleted one
 #   - VIKHA_FINANCE: the folder holding payments.json, read once by `import-payments`; from then on the database
 #     is the master of payments and money received
-#   - VIKHA_BACKUPS: where `backup` writes a pg_dump of the database once a day, the last 30 kept (never in git).
-#     Restore: pg_restore --clean -d gantt <file>.
+#   - VIKHA_BACKUPS: where `backup` writes a pg_dump of the app's schema once a day, the last 30 kept (never in
+#     git). Restore into the local Supabase: docker exec -i supabase_db_vikha pg_restore -U supabase_admin
+#     --role=vikha --no-owner --clean --if-exists -d postgres < <file>
 #   - ATLASSIAN_SITE, JIRA_PROJECT, PRIORITIES_PAGE_ID, TIME_OFF_CALENDAR_ID (or TIME_OFF_ICS_URL): which Jira,
 #     which project, which page ranks the projects, which calendar holds time off
-# The database: its own PostgreSQL (`db`), data in the `gantt-db` volume, never in git; the schema is
-# gantt/infrastructure/migrations, applied when the app starts. Not published on any port. Its password is a file
-# made once on this Mac:
+# The database: the local Supabase stack (VK-15), started by the Supabase CLI before this file, from the repository
+# root (supabase/config.jsonc here sets its ports and services):
+#       supabase start --workdir apps/gantt
+# The app and the backup join its Docker network and reach Postgres as `supabase_db_vikha:5432`, database
+# `postgres`, as the app's own role `vikha` (no superuser; it owns the tables in `public`). The schema is
+# gantt/infrastructure/migrations, applied when the app starts; Supabase's own schemas stay Supabase's. The role's
+# password is a file made once on this Mac, then given to the role:
 #       mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password
+#       bash supabase/app-role.sh
+# Before VK-15 the data lived in a plain PostgreSQL 18 service `db` (volume vikha_gantt-db); it was copied over on
+# 8 Dec 2026 and the service left this file. Its container and volume stay until the owner removes them.
 name: vikha
 
 services:
-  db:
-    image: postgres:18
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: gantt
-      POSTGRES_DB: gantt
-      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
-    secrets: [db_password]
-    volumes:
-      - gantt-db:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gantt -d gantt"]
-      interval: 2s
-      timeout: 5s
-      retries: 30
-
+  # pg_dump of the app's schema (`public`) once a day. The client's major version is the server's (Supabase's
+  # Postgres 17, config.jsonc `major_version`), so its dumps restore with Supabase's own pg_restore.
   backup:
-    image: postgres:18
+    image: postgres:17
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
+    networks: [supabase]
     environment:
-      PGHOST: db
-      PGUSER: gantt
-      PGDATABASE: gantt
+      PGHOST: supabase_db_vikha
+      PGUSER: vikha
+      PGDATABASE: postgres
       PGPASSFILE: /tmp/pgpass
     secrets: [db_password]
     volumes:
@@ -61,10 +53,12 @@ services:
     command:
       - |
         set -eu
-        printf 'db:5432:gantt:gantt:%s\n' "$$(cat /run/secrets/db_password)" > /tmp/pgpass && chmod 600 /tmp/pgpass
+        printf 'supabase_db_vikha:5432:postgres:vikha:%s\n' "$$(cat /run/secrets/db_password)" > /tmp/pgpass
+        chmod 600 /tmp/pgpass
+        until pg_isready -q; do sleep 2; done
         while true; do
           file=/backups/gantt-$$(date +%Y-%m-%d).dump
-          pg_dump --format=custom --file="$$file.part" && mv "$$file.part" "$$file" && echo "backup: $$file"
+          pg_dump --format=custom --schema=public --file="$$file.part" && mv "$$file.part" "$$file" && echo "backup: $$file"
           find /backups -name 'gantt-*.dump' -mtime +30 -exec rm -f {} +
           sleep 86400
         done
@@ -108,15 +102,14 @@ services:
       TEAM_FILE: /team/config.toml
       CACHE_DIR: /data
       ALLOWED_HOSTS: vikha.local,gantt.vikha.orb.local
-      DATABASE_URL: postgresql://gantt@db:5432/gantt
+      DATABASE_URL: postgresql://vikha@supabase_db_vikha:5432/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       PYTHONPATH: /app/apps/gantt:/app/packages/common/src
       WATCHFILES_FORCE_POLLING: "true"
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
     secrets: [db_password]
+    networks: [default, supabase]
     depends_on:
-      db:
-        condition: service_healthy
       web:
         condition: service_started
     volumes:
@@ -154,8 +147,14 @@ services:
 
 volumes:
   gantt-data: {}
-  gantt-db: {}
   gantt-dist: {}
+
+networks:
+  default: {}
+  # The local Supabase stack's network, made by `supabase start --workdir apps/gantt` (project_id vikha).
+  supabase:
+    name: supabase_network_vikha
+    external: true
 
 secrets:
   db_password:
