@@ -1,4 +1,5 @@
 """Rules of the repository the chart depends on: no client money in git, the design system as published."""
+
 import hashlib
 import re
 import subprocess

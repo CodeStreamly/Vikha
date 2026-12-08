@@ -5,28 +5,80 @@ import type { PaymentsStore } from '../../../src/application/ports.ts';
 import { nbuRate, saveReceipt } from '../../../src/application/payments.ts';
 
 const payment: GanttPayment = {
-  id: 'PL-1', project: 'acme', title: 'Launch', epic: null, task: null, amount: 1000, currency: 'EUR',
-  dueByContract: '2026-12-28', termsDays: 10, invoices: [], received: [{ date: '2026-12-02', amount: 200, rate: 1.07, rateSource: 'nbu' }],
+  id: 'PL-1',
+  project: 'acme',
+  title: 'Launch',
+  epic: null,
+  task: null,
+  amount: 1000,
+  currency: 'EUR',
+  dueByContract: '2026-12-28',
+  termsDays: 10,
+  invoices: [],
+  received: [{ date: '2026-12-02', amount: 200, rate: 1.07, rateSource: 'nbu' }],
 };
 const change: PaymentChange = { action: 'receipt.add', by: 'dev-1', comment: 'bank', summary: 'Получено 200 €' };
 
-function store(rate: () => Promise<number | null>, save: PaymentsStore['save'] = (p) => Promise.resolve(p)): PaymentsStore {
+function store(
+  rate: () => Promise<number | null>,
+  save: PaymentsStore['save'] = (p) => Promise.resolve(p),
+): PaymentsStore {
   return { save, rate };
 }
 
 void test('a receipt goes to the store with its change; the saved payment comes back', async () => {
   const sent: [GanttPayment, PaymentChange][] = [];
-  const saved = await saveReceipt(store(() => Promise.resolve(1), (p, c) => { sent.push([p, c]); return Promise.resolve({ ...p, log: [] }); }), payment, change);
+  const saved = await saveReceipt(
+    store(
+      () => Promise.resolve(1),
+      (p, c) => {
+        sent.push([p, c]);
+        return Promise.resolve({ ...p, log: [] });
+      },
+    ),
+    payment,
+    change,
+  );
   assert.deepEqual([sent, saved.log], [[[payment, change]], []]);
 });
 
 void test("the server's refusal reaches the form as the rejection", async () => {
-  await assert.rejects(saveReceipt(store(() => Promise.resolve(1), () => Promise.reject(new Error('a comment is required'))), payment, change),
-    /a comment is required/);
+  await assert.rejects(
+    saveReceipt(
+      store(
+        () => Promise.resolve(1),
+        () => Promise.reject(new Error('a comment is required')),
+      ),
+      payment,
+      change,
+    ),
+    /a comment is required/,
+  );
 });
 
 void test('the NBU rate, null when it has none, null when it did not answer', async () => {
-  assert.equal(await nbuRate(store(() => Promise.resolve(1.0749)), '2026-12-01', 'EUR'), 1.0749);
-  assert.equal(await nbuRate(store(() => Promise.resolve(null)), '2026-12-01', 'USDT'), null);
-  assert.equal(await nbuRate(store(() => Promise.reject(new Error('the NBU did not answer'))), '2026-12-01', 'EUR'), null);
+  assert.equal(
+    await nbuRate(
+      store(() => Promise.resolve(1.0749)),
+      '2026-12-01',
+      'EUR',
+    ),
+    1.0749,
+  );
+  assert.equal(
+    await nbuRate(
+      store(() => Promise.resolve(null)),
+      '2026-12-01',
+      'USDT',
+    ),
+    null,
+  );
+  assert.equal(
+    await nbuRate(
+      store(() => Promise.reject(new Error('the NBU did not answer'))),
+      '2026-12-01',
+      'EUR',
+    ),
+    null,
+  );
 });

@@ -34,23 +34,40 @@ export type PropDeps = Omit<PageDeps, 'window'> & {
 
 /** GanttApp's props for one state of the page. `settings` null: the server could not be reached, so GanttApp keeps
  * them in this browser and nothing it reports goes to the server. */
-export function appProps(opened: Opened | 'loading', deps: PropDeps, settings: Partial<GanttSettingsShape> | null):
-  GanttAppProps {
+export function appProps(
+  opened: Opened | 'loading',
+  deps: PropDeps,
+  settings: Partial<GanttSettingsShape> | null,
+): GanttAppProps {
   const state = opened === 'loading' ? 'loading' : opened.state;
   const strip = opened === 'loading' ? '' : opened.strip;
   const data = opened !== 'loading' && opened.plan ? prepare(opened.plan) : emptyPlan(deps.today);
   return {
-    data, dataState: state, strip,
-    mirrorAsOf: data.asOf || null, paymentsAsOf: data.paymentsAsOf ?? null,
-    onRefresh: deps.onRefresh, onRetry: deps.onRefresh,
-    ...(settings === null ? {} : { settings, onSettings: (reported) => { deps.onSettings(deps.share(reported)); } }),
-    onPaymentSave: deps.onPaymentSave, getRate: deps.getRate, onCostSave: deps.onCostSave,
+    data,
+    dataState: state,
+    strip,
+    mirrorAsOf: data.asOf || null,
+    paymentsAsOf: data.paymentsAsOf ?? null,
+    onRefresh: deps.onRefresh,
+    onRetry: deps.onRefresh,
+    ...(settings === null
+      ? {}
+      : {
+          settings,
+          onSettings: (reported) => {
+            deps.onSettings(deps.share(reported));
+          },
+        }),
+    onPaymentSave: deps.onPaymentSave,
+    getRate: deps.getRate,
+    onCostSave: deps.onCostSave,
   };
 }
 
 /** Mount GanttApp into #root and return the function that draws a state of the page. */
-export function mountPage(deps: PageDeps):
-  (opened: Opened | 'loading', settings: Partial<GanttSettingsShape> | null) => void {
+export function mountPage(
+  deps: PageDeps,
+): (opened: Opened | 'loading', settings: Partial<GanttSettingsShape> | null) => void {
   const host = deps.window.document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
   const { React, ReactDOM, ConeRedGantt } = deps.window;

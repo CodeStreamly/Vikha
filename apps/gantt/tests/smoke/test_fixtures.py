@@ -1,5 +1,6 @@
 """The test data itself is sound: every fixture passes the boundary the real data passes, so a broken fixture
 fails here first and not in some unrelated test."""
+
 from support import FIXTURES, payments_doc, raw_items, team
 
 

@@ -1,4 +1,5 @@
 """The NBU adapter: what it asks and how it reads the answer (a fake session, never the network)."""
+
 from datetime import date
 
 import pytest

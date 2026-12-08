@@ -9,6 +9,7 @@
 Every answer is validated (gantt.infrastructure.parse) before it is used or cached. Credentials: one Atlassian
 account (email + API token) for both, given by the composition root (gantt.main), never read from the repository.
 """
+
 from __future__ import annotations
 
 import re
@@ -107,20 +108,25 @@ class JiraApi:
         self.site, self.s, self.project = site, session, project
 
     def _get(self, path: str, params: Params | None = None) -> bytes:
-        return _body(with_retries(lambda: self.s.get(self.site + path, params=params, timeout=HTTP_TIMEOUT),
-                                  f"Jira {path}"))
+        return _body(
+            with_retries(lambda: self.s.get(self.site + path, params=params, timeout=HTTP_TIMEOUT), f"Jira {path}")
+        )
 
     def _post(self, path: str, body: dict[str, object]) -> bytes:
-        return _body(with_retries(lambda: self.s.post(self.site + path, json=body, timeout=HTTP_TIMEOUT),
-                                  f"Jira {path}"))
+        return _body(
+            with_retries(lambda: self.s.post(self.site + path, json=body, timeout=HTTP_TIMEOUT), f"Jira {path}")
+        )
 
     def index(self) -> dict[str, str]:
         """key -> «updated» for every item of the project."""
         out: dict[str, str] = {}
         token: str | None = None
         while True:
-            body: dict[str, object] = {"jql": f"project = {self.project} ORDER BY key ASC", "maxResults": 500,
-                                       "fields": ["updated"]}
+            body: dict[str, object] = {
+                "jql": f"project = {self.project} ORDER BY key ASC",
+                "maxResults": 500,
+                "fields": ["updated"],
+            }
             if token:
                 body["nextPageToken"] = token
             page = parse.SEARCH_PAGE.validate_json(self._post("/rest/api/3/search/jql", body), strict=True)
@@ -134,7 +140,8 @@ class JiraApi:
         start = 0
         while True:
             page = parse.CHANGELOG_PAGE.validate_json(
-                self._get(f"/rest/api/3/issue/{key}/changelog", {"startAt": start, "maxResults": 100}), strict=True)
+                self._get(f"/rest/api/3/issue/{key}/changelog", {"startAt": start, "maxResults": 100}), strict=True
+            )
             values = page.get("values", [])
             histories += values
             start += len(values)
@@ -143,20 +150,26 @@ class JiraApi:
 
     def _worklogs(self, key: str) -> list[RawWorklog]:
         """Every worklog of the item (Jira returns them oldest first, in pages)."""
-        return all_worklogs(key, lambda path, params: parse.WORKLOG_PAGE.validate_json(self._get(path, params),
-                                                                                       strict=True), 1000)
+        return all_worklogs(
+            key, lambda path, params: parse.WORKLOG_PAGE.validate_json(self._get(path, params), strict=True), 1000
+        )
 
     def item(self, key: str) -> RawItem:
         """The item with the fields the chart reads, its whole change history and its worklogs."""
-        raw = parse.item(self._get(f"/rest/api/3/issue/{key}", {"fields": ",".join(JIRA_FIELDS),
-                                                               "expand": "changelog"}))
+        raw = parse.item(
+            self._get(f"/rest/api/3/issue/{key}", {"fields": ",".join(JIRA_FIELDS), "expand": "changelog"})
+        )
         changelog = raw.get("changelog", {})
         histories = changelog.get("histories", [])
         if changelog.get("total", 0) > len(histories):
             histories = self._changelog(key)
         worklogs = self._worklogs(key) if raw.get("fields", {}).get("timespent") else []
-        return {"key": raw["key"], "fields": raw.get("fields", {}), "changelog": {"histories": histories},
-                "worklogs": worklogs}
+        return {
+            "key": raw["key"],
+            "fields": raw.get("fields", {}),
+            "changelog": {"histories": histories},
+            "worklogs": worklogs,
+        }
 
 
 class CachedItems:
@@ -191,8 +204,15 @@ class JiraMirror(CachedItems):
         removed = [k for k in known if k not in index]
         for k in removed:
             self.cache.drop(k)
-        self.cache.write_state({"asOf": datetime.now(self.tz).strftime("%Y-%m-%dT%H:%M"), "updated": index,
-                                "fetched": len(changed), "removed": len(removed), "schema": CACHE_SCHEMA})
+        self.cache.write_state(
+            {
+                "asOf": datetime.now(self.tz).strftime("%Y-%m-%dT%H:%M"),
+                "updated": index,
+                "fetched": len(changed),
+                "removed": len(removed),
+                "schema": CACHE_SCHEMA,
+            }
+        )
         print(f"Jira pulled: {len(index)} items, {len(changed)} fetched, {len(removed)} removed", file=sys.stderr)
 
 
@@ -217,8 +237,10 @@ def parse_priorities(storage_html: str) -> dict[str, int]:
     """Rows of the page's table: the first cell is the project, the second starts with its priority."""
     out: dict[str, int] = {}
     for row in re.finditer(r"<tr[^>]*>(.*?)</tr>", storage_html, re.DOTALL):
-        cells = [unescape(re.sub(r"<[^>]+>", "", c.group(1))).strip()
-                 for c in re.finditer(r"<t[dh][^>]*>(.*?)</t[dh]>", row.group(1), re.DOTALL)]
+        cells = [
+            unescape(re.sub(r"<[^>]+>", "", c.group(1))).strip()
+            for c in re.finditer(r"<t[dh][^>]*>(.*?)</t[dh]>", row.group(1), re.DOTALL)
+        ]
         if len(cells) >= 2:
             m = re.match(r"\s*(\d+)", cells[1])
             if m:
@@ -235,8 +257,15 @@ class ConfluencePriorities:
     page: str
 
     def read(self) -> dict[str, int]:
-        body = _body(with_retries(lambda: self.s.get(f"{self.site}/wiki/api/v2/pages/{self.page}",
-                                                     params={"body-format": "storage"}, timeout=HTTP_TIMEOUT),
-                                  "Confluence priorities"))
+        body = _body(
+            with_retries(
+                lambda: self.s.get(
+                    f"{self.site}/wiki/api/v2/pages/{self.page}",
+                    params={"body-format": "storage"},
+                    timeout=HTTP_TIMEOUT,
+                ),
+                "Confluence priorities",
+            )
+        )
         page = CONFLUENCE_PAGE.validate_json(body, strict=True)
         return parse_priorities(page.get("body", {}).get("storage", {}).get("value", ""))

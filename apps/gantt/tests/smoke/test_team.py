@@ -1,4 +1,5 @@
 """The team file (config.toml): the fixture team reads as expected, and a bad date names its person."""
+
 from pathlib import Path
 
 import pytest

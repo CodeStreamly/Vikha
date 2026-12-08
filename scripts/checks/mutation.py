@@ -5,6 +5,7 @@ Run in the package's folder after `uv run mutmut run`:
 Score = killed mutants / all mutants (a mutant no test reaches counts as survived). The floor is the measured
 score, written in the package's pyproject.toml (`[tool.vekha-mutation] floor`), and only goes up.
 """
+
 from __future__ import annotations
 
 import subprocess
@@ -39,8 +40,12 @@ PROJECT = TypeAdapter(Project)
 
 def main() -> int:
     here = Path.cwd()
-    subprocess.run(["uv", "run", "mutmut", "export-cicd-stats"], cwd=here, check=True,  # noqa: S607 - uv from PATH
-                   capture_output=True)
+    subprocess.run(
+        ["uv", "run", "mutmut", "export-cicd-stats"],  # noqa: S607 - uv from PATH
+        cwd=here,
+        check=True,
+        capture_output=True,
+    )
     stats = STATS.validate_json((here / "mutants" / "mutmut-cicd-stats.json").read_bytes())
     text = (here / "pyproject.toml").read_text().replace("[tool.vekha-mutation]", "[tool.vekha_mutation]")
     floor = PROJECT.validate_python(tomllib.loads(text))["tool"]["vekha_mutation"]["floor"]

@@ -1,11 +1,12 @@
 """Payments (gantt.domain.payments): imported from the PM's file as written, placed on the plan with every gap
 named, and money received checked before it is kept."""
+
 from datetime import date
 
 import pytest
 from support import imported_doc, payments_doc, sources
 
-from gantt.domain.payments import Imported, RefusedError, imported, logged, place, record
+from gantt.domain.payments import Attached, Imported, RefusedError, imported, logged, place, record
 from gantt.domain.plan import build_plan
 from gantt.domain.types import (
     GanttPayment,
@@ -25,12 +26,21 @@ def stored(pid: str, doc: Imported | None = None) -> StoredPayment:
     return {p["id"]: p for p in (doc or imported_doc()).payments}[pid]
 
 
+def attach(payments: list[StoredPayment], got: Imported) -> Attached:
+    """The payments placed on the fixtures' plan, with the finance settings `got` was imported with."""
+    plan = build_plan(sources())
+    finance: StoredFinance = {
+        "reporting": "USD",
+        "rates": got.rates,
+        "paidShare": got.paid_share,
+        "since": "2026-12-01T10:00",
+    }
+    return place(payments, finance, plan["items"], {p["id"] for p in plan["projects"]})
+
+
 def placed() -> dict[str, GanttPayment]:
     got = imported_doc()
-    plan = build_plan(sources())
-    finance: StoredFinance = {"reporting": "USD", "rates": got.rates, "paidShare": got.paid_share,
-                              "since": "2026-12-01T10:00"}
-    return {p["id"]: p for p in place(got.payments, finance, plan["items"], {p["id"] for p in plan["projects"]}).payments}
+    return {p["id"]: p for p in attach(got.payments, got).payments}
 
 
 def test_import_keeps_the_settings_and_every_payment_but_the_cancelled() -> None:
@@ -77,18 +87,23 @@ def test_unmatched_is_kept_without_a_project_and_not_shown() -> None:
 
 def test_placing_drops_what_jira_does_not_have_and_says_so() -> None:
     got = imported_doc()
-    plan = build_plan(sources())
-    finance: StoredFinance = {"reporting": "USD", "rates": got.rates, "paidShare": got.paid_share,
-                              "since": "2026-12-01T10:00"}
-    attached = place(got.payments, finance, plan["items"], {p["id"] for p in plan["projects"]})
+    attached = attach(got.payments, got)
     p5 = {p["id"]: p for p in attached.payments}["PL-5"]
     assert p5["epic"] is None and p5["dueByContract"] == "2026-03-05" and "log" not in p5
     assert "PL-5: CR-999 is not in Jira CR" in attached.gaps
     assert "PL-3: no Jira project for «Unknown»; listed as not on the chart" in attached.gaps
-    assert attached.unplaced == [{"id": "PL-3", "label": "Unknown", "title": stored("PL-3")["title"],
-                                  "amount": stored("PL-3")["amount"], "currency": stored("PL-3")["currency"],
-                                  "dueByContract": stored("PL-3")["dueByContract"],
-                                  "received": stored("PL-3")["received"], "reason": "noProject"}]
+    assert attached.unplaced == [
+        {
+            "id": "PL-3",
+            "label": "Unknown",
+            "title": stored("PL-3")["title"],
+            "amount": stored("PL-3")["amount"],
+            "currency": stored("PL-3")["currency"],
+            "dueByContract": stored("PL-3")["dueByContract"],
+            "received": stored("PL-3")["received"],
+            "reason": "noProject",
+        }
+    ]
     assert attached.finance == {"reporting": "USD", "rates": {"USD": 1.0, "EUR": 1.2}, "paidShare": 0.95}
 
 
@@ -112,9 +127,7 @@ def test_a_payment_with_no_date_at_all_is_kept_and_listed_apart() -> None:
     got = imported(doc, plan["items"], {p["id"]: p["name"] for p in plan["projects"]})
     assert stored("PL-5", got)["dueByContract"] is None
     assert "PL-5: no date by contract; no invoice date either; kept without a date" in got.gaps
-    finance: StoredFinance = {"reporting": "USD", "rates": got.rates, "paidShare": got.paid_share,
-                              "since": "2026-12-01T10:00"}
-    attached = place(got.payments, finance, plan["items"], {p["id"] for p in plan["projects"]})
+    attached = attach(got.payments, got)
     assert "PL-5" not in {p["id"] for p in attached.payments}
     assert [(u["id"], u["reason"]) for u in attached.unplaced] == [("PL-3", "noProject"), ("PL-5", "noDate")]
 
@@ -132,8 +145,13 @@ def test_a_project_named_differently_is_found_by_its_client() -> None:
 EUR_RECEIPT: GanttReceipt = {"date": "2026-12-03", "amount": 200, "rate": 1.07, "rateSource": "nbu"}
 
 
-def change(action: PaymentAction = "receipt.add", *, by: str = "pm-1", comment: str = "bank statement",
-           summary: str = "Получено 200 € 3 дек") -> PaymentChange:
+def change(
+    action: PaymentAction = "receipt.add",
+    *,
+    by: str = "pm-1",
+    comment: str = "bank statement",
+    summary: str = "Получено 200 € 3 дек",
+) -> PaymentChange:
     return {"action": action, "by": by, "comment": comment, "summary": summary}
 
 
@@ -151,12 +169,15 @@ def test_fixing_and_removing_keep_the_count_the_action_says() -> None:
         record(p, [], change("receipt.edit"), PEOPLE, TODAY)
 
 
-@pytest.mark.parametrize(("receipt", "reason"), [
-    ({"date": "2026-12-04", "amount": 200, "rate": 1.07, "rateSource": "nbu"}, "after today"),
-    ({"date": "2026-12-03", "amount": 0, "rate": 1.07, "rateSource": "nbu"}, "above zero"),
-    ({"date": "2026-12-03", "amount": 200, "rate": None}, "rate of EUR"),
-    ({"date": "2026-12-03", "amount": 200, "rate": 1.07}, "its source"),
-])
+@pytest.mark.parametrize(
+    ("receipt", "reason"),
+    [
+        ({"date": "2026-12-04", "amount": 200, "rate": 1.07, "rateSource": "nbu"}, "after today"),
+        ({"date": "2026-12-03", "amount": 0, "rate": 1.07, "rateSource": "nbu"}, "above zero"),
+        ({"date": "2026-12-03", "amount": 200, "rate": None}, "rate of EUR"),
+        ({"date": "2026-12-03", "amount": 200, "rate": 1.07}, "its source"),
+    ],
+)
 def test_a_receipt_that_cannot_be_right_is_refused(receipt: GanttReceipt, reason: str) -> None:
     p = stored("PL-1")
     with pytest.raises(RefusedError, match=reason):
@@ -169,11 +190,14 @@ def test_dollars_need_no_rate() -> None:
     assert kept[-1] == {"date": "2026-12-01", "amount": 50}
 
 
-@pytest.mark.parametrize(("bad", "reason"), [
-    (change(by="stranger"), "not a person"),
-    (change(comment="  "), "comment is required"),
-    (change(summary=""), "summary"),
-])
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        (change(by="stranger"), "not a person"),
+        (change(comment="  "), "comment is required"),
+        (change(summary=""), "summary"),
+    ],
+)
 def test_who_why_and_what_are_required(bad: PaymentChange, reason: str) -> None:
     p = stored("PL-1")
     with pytest.raises(RefusedError, match=reason):
@@ -182,13 +206,18 @@ def test_who_why_and_what_are_required(bad: PaymentChange, reason: str) -> None:
 
 def test_the_log_entry_says_who_when_what_and_why() -> None:
     entry = logged(change(comment=" bank statement "), "2026-12-03T14:05")
-    assert entry == {"at": "2026-12-03T14:05", "by": "pm-1", "action": "receipt.add",
-                     "summary": "Получено 200 € 3 дек", "comment": "bank statement"}
+    assert entry == {
+        "at": "2026-12-03T14:05",
+        "by": "pm-1",
+        "action": "receipt.add",
+        "summary": "Получено 200 € 3 дек",
+        "comment": "bank statement",
+    }
 
 
 def test_a_monthly_fee_is_due_by_its_contract_date_not_by_the_milestone() -> None:
     doc = payments_doc()
-    doc["payments"][0]["trigger"] = "monthly"   # support month n of 12, after the milestone CR-2
+    doc["payments"][0]["trigger"] = "monthly"  # support month n of 12, after the milestone CR-2
     plan = build_plan(sources())
     p = stored("PL-1", imported(doc, plan["items"], {p["id"]: p["name"] for p in plan["projects"]}))
     # with the epic the chart would date every month at the milestone + terms; without it, by the contract date
@@ -201,10 +230,7 @@ def test_a_payment_of_nothing_is_not_a_receivable(amount: float) -> None:
     It goes neither on the chart nor in the list of what the chart cannot place, and the log says why."""
     got = imported_doc()
     zero: StoredPayment = {**stored("PL-5", got), "amount": amount, "received": []}
-    plan = build_plan(sources())
-    finance: StoredFinance = {"reporting": "USD", "rates": got.rates, "paidShare": got.paid_share,
-                              "since": "2026-12-01T10:00"}
-    attached = place([zero], finance, plan["items"], {p["id"] for p in plan["projects"]})
+    attached = attach([zero], got)
     assert attached.payments == [] and attached.unplaced == []
     assert attached.gaps == ["PL-5: nothing to receive (amount 0 or less); not shown"]
 
@@ -212,10 +238,7 @@ def test_a_payment_of_nothing_is_not_a_receivable(amount: float) -> None:
 def test_a_payment_of_nothing_does_not_hide_the_payments_after_it() -> None:
     got = imported_doc()
     zero: StoredPayment = {**stored("PL-5", got), "id": "PL-0", "amount": 0.0, "received": []}
-    plan = build_plan(sources())
-    finance: StoredFinance = {"reporting": "USD", "rates": got.rates, "paidShare": got.paid_share,
-                              "since": "2026-12-01T10:00"}
-    attached = place([zero, stored("PL-5", got)], finance, plan["items"], {p["id"] for p in plan["projects"]})
+    attached = attach([zero, stored("PL-5", got)], got)
     assert [p["id"] for p in attached.payments] == ["PL-5"]
 
 

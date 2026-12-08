@@ -12,9 +12,15 @@ export interface Reply {
 }
 
 /** A JSON request to the local server: the method, the headers and the body as text. */
-export function jsonRequest<M extends string>(method: M, body: unknown):
-  { method: M; headers: Record<string, string>; body: string } {
-  return { method, headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+export function jsonRequest<M extends string>(
+  method: M,
+  body: unknown,
+): { method: M; headers: Record<string, string>; body: string } {
+  return {
+    method,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
 }
 
 function isObject<A>(value: unknown): value is Partial<A> {
@@ -23,7 +29,9 @@ function isObject<A>(value: unknown): value is Partial<A> {
 
 /** The answer, when the request succeeded and `complete` accepts it; otherwise rejects with the reason. */
 export async function answered<A extends { error?: string }>(
-  reply: Reply, complete: (answer: Partial<A>) => answer is A): Promise<A> {
+  reply: Reply,
+  complete: (answer: Partial<A>) => answer is A,
+): Promise<A> {
   const body: unknown = await reply.json().catch(() => null);
   const answer: Partial<A> = isObject<A>(body) ? body : {};
   if (!reply.ok || !complete(answer)) {

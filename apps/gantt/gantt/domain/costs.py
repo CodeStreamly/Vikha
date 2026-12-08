@@ -13,6 +13,7 @@ Checking (`checked`), the reason in the error the window shows:
 - a fee is paid once, and the client payments it names are in our database; only a fee names payments;
 - in another currency than the reporting one, a rate given is above zero and has its source (nbu or manual).
 """
+
 from __future__ import annotations
 
 import re
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from gantt.domain.payments import MAX_COMMENT, MAX_SUMMARY, REPORTING, RefusedError
-from gantt.domain.types import CostChange, CostLogEntry, GanttCost
+from gantt.domain.types import CostChange, GanttCost
 
 KINDS = ("tool", "contractor", "other", "fee")
 BILLING = ("month", "year", "once")
@@ -120,8 +121,12 @@ def _shape_problem(cost: GanttCost) -> str | None:
 def checked(cost: GanttCost, change: CostChange, known: Known) -> GanttCost:
     """The procurement to keep for this change, as sent (its log is the database's); raises RefusedError with the
     reason the window shows."""
-    for problem in (_change_problem(change, cost, known), _shape_problem(cost), _money_problem(cost),
-                    _refs_problem(cost, known)):
+    for problem in (
+        _change_problem(change, cost, known),
+        _shape_problem(cost),
+        _money_problem(cost),
+        _refs_problem(cost, known),
+    ):
         if problem:
             raise _refuse(problem)
     kept: GanttCost = {**cost, "title": cost["title"].strip(), "vendor": cost["vendor"].strip(), "log": []}
@@ -134,9 +139,3 @@ def next_id(held: list[str]) -> str:
     """The id of a new procurement: one above the highest CO-NNN held."""
     numbers = [int(m.group(1)) for m in map(ID.match, held) if m]
     return f"CO-{max(numbers, default=0) + 1:03d}"
-
-
-def logged(change: CostChange, at: str) -> CostLogEntry:
-    """The log entry for a kept change, at «2026-12-04T21:50» in the team's time zone."""
-    return {"at": at, "by": change["by"], "action": change["action"], "summary": change["summary"].strip(),
-            "comment": change["comment"].strip()}

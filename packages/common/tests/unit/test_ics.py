@@ -1,4 +1,5 @@
 """Reading the time off calendar: which local days each event covers (vekhacommon.ics)."""
+
 from datetime import date
 from zoneinfo import ZoneInfo
 

@@ -1,4 +1,5 @@
 """What every repository check shares: where the repository is, and how a check reports."""
+
 from __future__ import annotations
 
 import sys

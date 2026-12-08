@@ -8,7 +8,14 @@ import { plan, shared } from '../../fixtures.ts';
 const unused = () => Promise.reject(new Error('unused'));
 const kept: unknown[] = [];
 const deps: PropDeps = {
-  today: '2026-12-03', onRefresh: unused, onSettings: (s) => { kept.push(s); }, onPaymentSave: unused, onCostSave: unused, getRate: unused,
+  today: '2026-12-03',
+  onRefresh: unused,
+  onSettings: (s) => {
+    kept.push(s);
+  },
+  onPaymentSave: unused,
+  onCostSave: unused,
+  getRate: unused,
   share: ({ lang: _lang, theme: _theme, ...shared }) => shared,
 };
 
@@ -34,11 +41,14 @@ void test('money received is recorded through the host: onPaymentSave and getRat
 void test('the saved settings go in, and changes go back through onSettings', () => {
   const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, { lang: 'en', theme: 'dark' });
   assert.deepEqual(p.settings, { lang: 'en', theme: 'dark' });
-  const all: GanttSettingsShape = { lang: 'en', theme: 'dark',
-    ...shared({ hiddenPeople: ['bot'], priorities: { acme: 100 }, people: { 'dev-1': { hours: 120 } } }) };
+  const all: GanttSettingsShape = {
+    lang: 'en',
+    theme: 'dark',
+    ...shared({ hiddenPeople: ['bot'], priorities: { acme: 100 }, people: { 'dev-1': { hours: 120 } } }),
+  };
   p.onSettings?.({ ...all, dark: true });
   const { lang: _l, theme: _t, ...sharedPart } = all;
-  assert.deepEqual(kept, [{ ...sharedPart, dark: true }]);   // the host keeps the shared part only
+  assert.deepEqual(kept, [{ ...sharedPart, dark: true }]); // the host keeps the shared part only
   assert.deepEqual(appProps('loading', deps, {}).settings, {});
 });
 

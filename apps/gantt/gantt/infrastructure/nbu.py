@@ -6,6 +6,7 @@
 one). The page waits on this while a person fills the receipt form, so it is asked once with a short timeout and
 no retries: the form says the NBU did not answer and asks for the bank's rate.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -37,8 +38,9 @@ class NbuApi:
         self._session = session
 
     def uah(self, day: date, currency: str) -> float | None:
-        response = self._session.get(NBU, params={"valcode": currency, "date": day.strftime("%Y%m%d"), "json": ""},
-                                     timeout=TIMEOUT)
+        response = self._session.get(
+            NBU, params={"valcode": currency, "date": day.strftime("%Y%m%d"), "json": ""}, timeout=TIMEOUT
+        )
         response.raise_for_status()
         rates = [r.rate for r in ANSWER.validate_json(response.content) if r.cc == currency and r.rate > 0]
         return rates[0] if rates else None

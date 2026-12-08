@@ -4,6 +4,7 @@ A short hiccup of Jira or the calendar must not cost a whole refresh, so a reque
 that fails for a temporary reason is sent again after a wait. A definite answer (401, 403, 400, 404, 500…)
 is not retried: the server has spoken, waiting only delays the real error.
 """
+
 from __future__ import annotations
 
 import sys
@@ -14,9 +15,9 @@ import requests
 
 HTTP_TIMEOUT = 30  # seconds, for every call to Jira, Confluence, Slack and the calendar
 
-RETRY_WAITS: tuple[int, ...] = (10, 30, 60)       # seconds to wait before each repeat; the request is tried 1 + 3 times
+RETRY_WAITS: tuple[int, ...] = (10, 30, 60)  # seconds to wait before each repeat; the request is tried 1 + 3 times
 RETRY_STATUS = {429, 502, 503, 504}  # rate limit and gateway hiccups; 500 is a real fault and surfaces at once
-MAX_RETRY_AFTER = 120             # longest wait accepted from a server's Retry-After header
+MAX_RETRY_AFTER = 120  # longest wait accepted from a server's Retry-After header
 
 sleep = time.sleep  # replaced in tests
 

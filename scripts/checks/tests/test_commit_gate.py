@@ -1,0 +1,215 @@
+"""The commit gate: what fingerprint a green run leaves, and which commits and pushes the hook stops."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import TypedDict
+
+import commit_gate as gate
+import pytest
+from gitrepo import new_repo, run_git
+from pydantic import TypeAdapter
+
+
+class Decision(TypedDict):
+    permissionDecision: str
+    permissionDecisionReason: str
+
+
+class Answer(TypedDict):
+    hookSpecificOutput: Decision
+
+
+ANSWER = TypeAdapter(Answer)
+
+
+def payload(command: str, cwd: Path) -> str:
+    call: dict[str, object] = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+    return json.dumps(call)
+
+
+def test_the_fingerprint_does_not_depend_on_what_is_staged(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    (repo / "a.txt").write_text("two\n")
+    unstaged = gate.worktree_tree(repo)
+    run_git(repo, "add", "a.txt")
+    assert gate.worktree_tree(repo) == unstaged
+    assert unstaged != gate.head_tree(repo)
+
+
+def test_the_fingerprint_takes_untracked_files_and_leaves_ignored_ones(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    clean = gate.worktree_tree(repo)
+    assert clean == gate.head_tree(repo)
+    (repo / "ignored").mkdir()
+    (repo / "ignored" / "log.txt").write_text("noise\n")
+    assert gate.worktree_tree(repo) == clean
+    (repo / "new.txt").write_text("new\n")
+    assert gate.worktree_tree(repo) != clean
+
+
+def test_a_repository_with_no_commit_and_no_index_has_a_fingerprint(tmp_path: Path) -> None:
+    run_git(tmp_path, "init", "-q")
+    (tmp_path / "a.txt").write_text("one\n")
+    assert len(gate.worktree_tree(tmp_path)) == 40
+
+
+def test_the_fingerprint_leaves_the_real_index_alone(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    (repo / "new.txt").write_text("new\n")
+    gate.worktree_tree(repo)
+    assert run_git(repo, "status", "--porcelain") == "?? new.txt"
+
+
+def test_no_green_run_stops_a_commit(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    (repo / ".quality-reports").mkdir()
+    (repo / ".quality-reports" / "green").write_text("")  # a full run that has begun and not ended green
+    reason = gate.verdict(repo, "commit")
+    assert reason is not None
+    assert "no full green run" in reason
+
+
+def test_a_commit_of_the_green_tree_passes_and_a_change_after_it_does_not(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    (repo / "a.txt").write_text("two\n")
+    assert gate.record(repo) == 0
+    assert gate.verdict(repo, "commit") is None
+    (repo / "a.txt").write_text("three\n")
+    reason = gate.verdict(repo, "commit")
+    assert reason is not None
+    assert "changed since" in reason
+
+
+def test_after_committing_the_green_tree_the_push_passes(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    (repo / "a.txt").write_text("two\n")
+    gate.record(repo)
+    assert gate.verdict(repo, "push") is not None  # HEAD is still the old tree
+    run_git(repo, "commit", "-q", "-am", "second")
+    assert gate.verdict(repo, "push") is None
+
+
+def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    before = gate.worktree_tree(repo)
+    (repo / "a.txt").write_text("edited during the run\n")
+    assert gate.record(repo, before) == 1
+    assert gate.green_tree(repo) is None
+    assert gate.record(repo, gate.worktree_tree(repo)) == 0
+    assert gate.green_tree(repo) == gate.worktree_tree(repo)
+
+
+@pytest.mark.parametrize(
+    ("command", "found"),
+    [
+        ("git commit -m 'x'", [("commit", None)]),
+        ("git add -A && git commit -m x && git push origin main", [("commit", None), ("push", None)]),
+        ("git -C /some/where commit -m x", [("commit", "/some/where")]),
+        ("git --no-pager -c core.editor=true commit", [("commit", None)]),
+        ("cd /a && cd '/b c' && git push", [("push", "/b c")]),
+        ("git status && git log", []),
+        ("echo git commit", [("commit", None)]),  # words, not a commit: the hook errs on the side of looking
+        ("legit commit", []),
+        ("git commit-tree HEAD^{tree}", []),
+    ],
+)
+def test_the_commands_the_hook_looks_at(command: str, found: list[tuple[str, str | None]]) -> None:
+    assert gate.actions(command) == found
+
+
+def test_unquote_keeps_a_word_that_does_not_parse() -> None:
+    assert gate.unquote("'open") == "'open"
+    assert gate.unquote("''") == ""
+    assert gate.unquote('"/a b"') == "/a b"
+
+
+def test_the_hook_denies_a_commit_without_a_green_run(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    reason = gate.hook(payload("git commit -m x", repo), repo)
+    assert reason is not None
+    assert reason.startswith("commit gate (commit)")
+    answer = ANSWER.validate_json(gate.deny(reason))
+    assert answer["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert answer["hookSpecificOutput"]["permissionDecisionReason"] == reason
+
+
+def test_the_hook_lets_a_green_commit_and_ordinary_commands_through(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    assert gate.hook(payload("ls -la", repo), repo) is None
+    assert gate.hook(payload("git status", repo), repo) is None
+    gate.record(repo)
+    assert gate.hook(payload("git commit -m x", repo), repo) is None
+
+
+def test_a_push_after_a_green_commit_in_the_same_command_passes(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    (repo / "a.txt").write_text("two\n")
+    gate.record(repo)
+    assert gate.hook(payload("git add -A && git commit -m x && git push origin main", repo), repo) is None
+    reason = gate.hook(payload("git push origin main", repo), repo)  # HEAD is still the old tree
+    assert reason is not None
+    assert reason.startswith("commit gate (push)")
+    (repo / "a.txt").write_text("three\n")
+    reason = gate.hook(payload("git commit -am x && git push", repo), repo)
+    assert reason is not None
+    assert reason.startswith("commit gate (commit)")
+
+
+def test_the_hook_ignores_another_repository_and_a_folder_outside_any(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    other = new_repo(tmp_path / "other")
+    assert gate.hook(payload("git commit -m x", other), repo) is None
+    assert gate.hook(payload(f"git -C {other} commit -m x", repo), repo) is None
+    assert gate.hook(payload(f"cd {repo} && git commit -m x", other), repo) is not None
+    outside = tmp_path / "plain"
+    outside.mkdir()
+    assert gate.hook(payload("git commit -m x", outside), repo) is None
+    assert gate.hook(payload("git -C /no/such/folder commit", outside), repo) is None
+
+
+@pytest.mark.parametrize("text", ["not json", "[]", '{"tool_input": "x"}', '{"tool_input": {"command": 1}}'])
+def test_the_hook_lets_through_what_is_not_a_bash_call(text: str, tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    assert gate.hook(text, repo) is None
+
+
+def test_the_hook_without_a_cwd_uses_the_current_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = new_repo(tmp_path / "repo")
+    monkeypatch.chdir(repo)
+    call: dict[str, object] = {"tool_input": {"command": "git push"}}
+    assert gate.hook(json.dumps(call), repo) is not None
+
+
+def test_the_command_line(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo = new_repo(tmp_path / "repo")
+    monkeypatch.setattr(gate, "ROOT", repo)
+    assert gate.main(["check"]) == 1
+    assert gate.main(["tree"]) == 0
+    tree = capsys.readouterr().out.strip().splitlines()[-1]
+    assert gate.main(["record", tree]) == 0
+    assert gate.main(["check"]) == 0
+    (repo / "a.txt").write_text("two\n")
+    assert gate.main(["record", tree]) == 1
+    assert gate.main(["record"]) == 0
+    capsys.readouterr()
+    monkeypatch.setattr("sys.stdin", _Stdin(payload("git push", repo)))
+    assert gate.main(["hook"]) == 0
+    assert "deny" in capsys.readouterr().out
+    monkeypatch.setattr("sys.stdin", _Stdin(payload("ls", repo)))
+    assert gate.main(["hook"]) == 0
+    assert capsys.readouterr().out == ""
+    assert gate.main(["nonsense"]) == 2
+
+
+class _Stdin:
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def read(self) -> str:
+        return self.text

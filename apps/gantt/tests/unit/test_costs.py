@@ -1,15 +1,20 @@
 """Procurements and referral fees (domain.costs): what the procurement window may record, its id and its log."""
+
 from datetime import date
 
 import pytest
 from support import a_fee as fee
 
-from gantt.domain.costs import Known, checked, logged, next_id
-from gantt.domain.payments import RefusedError
+from gantt.domain.costs import Known, checked, next_id
+from gantt.domain.payments import RefusedError, logged
 from gantt.domain.types import CostChange, GanttCost
 
-KNOWN = Known(people=frozenset({"dev-1"}), projects=frozenset({"alpha"}), payments=frozenset({"PL-1", "PL-2"}),
-              today=date(2026, 12, 4))
+KNOWN = Known(
+    people=frozenset({"dev-1"}),
+    projects=frozenset({"alpha"}),
+    payments=frozenset({"PL-1", "PL-2"}),
+    today=date(2026, 12, 4),
+)
 
 
 def change(action: str = "cost.add", **over: str) -> CostChange:
@@ -20,8 +25,15 @@ def change(action: str = "cost.add", **over: str) -> CostChange:
 
 
 def tool(**over: object) -> GanttCost:
-    base: dict[str, object] = {"kind": "tool", "title": "Claude Team", "vendor": "Anthropic", "project": "alpha",
-                               "payments": None, "billing": "month", "amount": 30.0}
+    base: dict[str, object] = {
+        "kind": "tool",
+        "title": "Claude Team",
+        "vendor": "Anthropic",
+        "project": "alpha",
+        "payments": None,
+        "billing": "month",
+        "amount": 30.0,
+    }
     return fee(**{**base, **over})
 
 
@@ -35,23 +47,26 @@ def test_a_tool_keeps_no_payments_key() -> None:
     assert "payments" not in kept and kept["billing"] == "month"
 
 
-@pytest.mark.parametrize(("cost", "reason"), [
-    (fee(title="  "), "what we buy"),
-    (fee(amount=-1.0), "0 or more"),
-    (fee(amount=1e12), "0 or more"),
-    (fee(currency="usd"), "currency"),
-    (fee(billing="month"), "a fee is paid once"),
-    (fee(payments=["PL-9"]), "PL-9"),
-    (fee(project="nowhere"), "nowhere"),
-    (fee(owner="ghost"), "ghost"),
-    (fee(**{"from": "2026-13-01"}), "day"),
-    (tool(to="2026-01-01"), "not before"),
-    (tool(seats=0), "1 or more"),
-    (tool(payments=["PL-1"]), "only a fee"),
-    (fee(currency="EUR", rate=0.0), "rate"),
-    (fee(currency="EUR", rate=1.1), "source"),
-    (fee(note="x" * 2001), "note"),
-])
+@pytest.mark.parametrize(
+    ("cost", "reason"),
+    [
+        (fee(title="  "), "what we buy"),
+        (fee(amount=-1.0), "0 or more"),
+        (fee(amount=1e12), "0 or more"),
+        (fee(currency="usd"), "currency"),
+        (fee(billing="month"), "a fee is paid once"),
+        (fee(payments=["PL-9"]), "PL-9"),
+        (fee(project="nowhere"), "nowhere"),
+        (fee(owner="ghost"), "ghost"),
+        (fee(**{"from": "2026-13-01"}), "day"),
+        (tool(to="2026-01-01"), "not before"),
+        (tool(seats=0), "1 or more"),
+        (tool(payments=["PL-1"]), "only a fee"),
+        (fee(currency="EUR", rate=0.0), "rate"),
+        (fee(currency="EUR", rate=1.1), "source"),
+        (fee(note="x" * 2001), "note"),
+    ],
+)
 def test_what_cannot_be_kept_says_why(cost: GanttCost, reason: str) -> None:
     with pytest.raises(RefusedError, match=reason):
         checked(cost, change(), KNOWN)
@@ -62,12 +77,15 @@ def test_a_fee_in_another_currency_with_its_rate_is_kept() -> None:
     assert (kept.get("rate"), kept.get("rateSource")) == (1.08, "nbu")
 
 
-@pytest.mark.parametrize(("over", "reason"), [
-    ({"by": "ghost"}, "person of the plan"),
-    ({"comment": " "}, "comment is required"),
-    ({"comment": "x" * 2001}, "comment is required"),
-    ({"summary": ""}, "summary"),
-])
+@pytest.mark.parametrize(
+    ("over", "reason"),
+    [
+        ({"by": "ghost"}, "person of the plan"),
+        ({"comment": " "}, "comment is required"),
+        ({"comment": "x" * 2001}, "comment is required"),
+        ({"summary": ""}, "summary"),
+    ],
+)
 def test_the_change_needs_its_author_comment_and_summary(over: dict[str, str], reason: str) -> None:
     with pytest.raises(RefusedError, match=reason):
         checked(fee(), change(**over), KNOWN)
@@ -89,4 +107,9 @@ def test_ids_follow_the_highest_held() -> None:
 
 def test_the_log_entry_is_trimmed_and_stamped() -> None:
     assert logged(change(comment=" why ", summary=" what "), "2026-12-04T21:50") == {
-        "at": "2026-12-04T21:50", "by": "dev-1", "action": "cost.add", "summary": "what", "comment": "why"}
+        "at": "2026-12-04T21:50",
+        "by": "dev-1",
+        "action": "cost.add",
+        "summary": "what",
+        "comment": "why",
+    }

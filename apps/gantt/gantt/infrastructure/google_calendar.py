@@ -14,6 +14,7 @@ consent once and saves the refresh token; the server then reads with it and refr
 "nextPageToken"}` (https://developers.google.com/workspace/calendar/api/v3/reference/events/list). An all-day
 event's `end.date` is the day after its last day; `dateTime` is RFC 3339 with an offset.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -117,8 +118,9 @@ class Consent(Protocol):
     def to_json(self) -> str: ...
 
 
-def authorize(client_file: Path, token_file: Path, port: int,
-              run_flow: Callable[[Path, int], Consent] | None = None) -> None:
+def authorize(
+    client_file: Path, token_file: Path, port: int, run_flow: Callable[[Path, int], Consent] | None = None
+) -> None:
     """Ask the PM's consent once (in their browser) and save the refresh token next to the client, readable by the
     owner only. `run_flow` is google_auth_oauthlib's local-server flow; tests pass a fake."""
     consent = (run_flow or _local_server_flow)(client_file, port)
@@ -134,7 +136,12 @@ def _local_server_flow(client_file: Path, port: int) -> Consent:  # pragma: no c
     # In the container: listen on every interface of the published port; the browser on the Mac comes back to
     # localhost:<port>. No browser here, so the address is printed.
     creds: Consent = flow.run_local_server(
-        host="localhost", bind_addr="0.0.0.0", port=port, open_browser=False, prompt="consent",  # noqa: S104
+        host="localhost",
+        bind_addr="0.0.0.0",  # noqa: S104 - the container publishes the port; see above
+        port=port,
+        open_browser=False,
+        prompt="consent",
         authorization_prompt_message="Open this address in the browser, signed in as your work account:\n{url}",
-        success_message="Done: the Gantt can read the time off calendar. You can close this tab.")
+        success_message="Done: the Gantt can read the time off calendar. You can close this tab.",
+    )
     return creds

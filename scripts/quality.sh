@@ -11,6 +11,13 @@
 #   scripts/quality.sh --mutation       also the mutation stages (minutes; before a merge)
 #   scripts/quality.sh --list           the stage names
 #
+# A run of every stage (no stage named, no --node) that ends all green records the working tree's fingerprint in
+# .quality-reports/green (scripts/checks/commit_gate.py); the agent's commit gate (.claude/settings.json) lets a
+# `git commit` or `git push` through only for that tree.
+#
+# Each duplicate stage first checks that jscpd will read every file its config covers (scripts/checks/
+# jscpd_files.py): jscpd drops a file it cannot take without a word, and a clean scan would hide it.
+#
 # The semantic duplicate scan needs its embedding model (pnpm exec jscpd --semantic-download, 548 MB, once); it
 # runs only where the model is on this machine.
 #
@@ -28,14 +35,18 @@ STAGES=(
   "unicode|.|uv run python scripts/checks/unicode.py"
   "assertions|.|uv run python scripts/checks/assertions.py"
   "ruff|.|uv run ruff check apps packages scripts"
+  "format:python|.|uv run ruff format --check apps packages scripts"
+  "format:prettier|.|pnpm run format"
+  "lint:shell|.|bash scripts/checks/lint_shell.sh"
+  "plugin|.|claude plugin validate plugins/vekha-time && pnpm exec tsc -p plugins/vekha-time/tsconfig.json"
   "import-linter|.|env PYTHONPATH=apps/gantt:packages/common/src:packages/test-tooling/src uv run lint-imports"
   "mypy:gantt|.|uv run mypy apps/gantt/gantt apps/gantt/tests"
   "mypy:common|.|uv run mypy packages/common/src packages/common/tests"
   "mypy:test-tooling|.|uv run mypy packages/test-tooling/src packages/test-tooling/tests"
   "mypy:scripts|.|uv run mypy scripts/checks"
-  "dup:code|.|pnpm run dup:code"
-  "dup:similar|.|pnpm run dup:similar"
-  "dup:tests|.|pnpm run dup:tests"
+  "dup:code|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json; files=\$?; pnpm run dup:code && exit \${files}"
+  "dup:similar|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json; files=\$?; pnpm run dup:similar && exit \${files}"
+  "dup:tests|.|uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:tests && exit \${files}"
   "fallow:dead-code|.|pnpm exec fallow dead-code --fail-on-issues"
   "fallow:dupes|.|pnpm exec fallow dupes --fail-on-issues"
   "fallow:architecture|.|pnpm exec fallow architecture"
@@ -46,9 +57,10 @@ STAGES=(
   "web:build|apps/gantt/web|pnpm run build"
   "test:common|packages/common|uv run pytest -q"
   "test:test-tooling|packages/test-tooling|uv run pytest -q"
+  "test:scripts|scripts/checks|uv run pytest -q"
   "test:gantt|apps/gantt|uv run pytest -q"
 )
-SEMANTIC="dup:semantic|.|pnpm run dup:semantic"
+SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
 # Before the repository goes public (README.md, «Going public»); needs VEKHA_PRIVATE_WORDS. Run by name only.
 PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"
 MUTATION=(
@@ -91,6 +103,15 @@ if [[ -z "${TEST_DATABASE_URL:-}" && ${node_only} -eq 0 ]] && wanted "test:gantt
 fi
 
 mkdir -p "${LOGS}"
+# A full run: the tree it checks, taken before the first stage; recorded as green at the end only if unchanged.
+full_run=0
+[[ ${#selected[@]} -eq 0 && ${node_only} -eq 0 ]] && full_run=1
+start_tree=""
+if [[ ${full_run} -eq 1 ]]; then
+  green_file="${LOGS}/green"
+  : > "${green_file}"  # a run that does not end green leaves no green tree behind
+  start_tree=$(uv run --quiet python scripts/checks/commit_gate.py tree) || start_tree=""
+fi
 names=() results=() seconds=()
 for stage in "${STAGES[@]}"; do
   IFS='|' read -r name folder command <<< "${stage}"
@@ -106,10 +127,14 @@ for stage in "${STAGES[@]}"; do
 done
 
 failed=0
-for i in "${!names[@]}"; do [[ ${results[$i]} -ne 0 ]] && failed=$((failed + 1)); done
+for i in "${!names[@]}"; do [[ ${results[${i}]} -ne 0 ]] && failed=$((failed + 1)); done
 printf '\n%s stages, %s failed\n' "${#names[@]}" "${failed}"
 if [[ ${#selected[@]} -gt 0 && ${#names[@]} -eq 0 ]]; then
   printf 'No stage matches: %s (scripts/quality.sh --list)\n' "${selected[*]}" >&2
   exit 2
+fi
+if [[ ${failed} -eq 0 && ${full_run} -eq 1 && -n "${start_tree}" ]]; then
+  uv run --quiet python scripts/checks/commit_gate.py record "${start_tree}" \
+    && printf 'Green: the commit gate (.claude/settings.json) now lets this tree be committed and pushed.\n'
 fi
 [[ ${failed} -eq 0 ]]

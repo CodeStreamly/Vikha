@@ -1,4 +1,5 @@
 """The fake network answer reads like a real one."""
+
 from vekhatest.http import response
 
 

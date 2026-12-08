@@ -7,8 +7,10 @@ import type { SettingsStore, SharedSettings } from '../application/ports.ts';
 import { answered } from './serverAnswer.ts';
 import type { Reply } from './serverAnswer.ts';
 
-type Fetch = (input: string, init: { method: 'GET' | 'PUT'; headers: Record<string, string>; body?: string }) =>
-  Promise<Reply>;
+type Fetch = (
+  input: string,
+  init: { method: 'GET' | 'PUT'; headers: Record<string, string>; body?: string },
+) => Promise<Reply>;
 
 interface Answer {
   settings: Partial<SharedSettings> | null;
@@ -22,12 +24,16 @@ const answer = (reply: Reply): Promise<Answer> => answered(reply, hasSettings);
 export function httpSettings(fetchFn: Fetch): SettingsStore {
   return {
     read: async () =>
-      (await answer(await fetchFn('/api/settings', { method: 'GET', headers: { Accept: 'application/json' } }))).settings,
+      (await answer(await fetchFn('/api/settings', { method: 'GET', headers: { Accept: 'application/json' } })))
+        .settings,
     save: async (settings: SharedSettings) => {
-      await answer(await fetchFn('/api/settings', {
-        method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify(settings),
-      }));
+      await answer(
+        await fetchFn('/api/settings', {
+          method: 'PUT',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify(settings),
+        }),
+      );
     },
   };
 }

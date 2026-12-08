@@ -5,6 +5,7 @@ exactly once (`schema_migrations`). The data lives in the database's Docker volu
 
 A boundary module: psycopg returns rows typed with Any, so every value read here is validated before it leaves.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -45,8 +46,9 @@ def pool(url: str, password: str | None = None) -> ConnectionPool[Connection[tup
     """A small pool for the threaded HTTP server; opened, and waits for the database to answer. The password, when
     given, is kept out of the URL (compose passes it as a file)."""
     kwargs = {"password": password} if password else {}
-    opened: ConnectionPool[Connection[tuple[object, ...]]] = ConnectionPool(url, kwargs=kwargs, min_size=1,
-                                                                             max_size=4, open=True)
+    opened: ConnectionPool[Connection[tuple[object, ...]]] = ConnectionPool(
+        url, kwargs=kwargs, min_size=1, max_size=4, open=True
+    )
     opened.wait(timeout=60)
     return opened
 
@@ -61,8 +63,10 @@ def migrate(conn: Connection[tuple[object, ...]], folder: Path = MIGRATIONS) -> 
     applied: list[str] = []
     with conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
-        conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations ("
-                     "version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations ("
+            "version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+        )
         with conn.cursor(row_factory=class_row(_Version)) as cur:
             done = {r.version for r in cur.execute("SELECT version FROM schema_migrations").fetchall()}
         for path in sorted(folder.glob("*.sql")):
@@ -98,9 +102,11 @@ class DbSettings(_OnPool):
     def keep(self, document: bytes) -> Settings:
         settings = parse.settings_json(document)
         with self._pool.connection() as conn:
-            conn.execute("INSERT INTO settings (id, value) VALUES (1, %s) "
-                         "ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
-                         (Jsonb(settings),))
+            conn.execute(
+                "INSERT INTO settings (id, value) VALUES (1, %s) "
+                "ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
+                (Jsonb(settings),),
+            )
         return settings
 
 
@@ -162,8 +168,11 @@ STAMP = "%Y-%m-%dT%H:%M"
 RATES = TypeAdapter(dict[str, float])
 TRIGGERS: dict[str, PaymentTrigger] = {"before": "before", "after": "after"}
 SOURCES: dict[str, RateSource] = {"nbu": "nbu", "manual": "manual"}
-ACTIONS: dict[str, PaymentAction] = {"receipt.add": "receipt.add", "receipt.edit": "receipt.edit",
-                                     "receipt.delete": "receipt.delete"}
+ACTIONS: dict[str, PaymentAction] = {
+    "receipt.add": "receipt.add",
+    "receipt.edit": "receipt.edit",
+    "receipt.delete": "receipt.delete",
+}
 
 
 def _receipt(r: _Receipt) -> GanttReceipt:
@@ -180,8 +189,13 @@ def _receipt(r: _Receipt) -> GanttReceipt:
 
 
 def _log[A: str](e: _Log, actions: dict[str, A]) -> LogEntry[A]:
-    return {"at": e.at.strftime(STAMP), "by": e.by_person, "action": actions[e.action], "summary": e.summary,
-            "comment": e.comment}
+    return {
+        "at": e.at.strftime(STAMP),
+        "by": e.by_person,
+        "action": actions[e.action],
+        "summary": e.summary,
+        "comment": e.comment,
+    }
 
 
 def _fetch[R](conn: Connection[tuple[object, ...]], row: type[R], sql: str, args: dict[str, str | None]) -> list[R]:
@@ -194,6 +208,11 @@ class _Rows[T](_OnPool):
     """A table read whole or by its id."""
 
     def _read(self, key: str | None) -> list[T]:
+        with self._pool.connection() as conn:
+            return self._rows(conn, {"id": key})
+
+    def _rows(self, conn: Connection[tuple[object, ...]], args: dict[str, str | None]) -> list[T]:
+        """The rows whose id is args["id"], or every row when it is None."""
         raise NotImplementedError
 
     def all(self) -> list[T]:
@@ -212,79 +231,140 @@ class DbPayments(_Rows[StoredPayment]):
             row = cur.execute("SELECT reporting, rates, paid_share, since FROM finance WHERE id = 1").fetchone()
         if row is None:
             return None
-        return {"reporting": row.reporting, "rates": RATES.validate_python(row.rates, strict=True),
-                "paidShare": float(row.paid_share), "since": row.since.strftime(STAMP)}
+        return {
+            "reporting": row.reporting,
+            "rates": RATES.validate_python(row.rates, strict=True),
+            "paidShare": float(row.paid_share),
+            "since": row.since.strftime(STAMP),
+        }
 
-    def _read(self, key: str | None) -> list[StoredPayment]:
-        args = {"id": key}
-        with self._pool.connection() as conn:
-            payments = _fetch(conn, _Payment,
-                              "SELECT id, project, label, title, epic, task, amount, currency, due_by_contract, "
-                              "terms_days, trigger FROM payments WHERE %(id)s::text IS NULL OR id = %(id)s "
-                              "ORDER BY due_by_contract, id", args)
-            invoices = _fetch(conn, _Invoice, "SELECT payment_id, number, day, amount FROM invoices "
-                              "WHERE %(id)s::text IS NULL OR payment_id = %(id)s ORDER BY payment_id, position", args)
-            receipts = _fetch(conn, _Receipt,
-                              "SELECT payment_id, day, amount, invoice, rate, rate_source, rate_asked FROM receipts "
-                              "WHERE %(id)s::text IS NULL OR payment_id = %(id)s ORDER BY payment_id, position", args)
-            log = _fetch(conn, _Log, "SELECT payment_id AS owner, at, by_person, action, summary, comment "
-                         "FROM payment_log WHERE %(id)s::text IS NULL OR payment_id = %(id)s "
-                         "ORDER BY payment_id, at, id", args)
-        return [{
-            "id": p.id, "project": p.project, "label": p.label, "title": p.title, "epic": p.epic, "task": p.task,
-            "amount": float(p.amount), "currency": p.currency,
-            "dueByContract": p.due_by_contract.isoformat() if p.due_by_contract else None,
-            "termsDays": p.terms_days, "trigger": TRIGGERS[p.trigger],
-            "invoices": [{"number": i.number, "date": i.day.isoformat(), "amount": float(i.amount)}
-                         for i in invoices if i.payment_id == p.id],
-            "received": [_receipt(r) for r in receipts if r.payment_id == p.id],
-            "log": [_log(e, ACTIONS) for e in log if e.owner == p.id],
-        } for p in payments]
+    def _rows(self, conn: Connection[tuple[object, ...]], args: dict[str, str | None]) -> list[StoredPayment]:
+        payments = _fetch(
+            conn,
+            _Payment,
+            "SELECT id, project, label, title, epic, task, amount, currency, due_by_contract, "
+            "terms_days, trigger FROM payments WHERE %(id)s::text IS NULL OR id = %(id)s "
+            "ORDER BY due_by_contract, id",
+            args,
+        )
+        invoices = _fetch(
+            conn,
+            _Invoice,
+            "SELECT payment_id, number, day, amount FROM invoices "
+            "WHERE %(id)s::text IS NULL OR payment_id = %(id)s ORDER BY payment_id, position",
+            args,
+        )
+        receipts = _fetch(
+            conn,
+            _Receipt,
+            "SELECT payment_id, day, amount, invoice, rate, rate_source, rate_asked FROM receipts "
+            "WHERE %(id)s::text IS NULL OR payment_id = %(id)s ORDER BY payment_id, position",
+            args,
+        )
+        log = _fetch(
+            conn,
+            _Log,
+            "SELECT payment_id AS owner, at, by_person, action, summary, comment "
+            "FROM payment_log WHERE %(id)s::text IS NULL OR payment_id = %(id)s "
+            "ORDER BY payment_id, at, id",
+            args,
+        )
+        return [
+            {
+                "id": p.id,
+                "project": p.project,
+                "label": p.label,
+                "title": p.title,
+                "epic": p.epic,
+                "task": p.task,
+                "amount": float(p.amount),
+                "currency": p.currency,
+                "dueByContract": p.due_by_contract.isoformat() if p.due_by_contract else None,
+                "termsDays": p.terms_days,
+                "trigger": TRIGGERS[p.trigger],
+                "invoices": [
+                    {"number": i.number, "date": i.day.isoformat(), "amount": float(i.amount)}
+                    for i in invoices
+                    if i.payment_id == p.id
+                ],
+                "received": [_receipt(r) for r in receipts if r.payment_id == p.id],
+                "log": [_log(e, ACTIONS) for e in log if e.owner == p.id],
+            }
+            for p in payments
+        ]
 
     def keep_receipts(self, payment_id: str, received: list[GanttReceipt], entry: PaymentLogEntry) -> StoredPayment:
         with self._pool.connection() as conn, conn.transaction():
             with conn.cursor(row_factory=class_row(_Version)) as cur:
-                if cur.execute("SELECT id AS version FROM payments WHERE id = %s FOR UPDATE",
-                               (payment_id,)).fetchone() is None:
+                if (
+                    cur.execute("SELECT id AS version FROM payments WHERE id = %s FOR UPDATE", (payment_id,)).fetchone()
+                    is None
+                ):
                     msg = f"no payment {payment_id}"
                     raise LookupError(msg)
             conn.execute("DELETE FROM receipts WHERE payment_id = %s", (payment_id,))
             _insert_receipts(conn, payment_id, received)
-            conn.execute("INSERT INTO payment_log (payment_id, at, by_person, action, summary, comment) "
-                         "VALUES (%s, %s::timestamp, %s, %s, %s, %s)",
-                         (payment_id, entry["at"], entry["by"], entry["action"],
-                          entry["summary"], entry["comment"]))
-        return self._read(payment_id)[0]   # it exists: checked under the lock above, and nothing deletes payments
+            conn.execute(
+                "INSERT INTO payment_log (payment_id, at, by_person, action, summary, comment) "
+                "VALUES (%s, %s::timestamp, %s, %s, %s, %s)",
+                (payment_id, entry["at"], entry["by"], entry["action"], entry["summary"], entry["comment"]),
+            )
+        return self._read(payment_id)[0]  # it exists: checked under the lock above, and nothing deletes payments
 
     def load(self, imported: Imported, since: str) -> list[str]:
         with self._pool.connection() as conn, conn.transaction():
             conn.execute("LOCK TABLE finance, payments IN EXCLUSIVE MODE")
             with conn.cursor(row_factory=class_row(_Version)) as cur:
                 held = {r.version for r in cur.execute("SELECT id AS version FROM payments").fetchall()}
-            conn.execute("INSERT INTO finance (id, reporting, rates, paid_share, since) "
-                         "VALUES (1, %s, %s, %s, %s::timestamp) ON CONFLICT (id) DO NOTHING",
-                         (REPORTING, Jsonb(imported.rates), imported.paid_share, since))
+            conn.execute(
+                "INSERT INTO finance (id, reporting, rates, paid_share, since) "
+                "VALUES (1, %s, %s, %s, %s::timestamp) ON CONFLICT (id) DO NOTHING",
+                (REPORTING, Jsonb(imported.rates), imported.paid_share, since),
+            )
             added = [p for p in imported.payments if p["id"] not in held]
             for p in added:
                 conn.execute(
                     "INSERT INTO payments (id, project, label, title, epic, task, amount, currency, due_by_contract,"
                     " terms_days, trigger) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                    (p["id"], p["project"], p["label"], p["title"], p["epic"], p["task"], p["amount"], p["currency"],
-                     p["dueByContract"], p["termsDays"], p["trigger"]))
+                    (
+                        p["id"],
+                        p["project"],
+                        p["label"],
+                        p["title"],
+                        p["epic"],
+                        p["task"],
+                        p["amount"],
+                        p["currency"],
+                        p["dueByContract"],
+                        p["termsDays"],
+                        p["trigger"],
+                    ),
+                )
                 for n, inv in enumerate(p["invoices"]):
-                    conn.execute("INSERT INTO invoices (payment_id, position, number, day, amount) "
-                                 "VALUES (%s, %s, %s, %s, %s)",
-                                 (p["id"], n, inv["number"], date.fromisoformat(inv["date"]), inv["amount"]))
+                    conn.execute(
+                        "INSERT INTO invoices (payment_id, position, number, day, amount) VALUES (%s, %s, %s, %s, %s)",
+                        (p["id"], n, inv["number"], date.fromisoformat(inv["date"]), inv["amount"]),
+                    )
                 _insert_receipts(conn, p["id"], p["received"])
         return [p["id"] for p in added]
 
 
 def _insert_receipts(conn: Connection[tuple[object, ...]], payment_id: str, received: list[GanttReceipt]) -> None:
     for n, r in enumerate(received):
-        conn.execute("INSERT INTO receipts (payment_id, position, day, amount, invoice, rate, rate_source, rate_asked)"
-                     " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-                     (payment_id, n, date.fromisoformat(r["date"]), r["amount"], r.get("invoice"), r.get("rate"),
-                      r.get("rateSource"), "rate" in r and r.get("rate") is None))
+        conn.execute(
+            "INSERT INTO receipts (payment_id, position, day, amount, invoice, rate, rate_source, rate_asked)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                payment_id,
+                n,
+                date.fromisoformat(r["date"]),
+                r["amount"],
+                r.get("invoice"),
+                r.get("rate"),
+                r.get("rateSource"),
+                "rate" in r and r.get("rate") is None,
+            ),
+        )
 
 
 @dataclass(frozen=True)
@@ -315,15 +395,29 @@ class _CostPayment:
 KINDS: dict[str, CostKind] = {"tool": "tool", "contractor": "contractor", "other": "other", "fee": "fee"}
 BILLING: dict[str, CostBilling] = {"month": "month", "year": "year", "once": "once"}
 COST_ACTIONS: dict[str, CostAction] = {"cost.add": "cost.add", "cost.edit": "cost.edit", "cost.delete": "cost.delete"}
-COST_COLUMNS = ("id, kind, title, vendor, project, amount, currency, billing, from_day, to_day, seats, owner, note, "
-                "rate, rate_source")
+COST_COLUMNS = (
+    "id, kind, title, vendor, project, amount, currency, billing, from_day, to_day, seats, owner, note, "
+    "rate, rate_source"
+)
 
 
 def _cost(c: _Cost, payments: list[str], log: list[CostLogEntry]) -> GanttCost:
-    out: GanttCost = {"id": c.id, "kind": KINDS[c.kind], "title": c.title, "vendor": c.vendor, "project": c.project,
-                      "amount": float(c.amount), "currency": c.currency, "billing": BILLING[c.billing],
-                      "from": c.from_day.isoformat(), "to": c.to_day.isoformat() if c.to_day else None,
-                      "seats": c.seats, "owner": c.owner, "note": c.note, "log": log}
+    out: GanttCost = {
+        "id": c.id,
+        "kind": KINDS[c.kind],
+        "title": c.title,
+        "vendor": c.vendor,
+        "project": c.project,
+        "amount": float(c.amount),
+        "currency": c.currency,
+        "billing": BILLING[c.billing],
+        "from": c.from_day.isoformat(),
+        "to": c.to_day.isoformat() if c.to_day else None,
+        "seats": c.seats,
+        "owner": c.owner,
+        "note": c.note,
+        "log": log,
+    }
     if c.kind == "fee":
         out["payments"] = payments
     if c.rate is not None:
@@ -338,23 +432,46 @@ class DbCosts(_Rows[GanttCost]):
 
     def ids(self) -> list[str]:
         with self._pool.connection() as conn, conn.cursor(row_factory=class_row(_Version)) as cur:
-            return [r.version for r in cur.execute(
-                "SELECT id AS version FROM costs UNION SELECT cost_id FROM cost_log ORDER BY 1").fetchall()]
+            return [
+                r.version
+                for r in cur.execute(
+                    "SELECT id AS version FROM costs UNION SELECT cost_id FROM cost_log ORDER BY 1"
+                ).fetchall()
+            ]
 
     def _logs(self, conn: Connection[tuple[object, ...]], cost_id: str | None) -> list[_Log]:
-        return _fetch(conn, _Log, "SELECT cost_id AS owner, at, by_person, action, summary, comment FROM cost_log "
-                      "WHERE %(id)s::text IS NULL OR cost_id = %(id)s ORDER BY cost_id, at, id", {"id": cost_id})
+        return _fetch(
+            conn,
+            _Log,
+            "SELECT cost_id AS owner, at, by_person, action, summary, comment FROM cost_log "
+            "WHERE %(id)s::text IS NULL OR cost_id = %(id)s ORDER BY cost_id, at, id",
+            {"id": cost_id},
+        )
 
-    def _read(self, key: str | None) -> list[GanttCost]:
-        args = {"id": key}
-        with self._pool.connection() as conn:
-            costs = _fetch(conn, _Cost, f"SELECT {COST_COLUMNS} FROM costs "  # noqa: S608 - a constant column list
-                           "WHERE %(id)s::text IS NULL OR id = %(id)s ORDER BY from_day, id", args)
-            links = _fetch(conn, _CostPayment, "SELECT cost_id, payment_id FROM cost_payments "
-                           "WHERE %(id)s::text IS NULL OR cost_id = %(id)s ORDER BY cost_id, position", args)
-            log = self._logs(conn, key)
-        return [_cost(c, [x.payment_id for x in links if x.cost_id == c.id],
-                      [_log(e, COST_ACTIONS) for e in log if e.owner == c.id]) for c in costs]
+    def _rows(self, conn: Connection[tuple[object, ...]], args: dict[str, str | None]) -> list[GanttCost]:
+        costs = _fetch(
+            conn,
+            _Cost,
+            f"SELECT {COST_COLUMNS} FROM costs "  # noqa: S608 - a constant column list
+            "WHERE %(id)s::text IS NULL OR id = %(id)s ORDER BY from_day, id",
+            args,
+        )
+        links = _fetch(
+            conn,
+            _CostPayment,
+            "SELECT cost_id, payment_id FROM cost_payments "
+            "WHERE %(id)s::text IS NULL OR cost_id = %(id)s ORDER BY cost_id, position",
+            args,
+        )
+        log = self._logs(conn, args["id"])
+        return [
+            _cost(
+                c,
+                [x.payment_id for x in links if x.cost_id == c.id],
+                [_log(e, COST_ACTIONS) for e in log if e.owner == c.id],
+            )
+            for c in costs
+        ]
 
     def keep(self, cost: GanttCost, entry: CostLogEntry) -> GanttCost:
         cid = cost["id"] or ""
@@ -367,16 +484,31 @@ class DbCosts(_Rows[GanttCost]):
                 "from_day = EXCLUDED.from_day, to_day = EXCLUDED.to_day, seats = EXCLUDED.seats, "
                 "owner = EXCLUDED.owner, note = EXCLUDED.note, rate = EXCLUDED.rate, "
                 "rate_source = EXCLUDED.rate_source",
-                (cid, cost["kind"], cost["title"], cost["vendor"], cost["project"], cost["amount"], cost["currency"],
-                 cost["billing"], date.fromisoformat(cost["from"]),
-                 date.fromisoformat(cost["to"]) if cost["to"] else None, cost["seats"], cost["owner"], cost["note"],
-                 cost.get("rate"), cost.get("rateSource")))
+                (
+                    cid,
+                    cost["kind"],
+                    cost["title"],
+                    cost["vendor"],
+                    cost["project"],
+                    cost["amount"],
+                    cost["currency"],
+                    cost["billing"],
+                    date.fromisoformat(cost["from"]),
+                    date.fromisoformat(cost["to"]) if cost["to"] else None,
+                    cost["seats"],
+                    cost["owner"],
+                    cost["note"],
+                    cost.get("rate"),
+                    cost.get("rateSource"),
+                ),
+            )
             conn.execute("DELETE FROM cost_payments WHERE cost_id = %s", (cid,))
             for n, pid in enumerate(cost.get("payments") or []):
-                conn.execute("INSERT INTO cost_payments (cost_id, position, payment_id) VALUES (%s, %s, %s)",
-                             (cid, n, pid))
+                conn.execute(
+                    "INSERT INTO cost_payments (cost_id, position, payment_id) VALUES (%s, %s, %s)", (cid, n, pid)
+                )
             _insert_cost_log(conn, cid, entry)
-        return self._read(cid)[0]   # written in the transaction above
+        return self._read(cid)[0]  # written in the transaction above
 
     def remove(self, cost_id: str, entry: CostLogEntry) -> list[CostLogEntry]:
         with self._pool.connection() as conn:
@@ -387,9 +519,11 @@ class DbCosts(_Rows[GanttCost]):
 
 
 def _insert_cost_log(conn: Connection[tuple[object, ...]], cost_id: str, entry: CostLogEntry) -> None:
-    conn.execute("INSERT INTO cost_log (cost_id, at, by_person, action, summary, comment) "
-                 "VALUES (%s, %s::timestamp, %s, %s, %s, %s)",
-                 (cost_id, entry["at"], entry["by"], entry["action"], entry["summary"], entry["comment"]))
+    conn.execute(
+        "INSERT INTO cost_log (cost_id, at, by_person, action, summary, comment) "
+        "VALUES (%s, %s::timestamp, %s, %s, %s, %s)",
+        (cost_id, entry["at"], entry["by"], entry["action"], entry["summary"], entry["comment"]),
+    )
 
 
 @dataclass(frozen=True)
@@ -402,11 +536,15 @@ class DbRates(_OnPool):
 
     def get(self, day: date, currency: str) -> float | None:
         with self._pool.connection() as conn, conn.cursor(row_factory=class_row(_Rate)) as cur:
-            row = cur.execute("SELECT uah_per_unit FROM nbu_rates WHERE day = %s AND currency = %s",
-                              (day, currency)).fetchone()
+            row = cur.execute(
+                "SELECT uah_per_unit FROM nbu_rates WHERE day = %s AND currency = %s", (day, currency)
+            ).fetchone()
         return None if row is None else float(row.uah_per_unit)
 
     def put(self, day: date, currency: str, uah: float) -> None:
         with self._pool.connection() as conn:
-            conn.execute("INSERT INTO nbu_rates (day, currency, uah_per_unit) VALUES (%s, %s, %s) "
-                         "ON CONFLICT (day, currency) DO NOTHING", (day, currency, uah))
+            conn.execute(
+                "INSERT INTO nbu_rates (day, currency, uah_per_unit) VALUES (%s, %s, %s) "
+                "ON CONFLICT (day, currency) DO NOTHING",
+                (day, currency, uah),
+            )

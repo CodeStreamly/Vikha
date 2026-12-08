@@ -1,4 +1,5 @@
 """Temporary failures are retried; definite answers and risky repeats are not (vekhacommon.http)."""
+
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
@@ -37,6 +38,7 @@ def sequence(*answers: Answer) -> tuple[Callable[[], requests.Response], list[An
         if isinstance(a, Exception):
             raise a
         return response(status=a)
+
     return send, calls
 
 
@@ -72,8 +74,12 @@ def test_retry_after_is_respected_and_capped() -> None:
 
         def send() -> requests.Response:
             calls.append(1)
-            return response(status=429, headers={"Retry-After": "7" if len(calls) == 1 else "9999"}) \
-                if len(calls) < 3 else response(status=200)
+            return (
+                response(status=429, headers={"Retry-After": "7" if len(calls) == 1 else "9999"})
+                if len(calls) < 3
+                else response(status=200)
+            )
+
         with_retries(send, "x")
         assert waits == [7, http.MAX_RETRY_AFTER]
 

@@ -6,13 +6,13 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node --watch build.mjs --watch",
-    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=96.4 --test-coverage-branches=100 --test-coverage-functions=93.1 'test/**/*.test.ts'",
+    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=96.4 --test-coverage-branches=100 --test-coverage-functions=93.1 'test/**/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "depcruise": "depcruise --config .dependency-cruiser.cjs src test vendor",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run depcruise && pnpm test && pnpm run build",
-    "test:unit": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'test/unit/**/*.test.ts'",
-    "test:integration": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'test/integration/*.test.ts'",
+    "test:unit": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize 'test/unit/**/*.test.ts'",
+    "test:integration": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize 'test/integration/*.test.ts'",
     "mutation": "stryker run"
   },
   "dependencies": {

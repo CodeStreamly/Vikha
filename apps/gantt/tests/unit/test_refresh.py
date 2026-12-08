@@ -1,4 +1,5 @@
 """Building the plan (application.refresh): what a failing source costs, with a fake for every port."""
+
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -64,8 +65,13 @@ def test_last_builds_from_the_cache_without_pulling() -> None:
 
 def test_refresh_pulls_and_reads_priorities() -> None:
     jira = Jira(raw_items())
-    built = PlanService(jira=jira, team=TeamFile(), payments=MemoryPayments(), clock=Clock(),
-                        priorities=Priorities({"Acme — Website": 9})).refresh()
+    built = PlanService(
+        jira=jira,
+        team=TeamFile(),
+        payments=MemoryPayments(),
+        clock=Clock(),
+        priorities=Priorities({"Acme — Website": 9}),
+    ).refresh()
     assert jira.pulls == 1 and built.plan["projects"][0]["priority"] == 9
 
 
@@ -76,8 +82,14 @@ def test_jira_failing_is_an_error() -> None:
 
 
 def test_other_sources_failing_cost_only_themselves() -> None:
-    built = PlanService(jira=Jira(raw_items()), team=TeamFile(), payments=MemoryPayments(), clock=Clock(),
-                        priorities=Priorities(None), calendar=Calendar()).refresh()
+    built = PlanService(
+        jira=Jira(raw_items()),
+        team=TeamFile(),
+        payments=MemoryPayments(),
+        clock=Clock(),
+        priorities=Priorities(None),
+        calendar=Calendar(),
+    ).refresh()
     assert built.plan["items"] and any("priorities not read" in n for n in built.notes)
     assert any("calendar not read" in n for n in built.notes)
 
@@ -95,13 +107,16 @@ def test_a_saved_receipt_reaches_the_last_plan_without_a_pull() -> None:
     jira = Jira(raw_items())
     service = PlanService(jira=jira, team=TeamFile(), payments=store, clock=Clock())
     service.last()
-    store.keep_receipts("PL-5", [], {"at": "2026-12-03T20:10", "by": "dev-1", "action": "receipt.delete",
-                                     "summary": "Удалено", "comment": "wrong"})
+    store.keep_receipts(
+        "PL-5",
+        [],
+        {"at": "2026-12-03T20:10", "by": "dev-1", "action": "receipt.delete", "summary": "Удалено", "comment": "wrong"},
+    )
     service.reload_payments()
     plan = service.last().plan
     assert jira.pulls == 0 and plan.get("paymentsAsOf") == "2026-12-03T20:10"
     assert {p["id"]: p for p in plan.get("payments", [])}["PL-5"]["received"] == []
-    assert sum(n.startswith("Payments: ") for n in service.last().notes) == 2   # the notes are not doubled
+    assert sum(n.startswith("Payments: ") for n in service.last().notes) == 2  # the notes are not doubled
 
 
 def test_reloading_before_any_build_waits_for_the_first() -> None:
@@ -114,5 +129,5 @@ def test_payments_changed_elsewhere_show_on_the_next_read() -> None:
     store = MemoryPayments()
     service = PlanService(jira=Jira(raw_items()), team=TeamFile(), payments=store, clock=Clock())
     assert "payments" not in service.last().plan
-    store.load(imported_doc(), "2026-12-03T23:40")   # the import, run as another process
+    store.load(imported_doc(), "2026-12-03T23:40")  # the import, run as another process
     assert service.last().plan.get("paymentsAsOf") == "2026-12-03T23:40"

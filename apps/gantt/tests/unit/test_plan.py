@@ -1,4 +1,5 @@
 """The plan GanttApp draws, from raw Jira items (gantt.plan)."""
+
 import re
 from dataclasses import replace
 from datetime import date
@@ -20,8 +21,7 @@ def test_top_level_shape() -> None:
     assert p["today"] == "2026-12-03" and p["asOf"] == "2026-12-03T19:40"
     assert p["jiraBase"] == "https://example.atlassian.net/browse/"
     assert p["historyStart"] == "2026-11-09"
-    assert set(p) == {"today", "asOf", "historyStart", "jiraBase", "people", "timeOff", "projects", "items",
-                      "worklogs"}
+    assert set(p) == {"today", "asOf", "historyStart", "jiraBase", "people", "timeOff", "projects", "items", "worklogs"}
 
 
 def test_items_take_project_and_epic_from_their_parents() -> None:
@@ -45,7 +45,7 @@ def test_loe_invoice_and_types() -> None:
 
 def test_statuses_map_to_the_chart() -> None:
     _, by = plan_of(sources())
-    assert (by["CR-4"]["status"], by["CR-4"]["cat"]) == ("In Review", "progress")   # In Testing
+    assert (by["CR-4"]["status"], by["CR-4"]["cat"]) == ("In Review", "progress")  # In Testing
     assert (by["CR-5"]["status"], by["CR-5"]["cat"], by["CR-5"]["closed"]) == ("Done", "done", "2026-12-02")
     assert by["CR-2"]["closed"] is None
 
@@ -69,7 +69,9 @@ def test_blocked_since_and_note() -> None:
 
 def test_date_history() -> None:
     _, by = plan_of(sources())
-    assert by["CR-2"]["history"] == [{"field": "due", "from": "2026-12-11", "to": "2026-12-18", "by": "pm-1", "at": "2026-11-20"}]
+    assert by["CR-2"]["history"] == [
+        {"field": "due", "from": "2026-12-11", "to": "2026-12-18", "by": "pm-1", "at": "2026-11-20"}
+    ]
 
 
 def test_people_from_the_bot_config_with_jira_names() -> None:
@@ -132,9 +134,15 @@ def test_project_ids_read_back_from_the_address() -> None:
 
 def test_who_changed_a_date_is_named_even_outside_the_team() -> None:
     raw = raw_items()
-    raw[0]["changelog"] = {"histories": [{"created": "2026-11-20T10:00:00.000+0200",
-                                          "author": {"accountId": "acc-outside", "displayName": "Outside Person"},
-                                          "items": []}]}
+    raw[0]["changelog"] = {
+        "histories": [
+            {
+                "created": "2026-11-20T10:00:00.000+0200",
+                "author": {"accountId": "acc-outside", "displayName": "Outside Person"},
+                "items": [],
+            }
+        ]
+    }
     src = sources()
     people = {p["id"]: p for p in build_plan(replace(src, items=raw))["people"]}
     assert people["acc-outside"]["name"] == "Outside Person"
@@ -162,19 +170,29 @@ def test_hours_logged_in_the_last_26_weeks_by_their_author() -> None:
                 {"started": "2026-12-02T10:00:00.000+0200", "timeSpentSeconds": 600},
             ]
     p = build_plan(replace(sources(), items=raw))
-    assert p["worklogs"] == [{"person": "pm-1", "date": "2026-11-30", "hours": 1.0, "key": key},
-                             {"person": "dev-1", "date": "2026-12-01", "hours": 1.5, "key": key}]
+    assert p["worklogs"] == [
+        {"person": "pm-1", "date": "2026-11-30", "hours": 1.0, "key": key},
+        {"person": "dev-1", "date": "2026-12-01", "hours": 1.5, "key": key},
+    ]
 
 
 def test_an_app_account_is_not_a_person() -> None:
     raws = raw_items()
     by_key = {r["key"]: r for r in raws}
     histories = by_key["CR-2"]["changelog"]["histories"]
-    histories.append({"created": "2026-11-21T12:00:00.000+0200",
-                      "author": {"accountId": "bot-1", "displayName": "Automation for Jira", "accountType": "app"},
-                      "items": [{"field": "status", "fieldId": "status", "from": "1", "to": "3"}]})
-    histories.append({"created": "2026-11-22T12:00:00.000+0200",
-                      "author": {"accountId": "guest-1", "displayName": "Gina Guest", "accountType": "atlassian"},
-                      "items": [{"field": "status", "fieldId": "status", "from": "3", "to": "1"}]})
+    histories.append(
+        {
+            "created": "2026-11-21T12:00:00.000+0200",
+            "author": {"accountId": "bot-1", "displayName": "Automation for Jira", "accountType": "app"},
+            "items": [{"field": "status", "fieldId": "status", "from": "1", "to": "3"}],
+        }
+    )
+    histories.append(
+        {
+            "created": "2026-11-22T12:00:00.000+0200",
+            "author": {"accountId": "guest-1", "displayName": "Gina Guest", "accountType": "atlassian"},
+            "items": [{"field": "status", "fieldId": "status", "from": "3", "to": "1"}],
+        }
+    )
     ids = {x["id"] for x in plan_of(replace(sources(), items=raws))[0]["people"]}
     assert "bot-1" not in ids and "guest-1" in ids

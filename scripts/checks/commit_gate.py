@@ -1,0 +1,216 @@
+"""The commit gate: an agent commits or pushes only the tree the last full green quality run checked.
+
+`scripts/quality.sh`, run with no stage filter and every stage green, records the fingerprint of the working tree
+in `.quality-reports/green` (`record`). The fingerprint is the git tree object the working tree would be if every
+change, staged or not, and every untracked file git does not ignore were committed: it is built in a throwaway
+index (`git add -A` over a copy of the real one), so it does not depend on what is staged, nor on HEAD. After a
+commit of everything, the commit's tree is that same object; that is what lets one green run cover both the
+commit and the push.
+
+`.claude/settings.json` runs `hook` before every Bash call of an agent (PreToolUse). For a command that runs
+`git commit`, the working tree must still be the green one; for `git push`, HEAD's tree must be (or, after a
+`git commit` earlier in the same command, the commit's check stands for it: HEAD has not moved yet). Anything else
+passes at once, so the hook costs one JSON parse on an ordinary command. A partial commit (some changes left out)
+is not caught: the command's own `git add` has not run yet when the hook looks.
+
+    python scripts/checks/commit_gate.py record    after a green full run (scripts/quality.sh does it)
+    python scripts/checks/commit_gate.py check     is the working tree the green one? (exit 0 / 1)
+    python scripts/checks/commit_gate.py hook      the PreToolUse hook: the tool call as JSON on stdin
+
+Standard library only, Python 3.10 and up: the hook may run on the system's python3 when .venv is missing.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+GREEN = Path(".quality-reports") / "green"
+# `git`, its global options (`-C <dir>`, `-c <k=v>`, `--no-pager`, ...), then the subcommand.
+WORD = r"""(?:'[^']*'|"[^"]*"|[^\s;&|()]+)"""
+GIT_CALL = re.compile(rf"(?:^|[\s;&|(`])git((?:\s+(?:-[Cc]\s+{WORD}|--?[\w-]+(?:=\S+)?))*)\s+(commit|push)(?![\w-])")
+CD = re.compile(rf"(?:^|[;&|(]\s*)cd\s+({WORD})")
+
+
+def git(repo: Path, *args: str, env: dict[str, str] | None = None) -> str:
+    """Run git in `repo` and return its output without the trailing newline; raise when it fails."""
+    done = subprocess.run(  # noqa: S603 - git with fixed arguments
+        ["git", *args],  # noqa: S607 - git from PATH
+        cwd=repo,
+        capture_output=True,
+        check=True,
+        text=True,
+        env=env,
+    )
+    return done.stdout.strip()
+
+
+def worktree_tree(repo: Path) -> str:
+    """The tree object of the working tree as it is: tracked changes, staged or not, and untracked files."""
+    real_index = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-path", "index"))
+    with tempfile.TemporaryDirectory() as scratch:
+        index = Path(scratch) / "index"
+        if real_index.exists():
+            # Keeps git's stat cache, so only changed files are hashed again. copy2 keeps the index's own mtime too:
+            # git trusts an entry's stat only when the file is older than the index ("racy git"), and a fresh
+            # mtime would make it trust a file changed within the same second at the same size.
+            shutil.copy2(real_index, index)
+        env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+        # The green file itself is no part of what was checked (git ignores the folder; this holds even if not).
+        git(repo, "add", "--all", env=env)
+        git(repo, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", str(GREEN.parent), env=env)
+        return git(repo, "write-tree", env=env)
+
+
+def head_tree(repo: Path) -> str:
+    """The tree object HEAD points at: what a push sends."""
+    return git(repo, "rev-parse", "HEAD^{tree}")
+
+
+def green_tree(repo: Path) -> str | None:
+    """The tree the last full green run checked, if one did."""
+    path = repo / GREEN
+    tree = path.read_text().strip() if path.exists() else ""
+    return tree or None  # scripts/quality.sh empties the file when a full run starts
+
+
+def record(repo: Path, expected: str | None = None) -> int:
+    """Write the working tree's fingerprint as green. With `expected` (the tree when the run began), only if the
+    tree did not change while the run went on: a change made meanwhile was not checked."""
+    tree = worktree_tree(repo)
+    if expected is not None and tree != expected:
+        print("commit gate: the files changed during the run; nothing recorded, run it again", file=sys.stderr)
+        return 1
+    path = repo / GREEN
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(tree + "\n")
+    return 0
+
+
+def verdict(repo: Path, action: str) -> str | None:
+    """Why `action` (commit or push) must wait, or None when the tree it takes is the green one."""
+    green = green_tree(repo)
+    if green is None:
+        return "no full green run of `bash scripts/quality.sh` is recorded; run it (every stage, no filter) first"
+    if action == "push":
+        if head_tree(repo) != green:
+            return (
+                "the commit being pushed is not the tree the last full green run checked; run "
+                "`bash scripts/quality.sh` on it first"
+            )
+        return None
+    if worktree_tree(repo) != green:
+        return (
+            "the files changed since the last full green run of `bash scripts/quality.sh` (or it never covered "
+            "them); run it again, every stage, then commit"
+        )
+    return None
+
+
+def actions(command: str) -> list[tuple[str, str | None]]:
+    """Each `git commit` / `git push` in a shell command, with the folder it runs in when the command names one
+    (`git -C <dir>`, or the last `cd <dir>` before it)."""
+    found: list[tuple[str, str | None]] = []
+    for match in GIT_CALL.finditer(command):
+        where: str | None = None
+        options = match.group(1)
+        if c := re.search(rf"-C\s+({WORD})", options):
+            where = c.group(1)
+        else:
+            cds = CD.findall(command[: match.start()])
+            where = cds[-1] if cds else None
+        found.append((match.group(2), unquote(where) if where is not None else None))
+    return found
+
+
+def unquote(word: str) -> str:
+    """A shell word as the shell would pass it (quotes removed); the word itself when it does not parse."""
+    try:
+        parts = shlex.split(word)
+    except ValueError:
+        return word
+    return parts[0] if parts else word
+
+
+def repo_of(folder: Path) -> Path | None:
+    """The top folder of the git repository `folder` is in, if any."""
+    try:
+        return Path(git(folder, "rev-parse", "--show-toplevel")).resolve()
+    except (subprocess.CalledProcessError, FileNotFoundError, NotADirectoryError):
+        return None
+
+
+def hook(payload: str, root: Path | None = None) -> str | None:
+    """The PreToolUse hook's decision for one tool call: the reason to deny it, or None to let it run."""
+    root = root or ROOT
+    try:
+        call = json.loads(payload)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(call, dict):
+        return None
+    tool_input = call.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str) or "git" not in command:
+        return None
+    cwd_value = call.get("cwd")
+    cwd = Path(cwd_value) if isinstance(cwd_value, str) else Path.cwd()
+    committed = False
+    for action, where in actions(command):
+        folder = cwd / Path(where).expanduser() if where is not None else cwd
+        if repo_of(folder) != root.resolve():
+            continue
+        # A push after a commit in the same command sends that commit, whose tree the commit's check just judged.
+        if action == "push" and committed:
+            continue
+        if (reason := verdict(root, action)) is not None:
+            return f"commit gate ({action}): {reason}."
+        committed = committed or action == "commit"
+    return None
+
+
+def deny(reason: str) -> str:
+    """The hook's answer that stops the tool call, with the reason the agent reads."""
+    return json.dumps(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": reason,
+            },
+        },
+    )
+
+
+def main(argv: list[str]) -> int:
+    match argv:
+        case ["record"]:
+            return record(ROOT)
+        case ["record", expected]:
+            return record(ROOT, expected)
+        case ["tree"]:
+            print(worktree_tree(ROOT))
+            return 0
+        case ["check"]:
+            reason = verdict(ROOT, "commit")
+            print(reason or "the working tree is the green one")
+            return 0 if reason is None else 1
+        case ["hook"]:
+            if (reason := hook(sys.stdin.read())) is not None:
+                print(deny(reason))
+            return 0
+        case _:
+            print(__doc__, file=sys.stderr)
+            return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

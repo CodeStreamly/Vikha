@@ -3,6 +3,7 @@
 The typed shapes and the reading every app does alike, no I/O. Each app validates whole answers against its
 own issue shape built from these (pydantic at its boundary).
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -62,7 +63,7 @@ class RawLinkedIssue(TypedDict):
 
 class RawLinkType(TypedDict, total=False):
     name: str
-    inward: str   # as the linked-to issue reads it: «is blocked by»
+    inward: str  # as the linked-to issue reads it: «is blocked by»
     outward: str  # as the linking issue reads it: «blocks»
 
 
@@ -141,11 +142,11 @@ class Basics:
     summary: str
     type_name: str
     status_name: str
-    category: str               # new | indeterminate | done
-    assignee: str | None        # account id
-    parent: str | None          # key
-    due: str | None             # «YYYY-MM-DD»
-    updated: str | None         # «YYYY-MM-DD»
+    category: str  # new | indeterminate | done
+    assignee: str | None  # account id
+    parent: str | None  # key
+    due: str | None  # «YYYY-MM-DD»
+    updated: str | None  # «YYYY-MM-DD»
 
 
 def basics(fields: RawFields) -> Basics:
@@ -192,6 +193,7 @@ type WorklogReader = Callable[[str, dict[str, str | int]], RawWorklogPage]
 
 def all_worklogs(issue: str, read: WorklogReader, size: int) -> list[RawWorklog]:
     """Every worklog of an issue, oldest first. `read(path, params)` is the app's GET, validated into the page."""
+
     def page(start: int) -> tuple[list[RawWorklog], int]:
         params: dict[str, str | int] = {"startAt": start, "maxResults": size}
         answer = read(f"/rest/api/3/issue/{issue}/worklog", params)

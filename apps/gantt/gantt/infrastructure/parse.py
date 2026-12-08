@@ -1,6 +1,7 @@
 """The boundary: every byte from Jira, Confluence and the files on disk is validated here against the shapes of
 gantt.domain.types (pydantic, strict). What does not match fails here, loudly, instead of reaching the domain as
 an untyped value. Keys the chart does not read are dropped."""
+
 from __future__ import annotations
 
 from pydantic import TypeAdapter

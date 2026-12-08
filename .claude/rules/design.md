@@ -4,11 +4,12 @@
   the design system in `apps/gantt/design-system/` (`index.d.ts` lists the API). `presentation/` only mounts
   `GanttApp` and passes props and callbacks. ESLint fails an element created anywhere else. No CSS, colours,
   spacing or fonts of our own.
-- The design system is made by **Design**, in the claude.ai artifact «Vekha» (slug in `apps/gantt/design-system/
-  VERSION.json` → `source`). It is vendored **unchanged**: `VERSION.json` holds the version and each file's sha256,
-  and `tests/architecture/test_repository.py` fails on any edit.
+- The design system is made by **Design**, in the claude.ai artifact «Vekha» (slug in
+  `apps/gantt/design-system/VERSION.json` → `source`). It is vendored **unchanged**: `VERSION.json` holds the
+  version and each file's sha256, and `tests/architecture/test_repository.py` fails on any edit.
 
 ## Taking a new version
+
 1. A new version comes with a change record in the artifact: `project/dialogs/archive/canvas-<date>-<topic>.json`
    (what changed, the API, «Your side»: what the developer must do). Read every record newer than our version.
 2. Copy the files named in `VERSION.json` → `files` from that version, unchanged; write the version and the new
@@ -16,10 +17,11 @@
 3. Do «Your side» of each record: new props, callbacks, renamed globals. Run `bash scripts/quality.sh`.
 
 ## When the design lacks something
+
 - Never draw it yourself, never patch the bundle. Write a thread to Design: a JSON file
-  `project/dialogs/ask-<date>-<topic>.json` in the artifact, `{status: "open", awaiting: "design", title,
-  messages: [{from: "Dev", to: "Design", date, kind: "proposal", text}]}`. Say what is needed and why, what data
-  the page has, and what stays unchanged. Read `project/dialogs/README.json` for the channel's rules.
+  `project/dialogs/ask-<date>-<topic>.json` in the artifact,
+  `{status: "open", awaiting: "design", title, messages: [{from: "Dev", to: "Design", date, kind: "proposal", text}]}`.
+  Say what is needed and why, what data the page has, and what stays unchanged. Read `project/dialogs/README.json` for the channel's rules.
 - **Russian first:** show the owner the thread's text in Russian in the chat; publish the English translation only
   after his OK.
 - While waiting, build what does not need the design (server, use cases, storage, tests).

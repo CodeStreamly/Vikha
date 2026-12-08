@@ -3,7 +3,14 @@
  * Infrastructure implements them.
  * @module
  */
-import type { CostChange, GanttCost, GanttPayment, GanttSettingsShape, IsoDate, PaymentChange } from '../../../design-system/index.d.ts';
+import type {
+  CostChange,
+  GanttCost,
+  GanttPayment,
+  GanttSettingsShape,
+  IsoDate,
+  PaymentChange,
+} from '../../../design-system/index.d.ts';
 import type { ServerPlan } from '../domain/plan.ts';
 
 export interface PlanSource {

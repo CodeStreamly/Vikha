@@ -1,6 +1,7 @@
 """Test data: invented Jira items, team and payments (tests/fixtures), validated exactly as the server validates
 real ones. Plain functions, called by the tests (no pytest fixtures, so everything stays typed). No real client
 data, no money."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -38,11 +39,18 @@ def team() -> Team:
 
 
 def sources() -> Sources:
-    return Sources(items=raw_items(), team=team(),
-                   time_off=[TimeOff("Vacation — Danka", date(2026, 12, 7), date(2026, 12, 8)),
-                             TimeOff("Vacation — Someone", date(2026, 12, 9), date(2026, 12, 9))],
-                   priorities={"Acme — Website": 9}, today=date(2026, 12, 3), as_of="2026-12-03T19:40",
-                   jira_base="https://example.atlassian.net/browse/")
+    return Sources(
+        items=raw_items(),
+        team=team(),
+        time_off=[
+            TimeOff("Vacation — Danka", date(2026, 12, 7), date(2026, 12, 8)),
+            TimeOff("Vacation — Someone", date(2026, 12, 9), date(2026, 12, 9)),
+        ],
+        priorities={"Acme — Website": 9},
+        today=date(2026, 12, 3),
+        as_of="2026-12-03T19:40",
+        jira_base="https://example.atlassian.net/browse/",
+    )
 
 
 def payments_doc() -> RawPaymentsDoc:
@@ -147,8 +155,22 @@ class MemoryCosts(_Memory[GanttCost]):
 
 def a_fee(**over: object) -> GanttCost:
     """A referral fee of 300 USD paid on 1 Feb 2026 for PL-1, new (no id); `over` changes keys."""
-    cost: GanttCost = {"id": None, "kind": "fee", "title": "Referral fee", "vendor": "", "project": None,
-                       "payments": ["PL-1"], "amount": 300.0, "currency": "USD", "billing": "once",
-                       "from": "2026-02-01", "to": None, "seats": None, "owner": None, "note": "", "log": []}
+    cost: GanttCost = {
+        "id": None,
+        "kind": "fee",
+        "title": "Referral fee",
+        "vendor": "",
+        "project": None,
+        "payments": ["PL-1"],
+        "amount": 300.0,
+        "currency": "USD",
+        "billing": "once",
+        "from": "2026-02-01",
+        "to": None,
+        "seats": None,
+        "owner": None,
+        "note": "",
+        "log": [],
+    }
     cost.update(over)  # type: ignore[typeddict-item]  # a test varies one key at a time
     return cost

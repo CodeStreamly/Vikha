@@ -20,7 +20,7 @@ dev = [
     "vekha-test-tooling",
     "mutmut",
     "pytest",
-    "pytest-cov",
+    "pytest-cov", "pytest-randomly",
 ]
 
 [tool.uv]

@@ -7,6 +7,7 @@ fails on a dependency the catalog has no version for, and on a catalog version n
 pnpm checks only `pnpm add` against its catalog (catalogMode: strict) and uv has no catalog at all, hence this file.
 Run from the repository root: `uv run python scripts/checks/catalog.py`.
 """
+
 from __future__ import annotations
 
 import json
@@ -61,9 +62,13 @@ CATALOG_LINE = re.compile(r'^  "?([@\w./-]+)"?: \S+$')
 
 def _toml(path: Path) -> Pyproject:
     raw = tomllib.loads(path.read_text())
-    text = json.dumps(raw).replace('"dependency-groups"', '"dependency_groups"').replace(
-        '"build-system"', '"build_system"').replace('"constraint-dependencies"', '"constraint_dependencies"').replace(
-        '"build-constraint-dependencies"', '"build_constraint_dependencies"')
+    text = (
+        json.dumps(raw)
+        .replace('"dependency-groups"', '"dependency_groups"')
+        .replace('"build-system"', '"build_system"')
+        .replace('"constraint-dependencies"', '"constraint_dependencies"')
+        .replace('"build-constraint-dependencies"', '"build_constraint_dependencies"')
+    )
     return PYPROJECT.validate_json(text)
 
 
@@ -77,8 +82,12 @@ def node_problems() -> list[str]:
     manifests = [ROOT / "package.json", *sorted(ROOT.glob("apps/*/web/package.json"))]
     for path in manifests:
         pkg = PACKAGE_JSON.validate_json(path.read_bytes())
-        for section in (pkg.get("dependencies", {}), pkg.get("devDependencies", {}), pkg.get("peerDependencies", {}),
-                        pkg.get("optionalDependencies", {})):
+        for section in (
+            pkg.get("dependencies", {}),
+            pkg.get("devDependencies", {}),
+            pkg.get("peerDependencies", {}),
+            pkg.get("optionalDependencies", {}),
+        ):
             for name, spec in section.items():
                 where = f"{path.relative_to(ROOT)}: {name}"
                 if spec.startswith("workspace:"):
@@ -119,8 +128,10 @@ def python_problems() -> list[str]:
             else:
                 used_build.add(dep.lower())
     out += [f"pyproject.toml constraint-dependencies: {n} is used by no member" for n in sorted(pins - used)]
-    out += [f"pyproject.toml build-constraint-dependencies: {n} is used by no member"
-            for n in sorted(build_pins - used_build)]
+    out += [
+        f"pyproject.toml build-constraint-dependencies: {n} is used by no member"
+        for n in sorted(build_pins - used_build)
+    ]
     return out
 
 

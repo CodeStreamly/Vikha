@@ -8,8 +8,10 @@ import type { CostsStore, PaymentsStore } from '../application/ports.ts';
 import { answered, jsonRequest } from './serverAnswer.ts';
 import type { Reply } from './serverAnswer.ts';
 
-type Fetch = (input: string, init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string }) =>
-  Promise<Reply>;
+type Fetch = (
+  input: string,
+  init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string },
+) => Promise<Reply>;
 
 interface Saved {
   payment: GanttPayment;
@@ -34,12 +36,26 @@ const hasRate = (answer: Partial<Rate>): answer is Rate => answer.rate !== undef
  * with a whole procurement and the change. */
 export function httpPayments(fetchFn: Fetch): PaymentsStore & CostsStore {
   return {
-    save: async (payment: GanttPayment, change: PaymentChange) => (await answered(await fetchFn(
-      `/api/payments/${encodeURIComponent(payment.id)}`, jsonRequest('POST', { payment: { received: payment.received }, change })),
-    hasPayment)).payment,
-    rate: async (date: IsoDate, currency: string) => (await answered(await fetchFn(
-      `/api/rates?date=${encodeURIComponent(date)}&currency=${encodeURIComponent(currency)}`,
-      { method: 'GET', headers: { Accept: 'application/json' } }), hasRate)).rate,
+    save: async (payment: GanttPayment, change: PaymentChange) =>
+      (
+        await answered(
+          await fetchFn(
+            `/api/payments/${encodeURIComponent(payment.id)}`,
+            jsonRequest('POST', { payment: { received: payment.received }, change }),
+          ),
+          hasPayment,
+        )
+      ).payment,
+    rate: async (date: IsoDate, currency: string) =>
+      (
+        await answered(
+          await fetchFn(`/api/rates?date=${encodeURIComponent(date)}&currency=${encodeURIComponent(currency)}`, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+          }),
+          hasRate,
+        )
+      ).rate,
     keep: async (cost: GanttCost, change: CostChange) =>
       (await answered(await fetchFn('/api/costs', jsonRequest('POST', { cost, change })), hasCost)).cost,
   };

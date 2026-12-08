@@ -1,0 +1,28 @@
+# Prettier (stage format) checks the TypeScript, JavaScript, CSS, JSON and Markdown this repository owns.
+# `pnpm run format` hands it the files git tracks or would add (so no cache folder is ever read); of those, only what
+# is vendored, generated or locked is left out here, never our own code because its findings are inconvenient.
+
+# Everything that is not one of those languages: Python has ruff format, the rest no formatter.
+*.*
+!*.ts
+!*.mts
+!*.cts
+!*.tsx
+!*.js
+!*.mjs
+!*.cjs
+!*.css
+!*.json
+!*.md
+!*/
+
+# Vendored: the design system, taken as it is from the designer and sha-checked (.claude/rules/design.md).
+apps/gantt/design-system/
+
+# Generated: jscpd rewrites its semantic baselines on --update-baseline; the lock file belongs to pnpm.
+.jscpd-semantic-code.json
+.jscpd-semantic-tests.json
+pnpm-lock.yaml
+
+# Vendored: the Claude Code plugin API types, copied unchanged (the file says how to refresh it).
+plugins/vekha-time/vendor/
