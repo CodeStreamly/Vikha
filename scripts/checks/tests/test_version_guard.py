@@ -9,11 +9,12 @@ from pathlib import Path
 import pytest
 import version_guard as guard
 from gitrepo import new_repo, run_git
+from parsing import Json
 
 PACKAGE = '{\n  "name": "web",\n  "version": "0.1.0",\n  "private": true\n}\n'
 
 
-def event(tool: str, **tool_input: object) -> dict[str, object]:
+def event(tool: str, **tool_input: Json) -> dict[str, Json]:
     return {"tool_name": tool, "tool_input": tool_input}
 
 
@@ -37,7 +38,7 @@ def make_repo(tmp_path: Path) -> Path:
         event("Edit", file_path="version.txt", old_string="0.1.0", new_string="0.2.0"),
     ],
 )
-def test_release_please_files_are_refused(tmp_path: Path, call: dict[str, object]) -> None:
+def test_release_please_files_are_refused(tmp_path: Path, call: dict[str, Json]) -> None:
     reason = guard.decide(call, make_repo(tmp_path))
     assert reason is not None
     assert "release-please owns versions" in reason
@@ -56,7 +57,7 @@ def test_release_please_files_are_refused(tmp_path: Path, call: dict[str, object
         ),
     ],
 )
-def test_a_changed_version_field_is_refused(tmp_path: Path, call: dict[str, object]) -> None:
+def test_a_changed_version_field_is_refused(tmp_path: Path, call: dict[str, Json]) -> None:
     reason = guard.decide(call, make_repo(tmp_path))
     assert reason is not None
     assert "the `version` field changes (0.1.0 ->" in reason
@@ -79,7 +80,7 @@ def test_a_changed_version_field_is_refused(tmp_path: Path, call: dict[str, obje
         {"tool_name": "Write", "tool_input": "not a dict"},
     ],
 )
-def test_other_calls_pass(tmp_path: Path, call: dict[str, object]) -> None:
+def test_other_calls_pass(tmp_path: Path, call: dict[str, Json]) -> None:
     assert guard.decide(call, make_repo(tmp_path)) is None
 
 

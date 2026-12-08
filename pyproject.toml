@@ -148,11 +148,11 @@ explicit_package_bases = true
 exclude = ["/mutants/"]
 
 # The boundary: libraries typed with Any come in only here, and every value is validated or converted on the
-# spot (TOML -> pydantic; iCal -> TimeOff; HTTP headers -> int). Nothing else may touch Any. The repository checks
-# listed read JSON tool calls and regular expression groups (typeshed types a match group `str | Any`) and narrow
-# each value with isinstance before use.
+# spot (TOML -> pydantic; iCal -> TimeOff; HTTP headers -> int). Nothing else may touch Any. Of the repository
+# checks only `parsing` is here: it turns json.loads, tomllib and regular expression groups (typeshed types a match
+# group `str | Any`, `sys.stdin` possibly Any) into `Json` and `str`, and every other check reads them through it.
 [[tool.mypy.overrides]]
-module = ["gantt.infrastructure.files", "gantt.infrastructure.database", "vikhacommon.ics", "vikhacommon.http", "mutation", "catalog", "commit_gate", "english", "commit_message", "version_guard", "parsing", "calls", "config_rules", "config_guard", "content_guard", "weakened_tests", "git_guard", "post_lint"]
+module = ["gantt.infrastructure.files", "gantt.infrastructure.database", "vikhacommon.ics", "vikhacommon.http", "parsing"]
 disallow_any_expr = false
 
 # google-auth's credentials and session are untyped, and google-auth-oauthlib ships no types: the calendar adapter

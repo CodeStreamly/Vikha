@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 from calls import denying, file_call, main_of
-from parsing import Unparsed, parse_json
+from parsing import Json, Unparsed, parse_json
 from repo import ROOT
 
 OWNED = frozenset({"CHANGELOG.md", ".release-please-manifest.json", "version.txt"})
@@ -58,7 +58,7 @@ def is_migration(relative: str) -> bool:
     return "migrations" in relative.split("/")[:-1]
 
 
-def decide(event: dict[str, object], root: Path = ROOT) -> str | None:
+def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     """The reason to refuse the tool call, or None to let it through."""
     call = file_call(event, root)
     if call is None:

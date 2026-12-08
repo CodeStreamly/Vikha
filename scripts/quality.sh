@@ -37,6 +37,7 @@ STAGES=(
   "assertions|.|uv run python scripts/checks/assertions.py"
   "size|.|uv run python scripts/checks/size.py"
   "swallowed|.|uv run python scripts/checks/swallowed.py"
+  "content|.|uv run python scripts/checks/content_guard.py"
   "vendor-names|.|uv run python scripts/checks/vendor_names.py"
   "roadmap|.|uv run python scripts/checks/roadmap.py"
   "ruff|.|uv run ruff check apps packages scripts"

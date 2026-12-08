@@ -22,9 +22,9 @@ from pathlib import Path
 
 import size
 import swallowed
-from calls import WRITES, context, main_of
+from calls import WRITES, main_of
 from english import target
-from parsing import parse_json
+from parsing import Json, context, parse_json
 from repo import ROOT
 
 ESLINT = ROOT / "apps/gantt/web/node_modules/.bin/eslint"
@@ -49,10 +49,10 @@ def eslint_findings(relative: str, root: Path = ROOT) -> list[str]:
         return [f"ESLint did not run: {(done.stderr or done.stdout).strip()[:300]}"]
     found: list[str] = []
     for result in report:
-        messages = result.get("messages", []) if isinstance(result, dict) else []
+        messages = result.get("messages") if isinstance(result, dict) else None
         found += [
             f"{m.get('line')}:{m.get('column')} {m.get('ruleId') or 'parse'} {m.get('message')}"
-            for m in messages
+            for m in (messages if isinstance(messages, list) else [])
             if isinstance(m, dict)
         ]
     return found
@@ -82,7 +82,7 @@ def findings(relative: str, root: Path = ROOT) -> list[str] | None:
     return None
 
 
-def decide(event: dict[str, object], root: Path = ROOT) -> str | None:
+def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     """The context answer with the findings for the file just written, else None."""
     tool_input = event.get("tool_input")
     relative = target(tool_input, root) if event.get("tool_name") in WRITES and isinstance(tool_input, dict) else None

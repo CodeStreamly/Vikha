@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 from typing import TypedDict
 
+from parsing import parse_toml
 from pydantic import TypeAdapter
 
 
@@ -48,7 +48,7 @@ def main() -> int:
     )
     stats = STATS.validate_json((here / "mutants" / "mutmut-cicd-stats.json").read_bytes())
     text = (here / "pyproject.toml").read_text().replace("[tool.vikha-mutation]", "[tool.vikha_mutation]")
-    floor = PROJECT.validate_python(tomllib.loads(text))["tool"]["vikha_mutation"]["floor"]
+    floor = PROJECT.validate_python(parse_toml(text))["tool"]["vikha_mutation"]["floor"]
     score = round(100 * stats["killed"] / stats["total"], 2) if stats["total"] else 0.0
     print(f"{here.name}: mutation score {score}% ({stats['killed']} of {stats['total']} killed), floor {floor}%")
     if score < floor:

@@ -7,18 +7,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/commit_gate.py\" hook",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/commit_gate.py\" hook",
             "timeout": 30
           },
           {
             "type": "command",
             "if": "Bash(git commit *)",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/commit_message.py\" hook",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/commit_message.py\" hook",
             "timeout": 30
           },
           {
             "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/git_guard.py\" hook",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/git_guard.py\" hook",
             "timeout": 10
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/english.py\" hook",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/english.py\" hook",
             "timeout": 10
           }
         ]
@@ -38,22 +38,22 @@
         "hooks": [
           {
             "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/version_guard.py\" hook",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/version_guard.py\" hook",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/content_guard.py\" hook",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/content_guard.py\" hook",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/config_guard.py\" hook",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/config_guard.py\" hook",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/weakened_tests.py\" hook",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/weakened_tests.py\" hook",
             "timeout": 10
           }
         ]
@@ -65,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/post_lint.py\" hook",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/post_lint.py\" hook",
             "timeout": 30
           }
         ]

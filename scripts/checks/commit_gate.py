@@ -22,7 +22,6 @@ Standard library only, Python 3.10 and up: the hook may run on the system's pyth
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
@@ -31,7 +30,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from parsing import parse_json, shell_words
+from parsing import deny, firsts, parse_json, shell_words, stdin_text
 
 ROOT = Path(__file__).resolve().parents[2]
 GREEN = Path(".quality-reports") / "green"
@@ -126,7 +125,7 @@ def actions(command: str) -> list[tuple[str, str | None]]:
         if c := re.search(rf"-C\s+({WORD})", options):
             where = c.group(1)
         else:
-            cds = CD.findall(command[: match.start()])
+            cds = firsts(CD, command[: match.start()])
             where = cds[-1] if cds else None
         found.append((match.group(2), unquote(where) if where is not None else None))
     return found
@@ -192,19 +191,6 @@ def hook(payload: str, root: Path | None = None) -> str | None:
     return None
 
 
-def deny(reason: str) -> str:
-    """The hook's answer that stops the tool call, with the reason the agent reads."""
-    return json.dumps(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
-            },
-        },
-    )
-
-
 def main(argv: list[str]) -> int:
     match argv:
         case ["record"]:
@@ -219,7 +205,7 @@ def main(argv: list[str]) -> int:
             print(reason or "the working tree is the green one")
             return 0 if reason is None else 1
         case ["hook"]:
-            if (reason := hook(sys.stdin.read())) is not None:
+            if (reason := hook(stdin_text())) is not None:
                 print(deny(reason))
             return 0
         case _:

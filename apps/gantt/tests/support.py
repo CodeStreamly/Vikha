@@ -1,11 +1,13 @@
 """Test data: invented Jira items, team and payments (tests/fixtures), validated exactly as the server validates
 real ones. Plain functions, called by the tests (no pytest fixtures, so everything stays typed). No real client
-data, no money."""
+data, no money. `a_fee` casts its result: a test varies one key at a time, sometimes to a value the type forbids,
+to see the domain refuse it (.claude/rules/types.md, a deliberately invalid input)."""
 
 from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
+from typing import cast
 
 from pydantic import TypeAdapter
 
@@ -172,8 +174,8 @@ def a_fee(**over: object) -> GanttCost:
         "note": "",
         "log": [],
     }
-    cost.update(over)  # type: ignore[typeddict-item]  # a test varies one key at a time
-    return cost
+    varied: dict[str, object] = {**cost, **over}
+    return cast("GanttCost", varied)
 
 
 def refuse() -> None:

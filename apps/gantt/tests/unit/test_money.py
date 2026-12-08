@@ -10,7 +10,7 @@ from gantt.application.money import Books, CostsService, NotFoundError, Payments
 from gantt.application.refresh import PlanService, PlanSources
 from gantt.domain.payments import RefusedError
 from gantt.domain.team import Team
-from gantt.domain.types import CostChange, RawItem
+from gantt.domain.types import CostAction, CostChange, RawItem
 from gantt.infrastructure.files import JsonPaymentsFile
 
 TZ = ZoneInfo("Europe/Kyiv")
@@ -103,9 +103,9 @@ def costs_service() -> tuple[CostsService, MemoryCosts, PlanService]:
     return CostsService(store, Books(payments, plans, Clock())), store, plans
 
 
-def cost_change(action: str) -> CostChange:
+def cost_change(action: CostAction) -> CostChange:
     return {
-        "action": action,  # type: ignore[typeddict-item]
+        "action": action,
         "by": "dev-1",
         "comment": "from Payments 2026",
         "summary": action,

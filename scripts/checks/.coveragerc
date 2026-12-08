@@ -1,7 +1,7 @@
 # Coverage of the repository checks that carry tests (scripts/checks/tests). The floor is the measured value and
 # only goes up; a check that gets tests joins `source`.
 [run]
-source = breaking, calls, commit_gate, commit_message, config_guard, config_rules, content_guard, english, git_guard, jscpd_files, parsing, post_lint, repo, roadmap, size, swallowed, vendor_names, version_guard, weakened_tests
+source = breaking, calls, commit_gate, commit_message, config_guard, config_numbers, config_rules, content_guard, english, git_guard, jscpd_files, parsing, post_lint, repo, roadmap, size, swallowed, vendor_names, version_guard, weakened_tests
 branch = true
 
 [report]

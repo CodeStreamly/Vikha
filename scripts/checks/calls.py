@@ -7,20 +7,17 @@ that is not JSON, or not one the hook judges, passes without a word.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import sys
-import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from english import target, written_text
-from parsing import parse_json
+from parsing import Json, deny, parse_json, stdin_text
 from repo import ROOT
 
 WRITES = frozenset({"Write", "Edit", "MultiEdit"})
-ONCE = Path(tempfile.gettempdir()) / "vikha-hooks"
+APPROVALS = ".claude/approved-weakenings.json"  # the owner's, by hand only (config_guard.py)
 
 
 @dataclass(frozen=True)
@@ -35,13 +32,13 @@ class FileCall:
     added: str
 
 
-def edits_of(tool: str, tool_input: dict[str, object]) -> list[dict[str, object]]:
+def edits_of(tool: str, tool_input: dict[str, Json]) -> list[dict[str, Json]]:
     """The edits a call makes: a MultiEdit's list, or an Edit as one; a Write has none."""
     edits = tool_input.get("edits") if tool == "MultiEdit" else [tool_input] if tool == "Edit" else []
     return [e for e in edits if isinstance(e, dict)] if isinstance(edits, list) else []
 
 
-def after(tool: str, tool_input: dict[str, object], before: str) -> str:
+def after(tool: str, tool_input: dict[str, Json], before: str) -> str:
     """The file's text once the call has run: Write's content, or the edits applied to `before`."""
     if tool == "Write":
         content = tool_input.get("content")
@@ -54,7 +51,7 @@ def after(tool: str, tool_input: dict[str, object], before: str) -> str:
     return text
 
 
-def replaced_text(tool: str, tool_input: dict[str, object], before: str) -> str:
+def replaced_text(tool: str, tool_input: dict[str, Json], before: str) -> str:
     """What the call takes out: an Edit's old strings, or the whole file a Write replaces."""
     if tool == "Write":
         return before
@@ -62,7 +59,7 @@ def replaced_text(tool: str, tool_input: dict[str, object], before: str) -> str:
     return "\n".join(p for p in parts if isinstance(p, str))
 
 
-def file_call(event: dict[str, object], root: Path = ROOT) -> FileCall | None:
+def file_call(event: dict[str, Json], root: Path = ROOT) -> FileCall | None:
     """The call as a FileCall, or None when it is no write to a file of this repository."""
     tool, tool_input = event.get("tool_name"), event.get("tool_input")
     if tool not in WRITES or not isinstance(tool_input, dict):
@@ -83,31 +80,7 @@ def file_call(event: dict[str, object], root: Path = ROOT) -> FileCall | None:
     )
 
 
-def first_time(event: dict[str, object], key: str) -> bool:
-    """True the first time this session meets `key`, and remembers it (in `ONCE`); False on every later call."""
-    folder = ONCE
-    session = str(event.get("session_id") or "no-session")
-    digest = hashlib.sha256(f"{session}\0{key}".encode()).hexdigest()[:24]
-    marker = folder / digest
-    if marker.exists():
-        return False
-    folder.mkdir(parents=True, exist_ok=True)
-    marker.write_text(key, encoding="utf-8")
-    return True
-
-
-def deny(reason: str) -> str:
-    """A PreToolUse answer that refuses the call, with the reason the agent reads."""
-    output = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
-    return json.dumps({"hookSpecificOutput": output})
-
-
-def context(event_name: str, text: str) -> str:
-    """An answer that adds `text` to what the agent reads right after the call."""
-    return json.dumps({"hookSpecificOutput": {"hookEventName": event_name, "additionalContext": text}})
-
-
-def run(stdin: str, answer: Callable[[dict[str, object]], str | None]) -> int:
+def run(stdin: str, answer: Callable[[dict[str, Json]], str | None]) -> int:
     """Read the call, print the hook's answer when it has one; always exit 0 (the answer carries the decision)."""
     event = parse_json(stdin)
     reply = answer(event) if isinstance(event, dict) else None
@@ -116,22 +89,22 @@ def run(stdin: str, answer: Callable[[dict[str, object]], str | None]) -> int:
     return 0
 
 
-def denying(decide: Callable[[dict[str, object]], str | None]) -> Callable[[dict[str, object]], str | None]:
+def denying(decide: Callable[[dict[str, Json]], str | None]) -> Callable[[dict[str, Json]], str | None]:
     """A hook's answer from a decider that gives only the reason to refuse."""
 
-    def answer(event: dict[str, object]) -> str | None:
+    def answer(event: dict[str, Json]) -> str | None:
         reason = decide(event)
         return deny(reason) if reason is not None else None
 
     return answer
 
 
-def main_of(answer: Callable[[dict[str, object]], str | None], doc: str | None) -> Callable[[list[str]], int]:
+def main_of(answer: Callable[[dict[str, Json]], str | None], doc: str | None) -> Callable[[list[str]], int]:
     """The `main` of a hook script: `<script> hook` reads stdin and answers; anything else prints the usage."""
 
     def main(argv: list[str]) -> int:
         if argv[1:] == ["hook"]:
-            return run(sys.stdin.read(), answer)
+            return run(stdin_text(), answer)
         print(doc, file=sys.stderr)
         return 2
 

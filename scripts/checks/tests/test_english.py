@@ -11,6 +11,7 @@ from pathlib import Path
 import english
 import pytest
 import repo
+from parsing import Json
 from repo import ROOT
 
 # Built from code points, so this test file holds no Cyrillic itself.
@@ -65,7 +66,7 @@ def test_main_runs_the_check(monkeypatch: pytest.MonkeyPatch) -> None:
     assert english.main(["english.py"]) == 7
 
 
-def event(tool: str, **tool_input: object) -> dict[str, object]:
+def event(tool: str, **tool_input: Json) -> dict[str, Json]:
     return {"tool_name": tool, "tool_input": tool_input}
 
 
@@ -78,7 +79,7 @@ def event(tool: str, **tool_input: object) -> dict[str, object]:
         event("NotebookEdit", notebook_path="n.ipynb", new_source=WORD),
     ],
 )
-def test_a_call_writing_cyrillic_into_the_repository_is_refused(call: dict[str, object]) -> None:
+def test_a_call_writing_cyrillic_into_the_repository_is_refused(call: dict[str, Json]) -> None:
     reason = english.decide(call)
     assert reason is not None
     assert "English only" in reason
@@ -96,7 +97,7 @@ def test_a_call_writing_cyrillic_into_the_repository_is_refused(call: dict[str, 
         event("Edit", file_path="a.py", new_string="plain English", edits="not a list"),
     ],
 )
-def test_other_calls_pass(call: dict[str, object]) -> None:
+def test_other_calls_pass(call: dict[str, Json]) -> None:
     assert english.decide(call) is None
 
 

@@ -10,6 +10,7 @@ from pathlib import Path
 import post_lint
 import pytest
 from hookcalls import call, context_of, output_of, page_file, write
+from parsing import Json
 from repo import ROOT
 
 BAD_PYTHON = (
@@ -17,7 +18,7 @@ BAD_PYTHON = (
 )
 
 
-def written(root: Path, relative: str, text: str) -> dict[str, object]:
+def written(root: Path, relative: str, text: str) -> dict[str, Json]:
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")

@@ -24,7 +24,8 @@ import re
 import sys
 from pathlib import Path
 
-from calls import FileCall, deny, file_call, main_of
+from calls import FileCall, file_call, main_of
+from parsing import Json, count, deny
 from repo import ROOT
 
 ASSERTION = re.compile(
@@ -49,15 +50,15 @@ def is_test(relative: str) -> bool:
 def weakened(call: FileCall) -> str | None:
     """What the call does to the test, or None when it proves no less than before."""
     removed, added = call.removed, call.added
-    if call.tool != "Write" and len(ASSERTION.findall(added)) < len(ASSERTION.findall(removed)):
-        lost = len(ASSERTION.findall(removed)) - len(ASSERTION.findall(added))
+    lost = count(ASSERTION, removed) - count(ASSERTION, added)
+    if call.tool != "Write" and lost > 0:
         return f"removes {lost} assertion(s)"
-    if len(SWITCH_OFF.findall(added)) > len(SWITCH_OFF.findall(removed)):
+    if count(SWITCH_OFF, added) > count(SWITCH_OFF, removed):
         return "switches a case off (skip, only, todo, xfail)"
     return None
 
 
-def decide(event: dict[str, object], root: Path = ROOT) -> str | None:
+def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     """The deny answer for an edit that makes a test prove less, else None."""
     call = file_call(event, root)
     if call is None or not is_test(call.relative) or "@knownIssue" in call.added:

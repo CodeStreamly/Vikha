@@ -9,6 +9,7 @@ from typing import TypedDict
 import commit_gate as gate
 import pytest
 from gitrepo import new_repo, run_git
+from parsing import Json, deny
 from pydantic import TypeAdapter
 
 
@@ -25,7 +26,7 @@ ANSWER = TypeAdapter(Answer)
 
 
 def payload(command: str, cwd: Path) -> str:
-    call: dict[str, object] = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+    call: dict[str, Json] = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
     return json.dumps(call)
 
 
@@ -130,7 +131,7 @@ def test_the_hook_denies_a_commit_without_a_green_run(tmp_path: Path) -> None:
     reason = gate.hook(payload("git commit -m x", repo), repo)
     assert reason is not None
     assert reason.startswith("commit gate (commit)")
-    answer = ANSWER.validate_json(gate.deny(reason))
+    answer = ANSWER.validate_json(deny(reason))
     assert answer["hookSpecificOutput"]["permissionDecision"] == "deny"
     assert answer["hookSpecificOutput"]["permissionDecisionReason"] == reason
 
@@ -178,7 +179,7 @@ def test_the_hook_lets_through_what_is_not_a_bash_call(text: str, tmp_path: Path
 def test_the_hook_without_a_cwd_uses_the_current_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo = new_repo(tmp_path / "repo")
     monkeypatch.chdir(repo)
-    call: dict[str, object] = {"tool_input": {"command": "git push"}}
+    call: dict[str, Json] = {"tool_input": {"command": "git push"}}
     assert gate.hook(json.dumps(call), repo) is not None
 
 

@@ -14,8 +14,8 @@ Everything above is for every agent. What only Claude Code adds:
   - Write and Edit: `scripts/checks/english.py` (no Cyrillic), `scripts/checks/version_guard.py` (the changelog
     and version fields belong to release-please; a migration git tracks is never edited),
     `scripts/checks/content_guard.py` (no new `any` / `Any` / ignore comment, no new swallowed error),
-    `scripts/checks/config_guard.py` (a weakened gate configuration is refused once: repeat it only on purpose and
-    name it in your report), `scripts/checks/weakened_tests.py` (no removed assertion, no skip; `@knownIssue`
+    `scripts/checks/config_guard.py` (a weakened gate is refused every time; only the owner can allow one, by
+    hand, in `.claude/approved-weakenings.json`, which no agent writes: stop and ask him), `scripts/checks/weakened_tests.py` (no removed assertion, no skip; `@knownIssue`
     passes);
   - after Write and Edit: `scripts/checks/post_lint.py` lints the file and hands the findings back as context.
     The table of all of them: `Docs/Quality.md` → Hooks.
