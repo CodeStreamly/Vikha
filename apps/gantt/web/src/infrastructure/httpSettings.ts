@@ -1,7 +1,6 @@
 /**
- * The local server's settings (GET and PUT /api/settings, apps/gantt/gantt/interface/http.py) as the page's
+ * The local server's settings (`GET` and `PUT /api/settings`, `apps/gantt/gantt/interface/http.py`) as the page's
  * SettingsStore.
- * @module
  */
 import type { SettingsStore, SharedSettings } from '../application/ports.ts';
 import { answered } from './serverAnswer.ts';

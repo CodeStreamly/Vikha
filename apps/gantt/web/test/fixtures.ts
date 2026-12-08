@@ -1,8 +1,11 @@
-// Invented plans for the page's tests: no client data.
+/**
+ * The page's test data and fakes, all invented: no client data.
+ */
 import type { GanttCost } from '../../design-system/index.d.ts';
 import type { PlanSource, SharedSettings } from '../src/application/ports.ts';
 import type { ServerPlan } from '../src/domain/plan.ts';
 
+/** A plan with these task keys and nothing else on it, as the server sends it. */
 export function plan(items: string[] = ['CR-1', 'CR-2']): ServerPlan {
   return {
     today: '2026-12-03',
@@ -49,7 +52,7 @@ export function source(
   return { calls, refresh: () => answer('refresh', refreshAnswer), last: () => answer('last', lastAnswer) };
 }
 
-/** A local server that answers every request with this status and JSON body, and records what was asked. */
+/** A fake local server: the requests it was asked, and the fetch that asks it. */
 interface FakeServer {
   calls: string[];
   fetchFn: (
@@ -58,6 +61,7 @@ interface FakeServer {
   ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 }
 
+/** A fake of the local server: every request is answered with this status and JSON body, and recorded. */
 export function fakeServer(status: number, body: unknown): FakeServer {
   const calls: string[] = [];
   const fetchFn: FakeServer['fetchFn'] = async (input, init) => {

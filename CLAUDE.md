@@ -11,7 +11,9 @@ Read, in this order, before any work:
    the designer for what is missing.
 3. `.claude/rules/architecture.md`: clean architecture on both sides, where new code goes, the gates.
 4. `.claude/rules/workflow.md`: tasks, the definition of done, running it, commits, what never goes into git.
-5. `README.md` (the repository and every quality gate) and `apps/gantt/README.md` (the app).
+5. `.claude/rules/code-documentation.md`: before writing any comment in TypeScript: TSDoc only, where a block is
+   required, the one-sentence summary, the tags, and the rules for tests.
+6. `README.md` (the repository and every quality gate) and `apps/gantt/README.md` (the app).
 
 Work comes from `Docs/Tasks/Backlog/` (one file per task, `Docs/Tasks/README.md`). Take the lowest-numbered task
 whose `needs` are all in `Done/`, unless the owner names one.

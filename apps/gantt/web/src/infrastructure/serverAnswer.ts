@@ -1,7 +1,9 @@
 /**
- * Reading the local server's JSON answers: the answer when it is complete, else a rejection naming the server's
- * `error` or the HTTP status. Shared by every HTTP adapter of the page.
- * @module
+ * Reading the local server's JSON answers: the answer when it is complete, else a rejection naming the reason.
+ *
+ * @remarks
+ * The reason is the server's `error`, or the HTTP status when it gave none. Every HTTP adapter of the page reads its
+ * answers here.
  */
 
 /** What fetch's response gives this module. */

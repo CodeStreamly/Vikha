@@ -1,3 +1,6 @@
+/**
+ * The plan as GanttApp takes it: the server's plan indexed by key, and the empty plan of the loading and error states.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyPlan, prepare } from '../../../src/domain/plan.ts';

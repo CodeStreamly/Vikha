@@ -1,3 +1,6 @@
+/**
+ * The money endpoints over HTTP: the requests the page sends for receipts, rates and procurements, and how answers and refusals come back.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeServer, fee as feeCost } from '../fixtures.ts';

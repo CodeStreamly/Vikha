@@ -24,11 +24,15 @@ Dependencies point inward only. The gates check it on every run; a red gate is f
 - `presentation/`: mounts the design system's `GanttApp`; the DOM only here.
 - TypeScript strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`, no `any`; ESLint
   strictTypeChecked; Prettier over the TypeScript, JavaScript, JSON and Markdown we own (`.prettierrc.json`).
+- Comments are TSDoc blocks only, every export documented (`code-documentation.md`). The ESLint configuration is
+  TypeScript in `web/lint/` (`config.ts` for the page, `docs.ts` shared with the plugin, `rules/` our own rules), apart
+  from the page's layers; its tests are `test/lint/`, in the page's test run and its coverage floors.
 
 ## The plugin and the scripts
 
 - `plugins/vikha-time`: `claude plugin validate`, then `tsc` with the same strict options against the Claude Code
-  plugin API vendored in `vendor/claude-code.d.ts` (refresh it when Claude Code updates; the file says how).
+  plugin API vendored in `vendor/claude-code.d.ts` (refresh it when Claude Code updates; the file says how), then
+  ESLint with the page's type-checked and comment rules (`eslint.config.mjs` there, run by the page's ESLint).
 - Every shell script passes shellcheck with every optional check on. A repository check with logic of its own
   (`scripts/checks/`) is typed and tested (`scripts/checks/tests`, 100% coverage, `.coveragerc`).
 

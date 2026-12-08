@@ -1,3 +1,6 @@
+/**
+ * Recording money received: the receipt goes to the store, and the NBU rate is prefilled or left to the person.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GanttPayment, PaymentChange } from '../../../../design-system/index.d.ts';

@@ -3,18 +3,20 @@
  *
  * @remarks
  * Opening pulls Jira. If the pull fails, the last plan the server built is shown with the strip «refreshFailed»;
- * with neither, the page shows its error state. Refresh and retry return what GanttApp's `onRefresh` resolves to
- * (asked of Design on 3 Dec 2026, dialogs/ask-2026-12-03-live-refresh.json).
- * @module
+ * with neither, the page shows its error state. Refresh and retry return what GanttApp's `onRefresh` resolves to.
  */
 import type { GanttLoadResult } from '../../../design-system/index.d.ts';
 import { prepare } from '../domain/plan.ts';
 import type { ServerPlan } from '../domain/plan.ts';
 import type { PlanSource } from './ports.ts';
 
+/** What GanttApp shows in place of the chart, if anything: the chart itself, the empty state, the error state. */
 type DataState = 'ready' | 'empty' | 'error';
+
+/** The strip above the chart: none, or the notice that the pull failed and the last plan is shown. */
 type Strip = '' | 'refreshFailed';
 
+/** The chart as opened: the plan (null when there is none), the strip above it, and the state GanttApp shows. */
 export interface Opened {
   readonly plan: ServerPlan | null;
   readonly strip: Strip;
@@ -40,8 +42,13 @@ export async function open(source: PlanSource): Promise<Opened> {
   }
 }
 
-/** Refresh (and retry): pull Jira and hand GanttApp the new plan; its times travel in the plan (asOf,
- * paymentsAsOf). Rejects when the pull fails. */
+/**
+ * Refresh (and retry): pull Jira and hand GanttApp the new plan.
+ *
+ * @remarks
+ * The plan carries its own times (`asOf`, `paymentsAsOf`). Rejects when the pull fails, so GanttApp keeps the plan it
+ * has.
+ */
 export async function refresh(source: PlanSource): Promise<GanttLoadResult> {
   return { data: prepare(await source.refresh()) };
 }

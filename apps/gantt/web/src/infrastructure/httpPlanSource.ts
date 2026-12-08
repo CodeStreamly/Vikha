@@ -1,6 +1,5 @@
 /**
- * The local server (apps/gantt/gantt/interface/http.py) as the page's PlanSource.
- * @module
+ * The local server (`apps/gantt/gantt/interface/http.py`) as the page's PlanSource.
  */
 import type { PlanSource } from '../application/ports.ts';
 import type { ServerPlan } from '../domain/plan.ts';

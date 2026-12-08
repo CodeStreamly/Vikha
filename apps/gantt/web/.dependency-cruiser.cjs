@@ -9,6 +9,8 @@
  * - presentation: mounts the design system's GanttApp; imports application and domain.
  * - main: wires them; nothing imports it.
  * - vendor/: the chart library built from npm (echarts) into window.echarts; nothing in src/ imports it.
+ * - lint/: the repository's own ESLint rules and configuration, Node tooling apart from the page: it imports nothing of
+ *   the page, and only its own tests (test/lint/) import it.
  * Plus: no cycles, no orphans, nothing unresolvable, no npm package imported at run time by src/ (React and the
  * design system arrive as globals from the page's <script> tags), every npm import named in package.json, no
  * dependency named twice, shipped code never importing a test. The tests are cruised too: a unit test of a layer
@@ -124,10 +126,33 @@ module.exports = {
     },
     {
       name: 'tests-only-node-test-and-assert',
-      comment: 'Tests use node:test and node:assert, and npm packages only by type.',
+      comment:
+        'Tests use node:test and node:assert, and npm packages only by type; the tests of the lint rules (test/lint/) ' +
+        'also run ESLint itself.',
       severity: 'error',
       from: { path: TESTS },
       to: { dependencyTypes: ['core'], pathNot: '^(node:)?(test|assert/strict)$' },
+    },
+    {
+      name: 'lint-apart-from-the-page',
+      comment: "The lint rules and configuration are Node tooling: they import nothing of the page's code or tests.",
+      severity: 'error',
+      from: { path: '^lint/' },
+      to: { path: [SRC, TESTS, '^vendor/', '^\\.\\./design-system/'] },
+    },
+    {
+      name: 'only-lint-tests-reach-lint',
+      comment: 'The page never imports the lint tooling; only its tests (test/lint/) do, and they reach nothing else.',
+      severity: 'error',
+      from: { pathNot: '^(lint|test/lint)/' },
+      to: { path: '^lint/' },
+    },
+    {
+      name: 'lint-tests-only-lint',
+      comment: 'A test of the lint rules reaches the rules and their configuration, never the page.',
+      severity: 'error',
+      from: { path: '^test/lint/' },
+      to: { path: [SRC, '^vendor/', '^test/(?!lint/)'] },
     },
     {
       name: 'vendor-is-the-chart-library-only',

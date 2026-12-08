@@ -1,3 +1,6 @@
+/**
+ * Opening and refreshing the chart: the new plan, the last plan when the pull fails, and the empty and error states.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { open, refresh } from '../../../src/application/loadPlan.ts';
@@ -24,9 +27,8 @@ void test('with no server at all, the error state', async () => {
   assert.deepEqual([r.state, r.plan], ['error', null]);
 });
 
-void test('refresh hands GanttApp the new plan and its times', async () => {
+void test('refresh hands GanttApp the new plan with its times inside it, in data.asOf and data.paymentsAsOf', async () => {
   const r = await refresh(source(plan(), new Error('unused')));
-  // the times travel in the plan: GanttApp reads data.asOf and data.paymentsAsOf
   assert.deepEqual(
     [r.mirrorAsOf, r.data.asOf, r.data.paymentsAsOf, Object.keys(r.data.byKey)],
     [undefined, '2026-12-03T19:40', '2026-12-03T19:41', ['CR-1', 'CR-2']],

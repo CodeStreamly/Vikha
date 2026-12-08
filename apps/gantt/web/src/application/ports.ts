@@ -1,7 +1,8 @@
 /**
  * What the page needs from outside: the plan, the settings and money received, from the local server.
- * Infrastructure implements them.
- * @module
+ *
+ * @remarks
+ * Infrastructure implements these ports.
  */
 import type {
   CostChange,
@@ -13,6 +14,7 @@ import type {
 } from '../../../design-system/index.d.ts';
 import type { ServerPlan } from '../domain/plan.ts';
 
+/** The plan, built by the server from Jira. */
 export interface PlanSource {
   /** Pull Jira and build the plan again; rejects when the pull fails. */
   refresh(): Promise<ServerPlan>;
@@ -31,19 +33,31 @@ export interface SettingsStore {
   save(settings: SharedSettings): Promise<void>;
 }
 
-/** Payments in our database: money received is recorded there, never in Jira (the PO, 3 Dec 2026). */
+/** Payments in our database: money received is recorded there, never in Jira. */
 export interface PaymentsStore {
-  /** Keep the payment's receipts with the change; resolves to the saved payment with its log, rejects with the
-   * message the form shows. */
+  /**
+   * Keep the payment's receipts with the change.
+   *
+   * @remarks
+   * Resolves to the saved payment with its log; rejects with the message the form shows.
+   */
   save(payment: GanttPayment, change: PaymentChange): Promise<GanttPayment>;
-  /** The NBU's official rate of that day in dollars per unit; null when the NBU has none; rejects when it did not
-   * answer. */
+  /**
+   * The NBU's official rate of that day in dollars per unit, or null when the NBU has none.
+   *
+   * @remarks
+   * Rejects when the NBU did not answer.
+   */
   rate(date: IsoDate, currency: string): Promise<number | null>;
 }
 
 /** Procurements and referral fees in our database, each change with its author and a comment. */
 export interface CostsStore {
-  /** Add, change or delete the procurement as the change says; resolves to it as kept (its id and log), rejects with
-   * the message the window shows. */
+  /**
+   * Add, change or delete the procurement as the change says.
+   *
+   * @remarks
+   * Resolves to the procurement as kept (its id and log); rejects with the message the window shows.
+   */
   keep(cost: GanttCost, change: CostChange): Promise<GanttCost>;
 }

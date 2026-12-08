@@ -1,3 +1,6 @@
+/**
+ * The shared settings: the page opens with the server's copy, draws only once it is in, and keeps every change there.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SettingsStore, SharedSettings } from '../../../src/application/ports.ts';
@@ -39,7 +42,7 @@ void test("no server: null, so the browser keeps them and nothing is saved over 
   assert.equal(await openSettings(store(() => Promise.reject(new Error('offline'))).s), null);
 });
 
-void test('the page is drawn only once the settings are in, while the plan loads at once', async () => {
+void test('the plan is asked for at once, and nothing is drawn before the settings are in', async () => {
   const events: string[] = [];
   let settle: (v: Partial<SharedSettings>) => void = () => undefined;
   const st = store(
@@ -59,7 +62,7 @@ void test('the page is drawn only once the settings are in, while the plan loads
     },
   );
   await Promise.resolve();
-  assert.deepEqual(events, ['plan asked']); // nothing drawn before the settings
+  assert.deepEqual(events, ['plan asked']);
   settle(kept);
   await started;
   assert.deepEqual(events, ['plan asked', `loading ${JSON.stringify(kept)}`, `plan ${JSON.stringify(kept)}`]);

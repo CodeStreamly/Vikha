@@ -1,3 +1,6 @@
+/**
+ * GanttApp's props for each state of the page: the plan, the wired actions, and the settings it reads and reports.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GanttSettingsShape } from '../../../../design-system/index.d.ts';
@@ -38,7 +41,7 @@ void test('money received is recorded through the host: onPaymentSave and getRat
   assert.equal(p.onCostSave, deps.onCostSave);
 });
 
-void test('the saved settings go in, and changes go back through onSettings', () => {
+void test('the saved settings go in, and a change goes back through onSettings as its shared part only', () => {
   const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, { lang: 'en', theme: 'dark' });
   assert.deepEqual(p.settings, { lang: 'en', theme: 'dark' });
   const all: GanttSettingsShape = {
@@ -48,7 +51,7 @@ void test('the saved settings go in, and changes go back through onSettings', ()
   };
   p.onSettings?.({ ...all, dark: true });
   const { lang: _l, theme: _t, ...sharedPart } = all;
-  assert.deepEqual(kept, [{ ...sharedPart, dark: true }]); // the host keeps the shared part only
+  assert.deepEqual(kept, [{ ...sharedPart, dark: true }]);
   assert.deepEqual(appProps('loading', deps, {}).settings, {});
 });
 
