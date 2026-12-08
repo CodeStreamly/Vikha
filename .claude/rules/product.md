@@ -6,7 +6,7 @@ Each line is a decision already made (by the owner, December 2026). Build toward
 
 - The stack is decided (8 Dec 2026): `Docs/Stack.md`.
 - A tool built for a **project manager**; the team works in it too. The chart (portfolio, projects, people, money,
-  charts) exists; the task board, spaces, meetings and the rest are coming (`README.md` → Roadmap, `Docs/Tasks/`).
+  charts) exists; the task board, spaces, meetings and the rest are coming (`README.md` → Roadmap, drawn from `Docs/Tasks/`).
 - **No company's names, people, clients or data in anything git tracks.** A company is a **workspace**. Test and
   mock data are invented (Acme, Lumen Works, Nadia, Omar...). `scripts/quality.sh public-ready` checks it.
 - Vikha is its own product: it never reads another tool's or project's config. Its people come from its own team
@@ -70,5 +70,5 @@ Each line is a decision already made (by the owner, December 2026). Build toward
 
 ## Later, not now
 
-- Open source: `README.md` → «Going public». Deployment on the internet: Vercel + Supabase at
+- Open source: `Docs/Going-public.md`. Deployment on the internet: Vercel + Supabase at
   codestreamly.com/vikha, sign-in with Google, the owner first and alone; the owner decides when.

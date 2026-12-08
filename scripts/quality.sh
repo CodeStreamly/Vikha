@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every quality stage of the repository, each run to the end, then one summary. Exit 1 if any stage failed.
-# This is the gate: run it before every push (GitHub runs no checks on a push).
+# This is the gate: run it before every push (GitHub Actions checks only the commit messages and makes releases).
 #
 # No fail-fast on purpose: a chain of `&&` stops at the first red stage and hides every stage after it, so the
 # log looks like one problem when there may be five. Each stage's output goes to .quality-reports/<stage>.log.
@@ -35,6 +35,7 @@ STAGES=(
   "unicode|.|uv run python scripts/checks/unicode.py"
   "english|.|uv run python scripts/checks/english.py"
   "assertions|.|uv run python scripts/checks/assertions.py"
+  "roadmap|.|uv run python scripts/checks/roadmap.py"
   "ruff|.|uv run ruff check apps packages scripts"
   "format:python|.|uv run ruff format --check apps packages scripts"
   "format:prettier|.|pnpm run format"
@@ -62,7 +63,7 @@ STAGES=(
   "test:gantt|apps/gantt|uv run pytest -q"
 )
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
-# Before the repository goes public (README.md, «Going public»); needs VIKHA_PRIVATE_WORDS. Run by name only.
+# Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.
 PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"
 MUTATION=(
   "mutation:common|packages/common|uv run mutmut run >/dev/null && uv run python ../../scripts/checks/mutation.py"

@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in Vikha does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. A security problem? Do not file it here: see SECURITY.md.
+        Never paste real data (names, money, tokens): describe it, or use invented values.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version Vikha shows (Settings, or `/health` → `version`).
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where Vikha runs
+      options:
+        - Self-hosted with Docker
+        - Locally for development
+        - Hosted Vikha
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The server's log around the problem (`docker compose logs`), with anything private removed.
+      render: text

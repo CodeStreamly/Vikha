@@ -9,6 +9,12 @@
             "type": "command",
             "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/commit_gate.py\" hook",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/commit_message.py\" hook",
+            "timeout": 30
           }
         ]
       },
@@ -18,6 +24,16 @@
           {
             "type": "command",
             "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/english.py\" hook",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || p=python3; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/version_guard.py\" hook",
             "timeout": 10
           }
         ]

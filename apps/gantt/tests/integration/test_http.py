@@ -71,6 +71,7 @@ class CostAnswer(TypedDict):
 
 class Health(TypedDict):
     status: str
+    version: str
     jiraAsOf: str
 
 
@@ -98,6 +99,7 @@ def server(tmp_path: Path) -> Iterator[str]:
             money=PaymentsService(payments, plan, Clock()),
             rates=RateService(FakeNbu(), MemoryRates(), Clock()),
             costs=CostsService(costs, payments, plan, Clock()),
+            version="1.4.0+abc1234",
         ),
         static,
         0,
@@ -145,7 +147,9 @@ def test_page_and_health(tmp_path: Path) -> None:
     with server(tmp_path) as url:
         assert get(url + "/")[0] == 200
         status, body = get(url + "/health")
-    assert status == 200 and TypeAdapter(Health).validate_json(body)["jiraAsOf"] == "2026-12-03T19:40"
+    health = TypeAdapter(Health).validate_json(body)
+    assert status == 200 and health["jiraAsOf"] == "2026-12-03T19:40"
+    assert health["version"] == "1.4.0+abc1234"
 
 
 def test_static_files_stay_inside_their_folder(tmp_path: Path) -> None:

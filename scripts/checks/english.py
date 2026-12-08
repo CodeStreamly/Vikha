@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from repo import ROOT, scan, text_of
@@ -98,12 +99,13 @@ def decide(event: dict[str, object], root: Path = ROOT) -> str | None:
     )
 
 
-def hook(stdin: str) -> int:
+def hook(stdin: str, decider: Callable[[dict[str, object]], str | None] | None = None) -> int:
+    """A PreToolUse hook over a Write or Edit call: deny it when `decider` (this file's `decide`) gives a reason."""
     try:
         event = json.loads(stdin)
     except json.JSONDecodeError:
         return 0
-    reason = decide(event) if isinstance(event, dict) else None
+    reason = (decider or decide)(event) if isinstance(event, dict) else None
     if reason is None:
         return 0
     print(

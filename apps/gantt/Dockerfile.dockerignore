@@ -5,6 +5,7 @@
 !pnpm-workspace.yaml
 !pyproject.toml
 !uv.lock
+!version.txt
 !packages/common/
 !apps/gantt/
 apps/gantt/tests/

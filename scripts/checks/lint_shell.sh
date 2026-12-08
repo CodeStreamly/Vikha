@@ -12,16 +12,17 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-# The list comes from git (tracked, and new files .gitignore does not hide), NUL-separated so no name splits.
+# The list comes from git (tracked, and new files .gitignore does not hide), NUL-separated so no name splits: every
+# `*.sh`, and git's hooks in .githooks/, which have no extension.
 # Counted first: an empty list must fail, not read as a clean run.
-count=$(git ls-files -z --cached --others --exclude-standard -- '*.sh' | tr -dc '\0' | wc -c | tr -d ' ')
+count=$(git ls-files -z --cached --others --exclude-standard -- '*.sh' '.githooks/*' | tr -dc '\0' | wc -c | tr -d ' ')
 if [[ "${count}" -eq 0 ]]; then
   echo "lint:shell: git lists no shell script; check the pattern" >&2
   exit 1
 fi
 
 echo "lint:shell: ${count} scripts, every optional check on, severity style"
-git ls-files -z --cached --others --exclude-standard -- '*.sh' | xargs -0 shellcheck \
+git ls-files -z --cached --others --exclude-standard -- '*.sh' '.githooks/*' | xargs -0 shellcheck \
   --external-sources \
   --source-path=SCRIPTDIR \
   --enable=all \

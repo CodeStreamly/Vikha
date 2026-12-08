@@ -132,7 +132,7 @@ exclude = ["/mutants/"]
 # The boundary: libraries typed with Any come in only here, and every value is validated or converted on the
 # spot (TOML -> pydantic; iCal -> TimeOff; HTTP headers -> int). Nothing else may touch Any.
 [[tool.mypy.overrides]]
-module = ["gantt.infrastructure.files", "gantt.infrastructure.database", "vikhacommon.ics", "vikhacommon.http", "mutation", "catalog", "commit_gate", "english"]
+module = ["gantt.infrastructure.files", "gantt.infrastructure.database", "vikhacommon.ics", "vikhacommon.http", "mutation", "catalog", "commit_gate", "english", "commit_message", "version_guard"]
 disallow_any_expr = false
 
 # google-auth's credentials and session are untyped, and google-auth-oauthlib ships no types: the calendar adapter
