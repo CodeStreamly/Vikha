@@ -50,6 +50,10 @@
         "patterns": ["apps/gantt/web/vendor/**"]
       },
       {
+        "name": "lint",
+        "patterns": ["apps/gantt/web/lint/**"]
+      },
+      {
         "name": "tests",
         "patterns": ["apps/gantt/web/test/**"]
       }
@@ -84,8 +88,12 @@
         "allow": []
       },
       {
+        "from": "lint",
+        "allow": []
+      },
+      {
         "from": "tests",
-        "allow": ["presentation", "infrastructure", "application", "domain", "vendor"]
+        "allow": ["presentation", "infrastructure", "application", "domain", "vendor", "lint"]
       }
     ],
     "coverage": {

@@ -39,7 +39,7 @@ STAGES=(
   "format:python|.|uv run ruff format --check apps packages scripts"
   "format:prettier|.|pnpm run format"
   "lint:shell|.|bash scripts/checks/lint_shell.sh"
-  "plugin|.|claude plugin validate plugins/vikha-time && pnpm exec tsc -p plugins/vikha-time/tsconfig.json"
+  "plugin|.|claude plugin validate plugins/vikha-time && pnpm exec tsc -p plugins/vikha-time/tsconfig.json && pnpm --filter vikha-web run lint:plugin"
   "import-linter|.|env PYTHONPATH=apps/gantt:packages/common/src:packages/test-tooling/src uv run lint-imports"
   "mypy:gantt|.|uv run mypy apps/gantt/gantt apps/gantt/tests"
   "mypy:common|.|uv run mypy packages/common/src packages/common/tests"

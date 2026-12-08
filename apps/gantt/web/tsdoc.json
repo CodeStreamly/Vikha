@@ -1,0 +1,19 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/tsdoc/v0/tsdoc.schema.json",
+  "tagDefinitions": [
+    { "tagName": "@knownIssue", "syntaxKind": "block", "allowMultiple": true },
+    { "tagName": "@invariant", "syntaxKind": "block", "allowMultiple": true },
+    { "tagName": "@security", "syntaxKind": "block", "allowMultiple": true },
+    { "tagName": "@perf", "syntaxKind": "block", "allowMultiple": true }
+  ],
+  "supportForTags": {
+    "@remarks": true,
+    "@throws": true,
+    "@see": true,
+    "@link": true,
+    "@knownIssue": true,
+    "@invariant": true,
+    "@security": true,
+    "@perf": true
+  }
+}

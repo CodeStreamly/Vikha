@@ -4,7 +4,6 @@
  * @remarks
  * Domain layer: pure functions over the design system's types (its `index.d.ts`, the published contract). No
  * network, no DOM, no clock except where the caller passes «today».
- * @module
  */
 import type { GanttDataShape, GanttItem } from '../../../design-system/index.d.ts';
 

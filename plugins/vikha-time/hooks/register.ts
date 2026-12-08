@@ -1,14 +1,31 @@
+/**
+ * The plugin `vikha-time`: the agent's working time per task, recorded to a local file.
+ *
+ * @remarks
+ * It only records: every event of the main loop goes to `~/.vikha/time/events.jsonl`, and nothing is sent anywhere.
+ * Active time runs from a prompt to the end of the agent's turn, plus the person's reading and thinking before the
+ * next prompt when that gap is shorter than `IDLE_MIN` minutes. The task is the one taken with `/take`, else the key
+ * in the branch name.
+ */
 import type { EngineInterface as Engine, Register } from 'claude-code';
 
-// VK-12, step 1: record only. Every event of the main loop goes to ~/.vikha/time/events.jsonl;
-// nothing is sent anywhere. Active time = from a prompt to the end of the agent's turn, plus the
-// person's reading and thinking before the next prompt when that gap is under IDLE_MIN minutes.
+/** A gap between turns this long or longer is a break, not reading time. */
 const IDLE_MIN = 15;
+
+/** A task key in a branch name. */
 const KEY = /\b([A-Z][A-Z0-9]+-\d+)\b/;
 
-type Row = { t: string; ev: string; cwd: string; branch: string; task: string };
+/** One event as the file keeps it: when, what, in which folder, on which branch, for which task. */
+interface Row {
+  t: string;
+  ev: string;
+  cwd: string;
+  branch: string;
+  task: string;
+}
 
-const file = async ($: Engine) => `${(await $.env.get('HOME')) ?? ''}/.vikha/time/events.jsonl`;
+/** The file the events go to, in the person's home folder. */
+const file = async ($: Engine): Promise<string> => `${(await $.env.get('HOME')) ?? ''}/.vikha/time/events.jsonl`;
 
 async function branchOf($: Engine, cwd: string): Promise<string> {
   const r = await $.process
@@ -25,14 +42,16 @@ async function taskOf($: Engine, cwd: string, branch: string): Promise<string> {
 
 async function readRows($: Engine): Promise<Row[]> {
   const text = await $.fs.read(await file($)).catch(() => '');
-  return String(text)
+  return text
     .split('\n')
     .filter((l) => l.trim() !== '')
-    .map((l): Row => {
-      // The file holds only rows this module wrote (log below); JSON.parse's `any` stops here.
-      const row: unknown = JSON.parse(l);
-      return row as Row;
-    });
+    .map(parseRow);
+}
+
+/** One line of the file as a row: the file holds only rows `log` wrote, so JSON.parse's `any` stops here. */
+function parseRow(line: string): Row {
+  const row: unknown = JSON.parse(line);
+  return row as Row;
 }
 
 async function log($: Engine, ev: string): Promise<void> {
@@ -42,7 +61,7 @@ async function log($: Engine, ev: string): Promise<void> {
   const path = await file($);
   await $.process.run(['mkdir', '-p', path.slice(0, path.lastIndexOf('/'))]);
   const old = await $.fs.read(path).catch(() => '');
-  await $.fs.write(path, String(old) + JSON.stringify(row) + '\n');
+  await $.fs.write(path, old + JSON.stringify(row) + '\n');
 }
 
 /** Minutes per task for one day (local date YYYY-MM-DD), per working folder. */
@@ -81,8 +100,11 @@ function add(out: Map<string, number>, cwd: string, task: string, min: number): 
   out.set(key, (out.get(key) ?? 0) + Math.max(0, min));
 }
 
-const hm = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')} min`;
+/** Minutes as hours and minutes: `1 h 05 min`. */
+const hm = (min: number): string =>
+  `${String(Math.floor(min / 60))} h ${String(Math.round(min % 60)).padStart(2, '0')} min`;
 
+/** The hooks: record each turn and session, and the commands `/take`, `/pause` and `/time`. */
 export const register: Register = (on) => {
   on('session.start', async ($, e, next) => {
     await $.command.register({

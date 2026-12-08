@@ -1,3 +1,6 @@
+/**
+ * Saving a procurement or a referral fee: the change goes to the store, and the kept procurement or the refusal comes back.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CostChange, GanttCost } from '../../../../design-system/index.d.ts';

@@ -90,7 +90,7 @@ docstring-code-format = true
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    "D",       # docstrings: our modules carry their own TSDoc-like headers, not pydocstyle's format
+    "D",       # docstrings: plain prose in our own shape, not pydocstyle's (TSDoc is for TypeScript only)
     "COM812",  # trailing commas: conflicts with the formatter
     "ISC001",  # conflicts with the formatter
     "RUF001", "RUF002", "RUF003",  # «» and — are our house style in text; Cyrillic is refused by scripts/checks/english.py

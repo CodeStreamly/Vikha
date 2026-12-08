@@ -1,3 +1,6 @@
+/**
+ * The plan over HTTP: which request pulls Jira and which reads the last plan, and how the server's answers come back.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { httpPlanSource } from '../../src/infrastructure/httpPlanSource.ts';

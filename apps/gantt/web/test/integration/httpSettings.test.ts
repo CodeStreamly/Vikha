@@ -1,9 +1,12 @@
+/**
+ * The shared settings over HTTP: the requests that read and keep them, and how the server's answers come back.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeServer, shared } from '../fixtures.ts';
 import { httpSettings } from '../../src/infrastructure/httpSettings.ts';
 
-void test('read is GET /api/settings, save is PUT with the settings as JSON', async () => {
+void test('read is GET /api/settings, save is PUT with the settings as JSON, a project with no deadline kept', async () => {
   const s = fakeServer(200, { settings: { lang: 'en' } });
   const store = httpSettings(s.fetchFn);
   assert.deepEqual(await store.read(), { lang: 'en' });
@@ -12,7 +15,7 @@ void test('read is GET /api/settings, save is PUT with the settings as JSON', as
     'GET /api/settings',
     `PUT /api/settings ${JSON.stringify(shared({ deadlines: { acmeapp: 'ongoing' } }))}`,
   ]);
-  assert.ok(s.calls[1]?.includes('"deadlines":{"acmeapp":"ongoing"}')); // a project without a deadline is kept
+  assert.ok(s.calls[1]?.includes('"deadlines":{"acmeapp":"ongoing"}'));
 });
 
 void test('nothing saved yet reads as null', async () => {

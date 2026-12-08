@@ -1,7 +1,5 @@
 /**
- * The local server's money endpoints (POST /api/payments/<id>, GET /api/rates, POST /api/costs;
- * apps/gantt/gantt/interface/http.py) as the page's PaymentsStore and CostsStore.
- * @module
+ * The local server's money endpoints (`apps/gantt/gantt/interface/http.py`) as the page's PaymentsStore and CostsStore.
  */
 import type { CostChange, GanttCost, GanttPayment, IsoDate, PaymentChange } from '../../../design-system/index.d.ts';
 import type { CostsStore, PaymentsStore } from '../application/ports.ts';
@@ -32,8 +30,13 @@ const hasCost = (answer: Partial<Kept>): answer is Kept => answer.cost !== undef
 const hasPayment = (answer: Partial<Saved>): answer is Saved => answer.payment !== undefined;
 const hasRate = (answer: Partial<Rate>): answer is Rate => answer.rate !== undefined;
 
-/** POST /api/payments/<id> with the receipts and the change; GET /api/rates for the NBU rate of a day; POST /api/costs
- * with a whole procurement and the change. */
+/**
+ * The money endpoints over HTTP, as the stores of payments and of procurements.
+ *
+ * @remarks
+ * `POST /api/payments/<id>` keeps the receipts with the change, `GET /api/rates` gives the NBU rate of a day, and
+ * `POST /api/costs` keeps a whole procurement with the change.
+ */
 export function httpPayments(fetchFn: Fetch): PaymentsStore & CostsStore {
   return {
     save: async (payment: GanttPayment, change: PaymentChange) =>

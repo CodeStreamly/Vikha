@@ -5,6 +5,7 @@ packages:
 # Every Node dependency has its version here, once; package.json files say `catalog:` (scripts/checks/catalog.py
 # and fallow fail on any other specifier and on an entry nothing uses). `pnpm add` takes a version only from here.
 catalog:
+  "@eslint-community/eslint-plugin-eslint-comments": 4.8.1
   "@eslint/js": 10.0.1
   "@fontsource/ibm-plex-mono": 5.2.7
   "@fontsource/ibm-plex-sans": 5.2.8
@@ -17,6 +18,8 @@ catalog:
   "echarts": 6.1.0
   "esbuild": 0.28.2
   "eslint": 10.16.0
+  "eslint-plugin-jsdoc": 65.7.4
+  "eslint-plugin-tsdoc": 0.5.4
   "fallow": 3.53.0
   "jscpd": 5.4.3
   "prettier": 3.10.2
@@ -24,6 +27,11 @@ catalog:
   "react-dom": 18.3.1
   "typescript": 6.0.3
   "typescript-eslint": 8.74.0
+
+# eslint-plugin-tsdoc 0.5.4 pins @typescript-eslint/utils ~8.56, whose peer range stops below TypeScript 6; it gets the
+# catalog's typescript-eslint version instead (keep the two equal), which takes TypeScript 6.0.
+overrides:
+  "eslint-plugin-tsdoc>@typescript-eslint/utils": 8.74.0
 
 # `pnpm add` takes a version only from the catalog; an entry nothing uses is removed on install.
 catalogMode: strict
