@@ -23,6 +23,9 @@ export type Comment = ReturnType<SourceCode['getAllComments']>[number];
 /** A call that asserts: `assert`, `assert.*`, `t.assert.*`, or a helper whose name starts with assert or expect. */
 const ASSERTING = /^(?:assert|expect)(?:[A-Z]|$)/;
 
+/** The node types of a function, whose body runs apart from the code around it. */
+const FUNCTION_TYPES = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
+
 /** The names that declare a test. */
 const TEST_NAMES = new Set(['test', 'it']);
 
@@ -44,6 +47,19 @@ function children(sourceCode: SourceCode, node: EsNode): EsNode[] {
     const values: unknown[] = Array.isArray(value) ? value : [value];
     return values.filter(isNode);
   });
+}
+
+/** Whether any node of a subtree, the root included, passes `test`. */
+export function someNode(sourceCode: SourceCode, node: EsNode, test: (node: EsNode) => boolean): boolean {
+  return test(node) || children(sourceCode, node).some((child) => someNode(sourceCode, child, test));
+}
+
+/** Whether a subtree throws outside any function nested in it: a `throw` that runs where the subtree runs. */
+export function throwsDirectly(sourceCode: SourceCode, node: EsNode): boolean {
+  if (node.type === 'ThrowStatement') return true;
+  return children(sourceCode, node).some(
+    (child) => !FUNCTION_TYPES.has(child.type) && throwsDirectly(sourceCode, child),
+  );
 }
 
 /** Calls `visit` on every call in a subtree, the root included, outer calls first. */
@@ -69,6 +85,12 @@ export function isAssertion(call: Call): boolean {
   return callee.type === 'Identifier' && ASSERTING.test(callee.name);
 }
 
+/** What the member read off `test` or `it` declares: `only` runs, `skip` and its placeholder sibling are not run. */
+function memberKind(member: string | null): 'test' | 'exempt' | 'none' {
+  if (member === 'only') return 'test';
+  return member === 'skip' || member === 'todo' ? 'exempt' : 'none';
+}
+
 /** What a call is to `node:test`: a test that must assert, a skipped or unwritten one, or no test at all. */
 export function testKind(call: Call): 'test' | 'exempt' | 'none' {
   const { callee } = call;
@@ -76,9 +98,7 @@ export function testKind(call: Call): 'test' | 'exempt' | 'none' {
   const member = memberName(callee);
   if (member === 'test') return 'test';
   if (callee.type !== 'MemberExpression' || callee.object.type !== 'Identifier') return 'none';
-  if (!TEST_NAMES.has(callee.object.name)) return 'none';
-  if (member === 'only') return 'test';
-  return member === 'skip' || member === 'todo' ? 'exempt' : 'none';
+  return TEST_NAMES.has(callee.object.name) ? memberKind(member) : 'none';
 }
 
 /** The function a test runs: its last argument that is a function, or null when it has none. */

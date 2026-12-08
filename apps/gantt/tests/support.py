@@ -174,3 +174,18 @@ def a_fee(**over: object) -> GanttCost:
     }
     cost.update(over)  # type: ignore[typeddict-item]  # a test varies one key at a time
     return cost
+
+
+def refuse() -> None:
+    """Raise the error the telemetry tests report: money and an email in its message."""
+    msg = "refused 1200 USD for dana@acme.example"
+    raise ValueError(msg)
+
+
+def raised() -> ValueError:
+    """That error, raised and caught, so it carries a traceback."""
+    try:
+        refuse()
+    except ValueError as exc:
+        return exc
+    raise AssertionError

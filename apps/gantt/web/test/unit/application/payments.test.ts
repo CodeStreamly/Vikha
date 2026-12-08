@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import type { GanttPayment, PaymentChange } from '../../../../design-system/index.d.ts';
 import type { PaymentsStore } from '../../../src/application/ports.ts';
 import { nbuRate, saveReceipt } from '../../../src/application/payments.ts';
+import { reporter } from '../../fixtures.ts';
 
 const payment: GanttPayment = {
   id: 'PL-1',
@@ -59,29 +60,24 @@ void test("the server's refusal reaches the form as the rejection", async () => 
   );
 });
 
-void test('the NBU rate, null when it has none, null when it did not answer', async () => {
-  assert.equal(
+void test('the NBU rate, null when it has none, null when it did not answer, which is reported', async () => {
+  const reported = reporter();
+  const rates = [
     await nbuRate(
       store(() => Promise.resolve(1.0749)),
-      '2026-12-01',
-      'EUR',
-    ),
-    1.0749,
-  );
-  assert.equal(
+      reported,
+    )('2026-12-01', 'EUR'),
     await nbuRate(
       store(() => Promise.resolve(null)),
-      '2026-12-01',
-      'USDT',
-    ),
-    null,
-  );
-  assert.equal(
+      reported,
+    )('2026-12-01', 'USDT'),
     await nbuRate(
       store(() => Promise.reject(new Error('the NBU did not answer'))),
-      '2026-12-01',
-      'EUR',
-    ),
-    null,
-  );
+      reported,
+    )('2026-12-01', 'EUR'),
+  ];
+  assert.deepEqual(rates, [1.0749, null, null]);
+  assert.deepEqual(reported.reports, [
+    ['the NBU did not answer', { action: 'read the NBU rate', date: '2026-12-01', currency: 'EUR' }],
+  ]);
 });

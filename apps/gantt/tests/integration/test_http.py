@@ -1,131 +1,24 @@
 """The local server: the plan from the cache and the payments, refresh errors, settings, money received, NBU rates,
 the page's files only."""
 
-import http.client
-import threading
-from collections.abc import Iterator
-from contextlib import contextmanager
-from datetime import datetime
 from pathlib import Path
-from typing import TypedDict
-from zoneinfo import ZoneInfo
 
 from pydantic import TypeAdapter
-from support import ITEMS, FakeNbu, MemoryCosts, MemoryRates, loaded_payments
+from serving import (
+    Call,
+    CostAnswer,
+    ErrorAnswer,
+    Health,
+    PaymentAnswer,
+    PlanAnswer,
+    RateAnswer,
+    SettingsAnswer,
+    ask,
+    get,
+    server,
+)
 
-from gantt.application.money import CostsService, PaymentsService, RateService
-from gantt.application.refresh import PlanService
-from gantt.domain.types import GanttCost, GanttPayment, GanttPlan, Settings
-from gantt.infrastructure import parse
-from gantt.infrastructure.atlassian import JiraCache
-from gantt.infrastructure.files import TomlTeamFile
-from gantt.interface.http import Services, serve, static_file
-from gantt.main import NoCredentials
-
-FIXTURES = Path(__file__).parents[1] / "fixtures"
-
-
-class PlanAnswer(TypedDict):
-    plan: GanttPlan
-    notes: list[str]
-
-
-class ErrorAnswer(TypedDict):
-    error: str
-
-
-class SettingsAnswer(TypedDict):
-    settings: Settings | None
-
-
-class MemorySettings:
-    """application.ports.SettingsStore in memory; the database one is tested in test_database."""
-
-    def __init__(self) -> None:
-        self.value: Settings | None = None
-
-    def read(self) -> Settings | None:
-        return self.value
-
-    def keep(self, document: bytes) -> Settings:
-        self.value = parse.settings_json(document)
-        return self.value
-
-
-class PaymentAnswer(TypedDict):
-    payment: GanttPayment
-
-
-class RateAnswer(TypedDict):
-    rate: float | None
-
-
-class Clock:
-    def now(self) -> datetime:
-        return datetime(2026, 12, 3, 20, 15, tzinfo=ZoneInfo("Europe/Kyiv"))
-
-
-class CostAnswer(TypedDict):
-    cost: GanttCost
-
-
-class Health(TypedDict):
-    status: str
-    version: str
-    jiraAsOf: str
-
-
-@contextmanager
-def server(tmp_path: Path) -> Iterator[str]:
-    cache = JiraCache(tmp_path / "data" / "jira")
-    for raw in ITEMS.validate_json((FIXTURES / "jira_items.json").read_bytes(), strict=True):
-        cache.save(raw)
-    cache.write_state({"asOf": "2026-12-03T19:40", "updated": {}})
-    static = tmp_path / "static"
-    static.mkdir()
-    (static / "index.html").write_text("<p>page</p>")
-    payments, costs = loaded_payments(), MemoryCosts()
-    plan = PlanService(
-        jira=NoCredentials(cache),
-        team=TomlTeamFile(FIXTURES / "config.toml"),
-        payments=payments,
-        clock=Clock(),
-        costs=costs,
-    )
-    srv = serve(
-        Services(
-            plan=plan,
-            settings=MemorySettings(),
-            money=PaymentsService(payments, plan, Clock()),
-            rates=RateService(FakeNbu(), MemoryRates(), Clock()),
-            costs=CostsService(costs, payments, plan, Clock()),
-            version="1.4.0+abc1234",
-        ),
-        static,
-        0,
-    )
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{srv.server_address[1]}"
-    srv.shutdown()
-
-
-def get(
-    url: str,
-    method: str = "GET",
-    body: bytes | None = None,
-    ctype: str = "application/json",
-    headers: dict[str, str] | None = None,
-) -> tuple[int, bytes]:
-    host_port, _, path = url.removeprefix("http://").partition("/")
-    host, _, port = host_port.partition(":")
-    conn = http.client.HTTPConnection(host, int(port), timeout=10)
-    try:
-        sent = ({"Content-Type": ctype} if body is not None else {}) | (headers or {})
-        conn.request(method, "/" + path, body=body, headers=sent)
-        r = conn.getresponse()
-        return r.status, r.read()
-    finally:
-        conn.close()
+from gantt.interface.static import static_file
 
 
 def test_plan_from_cache_with_payments(tmp_path: Path) -> None:
@@ -180,7 +73,7 @@ def test_settings_refuse_what_is_not_a_flat_document(tmp_path: Path) -> None:
     with server(tmp_path) as url:
         nested = get(url + "/api/settings", "PUT", b'[{"lang": "en"}]')[0]
         not_json = get(url + "/api/settings", "PUT", b"lang=en")[0]
-        wrong_type = get(url + "/api/settings", "PUT", b'{"lang": "en"}', "text/plain")[0]
+        wrong_type = ask(url + "/api/settings", Call("PUT", b'{"lang": "en"}', {"Content-Type": "text/plain"})).status
         huge = get(url + "/api/settings", "PUT", b'{"a": "' + b"x" * 17000 + b'"}')[0]
         elsewhere = get(url + "/api/plan", "PUT", b"{}")[0]
         kept = TypeAdapter(SettingsAnswer).validate_json(get(url + "/api/settings")[1])["settings"]
@@ -280,13 +173,13 @@ def test_a_cost_that_cannot_be_kept_says_why(tmp_path: Path) -> None:
 
 def test_a_foreign_host_is_refused(tmp_path: Path) -> None:
     with server(tmp_path) as url:
-        assert get(url + "/api/plan", headers={"Host": "attacker.example:63200"})[0] == 403
-        assert get(url + "/health", headers={"Host": "localhost:63200"})[0] == 200
+        assert ask(url + "/api/plan", Call(headers={"Host": "attacker.example:63200"})).status == 403
+        assert ask(url + "/health", Call(headers={"Host": "localhost:63200"})).status == 200
 
 
 def test_a_write_from_another_site_is_refused(tmp_path: Path) -> None:
     with server(tmp_path) as url:
-        status, _ = get(url + "/api/settings", "PUT", b"{}", headers={"Origin": "https://attacker.example"})
+        status = ask(url + "/api/settings", Call("PUT", b"{}", {"Origin": "https://attacker.example"})).status
         assert status == 403
-        status, _ = get(url + "/api/refresh", "POST", b"", headers={"Origin": "http://127.0.0.1:63200"})
+        status = ask(url + "/api/refresh", Call("POST", b"", {"Origin": "http://127.0.0.1:63200"})).status
         assert status != 403

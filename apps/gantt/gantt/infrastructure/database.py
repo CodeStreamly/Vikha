@@ -198,10 +198,17 @@ def _log[A: str](e: _Log, actions: dict[str, A]) -> LogEntry[A]:
     }
 
 
-def _fetch[R](conn: Connection[tuple[object, ...]], row: type[R], sql: str, args: dict[str, str | None]) -> list[R]:
-    """Every row the query returns, as `row` (a frozen dataclass of the columns)."""
-    with conn.cursor(row_factory=class_row(row)) as cur:
-        return cur.execute(sql, args).fetchall()
+@dataclass(frozen=True)
+class _Query:
+    """Queries over one connection, each with the same arguments (`id`: one row's, or None for every row)."""
+
+    conn: Connection[tuple[object, ...]]
+    args: dict[str, str | None]
+
+    def __call__[R](self, row: type[R], sql: str) -> list[R]:
+        """Every row the query returns, as `row` (a frozen dataclass of the columns)."""
+        with self.conn.cursor(row_factory=class_row(row)) as cur:
+            return cur.execute(sql, self.args).fetchall()
 
 
 class _Rows[T](_OnPool):
@@ -239,35 +246,28 @@ class DbPayments(_Rows[StoredPayment]):
         }
 
     def _rows(self, conn: Connection[tuple[object, ...]], args: dict[str, str | None]) -> list[StoredPayment]:
-        payments = _fetch(
-            conn,
+        fetch = _Query(conn, args)
+        payments = fetch(
             _Payment,
             "SELECT id, project, label, title, epic, task, amount, currency, due_by_contract, "
             "terms_days, trigger FROM payments WHERE %(id)s::text IS NULL OR id = %(id)s "
             "ORDER BY due_by_contract, id",
-            args,
         )
-        invoices = _fetch(
-            conn,
+        invoices = fetch(
             _Invoice,
             "SELECT payment_id, number, day, amount FROM invoices "
             "WHERE %(id)s::text IS NULL OR payment_id = %(id)s ORDER BY payment_id, position",
-            args,
         )
-        receipts = _fetch(
-            conn,
+        receipts = fetch(
             _Receipt,
             "SELECT payment_id, day, amount, invoice, rate, rate_source, rate_asked FROM receipts "
             "WHERE %(id)s::text IS NULL OR payment_id = %(id)s ORDER BY payment_id, position",
-            args,
         )
-        log = _fetch(
-            conn,
+        log = fetch(
             _Log,
             "SELECT payment_id AS owner, at, by_person, action, summary, comment "
             "FROM payment_log WHERE %(id)s::text IS NULL OR payment_id = %(id)s "
             "ORDER BY payment_id, at, id",
-            args,
         )
         return [
             {
@@ -440,28 +440,23 @@ class DbCosts(_Rows[GanttCost]):
             ]
 
     def _logs(self, conn: Connection[tuple[object, ...]], cost_id: str | None) -> list[_Log]:
-        return _fetch(
-            conn,
+        return _Query(conn, {"id": cost_id})(
             _Log,
             "SELECT cost_id AS owner, at, by_person, action, summary, comment FROM cost_log "
             "WHERE %(id)s::text IS NULL OR cost_id = %(id)s ORDER BY cost_id, at, id",
-            {"id": cost_id},
         )
 
     def _rows(self, conn: Connection[tuple[object, ...]], args: dict[str, str | None]) -> list[GanttCost]:
-        costs = _fetch(
-            conn,
+        fetch = _Query(conn, args)
+        costs = fetch(
             _Cost,
             f"SELECT {COST_COLUMNS} FROM costs "  # noqa: S608 - a constant column list
             "WHERE %(id)s::text IS NULL OR id = %(id)s ORDER BY from_day, id",
-            args,
         )
-        links = _fetch(
-            conn,
+        links = fetch(
             _CostPayment,
             "SELECT cost_id, payment_id FROM cost_payments "
             "WHERE %(id)s::text IS NULL OR cost_id = %(id)s ORDER BY cost_id, position",
-            args,
         )
         log = self._logs(conn, args["id"])
         return [

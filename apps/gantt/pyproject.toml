@@ -8,6 +8,9 @@ dependencies = [
     "vikha-common",
     "google-auth",
     "google-auth-oauthlib",
+    "opentelemetry-api",
+    "opentelemetry-exporter-otlp-proto-http",
+    "opentelemetry-sdk",
     "psycopg-pool",
     "psycopg[binary]",
     "pydantic",
@@ -37,7 +40,7 @@ source = ["gantt"]
 branch = true
 
 [tool.coverage.report]
-fail_under = 98.2
+fail_under = 98.4
 precision = 2
 show_missing = true
 skip_covered = true

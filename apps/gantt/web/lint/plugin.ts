@@ -1,14 +1,16 @@
 /**
- * The ESLint plugin `vikha`: the repository's own rules on comments and tests.
+ * The ESLint plugin `vikha`: the repository's own rules on comments, tests, errors and sizes.
  *
  * @remarks
  * What each rule holds is in its module; which files each applies to is in `docs.ts`, and why, in
  * `.claude/rules/code-documentation.md`.
  */
 import type { ESLint } from 'eslint';
+import { maxTestLines } from './rules/maxTestLines.ts';
 import { noAssertionlessTest } from './rules/noAssertionlessTest.ts';
 import { noCommentInTest } from './rules/noCommentInTest.ts';
 import { noComputedExpectation } from './rules/noComputedExpectation.ts';
+import { noSwallowedError } from './rules/noSwallowedError.ts';
 import { noTicketKey } from './rules/noTicketKey.ts';
 import { onlyTsdocComments } from './rules/onlyTsdocComments.ts';
 import { testFileHeader } from './rules/testFileHeader.ts';
@@ -23,5 +25,7 @@ export const vikha: ESLint.Plugin = {
     'no-comment-in-test': noCommentInTest,
     'no-assertionless-test': noAssertionlessTest,
     'no-computed-expectation': noComputedExpectation,
+    'no-swallowed-error': noSwallowedError,
+    'max-test-lines': maxTestLines,
   },
 };

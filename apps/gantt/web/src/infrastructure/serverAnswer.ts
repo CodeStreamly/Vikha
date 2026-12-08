@@ -2,7 +2,7 @@
  * Reading the local server's JSON answers: the answer when it is complete, else a rejection naming the reason.
  *
  * @remarks
- * The reason is the server's `error`, or the HTTP status when it gave none. Every HTTP adapter of the page reads its
+ * The reason is the server's `error`, or the HTTP status when it gave none or its body is not JSON. Every HTTP adapter of the page reads its
  * answers here.
  */
 
@@ -34,7 +34,7 @@ export async function answered<A extends { error?: string }>(
   reply: Reply,
   complete: (answer: Partial<A>) => answer is A,
 ): Promise<A> {
-  const body: unknown = await reply.json().catch(() => null);
+  const body: unknown = await reply.json().catch((unreadable: unknown) => ({ unreadable }));
   const answer: Partial<A> = isObject<A>(body) ? body : {};
   if (!reply.ok || !complete(answer)) {
     throw new Error(answer.error ?? `HTTP ${String(reply.status)}`);

@@ -2,7 +2,7 @@
  * The page's test data and fakes, all invented: no client data.
  */
 import type { GanttCost } from '../../design-system/index.d.ts';
-import type { PlanSource, SharedSettings } from '../src/application/ports.ts';
+import type { ErrorReporter, ReportContext, PlanSource, SharedSettings } from '../src/application/ports.ts';
 import type { ServerPlan } from '../src/domain/plan.ts';
 
 /** A plan with these task keys and nothing else on it, as the server sends it. */
@@ -50,6 +50,17 @@ export function source(
     return a;
   };
   return { calls, refresh: () => answer('refresh', refreshAnswer), last: () => answer('last', lastAnswer) };
+}
+
+/** A fake ErrorReporter: what it was given, each as the error's message and the context. */
+export function reporter(): ErrorReporter & { reports: [string, ReportContext][] } {
+  const reports: [string, ReportContext][] = [];
+  return {
+    reports,
+    report: (error, context) => {
+      reports.push([error instanceof Error ? error.message : String(error), context]);
+    },
+  };
 }
 
 /** A fake local server: the requests it was asked, and the fetch that asks it. */

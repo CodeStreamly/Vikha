@@ -6,7 +6,7 @@ import pytest
 import requests
 
 from gantt.infrastructure.nbu import NBU, NbuApi
-from vikhatest.http import response
+from vikhatest.http import Text, response
 
 
 class Session:
@@ -30,4 +30,4 @@ def test_no_rate_for_a_currency_the_nbu_does_not_set() -> None:
 
 def test_an_error_answer_raises() -> None:
     with pytest.raises(requests.HTTPError):
-        NbuApi(Session(response(text="busy", status=503))).uah(date(2026, 12, 1), "EUR")
+        NbuApi(Session(response(Text("busy"), status=503))).uah(date(2026, 12, 1), "EUR")

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SettingsStore, SharedSettings } from '../../../src/application/ports.ts';
 import { keepSettings, openSettings, startPage } from '../../../src/application/settings.ts';
-import { shared } from '../../fixtures.ts';
+import { reporter, shared } from '../../fixtures.ts';
 
 const kept: SharedSettings = shared({
   blockedLimit: 5,
@@ -31,15 +31,17 @@ function store(read: () => Promise<Partial<SharedSettings> | null>) {
 }
 
 void test("open with the server's settings", async () => {
-  assert.deepEqual(await openSettings(store(() => Promise.resolve(kept)).s), kept);
+  assert.deepEqual(await openSettings(store(() => Promise.resolve(kept)).s, reporter()), kept);
 });
 
 void test('nothing saved yet: open with none, so the defaults apply and are kept for everyone', async () => {
-  assert.deepEqual(await openSettings(store(() => Promise.resolve(null)).s), {});
+  assert.deepEqual(await openSettings(store(() => Promise.resolve(null)).s, reporter()), {});
 });
 
-void test("no server: null, so the browser keeps them and nothing is saved over everyone's", async () => {
-  assert.equal(await openSettings(store(() => Promise.reject(new Error('offline'))).s), null);
+void test("no server: null, so the browser keeps them and nothing is saved over everyone's; it is reported", async () => {
+  const reported = reporter();
+  assert.equal(await openSettings(store(() => Promise.reject(new Error('offline'))).s, reported), null);
+  assert.deepEqual(reported.reports, [['offline', { action: 'read the settings' }]]);
 });
 
 void test('the plan is asked for at once, and nothing is drawn before the settings are in', async () => {
@@ -52,7 +54,7 @@ void test('the plan is asked for at once, and nothing is drawn before the settin
       }),
   );
   const started = startPage(
-    st.s,
+    { store: st.s, reporter: reporter() },
     () => {
       events.push('plan asked');
       return Promise.resolve('plan');

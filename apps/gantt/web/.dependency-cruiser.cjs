@@ -60,6 +60,22 @@ module.exports = {
       to: { path: [layer('infrastructure'), '^src/main\\.ts$'] },
     },
     {
+      name: 'inner-layers-no-npm',
+      comment:
+        'The domain and the use cases report through the ErrorReporter port only: they import no npm package at all, ' +
+        'so no telemetry library.',
+      severity: 'error',
+      from: { path: '^src/(domain|application)/' },
+      to: { dependencyTypes: NPM },
+    },
+    {
+      name: 'inner-layers-no-telemetry-adapter',
+      comment: 'The domain and the use cases never reach the telemetry adapters (src/infrastructure/telemetry/).',
+      severity: 'error',
+      from: { path: '^src/(domain|application)/' },
+      to: { path: '^src/infrastructure/telemetry/' },
+    },
+    {
       name: 'nothing-imports-main',
       severity: 'error',
       from: { pathNot: '^src/main\\.ts$' },

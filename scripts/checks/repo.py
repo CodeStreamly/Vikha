@@ -7,6 +7,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from parsing import decode
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -34,10 +36,10 @@ def repository_files() -> list[Path]:
 
 def text_of(path: Path) -> str | None:
     """The file as UTF-8 text; None for binary files, submodules and files deleted since `git ls-files`."""
-    try:
-        return path.read_text(encoding="utf-8")
-    except (UnicodeDecodeError, IsADirectoryError, FileNotFoundError):
+    if not path.is_file():
         return None
+    text = decode(path.read_bytes())
+    return text if isinstance(text, str) else None
 
 
 def scan(findings: Callable[[Path], list[str]], what: str) -> int:

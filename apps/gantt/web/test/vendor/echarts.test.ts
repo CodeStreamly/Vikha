@@ -86,11 +86,13 @@ void test('the screen-reader description is on: aria fills its sentence template
   }
 });
 
-void test('bars, a heatmap with its colour scale, a money flow and a custom series each draw', () => {
-  const grid = {
-    xAxis: { type: 'category' as const, data: weeks },
-    yAxis: { type: 'category' as const, data: ['a', 'b'] },
-  };
+/** The category axes the heatmap and the custom series draw on. */
+const grid = {
+  xAxis: { type: 'category' as const, data: weeks },
+  yAxis: { type: 'category' as const, data: ['a', 'b'] },
+};
+
+void test('bars, and a heatmap with its colour scale, each draw', () => {
   const drawn = [
     svg({
       xAxis: { type: 'category', data: weeks },
@@ -110,6 +112,12 @@ void test('bars, a heatmap with its colour scale, a money flow and a custom seri
         },
       ],
     }),
+  ];
+  for (const out of drawn) assert.match(out, /<path|<rect/);
+});
+
+void test('a money flow and a custom series each draw', () => {
+  const drawn = [
     svg({
       series: [
         { type: 'sankey', data: [{ name: 'in' }, { name: 'out' }], links: [{ source: 'in', target: 'out', value: 1 }] },

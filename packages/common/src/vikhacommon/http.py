@@ -23,11 +23,10 @@ sleep = time.sleep  # replaced in tests
 
 
 def _retry_after(response: requests.Response) -> int | None:
-    value = (getattr(response, "headers", None) or {}).get("Retry-After")
-    try:
-        return min(int(value), MAX_RETRY_AFTER) if value is not None else None
-    except ValueError:
-        return None
+    """The seconds a Retry-After header asks for, capped; None when it is absent or not a number of seconds (an HTTP
+    date is not followed: the next wait of RETRY_WAITS is taken instead)."""
+    value = str((getattr(response, "headers", None) or {}).get("Retry-After") or "").strip()
+    return min(int(value), MAX_RETRY_AFTER) if value.isdigit() else None
 
 
 def with_retries(send: Callable[[], requests.Response], what: str, *, safe: bool = True) -> requests.Response:

@@ -61,3 +61,18 @@ export interface CostsStore {
    */
   keep(cost: GanttCost, change: CostChange): Promise<GanttCost>;
 }
+
+/** What a report says besides the error: where it happened, as short named texts (no money, no secrets). */
+export type ReportContext = Readonly<Record<string, string>>;
+
+/**
+ * Where an error goes that the page cannot handle where it happened: the local server, which forwards it.
+ *
+ * @remarks
+ * A use case that falls back after a failure hands the failure here first, so nothing is swallowed. The report
+ * leaves the page scrubbed (`report.ts`).
+ */
+export interface ErrorReporter {
+  /** Report an error with what was going on; never throws, so a failing report cannot hide the error. */
+  report(error: unknown, context: ReportContext): void;
+}

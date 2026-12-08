@@ -1,12 +1,13 @@
 """Building the plan (application.refresh): what a failing source costs, with a fake for every port."""
 
+from dataclasses import replace
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 from support import MemoryPayments, imported_doc, loaded_payments, raw_items
 
-from gantt.application.refresh import PlanService
+from gantt.application.refresh import PlanService, PlanSources
 from gantt.domain.team import Member, Team
 from gantt.domain.types import RawItem
 from vikhacommon.timeoff import TimeOff
@@ -56,46 +57,42 @@ class Calendar:
         raise RuntimeError("down")
 
 
+def plan_sources(jira: Jira, payments: MemoryPayments | None = None) -> PlanSources:
+    """Jira, the team, the payments (none by default) and the clock; a test replaces what it varies."""
+    return PlanSources(
+        jira=jira, team=TeamFile(), payments=MemoryPayments() if payments is None else payments, clock=Clock()
+    )
+
+
 def test_last_builds_from_the_cache_without_pulling() -> None:
     jira = Jira(raw_items())
-    built = PlanService(jira=jira, team=TeamFile(), payments=MemoryPayments(), clock=Clock()).last()
+    built = PlanService(plan_sources(jira)).last()
     assert jira.pulls == 0 and built.plan["asOf"] == "2026-12-03T19:40"
     assert "Payments: none imported yet; the chart shows no payments" in built.notes
 
 
 def test_refresh_pulls_and_reads_priorities() -> None:
     jira = Jira(raw_items())
-    built = PlanService(
-        jira=jira,
-        team=TeamFile(),
-        payments=MemoryPayments(),
-        clock=Clock(),
-        priorities=Priorities({"Acme — Website": 9}),
-    ).refresh()
+    built = PlanService(replace(plan_sources(jira), priorities=Priorities({"Acme — Website": 9}))).refresh()
     assert jira.pulls == 1 and built.plan["projects"][0]["priority"] == 9
 
 
 def test_jira_failing_is_an_error() -> None:
-    service = PlanService(jira=Jira(raw_items(), fail=True), team=TeamFile(), payments=MemoryPayments(), clock=Clock())
+    service = PlanService(plan_sources(Jira(raw_items(), fail=True)))
     with pytest.raises(RuntimeError, match="Jira down"):
         service.refresh()
 
 
 def test_other_sources_failing_cost_only_themselves() -> None:
     built = PlanService(
-        jira=Jira(raw_items()),
-        team=TeamFile(),
-        payments=MemoryPayments(),
-        clock=Clock(),
-        priorities=Priorities(None),
-        calendar=Calendar(),
+        replace(plan_sources(Jira(raw_items())), priorities=Priorities(None), calendar=Calendar())
     ).refresh()
     assert built.plan["items"] and any("priorities not read" in n for n in built.notes)
     assert any("calendar not read" in n for n in built.notes)
 
 
 def test_payments_attached_as_of_the_import() -> None:
-    built = PlanService(jira=Jira(raw_items()), team=TeamFile(), payments=loaded_payments(), clock=Clock()).last()
+    built = PlanService(plan_sources(Jira(raw_items()), loaded_payments())).last()
     assert built.plan.get("paymentsAsOf") == "2026-12-01T10:00"
     assert built.plan.get("finance", {"reporting": ""})["reporting"] == "USD"
     assert "Payments: PL-3: no Jira project for «Unknown»; listed as not on the chart" in built.notes
@@ -105,7 +102,7 @@ def test_payments_attached_as_of_the_import() -> None:
 def test_a_saved_receipt_reaches_the_last_plan_without_a_pull() -> None:
     store = loaded_payments()
     jira = Jira(raw_items())
-    service = PlanService(jira=jira, team=TeamFile(), payments=store, clock=Clock())
+    service = PlanService(plan_sources(jira, store))
     service.last()
     store.keep_receipts(
         "PL-5",
@@ -120,14 +117,14 @@ def test_a_saved_receipt_reaches_the_last_plan_without_a_pull() -> None:
 
 
 def test_reloading_before_any_build_waits_for_the_first() -> None:
-    service = PlanService(jira=Jira(raw_items()), team=TeamFile(), payments=loaded_payments(), clock=Clock())
+    service = PlanService(plan_sources(Jira(raw_items()), loaded_payments()))
     service.reload_payments()
     assert service.last().plan.get("paymentsAsOf") == "2026-12-01T10:00"
 
 
 def test_payments_changed_elsewhere_show_on_the_next_read() -> None:
     store = MemoryPayments()
-    service = PlanService(jira=Jira(raw_items()), team=TeamFile(), payments=store, clock=Clock())
+    service = PlanService(plan_sources(Jira(raw_items()), store))
     assert "payments" not in service.last().plan
     store.load(imported_doc(), "2026-12-03T23:40")  # the import, run as another process
     assert service.last().plan.get("paymentsAsOf") == "2026-12-03T23:40"
