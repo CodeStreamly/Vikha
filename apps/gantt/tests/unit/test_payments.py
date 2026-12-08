@@ -197,7 +197,7 @@ def test_a_monthly_fee_is_due_by_its_contract_date_not_by_the_milestone() -> Non
 
 @pytest.mark.parametrize("amount", [0, 0.0, -5.0])
 def test_a_payment_of_nothing_is_not_a_receivable(amount: float) -> None:
-    """An «old sheet» row with 0 in it (PL-072, Expertwin, Dec 2026) burned red as overdue: nothing is owed by it.
+    """An «old sheet» row with 0 in it (PL-072, Dec 2026) burned red as overdue: nothing is owed by it.
     It goes neither on the chart nor in the list of what the chart cannot place, and the log says why."""
     got = imported_doc()
     zero: StoredPayment = {**stored("PL-5", got), "amount": amount, "received": []}

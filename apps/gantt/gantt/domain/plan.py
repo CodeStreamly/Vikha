@@ -75,7 +75,7 @@ class Sources:
 
 
 def slug(name: str) -> str:
-    """The project's id in the page's address: «Dialog — Website» -> «dialogwebsite». Letters and digits only: the
+    """The project's id in the page's address: «Acme — Website» -> «acmewebsite». Letters and digits only: the
     design system reads the address with `#/<view>/<[a-z0-9]+>` (parseGanttRoute), so a «-» would lose the project."""
     return re.sub(r"[^a-z0-9]+", "", name.lower()) or "none"
 

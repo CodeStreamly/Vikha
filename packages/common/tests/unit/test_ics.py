@@ -36,7 +36,7 @@ DTEND:20261120T150000Z
 END:VEVENT
 BEGIN:VEVENT
 UID:5
-SUMMARY:Trip — Nijat
+SUMMARY:Trip — Nadia
 DTSTART:20261121T200000Z
 DTEND:20261122T100000Z
 END:VEVENT
@@ -58,4 +58,4 @@ def test_a_timed_event_inside_one_day_has_its_hours_and_no_creator() -> None:
 
 def test_a_timed_event_over_two_days_covers_both_as_whole_days() -> None:
     evs = time_off_events(ICS, KYIV)
-    assert TimeOff("Trip — Nijat", date(2026, 11, 21), date(2026, 11, 22)) in evs
+    assert TimeOff("Trip — Nadia", date(2026, 11, 21), date(2026, 11, 22)) in evs

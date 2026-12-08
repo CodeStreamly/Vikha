@@ -66,6 +66,42 @@ All of it at once: `./scripts/quality.sh` (every stage to the end, then one summ
 - No secrets in the repository: they live on the PM's Mac, in the folders `.env` names.
 - No client money in the repository: amounts, invoices and payments never go into a tracked file
   (`apps/gantt/tests/test_repository.py` checks it in every quality run).
+- No company's names in the repository: no client, person or company of a workspace in code, tests, docs or commit
+  messages. Tests use invented ones (Acme, Nadia, Omar). `scripts/quality.sh public-ready` checks it (below).
+
+## Roadmap
+
+The repository is private. It is built so that one day it can be opened as an open-source app that anyone deploys
+for their own team, choosing where its database lives. The order:
+
+1. **Workspaces** (next). The settings of a company move from `.env` into the database of its workspace and a
+   settings screen: Atlassian site, Jira project, the ids of its «Project» and «Start date» fields (today
+   `customfield_10044` and `customfield_10015` in `gantt/domain/plan.py`), the team, the time off calendar, the
+   priorities page. A first-run wizard asks for them. The design comes first (the designer's workspace switcher).
+2. **Any PostgreSQL.** The built-in database in Docker stays the default (`docker compose up` and it works); a
+   `DATABASE_URL` to one's own PostgreSQL (Supabase, Neon, a server) replaces it, and compose then starts none.
+   Migrations run on start, as now.
+3. **Sign-in, when deployed on the internet.** Off on one's own machine; on when the app is reachable from outside
+   (Supabase Auth or a built-in one). A setting, not a second version.
+4. **Sources as modules.** Jira and Google Calendar today; Linear, GitHub Issues and others later behind the same
+   ports (the layers already allow it).
+5. **Open source.** See «Going public».
+
+## Going public
+
+Not now: the decision is the owner's. Ready means the switch on GitHub is the last step.
+
+1. `VEKHA_PRIVATE_WORDS=<file> bash scripts/quality.sh public-ready` passes: no word from the private list (kept
+   outside the repository: names of the companies, clients and people of the workspaces) and no secret, in the files
+   **or in any commit**. Today it fails on the design system, which still calls itself after the first workspace
+   (asked of the designer on 8 Dec 2026), and on the first commits.
+2. The history is not cleaned commit by commit: the public repository starts as **one fresh commit** of the tree that
+   passed step 1 (a new orphan branch force-pushed as `main`, or a new repository), so no old commit is published.
+3. A licence is chosen and `LICENSE` added (MIT: anyone may do anything, closed copies included; AGPL-3.0: whoever
+   runs Vekha as a service for others must publish their changes). The design system's files go under the same one.
+4. The README is written for a stranger: what Vekha is, a screenshot, `docker compose up`, the first-run wizard,
+   where the database lives, how to report a problem (`SECURITY.md` for vulnerabilities).
+5. Only then: GitHub → Settings → Change visibility → Public.
 
 ## Reviewed semantic pairs (the baselines)
 

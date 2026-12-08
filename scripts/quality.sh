@@ -49,6 +49,8 @@ STAGES=(
   "test:gantt|apps/gantt|uv run pytest -q"
 )
 SEMANTIC="dup:semantic|.|pnpm run dup:semantic"
+# Before the repository goes public (README.md, «Going public»); needs VEKHA_PRIVATE_WORDS. Run by name only.
+PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"
 MUTATION=(
   "mutation:common|packages/common|uv run mutmut run >/dev/null && uv run python ../../scripts/checks/mutation.py"
   "mutation:gantt|apps/gantt|uv run mutmut run >/dev/null && uv run python ../../scripts/checks/mutation.py"
@@ -63,7 +65,8 @@ for arg in "$@"; do
   case "${arg}" in
     --node) node_only=1 ;;
     --mutation) STAGES+=("${MUTATION[@]}") ;;
-    --list) for s in "${STAGES[@]}" "${SEMANTIC}" "${MUTATION[@]}"; do printf '%s\n' "${s%%|*}"; done; exit 0 ;;
+    --list) for s in "${STAGES[@]}" "${SEMANTIC}" "${MUTATION[@]}" "${PUBLIC}"; do printf '%s\n' "${s%%|*}"; done; exit 0 ;;
+    public-ready) STAGES+=("${PUBLIC}"); selected+=("${arg}") ;;
     *) selected+=("${arg}") ;;
   esac
 done

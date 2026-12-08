@@ -8,10 +8,10 @@ void test('read is GET /api/settings, save is PUT with the settings as JSON', as
   const s = fakeServer(200, { settings: { lang: 'en' } });
   const store = httpSettings(s.fetchFn);
   assert.deepEqual(await store.read(), { lang: 'en' });
-  await store.save(shared({ deadlines: { keeppet: 'ongoing' } }));
+  await store.save(shared({ deadlines: { acmeapp: 'ongoing' } }));
   assert.deepEqual(s.calls, ['GET /api/settings',
-    `PUT /api/settings ${JSON.stringify(shared({ deadlines: { keeppet: 'ongoing' } }))}`]);
-  assert.ok(s.calls[1]?.includes('"deadlines":{"keeppet":"ongoing"}'));   // a project without a deadline is kept
+    `PUT /api/settings ${JSON.stringify(shared({ deadlines: { acmeapp: 'ongoing' } }))}`]);
+  assert.ok(s.calls[1]?.includes('"deadlines":{"acmeapp":"ongoing"}'));   // a project without a deadline is kept
 });
 
 void test('nothing saved yet reads as null', async () => {
@@ -20,6 +20,6 @@ void test('nothing saved yet reads as null', async () => {
 
 void test("the server's refusal is the rejection; a body without settings is an error", async () => {
   await assert.rejects(httpSettings(fakeServer(400, { error: 'settings too large' }).fetchFn).save(
-    shared({ deadlines: { keeppet: 'ongoing' } })), /settings too large/);
+    shared({ deadlines: { acmeapp: 'ongoing' } })), /settings too large/);
   await assert.rejects(httpSettings(fakeServer(200, 'not json').fetchFn).read(), /HTTP 200/);
 });
