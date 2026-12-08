@@ -2,6 +2,7 @@
 id: VK-13
 created: 2026-12-08
 needs: [VK-5]
+milestone: Team and knowledge
 design: none yet (the project page: a thread to Design when the work starts)
 ---
 

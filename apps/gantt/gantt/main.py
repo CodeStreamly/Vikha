@@ -16,6 +16,8 @@
 - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page (web/dist). `PORT`: 8080.
 - `ALLOWED_HOSTS`: host names the server answers on besides 127.0.0.1 and localhost, comma-separated
   (compose.yaml: vikha.local and OrbStack's own name); any other Host header gets 403.
+- The product's version is not set here: it is version.txt at the repository's root (/app in the image), written by
+  release-please and answered at /health.
 - `DATABASE_URL`: the Gantt's PostgreSQL (the local Supabase's, as the role `vikha`); required. Migrations run at start.
   `DATABASE_PASSWORD_FILE`: its password, read from this file (a Docker secret) and kept out of the URL.
 """
@@ -37,13 +39,15 @@ from gantt.application.ports import JiraItems, TimeOffCalendar
 from gantt.application.refresh import PlanService
 from gantt.infrastructure.atlassian import Atlassian, CachedItems, ConfluencePriorities, JiraApi, JiraCache, JiraMirror
 from gantt.infrastructure.database import DbCosts, DbPayments, DbRates, DbSettings, migrate, pool
-from gantt.infrastructure.files import JsonPaymentsFile, SystemClock, TomlTeamFile
+from gantt.infrastructure.files import JsonPaymentsFile, SystemClock, TomlTeamFile, product_version
 from gantt.infrastructure.google_calendar import GoogleCalendar, authorize, session_from
 from gantt.infrastructure.nbu import NbuApi
 from gantt.interface.http import Services, serve
 from vikhacommon.ics import IcsCalendar
 
 APP = Path(__file__).resolve().parents[1]
+# The repository's root here, /app in the image: version.txt is there in both (the Dockerfile copies it in).
+VERSION_FILE = Path(__file__).resolve().parents[3] / "version.txt"
 
 
 class NoCredentials(CachedItems):
@@ -98,6 +102,7 @@ def wire(env: Mapping[str, str]) -> Wired:
         money=PaymentsService(payments, plan, clock),
         rates=RateService(NbuApi(requests.Session()), DbRates(connections), clock),
         costs=CostsService(costs, payments, plan, clock),
+        version=product_version(VERSION_FILE),
     )
     return Wired(services, JsonPaymentsFile(Path(env.get("PAYMENTS_FILE", "/finance/payments.json")), tz))
 

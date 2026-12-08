@@ -2,6 +2,7 @@
 id: VK-3
 created: 2026-12-08
 needs: [VK-1]
+milestone: Tasks
 design: canvas-2026-12-08-tasks-board, -board-carrying
 ---
 

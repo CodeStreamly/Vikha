@@ -2,6 +2,7 @@
 id: VK-11
 created: 2026-12-08
 needs: [VK-4, VK-2]
+milestone: Tasks
 design: canvas-2026-12-08-jira-two-way
 ---
 

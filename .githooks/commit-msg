@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# git's commit-msg hook: the message must be a Conventional Commit with the task as scope, and a breaking change
+# must say so (scripts/checks/commit_message.py, .claude/rules/versioning.md). `bash scripts/setup.sh` points git's
+# core.hooksPath at this folder. The repository's own Python when it is installed, else the system's python3: the
+# check uses the standard library only.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+python="${root}/.venv/bin/python"
+[[ -x "${python}" ]] || python=python3
+exec "${python}" "${root}/scripts/checks/commit_message.py" msg "$1"

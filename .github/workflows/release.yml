@@ -1,0 +1,27 @@
+# Releases by release-please (Docs/Stack.md → Versions): on every push to main it keeps one release pull request up
+# to date from the Conventional Commit messages: the next version of the product (vikha-vX.Y.Z) and of the plugin
+# (vikha-time-vX.Y.Z), their CHANGELOG.md, version.txt, the README's badge and the plugin's manifest. Nothing merges
+# that pull request but the owner; when he does, this workflow tags the release and publishes it on GitHub.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

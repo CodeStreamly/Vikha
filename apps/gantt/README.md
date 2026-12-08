@@ -85,5 +85,5 @@ Anything the build needs from the design is asked as a thread in the design syst
 ## Tests
 
 `uv run pytest -q` here (domain, use case, adapters, server, the repository rules) and
-`pnpm --filter vikha-web test` at the root (the page). The quality gates: the root README. Test data is invented; the repository holds no client
+`pnpm --filter vikha-web test` at the root (the page). The quality gates: `Docs/Quality.md`. Test data is invented; the repository holds no client
 money, and `tests/test_repository.py` fails if a payments file or money records get into git.

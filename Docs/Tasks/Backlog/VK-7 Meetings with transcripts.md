@@ -2,6 +2,7 @@
 id: VK-7
 created: 2026-12-08
 needs: [VK-6]
+milestone: Team and knowledge
 design: ask-2026-12-08-spaces-meetings-team (part 2)
 ---
 

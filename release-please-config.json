@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "6f33b15b188b65067eee9a21ddef86a8b0a87d5a",
+  "bump-minor-pre-major": true,
+  "include-component-in-tag": true,
+  "separate-pull-requests": false,
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "component": "vikha",
+      "package-name": "vikha",
+      "exclude-paths": ["plugins/vikha-time"],
+      "extra-files": ["README.md"]
+    },
+    "plugins/vikha-time": {
+      "release-type": "simple",
+      "component": "vikha-time",
+      "package-name": "vikha-time",
+      "extra-files": [{ "type": "json", "path": ".claude-plugin/plugin.json", "jsonpath": "$.version" }]
+    }
+  }
+}

@@ -148,9 +148,8 @@ def repo_of(folder: Path) -> Path | None:
         return None
 
 
-def hook(payload: str, root: Path | None = None) -> str | None:
-    """The PreToolUse hook's decision for one tool call: the reason to deny it, or None to let it run."""
-    root = root or ROOT
+def bash_call(payload: str) -> tuple[str, Path] | None:
+    """A Bash tool call's command and the folder it runs in; None when the payload is not one."""
     try:
         call = json.loads(payload)
     except json.JSONDecodeError:
@@ -159,15 +158,30 @@ def hook(payload: str, root: Path | None = None) -> str | None:
         return None
     tool_input = call.get("tool_input")
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
-    if not isinstance(command, str) or "git" not in command:
+    if not isinstance(command, str):
         return None
     cwd_value = call.get("cwd")
-    cwd = Path(cwd_value) if isinstance(cwd_value, str) else Path.cwd()
-    committed = False
+    return command, Path(cwd_value) if isinstance(cwd_value, str) else Path.cwd()
+
+
+def actions_in(command: str, cwd: Path, root: Path) -> list[str]:
+    """The `git commit` / `git push` actions of the command that run in `root`'s repository, in order."""
+    found: list[str] = []
     for action, where in actions(command):
         folder = cwd / Path(where).expanduser() if where is not None else cwd
-        if repo_of(folder) != root.resolve():
-            continue
+        if repo_of(folder) == root.resolve():
+            found.append(action)
+    return found
+
+
+def hook(payload: str, root: Path | None = None) -> str | None:
+    """The PreToolUse hook's decision for one tool call: the reason to deny it, or None to let it run."""
+    root = root or ROOT
+    call = bash_call(payload)
+    if call is None or "git" not in call[0]:
+        return None
+    committed = False
+    for action in actions_in(*call, root):
         # A push after a commit in the same command sends that commit, whose tree the commit's check just judged.
         if action == "push" and committed:
             continue

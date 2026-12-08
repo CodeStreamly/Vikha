@@ -2,6 +2,7 @@
 id: VK-15
 created: 2026-12-08
 needs: []
+milestone: Foundation
 design: none (technical)
 ---
 

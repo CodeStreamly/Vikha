@@ -2,6 +2,7 @@
 id: VK-10
 created: 2026-12-08
 needs: [VK-3]
+milestone: Tasks
 design: ask-2026-12-08-spaces-meetings-team (part 4)
 ---
 

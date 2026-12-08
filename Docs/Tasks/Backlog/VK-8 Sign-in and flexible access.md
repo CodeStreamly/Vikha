@@ -2,6 +2,7 @@
 id: VK-8
 created: 2026-12-08
 needs: [VK-2, VK-16]
+milestone: Workspace and access
 design: ask-2026-12-08-workspaces-access (stage B)
 ---
 

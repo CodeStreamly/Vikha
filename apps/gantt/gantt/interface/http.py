@@ -10,7 +10,7 @@
   design system's onCostSave); answers `{"cost": ...}` with its id and log, or `{"error": ...}` the window shows.
 - `GET /api/rates?date=2026-12-01&currency=EUR`: the NBU rate of that day in dollars per unit (getRate),
   `{"rate": 1.0749}` or `{"rate": null}` when the NBU has none.
-- `GET /health`: ok, and when Jira was last pulled.
+- `GET /health`: ok, the product's version (`version`, from version.txt) and when Jira was last pulled.
 
 The plan holds the PM's money: it is served on this machine only and never written anywhere but the cache.
 Every request must name one of the allowed hosts in its Host header (and, when it writes, in its Origin header if
@@ -73,6 +73,7 @@ class Services:
     money: PaymentsService
     rates: RateService
     costs: CostsService
+    version: str
 
 
 STATIC_TYPES = {
@@ -117,7 +118,10 @@ class PlanHandler(BaseHTTPRequestHandler):
             return
         path = self.path.split("?")[0]
         if path == "/health":
-            self._json(200, {"status": "ok", "jiraAsOf": self.services.plan.pulled_at()})
+            self._json(
+                200,
+                {"status": "ok", "version": self.services.version, "jiraAsOf": self.services.plan.pulled_at()},
+            )
         elif path == "/api/plan":
             self._built(refresh=False)
         elif path == "/api/settings":

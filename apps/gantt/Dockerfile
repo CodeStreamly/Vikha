@@ -27,6 +27,8 @@ COPY packages/common packages/common
 COPY apps/gantt/gantt apps/gantt/gantt
 RUN uv sync --package vikha --no-dev --no-editable
 COPY --from=web /repo/apps/gantt/web/dist apps/gantt/web/dist
+# The product's version, built in: the server answers it at /health (Docs/Stack.md → Versions).
+COPY version.txt ./
 
 ENV PATH=/app/.venv/bin:$PATH
 WORKDIR /app/apps/gantt

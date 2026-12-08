@@ -29,6 +29,7 @@ what is there today, this file what it becomes.
 | Tests                                         | **Vitest** (unit, integration against the local Supabase, architecture), **Stryker** (mutation), end-to-end on the page later. Rules: `tests.md`.                                                                                                                                                                                                                                                                                    |
 | Quality gates                                 | One set for one language: TypeScript strict, ESLint strict + TSDoc (`code-documentation.md`), Prettier, dependency-cruiser, jscpd, fallow, Vitest coverage, Stryker; plus the repository checks (English only, Unicode, catalog, commit gate).                                                                                                                                                                                       |
 | Hosting                                       | **Vercel** (page and server functions) + **Supabase**, at codestreamly.com/vikha, the owner first and alone; the owner decides when. **Self-hosting**: Docker compose (server, static page, Supabase self-hosted or any PostgreSQL with Supabase Auth).                                                                                                                                                                              |
+| Versions                                      | **One product version** (server and page ship together), SemVer, `0.x` until the code is public; releases by **release-please** from Conventional Commits; the plugin, MCP, a public API and the schema version on their own terms. Below: Versions.                                                                                                                                                                                 |
 | Rust                                          | Not now. If metrics show the need: a separate live-connection service (Axum) after the Linear sync-engine pattern, or job workers. The ports make it a swap of one adapter.                                                                                                                                                                                                                                                          |
 
 ## Why
@@ -51,6 +52,47 @@ what is there today, this file what it becomes.
   features (tasks, spaces, meetings, AI) are faster to build in TypeScript now.
 - **One database.** Faster and simpler than a database per workspace (one migration run, one backup, one pool);
   isolation is enforced by the database (RLS) and proven by tests.
+
+## Versions
+
+Decided 8 December 2026 (the owner approved; the technical choices are ours). The rule for everyday work:
+`.claude/rules/versioning.md`.
+
+- **One product version** for the server and the page: they are built and shipped together, so two numbers would
+  only invite a page and a server that do not match. **SemVer**, `0.x` while the code is private and early; `1.0.0`
+  when the code is public. It lives in `version.txt` at the root and in the README's badge.
+- **What the numbers mean for someone who hosts Vikha.** A **major** release means the self-hoster must do
+  something by hand to upgrade: a new required setting, a manual migration step, a migration that drops, renames or
+  changes a type, a removed or changed endpoint or MCP tool. Such a commit says `feat!:` (or any type with `!`) and a
+  `BREAKING CHANGE:` footer that says what to do. A **minor** release (`feat`) adds and upgrades by itself; a
+  **patch** (`fix`, `perf`) fixes. Before `1.0.0` a breaking change raises the minor number (`bump-minor-pre-major`).
+- **Built in, answered by the server, compared by the page.** The image carries `version.txt` (the Dockerfile copies
+  it); the server reads it at start and answers it at `/health` (`version`; the Python server does today, VK-16
+  carries it over). The page's build embeds its own version; when the server's is newer (a release went out while
+  the page stayed open) the page offers a reload. Showing it in Settings and the reload offer are VK-17, drawn by the
+  design system (asked of the designer).
+- **Build artefacts** carry the version and the short commit: `0.4.0+<sha>` (SemVer build metadata). The compose
+  file tags its images `vikha:local` today, so the versioned tag comes with VK-16's images.
+- **Releases by release-please** (`googleapis/release-please-action`, `.github/workflows/release.yml`), manifest
+  mode (`release-please-config.json`, `.release-please-manifest.json`, starting at `0.1.0`), two components: the
+  product (the root, release type `simple`, tags `vikha-vX.Y.Z`, `CHANGELOG.md`, `version.txt`, the README badge)
+  and the plugin `plugins/vikha-time` (its own version in `.claude-plugin/plugin.json`, its own `CHANGELOG.md`, tags
+  `vikha-time-vX.Y.Z`). release-please keeps one release pull request open; **a release happens only when the owner
+  merges it**, never automatically. Nobody edits a version or a changelog by hand (a hook refuses it).
+- **Commit messages are Conventional Commits** with the task as scope (`feat(VK-16): ...`), checked by
+  `scripts/checks/commit_message.py`: git's `commit-msg` hook (`scripts/setup.sh`), the agent's PreToolUse hook, and
+  GitHub Actions (`.github/workflows/commits.yml`), since a local hook can be skipped.
+- **Other version numbers**, each on its own terms: the plugin `vikha-time` in its manifest; MCP by its protocol
+  (`2026-07-28`) plus the server's version in its `serverInfo`; a public API, when one exists, by its path (`/v1`);
+  the database schema by its last migration's number (migrations are forward only and never edited once committed).
+
+Rejected:
+
+- **CalVer** (`2026.12.1`): a date does not tell a self-hoster whether an upgrade is safe; SemVer's major does.
+- **Changesets**: made for many npm packages published separately; Vikha ships one app (and one plugin), and a
+  changeset file per change is work release-please derives from the commit message.
+- **semantic-release**: it releases on every merge (no release pull request to decide when), and its monorepo
+  support is weak; release-please gives the owner the merge button and handles two components in one manifest.
 
 ## Scale plan (200,000 people)
 
@@ -78,3 +120,5 @@ what is there today, this file what it becomes.
 - Supabase OAuth 2.1 server for MCP: https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication
 - Supavisor limits: https://supabase.com/docs/guides/troubleshooting/supavisor-faq-YyP5tI
 - Linear's sync engine: https://linear.app/blog/scaling-the-linear-sync-engine
+- release-please, manifest releaser: https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md
+- Conventional Commits 1.0.0: https://www.conventionalcommits.org/en/v1.0.0/

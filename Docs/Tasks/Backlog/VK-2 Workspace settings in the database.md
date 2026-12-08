@@ -2,6 +2,7 @@
 id: VK-2
 created: 2026-12-08
 needs: [VK-1]
+milestone: Workspace and access
 design: ask-2026-12-08-workspaces-access (stage A, server side)
 ---
 

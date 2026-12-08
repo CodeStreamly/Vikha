@@ -1,0 +1,26 @@
+# Going public
+
+Not now: the decision is the owner's. Ready means the switch on GitHub is the last step.
+
+1. `VIKHA_PRIVATE_WORDS=<file> bash scripts/quality.sh public-ready` passes: no word from the private list (kept
+   outside the repository: names of the companies, clients and people of the workspaces) and no secret, in the files
+   **or in any commit**. Today it fails on the design system, which still calls itself after the first workspace
+   (asked of the designer on 8 Dec 2026), and on the first commits.
+2. The history is not cleaned commit by commit: the public repository starts as **one fresh commit** of the tree that
+   passed step 1 (a new orphan branch force-pushed as `main`, or a new repository), so no old commit is published.
+3. The licence is **AGPL-3.0** (the owner's decision, 8 Dec 2026: Vikha is meant to earn through paid hosting). Anyone
+   may run and change it for free; whoever runs a changed Vikha as a service for others must publish their changes,
+   so nobody builds a closed paid hosting on this code. `LICENSE` is added with the AGPL-3.0 text; the design
+   system's files go under the same one.
+   - **A contributor licence agreement (CLA)** from the first outside contribution (a CLA bot on GitHub): each
+     contributor grants CodeStreamly the right to use their code under other licences too, so a commercial licence
+     and paid features stay possible. It cannot be added for code already taken without it.
+   - **The name «Vikha» is a trademark** to register before the paid hosting starts: the licence covers the code,
+     not the name.
+   - How it earns: the hosted Vikha (sign up, pay, nothing to install); paid features for large teams (open core:
+     SSO, audit log, advanced rights, support); a commercial licence for companies whose rules forbid AGPL.
+4. The README is written for a stranger: what Vikha is, `docker compose up`, the first-run wizard, where the
+   database lives, how to report a problem (`SECURITY.md` for vulnerabilities). Done on 8 Dec 2026 as far as the
+   code allows (no screenshot: real data must never appear in one); the wizard comes with VK-2. `LICENSE`,
+   `CONTRIBUTING.md`, `CLA.md` (a draft for the owner), `SECURITY.md` and `CODE_OF_CONDUCT.md` are in place.
+5. Only then: GitHub → Settings → Change visibility → Public.

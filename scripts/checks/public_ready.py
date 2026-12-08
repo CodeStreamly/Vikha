@@ -7,7 +7,7 @@ It reads every commit git holds (`git log -p --all`) and every file git tracks o
 - a secret by its shape: private keys, Atlassian, GitHub, Slack, OpenAI, Google and AWS tokens;
 - a tracked .env or .secrets file.
 A history that holds a finding is not fixed by a new commit: the repository goes public as one fresh commit
-(README.md, «Going public»). Run from the repository root:
+(Docs/Going-public.md). Run from the repository root:
     VIKHA_PRIVATE_WORDS=/path/to/private-words.txt uv run python scripts/checks/public_ready.py
 Not a stage of every quality run: until the design system drops the old names it fails by design
 (scripts/quality.sh public-ready runs it on demand).

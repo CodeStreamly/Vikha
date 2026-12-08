@@ -14,6 +14,7 @@
 !*.css
 !*.json
 !*.md
+!*.yml
 !*/
 
 # Vendored: the design system, taken as it is from the designer and sha-checked (.claude/rules/design.md).
@@ -26,3 +27,12 @@ pnpm-lock.yaml
 
 # Vendored: the Claude Code plugin API types, copied unchanged (the file says how to refresh it).
 plugins/vikha-time/vendor/
+
+# Generated: release-please writes the changelogs and the versions manifest (.claude/rules/versioning.md).
+CHANGELOG.md
+**/CHANGELOG.md
+.release-please-manifest.json
+
+# YAML is formatted only where it is ours and new: GitHub's workflows and forms. compose.yaml and the Supabase
+# config keep their own layout.
+*.yaml

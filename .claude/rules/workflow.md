@@ -13,9 +13,28 @@
    the tree it checked; the commit gate (`.claude/settings.json` → `scripts/checks/commit_gate.py`) denies an
    agent's `git commit` while the working tree differs from it and a `git push` while HEAD's tree does. Change
    anything after the run, run it again. Commit everything the run checked (the gate cannot see a partial commit).
-3. Docs follow the code: `README.md`, `apps/gantt/README.md`, these rules, when what they say changed.
-4. One commit per task, message in English, the task id first (`VK-3: ...`); pushed to `origin main` (this
-   repository is the owner's, private). Never force-push, never rewrite history.
+3. Docs follow the code: `README.md`, `Docs/`, `apps/gantt/README.md`, these rules, when what they say changed.
+   A task moved to `Done/`, added or changed: draw the roadmap again with
+   `uv run python scripts/checks/roadmap.py write` (the stage `roadmap` fails otherwise).
+4. One commit per task, pushed to `origin main` (this repository is the owner's, private). Never force-push, never
+   rewrite history.
+
+## Commit messages
+
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), in English, the task as scope:
+
+- `<type>(<scope>)!: <subject>`: `feat(VK-16): the server answers its version`, `fix(VK-3): ...`, `docs: ...`,
+  `chore: ...`. The scope is the task id (`VK-<n>`) when there is a task, else one lowercase word or none.
+- Types: `feat` (a new capability: minor release), `fix`, `perf` (patch release), `refactor`, `test`, `docs`,
+  `build`, `ci`, `chore`, `style`, `revert` (no release).
+- The subject in lower case, no full stop; the first line at most 100 characters; a body after an empty line.
+- A breaking change (a self-hoster must act: a new required setting, a manual or destructive migration, a removed
+  route or MCP tool): `!` before the colon and a footer `BREAKING CHANGE: <what to do>` (`versioning.md`).
+- Checked by `scripts/checks/commit_message.py`, three times: git's `commit-msg` hook (`.githooks/`, set up by
+  `bash scripts/setup.sh`, so a person's commit is checked too), the agent's PreToolUse hook on `git commit`
+  (`.claude/settings.json`), and GitHub Actions on every push and pull request (`.github/workflows/commits.yml`),
+  because a local hook can be skipped. The hooks deny with the exact shape to write.
+- release-please turns these messages into the next version and the changelog (`Docs/Stack.md` → Versions).
 
 ## Running it
 

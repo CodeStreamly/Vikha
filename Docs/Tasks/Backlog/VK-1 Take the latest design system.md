@@ -2,6 +2,7 @@
 id: VK-1
 created: 2026-12-08
 needs: []
+milestone: Foundation
 design: canvas-2026-12-08-vikha-names-and-company-slot, -tasks-board, -board-carrying, -board-folding, -jira-two-way
 ---
 

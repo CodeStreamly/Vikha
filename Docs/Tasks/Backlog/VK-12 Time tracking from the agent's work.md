@@ -2,6 +2,7 @@
 id: VK-12
 created: 2026-12-08
 needs: []
+milestone: Agent
 design: none (a settings and day-summary screen later)
 ---
 
