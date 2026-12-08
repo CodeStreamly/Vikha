@@ -1,7 +1,7 @@
 # Vikha — the chart
 
 A Gantt chart over a workspace's Jira project on the PM's Mac: milestones, the work under them, «Blocks» order, each
-person's load, the problems, and the payments. Jira is read only; payments live in the chart's own PostgreSQL, where
+person's load, the problems, and the payments. Jira is read only; payments live in the chart's own PostgreSQL (a local Supabase stack), where
 the page records money received (with the NBU rate of the day, an author and a comment).
 
 **Where it runs:** only on the PM's Mac, in OrbStack, at **https://vikha.local** or **http://127.0.0.1:63200**
@@ -14,10 +14,25 @@ plan holds the PM's money.
 cd apps/gantt
 cp .env.example .env   # once: the workspace (folders, Atlassian site, Jira project, calendar)
 mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password   # once: the database password
+supabase start --workdir .          # once: the database, local Supabase (it comes back with OrbStack)
+bash supabase/app-role.sh           # once per new stack: the app's role `vikha` with that password
 docker compose up -d --build
 docker compose exec gantt python -m gantt import-payments                 # once: the payments file in
 open https://vikha.local
 ```
+
+**The database** is the Postgres of a local Supabase stack run by the Supabase CLI under OrbStack
+(`supabase/config.jsonc`: project `vikha`, Postgres 17, ports in Vikha's block: API 63221, Postgres 63222, Studio
+http://127.0.0.1:63223, mail 63224; storage, edge functions and analytics off). Nothing goes to a cloud project. The
+app and the backup join the stack's Docker network (`supabase_network_vikha`) and connect to `supabase_db_vikha` as
+the role `vikha`: a login with no superuser, CREATEDB, CREATEROLE or BYPASSRLS, which owns our tables in `public`
+and nothing else; Supabase's schemas (auth, storage, ...) stay Supabase's, and our tables get none of the grants
+`anon` and `authenticated` get, so the Data API serves none of them. The schema is our numbered migrations
+(`gantt/infrastructure/migrations`), applied by the app at start; the CLI's own migrations and seed are off.
+`supabase stop --workdir .` stops the stack and keeps the data. **Never** `supabase db reset` or
+`supabase stop --no-backup`: both destroy the data. The data moved here from the plain PostgreSQL 18 container on
+8 Dec 2026 (VK-15); that container (`vikha-db-1`, stopped) and its volume `vikha_gantt-db` stay until the owner
+removes them.
 
 The first open pulls the whole Jira project (a minute or two); after that each open and each «Refresh» pulls only what changed.
 `docker compose logs -f` shows what was pulled and every payment that could not be placed. Nothing has to stay open:
@@ -30,9 +45,9 @@ What it needs, all on this Mac (`compose.yaml` wires it):
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Atlassian account (Jira + Confluence, read) | `$VIKHA_SECRETS/confluence.env`, or `ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` in `apps/gantt/.env`                                             |
 | Time off calendar (optional)                | `TIME_OFF_ICS_URL` in `apps/gantt/.env`                                                                                                        |
-| Payments                                    | our PostgreSQL (`db`, volume `gantt-db`); imported once from `$VIKHA_FINANCE/payments.json`                                                    |
-| Database password                           | `apps/gantt/.secrets/db_password` (ignored by git), a Docker secret                                                                            |
-| Daily backups                               | `$VIKHA_BACKUPS/gantt-<date>.dump`, the last 30 (never in git)                                                                                 |
+| Payments                                    | the local Supabase's Postgres (`supabase_db_vikha`, schema `public`); imported once from `$VIKHA_FINANCE/payments.json`                        |
+| Database password                           | `apps/gantt/.secrets/db_password` (ignored by git): the role `vikha`'s, a Docker secret                                                        |
+| Daily backups                               | `$VIKHA_BACKUPS/gantt-<date>.dump` (`pg_dump` of `public`), the last 30 (never in git); restore: `compose.yaml`'s header                       |
 | People and norms                            | `$VIKHA_TEAM/config.toml`; the folder is mounted read-only (a folder, so a `git pull` there does not leave the app pointing at a deleted file) |
 
 `.env` is ignored by git; `.env.example` lists its keys.

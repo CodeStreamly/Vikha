@@ -21,8 +21,8 @@
 # The semantic duplicate scan needs its embedding model (pnpm exec jscpd --semantic-download, 548 MB, once); it
 # runs only where the model is on this machine.
 #
-# The Gantt's database tests need a PostgreSQL: TEST_DATABASE_URL if set, else a throwaway postgres:18 container
-# for this run (Docker), removed at the end. Without either, test:gantt fails rather than skip them.
+# The Gantt's database tests need a PostgreSQL: TEST_DATABASE_URL if set, else the local Supabase stack's
+# (`supabase start --workdir apps/gantt`). Without either, test:gantt fails rather than skip them.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -91,16 +91,11 @@ wanted() {
   return 1
 }
 
-# A throwaway PostgreSQL for the Gantt's database tests, when none is given and test:gantt is in this run.
-TEST_DB_CONTAINER=""
-stop_test_db() { [[ -n "${TEST_DB_CONTAINER}" ]] && docker rm -f "${TEST_DB_CONTAINER}" >/dev/null 2>&1; }
-trap stop_test_db EXIT
-if [[ -z "${TEST_DATABASE_URL:-}" && ${node_only} -eq 0 ]] && wanted "test:gantt" && command -v docker >/dev/null \
-   && docker info >/dev/null 2>&1; then
-  TEST_DB_CONTAINER=$(docker run -d --rm -e POSTGRES_PASSWORD=quality -p 127.0.0.1::5432 postgres:18)
-  port=$(docker port "${TEST_DB_CONTAINER}" 5432/tcp | head -1 | sed 's/.*://')
-  until docker exec "${TEST_DB_CONTAINER}" pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done
-  export TEST_DATABASE_URL="postgresql://postgres:quality@127.0.0.1:${port}/postgres"
+# The Gantt's database tests run on the local Supabase's Postgres (apps/gantt/supabase), when no other is given and
+# test:gantt is in this run: each test makes a throwaway database of its own there and drops it.
+if [[ -z "${TEST_DATABASE_URL:-}" && ${node_only} -eq 0 ]] && wanted "test:gantt" && command -v supabase >/dev/null; then
+  supabase_url=$(supabase status --workdir apps/gantt -o env 2>/dev/null | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+  if [[ -n "${supabase_url}" ]]; then export TEST_DATABASE_URL="${supabase_url}"; fi
 fi
 
 mkdir -p "${LOGS}"

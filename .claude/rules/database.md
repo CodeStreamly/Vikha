@@ -8,9 +8,11 @@ paths:
 
 # Database
 
-How the schema changes and how a query reaches PostgreSQL. Today PostgreSQL runs in Docker beside the app. Next it
-moves to a local Supabase stack (VK-15), then to Supabase in the cloud (`product.md`); everything here is written to
-carry over unchanged.
+How the schema changes and how a query reaches PostgreSQL. Today it is the Postgres of a local Supabase stack
+(`apps/gantt/supabase`, the Supabase CLI under OrbStack, VK-15): the app connects as its own role `vikha` (no
+superuser; it owns the tables in `public`; `supabase/app-role.sh`), and Supabase's own schemas stay Supabase's. Next
+it moves to Supabase in the cloud (`product.md`); everything here is written to carry over unchanged. Never
+`supabase db reset` or `supabase stop --no-backup` on the owner's stack: both destroy the data.
 Who may see which rows: `security.md`.
 
 ## Migrations
@@ -27,7 +29,8 @@ each exactly once (`schema_migrations`, `database.py`).
 - **Nothing is deleted without a way back** (`workflow.md` §Never). A destructive step (drop, rename, a backfill
   that overwrites) first copies what it removes, and the task records how to restore it. Before such a migration
   runs on the owner's data, a dump is taken (`backup`).
-- `tests/integration/test_database.py` applies every migration to a throwaway PostgreSQL; a new migration adds
+- `tests/integration/test_database.py` applies every migration to a throwaway database on the local Supabase's
+  Postgres (`scripts/quality.sh` finds it); a new migration adds
   the test that proves its data survives.
 
 ## Naming

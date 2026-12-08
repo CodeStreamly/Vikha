@@ -16,7 +16,7 @@
 - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page (web/dist). `PORT`: 8080.
 - `ALLOWED_HOSTS`: host names the server answers on besides 127.0.0.1 and localhost, comma-separated
   (compose.yaml: vikha.local and OrbStack's own name); any other Host header gets 403.
-- `DATABASE_URL`: the Gantt's PostgreSQL (compose.yaml's `db`); required. Migrations run at start.
+- `DATABASE_URL`: the Gantt's PostgreSQL (the local Supabase's, as the role `vikha`); required. Migrations run at start.
   `DATABASE_PASSWORD_FILE`: its password, read from this file (a Docker secret) and kept out of the URL.
 """
 
