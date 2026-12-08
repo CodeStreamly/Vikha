@@ -1,3 +1,9 @@
+---
+paths:
+  - 'apps/*/web/**'
+  - 'apps/*/design-system/**'
+---
+
 # The design: only the design system draws
 
 - **The page draws nothing of its own.** Every atom, molecule, organism, view, token, icon and text style comes from

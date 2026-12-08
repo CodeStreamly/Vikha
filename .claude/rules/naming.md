@@ -1,0 +1,53 @@
+---
+paths:
+  - 'apps/**/*.py'
+  - 'apps/**/*.ts'
+  - 'packages/**/*.py'
+  - 'plugins/**/*.ts'
+  - 'scripts/**'
+---
+
+# Naming
+
+Every name we write: modules, files, functions, types, tests. Database names: `database.md` §Naming. Words that
+mean a domain thing (milestone, payment, receipt, procurement, workspace) are the ones `product.md` uses; one
+concept has one word everywhere, from the table to the page.
+
+## Words
+
+- A name says what a thing is or does. `new`, `old`, `legacy`, `v2`, `temp`, `final`, `helper`, `util`, `manager`,
+  `data`, `info` are not names; as a role they are fine (`next_run`, `temp_dir`).
+- A changed value is named by its role in the change: `before` / `after`, `requested`, `target`.
+- An abbreviation is a word: `jira_id`, `httpUrl`, `loadPlan`. Units go into the name when the type does not carry
+  them: `hours`, `days`, `amount_usd`.
+- Booleans read as a statement: `is_paid`, `hasReceipts`, `canEdit`.
+
+## Identifiers
+
+| What             | Python                                                             | TypeScript                                              |
+| ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------- |
+| a use case       | a verb phrase: `record_receipt`, `build_plan`                      | the same: `recordReceipt`, `buildPlan`                  |
+| a port           | the thing it provides: `PaymentsStore`, `Clock`                    | the same, no `I` prefix                                 |
+| an adapter       | the technology and the port: `PostgresPaymentsStore`, `JiraSource` | the same: `HttpPlanSource`                              |
+| a type           | a noun: `Payment`, `Receipt`, `PlanItem`                           | the same                                                |
+| a constant       | `UPPER_SNAKE`                                                      | `UPPER_SNAKE` for true constants, `camelCase` otherwise |
+| a private member | a leading `_`                                                      | `#` or not exported                                     |
+
+## Files
+
+- Python: `snake_case.py` after what the module holds (`payments.py`, `google_calendar.py`).
+- TypeScript: `camelCase.ts` after the main export (`loadPlan.ts`, `ganttPage.ts`).
+- A migration: `NNNN_snake_what_it_does.sql`, the next number after the highest (`database.md`).
+- A task: `VK-<n> <Title in plain words>.md` (`workflow.md`).
+
+## Tests
+
+- A Python test file: `test_<module>.py`; a test: `test_<what_happens>` written as a sentence
+  (`test_a_receipt_after_the_due_date_is_late`).
+- A TypeScript test file: `<file>.test.ts`; a test name is a sentence about behaviour, not a method name.
+- A fixture factory: `make_<thing>()` / `makeThing()`; a fake: `Fake<Port>`; a recorded response:
+  `tests/fixtures/<source>_<what>.json`.
+
+## Renaming
+
+A change that touches a bad name renames it, with every importer, test and doc that mentions it, in the same commit.

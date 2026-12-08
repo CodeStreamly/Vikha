@@ -1,0 +1,59 @@
+---
+paths:
+  - 'apps/*/gantt/interface/**'
+  - 'apps/*/gantt/application/**'
+  - 'apps/*/gantt/infrastructure/**'
+  - 'apps/*/gantt/main.py'
+  - 'apps/*/web/src/infrastructure/**'
+  - 'apps/*/compose.yaml'
+  - 'apps/*/.env.example'
+---
+
+# Security
+
+Who may call what and see which rows. Today Vikha runs on the owner's Mac only (`127.0.0.1`, `vikha.local`). The
+decided path: a local Supabase stack (VK-15), sign-in through Supabase Auth with Google (VK-8), then the internet on
+Vercel plus Supabase at codestreamly.com/vikha, with the owner as the first and only user (`product.md`). The rules below hold now, so nothing has to be redone
+for that step.
+
+## Every endpoint
+
+| Every endpoint                  | Do                                                                                                                                                    | Never                                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| knows who calls                 | resolve the person from a verified session; none means 401. Until sign-in exists, only `127.0.0.1` and the allowed hosts are served (`ALLOWED_HOSTS`) | trust the page, a header the browser sets, or an id in the body |
+| validates input at the boundary | parse the body, query and path with a pydantic `TypeAdapter`, `strict=True`, a size limit                                                             | read a field and cast it                                        |
+| scopes by workspace             | the workspace and the person's rights are in the query's `WHERE` (and behind it, row-level security once on Supabase)                                 | read or write a row by its id alone                             |
+| answers                         | only the fields the person may see: money, rates and closed fields only with that right (`product.md`)                                                | send a whole row and let the page hide parts                    |
+| writes                          | through a use case that records who, when and why                                                                                                     | a write from the interface layer                                |
+
+## Sessions (Supabase Auth with Google, VK-8)
+
+- **The person comes from a verified token, never from input.** On the server, the token is checked with the Auth
+  server (`getUser`), not only decoded; a token that is merely present proves nothing.
+- Sessions are revoked server side (sign out everywhere), never by a token table of our own.
+- No passwords stored by us. Sign-in is Google through Supabase Auth; the Google client secret lives only in the
+  Supabase configuration, outside git.
+- The token never reaches the domain or the page's presentation layer and is never logged.
+
+## Row-level security (Supabase)
+
+- Every table with workspace data runs `ENABLE ROW LEVEL SECURITY` in the migration that creates it, with a policy
+  per role (`TO authenticated`), using `(SELECT auth.uid())` wrapped so it is evaluated once.
+- A `SECURITY DEFINER` function sets `search_path = ''`, names every object with its schema, and revokes
+  `EXECUTE` from `public, anon`.
+- The `service_role` key bypasses every policy: it lives only on the server, never in the page's bundle or a
+  variable the browser can read.
+
+## Secrets
+
+- Secrets live outside the repository (`apps/gantt/.env` points at them) and never in git, logs, error messages,
+  test fixtures or a task file. `.env.example` lists names only.
+- A token the app holds (Jira, Google) is read only where it is used (`infrastructure/`), is never sent to the page,
+  and is left out of the backup file.
+- A secret that reached git is rotated, not only removed.
+
+## The page
+
+- The network only in `infrastructure/`; answers arrive as `unknown` and are narrowed.
+- No `innerHTML` and no string-built markup: everything is drawn by the design system.
+- Nothing secret in `localStorage`; it holds view settings only.

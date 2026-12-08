@@ -1,0 +1,58 @@
+---
+paths:
+  - 'apps/*/gantt/infrastructure/migrations/**'
+  - 'apps/*/gantt/infrastructure/database.py'
+  - 'apps/*/gantt/infrastructure/**'
+  - 'apps/*/tests/integration/test_database.py'
+---
+
+# Database
+
+How the schema changes and how a query reaches PostgreSQL. Today PostgreSQL runs in Docker beside the app. Next it
+moves to a local Supabase stack (VK-15), then to Supabase in the cloud (`product.md`); everything here is written to
+carry over unchanged.
+Who may see which rows: `security.md`.
+
+## Migrations
+
+The schema is the numbered SQL files in `apps/gantt/gantt/infrastructure/migrations/`, applied in order at start,
+each exactly once (`schema_migrations`, `database.py`).
+
+- **A migration that has been committed is never edited.** Every change is a new file with the next number:
+  `NNNN_snake_what_it_does.sql`. The only exception is a comment fix before anyone has run it.
+- **Read the PostgreSQL documentation for every construct** you use (and, once we are on it, Supabase's), not a
+  sibling migration or memory. The file's header says why the change exists.
+- **The owner's data is live.** A migration is safe for the rows already there: a new `NOT NULL` column has a
+  default or a backfill in the same file; a rename keeps the data; nothing is dropped while code still reads it.
+- **Nothing is deleted without a way back** (`workflow.md` §Never). A destructive step (drop, rename, a backfill
+  that overwrites) first copies what it removes, and the task records how to restore it. Before such a migration
+  runs on the owner's data, a dump is taken (`backup`).
+- `tests/integration/test_database.py` applies every migration to a throwaway PostgreSQL; a new migration adds
+  the test that proves its data survives.
+
+## Naming
+
+- `snake_case`, lowercase SQL keywords in new files, no reserved words.
+- Tables are plural (`payments`, `receipts`); columns are singular; a foreign key is the singular table plus `_id`.
+- Every new table has `COMMENT ON TABLE` saying what one row is.
+
+## Table shape
+
+- Primary key: `id uuid PRIMARY KEY DEFAULT gen_random_uuid()` for new tables (Supabase keys users by `uuid`).
+  Existing text keys stay until a task moves them.
+- Mutable tables carry `created_at timestamptz NOT NULL DEFAULT now()` and `updated_at timestamptz`. A table whose
+  rows people change also keeps who and why, the way `payment_log` does.
+- **Every table that holds a workspace's data has `workspace_id`**, not null, so access can be enforced per
+  workspace (`security.md`). Tables created before workspaces get it in the task that brings workspaces (VK-8).
+- Money is `numeric(14, 2)` with the currency beside it; durations are minutes or hours named in the column.
+- History is kept: a row people relied on is never rewritten in place by a later edit elsewhere; `ON DELETE
+CASCADE` only for rows that are part of their parent (invoices of a payment), never across owners.
+
+## Queries
+
+- **No query in a loop.** Read a set with one query (`= ANY(%s)`, a join), write with one `executemany` or one
+  statement.
+- Select the columns the caller needs; a list that can grow is paginated.
+- Parameters are always bound (`%s`), never formatted into the SQL string.
+- Every write that belongs to a workspace carries the workspace in its `WHERE`, even once row-level security is on:
+  the filter is defence in depth.

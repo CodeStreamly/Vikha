@@ -4,6 +4,7 @@ Each line is a decision already made (by the owner, December 2026). Build toward
 
 ## What Vikha is
 
+- The stack is decided (8 Dec 2026): `Docs/Stack.md`.
 - A tool built for a **project manager**; the team works in it too. The chart (portfolio, projects, people, money,
   charts) exists; the task board, spaces, meetings and the rest are coming (`README.md` → Roadmap, `Docs/Tasks/`).
 - **No company's names, people, clients or data in anything git tracks.** A company is a **workspace**. Test and
@@ -13,7 +14,9 @@ Each line is a decision already made (by the owner, December 2026). Build toward
 
 ## Workspaces, settings, access
 
-- Each workspace has its own database. `.env` keeps only what is needed before the database opens (database, the
+- All workspaces share one database; every table with a workspace's data has `workspace_id`, guarded by row-level
+  security and the use cases. A separate database is a paid option (dedicated hosting, data residency) and the
+  self-hosted case. `.env` keeps only what is needed before the database opens (database, the
   key that encrypts secrets, port, hosts); everything else is the workspace's settings, set in the app, first by a
   first-run wizard. An environment value still overrides a setting.
 - A person can belong to several workspaces: their own (owner) and others' (invited). The owner sees everything.
@@ -48,6 +51,8 @@ Each line is a decision already made (by the owner, December 2026). Build toward
 - Agents work through an **MCP server over the same use cases** as the page (same rules, rights and history), never
   straight in the database. An agent has its own identity and rights; history says «Agent on behalf of <person>».
 - Time tracking from the agent's work: `plugins/vikha-time` (VK-12).
+- The same MCP server is offered as a Claude connector, a ChatGPT plugin and through a Claude Code plugin
+  (`Docs/Stack.md`).
 
 ## Project knowledge
 
@@ -65,4 +70,5 @@ Each line is a decision already made (by the owner, December 2026). Build toward
 
 ## Later, not now
 
-- Open source: `README.md` → «Going public». Deployment on the internet (sign-in first). The owner decides when.
+- Open source: `README.md` → «Going public». Deployment on the internet: Vercel + Supabase at
+  codestreamly.com/vikha, sign-in with Google, the owner first and alone; the owner decides when.
