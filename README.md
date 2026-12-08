@@ -149,3 +149,9 @@ baseline: a pair leaves it when the code it names changes.
 | tests: gantt `test_http.py`, `test_money.py`, `test_database.py` / the page's `http*.test.ts`, `loadPlan.test.ts` | the server's answer / the page reading it |
 | tests: `loadPlan.test.ts` refresh / `ganttPage.test.ts` ready | the use case / the props it ends in |
 | tests: `web/test/fixtures.ts` / common `test_http.py` | page fixtures / retry answers |
+
+## Plugins
+
+`plugins/vekha-time`: a Claude Code plugin that records the time a person works with the agent, per task (VK-12).
+It runs inside Claude Code, not in the app: checked with `claude plugin validate plugins/vekha-time`, and fallow
+leaves it out (`.fallowrc.json`).
