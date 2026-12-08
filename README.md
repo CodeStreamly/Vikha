@@ -72,20 +72,29 @@ All of it at once: `./scripts/quality.sh` (every stage to the end, then one summ
 ## Roadmap
 
 The repository is private. It is built so that one day it can be opened as an open-source app that anyone deploys
-for their own team, choosing where its database lives. The order:
+for their own team, choosing where its database lives. The order (the owner's decision of 8 Dec 2026):
 
-1. **Workspaces** (next). The settings of a company move from `.env` into the database of its workspace and a
-   settings screen: Atlassian site, Jira project, the ids of its «Project» and «Start date» fields (today
-   `customfield_10044` and `customfield_10015` in `gantt/domain/plan.py`), the team, the time off calendar, the
-   priorities page. A first-run wizard asks for them. The design comes first (the designer's workspace switcher).
-2. **Any PostgreSQL.** The built-in database in Docker stays the default (`docker compose up` and it works); a
-   `DATABASE_URL` to one's own PostgreSQL (Supabase, Neon, a server) replaces it, and compose then starts none.
-   Migrations run on start, as now.
-3. **Sign-in, when deployed on the internet.** Off on one's own machine; on when the app is reachable from outside
-   (Supabase Auth or a built-in one). A setting, not a second version.
-4. **Sources as modules.** Jira and Google Calendar today; Linear, GitHub Issues and others later behind the same
-   ports (the layers already allow it).
-5. **Open source.** See «Going public».
+1. **Workspaces and settings.** `.env` keeps only what the app needs before it can open its database: where the
+   database is (the built-in PostgreSQL in Docker by default, or a `DATABASE_URL` to one's own: Supabase, Neon, a
+   server), the key that encrypts secrets in the database (generated on first start and kept with the data), the port
+   and the public address. Everything else belongs to a workspace and is set on its settings screen, first by a
+   first-run wizard: create a workspace, connect a task source, pick the project, map its fields, pick the people,
+   optionally a time off calendar and a priorities page. Tokens are kept encrypted. A Jira's fields are offered from
+   its own list («which field is your project?»), so nobody types `customfield_10044` (today hardcoded with
+   `customfield_10015` in `gantt/domain/plan.py`). A value set in the environment still overrides the screen, for
+   automated deployments. The first workspace's settings are moved from today's `.env` without retyping.
+2. **Sign-in and roles.** Needed as soon as anyone but the owner opens Vekha, wherever it runs. Owner: everything,
+   money (payments, P&L, rates) and settings included. Member: tasks, the chart, load and time off; no money.
+   Viewer: read-only, optionally one project (a client). The **server** does not send what a role may not see:
+   hiding a tab is not enough.
+3. **Vekha's own tasks.** A board where tasks are created and moved in Vekha itself (first for the owner alone, then
+   for a team). A small team can live in Vekha without any tracker; a team can also mix both and move off a tracker
+   step by step: read it, move the team, switch the connector off.
+4. **The team gets access**, and with it the decision where Vekha runs: the owner's machine, a company server, or
+   Vercel with Supabase.
+5. **Connectors.** A task source is a connector behind one port: Jira first (read-only today), then Linear, GitHub
+   Issues and others; the calendar the same way.
+6. **Open source.** See «Going public».
 
 ## Going public
 
