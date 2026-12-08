@@ -1,0 +1,24 @@
+# How work is done
+
+## Tasks
+- `Docs/Tasks/Backlog/VK-<n> <title>.md` → when done, `git mv` to `Docs/Tasks/Done/` unchanged. No epics, no stages.
+- A new task is cut only from an agreed decision or a design record; anything else is a question to the owner.
+
+## Done means
+1. The task's «Done when» holds, seen in the running app where it shows on the page.
+2. `bash scripts/quality.sh`: every stage green (each stage's log in `.quality-reports/`).
+3. Docs follow the code: `README.md`, `apps/gantt/README.md`, these rules, when what they say changed.
+4. One commit per task, message in English, the task id first (`VK-3: ...`); pushed to `origin main` (this
+   repository is the owner's, private). Never force-push, never rewrite history.
+
+## Running it
+- `cd apps/gantt && docker compose up -d --build` (OrbStack): https://vekha.local, http://127.0.0.1:63200. The
+  server and the page reload by themselves on a change; rebuild only when a lock file changes.
+- The workspace comes from `apps/gantt/.env` (git ignores it; `.env.example` lists the keys). It points at folders
+  outside the repository for secrets, the team file, payments and backups. Never copy anything from them into git.
+
+## Never
+- Secrets, tokens, money records, payments files or database dumps in git.
+- A company's, client's or person's real name in code, tests, docs or commit messages.
+- Deleting data: the database is the owner's; migrations only add or move, with a way back.
+- Writing to Jira unless the workspace's «both ways» setting is on and the use case is a board move.
