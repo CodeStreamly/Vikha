@@ -1,4 +1,15 @@
+---
+paths:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'scripts/**'
+---
+
 # Clean architecture, on both sides
+
+This describes today's code. The decided target stack is `Docs/Stack.md` (TypeScript everywhere, Hono, Supabase);
+VK-15 and VK-16 move the code there, keeping these layers.
 
 Dependencies point inward only. The gates check it on every run; a red gate is fixed, never silenced.
 

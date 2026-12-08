@@ -1,0 +1,47 @@
+---
+paths:
+  - 'apps/**/*.py'
+  - 'apps/**/*.ts'
+  - 'packages/**/*.py'
+  - 'plugins/**/*.ts'
+  - 'scripts/**/*.py'
+  - '**/tsconfig*.json'
+  - 'pyproject.toml'
+---
+
+# Types
+
+What the type checkers (mypy strict with no `Any`; TypeScript strict with `noUncheckedIndexedAccess` and
+`exactOptionalPropertyTypes`) do not catch by themselves. Comments: `code-documentation.md`.
+
+## Escaping the type system
+
+| Construct                                              | Source                                                                                                                | Tests                                                                               |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `Any` / `any`                                          | banned (mypy `disallow_any_*`, `no-explicit-any`, `no-unsafe-*`)                                                      | banned                                                                              |
+| unknown data from outside (JSON, a file, an HTTP body) | `object` / `unknown`, validated at the boundary: pydantic `TypeAdapter` in Python, a narrowing function in TypeScript | the same                                                                            |
+| `cast(...)` / `as X`                                   | banned; fix the type or the seam. `as const` and `satisfies` are fine                                                 | only to build a deliberately invalid input, explained in the test file's header     |
+| `# type: ignore`, `@ts-ignore`, `@ts-nocheck`          | banned                                                                                                                | banned                                                                              |
+| `@ts-expect-error`                                     | banned                                                                                                                | only to prove the types reject something, with the reason in a TSDoc block above it |
+| `x!` non-null assertion                                | banned; narrow with a guard                                                                                           | banned; narrow with an assertion first                                              |
+| a per-module mypy override (`pyproject.toml`)          | only for an adapter at an untyped library's edge, which hands on only validated types                                 | never                                                                               |
+
+A fake for a port satisfies the port (`satisfies Port` in TypeScript, the Protocol in Python), so it needs no cast.
+
+## Rules the types enforce only if written this way
+
+- **Make the wrong state unrepresentable.** A closed set is a `Literal` union or an enum, not a `str`; a record with
+  two shapes is a tagged union, not one type with optional fields.
+- **Required means required.** An owned row's owner is `workspace_id: str`, never optional.
+- **`?` means "may be absent"** (`exactOptionalPropertyTypes`); a property that may hold `undefined` is written
+  `prop?: T | undefined`. In Python, `x: T | None = None` only when "none" is a real state.
+- **An indexed read may be missing** (`noUncheckedIndexedAccess`, `dict.get`): handle it before use.
+- **Inputs are not mutated.** A function returns a new value; domain types are frozen (`frozen=True`,
+  `Readonly<>`, `readonly` arrays).
+- **A match over a union names every member.** Python: `match` with `assert_never` in the last arm. TypeScript:
+  `switch-exhaustiveness-check`, and a `default` only as `const unhandled: never = x` and a throw.
+- **Money is `numeric` in the database and a `Money` value object (integer minor units and a currency) in code**,
+  never a float; dates are `date` / ISO
+  strings, times carry a zone. Known gap: the amounts in `apps/gantt/gantt/domain/types.py` are still `float`
+  (VK-16 replaces them with a `Money` value object in integer minor units); until then, never compare money with `==`
+  and round only when showing it.

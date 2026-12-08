@@ -79,12 +79,15 @@ All of it at once: `./scripts/quality.sh` (every stage to the end, then one summ
 
 ## Roadmap
 
+The stack is decided: `Docs/Stack.md` (TypeScript everywhere, Hono, Supabase, MCP 2026-07-28). VK-15 (local
+Supabase) and VK-16 (the TypeScript stack) come first.
+
 The repository is private. It is built so that one day it can be opened as an open-source app that anyone deploys
 for their own team, choosing where its database lives. The order (the owner's decision of 8 Dec 2026):
 
 1. **Workspaces and settings.** `.env` keeps only what the app needs before it can open its database: where the
-   database is (the built-in PostgreSQL in Docker by default, or a `DATABASE_URL` to one's own: Supabase, Neon, a
-   server), the key that encrypts secrets in the database (generated on first start and kept with the data), the port
+   database is (Supabase: local through the Supabase CLI, or a Supabase project; for self-hosting, a self-hosted
+   Supabase or any PostgreSQL), the key that encrypts secrets in the database (generated on first start and kept with the data), the port
    and the public address. Everything else belongs to a workspace and is set on its settings screen, first by a
    first-run wizard: create a workspace, connect a task source, pick the project, map its fields, pick the people,
    optionally a time off calendar and a priorities page. Tokens are kept encrypted. A Jira's fields are offered from

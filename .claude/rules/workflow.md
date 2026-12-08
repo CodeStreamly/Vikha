@@ -4,6 +4,7 @@
 
 - `Docs/Tasks/Backlog/VK-<n> <title>.md` → when done, `git mv` to `Docs/Tasks/Done/` unchanged. No epics, no stages.
 - A new task is cut only from an agreed decision or a design record; anything else is a question to the owner.
+- VK-15, then VK-16 come first (`Docs/Stack.md` → Order of work); the product tasks follow on the new stack.
 
 ## Done means
 
