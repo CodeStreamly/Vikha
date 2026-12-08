@@ -59,6 +59,34 @@ def test_other_commands_pass(command: str) -> None:
     assert guard.decide(call("Bash", command=command)) is None
 
 
+APPROVALS_WRITTEN = [
+    "echo '{}' > .claude/approved-weakenings.json",
+    "cat x >> .claude/approved-weakenings.json",
+    "sed -i '' 's/a/b/' .claude/approved-weakenings.json",
+    "python3 -c \"open('.claude/approved-weakenings.json', 'w')\"",
+    "cp mine.json .claude/approved-weakenings.json",
+    "git checkout HEAD -- .claude/approved-weakenings.json",
+    "tee .claude/approved-weakenings.json < x",
+    "ls && mv x .claude/approved-weakenings.json",
+]
+APPROVALS_READ = [
+    "cat .claude/approved-weakenings.json",
+    "jq .approved .claude/approved-weakenings.json",
+    "git diff .claude/approved-weakenings.json",
+    "git log -p -- .claude/approved-weakenings.json",
+    "grep -c file .claude/approved-weakenings.json",
+]
+
+
+@pytest.mark.parametrize("command", APPROVALS_WRITTEN + APPROVALS_READ)
+def test_the_owners_approvals_are_read_only(command: str) -> None:
+    answer = guard.decide(call("Bash", command=command))
+    if command in APPROVALS_READ:
+        assert answer is None
+    else:
+        assert "only he writes it" in reason_of(answer)
+
+
 def test_other_tools_pass() -> None:
     assert guard.decide(write("a.sh", "git commit --no-verify")) is None
     assert guard.decide({"tool_name": "Bash", "tool_input": {"command": 1}}) is None

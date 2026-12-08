@@ -1,0 +1,4 @@
+{
+  "note": "Weakenings of a quality gate the owner allowed, one entry each: the file, the change exactly as scripts/checks/config_guard.py names it, the reason and the date. Only the owner edits this file, by hand; the hooks refuse an agent's write to it.",
+  "approved": []
+}

@@ -14,12 +14,11 @@ Detection is by Unicode block, written as code points, so this file holds no Cyr
 
 from __future__ import annotations
 
-import json
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from parsing import parse_json
+from parsing import Json, deny, parse_json, stdin_text
 from repo import ROOT, scan, text_of
 
 # Cyrillic, Cyrillic Supplement, Cyrillic Extended-A/B/C/D.
@@ -62,7 +61,7 @@ def check() -> int:
     return scan(findings, "lines with Cyrillic (English only)")
 
 
-def written_text(tool_input: dict[str, object]) -> str:
+def written_text(tool_input: dict[str, Json]) -> str:
     """Everything the call would write: Write's content, Edit's new_string, MultiEdit's edits, a notebook cell."""
     parts = [tool_input.get("content"), tool_input.get("new_string"), tool_input.get("new_source")]
     edits = tool_input.get("edits")
@@ -71,7 +70,7 @@ def written_text(tool_input: dict[str, object]) -> str:
     return "\n".join(p for p in parts if isinstance(p, str))
 
 
-def target(tool_input: dict[str, object], root: Path) -> str | None:
+def target(tool_input: dict[str, Json], root: Path) -> str | None:
     """The path relative to the repository, or None for a file outside it."""
     raw = tool_input.get("file_path") or tool_input.get("notebook_path")
     if not isinstance(raw, str) or not raw:
@@ -82,7 +81,7 @@ def target(tool_input: dict[str, object], root: Path) -> str | None:
     return resolved.relative_to(base).as_posix() if resolved.is_relative_to(base) else None
 
 
-def decide(event: dict[str, object], root: Path = ROOT) -> str | None:
+def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     """The reason to refuse the tool call, or None to let it through."""
     tool_input = event.get("tool_input")
     if event.get("tool_name") not in TOOLS or not isinstance(tool_input, dict):
@@ -98,29 +97,19 @@ def decide(event: dict[str, object], root: Path = ROOT) -> str | None:
     )
 
 
-def hook(stdin: str, decider: Callable[[dict[str, object]], str | None] | None = None) -> int:
+def hook(stdin: str, decider: Callable[[dict[str, Json]], str | None] | None = None) -> int:
     """A PreToolUse hook over a Write or Edit call: deny it when `decider` (this file's `decide`) gives a reason."""
     event = parse_json(stdin)
     reason = (decider or decide)(event) if isinstance(event, dict) else None
     if reason is None:
         return 0
-    print(
-        json.dumps(
-            {
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "deny",
-                    "permissionDecisionReason": reason,
-                }
-            }
-        )
-    )
+    print(deny(reason))
     return 0
 
 
 def main(argv: list[str]) -> int:
     if argv[1:] == ["hook"]:
-        return hook(sys.stdin.read())
+        return hook(stdin_text())
     return check()
 
 

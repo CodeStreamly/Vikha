@@ -20,12 +20,14 @@ from __future__ import annotations
 
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
-from calls import FileCall, deny, file_call, main_of
-from repo import ROOT
+from calls import APPROVALS, FileCall, file_call, main_of
+from parsing import Json, deny, substitute
+from repo import ROOT, report, scan, text_of
 
-SCOPES = ("apps/", "packages/", "plugins/")
+SCOPES = ("apps/", "packages/", "plugins/", "scripts/")
 EXCLUDED = frozenset({"vendor", "design-system", "node_modules"})
 TYPESCRIPT = (".ts", ".tsx", ".mts", ".cts")
 
@@ -80,26 +82,40 @@ def language(relative: str) -> str | None:
     return "python" if relative.endswith(".py") else None
 
 
-def count(text: str, pattern: re.Pattern[str], noise: re.Pattern[str] | None) -> int:
-    """How often `pattern` occurs in `text`, with comments and strings blanked first when `noise` is given."""
-    code = noise.sub(lambda m: "\n" * m.group(0).count("\n"), text) if noise is not None else text
-    return sum(1 for _ in pattern.finditer(code))
+def blanked(text: str, noise: re.Pattern[str], *, comments: bool) -> str:
+    """`text` with its string literals blanked, and its comments too unless `comments` keeps them (directives)."""
+
+    def blank(found: str) -> str:
+        if comments and found.startswith(("//", "/*", "#")):
+            return found
+        return "\n" * found.count("\n")
+
+    return substitute(noise, text, blank)
+
+
+def found_lines(text: str, lang: str) -> list[tuple[int, str]]:
+    """Each construct in `text` as (line, what it is)."""
+    rules, noise = (TS_RULES, TS_NOISE) if lang == "typescript" else (PY_RULES, PY_NOISE)
+    code, directives = blanked(text, noise, comments=False), blanked(text, noise, comments=True)
+    return sorted(
+        ((directives if raw else code).count("\n", 0, match.start()) + 1, what)
+        for what, pattern, raw in rules
+        for match in pattern.finditer(directives if raw else code)
+    )
 
 
 def grown(call: FileCall, lang: str) -> list[str]:
     """Each construct the call writes more of than it takes out."""
-    rules, noise = (TS_RULES, TS_NOISE) if lang == "typescript" else (PY_RULES, PY_NOISE)
-    found: list[str] = []
-    for what, pattern, raw in rules:
-        strip = None if raw else noise
-        if count(call.added, pattern, strip) > count(call.removed, pattern, strip):
-            found.append(what)
-    return found
+    added = Counter(what for _, what in found_lines(call.added, lang))
+    removed = Counter(what for _, what in found_lines(call.removed, lang))
+    return [what for what in added if added[what] > removed[what]]
 
 
-def decide(event: dict[str, object], root: Path = ROOT) -> str | None:
+def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     """The deny answer for a call that writes `any` or a swallowed error into our code, else None."""
     call = file_call(event, root)
+    if call is not None and call.relative == APPROVALS:
+        return deny(f"{APPROVALS} is the owner's: only he writes it, by hand (scripts/checks/config_guard.py).")
     lang = language(call.relative) if call is not None else None
     if call is None or lang is None:
         return None
@@ -109,7 +125,28 @@ def decide(event: dict[str, object], root: Path = ROOT) -> str | None:
     return deny(f"{call.relative}: this writes {', '.join(found)}. {WHY[lang]}")
 
 
-main = main_of(decide, __doc__)
+def file_findings(path: Path, relative: str) -> list[str]:
+    """Every construct in one file of the repository, as `path:line: what`."""
+    lang = language(relative)
+    text = text_of(path) if lang is not None else None
+    if lang is None or text is None:
+        return []
+    rules = ".claude/rules/types.md, .claude/rules/errors.md"
+    return [f"{relative}:{line}: {what} is not allowed ({rules})" for line, what in found_lines(text, lang)]
+
+
+hook = main_of(decide, __doc__)
+
+
+def main(argv: list[str]) -> int:
+    """`hook` answers a tool call; otherwise the stage scans the given files, or the whole repository."""
+    if argv[1:] == ["hook"]:
+        return hook(argv)
+    if argv[1:]:
+        found = [line for arg in argv[1:] for line in file_findings(Path(arg).resolve(), arg)]
+        return report(found, f"{len(argv) - 1} files, {len(found)} found")
+    return scan(lambda path: file_findings(path, path.relative_to(ROOT).as_posix()), "any / ignore / swallowed")
+
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))

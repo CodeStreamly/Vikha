@@ -6,26 +6,26 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from parsing import parse_json
+from parsing import Json, parse_json
 from repo import ROOT
 
 SESSION = "session-1"
 PAGE = ROOT / "apps/gantt/web"
 
 
-def call(tool: str, **tool_input: object) -> dict[str, object]:
+def call(tool: str, **tool_input: Json) -> dict[str, Json]:
     return {"session_id": SESSION, "tool_name": tool, "tool_input": tool_input}
 
 
-def edit(path: str, old: str, new: str) -> dict[str, object]:
+def edit(path: str, old: str, new: str) -> dict[str, Json]:
     return call("Edit", file_path=path, old_string=old, new_string=new)
 
 
-def write(path: str, content: str) -> dict[str, object]:
+def write(path: str, content: str) -> dict[str, Json]:
     return call("Write", file_path=path, content=content)
 
 
-def output_of(answer: str | None) -> dict[str, object]:
+def output_of(answer: str | None) -> dict[str, Json]:
     """The `hookSpecificOutput` of a hook's answer; fails the test when there is none."""
     assert answer is not None
     document = parse_json(answer)

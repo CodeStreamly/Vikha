@@ -13,11 +13,11 @@ from __future__ import annotations
 import json
 import re
 import sys
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
+from parsing import group, parse_toml
 from pydantic import TypeAdapter
 from repo import ROOT, report
 
@@ -62,7 +62,7 @@ CATALOG_LINE = re.compile(r'^  "?([@\w./-]+)"?: \S+$')
 
 
 def _toml(path: Path) -> Pyproject:
-    raw = tomllib.loads(path.read_text())
+    raw = parse_toml(path.read_text())
     text = (
         json.dumps(raw)
         .replace('"dependency-groups"', '"dependency_groups"')
@@ -77,7 +77,7 @@ def node_problems() -> list[str]:
     lines = (ROOT / "pnpm-workspace.yaml").read_text().splitlines()
     start = lines.index("catalog:") + 1
     end = lines.index("", start)  # the catalog block ends at the first blank line
-    catalog = {m.group(1) for line in lines[start:end] if (m := CATALOG_LINE.match(line))}
+    catalog = {group(m) for line in lines[start:end] if (m := CATALOG_LINE.match(line))}
     out: list[str] = []
     used: set[str] = set()
     manifests = [ROOT / "package.json", *sorted(ROOT.glob("apps/*/web/package.json"))]
@@ -125,7 +125,7 @@ def _member_problem(where: str, dep: str, known: Known) -> str:
     named = NAME.match(dep)
     if named is None:
         return f"{where} carries a version; the version belongs in the root constraint-dependencies"
-    name = named.group(1).lower()
+    name = group(named).lower()
     if name in WORKSPACE:
         return ""
     known.used.add(name)
@@ -135,8 +135,8 @@ def _member_problem(where: str, dep: str, known: Known) -> str:
 def python_problems() -> list[str]:
     root = _toml(ROOT / "pyproject.toml")
     uv = root.get("tool", {}).get("uv", {})
-    pins = {m.group(1).lower() for c in uv.get("constraint_dependencies", []) if (m := PIN.match(c))}
-    build_pins = {m.group(1).lower() for c in uv.get("build_constraint_dependencies", []) if (m := PIN.match(c))}
+    pins = {group(m).lower() for c in uv.get("constraint_dependencies", []) if (m := PIN.match(c))}
+    build_pins = {group(m).lower() for c in uv.get("build_constraint_dependencies", []) if (m := PIN.match(c))}
     out: list[str] = []
     used: set[str] = set()
     used_build: set[str] = set()

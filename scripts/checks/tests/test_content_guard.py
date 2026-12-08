@@ -9,6 +9,7 @@ from pathlib import Path
 import content_guard as guard
 import pytest
 from hookcalls import call, edit, reason_of, write
+from parsing import Json
 
 TS = "apps/gantt/web/src/application/probe.ts"
 PY = "apps/gantt/gantt/application/probe.py"
@@ -57,7 +58,6 @@ def test_new_text_with_a_banned_construct_is_refused(path: str, code: str, what:
         (PY, "try:\n    run()\nexcept ValueError as error:\n    raise Refused from error\n"),
         ("apps/gantt/web/vendor/echarts.d.ts", "export const x: any = 1;"),
         ("apps/gantt/design-system/x.ts", "const x: any = 1;"),
-        ("scripts/checks/x.py", "from typing import Any\n"),
         ("apps/gantt/README.md", "any"),
         ("/elsewhere/apps/x.ts", "const x: any = 1;"),
     ],
@@ -75,7 +75,7 @@ def test_an_edit_may_keep_or_remove_what_was_there() -> None:
 
 
 def test_a_multi_edit_counts_every_edit() -> None:
-    edits = [{"old_string": "a", "new_string": "b"}, {"old_string": "c", "new_string": "x: any"}]
+    edits: Json = [{"old_string": "a", "new_string": "b"}, {"old_string": "c", "new_string": "x: any"}]
     assert reason_of(guard.decide(call("MultiEdit", file_path=TS, edits=edits)))
 
 
@@ -92,4 +92,22 @@ def test_the_hook_prints_the_deny(monkeypatch: pytest.MonkeyPatch, capsys: pytes
     monkeypatch.setattr("sys.stdin", io.StringIO("not json"))
     assert guard.main(["content_guard.py", "hook"]) == 0
     assert capsys.readouterr().out == ""
-    assert guard.main(["content_guard.py"]) == 2
+
+
+def test_the_stage_finds_every_construct_already_in_a_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    old = tmp_path / "scripts" / "old.py"
+    old.parent.mkdir()
+    old.write_text(
+        '"""# type: ignore in a string is prose."""\nx = f()  # type: ignore[misc]\nfrom typing import Any\n'
+    )
+    assert guard.file_findings(old, "scripts/old.py") == [
+        "scripts/old.py:2: `# type: ignore` is not allowed (.claude/rules/types.md, .claude/rules/errors.md)",
+        "scripts/old.py:3: `Any` is not allowed (.claude/rules/types.md, .claude/rules/errors.md)",
+    ]
+    assert guard.main(["content_guard.py", "scripts/old.py"]) == 1
+    assert guard.file_findings(old, "docs/old.py") == []
+    assert guard.main(["content_guard.py"]) == 0
+    assert "0 any / ignore / swallowed" in capsys.readouterr().out

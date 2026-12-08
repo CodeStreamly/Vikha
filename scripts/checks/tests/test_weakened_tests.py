@@ -11,6 +11,7 @@ import json
 import pytest
 import weakened_tests as guard
 from hookcalls import call, edit, reason_of, write
+from parsing import Json
 
 TS = "apps/gantt/web/test/unit/a.test.ts"
 PY = "apps/gantt/tests/unit/test_a.py"
@@ -63,7 +64,7 @@ def test_switching_a_case_off_is_refused(path: str, old: str, new: str) -> None:
         call("Bash", command="echo"),
     ],
 )
-def test_other_edits_pass(event: dict[str, object]) -> None:
+def test_other_edits_pass(event: dict[str, Json]) -> None:
     assert guard.decide(event) is None
 
 

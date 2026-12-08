@@ -34,8 +34,8 @@ import sys
 from pathlib import Path
 
 from breaking import breaking_reasons
-from commit_gate import ROOT, actions_in, bash_call, deny, git, worktree_tree
-from parsing import shell_words
+from commit_gate import ROOT, actions_in, bash_call, git, worktree_tree
+from parsing import deny, group, shell_words, stdin_text
 
 TYPES: tuple[str, ...] = ("feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore", "style", "revert")
 HEADER = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^()]*)\))?(?P<bang>!)?:(?P<subject>(?: .*)?)$")
@@ -88,12 +88,13 @@ def problems(message: str) -> list[str]:
 def header_problems(match: re.Match[str]) -> list[str]:
     """What is wrong with the type, the scope and the subject of a first line of the right shape."""
     found = []
-    if match.group("type") not in TYPES:
-        found.append(f"`{match.group('type')}` is not a type; use one of {', '.join(TYPES)}")
-    scope = match.group("scope")
-    if scope is not None and not SCOPE.match(scope):
+    kind = group(match, "type")
+    if kind not in TYPES:
+        found.append(f"`{kind}` is not a type; use one of {', '.join(TYPES)}")
+    scope = group(match, "scope")
+    if scope and not SCOPE.match(scope):
         found.append(f"the scope `{scope}` is neither a task id (VK-16) nor one lowercase word")
-    subject = match.group("subject")[1:]
+    subject = group(match, "subject")[1:]
     if not subject.strip():
         found.append("the subject is empty")
     elif subject[0].isupper():
@@ -206,7 +207,7 @@ def fail_on(reason: str | None) -> int:
 def main(argv: list[str]) -> int:
     match argv:
         case ["hook"]:
-            if (reason := hook(sys.stdin.read())) is not None:
+            if (reason := hook(stdin_text())) is not None:
                 print(deny(reason))
             return 0
         case ["msg", message_file]:

@@ -27,11 +27,12 @@ What the type checkers (mypy strict with no `Any`; TypeScript strict with `noUnc
 | a per-module mypy override (`pyproject.toml`)          | only for an adapter at an untyped library's edge, which hands on only validated types                                 | never                                                                               |
 
 What holds the ban: `scripts/checks/content_guard.py` refuses new `any`, `as any`, `@ts-ignore`, `@ts-nocheck`,
-`Any` and `# type: ignore` as they are written; ESLint (`no-explicit-any`, `no-unsafe-*`) and the stage
-`type-coverage` (`--strict --at-least 100`, page and plugin) refuse a hidden `any` in TypeScript; mypy's
-`disallow_any_expr` refuses every expression of type `Any` in Python outside the boundary modules listed in
-`pyproject.toml`'s `[[tool.mypy.overrides]]`. That list is for code that reads untyped data (JSON tool calls,
-regular-expression groups) and hands on only checked types; `config_guard.py` refuses growing it unannounced, and
+`Any` and `# type: ignore` as they are written, and its stage `content` finds any already in the repository; ESLint
+(`no-explicit-any`, `no-unsafe-*`) and the stage `type-coverage` (`--strict --at-least 100`, page and plugin) refuse
+a hidden `any` in TypeScript; mypy's `disallow_any_expr` refuses every expression of type `Any` in Python outside the
+boundary modules listed in `pyproject.toml`'s `[[tool.mypy.overrides]]`. Of the repository checks only
+`scripts/checks/parsing.py` is there: JSON, TOML and regular-expression groups become `Json` and `str` in it, and
+every other check reads them through it. `config_guard.py` refuses growing that list, and
 `scripts/checks/tests/test_traps.py` proves each gate still refuses its violation.
 
 A fake for a port satisfies the port (`satisfies Port` in TypeScript, the Protocol in Python), so it needs no cast.

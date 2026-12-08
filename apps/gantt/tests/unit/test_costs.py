@@ -7,7 +7,7 @@ from support import a_fee as fee
 
 from gantt.domain.costs import Known, checked, next_id
 from gantt.domain.payments import RefusedError, logged
-from gantt.domain.types import CostChange, GanttCost
+from gantt.domain.types import CostAction, CostChange, GanttCost
 
 KNOWN = Known(
     people=frozenset({"dev-1"}),
@@ -17,11 +17,13 @@ KNOWN = Known(
 )
 
 
-def change(action: str = "cost.add", **over: str) -> CostChange:
-    out: CostChange = {"action": "cost.add", "by": "dev-1", "comment": "from Payments 2026", "summary": "Added"}
-    out["action"] = action  # type: ignore[typeddict-item]  # the actions are checked by the HTTP boundary
-    out.update(over)  # type: ignore[typeddict-item]
-    return out
+def change(action: CostAction = "cost.add", /, **over: str) -> CostChange:
+    return {
+        "action": action,
+        "by": over.get("by", "dev-1"),
+        "comment": over.get("comment", "from Payments 2026"),
+        "summary": over.get("summary", "Added"),
+    }
 
 
 def tool(**over: object) -> GanttCost:

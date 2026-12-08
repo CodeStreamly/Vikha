@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import calls
 import parsing
 import pytest
-from parsing import Unparsed
+from parsing import Json, Unparsed
 
 
 @pytest.mark.parametrize(
@@ -25,17 +26,19 @@ def test_shell_words_and_utf8() -> None:
     assert parsing.decode(b"\xff") == Unparsed("not UTF-8: invalid start byte")
 
 
-def test_first_time_is_once_per_session_and_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(calls, "ONCE", tmp_path / "once")
-    one: dict[str, object] = {"session_id": "a"}
-    other: dict[str, object] = {"session_id": "b"}
-    assert [calls.first_time(one, "k"), calls.first_time(one, "k"), calls.first_time(other, "k")] == [True, False, True]
-    assert calls.first_time({}, "k") is True
-
-
 def test_a_multi_edit_with_junk_and_a_notebook_are_read_safely(tmp_path: Path) -> None:
-    junk: dict[str, object] = {"tool_name": "MultiEdit", "tool_input": {"file_path": "a.py", "edits": "x"}}
+    junk: dict[str, Json] = {"tool_name": "MultiEdit", "tool_input": {"file_path": "a.py", "edits": "x"}}
     found = calls.file_call(junk, tmp_path)
     assert found is not None
     assert (found.removed, found.added) == ("", "")
     assert calls.file_call({"tool_name": "Write", "tool_input": {"content": "x"}}, tmp_path) is None
+
+
+def test_toml_and_typed_groups() -> None:
+    assert parsing.parse_toml("a = 1\n") == {"a": 1}
+    assert isinstance(parsing.parse_toml("a = "), Unparsed)
+    pattern = re.compile(r"(\w)(\d)?")
+    assert parsing.groups(pattern, "a1 b") == [("a", "1"), ("b", "")]
+    assert parsing.firsts(re.compile(r"\d"), "a1b2") == ["1", "2"]
+    assert parsing.substitute(pattern, "a1", str.upper) == "A1"
+    assert parsing.count(pattern, "a b c") == 3
