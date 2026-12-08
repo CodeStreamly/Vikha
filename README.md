@@ -94,6 +94,16 @@ for their own team, choosing where its database lives. The order (the owner's de
 3. **Vekha's own tasks.** A board where tasks are created and moved in Vekha itself (first for the owner alone, then
    for a team). A small team can live in Vekha without any tracker; a team can also mix both and move off a tracker
    step by step: read it, move the team, switch the connector off.
+3a. **Task spaces.** Besides the shared project tasks, anyone adds their own space to the side menu; a space has
+   members (one for a personal space, several for a shared one such as Finance) and nobody else sees it, the workspace
+   owner included: not in counts, search, history, notifications or exports. Links from a space to project tasks are
+   seen only by its members. A space can be handed over and handed back. The PM's task list moves here first.
+3b. **Meetings.** Text transcripts (speaker and time per line; Fireflies first, no audio), linked to one or several
+   projects, recurring ones as a series; seen by who added them and the participants. An AI with the workspace's own
+   key proposes decisions, action items, risks and questions, each linked to its line; a person confirms each one.
+3c. **Team, like an HR system.** Shared fields, closed fields (rate, contract: money right; the person sees their
+   own), and notes on a person seen only by their author.
+3d. **Recurring tasks** like Google Calendar; missed repeats do not pile up.
 4. **The team gets access**, and with it the decision where Vekha runs: the owner's machine, a company server, or
    Vercel with Supabase.
 **Vekha keeps its own list of people.** It is a separate product from any bot or tool of a company: it never reads
