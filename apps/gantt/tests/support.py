@@ -24,7 +24,7 @@ from gantt.domain.types import (
 )
 from gantt.infrastructure import parse
 from gantt.infrastructure.files import TomlTeamFile
-from vekhacommon.timeoff import TimeOff
+from vikhacommon.timeoff import TimeOff
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ITEMS = TypeAdapter(list[RawItem])

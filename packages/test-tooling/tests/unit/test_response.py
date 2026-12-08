@@ -1,6 +1,6 @@
 """The fake network answer reads like a real one."""
 
-from vekhatest.http import response
+from vikhatest.http import response
 
 
 def test_a_json_body_with_status_and_headers() -> None:

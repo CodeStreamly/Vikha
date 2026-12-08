@@ -4,7 +4,7 @@
   the design system in `apps/gantt/design-system/` (`index.d.ts` lists the API). `presentation/` only mounts
   `GanttApp` and passes props and callbacks. ESLint fails an element created anywhere else. No CSS, colours,
   spacing or fonts of our own.
-- The design system is made by **Design**, in the claude.ai artifact «Vekha» (slug in
+- The design system is made by **Design**, in the claude.ai artifact «Vikha» (slug in
   `apps/gantt/design-system/VERSION.json` → `source`). It is vendored **unchanged**: `VERSION.json` holds the
   version and each file's sha256, and `tests/architecture/test_repository.py` fails on any edit.
 

@@ -25,4 +25,4 @@ apps/gantt/design-system/
 pnpm-lock.yaml
 
 # Vendored: the Claude Code plugin API types, copied unchanged (the file says how to refresh it).
-plugins/vekha-time/vendor/
+plugins/vikha-time/vendor/

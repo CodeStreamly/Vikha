@@ -1,4 +1,4 @@
-"""The chart's local HTTP server on the PM's Mac (OrbStack: https://vekha.local).
+"""The chart's local HTTP server on the PM's Mac (OrbStack: https://vikha.local).
 
 - `GET /` and the page's files: the page (web/dist), the design system's bundle and the host script.
 - `GET /api/plan`: the plan as last built (Jira from the cache, payments from the database).

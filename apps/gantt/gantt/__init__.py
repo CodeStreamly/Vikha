@@ -1,4 +1,4 @@
-"""Vekha's local server: Jira + the team + time off + priorities + the PM's
+"""Vikha's local server: Jira + the team + time off + priorities + the PM's
 payments file, joined into the plan the design system's GanttApp draws.
 
 Clean architecture, dependencies pointing inward only (checked by import-linter, see pyproject.toml):

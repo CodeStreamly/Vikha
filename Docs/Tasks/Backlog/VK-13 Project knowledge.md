@@ -7,7 +7,7 @@ design: none yet (the project page: a thread to Design when the work starts)
 
 # Project knowledge
 
-**What.** Vekha's own knowledge per project: decisions, open questions, risks, agreements, people and contacts,
+**What.** Vikha's own knowledge per project: decisions, open questions, risks, agreements, people and contacts,
 notes. Each record has its project(s), its source (a document, a meeting line, a message: a link or a quote), when
 it was taken, who brought it in (a person, or the agent on a person's behalf) and its history. MCP tools to find,
 add and update records; before adding, the tool returns likely duplicates. Confirmed meeting proposals (VK-7)

@@ -2,13 +2,13 @@
 
 It reads every commit git holds (`git log -p --all`) and every file git tracks or would track, and fails on:
 - a word from the private list: company, client and people names, ids of one company's setup. The list lives
-  OUTSIDE the repository (it would name what it hides), in the file VEKHA_PRIVATE_WORDS points at, one word per
+  OUTSIDE the repository (it would name what it hides), in the file VIKHA_PRIVATE_WORDS points at, one word per
   line, `#` starts a comment; matched as a whole word, case-insensitive;
 - a secret by its shape: private keys, Atlassian, GitHub, Slack, OpenAI, Google and AWS tokens;
 - a tracked .env or .secrets file.
 A history that holds a finding is not fixed by a new commit: the repository goes public as one fresh commit
 (README.md, «Going public»). Run from the repository root:
-    VEKHA_PRIVATE_WORDS=/path/to/private-words.txt uv run python scripts/checks/public_ready.py
+    VIKHA_PRIVATE_WORDS=/path/to/private-words.txt uv run python scripts/checks/public_ready.py
 Not a stage of every quality run: until the design system drops the old names it fails by design
 (scripts/quality.sh public-ready runs it on demand).
 """
@@ -36,9 +36,9 @@ SECRET_FILES = re.compile(r"(^|/)(\.env|\.secrets/.*)$")
 
 
 def private_words() -> list[str]:
-    path = os.environ.get("VEKHA_PRIVATE_WORDS")
+    path = os.environ.get("VIKHA_PRIVATE_WORDS")
     if not path:
-        msg = "Set VEKHA_PRIVATE_WORDS to the private list of words (kept outside the repository)"
+        msg = "Set VIKHA_PRIVATE_WORDS to the private list of words (kept outside the repository)"
         raise SystemExit(msg)
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     return [w.strip() for w in lines if w.strip() and not w.strip().startswith("#")]

@@ -12,14 +12,14 @@ from __future__ import annotations
 
 from typing import Literal, NotRequired, Required, TypedDict
 
-from vekhacommon.jira import RawFields as CommonFields
-from vekhacommon.jira import RawOption, RawUser, RawWorklog
+from vikhacommon.jira import RawFields as CommonFields
+from vikhacommon.jira import RawOption, RawUser, RawWorklog
 
 # ------------------------------------------------------------------ Jira, as the REST API v3 returns it
 
 
 class RawFields(CommonFields, total=False):
-    """The issue fields the chart reads besides the common ones (vekhacommon.jira.RawFields)."""
+    """The issue fields the chart reads besides the common ones (vikhacommon.jira.RawFields)."""
 
     customfield_10044: RawOption | None  # the field «Project»
     customfield_10015: str | None  # start date

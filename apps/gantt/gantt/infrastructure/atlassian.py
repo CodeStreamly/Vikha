@@ -28,8 +28,8 @@ from pydantic import TypeAdapter
 from gantt.domain.plan import JIRA_FIELDS
 from gantt.domain.types import RawHistory, RawItem
 from gantt.infrastructure import parse
-from vekhacommon.http import HTTP_TIMEOUT, with_retries
-from vekhacommon.jira import RawWorklog, all_worklogs
+from vikhacommon.http import HTTP_TIMEOUT, with_retries
+from vikhacommon.jira import RawWorklog, all_worklogs
 
 WORKERS = 6
 CACHE_SCHEMA = 3  # 2: items carry their worklogs; 3: users carry accountType (app accounts are not people)

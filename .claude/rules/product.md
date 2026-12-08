@@ -2,13 +2,13 @@
 
 Each line is a decision already made (by the owner, December 2026). Build towards it; do not re-ask.
 
-## What Vekha is
+## What Vikha is
 
 - A tool built for a **project manager**; the team works in it too. The chart (portfolio, projects, people, money,
   charts) exists; the task board, spaces, meetings and the rest are coming (`README.md` → Roadmap, `Docs/Tasks/`).
 - **No company's names, people, clients or data in anything git tracks.** A company is a **workspace**. Test and
   mock data are invented (Acme, Lumen Works, Nadia, Omar...). `scripts/quality.sh public-ready` checks it.
-- Vekha is its own product: it never reads another tool's or project's config. Its people come from its own team
+- Vikha is its own product: it never reads another tool's or project's config. Its people come from its own team
   file today, from the workspace's settings later.
 
 ## Workspaces, settings, access
@@ -24,7 +24,7 @@ Each line is a decision already made (by the owner, December 2026). Build toward
 ## Tasks
 
 - Sources are **connectors**: Jira first (read-only by default; «both ways» is a workspace setting), others later.
-  A team may also keep its tasks in Vekha itself, or mix both, and leave a tracker step by step.
+  A team may also keep its tasks in Vikha itself, or mix both, and leave a tracker step by step.
 - **Spaces**: besides the shared project tasks, anyone adds their own space to the side menu. A space has members;
   nobody else sees it or anything in it, the workspace owner included: not in counts, search, history,
   notifications or exports. Links from a space to project tasks are seen only by its members. A space is handed
@@ -47,20 +47,20 @@ Each line is a decision already made (by the owner, December 2026). Build toward
 
 - Agents work through an **MCP server over the same use cases** as the page (same rules, rights and history), never
   straight in the database. An agent has its own identity and rights; history says «Agent on behalf of <person>».
-- Time tracking from the agent's work: `plugins/vekha-time` (VK-12).
+- Time tracking from the agent's work: `plugins/vikha-time` (VK-12).
 
 ## Project knowledge
 
-- Vekha builds **its own** knowledge per project: decisions, open questions, risks, agreements, people and contacts,
+- Vikha builds **its own** knowledge per project: decisions, open questions, risks, agreements, people and contacts,
   notes. Each record carries its source, when it was taken and who brought it in; changes keep history.
-- It **connects to nobody's knowledge system**. An agent reads any source it needs and writes the facts into Vekha
+- It **connects to nobody's knowledge system**. An agent reads any source it needs and writes the facts into Vikha
   through MCP, checking for an existing record first (VK-13).
 - Presales (deals by stage) is not now; maybe later.
 
 ## Business and licence
 
-- Vekha is meant to earn: paid hosting, paid features for large teams, a commercial licence.
-- Licence when it goes public: **AGPL-3.0**, with a **CLA** from the first outside contribution; «Vekha» to be
+- Vikha is meant to earn: paid hosting, paid features for large teams, a commercial licence.
+- Licence when it goes public: **AGPL-3.0**, with a **CLA** from the first outside contribution; «Vikha» to be
   registered as a trademark before paid hosting. Until then the repository stays private.
 
 ## Later, not now

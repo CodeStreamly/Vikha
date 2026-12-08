@@ -1,11 +1,11 @@
-# Vekha: a local server on the PM's Mac (OrbStack) that pulls the workspace's Jira project, joins the PM's
-# payments and serves the chart drawn by the Vekha design system. Run its commands from this folder.
+# Vikha: a local server on the PM's Mac (OrbStack) that pulls the workspace's Jira project, joins the PM's
+# payments and serves the chart drawn by the Vikha design system. Run its commands from this folder.
 [project]
-name = "vekha"
+name = "vikha"
 version = "0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "vekha-common",
+    "vikha-common",
     "google-auth",
     "google-auth-oauthlib",
     "psycopg-pool",
@@ -17,7 +17,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "vekha-test-tooling",
+    "vikha-test-tooling",
     "mutmut",
     "pytest",
     "pytest-cov", "pytest-randomly",
@@ -27,8 +27,8 @@ dev = [
 package = false
 
 [tool.uv.sources]
-vekha-common = { workspace = true }
-vekha-test-tooling = { workspace = true }
+vikha-common = { workspace = true }
+vikha-test-tooling = { workspace = true }
 
 # Line and branch coverage of the code (not the tests), checked on every test run. The floor is the
 # measured coverage and only goes up: when tests raise it, raise the floor in the same commit.
@@ -52,5 +52,5 @@ also_copy = ["pytest.ini"]
 pytest_add_cli_args = ["--no-cov", "-p", "no:cacheprovider", "--ignore=tests/smoke", "--ignore=tests/architecture"]
 
 # The measured mutation score (scripts/checks/mutation.py); it only goes up.
-[tool.vekha-mutation]
+[tool.vikha-mutation]
 floor = 77.2

@@ -1,7 +1,7 @@
 {
-  "name": "vekha-workspace",
+  "name": "vikha-workspace",
   "private": true,
-  "description": "Node side of Vekha: the page (apps/gantt/web) and the repository-wide checks (fallow, jscpd, prettier).",
+  "description": "Node side of Vikha: the page (apps/gantt/web) and the repository-wide checks (fallow, jscpd, prettier).",
   "engines": {
     "node": ">=22"
   },

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Required, TypedDict
 
-from vekhacommon.timeoff import day_range
+from vikhacommon.timeoff import day_range
 
 
 class TomlPerson(TypedDict, total=False):

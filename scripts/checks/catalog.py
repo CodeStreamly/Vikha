@@ -106,7 +106,7 @@ def python_problems() -> list[str]:
     uv = root.get("tool", {}).get("uv", {})
     pins = {m.group(1).lower() for c in uv.get("constraint_dependencies", []) if (m := PIN.match(c))}
     build_pins = {m.group(1).lower() for c in uv.get("build_constraint_dependencies", []) if (m := PIN.match(c))}
-    workspace = {"vekha-common", "vekha-test-tooling"}
+    workspace = {"vikha-common", "vikha-test-tooling"}
     out: list[str] = []
     used: set[str] = set()
     used_build: set[str] = set()

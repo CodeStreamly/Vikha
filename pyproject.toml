@@ -1,7 +1,7 @@
-# Vekha: one uv workspace for the app and the packages it uses.
+# Vikha: one uv workspace for the app and the packages it uses.
 # Each app lives in apps/<name> with its own pyproject.toml and tests; shared code goes to packages/<name>.
 [project]
-name = "vekha-workspace"
+name = "vikha-workspace"
 version = "0"
 requires-python = ">=3.12,<3.13"
 
@@ -44,26 +44,26 @@ members = ["apps/gantt", "packages/common", "packages/test-tooling"]
 # ---------------------------------------------------------------- import-linter: the layers of clean architecture
 # Run from the root: PYTHONPATH=apps/gantt:packages/common/src:packages/test-tooling/src uv run lint-imports
 [tool.importlinter]
-root_packages = ["gantt", "vekhacommon", "vekhatest"]
+root_packages = ["gantt", "vikhacommon", "vikhatest"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "No running code imports the test tooling"
 type = "forbidden"
-source_modules = ["gantt", "vekhacommon"]
-forbidden_modules = ["vekhatest"]
+source_modules = ["gantt", "vikhacommon"]
+forbidden_modules = ["vikhatest"]
 
 [[tool.importlinter.contracts]]
-name = "vekhacommon imports no app"
+name = "vikhacommon imports no app"
 type = "forbidden"
-source_modules = ["vekhacommon"]
+source_modules = ["vikhacommon"]
 forbidden_modules = ["gantt"]
 
 [[tool.importlinter.contracts]]
-name = "vekhacommon.timeoff and vekhacommon.jira are pure"
+name = "vikhacommon.timeoff and vikhacommon.jira are pure"
 type = "forbidden"
-source_modules = ["vekhacommon.timeoff", "vekhacommon.jira"]
-forbidden_modules = ["vekhacommon.http", "vekhacommon.ics", "requests", "icalendar"]
+source_modules = ["vikhacommon.timeoff", "vikhacommon.jira"]
+forbidden_modules = ["vikhacommon.http", "vikhacommon.ics", "requests", "icalendar"]
 
 [[tool.importlinter.contracts]]
 name = "Gantt: main -> interface | infrastructure -> application -> domain"
@@ -74,7 +74,7 @@ layers = ["gantt.main", "gantt.interface | gantt.infrastructure", "gantt.applica
 name = "Gantt: the domain and the use cases do no I/O and validate nothing (the boundary does)"
 type = "forbidden"
 source_modules = ["gantt.domain", "gantt.application"]
-forbidden_modules = ["requests", "icalendar", "pydantic", "psycopg", "psycopg_pool", "vekhacommon.http", "vekhacommon.ics"]
+forbidden_modules = ["requests", "icalendar", "pydantic", "psycopg", "psycopg_pool", "vikhacommon.http", "vikhacommon.ics"]
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
@@ -93,7 +93,7 @@ ignore = [
     "D",       # docstrings: our modules carry their own TSDoc-like headers, not pydocstyle's format
     "COM812",  # trailing commas: conflicts with the formatter
     "ISC001",  # conflicts with the formatter
-    "RUF001", "RUF002", "RUF003",  # «», — and Cyrillic are our house style in text
+    "RUF001", "RUF002", "RUF003",  # «» and — are our house style in text; Cyrillic is refused by scripts/checks/english.py
     "TD", "FIX",                    # TODO conventions
     "EM101", "EM102", "TRY003",     # exception messages written inline are fine
     "PLR2004",                      # magic values in comparisons
@@ -109,7 +109,7 @@ ignore = [
 
 
 [tool.ruff.lint.isort]
-known-first-party = ["gantt", "vekhacommon", "vekhatest"]
+known-first-party = ["gantt", "vikhacommon", "vikhatest"]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
@@ -132,7 +132,7 @@ exclude = ["/mutants/"]
 # The boundary: libraries typed with Any come in only here, and every value is validated or converted on the
 # spot (TOML -> pydantic; iCal -> TimeOff; HTTP headers -> int). Nothing else may touch Any.
 [[tool.mypy.overrides]]
-module = ["gantt.infrastructure.files", "gantt.infrastructure.database", "vekhacommon.ics", "vekhacommon.http", "mutation", "catalog", "commit_gate"]
+module = ["gantt.infrastructure.files", "gantt.infrastructure.database", "vikhacommon.ics", "vikhacommon.http", "mutation", "catalog", "commit_gate", "english"]
 disallow_any_expr = false
 
 # google-auth's credentials and session are untyped, and google-auth-oauthlib ships no types: the calendar adapter

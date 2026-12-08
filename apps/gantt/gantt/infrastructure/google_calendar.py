@@ -29,7 +29,7 @@ from google.auth.transport.requests import AuthorizedSession
 from google.oauth2.credentials import Credentials
 from pydantic import BaseModel, Field, TypeAdapter
 
-from vekhacommon.timeoff import TimeOff
+from vikhacommon.timeoff import TimeOff
 
 SCOPES = ["https://www.googleapis.com/auth/calendar.events.readonly"]
 EVENTS = "https://www.googleapis.com/calendar/v3/calendars/{id}/events"

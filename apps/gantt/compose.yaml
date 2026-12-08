@@ -1,4 +1,4 @@
-# Vekha on this Mac only (OrbStack): https://vekha.local or http://127.0.0.1:63200
+# Vikha on this Mac only (OrbStack): https://vikha.local or http://127.0.0.1:63200
 # Port 63200: an unusual block, so it meets no other local project. Bound to 127.0.0.1 only: the plan holds the
 # PM's money and is never reachable from the network.
 #   cd apps/gantt && docker compose up -d --build      once; again only when uv.lock or pnpm-lock.yaml change
@@ -9,14 +9,14 @@
 #
 # The workspace: everything company-specific comes from .env here (git ignores it; .env.example lists the keys),
 # never from the repository:
-#   - VEKHA_SECRETS: a folder with confluence.env (CONFLUENCE_EMAIL, CONFLUENCE_TOKEN: the Atlassian account, read
+#   - VIKHA_SECRETS: a folder with confluence.env (CONFLUENCE_EMAIL, CONFLUENCE_TOKEN: the Atlassian account, read
 #     only) and, for the time off calendar through the Google Calendar API, google-oauth-client.json and the
 #     consent saved once by   docker compose run --rm --service-ports calendar-auth
-#   - VEKHA_TEAM: the folder holding config.toml (people, norms, timezone). The FOLDER is mounted, not the file:
+#   - VIKHA_TEAM: the folder holding config.toml (people, norms, timezone). The FOLDER is mounted, not the file:
 #     git replaces a changed file with a new one, and a single-file mount keeps pointing at the old, deleted one
-#   - VEKHA_FINANCE: the folder holding payments.json, read once by `import-payments`; from then on the database
+#   - VIKHA_FINANCE: the folder holding payments.json, read once by `import-payments`; from then on the database
 #     is the master of payments and money received
-#   - VEKHA_BACKUPS: where `backup` writes a pg_dump of the database once a day, the last 30 kept (never in git).
+#   - VIKHA_BACKUPS: where `backup` writes a pg_dump of the database once a day, the last 30 kept (never in git).
 #     Restore: pg_restore --clean -d gantt <file>.
 #   - ATLASSIAN_SITE, JIRA_PROJECT, PRIORITIES_PAGE_ID, TIME_OFF_CALENDAR_ID (or TIME_OFF_ICS_URL): which Jira,
 #     which project, which page ranks the projects, which calendar holds time off
@@ -24,7 +24,7 @@
 # gantt/infrastructure/migrations, applied when the app starts. Not published on any port. Its password is a file
 # made once on this Mac:
 #       mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password
-name: vekha
+name: vikha
 
 services:
   db:
@@ -56,7 +56,7 @@ services:
       PGPASSFILE: /tmp/pgpass
     secrets: [db_password]
     volumes:
-      - ${VEKHA_BACKUPS:?set VEKHA_BACKUPS in .env}:/backups
+      - ${VIKHA_BACKUPS:?set VIKHA_BACKUPS in .env}:/backups
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -75,7 +75,7 @@ services:
       context: ../..
       dockerfile: apps/gantt/Dockerfile
       target: web
-    image: vekha-web:local
+    image: vikha-web:local
     restart: unless-stopped
     # node --watch restarts the builder itself when build.mjs changes (what it copies, e.g. a new design-system file)
     working_dir: /repo/apps/gantt/web
@@ -91,7 +91,7 @@ services:
     build:
       context: ../..
       dockerfile: apps/gantt/Dockerfile
-    image: vekha:local
+    image: vikha:local
     # Live code (github.com/samuelcolvin/watchfiles): the checkout's source is mounted over the installed package
     # (PYTHONPATH comes before site-packages) and the server restarts on any change to it. Polling, since file
     # events from the Mac's folders do not always reach the container.
@@ -99,7 +99,7 @@ services:
               "/app/packages/common/src"]
     restart: unless-stopped
     env_file:
-      - path: ${VEKHA_SECRETS:?set VEKHA_SECRETS in .env}/confluence.env
+      - path: ${VIKHA_SECRETS:?set VIKHA_SECRETS in .env}/confluence.env
         required: false
       - path: .env
         required: false
@@ -107,7 +107,7 @@ services:
       PAYMENTS_FILE: /finance/payments.json
       TEAM_FILE: /team/config.toml
       CACHE_DIR: /data
-      ALLOWED_HOSTS: vekha.local,gantt.vekha.orb.local
+      ALLOWED_HOSTS: vikha.local,gantt.vikha.orb.local
       DATABASE_URL: postgresql://gantt@db:5432/gantt
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       PYTHONPATH: /app/apps/gantt:/app/packages/common/src
@@ -120,9 +120,9 @@ services:
       web:
         condition: service_started
     volumes:
-      - ${VEKHA_FINANCE:?set VEKHA_FINANCE in .env}:/finance:ro
-      - ${VEKHA_SECRETS}:/secrets:ro
-      - ${VEKHA_TEAM:?set VEKHA_TEAM in .env}:/team:ro
+      - ${VIKHA_FINANCE:?set VIKHA_FINANCE in .env}:/finance:ro
+      - ${VIKHA_SECRETS}:/secrets:ro
+      - ${VIKHA_TEAM:?set VIKHA_TEAM in .env}:/team:ro
       - gantt-data:/data
       - ./gantt:/app/apps/gantt/gantt:ro
       - ../../packages/common/src:/app/packages/common/src:ro
@@ -130,14 +130,14 @@ services:
     ports:
       - "127.0.0.1:63200:8080"
     labels:
-      - dev.orbstack.domains=vekha.local
+      - dev.orbstack.domains=vikha.local
       - dev.orbstack.http-port=8080
 
   # Once, and again only if the consent is revoked: the PM's consent to read the time off calendar. Prints an
   # address; open it in the browser, sign in as your work account, allow; Google comes back to localhost:8765,
   # which this service publishes, and the token is saved in the desk's me/secrets. Then `docker compose up -d`.
   calendar-auth:
-    image: vekha:local
+    image: vikha:local
     profiles: [tools]
     command: ["python", "-m", "gantt", "authorize-calendar"]
     environment:
@@ -146,7 +146,7 @@ services:
       OAUTH_PORT: "8765"
       PYTHONPATH: /app/apps/gantt:/app/packages/common/src
     volumes:
-      - ${VEKHA_SECRETS}:/secrets
+      - ${VIKHA_SECRETS}:/secrets
       - ./gantt:/app/apps/gantt/gantt:ro
       - ../../packages/common/src:/app/packages/common/src:ro
     ports:

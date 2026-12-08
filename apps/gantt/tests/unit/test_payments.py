@@ -150,7 +150,7 @@ def change(
     *,
     by: str = "pm-1",
     comment: str = "bank statement",
-    summary: str = "Получено 200 € 3 дек",
+    summary: str = "Received 200 € on 3 Dec",
 ) -> PaymentChange:
     return {"action": action, "by": by, "comment": comment, "summary": summary}
 
@@ -210,7 +210,7 @@ def test_the_log_entry_says_who_when_what_and_why() -> None:
         "at": "2026-12-03T14:05",
         "by": "pm-1",
         "action": "receipt.add",
-        "summary": "Получено 200 € 3 дек",
+        "summary": "Received 200 € on 3 Dec",
         "comment": "bank statement",
     }
 

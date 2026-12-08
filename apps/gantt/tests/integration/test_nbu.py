@@ -6,7 +6,7 @@ import pytest
 import requests
 
 from gantt.infrastructure.nbu import NBU, NbuApi
-from vekhatest.http import response
+from vikhatest.http import response
 
 
 class Session:
@@ -19,7 +19,7 @@ class Session:
 
 
 def test_hryvnias_per_unit_of_that_day() -> None:
-    session = Session(response([{"r030": 978, "txt": "Євро", "rate": 48.3, "cc": "EUR", "exchangedate": "01.12.2026"}]))
+    session = Session(response([{"r030": 978, "txt": "Euro", "rate": 48.3, "cc": "EUR", "exchangedate": "01.12.2026"}]))
     assert NbuApi(session).uah(date(2026, 12, 1), "EUR") == 48.3
     assert session.asked == [NBU, "{'valcode': 'EUR', 'date': '20261201', 'json': ''}", "8"]
 

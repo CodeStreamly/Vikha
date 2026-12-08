@@ -1,5 +1,5 @@
 {
-  "name": "vekha-time",
+  "name": "vikha-time",
   "version": "0.1.0",
   "description": "Logs the time a person works with the agent, per task: /take a task, /pause, /time for today's summary. Local file only."
 }

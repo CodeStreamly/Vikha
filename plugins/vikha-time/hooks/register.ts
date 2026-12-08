@@ -1,6 +1,6 @@
 import type { EngineInterface as Engine, Register } from 'claude-code';
 
-// VK-12, step 1: record only. Every event of the main loop goes to ~/.vekha/time/events.jsonl;
+// VK-12, step 1: record only. Every event of the main loop goes to ~/.vikha/time/events.jsonl;
 // nothing is sent anywhere. Active time = from a prompt to the end of the agent's turn, plus the
 // person's reading and thinking before the next prompt when that gap is under IDLE_MIN minutes.
 const IDLE_MIN = 15;
@@ -8,7 +8,7 @@ const KEY = /\b([A-Z][A-Z0-9]+-\d+)\b/;
 
 type Row = { t: string; ev: string; cwd: string; branch: string; task: string };
 
-const file = async ($: Engine) => `${(await $.env.get('HOME')) ?? ''}/.vekha/time/events.jsonl`;
+const file = async ($: Engine) => `${(await $.env.get('HOME')) ?? ''}/.vikha/time/events.jsonl`;
 
 async function branchOf($: Engine, cwd: string): Promise<string> {
   const r = await $.process
@@ -77,11 +77,11 @@ export function summary(rows: Row[], day: string): Map<string, number> {
 }
 
 function add(out: Map<string, number>, cwd: string, task: string, min: number): void {
-  const key = `${task || 'без задачи'}  (${cwd.split('/').pop() ?? cwd})`;
+  const key = `${task || 'no task'}  (${cwd.split('/').pop() ?? cwd})`;
   out.set(key, (out.get(key) ?? 0) + Math.max(0, min));
 }
 
-const hm = (min: number) => `${Math.floor(min / 60)} ч ${String(Math.round(min % 60)).padStart(2, '0')} мин`;
+const hm = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')} min`;
 
 export const register: Register = (on) => {
   on('session.start', async ($, e, next) => {
@@ -127,20 +127,22 @@ export const register: Register = (on) => {
     const key = e.args.trim().toUpperCase();
     await $.store.set(`task:${cwd}`, key);
     await log($, 'take').catch(() => undefined);
-    return { text: key ? `Время идёт на ${key}.` : 'Задача снята: время идёт по ключу из ветки, если он есть.' };
+    return {
+      text: key ? `Time goes to ${key}.` : 'Task cleared: time goes to the key in the branch name, if there is one.',
+    };
   });
 
   on('command.run', { command: 'pause' }, async ($) => {
     await log($, 'pause').catch(() => undefined);
-    return { text: 'Пауза: время до следующего сообщения не считается.' };
+    return { text: 'Paused: the time until the next prompt is not counted.' };
   });
 
   on('command.run', { command: 'time' }, async ($) => {
     const day = new Date().toLocaleDateString('sv');
     const sums = summary(await readRows($), day);
-    if (sums.size === 0) return { text: `За ${day} время ещё не записано.` };
+    if (sums.size === 0) return { text: `No time recorded for ${day} yet.` };
     const total = [...sums.values()].reduce((a, b) => a + b, 0);
     const lines = [...sums].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${hm(v).padStart(12)}  ${k}`);
-    return { text: [`Сегодня, ${day}:`, ...lines, `${hm(total).padStart(12)}  всего`].join('\n') };
+    return { text: [`Today, ${day}:`, ...lines, `${hm(total).padStart(12)}  total`].join('\n') };
   });
 };

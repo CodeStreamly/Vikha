@@ -7,11 +7,10 @@ fails on any of them. Run from the repository root: `uv run python scripts/check
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 
-from repo import ROOT, report
+from repo import ROOT, scan, text_of
 
 NAMED = {
     0x200B: "zero-width space",
@@ -24,24 +23,12 @@ NAMED = {
 BIDI: tuple[int, ...] = (*range(0x202A, 0x202F), *range(0x2066, 0x206A), 0x200E, 0x200F, 0x061C)
 # Written as code points, so this file itself holds none of the characters it looks for.
 FORBIDDEN = {chr(c): "bidirectional control" for c in BIDI} | {chr(c): name for c, name in NAMED.items()}
-MIN_FILES = 50  # fewer means the file list is wrong, not that the repository is clean
-
-
-def repository_files() -> list[Path]:
-    out = subprocess.run(
-        ["git", "ls-files", "-co", "--exclude-standard", "-z"],  # noqa: S607 - git from PATH, fixed arguments
-        cwd=ROOT,
-        capture_output=True,
-        check=True,
-    ).stdout
-    return [ROOT / name for name in out.decode().split("\0") if name]
 
 
 def findings(path: Path) -> list[str]:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except (UnicodeDecodeError, IsADirectoryError, FileNotFoundError):
-        return []  # binary files, submodules and files deleted since `git ls-files`
+    text = text_of(path)
+    if text is None:
+        return []
     return [
         f"{path.relative_to(ROOT)}:{row}:{col} U+{ord(ch):04X} {FORBIDDEN[ch]}"
         for row, line in enumerate(text.splitlines(), 1)
@@ -51,12 +38,7 @@ def findings(path: Path) -> list[str]:
 
 
 def main() -> int:
-    files = repository_files()
-    if len(files) < MIN_FILES:
-        print(f"Only {len(files)} files listed: the check reads the wrong tree", file=sys.stderr)
-        return 1
-    found = [line for f in files for line in findings(f)]
-    return report(found, f"{len(files)} files, {len(found)} invisible or direction-changing characters")
+    return scan(findings, "invisible or direction-changing characters")
 
 
 if __name__ == "__main__":

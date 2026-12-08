@@ -10,9 +10,9 @@ import requests
 
 import gantt.main
 from gantt.infrastructure.google_calendar import GoogleCalendar, authorize, session_from
-from vekhacommon.ics import IcsCalendar
-from vekhacommon.timeoff import TimeOff
-from vekhatest.http import response
+from vikhacommon.ics import IcsCalendar
+from vikhacommon.timeoff import TimeOff
+from vikhatest.http import response
 
 KYIV = ZoneInfo("Europe/Kyiv")
 CAL = "c_abc@group.calendar.google.com"
