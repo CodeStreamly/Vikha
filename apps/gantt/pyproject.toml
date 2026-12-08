@@ -47,7 +47,7 @@ skip_covered = true
 paths_to_mutate = ["gantt/"]
 tests_dir = ["tests/"]
 also_copy = ["pytest.ini"]
-# The repository and smoke tiers read files outside the package (the bot's config.toml, the whole repository);
+# The repository and smoke tiers read files outside the package (the team file config.toml, the whole repository);
 # they guard the setup, not the logic, so the mutants run without them.
 pytest_add_cli_args = ["--no-cov", "-p", "no:cacheprovider", "--ignore=tests/smoke", "--ignore=tests/architecture"]
 

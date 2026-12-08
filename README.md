@@ -83,15 +83,23 @@ for their own team, choosing where its database lives. The order (the owner's de
    its own list («which field is your project?»), so nobody types `customfield_10044` (today hardcoded with
    `customfield_10015` in `gantt/domain/plan.py`). A value set in the environment still overrides the screen, for
    automated deployments. The first workspace's settings are moved from today's `.env` without retyping.
-2. **Sign-in and roles.** Needed as soon as anyone but the owner opens Vekha, wherever it runs. Owner: everything,
-   money (payments, P&L, rates) and settings included. Member: tasks, the chart, load and time off; no money.
-   Viewer: read-only, optionally one project (a client). The **server** does not send what a role may not see:
-   hiding a tab is not enough.
+2. **Sign-in, workspaces per person, flexible access.** Needed as soon as anyone but the owner opens Vekha.
+   A person signs in once and may belong to several workspaces: their own (they made it, they are its owner) and
+   others' they were invited to (someone else owns those). The owner sees and changes everything. Access is not a
+   fixed role: a role (e.g. developer, PM, client) is only a starting template of permissions, and each person's
+   permissions can then be changed one by one: per area (tasks, the chart, load, time off, money: payments, P&L,
+   rates, budgets; people; settings) and per project (all or chosen ones), with view or edit. Two developers may see
+   different things. The **server** sends only what a person may see: hiding a tab is not enough. Invitations are
+   links first (no mail server needed), e-mail optional.
 3. **Vekha's own tasks.** A board where tasks are created and moved in Vekha itself (first for the owner alone, then
    for a team). A small team can live in Vekha without any tracker; a team can also mix both and move off a tracker
    step by step: read it, move the team, switch the connector off.
 4. **The team gets access**, and with it the decision where Vekha runs: the owner's machine, a company server, or
    Vercel with Supabase.
+**Vekha keeps its own list of people.** It is a separate product from any bot or tool of a company: it never reads
+another project's config. Today the team file is its own `config.toml` (the folder `VEKHA_TEAM` in `.env`); with
+workspaces it moves into the workspace's settings.
+
 5. **Connectors.** A task source is a connector behind one port: Jira first (read-only today), then Linear, GitHub
    Issues and others; the calendar the same way.
 6. **Open source.** See «Going public».

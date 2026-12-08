@@ -1,4 +1,4 @@
-"""The two files the chart reads on this Mac: the bot's config.toml (the team) and the PM's payments file.
+"""The two files the chart reads on this Mac: the team file config.toml (people, norms, timezone; Vekha's own) and the PM's payments file.
 
 Both are mounted read-only into the container (compose.yaml); nothing here writes either. Both are validated
 (gantt.infrastructure.parse) before the domain sees them.
