@@ -78,22 +78,43 @@ flowchart LR
     VK17["VK-17 The version in Settings"]:::later
     VK18["VK-18 Strict types, no swallowed errors, guard rails"]:::done
   end
-  subgraph M2["2. Workspace and access"]
+  subgraph M2["2. Money and load"]
+    VK19["VK-19 Acceptance and the payment schedule"]:::later
+    VK20["VK-20 Budgets by milestone"]:::later
+    VK21["VK-21 People's rates and pay"]:::later
+    VK22["VK-22 Commissions and other costs"]:::later
+    VK23["VK-23 Billable hours and who works on what"]:::later
+    VK24["VK-24 The real money in"]:::later
+    VK25["VK-25 Money for management on the web"]:::later
+  end
+  subgraph M3["3. Workspace and access"]
     VK2["VK-2 Workspace settings in the database"]:::later
     VK8["VK-8 Sign-in and flexible access"]:::later
   end
-  subgraph M3["3. Tasks"]
+  subgraph M4["4. Tasks"]
     VK3["VK-3 Own tasks stored in Vikha, with the PM's list imported"]:::later
     VK4["VK-4 The task board page"]:::later
     VK6["VK-6 Task spaces"]:::later
     VK10["VK-10 Recurring tasks"]:::later
     VK11["VK-11 Jira status moves both ways, when allowed"]:::later
+    VK26["VK-26 Tasks kept in Vikha"]:::later
+    VK27["VK-27 Time at the moment"]:::later
+    VK28["VK-28 Leaving Jira project by project"]:::later
   end
-  subgraph M4["4. Agent"]
+  subgraph M5["5. Project management"]
+    VK29["VK-29 Charters, change requests and baselines"]:::later
+    VK30["VK-30 Scope, requirements and quality"]:::later
+    VK31["VK-31 Risks and issues"]:::later
+    VK32["VK-32 Status reports, stakeholders and communications"]:::later
+    VK33["VK-33 Resources and sourcing"]:::later
+    VK34["VK-34 The client cabinet"]:::later
+  end
+  subgraph M6["6. Agent"]
     VK5["VK-5 MCP server over the use cases"]:::later
     VK12["VK-12 Time tracking from the agent's work"]:::next
+    VK35["VK-35 Delivery by agents"]:::later
   end
-  subgraph M5["5. Team and knowledge"]
+  subgraph M7["7. Team and knowledge"]
     VK7["VK-7 Meetings with transcripts"]:::later
     VK9["VK-9 Team with closed fields"]:::later
     VK13["VK-13 Project knowledge"]:::later
@@ -115,6 +136,32 @@ flowchart LR
   VK15 --> VK16
   VK18 --> VK16
   VK1 --> VK17
+  VK1 --> VK19
+  VK16 --> VK19
+  VK19 --> VK20
+  VK19 --> VK21
+  VK19 --> VK22
+  VK16 --> VK23
+  VK20 --> VK24
+  VK21 --> VK24
+  VK22 --> VK24
+  VK23 --> VK24
+  VK24 --> VK25
+  VK8 --> VK25
+  VK16 --> VK26
+  VK26 --> VK27
+  VK26 --> VK28
+  VK2 --> VK28
+  VK19 --> VK29
+  VK19 --> VK30
+  VK19 --> VK31
+  VK19 --> VK32
+  VK19 --> VK33
+  VK8 --> VK34
+  VK19 --> VK34
+  VK29 --> VK34
+  VK32 --> VK34
+  VK26 --> VK35
 ```
 
 Green: done. Blue: next, everything it needs is done. Grey: later. An arrow points from a task to one that needs it.
@@ -129,14 +176,26 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-17 The version in Settings                        | later  |
 | VK-18 Strict types, no swallowed errors, guard rails | done   |
 
-### 2. Workspace and access
+### 2. Money and load
+
+| Task                                       | Status |
+| ------------------------------------------ | ------ |
+| VK-19 Acceptance and the payment schedule  | later  |
+| VK-20 Budgets by milestone                 | later  |
+| VK-21 People's rates and pay               | later  |
+| VK-22 Commissions and other costs          | later  |
+| VK-23 Billable hours and who works on what | later  |
+| VK-24 The real money in                    | later  |
+| VK-25 Money for management on the web      | later  |
+
+### 3. Workspace and access
 
 | Task                                    | Status |
 | --------------------------------------- | ------ |
 | VK-2 Workspace settings in the database | later  |
 | VK-8 Sign-in and flexible access        | later  |
 
-### 3. Tasks
+### 4. Tasks
 
 | Task                                                        | Status |
 | ----------------------------------------------------------- | ------ |
@@ -145,15 +204,30 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-6 Task spaces                                            | later  |
 | VK-10 Recurring tasks                                       | later  |
 | VK-11 Jira status moves both ways, when allowed             | later  |
+| VK-26 Tasks kept in Vikha                                   | later  |
+| VK-27 Time at the moment                                    | later  |
+| VK-28 Leaving Jira project by project                       | later  |
 
-### 4. Agent
+### 5. Project management
+
+| Task                                                  | Status |
+| ----------------------------------------------------- | ------ |
+| VK-29 Charters, change requests and baselines         | later  |
+| VK-30 Scope, requirements and quality                 | later  |
+| VK-31 Risks and issues                                | later  |
+| VK-32 Status reports, stakeholders and communications | later  |
+| VK-33 Resources and sourcing                          | later  |
+| VK-34 The client cabinet                              | later  |
+
+### 6. Agent
 
 | Task                                      | Status |
 | ----------------------------------------- | ------ |
 | VK-5 MCP server over the use cases        | later  |
 | VK-12 Time tracking from the agent's work | next   |
+| VK-35 Delivery by agents                  | later  |
 
-### 5. Team and knowledge
+### 7. Team and knowledge
 
 | Task                           | Status |
 | ------------------------------ | ------ |
