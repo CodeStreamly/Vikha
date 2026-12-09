@@ -23,7 +23,15 @@ from pathlib import Path
 
 from repo import ROOT, report
 
-MILESTONES: tuple[str, ...] = ("Foundation", "Workspace and access", "Tasks", "Agent", "Team and knowledge")
+MILESTONES: tuple[str, ...] = (
+    "Foundation",
+    "Money and load",
+    "Workspace and access",
+    "Tasks",
+    "Project management",
+    "Agent",
+    "Team and knowledge",
+)
 START = "<!-- roadmap:start -->"
 END = "<!-- roadmap:end -->"
 TASKS = Path("Docs/Tasks")

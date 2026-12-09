@@ -16,7 +16,7 @@ Steps:
 
 1. Record only, to `~/.vikha/time/events.jsonl`; try it for a week on one project and compare with real hours.
 2. A day summary the developer corrects and confirms; then a Jira worklog in their name.
-3. Through Vikha (VK-5): time entries stored in Vikha, Jira worklogs as a connector.
+3. Through Vikha (VK-5): time entries written through `onWorklogSave` (VK-27), Jira worklogs as a connector.
 
 **Open.** The person's time, not the machine's: two agents at once must not count double. Work without the agent
 (calls, review) is added by hand. Cloud sessions do not run a plugin from the developer's machine.
