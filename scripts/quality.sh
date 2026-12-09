@@ -21,6 +21,10 @@
 # The semantic duplicate scan needs its embedding model (pnpm exec jscpd --semantic-download, 548 MB, once); it
 # runs only where the model is on this machine.
 #
+# `guards` fails while any guard file differs from the sha256 the owner recorded in .claude/approved-weakenings.json
+# (scripts/checks/guard_manifest.py); after reading a guard's change he records it, by hand. `image` builds the
+# production image and runs it against a throwaway PostgreSQL until /health answers (scripts/checks/image.sh; Docker).
+#
 # The Gantt's database tests need a PostgreSQL: TEST_DATABASE_URL if set, else the local Supabase stack's
 # (`supabase start --workdir apps/gantt`). Without either, test:gantt fails rather than skip them.
 set -uo pipefail
@@ -38,6 +42,7 @@ STAGES=(
   "size|.|uv run python scripts/checks/size.py"
   "swallowed|.|uv run python scripts/checks/swallowed.py"
   "content|.|uv run python scripts/checks/content_guard.py"
+  "guards|.|uv run python scripts/checks/guard_manifest.py"
   "vendor-names|.|uv run python scripts/checks/vendor_names.py"
   "roadmap|.|uv run python scripts/checks/roadmap.py"
   "ruff|.|uv run ruff check apps packages scripts"
@@ -66,6 +71,7 @@ STAGES=(
   "test:test-tooling|packages/test-tooling|uv run pytest -q"
   "test:scripts|scripts/checks|uv run pytest -q"
   "test:gantt|apps/gantt|uv run pytest -q"
+  "image|.|bash scripts/checks/image.sh"
 )
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
 # Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.

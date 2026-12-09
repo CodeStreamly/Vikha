@@ -1,0 +1,102 @@
+"""No shell command writes a protected file: what the Write and Edit hooks guard cannot be reached through Bash.
+
+A Claude Code PreToolUse hook on Bash (`.claude/settings.json`). The protected paths are `guarded.PROTECTED`: the
+owner's approvals, the hooks' settings, the guard scripts and git's hooks, `scripts/quality.sh`, the lint configs,
+the manifests and release-please's files. Each simple command of the line (`shell_commands.py`) is judged in the
+folder it runs in; a path it names is matched as the file it reaches (case ignored, `..` and symlinks resolved,
+globs expanded). Refused, with the reason:
+
+- a redirect into a protected file (`>`, `>>`, `>|`, `&>`);
+- a writer on it: `tee`, `rm`, `mv`, `touch`, `truncate`, `chmod`, an editor, `patch`, `dd of=`; the destination of
+  `cp`, `install`, `ln`, `rsync`; `sed -i`, `perl -i`; a formatter that rewrites (`ruff format`, `--fix`,
+  `prettier --write`); `git checkout`, `restore`, `rm`, `mv` naming it. A folder that holds protected files counts;
+- an interpreter (`python`, `node`, `bash`, `perl`...) whose inline code (`-c`, `-e`) or here-document names one;
+- a protected path kept in a variable, handed to `xargs` or `find -exec`, or a write whose target the hook cannot
+  read (`$f`, `` `...` ``) in a command that names a protected path anywhere;
+- anything but a reader (`cat`, `grep`, `jq`, `diff`, `git diff`...) on the owner's files (`guarded.OWNER_ONLY`,
+  also by their bare names), and recording the guards' hashes (`guard_manifest.py record`, the owner's alone).
+
+Running a protected script (`bash scripts/quality.sh`, `uv run python scripts/checks/roadmap.py write`) passes. A
+shell is too rich to judge completely; the stage `guards` (`guard_manifest.py`) is what catches a guard changed by
+any other route.
+
+    python scripts/checks/shell_guard.py hook
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from calls import main_of
+from guarded import OWNER_ONLY, same
+from parsing import Json, deny
+from repo import ROOT
+from shell_commands import Command, commands
+from shell_targets import Named, named, reads, targets
+
+OWNER_NAMES = ("approved-weakenings", "settings.local")
+SPREADERS = ("xargs", "-exec", "-execdir", "parallel")
+
+
+def owner_reason(command: Command, found: list[Named]) -> str | None:
+    """Why a command other than a reader touches the owner's files, or None."""
+    text = " ".join([*command.words, command.fed]).casefold()
+    mentioned = any(name in text for name in OWNER_NAMES) or any(
+        item.relative is not None and same(item.relative, owner) for item in found for owner in OWNER_ONLY
+    )
+    if mentioned and not reads(command):
+        return "only the owner changes his files (`.claude/approved-weakenings.json`, `.claude/settings*.json`)"
+    return None
+
+
+def command_reason(command: Command, *, anywhere: bool) -> str | None:
+    """Why one simple command writes a protected file, or None."""
+    words = " ".join(command.words)
+    if "guard_manifest" in words and "record" in command.words:
+        return "recording the guards' hashes is the owner's step, in his own terminal"
+    found = named(command, ROOT)
+    owner = owner_reason(command, found)
+    if owner is not None:
+        return owner
+    for target in targets(command, found, ROOT):
+        if target.unknown and anywhere:
+            return f"`{target.raw}` is a write the hook cannot read, in a command that names a protected file"
+        if target.protected:
+            return f"it writes `{target.relative}`"
+    return None
+
+
+def reason(command_line: str, cwd: Path) -> str | None:
+    """Why the command line writes a protected file, or None."""
+    found = commands(command_line, cwd)
+    anywhere = any(item.protected for command in found for item in named(command, ROOT))
+    if anywhere and any(spreader in command_line for spreader in SPREADERS):
+        return "a protected path is handed on (`xargs`, `find -exec`): the hook cannot see what is done to it"
+    for command in found:
+        why = command_reason(command, anywhere=anywhere)
+        if why is not None:
+            return why
+    return None
+
+
+def decide(event: dict[str, Json]) -> str | None:
+    """The deny answer for a Bash call that writes a protected file, else None."""
+    tool_input, cwd = event.get("tool_input"), event.get("cwd")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if event.get("tool_name") != "Bash" or not isinstance(command, str):
+        return None
+    why = reason(command, Path(cwd) if isinstance(cwd, str) else ROOT)
+    if why is None:
+        return None
+    return deny(
+        f"This command writes a protected file: {why}. The guards, their settings and the owner's approvals change "
+        "only through Edit and Write, where the hooks see the change and the person is asked "
+        "(Docs/Quality.md -> Hooks); the owner's approvals and the guards' hashes only by his hand."
+    )
+
+
+main = main_of(decide, __doc__)
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

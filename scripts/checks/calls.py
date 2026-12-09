@@ -13,11 +13,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from english import target, written_text
+from guarded import APPROVALS, resolved
 from parsing import Json, deny, parse_json, stdin_text
 from repo import ROOT
 
+__all__ = ["APPROVALS", "WRITES", "FileCall", "denying", "file_call", "main_of", "run"]
+
 WRITES = frozenset({"Write", "Edit", "MultiEdit"})
-APPROVALS = ".claude/approved-weakenings.json"  # the owner's, by hand only (config_guard.py)
 
 
 @dataclass(frozen=True)
@@ -64,10 +66,10 @@ def file_call(event: dict[str, Json], root: Path = ROOT) -> FileCall | None:
     tool, tool_input = event.get("tool_name"), event.get("tool_input")
     if tool not in WRITES or not isinstance(tool_input, dict):
         return None
-    relative = target(tool_input, root)
-    if relative is None:
+    relative, raw = target(tool_input, root), tool_input.get("file_path")
+    if relative is None or not isinstance(raw, str):
         return None
-    path = root / relative
+    path = resolved(raw, root)
     before = path.read_text(encoding="utf-8") if path.is_file() else ""
     name = str(tool)
     return FileCall(

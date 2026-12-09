@@ -1,4 +1,4 @@
-"""git's own hooks always run (no `--no-verify`, no other hooks folder, no skip switch); the owner's approvals stay his.
+"""git's own hooks always run: no `--no-verify`, no other hooks folder, no skip switch.
 
 A Claude Code PreToolUse hook on Bash (`.claude/settings.json`), the port of a hook from another CodeStreamly
 repository. git's `commit-msg` hook (`.githooks/`, set by `bash scripts/setup.sh`) checks every commit message; a
@@ -9,8 +9,7 @@ command that would skip it is refused, with the reason:
   (or unset);
 - a skip switch in the environment: `HUSKY=0`, `HUSKY_SKIP_HOOKS`, `SKIP_HOOKS`, `GIT_HOOKS_SKIP`, `--no-hooks`.
 
-And no command writes `.claude/approved-weakenings.json` (`config_guard.py`): a redirect into it, or any tool on it
-but a reader (`cat`, `grep`, `jq`, `git show` and the like), is refused.
+A command that writes a protected file, the owner's approvals among them, is refused by `shell_guard.py`.
 
 The command is split into shell words and into its commands at `&&`, `||`, `;` and `|`; a commit message that merely
 mentions `-n` is a value, not a flag.
@@ -23,14 +22,11 @@ from __future__ import annotations
 import re
 import sys
 
-from calls import APPROVALS, main_of
+from calls import main_of
 from parsing import Json, deny, shell_words
 
 SEPARATORS = frozenset({"&&", "||", ";", "|"})
 SKIP_ENV = re.compile(r"(?:^|[\s;&|(])(?:export\s+)?(HUSKY=0|HUSKY_SKIP_HOOKS=\S*|SKIP_HOOKS=\S*|GIT_HOOKS_SKIP=\S*)")
-READERS = frozenset({"cat", "head", "tail", "less", "grep", "rg", "wc", "jq", "diff", "ls", "stat", "shasum"})
-GIT_READS = frozenset({"show", "log", "diff", "status", "blame"})
-APPROVALS_NAME = APPROVALS.rsplit("/", 1)[-1].removesuffix(".json")
 VALUED = frozenset("mFCct")  # commit's short options that take a value: the rest of the cluster, or the next word
 VALUED_LONG = frozenset({"--message", "--file", "--reuse-message", "--reedit-message", "--author", "--date"})
 
@@ -88,20 +84,6 @@ def git_reason(words: list[str]) -> str | None:
     return hooks_path(words)
 
 
-def writes_approvals(command: str) -> bool:
-    """Does the command do anything but read the owner's approvals (a redirect into it, or any other tool on it)?"""
-    if APPROVALS_NAME not in command:
-        return False
-    if re.search(rf">\s*\S*{APPROVALS_NAME}", command):
-        return True
-    for words in commands(command):
-        if any(APPROVALS_NAME in word for word in words):
-            reads = words[0] in READERS or (words[0] == "git" and len(words) > 1 and words[1] in GIT_READS)
-            if not reads:
-                return True
-    return False
-
-
 def reason(command: str) -> str | None:
     """Why the command skips git's hooks, or None."""
     if found := SKIP_ENV.search(command):
@@ -120,11 +102,6 @@ def decide(event: dict[str, Json]) -> str | None:
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if event.get("tool_name") != "Bash" or not isinstance(command, str):
         return None
-    if writes_approvals(command):
-        return deny(
-            f"{APPROVALS} is the owner's: only he writes it, by hand (scripts/checks/config_guard.py). Name the "
-            "weakening and why in your report and let him decide."
-        )
     why = reason(command)
     if why is None:
         return None

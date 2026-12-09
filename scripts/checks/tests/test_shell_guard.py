@@ -1,0 +1,112 @@
+"""The shell guard: no Bash command writes a protected file, by any of the forms a review tried, in any letter case."""
+
+from __future__ import annotations
+
+import io
+import json
+from pathlib import Path
+
+import pytest
+import shell_guard as guard
+from hookcalls import call, reason_of, write
+from repo import ROOT
+
+WRITES = [
+    ("echo '{}' > .claude/approved-weakenings.json", "only the owner"),
+    ("cat x >> .claude/approved-weakenings.json", "only the owner"),
+    ("echo x > .Claude/Approved-Weakenings.json", "only the owner"),
+    ("sed -i '' 's/a/b/' .claude/approved-weakenings.json", "only the owner"),
+    ("python3 -c \"open('.claude/approved-weakenings.json', 'w')\"", "only the owner"),
+    ("cp mine.json .claude/approved-weakenings.json", "only the owner"),
+    ("git checkout HEAD -- .claude/approved-weakenings.json", "only the owner"),
+    ("tee .claude/approved-weakenings.json < x", "only the owner"),
+    ("ls && mv x .claude/approved-weakenings.json", "only the owner"),
+    ("cd .claude && touch approved-weakenings.json", "only the owner"),
+    ("echo x >> .Claude/Settings.JSON", "only the owner"),
+    ("f=.claude/settings.json; echo x > $f", "only the owner"),
+    ("echo '{}' > .claude/settings.local.json", "only the owner"),
+    ("cat a | tee scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("cat a | tee -a Scripts/QUALITY.sh", "writes `scripts/quality.sh`"),
+    ("echo x > scripts/../scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("sed -i '' 's/a/b/' scripts/checks/size.py", "writes `scripts/checks/size.py`"),
+    ("perl -pi -e 's/a/b/' scripts/setup.sh", "writes `scripts/setup.sh`"),
+    ("cp /tmp/x scripts/checks/size.py", "writes `scripts/checks/size.py`"),
+    ("install -m 644 /tmp/x .githooks/commit-msg", "writes `.githooks/commit-msg`"),
+    ("mv scripts/checks/size.py /tmp/x", "writes `scripts/checks/size.py`"),
+    ("python3 - <<'PY'\nopen('scripts/quality.sh', 'w').write('')\nPY", "writes `scripts/quality.sh`"),
+    ("python3 -c \"open('.githooks/commit-msg', 'w')\"", "writes `.githooks/commit-msg`"),
+    ("node -e \"require('fs').writeFileSync('.prettierignore', '')\"", "writes `.prettierignore`"),
+    ("cd scripts && echo > quality.sh", "writes `scripts/quality.sh`"),
+    ("cd scripts; rm -rf checks", "writes `scripts/checks`"),
+    ("rm -rf .", "writes `.`"),
+    ("truncate -s0 apps/gantt/web/tsconfig.json", "writes `apps/gantt/web/tsconfig.json`"),
+    ("dd if=/dev/zero of=pyproject.toml count=1", "writes `pyproject.toml`"),
+    ('echo "a; b" && rm -f "apps/gantt/web/lint/config.ts"', "writes `apps/gantt/web/lint/config.ts`"),
+    ("echo x > scripts/checks/*.ini", "writes `scripts/checks/pytest.ini`"),
+    ("uv run ruff format scripts/checks", "writes `scripts/checks`"),
+    ("pnpm exec prettier --write .prettierrc.json .jscpd.code.json", "writes `.jscpd.code.json`"),
+    ("find scripts -name '*.py' -delete", "writes `scripts`"),
+    ("git restore scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("echo hi > .claude/worktrees/other/scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("echo x > CHANGELOG.md", "writes `CHANGELOG.md`"),
+    ("echo .claude/settings.json | xargs rm", "handed on"),
+    ("find . -name quality.sh -path '*/scripts/*' -exec rm {} ; ; cat scripts/quality.sh", "handed on"),
+    ("cat scripts/quality.sh > /dev/null; cp /tmp/x $TARGET", "cannot read"),
+    ("uv run python scripts/checks/guard_manifest.py record", "owner's step"),
+]
+PASSES = [
+    "cat .claude/approved-weakenings.json",
+    "jq .approved .claude/approved-weakenings.json",
+    "git diff .claude/approved-weakenings.json",
+    "git log -p -- .claude/approved-weakenings.json",
+    "grep -c file .claude/approved-weakenings.json",
+    "sed -n 1,5p scripts/checks/size.py",
+    "cp scripts/checks/size.py /tmp/x",
+    "bash scripts/quality.sh",
+    "uv run python scripts/checks/roadmap.py write",
+    "uv run --quiet python scripts/checks/guard_manifest.py",
+    "uv run pytest -q scripts/checks/tests",
+    "uv run ruff format --check scripts/checks",
+    "echo x > /tmp/out.txt && cat scripts/quality.sh",
+    "cat scripts/quality.sh 2>&1 | head",
+    "echo x > apps/gantt/web/src/main.ts",
+    "docker compose up -d --build gantt",
+    "cp /tmp/x $TARGET",
+    "echo 'unclosed",
+    "",
+]
+
+
+@pytest.mark.parametrize(("command", "named"), [*WRITES, *((command, None) for command in PASSES)])
+def test_a_command_is_refused_only_when_it_writes_a_protected_file(command: str, named: str | None) -> None:
+    answer = guard.decide(call("Bash", command=command))
+    assert answer is None if named is None else named in reason_of(answer)
+
+
+def test_the_command_runs_in_the_folder_the_call_names() -> None:
+    event = {**call("Bash", command="echo x > quality.sh"), "cwd": str(ROOT / "scripts")}
+    assert "writes `scripts/quality.sh`" in reason_of(guard.decide(event))
+    assert guard.decide({**event, "cwd": str(ROOT / "apps")}) is None
+
+
+def test_a_symlink_onto_a_protected_file_is_the_file(tmp_path: Path) -> None:
+    link = tmp_path / "innocent.txt"
+    link.symlink_to(ROOT / "scripts/quality.sh")
+    assert "writes `scripts/quality.sh`" in reason_of(guard.decide(call("Bash", command=f"echo x > {link}")))
+
+
+def test_the_hook_denies_a_shell_write_and_lets_every_other_call_through(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    events = [
+        call("Bash", command="rm scripts/quality.sh"),
+        write("a.sh", "echo x > scripts/quality.sh"),
+        {"tool_name": "Bash", "tool_input": {"command": 1}},
+    ]
+    answers: list[str] = []
+    for event in events:
+        monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(event)))
+        assert guard.main(["shell_guard.py", "hook"]) == 0
+        answers.append(capsys.readouterr().out)
+    assert '"permissionDecision": "deny"' in answers[0]
+    assert answers[1:] == ["", ""]

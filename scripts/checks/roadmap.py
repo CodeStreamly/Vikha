@@ -1,17 +1,15 @@
 """The roadmap in README.md, drawn from the task files, so it is always the tasks' own state.
 
 Every task in `Docs/Tasks/Backlog/` and `Docs/Tasks/Done/` names its `milestone` and what it `needs` in its front
-matter (`Docs/Tasks/README.md`). From them this check draws, between `<!-- roadmap:start -->` and
-`<!-- roadmap:end -->` in README.md: a Mermaid flowchart (one subgraph per milestone, in order; an edge from each
-task a task needs; done, next and later in colours that read on GitHub's light and dark themes), then a table per
-milestone.
+matter (`Docs/Tasks/README.md`). From them this check draws, between `<!-- roadmap:start -->` and `<!-- roadmap:end -->`
+in README.md: a Mermaid flowchart (one subgraph per milestone, in order; an edge from each task a task needs; done,
+next and later in colours that read on GitHub's light and dark themes), then a table per milestone. A task is
+**done** in `Done/`, **next** when everything it needs is done, **later** otherwise.
 
     uv run python scripts/checks/roadmap.py          the quality stage `roadmap`: fails when README.md differs from
                                                      what the tasks give, a task has no milestone or an unknown one,
                                                      or a `needs` id does not exist or forms a cycle
     uv run python scripts/checks/roadmap.py write    draw it again into README.md
-
-A task is **done** in `Done/`, **next** when everything it needs is done, **later** otherwise.
 """
 
 from __future__ import annotations

@@ -24,6 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 from calls import APPROVALS, FileCall, file_call, main_of
+from guarded import same
 from parsing import Json, deny, substitute
 from repo import ROOT, report, scan, text_of
 
@@ -114,7 +115,7 @@ def grown(call: FileCall, lang: str) -> list[str]:
 def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     """The deny answer for a call that writes `any` or a swallowed error into our code, else None."""
     call = file_call(event, root)
-    if call is not None and call.relative == APPROVALS:
+    if call is not None and same(call.relative, APPROVALS):
         return deny(f"{APPROVALS} is the owner's: only he writes it, by hand (scripts/checks/config_guard.py).")
     lang = language(call.relative) if call is not None else None
     if call is None or lang is None:

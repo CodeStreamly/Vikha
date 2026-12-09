@@ -1,5 +1,33 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": ["Edit(/.claude/approved-weakenings.json)", "Write(/.claude/approved-weakenings.json)"],
+    "ask": [
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)",
+      "Edit(/.githooks/**)",
+      "Edit(/scripts/quality.sh)",
+      "Edit(/scripts/setup.sh)",
+      "Edit(/scripts/checks/*.py)",
+      "Edit(/scripts/checks/*.sh)",
+      "Edit(/scripts/checks/*.json)",
+      "Edit(/scripts/checks/pytest.ini)",
+      "Edit(/scripts/checks/.coveragerc)",
+      "Edit(/apps/gantt/web/lint/**)",
+      "Edit(**/eslint.config.*)",
+      "Edit(**/tsconfig*.json)",
+      "Edit(**/tsdoc.json)",
+      "Edit(**/.coveragerc)",
+      "Edit(**/pytest.ini)",
+      "Edit(**/stryker*.json)",
+      "Edit(**/stryker*.config.*)",
+      "Edit(**/vitest.config.*)",
+      "Edit(**/.dependency-cruiser.cjs)",
+      "Edit(/.jscpd*.json)",
+      "Edit(/.fallowrc.json)",
+      "Edit(/.prettierignore)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -19,6 +47,11 @@
           {
             "type": "command",
             "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/git_guard.py\" hook",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/shell_guard.py\" hook",
             "timeout": 10
           }
         ]

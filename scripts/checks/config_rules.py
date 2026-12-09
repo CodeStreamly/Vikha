@@ -155,6 +155,24 @@ def hooks(before: str, after: str) -> list[str]:
     return found + (["switches every hook off (disableAllHooks)"] if '"disableAllHooks": true' in after else [])
 
 
+def permission_rules(text: str) -> set[str]:
+    """Every deny and ask rule of a Claude Code settings file, as `deny Edit(...)`; none when it does not parse."""
+    document = parse_json(text)
+    permissions = document.get("permissions") if isinstance(document, dict) else None
+    found: set[str] = set()
+    for kind in ("deny", "ask"):
+        listed = permissions.get(kind) if isinstance(permissions, dict) else None
+        found |= {f"{kind} {rule}" for rule in (listed if isinstance(listed, list) else []) if isinstance(rule, str)}
+    return found
+
+
+def permissions(before: str, after: str) -> list[str]:
+    """A deny or ask rule removed from the permissions (an agent's edit of a guard then goes unasked)."""
+    return [
+        f"removes the permission rule `{rule}`" for rule in sorted(permission_rules(before) - permission_rules(after))
+    ]
+
+
 def baseline_entries(text: str) -> dict[str, float]:
     """The size baseline's numbers by key; empty when the file does not parse."""
     document = parse_json(text)

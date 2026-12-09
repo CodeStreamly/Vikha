@@ -260,3 +260,13 @@ def test_the_hook_prints_the_deny(
     monkeypatch.setattr(guard.decide, "__defaults__", (tmp_path,))
     assert guard.main(["config_guard.py", "hook"]) == 0
     assert '"permissionDecision": "deny"' in capsys.readouterr().out
+
+
+def test_a_permission_rule_removed_is_a_weakening(tmp_path: Path) -> None:
+    settings = '{"permissions": {"deny": ["Edit(/a)"], "ask": ["Edit(/b)", "Edit(/c)"]}, "hooks": {}}'
+    (tmp_path / ".claude").mkdir()
+    for name in (".claude/settings.json", ".claude/settings.local.json"):
+        (tmp_path / name).write_text(settings, encoding="utf-8")
+        removed = edit(name, '"Edit(/b)", ', "")
+        assert "removes the permission rule `ask Edit(/b)`" in reason_of(guard.decide(removed, tmp_path))
+        assert guard.decide(edit(name, '"Edit(/c)"]', '"Edit(/c)", "Edit(/d)"]'), tmp_path) is None

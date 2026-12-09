@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 import traceback
 from collections.abc import Mapping
@@ -10,6 +9,7 @@ from datetime import UTC, datetime
 from typing import TextIO
 
 from gantt.application.scrub import scrub, scrubbed_context
+from vikhacommon.jsonlines import write_line
 
 
 def frames(error: BaseException) -> list[str]:
@@ -34,4 +34,4 @@ class StderrReporter:
             "frames": frames(error),
             "context": scrubbed_context(context),
         }
-        print(json.dumps(line, ensure_ascii=False), file=self._stream or sys.stderr, flush=True)
+        write_line(line, self._stream or sys.stderr)

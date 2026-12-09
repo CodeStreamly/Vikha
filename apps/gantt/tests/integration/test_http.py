@@ -1,6 +1,7 @@
 """The local server: the plan from the cache and the payments, refresh errors, settings, money received, NBU rates,
 the page's files only."""
 
+import socket
 from pathlib import Path
 
 from pydantic import TypeAdapter
@@ -52,6 +53,17 @@ def test_static_files_stay_inside_their_folder(tmp_path: Path) -> None:
     assert static_file(tmp_path / "site", "/a.js") == (tmp_path / "site" / "a.js").resolve()
     assert static_file(tmp_path / "site", "/../secret.txt") is None
     assert static_file(tmp_path / "site", "/") is None
+
+
+def test_a_path_with_a_nul_byte_names_no_file_and_is_a_404(tmp_path: Path) -> None:
+    (tmp_path / "site").mkdir()
+    assert static_file(tmp_path / "site", "/a\x00b.js") is None
+    with server(tmp_path) as url:
+        host, port = url.removeprefix("http://").split(":")
+        with socket.create_connection((host, int(port)), timeout=10) as conn:
+            conn.sendall(b"GET /a\x00b.js HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            status_line = conn.makefile("rb").readline()
+    assert status_line.split()[1] == b"404"
 
 
 def test_settings_are_kept_for_every_browser(tmp_path: Path) -> None:
