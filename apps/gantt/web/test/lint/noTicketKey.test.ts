@@ -10,7 +10,7 @@ void test('reports a key in a TSDoc block, once per comment', () => {
 });
 
 void test('reports a key in a line comment', () => {
-  assert.deepEqual(findings('no-ticket-key', 'const a = 1; // CR-772\n'), ['1:key']);
+  assert.deepEqual(findings('no-ticket-key', 'const a = 1; // AB-123\n'), ['1:key']);
 });
 
 void test('reports a key that follows a standard in the same comment', () => {
