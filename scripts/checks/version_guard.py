@@ -23,7 +23,7 @@ from calls import denying, file_call, main_of
 from parsing import Json, Unparsed, parse_json
 from repo import ROOT
 
-OWNED = frozenset({"CHANGELOG.md", ".release-please-manifest.json", "version.txt"})
+OWNED = frozenset({"changelog.md", ".release-please-manifest.json", "version.txt"})  # case ignored
 VERSIONED = frozenset({"package.json", "plugin.json"})
 VERSION = re.compile(r'"version"\s*:\s*"([^"]*)"')
 RELEASES = (
@@ -55,7 +55,7 @@ def tracked(relative: str, root: Path) -> bool:
 
 def is_migration(relative: str) -> bool:
     """A file in a `migrations` folder."""
-    return "migrations" in relative.split("/")[:-1]
+    return "migrations" in relative.casefold().split("/")[:-1]
 
 
 def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
@@ -63,7 +63,7 @@ def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     call = file_call(event, root)
     if call is None:
         return None
-    name = call.relative.rsplit("/", 1)[-1]
+    name = call.relative.rsplit("/", 1)[-1].casefold()
     if name in OWNED:
         return f"{call.relative}: {RELEASES}."
     if is_migration(call.relative) and tracked(call.relative, root):
@@ -71,7 +71,7 @@ def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
             f"{call.relative} is a migration git already tracks: migrations are forward only and never edited. "
             "Write the change as a new migration with the next number."
         )
-    if name not in VERSIONED or not (root / call.relative).is_file():
+    if name not in VERSIONED or not call.before:
         return None
     old, new = version_of(call.before), version_of(call.after)
     return f"{call.relative}: the `version` field changes ({old} -> {new}); {RELEASES}." if old != new else None

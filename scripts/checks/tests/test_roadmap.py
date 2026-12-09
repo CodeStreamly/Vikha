@@ -44,19 +44,19 @@ def test_write_draws_the_flowchart_and_the_tables(tmp_path: Path) -> None:
     assert roadmap.write(root) == 0
     text = (root / "README.md").read_text(encoding="utf-8")
     assert text.startswith("# Project\n\n## Roadmap\n\n<!-- roadmap:start -->\n\n```mermaid\nflowchart LR\n")
-    assert '| VK-3 The "board" page | later  |\n\n### 4. Agent\n' in text
+    assert '| VK-3 The "board" page | later  |\n\n### 5. Project management\n' in text
     assert text.endswith("| ---- | ------ |\n\n<!-- roadmap:end -->\n\n## License\n")
     assert '  subgraph M1["1. Foundation"]\n    VK1["VK-1 Local database"]:::done\n  end\n' in text
     assert '    VK2["VK-2 Settings"]:::next\n' in text
     assert '    VK3["VK-3 The #quot;board#quot; page"]:::later\n' in text
-    assert '  subgraph M4["4. Agent"]\n  end\n' in text
+    assert '  subgraph M6["6. Agent"]\n  end\n' in text
     assert "  VK1 --> VK2\n  VK2 --> VK3\n  VK1 --> VK3\n```\n" in text
     assert "  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff\n" in text
     assert (
-        "### 2. Workspace and access\n\n| Task          | Status |\n| ------------- | ------ |\n"
-        "| VK-2 Settings | next   |\n\n### 3. Tasks\n"
+        "### 3. Workspace and access\n\n| Task          | Status |\n| ------------- | ------ |\n"
+        "| VK-2 Settings | next   |\n\n### 4. Tasks\n"
     ) in text
-    assert "### 4. Agent\n\n| Task | Status |\n| ---- | ------ |\n\n### 5. Team and knowledge\n" in text
+    assert "### 6. Agent\n\n| Task | Status |\n| ---- | ------ |\n\n### 7. Team and knowledge\n" in text
     assert "old" not in text
 
 
@@ -81,7 +81,11 @@ def test_the_tasks_are_ordered_by_number_not_by_name(tmp_path: Path) -> None:
     "case",
     [
         ("[]", "", "Docs/Tasks/Backlog/VK-5 Odd.md: no `milestone`"),
-        ("[]", "Someday", "`milestone: Someday` is not one of Foundation, Workspace and access, Tasks, Agent"),
+        (
+            "[]",
+            "Someday",
+            "`milestone: Someday` is not one of Foundation, Money and load, Workspace and access, Tasks, Project management, Agent",
+        ),
         ("VK-1", "Tasks", "`needs` is not a list of task ids such as [VK-1, VK-2]"),
         ("[VK-1, five]", "Tasks", "`needs` is not a list"),
         ("[VK-9]", "Tasks", "Docs/Tasks/Backlog/VK-5 Odd.md: needs VK-9, which is no task"),

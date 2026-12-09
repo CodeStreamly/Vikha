@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 from pathlib import Path
 
@@ -42,3 +43,13 @@ def test_toml_and_typed_groups() -> None:
     assert parsing.firsts(re.compile(r"\d"), "a1b2") == ["1", "2"]
     assert parsing.substitute(pattern, "a1", str.upper) == "A1"
     assert parsing.count(pattern, "a b c") == 3
+
+
+def test_a_pipe_is_no_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sys.stdin", io.StringIO("yes\n"))
+    assert parsing.interactive() is False
+
+
+def test_shell_tokens_cut_at_operators() -> None:
+    assert parsing.shell_tokens("a>b;c|d") == ["a", ">", "b", ";", "c", "|", "d"]
+    assert isinstance(parsing.shell_tokens("echo 'open"), Unparsed)

@@ -11,6 +11,8 @@ Everything above is for every agent. What only Claude Code adds:
     and asks for `!` or a `BREAKING CHANGE:` footer when the change is breaking;
   - every Bash call: `scripts/checks/git_guard.py` refuses skipping git's hooks (`--no-verify`, `commit -n`,
     another `core.hooksPath`, `HUSKY=0`);
+  - every Bash call: `scripts/checks/shell_guard.py` refuses a shell write to a protected file (the owner's
+    approvals, the guard files, release-please's files), each path judged as the file it reaches;
   - Write and Edit: `scripts/checks/english.py` (no Cyrillic), `scripts/checks/version_guard.py` (the changelog
     and version fields belong to release-please; a migration git tracks is never edited),
     `scripts/checks/content_guard.py` (no new `any` / `Any` / ignore comment, no new swallowed error),

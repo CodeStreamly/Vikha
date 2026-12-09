@@ -77,6 +77,7 @@ flowchart LR
     VK16["VK-16 The TypeScript stack"]:::next
     VK17["VK-17 The version in Settings"]:::later
     VK18["VK-18 Strict types, no swallowed errors, guard rails"]:::done
+    VK36["VK-36 Close the guard bypasses and prove the built image runs"]:::done
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -168,13 +169,14 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 
 ### 1. Foundation
 
-| Task                                                 | Status |
-| ---------------------------------------------------- | ------ |
-| VK-1 Take the latest design system                   | next   |
-| VK-15 Local Supabase                                 | done   |
-| VK-16 The TypeScript stack                           | next   |
-| VK-17 The version in Settings                        | later  |
-| VK-18 Strict types, no swallowed errors, guard rails | done   |
+| Task                                                          | Status |
+| ------------------------------------------------------------- | ------ |
+| VK-1 Take the latest design system                            | next   |
+| VK-15 Local Supabase                                          | done   |
+| VK-16 The TypeScript stack                                    | next   |
+| VK-17 The version in Settings                                 | later  |
+| VK-18 Strict types, no swallowed errors, guard rails          | done   |
+| VK-36 Close the guard bypasses and prove the built image runs | done   |
 
 ### 2. Money and load
 

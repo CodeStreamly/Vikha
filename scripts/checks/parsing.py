@@ -48,6 +48,16 @@ def shell_words(text: str) -> list[str] | Unparsed:
         return Unparsed(f"not shell words: {error}")
 
 
+def shell_tokens(text: str) -> list[str] | Unparsed:
+    """`text` split as a shell reads it, with `;`, `&&`, `|`, `>`, `(` and the like as tokens of their own."""
+    lexer = shlex.shlex(text, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        return list(lexer)
+    except ValueError as error:
+        return Unparsed(f"not shell words: {error}")
+
+
 def decode(data: bytes) -> str | Unparsed:
     """`data` as UTF-8 text, or why it is not (a binary file)."""
     try:
@@ -94,6 +104,13 @@ def stdin_text() -> str:
     """All of standard input (typeshed types `sys.stdin` as possibly `Any`)."""
     text: str = sys.stdin.read()
     return text
+
+
+def interactive() -> bool:
+    """Do standard input and output both belong to a terminal (a person typing, not a pipe)?"""
+    reads: bool = sys.stdin.isatty()
+    writes: bool = sys.stdout.isatty()
+    return reads and writes
 
 
 def deny(reason: str) -> str:

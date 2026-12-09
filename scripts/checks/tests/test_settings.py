@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import pytest
+from guarded import APPROVALS, GUARDS
 from pydantic import TypeAdapter
 from repo import ROOT
 
@@ -45,7 +46,7 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
 
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 9
+    assert len(commands) == 10
     assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
 
 
@@ -60,3 +61,20 @@ def test_a_hook_without_the_repository_python_refuses(command: str, tmp_path: Pa
 def test_a_hook_with_it_answers_a_harmless_call(command: str) -> None:
     done = run(command, ROOT)
     assert (done.returncode, done.stdout) == (0, "")
+
+
+class Permissions(TypedDict):
+    deny: list[str]
+    ask: list[str]
+
+
+class Guarded(TypedDict):
+    permissions: Permissions
+
+
+def test_the_permissions_deny_the_approvals_and_ask_before_every_guard() -> None:
+    permissions = TypeAdapter(Guarded).validate_json((ROOT / ".claude/settings.json").read_bytes())["permissions"]
+    rules = {f"Edit({glob if glob.startswith('**') else '/' + glob})" for glob in GUARDS}
+    assert set(permissions["deny"]) == {f"{tool}(/{APPROVALS})" for tool in ("Edit", "Write")}
+    assert sorted(rules - set(permissions["ask"])) == []
+    assert "Edit(/.claude/settings.local.json)" in permissions["ask"]

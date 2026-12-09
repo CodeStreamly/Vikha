@@ -28,11 +28,12 @@ import sys
 from collections.abc import Callable
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 import config_rules as rules
 from calls import APPROVALS, file_call, main_of
 from config_numbers import flags, numbers
+from guarded import same
 from parsing import Json, deny
 from pydantic import TypeAdapter, ValidationError
 from repo import ROOT
@@ -67,8 +68,11 @@ class Approval(TypedDict):
 
 
 class Approvals(TypedDict):
+    """The owner's file: the weakenings he allowed and the sha256 of each guard file as he last saw it."""
+
     note: str
     approved: list[Approval]
+    guards: NotRequired[dict[str, str]]
 
 
 APPROVED = TypeAdapter(Approvals)
@@ -87,12 +91,14 @@ def added_lines(before: str, after: str) -> list[str]:
 
 
 def detectors(relative: str) -> list[Detector] | None:
-    """The detectors for a guarded file, or None when the file is not a quality configuration."""
+    """The detectors for a guarded file, or None when the file is not a quality configuration (case ignored)."""
+    relative = relative.casefold()
     name = relative.rsplit("/", 1)[-1]
     special: dict[str, list[Detector]] = {
         BASELINE: [rules.baseline],
         "scripts/quality.sh": [rules.stages, numbers, rules.cli_flags],
-        ".claude/settings.json": [rules.hooks],
+        ".claude/settings.json": [rules.hooks, rules.permissions],
+        ".claude/settings.local.json": [rules.hooks, rules.permissions],
         ".prettierignore": [added_lines],
     }
     if relative in special:
@@ -132,7 +138,7 @@ def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     call = file_call(event, root)
     if call is None:
         return None
-    if call.relative == APPROVALS:
+    if same(call.relative, APPROVALS):
         return deny(
             f"{APPROVALS} is the owner's: only he writes it, by hand. Name the weakening and why in your report and "
             "let him decide."

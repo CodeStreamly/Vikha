@@ -16,7 +16,9 @@ STATIC_TYPES = {
 
 
 def static_file(root: Path, url_path: str) -> Path | None:
-    """The file under `root` that `url_path` names, or None (missing, a folder, or outside root)."""
+    """The file under `root` that `url_path` names, or None (missing, a folder, outside root, or no path at all)."""
+    if "\x00" in url_path:  # no file name holds a NUL byte; the OS refuses it with a ValueError, not a miss
+        return None
     base = root.resolve()
     target = (base / (url_path.lstrip("/") or "index.html")).resolve()
     if base not in target.parents or not target.is_file():

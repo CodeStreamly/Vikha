@@ -1,5 +1,6 @@
 """How the server answers what goes wrong: readable 4xx, reported 502 and 500 with the request id, JSON only."""
 
+import io
 from dataclasses import replace
 from pathlib import Path
 from typing import TypedDict
@@ -9,6 +10,7 @@ from pydantic import TypeAdapter
 from serving import Call, ErrorAnswer, FakeReporter, ask, get, running, server, services
 
 from gantt.domain.types import Settings
+from gantt.infrastructure.telemetry.stderr import StderrReporter
 from gantt.interface.bodies import PageError
 
 
@@ -28,6 +30,12 @@ class LogLine(TypedDict, total=False):
     status: str
 
 
+class ReportLine(TypedDict):
+    message: str
+    context: dict[str, str]
+
+
+REPORT_LINE = TypeAdapter(ReportLine)
 FAILURE = TypeAdapter(Failure)
 LOG_LINE = TypeAdapter(LogLine)
 REPORT = (
@@ -110,6 +118,25 @@ def test_the_page_reports_an_error_it_caught(tmp_path: Path) -> None:
     assert (answer.status, TypeAdapter(Reported).validate_json(answer.body)) == (202, {"reported": "page-report-1"})
     assert isinstance(error, PageError) and str(error) == "TypeError: x is undefined"
     assert context == {"source": "page", "request_id": "page-report-1", "page_stack": "at draw (gantt.js:1)"}
+
+
+def test_a_page_report_leaves_through_the_real_reporter_scrubbed(tmp_path: Path) -> None:
+    stream = io.StringIO()
+    served = replace(services(tmp_path, FakeReporter()), reporter=StderrReporter(stream))
+    private = REPORT.replace(b"x is undefined", b"dana@acme.example paid $1,234.50").replace(
+        b"gantt.js:1", b"gantt.js:1 token=sk-0123456789abcdef"
+    )
+    with running(served, tmp_path) as url:
+        answer = ask(url + "/api/errors", Call("POST", private, {"X-Request-Id": "page-report-2"}))
+    line = REPORT_LINE.validate_json(stream.getvalue())
+    assert answer.status == 202
+    assert line["message"] == "TypeError: [email] paid [money]"
+    assert line["context"] == {
+        "source": "page",
+        "request_id": "page-report-2",
+        "page_stack": "at draw (gantt.js:1 token=[secret]",
+    }
+    assert b"dana@acme.example" not in stream.getvalue().encode() and b"sk-0123" not in stream.getvalue().encode()
 
 
 def test_a_page_report_without_a_stack_has_none_in_its_context(tmp_path: Path) -> None:

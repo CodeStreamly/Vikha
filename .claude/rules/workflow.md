@@ -8,7 +8,10 @@
 
 ## Done means
 
-1. The task's «Done when» holds, seen in the running app where it shows on the page.
+1. The task's «Done when» holds, seen in the running app where it shows on the page. An agent working in
+   the background checks the page with Playwright (its own browser, no one watching); an agent working with the owner
+   uses the owner's Chrome through the Claude in Chrome plugin (`mcp__claude-in-chrome__*`), also for sites he is
+   signed in to (the owner's decision, 10 Dec 2026).
 2. `bash scripts/quality.sh`: every stage green (each stage's log in `.quality-reports/`). A full green run records
    the tree it checked; the commit gate (`.claude/settings.json` → `scripts/checks/commit_gate.py`) denies an
    agent's `git commit` while the working tree differs from it and a `git push` while HEAD's tree does. Change

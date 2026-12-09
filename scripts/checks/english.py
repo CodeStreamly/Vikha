@@ -18,6 +18,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from guarded import relative
 from parsing import Json, deny, parse_json, stdin_text
 from repo import ROOT, scan, text_of
 
@@ -71,14 +72,9 @@ def written_text(tool_input: dict[str, Json]) -> str:
 
 
 def target(tool_input: dict[str, Json], root: Path) -> str | None:
-    """The path relative to the repository, or None for a file outside it."""
+    """The path relative to the repository as the disk spells it (`guarded.relative`), or None for one outside it."""
     raw = tool_input.get("file_path") or tool_input.get("notebook_path")
-    if not isinstance(raw, str) or not raw:
-        return None
-    path = Path(raw)
-    path = path if path.is_absolute() else root / path
-    resolved, base = path.resolve(), root.resolve()
-    return resolved.relative_to(base).as_posix() if resolved.is_relative_to(base) else None
+    return relative(raw, root) if isinstance(raw, str) and raw else None
 
 
 def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:

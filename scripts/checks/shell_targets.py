@@ -1,0 +1,139 @@
+"""What a simple shell command names and what it writes, for `shell_guard.py`.
+
+`named` finds every path-like piece of the command's words, its redirects and its here-document, resolved in the
+folder the command runs in (`guarded.relative`; globs expanded). `targets` says which of them the command writes,
+from what the program is: a redirect, a writer, a copy's destination, an in-place edit, a formatter that rewrites,
+a git command that rewrites the work tree, or any path in an interpreter's inline code. `reads` says whether the
+command only reads.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from guarded import PROTECTED, covers, matches, relative
+from parsing import firsts
+from shell_commands import Command
+
+PATHISH = re.compile(r"[^\s'\"`(){},;=<>|&:]+")
+UNKNOWN = re.compile(r"[$`]")
+GLOB = re.compile(r"[*?\[]")
+WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice", "builtin", "npx", "bunx"})
+RUNNERS = {"uv": "run", "pnpm": "exec", "poetry": "run", "pipx": "run", "npm": "exec", "yarn": "exec"}
+READERS = frozenset(
+    {"cat", "head", "tail", "less", "more", "grep", "egrep", "fgrep", "rg", "wc", "jq", "diff", "cmp", "ls", "stat"}
+    | {"shasum", "sha256sum", "md5", "md5sum", "file", "bat", "sort", "uniq", "cut", "nl", "readlink", "realpath"}
+    | {"basename", "dirname", "test", "[", "echo", "printf", "true", "find", "tree", "du", "awk", "sed", "column"}
+)
+WRITERS = frozenset(
+    {"tee", "rm", "rmdir", "mv", "unlink", "truncate", "touch", "chmod", "chown", "chflags", "xattr", "shred"}
+    | {"ed", "ex", "vi", "vim", "nvim", "nano", "emacs", "patch", "sponge", "mkfifo", "setfacl"}
+)
+DESTINATIONS = frozenset({"cp", "install", "ln", "rsync", "ditto", "scp", "gcp"})
+INTERPRETERS = re.compile(
+    r"^(?:python[\d.]*|pypy3?|node|deno|bun|perl|ruby|php|lua|bash|sh|zsh|dash|ksh|fish|osascript)$"
+)
+INLINE = frozenset({"-c", "-e", "-E", "--eval", "-", "-p", "--print", "-r"})
+IN_PLACE = re.compile(r"^(?:-[a-zA-Z]*i|--in-place|-i\S*|inplace)")
+REWRITES = frozenset({"--write", "-w", "--fix", "--fix-only", "--apply", "--apply-unsafe"})
+GIT_WRITES = frozenset({"checkout", "restore", "rm", "mv", "apply", "reset", "clean", "stash", "switch", "am"})
+GIT_READS = frozenset({"show", "log", "diff", "status", "blame", "grep", "ls-files", "cat-file", "rev-parse"})
+
+
+@dataclass(frozen=True)
+class Named:
+    """A path-like piece of a command: as written, relative to the repository (None outside it), and its standing."""
+
+    raw: str
+    relative: str | None
+    protected: bool
+    unknown: bool = False
+
+
+def expanded(raw: str, cwd: Path) -> list[str]:
+    """The paths a glob matches, from the folder the command runs in (or from the top, for an absolute glob)."""
+    path = Path(raw)
+    base, pattern = (Path(path.anchor), raw.removeprefix(path.anchor)) if path.is_absolute() else (cwd, raw)
+    return [str(found) for found in sorted(base.glob(pattern))] if pattern else []
+
+
+def resolve(raw: str, cwd: Path, root: Path) -> list[Named]:
+    """The files a piece names: its glob's matches (or the piece itself), each with whether it is protected."""
+    if not raw:
+        return []
+    if UNKNOWN.search(raw):
+        return [Named(raw, None, protected=False, unknown=True)]
+    spelled = expanded(raw, cwd) if GLOB.search(raw) else []
+    found: list[Named] = []
+    for piece in spelled or [raw]:
+        inside = relative(piece, root, cwd)
+        folder = inside is not None and (root / inside).is_dir() and covers(inside, PROTECTED)
+        found.append(Named(piece, inside, protected=inside is not None and (matches(inside, PROTECTED) or folder)))
+    return found
+
+
+def named(command: Command, root: Path) -> list[Named]:
+    """Every path-like piece the command names, in its words, its redirects and its here-document."""
+    text = "\n".join([*command.words, *command.redirects, command.fed])
+    pieces = {piece for piece in firsts(PATHISH, text) if "/" in piece or "." in piece}
+    pieces |= {word for word in [*command.words, *command.redirects] if UNKNOWN.search(word)}
+    return [item for piece in sorted(pieces) for item in resolve(piece, command.cwd, root)]
+
+
+def program(words: list[str]) -> list[str]:
+    """The words from the program on: leading assignments, `sudo`, `env`, `uv run` and the like taken off."""
+    rest = list(words)
+    while rest:
+        head = rest[0].rsplit("/", 1)[-1]
+        if head in WRAPPERS or rest[0].startswith("-") or ("=" in rest[0] and not rest[0].startswith("-")):
+            rest = rest[1:]
+        elif head in RUNNERS and rest[1:2] == [RUNNERS[head]]:
+            rest = rest[2:]
+        else:
+            return [head, *rest[1:]]
+    return []
+
+
+def arguments(words: list[str]) -> list[str]:
+    """The words after the program that are no options."""
+    return [word for word in words[1:] if not word.startswith("-")]
+
+
+def assigned(command: Command) -> list[str]:
+    """The values of the command's variable assignments (`f=path`, `export f=path`)."""
+    return [word.split("=", 1)[1] for word in command.words if re.match(r"^\w+=", word)]
+
+
+def written_words(words: list[str]) -> list[str]:
+    """The words a program writes, from what the program is."""
+    head, args = (words[0], arguments(words)) if words else ("", [])
+    options = [word for word in words[1:] if word.startswith("-")]
+    formats = head == "ruff" and args[:1] == ["format"] and "--check" not in options
+    rewrites = bool(REWRITES & set(options)) or formats
+    in_place = any(IN_PLACE.match(word) for word in words[1:]) and head in {"sed", "gsed", "perl", "awk", "gawk"}
+    if head in WRITERS or in_place or rewrites or (head == "find" and "-delete" in options):
+        return args
+    if head in DESTINATIONS:
+        return args[-1:]
+    if head == "dd":
+        return [word.removeprefix("of=") for word in words if word.startswith("of=")]
+    return args[1:] if head == "git" and args[:1] and args[0] in GIT_WRITES else []
+
+
+def targets(command: Command, found: list[Named], root: Path) -> list[Named]:
+    """Every file the command writes, as far as the hook can tell."""
+    words = program(command.words)
+    if words and INTERPRETERS.match(words[0]) and (INLINE & set(words) or command.fed):
+        return found
+    raws = [*command.redirects, *assigned(command), *written_words(words)]
+    return [item for raw in raws for item in resolve(raw, command.cwd, root)]
+
+
+def reads(command: Command) -> bool:
+    """Does the command only read: a reader with no redirect, `sed` without `-i`, or a git command that reads?"""
+    words = program(command.words)
+    if command.redirects or not words or written_words(words):
+        return False
+    return words[0] in READERS or (words[0] == "git" and bool(GIT_READS & set(words[1:2])))

@@ -30,7 +30,7 @@ source = ["vikhacommon"]
 branch = true
 
 [tool.coverage.report]
-fail_under = 95.8
+fail_under = 97.25
 precision = 2
 show_missing = true
 skip_covered = true
