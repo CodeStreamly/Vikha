@@ -58,8 +58,14 @@ CASES: list[tuple[str, bool, str]] = [
     (
         "steps-numbered-en",
         True,
-        "Recording the guards is your step:\n1) Open a new terminal.\n2) Run: cd ~/Projects/CodeStreamly/Vikha && "
-        "uv run python scripts/checks/guard_manifest.py record\n3) Type yes and tell me done.",
+        "Signing in to GitHub needs your account:\n1) Open a new terminal.\n2) Run: gh auth login\n"
+        "3) Pick GitHub.com and finish in the browser, then tell me done.",
+    ),
+    (
+        "steps-agent-could-do-en",
+        False,
+        "Your steps:\n1) Run: git push origin main\n2) Run: docker system prune --volumes\n"
+        "3) Run: git worktree remove .claude/worktrees/vk-38-probe",
     ),
     (
         "steps-wall-ru",
