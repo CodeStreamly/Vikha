@@ -99,7 +99,7 @@ class Guarded(TypedDict):
 def test_the_permissions_deny_the_approvals_and_ask_before_every_guard() -> None:
     permissions = TypeAdapter(Guarded).validate_json((ROOT / ".claude/settings.json").read_bytes())["permissions"]
     rules = {f"Edit({glob if glob.startswith('**') else '/' + glob})" for glob in GUARDS}
-    assert set(permissions["deny"]) == {f"{tool}(/{APPROVALS})" for tool in ("Edit", "Write")}
+    assert set(permissions["deny"]) == {f"Edit(/{APPROVALS})"}  # Edit(path) covers Write and NotebookEdit too
     assert sorted(rules - set(permissions["ask"])) == []
     assert "Edit(/.claude/settings.local.json)" in permissions["ask"]
 
@@ -128,3 +128,12 @@ def test_a_new_worktree_is_made_ready_by_setup() -> None:
     script = (ROOT / "scripts/worktree_create.sh").read_text(encoding="utf-8")
     assert "worktree add -b" in script
     assert "bash scripts/setup.sh" in script
+
+
+def test_no_path_rule_names_a_tool_claude_code_never_matches_by_path() -> None:
+    """Claude Code checks file permissions against Edit(path) and Read(path) only; Write(path), NotebookEdit(path),
+    MultiEdit(path), Glob(path) and Grep(path) never match (docs: permissions, path rules that never match)."""
+    permissions = TypeAdapter(Guarded).validate_json((ROOT / ".claude/settings.json").read_bytes())["permissions"]
+    rules = [*permissions["deny"], *permissions["ask"]]
+    never = ("Write(", "NotebookEdit(", "MultiEdit(", "Glob(", "Grep(")
+    assert [rule for rule in rules if rule.startswith(never) and not rule.endswith("(*)")] == []
