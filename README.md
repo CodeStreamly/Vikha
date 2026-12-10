@@ -80,6 +80,7 @@ flowchart LR
     VK36["VK-36 Close the guard bypasses and prove the built image runs"]:::done
     VK37["VK-37 Every hard rule has its guard"]:::done
     VK38["VK-38 Each agent in its own worktree"]:::next
+    VK39["VK-39 Wipe Docker, restore the database in one command"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -181,6 +182,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-36 Close the guard bypasses and prove the built image runs | done   |
 | VK-37 Every hard rule has its guard                           | done   |
 | VK-38 Each agent in its own worktree                          | next   |
+| VK-39 Wipe Docker, restore the database in one command        | next   |
 
 ### 2. Money and load
 
