@@ -247,3 +247,23 @@ def test_a_file_the_owner_named_and_left_unread_blocks_once(tmp_path: Path) -> N
     assert answer is not None
     assert "not read whole" in answer
     assert facts.stop({**event, "stop_hook_active": True}, repo) is None
+
+
+def test_claude_code_files_wait_for_their_own_docs_page(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    for name, query in (
+        (".claude/settings.json", "PreToolUse hook input"),
+        (".claude/agents/worker.md", "subagent frontmatter"),
+        (".claude/skills/x/SKILL.md", "skill description"),
+        (".claude/workflows/w.md", "workflow script"),
+    ):
+        event: dict[str, Json] = {"session_id": name, "tool_input": {"file_path": str(repo / name)}}
+        assert facts.migration(event, repo) is not None, name
+        facts.context7({"session_id": name, "tool_input": {"libraryId": "/other/lib", "query": query}}, repo)
+        assert facts.migration(event, repo) is not None, name  # another library is not the Claude Code docs
+        facts.context7(
+            {"session_id": name, "tool_input": {"libraryId": "/websites/code_claude", "query": "cost"}}, repo
+        )
+        assert facts.migration(event, repo) is not None, name  # a page about something else
+        facts.context7({"session_id": name, "tool_input": {"libraryId": "/websites/code_claude", "query": query}}, repo)
+        assert facts.migration(event, repo) is None, name

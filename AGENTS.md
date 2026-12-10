@@ -42,7 +42,8 @@ project's work. The code runs ahead of the docs; when they disagree, the code is
 options, defaults, versions, limits), ask Context7 (`resolve-library-id`, then `query-docs`), not memory. In any
 unclear situation, Context7 first. A migration or a rollback is written only after Context7 was asked how to do it
 right for the PostgreSQL and Supabase versions in use (locks, transactions, how it is undone); enforced by
-`scripts/checks/session_facts.py migration`. If Context7 has no answer, say what was not checked.
+`scripts/checks/session_facts.py migration`, which also holds Claude Code's own files (settings, agents, skills,
+workflows) until their docs page was read in Context7. If Context7 has no answer, say what was not checked.
 
 **A pattern in a nearby file is a hypothesis, not a source:** before repeating how existing code uses a library,
 check it in Context7 at the version the lockfile pins. If the docs say it is current, repeat it; if they say it is
