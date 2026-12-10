@@ -69,3 +69,13 @@ def test_a_path_with_a_line_number_names_the_file(tmp_path: Path) -> None:
     assert read_whole.unread(log) == [
         f"the owner named {path} and it was not read whole: read every line with Read first"
     ]
+
+
+def test_a_line_number_followed_by_punctuation_still_names_the_file(tmp_path: Path) -> None:
+    path = tmp_path / "plan.md"
+    path.write_text("one\ntwo\n")
+    for tail in (":12,", ":12.", ":12:5;", ":3)"):
+        log = transcript(tmp_path / "t.jsonl", owner(f"look at {path}{tail} now"))
+        assert read_whole.unread(log) == [
+            f"the owner named {path} and it was not read whole: read every line with Read first"
+        ], tail
