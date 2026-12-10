@@ -83,6 +83,7 @@ flowchart LR
     VK39["VK-39 Wipe Docker, restore the database in one command"]:::next
     VK40["VK-40 Develop here, run a workspace's own copy elsewhere"]:::later
     VK41["VK-41 The shell guard reads every command that can write a file"]:::done
+    VK42["VK-42 Claude reviews a pull request only when the owner asks"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -188,6 +189,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-39 Wipe Docker, restore the database in one command          | next   |
 | VK-40 Develop here, run a workspace's own copy elsewhere        | later  |
 | VK-41 The shell guard reads every command that can write a file | done   |
+| VK-42 Claude reviews a pull request only when the owner asks    | next   |
 
 ### 2. Money and load
 
