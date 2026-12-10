@@ -92,7 +92,7 @@
     "scripts/checks/swallowed.py": "4926ef7bfa6a6b21c74ebfe56a3623400b7504108c556a1e1d224b0b5ca9376f",
     "scripts/checks/sweep.py": "c023f6affbae41f6efe7db3ceeda67ade29c536604a58df535f6e8572445c7cf",
     "scripts/checks/this_answer.py": "8fcae4293a0b0382a43a3f2d133a731f5ee01c0f86d5ea1fce57b19cc95f6648",
-    "scripts/checks/todo_list.py": "7b2b9310b8e96b8c8f29d42d5e7d3d0bcb04045554dd060b08aa70d4e91c9eb9",
+    "scripts/checks/todo_list.py": "6cb7106c63ddc74f40d1c912fb16670119a733f50c3e1b89a3cb18688312c104",
     "scripts/checks/unicode.py": "1f7cfeab7b44857328886f02e9172922c532d174fb3ffc47604110530714774f",
     "scripts/checks/unverified.py": "6a650bd8e8f7c00481541a5eb8958110039680db729947d9c111c37e4b07c2f0",
     "scripts/checks/vendor_names.py": "899b4192a97e13c2f5492a649ab5f061f71136d07b9f8a33030e89f9becedab6",
