@@ -3,7 +3,9 @@
 `named` finds every path-like piece of the command's words, its redirects and its here-document, resolved in the
 folder the command runs in (`guarded.relative`; globs expanded). `targets` says which of them the command writes,
 from what the program is: a redirect, a writer, a copy's destination, an in-place edit, a formatter that rewrites,
-a git command that rewrites the work tree, or any path in an interpreter's inline code. `reads` says whether the
+a git command that rewrites the work tree (its paths read from every folder `-C` and `--work-tree` may point to), an
+output option's value (`cp -t`, `curl -o`, `wget -O`, `tar -C`, `unzip -d`), or any path in an interpreter's inline
+code or in the words of a command that runs them as shell (`eval`, `source`, `trap`). `reads` says whether the
 command only reads.
 """
 
