@@ -161,8 +161,24 @@ def targets(command: Command, found: list[Named], root: Path) -> list[Named]:
         return found
     if words and words[0] in SHELL_RUNNERS:
         return found
-    raws = [*command.redirects, *assigned(command), *written_words(words)]
-    return [item for raw in raws for item in resolve(raw, command.cwd, root)]
+    folder = git_folder(words, command.cwd) if words[:1] == ["git"] else command.cwd
+    raws = [*command.redirects, *assigned(command)]
+    return [item for raw in raws for item in resolve(raw, command.cwd, root)] + [
+        item for raw in written_words(words) for item in resolve(raw, folder, root)
+    ]
+
+
+def git_folder(words: list[str], cwd: Path) -> Path:
+    """The folder a git command's paths are read from: `-C dir` moves into it (each in turn), and `--work-tree`, read
+    from there, sets the tree."""
+    rest, folder, tree = words[1:], cwd, "."
+    while rest and rest[0].startswith("-"):
+        option, _, value = rest[0].partition("=")
+        given = value or (rest[1] if rest[0] in GIT_VALUED and len(rest) > 1 else "")
+        folder = folder / given if option == "-C" else folder
+        tree = given if option == "--work-tree" else tree
+        rest = rest[2:] if rest[0] in GIT_VALUED else rest[1:]
+    return folder / tree
 
 
 def reads(command: Command) -> bool:

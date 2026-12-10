@@ -20,7 +20,12 @@ through `apps/gantt/.env`: development and use are mixed.
 - A self-hosted copy: a compose file and a short guide in the repository (`deploy/`), which run a released image
   (a tag, never a working tree) with a compose project name of its own, so its containers and database volume never
   share a name with development's. The team's folder holds only `.env`, its data folders and its dumps (VK-39).
-- Upgrading the copy is one command: pull the next tag, take a dump, start; a failed start restores the dump.
+- A release publishes the image: when release-please cuts a tag (`.github/workflows/release.yml`, which today makes
+  only the tag and the changelog), the image is built and pushed to the GitHub Container Registry as
+  `ghcr.io/<owner>/vikha:<version>` and `:latest`.
+- Upgrading the copy is one command (`deploy/upgrade.sh <version>`): take a dump, pull the image, start it (its
+  migrations run on start), check `/health`; a failed start goes back to the previous image and restores the dump.
+  The copy's agent reads the changelog first: a release marked breaking (`versioning.md`) says what to do by hand.
 
 **Done when.** Development starts and shows the invented workspace with no company folder present; a copy started
 from `deploy/` in another folder shows that folder's data; stopping or wiping one leaves the other untouched.

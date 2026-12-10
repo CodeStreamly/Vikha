@@ -64,6 +64,12 @@ WRITES = [
     ("unzip /tmp/a.zip -d scripts", "writes `scripts`"),
     ("git -C . checkout -- scripts/quality.sh", "writes `scripts/quality.sh`"),
     ("git --work-tree=. restore scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("git -C scripts checkout -- quality.sh", "writes `scripts/quality.sh`"),
+    ("git -C scripts -C checks restore size.py", "writes `scripts/checks/size.py`"),
+    ("git --work-tree=scripts restore quality.sh", "writes `scripts/quality.sh`"),
+    ("git -C scripts --work-tree=. restore quality.sh", "writes `scripts/quality.sh`"),
+    ("git -c core.x=y -C scripts restore quality.sh", "writes `scripts/quality.sh`"),
+    ("GIT_WORK_TREE=scripts git restore quality.sh", "writes `scripts`"),
     ("echo 'x;rm scripts/quality.sh", "writes `scripts/quality.sh`"),
 ]
 PASSES = [
