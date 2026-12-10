@@ -13,8 +13,8 @@
    uses the owner's Chrome through the Claude in Chrome plugin (`mcp__claude-in-chrome__*`), also for sites he is
    signed in to.
 2. `bash scripts/quality.sh`: every stage green (each stage's log in `.quality-reports/`). A full green run records
-   the tree it checked; the commit gate (`.claude/settings.json` → `scripts/checks/commit_gate.py`) denies an
-   agent's `git commit` while the working tree differs from it and a `git push` while HEAD's tree does. Change
+   the tree it checked; the commit gate (`.claude/settings.json` and git's `.githooks/pre-commit` →
+   `scripts/checks/commit_gate.py`) denies a `git commit` while the working tree differs from it and a `git push` while HEAD's tree does. Change
    anything after the run, run it again. Commit everything the run checked (the gate cannot see a partial commit).
 3. Docs follow the code: `README.md`, `Docs/`, `apps/gantt/README.md`, these rules, when what they say changed.
    A task moved to `Done/`, added or changed: draw the roadmap again with
