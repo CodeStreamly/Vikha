@@ -167,6 +167,7 @@ stage `hooks` fails when it is stale.
 | UserPromptSubmit | `*`                                          | `session_facts.py prompt`    | nudge                              | What an agent working here is told about its own session, and the one check on what it claims at the end.            |
 | Stop             | `*`                                          | `session_facts.py stop`      | deny a false claim, nudge the rest | What an agent working here is told about its own session, and the one check on what it claims at the end.            |
 | Stop             | `*`                                          | type `prompt`                | nudge                              | You check the final answer of a coding agent before it reaches the owner.                                            |
+| Stop             | `*`                                          | type `prompt`                | nudge                              | You check the final answer of a coding agent working in the repo /Users/eugench/Projects/CodeStreamly/Vikha.         |
 | PreCompact       | `manual`, `auto`                             | `compact_state.py save`      | nudge                              | What survives when Claude Code compacts a long session: the owner's own words, verbatim, and where the work stood.   |
 
 <!-- hooks:end -->
