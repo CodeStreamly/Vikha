@@ -9,7 +9,8 @@ Claude Code hooks (`.claude/settings.json`) that hold a long session to what was
   context and then at every further 100,000, says the session is long; the owner sees that line too.
 - `stop` (Stop): an answer that says the checks are green while the working tree is not the one a full green run of
   `scripts/quality.sh` recorded, or that says it committed while HEAD has not moved this turn, or that leaves a file
-  the owner named by path unread (`read_whole.py`), is blocked once with the reason. The soft findings
+  the owner named by path unread (`read_whole.py`), work done with the task list untouched
+  (`todo_list.py`), is blocked once with the reason. The soft findings
   (`nudges.py`) come back as context, not a block. It never loops (`stop_hook_active`), waits while background
   tasks run, and never judges an answer that claims none of it. The claims are found by English and Russian
   keywords only: this is the fast path, and an answer in another language ("gotowe, zacommitowane") passes it; the
@@ -39,6 +40,7 @@ from parsing import Json, deny, parse_json, stdin_text
 from read_whole import unread
 from repo import ROOT, git
 from this_answer import NOT_A_TURN
+from todo_list import untracked
 from unverified import QUOTED
 
 LEVELS = {
@@ -185,6 +187,7 @@ def stop(event: dict[str, Json], root: Path) -> str | None:
     transcript = Path(path) if isinstance(path, str) else None
     soft = nudges(message, transcript, root) if isinstance(message, str) and not working else []
     hard += unread(transcript) if transcript is not None and not working else []
+    hard += untracked(transcript) if transcript is not None and not working else []
     if event.get("stop_hook_active") is True or not (hard or soft):
         state(session_id, "stopped").write_text("stopped")
         return None
