@@ -13,9 +13,10 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from parsing import Unparsed, groups, shell_tokens
+from parsing import Unparsed, firsts, groups, shell_tokens
 
 BREAKS = frozenset({";", "&&", "||", "|", "&", "|&", "(", ")", ";;"})
+ROUGH_TOKEN = re.compile(r"[<>|&;()]+|[^\s<>|&;()]+")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([\w.-]+)\1")
 MOVES = frozenset({"cd", "pushd"})
 
@@ -49,9 +50,9 @@ def bodies(text: str) -> tuple[list[str], list[str]]:
 
 
 def tokens(line: str) -> list[str]:
-    """The line's shell tokens, or its words split at white space when it does not parse."""
+    """The line's shell tokens, or, when it does not parse, its words split at white space and at every operator."""
     found = shell_tokens(line)
-    return line.split() if isinstance(found, Unparsed) else found
+    return firsts(ROUGH_TOKEN, line) if isinstance(found, Unparsed) else found
 
 
 def operator(word: str) -> bool:

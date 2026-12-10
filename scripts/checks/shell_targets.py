@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 from guarded import PROTECTED, covers, matches, relative
@@ -35,6 +36,16 @@ DESTINATIONS = frozenset({"cp", "install", "ln", "rsync", "ditto", "scp", "gcp"}
 INTERPRETERS = re.compile(
     r"^(?:python[\d.]*|pypy3?|node|deno|bun|perl|ruby|php|lua|bash|sh|zsh|dash|ksh|fish|osascript)$"
 )
+SHELL_RUNNERS = frozenset({"eval", "source", ".", "trap", "watch", "script"})
+TARGET_DIRECTORY = frozenset({"-t", "--target-directory"})
+OUTPUTS = {
+    "curl": frozenset({"-o", "--output"}),
+    "wget": frozenset({"-O", "--output-document", "-P", "--directory-prefix"}),
+    "tar": frozenset({"-C", "--directory"}),
+    "unzip": frozenset({"-d"}),
+    **dict.fromkeys(("cp", "mv", "ln", "install", "gcp"), TARGET_DIRECTORY),
+}
+GIT_VALUED = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
 INLINE = frozenset({"-c", "-e", "-E", "--eval", "-", "-p", "--print", "-r"})
 IN_PLACE = re.compile(r"^(?:-[a-zA-Z]*i|--in-place|-i\S*|inplace)")
 REWRITES = frozenset({"--write", "-w", "--fix", "--fix-only", "--apply", "--apply-unsafe"})
@@ -106,9 +117,29 @@ def assigned(command: Command) -> list[str]:
     return [word.split("=", 1)[1] for word in command.words if re.match(r"^\w+=", word)]
 
 
+def option_values(words: list[str], names: frozenset[str]) -> list[str]:
+    """The values given to the named options, as `-o value` or `--name=value`."""
+    found = [value for option, value in pairwise(words) if option in names]
+    return found + [word.split("=", 1)[1] for word in words if word.split("=", 1)[0] in names and "=" in word]
+
+
+def git_command(words: list[str]) -> list[str]:
+    """A git command's words from its subcommand on, git's own options (`-C dir`, `--work-tree=dir`) taken off."""
+    rest = words[1:]
+    while rest and rest[0].startswith("-"):
+        rest = rest[2:] if rest[0] in GIT_VALUED else rest[1:]
+    return rest
+
+
 def written_words(words: list[str]) -> list[str]:
+    """The words a program writes: the values of its output options and what the program itself changes."""
+    head = words[0] if words else ""
+    return option_values(words, OUTPUTS.get(head, frozenset())) + changed_words(head, words)
+
+
+def changed_words(head: str, words: list[str]) -> list[str]:
     """The words a program writes, from what the program is."""
-    head, args = (words[0], arguments(words)) if words else ("", [])
+    args = arguments(words)
     options = [word for word in words[1:] if word.startswith("-")]
     formats = head == "ruff" and args[:1] == ["format"] and "--check" not in options
     rewrites = bool(REWRITES & set(options)) or formats
@@ -119,13 +150,16 @@ def written_words(words: list[str]) -> list[str]:
         return args[-1:]
     if head == "dd":
         return [word.removeprefix("of=") for word in words if word.startswith("of=")]
-    return args[1:] if head == "git" and args[:1] and args[0] in GIT_WRITES else []
+    git = git_command(words) if head == "git" else []
+    return arguments(["git", *git])[1:] if git[:1] and git[0] in GIT_WRITES else []
 
 
 def targets(command: Command, found: list[Named], root: Path) -> list[Named]:
     """Every file the command writes, as far as the hook can tell."""
     words = program(command.words)
     if words and INTERPRETERS.match(words[0]) and (INLINE & set(words) or command.fed):
+        return found
+    if words and words[0] in SHELL_RUNNERS:
         return found
     raws = [*command.redirects, *assigned(command), *written_words(words)]
     return [item for raw in raws for item in resolve(raw, command.cwd, root)]
@@ -136,4 +170,4 @@ def reads(command: Command) -> bool:
     words = program(command.words)
     if command.redirects or not words or written_words(words):
         return False
-    return words[0] in READERS or (words[0] == "git" and bool(GIT_READS & set(words[1:2])))
+    return words[0] in READERS or (words[0] == "git" and bool(GIT_READS & set(git_command(words)[:1])))
