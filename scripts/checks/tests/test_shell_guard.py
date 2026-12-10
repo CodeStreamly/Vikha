@@ -53,6 +53,18 @@ WRITES = [
     ("find . -name quality.sh -path '*/scripts/*' -exec rm {} ; ; cat scripts/quality.sh", "handed on"),
     ("cat scripts/quality.sh > /dev/null; cp /tmp/x $TARGET", "cannot read"),
     ("uv run python scripts/checks/guard_manifest.py record", "owner's step"),
+    ("eval 'echo x > .claude/settings.json'", "only the owner"),
+    ("trap 'rm scripts/quality.sh' EXIT", "writes `scripts/quality.sh`"),
+    ("source /tmp/x.sh scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("cp -t scripts/checks /tmp/x", "writes `scripts/checks`"),
+    ("cp --target-directory=scripts/checks /tmp/x", "writes `scripts/checks`"),
+    ("curl -o scripts/quality.sh https://x.example", "writes `scripts/quality.sh`"),
+    ("wget -O scripts/quality.sh https://x.example", "writes `scripts/quality.sh`"),
+    ("tar -xf /tmp/a.tar -C scripts", "writes `scripts`"),
+    ("unzip /tmp/a.zip -d scripts", "writes `scripts`"),
+    ("git -C . checkout -- scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("git --work-tree=. restore scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("echo 'x;rm scripts/quality.sh", "writes `scripts/quality.sh`"),
 ]
 PASSES = [
     "cat .claude/approved-weakenings.json",
@@ -72,6 +84,8 @@ PASSES = [
     "echo x > apps/gantt/web/src/main.ts",
     "docker compose up -d --build gantt",
     "cp /tmp/x $TARGET",
+    "curl -o /tmp/x https://x.example",
+    "git -C apps/gantt log -1",
     "echo 'unclosed",
     "",
 ]

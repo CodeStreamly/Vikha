@@ -82,7 +82,7 @@ flowchart LR
     VK38["VK-38 Each agent in its own worktree"]:::next
     VK39["VK-39 Wipe Docker, restore the database in one command"]:::next
     VK40["VK-40 Develop here, run a workspace's own copy elsewhere"]:::later
-    VK41["VK-41 The shell guard reads every command that can write a file"]:::next
+    VK41["VK-41 The shell guard reads every command that can write a file"]:::done
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -187,7 +187,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-38 Each agent in its own worktree                            | next   |
 | VK-39 Wipe Docker, restore the database in one command          | next   |
 | VK-40 Develop here, run a workspace's own copy elsewhere        | later  |
-| VK-41 The shell guard reads every command that can write a file | next   |
+| VK-41 The shell guard reads every command that can write a file | done   |
 
 ### 2. Money and load
 
