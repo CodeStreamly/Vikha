@@ -2,7 +2,7 @@
 # Sets up a fresh checkout, once: the Python and Node dependencies, and git's hooks.
 #
 # git's hooks live in .githooks/ (tracked, so everyone gets the same ones); git reads them only once core.hooksPath
-# points there, which a clone cannot do by itself. .githooks/commit-msg checks every commit message
+# points there, which a clone cannot do by itself. .githooks/pre-commit takes only the green tree (commit_gate.py) and .githooks/commit-msg checks every commit message
 # (scripts/checks/commit_message.py). Safe to run again.
 set -euo pipefail
 
@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
 git config core.hooksPath .githooks
-echo "git hooks: core.hooksPath = .githooks (commit-msg checks every commit message)"
+echo "git hooks: core.hooksPath = .githooks (pre-commit takes only the green tree, commit-msg checks every message)"
 uv sync --all-packages --all-groups   # every app and package, and the checks; a plain `uv sync` would remove them
 pnpm install
 echo "Set up. Run the gate with: bash scripts/quality.sh"

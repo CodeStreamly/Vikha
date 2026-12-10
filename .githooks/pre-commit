@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# git's pre-commit hook: a commit takes only the tree the last full green run of scripts/quality.sh checked
+# (scripts/checks/commit_gate.py). The Claude Code hook does the same for a session started in this repository; this
+# one also holds for any other committer: a person, or an agent whose session runs from another project and so
+# never loads this repository's Claude Code hooks (10 Dec 2026: a red tree was committed that way). It runs on the
+# repository's own Python and refuses the commit when that is missing.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+python="${root}/.venv/bin/python"
+if [[ ! -x "${python}" ]]; then
+  echo "pre-commit: the repository's Python (.venv) is missing: run bash scripts/setup.sh" >&2
+  exit 1
+fi
+if ! reason="$("${python}" "${root}/scripts/checks/commit_gate.py" check)"; then
+  echo "pre-commit: ${reason}" >&2
+  exit 1
+fi
