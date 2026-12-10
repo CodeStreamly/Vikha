@@ -74,6 +74,7 @@
     "scripts/checks/offers.py": "f0eb4b1de2a032e8c4943e5a1154a3e685e7d2f0c44c91d02402d89d289f2eb8",
     "scripts/checks/parsing.py": "ef58074df63deecb2728f5dd31a5946aab5152c8ed506174e906115d8b36a2e0",
     "scripts/checks/post_lint.py": "5c3aab615dd9d5fa7a8fd3aa3bbb27277e6a448828231dedcb676f49822a29ff",
+    "scripts/checks/prompt_eval.py": "32bbc0c6b93e5d36f8c21dab3d2b1a630814c9385bc6bf85ad37271f14990c9d",
     "scripts/checks/public_ready.py": "3edf8d4caad266f0f287464e56fe6741d1419bfb6e10e0c56167854d18b2d9f4",
     "scripts/checks/pytest.ini": "29dbc54f4e1e3afb5a99263e60d28d3f6c813b6e375f5220c6bc7d50f104980e",
     "scripts/checks/questions.py": "6e5667f38e823eb7e195b20748357cccee8f6b5b3a4961f3a4d253b256c5394f",

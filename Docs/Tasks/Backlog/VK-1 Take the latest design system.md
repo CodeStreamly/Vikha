@@ -16,4 +16,4 @@ handlers we have (`onPaymentSave`, `onCostSave`); a window whose handler is abse
 show from today's data and each later task switches one on. What the host owes is `docs/backend.md` in the design
 system; types are its `components/index.d.ts`.
 
-**Done when.** The page runs on the new version; `VERSION.json` names it; no old global name left in our code; `public-ready` finds nothing in our own files; «P&L», «Payments» and «Procurements» show the same totals from our data as before.
+**Done when.** The page runs on the new version; `VERSION.json` names it; no old global name left in our code; `public-ready` finds nothing in our own files; the demo data in `bundle.js` and `VERSION.json` holds only invented people, projects and clients (today it holds a real workspace's: its company, people and projects, lines 79, 757, 786, 958-961, 1141); «P&L», «Payments» and «Procurements» show the same totals from our data as before.
