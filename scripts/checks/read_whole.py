@@ -16,6 +16,7 @@ from parsing import Json, group
 from this_answer import NOT_A_TURN, blocks, rows, text_of
 
 DEFAULT_LIMIT = 2000
+LINE = re.compile(r"(?::\d+){1,2}$")  # file.py:12 or file.py:12:5 names the file
 NAMED = re.compile(r"'(/[^'\n]+)'|\"(/[^\"\n]+)\"|(?<![\w./~])(/[^\s'\"<>`]+)")
 
 
@@ -33,7 +34,7 @@ def owner_prompt(row: dict[str, Json]) -> str | None:
 def named(prompt: str) -> list[Path]:
     """The text files the prompt names by absolute path."""
     raws: list[str] = [group(found, 1) or group(found, 2) or group(found, 3) for found in NAMED.finditer(prompt)]
-    paths = [Path(raw.rstrip(".,;:!?)\u00bb")) for raw in raws]
+    paths = [Path(LINE.sub("", raw.rstrip(".,;:!?)\u00bb"))) for raw in raws]
     unique: list[Path] = sorted(set(paths), key=paths.index)
     return [path for path in unique if path.is_file() and b"\0" not in path.read_bytes()[:8192]]
 
