@@ -2,7 +2,7 @@
   "note": "Weakenings of a quality gate the owner allowed, one entry each: the file, the change exactly as scripts/checks/config_guard.py names it, the reason and the date; and under `guards` the sha256 of each guard file as the owner last read it (scripts/checks/guard_manifest.py). Only the owner edits this file, by hand; the hooks refuse an agent's write to it.",
   "approved": [],
   "guards": {
-    ".claude/settings.json": "f4507bd380cf411ecefaa469166f746cdcde05458c23a48955deb1c09c4755a8",
+    ".claude/settings.json": "c1b2acddb35ca145c832a810cf1ba963acf7b791ba53a03f4ff52ac7152b839d",
     ".fallowrc.json": "f4b88f8dc353526c3a88c64aa63cde0f36f836f130877057722c6d02649e51d5",
     ".githooks/commit-msg": "ba0a2a51b0a391c7442a8fcf3388691ddb44d685666ab70f753c256e6edf6358",
     ".jscpd-semantic-code.json": "f3f92ebab1fcadfa95c1e7db22a0d4ffcbc4491fd4ad3770035252e5616ba5dd",

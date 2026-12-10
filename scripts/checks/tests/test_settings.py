@@ -41,7 +41,7 @@ def hook_commands() -> list[str]:
 
 
 def test_the_only_prompt_hook_judges_the_answer_by_meaning_once() -> None:
-    prompts = [(event, hook.get("prompt", "")) for event, hook in every_hook() if hook["type"] != "command"]
+    prompts = [(event, hook.get("prompt", "")) for event, hook in every_hook() if hook["type"] == "prompt"]
     assert [event for event, _ in prompts] == ["Stop"]
     text = prompts[0][1]
     assert "$ARGUMENTS" in text
@@ -107,3 +107,12 @@ def test_every_hook_script_is_measured_by_coverage() -> None:
     scripts = {found.group(1) for c in hook_commands() if (found := re.search(r"scripts/checks/(\w+)\.py", c))}
     assert len(scripts) >= 15
     assert sorted(scripts - measured) == []
+
+
+def test_the_agent_hook_looks_for_stale_twins_only_after_a_rule_changes() -> None:
+    agents = [(event, hook) for event, hook in every_hook() if hook["type"] == "agent"]
+    assert [event for event, _ in agents] == ["Stop"]
+    text = agents[0][1].get("prompt", "")
+    assert "If stop_hook_active is true" in text
+    assert "with no tool calls" in text
+    assert "a twin left stale" in text
