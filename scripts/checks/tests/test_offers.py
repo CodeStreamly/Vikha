@@ -60,6 +60,11 @@ def test_an_offer_to_fix_is_found(answer: str) -> None:
         "Marked: apps/gantt/web/src/x.ts:12 @knownIssue perf - the scan is quadratic.",
         'He wrote "shall I fix it?" in the task, quoted.',
         ru(r"\u0418\u0441\u043f\u0440\u0430\u0432\u0438\u043b \u043e\u0448\u0438\u0431\u043a\u0443 \u0432 parsing.py."),
+        "When you say stop, the hook lets the answer end.",  # a deferral word with no fix next to it
+        ru(  # "Done on your word: the key is in the settings."
+            r"\u0421\u0434\u0435\u043b\u0430\u043b \u043f\u043e \u0442\u0432\u043e\u0435\u043c\u0443 \u0441\u043b\u043e\u0432\u0443: "
+            r"\u043a\u043b\u044e\u0447 \u0432 \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0430\u0445."
+        ),
     ],
 )
 def test_a_fix_made_or_marked_passes(answer: str) -> None:
