@@ -218,6 +218,17 @@
           }
         ]
       }
+    ],
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/worktree_create.sh\"",
+            "timeout": 300
+          }
+        ]
+      }
     ]
   }
 }

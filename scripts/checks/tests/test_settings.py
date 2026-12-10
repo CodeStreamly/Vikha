@@ -37,7 +37,11 @@ def every_hook() -> list[tuple[str, Hook]]:
 
 
 def hook_commands() -> list[str]:
-    return [hook.get("command", "") for _, hook in every_hook() if hook["type"] == "command"]
+    return [
+        hook.get("command", "")
+        for event, hook in every_hook()
+        if hook["type"] == "command" and event != "WorktreeCreate"
+    ]
 
 
 def test_the_only_prompt_hook_judges_the_answer_by_meaning_once() -> None:
@@ -116,3 +120,11 @@ def test_the_agent_hook_looks_for_stale_twins_only_after_a_rule_changes() -> Non
     assert "If stop_hook_active is true" in text
     assert "with no tool calls" in text
     assert "a twin left stale" in text
+
+
+def test_a_new_worktree_is_made_ready_by_setup() -> None:
+    made = [hook.get("command", "") for event, hook in every_hook() if event == "WorktreeCreate"]
+    assert made == ['bash "$CLAUDE_PROJECT_DIR/scripts/worktree_create.sh"']
+    script = (ROOT / "scripts/worktree_create.sh").read_text(encoding="utf-8")
+    assert "worktree add -b" in script
+    assert "bash scripts/setup.sh" in script
