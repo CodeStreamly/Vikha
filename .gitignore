@@ -26,6 +26,8 @@ apps/gantt/.secrets/
 
 # Files waiting for the owner to delete them by hand; agents move, never delete
 _to_delete/
+# Third-party material read for a task (transcripts, articles): kept locally, never published.
+Docs/Sources/
 
 # JetBrains IDE settings: personal, and workspace.xml carries a ProjectId that makes every worktree the same project
 .idea/
