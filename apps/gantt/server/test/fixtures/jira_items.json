@@ -1,0 +1,120 @@
+[
+  {
+    "key": "AC-1",
+    "fields": {
+      "summary": "Acme — LOE",
+      "issuetype": { "name": "Epic" },
+      "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+      "customfield_10044": { "value": "Acme — Website" },
+      "assignee": { "accountId": "pm-1", "displayName": "Pat Manager" },
+      "created": "2026-11-09T10:00:00.000+0200",
+      "labels": []
+    },
+    "changelog": { "histories": [] }
+  },
+  {
+    "key": "AC-2",
+    "fields": {
+      "summary": "Site launched",
+      "issuetype": { "name": "Epic" },
+      "status": { "name": "To Do", "statusCategory": { "key": "new" } },
+      "customfield_10044": { "value": "Acme — Website" },
+      "customfield_10015": "2026-11-16",
+      "duedate": "2026-12-18",
+      "assignee": { "accountId": "dev-1", "displayName": "Dana Developer" },
+      "created": "2026-11-09T10:00:00.000+0200",
+      "labels": []
+    },
+    "changelog": {
+      "histories": [
+        {
+          "created": "2026-11-20T12:00:00.000+0200",
+          "author": { "accountId": "pm-1" },
+          "items": [{ "field": "duedate", "fieldId": "duedate", "from": "2026-12-11", "to": "2026-12-18" }]
+        }
+      ]
+    }
+  },
+  {
+    "key": "AC-3",
+    "fields": {
+      "summary": "Main page",
+      "issuetype": { "name": "Story" },
+      "status": { "name": "Blocked", "statusCategory": { "key": "indeterminate" } },
+      "parent": { "key": "AC-2" },
+      "customfield_10044": { "value": "Acme — Website" },
+      "customfield_10015": "2026-11-16",
+      "duedate": "2026-12-04",
+      "assignee": { "accountId": "dev-1", "displayName": "Dana Developer" },
+      "created": "2026-11-10T10:00:00.000+0200",
+      "labels": [],
+      "issuelinks": [
+        { "type": { "name": "Blocks" }, "outwardIssue": { "key": "AC-5" } },
+        { "type": { "name": "Blocks" }, "outwardIssue": { "key": "XX-9" } }
+      ],
+      "comment": {
+        "comments": [
+          {
+            "body": {
+              "type": "doc",
+              "content": [
+                { "type": "paragraph", "content": [{ "type": "text", "text": "Waiting for the client's texts" }] }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "changelog": {
+      "histories": [
+        {
+          "created": "2026-11-25T09:00:00.000+0200",
+          "author": { "accountId": "dev-1" },
+          "items": [{ "field": "status", "fromString": "In Progress", "toString": "Blocked" }]
+        }
+      ]
+    }
+  },
+  {
+    "key": "AC-4",
+    "fields": {
+      "summary": "Sub-task: Main page (Dana)",
+      "issuetype": { "name": "Sub-task" },
+      "status": { "name": "In Testing", "statusCategory": { "key": "indeterminate" } },
+      "parent": { "key": "AC-3" },
+      "assignee": { "accountId": "dev-1", "displayName": "Dana Developer" },
+      "timeoriginalestimate": 28800,
+      "timespent": 5400,
+      "created": "2026-11-10T10:00:00.000+0200",
+      "labels": []
+    },
+    "changelog": { "histories": [] }
+  },
+  {
+    "key": "AC-5",
+    "fields": {
+      "summary": "Invoice: launch payment",
+      "issuetype": { "name": "Task" },
+      "status": { "name": "Done", "statusCategory": { "key": "done" } },
+      "parent": { "key": "AC-2" },
+      "customfield_10044": { "value": "Acme — Website" },
+      "duedate": "2026-12-28",
+      "resolutiondate": "2026-12-02T15:00:00.000+0200",
+      "assignee": { "accountId": "pm-1", "displayName": "Pat Manager" },
+      "created": "2026-11-12T10:00:00.000+0200",
+      "labels": ["invoice"]
+    },
+    "changelog": { "histories": [] }
+  },
+  {
+    "key": "AC-6",
+    "fields": {
+      "summary": "Loose idea",
+      "issuetype": { "name": "Task" },
+      "status": { "name": "To Do", "statusCategory": { "key": "new" } },
+      "created": "2026-11-12T10:00:00.000+0200",
+      "labels": []
+    },
+    "changelog": { "histories": [] }
+  }
+]

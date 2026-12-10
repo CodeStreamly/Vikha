@@ -1,0 +1,105 @@
+/**
+ * Recording money received on a payment, and the log entry every kept change gets.
+ *
+ * @remarks
+ * The page sends the payment with one receipt added, fixed or removed. Only `received` is taken from it; everything
+ * else stays as stored. The receipts must fit the action (one more, as many, one fewer), each with a day not after
+ * today, an amount above zero, and for a contract not in dollars a rate above zero with its source. The author must be
+ * a person of the plan; the comment is required.
+ */
+import { byText } from './days.ts';
+import type { Change, GanttReceipt, LogEntry, PaymentChange } from '@vikha/domain';
+import { receiptKept, type StoredPayment, type StoredReceipt } from './stored.ts';
+
+/** The reporting currency: every rate is to it. */
+export const REPORTING = 'USD';
+
+/** The longest comment a change may carry. */
+const MAX_COMMENT = 2000;
+
+/** The longest summary a change may carry. */
+const MAX_SUMMARY = 500;
+
+/** The largest amount the chart takes, exclusive. */
+export const MAX_AMOUNT = 1e12;
+
+/** The largest rate a receipt takes, exclusive. */
+const MAX_RATE = 1e6;
+
+/** How many receipts each action adds. */
+const DELTA: Readonly<Record<PaymentChange['action'], number>> = {
+  'receipt.add': 1,
+  'receipt.edit': 0,
+  'receipt.delete': -1,
+};
+
+/** A change the database must not keep; the message is shown in the form. */
+export class RefusedError extends Error {
+  /** The error's name, as reports show it. */
+  override readonly name = 'RefusedError';
+}
+
+/** A change to a payment's receipts, who may make it, and the day it is made. */
+interface Recording {
+  readonly change: PaymentChange;
+  readonly people: ReadonlySet<string>;
+  readonly today: string;
+}
+
+/** What is wrong with the author, the comment or the summary of a change; null when nothing is. */
+export function changeProblem<A extends string>(change: Change<A>, people: ReadonlySet<string>): string | null {
+  if (!people.has(change.by)) return 'who enters it is not a person of the plan';
+  if (change.comment.trim() === '' || change.comment.length > MAX_COMMENT) {
+    return 'a comment is required (up to 2000 characters)';
+  }
+  if (change.summary.trim() === '' || change.summary.length > MAX_SUMMARY) {
+    return 'the change needs its summary (up to 500 characters)';
+  }
+  return null;
+}
+
+/** What is wrong with one receipt; null when nothing is. */
+function receiptProblem(receipt: GanttReceipt, currency: string, today: string): string | null {
+  if (!(receipt.amount > 0 && receipt.amount < MAX_AMOUNT)) return 'the amount must be above zero';
+  if (receipt.date > today) return 'the day money came cannot be after today';
+  return currency === REPORTING ? null : rateProblem(receipt, currency);
+}
+
+/** What is wrong with the rate of a receipt in another currency than the dollar; null when nothing is. */
+function rateProblem(receipt: GanttReceipt, currency: string): string | null {
+  const rate = receipt.rate ?? 0;
+  if (!(rate > 0 && rate < MAX_RATE)) return `a rate of ${currency} to USD above zero is needed`;
+  if (receipt.rateSource !== 'nbu' && receipt.rateSource !== 'manual') {
+    return 'the rate needs its source (nbu or manual)';
+  }
+  return null;
+}
+
+/**
+ * The receipts to keep for this change, checked, by day.
+ *
+ * @throws RefusedError with the reason the form shows.
+ */
+export function record(
+  stored: StoredPayment,
+  received: readonly GanttReceipt[],
+  recording: Recording,
+): StoredReceipt[] {
+  const { change } = recording;
+  const problem = changeProblem(change, recording.people);
+  if (problem !== null) throw new RefusedError(problem);
+  if (received.length - stored.received.length !== DELTA[change.action]) {
+    throw new RefusedError(`${change.action} does not match the receipts sent`);
+  }
+  const currency = stored.amount.currency;
+  for (const receipt of received) {
+    const wrong = receiptProblem(receipt, currency, recording.today);
+    if (wrong !== null) throw new RefusedError(`${receipt.date}: ${wrong}`);
+  }
+  return received.map((receipt) => receiptKept(receipt, currency)).sort((a, b) => byText(a.date, b.date));
+}
+
+/** The log entry of a kept change, at `2026-12-03T14:05` in the team's time zone. */
+export function logged<A extends string>(change: Change<A>, at: string): LogEntry<A> {
+  return { at, by: change.by, action: change.action, summary: change.summary.trim(), comment: change.comment.trim() };
+}

@@ -60,3 +60,22 @@ export const pageConfig: Linter.Config[] = defineConfig(
   testSize(['test/**/*.ts']),
   shorterFiles(['test/fixtures.ts', 'test/**/fixtures*.ts'], 'fixture'),
 );
+
+/**
+ * The configuration of a TypeScript package beside the page (the server, the shared domain), rooted at its folder.
+ *
+ * @remarks
+ * The page's type-checked rules, comment rules and size limits over the package's `src/`, `test/` and config files;
+ * a package adds its own blocks after these.
+ */
+export function packageConfig(root: string): Linter.Config[] {
+  return defineConfig(
+    { ignores: ['.stryker-tmp/', 'reports/', 'coverage/', '.dependency-cruiser.cjs'] },
+    typeChecked(root),
+    sourceDocs(['src/**/*.ts', '*.ts']),
+    testDocs(['test/**/*.ts']),
+    configDocs(['*.mjs']),
+    codeSize(['src/**/*.ts', '*.ts', '*.mjs']),
+    testSize(['test/**/*.ts']),
+  );
+}

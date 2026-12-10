@@ -20,6 +20,7 @@ from repo import ROOT
 __all__ = ["APPROVALS", "WRITES", "FileCall", "denying", "file_call", "main_of", "run"]
 
 WRITES = frozenset({"Write", "Edit", "MultiEdit"})
+UNREADABLE = "the hook could not read this call as a JSON object, so it does not let it through: run it again"
 
 
 @dataclass(frozen=True)
@@ -83,9 +84,12 @@ def file_call(event: dict[str, Json], root: Path = ROOT) -> FileCall | None:
 
 
 def run(stdin: str, answer: Callable[[dict[str, Json]], str | None]) -> int:
-    """Read the call, print the hook's answer when it has one; always exit 0 (the answer carries the decision)."""
+    """Read the call, print the hook's answer when it has one; always exit 0 (the answer carries the decision).
+
+    A call that does not read as a JSON object is an unknown form: it is refused, never let through unread.
+    """
     event = parse_json(stdin)
-    reply = answer(event) if isinstance(event, dict) else None
+    reply = answer(event) if isinstance(event, dict) else deny(UNREADABLE)
     if reply is not None:
         print(reply)
     return 0
@@ -111,3 +115,10 @@ def main_of(answer: Callable[[dict[str, Json]], str | None], doc: str | None) ->
         return 2
 
     return main
+
+
+def bash_command(event: dict[str, Json]) -> str | None:
+    """The command line of a Bash call, or None for any other call."""
+    tool_input = event.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    return command if event.get("tool_name") == "Bash" and isinstance(command, str) else None

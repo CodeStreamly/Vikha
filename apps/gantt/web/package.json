@@ -32,6 +32,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vikha/domain": "workspace:*",
     "dependency-cruiser": "catalog:",
     "esbuild": "catalog:",
     "eslint": "catalog:",

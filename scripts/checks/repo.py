@@ -50,3 +50,9 @@ def scan(findings: Callable[[Path], list[str]], what: str) -> int:
         return 1
     found = [line for f in files for line in findings(f)]
     return report(found, f"{len(files)} files, {len(found)} {what}")
+
+
+def git(root: Path, *args: str) -> str:
+    """git's answer in `root`, or "" when git cannot say (no repository, no commit yet)."""
+    done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=False)  # noqa: S603,S607
+    return done.stdout.strip() if done.returncode == 0 else ""

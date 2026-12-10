@@ -28,6 +28,8 @@ from calls import FileCall, file_call, main_of
 from parsing import Json, count, deny
 from repo import ROOT
 
+LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
+
 ASSERTION = re.compile(
     r"(?<![\w.])assert\b|\bassert\.\w+\(|\.assert\.\w+\(|(?<![\w.])expect\w*\(|\bassert_\w+\(|\bpytest\.(?:raises|warns)\("
 )

@@ -22,8 +22,10 @@ from __future__ import annotations
 import re
 import sys
 
-from calls import main_of
+from calls import bash_command, main_of
 from parsing import Json, deny, shell_words
+
+LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
 SEPARATORS = frozenset({"&&", "||", ";", "|"})
 SKIP_ENV = re.compile(r"(?:^|[\s;&|(])(?:export\s+)?(HUSKY=0|HUSKY_SKIP_HOOKS=\S*|SKIP_HOOKS=\S*|GIT_HOOKS_SKIP=\S*)")
@@ -98,9 +100,8 @@ def reason(command: str) -> str | None:
 
 def decide(event: dict[str, Json]) -> str | None:
     """The deny answer for a Bash call that skips git's hooks, else None."""
-    tool_input = event.get("tool_input")
-    command = tool_input.get("command") if isinstance(tool_input, dict) else None
-    if event.get("tool_name") != "Bash" or not isinstance(command, str):
+    command = bash_command(event)
+    if command is None:
         return None
     why = reason(command)
     if why is None:

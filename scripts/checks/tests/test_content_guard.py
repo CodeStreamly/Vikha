@@ -91,7 +91,7 @@ def test_the_hook_prints_the_deny(monkeypatch: pytest.MonkeyPatch, capsys: pytes
     assert '"permissionDecision": "deny"' in capsys.readouterr().out
     monkeypatch.setattr("sys.stdin", io.StringIO("not json"))
     assert guard.main(["content_guard.py", "hook"]) == 0
-    assert capsys.readouterr().out == ""
+    assert "could not read this call" in capsys.readouterr().out
 
 
 def test_the_stage_finds_every_construct_already_in_a_file(

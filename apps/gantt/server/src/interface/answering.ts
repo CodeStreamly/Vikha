@@ -1,0 +1,126 @@
+/**
+ * How every answer goes out: JSON (or a page file) with its length, no caching, and the request's id; one log line
+ * per answer; foreign hosts refused.
+ *
+ * @remarks
+ * Every request must name one of the allowed hosts in its Host header (and, when it writes, in its Origin header if
+ * it sends one), else it gets 403: a page on another site cannot reach the server through a DNS name it points at
+ * 127.0.0.1 (DNS rebinding) nor make the browser write here (cross-site requests).
+ */
+import type { Context, MiddlewareHandler } from 'hono';
+import type { Services } from './services.ts';
+import { requestId } from './bodies.ts';
+import { logLine } from './log.ts';
+
+/** What the routes keep about a request. */
+export interface Bound {
+  Variables: { requestId: string };
+}
+
+/** A request's context as the routes see it: its path is any route's. */
+export type Ctx = Context<Bound, string>;
+
+/** The methods the server answers; any other is 501. */
+const METHODS = new Set(['GET', 'POST', 'PUT']);
+
+/** The request's raw path, not decoded, without its query. */
+export function pathOf(c: Ctx): string {
+  return new URL(c.req.url).pathname;
+}
+
+/** The fields of the request's log lines. */
+function fieldsOf(c: Ctx): Record<string, string> {
+  return { request_id: c.get('requestId'), method: c.req.method, path: pathOf(c) };
+}
+
+/** What an answer carries: its bytes or text, and their type. */
+interface Content {
+  readonly body: string | Uint8Array;
+  readonly type: string;
+}
+
+/** An answer with this content, its length, no caching, and the request's id. */
+export function sent(c: Ctx, status: number, content: Content): Response {
+  const bytes = typeof content.body === 'string' ? new TextEncoder().encode(content.body) : content.body;
+  const headers = {
+    'Content-Type': content.type,
+    'Content-Length': String(bytes.byteLength),
+    'Cache-Control': 'no-store',
+    'X-Request-Id': c.get('requestId'),
+  };
+  return new Response(bytes, { status, headers });
+}
+
+/** A JSON answer. */
+export function json(c: Ctx, status: number, value: unknown): Response {
+  return sent(c, status, { body: JSON.stringify(value), type: 'application/json; charset=utf-8' });
+}
+
+/** The host name of a Host or Origin header's value, lower case; empty when it names none. */
+export function hostOf(value: string): string {
+  const url = value.includes('://') ? value : `http://${value}`;
+  return URL.canParse(url) ? new URL(url).hostname.toLowerCase() : '';
+}
+
+/** Whether the request comes from a host the server answers. */
+function allowed(c: Ctx, hosts: ReadonlySet<string>): boolean {
+  const origin = c.req.header('Origin');
+  const foreign = c.req.method !== 'GET' && origin !== undefined && !hosts.has(hostOf(origin));
+  return hosts.has(hostOf(c.req.header('Host') ?? '')) && !foreign;
+}
+
+/** The request's id, the methods answered, the hosts allowed, and one log line per answer (none for /health). */
+export function answering(hosts: ReadonlySet<string>): MiddlewareHandler<Bound> {
+  return async (c, next) => {
+    c.set('requestId', requestId(c.req.header('X-Request-Id')));
+    if (!METHODS.has(c.req.method)) {
+      c.res = json(c, 501, { error: `Unsupported method ('${c.req.method}')` });
+    } else if (allowed(c, hosts)) await next();
+    else c.res = json(c, 403, { error: 'This server answers only on this machine' });
+    if (pathOf(c) !== '/health') {
+      const status = String(c.res.status);
+      const size = c.res.headers.get('Content-Length') ?? '-';
+      logLine('info', `answered ${status}, ${size} bytes`, { ...fieldsOf(c), status });
+    }
+  };
+}
+
+/** The request's JSON body as text; null when there is none, it is not JSON or it is larger than the limit. */
+async function bodyOf(c: Ctx, limit: number): Promise<string | null> {
+  const declared = c.req.header('Content-Length') ?? '0';
+  const length = /^\d+$/u.test(declared) ? Number(declared) : 0;
+  const isJson = (c.req.header('Content-Type') ?? '').startsWith('application/json');
+  if (!isJson || length <= 0 || length > limit) return null;
+  return c.req.text();
+}
+
+/** The answer when the body is missing or too large. */
+function noBody(c: Ctx, limit: number): Response {
+  return json(c, 400, { error: `a JSON body of at most ${String(limit / 1024)} KB is expected` });
+}
+
+/** What `use` answers for the request's JSON body, or 400 when there is none or it is larger than the limit. */
+export async function withBody(
+  c: Ctx,
+  limit: number,
+  use: (text: string) => Response | Promise<Response>,
+): Promise<Response> {
+  const text = await bodyOf(c, limit);
+  return text === null ? noBody(c, limit) : use(text);
+}
+
+/** What failed: the error, the status it is answered with, and the readable message. */
+interface Failure {
+  readonly error: unknown;
+  readonly status: number;
+  readonly message: string;
+}
+
+/** Report the error, log it and answer with a readable message and the request id as its code. */
+export function failed(c: Ctx, services: Services, failure: Failure): Response {
+  const fields = fieldsOf(c);
+  services.reporter.report(failure.error, fields);
+  const name = failure.error instanceof Error ? failure.error.constructor.name : 'Error';
+  logLine('error', `${name} answered ${String(failure.status)}`, fields);
+  return json(c, failure.status, { error: failure.message, code: c.get('requestId') });
+}

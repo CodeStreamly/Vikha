@@ -1,0 +1,112 @@
+/**
+ * What the chart needs from outside, as interfaces: infrastructure implements them, tests give fakes.
+ */
+import type { CostAction, LogEntry, PaymentAction, Settings } from '@vikha/domain';
+import type { Imported } from '../domain/importing.ts';
+import type { RawItem, RawPaymentsDoc } from '../domain/raw.ts';
+import type { StoredCost, StoredFinance, StoredPayment, StoredReceipt } from '../domain/stored.ts';
+import type { Team } from '../domain/team.ts';
+import type { TimeOff } from '../domain/timeOff.ts';
+
+/** The chart's copy of Jira. */
+export interface JiraItems {
+  /** Fetch what changed in Jira since the last pull; rejects when Jira cannot be read. */
+  pull(): Promise<void>;
+  /** Every item as last pulled. */
+  items(): Promise<RawItem[]>;
+  /** When Jira was last pulled, `2026-12-03T19:40` in the team's time; empty before the first pull. */
+  pulledAt(): Promise<string>;
+}
+
+/** The page that ranks the projects. */
+export interface Priorities {
+  /** Project name to priority, 10 first. */
+  read(): Promise<Record<string, number>>;
+}
+
+/** The team's time off calendar. */
+export interface TimeOffCalendar {
+  /** Every event. */
+  events(): Promise<TimeOff[]>;
+}
+
+/** The team file. */
+export interface TeamFile {
+  /** The team as the file says now. */
+  read(): Promise<Team>;
+}
+
+/** The PM's payments file, read once to import it. */
+export interface PaymentsFile {
+  /** The file, validated; null when there is none. */
+  read(): Promise<RawPaymentsDoc | null>;
+}
+
+/** Payments in our database: the master of amounts and money received. */
+export interface PaymentsStore {
+  /** Planning rates and when the payments were imported; null before the import. */
+  finance(): Promise<StoredFinance | null>;
+  /** Every payment. */
+  all(): Promise<StoredPayment[]>;
+  /** One payment, or null. */
+  get(id: string): Promise<StoredPayment | null>;
+  /** Replace the payment's receipts and add the entry to its log, in one transaction. */
+  keepReceipts(id: string, received: readonly StoredReceipt[], entry: LogEntry<PaymentAction>): Promise<StoredPayment>;
+  /** Add the imported payments not held yet (by id) and, the first time, the planning rates; returns the ids added. */
+  load(imported: Imported, since: string): Promise<string[]>;
+}
+
+/** Procurements and referral fees in our database, each with its log. */
+export interface CostsStore {
+  /** Every procurement. */
+  all(): Promise<StoredCost[]>;
+  /** One procurement, or null. */
+  get(id: string): Promise<StoredCost | null>;
+  /** Every id ever given, deleted ones included, so an id is never given twice. */
+  ids(): Promise<string[]>;
+  /** Insert or replace the procurement (its id set) and add the entry to its log, in one transaction. */
+  keep(cost: StoredCost, entry: LogEntry<CostAction>): Promise<StoredCost>;
+  /** Delete the procurement and add the entry to its log, in one transaction; returns the whole log. */
+  remove(id: string, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]>;
+}
+
+/** The NBU's official rates. */
+export interface NbuRates {
+  /** Hryvnias per one unit on that day; null when the NBU has none; rejects when the NBU cannot be reached. */
+  uah(day: string, currency: string): Promise<number | null>;
+}
+
+/** NBU rates once fetched: an official rate of a past day never changes. */
+export interface RatesCache {
+  /** The rate kept, or null. */
+  get(day: string, currency: string): Promise<number | null>;
+  /** Keep a rate. */
+  put(day: string, currency: string, uah: number): Promise<void>;
+}
+
+/** Now, in the team's time zone. */
+export interface Clock {
+  /** Today, `2026-12-03`. */
+  today(): string;
+  /** Now to the minute, `2026-12-03T14:05`. */
+  minute(): string;
+}
+
+/** The shared settings, one set for everyone. */
+export interface SettingsStore {
+  /** The saved settings; null before anyone saved any. */
+  read(): Promise<Settings | null>;
+  /** Keep the settings document the page sent, as JSON text; rejects when it is not one or is too large. */
+  keep(document: string): Promise<Settings>;
+}
+
+/**
+ * Where an error nobody expected goes: one report each, scrubbed of money, secrets and emails before it leaves.
+ *
+ * @remarks
+ * `context` names what was going on (`request_id`, `method`, `path`, `source`); an adapter never throws.
+ */
+export interface ErrorReporter {
+  /** Report one error. */
+  report(error: unknown, context: Readonly<Record<string, string>>): void;
+}

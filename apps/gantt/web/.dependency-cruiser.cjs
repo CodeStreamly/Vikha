@@ -4,7 +4,7 @@
  *   main (composition root) -> presentation | infrastructure -> application -> domain
  *
  * - domain: pure; imports only the design system's published types.
- * - application: the use cases and the ports; imports the domain.
+ * - application: the use cases and the ports; imports the domain and the types of `@vikha/domain` the server speaks.
  * - infrastructure: implements the ports (the network); imports application and domain.
  * - presentation: mounts the design system's GanttApp; imports application and domain.
  * - main: wires them; nothing imports it.
@@ -20,45 +20,37 @@
 const layer = (name) => `^src/${name}/`;
 const SRC = '^src/';
 const TESTS = '^test/';
-const NPM = ['npm', 'npm-dev', 'npm-optional', 'npm-peer', 'npm-no-pkg', 'npm-unknown'];
+const MAIN = '^src/main\\.ts$';
+const DS_TYPES = '^\\.\\./design-system/index\\.d\\.ts$';
+// A rule on what one layer of src/ may import: its name, why, the layer and what it may or may not reach.
+const rule = (name, comment, [from, to]) => ({ name, comment, severity: 'error', from: { path: layer(from) }, to });
+// What every package holds (no cycles, nothing unresolvable, no dependency named twice) and how modules resolve.
+// SHARED: the types and rules the server and the page share (@vikha/domain), the plan's shapes and the money saved.
+const { npm: NPM, shared: SHARED, ...BASE } = require('./lint/depcruise.json');
 
 module.exports = {
   forbidden: [
-    { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
-    {
-      name: 'no-orphans',
-      severity: 'error',
-      from: { orphan: true, pathNot: ['\\.d\\.m?ts$', '\\.test\\.ts$'] },
-      to: {},
-    },
-    { name: 'not-to-unresolvable', severity: 'error', from: {}, to: { couldNotResolve: true } },
-    {
-      name: 'domain-is-pure',
-      comment: "The domain imports nothing but itself and the design system's types.",
-      severity: 'error',
-      from: { path: layer('domain') },
-      to: { pathNot: [layer('domain'), '^\\.\\./design-system/index\\.d\\.ts$'] },
-    },
-    {
-      name: 'application-depends-on-domain-only',
-      severity: 'error',
-      from: { path: layer('application') },
-      to: { pathNot: [layer('application'), layer('domain'), '^\\.\\./design-system/index\\.d\\.ts$'] },
-    },
-    {
-      name: 'infrastructure-implements-ports',
-      comment: 'Infrastructure may use application (its ports) and domain, never presentation or main.',
-      severity: 'error',
-      from: { path: layer('infrastructure') },
-      to: { path: [layer('presentation'), '^src/main\\.ts$'] },
-    },
-    {
-      name: 'presentation-not-infrastructure',
-      comment: 'Presentation never reaches the network; it gets what it needs from main.',
-      severity: 'error',
-      from: { path: layer('presentation') },
-      to: { path: [layer('infrastructure'), '^src/main\\.ts$'] },
-    },
+    ...BASE.rules,
+    BASE.orphans,
+    rule('domain-is-pure', "The domain imports nothing but itself and the design system's types.", [
+      'domain',
+      { pathNot: [layer('domain'), DS_TYPES] },
+    ]),
+    rule(
+      'application-depends-on-domain-only',
+      "The use cases import the domain, the design system's types and the shared domain the server speaks.",
+      ['application', { pathNot: [layer('application'), layer('domain'), DS_TYPES, SHARED] }],
+    ),
+    rule(
+      'infrastructure-implements-ports',
+      'Infrastructure may use application (its ports) and domain, never presentation or main.',
+      ['infrastructure', { path: [layer('presentation'), MAIN] }],
+    ),
+    rule(
+      'presentation-not-infrastructure',
+      'Presentation never reaches the network; it gets what it needs from main.',
+      ['presentation', { path: [layer('infrastructure'), MAIN] }],
+    ),
     {
       name: 'inner-layers-no-npm',
       comment:
@@ -90,13 +82,6 @@ module.exports = {
       severity: 'error',
       from: { pathNot: '^\\.\\./design-system/' },
       to: { dependencyTypes: ['npm-no-pkg', 'npm-unknown'] },
-    },
-    {
-      name: 'no-duplicate-dep-types',
-      comment: 'A dependency is named once in package.json.',
-      severity: 'error',
-      from: {},
-      to: { moreThanOneDependencyType: true },
     },
     {
       name: 'src-only-declared-npm',
@@ -189,19 +174,8 @@ module.exports = {
       comment: 'At run time React and the design system are globals; src/ may import types from npm only.',
       severity: 'error',
       from: { path: '^src/' },
-      to: {
-        dependencyTypes: ['npm', 'npm-dev', 'npm-optional', 'npm-peer', 'npm-no-pkg', 'npm-unknown'],
-        dependencyTypesNot: ['type-only'],
-      },
+      to: { dependencyTypes: NPM, dependencyTypesNot: ['type-only'] },
     },
   ],
-  options: {
-    doNotFollow: { path: 'node_modules' },
-    tsPreCompilationDeps: true,
-    tsConfig: { fileName: 'tsconfig.json' },
-    enhancedResolveOptions: {
-      exportsFields: ['exports'],
-      conditionNames: ['import', 'require', 'node', 'default', 'types'],
-    },
-  },
+  options: BASE.options,
 };

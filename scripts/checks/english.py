@@ -22,6 +22,8 @@ from guarded import relative
 from parsing import Json, deny, parse_json, stdin_text
 from repo import ROOT, scan, text_of
 
+LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
+
 # Cyrillic, Cyrillic Supplement, Cyrillic Extended-A/B/C/D.
 BLOCKS: tuple[tuple[int, int], ...] = (
     (0x0400, 0x04FF),

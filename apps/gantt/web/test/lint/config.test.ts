@@ -35,9 +35,9 @@ function on(setting: unknown): boolean {
   return level !== 0 && level !== 'off';
 }
 
-/** The rules the page's configuration turns on for a file, by name. */
-async function rulesFor(file: string): Promise<string[]> {
-  const config: unknown = await new ESLint({ cwd: PAGE }).calculateConfigForFile(file);
+/** The rules a package's configuration (the page's unless another folder is named) turns on for a file, by name. */
+async function rulesFor(file: string, folder = PAGE): Promise<string[]> {
+  const config: unknown = await new ESLint({ cwd: folder }).calculateConfigForFile(file);
   const rules: unknown = typeof config === 'object' && config !== null && 'rules' in config ? config.rules : null;
   if (typeof rules !== 'object' || rules === null) return [];
   const entries: [string, unknown][] = Object.entries(rules);
@@ -137,7 +137,7 @@ void test('a JavaScript config file gets the comment rules', () => {
 
 void test('the page applies the source rules to src and lint, the test rules to test, the comment rules to its config', async () => {
   const files = ['src/probe.ts', 'lint/probe.ts', 'test/probe.test.ts', 'eslint.config.mjs'];
-  const perFile = await Promise.all(files.map(rulesFor));
+  const perFile = await Promise.all(files.map((file) => rulesFor(file)));
   assert.deepEqual(
     perFile.map((rules) => [
       rules.includes('jsdoc/require-jsdoc'),
@@ -171,7 +171,7 @@ const HELD = [
 
 void test('no error is swallowed and the size limits hold in source, lint code and tests alike', async () => {
   const files = ['src/probe.ts', 'lint/probe.ts', 'test/probe.test.ts'];
-  const perFile = await Promise.all(files.map(rulesFor));
+  const perFile = await Promise.all(files.map((file) => rulesFor(file)));
   assert.deepEqual(
     perFile.map((rules) => HELD.filter((rule) => !rules.includes(rule))),
     [[], [], []],
@@ -179,12 +179,24 @@ void test('no error is swallowed and the size limits hold in source, lint code a
 });
 
 void test('a function is held to 40 lines in source, and in tests a test to 30 by vikha/max-test-lines', async () => {
-  const perFile = await Promise.all(['src/probe.ts', 'test/probe.test.ts'].map(rulesFor));
+  const perFile = await Promise.all(['src/probe.ts', 'test/probe.test.ts'].map((file) => rulesFor(file)));
   assert.deepEqual(
     perFile.map((rules) => [rules.includes('max-lines-per-function'), rules.includes('vikha/max-test-lines')]),
     [
       [true, false],
       [false, true],
+    ],
+  );
+});
+
+void test('a package beside the page gets the same source, test and size rules from its own folder', async () => {
+  const domain = PAGE.replace(/apps\/gantt\/web$/u, 'packages/domain');
+  const perFile = await Promise.all(['src/probe.ts', 'test/probe.test.ts'].map((file) => rulesFor(file, domain)));
+  assert.deepEqual(
+    perFile.map((rules) => [rules.includes('jsdoc/require-jsdoc'), rules.includes('vikha/test-file-header')]),
+    [
+      [true, false],
+      [true, true],
     ],
   );
 });

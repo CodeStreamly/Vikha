@@ -52,8 +52,8 @@ replaces `.env` with settings in the app is on the roadmap (VK-2).
 TypeScript everywhere: a React page drawn only with the Vikha design system, a Hono server on Node, shared domain
 types, PostgreSQL through Supabase (Auth, row-level security, Realtime, Queues), and an MCP server (protocol
 2026-07-28) inside the same server. It runs on Vercel with Supabase or, self-hosted, in Docker. The decisions and
-their reasons: [`Docs/Stack.md`](Docs/Stack.md). The code is moving there now (VK-16); until then the server is
-Python.
+their reasons: [`Docs/Stack.md`](Docs/Stack.md). The server, the page and their shared domain are TypeScript
+since VK-16; the cloud, sign-in and MCP are next.
 
 Versions follow SemVer, one version for the server and the page, `0.x` until the code is public; releases and
 [`CHANGELOG.md`](CHANGELOG.md) are made by release-please from Conventional Commit messages
@@ -74,17 +74,19 @@ flowchart LR
   subgraph M1["1. Foundation"]
     VK1["VK-1 Take the latest design system"]:::next
     VK15["VK-15 Local Supabase"]:::done
-    VK16["VK-16 The TypeScript stack"]:::next
+    VK16["VK-16 The TypeScript stack"]:::done
     VK17["VK-17 The version in Settings"]:::later
     VK18["VK-18 Strict types, no swallowed errors, guard rails"]:::done
     VK36["VK-36 Close the guard bypasses and prove the built image runs"]:::done
+    VK37["VK-37 Every hard rule has its guard"]:::done
+    VK38["VK-38 Each agent in its own worktree"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
     VK20["VK-20 Budgets by milestone"]:::later
     VK21["VK-21 People's rates and pay"]:::later
     VK22["VK-22 Commissions and other costs"]:::later
-    VK23["VK-23 Billable hours and who works on what"]:::later
+    VK23["VK-23 Billable hours and who works on what"]:::next
     VK24["VK-24 The real money in"]:::later
     VK25["VK-25 Money for management on the web"]:::later
   end
@@ -98,7 +100,7 @@ flowchart LR
     VK6["VK-6 Task spaces"]:::later
     VK10["VK-10 Recurring tasks"]:::later
     VK11["VK-11 Jira status moves both ways, when allowed"]:::later
-    VK26["VK-26 Tasks kept in Vikha"]:::later
+    VK26["VK-26 Tasks kept in Vikha"]:::next
     VK27["VK-27 Time at the moment"]:::later
     VK28["VK-28 Leaving Jira project by project"]:::later
   end
@@ -173,10 +175,12 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | ------------------------------------------------------------- | ------ |
 | VK-1 Take the latest design system                            | next   |
 | VK-15 Local Supabase                                          | done   |
-| VK-16 The TypeScript stack                                    | next   |
+| VK-16 The TypeScript stack                                    | done   |
 | VK-17 The version in Settings                                 | later  |
 | VK-18 Strict types, no swallowed errors, guard rails          | done   |
 | VK-36 Close the guard bypasses and prove the built image runs | done   |
+| VK-37 Every hard rule has its guard                           | done   |
+| VK-38 Each agent in its own worktree                          | next   |
 
 ### 2. Money and load
 
@@ -186,7 +190,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-20 Budgets by milestone                 | later  |
 | VK-21 People's rates and pay               | later  |
 | VK-22 Commissions and other costs          | later  |
-| VK-23 Billable hours and who works on what | later  |
+| VK-23 Billable hours and who works on what | next   |
 | VK-24 The real money in                    | later  |
 | VK-25 Money for management on the web      | later  |
 
@@ -206,7 +210,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-6 Task spaces                                            | later  |
 | VK-10 Recurring tasks                                       | later  |
 | VK-11 Jira status moves both ways, when allowed             | later  |
-| VK-26 Tasks kept in Vikha                                   | later  |
+| VK-26 Tasks kept in Vikha                                   | next   |
 | VK-27 Time at the moment                                    | later  |
 | VK-28 Leaving Jira project by project                       | later  |
 

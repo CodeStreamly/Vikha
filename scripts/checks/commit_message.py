@@ -37,6 +37,8 @@ from breaking import breaking_reasons
 from commit_gate import ROOT, actions_in, bash_call, git, worktree_tree
 from parsing import deny, group, shell_words, stdin_text
 
+LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
+
 TYPES: tuple[str, ...] = ("feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore", "style", "revert")
 HEADER = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^()]*)\))?(?P<bang>!)?:(?P<subject>(?: .*)?)$")
 SCOPE = re.compile(r"^(?:VK-\d+|[a-z][a-z0-9-]*)$")

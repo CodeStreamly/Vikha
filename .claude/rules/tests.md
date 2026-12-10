@@ -1,8 +1,8 @@
 ---
 paths:
-  - 'apps/*/tests/**'
+  - 'apps/*/server/test/**'
   - 'apps/*/web/test/**'
-  - 'packages/*/tests/**'
+  - 'packages/*/test/**'
   - 'scripts/checks/tests/**'
   - '**/*.test.ts'
   - '**/test_*.py'
@@ -38,11 +38,11 @@ the floors are in `architecture.md` §Tests; this file does not restate them.
 
 **Change an entity, update one fixture, every test still works.**
 
-| Need                  | Use                                                                                                                                           |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| a valid object        | a factory in the tier's fixtures (`tests/support.py`, `web/test/fixtures.ts`) with valid, minimal defaults and keyword or `Partial` overrides |
-| data read from a file | `tests/fixtures/*.json`, `*.toml`: the shape an adapter really receives                                                                       |
-| a fake for a port     | a typed fake that satisfies the port (Protocol in Python, the interface in TypeScript); no casts                                              |
+| Need                  | Use                                                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a valid object        | a factory in the tier's fixtures (`server/test/support.ts`, `web/test/fixtures.ts`) with valid, minimal defaults and keyword or `Partial` overrides |
+| data read from a file | `tests/fixtures/*.json`, `*.toml`: the shape an adapter really receives                                                                             |
+| a fake for a port     | a typed fake that satisfies the port (Protocol in Python, the interface in TypeScript); no casts                                                    |
 
 - A factory returns a fresh object on each call; nothing built at import time is shared between tests.
 - A test overrides only the fields it asserts on.

@@ -1,15 +1,15 @@
 # The stack
 
 The owner's and the technical decisions of 8 December 2026, with their reasons. An agent builds towards this and
-does not re-open it; a change of stack is a new decision recorded here, with its date and reason. Until VK-16 is
-done, the code still runs the old stack (Python server; its PostgreSQL is already the local Supabase's, VK-15): `architecture.md` describes
-what is there today, this file what it becomes.
+does not re-open it; a change of stack is a new decision recorded here, with its date and reason. The server, the
+page and the shared domain run on it since VK-16 (the database since VK-15); `architecture.md` describes the code
+as it is, this file why and what is still to come (the cloud, sign-in, MCP).
 
 ## The decision
 
 | Part                                          | Choice                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Language                                      | **TypeScript everywhere**: server, page, MCP, plugin, scripts that ship. Python goes with VK-16.                                                                                                                                                                                                                                                                                                                                     |
+| Language                                      | **TypeScript everywhere**: server, page, MCP, plugin, scripts that ship. Python stays only in the repository's own checks (`scripts/checks`).                                                                                                                                                                                                                                                                                        |
 | Page                                          | **React 19 + Vite**, a single-page app behind sign-in. The look comes only from the design system (`design.md`), which is a React bundle. Tabs, filters and the open item live in the address (the design system's `parseGanttRoute` / `ganttRouteHash`); if the page ever owns that state itself, **nuqs** (typed query-string state, as in Beauty Booking) is the approved choice (owner, 10 Dec 2026).                            |
 | Server                                        | **Hono on Node 24 LTS**. The same code runs as functions on Vercel and as a long-running server in Docker.                                                                                                                                                                                                                                                                                                                           |
 | Shared code                                   | `packages/domain`: types and rules used by the server, the page and MCP. One definition of every type; the compiler catches drift.                                                                                                                                                                                                                                                                                                   |
@@ -35,7 +35,7 @@ what is there today, this file what it becomes.
 ## Why
 
 - **One language.** Types and rules are written once for the server, the page, MCP and the design system's
-  `index.d.ts`; today they are mirrored by hand between Python and TypeScript. One set of gates instead of two.
+  `index.d.ts`; until VK-16 they were mirrored by hand between Python and TypeScript. One set of gates instead of two.
   The owner's other product (Beauty Booking) is TypeScript, so its lint rules, test tooling and hooks carry over.
 - **The platforms are TypeScript first.** Supabase's main client is supabase-js, Vercel's main runtime is Node, the
   MCP reference SDK is TypeScript, and OpenAI's and Anthropic's guides build MCP servers with it.
@@ -67,12 +67,14 @@ Decided 8 December 2026 (the owner approved; the technical choices are ours). Th
   `BREAKING CHANGE:` footer that says what to do. A **minor** release (`feat`) adds and upgrades by itself; a
   **patch** (`fix`, `perf`) fixes. Before `1.0.0` a breaking change raises the minor number (`bump-minor-pre-major`).
 - **Built in, answered by the server, compared by the page.** The image carries `version.txt` (the Dockerfile copies
-  it); the server reads it at start and answers it at `/health` (`version`; the Python server does today, VK-16
-  carries it over). The page's build embeds its own version; when the server's is newer (a release went out while
+  it); the server reads it at start and answers it at `/health` (`version`, and `build`: the short commit the image
+  was built from). The page's build embeds its own version; when the server's is newer (a release went out while
   the page stayed open) the page offers a reload. Showing it in Settings and the reload offer are VK-17, drawn by the
   design system (asked of the designer).
 - **Build artefacts** carry the version and the short commit: `0.4.0+<sha>` (SemVer build metadata). The compose
-  file tags its images `vikha:local` today, so the versioned tag comes with VK-16's images.
+  file tags its images `vikha:local`; the image's label `org.opencontainers.image.version` reads `<version>+<sha>`
+  (a Docker tag cannot hold `+`), from the build arguments `VIKHA_VERSION` and `VIKHA_BUILD` (the stage `image`
+  checks it).
 - **Releases by release-please** (`googleapis/release-please-action`, `.github/workflows/release.yml`), manifest
   mode (`release-please-config.json`, `.release-please-manifest.json`, starting at `0.1.0`), two components: the
   product (the root, release type `simple`, tags `vikha-vX.Y.Z`, `CHANGELOG.md`, `version.txt`, the README badge)

@@ -1,0 +1,99 @@
+/**
+ * The files the chart reads: the team file config.toml, the PM's payments file, and the product's version.
+ *
+ * @remarks
+ * The team file and the payments file are mounted read-only into the container; nothing here writes either. Both are
+ * validated (`parse.ts`) before the domain sees them. version.txt is written by release-please and built into the
+ * image.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { parse as parseToml } from 'smol-toml';
+import type { Clock, PaymentsFile, TeamFile } from '../application/ports.ts';
+import type { RawPaymentsDoc } from '../domain/raw.ts';
+import { teamFrom, type Team } from '../domain/team.ts';
+import { parsed, PAYMENTS, TEAM } from './parse.ts';
+import { dayIn, minuteIn } from './zone.ts';
+
+/** A SemVer version, with a pre-release and build metadata allowed. */
+const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u;
+
+/**
+ * The product's version in the file (version.txt).
+ *
+ * @throws RangeError when the file holds no SemVer version.
+ */
+export function productVersion(path: string): string {
+  const version = readFileSync(path, 'utf8').trim();
+  if (!SEMVER.test(version)) throw new RangeError(`${path} holds no SemVer version: '${version}'`);
+  return version;
+}
+
+/**
+ * The path of the file in the nearest folder, from this one up, that holds it.
+ *
+ * @throws RangeError when no folder up to the root holds it.
+ */
+export function foundUp(name: string, from: string): string {
+  for (let folder = from; ; folder = dirname(folder)) {
+    const path = join(folder, name);
+    if (existsSync(path)) return path;
+    if (dirname(folder) === folder) throw new RangeError(`no ${name} in ${from} or above`);
+  }
+}
+
+/** The team file, config.toml. */
+export class TomlTeamFile implements TeamFile {
+  readonly #path: string;
+
+  /** The file at this path; nothing is read yet. */
+  constructor(path: string) {
+    this.#path = path;
+  }
+
+  /** The team as the file says now; throws when it is not one, naming the person when a day is wrong. */
+  read(): Promise<Team> {
+    return Promise.resolve(this.readNow());
+  }
+
+  /** The same, at once: the composition root needs the time zone before anything runs. */
+  readNow(): Team {
+    return teamFrom(TEAM.parse(parseToml(readFileSync(this.#path, 'utf8'))));
+  }
+}
+
+/** The PM's payments file, read once to import it. */
+export class JsonPaymentsFile implements PaymentsFile {
+  readonly #path: string;
+
+  /** The file at this path; nothing is read yet. */
+  constructor(path: string) {
+    this.#path = path;
+  }
+
+  /** The file, validated; null when there is none. */
+  read(): Promise<RawPaymentsDoc | null> {
+    if (!existsSync(this.#path)) return Promise.resolve(null);
+    return Promise.resolve(parsed(PAYMENTS, readFileSync(this.#path, 'utf8')));
+  }
+}
+
+/** Now, in the team's time zone. */
+export class SystemClock implements Clock {
+  readonly #zone: string;
+
+  /** A clock of this zone. */
+  constructor(zone: string) {
+    this.#zone = zone;
+  }
+
+  /** Today there. */
+  today(): string {
+    return dayIn(new Date(), this.#zone);
+  }
+
+  /** Now there, to the minute. */
+  minute(): string {
+    return minuteIn(new Date(), this.#zone);
+  }
+}

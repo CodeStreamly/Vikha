@@ -1,11 +1,5 @@
 {
-  "path": [
-    "apps/gantt/tests",
-    "apps/gantt/web/test",
-    "packages/common/tests",
-    "packages/test-tooling/tests",
-    "scripts/checks/tests"
-  ],
+  "path": ["apps/gantt/server/test", "apps/gantt/web/test", "packages/domain/test", "scripts/checks/tests"],
   "format": ["python", "typescript"],
   "ignore": ["**/fixtures/**", "**/node_modules/**"],
   "gitignore": true,

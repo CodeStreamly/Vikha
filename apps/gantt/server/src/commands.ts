@@ -1,0 +1,121 @@
+/**
+ * What `node src/main.ts` does: serve the chart, or one of the two commands run once by hand.
+ *
+ * @remarks
+ * `import-payments` fills the empty database from the PM's payments file; `authorize-calendar` asks the PM's
+ * consent to read the team's calendars and saves it (compose service `calendar-auth`, which publishes the port).
+ */
+import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
+import { authorize, localServerFlow, type Flow } from './infrastructure/calendar/consent.ts';
+import { fetchSend } from './infrastructure/http.ts';
+import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
+import { logLine } from './interface/log.ts';
+import type { Services } from './interface/services.ts';
+import { start, tokenFile, wire, type Env } from './wiring.ts';
+
+/** Where the commands say what they did: stderr; a test may read it instead. */
+type Say = (line: string) => void;
+
+/** The real consent flow: the address to open is said on stderr. */
+const CONSENT: Flow = (clientFile, port) =>
+  localServerFlow(clientFile, port, {
+    send: fetchSend,
+    say: (line) => {
+      process.stderr.write(`${line}\n`);
+    },
+  });
+
+/** The payments file into the books, and what was added or not placed said line by line. */
+async function importInto(services: Services, file: PaymentsFile, say: Say): Promise<void> {
+  const gaps = await services.money.importFile(file);
+  const built = await services.plan.last();
+  say(`Imported; ${String(built.plan.payments?.length ?? 0)} payments on the chart.`);
+  for (const gap of gaps) say(`  ${gap}`);
+}
+
+/** `import-payments`: the PM's payments file into the empty database, once. */
+export async function importPayments(env: Env, say: Say): Promise<number> {
+  const { services, paymentsFile, db } = await wire(env, reporterFrom(env));
+  try {
+    await importInto(services, paymentsFile, say);
+    return 0;
+  } finally {
+    await db.destroy();
+  }
+}
+
+/** `authorize-calendar`: the PM's consent to read the calendars, once. */
+export async function authorizeCalendar(env: Env, say: Say, flow: Flow = CONSENT): Promise<number> {
+  const client = env['GOOGLE_OAUTH_CLIENT_FILE'] ?? '/secrets/google-oauth-client.json';
+  await authorize({ client, token: tokenFile(env) }, Number(env['OAUTH_PORT'] ?? '8765'), flow);
+  say(`Saved ${tokenFile(env)}. Restart the chart: docker compose up -d`);
+  return 0;
+}
+
+/** What the hooks are installed on: the process, or a test's stand-in. */
+export interface Hooked {
+  on(event: 'uncaughtException' | 'unhandledRejection', listener: (error: unknown) => void): unknown;
+  readonly stderr: { write(text: string): unknown };
+  exit(code: number): void;
+}
+
+/**
+ * Errors nobody caught are reported, then handled as Node would: printed, and the process ends with 1.
+ *
+ * @remarks
+ * An exception nobody caught has the source `main`; a promise rejected with no handler, `promise`.
+ */
+export function installHooks(reporter: ErrorReporter, events: Hooked = process): void {
+  const fail = (error: unknown, source: string): void => {
+    reporter.report(error, { source });
+    const text = error instanceof Error ? (error.stack ?? String(error)) : String(error);
+    events.stderr.write(`${text}\n`);
+    events.exit(1);
+  };
+  events.on('uncaughtException', (error) => {
+    fail(error, 'main');
+  });
+  events.on('unhandledRejection', (error) => {
+    fail(error, 'promise');
+  });
+}
+
+/** What a run is given: the environment, where it says what it did, when to stop, and what tests replace. */
+interface World {
+  readonly env: Env;
+  readonly say: Say;
+  /** Aborted to stop serving (SIGTERM, SIGINT): the server closes and the run ends with 0. */
+  readonly stop: AbortSignal;
+  /** The consent flow; the real one in the browser when absent. */
+  readonly flow?: Flow;
+  /** Where the hooks of errors nobody caught go; the process when absent. */
+  readonly events?: Hooked;
+}
+
+/** Serve until stopped: the hooks installed, the server started, its port logged; closed when the signal says so. */
+async function serveUntilStopped(world: World): Promise<number> {
+  const reporter = reporterFrom(world.env);
+  installHooks(reporter, world.events ?? process);
+  const server = await start(world.env, reporter);
+  const address = server.address();
+  logLine('info', `Vikha on port ${typeof address === 'object' && address !== null ? String(address.port) : '?'}`);
+  const closed = new Promise<void>((resolve) => {
+    server.once('close', resolve);
+  });
+  const close = (): void => {
+    server.close();
+    server.closeIdleConnections();
+  };
+  if (world.stop.aborted) close();
+  else world.stop.addEventListener('abort', close, { once: true });
+  await closed;
+  return 0;
+}
+
+/** Serve the chart, or run the command the arguments name; the exit code. */
+export async function main(argv: readonly string[], world: World): Promise<number> {
+  const command = argv.join(' ');
+  if (command === 'import-payments') return importPayments(world.env, world.say);
+  if (command === 'authorize-calendar') return authorizeCalendar(world.env, world.say, world.flow ?? CONSENT);
+  return serveUntilStopped(world);
+}

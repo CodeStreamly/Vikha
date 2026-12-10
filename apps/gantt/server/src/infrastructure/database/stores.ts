@@ -1,0 +1,54 @@
+/**
+ * The small stores in the database: the shared settings and the NBU's rates once fetched.
+ */
+import type { Settings } from '@vikha/domain';
+import { sql } from 'kysely';
+import type { RatesCache, SettingsStore } from '../../application/ports.ts';
+import { settingsOf, settingsText } from '../settings.ts';
+import { DbStore } from './queries.ts';
+
+/** The shared settings in the database. */
+export class DbSettings extends DbStore implements SettingsStore {
+  /** The settings kept; null before anyone saved any. */
+  async read(): Promise<Settings | null> {
+    const row = await this.db.selectFrom('settings').select('value').where('id', '=', 1).executeTakeFirst();
+    return row === undefined ? null : settingsOf(row.value);
+  }
+
+  /** Keep the settings the page sent, validated here; returns them. */
+  async keep(document: string): Promise<Settings> {
+    const settings = settingsText(document);
+    const value = JSON.stringify(settings);
+    await this.db
+      .insertInto('settings')
+      .values({ id: 1, value })
+      .onConflict((c) =>
+        c.column('id').doUpdateSet((eb) => ({ value: eb.ref('excluded.value'), updated_at: sql<string>`now()` })),
+      )
+      .execute();
+    return settings;
+  }
+}
+
+/** The NBU's rates in the database. */
+export class DbRates extends DbStore implements RatesCache {
+  /** The rate kept, or null. */
+  async get(day: string, currency: string): Promise<number | null> {
+    const row = await this.db
+      .selectFrom('nbu_rates')
+      .select('uah_per_unit')
+      .where('day', '=', day)
+      .where('currency', '=', currency)
+      .executeTakeFirst();
+    return row === undefined ? null : Number(row.uah_per_unit);
+  }
+
+  /** Keep a rate; one kept already stays. */
+  async put(day: string, currency: string, uah: number): Promise<void> {
+    await this.db
+      .insertInto('nbu_rates')
+      .values({ day, currency, uah_per_unit: uah })
+      .onConflict((c) => c.columns(['day', 'currency']).doNothing())
+      .execute();
+  }
+}

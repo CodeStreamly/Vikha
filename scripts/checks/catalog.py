@@ -80,7 +80,8 @@ def node_problems() -> list[str]:
     catalog = {group(m) for line in lines[start:end] if (m := CATALOG_LINE.match(line))}
     out: list[str] = []
     used: set[str] = set()
-    manifests = [ROOT / "package.json", *sorted(ROOT.glob("apps/*/web/package.json"))]
+    members = ("apps/*/web/package.json", "apps/*/server/package.json", "packages/*/package.json")
+    manifests = [ROOT / "package.json", *sorted(path for pattern in members for path in ROOT.glob(pattern))]
     for path in manifests:
         pkg = PACKAGE_JSON.validate_json(path.read_bytes())
         sections = (
@@ -117,17 +118,12 @@ def _manifest_problems(where: str, specs: dict[str, str], known: Known) -> list[
     return out
 
 
-WORKSPACE = frozenset({"vikha-common", "vikha-test-tooling"})
-
-
 def _member_problem(where: str, dep: str, known: Known) -> str:
     """What is wrong with one member dependency, or an empty string; marks the used ones."""
     named = NAME.match(dep)
     if named is None:
         return f"{where} carries a version; the version belongs in the root constraint-dependencies"
     name = group(named).lower()
-    if name in WORKSPACE:
-        return ""
     known.used.add(name)
     return "" if name in known.names else f"{where} has no version in the root constraint-dependencies"
 

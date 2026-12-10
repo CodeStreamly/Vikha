@@ -8,24 +8,32 @@ paths:
 
 # Clean architecture, on both sides
 
-This describes today's code. The decided target stack is `Docs/Stack.md` (TypeScript everywhere, Hono, Supabase);
-VK-15 and VK-16 move the code there, keeping these layers.
+This describes today's code, on the stack of `Docs/Stack.md`: TypeScript everywhere, Hono, Kysely, zod, PostgreSQL
+(the local Supabase's).
 
 Dependencies point inward only. The gates check it on every run; a red gate is fixed, never silenced.
 
-## Server (Python, `apps/gantt/gantt/`)
+## Server (TypeScript, `apps/gantt/server/src/`)
 
-`main.py` → `interface/` | `infrastructure/` → `application/` → `domain/` (import-linter).
+`main.ts` → `commands.ts` → `wiring.ts` → `interface/` | `infrastructure/` → `application/` → `domain/`
+(dependency-cruiser, fallow; the rules are the `server` list of `web/lint/depcruise.json`).
 
-- `domain/`: pure rules and types. No I/O, no clock, no environment, no framework.
-- `application/`: use cases and `ports.py` (what is needed from outside, as Protocols). Every action of the page and
+- `domain/`: pure rules and types. No I/O, no clock, no environment, no npm package but `@vikha/domain`.
+- `application/`: use cases and `ports.ts` (what is needed from outside, as interfaces). Every action of the page and
   of an agent is a use case here; the HTTP handler and the MCP tool both call it.
-- `infrastructure/`: adapters behind the ports (PostgreSQL, today the local Supabase's, with migrations in
-  `migrations/`; Jira, the NBU, files).
-- `interface/`: HTTP (and later MCP): parse, call a use case, answer. No rules here.
-- `main.py`: the composition root, the only place that reads the environment and wires adapters.
-- Data from outside is validated with pydantic `TypeAdapter`; mypy strict, no `Any`; Ruff with every rule;
-  `ruff format` (any file it would change fails the gate).
+- `infrastructure/`: adapters behind the ports (PostgreSQL through Kysely, with migrations in `server/migrations/`;
+  Jira, Confluence, the calendars, the NBU, files, telemetry).
+- `interface/`: HTTP (Hono; later MCP): parse, call a use case, answer. No rules here.
+- `common/`: what infrastructure and interface share without depending on each other (JSON lines on stderr).
+- `wiring.ts`: the composition root, the only place that reads the environment and wires adapters; `commands.ts`
+  the commands (`serve`, `import-payments`, `authorize-calendar`); `main.ts` hands the process to them.
+- Data from outside is validated with zod at the boundary (`infrastructure/parse.ts`, `interface/bodies.ts`).
+- Money is integer minor units (`Money` in `@vikha/domain`); a decimal string only in the database and on the wire.
+
+## Shared domain (`packages/domain/`, `@vikha/domain`)
+
+The plan's shapes and the money rules that the server and the page both speak: types and pure functions only, no
+I/O, no npm package (its `.dependency-cruiser.cjs`). Both import it by name; the page bundles it.
 
 ## Page (TypeScript, `apps/gantt/web/src/`)
 
@@ -35,7 +43,8 @@ Dependencies point inward only. The gates check it on every run; a red gate is f
 - `infrastructure/`: the server calls; answers arrive as `unknown` and are narrowed. The network only here.
 - `presentation/`: mounts the design system's `GanttApp`; the DOM only here.
 - TypeScript strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`, no `any`; ESLint
-  strictTypeChecked; Prettier over the TypeScript, JavaScript, JSON and Markdown we own (`.prettierrc.json`).
+  strictTypeChecked; Prettier over the TypeScript, JavaScript, JSON and Markdown we own (`.prettierrc.json`). The
+  server and `packages/domain` use the same compiler options and ESLint rules (`packageConfig` in `web/lint/config.ts`).
 - Comments are TSDoc blocks only, every export documented (`code-documentation.md`). The ESLint configuration is
   TypeScript in `web/lint/` (`config.ts` for the page, `docs.ts` shared with the plugin, `rules/` our own rules), apart
   from the page's layers; its tests are `test/lint/`, in the page's test run and its coverage floors.
@@ -50,8 +59,8 @@ Dependencies point inward only. The gates check it on every run; a red gate is f
 
 ## Dependencies
 
-- One catalog: Node versions only in `pnpm-workspace.yaml` → `catalog:`, Python only in the root `pyproject.toml` →
-  `[tool.uv] constraint-dependencies`; manifests say `catalog:` or a bare name. `pnpm add` and `uv add` from the
+- One catalog: Node versions only in `pnpm-workspace.yaml` → `catalog:`, Python (the repository checks' tools only) in
+  the root `pyproject.toml` → `[tool.uv] constraint-dependencies`; manifests say `catalog:` or a bare name. `pnpm add` and `uv add` from the
   root; `scripts/checks/catalog.py` fails on anything else. No npm code runs in the page at run time.
 - Exact versions, strict peers, isolated node_modules; pnpm installs only versions old enough (its default).
 
@@ -64,8 +73,10 @@ Dependencies point inward only. The gates check it on every run; a red gate is f
 
 ## Tests
 
-- Tiers: `tests/unit` (pure, fakes for every port), `tests/integration` (adapters against fakes or a throwaway
-  database on the local Supabase's Postgres), `tests/architecture`, `tests/smoke`; the page: `test/unit`, `test/integration`.
+- Tiers: the server's `test/unit` (pure, fakes for every port), `test/interface` (the HTTP server over fakes),
+  `test/integration` (adapters against fakes or a throwaway `gantt_test_*` database on the local Supabase's
+  PostgreSQL), `test/architecture`, `test/smoke`; the page: `test/unit`, `test/integration`.
 - Every test asserts. Coverage and mutation floors are in the config and only go up.
-- Tests run in a random order (pytest-randomly, `node --test --test-randomize`): none may depend on another's
-  leftovers. A failure names its seed; repeat it with `--randomly-seed=<n>` / `--test-random-seed=<n>`.
+- Tests run in a random order (Vitest `sequence.shuffle`, `node --test --test-randomize`, pytest-randomly for the
+  checks): none may depend on another's leftovers. A failure names its seed; repeat it with `--sequence.seed=<n>` /
+  `--test-random-seed=<n>` / `--randomly-seed=<n>`.

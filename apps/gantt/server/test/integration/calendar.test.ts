@@ -1,0 +1,218 @@
+/**
+ * The time off calendar through the Google Calendar API: what is asked, how events become days and hours, who made
+ * them, and the one-time consent, over a fake network and a fake browser.
+ */
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'vitest';
+import { authorize, localServerFlow } from '../../src/infrastructure/calendar/consent.ts';
+import { GoogleCalendar } from '../../src/infrastructure/calendar/google.ts';
+import { GoogleToken } from '../../src/infrastructure/calendar/token.ts';
+import type { HttpAnswer, HttpRequest } from '../../src/infrastructure/http.ts';
+import { answer } from '../http.ts';
+
+/** The calendar's id. */
+const CAL = 'c_abc@group.calendar.google.com';
+
+/** The consent as saved. */
+const SAVED = '{"refresh_token": "r", "client_id": "c", "client_secret": "s", "type": "authorized_user"}';
+
+/** A new folder. */
+function folder(): string {
+  return mkdtempSync(join(tmpdir(), 'vikha-calendar-'));
+}
+
+/** A token over a sender answering the token endpoint, then each page in turn; the requests kept. */
+function tokenWith(...pages: HttpAnswer[]): readonly [GoogleToken, HttpRequest[]] {
+  const asked: HttpRequest[] = [];
+  const file = join(folder(), 'token.json');
+  writeFileSync(file, SAVED);
+  const send = (request: HttpRequest): Promise<HttpAnswer> => {
+    asked.push(request);
+    if (request.method === 'POST') return Promise.resolve(answer({ access_token: 'a1', expires_in: 3600 }));
+    return Promise.resolve(pages.shift() ?? answer({}));
+  };
+  return [new GoogleToken(file, send), asked];
+}
+
+/** A calendar event over (start, end); its creator and status may be given. */
+function event(
+  summary: string,
+  span: readonly [object, object],
+  over: { creator?: string; status?: string } = {},
+): object {
+  return {
+    status: over.status ?? 'confirmed',
+    summary,
+    creator: { email: over.creator ?? 'Dana.D@acme.example' },
+    start: span[0],
+    end: span[1],
+  };
+}
+
+/** A timed appointment in Brussels time, five hours. */
+const APPOINTMENT = [
+  { dateTime: '2026-12-02T15:00:00+01:00', timeZone: 'Europe/Brussels' },
+  { dateTime: '2026-12-02T20:00:00+01:00' },
+] as const;
+
+/** The two pages of the calendar the first tests read. */
+function twoPages(): HttpAnswer[] {
+  return [
+    answer({ items: [event('Day off — Pat', [{ date: '2026-12-02' }, { date: '2026-12-04' }])], nextPageToken: 'p2' }),
+    answer({
+      items: [
+        event('Appointment with doctor ', APPOINTMENT),
+        event('Moved', [{ date: '2026-12-09' }, { date: '2026-12-10' }], { status: 'cancelled' }),
+      ],
+    }),
+  ];
+}
+
+test('events over every page, with their creator and hours', async () => {
+  const [token] = tokenWith(...twoPages());
+  assert.deepEqual(await new GoogleCalendar(CAL, token, 'Europe/Kyiv').events(), [
+    { summary: 'Day off — Pat', creator: 'dana.d@acme.example', first: '2026-12-02', last: '2026-12-03', hours: null },
+    {
+      summary: 'Appointment with doctor ',
+      creator: 'dana.d@acme.example',
+      first: '2026-12-02',
+      last: '2026-12-02',
+      hours: 5,
+    },
+  ]);
+});
+
+test('each page is asked with the token, the next page by its token', async () => {
+  const [token, asked] = tokenWith(...twoPages());
+  await new GoogleCalendar(CAL, token, 'Europe/Kyiv').events();
+  const reads = asked.filter((r) => r.method === 'GET').map((r) => new URL(r.url));
+  const [first, second] = reads;
+  assert.equal(
+    `${first?.origin ?? ''}${first?.pathname ?? ''}`,
+    'https://www.googleapis.com/calendar/v3/calendars/c_abc%40group.calendar.google.com/events',
+  );
+  const pages = [
+    first?.searchParams.get('singleEvents'),
+    first?.searchParams.get('pageToken'),
+    second?.searchParams.get('pageToken'),
+  ];
+  assert.deepEqual(pages, ['true', null, 'p2']);
+  assert.deepEqual(
+    [asked.filter((r) => r.method === 'POST').length, asked[1]?.headers],
+    [1, { Authorization: 'Bearer a1' }],
+  );
+});
+
+test('a timed event over midnight covers both days whole', async () => {
+  const [token] = tokenWith(
+    answer({
+      items: [
+        event('Trip', [{ dateTime: '2026-12-02T22:00:00+02:00' }, { dateTime: '2026-12-03T10:00:00+02:00' }]),
+        event('Instant', [{ dateTime: '2026-12-05T10:00:00+02:00' }, { dateTime: '2026-12-05T10:00:00+02:00' }]),
+        event('No time', [{}, {}]),
+      ],
+    }),
+  );
+  assert.deepEqual(await new GoogleCalendar(CAL, token, 'Europe/Kyiv').events(), [
+    { summary: 'Trip', creator: 'dana.d@acme.example', first: '2026-12-02', last: '2026-12-03', hours: null },
+    { summary: 'Instant', creator: 'dana.d@acme.example', first: '2026-12-05', last: '2026-12-05', hours: 0 },
+  ]);
+});
+
+test('an error answer throws', async () => {
+  const [token] = tokenWith(answer('no', 401));
+  await assert.rejects(new GoogleCalendar(CAL, token, 'Europe/Kyiv').events(), /HTTP 401/);
+});
+
+test('the access token is kept until a minute before it expires', async () => {
+  const file = join(folder(), 'token.json');
+  writeFileSync(file, SAVED);
+  let now = 0;
+  const asked: HttpRequest[] = [];
+  const send = (request: HttpRequest): Promise<HttpAnswer> => (
+    asked.push(request),
+    Promise.resolve(answer({ access_token: `t${String(asked.length)}`, expires_in: 120 }))
+  );
+  const token = new GoogleToken(file, send, () => now);
+  assert.deepEqual([await token.access(), await token.access()], ['t1', 't1']);
+  now = 61_000;
+  assert.equal(await token.access(), 't2');
+  const [first] = asked;
+  assert.deepEqual(
+    [first?.body, first?.url],
+    ['client_id=c&client_secret=s&refresh_token=r&grant_type=refresh_token', 'https://oauth2.googleapis.com/token'],
+  );
+});
+
+test('authorize saves the token for the owner only', async () => {
+  const dir = folder();
+  const files = { client: join(dir, 'client.json'), token: join(dir, 'token.json') };
+  writeFileSync(files.token, 'old', { mode: 0o644 });
+  const asked: [string, number][] = [];
+  await authorize(files, 8765, (client, port) => (asked.push([client, port]), Promise.resolve(SAVED)));
+  assert.deepEqual([asked, readFileSync(files.token, 'utf8')], [[[files.client, 8765]], SAVED]);
+  assert.equal(statSync(files.token).mode & 0o777, 0o600);
+});
+
+/** A port free now. */
+function freePort(): Promise<number> {
+  return new Promise((resolve) => {
+    const server = createServer().listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      server.close(() => {
+        resolve(typeof address === 'object' && address !== null ? address.port : 0);
+      });
+    });
+  });
+}
+
+/** A client file and a free port to run the flow on. */
+async function flowSetup(): Promise<readonly [string, number]> {
+  const client = join(folder(), 'client.json');
+  writeFileSync(client, JSON.stringify({ installed: { client_id: 'c', client_secret: 's' } }));
+  return [client, await freePort()];
+}
+
+test('the consent comes back from the browser and is exchanged for a refresh token', async () => {
+  const [client, port] = await flowSetup();
+  const said: string[] = [];
+  const sent: HttpRequest[] = [];
+  const send = (request: HttpRequest): Promise<HttpAnswer> => {
+    sent.push(request);
+    return Promise.resolve(answer({ access_token: 'a', refresh_token: 'r' }));
+  };
+  const flow = localServerFlow(client, port, { send, say: (line) => said.push(line) });
+  const asked = new URL(said[0]?.split('\n')[1] ?? '');
+  const browser = await fetch(
+    `http://localhost:${String(port)}/?code=k&state=${asked.searchParams.get('state') ?? ''}`,
+  );
+  const saved: unknown = JSON.parse(await flow);
+  assert.equal(browser.status, 200);
+  assert.deepEqual(saved, {
+    token: 'a',
+    refresh_token: 'r',
+    token_uri: 'https://oauth2.googleapis.com/token',
+    client_id: 'c',
+    client_secret: 's',
+    scopes: ['https://www.googleapis.com/auth/calendar.events.readonly'],
+    type: 'authorized_user',
+  });
+  assert.match(
+    sent[0]?.body ?? '',
+    /^code=k&client_id=c&client_secret=s&redirect_uri=http%3A%2F%2Flocalhost%3A\d+%2F&grant_type=authorization_code&code_verifier=/u,
+  );
+  assert.equal(asked.searchParams.get('code_challenge_method'), 'S256');
+});
+
+test('a refused consent fails the flow', async () => {
+  const [client, port] = await flowSetup();
+  const flow = localServerFlow(client, port, { send: () => Promise.resolve(answer({})), say: () => undefined });
+  const failed = assert.rejects(flow, /the consent was not given: access_denied/);
+  const browser = await fetch(`http://localhost:${String(port)}/?error=access_denied`);
+  assert.equal(browser.status, 400);
+  await failed;
+});

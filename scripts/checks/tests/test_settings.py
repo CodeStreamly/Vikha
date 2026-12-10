@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 import pytest
 from guarded import APPROVALS, GUARDS
@@ -13,7 +14,9 @@ from repo import ROOT
 
 
 class Hook(TypedDict):
-    command: str
+    type: str
+    command: NotRequired[str]
+    prompt: NotRequired[str]
 
 
 class Group(TypedDict):
@@ -28,9 +31,23 @@ SETTINGS = TypeAdapter(Settings)
 HARMLESS = '{"session_id": "s", "tool_name": "Read", "tool_input": {"file_path": "README.md"}}'
 
 
-def hook_commands() -> list[str]:
+def every_hook() -> list[tuple[str, Hook]]:
     settings = SETTINGS.validate_json((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
-    return [hook["command"] for groups in settings["hooks"].values() for group in groups for hook in group["hooks"]]
+    return [(event, hook) for event, groups in settings["hooks"].items() for group in groups for hook in group["hooks"]]
+
+
+def hook_commands() -> list[str]:
+    return [hook.get("command", "") for _, hook in every_hook() if hook["type"] == "command"]
+
+
+def test_the_only_prompt_hook_judges_the_answer_by_meaning_once() -> None:
+    prompts = [(event, hook.get("prompt", "")) for event, hook in every_hook() if hook["type"] != "command"]
+    assert [event for event, _ in prompts] == ["Stop"]
+    text = prompts[0][1]
+    assert "$ARGUMENTS" in text
+    assert "If stop_hook_active is true" in text
+    assert "in any language; never by keywords" in text
+    assert "fails common sense" in text
 
 
 def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
@@ -46,7 +63,7 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
 
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 10
+    assert len(commands) == 21
     assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
 
 
@@ -57,7 +74,10 @@ def test_a_hook_without_the_repository_python_refuses(command: str, tmp_path: Pa
     assert "run bash scripts/setup.sh" in done.stderr
 
 
-@pytest.mark.parametrize("command", hook_commands())
+SPEAK_ALWAYS = ('session_facts.py" start', 'compact_state.py" save')  # their events always get an answer
+
+
+@pytest.mark.parametrize("command", [c for c in hook_commands() if not c.endswith(SPEAK_ALWAYS)])
 def test_a_hook_with_it_answers_a_harmless_call(command: str) -> None:
     done = run(command, ROOT)
     assert (done.returncode, done.stdout) == (0, "")
@@ -78,3 +98,12 @@ def test_the_permissions_deny_the_approvals_and_ask_before_every_guard() -> None
     assert set(permissions["deny"]) == {f"{tool}(/{APPROVALS})" for tool in ("Edit", "Write")}
     assert sorted(rules - set(permissions["ask"])) == []
     assert "Edit(/.claude/settings.local.json)" in permissions["ask"]
+
+
+def test_every_hook_script_is_measured_by_coverage() -> None:
+    config = (ROOT / "scripts/checks/.coveragerc").read_text(encoding="utf-8")
+    source = next(line for line in config.splitlines() if line.startswith("source = "))
+    measured = set(source.removeprefix("source = ").split(", "))
+    scripts = {found.group(1) for c in hook_commands() if (found := re.search(r"scripts/checks/(\w+)\.py", c))}
+    assert len(scripts) >= 15
+    assert sorted(scripts - measured) == []

@@ -1,0 +1,224 @@
+/**
+ * The plan the server sends and the page draws, and what the page sends back: one definition for both.
+ *
+ * @remarks
+ * These are the server-facing parts of the design system's `GanttDataShape` (`apps/gantt/design-system/index.d.ts`),
+ * keys in its camelCase. Money on the wire is a number of major units, the design system's contract; the server keeps
+ * it as `Money` (`money.ts`) and turns it into a number only when it answers. `apps/gantt/web` checks at compile time
+ * that every shape here is one the design system accepts.
+ */
+
+/** An ISO day, `2026-12-01`. */
+export type IsoDate = string;
+
+/** The kinds of Jira item the chart draws. */
+export type ItemType = 'epic' | 'story' | 'task' | 'bug' | 'subtask';
+
+/** A Jira status as the chart names it. */
+export type JiraStatus = 'To Do' | 'In Progress' | 'In Review' | 'Blocked' | 'Done' | 'Canceled';
+
+/** The category of a status. */
+export type StatusCat = 'todo' | 'progress' | 'done';
+
+/** One change of an item's start or due day in Jira's history. */
+export interface DateChange {
+  field: 'start' | 'due';
+  from: IsoDate | null;
+  to: IsoDate | null;
+  by: string | null;
+  at: IsoDate | null;
+}
+
+/** One Jira item as the chart draws it. */
+export interface GanttItem {
+  key: string;
+  type: ItemType;
+  title: string;
+  project: string | null;
+  parent: string | null;
+  epic: string | null;
+  start: IsoDate | null;
+  due: IsoDate | null;
+  status: JiraStatus;
+  cat: StatusCat;
+  assignee: string | null;
+  estimate: number | null;
+  spent: number | null;
+  blocks: string[];
+  created: IsoDate | null;
+  closed: IsoDate | null;
+  history: DateChange[];
+  labels: string[];
+  loe?: boolean;
+  invoice?: boolean;
+  blockedSince?: IsoDate;
+  blockedNote?: string;
+}
+
+/** A person on the chart, with their weekly norm in hours. */
+export interface GanttPerson {
+  id: string;
+  name: string;
+  short: string;
+  norm: number;
+}
+
+/** A day or days away; `hours` is set for part of one day. */
+export interface TimeOffEntry {
+  person: string;
+  from: IsoDate;
+  to: IsoDate;
+  note: string;
+  hours: number | null;
+}
+
+/** A project of the plan. */
+export interface GanttProject {
+  id: string;
+  name: string;
+  priority: number;
+  team: string[];
+}
+
+/** An invoice of a payment. */
+export interface GanttInvoice {
+  number: string;
+  date: IsoDate;
+  amount: number;
+}
+
+/** Where a rate came from: the NBU's official rate, or typed by hand. */
+export type RateSource = 'nbu' | 'manual';
+
+/** Money received on a payment, in its contract currency. */
+export interface GanttReceipt {
+  date: IsoDate;
+  amount: number;
+  invoice?: string | null;
+  rate?: number | null;
+  rateSource?: RateSource;
+}
+
+/** What a receipt form records. */
+export type PaymentAction = 'receipt.add' | 'receipt.edit' | 'receipt.delete';
+
+/** What a procurement window records. */
+export type CostAction = 'cost.add' | 'cost.edit' | 'cost.delete';
+
+/** One kept change to a payment or a procurement: when, who, what, in words, and why. */
+export interface LogEntry<A extends string> {
+  at: string;
+  by: string;
+  action: A;
+  summary: string;
+  comment: string;
+}
+
+/** What a form sends with a change to a payment or a procurement. */
+export interface Change<A extends string> {
+  action: A;
+  by: string;
+  comment: string;
+  summary: string;
+}
+
+/** The change a receipt form sends. */
+export type PaymentChange = Change<PaymentAction>;
+
+/** The change a procurement window sends. */
+export type CostChange = Change<CostAction>;
+
+/** A payment as the chart draws it. */
+export interface GanttPayment {
+  id: string;
+  project: string;
+  title: string;
+  epic: string | null;
+  task: string | null;
+  amount: number;
+  currency: string;
+  dueByContract: IsoDate;
+  termsDays: number;
+  invoices: GanttInvoice[];
+  received: GanttReceipt[];
+  trigger?: 'before' | 'after';
+  log?: LogEntry<PaymentAction>[];
+}
+
+/** The kinds of procurement. */
+export type CostKind = 'tool' | 'contractor' | 'other' | 'fee';
+
+/** How a procurement is paid. */
+export type CostBilling = 'month' | 'year' | 'once';
+
+/** A procurement or a referral fee; `id` is null for a new one. */
+export interface GanttCost {
+  id: string | null;
+  kind: CostKind;
+  title: string;
+  vendor: string;
+  project: string | null;
+  payments?: string[];
+  rate?: number | null;
+  rateSource?: RateSource;
+  amount: number;
+  currency: string;
+  billing: CostBilling;
+  from: IsoDate;
+  to: IsoDate | null;
+  seats: number | null;
+  owner: string | null;
+  note: string;
+  log: LogEntry<CostAction>[];
+}
+
+/** The reporting currency, the planning rates to it and the share received that counts as paid. */
+export interface GanttFinance {
+  reporting: string;
+  rates: Record<string, number>;
+  paidShare: number;
+}
+
+/** Hours logged in Jira, one entry per worklog. */
+export interface Worklog {
+  person: string;
+  date: IsoDate;
+  hours: number;
+  key: string;
+}
+
+/** A receivable the chart cannot place: no Jira project, or no date at all. */
+export interface UnplacedPayment {
+  id: string;
+  label: string;
+  title: string;
+  amount: number;
+  currency: string;
+  dueByContract: IsoDate | null;
+  received: GanttReceipt[];
+  reason: 'noProject' | 'noDate';
+}
+
+/** The plan the server sends. */
+export interface GanttPlan {
+  today: IsoDate;
+  asOf: string;
+  historyStart: IsoDate;
+  jiraBase: string;
+  people: GanttPerson[];
+  timeOff: TimeOffEntry[];
+  projects: GanttProject[];
+  items: GanttItem[];
+  worklogs: Worklog[];
+  paymentsAsOf?: string;
+  payments?: GanttPayment[];
+  unplaced?: UnplacedPayment[];
+  finance?: GanttFinance;
+  costs?: GanttCost[];
+}
+
+/** A value of the shared settings: what JSON can hold. */
+export type SettingValue = string | number | boolean | null | SettingValue[] | { [key: string]: SettingValue };
+
+/** The shared settings as the design system keeps them, one set for everyone. */
+export type Settings = Record<string, SettingValue>;

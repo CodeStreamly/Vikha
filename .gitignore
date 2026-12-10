@@ -21,3 +21,11 @@ apps/gantt/.secrets/
 
 # Claude Code worktrees of background agents (each is its own checkout)
 .claude/worktrees/
+# Saved state of a Claude Code compaction; the hooks keep it in ~/.claude/vikha-compact/, never here
+.compact/
+
+# Files waiting for the owner to delete them by hand; agents move, never delete
+_to_delete/
+
+# JetBrains IDE settings: personal, and workspace.xml carries a ProjectId that makes every worktree the same project
+.idea/

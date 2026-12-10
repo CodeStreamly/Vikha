@@ -1,0 +1,100 @@
+/**
+ * Reading the time off calendar from its iCal text: which local days each event covers.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { IcsCalendar, timeOffEvents } from '../../src/infrastructure/calendar/ics.ts';
+import { answer } from '../http.ts';
+
+/** Five events: two all-day, one cancelled, one timed inside a day, one timed over midnight. */
+const ICS = [
+  'BEGIN:VCALENDAR',
+  'VERSION:2.0',
+  'BEGIN:VEVENT',
+  'UID:1',
+  'SUMMARY:Vacation — Kim',
+  'DTSTART;VALUE=DATE:20261123',
+  'DTEND;VALUE=DATE:20261128',
+  'END:VEVENT',
+  'BEGIN:VEVENT',
+  'UID:2',
+  'SUMMARY:Sick leave — Lee',
+  'DTSTART;VALUE=DATE:20261119',
+  'DTEND;VALUE=DATE:20261120',
+  'END:VEVENT',
+  'BEGIN:VEVENT',
+  'UID:3',
+  'SUMMARY:Day off — Ray',
+  'STATUS:CANCELLED',
+  'DTSTART;VALUE=DATE:20261119',
+  'DTEND;VALUE=DATE:20261120',
+  'END:VEVENT',
+  'BEGIN:VEVENT',
+  'UID:4',
+  'SUMMARY:Dana away',
+  'DTSTART:20261120T080000Z',
+  'DTEND:20261120T150000Z',
+  'END:VEVENT',
+  'BEGIN:VEVENT',
+  'UID:5',
+  'SUMMARY:Trip — Dana',
+  'DTSTART:20261121T200000Z',
+  'DTEND:20261122T100000Z',
+  'END:VEVENT',
+  'END:VCALENDAR',
+].join('\r\n');
+
+test('an all-day event ends the day before its end, and a cancelled one is dropped', () => {
+  const events = timeOffEvents(ICS, 'Europe/Kyiv');
+  assert.ok(events.some((e) => e.summary === 'Vacation — Kim' && e.first === '2026-11-23' && e.last === '2026-11-27'));
+  assert.ok(
+    events.some((e) => e.summary === 'Sick leave — Lee' && e.first === '2026-11-19' && e.last === '2026-11-19'),
+  );
+  assert.ok(!events.some((e) => e.summary.includes('Ray')));
+});
+
+test('a timed event inside one day has its hours and no creator', () => {
+  const found = timeOffEvents(ICS, 'Europe/Kyiv').find((e) => e.summary === 'Dana away');
+  assert.deepEqual(found, { summary: 'Dana away', creator: '', first: '2026-11-20', last: '2026-11-20', hours: 7 });
+});
+
+test('a timed event over two days covers both as whole days', () => {
+  const found = timeOffEvents(ICS, 'Europe/Kyiv').find((e) => e.summary === 'Trip — Dana');
+  assert.deepEqual([found?.first, found?.last, found?.hours], ['2026-11-21', '2026-11-22', null]);
+});
+
+test('folded lines, escapes, zones and events without an end are read', () => {
+  const text = [
+    'BEGIN:VEVENT',
+    'SUMMARY:Half day\\, Dana',
+    '  away',
+    'DTSTART;TZID=Europe/Kyiv:20261201T090000',
+    'DTEND;TZID=Europe/Kyiv:20261201T130000',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'SUMMARY:Floating',
+    'DTSTART:20261202T100000',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'SUMMARY:One day',
+    'DTSTART;VALUE=DATE:20261203',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'SUMMARY:No start',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'SUMMARY:Bad start',
+    'DTSTART:soon',
+    'END:VEVENT',
+  ].join('\n');
+  assert.deepEqual(timeOffEvents(text, 'Europe/Kyiv'), [
+    { summary: 'Half day, Dana away', creator: '', first: '2026-12-01', last: '2026-12-01', hours: 4 },
+    { summary: 'Floating', creator: '', first: '2026-12-02', last: '2026-12-02', hours: 0 },
+    { summary: 'One day', creator: '', first: '2026-12-03', last: '2026-12-03', hours: null },
+  ]);
+});
+
+test('the calendar is read from its address', async () => {
+  const calendar = new IcsCalendar('https://x/a.ics', 'Europe/Kyiv', () => Promise.resolve(answer(ICS)));
+  assert.equal((await calendar.events()).length, 4);
+});

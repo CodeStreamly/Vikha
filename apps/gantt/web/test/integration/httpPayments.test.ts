@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeServer, fee as feeCost } from '../fixtures.ts';
-import type { CostChange, GanttCost, GanttPayment } from '../../../design-system/index.d.ts';
+import type { CostChange, GanttPayment } from '@vikha/domain';
+import type { GanttCost } from '../../../design-system/index.d.ts';
 import { httpPayments } from '../../src/infrastructure/httpPayments.ts';
 
 const payment: GanttPayment = {

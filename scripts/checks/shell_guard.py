@@ -28,12 +28,14 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from calls import main_of
+from calls import bash_command, main_of
 from guarded import OWNER_ONLY, same
 from parsing import Json, deny
 from repo import ROOT
 from shell_commands import Command, commands
 from shell_targets import Named, named, reads, targets
+
+LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
 OWNER_NAMES = ("approved-weakenings", "settings.local")
 SPREADERS = ("xargs", "-exec", "-execdir", "parallel")
@@ -82,9 +84,8 @@ def reason(command_line: str, cwd: Path) -> str | None:
 
 def decide(event: dict[str, Json]) -> str | None:
     """The deny answer for a Bash call that writes a protected file, else None."""
-    tool_input, cwd = event.get("tool_input"), event.get("cwd")
-    command = tool_input.get("command") if isinstance(tool_input, dict) else None
-    if event.get("tool_name") != "Bash" or not isinstance(command, str):
+    command, cwd = bash_command(event), event.get("cwd")
+    if command is None:
         return None
     why = reason(command, Path(cwd) if isinstance(cwd, str) else ROOT)
     if why is None:
