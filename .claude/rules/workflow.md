@@ -5,6 +5,12 @@
 - `Docs/Tasks/Backlog/VK-<n> <title>.md` → when done, `git mv` to `Docs/Tasks/Done/` unchanged. No epics, no stages.
 - A new task is cut only from an agreed decision or a design record; anything else is a question to the owner.
 - VK-15, then VK-16 come first (`Docs/Stack.md` → Order of work); the product tasks follow on the new stack.
+- Parallel work: each task goes to its own git worktree, through the `worker` subagent (`.claude/agents/worker.md`,
+  `isolation: worktree`) or `claude --worktree <task>` for an agent the owner watches himself. Claude Code calls
+  `scripts/worktree_create.sh`, which makes `.claude/worktrees/<name>` on branch `worktree-<name>` and runs
+  `bash scripts/setup.sh` there. In its worktree an agent commits on its own branch through the gate and never
+  pushes, merges or touches another branch; the app runs from the main copy only. The main session merges a
+  branch after its green run, then records the guards if they changed.
 
 ## Done means
 
