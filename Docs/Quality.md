@@ -84,7 +84,7 @@ it, or "judgement" and how it is checked. A rule's mechanics live in the script 
 | No protected file written by the shell                                        | `CLAUDE.md`                        | `shell_guard.py`                                                          |
 | Release files and committed migrations are never edited by hand               | `versioning.md`, `database.md`     | `version_guard.py`                                                        |
 | No command wipes a database; nothing is deleted without a way back            | `database.md`, `workflow.md`       | `database_guard.py`; the migration rules: judgement, review of the diff   |
-| A migration is written only after Context7 was asked                          | `AGENTS.md`                        | `session_facts.py migration`                                              |
+| A migration, or a Claude Code file, is written only after its docs were read  | `AGENTS.md`                        | `session_facts.py migration`                                              |
 | The design system's drop is never patched                                     | `design.md`                        | `design_guard.py`                                                         |
 | No `any`, no `@ts-ignore`, no swallowed error                                 | `types.md`, `errors.md`            | `content_guard.py`; stages `types`, `lint`                                |
 | Never an ESLint directive, never `TODO`/`FIXME`/`XXX`                         | `code-documentation.md`            | ESLint (`no-warning-comments`, `eslint-comments/no-use`); Ruff `FIX`      |

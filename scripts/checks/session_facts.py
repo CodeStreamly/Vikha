@@ -18,7 +18,7 @@ Claude Code hooks (`.claude/settings.json`) that hold a long session to what was
 - `context7` (PostToolUse on the Context7 tools): notes that this session has read current documentation.
 - `migration` (PreToolUse on Write, Edit, MultiEdit): a migration or a rollback (a `.sql` file in a `migrations` or
   `rollbacks` folder) is written only after Context7 was asked in this session how to do it right for the
-  PostgreSQL and Supabase versions in use; otherwise the write is refused with that reason.
+  PostgreSQL and Supabase versions in use; Claude Code's own files wait for their docs page (`claude_docs.py`).
 
     python scripts/checks/session_facts.py start|prompt|stop|context7|migration
 """
@@ -33,6 +33,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
+from claude_docs import unread_page
 from commit_gate import green_tree, worktree_tree
 from english import target
 from nudges import nudges, peer
@@ -204,17 +205,24 @@ def context7(event: dict[str, Json], root: Path) -> None:
     """PostToolUse on a Context7 tool: this session has read current documentation."""
     del root
     session = event.get("session_id")
-    state(session if isinstance(session, str) else "", "context7").write_text("read")
+    tool_input = event.get("tool_input")
+    asked = tool_input if isinstance(tool_input, dict) else {}
+    line = f"{asked.get('libraryId', '')} {asked.get('query', '')}".replace("\n", " ").lower()
+    with state(session if isinstance(session, str) else "", "context7").open("a", encoding="utf-8") as log:
+        log.write(line + "\n")
 
 
 def migration(event: dict[str, Json], root: Path) -> str | None:
-    """PreToolUse on a write: a migration or a rollback waits until Context7 was asked in this session."""
+    """PreToolUse on a write: Claude Code's own files wait for their docs page, a migration for any Context7 query."""
     tool_input = event.get("tool_input")
     relative = target(tool_input, root) if isinstance(tool_input, dict) else None
     session = event.get("session_id")
-    if relative is None or not SCHEMA_FILE.search(relative):
+    asked = state(session if isinstance(session, str) else "", "context7")
+    if relative is None:
         return None
-    if state(session if isinstance(session, str) else "", "context7").is_file():
+    if (unread := unread_page(relative, asked)) is not None:
+        return deny(unread)
+    if not SCHEMA_FILE.search(relative) or asked.is_file():
         return None
     return deny(
         f"{relative} is a migration or a rollback: first ask Context7 (resolve-library-id, then query-docs) how to "
