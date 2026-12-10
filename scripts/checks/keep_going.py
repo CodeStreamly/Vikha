@@ -1,0 +1,133 @@
+"""While the session's task list has open items, the agent works on instead of stopping to wait.
+
+A Claude Code Stop hook (`.claude/settings.json`). It reads the session's own list, `~/.claude/tasks/<session>/*.json`
+(what TaskCreate and TaskUpdate write); an item is open when it is pending or in progress and its metadata holds
+neither `paused` (the owner said stop, pause or wait) nor `waiting` (on someone else). With open items it blocks the
+stop and names the next one, the item in progress first. It lets the stop through when background work is in flight
+(the wake-up comes from it), and when the owner's last own message tells the agent to stop, pause or wait: a small
+model judges that by meaning, in any language, once per message (the verdict is cached). Claude Code caps a run of
+Stop continuations at 8 and any tool call resets the count, so a block never loops. The owner asked for it on 10 Dec
+2026 (\u00ab15 of 15, unless I said stop\u00bb).
+
+    python scripts/checks/keep_going.py hook       the event on stdin, a block or nothing on stdout
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+from parsing import Json, parse_json, stdin_text
+from read_whole import owner_prompt
+from this_answer import rows
+
+LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
+TASKS = Path.home() / ".claude" / "tasks"
+CACHE = Path.home() / ".cache" / "vikha" / "stop-verdicts.json"
+QUESTION = (
+    "A user wrote this message to an AI assistant that works through a to-do list. Does the message tell the "
+    "assistant to stop, pause, wait, hold off or not continue working for now? Asking a question, adding a task or "
+    "complaining is not stopping. Answer with one word: yes or no.\n\nMessage:\n"
+)
+
+
+def open_items(session: str, tasks: Path = TASKS) -> list[dict[str, Json]]:
+    """The open items of the session's list, the one in progress first, then by number."""
+    folder = tasks / "".join(c for c in session if c.isalnum() or c in "-_")
+    found: list[dict[str, Json]] = []
+    for path in sorted(folder.glob("*.json")) if session and folder.is_dir() else []:
+        item = parse_json(path.read_text(encoding="utf-8", errors="replace"))
+        meta = item.get("metadata") if isinstance(item, dict) else None
+        held = isinstance(meta, dict) and bool(meta.get("paused") or meta.get("waiting"))
+        if isinstance(item, dict) and item.get("status") in ("pending", "in_progress") and not held:
+            found.append(item)
+    return sorted(found, key=order)
+
+
+def order(item: dict[str, Json]) -> tuple[bool, int]:
+    """The item in progress first, then by number."""
+    return item.get("status") != "in_progress", number(item.get("id"))
+
+
+def number(value: Json) -> int:
+    """An item's id as a number (0 when it is not one)."""
+    return int(value) if isinstance(value, str) and value.isdigit() else 0
+
+
+def last_words(transcript: Path) -> str:
+    """The owner's last own message in the session."""
+    said = [text for row in rows(transcript) if (text := owner_prompt(row))]
+    return said[-1].strip() if said else ""
+
+
+def ask_model(text: str) -> bool:
+    """Does the message tell the agent to stop? A small model with no tools and no MCP judges the meaning."""
+    claude = shutil.which("claude")
+    if claude is None:
+        return False
+    command = [claude, "-p", "--tools", "", "--strict-mcp-config", "--disable-slash-commands"]
+    command += ["--setting-sources", "local", "--model", "haiku", "--", QUESTION + text[:3000]]
+    env = {key: value for key, value in os.environ.items() if key != "CLAUDECODE"}
+    done = subprocess.run(  # noqa: S603 - claude with fixed arguments; the text is the owner's own message
+        command, capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL, env=env, check=False
+    )
+    return done.stdout.strip().lower().startswith("yes")
+
+
+def said_stop(text: str, judge: Callable[[str], bool] = ask_model, cache: Path = CACHE) -> bool:
+    """The model's verdict for the message, cached by its hash."""
+    if not text:
+        return False
+    key = hashlib.sha256(text.encode()).hexdigest()[:16]
+    stored = parse_json(cache.read_text(encoding="utf-8")) if cache.is_file() else None
+    seen: dict[str, Json] = stored if isinstance(stored, dict) else {}
+    known = seen.get(key)
+    if isinstance(known, bool):
+        return known
+    verdict = judge(text)
+    seen[key] = verdict
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(seen), encoding="utf-8")
+    return verdict
+
+
+def decide(event: dict[str, Json], tasks: Path = TASKS, judge: Callable[[str], bool] = ask_model) -> str | None:
+    """The block, or None when the stop may go through."""
+    session, path, working = event.get("session_id"), event.get("transcript_path"), event.get("background_tasks")
+    items = open_items(session, tasks) if isinstance(session, str) else []
+    if not items or working:
+        return None
+    if isinstance(path, str) and said_stop(last_words(Path(path)), judge):
+        return None
+    first, rest = items[0], ", ".join(f"#{item.get('id')}" for item in items[1:6])
+    subject = str(first.get("subject", ""))[:120]
+    reason = (
+        f"The session task list still has {len(items)} open item(s). Do not stop to wait: go on with "
+        f"#{first.get('id')} \u00ab{subject}\u00bb" + (f", then {rest}" if rest else "") + ". Stop only when every "
+        "item is completed, or the owner said to stop, pause or wait (then TaskUpdate the open items with metadata "
+        '{"paused": "<his words>"}), or an item waits on someone else (metadata {"waiting": "<on whom>"}). A '
+        "question only the owner can answer goes through AskUserQuestion, and the work goes on after his answer."
+    )
+    return '{"decision": "block", "reason": ' + json.dumps(reason, ensure_ascii=False) + "}"
+
+
+def main(argv: list[str]) -> int:
+    """`hook`: read the Stop event, print the block if there is one. A hook never fails the session."""
+    if argv[1:] != ["hook"]:
+        print(__doc__, file=sys.stderr)
+        return 2
+    event = parse_json(stdin_text())
+    answer = decide(event) if isinstance(event, dict) else None
+    if answer:
+        print(answer)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

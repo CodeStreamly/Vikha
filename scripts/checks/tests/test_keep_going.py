@@ -1,0 +1,112 @@
+"""While the task list has open items the agent works on, unless the owner said stop."""
+
+from __future__ import annotations
+
+import io
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import keep_going
+import pytest
+from parsing import Json, parse_json
+from test_answer_checks import owner, transcript
+
+
+def task(tasks: Path, number: str, status: str, **meta: str) -> None:
+    folder = tasks / "s1"
+    folder.mkdir(parents=True, exist_ok=True)
+    item: dict[str, Json] = {"id": number, "subject": f"item {number}", "status": status, "metadata": dict(meta)}
+    (folder / f"{number}.json").write_text(json.dumps(item))
+
+
+def never(_: str) -> bool:
+    return False
+
+
+def always(_: str) -> bool:
+    return True
+
+
+def reason_of(answer: str | None) -> str:
+    parsed = parse_json(answer or "{}")
+    assert isinstance(parsed, dict)
+    assert parsed.get("decision") == "block"
+    reason = parsed.get("reason")
+    return reason if isinstance(reason, str) else ""
+
+
+def test_open_items_put_the_one_in_progress_first_and_skip_held_ones(tmp_path: Path) -> None:
+    task(tmp_path, "1", "completed")
+    task(tmp_path, "2", "pending")
+    task(tmp_path, "3", "in_progress")
+    task(tmp_path, "4", "pending", paused="stop")
+    task(tmp_path, "5", "pending", waiting="Dima")
+    (tmp_path / "s1" / "6.json").write_text("not json")
+    assert [item.get("id") for item in keep_going.open_items("s1", tmp_path)] == ["3", "2"]
+    assert keep_going.open_items("", tmp_path) == []
+    assert keep_going.number(None) == 0
+
+
+def test_open_items_block_and_name_the_next(tmp_path: Path) -> None:
+    task(tmp_path, "2", "pending")
+    task(tmp_path, "3", "in_progress")
+    log = transcript(tmp_path / "t.jsonl", owner("add the export"))
+    event: dict[str, Json] = {"session_id": "s1", "transcript_path": str(log), "background_tasks": []}
+    reason = reason_of(keep_going.decide(event, tmp_path, never))
+    assert "#3" in reason
+    assert "then #2" in reason
+
+
+def test_the_stop_goes_through_when_done_working_in_background_or_told_to_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(keep_going, "CACHE", tmp_path / "verdicts.json")
+    log = transcript(tmp_path / "t.jsonl", owner("wait, hold on"))
+    event: dict[str, Json] = {"session_id": "s1", "transcript_path": str(log)}
+    assert keep_going.decide(event, tmp_path, never) is None
+    task(tmp_path, "1", "pending")
+    assert keep_going.decide({**event, "background_tasks": ["b"]}, tmp_path, never) is None
+    assert keep_going.decide(event, tmp_path, always) is None
+    cache = tmp_path / "cache.json"
+    assert keep_going.said_stop("wait, hold on", always, cache) is True
+    assert keep_going.said_stop("wait, hold on", never, cache) is True
+    assert keep_going.said_stop("", never, cache) is False
+    assert keep_going.last_words(tmp_path / "missing.jsonl") == ""
+
+
+def test_the_model_is_asked_without_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[list[str]] = []
+
+    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        seen.append(command)
+        return subprocess.CompletedProcess(command, 0, "Yes.\n", "")
+
+    def found(_: str) -> str | None:
+        return "/bin/claude"
+
+    def missing(_: str) -> str | None:
+        return None
+
+    monkeypatch.setattr(shutil, "which", found)
+    monkeypatch.setattr(subprocess, "run", run)
+    assert keep_going.ask_model("stop") is True
+    assert seen[0][:4] == ["/bin/claude", "-p", "--tools", ""]
+    monkeypatch.setattr(shutil, "which", missing)
+    assert keep_going.ask_model("stop") is False
+
+
+def test_main_reads_the_event_and_prints_the_block(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def blocked(_: dict[str, Json]) -> str | None:
+        return "B"
+
+    monkeypatch.setattr(keep_going, "decide", blocked)
+    monkeypatch.setattr("sys.stdin", io.StringIO('{"session_id": "s1"}'))
+    assert keep_going.main(["k", "hook"]) == 0
+    assert capsys.readouterr().out == "B\n"
+    monkeypatch.setattr("sys.stdin", io.StringIO("[]"))
+    assert keep_going.main(["k", "hook"]) == 0
+    assert keep_going.main(["k"]) == 2
