@@ -61,3 +61,11 @@ def test_a_binary_file_and_odd_reads_are_skipped(tmp_path: Path) -> None:
     odd = reads({"file_path": 3}, {"file_path": str(path), "offset": "x", "limit": -1})
     log = transcript(tmp_path / "t.jsonl", owner(f"{image} and {path}"), *odd)
     assert read_whole.unread(log) == []
+
+
+def test_a_path_with_a_line_number_names_the_file(tmp_path: Path) -> None:
+    path = named_file(tmp_path)
+    log = transcript(tmp_path / "t.jsonl", owner(f"see {path.parent / 'x'}:3 and '{path}:12', then"))
+    assert read_whole.unread(log) == [
+        f"the owner named {path} and it was not read whole: read every line with Read first"
+    ]
