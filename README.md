@@ -81,6 +81,8 @@ flowchart LR
     VK37["VK-37 Every hard rule has its guard"]:::done
     VK38["VK-38 Each agent in its own worktree"]:::next
     VK39["VK-39 Wipe Docker, restore the database in one command"]:::next
+    VK40["VK-40 Develop here, run a workspace's own copy elsewhere"]:::later
+    VK41["VK-41 The shell guard reads every command that can write a file"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -166,23 +168,26 @@ flowchart LR
   VK29 --> VK34
   VK32 --> VK34
   VK26 --> VK35
+  VK39 --> VK40
 ```
 
 Green: done. Blue: next, everything it needs is done. Grey: later. An arrow points from a task to one that needs it.
 
 ### 1. Foundation
 
-| Task                                                          | Status |
-| ------------------------------------------------------------- | ------ |
-| VK-1 Take the latest design system                            | next   |
-| VK-15 Local Supabase                                          | done   |
-| VK-16 The TypeScript stack                                    | done   |
-| VK-17 The version in Settings                                 | later  |
-| VK-18 Strict types, no swallowed errors, guard rails          | done   |
-| VK-36 Close the guard bypasses and prove the built image runs | done   |
-| VK-37 Every hard rule has its guard                           | done   |
-| VK-38 Each agent in its own worktree                          | next   |
-| VK-39 Wipe Docker, restore the database in one command        | next   |
+| Task                                                            | Status |
+| --------------------------------------------------------------- | ------ |
+| VK-1 Take the latest design system                              | next   |
+| VK-15 Local Supabase                                            | done   |
+| VK-16 The TypeScript stack                                      | done   |
+| VK-17 The version in Settings                                   | later  |
+| VK-18 Strict types, no swallowed errors, guard rails            | done   |
+| VK-36 Close the guard bypasses and prove the built image runs   | done   |
+| VK-37 Every hard rule has its guard                             | done   |
+| VK-38 Each agent in its own worktree                            | next   |
+| VK-39 Wipe Docker, restore the database in one command          | next   |
+| VK-40 Develop here, run a workspace's own copy elsewhere        | later  |
+| VK-41 The shell guard reads every command that can write a file | next   |
 
 ### 2. Money and load
 
