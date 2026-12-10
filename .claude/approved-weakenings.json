@@ -87,7 +87,7 @@
     "scripts/checks/session_facts.py": "699ca1e545dec6cd06beeb9901926232348e6c4524523f067f39e9b0b85d6542",
     "scripts/checks/shell_commands.py": "a2052923ac85f3767e7dddd1b66c588ff33c89d8157dfd6900bbeabf08228229",
     "scripts/checks/shell_guard.py": "6094993ec4064d11af11b23a73d342f5566dfe21def211eb8fa72e06cf2261f4",
-    "scripts/checks/shell_targets.py": "ab2d169d5401f9db50ce81ccf5ab6cc9f526df5cc54bd9f616ea15389b2a0010",
+    "scripts/checks/shell_targets.py": "c6fde7e30dfc44c3377812008545e7cdfdcf0582ebb0fab788f7342c8c821f6f",
     "scripts/checks/size-baseline.json": "f185b12ddcb99c8b1e6f7061ed2f29fe9bbd67a1253091da95c825a16cd11c29",
     "scripts/checks/size.py": "e5a44bf02a8e06b05da107ca03d8cffdcf475444b76b4397a4a1e990b2b2590c",
     "scripts/checks/swallowed.py": "4926ef7bfa6a6b21c74ebfe56a3623400b7504108c556a1e1d224b0b5ca9376f",
