@@ -5,7 +5,7 @@
  * The page records money received only; payments, invoices and terms come from the contracts and are entered in our
  * database, never in Jira.
  */
-import type { GanttPayment, IsoDate, PaymentChange } from '../../../design-system/index.d.ts';
+import type { GanttPayment, IsoDate, PaymentChange } from '@vikha/domain';
 import { orReported } from './fallback.ts';
 import type { ErrorReporter, PaymentsStore } from './ports.ts';
 

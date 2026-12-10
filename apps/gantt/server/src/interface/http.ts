@@ -1,0 +1,66 @@
+/**
+ * The chart's local HTTP server: the page, the plan, the settings, money received, procurements, NBU rates and the
+ * page's error reports.
+ *
+ * @remarks
+ * Errors: what the caller can fix (a malformed body, a refused change, nothing there, a foreign host) is a 4xx with
+ * `{"error": "<readable>"}`; Jira or the NBU failing is a 502 with a readable message, reported; anything else is
+ * reported and answered 500 `{"error": ..., "code": "<request id>"}`. No body holds a stack trace; none is a 200
+ * with an error inside. The plan holds the PM's money: it is served on this machine only.
+ */
+import { readFileSync } from 'node:fs';
+import { Hono } from 'hono';
+import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
+import { firstLine } from './bodies.ts';
+import { moneyRoutes } from './money.ts';
+import type { Services, Site } from './services.ts';
+import { contentType, staticFile } from './static.ts';
+
+/** The answer to what nobody expected. */
+const UNEXPECTED = 'Something went wrong on the server';
+
+/** The plan, the settings, the version, and the page's files. */
+function planRoutes(app: Hono<Bound>, services: Services): void {
+  app.get('/health', async (c) => {
+    const health = {
+      status: 'ok',
+      version: services.version,
+      build: services.build,
+      jiraAsOf: await services.plan.pulledAt(),
+    };
+    return json(c, 200, health);
+  });
+  app.get('/api/plan', async (c) => {
+    const built = await services.plan.last();
+    return json(c, 200, { plan: built.plan, notes: built.notes });
+  });
+  app.post('/api/refresh', async (c) => {
+    try {
+      const built = await services.plan.refresh();
+      return json(c, 200, { plan: built.plan, notes: built.notes });
+    } catch (error: unknown) {
+      return failed(c, services, { error, status: 502, message: `The refresh failed: ${firstLine(error)}` });
+    }
+  });
+}
+
+/** The page's files under the site's folder. */
+function staticRoutes(app: Hono<Bound>, site: Site): void {
+  app.get('*', (c) => {
+    const target = staticFile(site.static, pathOf(c));
+    if (target === null) return json(c, 404, { error: 'Not Found' });
+    return sent(c, 200, { body: readFileSync(target), type: contentType(target) });
+  });
+}
+
+/** The server's routes over these services and this site. */
+export function makeApp(services: Services, site: Site): Hono<Bound> {
+  const app = new Hono<Bound>();
+  app.use(answering(new Set(['127.0.0.1', 'localhost', ...site.hosts])));
+  planRoutes(app, services);
+  moneyRoutes(app, services);
+  staticRoutes(app, site);
+  app.notFound((c: Ctx) => json(c, 404, { error: 'Not Found' }));
+  app.onError((error, c: Ctx) => failed(c, services, { error, status: 500, message: UNEXPECTED }));
+  return app;
+}

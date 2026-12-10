@@ -23,6 +23,8 @@ from calls import denying, file_call, main_of
 from parsing import Json, Unparsed, parse_json
 from repo import ROOT
 
+LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
+
 OWNED = frozenset({"changelog.md", ".release-please-manifest.json", "version.txt"})  # case ignored
 VERSIONED = frozenset({"package.json", "plugin.json"})
 VERSION = re.compile(r'"version"\s*:\s*"([^"]*)"')

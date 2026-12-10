@@ -1,0 +1,100 @@
+/**
+ * The Gantt's own database (the local Supabase's PostgreSQL): the connection and the migrations.
+ *
+ * @remarks
+ * The schema is the numbered SQL files in `migrations/`, applied in order at start under an advisory lock, each
+ * exactly once (`schema_migrations`), in one transaction. The data lives in the Supabase stack's volume, never in git.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Kysely, PostgresDialect, sql } from 'kysely';
+import pg from 'pg';
+import { stamp, writeLine } from '../../common/jsonLines.ts';
+import { byText } from '../../domain/days.ts';
+import type { Database } from './schema.ts';
+
+/** The migrations folder next to the server's sources. */
+export const MIGRATIONS = new URL('../../../migrations/', import.meta.url).pathname;
+
+/** The advisory lock key: one migrator at a time. */
+const LOCK = 727_001;
+
+/** The types read as text as they come: date, timestamp. */
+const AS_TEXT = [pg.types.builtins.DATE, pg.types.builtins.TIMESTAMP];
+
+/** Text as it came. */
+function asText(value: string): string {
+  return value;
+}
+
+/** What is done when the database drops an idle connection (a restart, a terminated backend). */
+type Lost = (error: Error) => void;
+
+/** A dropped idle connection as a warning line on stderr; the pool opens a new one when next asked. */
+function logLost(error: Error): void {
+  writeLine(
+    { time: stamp(), level: 'warning', message: `A database connection was lost: ${error.message}` },
+    process.stderr,
+  );
+}
+
+/**
+ * The database at this URL, over a small pool; the password, when given, comes from a secret file, not the URL.
+ *
+ * @remarks
+ * The password goes into the connection string the pool is given: pg lets the string's own fields override any
+ * given beside it, so a password given beside a URL without one is lost. Dates and timestamps are read as the text PostgreSQL sends, for every pool of this process: the server has no
+ * other use of pg.
+ */
+export function connect(url: string, password: string | null = null, lost: Lost = logLost): Kysely<Database> {
+  for (const id of AS_TEXT) pg.types.setTypeParser(id, asText);
+  const target = new URL(url);
+  if (password !== null) target.password = encodeURIComponent(password);
+  const pool = new pg.Pool({ connectionString: target.toString(), max: 4 });
+  pool.on('error', lost);
+  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+}
+
+/** A timestamp's text to the minute, `2026-12-03T14:05`. */
+export function minuteOf(stamp: string): string {
+  return stamp.slice(0, 16).replace(' ', 'T');
+}
+
+/** Apply every migration not applied yet, in name order, in one transaction; returns what was applied. */
+export async function migrate(db: Kysely<Database>, folder: string = MIGRATIONS): Promise<string[]> {
+  return db.transaction().execute(async (trx) => {
+    await sql`SELECT pg_advisory_xact_lock(${LOCK})`.execute(trx);
+    await sql`CREATE TABLE IF NOT EXISTS schema_migrations (
+      version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`.execute(trx);
+    const done = new Set((await trx.selectFrom('schema_migrations').select('version').execute()).map((r) => r.version));
+    const applied: string[] = [];
+    const files = readdirSync(folder)
+      .filter((name) => name.endsWith('.sql'))
+      .sort(byText);
+    for (const name of files) {
+      const version = name.slice(0, -'.sql'.length);
+      if (done.has(version)) continue;
+      await sql.raw(readFileSync(join(folder, name), 'utf8')).execute(trx);
+      await trx.insertInto('schema_migrations').values({ version }).execute();
+      applied.push(version);
+    }
+    return applied;
+  });
+}
+
+/**
+ * Wait until the database answers, trying once a second.
+ *
+ * @throws the last error when it has not answered within the time given.
+ */
+export async function waitFor(db: Kysely<Database>, seconds = 60): Promise<void> {
+  for (let left = seconds; ; left -= 1) {
+    try {
+      await sql`SELECT 1`.execute(db);
+      return;
+    } catch (error: unknown) {
+      if (left <= 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+}

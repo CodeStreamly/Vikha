@@ -1,7 +1,8 @@
 /**
- * The local server's money endpoints (`apps/gantt/gantt/interface/http.py`) as the page's PaymentsStore and CostsStore.
+ * The local server's money endpoints (`apps/gantt/server/src/interface/money.ts`) as the page's PaymentsStore and CostsStore.
  */
-import type { CostChange, GanttCost, GanttPayment, IsoDate, PaymentChange } from '../../../design-system/index.d.ts';
+import type { CostChange, GanttCost, GanttPayment, IsoDate, PaymentChange } from '@vikha/domain';
+import type { GanttCost as WindowCost } from '../../../design-system/index.d.ts';
 import type { CostsStore, PaymentsStore } from '../application/ports.ts';
 import { answered, jsonRequest } from './serverAnswer.ts';
 import type { Reply } from './serverAnswer.ts';
@@ -59,7 +60,7 @@ export function httpPayments(fetchFn: Fetch): PaymentsStore & CostsStore {
           hasRate,
         )
       ).rate,
-    keep: async (cost: GanttCost, change: CostChange) =>
+    keep: async (cost: WindowCost, change: CostChange) =>
       (await answered(await fetchFn('/api/costs', jsonRequest('POST', { cost, change })), hasCost)).cost,
   };
 }

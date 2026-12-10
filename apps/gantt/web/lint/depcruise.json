@@ -1,0 +1,127 @@
+{
+  "note": "The dependency rules of the repository's TypeScript packages, read by each package's .dependency-cruiser.cjs: the rules no package may lack, the orphans rule of an app, the npm dependency types, the path of the shared domain as a package sees it, how modules resolve, and the server's own rules (its layers; the page keeps its own in its config).",
+  "rules": [
+    {
+      "name": "no-circular",
+      "severity": "error",
+      "from": {},
+      "to": { "circular": true }
+    },
+    {
+      "name": "not-to-unresolvable",
+      "severity": "error",
+      "from": {},
+      "to": { "couldNotResolve": true }
+    },
+    {
+      "name": "no-duplicate-dep-types",
+      "comment": "A dependency is named once in package.json.",
+      "severity": "error",
+      "from": {},
+      "to": { "moreThanOneDependencyType": true }
+    }
+  ],
+  "orphans": {
+    "name": "no-orphans",
+    "severity": "error",
+    "from": { "orphan": true, "pathNot": ["\\.d\\.m?ts$", "\\.test\\.ts$"] },
+    "to": {}
+  },
+  "npm": ["npm", "npm-dev", "npm-optional", "npm-peer", "npm-no-pkg", "npm-unknown"],
+  "shared": "^\\.\\./\\.\\./\\.\\./packages/domain/src/",
+  "server": [
+    {
+      "name": "domain-is-pure",
+      "comment": "The domain imports nothing but itself and the shared domain package.",
+      "severity": "error",
+      "from": { "path": "^src/domain/" },
+      "to": {
+        "pathNot": ["^src/domain/", "^\\.\\./\\.\\./\\.\\./packages/domain/src/"]
+      }
+    },
+    {
+      "name": "application-depends-on-domain-only",
+      "comment": "The use cases import the domain and the shared domain package.",
+      "severity": "error",
+      "from": { "path": "^src/application/" },
+      "to": {
+        "pathNot": ["^src/application/", "^src/domain/", "^\\.\\./\\.\\./\\.\\./packages/domain/src/"]
+      }
+    },
+    {
+      "name": "infrastructure-implements-ports",
+      "comment": "Infrastructure may use application (its ports), domain and common, never interface or the root.",
+      "severity": "error",
+      "from": { "path": "^src/infrastructure/" },
+      "to": { "path": ["^src/interface/", "^src/(main|commands|wiring)\\.ts$"] }
+    },
+    {
+      "name": "interface-not-infrastructure",
+      "comment": "The HTTP server never reaches an adapter; the composition root gives it the services.",
+      "severity": "error",
+      "from": { "path": "^src/interface/" },
+      "to": { "path": ["^src/infrastructure/", "^src/(main|commands|wiring)\\.ts$"] }
+    },
+    {
+      "name": "common-imports-nothing-of-the-server",
+      "comment": "What infrastructure and interface share imports nothing else of the server.",
+      "severity": "error",
+      "from": { "path": "^src/common/" },
+      "to": { "path": "^src/", "pathNot": "^src/common/" }
+    },
+    {
+      "name": "nothing-imports-the-root",
+      "comment": "main imports commands, commands imports wiring; nothing else reaches them.",
+      "severity": "error",
+      "from": { "pathNot": ["^src/(main|commands|wiring)\\.ts$", "^test/"] },
+      "to": { "path": "^src/(main|commands|wiring)\\.ts$" }
+    },
+    {
+      "name": "no-non-package-json",
+      "comment": "Every npm import, tests included, is named in package.json, so it resolves from this package.",
+      "severity": "error",
+      "from": {},
+      "to": { "dependencyTypes": ["npm-no-pkg", "npm-unknown"] }
+    },
+    {
+      "name": "src-no-dev-dependencies",
+      "comment": "What ships imports only the dependencies of the image, never a tool of the tests.",
+      "severity": "error",
+      "from": { "path": "^src/" },
+      "to": { "dependencyTypes": ["npm-dev"] }
+    },
+    {
+      "name": "not-to-test",
+      "comment": "Shipped code never imports a test or a test fixture.",
+      "severity": "error",
+      "from": { "path": "^src/" },
+      "to": { "path": "^test/" }
+    },
+    {
+      "name": "inner-layers-no-io",
+      "comment": "The domain and the use cases read no file, clock source or network: no Node module at all.",
+      "severity": "error",
+      "from": { "path": "^src/(domain|application)/" },
+      "to": { "dependencyTypes": ["core"] }
+    },
+    {
+      "name": "inner-layers-no-npm",
+      "comment": "The domain and the use cases report through the ErrorReporter port and validate nothing themselves: no npm package but the shared domain.",
+      "severity": "error",
+      "from": { "path": "^src/(domain|application)/" },
+      "to": {
+        "dependencyTypes": ["npm", "npm-dev", "npm-optional", "npm-peer", "npm-no-pkg", "npm-unknown"],
+        "pathNot": "^\\.\\./\\.\\./\\.\\./packages/domain/src/"
+      }
+    }
+  ],
+  "options": {
+    "doNotFollow": { "path": "node_modules" },
+    "tsPreCompilationDeps": true,
+    "tsConfig": { "fileName": "tsconfig.json" },
+    "enhancedResolveOptions": {
+      "exportsFields": ["exports"],
+      "conditionNames": ["import", "require", "node", "default", "types"]
+    }
+  }
+}

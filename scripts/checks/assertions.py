@@ -14,7 +14,7 @@ from pathlib import Path
 
 from repo import ROOT, report
 
-TEST_DIRS = ("apps/gantt/tests", "packages/common/tests", "packages/test-tooling/tests")
+TEST_DIRS = ("scripts/checks/tests",)
 RAISES = {"raises", "warns"}
 
 

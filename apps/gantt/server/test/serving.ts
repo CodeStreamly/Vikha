@@ -1,0 +1,169 @@
+/**
+ * The local server for the HTTP tests: the fixtures' plan behind it, a reporter that keeps its reports, a client.
+ */
+import { EventEmitter } from 'node:events';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Settings } from '@vikha/domain';
+import { z } from 'zod';
+import { CostsService, PaymentsService, type Books } from '../src/application/money.ts';
+import type { Clock, ErrorReporter, SettingsStore } from '../src/application/ports.ts';
+import { RateService } from '../src/application/rates.ts';
+import { PlanService } from '../src/application/refresh.ts';
+import { JiraCache } from '../src/infrastructure/atlassian/cache.ts';
+import { TomlTeamFile } from '../src/infrastructure/files.ts';
+import { settingsText } from '../src/infrastructure/settings.ts';
+import { serve } from '../src/interface/server.ts';
+import type { Services } from '../src/interface/services.ts';
+import type { Hooked } from '../src/commands.ts';
+import { NoCredentials } from '../src/wiring.ts';
+import { FakeNbu, FIXTURES, loadedPayments, MemoryCosts, MemoryRates, rawItems } from './support.ts';
+
+/** A reporter that keeps every report, as [error, context]. */
+export class KeptReports implements ErrorReporter {
+  readonly reports: [unknown, Readonly<Record<string, string>>][] = [];
+
+  /** Keep the report. */
+  report(error: unknown, context: Readonly<Record<string, string>>): void {
+    this.reports.push([error, context]);
+  }
+}
+
+/** The settings in memory; the database's are tested in the database tests. */
+class MemorySettings implements SettingsStore {
+  value: Settings | null = null;
+
+  /** What was kept, or null. */
+  read(): Promise<Settings | null> {
+    return Promise.resolve(this.value);
+  }
+
+  /** Keep the document. */
+  keep(document: string): Promise<Settings> {
+    this.value = settingsText(document);
+    return Promise.resolve(this.value);
+  }
+}
+
+/** The clock of the HTTP tests: 3 Dec 2026, 20:15. */
+const CLOCK: Clock = { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' };
+
+/** A new folder for one test. */
+export function folder(): string {
+  return mkdtempSync(join(tmpdir(), 'vikha-http-'));
+}
+
+/** The use cases over the fixtures: Jira from a cache, no credentials, payments and costs in memory. */
+export async function services(root: string, reporter: ErrorReporter): Promise<Services> {
+  const cache = new JiraCache(join(root, 'data', 'jira'));
+  for (const raw of rawItems()) cache.save(raw);
+  cache.writeState({ asOf: '2026-12-03T19:40', updated: {} });
+  const [payments, costs] = [await loadedPayments(), new MemoryCosts()];
+  const team = new TomlTeamFile(`${FIXTURES}config.toml`);
+  const plans = new PlanService({ jira: new NoCredentials(cache), team, payments, clock: CLOCK, costs });
+  const books: Books = { payments, plans, clock: CLOCK };
+  return {
+    plan: plans,
+    settings: new MemorySettings(),
+    money: new PaymentsService(books),
+    rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),
+    costs: new CostsService(costs, books),
+    version: '1.4.0',
+    build: 'abc1234',
+    reporter,
+  };
+}
+
+/** Run the body with the server over these services and a page folder holding index.html, on a free port. */
+export async function running<T>(served: Services, root: string, body: (url: string) => Promise<T>): Promise<T> {
+  const page = join(root, 'static');
+  mkdirSync(page, { recursive: true });
+  writeFileSync(join(page, 'index.html'), '<p>page</p>');
+  const server = await serve(served, { static: page, hosts: new Set() }, 0);
+  try {
+    const address: AddressInfo | string | null = server.address();
+    return await body(`http://127.0.0.1:${String(typeof address === 'object' && address !== null ? address.port : 0)}`);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+/** Run the body with the server over the fixtures; its reports kept by a reporter nobody reads. */
+export async function server<T>(body: (url: string) => Promise<T>): Promise<T> {
+  const root = folder();
+  return running(await services(root, new KeptReports()), root, body);
+}
+
+/** A request: its method, its body (sent as JSON unless a Content-Type header says otherwise), its headers. */
+interface Call {
+  readonly method?: string;
+  readonly body?: string;
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+/** An answer: its status, its body and its headers (names in lower case). */
+interface Answer {
+  readonly status: number;
+  readonly body: string;
+  readonly headers: Readonly<Record<string, string>>;
+}
+
+/** The headers of a call: JSON when it has a body, then its own. */
+function headersOf(call: Call): Record<string, string> {
+  const json = call.body === undefined ? {} : { 'Content-Type': 'application/json' };
+  const length = call.body === undefined ? {} : { 'Content-Length': String(Buffer.byteLength(call.body)) };
+  return { ...json, ...length, ...call.headers };
+}
+
+/** Send one request to the server and read the whole answer. */
+export function ask(url: string, call: Call = {}): Promise<Answer> {
+  return new Promise((resolve, reject) => {
+    const sent = request(url, { method: call.method ?? 'GET', headers: headersOf(call) }, (answer) => {
+      const chunks: Buffer[] = [];
+      answer.on('data', (chunk: Buffer) => chunks.push(chunk));
+      answer.on('end', () => {
+        const headers = Object.fromEntries(Object.entries(answer.headers).map(([k, v]) => [k, String(v)]));
+        resolve({ status: answer.statusCode ?? 0, body: Buffer.concat(chunks).toString(), headers });
+      });
+    });
+    sent.on('error', reject);
+    sent.end(call.body);
+  });
+}
+
+/** The status and the JSON body of one request. */
+export async function get(url: string, call: Call = {}): Promise<[number, Record<string, unknown>]> {
+  const answer = await ask(url, call);
+  const value: unknown = JSON.parse(answer.body === '' ? '{}' : answer.body);
+  return [answer.status, typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value)) : {}];
+}
+
+/** The parts of a plan the tests read. */
+export const PLAN = z.object({
+  plan: z.object({
+    asOf: z.string(),
+    paymentsAsOf: z.string().optional(),
+    payments: z.array(z.object({ id: z.string(), received: z.array(z.unknown()) })),
+    finance: z.object({ reporting: z.string() }),
+    costs: z.array(z.object({ id: z.string() })).optional(),
+  }),
+});
+
+/** An error answer. */
+export const ERROR = z.object({ error: z.string() });
+
+/** A process that keeps what it is told instead of ending. */
+export class FakeProcess extends EventEmitter implements Hooked {
+  readonly written: string[] = [];
+  readonly codes: number[] = [];
+  readonly stderr = { write: (text: string): number => this.written.push(text) };
+
+  /** Keep the code. */
+  exit(code: number): void {
+    this.codes.push(code);
+  }
+}

@@ -1,9 +1,8 @@
 ---
 paths:
-  - 'apps/*/gantt/infrastructure/migrations/**'
-  - 'apps/*/gantt/infrastructure/database.py'
-  - 'apps/*/gantt/infrastructure/**'
-  - 'apps/*/tests/integration/test_database.py'
+  - 'apps/*/server/migrations/**'
+  - 'apps/*/server/src/infrastructure/database/**'
+  - 'apps/*/server/test/integration/database.test.ts'
 ---
 
 # Database
@@ -17,8 +16,9 @@ Who may see which rows: `security.md`.
 
 ## Migrations
 
-The schema is the numbered SQL files in `apps/gantt/gantt/infrastructure/migrations/`, applied in order at start,
-each exactly once (`schema_migrations`, `database.py`).
+The schema is the numbered SQL files in `apps/gantt/server/migrations/`, applied in order at start, each exactly
+once (`schema_migrations`, `src/infrastructure/database/connection.ts`). Queries go through Kysely, typed by
+`schema.ts`.
 
 - **A migration that has been committed is never edited.** Every change is a new file with the next number:
   `NNNN_snake_what_it_does.sql`. The only exception is a comment fix before anyone has run it.
@@ -28,8 +28,9 @@ each exactly once (`schema_migrations`, `database.py`).
   default or a backfill in the same file; a rename keeps the data; nothing is dropped while code still reads it.
 - **Nothing is deleted without a way back** (`workflow.md` §Never). A destructive step (drop, rename, a backfill
   that overwrites) first copies what it removes, and the task records how to restore it. Before such a migration
-  runs on the owner's data, a dump is taken (`backup`).
-- `tests/integration/test_database.py` applies every migration to a throwaway database on the local Supabase's
+  runs on the owner's data, a dump is taken (`backup`). No command wipes a database, the local one included
+  (enforced by `scripts/checks/database_guard.py`).
+- `test/integration/database.test.ts` applies every migration to a throwaway database on the local Supabase's
   Postgres (`scripts/quality.sh` finds it); a new migration adds
   the test that proves its data survives.
 

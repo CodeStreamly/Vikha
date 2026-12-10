@@ -4,14 +4,8 @@
  * @remarks
  * Infrastructure implements these ports.
  */
-import type {
-  CostChange,
-  GanttCost,
-  GanttPayment,
-  GanttSettingsShape,
-  IsoDate,
-  PaymentChange,
-} from '../../../design-system/index.d.ts';
+import type { CostChange, GanttCost, GanttPayment, IsoDate, PaymentChange } from '@vikha/domain';
+import type { GanttSettingsShape, GanttCost as WindowCost } from '../../../design-system/index.d.ts';
 import type { ServerPlan } from '../domain/plan.ts';
 
 /** The plan, built by the server from Jira. */
@@ -59,7 +53,7 @@ export interface CostsStore {
    * @remarks
    * Resolves to the procurement as kept (its id and log); rejects with the message the window shows.
    */
-  keep(cost: GanttCost, change: CostChange): Promise<GanttCost>;
+  keep(cost: WindowCost, change: CostChange): Promise<GanttCost>;
 }
 
 /** What a report says besides the error: where it happened, as short named texts (no money, no secrets). */

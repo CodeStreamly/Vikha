@@ -32,6 +32,8 @@ from pathlib import Path
 
 from parsing import deny, firsts, parse_json, shell_words, stdin_text
 
+LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
+
 ROOT = Path(__file__).resolve().parents[2]
 GREEN = Path(".quality-reports") / "green"
 # `git`, its global options (`-C <dir>`, `-c <k=v>`, `--no-pager`, ...), then the subcommand.

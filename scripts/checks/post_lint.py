@@ -4,9 +4,10 @@ A Claude Code PostToolUse hook on Write, Edit and MultiEdit (`.claude/settings.j
 written and, when anything is wrong, hands the findings back as `additionalContext`, so the agent fixes them in the
 next step instead of at the end of `bash scripts/quality.sh`:
 
-- `.ts`, `.tsx`, `.mts` in the page (`apps/gantt/web`) or the plugin (`plugins/vikha-time`): ESLint with the
-  project's own type-checked configuration (a few seconds);
-- `.py` under `apps/`, `packages/` or `scripts/`: Ruff with the repository's configuration, the size limits
+- `.ts`, `.tsx`, `.mts` in the page (`apps/gantt/web`), the server (`apps/gantt/server`), the shared domain
+  (`packages/domain`) or the plugin (`plugins/vikha-time`): ESLint with the project's own type-checked
+  configuration (a few seconds);
+- `.py` under `scripts/` (the repository checks): Ruff with the repository's configuration, the size limits
   (`size.py`) and the swallowed-error check (`swallowed.py`). mypy is left to the gate: it needs the whole program.
 
 It never blocks: the write has happened. A linter that cannot run says so in the context instead of staying silent.
@@ -29,9 +30,9 @@ from repo import ROOT
 
 ESLINT = ROOT / "apps/gantt/web/node_modules/.bin/eslint"
 RUFF = ROOT / ".venv/bin/ruff"
-PROJECTS = ("apps/gantt/web/", "plugins/vikha-time/")
+PROJECTS = ("apps/gantt/web/", "apps/gantt/server/", "packages/domain/", "plugins/vikha-time/")
 TYPESCRIPT = (".ts", ".tsx", ".mts")
-PYTHON_SCOPES = ("apps/", "packages/", "scripts/")
+PYTHON_SCOPES = ("scripts/",)
 TIMEOUT = 25
 
 

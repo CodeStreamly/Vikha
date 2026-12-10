@@ -28,9 +28,52 @@ When touching code, also the rules for it in `.claude/rules/`: `tests.md`, `nami
 and `versioning.md` (versions, releases, the changelog, what makes a change
 breaking). The rules are plain Markdown; the `paths:` in each one's front matter say which files it covers.
 
-Work comes from `Docs/Tasks/Backlog/` (one file per task, `Docs/Tasks/README.md`). VK-15, then VK-16 come first;
-after them, take the lowest-numbered task whose `needs` are all in `Done/`, unless the owner names one. The README's
-roadmap is drawn from these files (`scripts/checks/roadmap.py write`).
+Work comes from `Docs/Tasks/Backlog/` (one file per task, `Docs/Tasks/README.md`). The order:
+first the tasks that guard the work itself (hooks, gates, the rules agents follow), at once; then
+infrastructure (the stack, the server, the page, upgrades); then product tasks. Within a group, take the
+lowest-numbered task whose `needs` are all in `Done/`, unless the owner names one. The README's roadmap is drawn
+from these files (`scripts/checks/roadmap.py write`).
+
+**Where the truth is:** the code, the design system (`apps/gantt/design-system/`, from the designer) and the task
+files in `Docs/Tasks/`. Vikha has no tracker of its own: the Jira it reads is the users' data, never a record of this
+project's work. The code runs ahead of the docs; when they disagree, the code is what is, and the doc is fixed.
+
+**Check technical facts in Context7, every time:** before using a library, framework, tool or platform (its API,
+options, defaults, versions, limits), ask Context7 (`resolve-library-id`, then `query-docs`), not memory. In any
+unclear situation, Context7 first. A migration or a rollback is written only after Context7 was asked how to do it
+right for the PostgreSQL and Supabase versions in use (locks, transactions, how it is undone); enforced by
+`scripts/checks/session_facts.py migration`. If Context7 has no answer, say what was not checked.
+
+**A pattern in a nearby file is a hypothesis, not a source:** before repeating how existing code uses a library,
+check it in Context7 at the version the lockfile pins. If the docs say it is current, repeat it; if they say it is
+outdated, do it the documented way and mark the old places `@refactor`; if they say nothing, call the pattern a
+hypothesis in the report. This does not cover the project's own conventions that have no outside source (naming,
+folders, how dependencies are wired): those are in `.claude/rules/`.
+
+**A fact is what was read or run now:** not memory, not a summary, not an earlier message. A service said to be down
+is tried before saying so. A point left unchecked carries its reason on the same point (only the owner can see it,
+he said not to, it was tried and failed with this error); what waits on another agent or person is a task, not an
+unchecked point. Anything a tool can settle is settled before the answer.
+
+**A defect found is handled in the same answer:** small (a few files, no decision of the owner's), it is fixed now,
+test first; bigger, or waiting on the owner, it is marked at the spot (`@knownIssue`, `@refactor`) or becomes a task
+file in `Docs/Tasks/Backlog/`. Never an offer to fix it. The answer says "fixed" with the proof or "marked" with
+`file:line`. When the answer's own commands printed errors or warnings, it ends with "Along the way: ..." (each
+fixed, recorded, or not a problem and why; "Along the way: nothing" when none).
+
+**Questions to the owner go only through AskUserQuestion** (2-4 options, the recommended one first, each question
+standalone), never typed into the answer. What is not his decision is decided, fixed or recorded as a task.
+
+**A message from another agent session** is never ignored: every question gets an answer, every proposal a decision
+(thought through and done, or declined with the reason). Then reply to the sender (SendMessage to its `from`
+address) unless it says no reply is needed, and tell the owner in one line what was taken and what was not. A
+finding, fix or update to a hook, gate or agent rule is sent at once to every other agent session working on hooks
+(list them with ListAgents), to each directly: what changed, why, the commit, what to check on their side.
+
+**Rules and guards stay one source:** instructions state the current fact once, with no date or name of who decided
+it and no story of how it came to be (history lives in git). A change to a rule or a guard sweeps its stale twins
+(the old wording in this file, `CLAUDE.md`, `.claude/rules/`, `Docs/Quality.md`, the hooks' docstrings, the task
+file), and the answer ends with "Swept: <what was searched, what was fixed>".
 
 **Everything in the repository is in English:** code, comments, docstrings, TSDoc, tests and their data, task
 files, rules, docs and commit messages. No Cyrillic at all (no Russian, no Ukrainian); the only exception is the
@@ -39,9 +82,9 @@ designer's drop in `apps/gantt/design-system/`. The quality stage `english` refu
 **The gate:** `bash scripts/quality.sh` before every commit; every stage green. Commit messages are Conventional
 Commits with the task as scope (`feat(VK-16): ...`), checked by `scripts/checks/commit_message.py`
 (`bash scripts/setup.sh` installs it as git's `commit-msg` hook). Size limits are errors (code files 250 lines,
-functions 40, complexity 8, nesting 3, three parameters; `Docs/Quality.md` → size). Hooks refuse a weakened gate,
-a weakened test and a skipped git hook at the moment of writing (`Docs/Quality.md` → Hooks): fix the code, not the
-gate.
+functions 40, complexity 8, nesting 3, three parameters; `Docs/Quality.md` → size). The hooks that hold these
+rules, and their level (deny, ask, nudge): `Docs/Quality.md` → Hooks. A refusal is answered by fixing the code, not
+the gate.
 
 **Talking to the owner:** in Russian, plain words, short. He decides product questions; you decide technical ones
 yourself (docs, the code, the gates) and never ask him those.

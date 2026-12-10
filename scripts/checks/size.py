@@ -7,7 +7,7 @@ blocks nested at most 3 deep (`elif` adds no level, as in ESLint's max-depth). E
 Ruff the complexity and the parameters; a Python file that does not parse fails here with the parser's error.
 Left out by path: vendored and generated code, the design system's drop, `*.d.ts`, lock files, migrations.
 
-What was over a limit when the limits came is in `size-baseline.json` with its number then, until VK-16. A
+What was over a limit when the limits came is in `size-baseline.json` with its number then (empty now). A
 baselined file or function may not grow; when it shrinks, its number in the baseline must come down to the new
 one (a baseline above the actual fails), and an entry that meets the limit must go: the baseline only ratchets.
 

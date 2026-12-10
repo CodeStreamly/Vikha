@@ -1,9 +1,9 @@
 ---
 paths:
-  - 'apps/*/gantt/interface/**'
-  - 'apps/*/gantt/application/**'
-  - 'apps/*/gantt/infrastructure/**'
-  - 'apps/*/gantt/main.py'
+  - 'apps/*/server/src/interface/**'
+  - 'apps/*/server/src/application/**'
+  - 'apps/*/server/src/infrastructure/**'
+  - 'apps/*/server/src/wiring.ts'
   - 'apps/*/web/src/infrastructure/**'
   - 'apps/*/compose.yaml'
   - 'apps/*/.env.example'
@@ -21,7 +21,7 @@ for that step.
 | Every endpoint                  | Do                                                                                                                                                    | Never                                                           |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | knows who calls                 | resolve the person from a verified session; none means 401. Until sign-in exists, only `127.0.0.1` and the allowed hosts are served (`ALLOWED_HOSTS`) | trust the page, a header the browser sets, or an id in the body |
-| validates input at the boundary | parse the body, query and path with a pydantic `TypeAdapter`, `strict=True`, a size limit                                                             | read a field and cast it                                        |
+| validates input at the boundary | parse the body, query and path with a zod schema (`interface/bodies.ts`), a size limit                                                                | read a field and cast it                                        |
 | scopes by workspace             | the workspace and the person's rights are in the query's `WHERE` (and behind it, row-level security once on Supabase)                                 | read or write a row by its id alone                             |
 | answers                         | only the fields the person may see: money, rates and closed fields only with that right (`product.md`)                                                | send a whole row and let the page hide parts                    |
 | writes                          | through a use case that records who, when and why                                                                                                     | a write from the interface layer                                |

@@ -12,7 +12,7 @@ paths:
   spacing or fonts of our own.
 - The design system is made by **Design**, in the claude.ai artifact «Vikha» (slug in
   `apps/gantt/design-system/VERSION.json` → `source`). It is vendored **unchanged**: `VERSION.json` holds the
-  version and each file's sha256, and `tests/architecture/test_repository.py` fails on any edit.
+  version and each file's sha256, and `scripts/checks/tests/test_repository.py` fails on any edit.
 
 ## Taking a new version
 
@@ -24,7 +24,7 @@ paths:
 
 ## When the design lacks something
 
-- Never draw it yourself, never patch the bundle. Write a thread to Design: a JSON file
+- Never draw it yourself, never patch the bundle (enforced by `scripts/checks/design_guard.py`). Write a thread to Design: a JSON file
   `project/dialogs/ask-<date>-<topic>.json` in the artifact,
   `{status: "open", awaiting: "design", title, messages: [{from: "Dev", to: "Design", date, kind: "proposal", text}]}`.
   Say what is needed and why, what data the page has, and what stays unchanged. Read `project/dialogs/README.json` for the channel's rules.

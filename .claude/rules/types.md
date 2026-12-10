@@ -1,8 +1,7 @@
 ---
 paths:
-  - 'apps/**/*.py'
   - 'apps/**/*.ts'
-  - 'packages/**/*.py'
+  - 'packages/**/*.ts'
   - 'plugins/**/*.ts'
   - 'scripts/**/*.py'
   - '**/tsconfig*.json'
@@ -16,19 +15,20 @@ What the type checkers (mypy strict with no `Any`; TypeScript strict with `noUnc
 
 ## Escaping the type system
 
-| Construct                                              | Source                                                                                                                | Tests                                                                               |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `Any` / `any`                                          | banned (mypy `disallow_any_*`, `no-explicit-any`, `no-unsafe-*`)                                                      | banned                                                                              |
-| unknown data from outside (JSON, a file, an HTTP body) | `object` / `unknown`, validated at the boundary: pydantic `TypeAdapter` in Python, a narrowing function in TypeScript | the same                                                                            |
-| `cast(...)` / `as X`                                   | banned; fix the type or the seam. `as const` and `satisfies` are fine                                                 | only to build a deliberately invalid input, explained in the test file's header     |
-| `# type: ignore`, `@ts-ignore`, `@ts-nocheck`          | banned                                                                                                                | banned                                                                              |
-| `@ts-expect-error`                                     | banned                                                                                                                | only to prove the types reject something, with the reason in a TSDoc block above it |
-| `x!` non-null assertion                                | banned; narrow with a guard                                                                                           | banned; narrow with an assertion first                                              |
-| a per-module mypy override (`pyproject.toml`)          | only for an adapter at an untyped library's edge, which hands on only validated types                                 | never                                                                               |
+| Construct                                              | Source                                                                                                                           | Tests                                                                               |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `Any` / `any`                                          | banned (mypy `disallow_any_*`, `no-explicit-any`, `no-unsafe-*`)                                                                 | banned                                                                              |
+| unknown data from outside (JSON, a file, an HTTP body) | `object` / `unknown`, validated at the boundary: zod in the server, a narrowing function in the page, `parsing.py` in the checks | the same                                                                            |
+| `cast(...)` / `as X`                                   | banned; fix the type or the seam. `as const` and `satisfies` are fine                                                            | only to build a deliberately invalid input, explained in the test file's header     |
+| `# type: ignore`, `@ts-ignore`, `@ts-nocheck`          | banned                                                                                                                           | banned                                                                              |
+| `@ts-expect-error`                                     | banned                                                                                                                           | only to prove the types reject something, with the reason in a TSDoc block above it |
+| `x!` non-null assertion                                | banned; narrow with a guard                                                                                                      | banned; narrow with an assertion first                                              |
+| a per-module mypy override (`pyproject.toml`)          | only for an adapter at an untyped library's edge, which hands on only validated types                                            | never                                                                               |
 
 What holds the ban: `scripts/checks/content_guard.py` refuses new `any`, `as any`, `@ts-ignore`, `@ts-nocheck`,
 `Any` and `# type: ignore` as they are written, and its stage `content` finds any already in the repository; ESLint
-(`no-explicit-any`, `no-unsafe-*`) and the stage `type-coverage` (`--strict --at-least 100`, page and plugin) refuse
+(`no-explicit-any`, `no-unsafe-*`) and the stages `type-coverage` (`--strict --at-least 100`: page, server, shared
+domain, plugin) refuse
 a hidden `any` in TypeScript; mypy's `disallow_any_expr` refuses every expression of type `Any` in Python outside the
 boundary modules listed in `pyproject.toml`'s `[[tool.mypy.overrides]]`. Of the repository checks only
 `scripts/checks/parsing.py` is there: JSON, TOML and regular-expression groups become `Json` and `str` in it, and
@@ -51,6 +51,5 @@ A fake for a port satisfies the port (`satisfies Port` in TypeScript, the Protoc
   `switch-exhaustiveness-check`, and a `default` only as `const unhandled: never = x` and a throw.
 - **Money is `numeric` in the database and a `Money` value object (integer minor units and a currency) in code**,
   never a float; dates are `date` / ISO
-  strings, times carry a zone. Known gap: the amounts in `apps/gantt/gantt/domain/types.py` are still `float`
-  (VK-16 replaces them with a `Money` value object in integer minor units); until then, never compare money with `==`
-  and round only when showing it.
+  strings, times carry a zone. `Money` lives in `packages/domain/src/money.ts`, shared by the server and the page;
+  a decimal string only in the database and on the wire, and it is rounded only when shown.

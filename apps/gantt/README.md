@@ -17,7 +17,7 @@ mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password
 supabase start --workdir .          # once: the database, local Supabase (it comes back with OrbStack)
 bash supabase/app-role.sh           # once per new stack: the app's role `vikha` with that password
 docker compose up -d --build
-docker compose exec gantt python -m gantt import-payments                 # once: the payments file in
+docker compose exec gantt node src/main.ts import-payments               # once: the payments file in
 open https://vikha.local
 ```
 
@@ -28,7 +28,7 @@ app and the backup join the stack's Docker network (`supabase_network_vikha`) an
 the role `vikha`: a login with no superuser, CREATEDB, CREATEROLE or BYPASSRLS, which owns our tables in `public`
 and nothing else; Supabase's schemas (auth, storage, ...) stay Supabase's, and our tables get none of the grants
 `anon` and `authenticated` get, so the Data API serves none of them. The schema is our numbered migrations
-(`gantt/infrastructure/migrations`), applied by the app at start; the CLI's own migrations and seed are off.
+(`server/migrations`), applied by the app at start; the CLI's own migrations and seed are off.
 `supabase stop --workdir .` stops the stack and keeps the data. **Never** `supabase db reset` or
 `supabase stop --no-backup`: both destroy the data. The data moved here from the plain PostgreSQL 18 container on
 8 Dec 2026 (VK-15); that container (`vikha-db-1`, stopped) and its volume `vikha_gantt-db` stay until the owner
@@ -37,7 +37,7 @@ removes them.
 The first open pulls the whole Jira project (a minute or two); after that each open and each «Refresh» pulls only what changed.
 `docker compose logs -f` shows what was pulled and every payment that could not be placed. Nothing has to stay open:
 the containers read the chart's code from this checkout and pick up changes by themselves (the server restarts under
-watchfiles, the page rebuilds under esbuild's watch); `up -d --build` again only when a lock file changes.
+`node --watch`, the page rebuilds under esbuild's watch); `up -d --build` again only when a lock file changes.
 
 What it needs, all on this Mac (`compose.yaml` wires it):
 
@@ -54,19 +54,26 @@ What it needs, all on this Mac (`compose.yaml` wires it):
 
 ## How it is built
 
-Clean architecture on both sides; the layers are checked by `pnpm run quality` (import-linter, dependency-cruiser, fallow).
+Clean architecture on both sides; the layers are checked by `pnpm run quality` (dependency-cruiser, fallow). The
+server and the page share the plan's types and the money rules through `packages/domain` (`@vikha/domain`); money
+is integer minor units in code and a decimal only in the database and on the wire.
 
 ```
-gantt/                      the server (Python)
-  domain/                   plan.py, payments.py, team.py: the plan from the sources, pure (no I/O, no clock)
-  application/              ports.py (what is needed from outside), refresh.py (the build), money.py (import,
-                            money received, NBU rates)
-  infrastructure/           atlassian.py (Jira pull into the cache, Confluence), database.py (PostgreSQL, migrations/),
-                            nbu.py (NBU rates), files.py (config.toml, the payments file, clock)
-  interface/http.py         the page, /api/plan, /api/refresh, /api/settings, /api/payments/<id>, /api/rates,
-                            /api/errors (the page's error reports), /health; answering.py: JSON answers, request ids
-  infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set
-  main.py                   the composition root: environment -> adapters -> service -> server
+server/                     the server (TypeScript: Hono on Node 24, Kysely, zod)
+  migrations/               the numbered SQL migrations, applied at start
+  src/domain/               plan.ts, items.ts, team.ts, costs.ts, ...: the plan from the sources, pure (no I/O, no clock)
+  src/application/          ports.ts (what is needed from outside), refresh.ts (the build), money.ts (import, money
+                            received, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold)
+  src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
+                            Kysely), calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
+                            parse.ts (zod schemas of what comes from outside)
+  src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set
+  src/interface/            Hono: http.ts (the page, /api/plan, /api/refresh, /health), money.ts (/api/settings,
+                            /api/payments/<id>, /api/costs, /api/rates, /api/errors), answering.ts (JSON answers,
+                            request ids)
+  src/wiring.ts             the composition root: environment -> adapters -> services -> server
+  src/commands.ts, main.ts  serve, import-payments, authorize-calendar
+../../packages/domain/      @vikha/domain: the plan's shapes and Money, shared with the page
 web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types
   application/              ports.ts, loadPlan.ts (open, refresh)
@@ -91,14 +98,15 @@ Anything the build needs from the design is asked as a thread in the design syst
 - What the caller can fix is a 4xx `{"error": "<readable>"}`; Jira or the NBU failing is a 502 with a readable
   message; anything else is a 500 `{"error": "Something went wrong on the server", "code": "<request id>"}`. No body
   holds a stack trace.
-- The unexpected (in a request, in any thread, in the server) goes to the ErrorReporter (`application/ports.py`),
-  scrubbed of money, secrets and emails (`application/scrub.py`). The page sends what it catches to `/api/errors`.
+- The unexpected (in a request, in a background job, in the server) goes to the ErrorReporter (`application/ports.ts`),
+  scrubbed of money, secrets and emails (`application/scrub.ts`). The page sends what it catches to `/api/errors`.
 - Reports are JSON lines on stderr; with `VIKHA_TELEMETRY_ENDPOINT` (an OTLP/HTTP traces URL) or the standard
   `OTEL_EXPORTER_OTLP_ENDPOINT` set, also OpenTelemetry spans (`OTEL_SERVICE_NAME`, vikha by default). Which service
   receives them is that endpoint alone.
 
 ## Tests
 
-`uv run pytest -q` here (domain, use case, adapters, server, the repository rules) and
-`pnpm --filter vikha-web test` at the root (the page). The quality gates: `Docs/Quality.md`. Test data is invented; the repository holds no client
-money, and `tests/test_repository.py` fails if a payments file or money records get into git.
+`pnpm --filter vikha-server test` (domain, use cases, adapters, the HTTP server; the database tests need
+`TEST_DATABASE_URL` or the local Supabase's Postgres, and make a throwaway `gantt_test_*` database each) and
+`pnpm --filter vikha-web test` (the page) at the root. The quality gates: `Docs/Quality.md`. Test data is invented; the repository holds no client
+money, and `scripts/checks/tests/test_repository.py` fails if a payments file or money records get into git.

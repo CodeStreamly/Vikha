@@ -1,0 +1,191 @@
+/**
+ * Test data: invented Jira items, team and payments (`test/fixtures/`), validated as the server validates real ones,
+ * and the stores the use cases need, in memory.
+ */
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+import type { CostAction, GanttCost, LogEntry, PaymentAction } from '@vikha/domain';
+import type { Clock, CostsStore, NbuRates, PaymentsStore, RatesCache } from '../src/application/ports.ts';
+import { imported, type Imported } from '../src/domain/importing.ts';
+import { buildPlan, type Sources } from '../src/domain/plan.ts';
+import type { RawItem, RawPaymentsDoc } from '../src/domain/raw.ts';
+import type { StoredCost, StoredFinance, StoredPayment, StoredReceipt } from '../src/domain/stored.ts';
+import type { Team } from '../src/domain/team.ts';
+import { TomlTeamFile } from '../src/infrastructure/files.ts';
+import { ITEM, parsed, PAYMENTS } from '../src/infrastructure/parse.ts';
+
+/** The folder of the fixtures. */
+export const FIXTURES = new URL('fixtures/', import.meta.url).pathname;
+
+/** The invented Jira items, validated. */
+export function rawItems(): RawItem[] {
+  const value: unknown = JSON.parse(readFileSync(`${FIXTURES}jira_items.json`, 'utf8'));
+  return z.array(ITEM).parse(value);
+}
+
+/** The invented team. */
+export function team(): Team {
+  return new TomlTeamFile(`${FIXTURES}config.toml`).readNow();
+}
+
+/** Every source of the fixtures' plan, on 3 Dec 2026. */
+export function sources(over: Partial<Sources> = {}): Sources {
+  return {
+    items: rawItems(),
+    team: team(),
+    timeOff: [
+      { summary: 'Vacation — Danka', first: '2026-12-07', last: '2026-12-08', creator: '', hours: null },
+      { summary: 'Vacation — Someone', first: '2026-12-09', last: '2026-12-09', creator: '', hours: null },
+    ],
+    priorities: { 'Acme — Website': 9 },
+    today: '2026-12-03',
+    asOf: '2026-12-03T19:40',
+    jiraBase: 'https://example.atlassian.net/browse/',
+    ...over,
+  };
+}
+
+/** The invented payments file, validated. */
+export function paymentsDoc(): RawPaymentsDoc {
+  return parsed(PAYMENTS, readFileSync(`${FIXTURES}payments.json`, 'utf8'));
+}
+
+/** A payments file imported onto the fixtures' plan. */
+export function importedDoc(doc: RawPaymentsDoc = paymentsDoc()): Imported {
+  const plan = buildPlan(sources());
+  return imported(doc, plan.items, new Map(plan.projects.map((p) => [p.id, p.name])));
+}
+
+/** One imported payment by its id. */
+export function storedPayment(id: string, got: Imported = importedDoc()): StoredPayment {
+  const found = got.payments.find((p) => p.id === id);
+  if (found === undefined) throw new RangeError(`no payment ${id} in the fixtures`);
+  return found;
+}
+
+/** Things kept in memory by id: every one, or one. */
+class MemoryStore<Thing> {
+  readonly stored = new Map<string, Thing>();
+
+  /** Every one kept. */
+  all(): Promise<Thing[]> {
+    return Promise.resolve([...this.stored.values()]);
+  }
+
+  /** One kept, or null. */
+  get(id: string): Promise<Thing | null> {
+    return Promise.resolve(this.stored.get(id) ?? null);
+  }
+}
+
+/** Payments in memory. */
+export class MemoryPayments extends MemoryStore<StoredPayment> implements PaymentsStore {
+  fin: StoredFinance | null = null;
+
+  /** The finance settings kept. */
+  finance(): Promise<StoredFinance | null> {
+    return Promise.resolve(this.fin);
+  }
+
+  /** The receipts replaced and the entry logged. */
+  keepReceipts(id: string, received: readonly StoredReceipt[], entry: LogEntry<PaymentAction>): Promise<StoredPayment> {
+    const held = this.stored.get(id);
+    if (held === undefined) return Promise.reject(new RangeError(`no payment ${id}`));
+    const next = { ...held, received, log: [...held.log, entry] };
+    this.stored.set(id, next);
+    return Promise.resolve(next);
+  }
+
+  /** The payments not held yet added, and the settings the first time. */
+  load(got: Imported, since: string): Promise<string[]> {
+    this.fin ??= { reporting: 'USD', rates: got.rates, paidShare: got.paidShare, since };
+    const added = got.payments.filter((p) => !this.stored.has(p.id));
+    for (const p of added) this.stored.set(p.id, p);
+    return Promise.resolve(added.map((p) => p.id));
+  }
+}
+
+/** The fixtures' payments imported into memory on 1 Dec 2026. */
+export async function loadedPayments(): Promise<MemoryPayments> {
+  const store = new MemoryPayments();
+  await store.load(importedDoc(), '2026-12-01T10:00');
+  return store;
+}
+
+/** The NBU: hryvnias per unit (USD 42, EUR 48.3) on any day; nothing for other currencies; down in 2025. */
+export class FakeNbu implements NbuRates {
+  readonly asked: string[] = [];
+
+  /** The rate, or an error for a day of 2025. */
+  uah(day: string, currency: string): Promise<number | null> {
+    this.asked.push(currency);
+    if (day.startsWith('2025')) return Promise.reject(new TypeError('NBU down'));
+    const rates: Record<string, number> = { USD: 42, EUR: 48.3 };
+    return Promise.resolve(rates[currency] ?? null);
+  }
+}
+
+/** NBU rates kept in memory. */
+export class MemoryRates implements RatesCache {
+  readonly kept = new Map<string, number>();
+
+  /** A kept rate, or null. */
+  get(day: string, currency: string): Promise<number | null> {
+    return Promise.resolve(this.kept.get(`${day} ${currency}`) ?? null);
+  }
+
+  /** Keep a rate. */
+  put(day: string, currency: string, uah: number): Promise<void> {
+    this.kept.set(`${day} ${currency}`, uah);
+    return Promise.resolve();
+  }
+}
+
+/** Procurements in memory, each with its log. */
+export class MemoryCosts extends MemoryStore<StoredCost> implements CostsStore {
+  readonly logs = new Map<string, LogEntry<CostAction>[]>();
+
+  /** Every id given. */
+  ids(): Promise<string[]> {
+    return Promise.resolve([...this.logs.keys()]);
+  }
+
+  /** Keep a procurement and log the entry. */
+  keep(cost: StoredCost, entry: LogEntry<CostAction>): Promise<StoredCost> {
+    const id = cost.id ?? '';
+    const log = [...(this.logs.get(id) ?? []), entry];
+    this.logs.set(id, log);
+    const kept = { ...cost, log };
+    this.stored.set(id, kept);
+    return Promise.resolve(kept);
+  }
+
+  /** Delete a procurement and log the entry. */
+  remove(id: string, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
+    this.stored.delete(id);
+    const log = [...(this.logs.get(id) ?? []), entry];
+    this.logs.set(id, log);
+    return Promise.resolve(log);
+  }
+}
+
+/** A clock stopped on 3 Dec 2026, 14:05. */
+export const CLOCK: Clock = { today: () => '2026-12-03', minute: () => '2026-12-03T14:05' };
+
+/** What a new procurement holds before anyone fills it in: no id, vendor, project, end, seats, owner or note. */
+const UNFILLED: Pick<GanttCost, 'id' | 'vendor' | 'project' | 'to' | 'seats' | 'owner' | 'note' | 'log'> = {
+  id: null,
+  vendor: '',
+  project: null,
+  to: null,
+  seats: null,
+  owner: null,
+  note: '',
+  log: [],
+};
+
+/** A referral fee of 300 USD paid on 1 Feb 2026 for the first fixture payment, new (no id). */
+export function makeFee(over: Partial<GanttCost> = {}): GanttCost {
+  const paid = { amount: 300, currency: 'USD', billing: 'once', from: '2026-02-01' } as const;
+  return { ...UNFILLED, kind: 'fee', title: 'Referral fee', payments: ['PL-1'], ...paid, ...over };
+}

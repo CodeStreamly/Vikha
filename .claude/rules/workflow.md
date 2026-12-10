@@ -11,7 +11,7 @@
 1. The task's «Done when» holds, seen in the running app where it shows on the page. An agent working in
    the background checks the page with Playwright (its own browser, no one watching); an agent working with the owner
    uses the owner's Chrome through the Claude in Chrome plugin (`mcp__claude-in-chrome__*`), also for sites he is
-   signed in to (the owner's decision, 10 Dec 2026).
+   signed in to.
 2. `bash scripts/quality.sh`: every stage green (each stage's log in `.quality-reports/`). A full green run records
    the tree it checked; the commit gate (`.claude/settings.json` → `scripts/checks/commit_gate.py`) denies an
    agent's `git commit` while the working tree differs from it and a `git push` while HEAD's tree does. Change
@@ -20,7 +20,7 @@
    A task moved to `Done/`, added or changed: draw the roadmap again with
    `uv run python scripts/checks/roadmap.py write` (the stage `roadmap` fails otherwise).
 4. One commit per task, pushed to `origin main` (this repository is the owner's, private). Never force-push, never
-   rewrite history.
+   rewrite history (enforced by `scripts/checks/history_guard.py`).
 
 ## Commit messages
 

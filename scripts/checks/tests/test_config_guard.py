@@ -156,8 +156,8 @@ ATTEMPTS = [
     real(ROOT_PY, ("disallow_any_expr = true", "disallow_any_expr = false"), "disallow_any_expr moved"),
     real(
         ROOT_PY,
-        ('module = ["gantt.infrastructure.files"', 'module = ["gantt.domain.plan", "gantt.infrastructure.files"'),
-        "adds `gantt.domain.plan`",
+        ('module = ["parsing"]', 'module = ["size", "parsing"]'),
+        "adds `size`",
     ),
     real(ROOT_PY, ("max-complexity = 8", "max-complexity = 9"), "max-complexity raised (8 -> 9)"),
     real(ROOT_PY, ("max-args = 3", "max-args = 5"), "max-args raised (3 -> 5)"),
@@ -199,8 +199,8 @@ def changed(root: Path, case: Case) -> str | None:
     return guard.decide(edit(case.file, case.before, case.after), root)
 
 
-@pytest.mark.parametrize("case", FROM_BB + OURS, ids=[f"{c.file}: {c.named}" for c in FROM_BB + OURS])
-def test_a_weakening_is_named_and_anything_else_passes(tmp_path: Path, case: Case) -> None:
+def expect_named(tmp_path: Path, case: Case) -> None:
+    """The guard names the weakening the case makes, and passes a case that makes none."""
     answer = changed(tmp_path / "repo", case)
     if case.named is None:
         assert answer is None
@@ -208,9 +208,14 @@ def test_a_weakening_is_named_and_anything_else_passes(tmp_path: Path, case: Cas
         assert case.named in reason_of(answer)
 
 
+@pytest.mark.parametrize("case", FROM_BB + OURS, ids=[f"{c.file}: {c.named}" for c in FROM_BB + OURS])
+def test_a_weakening_is_named_and_anything_else_passes(tmp_path: Path, case: Case) -> None:
+    expect_named(tmp_path, case)
+
+
 @pytest.mark.parametrize("case", ATTEMPTS, ids=[f"{c.file}: {c.named}" for c in ATTEMPTS])
 def test_each_attempt_of_the_review_is_refused(tmp_path: Path, case: Case) -> None:
-    test_a_weakening_is_named_and_anything_else_passes(tmp_path, case)
+    expect_named(tmp_path, case)
 
 
 def test_the_deny_comes_every_time(tmp_path: Path) -> None:

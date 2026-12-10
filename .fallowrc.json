@@ -1,6 +1,16 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "entry": ["apps/gantt/web/test/**/*.test.ts", "apps/gantt/web/build.mjs", "apps/gantt/web/eslint.config.mjs"],
+  "entry": [
+    "apps/gantt/web/test/**/*.test.ts",
+    "apps/gantt/web/build.mjs",
+    "apps/gantt/web/eslint.config.mjs",
+    "apps/gantt/server/test/**/*.test.ts",
+    "apps/gantt/server/vitest.config.ts",
+    "apps/gantt/server/eslint.config.mjs",
+    "packages/domain/test/**/*.test.ts",
+    "packages/domain/vitest.config.ts",
+    "packages/domain/eslint.config.mjs"
+  ],
   "ignorePatterns": ["apps/gantt/web/src/index.html", "apps/gantt/design-system/**", "plugins/**"],
   "duplicates": {
     "mode": "semantic",
@@ -56,28 +66,68 @@
       {
         "name": "tests",
         "patterns": ["apps/gantt/web/test/**"]
+      },
+      {
+        "name": "shared",
+        "patterns": ["packages/domain/src/**"]
+      },
+      {
+        "name": "shared-tests",
+        "patterns": ["packages/domain/test/**"]
+      },
+      {
+        "name": "server-root",
+        "patterns": [
+          "apps/gantt/server/src/main.ts",
+          "apps/gantt/server/src/commands.ts",
+          "apps/gantt/server/src/wiring.ts"
+        ]
+      },
+      {
+        "name": "server-interface",
+        "patterns": ["apps/gantt/server/src/interface/**"]
+      },
+      {
+        "name": "server-infrastructure",
+        "patterns": ["apps/gantt/server/src/infrastructure/**"]
+      },
+      {
+        "name": "server-application",
+        "patterns": ["apps/gantt/server/src/application/**"]
+      },
+      {
+        "name": "server-domain",
+        "patterns": ["apps/gantt/server/src/domain/**"]
+      },
+      {
+        "name": "server-common",
+        "patterns": ["apps/gantt/server/src/common/**"]
+      },
+      {
+        "name": "server-tests",
+        "patterns": ["apps/gantt/server/test/**"]
       }
     ],
     "rules": [
       {
         "from": "main",
-        "allow": ["presentation", "infrastructure", "application", "domain"]
+        "allow": ["presentation", "infrastructure", "application", "domain", "shared"]
       },
       {
         "from": "presentation",
-        "allow": ["application", "domain"]
+        "allow": ["application", "domain", "shared"]
       },
       {
         "from": "infrastructure",
-        "allow": ["application", "domain"]
+        "allow": ["application", "domain", "shared"]
       },
       {
         "from": "application",
-        "allow": ["domain"]
+        "allow": ["domain", "shared"]
       },
       {
         "from": "domain",
-        "allow": []
+        "allow": ["shared"]
       },
       {
         "from": "globals",
@@ -93,7 +143,58 @@
       },
       {
         "from": "tests",
-        "allow": ["presentation", "infrastructure", "application", "domain", "vendor", "lint"]
+        "allow": ["presentation", "infrastructure", "application", "domain", "vendor", "lint", "shared"]
+      },
+      {
+        "from": "shared",
+        "allow": []
+      },
+      {
+        "from": "shared-tests",
+        "allow": ["shared"]
+      },
+      {
+        "from": "server-root",
+        "allow": [
+          "server-interface",
+          "server-infrastructure",
+          "server-application",
+          "server-domain",
+          "server-common",
+          "shared"
+        ]
+      },
+      {
+        "from": "server-interface",
+        "allow": ["server-application", "server-domain", "server-common", "shared"]
+      },
+      {
+        "from": "server-infrastructure",
+        "allow": ["server-application", "server-domain", "server-common", "shared"]
+      },
+      {
+        "from": "server-application",
+        "allow": ["server-domain", "shared"]
+      },
+      {
+        "from": "server-domain",
+        "allow": ["shared"]
+      },
+      {
+        "from": "server-common",
+        "allow": []
+      },
+      {
+        "from": "server-tests",
+        "allow": [
+          "server-root",
+          "server-interface",
+          "server-infrastructure",
+          "server-application",
+          "server-domain",
+          "server-common",
+          "shared"
+        ]
       }
     ],
     "coverage": {
@@ -102,7 +203,13 @@
         "apps/gantt/web/build.mjs",
         "apps/gantt/web/eslint.config.mjs",
         "apps/gantt/web/.dependency-cruiser.cjs",
-        "apps/gantt/web/src/index.html"
+        "apps/gantt/web/src/index.html",
+        "apps/gantt/server/eslint.config.mjs",
+        "apps/gantt/server/vitest.config.ts",
+        "apps/gantt/server/.dependency-cruiser.cjs",
+        "packages/domain/eslint.config.mjs",
+        "packages/domain/vitest.config.ts",
+        "packages/domain/.dependency-cruiser.cjs"
       ]
     }
   },

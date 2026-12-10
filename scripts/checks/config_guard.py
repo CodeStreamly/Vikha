@@ -38,6 +38,8 @@ from parsing import Json, deny
 from pydantic import TypeAdapter, ValidationError
 from repo import ROOT
 
+LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
+
 Detector = Callable[[str, str], list[str]]
 BASELINE = "scripts/checks/size-baseline.json"
 NAMES = (

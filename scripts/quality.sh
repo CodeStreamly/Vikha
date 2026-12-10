@@ -25,8 +25,8 @@
 # (scripts/checks/guard_manifest.py); after reading a guard's change he records it, by hand. `image` builds the
 # production image and runs it against a throwaway PostgreSQL until /health answers (scripts/checks/image.sh; Docker).
 #
-# The Gantt's database tests need a PostgreSQL: TEST_DATABASE_URL if set, else the local Supabase stack's
-# (`supabase start --workdir apps/gantt`). Without either, test:gantt fails rather than skip them.
+# The server's database tests need a PostgreSQL: TEST_DATABASE_URL if set, else the local Supabase stack's
+# (`supabase start --workdir apps/gantt`). Without either, server:test fails rather than skip them.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -45,15 +45,12 @@ STAGES=(
   "guards|.|uv run python scripts/checks/guard_manifest.py"
   "vendor-names|.|uv run python scripts/checks/vendor_names.py"
   "roadmap|.|uv run python scripts/checks/roadmap.py"
+  "hooks|.|uv run python scripts/checks/hook_map.py"
   "ruff|.|uv run ruff check apps packages scripts"
   "format:python|.|uv run ruff format --check apps packages scripts"
   "format:prettier|.|pnpm run format"
   "lint:shell|.|bash scripts/checks/lint_shell.sh"
   "plugin|.|claude plugin validate plugins/vikha-time && pnpm exec tsc -p plugins/vikha-time/tsconfig.json && pnpm --filter vikha-web run lint:plugin"
-  "import-linter|.|env PYTHONPATH=apps/gantt:packages/common/src:packages/test-tooling/src uv run lint-imports"
-  "mypy:gantt|.|uv run mypy apps/gantt/gantt apps/gantt/tests"
-  "mypy:common|.|uv run mypy packages/common/src packages/common/tests"
-  "mypy:test-tooling|.|uv run mypy packages/test-tooling/src packages/test-tooling/tests"
   "mypy:scripts|.|uv run mypy scripts/checks"
   "dup:code|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json; files=\$?; pnpm run dup:code && exit \${files}"
   "dup:similar|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json; files=\$?; pnpm run dup:similar && exit \${files}"
@@ -67,18 +64,25 @@ STAGES=(
   "web:depcruise|apps/gantt/web|pnpm run depcruise"
   "web:test|apps/gantt/web|pnpm test"
   "web:build|apps/gantt/web|pnpm run build"
-  "test:common|packages/common|uv run pytest -q"
-  "test:test-tooling|packages/test-tooling|uv run pytest -q"
+  "domain:typecheck|packages/domain|pnpm run typecheck"
+  "domain:type-coverage|packages/domain|pnpm run type-coverage"
+  "domain:lint|packages/domain|pnpm run lint"
+  "domain:depcruise|packages/domain|pnpm run depcruise"
+  "domain:test|packages/domain|pnpm test"
+  "server:typecheck|apps/gantt/server|pnpm run typecheck"
+  "server:type-coverage|apps/gantt/server|pnpm run type-coverage"
+  "server:lint|apps/gantt/server|pnpm run lint"
+  "server:depcruise|apps/gantt/server|pnpm run depcruise"
+  "server:test|apps/gantt/server|pnpm test"
   "test:scripts|scripts/checks|uv run pytest -q"
-  "test:gantt|apps/gantt|uv run pytest -q"
   "image|.|bash scripts/checks/image.sh"
 )
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
 # Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.
 PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"
 MUTATION=(
-  "mutation:common|packages/common|uv run mutmut run >/dev/null && uv run python ../../scripts/checks/mutation.py"
-  "mutation:gantt|apps/gantt|uv run mutmut run >/dev/null && uv run python ../../scripts/checks/mutation.py"
+  "mutation:domain|packages/domain|pnpm run mutation"
+  "mutation:server|apps/gantt/server|pnpm run mutation"
   "mutation:web|apps/gantt/web|pnpm run mutation"
 )
 
@@ -103,9 +107,9 @@ wanted() {
   return 1
 }
 
-# The Gantt's database tests run on the local Supabase's Postgres (apps/gantt/supabase), when no other is given and
-# test:gantt is in this run: each test makes a throwaway database of its own there and drops it.
-if [[ -z "${TEST_DATABASE_URL:-}" && ${node_only} -eq 0 ]] && wanted "test:gantt" && command -v supabase >/dev/null; then
+# The server's database tests run on the local Supabase's Postgres (apps/gantt/supabase), when no other is given and
+# server:test is in this run: each test makes a throwaway database of its own there and drops it.
+if [[ -z "${TEST_DATABASE_URL:-}" ]] && wanted "server:test" && command -v supabase >/dev/null; then
   supabase_url=$(supabase status --workdir apps/gantt -o env 2>/dev/null | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
   if [[ -n "${supabase_url}" ]]; then export TEST_DATABASE_URL="${supabase_url}"; fi
 fi

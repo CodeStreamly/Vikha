@@ -1,10 +1,10 @@
 # The product and the owner's decisions
 
-Each line is a decision already made (by the owner, December 2026). Build towards it; do not re-ask.
+Each line is a decision already made. Build towards it; do not re-ask.
 
 ## What Vikha is
 
-- The stack is decided (8 Dec 2026): `Docs/Stack.md`.
+- The stack: `Docs/Stack.md`.
 - A tool built for a **project manager**; the team works in it too. The chart (portfolio, projects, people, money,
   charts) exists; the task board, spaces, meetings and the rest are coming (`README.md` → Roadmap, drawn from `Docs/Tasks/`).
 - **No company's names, people, clients or data in anything git tracks.** A company is a **workspace**. Test and

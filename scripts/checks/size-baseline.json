@@ -1,14 +1,4 @@
 {
-  "note": "Until VK-16: Python code that was over a size limit when the limits came (VK-18), with its number then. An entry may only come down to the actual number or go; scripts/checks/size.py fails on growth, on a number above the actual, and on an entry that meets the limit. VK-16 is done when this list is empty.",
-  "entries": {
-    "apps/gantt/gantt/domain/payments.py": 326,
-    "apps/gantt/gantt/domain/plan.py": 390,
-    "apps/gantt/gantt/domain/types.py": 366,
-    "apps/gantt/gantt/infrastructure/atlassian.py": 271,
-    "apps/gantt/gantt/infrastructure/database.py": 545,
-    "apps/gantt/gantt/infrastructure/database.py::DbPayments._rows:lines": 47,
-    "apps/gantt/tests/integration/test_database.py": 363,
-    "apps/gantt/tests/integration/test_database.py::test_a_fee_with_its_payments_and_log_kept_changed_and_removed:lines": 55,
-    "packages/common/tests/unit/test_jira.py::test_mentions_in_order_each_once_anywhere_in_the_body:lines": 32
-  }
+  "note": "Code that was over a size limit when the limits came, with its number then. Empty since the server moved to TypeScript: every file meets the limits. An entry may only come down to the actual number or go; scripts/checks/size.py fails on growth, on a number above the actual, and on an entry that meets the limit.",
+  "entries": {}
 }

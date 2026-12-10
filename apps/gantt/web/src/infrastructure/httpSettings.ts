@@ -1,5 +1,5 @@
 /**
- * The local server's settings (`GET` and `PUT /api/settings`, `apps/gantt/gantt/interface/http.py`) as the page's
+ * The local server's settings (`GET` and `PUT /api/settings`, `apps/gantt/server/src/interface/money.ts`) as the page's
  * SettingsStore.
  */
 import type { SettingsStore, SharedSettings } from '../application/ports.ts';

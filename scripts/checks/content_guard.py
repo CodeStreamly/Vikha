@@ -28,6 +28,8 @@ from guarded import same
 from parsing import Json, deny, substitute
 from repo import ROOT, report, scan, text_of
 
+LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
+
 SCOPES = ("apps/", "packages/", "plugins/", "scripts/")
 EXCLUDED = frozenset({"vendor", "design-system", "node_modules"})
 TYPESCRIPT = (".ts", ".tsx", ".mts", ".cts")

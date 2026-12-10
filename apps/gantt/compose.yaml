@@ -1,11 +1,13 @@
 # Vikha on this Mac only (OrbStack): https://vikha.local or http://127.0.0.1:63200
 # Port 63200: an unusual block, so it meets no other local project. Bound to 127.0.0.1 only: the plan holds the
 # PM's money and is never reachable from the network.
-#   cd apps/gantt && docker compose up -d --build      once; again only when uv.lock or pnpm-lock.yaml change
+#   cd apps/gantt && VIKHA_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build
+#       once; again only when pnpm-lock.yaml changes (VIKHA_BUILD: the commit /health answers as `build`)
 # Nothing has to stay open: the app reads its code from this checkout (mounted read-only) and picks up changes by
-# itself. `gantt` runs under watchfiles, which restarts the server when its Python or SQL changes; `web` runs
-# esbuild in watch mode and rebuilds the page into the shared `gantt-dist` volume. Both restart with Docker.
-#   docker compose exec gantt python -m gantt import-payments    once: a payments file into the empty database
+# itself. `gantt` runs `node --watch`, which restarts the server when a file it imports changes (the server's
+# TypeScript and the shared domain); a new migration is applied at the next restart. `web` runs esbuild in watch
+# mode and rebuilds the page into the shared `gantt-dist` volume. Both restart with Docker.
+#   docker compose exec gantt node src/main.ts import-payments    once: a payments file into the empty database
 #
 # The workspace: everything company-specific comes from .env here (git ignores it; .env.example lists the keys),
 # never from the repository:
@@ -26,7 +28,7 @@
 #       supabase start --workdir apps/gantt
 # The app and the backup join its Docker network and reach Postgres as `supabase_db_vikha:5432`, database
 # `postgres`, as the app's own role `vikha` (no superuser; it owns the tables in `public`). The schema is
-# gantt/infrastructure/migrations, applied when the app starts; Supabase's own schemas stay Supabase's. The role's
+# server/migrations, applied when the app starts; Supabase's own schemas stay Supabase's. The role's
 # password is a file made once on this Mac, then given to the role:
 #       mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password
 #       bash supabase/app-role.sh
@@ -85,12 +87,14 @@ services:
     build:
       context: ../..
       dockerfile: apps/gantt/Dockerfile
+      args:
+        VIKHA_BUILD: ${VIKHA_BUILD:-}
+        VIKHA_VERSION: ${VIKHA_VERSION:-}
     image: vikha:local
-    # Live code (github.com/samuelcolvin/watchfiles): the checkout's source is mounted over the installed package
-    # (PYTHONPATH comes before site-packages) and the server restarts on any change to it. Polling, since file
-    # events from the Mac's folders do not always reach the container.
-    command: ["watchfiles", "--sigint-timeout", "10", "python -m gantt", "/app/apps/gantt/gantt",
-              "/app/packages/common/src"]
+    # Live code: the checkout's server, migrations and shared domain are mounted over the image's copies, and
+    # `node --watch` restarts the server when a file it imports changes. Docker stops it with SIGTERM: the server
+    # closes and the process ends.
+    command: ["node", "--watch", "src/main.ts"]
     restart: unless-stopped
     env_file:
       - path: ${VIKHA_SECRETS:?set VIKHA_SECRETS in .env}/confluence.env
@@ -104,8 +108,6 @@ services:
       ALLOWED_HOSTS: vikha.local,gantt.vikha.orb.local
       DATABASE_URL: postgresql://vikha@supabase_db_vikha:5432/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
-      PYTHONPATH: /app/apps/gantt:/app/packages/common/src
-      WATCHFILES_FORCE_POLLING: "true"
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
     secrets: [db_password]
     networks: [default, supabase]
@@ -117,8 +119,9 @@ services:
       - ${VIKHA_SECRETS}:/secrets:ro
       - ${VIKHA_TEAM:?set VIKHA_TEAM in .env}:/team:ro
       - gantt-data:/data
-      - ./gantt:/app/apps/gantt/gantt:ro
-      - ../../packages/common/src:/app/packages/common/src:ro
+      - ./server/src:/app/apps/gantt/server/src:ro
+      - ./server/migrations:/app/apps/gantt/server/migrations:ro
+      - ../../packages/domain/src:/app/packages/domain/src:ro
       - gantt-dist:/app/apps/gantt/web/dist:ro
     ports:
       - "127.0.0.1:63200:8080"
@@ -132,16 +135,15 @@ services:
   calendar-auth:
     image: vikha:local
     profiles: [tools]
-    command: ["python", "-m", "gantt", "authorize-calendar"]
+    command: ["node", "src/main.ts", "authorize-calendar"]
     environment:
       GOOGLE_OAUTH_CLIENT_FILE: /secrets/google-oauth-client.json
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
       OAUTH_PORT: "8765"
-      PYTHONPATH: /app/apps/gantt:/app/packages/common/src
     volumes:
       - ${VIKHA_SECRETS}:/secrets
-      - ./gantt:/app/apps/gantt/gantt:ro
-      - ../../packages/common/src:/app/packages/common/src:ro
+      - ./server/src:/app/apps/gantt/server/src:ro
+      - ../../packages/domain/src:/app/packages/domain/src:ro
     ports:
       - "127.0.0.1:8765:8765"
 

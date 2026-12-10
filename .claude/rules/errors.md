@@ -1,9 +1,8 @@
 ---
 paths:
-  - 'apps/**/*.py'
   - 'apps/**/*.ts'
   - 'apps/**/*.tsx'
-  - 'packages/**/*.py'
+  - 'packages/**/*.ts'
   - 'plugins/**/*.ts'
   - 'scripts/**/*.py'
 ---

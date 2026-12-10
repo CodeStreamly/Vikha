@@ -1,0 +1,155 @@
+/**
+ * The money use cases: the one-time import, recording money received, procurements and fees, and the NBU rate of a
+ * day, with a fake for every port.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import type { CostAction, CostChange } from '@vikha/domain';
+import { CostsService, NotFoundError, PaymentsService } from '../../src/application/money.ts';
+import type { CostsStore } from '../../src/application/ports.ts';
+import { RateService } from '../../src/application/rates.ts';
+import { PlanService, type PlanSources } from '../../src/application/refresh.ts';
+import { RefusedError } from '../../src/domain/recording.ts';
+import {
+  CLOCK,
+  FakeNbu,
+  loadedPayments,
+  makeFee,
+  MemoryCosts,
+  MemoryPayments,
+  MemoryRates,
+  paymentsDoc,
+  rawItems,
+  team,
+} from '../support.ts';
+
+/** The sources of the fixtures' plan over these payments, and procurements when given. */
+function planSources(payments: MemoryPayments, costs: CostsStore | null = null): PlanSources {
+  const jira = {
+    pull: () => Promise.resolve(),
+    items: () => Promise.resolve(rawItems()),
+    pulledAt: () => Promise.resolve('2026-12-03T19:40'),
+  };
+  return { jira, team: { read: () => Promise.resolve(team()) }, payments, clock: CLOCK, costs };
+}
+
+/** The payments service and its plans over this store. */
+function paymentsService(store: MemoryPayments): readonly [PaymentsService, PlanService] {
+  const plans = new PlanService(planSources(store));
+  return [new PaymentsService({ payments: store, plans, clock: CLOCK }), plans];
+}
+
+/** The costs service, its store and its plans, over the fixtures' payments. */
+async function costsService(): Promise<readonly [CostsService, MemoryCosts, PlanService]> {
+  const store = new MemoryCosts();
+  const payments = await loadedPayments();
+  const plans = new PlanService(planSources(payments, store));
+  return [new CostsService(store, { payments, plans, clock: CLOCK }), store, plans];
+}
+
+/** A change to a procurement by dev-1. */
+function costChange(action: CostAction): CostChange {
+  return { action, by: 'dev-1', comment: 'from the payments sheet', summary: action };
+}
+
+test('the import fills the store and the plan, once', async () => {
+  const store = new MemoryPayments();
+  const [money, plans] = paymentsService(store);
+  const file = { read: () => Promise.resolve(paymentsDoc()) };
+  const gaps = await money.importFile(file);
+  assert.equal((await store.all()).length, 4);
+  assert.equal(gaps[0], 'added: PL-1, PL-2, PL-3, PL-5');
+  assert.ok(gaps.includes('PL-3: no Jira project matches «Unknown»; kept without a project'));
+  assert.equal((await plans.last()).plan.paymentsAsOf, '2026-12-03T14:05');
+  assert.deepEqual(await money.importFile(file), ['added: nothing new']);
+});
+
+test('the import needs the file', async () => {
+  const [money] = paymentsService(new MemoryPayments());
+  await assert.rejects(
+    money.importFile({ read: () => Promise.resolve(null) }),
+    new RefusedError('no payments file to import'),
+  );
+});
+
+test('a save logs the change and returns the payment as drawn', async () => {
+  const [money] = paymentsService(await loadedPayments());
+  const change = { action: 'receipt.delete', by: 'dev-1', comment: 'duplicate', summary: 'Removed 100 $' } as const;
+  const saved = await money.save('PL-5', [], change);
+  assert.deepEqual([saved.received, saved.epic], [[], null]);
+  assert.deepEqual(saved.log, [{ at: '2026-12-03T14:05', ...change }]);
+});
+
+test.each(['PL-404', 'PL-3'])('only payments on the chart can be saved: %s', async (id) => {
+  const [money] = paymentsService(await loadedPayments());
+  const change = { action: 'receipt.delete', by: 'dev-1', comment: 'c', summary: 's' } as const;
+  await assert.rejects(money.save(id, [], change), new NotFoundError(id));
+});
+
+test('a rate is asked of the NBU once', async () => {
+  const nbu = new FakeNbu();
+  const rates = new RateService(nbu, new MemoryRates(), CLOCK);
+  assert.equal(await rates.usdPer('2026-12-01', 'EUR'), 1.15);
+  assert.equal(await rates.usdPer('2026-12-01', 'EUR'), 1.15);
+  assert.deepEqual(nbu.asked, ['EUR', 'USD']);
+});
+
+test('dollars, unknown currencies, the NBU down and the future', async () => {
+  const rates = new RateService(new FakeNbu(), new MemoryRates(), CLOCK);
+  assert.equal(await rates.usdPer('2026-12-01', 'USD'), 1);
+  assert.equal(await rates.usdPer('2026-12-01', 'USDT'), null);
+  await assert.rejects(rates.usdPer('2025-12-01', 'EUR'), /NBU down/);
+  await assert.rejects(rates.usdPer('2026-12-04', 'EUR'), new RefusedError('no rate for a day after today'));
+});
+
+test('a fee is added with an id and its log, and shown in the next plan', async () => {
+  const [money, , plans] = await costsService();
+  const saved = await money.save(makeFee(), costChange('cost.add'));
+  assert.deepEqual([saved.id, saved.payments], ['CO-001', ['PL-1']]);
+  assert.deepEqual(saved.log, [
+    {
+      at: '2026-12-03T14:05',
+      by: 'dev-1',
+      action: 'cost.add',
+      summary: 'cost.add',
+      comment: 'from the payments sheet',
+    },
+  ]);
+  assert.deepEqual(
+    (await plans.last()).plan.costs?.map((c) => c.id),
+    ['CO-001'],
+  );
+  assert.equal((await money.save(makeFee(), costChange('cost.add'))).id, 'CO-002');
+});
+
+test('an edit keeps the log, and a delete removes it from the plan but not its id', async () => {
+  const [money, store, plans] = await costsService();
+  await money.save(makeFee(), costChange('cost.add'));
+  const edited = await money.save(makeFee({ id: 'CO-001', amount: 350 }), costChange('cost.edit'));
+  assert.deepEqual([edited.amount, edited.log.map((e) => e.action)], [350, ['cost.add', 'cost.edit']]);
+  const gone = await money.save(makeFee({ id: 'CO-001' }), costChange('cost.delete'));
+  assert.deepEqual(
+    gone.log.map((e) => e.action),
+    ['cost.add', 'cost.edit', 'cost.delete'],
+  );
+  assert.deepEqual([(await plans.last()).plan.costs, await store.ids()], [[], ['CO-001']]);
+  assert.equal((await money.save(makeFee(), costChange('cost.add'))).id, 'CO-002');
+});
+
+test('a procurement not held cannot be changed, and a bad one says why', async () => {
+  const [money] = await costsService();
+  await assert.rejects(money.save(makeFee({ id: 'CO-404' }), costChange('cost.edit')), new NotFoundError('CO-404'));
+  await assert.rejects(
+    money.save(makeFee({ payments: ['PL-404'] }), costChange('cost.add')),
+    new RefusedError('no client payment PL-404 in our database'),
+  );
+});
+
+test('a plan without a procurements store has no procurements', async () => {
+  const [, plans] = paymentsService(await loadedPayments());
+  assert.equal((await plans.last()).plan.costs, undefined);
+});
+
+test('a missing one is named as such in a report', () => {
+  assert.equal(new NotFoundError('x').name, 'NotFoundError');
+});

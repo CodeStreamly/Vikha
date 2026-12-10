@@ -1,89 +1,27 @@
-# Vikha: one uv workspace for the app and the packages it uses.
-# Each app lives in apps/<name> with its own pyproject.toml and tests; shared code goes to packages/<name>.
+# Vikha's Python: the repository checks and hooks in scripts/checks and nothing else (the app is TypeScript, its
+# gates are in the pnpm workspace). This file holds their tools, versions and settings.
 [project]
 name = "vikha-workspace"
 version = "0"
 requires-python = ">=3.12,<3.13"
 
 [dependency-groups]
-# The checks `pnpm run quality` runs over all apps and packages (scripts/quality.sh).
-lint = ["ruff", "mypy", "import-linter", "types-requests",
-        "pydantic", "pytest", "pytest-cov", "pytest-randomly"]
+# What the repository checks run with (scripts/quality.sh).
+lint = ["ruff", "mypy", "pydantic", "pytest", "pytest-cov", "pytest-randomly"]
 
 [tool.uv]
 package = false
-# The catalog: every direct dependency of every member, and of the checks above, has its exact version here, once.
-# The members' pyproject.toml files name dependencies without a version (scripts/checks/catalog.py fails on one);
-# uv reads its settings at the workspace root only and locks the whole workspace as one, so these apply to all.
+# `uv sync` and `uv run` install the checks' tools without being asked.
+default-groups = ["lint"]
+# The catalog: every dependency of the checks above has its exact version here, once (scripts/checks/catalog.py).
 constraint-dependencies = [
-    "google-auth==2.63.3",
-    "google-auth-oauthlib==1.5.0",
-    "icalendar==7.3.0",
-    "import-linter==2.5.2",
-    "mutmut==3.10.0",
     "mypy==1.19.0",
-    "opentelemetry-api==1.45.2",
-    "opentelemetry-exporter-otlp-proto-http==1.45.2",
-    "opentelemetry-sdk==1.45.2",
-    "psycopg==3.3.9",
-    "psycopg-pool==3.3.3",
-    "watchfiles==1.3.0",
     "pydantic==2.14.2",
     "pytest==8.3.3",
     "pytest-cov==7.1.0",
     "pytest-randomly==5.1.0",
-    "requests==2.32.3",
     "ruff==0.14.7",
-    "types-requests==2.32.4.20250913",
 ]
-# The same for what the packages are built with.
-build-constraint-dependencies = [
-    "hatchling==1.27.0",
-]
-
-[tool.uv.workspace]
-members = ["apps/gantt", "packages/common", "packages/test-tooling"]
-
-# ---------------------------------------------------------------- import-linter: the layers of clean architecture
-# Run from the root: PYTHONPATH=apps/gantt:packages/common/src:packages/test-tooling/src uv run lint-imports
-[tool.importlinter]
-root_packages = ["gantt", "vikhacommon", "vikhatest"]
-include_external_packages = true
-
-[[tool.importlinter.contracts]]
-name = "No running code imports the test tooling"
-type = "forbidden"
-source_modules = ["gantt", "vikhacommon"]
-forbidden_modules = ["vikhatest"]
-
-[[tool.importlinter.contracts]]
-name = "vikhacommon imports no app"
-type = "forbidden"
-source_modules = ["vikhacommon"]
-forbidden_modules = ["gantt"]
-
-[[tool.importlinter.contracts]]
-name = "vikhacommon.timeoff and vikhacommon.jira are pure"
-type = "forbidden"
-source_modules = ["vikhacommon.timeoff", "vikhacommon.jira"]
-forbidden_modules = ["vikhacommon.http", "vikhacommon.ics", "requests", "icalendar"]
-
-[[tool.importlinter.contracts]]
-name = "Gantt: main -> interface | infrastructure -> application -> domain"
-type = "layers"
-layers = ["gantt.main", "gantt.interface | gantt.infrastructure", "gantt.application", "gantt.domain"]
-
-[[tool.importlinter.contracts]]
-name = "Gantt: the domain and the use cases do no I/O and validate nothing (the boundary does)"
-type = "forbidden"
-source_modules = ["gantt.domain", "gantt.application"]
-forbidden_modules = ["requests", "icalendar", "pydantic", "psycopg", "psycopg_pool", "vikhacommon.http", "vikhacommon.ics"]
-
-[[tool.importlinter.contracts]]
-name = "Gantt: the domain and the use cases import no telemetry library (only infrastructure/telemetry does)"
-type = "forbidden"
-source_modules = ["gantt.domain", "gantt.application"]
-forbidden_modules = ["opentelemetry", "gantt.infrastructure.telemetry"]
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
@@ -103,7 +41,7 @@ ignore = [
     "COM812",  # trailing commas: conflicts with the formatter
     "ISC001",  # conflicts with the formatter
     "RUF001", "RUF002", "RUF003",  # «» and — are our house style in text; Cyrillic is refused by scripts/checks/english.py
-    "TD", "FIX",                    # TODO conventions
+    "TD",                           # the shape of a TODO line; FIX stays on: no TODO, FIXME, XXX or HACK at all
     "EM101", "EM102", "TRY003",     # exception messages written inline are fine
     "PLR2004",                      # magic values in comparisons
     "T201",                         # print: the scripts and servers log to stderr on purpose
@@ -125,10 +63,6 @@ max-statements = 30
 "scripts/checks/*.py" = ["INP001"]
 "**/tests/**" = ["S101", "INP001", "ANN", "PLR2004", "SLF001", "ARG", "PT011", "PT018", "FBT", "E501", "S603", "S607"]
 
-
-[tool.ruff.lint.isort]
-known-first-party = ["gantt", "vikhacommon", "vikhatest"]
-
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
 python_version = "3.12"
@@ -141,34 +75,15 @@ disallow_any_decorated = true
 disallow_any_unimported = true
 plugins = ["pydantic.mypy"]
 
-mypy_path = "apps/gantt:apps/gantt/tests:packages/common/src:packages/test-tooling/src:scripts/checks:scripts/checks/tests"
-# Checked: every app and package, tests included (scripts/quality.sh, stages mypy:*).
+mypy_path = "scripts/checks:scripts/checks/tests"
+# Checked: the repository checks, tests included (scripts/quality.sh, stage mypy:scripts).
 explicit_package_bases = true
-# mutmut's working copies (gitignored) are not code of the repository.
-exclude = ["/mutants/"]
 
-# The boundary: libraries typed with Any come in only here, and every value is validated or converted on the
-# spot (TOML -> pydantic; iCal -> TimeOff; HTTP headers -> int). Nothing else may touch Any. Of the repository
-# checks only `parsing` is here: it turns json.loads, tomllib and regular expression groups (typeshed types a match
-# group `str | Any`, `sys.stdin` possibly Any) into `Json` and `str`, and every other check reads them through it.
+# The boundary: only `parsing` may touch Any. It turns json.loads, tomllib and regular expression groups (typeshed
+# types a match group `str | Any`, `sys.stdin` possibly Any) into `Json` and `str`, and every other check reads
+# them through it.
 [[tool.mypy.overrides]]
-module = ["gantt.infrastructure.files", "gantt.infrastructure.database", "vikhacommon.ics", "vikhacommon.http", "parsing"]
-disallow_any_expr = false
-
-# google-auth's credentials and session are untyped, and google-auth-oauthlib ships no types: the calendar adapter
-# takes what they give and hands on only requests.Response and its own validated shapes.
-[[tool.mypy.overrides]]
-module = ["gantt.infrastructure.google_calendar"]
-disallow_any_expr = false
-disallow_untyped_calls = false
-
-[[tool.mypy.overrides]]
-module = ["google_auth_oauthlib.*"]
-ignore_missing_imports = true
-
-# psycopg's exception classes carry Any in their signatures; the database tests name them in pytest.raises.
-[[tool.mypy.overrides]]
-module = ["integration.test_database"]
+module = ["parsing"]
 disallow_any_expr = false
 
 [tool.pydantic-mypy]
