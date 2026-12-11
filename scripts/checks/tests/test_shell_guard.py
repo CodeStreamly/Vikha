@@ -168,6 +168,11 @@ WRITES = [
     ("sudoedit scripts/quality.sh", "the program `sudoedit`"),
     ("sudo -u root -e scripts/quality.sh", "moves to a folder"),  # an option's value does not end the options
     ("env -u HOME -C scripts cp /tmp/x quality.sh", "moves to a folder"),
+    ("env -u X sudo -e scripts/quality.sh", "`env` with options"),  # a wrapper after another's valued option
+    ("env -u X sudo -e quality.sh", "`sudo` runs a text or moves"),  # no protected name: the mover alone
+    ("sudo -u root env -C scripts cp /tmp/x quality.sh", "moves to a folder"),
+    ("sudo -a x cp /tmp/x scripts/quality.sh", "options the hook does not model"),  # any option, deny by default
+    ("env --argv0=x cp /tmp/x scripts/quality.sh", "options the hook does not model"),
     ("git -C /tmp/elsewhere log scripts/quality.sh", "git command the hook cannot read"),  # another repo's config
 ]
 PASSES = [
@@ -216,7 +221,7 @@ PASSES = [
     "cat >> /tmp/notes.md <<'EOF'\n- **Worktrees.** a/b **c.d**\nEOF",  # `**` inside a word is a glob too, not a crash
     "ls **foo.md scripts/**/*.py",
     'abs() { case "$1" in /*) printf x;; *) printf y;; esac; }; cat scripts/quality.sh',  # case patterns, not programs
-    "sudo -u root cat -e scripts/quality.sh",  # the program's own options are not sudo's
+    "sudo cat -e scripts/quality.sh",  # the program's own options are not sudo's
 ]
 
 
