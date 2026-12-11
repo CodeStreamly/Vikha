@@ -47,6 +47,13 @@ def test_reasons_in_russian() -> None:
     assert len(unverified.loose_ends(left)) == 1
 
 
+def test_what_a_hook_did_not_check_is_no_admission_of_the_agent() -> None:
+    hook, did_not = unverified.CHECKERS_RU[0], bytes.fromhex("d0bdd0b520d0bfd180d0bed0b2d0b5d180d18fd0bb").decode()
+    assert unverified.loose_ends(f"Before, not one {hook} {did_not} the commit.") == []
+    assert unverified.loose_ends(f"The script {did_not} it.") == []
+    assert unverified.loose_ends(f"I {did_not} the page.") == [f"I {did_not} the page."]
+
+
 NOT_CHECKED_RU = bytes.fromhex("d09dd0b520d0bfd180d0bed0b2d0b5d180d0b5d0bdd0be").decode()  # "Not checked" in Russian
 
 

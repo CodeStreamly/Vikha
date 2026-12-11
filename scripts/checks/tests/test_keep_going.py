@@ -50,6 +50,19 @@ def test_open_items_put_the_one_in_progress_first_and_skip_held_ones(tmp_path: P
     assert keep_going.number(None) == 0
 
 
+def test_an_item_held_in_its_own_words_is_not_open(tmp_path: Path) -> None:
+    task(tmp_path, "1", "pending")
+    folder = tmp_path / "s1"
+    for number, subject, description in (
+        ("2", f"Redo the page: {keep_going.HELD_RU[0]} by the owner", ""),
+        ("3", "Docs", "Postponed by the owner"),
+        ("4", f"Spaces {keep_going.HELD_RU[2]} without his word", ""),
+    ):
+        item = {"id": number, "subject": subject, "description": description, "status": "pending"}
+        (folder / f"{number}.json").write_text(json.dumps(item))
+    assert [item.get("id") for item in keep_going.open_items("s1", tmp_path)] == ["1"]
+
+
 def test_after_an_account_switch_the_list_changed_last_is_read(tmp_path: Path) -> None:
     yesterday, today = tmp_path / "home" / "tasks", tmp_path / "work" / "tasks"
     task(yesterday, "7", "pending")

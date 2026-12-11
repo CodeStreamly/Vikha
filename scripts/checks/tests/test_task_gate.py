@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import sys
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,17 @@ def test_a_held_item_in_progress_is_not_work(tmp_path: Path) -> None:
 @pytest.mark.parametrize("tool", ["TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "ToolSearch", "AskUserQuestion"])
 def test_keeping_the_list_is_free(tool: str, tmp_path: Path) -> None:
     assert task_gate.decide(call(tool), tmp_path) is None
+
+
+def test_a_list_reader_that_fails_on_import_leaves_the_repair_tools_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "keep_going.py").write_text("HELD = re.compile('x')\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, "keep_going")
+    assert task_gate.decide(call("Edit"), tmp_path) is None
+    assert task_gate.decide(call("Write"), tmp_path) is None
+    assert "cannot be read (NameError: name 're' is not defined)" in (task_gate.decide(call("Bash"), tmp_path) or "")
 
 
 def test_a_subagent_and_a_call_without_a_session_pass(tmp_path: Path) -> None:

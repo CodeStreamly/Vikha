@@ -173,6 +173,7 @@ stage `hooks` fails when it is stale.
 | Stop               | `*`                                          | type `prompt`                | nudge                              | You check the final answer of a coding agent before it reaches the owner.                                            |
 | Stop               | `*`                                          | type `prompt`                | nudge                              | You check the final answer of a coding agent working in the repo /Users/eugench/Projects/CodeStreamly/Vikha.         |
 | Stop               | `*`                                          | `keep_going.py`              | deny                               | While the session's task list has open items, the agent works on instead of stopping to wait.                        |
+| Stop               | `*`                                          | `git_state.py`               | nudge                              | Work the answer leaves uncommitted or unpushed is named before the stop, once per state of the repository.           |
 | PreCompact         | `manual`, `auto`                             | `compact_state.py save`      | nudge                              | What survives when Claude Code compacts a long session: the owner's own words, verbatim, and where the work stood.   |
 
 <!-- hooks:end -->

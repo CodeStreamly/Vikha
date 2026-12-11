@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,15 @@ def config_dirs(env: dict[str, str] | None = None) -> tuple[Path, ...]:
 
 TASKS = tuple(folder / "tasks" for folder in config_dirs())
 CACHE = Path.home() / ".cache" / "vikha" / "stop-verdicts.json"
+HELD_RU = [  # postponed, paused, do not start: an item the owner held in its own words, without the metadata
+    bytes.fromhex(word).decode()
+    for word in (
+        "d0bed182d0bbd0bed0b6d0b5d0bd",
+        "d0bdd0b020d0bfd0b0d183d0b7d0b5",
+        "d0bdd0b520d0bdd0b0d187d0b8d0bdd0b0d182d18c",
+    )
+]
+HELD = re.compile(r"\b(?:postponed|on hold|paused|do not start)\b|" + "|".join(HELD_RU), re.IGNORECASE)
 QUESTION = (
     "A user wrote this message to an AI assistant that works through a to-do list. Does the message tell the "
     "assistant to stop, pause, wait, hold off or not continue working for now? Asking a question, adding a task or "
@@ -66,7 +76,8 @@ def open_items(session: str, tasks: Path | tuple[Path, ...] = TASKS) -> list[dic
     for path in sorted(folder.glob("*.json")) if session and folder.is_dir() else []:
         item = parse_json(path.read_text(encoding="utf-8", errors="replace"))
         meta = item.get("metadata") if isinstance(item, dict) else None
-        held = isinstance(meta, dict) and bool(meta.get("paused") or meta.get("waiting"))
+        said = f"{item.get('subject', '')} {item.get('description', '')}" if isinstance(item, dict) else ""
+        held = (isinstance(meta, dict) and bool(meta.get("paused") or meta.get("waiting"))) or bool(HELD.search(said))
         if isinstance(item, dict) and item.get("status") in ("pending", "in_progress") and not held:
             found.append(item)
     return sorted(found, key=order)

@@ -11,12 +11,15 @@ items. The owner asked for it on 11 Dec 2026.
 
 from __future__ import annotations
 
+import hashlib
 import sys
+from pathlib import Path
 
 from calls import main_of
 from parsing import Json, context
 
 LEVEL = "nudge"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
+CACHE = Path.home() / ".cache" / "vikha"  # the errors already named, per session
 NOTE = (
     "This {tool} call failed. If the failure is not the very thing the item in progress is fixing, TaskCreate an item "
     "for it now (what failed and why, in plain words) and handle it in this answer: fixed with the proof, or recorded "
@@ -24,12 +27,22 @@ NOTE = (
 )
 
 
-def decide(event: dict[str, Json]) -> str | None:
-    """The note for a failed call; None for an interrupt the person made."""
-    if event.get("is_interrupt") is True:
+def decide(event: dict[str, Json], cache: Path = CACHE) -> str | None:
+    """The note for a failed call; None for an interrupt, a bare `Exit code 1` (a search that found nothing) or the
+    same error said before in this session."""
+    error, tool, session = event.get("error"), event.get("tool_name"), event.get("session_id")
+    text = error.strip() if isinstance(error, str) else ""
+    if event.get("is_interrupt") is True or text == "Exit code 1":
         return None
-    tool = event.get("tool_name")
-    return context("PostToolUseFailure", NOTE.format(tool=tool if isinstance(tool, str) else "tool"))
+    name = tool if isinstance(tool, str) else "tool"
+    said = cache / f"defects-{''.join(c for c in str(session) if c.isalnum() or c in '-_')}"
+    key = hashlib.sha256(f"{name}\n{text[:400]}".encode()).hexdigest()
+    seen = said.read_text(encoding="utf-8").split() if said.is_file() else []
+    if key in seen:
+        return None
+    cache.mkdir(parents=True, exist_ok=True)
+    said.write_text("\n".join([*seen, key]), encoding="utf-8")
+    return context("PostToolUseFailure", NOTE.format(tool=name))
 
 
 main = main_of(decide, __doc__)
