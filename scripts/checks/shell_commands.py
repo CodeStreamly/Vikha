@@ -25,6 +25,7 @@ MOVES = frozenset({"cd", "pushd"})
 SUBSTITUTION = re.compile(r"\$\(|`")
 ANSI_C = re.compile(r"\$'")  # bash ends $'a\'b' where shlex does not: such text is never joined across lines
 QUOTING = re.compile(r"['\"\\]")
+OPENERS = frozenset({"{", "()", "then", "do", "else"})  # words that may stand before a `case` statement
 
 
 @dataclass
@@ -105,8 +106,12 @@ def pattern_off(words: list[str], after: str, closing: str) -> None:
         return
     if after == ";;":
         words.clear()
-    elif "case" in words and "in" in words[words.index("case") :]:
-        del words[words.index("in", words.index("case")) + 1 :]
+    elif "case" in words and words[words.index("case") + 2 : words.index("case") + 3] == ["in"]:
+        start = words.index("case")
+        before = words[:start]
+        heads = [word for at, word in enumerate(before) if word not in OPENERS and before[at + 1 : at + 2] != ["()"]]
+        if not heads:  # a case statement: only `{`, a function's `name ()`, `then`, `do` or `else` before it
+            del words[start + 3 :]
 
 
 def split(line: str, cwd: Path, fed: str) -> list[Command]:

@@ -88,6 +88,7 @@ flowchart LR
     VK46["VK-46 The item in progress says what the agent does now"]:::done
     VK47["VK-47 Every stage of the gate says what it checked"]:::done
     VK48["VK-48 Two gate runs in one copy never see each other's files"]:::done
+    VK49["VK-49 Install from a release link, update from Settings"]:::later
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -174,6 +175,7 @@ flowchart LR
   VK32 --> VK34
   VK26 --> VK35
   VK39 --> VK40
+  VK40 --> VK49
 ```
 
 Green: done. Blue: next, everything it needs is done. Grey: later. An arrow points from a task to one that needs it.
@@ -200,6 +202,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-46 The item in progress says what the agent does now         | done   |
 | VK-47 Every stage of the gate says what it checked              | done   |
 | VK-48 Two gate runs in one copy never see each other's files    | done   |
+| VK-49 Install from a release link, update from Settings         | later  |
 
 ### 2. Money and load
 
