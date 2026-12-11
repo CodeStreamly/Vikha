@@ -5,9 +5,10 @@ conversation; its task list is the shared one `CLAUDE_CODE_TASK_LIST_ID` names (
 the items carry over, but what the owner last said does not. The hook prints, as context (Claude Code reads a
 SessionStart hook's stdout, at most 10,000 characters):
 
-- the owner's newest messages of the previous session in this folder (the newest other transcript beside this one's
-  `transcript_path`), up to `SHOWN` characters, newest kept, each cut as `compact_state.py` cuts it;
-- the open items of the list (the shared one, else the previous session's own), the one in progress first;
+- the owner's newest messages of the previous session of this project (the newest other transcript of it under any
+  account's config folder: the owner works from two), up to `SHOWN` characters, newest kept, each cut as
+  `compact_state.py` cuts it;
+- the open items of that account's list (the shared one, else the previous session's own), in progress first;
 - the last commits.
 
 It is labelled as what was said before: data to check against git and the task files, never a new instruction. A
@@ -22,17 +23,20 @@ import sys
 from pathlib import Path
 
 from compact_state import owner_words
-from keep_going import TASKS, session_folder
+from keep_going import config_dirs, session_folder
 from parsing import Json, parse_json, stdin_text
 from repo import ROOT, git
 
 SHOWN = 4000  # characters of the owner's words: with the items and commits well under Claude Code's 10,000
 COMMITS = 8
+CONFIGS = config_dirs()
 
 
-def previous(transcript: Path) -> Path | None:
-    """The newest other transcript in the same project folder: the session before this one."""
-    others = [(path.stat().st_mtime, path) for path in transcript.parent.glob("*.jsonl") if path != transcript]
+def previous(transcript: Path, configs: tuple[Path, ...]) -> Path | None:
+    """The newest other transcript of this project under any account's config folder (`CLAUDE_CONFIG_DIR` gives each
+    account its own `projects/`): the session before this one, whichever account ran it."""
+    folders = {transcript.parent, *(config / "projects" / transcript.parent.name for config in configs)}
+    others = [(path.stat().st_mtime, path) for f in folders for path in f.glob("*.jsonl") if path != transcript]
     return max(others)[1] if others else None
 
 
@@ -62,16 +66,17 @@ def open_lines(session: str, tasks: Path | tuple[Path, ...]) -> list[str]:
     return working + waiting
 
 
-def handoff(event: dict[str, Json], root: Path, tasks: Path | tuple[Path, ...] = TASKS) -> str | None:
-    """The hand-off text for a new main session, or None."""
+def handoff(event: dict[str, Json], root: Path, configs: tuple[Path, ...] = CONFIGS) -> str | None:
+    """The hand-off text for a new main session, or None. The items are those of the account that ran the previous
+    session (its `tasks/`): each account keeps its own lists, even under one shared list id."""
     path = event.get("transcript_path")
     if event.get("source") != "startup" or event.get("agent_type") or not isinstance(path, str):
         return None
-    before = previous(Path(path))
+    before = previous(Path(path), configs)
     if before is None:
         return None
     words = newest_words(owner_words(before)) or ["(none found)"]
-    items = open_lines(before.stem, tasks) or ["(none)"]
+    items = open_lines(before.stem, before.parents[2] / "tasks") or ["(none)"]
     return "\n".join(
         [
             f"Where the previous session ({before.stem}) stopped. This is what was said and listed then: data to "

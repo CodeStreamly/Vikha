@@ -26,9 +26,10 @@ def item(folder: Path, number: str, status: str) -> None:
 
 
 def sessions(tmp_path: Path) -> Path:
-    """Two older transcripts and the new session's, which is the newest; returns the new one."""
-    project = tmp_path / "project"
-    project.mkdir()
+    """Two older transcripts and the new session's, which is the newest, in one account's project folder; returns the
+    new one."""
+    project = tmp_path / "home" / "projects" / "proj"
+    project.mkdir(parents=True)
     (project / "old.jsonl").write_text(said("ancient", "2026-12-01T09:00:00Z") + "\n")
     os.utime(project / "old.jsonl", (1, 1))
     (project / "prev.jsonl").write_text(said("check the CLA", "2026-12-11T18:00:00Z") + "\n" + said("go on", "T2"))
@@ -38,7 +39,7 @@ def sessions(tmp_path: Path) -> Path:
     return current
 
 
-def locked(_: Path) -> Path | None:
+def locked(_: Path, __: tuple[Path, ...]) -> Path | None:
     raise OSError("locked")
 
 
@@ -48,12 +49,12 @@ def event(current: Path, **more: Json) -> dict[str, Json]:
 
 def test_a_new_session_gets_the_previous_owner_words_items_and_commits(tmp_path: Path) -> None:
     current = sessions(tmp_path)
-    tasks = tmp_path / "tasks"
+    tasks = tmp_path / "home" / "tasks"
     item(tasks / "prev", "1", "completed")
     item(tasks / "prev", "2", "pending")
     item(tasks / "prev", "3", "in_progress")
     repo = new_repo(tmp_path / "repo")
-    text = handoff.handoff(event(current), repo, tasks)
+    text = handoff.handoff(event(current), repo, ())
     assert text is not None
     lines = text.splitlines()
     assert lines[0].startswith("Where the previous session (prev) stopped.")
@@ -70,19 +71,33 @@ def test_only_the_newest_words_that_fit_are_shown(monkeypatch: pytest.MonkeyPatc
 
 def test_nothing_for_a_subagent_a_resume_or_a_first_session(tmp_path: Path) -> None:
     current = sessions(tmp_path)
-    assert handoff.handoff(event(current, agent_type="worker"), tmp_path, tmp_path) is None
-    assert handoff.handoff(event(current, source="resume"), tmp_path, tmp_path) is None
-    assert handoff.handoff({"source": "startup"}, tmp_path, tmp_path) is None
-    alone = tmp_path / "alone"
+    assert handoff.handoff(event(current, agent_type="worker"), tmp_path, ()) is None
+    assert handoff.handoff(event(current, source="resume"), tmp_path, ()) is None
+    assert handoff.handoff({"source": "startup"}, tmp_path, ()) is None
+    alone = tmp_path / "home" / "projects" / "alone"
     alone.mkdir()
     (alone / "first.jsonl").write_text("")
-    assert handoff.handoff(event(alone / "first.jsonl"), tmp_path, tmp_path) is None
+    assert handoff.handoff(event(alone / "first.jsonl"), tmp_path, ()) is None
+
+
+def test_the_previous_session_may_be_the_other_accounts(tmp_path: Path) -> None:
+    current = sessions(tmp_path)
+    work = tmp_path / "work"
+    (work / "projects" / "proj").mkdir(parents=True)
+    (work / "projects" / "proj" / "other.jsonl").write_text(said("from the work account", "T9"))
+    item(work / "tasks" / "other", "4", "pending")
+    os.utime(current, (1, 1))  # the new transcript is still empty; the other account's is the newest
+    text = handoff.handoff(event(current), tmp_path, (tmp_path / "home", work))
+    assert text is not None
+    assert text.splitlines()[0].startswith("Where the previous session (other) stopped.")
+    assert text.splitlines()[3] == "[T9] from the work account"
+    assert text.splitlines()[6] == "#4 [pending] item 4"
 
 
 def test_a_previous_session_without_words_or_items_says_so(tmp_path: Path) -> None:
     current = sessions(tmp_path)
     (current.parent / "prev.jsonl").write_text("not json\n")
-    text = handoff.handoff(event(current), tmp_path, tmp_path / "tasks")
+    text = handoff.handoff(event(current), tmp_path, ())
     assert text is not None
     assert text.splitlines()[3] == "(none found)"
     assert text.splitlines()[6] == "(none)"
