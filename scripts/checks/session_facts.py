@@ -29,6 +29,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from ask_parts import note
 from commit_gate import green_tree, worktree_tree
 from docs_read import context7, forget, migration, state
 from nudges import nudges, peer
@@ -130,6 +131,8 @@ def prompt(event: dict[str, Json], root: Path) -> str | None:
     text = event.get("prompt")
     head, stopped = state(session_id, "head"), state(session_id, "stopped")
     turn = not (isinstance(text, str) and any(mark in text for mark in NOT_A_TURN))
+    if turn and isinstance(text, str):
+        note(session_id, text)
     if turn and (not head.is_file() or (stopped.is_file() and stopped.read_text())):  # mid-answer: no new turn
         head.write_text(git(root, "rev-parse", "HEAD"))
         stopped.write_text("")

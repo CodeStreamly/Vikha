@@ -108,7 +108,11 @@ def session_of(event: dict[str, Json]) -> str:
 
 
 def save(event: dict[str, Json], root: Path) -> str:
-    """PreCompact: keep the owner's words and the repository's state; return the summary's instructions."""
+    """PreCompact: keep the owner's words and the repository's state; return the summary's instructions. A
+    subagent's compaction (`agent_id`) keeps nothing: it carries the parent's session id and would overwrite its
+    saved words."""
+    if event.get("agent_id"):
+        return ""
     path = event.get("transcript_path")
     words = owner_words(Path(path)) if isinstance(path, str) else []
     folder = FOLDER
