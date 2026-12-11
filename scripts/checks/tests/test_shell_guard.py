@@ -166,6 +166,8 @@ WRITES = [
     ("sudo -e scripts/quality.sh", "moves to a folder"),  # sudo's editor writes the file
     ("sudo --shell 'cp /tmp/x scripts/quality.sh'", "moves to a folder"),
     ("sudoedit scripts/quality.sh", "the program `sudoedit`"),
+    ("sudo -u root -e scripts/quality.sh", "moves to a folder"),  # an option's value does not end the options
+    ("env -u HOME -C scripts cp /tmp/x quality.sh", "moves to a folder"),
     ("git -C /tmp/elsewhere log scripts/quality.sh", "git command the hook cannot read"),  # another repo's config
 ]
 PASSES = [
@@ -214,6 +216,7 @@ PASSES = [
     "cat >> /tmp/notes.md <<'EOF'\n- **Worktrees.** a/b **c.d**\nEOF",  # `**` inside a word is a glob too, not a crash
     "ls **foo.md scripts/**/*.py",
     'abs() { case "$1" in /*) printf x;; *) printf y;; esac; }; cat scripts/quality.sh',  # case patterns, not programs
+    "sudo -u root cat -e scripts/quality.sh",  # the program's own options are not sudo's
 ]
 
 
