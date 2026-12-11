@@ -75,13 +75,16 @@ def command_reason(command: Command, *, anywhere: bool) -> str | None:
     return None
 
 
+def to_root(command: Command, item: Named) -> bool:
+    """Is it a `cd` or `pushd` to the repository's top? A command runs there anyway, so naming it says nothing; a
+    move into any folder below it still counts."""
+    return program(command.words)[:1] in (["cd"], ["pushd"]) and item.relative == "."
+
+
 def reason(command_line: str, cwd: Path) -> str | None:
     """Why the command line writes a protected file, or None."""
     found = commands(command_line, cwd)
-    moves = (["cd"], ["pushd"])  # where a command runs is followed as its folder; naming it is no write
-    anywhere = any(
-        item.protected for command in found if program(command.words)[:1] not in moves for item in named(command, ROOT)
-    )
+    anywhere = any(item.protected for command in found for item in named(command, ROOT) if not to_root(command, item))
     if anywhere and any(spreader in command_line for spreader in SPREADERS):
         return "a protected path is handed on (`xargs`, `find -exec`): the hook cannot see what is done to it"
     for command in found:
