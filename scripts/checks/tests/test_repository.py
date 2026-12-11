@@ -11,7 +11,8 @@ from repo import ROOT, repository_files
 DS = ROOT / "apps/gantt/design-system"
 # keys of the PM's payments file and of money records: none of them may sit in a tracked file
 MONEY_KEYS = re.compile(r'"(received_usd|amount_usd|paid_when_received_share|rates_to_usd)"\s*:\s*[\d{]')
-FIXTURES = "apps/gantt/server/test/fixtures/"
+# invented on purpose: the tests' fixtures, and the seed development runs on (Acme, Lumen Works)
+INVENTED = ("apps/gantt/server/test/fixtures/", "apps/gantt/seed/")
 TEXT = (".json", ".js", ".ts", ".py", ".md", ".toml", ".csv", ".txt")
 
 
@@ -21,7 +22,7 @@ def tracked() -> list[str]:
 
 
 def test_no_payments_file_is_tracked() -> None:
-    bad = [f for f in tracked() if re.search(r"(^|/)payments[^/]*\.json$", f) and not f.startswith(FIXTURES)]
+    bad = [f for f in tracked() if re.search(r"(^|/)payments[^/]*\.json$", f) and not f.startswith(INVENTED)]
     assert not bad, f"a payments file is in git: {bad}"
 
 
@@ -29,7 +30,7 @@ def test_no_money_records_in_tracked_files() -> None:
     bad = []
     for f in tracked():
         path = ROOT / f
-        if f.startswith(FIXTURES) or not f.endswith(TEXT):
+        if f.startswith(INVENTED) or not f.endswith(TEXT):
             continue
         if MONEY_KEYS.search(path.read_text(errors="ignore")):
             bad.append(f)

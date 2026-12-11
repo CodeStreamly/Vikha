@@ -10,16 +10,27 @@ plan holds the PM's money.
 
 ## Start it
 
+Development, on the invented workspace (`seed/`: Acme and Lumen Works, Nadia, Omar and Pat; a Jira cache, the team
+file and a payments file), from the repository root:
+
 ```
-cd apps/gantt
-cp .env.example .env   # once: the workspace (folders, Atlassian site, Jira project, calendar)
+cp apps/gantt/.env.example apps/gantt/.env   # once: development's .env points at seed/ and .workspace/, no company folder
+bash scripts/seed.sh                         # the steps below, then the seed's Jira cache and payments in
+open https://vikha.local
+```
+
+`scripts/seed.sh` runs only where `.env` is the seeded one (`VIKHA_TEAM=./seed/team`), and does, from `apps/gantt`:
+
+```
 mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password   # once: the database password
 supabase start --workdir .          # once: the database, local Supabase (it comes back with OrbStack)
 bash supabase/app-role.sh           # once per new stack: the app's role `vikha` with that password
 docker compose up -d --build
-docker compose exec gantt node src/main.ts import-payments               # once: the payments file in
-open https://vikha.local
+docker compose exec gantt node src/main.ts import-payments               # the payments file in
 ```
+
+A team's own data never goes through this checkout: its copy runs a released image from `deploy/`
+(`deploy/README.md`).
 
 **The database** is the Postgres of a local Supabase stack run by the Supabase CLI under OrbStack
 (`supabase/config.jsonc`: project `vikha`, Postgres 17, ports in Vikha's block: API 63221, Postgres 63222, Studio

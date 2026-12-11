@@ -1,0 +1,35 @@
+{
+  "key": "DEMO-3",
+  "fields": {
+    "summary": "Main page",
+    "issuetype": {
+      "name": "Story"
+    },
+    "status": {
+      "name": "In Progress",
+      "statusCategory": {
+        "key": "indeterminate"
+      }
+    },
+    "assignee": {
+      "accountId": "acct-nadia",
+      "displayName": "Nadia K",
+      "accountType": "atlassian"
+    },
+    "created": "2026-11-02T10:00:00.000+0000",
+    "updated": "2026-12-10T10:00:00.000+0000",
+    "labels": [],
+    "customfield_10044": {
+      "value": "Acme — Website"
+    },
+    "parent": {
+      "key": "DEMO-2"
+    },
+    "customfield_10015": "2026-11-23",
+    "duedate": "2026-12-18"
+  },
+  "changelog": {
+    "histories": []
+  },
+  "worklogs": []
+}

@@ -9,8 +9,9 @@
 # mode and rebuilds the page into the shared `gantt-dist` volume. Both restart with Docker.
 #   docker compose exec gantt node src/main.ts import-payments    once: a payments file into the empty database
 #
-# The workspace: everything company-specific comes from .env here (git ignores it; .env.example lists the keys),
-# never from the repository:
+# The workspace: everything workspace-specific comes from .env here (git ignores it), never from the repository.
+# Development's .env is .env.example as it is: the invented workspace of seed/ and the ignored .workspace/ folder,
+# filled by `bash scripts/seed.sh`; a team's own copy runs from deploy/compose.yaml instead. The keys:
 #   - VIKHA_SECRETS: a folder with confluence.env (CONFLUENCE_EMAIL, CONFLUENCE_TOKEN: the Atlassian account, read
 #     only) and, for the time off calendar through the Google Calendar API, google-oauth-client.json and the
 #     consent saved once by   docker compose run --rm --service-ports calendar-auth
@@ -60,7 +61,7 @@ services:
     command:
       - |
         set -eu
-        printf 'supabase_db_vikha:5432:postgres:vikha:%s\n' "$$(cat /run/secrets/db_password)" > /tmp/pgpass
+        printf '%s:5432:postgres:vikha:%s\n' "$$PGHOST" "$$(cat /run/secrets/db_password)" > /tmp/pgpass
         chmod 600 /tmp/pgpass
         until pg_isready -q; do sleep 2; done
         dump() {
