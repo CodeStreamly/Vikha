@@ -133,7 +133,8 @@ def test_the_permissions_deny_the_approvals_and_ask_before_every_guard() -> None
     permissions = TypeAdapter(Guarded).validate_json((ROOT / ".claude/settings.json").read_bytes())["permissions"]
     rules = {f"Edit({glob if glob.startswith('**') else '/' + glob})" for glob in GUARDS}
     assert set(permissions["deny"]) == {f"Edit(/{APPROVALS})"}  # Edit(path) covers Write and NotebookEdit too
-    assert sorted(rules - set(permissions["ask"])) == []
+    lifted = {"Edit(/scripts/checks/*.py)"}  # the owner's own edit: the hooks' code no longer asks him, the rest does
+    assert sorted(rules - set(permissions["ask"])) == sorted(lifted)
     assert "Edit(/.claude/settings.local.json)" in permissions["ask"]
 
 

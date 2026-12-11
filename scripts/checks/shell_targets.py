@@ -27,7 +27,8 @@ PATHISH = re.compile(r"[^\s'\"`(){},;=<>|&:]+")
 UNKNOWN = re.compile(r"[$`]")
 GLOB = re.compile(r"[*?\[]")
 DOTS = re.compile(r"\.+")  # dots only: in code fed to a non-shell interpreter a path only when quoted ('.')
-SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "fish"})  # where a bare `.` is the folder itself
+PROSE = re.compile(r"^(?:python[\d.]*|pypy3?|node|deno|bun)$")  # where `.` alone is punctuation unless it runs a shell
+LAUNCHES = re.compile(r"system|subprocess|popen|exec|spawn|shell|Command", re.IGNORECASE)
 QUOTED_DOTS = re.compile(r"""['"](\.+)['"]""")
 WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice", "builtin", "npx", "bunx"})
 RUNNERS = {"uv": "run", "pnpm": "exec", "poetry": "run", "pipx": "run", "npm": "exec", "yarn": "exec"}
@@ -43,9 +44,7 @@ WRITERS = frozenset(
     | {"ed", "ex", "vi", "vim", "nvim", "nano", "emacs", "patch", "sponge", "mkfifo", "setfacl"}
 )
 DESTINATIONS = frozenset({"cp", "install", "ln", "rsync", "ditto", "scp", "gcp"})
-INTERPRETERS = re.compile(
-    r"^(?:python[\d.]*|pypy3?|node|deno|bun|perl|ruby|php|lua|bash|sh|zsh|dash|ksh|fish|osascript)$"
-)
+INTERPRETERS = re.compile(r"^(?:python[\d.]*|pypy3?|node|deno|bun|perl|ruby|php|lua|(?:ba|z|da|k)?sh|fish|osascript)$")
 SHELL_RUNNERS = frozenset({"eval", "source", ".", "trap", "watch", "script"})
 SETTERS = frozenset({"read", "mapfile", "readarray"})  # set a variable without `=`, like `printf -v NAME`
 TARGET_DIRECTORY = frozenset({"-t", "--target-directory"})
@@ -100,7 +99,7 @@ def resolve(raw: str, cwd: Path, root: Path) -> list[Named]:
 def named(command: Command, root: Path) -> list[Named]:
     """Every path-like piece the command names, in its words, its redirects and its here-document."""
     words = program(command.words)
-    code = bool(words) and bool(INTERPRETERS.match(words[0])) and words[0] not in SHELLS
+    code = bool(words) and bool(PROSE.match(words[0])) and not LAUNCHES.search(command.fed)
     said = "\n".join([*command.words, *command.redirects]) + ("" if code else "\n" + command.fed)
     fed = firsts(PATHISH, command.fed) if code else []  # in Python, Node...: a bare dot is punctuation, '.' a path
     quoted = set(firsts(QUOTED_DOTS, command.fed))

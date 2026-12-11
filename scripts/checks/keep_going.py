@@ -43,6 +43,8 @@ def config_dirs(env: dict[str, str] | None = None) -> tuple[Path, ...]:
 
 TASKS = tuple(folder / "tasks" for folder in config_dirs())
 CACHE = Path.home() / ".cache" / "vikha" / "stop-verdicts.json"
+DONE = Path(__file__).resolve().parents[2] / "Docs" / "Tasks" / "Done"
+TASK = re.compile(r"\s*(VK-\d+)\b")  # the task an item's subject starts with
 HELD_RU = [  # postponed, paused, do not start: an item the owner held in its own words, without the metadata
     bytes.fromhex(word).decode()
     for word in (
@@ -88,6 +90,18 @@ def open_items(
         if isinstance(item, dict) and item.get("status") in ("pending", "in_progress") and not held:
             found.append(item)
     return sorted(found, key=order)
+
+
+def finished(items: list[dict[str, Json]]) -> str:
+    """What to say of the open items whose subject starts with a task already in `DONE`: work recorded done while
+    its item stayed open misleads the owner's list."""
+    done = {path.name.split(" ")[0] for path in DONE.glob("VK-*.md")}
+    named = [(item.get("id"), found.group(1)) for item in items if (found := TASK.match(str(item.get("subject", ""))))]
+    return "".join(
+        f"#{key} names {task}, which is in Docs/Tasks/Done: complete it, or say in its subject what is left. "
+        for key, task in named
+        if task in done
+    )
 
 
 def order(item: dict[str, Json]) -> tuple[bool, int]:
@@ -149,7 +163,7 @@ def decide(
         return None
     first, rest = items[0], ", ".join(f"#{item.get('id')}" for item in items[1:6])
     subject = str(first.get("subject", ""))[:120]
-    reason = (
+    reason = finished(items) + (
         f"The session task list still has {len(items)} open item(s). Do not stop to wait: go on with "
         f"#{first.get('id')} \u00ab{subject}\u00bb" + (f", then {rest}" if rest else "") + ". Stop only when every "
         "item is completed, or the owner said to stop, pause or wait (then TaskUpdate the open items with metadata "

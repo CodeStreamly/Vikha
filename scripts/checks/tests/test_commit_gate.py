@@ -114,6 +114,13 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ("echo git commit", [("commit", None)]),  # words, not a commit: the hook errs on the side of looking
         ("legit commit", []),
         ("git commit-tree HEAD^{tree}", []),
+        ("grep -F -e 'Bash(git commit:*)' settings.json", []),  # a quoted pattern a reader only searches for
+        ('jq .ask s.json | grep -c "git push"', []),
+        ("grep 'git commit' notes; git commit -m x", [("commit", None)]),
+        ("echo 'git commit -m x' | sh", [("commit", None)]),  # printed into a shell: run
+        ("grep -l 'git push' *.sh | xargs bash", [("push", None)]),
+        ('grep "$(git commit -m x)" f', [("commit", None)]),  # substitution inside double quotes runs
+        ('grep "`git push`" f', [("push", None)]),
     ],
 )
 def test_the_commands_the_hook_looks_at(command: str, found: list[tuple[str, str | None]]) -> None:

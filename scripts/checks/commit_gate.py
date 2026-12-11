@@ -38,7 +38,14 @@ ROOT = Path(__file__).resolve().parents[2]
 GREEN = Path(".quality-reports") / "green"
 # `git`, its global options (`-C <dir>`, `-c <k=v>`, `--no-pager`, ...), then the subcommand.
 WORD = r"""(?:'[^']*'|"[^"]*"|[^\s;&|()]+)"""
-GIT_CALL = re.compile(rf"(?:^|[\s;&|(`])git((?:\s+(?:-[Cc]\s+{WORD}|--?[\w-]+(?:=\S+)?))*)\s+(commit|push)(?![\w-])")
+GIT_CALL = re.compile(rf"(?:^|[\s;&|(`'\"])git((?:\s+(?:-[Cc]\s+{WORD}|--?[\w-]+(?:=\S+)?))*)\s+(commit|push)(?![\w-])")
+# Programs that only read their arguments: a quoted `git commit` they are given is text they search for, unless the
+# line also hands text to something that runs it (`| sh`, `| xargs bash`, `eval`).
+SEPARATORS = str.maketrans(";&|", "\n\n\n")
+SEARCHERS = frozenset({"grep", "egrep", "fgrep", "rg", "jq", "cat", "wc", "head", "tail", "ls", "diff"})
+RUNS_TEXT = re.compile(
+    r"(?:^|[\s;&|(`])(?:sh|bash|zsh|dash|ksh|fish|eval|source|xargs|parallel|python[\d.]*|node|perl|ruby)(?![\w.-])"
+)
 CD = re.compile(rf"(?:^|[;&|(]\s*)cd\s+({WORD})")
 
 
@@ -121,7 +128,7 @@ def actions(command: str) -> list[tuple[str, str | None]]:
     """Each `git commit` / `git push` in a shell command, with the folder it runs in when the command names one
     (`git -C <dir>`, or the last `cd <dir>` before it)."""
     found: list[tuple[str, str | None]] = []
-    for match in GIT_CALL.finditer(command):
+    for match in GIT_CALL.finditer(searched_text_blanked(command)):
         where: str | None = None
         options = match.group(1)
         if c := re.search(rf"-C\s+({WORD})", options):
@@ -131,6 +138,21 @@ def actions(command: str) -> list[tuple[str, str | None]]:
             where = cds[-1] if cds else None
         found.append((match.group(2), unquote(where) if where is not None else None))
     return found
+
+
+def searched_text_blanked(command: str) -> str:
+    """The command with every literal quoted argument of a searcher (`grep 'git commit' f`) blanked to spaces where
+    it stands; untouched when anything on the line runs text. A quote holding `$` or a backtick is not literal: a
+    substitution in it runs."""
+    if RUNS_TEXT.search(command):
+        return command
+    blanked = command
+    for quoted in re.finditer(r"'[^']*'|\"[^\"]*\"", command):
+        start, end = quoted.span()
+        head = command[:start].translate(SEPARATORS).rsplit("\n", 1)[-1].split()
+        if head[:1] and head[0] in SEARCHERS and not re.search(r"[$`]", quoted.group(0)):
+            blanked = blanked[:start] + " " * (end - start) + blanked[end:]
+    return blanked
 
 
 def unquote(word: str) -> str:
