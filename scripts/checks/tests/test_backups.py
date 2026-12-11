@@ -1,0 +1,226 @@
+"""The restore after a Docker cleaning (VK-39): scripts/backups.sh, scripts/restore.sh and the stage `restore`.
+
+The scripts run for real, in bash, on throwaway folders; `docker`, `supabase` and the app role's script are stubs on
+PATH that log every call and answer as the test says. No container, no database and no real dump is touched.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+from gitrepo import new_repo
+from repo import ROOT
+
+LIBRARY = ROOT / "scripts/backups.sh"
+# Answers, by what the call holds: the psql row count, pg_restore's table of contents, `docker info`.
+DOCKER = """#!/bin/sh
+printf '%s\\n' "$*" >> "$STUB_LOG"
+case "$*" in
+  info*) exit "${STUB_DOCKER_DOWN:-0}" ;;
+  *psql*) [ -f "$STUB_TABLES" ] && cat "$STUB_TABLES" ;;
+  *--list*) printf '%s\\n' "$STUB_TOC" ;;
+esac
+exit 0
+"""
+# pg_restore --list: the schema `public` itself (both spellings of its grants), then a table, its rows, its grants.
+TOC = """;
+; Archive created at 2026-12-11 03:00:00 UTC
+3; 2615 2200 SCHEMA - public pg_database_owner
+4; 0 0 COMMENT - SCHEMA public pg_database_owner
+5; 0 0 ACL - SCHEMA public pg_database_owner
+6; 0 0 ACL - public pg_database_owner
+217; 1259 16390 TABLE public payments vikha
+3400; 0 16390 TABLE DATA public payments vikha
+3401; 0 0 ACL public payments vikha"""
+
+
+def bash(script: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Run bash code with the library sourced."""
+    code = f'set -euo pipefail\nsource "{LIBRARY}"\n{script}'
+    return subprocess.run(["bash", "-c", code], capture_output=True, text=True, env=env, check=False)
+
+
+def plain_env(**extra: str) -> dict[str, str]:
+    """The environment with no VIKHA_BACKUPS of the machine's own, plus the given values."""
+    env = {k: v for k, v in os.environ.items() if k != "VIKHA_BACKUPS"}
+    return env | extra
+
+
+def make_dumps(folder: Path, *names: str) -> list[Path]:
+    """Dump files in the folder, each one second newer than the one before."""
+    folder.mkdir(parents=True, exist_ok=True)
+    made = []
+    for age, name in enumerate(reversed(names)):
+        path = folder / name
+        path.write_text("dump\n")
+        os.utime(path, (1_800_000_000 - age, 1_800_000_000 - age))
+        made.append(path)
+    return list(reversed(made))
+
+
+def test_the_folder_comes_from_the_workspace_env_with_quotes_taken_off(tmp_path: Path) -> None:
+    (tmp_path / "apps/gantt").mkdir(parents=True)
+    (tmp_path / "apps/gantt/.env").write_text('VIKHA_SECRETS=/s\nVIKHA_BACKUPS="/b/dumps"\n')
+    done = bash(f'backups_folder "{tmp_path}"', plain_env())
+    assert done.stdout.strip() == "/b/dumps"
+
+
+def test_an_environment_value_overrides_the_env_file_even_empty(tmp_path: Path) -> None:
+    (tmp_path / "apps/gantt").mkdir(parents=True)
+    (tmp_path / "apps/gantt/.env").write_text("VIKHA_BACKUPS=/b/dumps\n")
+    assert bash(f'backups_folder "{tmp_path}"', plain_env(VIKHA_BACKUPS="/elsewhere")).stdout.strip() == "/elsewhere"
+    assert bash(f'backups_folder "{tmp_path}"', plain_env(VIKHA_BACKUPS="")).stdout.strip() == ""
+
+
+def test_no_env_file_means_no_folder(tmp_path: Path) -> None:
+    done = bash(f'backups_folder "{tmp_path}"', plain_env())
+    assert (done.returncode, done.stdout.strip()) == (0, "")
+
+
+def test_a_folder_inside_a_git_repository_is_refused(tmp_path: Path) -> None:
+    inside = new_repo(tmp_path / "repo") / "dumps"
+    inside.mkdir()
+    done = bash(f'check_folder "{inside}"', plain_env())
+    assert done.returncode == 1
+    assert "inside a git repository" in done.stderr
+
+
+def test_a_missing_folder_is_refused_and_an_outside_one_taken(tmp_path: Path) -> None:
+    assert "No dump folder" in bash(f'check_folder "{tmp_path / "none"}"', plain_env()).stderr
+    assert bash(f'check_folder "{tmp_path}"', plain_env()).returncode == 0
+
+
+def test_the_newest_dump_is_the_last_written_not_the_last_by_name(tmp_path: Path) -> None:
+    _, newest = make_dumps(tmp_path, "gantt-2026-12-11.dump", "gantt-2026-12-11-090000-stop.dump")
+    (tmp_path / "notes.txt").write_text("not a dump\n")
+    assert bash(f'newest_dump "{tmp_path}"', plain_env()).stdout.strip() == str(newest)
+
+
+def test_a_folder_without_a_dump_has_no_newest(tmp_path: Path) -> None:
+    done = bash(f'newest_dump "{tmp_path}"', plain_env())
+    assert done.returncode == 1
+    assert "No gantt-*.dump" in done.stderr
+
+
+def test_the_restore_list_leaves_out_only_the_schema_public_itself() -> None:
+    done = bash('restore_list <<< "$STUB_TOC"', plain_env(STUB_TOC=TOC))
+    kept = done.stdout.splitlines()
+    assert [line for line in kept if "SCHEMA" in line] == []
+    assert [line.split("; ")[0] for line in kept if line[:1].isdigit()] == ["217", "3400", "3401"]
+
+
+def stubs(tmp_path: Path, tables: str | None, **extra: str) -> dict[str, str]:
+    """PATH with a logging `docker` and `supabase`; psql answers `tables` (None: no table)."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    (bin_dir / "docker").write_text(DOCKER)
+    (bin_dir / "supabase").write_text('#!/bin/sh\nprintf "supabase %s\\n" "$*" >> "$STUB_LOG"\n')
+    for stub in bin_dir.iterdir():
+        stub.chmod(0o755)
+    answer = tmp_path / "tables.txt"
+    if tables is not None:
+        answer.write_text(tables)
+    env = plain_env(PATH=f"{bin_dir}:{os.environ['PATH']}", STUB_LOG=str(tmp_path / "calls.log"))
+    return env | {"STUB_TABLES": str(answer), "STUB_TOC": TOC} | extra
+
+
+def calls(tmp_path: Path) -> list[str]:
+    """Every stub call, in order."""
+    log = tmp_path / "calls.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def copy_of_restore(tmp_path: Path) -> Path:
+    """A checkout with restore.sh, its library and a stub of the app role's script, in a git repository."""
+    root = new_repo(tmp_path / "checkout")
+    (root / "scripts").mkdir()
+    for name in ("restore.sh", "backups.sh"):
+        shutil.copy(ROOT / "scripts" / name, root / "scripts" / name)
+    (root / "apps/gantt/supabase").mkdir(parents=True)
+    (root / "apps/gantt/supabase/app-role.sh").write_text('printf "app-role\\n" >> "$STUB_LOG"\n')
+    return root
+
+
+def restore(root: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Run the copy's scripts/restore.sh."""
+    return subprocess.run(
+        ["bash", str(root / "scripts/restore.sh")], capture_output=True, text=True, env=env, check=False
+    )
+
+
+def test_restore_loads_the_newest_dump_into_an_empty_database_then_starts_the_app(tmp_path: Path) -> None:
+    root = copy_of_restore(tmp_path)
+    make_dumps(tmp_path / "dumps", "gantt-2026-12-10.dump", "gantt-2026-12-11-090000-stop.dump")
+    done = restore(root, stubs(tmp_path, None, VIKHA_BACKUPS=str(tmp_path / "dumps")))
+    assert done.returncode == 0, done.stderr
+    assert "the newest dump is gantt-2026-12-11-090000-stop.dump" in done.stdout
+    steps = [line.split()[0] if line.startswith(("supabase", "app-role")) else line for line in calls(tmp_path)]
+    assert steps[:2] == ["supabase", "app-role"]
+    loads = [line for line in calls(tmp_path) if "--use-list" in line]
+    assert loads == [
+        "exec supabase_db_vikha pg_restore --username=supabase_admin --dbname=postgres --single-transaction "
+        "--use-list=/tmp/vikha-restore.list --role=vikha --no-owner /tmp/vikha-restore.dump"
+    ]
+    assert calls(tmp_path)[-1].startswith("compose up -d --build")
+
+
+def test_restore_refuses_a_database_that_already_holds_tables(tmp_path: Path) -> None:
+    root = copy_of_restore(tmp_path)
+    make_dumps(tmp_path / "dumps", "gantt-2026-12-11.dump")
+    done = restore(root, stubs(tmp_path, "payments 12\n", VIKHA_BACKUPS=str(tmp_path / "dumps")))
+    assert done.returncode == 1
+    assert "nothing was loaded" in done.stderr
+    assert [line for line in calls(tmp_path) if "pg_restore" in line or line.startswith("compose")] == []
+
+
+def test_restore_without_a_dump_folder_starts_nothing(tmp_path: Path) -> None:
+    root = copy_of_restore(tmp_path)
+    done = restore(root, stubs(tmp_path, None, VIKHA_BACKUPS=""))
+    assert done.returncode == 1
+    assert "VIKHA_BACKUPS is not set" in done.stderr
+    assert calls(tmp_path) == []
+
+
+def check(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Run the stage `restore` as quality.sh does."""
+    script = ROOT / "scripts/checks/restore_check.sh"
+    return subprocess.run(["bash", str(script)], capture_output=True, text=True, env=env, check=False)
+
+
+def test_the_stage_skips_where_no_dump_folder_is_configured(tmp_path: Path) -> None:
+    done = check(stubs(tmp_path, None, VIKHA_BACKUPS=""))
+    assert done.returncode == 0
+    assert "skipped (0 checked): no dump folder here" in done.stdout
+    assert calls(tmp_path) == []
+
+
+def test_the_stage_skips_without_docker_and_names_the_dump(tmp_path: Path) -> None:
+    make_dumps(tmp_path / "dumps", "gantt-2026-12-11.dump")
+    done = check(stubs(tmp_path, None, VIKHA_BACKUPS=str(tmp_path / "dumps"), STUB_DOCKER_DOWN="1"))
+    assert done.returncode == 0
+    assert "Docker does not answer, so no throwaway database for gantt-2026-12-11.dump" in done.stdout
+
+
+def test_the_stage_fails_when_the_configured_folder_holds_no_dump(tmp_path: Path) -> None:
+    (tmp_path / "dumps").mkdir()
+    done = check(stubs(tmp_path, None, VIKHA_BACKUPS=str(tmp_path / "dumps")))
+    assert done.returncode == 1
+    assert "No gantt-*.dump" in done.stderr
+
+
+def test_the_stage_counts_the_tables_and_rows_of_the_restored_dump(tmp_path: Path) -> None:
+    make_dumps(tmp_path / "dumps", "gantt-2026-12-11.dump")
+    done = check(stubs(tmp_path, "costs 3\npayments 12\n", VIKHA_BACKUPS=str(tmp_path / "dumps")))
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines()[-1] == "restore: gantt-2026-12-11.dump restores: 2 tables, 15 rows (1 file checked)"
+    assert any(line.startswith("rm -f vikha-restore-check-") for line in calls(tmp_path))
+
+
+def test_the_stage_fails_when_the_dump_loads_no_table(tmp_path: Path) -> None:
+    make_dumps(tmp_path / "dumps", "gantt-2026-12-11.dump")
+    done = check(stubs(tmp_path, None, VIKHA_BACKUPS=str(tmp_path / "dumps")))
+    assert done.returncode == 1
+    assert "loaded no table into public" in done.stderr

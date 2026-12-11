@@ -24,6 +24,8 @@
 # `guards` fails while any guard file differs from the sha256 the owner recorded in .claude/approved-weakenings.json
 # (scripts/checks/guard_manifest.py); after reading a guard's change he records it, by hand. `image` builds the
 # production image and runs it against a throwaway PostgreSQL until /health answers (scripts/checks/image.sh; Docker).
+# `restore` loads the newest dump of VIKHA_BACKUPS into a throwaway PostgreSQL and counts its tables
+# (scripts/checks/restore_check.sh; Docker); it skips, saying why, where no dump folder is set or Docker is down.
 #
 # The server's database tests need a PostgreSQL: TEST_DATABASE_URL if set, else the local Supabase stack's
 # (`supabase start --workdir apps/gantt`). Without either, server:test fails rather than skip them.
@@ -76,6 +78,7 @@ STAGES=(
   "server:test|apps/gantt/server|pnpm test"
   "test:scripts|scripts/checks|uv run pytest -q"
   "image|.|bash scripts/checks/image.sh"
+  "restore|.|bash scripts/checks/restore_check.sh"
 )
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
 # Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.
