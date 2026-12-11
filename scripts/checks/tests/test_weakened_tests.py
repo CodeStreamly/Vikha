@@ -108,6 +108,23 @@ def test_assertions_moved_to_a_changed_test_file_of_the_folder_pass(tmp_path: Pa
     assert "removes 1 assertion(s)" in reason_of(guard.decide(unchanged, repo))
 
 
+def test_a_decoy_file_does_not_count_as_where_assertions_moved(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    folder = repo / "tests"
+    folder.mkdir()
+    (folder / "test_a.py").write_text("def test_x():\n    assert a == 1\n")
+    (folder / "test_c.py").write_text("assert a == 1\n")
+    run_git(repo, "add", "--all")
+    run_git(repo, "commit", "-q", "-m", "tests")
+    gone = edit(str(folder / "test_a.py"), "    assert a == 1\n", "")
+    (folder / "notes.txt").write_text("assert a == 1\n")  # not a test file
+    assert "removes 1 assertion(s)" in reason_of(guard.decide(gone, repo))
+    (folder / "test_c.py").write_text("assert a == 1\nassert z\n")  # changed, but HEAD already held the line
+    assert "removes 1 assertion(s)" in reason_of(guard.decide(gone, repo))
+    (folder / "test_b.py").write_text("# assert a == 1 was here\n")  # inside another line, not the line itself
+    assert "removes 1 assertion(s)" in reason_of(guard.decide(gone, repo))
+
+
 def test_the_hook_prints_the_deny(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(edit(TS, TWO, ONE))))
     assert guard.main(["weakened_tests.py", "hook"]) == 0
