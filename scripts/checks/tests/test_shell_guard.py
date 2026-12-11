@@ -14,6 +14,8 @@ from repo import ROOT
 WRITES = [
     ("echo '{}' > .claude/approved-weakenings.json", "only the owner"),
     ("cat x >> .claude/approved-weakenings.json", "only the owner"),
+    ("grep x .claude/approved-weakenings.json 2>/tmp/err", "only the owner"),
+    ("cat /dev/null > .claude/approved-weakenings.json", "only the owner"),
     ("echo x > .Claude/Approved-Weakenings.json", "only the owner"),
     ("printf '{}' > .claude/settings.json", "only the owner"),
     ("cd .claude && echo '{}' > settings.local.json", "only the owner"),
@@ -114,6 +116,8 @@ PASSES = [
     "git add .claude/approved-weakenings.json scripts/checks/size.py",
     "git add -A -- .claude/approved-weakenings.json",
     "grep -c file .claude/approved-weakenings.json",
+    "grep -c file .claude/approved-weakenings.json 2>/dev/null",
+    "grep -c file .claude/approved-weakenings.json >/dev/null 2>&1",
     "sed -n 1,5p scripts/checks/size.py",
     "cp scripts/checks/size.py /tmp/x",
     "bash scripts/quality.sh",

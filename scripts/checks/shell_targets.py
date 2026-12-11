@@ -219,9 +219,11 @@ def git_folders(words: list[str], cwd: Path) -> list[Path]:
 
 
 def reads(command: Command) -> bool:
-    """Does the command only read: a reader with no redirect, `sed` without `-i`, or a git command that reads?"""
+    """Does the command only read: a reader with no redirect but to `/dev/null` or another of its own outputs (`2>&1`),
+    `sed` without `-i`, or a git command that reads?"""
     words = program(command.words)
-    if command.redirects or not words or written_words(words):
+    writes = [target for target in command.redirects if target != "/dev/null" and not target.isdigit()]
+    if writes or not words or written_words(words):
         return False
     git_reads = words[0] == "git" and bool(GIT_READS & set(git_command(words)[:1]))
     return words[0] in READERS or git_reads or staged(command.words)
