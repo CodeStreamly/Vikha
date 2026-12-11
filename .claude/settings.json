@@ -31,6 +31,17 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/task_gate.py\" hook",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {

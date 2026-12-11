@@ -47,7 +47,7 @@ def hook_commands() -> list[str]:
 
 def test_a_guard_that_crashes_or_times_out_blocks_the_call() -> None:
     guards = [hook for event, hook in every_hook() if event == "PreToolUse"]
-    assert len(guards) == 14
+    assert len(guards) == 15
     assert all(hook.get("onFailure") == "block" for hook in guards)
 
 
@@ -74,7 +74,7 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
 
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 22
+    assert len(commands) == 23
     assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
 
 
@@ -85,7 +85,11 @@ def test_a_hook_without_the_repository_python_refuses(command: str, tmp_path: Pa
     assert "run bash scripts/setup.sh" in done.stderr
 
 
-SPEAK_ALWAYS = ('session_facts.py" start', 'compact_state.py" save')  # their events always get an answer
+SPEAK_ALWAYS = (  # their events always get an answer; the task gate refuses a session with no task list
+    'session_facts.py" start',
+    'compact_state.py" save',
+    'task_gate.py" hook',
+)
 
 
 @pytest.mark.parametrize("command", [c for c in hook_commands() if not c.endswith(SPEAK_ALWAYS)])

@@ -147,6 +147,7 @@ stage `hooks` fails when it is stale.
 
 | Event            | Matcher                                      | Script                       | Level                              | What it does                                                                                                         |
 | ---------------- | -------------------------------------------- | ---------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| PreToolUse       | `*`                                          | `task_gate.py`               | deny                               | No tool call while the session's task list has no item in progress: the owner always sees what the agent is on.      |
 | PreToolUse       | `Bash`                                       | `commit_gate.py`             | deny                               | The commit gate: an agent commits or pushes only the tree the last full green quality run checked.                   |
 | PreToolUse       | `Bash` (git commit *)                        | `commit_message.py`          | deny                               | Commit messages: Conventional Commits with the task as scope, and `!` on a change a self-hoster must act on.         |
 | PreToolUse       | `Bash`                                       | `git_guard.py`               | deny                               | git's own hooks always run: no `--no-verify`, no other hooks folder, no skip switch.                                 |
