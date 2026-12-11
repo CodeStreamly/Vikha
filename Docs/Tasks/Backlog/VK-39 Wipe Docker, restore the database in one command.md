@@ -8,6 +8,11 @@ design: none
 
 # Wipe Docker, restore the database in one command
 
+**Status.** Built: the stop dump (`backup` in `apps/gantt/compose.yaml` dumps on SIGTERM), `scripts/restore.sh`
+(with `scripts/backups.sh`), the stage `restore` (`scripts/checks/restore_check.sh`) and their tests
+(`scripts/checks/tests/test_backups.py`, on stubs). Waits for the live check with the owner: remove the volume,
+`bash scripts/restore.sh`, rows per table before and after; and a first run of the stage `restore` on the real dumps.
+
 **Why.** The owner cleans Docker now and then. The workspace database lives in a named Docker volume
 (`vikha_gantt-db`), so Docker Desktop's "Clean / Purge data", `docker volume prune -a` or `docker volume rm` take it
 with them. `docker system prune`, even with `--volumes`, does not: that flag prunes anonymous volumes only. The data
@@ -28,5 +33,5 @@ The owner's whole procedure is: 1) clean Docker; 2) `bash scripts/restore.sh`.
 
 - After the volume is removed by hand, `bash scripts/restore.sh` brings the app back with the same data, checked by
   counting rows per table before and after.
-- The dump folder is outside every git repository and comes only from the workspace's `.env`.
+- The dump folder never goes into git (outside every repository, or ignored by its own) and comes only from the workspace's `.env`.
 - When the database moves to Supabase, this task's restore is reviewed: the cloud keeps its own backups.

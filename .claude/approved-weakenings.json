@@ -90,6 +90,7 @@
     "scripts/checks/questions.py": "becaa177c9bb3baa5d2c80cbf7dfc5e20b4ea0553be9d4059205ec10d0b9c808",
     "scripts/checks/read_whole.py": "bd7c365c205c6c68a2eb34079ce6134ceb2e7f9fc613a952135c6e22a54d2e49",
     "scripts/checks/repo.py": "1260f036d638c73a0f7f7eff00071405610aecf1c98ba6261bd448d099bdecc6",
+    "scripts/checks/restore_check.sh": "a7612e5a59284dd2aa968bd998149e86b80e13bbb862ba380df87f5c49680edf",
     "scripts/checks/roadmap.py": "7fe1ca3ca9d07ec0dd365fb7dc3e8e794fa3419c01e6ebe7798605115a826e72",
     "scripts/checks/session_facts.py": "005822f335e66ba423861fc9ffd4e335472325e67debff9df4b10ca54af8508a",
     "scripts/checks/shell_commands.py": "a2052923ac85f3767e7dddd1b66c588ff33c89d8157dfd6900bbeabf08228229",
@@ -108,7 +109,7 @@
     "scripts/checks/vendor_names.py": "899b4192a97e13c2f5492a649ab5f061f71136d07b9f8a33030e89f9becedab6",
     "scripts/checks/version_guard.py": "4837f2338ea8d0d2c74891bc5f25f011c73ee49a06e56a2221ae93e758c92732",
     "scripts/checks/weakened_tests.py": "93e0d452f1284538df1d2578d96373940c6dd888cba7e8d3616d634f4485d681",
-    "scripts/quality.sh": "c7143f23f48f366ae6c74fae2cd1ad8a1f78dcf9e0fd1edc5e09046d33c8c024",
+    "scripts/quality.sh": "0f066ff4edaacbe0c00fcca5781cfa5aabbefa37ca28558ce82a1469012bb631",
     "scripts/setup.sh": "a7bc6fa00bd2393f602da0319b486591bec25e43455a96bf07cdcdfc667bcd7d"
   }
 }
