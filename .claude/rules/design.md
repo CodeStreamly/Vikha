@@ -30,4 +30,6 @@ paths:
   Say what is needed and why, what data the page has, and what stays unchanged. Read `project/dialogs/README.json` for the channel's rules.
 - **Russian first:** show the owner the thread's text in Russian in the chat; publish the English translation only
   after his OK.
-- While waiting, build what does not need the design (server, use cases, storage, tests).
+- While waiting, build what does not need the design (server, use cases, storage, tests). A page part that cannot
+  wait is assembled from the design system's existing parts only and marked `@knownIssue design - ...`
+  (`code-documentation.md` → Tags).
