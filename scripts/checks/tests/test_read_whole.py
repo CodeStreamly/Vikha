@@ -54,6 +54,15 @@ def test_a_path_in_a_peer_message_or_a_missing_one_is_ignored(tmp_path: Path) ->
     assert read_whole.unread(transcript(tmp_path / "n.jsonl", used("a", "Read", {"file_path": 3}))) == []
 
 
+def test_a_path_inside_pasted_text_is_not_named_by_the_owner(tmp_path: Path) -> None:
+    path = tmp_path / "graph.log"
+    path.write_text("line 1\n", encoding="utf-8")
+    paste = f'<pasted_content id="7">\n  log: {path}\n</pasted_content id="7">\n\n like this report'
+    assert read_whole.unread(transcript(tmp_path / "t.jsonl", owner(paste))) == []
+    asked = transcript(tmp_path / "a.jsonl", owner(f"{paste}, and read '{path}'"))
+    assert len(read_whole.unread(asked)) == 1
+
+
 def test_a_binary_file_and_odd_reads_are_skipped(tmp_path: Path) -> None:
     image = tmp_path / "logo.png"
     image.write_bytes(b"\x89PNG\0\0")

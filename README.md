@@ -89,6 +89,7 @@ flowchart LR
     VK45["VK-45 A docs read before a compaction no longer counts"]:::next
     VK46["VK-46 The item in progress says what the agent does now"]:::next
     VK47["VK-47 Every stage of the gate says what it checked"]:::next
+    VK48["VK-48 Two gate runs in one copy never see each other's files"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -200,6 +201,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-45 A docs read before a compaction no longer counts          | next   |
 | VK-46 The item in progress says what the agent does now         | next   |
 | VK-47 Every stage of the gate says what it checked              | next   |
+| VK-48 Two gate runs in one copy never see each other's files    | next   |
 
 ### 2. Money and load
 
