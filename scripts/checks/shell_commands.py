@@ -99,16 +99,29 @@ def operator(word: str) -> bool:
     return bool(word) and set(word) <= set("<>&|0123456789") and bool({"<", ">"} & set(word))
 
 
+def pattern_off(words: list[str], after: str, closing: str) -> None:
+    """Drop a `case` arm's pattern (`/*)`, `;; *)`): text matched against, never a program."""
+    if closing != ")":
+        return
+    if after == ";;":
+        words.clear()
+    elif "case" in words and "in" in words[words.index("case") :]:
+        del words[words.index("in", words.index("case")) + 1 :]
+
+
 def split(line: str, cwd: Path, fed: str) -> list[Command]:
     """One line's simple commands, each with the files it redirects into and the bodies it is fed."""
     found = [Command([], cwd)]
     words = tokens(line)
     skip = False
+    after = ""  # the break before the command being read
     for index, word in enumerate(words):
         target = words[index + 1] if index + 1 < len(words) else ""
         if skip:
             skip = False
         elif word in BREAKS:
+            pattern_off(found[-1].words, after, word)
+            after = word
             found.append(Command([], cwd))
         elif operator(word):
             skip = True
