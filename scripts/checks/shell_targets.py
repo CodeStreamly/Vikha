@@ -58,9 +58,8 @@ INLINE = frozenset({"-c", "-e", "-E", "--eval", "-", "-p", "--print", "-r"})
 IN_PLACE = re.compile(r"^(?:-[a-zA-Z]*i|--in-place|-i\S*|inplace)")
 REWRITES = frozenset({"--write", "-w", "--fix", "--fix-only", "--apply", "--apply-unsafe"})
 GIT_WRITES = frozenset({"checkout", "restore", "rm", "mv", "apply", "reset", "clean", "stash", "switch", "am"})
-GIT_READS = frozenset(  # `add` stages a file and leaves it as it is: what was written is held by the commit gate
-    {"show", "log", "diff", "status", "blame", "grep", "ls-files", "cat-file", "rev-parse", "add"}
-)
+GIT_READS = frozenset({"show", "log", "diff", "status", "blame", "grep", "ls-files", "cat-file", "rev-parse"})
+STAGE_PLAIN = frozenset({"-A", "--all", "-u", "--update", "--"})  # `git add` with only these stages files as they are
 
 
 @dataclass(frozen=True)
@@ -215,4 +214,13 @@ def reads(command: Command) -> bool:
     words = program(command.words)
     if command.redirects or not words or written_words(words):
         return False
-    return words[0] in READERS or (words[0] == "git" and bool(GIT_READS & set(git_command(words)[:1])))
+    git_reads = words[0] == "git" and bool(GIT_READS & set(git_command(words)[:1]))
+    return words[0] in READERS or git_reads or staged(command.words)
+
+
+def staged(words: list[str]) -> bool:
+    """Is it a plain `git add` that puts files into the index as they are? No git option before it (`-c core.editor`),
+    no option of its own but `-A`, `-u` and `--` (`-e`, `-p`, `-i` would let an editor choose what is staged), and no
+    environment set for it (`GIT_EDITOR=...`)."""
+    plain = all(word in STAGE_PLAIN or not word.startswith("-") for word in words[2:])
+    return words[:2] == ["git", "add"] and plain

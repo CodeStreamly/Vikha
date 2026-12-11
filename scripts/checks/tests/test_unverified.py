@@ -51,6 +51,11 @@ def test_what_a_hook_did_not_check_is_no_admission_of_the_agent() -> None:
     hook, did_not = unverified.CHECKERS_RU[0], bytes.fromhex("d0bdd0b520d0bfd180d0bed0b2d0b5d180d18fd0bb").decode()
     assert unverified.loose_ends(f"Before, not one {hook} {did_not} the commit.") == []
     assert unverified.loose_ends(f"The script {did_not} it.") == []
+    run, admission = unverified.CHECKERS_RU[-2], unverified.CHECKERS_RU[-1]
+    did = bytes.fromhex("d0bdd0b520d0bfd180d0bed0b2d0b5d180d0b8d0bb").decode()
+    assert unverified.loose_ends(f"A commit is refused until a full {run} {did} this tree.") == []
+    assert unverified.loose_ends(f"No longer read as my {admission}, that I {did} something.") == []
+    assert unverified.loose_ends(f"Refused until the run {did} it.") == []
     assert unverified.loose_ends(f"I {did_not} the page.") == [f"I {did_not} the page."]
 
 

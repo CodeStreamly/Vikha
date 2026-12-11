@@ -45,9 +45,13 @@ CHECKERS_RU = [  # hook, script, nobody, not one, rule, check: who did not check
         "d0bdd0b820d0bed0b4d0b8d0bd",
         "d0bfd180d0b0d0b2d0b8d0bbd0be",
         "d0bfd180d0bed0b2d0b5d180d0bad0b0",
+        "d0bfd180d0bed0b3d0bed0bd",  # a run (of the checks)
+        "d0bfd180d0b8d0b7d0bdd0b0d0bdd0b8",  # admission: the line speaks about one, it does not make one
     )
 ]
-CHECKER = re.compile(r"\b(?:hook|script|nobody|no one|no check|rule|gate)|" + "|".join(CHECKERS_RU), re.IGNORECASE)
+CHECKER = re.compile(
+    r"\b(?:hook|script|nobody|no one|no check|rule|gate|run|admission)|" + "|".join(CHECKERS_RU), re.IGNORECASE
+)
 REASON = re.compile(  # Russian words are spelled as escapes: the sources are English only
     r"\u0442\u043e\u043b\u044c\u043a\u043e \u0442\u044b|"
     r"\u0443 \u0442\u0435\u0431\u044f|"
