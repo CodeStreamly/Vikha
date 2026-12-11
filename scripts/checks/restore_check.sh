@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The newest dump really restores (stage `restore`, VK-39): it is loaded into a throwaway PostgreSQL 17 (the server's
-# major version, apps/gantt/supabase/config.jsonc) the way scripts/restore.sh loads it, in one transaction, and every
-# table of `public` is counted. A dump that does not load, or loads no table, fails the stage.
+# major version, apps/gantt/supabase/config.jsonc) the way scripts/restore.sh loads it, as the app's role `vikha`, in
+# one transaction, and every table of `public` is counted. A dump that does not load, or loads no table, fails the
+# stage.
 #
 # Only the one dump file is copied into the throwaway container; the dump folder is never mounted, and nothing of the
 # workspace's own database is touched. The container is removed at the end, green or red.
@@ -54,7 +55,9 @@ fi
 # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
 written="$(dump_time "${dump}")"
 echo "restore: loading ${dump##*/} (written ${written}) into a throwaway PostgreSQL 17"
-restore_into "${NAME}" "${dump}" postgres --no-owner --no-acl
+docker exec "${NAME}" psql -X -q -U postgres -d postgres -c \
+  "CREATE ROLE vikha NOLOGIN NOSUPERUSER NOINHERIT; GRANT USAGE, CREATE ON SCHEMA public TO vikha;" >/dev/null
+restore_into "${NAME}" "${dump}" postgres --role=vikha
 # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
 counts="$(row_counts "${NAME}" postgres)"
 if [[ -z "${counts}" ]]; then

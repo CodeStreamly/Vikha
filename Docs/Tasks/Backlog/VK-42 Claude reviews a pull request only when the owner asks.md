@@ -25,5 +25,20 @@ review of a GitHub pull request that the person starts, with `--post` to put the
 - `REVIEW.md` in the repository tells the review what matters here (the gates, the rules in `.claude/rules/`).
 - The rule in `.claude/rules/workflow.md`, the hook in `Docs/Quality.md` → Hooks.
 
+**What was found** (the video transcript; code.claude.com: ultrareview, feature-availability, github-actions,
+code-review-customize):
+
+- The managed Code Review (the video's service, `@claude review` on a pull request) is on Team and Enterprise plans
+  only; the owner's plan is Ultra, so it is not a route.
+- `/code-review ultra <PR#>` is on Ultra: three free runs per account, once (they do not refresh); then about $5 to
+  $25 a review, billed as usage credits, not the plan's included usage; usage credits must be on. A run counts once
+  its cloud session starts. `--post` puts the findings on the pull request as one comment from the owner's GitHub
+  account. Chosen.
+- Claude in GitHub Actions bills an Anthropic API key, not the plan: not chosen.
+- `claude ultrareview <PR#> --post` can start a review from a script; here only the owner starts one, so no credits
+  are spent without his yes.
+- The docs say the managed Code Review reads `REVIEW.md` from the base branch; for ultrareview they do not say. It
+  reads `CLAUDE.md` as project context, and `REVIEW.md` points to the rules there.
+
 **Done when.** A pull request opened by an agent brings the question to the owner; a yes brings a review onto the
 pull request; a no leaves the pull request unreviewed and spends nothing.

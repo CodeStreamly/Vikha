@@ -5,7 +5,8 @@
 #
 # It loads only into an empty schema: when `public` already holds a table, it stops and changes nothing, so it can
 # never overwrite the data it was meant to save. The dump folder comes from the workspace (scripts/backups.sh).
-# The dump goes in as the app's role `vikha` (pg_restore --role, --no-owner), in one transaction: all or nothing.
+# The dump goes in as the app's role `vikha` (pg_restore --role; no owners, no grants), in one transaction: all or
+# nothing.
 #
 #   bash scripts/restore.sh
 set -euo pipefail
@@ -40,7 +41,7 @@ if [[ -n "${tables}" ]]; then
   exit 1
 fi
 
-restore_into "${CONTAINER}" "${dump}" supabase_admin --role=vikha --no-owner
+restore_into "${CONTAINER}" "${dump}" supabase_admin --role=vikha
 # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
 counts="$(row_counts "${CONTAINER}" supabase_admin)"
 echo "restore: loaded ${dump##*/} (written ${written}); rows per table:"
