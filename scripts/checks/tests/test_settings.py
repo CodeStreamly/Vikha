@@ -19,6 +19,7 @@ class Hook(TypedDict):
     command: NotRequired[str]
     prompt: NotRequired[str]
     onFailure: NotRequired[str]
+    continueOnBlock: NotRequired[bool]
 
 
 class Group(TypedDict):
@@ -53,7 +54,8 @@ def test_the_task_tools_are_on_for_the_task_gate() -> None:
 
 
 def test_a_guard_that_crashes_or_times_out_blocks_the_call() -> None:
-    guards = [hook for event, hook in every_hook() if event == "PreToolUse"]
+    # onFailure exists for command, http and mcp_tool hooks only (docs: hooks, block the action when a hook fails)
+    guards = [hook for event, hook in every_hook() if event == "PreToolUse" and hook["type"] == "command"]
     assert len(guards) == 15
     assert all(hook.get("onFailure") == "block" for hook in guards)
 
@@ -66,14 +68,17 @@ def test_every_python_hook_runs_through_the_launcher_that_keeps_the_repair_open(
     assert all('exec "$p" "$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" "' in command for command in scripts)
 
 
-def test_the_only_prompt_hook_judges_the_answer_by_meaning_once() -> None:
-    prompts = [(event, hook.get("prompt", "")) for event, hook in every_hook() if hook["type"] == "prompt"]
-    assert [event for event, _ in prompts] == ["Stop"]
-    text = prompts[0][1]
-    assert "$ARGUMENTS" in text
-    assert "If stop_hook_active is true" in text
-    assert "in any language; never by keywords" in text
-    assert "fails common sense" in text
+def test_the_prompt_hooks_judge_the_answer_and_the_owners_questions_by_meaning() -> None:
+    prompts = [(event, hook) for event, hook in every_hook() if hook["type"] == "prompt"]
+    assert [event for event, _ in prompts] == ["PreToolUse", "Stop"]
+    asks, answer = prompts[0][1], str(prompts[1][1].get("prompt", ""))
+    assert "$ARGUMENTS" in answer
+    assert "If stop_hook_active is true" in answer
+    assert "in any language; never by keywords" in answer
+    assert "fails common sense" in answer
+    assert asks.get("continueOnBlock") is True  # the agent asks again instead of the turn ending
+    assert "a choice without a choice" in str(asks.get("prompt", ""))
+    assert "in any language; never by keywords" in str(asks.get("prompt", ""))
 
 
 def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
