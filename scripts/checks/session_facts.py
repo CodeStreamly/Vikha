@@ -15,10 +15,8 @@ Claude Code hooks (`.claude/settings.json`) that hold a long session to what was
   tasks run, and never judges an answer that claims none of it. The claims are found by English and Russian
   keywords only: this is the fast path, and an answer in another language ("gotowe, zacommitowane") passes it; the
   Stop hook of type `prompt` in `.claude/settings.json` judges the same claims by meaning, in any language.
-- `context7` (PostToolUse on the Context7 tools): notes that this session has read current documentation.
-- `migration` (PreToolUse on Write, Edit, MultiEdit): a migration or a rollback (a `.sql` file in a `migrations` or
-  `rollbacks` folder) is written only after Context7 was asked in this session how to do it right for the
-  PostgreSQL and Supabase versions in use; Claude Code's own files wait for their docs page (`claude_docs.py`).
+- `context7` and `migration`: the docs this session has read and the writes that wait for them (`docs_read.py`);
+  `start` after a compaction forgets the reads made before it.
 
     python scripts/checks/session_facts.py start|prompt|stop|context7|migration
 """
@@ -26,18 +24,15 @@ Claude Code hooks (`.claude/settings.json`) that hold a long session to what was
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
-import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from claude_docs import unread_page
 from commit_gate import green_tree, worktree_tree
-from english import target
+from docs_read import context7, forget, migration, state
 from nudges import nudges, peer
-from parsing import Json, deny, parse_json, stdin_text
+from parsing import Json, parse_json, stdin_text
 from read_whole import unread
 from repo import ROOT, git
 from this_answer import NOT_A_TURN
@@ -63,14 +58,7 @@ COMMIT_RU = (  # "committed", "made a commit", "commit <hash>" in Russian, spell
     r"|\u043a\u043e\u043c\u043c\u0438\u0442\s+`?[0-9a-f]{7,}"
 )
 COMMIT_CLAIM = re.compile(rf"(?<![\w-])(?:committed|{COMMIT_RU})", re.IGNORECASE)
-SCHEMA_FILE = re.compile(r"(?:^|/)(?:migrations|rollbacks)/[^/]+\.sql$", re.IGNORECASE)
 NEGATION = re.compile(r"(?:\bnot|n't|\b\u043d\u0435|\b\u0431\u0435\u0437|\bnothing)\s*$", re.IGNORECASE)
-
-
-def state(session_id: str, kind: str) -> Path:
-    """A small per-session file outside the repository (the temporary folder, this user only)."""
-    safe = re.sub(r"[^\w-]", "_", session_id) or "none"
-    return Path(tempfile.gettempdir()) / f"vikha-session.{os.getuid()}.{safe}.{kind}"
 
 
 def start(event: dict[str, Json], root: Path) -> str:
@@ -82,6 +70,8 @@ def start(event: dict[str, Json], root: Path) -> str:
     version = version_file.read_text().strip() if version_file.is_file() else "unknown"
     source = event.get("source")
     began = source if isinstance(source, str) else "start"
+    if began == "compact":
+        forget(event)
     now = f"{datetime.now().astimezone():%Y-%m-%d %H:%M %Z}"
     text = (
         f"Session facts ({began}): now {now}; "
@@ -199,36 +189,6 @@ def stop(event: dict[str, Json], root: Path) -> str | None:
         else {"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": text}}
     )
     return json.dumps(answer)
-
-
-def context7(event: dict[str, Json], root: Path) -> None:
-    """PostToolUse on a Context7 tool: this session has read current documentation."""
-    del root
-    session = event.get("session_id")
-    tool_input = event.get("tool_input")
-    asked = tool_input if isinstance(tool_input, dict) else {}
-    line = f"{asked.get('libraryId', '')} {asked.get('query', '')}".replace("\n", " ").lower()
-    with state(session if isinstance(session, str) else "", "context7").open("a", encoding="utf-8") as log:
-        log.write(line + "\n")
-
-
-def migration(event: dict[str, Json], root: Path) -> str | None:
-    """PreToolUse on a write: Claude Code's own files wait for their docs page, a migration for any Context7 query."""
-    tool_input = event.get("tool_input")
-    relative = target(tool_input, root) if isinstance(tool_input, dict) else None
-    session = event.get("session_id")
-    asked = state(session if isinstance(session, str) else "", "context7")
-    if relative is None:
-        return None
-    if (unread := unread_page(relative, asked)) is not None:
-        return deny(unread)
-    if not SCHEMA_FILE.search(relative) or asked.is_file():
-        return None
-    return deny(
-        f"{relative} is a migration or a rollback: first ask Context7 (resolve-library-id, then query-docs) how to "
-        "write it right for the PostgreSQL and Supabase versions in use (locks, transactions, a forward-only "
-        "change, how it is undone), then write it. Migrations already committed are never edited."
-    )
 
 
 def main(argv: list[str], root: Path = ROOT) -> int:
