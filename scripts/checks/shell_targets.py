@@ -111,6 +111,8 @@ def program(words: list[str]) -> list[str]:
             rest = rest[1:]
         elif head in RUNNERS and rest[1:2] == [RUNNERS[head]]:
             rest = rest[2:]
+        elif head == "script" and "/dev/null" in rest[1:4]:  # `script -q /dev/null cmd`: a terminal, no record kept
+            rest = rest[rest.index("/dev/null", 1) + 1 :]
         else:
             return [head, *rest[1:]]
     return []
