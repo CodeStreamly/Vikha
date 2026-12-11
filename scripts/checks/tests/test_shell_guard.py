@@ -84,6 +84,12 @@ WRITES = [
     ("printf -v G %s scripts; git restore scripts/quality.sh", "writes `scripts"),
     ("read G < f; git checkout scripts/quality.sh", "cannot read"),
     ("read G < f; cat scripts/quality.sh", "cannot read"),
+    ("mapfile -C 'rm scripts/quality.sh' -c 1 x < f", "scripts/quality.sh"),
+    ("readarray -C'rm scripts/quality.sh' x < f", "scripts/quality.sh"),
+    ("builtin mapfile -tC 'rm scripts/quality.sh' x < f", "scripts/quality.sh"),
+    ("GIT_WORK_TREE+=scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
+    ("A[0]=scripts; export GIT_WORK_TREE=${A[0]}; git restore quality.sh", "writes `scripts`"),
+    ("for GIT_WORK_TREE in scripts; do export GIT_WORK_TREE; git restore quality.sh; done", "writes `scripts`"),
     ("echo 'x;rm scripts/quality.sh", "writes `scripts/quality.sh`"),
 ]
 PASSES = [

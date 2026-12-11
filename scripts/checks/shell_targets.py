@@ -5,8 +5,11 @@ folder the command runs in (`guarded.relative`; globs expanded). `targets` says 
 from what the program is: a redirect, a writer, a copy's destination, an in-place edit, a formatter that rewrites,
 a git command that rewrites the work tree (its paths read from every folder `-C` and `--work-tree` may point to), an
 output option's value (`cp -t`, `curl -o`, `wget -O`, `tar -C`, `unzip -d`), or any path in an interpreter's inline
-code or in the words of a command that runs them as shell (`eval`, `source`, `trap`). `reads` says whether the
-command only reads.
+code or in the words of a command that runs them as shell (`eval`, `source`, `trap`, `mapfile -C`). A variable's
+value counts as a place written too: every `X=v`, `X+=v`, `A[i]=v` and `for X in v` (but what `echo` and `printf`
+print) and what `printf -v`, `read`, `mapfile`
+and `readarray` store, unknown when it comes from a pipe, a file or a format. `reads` says whether the command only
+reads.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ READERS = frozenset(
     | {"shasum", "sha256sum", "md5", "md5sum", "file", "bat", "sort", "uniq", "cut", "nl", "readlink", "realpath"}
     | {"basename", "dirname", "test", "[", "echo", "printf", "true", "find", "tree", "du", "awk", "sed", "column"}
 )
+ASSIGNMENT = re.compile(r"^\w+(?:\[[^]]*\])?\+?=(.*)$", re.DOTALL)  # X=v, X+=v, A[0]=v
 PRINTERS = frozenset({"echo", "printf"})  # their `X=$Y` arguments are text, not assignments
 WRITERS = frozenset(
     {"tee", "rm", "rmdir", "mv", "unlink", "truncate", "touch", "chmod", "chown", "chflags", "xattr", "shred"}
@@ -122,7 +126,9 @@ def assigned(command: Command) -> list[str]:
     head = program(command.words)[:1]
     if head and head[0] in PRINTERS:
         return []
-    return [word.split("=", 1)[1] for word in command.words if re.match(r"^\w+=", word)]
+    looped = command.words[3:] if command.words[:1] == ["for"] and command.words[2:3] == ["in"] else []
+    found = (ASSIGNMENT.match(word) for word in command.words)
+    return looped + [match.group(1) for match in found if match]
 
 
 def set_values(words: list[str], fed: str) -> list[str]:
@@ -178,7 +184,8 @@ def targets(command: Command, found: list[Named], root: Path) -> list[Named]:
     words = program(command.words)
     if words and INTERPRETERS.match(words[0]) and (INLINE & set(words) or command.fed):
         return found
-    if words and words[0] in SHELL_RUNNERS:
+    callback = words[:1] in (["mapfile"], ["readarray"])  # `-C code`, also clustered (`-tC`): taken as shell always
+    if words and (words[0] in SHELL_RUNNERS or callback):  # their words run as shell code
         return found
     folders = git_folders(words, command.cwd) if words[:1] == ["git"] else [command.cwd]
     raws = [*command.redirects, *assigned(command), *set_values(words, command.fed)]
