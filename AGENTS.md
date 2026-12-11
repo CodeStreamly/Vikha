@@ -56,7 +56,8 @@ is tried before saying so. A point left unchecked carries its reason on the same
 he said not to, it was tried and failed with this error); what waits on another agent or person is a task, not an
 unchecked point. Anything a tool can settle is settled before the answer.
 
-**A defect found is handled in the same answer:** small (a few files, no decision of the owner's), it is fixed now,
+**A defect found is handled in the same answer:** it becomes an item of the session task list at once (a false
+refusal, a wrong result or a gap is a defect, never "acceptable"); small (a few files, no decision of the owner's), it is fixed now,
 test first; bigger, or waiting on the owner, it is marked at the spot (`@knownIssue`, `@refactor`) or becomes a task
 file in `Docs/Tasks/Backlog/`. Never an offer to fix it. The answer says "fixed" with the proof or "marked" with
 `file:line`. When the answer's own commands printed errors or warnings, it ends with "Along the way: ..." (each
