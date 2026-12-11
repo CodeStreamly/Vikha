@@ -89,6 +89,7 @@ flowchart LR
     VK47["VK-47 Every stage of the gate says what it checked"]:::done
     VK48["VK-48 Two gate runs in one copy never see each other's files"]:::done
     VK49["VK-49 Install from a release link, update from Settings"]:::later
+    VK50["VK-50 Tasks live in GitHub Issues and Project"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -203,6 +204,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-47 Every stage of the gate says what it checked              | done   |
 | VK-48 Two gate runs in one copy never see each other's files    | done   |
 | VK-49 Install from a release link, update from Settings         | later  |
+| VK-50 Tasks live in GitHub Issues and Project                   | next   |
 
 ### 2. Money and load
 
