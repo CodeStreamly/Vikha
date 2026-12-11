@@ -68,6 +68,7 @@
     "scripts/checks/design_guard.py": "dcdde3c5424c378e2737d362a1926b4f6518e03358db1d822369be92a31e091b",
     "scripts/checks/docs_read.py": "1fab9618e320d83cc693330d7ad3cbefacd7d78f2a46a84eef3163198d8443ef",
     "scripts/checks/english.py": "1e1819908518218627a09b5e1668a96b3315d37ddce1119e96ddd7cadb908bc4",
+    "scripts/checks/gate_report.py": "a5b69b4ad6d29d2f9d65d1b12f80f74b9a5d7634905c47d097ce1e7312aea120",
     "scripts/checks/git_guard.py": "eaad8f09d4fc0439d2303aca4f9a27dddf932cea9ac26910a07c720212d61fa6",
     "scripts/checks/git_state.py": "cde20f8a8d5cc7124056c95eb7e266c5c2353abfcd24400ae29715684a641c9a",
     "scripts/checks/guard_manifest.py": "d5aa6a2d77650bb9abedf1ef2ba59dbfb494af62274088671277bfcf104af689",
@@ -110,7 +111,7 @@
     "scripts/checks/vendor_names.py": "899b4192a97e13c2f5492a649ab5f061f71136d07b9f8a33030e89f9becedab6",
     "scripts/checks/version_guard.py": "4837f2338ea8d0d2c74891bc5f25f011c73ee49a06e56a2221ae93e758c92732",
     "scripts/checks/weakened_tests.py": "93e0d452f1284538df1d2578d96373940c6dd888cba7e8d3616d634f4485d681",
-    "scripts/quality.sh": "0f066ff4edaacbe0c00fcca5781cfa5aabbefa37ca28558ce82a1469012bb631",
+    "scripts/quality.sh": "8afebd48fe201b3ac53d14fc0e0d28a5726964bf3ee7ded6e5dbbd72b1899ebe",
     "scripts/setup.sh": "a7bc6fa00bd2393f602da0319b486591bec25e43455a96bf07cdcdfc667bcd7d"
   }
 }

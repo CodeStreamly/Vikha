@@ -6,7 +6,12 @@ Contributors start with `CONTRIBUTING.md`; agents with `AGENTS.md`.
 ## The gates
 
 One command runs them all, locally, before every push: `pnpm run quality` (each stage's log in `.quality-reports/`);
-any finding fails it. The Gantt's database tests use `TEST_DATABASE_URL`, else the local Supabase's Postgres
+any finding fails it. Every stage reports `(<found> · <checked>)` (`scripts/checks/stage_counts.py`), a package's
+stages as one group with `k/n green · slowest`, a failed stage with its first findings, its log and its `rerun:`
+command; the run writes `.quality-reports/report.json` (stages passed and failed, and per failed stage its counts,
+log, rerun and findings as `path`, `line`, `col`, `rule`, `message`). An agent's terminal (`AI_AGENT`, `CLAUDECODE`
+and the other variables std-env reads; `VIKHA_REPORT=full` overrides) shows only what failed
+(`scripts/checks/gate_report.py`). The Gantt's database tests use `TEST_DATABASE_URL`, else the local Supabase's Postgres
 (`supabase start --workdir apps/gantt`), each test in a throwaway database of its own there.
 
 | Gate                        | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Run it yourself                                                                                                                                                                                                                                                  |

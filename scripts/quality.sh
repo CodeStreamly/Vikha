@@ -3,7 +3,8 @@
 # This is the gate: run it before every push (GitHub Actions checks only the commit messages and makes releases).
 #
 # No fail-fast on purpose: a chain of `&&` stops at the first red stage and hides every stage after it, so the
-# log looks like one problem when there may be five. Each stage's output goes to .quality-reports/<stage>.log.
+# log looks like one problem when there may be five. Each stage's output goes to .quality-reports/<stage>.log; the
+# run's report for agents to .quality-reports/report.json (scripts/checks/gate_report.py).
 #
 #   scripts/quality.sh                  every stage
 #   scripts/quality.sh ruff mypy:gantt    only the named stages
@@ -130,9 +131,6 @@ if ! mkdir "${lock}" 2> /dev/null; then
 fi
 echo "$$" > "${lock}/pid"
 trap 'rm -rf "${lock}"' EXIT
-# Green and red on a terminal, plain text in a log.
-green='' red='' reset=''
-if [[ -t 1 ]]; then green=$'\e[32m' red=$'\e[31m' reset=$'\e[0m'; fi
 # A full run: the tree it checks, taken before the first stage; recorded as green at the end only if unchanged.
 full_run=0
 [[ ${#selected[@]} -eq 0 && ${node_only} -eq 0 ]] && full_run=1
@@ -142,53 +140,31 @@ if [[ ${full_run} -eq 1 ]]; then
   : > "${green_file}"  # a run that does not end green leaves no green tree behind
   start_tree=$(uv run --quiet python scripts/checks/commit_gate.py tree) || start_tree=""
 fi
-# What a stage's log says, read by scripts/checks/stage_report.py: its count, or its first error lines.
-report() { "${ROOT}/.venv/bin/python" "${ROOT}/scripts/checks/stage_report.py" "$@" 2> /dev/null || true; }
-names=() results=() seconds=() summaries=()
+# The report (scripts/checks/gate_report.py): a line per stage as it ends, a package's stages grouped, the closing
+# line, and .quality-reports/report.json for agents; an agent's terminal shows only what failed.
+report() { "${ROOT}/.venv/bin/python" "${ROOT}/scripts/checks/gate_report.py" "$@"; }
+run=()
 for stage in "${STAGES[@]}"; do
   IFS='|' read -r name folder command <<< "${stage}"
   wanted "${name}" || continue
   [[ ${node_only} -eq 1 && "${command}" != pnpm* ]] && continue
+  run+=("${stage}")
+done
+report start
+failed=0
+for i in "${!run[@]}"; do
+  IFS='|' read -r name folder command <<< "${run[${i}]}"
+  following="${run[$((i + 1))]:-}"
   log="${LOGS}/${name//:/-}.log"
   start=$(date +%s)
   (cd "${ROOT}/${folder}" && CI=true bash -c "${command}") > "${log}" 2>&1
   code=$?
-  took=$(( $(date +%s) - start ))
-  summary=$(report summary "${log}")
-  if [[ ${code} -eq 0 ]]; then
-    printf '  %s✔%s %-22s %4ss  %s\n' "${green}" "${reset}" "${name}" "${took}" "${summary:+(${summary})}"
-  else
-    printf '  %s✘ %-22s %4ss  exit %s%s  %s\n' "${red}" "${name}" "${took}" "${code}" "${reset}" "${summary:+(${summary})}"
-    report excerpt "${log}" 3 | sed 's/^/      → /'
-    printf '      log: %s\n' "${log#"${ROOT}"/}"
-  fi
-  names+=("${name}") results+=("${code}") seconds+=("${took}") summaries+=("${summary}")
+  [[ ${code} -ne 0 ]] && failed=$((failed + 1))
+  now=$(date +%s)
+  report stage "${name}" "${code}" "$((now - start))" "${following%%|*}"
 done
-
-failed=0
-for i in "${!names[@]}"; do
-  [[ ${results[${i}]} -eq 0 ]] && continue
-  failed=$((failed + 1))
-  log="${LOGS}/${names[${i}]//:/-}.log"
-  printf '\n%s── %s ──%s\n' "${red}" "${names[${i}]}" "${reset}"
-  report excerpt "${log}" 25 | sed 's/^/    /'
-  printf '  Full log: %s\n' "${log#"${ROOT}"/}"
-done
-printf '\n==================== QUALITY SUMMARY ====================\n'
-for i in "${!names[@]}"; do
-  color="${green}" mark='✔' verdict='PASS'
-  [[ ${results[${i}]} -ne 0 ]] && color="${red}" mark='✘' verdict="FAIL exit ${results[${i}]}"
-  printf '  %s%s %s: %s%s  %ss  %s\n' "${color}" "${mark}" "${names[${i}]}" "${verdict}" "${reset}" \
-    "${seconds[${i}]}" "${summaries[${i}]:+(${summaries[${i}]})}"
-done
-printf '\n%s stages, %s failed\n' "${#names[@]}" "${failed}"
-if [[ ${failed} -gt 0 ]]; then
-  printf '%sOne or more stages FAILED: the run went on past each one, so every red above is real.%s\n' "${red}" "${reset}"
-  printf 'Full logs: .quality-reports/<stage>.log\n'
-elif [[ ${#names[@]} -gt 0 ]]; then
-  printf '%sEvery stage is green.%s\n' "${green}" "${reset}"
-fi
-if [[ ${#selected[@]} -gt 0 && ${#names[@]} -eq 0 ]]; then
+[[ ${#run[@]} -gt 0 ]] && report finish
+if [[ ${#selected[@]} -gt 0 && ${#run[@]} -eq 0 ]]; then
   printf 'No stage matches: %s (scripts/quality.sh --list)\n' "${selected[*]}" >&2
   exit 2
 fi
