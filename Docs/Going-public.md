@@ -7,7 +7,13 @@ Not now: the decision is the owner's. Ready means the switch on GitHub is the la
    **or in any commit**. Today it fails on the design system, which still calls itself after the first workspace
    (asked of the designer on 8 Dec 2026), and on the first commits.
 2. The history is not cleaned commit by commit: the public repository starts as **one fresh commit** of the tree that
-   passed step 1 (a new orphan branch force-pushed as `main`, or a new repository), so no old commit is published.
+   passed step 1, so no old commit is published.
+   - Before it, `Docs/Tasks/` is gone (VK-50: the tasks live in the repository's Issues and Project 1, agents read a
+     pulled copy that git ignores), and so is every file a stranger does not need.
+   - It is an orphan branch force-pushed as `main` of **this** repository, not a new one: the Issues, Project 1 and
+     the releases stay attached to it. Other branches and old tags are deleted on GitHub the same day.
+   - The old history is kept first as a `git bundle` outside the repository, with the owner.
+   - The force push is the only one ever: `history_guard.py` refuses it, so the owner runs it by hand.
 3. The licence is **AGPL-3.0** (the owner's decision, 8 Dec 2026: Vikha is meant to earn through paid hosting). Anyone
    may run and change it for free; whoever runs a changed Vikha as a service for others must publish their changes,
    so nobody builds a closed paid hosting on this code. `LICENSE` is added with the AGPL-3.0 text; the design
