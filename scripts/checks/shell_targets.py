@@ -115,8 +115,15 @@ def arguments(words: list[str]) -> list[str]:
 
 
 def assigned(command: Command) -> list[str]:
-    """The values of the command's variable assignments (`f=path`, `export f=path`)."""
-    return [word.split("=", 1)[1] for word in command.words if re.match(r"^\w+=", word)]
+    """The values of the assignments before a program (`GIT_WORK_TREE=dir git restore`): its environment may say where
+    it writes. A bare assignment (`f=path`) or an argument that looks like one (`echo X=$Y`) writes nothing itself;
+    a later write through `$f` is a word the hook cannot read, refused on its own."""
+    leading: list[str] = []
+    for word in command.words:
+        if not re.match(r"^\w+=", word):
+            return [word.split("=", 1)[1] for word in leading]
+        leading.append(word)
+    return []
 
 
 def option_values(words: list[str], names: frozenset[str]) -> list[str]:
@@ -143,7 +150,7 @@ def changed_words(head: str, words: list[str]) -> list[str]:
     """The words a program writes, from what the program is."""
     args = arguments(words)
     options = [word for word in words[1:] if word.startswith("-")]
-    formats = head == "ruff" and args[:1] == ["format"] and "--check" not in options
+    formats = head == "ruff" and args[:1] == ["format"] and not {"--check", "--diff"} & set(options)
     rewrites = bool(REWRITES & set(options)) or formats
     in_place = any(IN_PLACE.match(word) for word in words[1:]) and head in {"sed", "gsed", "perl", "awk", "gawk"}
     if head in WRITERS or in_place or rewrites or (head == "find" and "-delete" in options):

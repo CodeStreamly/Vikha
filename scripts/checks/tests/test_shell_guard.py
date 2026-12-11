@@ -71,10 +71,13 @@ WRITES = [
     ("git -C apps --work-tree=.. restore scripts/quality.sh", "writes `scripts/quality.sh`"),
     ("git -c core.x=y -C scripts restore quality.sh", "writes `scripts/quality.sh`"),
     ("GIT_WORK_TREE=scripts git restore quality.sh", "writes `scripts`"),
+    ("A=1 GIT_WORK_TREE=$X git restore scripts/quality.sh", "cannot read"),
     ("echo 'x;rm scripts/quality.sh", "writes `scripts/quality.sh`"),
 ]
 PASSES = [
     "cat .claude/approved-weakenings.json",
+    'e=\'{"cwd":"\'$PWD\'"}\'; echo "$e" | .venv/bin/python scripts/checks/git_guard.py hook',
+    'echo "dir=$CLAUDE_CONFIG_DIR"; cat scripts/quality.sh',
     "jq .approved .claude/approved-weakenings.json",
     "git diff .claude/approved-weakenings.json",
     "git log -p -- .claude/approved-weakenings.json",
@@ -86,6 +89,7 @@ PASSES = [
     "uv run --quiet python scripts/checks/guard_manifest.py",
     "uv run pytest -q scripts/checks/tests",
     "uv run ruff format --check scripts/checks",
+    "uv run ruff format --diff scripts/checks",
     "echo x > /tmp/out.txt && cat scripts/quality.sh",
     "cat scripts/quality.sh 2>&1 | head",
     "echo x > apps/gantt/web/src/main.ts",

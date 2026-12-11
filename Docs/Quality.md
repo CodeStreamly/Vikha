@@ -124,7 +124,8 @@ a subagent run per answer for what the gates and the tests already hold.
 Claude Code runs these from `.claude/settings.json`; each is a typed, tested script in `scripts/checks/` (100%
 coverage, `scripts/checks/.coveragerc`) whose docstring says what it holds. Every hook runs on the repository's own
 Python (`.venv`); when that is missing it refuses the call ("run bash scripts/setup.sh", exit 2) instead of falling
-back to the system's python3 (`scripts/checks/tests/test_settings.py`).
+back to the system's python3. Every PreToolUse guard carries `"onFailure": "block"`: a guard that crashes, cannot
+start or times out blocks the call instead of letting it through (`scripts/checks/tests/test_settings.py`).
 
 **Levels.** Each script declares its level (`LEVEL`, or `LEVELS` by argument):
 
