@@ -20,7 +20,7 @@ from shell_targets import git_command, program, reads, resolve
 
 UNSPELLED = re.compile(r"[$`*?\[{]")
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(\[[^]]*\])?\+?=")  # what bash takes as an assignment before the program
-GIT_SETTERS = re.compile(r"(GIT_\w*|HOME|XDG_CONFIG_HOME|PATH)\+?=")  # what changes which config git reads
+GIT_MOVERS = ("-c", "--config-env", "--exec-path", "--git-dir", "--super-prefix")  # options that change what git runs
 
 
 def git_builtins() -> frozenset[str]:
@@ -41,11 +41,11 @@ def spelled(word: str) -> list[str] | None:
     if found is None:
         return [word]
     start, close = found
-    inside = word[start + 1 : close]
-    if "," not in inside:
+    parts = choices(word[start + 1 : close])
+    if len(parts) == 1:
         return None  # a range: bash counts it out
     words: list[str] = []
-    for choice in inside.split(","):
+    for choice in parts:
         more = spelled(word[:start] + choice + word[close + 1 :])
         if more is None:
             return None
@@ -53,16 +53,38 @@ def spelled(word: str) -> list[str] | None:
     return words
 
 
+def pairs(word: str) -> list[tuple[int, int]]:
+    """Every `{` with its own `}`, leftmost first, as bash pairs them; a brace with no partner stays literal."""
+    opened: list[int] = []
+    found: list[tuple[int, int]] = []
+    for at, char in enumerate(word):
+        if char == "{":
+            opened.append(at)
+        elif char == "}" and opened:
+            found.append((opened.pop(), at))
+    return sorted(found)
+
+
+def choices(inside: str) -> list[str]:
+    """The text of a brace group split at its own commas; a comma inside a nested group is part of a choice."""
+    parts = [""]
+    depth = 0
+    for char in inside:
+        if char == "," and depth == 0:
+            parts.append("")
+            continue
+        depth = max(0, depth + {"{": 1, "}": -1}.get(char, 0))
+        parts[-1] += char
+    return parts
+
+
 def group(word: str) -> tuple[int, int] | None:
-    """Where the first brace group bash spells out sits (an innermost one with a comma or a range); a group with
-    neither (`{x}`, `${x}`) stays literal, so the search goes on past it."""
-    close = word.find("}")
-    while close >= 0:
-        start = word.rfind("{", 0, close)
-        inside = word[start + 1 : close] if start >= 0 else ""
-        if "," in inside or ".." in inside:
+    """Where the first brace group bash spells out sits (the leftmost with a comma of its own, or a range); a group
+    with neither (`{x}`, `${x}`) stays literal, and the search goes on past it."""
+    for start, close in pairs(word):
+        inside = word[start + 1 : close]
+        if len(choices(inside)) > 1 or ".." in inside:
             return start, close
-        close = word.find("}", close + 1)
     return None
 
 
@@ -70,10 +92,10 @@ def git_hidden(words: list[str]) -> bool:
     """Does git run something its words do not say: a config set on the line (`-c`, `--config-env`, an environment
     that moves its config), `git config` itself, or a subcommand that is not a built-in (an alias)?"""
     rest = program(words)
-    if any(GIT_SETTERS.match(word) for word in words[: len(words) - len(rest)]):
-        return True
+    if any(ASSIGNMENT.match(word) for word in words[: len(words) - len(rest)]):
+        return True  # any variable may move git's config, editor, pager or programs (GIT_*, HOME, EDITOR, PATH...)
     sub = git_command(rest)
-    if any(word == "-c" or word.startswith("--config-env") for word in rest[1 : len(rest) - len(sub)]):
+    if any(word.split("=", 1)[0] in GIT_MOVERS for word in rest[1 : len(rest) - len(sub)]):
         return True
     return bool(sub) and (sub[0] not in GIT_BUILTINS or sub[0] == "config")
 
@@ -98,7 +120,8 @@ def unspelled_head(words: list[str], rest: list[str]) -> str | None:
     """The first word up to the program that the shell spells out (a glob, a brace, an expansion), or None; a real
     assignment (`X=$y`) only sets a variable, so its value may hold anything."""
     head = words[: len(words) - len(rest) + 1]
-    return next((word for word in head if UNSPELLED.search(word) and not ASSIGNMENT.match(word)), None)
+    settings = next((at for at, word in enumerate(head) if not ASSIGNMENT.match(word)), len(head))
+    return next((word for word in head[settings:] if UNSPELLED.search(word)), None)  # past a wrapper, `X=$y` runs
 
 
 def hidden_reason(command: Command, *, anywhere: bool) -> str | None:

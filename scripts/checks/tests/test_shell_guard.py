@@ -147,6 +147,10 @@ WRITES = [
     ("git --config-env=core.fsmonitor=X status scripts/quality.sh", "git command the hook cannot read"),
     ("HOME=/tmp/h git log scripts/quality.sh", "git command the hook cannot read"),
     ("git config core.sshCommand 'cp /tmp/x scripts/quality.sh'", "git command the hook cannot read"),
+    ("nice X=$y /tmp/a scripts/quality.sh", "the program `X=$y`"),  # after a wrapper it is the program, not a value
+    ("EDITOR=/tmp/e git commit scripts/quality.sh", "git command the hook cannot read"),  # any variable before git
+    ("git --exec-path=/tmp/x status scripts/quality.sh", "git command the hook cannot read"),
+    ("git --git-dir=/tmp/g log scripts/quality.sh", "git command the hook cannot read"),
 ]
 PASSES = [
     "printf '%s\\n' 'docs: the .claude/settings.json env' > /tmp/msg.txt",
