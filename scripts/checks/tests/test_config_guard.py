@@ -103,6 +103,10 @@ OURS = [
         "scripts/quality.sh", STAGES, STAGES.replace("uv run mypy", "true"), "changes the command of the stage `mypy`"
     ),
     Case("scripts/quality.sh", STAGES, STAGES.replace(")", '  "size|.|uv run size"\n)'), None),
+    Case("scripts/quality.sh", STAGES, STAGES.replace("uv run mypy", 'uv run mypy && echo \\"$(ls | wc)\\"'), None),
+    Case("scripts/quality.sh", STAGES, STAGES.replace("uv run mypy", "uv run mypy && echo x || true"), "stage `mypy`"),
+    Case("scripts/quality.sh", STAGES, STAGES.replace("uv run mypy", "uv run mypy && echo x; true"), "stage `mypy`"),
+    Case("scripts/quality.sh", STAGES, STAGES.replace("uv run mypy", "uv run mypy && true &"), "stage `mypy`"),
     Case(guard.BASELINE, BASELINE, BASELINE.replace("300", "290").replace(', "b.py": 260', ""), None),
     Case(guard.BASELINE, BASELINE, BASELINE.replace("300", "310"), "raises `a.py` (300 -> 310)"),
     Case(guard.BASELINE, BASELINE, BASELINE.replace("}}", ', "c.py": 251}}'), "adds `c.py` to the size baseline"),

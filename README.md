@@ -88,7 +88,7 @@ flowchart LR
     VK44["VK-44 A hint left unfixed comes back before the stop"]:::done
     VK45["VK-45 A docs read before a compaction no longer counts"]:::done
     VK46["VK-46 The item in progress says what the agent does now"]:::done
-    VK47["VK-47 Every stage of the gate says what it checked"]:::next
+    VK47["VK-47 Every stage of the gate says what it checked"]:::done
     VK48["VK-48 Two gate runs in one copy never see each other's files"]:::done
   end
   subgraph M2["2. Money and load"]
@@ -200,7 +200,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-44 A hint left unfixed comes back before the stop            | done   |
 | VK-45 A docs read before a compaction no longer counts          | done   |
 | VK-46 The item in progress says what the agent does now         | done   |
-| VK-47 Every stage of the gate says what it checked              | next   |
+| VK-47 Every stage of the gate says what it checked              | done   |
 | VK-48 Two gate runs in one copy never see each other's files    | done   |
 
 ### 2. Money and load
