@@ -158,6 +158,9 @@ WRITES = [
     ("env -iS 'cp /tmp/x scripts/quality.sh'", "`env` runs a text or moves to a folder"),  # flags in one cluster
     ("env --split='cp /tmp/x scripts/quality.sh'", "`env` runs a text or moves to a folder"),  # a long one, cut short
     ("env --ch scripts cp /tmp/x quality.sh", "`env` runs a text or moves to a folder"),
+    ("sudo -D scripts cp /tmp/x quality.sh", "moves to a folder"),  # sudo has its own chdir and chroot
+    ("sudo --chdir=scripts cp /tmp/x quality.sh", "moves to a folder"),
+    ("sudo -R /tmp/root cp /tmp/x quality.sh", "moves to a folder"),
     ("git -C /tmp/elsewhere log scripts/quality.sh", "git command the hook cannot read"),  # another repo's config
 ]
 PASSES = [
