@@ -23,7 +23,10 @@ At the first call after the owner's message, when the message asks for several t
 actions) and the list holds one open item made since, the gate tells the agent to split it into the steps the owner
 can follow. A tested shape: the prompt hook keeps each owner message's time and length; a message of 600 characters
 or more after which at most one item changed refuses the call («split it into numbered items, one per part, in the
-order you will do them»); one item whose metadata says `single_step` with the reason passes.
+order you will do them»); one item whose metadata says `single_step` with the reason passes. A short message counts too: the lines of his
+own words (outside `<pasted_content>`) that start like `1)`, `2.` or `- ` are its parts, and at least that many
+items must change after it when there are two or more.
 
 **Done when.** Tests: an item set in progress before the owner's last message, or more than 15 minutes ago, is
-refused; one set after it passes; a PreCompact with `agent_id` writes nothing; the full gate is green.
+refused; one set after it passes; «1) docs 2) tasks 3) hook» with one item is refused, with three it passes, and a
+list only inside a paste does not count; a PreCompact with `agent_id` writes nothing; the full gate is green.
