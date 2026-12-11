@@ -139,11 +139,23 @@ def hook_commands(text: str) -> set[str] | None:
             matcher = entry.get("matcher", "") if isinstance(entry, dict) else ""
             hooks = entry.get("hooks") if isinstance(entry, dict) else None
             found |= {
-                f"{event} {matcher}: {str(h.get('command')).replace(LAUNCHER, '')}"
+                f"{event} {tool}: {str(h.get('command')).replace(LAUNCHER, '')}"
                 for h in (hooks if isinstance(hooks, list) else [])
                 if isinstance(h, dict)
+                for tool in tools(str(matcher))
             }
     return found
+
+
+EXACT = re.compile(r"[\w\- ,|]+")  # Claude Code reads such a matcher as a list of exact names; anything else is a regex
+
+
+def tools(matcher: str) -> list[str]:
+    """Each exact tool name of a list matcher (`Write|Edit`, `Write, Edit`), so a widened list removes no hook; a
+    regular expression or an empty matcher stays whole."""
+    if not EXACT.fullmatch(matcher):
+        return [matcher]
+    return [name.strip() for name in matcher.replace(",", "|").split("|") if name.strip()]
 
 
 # A hook started through `guard_run.py` is the same hook: the launcher runs the script as it is and only keeps the
