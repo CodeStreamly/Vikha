@@ -18,9 +18,10 @@
 #     git replaces a changed file with a new one, and a single-file mount keeps pointing at the old, deleted one
 #   - VIKHA_FINANCE: the folder holding payments.json, read once by `import-payments`; from then on the database
 #     is the master of payments and money received
-#   - VIKHA_BACKUPS: where `backup` writes a pg_dump of the app's schema once a day, the last 30 kept (never in
-#     git). Restore into the local Supabase: docker exec -i supabase_db_vikha pg_restore -U supabase_admin
-#     --role=vikha --no-owner --clean --if-exists -d postgres < <file>
+#   - VIKHA_BACKUPS: where `backup` writes a pg_dump of the app's schema once a day and at every stop, 30 days kept
+#     (never in git: outside every repository, or ignored by its own). After Docker was cleaned (the volumes gone): bash scripts/restore.sh, which
+#     starts the stack on an empty volume and loads the newest dump. Stop this file's services before
+#     `supabase stop`, so the stop dump still finds the database
 #   - ATLASSIAN_SITE, JIRA_PROJECT, PRIORITIES_PAGE_ID, TIME_OFF_CALENDAR_ID (or TIME_OFF_ICS_URL): which Jira,
 #     which project, which page ranks the projects, which calendar holds time off
 # The database: the local Supabase stack (VK-15), started by the Supabase CLI before this file, from the repository
@@ -37,11 +38,15 @@
 name: vikha
 
 services:
-  # pg_dump of the app's schema (`public`) once a day. The client's major version is the server's (Supabase's
-  # Postgres 17, config.jsonc `major_version`), so its dumps restore with Supabase's own pg_restore.
+  # pg_dump of the app's schema (`public`) once a day, gantt-<date>.dump, and once more when the service is stopped
+  # (`docker compose stop` or `down`, Docker quitting): on SIGTERM it writes gantt-<date>-<time>-stop.dump before it
+  # ends, so a Docker cleaning loses nothing done since the daily one. The sleep runs in the background under `wait`,
+  # which a signal interrupts at once. The client's major version is the server's (Supabase's Postgres 17,
+  # config.jsonc `major_version`), so its dumps restore with Supabase's own pg_restore (scripts/restore.sh).
   backup:
     image: postgres:17
     restart: unless-stopped
+    stop_grace_period: 2m
     networks: [supabase]
     environment:
       PGHOST: supabase_db_vikha
@@ -58,11 +63,25 @@ services:
         printf 'supabase_db_vikha:5432:postgres:vikha:%s\n' "$$(cat /run/secrets/db_password)" > /tmp/pgpass
         chmod 600 /tmp/pgpass
         until pg_isready -q; do sleep 2; done
+        dump() {
+          file="/backups/gantt-$$1.dump"
+          if [ "$$(psql -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")" = 0 ]; then
+            echo "backup: public holds no table, $$file not written (a wiped database must not be the newest dump)"
+            return 0
+          fi
+          if pg_dump --format=custom --schema=public --file="$$file.part"; then
+            mv "$$file.part" "$$file" && echo "backup: $$file"
+          else
+            rm -f "$$file.part"
+            echo "backup: pg_dump failed, $$file not written" >&2
+          fi
+        }
+        trap 'dump "$$(date +%Y-%m-%d-%H%M%S)-stop"; exit 0' TERM INT
         while true; do
-          file=/backups/gantt-$$(date +%Y-%m-%d).dump
-          pg_dump --format=custom --schema=public --file="$$file.part" && mv "$$file.part" "$$file" && echo "backup: $$file"
+          dump "$$(date +%Y-%m-%d)"
           find /backups -name 'gantt-*.dump' -mtime +30 -exec rm -f {} +
-          sleep 86400
+          sleep 86400 &
+          wait $$!
         done
 
   # The page, built live: esbuild in watch mode over the checkout's web/src and design-system, into `gantt-dist`.
