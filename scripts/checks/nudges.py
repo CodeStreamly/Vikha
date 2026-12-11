@@ -24,8 +24,9 @@ from unverified import loose_ends
 PEER_MARK = "<cross-session-message"
 PEER = (
     "A message from another agent session: answer every question in it and decide every proposal (think it "
-    "through and do it, or decline it with the reason); then reply to the sender with SendMessage to its from "
-    "address, unless it says no reply is needed, and tell the owner in one line what was taken and what was not."
+    "through and do it, or decline it with the reason); reply to the sender with SendMessage to its from address "
+    "only when the reply carries an answer, a declined proposal or a finding of yours, never a bare acknowledgement; "
+    "tell the owner in one line what was taken and what was not."
 )
 
 

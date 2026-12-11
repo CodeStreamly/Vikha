@@ -67,10 +67,13 @@ fixed, recorded, or not a problem and why; "Along the way: nothing" when none).
 standalone), never typed into the answer. What is not his decision is decided, fixed or recorded as a task.
 
 **A message from another agent session** is never ignored: every question gets an answer, every proposal a decision
-(thought through and done, or declined with the reason). Then reply to the sender (SendMessage to its `from`
-address) unless it says no reply is needed, and tell the owner in one line what was taken and what was not. A
+(thought through and done, or declined with the reason). Reply to the sender (SendMessage to its `from` address)
+only when the reply carries something: an answer, a proposal declined with its reason, or a finding of yours on the
+same point; never a bare "received", "thanks" or "all fine here" (a check that finds nothing gets no reply, and
+silence means "checked, nothing to report"). Tell the owner in one line what was taken and what was not. A
 finding, fix or update to a hook, gate or agent rule is sent at once to every other agent session working on hooks
-(list them with ListAgents), to each directly: what changed, why, the commit, what to check on their side.
+(list them with ListAgents), to each directly: what changed, why, the commit, what to check on their side. Every
+message ends with "Reply needed: <what>" or "No reply needed".
 
 **Rules and guards stay one source:** instructions state the current fact once, with no date or name of who decided
 it and no story of how it came to be (history lives in git). A change to a rule or a guard sweeps its stale twins
