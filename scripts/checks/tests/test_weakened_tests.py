@@ -123,6 +123,9 @@ def test_a_decoy_file_does_not_count_as_where_assertions_moved(tmp_path: Path) -
     assert "removes 1 assertion(s)" in reason_of(guard.decide(gone, repo))
     (folder / "test_b.py").write_text("# assert a == 1 was here\n")  # inside another line, not the line itself
     assert "removes 1 assertion(s)" in reason_of(guard.decide(gone, repo))
+    (folder / "test_b.py").write_text("assert a == 1\n")  # took one copy of the line; the edit removes two
+    twice = edit(str(folder / "test_a.py"), "    assert a == 1\n    assert a == 1\n", "")
+    assert "removes 2 assertion(s)" in reason_of(guard.decide(twice, repo))
 
 
 def test_the_hook_prints_the_deny(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
