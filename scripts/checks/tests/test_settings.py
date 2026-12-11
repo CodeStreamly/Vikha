@@ -45,6 +45,12 @@ def hook_commands() -> list[str]:
     ]
 
 
+def test_the_task_tools_are_on_for_the_task_gate() -> None:
+    settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
+    assert '"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"' in settings
+    assert 'task_gate.py\\" hook' in settings
+
+
 def test_a_guard_that_crashes_or_times_out_blocks_the_call() -> None:
     guards = [hook for event, hook in every_hook() if event == "PreToolUse"]
     assert len(guards) == 15

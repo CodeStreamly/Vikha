@@ -5,8 +5,10 @@ A Claude Code PreToolUse hook (`.claude/settings.json`, every tool). It reads th
 refuses the call unless one item is `in_progress` and neither paused nor waiting. Claude Code empties the list when
 every item is completed, so new work after the last item needs a new one first. Free are the calls that keep the
 list itself (TaskCreate, TaskUpdate, TaskList, TaskGet, TodoWrite), ToolSearch (to load them) and AskUserQuestion;
-a subagent's call (`agent_id` in the input) passes, as its work belongs to the item that started it. The owner asked
-for it on 11 Dec 2026 («without tasks you do not work»).
+a subagent's call (`agent_id` in the input) passes, as its work belongs to the item that started it. On models where
+the task tools are off by default (Opus 5.5, Fable) `.claude/settings.json` turns them on
+(`CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, Claude Code's tools reference), so the gate never locks a session out. The
+owner asked for it on 11 Dec 2026 («without tasks you do not work»).
 
     python scripts/checks/task_gate.py hook       the call on stdin, a refusal or nothing on stdout
 """

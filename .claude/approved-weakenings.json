@@ -45,7 +45,7 @@
     "plugins/vikha-time/eslint.config.mjs": "191c68cf90bfffdd9f517bca7ec1c954c015b4c195d935f5168a6e8099d52170",
     "plugins/vikha-time/tsconfig.json": "aa65497a047cb7b1bd3a7268d3e83de6d17c70aa7e45b503c30be4d4ffff9c81",
     "plugins/vikha-time/tsdoc.json": "66d65facfa22b1850ef571a2cba2728cf3502acd2b013dfefa8302205625e2e2",
-    "scripts/checks/.coveragerc": "72969ec7d73b75cde60cac2b1fb13ebdf20ba367535d9bac8285d65bd538cf56",
+    "scripts/checks/.coveragerc": "15c3d39da3f1c8bcc1932cea94fb3c71e90d31975ae0ba36be728378de6850e0",
     "scripts/checks/access.py": "c3a4403282a54e39b53e03a805c5a45e0fba779e67f531f4ebdc97dfb0f44dca",
     "scripts/checks/along_the_way.py": "85469c52895515fba9c761732ff4f1038a78e1742119ab8b6a6467153f67f464",
     "scripts/checks/assertions.py": "066d313fa062bc3f239ef397d95b3105e4df56b3ab7c8883115da58deda61037",

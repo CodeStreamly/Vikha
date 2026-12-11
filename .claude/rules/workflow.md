@@ -12,6 +12,22 @@
   pushes, merges or touches another branch; the app runs from the main copy only. The main session merges a
   branch after its green run, then records the guards if they changed.
 
+## The session's task list
+
+The owner follows the agent's work in Claude Code's task list (Ctrl+T); the task files above are the project's
+work, this list is the session's.
+
+- **No item, no work.** Every ask of the owner becomes items before the first tool call; the item worked on is
+  `in_progress`. Claude Code empties the list once every item is completed, so new work after that needs a new
+  item first. Held by `scripts/checks/task_gate.py` (PreToolUse, every tool).
+- **Middle-level items** the owner can follow: one per hook when reviewing hooks, one per layer or step of a
+  feature (domain, application, infrastructure, presentation), one per message to another agent; never one item
+  for all of it, never one per file or method. Examples: «Docs: read Anthropic on X», «Rule: ...», «Hooks: check A
+  and B», «Message Cone.red: ...».
+- **The list is finished.** A question from the owner is answered and the open items go on in the same turn. Stop
+  only when he says stop, wait or pause (the open items get `paused` with his words in their metadata) or an item
+  waits on someone else (`waiting`). Held by `scripts/checks/keep_going.py` (Stop).
+
 ## Done means
 
 1. The task's «Done when» holds, seen in the running app where it shows on the page. An agent working in
