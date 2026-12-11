@@ -21,7 +21,9 @@ with «TaskUpdate or TaskCreate the item for what you do now». `compact_state.p
 A third gap: one item can cover an ask of several parts (research, two files, a page), and the gate lets it pass.
 At the first call after the owner's message, when the message asks for several things (a list, «and» between
 actions) and the list holds one open item made since, the gate tells the agent to split it into the steps the owner
-can follow.
+can follow. A tested shape: the prompt hook keeps each owner message's time and length; a message of 600 characters
+or more after which at most one item changed refuses the call («split it into numbered items, one per part, in the
+order you will do them»); one item whose metadata says `single_step` with the reason passes.
 
 **Done when.** Tests: an item set in progress before the owner's last message, or more than 15 minutes ago, is
 refused; one set after it passes; a PreCompact with `agent_id` writes nothing; the full gate is green.

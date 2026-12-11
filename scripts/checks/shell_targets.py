@@ -111,11 +111,18 @@ def program(words: list[str]) -> list[str]:
             rest = rest[1:]
         elif head in RUNNERS and rest[1:2] == [RUNNERS[head]]:
             rest = rest[2:]
-        elif head == "script" and "/dev/null" in rest[1:4]:  # `script -q /dev/null cmd`: a terminal, no record kept
-            rest = rest[rest.index("/dev/null", 1) + 1 :]
+        elif head == "script" and quiet_terminal(rest):
+            rest = rest[rest.index("/dev/null") + 1 :]
         else:
             return [head, *rest[1:]]
     return []
+
+
+def quiet_terminal(words: list[str]) -> bool:
+    """Is it exactly `script [-q] /dev/null <command>`: a terminal for the command and no record kept? Any other
+    option or file keeps `script` the program, so the file it records into counts."""
+    rest = words[2:] if words[1:2] == ["-q"] else words[1:]
+    return rest[:1] == ["/dev/null"] and len(rest) > 1
 
 
 def arguments(words: list[str]) -> list[str]:
