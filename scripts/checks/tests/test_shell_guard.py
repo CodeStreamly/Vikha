@@ -104,6 +104,7 @@ PASSES = [
     "jq .approved .claude/approved-weakenings.json",
     "git diff .claude/approved-weakenings.json",
     "git log -p -- .claude/approved-weakenings.json",
+    "git add .claude/approved-weakenings.json scripts/checks/size.py",
     "grep -c file .claude/approved-weakenings.json",
     "sed -n 1,5p scripts/checks/size.py",
     "cp scripts/checks/size.py /tmp/x",

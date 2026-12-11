@@ -58,7 +58,9 @@ INLINE = frozenset({"-c", "-e", "-E", "--eval", "-", "-p", "--print", "-r"})
 IN_PLACE = re.compile(r"^(?:-[a-zA-Z]*i|--in-place|-i\S*|inplace)")
 REWRITES = frozenset({"--write", "-w", "--fix", "--fix-only", "--apply", "--apply-unsafe"})
 GIT_WRITES = frozenset({"checkout", "restore", "rm", "mv", "apply", "reset", "clean", "stash", "switch", "am"})
-GIT_READS = frozenset({"show", "log", "diff", "status", "blame", "grep", "ls-files", "cat-file", "rev-parse"})
+GIT_READS = frozenset(  # `add` stages a file and leaves it as it is: what was written is held by the commit gate
+    {"show", "log", "diff", "status", "blame", "grep", "ls-files", "cat-file", "rev-parse", "add"}
+)
 
 
 @dataclass(frozen=True)
