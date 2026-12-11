@@ -77,6 +77,8 @@ WRITES = [
     ("export GIT_WORK_TREE=scripts; git restore quality.sh", "writes `scripts`"),
     ("GIT_WORK_TREE=scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
     ('e="$PWD"; .venv/bin/python scripts/checks/git_guard.py hook', "cannot read"),
+    ("printf -v GIT_WORK_TREE scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
+    ("read GIT_WORK_TREE <<< scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
     ("echo 'x;rm scripts/quality.sh", "writes `scripts/quality.sh`"),
 ]
 PASSES = [
