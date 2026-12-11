@@ -24,6 +24,9 @@ Not now: the decision is the owner's. Ready means the switch on GitHub is the la
    code allows (no screenshot: real data must never appear in one); the wizard comes with VK-2. `LICENSE`,
    `CONTRIBUTING.md`, `CLA.md` (a draft for the owner), `SECURITY.md` and `CODE_OF_CONDUCT.md` are in place.
 5. Only then: GitHub → Settings → Change visibility → Public.
+   The image `ghcr.io/codestreamly/vikha` does not follow: a package takes the repository's access, not its
+   visibility. Make it public by hand (the package's settings → Danger Zone → Change visibility); that cannot be
+   undone. Until then a team's copy pulls it after `docker login ghcr.io` with a `read:packages` token.
 6. The same day, a live demo on invented data (the owner's decision, 9 Dec 2026: not before the code opens, so
    nothing leaks early): the designer's clickable prototype as static files on codestreamly.com (`/vikha`, or
    `/vikha/demo` once the hosted app takes `/vikha`). It opens straight on the app, English by default, with a thin

@@ -151,6 +151,14 @@ WRITES = [
     ("EDITOR=/tmp/e git commit scripts/quality.sh", "git command the hook cannot read"),  # any variable before git
     ("git --exec-path=/tmp/x status scripts/quality.sh", "git command the hook cannot read"),
     ("git --git-dir=/tmp/g log scripts/quality.sh", "git command the hook cannot read"),
+    ("env -S 'cp /tmp/x scripts/quality.sh'", "`env` runs a text or moves to a folder"),  # the program is in the text
+    ("env --split-string='cp /tmp/x scripts/quality.sh'", "`env` runs a text or moves to a folder"),
+    ("env -C scripts cp /tmp/x quality.sh", "`env` runs a text or moves to a folder"),  # quality.sh in scripts/
+    ("env --chdir=scripts cp /tmp/x quality.sh", "`env` runs a text or moves to a folder"),
+    ("env -iS 'cp /tmp/x scripts/quality.sh'", "`env` runs a text or moves to a folder"),  # flags in one cluster
+    ("env --split='cp /tmp/x scripts/quality.sh'", "`env` runs a text or moves to a folder"),  # a long one, cut short
+    ("env --ch scripts cp /tmp/x quality.sh", "`env` runs a text or moves to a folder"),
+    ("git -C /tmp/elsewhere log scripts/quality.sh", "git command the hook cannot read"),  # another repo's config
 ]
 PASSES = [
     "printf '%s\\n' 'docs: the .claude/settings.json env' > /tmp/msg.txt",
