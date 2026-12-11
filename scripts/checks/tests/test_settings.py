@@ -80,7 +80,7 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
 
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 24
+    assert len(commands) == 25
     assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
 
 
