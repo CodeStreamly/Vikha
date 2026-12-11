@@ -17,6 +17,7 @@ class Hook(TypedDict):
     type: str
     command: NotRequired[str]
     prompt: NotRequired[str]
+    onFailure: NotRequired[str]
 
 
 class Group(TypedDict):
@@ -42,6 +43,12 @@ def hook_commands() -> list[str]:
         for event, hook in every_hook()
         if hook["type"] == "command" and event != "WorktreeCreate"
     ]
+
+
+def test_a_guard_that_crashes_or_times_out_blocks_the_call() -> None:
+    guards = [hook for event, hook in every_hook() if event == "PreToolUse"]
+    assert len(guards) == 14
+    assert all(hook.get("onFailure") == "block" for hook in guards)
 
 
 def test_the_only_prompt_hook_judges_the_answer_by_meaning_once() -> None:
