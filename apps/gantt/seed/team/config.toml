@@ -1,0 +1,23 @@
+# The invented workspace development runs on (VK-40): no real person, company or client. Read by the chart as
+# TEAM_FILE; apps/gantt/.env.example points VIKHA_TEAM here.
+timezone = "Europe/Lisbon"
+not_checked = ["Pat"]
+
+[[person]]
+name = "Nadia"
+jira = "acct-nadia"
+week_hours = 40
+aliases = ["Nadia K"]
+email = "nadia@acme.example"
+away = ["2026-12-24..2026-12-31"]
+
+[[person]]
+name = "Omar"
+jira = "acct-omar"
+week_hours = 30
+email = "omar@acme.example"
+
+[[person]]
+name = "Pat"
+jira = "acct-pat"
+email = "pat@acme.example"

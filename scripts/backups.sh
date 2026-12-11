@@ -11,7 +11,8 @@
 # the target database has its own `public`, owned by someone else, so `restore_list` leaves those out of what
 # pg_restore loads, whether the dump holds them or not.
 
-# The dump folder: VIKHA_BACKUPS from the environment when set, else the line in <root>/apps/gantt/.env; "" if none.
+# The dump folder: VIKHA_BACKUPS from the environment when set, else the line in <root>/apps/gantt/.env (a relative
+# one from apps/gantt); "" if none.
 backups_folder() {
   local root="$1" line value
   if [[ -n "${VIKHA_BACKUPS+set}" ]]; then
@@ -22,6 +23,8 @@ backups_folder() {
   line="$(grep -E '^[[:space:]]*VIKHA_BACKUPS=' "${root}/apps/gantt/.env" | tail -n 1 || true)"
   value="${line#*=}"
   value="${value%\"}" value="${value#\"}" value="${value%\'}" value="${value#\'}"
+  # A relative folder is read from apps/gantt, as compose.yaml there reads it (the seeded development's ./.workspace).
+  if [[ -n "${value}" && "${value}" != /* ]]; then value="${root}/apps/gantt/${value}"; fi
   printf '%s\n' "${value}"
 }
 
