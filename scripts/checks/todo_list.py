@@ -1,8 +1,8 @@
 """An answer that changes files keeps the session's task list in step: the owner sees the work, not a wall of text.
 
-Work is a call that writes (Write, Edit, MultiEdit, NotebookEdit; not a temporary file, not memory under
-~/.claude) or a Bash line that commits (`git commit`). An answer with work and no TaskCreate, TaskUpdate or
-TodoWrite call is blocked once by the Stop hook
+Work is a call that writes (Write, Edit, MultiEdit, NotebookEdit; not a temporary file, not memory in a
+Claude Code config folder: `CLAUDE_CONFIG_DIR`'s, then ~/.claude) or a Bash line that commits (`git commit`). An
+answer with work and no TaskCreate, TaskUpdate or TodoWrite call is blocked once by the Stop hook
 (`session_facts.py stop`), whatever the language of the answer: the check reads calls, never words. The owner asked
 for it on 10 Dec 2026: the list is kept by the agent, not by his reminders.
 """
@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from keep_going import config_dirs
 from this_answer import calls
 
 WRITES = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
@@ -38,8 +39,8 @@ def untracked(transcript: Path) -> list[str]:
 
 
 def scratch(path: object) -> bool:
-    """A write outside the work: a temporary file, or Claude Code's own memory and settings under ~/.claude."""
+    """A write outside the work: a temporary file, or Claude Code's own memory and settings in a config folder."""
     if not isinstance(path, str):
         return False
     resolved = Path(path).expanduser()
-    return resolved.is_relative_to(Path.home() / ".claude") or str(resolved).startswith(SCRATCH)
+    return any(resolved.is_relative_to(folder) for folder in config_dirs()) or str(resolved).startswith(SCRATCH)
