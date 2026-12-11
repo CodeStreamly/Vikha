@@ -147,15 +147,14 @@ def hook_commands(text: str) -> set[str] | None:
     return found
 
 
-EXACT = re.compile(r"[\w\- ,|]+")  # Claude Code reads such a matcher as a list of exact names; anything else is a regex
+EXACT = re.compile(r"[A-Za-z0-9_-]+(?:\|[A-Za-z0-9_-]+)*")  # names Claude Code reads as exact in every version
 
 
 def tools(matcher: str) -> list[str]:
-    """Each exact tool name of a list matcher (`Write|Edit`, `Write, Edit`), so a widened list removes no hook; a
-    regular expression or an empty matcher stays whole."""
-    if not EXACT.fullmatch(matcher):
-        return [matcher]
-    return [name.strip() for name in matcher.replace(",", "|").split("|") if name.strip()]
+    """Each exact tool name of a `|` list matcher (`Write|Edit`), so a widened list removes no hook. Anything else
+    stays whole: a regular expression, an empty matcher, and a list with commas or spaces, which Claude Code before
+    v2.1.191 read as a regular expression that matches nothing."""
+    return matcher.split("|") if EXACT.fullmatch(matcher) else [matcher]
 
 
 # A hook started through `guard_run.py` is the same hook: the launcher runs the script as it is and only keeps the
