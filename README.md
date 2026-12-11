@@ -79,7 +79,7 @@ flowchart LR
     VK18["VK-18 Strict types, no swallowed errors, guard rails"]:::done
     VK36["VK-36 Close the guard bypasses and prove the built image runs"]:::done
     VK37["VK-37 Every hard rule has its guard"]:::done
-    VK38["VK-38 Each agent in its own worktree"]:::next
+    VK38["VK-38 Each agent in its own worktree"]:::done
     VK39["VK-39 Wipe Docker, restore the database in one command"]:::next
     VK40["VK-40 Develop here, run a workspace's own copy elsewhere"]:::later
     VK41["VK-41 The shell guard reads every command that can write a file"]:::done
@@ -191,7 +191,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-18 Strict types, no swallowed errors, guard rails            | done   |
 | VK-36 Close the guard bypasses and prove the built image runs   | done   |
 | VK-37 Every hard rule has its guard                             | done   |
-| VK-38 Each agent in its own worktree                            | next   |
+| VK-38 Each agent in its own worktree                            | done   |
 | VK-39 Wipe Docker, restore the database in one command          | next   |
 | VK-40 Develop here, run a workspace's own copy elsewhere        | later  |
 | VK-41 The shell guard reads every command that can write a file | done   |
