@@ -9,7 +9,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
-git config core.hooksPath .githooks
+# Written only when it differs: worktrees share .git/config, and two made at once would race on its lock.
+if [[ "$(git config core.hooksPath || true)" != ".githooks" ]]; then
+  git config core.hooksPath .githooks
+fi
 echo "git hooks: core.hooksPath = .githooks (pre-commit takes only the green tree, commit-msg checks every message)"
 uv sync --all-packages --all-groups   # every app and package, and the checks; a plain `uv sync` would remove them
 pnpm install
