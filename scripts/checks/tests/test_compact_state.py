@@ -100,6 +100,12 @@ def test_save_without_a_transcript_still_writes(tmp_path: Path) -> None:
     assert "(none in this session)" in next((tmp_path / "saved").glob("*-none.md")).read_text()
 
 
+def test_a_subagents_compaction_keeps_nothing(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    assert compact.save({"session_id": "s", "agent_id": "a1"}, repo) == ""
+    assert not (tmp_path / "saved").exists()
+
+
 def run(command: str, stdin: str, root: Path) -> int:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("sys.stdin", io.StringIO(stdin))

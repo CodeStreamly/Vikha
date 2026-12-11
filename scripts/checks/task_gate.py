@@ -2,7 +2,9 @@
 
 A Claude Code PreToolUse hook (`.claude/settings.json`, every tool). It reads the session's own list the way
 `keep_going.py` does (`tasks/<session>/*.json` under `CLAUDE_CONFIG_DIR` or `~/.claude`, the folder changed last) and
-refuses the call unless one item is `in_progress` and neither paused nor waiting. Claude Code empties the list when
+refuses the call unless one item is `in_progress` and neither paused nor waiting, and the list says what the agent
+does now: changed after the owner's last message and in the last 15 minutes, with an item per part of an ask of
+several parts (`ask_parts.py`). Claude Code empties the list when
 every item is completed, so new work after the last item needs a new one first. Free are the calls that keep the
 list itself (TaskCreate, TaskUpdate, TaskList, TaskGet, TodoWrite), ToolSearch (to load them) and AskUserQuestion;
 a subagent's call (`agent_id` in the input) passes, as its work belongs to the item that started it. On models where
@@ -19,6 +21,7 @@ on 11 Dec 2026 («without tasks you do not work»).
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 
 from calls import denying, main_of
@@ -35,11 +38,16 @@ NONE = (
 )
 
 
-def working(session: str, tasks: Path | tuple[Path, ...] | None) -> bool:
-    """Is an item of the session's list in progress? Raises whatever the list reader raises, its import included."""
-    from keep_going import TASKS, open_items  # noqa: PLC0415 - imported here so a reader broken on import is caught
+def working(session: str, tasks: Path | tuple[Path, ...] | None) -> str | None:
+    """Why no item says what the agent does now, or None: none in progress, or the one in progress is stale or covers
+    an ask of several parts (`ask_parts.py`). Raises whatever the list reader raises, its import included."""
+    from ask_parts import refusal  # noqa: PLC0415 - imported here so a reader broken on import is caught
+    from keep_going import TASKS, open_items, session_folder  # noqa: PLC0415 - the same
 
-    return any(item.get("status") == "in_progress" for item in open_items(session, TASKS if tasks is None else tasks))
+    listed = TASKS if tasks is None else tasks
+    if not any(item.get("status") == "in_progress" for item in open_items(session, listed)):
+        return NONE
+    return refusal(session, session_folder(session, listed), time.time())
 
 
 def decide(event: dict[str, Json], tasks: Path | tuple[Path, ...] | None = None) -> str | None:
@@ -48,11 +56,10 @@ def decide(event: dict[str, Json], tasks: Path | tuple[Path, ...] | None = None)
     if event.get("tool_name") in FREE or event.get("agent_id") or not isinstance(session, str):
         return None
     try:
-        busy = working(session, tasks)
+        return working(session, tasks)
     except Exception as error:  # noqa: BLE001 - a broken list reader must not lock the agent out of repairing it
         broken = f"the session task list cannot be read ({type(error).__name__}: {error}): repair the checks first"
         return None if event.get("tool_name") in REPAIR else broken
-    return None if busy else NONE
 
 
 main = main_of(denying(decide), __doc__)

@@ -18,8 +18,10 @@ The owner follows the agent's work in Claude Code's task list (Ctrl+T); the task
 work, this list is the session's.
 
 - **No item, no work.** Every ask of the owner becomes items before the first tool call; the item worked on is
-  `in_progress`. Claude Code empties the list once every item is completed, so new work after that needs a new
-  item first. Held by `scripts/checks/task_gate.py` (PreToolUse, every tool).
+  `in_progress` and says what the agent does now: the list changed after the owner's last message and in the last
+  15 minutes, and an ask of several parts has an item per part. Claude Code empties the list once every item is
+  completed, so new work after that needs a new item first. Held by `scripts/checks/task_gate.py` (PreToolUse,
+  every tool, with `ask_parts.py`).
 - **Middle-level items** the owner can follow: one per hook when reviewing hooks, one per layer or step of a
   feature (domain, application, infrastructure, presentation), one per message to another agent; never one item
   for all of it, never one per file or method. Examples: «Docs: read Anthropic on X», «Rule: ...», «Hooks: check A
