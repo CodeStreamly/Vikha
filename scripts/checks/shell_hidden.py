@@ -24,7 +24,7 @@ UNSPELLED = re.compile(r"[$`*?\[{]")
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(\[[^]]*\])?\+?=")  # what bash takes as an assignment before the program
 MOVERS = {  # a wrapper's options that run a text or move to another folder: its letters and its long options
     "env": ("SC", ("--split-string", "--chdir")),
-    "sudo": ("DR", ("--chdir", "--chroot")),
+    "sudo": ("DReis", ("--chdir", "--chroot", "--edit", "--shell", "--login")),  # -e edits, -s/-i run a shell
 }
 GIT_MOVERS = ("-c", "--config-env", "--exec-path", "--git-dir", "--super-prefix")  # options that change what git runs
 
@@ -163,6 +163,8 @@ def hidden_reason(command: Command, *, anywhere: bool) -> str | None:
     if wrapper is not None:
         return f"`{wrapper}` runs a text or moves to a folder (`env -S/-C`, `sudo -D/-R`) the hook cannot follow"
     unread = unspelled_head(command.words, words) if anywhere else None
+    if anywhere and words[:1] == ["sudoedit"]:
+        unread = "sudoedit"  # an editor that writes its arguments, outside what the hook reads
     if unread is not None:
         return f"the program `{unread}` is a word the hook cannot read, in a command that names a protected file"
     if anywhere and words[:1] == ["git"] and git_hidden(command):

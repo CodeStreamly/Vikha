@@ -158,9 +158,14 @@ WRITES = [
     ("env -iS 'cp /tmp/x scripts/quality.sh'", "`env` runs a text or moves to a folder"),  # flags in one cluster
     ("env --split='cp /tmp/x scripts/quality.sh'", "`env` runs a text or moves to a folder"),  # a long one, cut short
     ("env --ch scripts cp /tmp/x quality.sh", "`env` runs a text or moves to a folder"),
+    ("case $x in a|b) cp /tmp/x scripts/quality.sh;; esac", "writes `scripts/quality.sh`"),  # an arm's command
+    ("case $x in a) :;; *) cp /tmp/x scripts/quality.sh;; esac", "writes `scripts/quality.sh`"),
     ("sudo -D scripts cp /tmp/x quality.sh", "moves to a folder"),  # sudo has its own chdir and chroot
     ("sudo --chdir=scripts cp /tmp/x quality.sh", "moves to a folder"),
     ("sudo -R /tmp/root cp /tmp/x quality.sh", "moves to a folder"),
+    ("sudo -e scripts/quality.sh", "moves to a folder"),  # sudo's editor writes the file
+    ("sudo --shell 'cp /tmp/x scripts/quality.sh'", "moves to a folder"),
+    ("sudoedit scripts/quality.sh", "the program `sudoedit`"),
     ("git -C /tmp/elsewhere log scripts/quality.sh", "git command the hook cannot read"),  # another repo's config
 ]
 PASSES = [
@@ -208,6 +213,7 @@ PASSES = [
     "/bin/l? scripts",  # a globbed program in a command that names no protected file
     "cat >> /tmp/notes.md <<'EOF'\n- **Worktrees.** a/b **c.d**\nEOF",  # `**` inside a word is a glob too, not a crash
     "ls **foo.md scripts/**/*.py",
+    'abs() { case "$1" in /*) printf x;; *) printf y;; esac; }; cat scripts/quality.sh',  # case patterns, not programs
 ]
 
 
