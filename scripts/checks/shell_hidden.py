@@ -26,6 +26,10 @@ MOVERS = {  # a wrapper's options that run a text or move to another folder: its
     "env": ("SC", ("--split-string", "--chdir")),
     "sudo": ("DReis", ("--chdir", "--chroot", "--edit", "--shell", "--login")),  # -e edits, -s/-i run a shell
 }
+VALUED = {  # a wrapper's options that take the next word as their value: its letters and its long options
+    "env": ("u", ("--unset",)),
+    "sudo": ("ughpCTUrt", ("--user", "--group", "--host", "--prompt", "--close-from", "--role", "--type")),
+}
 GIT_MOVERS = ("-c", "--config-env", "--exec-path", "--git-dir", "--super-prefix")  # options that change what git runs
 
 
@@ -119,8 +123,30 @@ def wrapper_moves(words: list[str], rest: list[str]) -> str | None:
     """The wrapper before the program that runs a text or moves to another folder (`env -S`, `env -C`, `sudo -D`,
     `sudo -R`), or None: the hook follows neither."""
     head = words[: len(words) - len(rest)]
-    found = (name for name in head if name.rsplit("/", 1)[-1] in MOVERS)
-    return next((wrapper for wrapper in found if any(mover(word, *MOVERS[wrapper]) for word in head)), None)
+    for at, name in enumerate(head):
+        wrapper = name.rsplit("/", 1)[-1]
+        if wrapper in MOVERS and any(mover(word, *MOVERS[wrapper]) for word in options(words[at + 1 :], wrapper)):
+            return wrapper
+    return None
+
+
+def options(words: list[str], wrapper: str) -> list[str]:
+    """A wrapper's options as getopt reads them, up to its program: an option that takes a value (`sudo -u root`,
+    `env --unset NAME`) takes the next word with it, so the options after that value are still its own."""
+    letters, longs = VALUED[wrapper]
+    found: list[str] = []
+    taking = False
+    for word in words:
+        if taking:
+            taking = False
+        elif word in ("-", "--") or not word.startswith("-"):
+            break
+        else:
+            found.append(word)
+            short = word[1:] if not word.startswith("--") else ""
+            first = next((at for at, letter in enumerate(short) if letter in letters), None)
+            taking = word in longs or (first is not None and first == len(short) - 1)
+    return found
 
 
 def mover(word: str, letters: str, longs: tuple[str, ...]) -> bool:
