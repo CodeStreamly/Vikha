@@ -134,9 +134,12 @@ def test_the_stop_goes_through_when_done_working_in_background_or_told_to_stop(
 
 def test_the_model_is_asked_without_tools(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[list[str]] = []
+    handed: list[object] = []
+    monkeypatch.setenv("CLAUDE_CODE_TASK_LIST_ID", "acme")
 
-    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+    def run(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
         seen.append(command)
+        handed.append(options.get("env"))
         return subprocess.CompletedProcess(command, 0, "Yes.\n", "")
 
     def found(_: str) -> str | None:
@@ -149,6 +152,9 @@ def test_the_model_is_asked_without_tools(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(subprocess, "run", run)
     assert keep_going.ask_model("stop") is True
     assert seen[0][:4] == ["/bin/claude", "-p", "--tools", ""]
+    env = handed[0]
+    assert isinstance(env, dict)
+    assert "CLAUDE_CODE_TASK_LIST_ID" not in env  # the child must not write into the session's shared list
     monkeypatch.setattr(shutil, "which", missing)
     assert keep_going.ask_model("stop") is False
 

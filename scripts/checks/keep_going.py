@@ -44,6 +44,8 @@ def config_dirs(env: dict[str, str] | None = None) -> tuple[Path, ...]:
 
 TASKS = tuple(folder / "tasks" for folder in config_dirs())
 CACHE = Path.home() / ".cache" / "vikha" / "stop-verdicts.json"
+# What a `claude -p` a hook starts must not inherit: the nesting mark, and the session's shared task list
+CHILD_DROPS = frozenset({"CLAUDECODE", "CLAUDE_CODE_TASK_LIST_ID"})
 DONE = Path(__file__).resolve().parents[2] / "Docs" / "Tasks" / "Done"
 TASK = re.compile(r"\s*(VK-\d+)\b")  # the task an item's subject starts with
 HELD_RU = [  # postponed, paused, do not start: an item the owner held in its own words, without the metadata
@@ -132,7 +134,7 @@ def ask_model(text: str) -> bool:
         return False
     command = [claude, "-p", "--tools", "", "--strict-mcp-config", "--disable-slash-commands"]
     command += ["--setting-sources", "local", "--model", "haiku", "--", QUESTION + text[:3000]]
-    env = {key: value for key, value in os.environ.items() if key != "CLAUDECODE"}
+    env = {key: value for key, value in os.environ.items() if key not in CHILD_DROPS}
     done = subprocess.run(  # noqa: S603 - claude with fixed arguments; the text is the owner's own message
         command, capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL, env=env, check=False
     )

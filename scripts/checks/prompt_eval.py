@@ -16,6 +16,7 @@ Each case costs one model call. Run it after changing the prompt, before recordi
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -23,6 +24,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from keep_going import CHILD_DROPS
 from parsing import Json, Unparsed, firsts, parse_json
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -136,6 +138,7 @@ def verdict(prompt: str, answer: str, tools: str = "") -> bool | None:
         reply = subprocess.run(  # noqa: S603 - claude with fixed arguments; the text is our own case
             [claude, "-p", *ISOLATED, "--tools", tools, *(["--add-dir", str(ROOT)] if tools else []), "--", text],
             cwd=folder,
+            env={key: value for key, value in os.environ.items() if key not in CHILD_DROPS},
             capture_output=True,
             text=True,
             timeout=180,
