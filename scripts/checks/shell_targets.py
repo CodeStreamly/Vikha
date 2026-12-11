@@ -40,6 +40,7 @@ INTERPRETERS = re.compile(
     r"^(?:python[\d.]*|pypy3?|node|deno|bun|perl|ruby|php|lua|bash|sh|zsh|dash|ksh|fish|osascript)$"
 )
 SHELL_RUNNERS = frozenset({"eval", "source", ".", "trap", "watch", "script"})
+SETTERS = frozenset({"read", "mapfile", "readarray"})  # set a variable without `=`, like `printf -v NAME`
 TARGET_DIRECTORY = frozenset({"-t", "--target-directory"})
 OUTPUTS = {
     "curl": frozenset({"-o", "--output"}),
@@ -168,6 +169,10 @@ def targets(command: Command, found: list[Named], root: Path) -> list[Named]:
         return found
     if words and words[0] in SHELL_RUNNERS:
         return found
+    if words and (words[0] in SETTERS or (words[0] == "printf" and "-v" in words)):
+        fed = command.fed.split() if command.fed else []
+        values = [*arguments(words), *fed]  # what they put into a variable is read as an assignment
+        return found + [item for raw in values for item in resolve(raw, command.cwd, root)]
     folders = git_folders(words, command.cwd) if words[:1] == ["git"] else [command.cwd]
     raws = [*command.redirects, *assigned(command)]
     return [item for raw in raws for item in resolve(raw, command.cwd, root)] + [
