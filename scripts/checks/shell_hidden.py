@@ -13,12 +13,12 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
-from itertools import pairwise
+from itertools import pairwise, takewhile
 from pathlib import Path
 
 from repo import ROOT
 from shell_commands import Command
-from shell_targets import git_command, program, reads, resolve
+from shell_targets import WRAPPERS, git_command, program, reads, resolve
 
 UNSPELLED = re.compile(r"[$`*?\[{]")
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(\[[^]]*\])?\+?=")  # what bash takes as an assignment before the program
@@ -126,14 +126,16 @@ def chain(words: list[str]) -> list[tuple[str, list[str]]]:
     at = 0
     while at < len(words):
         name = words[at].rsplit("/", 1)[-1]
-        if ASSIGNMENT.match(words[at]):
+        if name in MOVERS:
+            given, used = options(words[at + 1 :], name)
+            found.append((name, given))
+            at += 1 + used
+        elif ASSIGNMENT.match(words[at]) or words[at] == "--":
             at += 1
-            continue
-        if name not in MOVERS:
+        elif name in WRAPPERS:  # nice -n 5, nohup, time -p: their options and a number are passed over
+            at += 1 + len(list(takewhile(lambda word: word.startswith("-") or word.isdigit(), words[at + 1 :])))
+        else:
             break
-        given, used = options(words[at + 1 :], name)
-        found.append((name, given))
-        at += 1 + used
     return found
 
 
