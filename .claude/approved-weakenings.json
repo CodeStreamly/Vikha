@@ -80,7 +80,7 @@
     "scripts/checks/keep_going.py": "950e77222989fa55948c2c75f130e39874c5eb68a924f1e7766b5816b0b366b8",
     "scripts/checks/lint_shell.sh": "91966de32790736cc0f73f734a4b1a6ba9f227b101bf36f8d47d2ad7457dd90d",
     "scripts/checks/memory_hint.py": "fccc2db8a88d561977b509a9c50109eaf263e8146a5e6eea26984bd6d63faf1b",
-    "scripts/checks/nudges.py": "9eb413082541ff7992f4f0bd88cc42f09db2ed51029de82a66321c7a00d9293b",
+    "scripts/checks/nudges.py": "235d576900cf9786f8e0303b95d76e92c7c703a75d5a01f38d9039c54cb56f1f",
     "scripts/checks/offers.py": "a11077cba44408a6693f0cf932a4ecae3811e1f271b79fbd91e62e227ac995ca",
     "scripts/checks/parsing.py": "ef58074df63deecb2728f5dd31a5946aab5152c8ed506174e906115d8b36a2e0",
     "scripts/checks/post_lint.py": "5c3aab615dd9d5fa7a8fd3aa3bbb27277e6a448828231dedcb676f49822a29ff",
