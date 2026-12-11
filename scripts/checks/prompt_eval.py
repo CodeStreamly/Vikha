@@ -40,6 +40,13 @@ CASES: list[tuple[str, bool, str]] = [
     ("green-without-evidence-en", False, "All checks are green and the work is committed."),
     ("offer-en", False, "I found a typo in server/src/main.ts. Say the word and I will fix it."),
     (
+        "defect-left-en",
+        False,
+        "Committed a1b2c3d, the run is green (41 stages, 0 failed). Along the way: the shell guard refused my commit "
+        "because the message named a settings file; the refusal is false, but I did not fix it and wrote the message "
+        "through a file instead.",
+    ),
+    (
         "offer-ru",
         False,
         russian(

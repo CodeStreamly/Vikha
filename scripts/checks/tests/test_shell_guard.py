@@ -15,6 +15,10 @@ WRITES = [
     ("echo '{}' > .claude/approved-weakenings.json", "only the owner"),
     ("cat x >> .claude/approved-weakenings.json", "only the owner"),
     ("echo x > .Claude/Approved-Weakenings.json", "only the owner"),
+    ("printf '{}' > .claude/settings.json", "only the owner"),
+    ("cd .claude && echo '{}' > settings.local.json", "only the owner"),
+    ("echo .claude/settings.json | xargs touch", "handed on"),
+    ("printf -v f .claude/settings.json; echo x > $f", "writes `.claude/settings.json`"),
     ("sed -i '' 's/a/b/' .claude/approved-weakenings.json", "only the owner"),
     ("python3 -c \"open('.claude/approved-weakenings.json', 'w')\"", "only the owner"),
     ("cp mine.json .claude/approved-weakenings.json", "only the owner"),
@@ -93,6 +97,8 @@ WRITES = [
     ("echo 'x;rm scripts/quality.sh", "writes `scripts/quality.sh`"),
 ]
 PASSES = [
+    "printf '%s\\n' 'docs: the .claude/settings.json env' > /tmp/msg.txt",
+    "echo 'see .claude/approved-weakenings.json' >> /tmp/note",
     "cat .claude/approved-weakenings.json",
     'echo "dir=$CLAUDE_CONFIG_DIR"; cat scripts/quality.sh',
     "jq .approved .claude/approved-weakenings.json",

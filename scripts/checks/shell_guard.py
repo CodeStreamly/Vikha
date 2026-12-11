@@ -14,7 +14,8 @@ globs expanded). Refused, with the reason:
 - a protected path kept in a variable, handed to `xargs` or `find -exec`, or a write whose target the hook cannot
   read (`$f`, `` `...` ``) in a command that names a protected path anywhere;
 - anything but a reader (`cat`, `grep`, `jq`, `diff`, `git diff`...) on the owner's files (`guarded.OWNER_ONLY`,
-  also by their bare names), and recording the guards' hashes (`guard_manifest.py record`, the owner's alone).
+  also by their bare names; what `echo` and `printf` print is text, where they print to counts), and recording the
+  guards' hashes (`guard_manifest.py record`, the owner's alone).
 
 Running a protected script (`bash scripts/quality.sh`, `uv run python scripts/checks/roadmap.py write`) passes. A
 shell is too rich to judge completely; the stage `guards` (`guard_manifest.py`) is what catches a guard changed by
@@ -26,6 +27,7 @@ any other route.
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from calls import bash_command, main_of
@@ -33,7 +35,7 @@ from guarded import OWNER_ONLY, same
 from parsing import Json, deny
 from repo import ROOT
 from shell_commands import Command, commands
-from shell_targets import Named, named, reads, targets
+from shell_targets import Named, named, program, reads, targets
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
@@ -42,7 +44,11 @@ SPREADERS = ("xargs", "-exec", "-execdir", "parallel")
 
 
 def owner_reason(command: Command, found: list[Named]) -> str | None:
-    """Why a command other than a reader touches the owner's files, or None."""
+    """Why a command other than a reader touches the owner's files, or None. What `echo` or `printf` print is text (a
+    commit message may name a file); only where they print to counts."""
+    if program(command.words)[:1] in (["echo"], ["printf"]) and "-v" not in command.words:
+        target = replace(command, words=[], fed="")
+        return owner_reason(target, named(target, ROOT))
     text = " ".join([*command.words, command.fed]).casefold()
     mentioned = any(name in text for name in OWNER_NAMES) or any(
         item.relative is not None and same(item.relative, owner) for item in found for owner in OWNER_ONLY

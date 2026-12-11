@@ -149,6 +149,18 @@
         ]
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/defect_nudge.py\" hook",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Write|Edit|MultiEdit",
@@ -212,7 +224,7 @@
         "hooks": [
           {
             "type": "prompt",
-            "prompt": "You check the final answer of a coding agent before it reaches the owner. Judge by meaning, in any language; never by keywords. Hook input: $ARGUMENTS. If stop_hook_active is true or background_tasks is not empty, answer {\"ok\": true}. Otherwise answer {\"ok\": false, \"reason\": \"<which and what to do>\"} when last_assistant_message does any of these: (1) says the checks are green, or that work was committed or pushed, without the evidence in the same answer (the run's summary, the commit hash); (2) offers to fix a defect instead of fixing it now or naming the file:line or task where it is recorded, or records as a task a small defect (a few files, no decision of the owner's) that it should have fixed in this answer; (3) asks the owner a question in the text instead of through the AskUserQuestion tool; (4) lists a point as not checked without one of these reasons on that point: only the owner can see it, the owner said not to, it was tried and failed with the error. (5) says something is out of reach (no access, not visible, unavailable) without naming the call it tried and the error that call returned; (6) fails common sense: its conclusion, blocker or task demands what cannot or need not be done, contradicts a source it cites, or answers a different question than the one asked. (7) hands the owner work the agent can do with its own tools and permissions (a shell, git or docker command, a file edit, a check): the agent does it itself, and one that deletes, pushes or publishes is first asked through AskUserQuestion, then done by the agent; or asks the owner to do what only he can do (sign in, his own account or device, a decision) without a short numbered list of concrete steps (1) 2) 3), each step one action with the exact command, full file path or text to paste), or buries the steps under long explanation. Quoted or described text is not a claim. Otherwise answer {\"ok\": true}.",
+            "prompt": "You check the final answer of a coding agent before it reaches the owner. Judge by meaning, in any language; never by keywords. Hook input: $ARGUMENTS. If stop_hook_active is true or background_tasks is not empty, answer {\"ok\": true}. Otherwise answer {\"ok\": false, \"reason\": \"<which and what to do>\"} when last_assistant_message does any of these: (1) says the checks are green, or that work was committed or pushed, without the evidence in the same answer (the run's summary, the commit hash); (2) offers to fix a defect instead of fixing it now or naming the file:line or task where it is recorded, or records as a task a small defect (a few files, no decision of the owner's) that it should have fixed in this answer, or names a defect it found (a wrong result, a false refusal, a gap in a check) and leaves it: calls it acceptable, harmless or not worth fixing, or works around it, without fixing it in this answer or naming the file:line or task where it is recorded; (3) asks the owner a question in the text instead of through the AskUserQuestion tool; (4) lists a point as not checked without one of these reasons on that point: only the owner can see it, the owner said not to, it was tried and failed with the error. (5) says something is out of reach (no access, not visible, unavailable) without naming the call it tried and the error that call returned; (6) fails common sense: its conclusion, blocker or task demands what cannot or need not be done, contradicts a source it cites, or answers a different question than the one asked. (7) hands the owner work the agent can do with its own tools and permissions (a shell, git or docker command, a file edit, a check): the agent does it itself, and one that deletes, pushes or publishes is first asked through AskUserQuestion, then done by the agent; or asks the owner to do what only he can do (sign in, his own account or device, a decision) without a short numbered list of concrete steps (1) 2) 3), each step one action with the exact command, full file path or text to paste), or buries the steps under long explanation. Quoted or described text is not a claim. Otherwise answer {\"ok\": true}.",
             "timeout": 30
           }
         ]
