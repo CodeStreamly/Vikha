@@ -25,7 +25,7 @@ from repo import ROOT, report
 
 DOC = "Docs/Quality.md"
 START, END = "<!-- hooks:start -->", "<!-- hooks:end -->"
-SCRIPT = re.compile(r"scripts/checks/(\w+\.py)\"?\s*(\w*)")
+SCRIPT = re.compile(r"scripts/checks/(?!guard_run\.py)(\w+\.py)\"?\s*(\w*)")  # the script guard_run.py launches
 CONTEXT_ONLY = frozenset({"SessionStart", "UserPromptSubmit", "PostToolUse", "PreCompact"})
 HEADER = ("Event", "Matcher", "Script", "Level", "What it does")
 

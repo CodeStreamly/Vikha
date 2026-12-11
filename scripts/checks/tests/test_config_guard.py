@@ -112,6 +112,18 @@ OURS = [
         '{"hooks": {}}',
         "removes the hook PreToolUse Bash: python guard.py",
     ),
+    Case(
+        ".claude/settings.json",
+        SETTINGS,
+        SETTINGS.replace("python guard.py", 'python \\"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\\" guard.py'),
+        None,
+    ),
+    Case(
+        ".claude/settings.json",
+        SETTINGS,
+        SETTINGS.replace("python guard.py", 'python \\"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\\" other.py'),
+        "removes the hook PreToolUse Bash: python guard.py",
+    ),
     Case(".claude/settings.json", SETTINGS, SETTINGS.replace("{", '{"disableAllHooks": true, ', 1), "every hook off"),
     Case(".claude/settings.json", SETTINGS, "{ broken", "no longer a JSON object"),
     Case(".claude/settings.json", "{ broken", SETTINGS, None),

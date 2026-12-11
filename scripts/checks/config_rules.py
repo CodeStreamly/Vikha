@@ -139,11 +139,16 @@ def hook_commands(text: str) -> set[str] | None:
             matcher = entry.get("matcher", "") if isinstance(entry, dict) else ""
             hooks = entry.get("hooks") if isinstance(entry, dict) else None
             found |= {
-                f"{event} {matcher}: {h.get('command')}"
+                f"{event} {matcher}: {str(h.get('command')).replace(LAUNCHER, '')}"
                 for h in (hooks if isinstance(hooks, list) else [])
                 if isinstance(h, dict)
             }
     return found
+
+
+# A hook started through `guard_run.py` is the same hook: the launcher runs the script as it is and only keeps the
+# repair of the checks open when a guard crashes
+LAUNCHER = '"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" '
 
 
 def hooks(before: str, after: str) -> list[str]:
