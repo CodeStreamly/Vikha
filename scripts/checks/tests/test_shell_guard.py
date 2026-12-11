@@ -25,6 +25,8 @@ WRITES = [
     ("git checkout HEAD -- .claude/approved-weakenings.json", "only the owner"),
     ("git add -e .claude/approved-weakenings.json", "only the owner"),
     ("script -q scripts/quality.sh true", "writes a protected file"),
+    ("script -q scripts/quality.sh /dev/null", "writes a protected file"),
+    ("script -F scripts/quality.sh /dev/null true", "writes a protected file"),
     ("git add -p .claude/approved-weakenings.json", "only the owner"),
     ("git -c core.editor=x add .claude/approved-weakenings.json", "only the owner"),
     ("GIT_EDITOR=x git add .claude/approved-weakenings.json", "only the owner"),
