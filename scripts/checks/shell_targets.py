@@ -125,6 +125,17 @@ def assigned(command: Command) -> list[str]:
     return [word.split("=", 1)[1] for word in command.words if re.match(r"^\w+=", word)]
 
 
+def set_values(words: list[str], fed: str) -> list[str]:
+    """What `printf -v`, `read`, `mapfile` and `readarray` put into a variable, read as an assignment's value; `$?`
+    (a word the hook cannot read) when it comes from a pipe, a file or a format."""
+    printf = words[:1] == ["printf"] and any(word.startswith("-v") for word in words[1:])
+    if not printf and not (words and words[0] in SETTERS):
+        return []
+    args = arguments(words)
+    formatted = printf and any("%" in word or "\\" in word for word in args)
+    return [*args, *fed.split()] + (["$?"] if formatted or (not printf and not fed) else [])
+
+
 def option_values(words: list[str], names: frozenset[str]) -> list[str]:
     """The values given to the named options, as `-o value` or `--name=value`."""
     found = [value for option, value in pairwise(words) if option in names]
@@ -169,12 +180,8 @@ def targets(command: Command, found: list[Named], root: Path) -> list[Named]:
         return found
     if words and words[0] in SHELL_RUNNERS:
         return found
-    if words and (words[0] in SETTERS or (words[0] == "printf" and "-v" in words)):
-        fed = command.fed.split() if command.fed else []
-        values = [*arguments(words), *fed]  # what they put into a variable is read as an assignment
-        return found + [item for raw in values for item in resolve(raw, command.cwd, root)]
     folders = git_folders(words, command.cwd) if words[:1] == ["git"] else [command.cwd]
-    raws = [*command.redirects, *assigned(command)]
+    raws = [*command.redirects, *assigned(command), *set_values(words, command.fed)]
     return [item for raw in raws for item in resolve(raw, command.cwd, root)] + [
         item for raw in written_words(words) for folder in folders for item in resolve(raw, folder, root)
     ]

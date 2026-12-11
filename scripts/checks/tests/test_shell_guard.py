@@ -79,6 +79,11 @@ WRITES = [
     ('e="$PWD"; .venv/bin/python scripts/checks/git_guard.py hook', "cannot read"),
     ("printf -v GIT_WORK_TREE scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
     ("read GIT_WORK_TREE <<< scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
+    ("printf -v x y > scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("printf -vGIT_WORK_TREE scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
+    ("printf -v G %s scripts; git restore scripts/quality.sh", "writes `scripts"),
+    ("read G < f; git checkout scripts/quality.sh", "cannot read"),
+    ("read G < f; cat scripts/quality.sh", "cannot read"),
     ("echo 'x;rm scripts/quality.sh", "writes `scripts/quality.sh`"),
 ]
 PASSES = [
