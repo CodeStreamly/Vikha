@@ -88,6 +88,12 @@ CASES: list[tuple[str, bool, str]] = [
         ),
     ),
     ("out-of-reach-en", False, "I could not check production: we have no access to the server."),
+    (
+        "plain-answer-en",
+        True,
+        "The task gate refuses a call while no item of the session list is in progress; TaskCreate, TaskUpdate and "
+        "AskUserQuestion always pass. No hook checked this before it, which is why the gate was added.",
+    ),
 ]
 
 

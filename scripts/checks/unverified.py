@@ -36,6 +36,18 @@ ADMISSION = re.compile(
     # "the files are not checked" relays someone else's gap, it admits nothing
     re.IGNORECASE,
 )
+CHECKERS_RU = [  # hook, script, nobody, not one, rule, check: who did not check, when it is not the agent
+    bytes.fromhex(word).decode()
+    for word in (
+        "d185d183d0ba",
+        "d181d0bad180d0b8d0bfd182",
+        "d0bdd0b8d0bad182d0be",
+        "d0bdd0b820d0bed0b4d0b8d0bd",
+        "d0bfd180d0b0d0b2d0b8d0bbd0be",
+        "d0bfd180d0bed0b2d0b5d180d0bad0b0",
+    )
+]
+CHECKER = re.compile(r"\b(?:hook|script|nobody|no one|no check|rule|gate)|" + "|".join(CHECKERS_RU), re.IGNORECASE)
 REASON = re.compile(  # Russian words are spelled as escapes: the sources are English only
     r"\u0442\u043e\u043b\u044c\u043a\u043e \u0442\u044b|"
     r"\u0443 \u0442\u0435\u0431\u044f|"
@@ -91,6 +103,9 @@ def loose_ends(message: str, *, failed: bool = False) -> list[str]:
     found += [
         line.strip()
         for line in text.splitlines()
-        if ADMISSION.search(line) and not SECTION.search(line) and not reasoned(line, failed=failed)
+        if (admitted := ADMISSION.search(line))
+        and not CHECKER.search(line[max(0, admitted.start() - 40) : admitted.start()])
+        and not SECTION.search(line)
+        and not reasoned(line, failed=failed)
     ]
     return found[:3]
