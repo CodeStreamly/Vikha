@@ -30,6 +30,7 @@ READERS = frozenset(
     | {"shasum", "sha256sum", "md5", "md5sum", "file", "bat", "sort", "uniq", "cut", "nl", "readlink", "realpath"}
     | {"basename", "dirname", "test", "[", "echo", "printf", "true", "find", "tree", "du", "awk", "sed", "column"}
 )
+PRINTERS = frozenset({"echo", "printf"})  # their `X=$Y` arguments are text, not assignments
 WRITERS = frozenset(
     {"tee", "rm", "rmdir", "mv", "unlink", "truncate", "touch", "chmod", "chown", "chflags", "xattr", "shred"}
     | {"ed", "ex", "vi", "vim", "nvim", "nano", "emacs", "patch", "sponge", "mkfifo", "setfacl"}
@@ -115,15 +116,12 @@ def arguments(words: list[str]) -> list[str]:
 
 
 def assigned(command: Command) -> list[str]:
-    """The values of the assignments before a program (`GIT_WORK_TREE=dir git restore`): its environment may say where
-    it writes. A bare assignment (`f=path`) or an argument that looks like one (`echo X=$Y`) writes nothing itself;
-    a later write through `$f` is a word the hook cannot read, refused on its own."""
-    leading: list[str] = []
-    for word in command.words:
-        if not re.match(r"^\w+=", word):
-            return [word.split("=", 1)[1] for word in leading]
-        leading.append(word)
-    return []
+    """The values of the command's variable assignments (`f=path`, `export f=path`, `env GIT_WORK_TREE=dir git ...`):
+    any of them may later say where a program writes. Only what `echo` and `printf` print is no assignment."""
+    head = program(command.words)[:1]
+    if head and head[0] in PRINTERS:
+        return []
+    return [word.split("=", 1)[1] for word in command.words if re.match(r"^\w+=", word)]
 
 
 def option_values(words: list[str], names: frozenset[str]) -> list[str]:

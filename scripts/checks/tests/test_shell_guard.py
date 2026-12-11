@@ -72,11 +72,15 @@ WRITES = [
     ("git -c core.x=y -C scripts restore quality.sh", "writes `scripts/quality.sh`"),
     ("GIT_WORK_TREE=scripts git restore quality.sh", "writes `scripts`"),
     ("A=1 GIT_WORK_TREE=$X git restore scripts/quality.sh", "cannot read"),
+    ("env GIT_WORK_TREE=scripts git restore quality.sh", "writes `scripts`"),
+    ("sudo GIT_WORK_TREE=scripts git restore quality.sh", "writes `scripts`"),
+    ("export GIT_WORK_TREE=scripts; git restore quality.sh", "writes `scripts`"),
+    ("GIT_WORK_TREE=scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
+    ('e="$PWD"; .venv/bin/python scripts/checks/git_guard.py hook', "cannot read"),
     ("echo 'x;rm scripts/quality.sh", "writes `scripts/quality.sh`"),
 ]
 PASSES = [
     "cat .claude/approved-weakenings.json",
-    'e=\'{"cwd":"\'$PWD\'"}\'; echo "$e" | .venv/bin/python scripts/checks/git_guard.py hook',
     'echo "dir=$CLAUDE_CONFIG_DIR"; cat scripts/quality.sh',
     "jq .approved .claude/approved-weakenings.json",
     "git diff .claude/approved-weakenings.json",
