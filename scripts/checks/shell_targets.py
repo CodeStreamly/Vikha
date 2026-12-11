@@ -26,6 +26,8 @@ from shell_commands import Command
 PATHISH = re.compile(r"[^\s'\"`(){},;=<>|&:]+")
 UNKNOWN = re.compile(r"[$`]")
 GLOB = re.compile(r"[*?\[]")
+DOTS = re.compile(r"\.+")  # a piece of dots only: in a here-document a path only when quoted ('.'), else punctuation
+QUOTED_DOTS = re.compile(r"""['"](\.+)['"]""")
 WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice", "builtin", "npx", "bunx"})
 RUNNERS = {"uv": "run", "pnpm": "exec", "poetry": "run", "pipx": "run", "npm": "exec", "yarn": "exec"}
 READERS = frozenset(
@@ -97,7 +99,12 @@ def resolve(raw: str, cwd: Path, root: Path) -> list[Named]:
 def named(command: Command, root: Path) -> list[Named]:
     """Every path-like piece the command names, in its words, its redirects and its here-document."""
     text = "\n".join([*command.words, *command.redirects, command.fed])
-    pieces = {piece for piece in firsts(PATHISH, text) if "/" in piece or "." in piece}
+    quoted = {*command.words, *command.redirects, *firsts(QUOTED_DOTS, command.fed)}
+    pieces = {
+        piece
+        for piece in firsts(PATHISH, text)
+        if ("/" in piece or "." in piece) and (not DOTS.fullmatch(piece) or piece in quoted)
+    }
     pieces |= {word for word in [*command.words, *command.redirects] if UNKNOWN.search(word)}
     return [item for piece in sorted(pieces) for item in resolve(piece, command.cwd, root)]
 

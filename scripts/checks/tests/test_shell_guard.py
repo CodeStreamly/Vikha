@@ -104,6 +104,8 @@ WRITES = [
     ("A[0]=scripts; export GIT_WORK_TREE=${A[0]}; git restore quality.sh", "writes `scripts`"),
     ("for GIT_WORK_TREE in scripts; do export GIT_WORK_TREE; git restore quality.sh; done", "writes `scripts`"),
     ("echo 'x;rm scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("python3 - <<'PY'\nimport shutil\nshutil.rmtree('.')\nPY", "writes `.`"),
+    ("cd scripts; cp /tmp/x quality.sh", "writes `scripts/quality.sh`"),
 ]
 PASSES = [
     "printf '%s\\n' 'docs: the .claude/settings.json env' > /tmp/msg.txt",
@@ -136,6 +138,8 @@ PASSES = [
     "git -C apps/gantt log -1",
     "echo 'unclosed",
     "",
+    "python3 - Docs/Quality.md <<'PY'\nprint('the `.env`. Then the next line...')\nPY",
+    f"cd {ROOT}; cp /tmp/x $TARGET",
 ]
 
 

@@ -78,7 +78,10 @@ def command_reason(command: Command, *, anywhere: bool) -> str | None:
 def reason(command_line: str, cwd: Path) -> str | None:
     """Why the command line writes a protected file, or None."""
     found = commands(command_line, cwd)
-    anywhere = any(item.protected for command in found for item in named(command, ROOT))
+    moves = (["cd"], ["pushd"])  # where a command runs is followed as its folder; naming it is no write
+    anywhere = any(
+        item.protected for command in found if program(command.words)[:1] not in moves for item in named(command, ROOT)
+    )
     if anywhere and any(spreader in command_line for spreader in SPREADERS):
         return "a protected path is handed on (`xargs`, `find -exec`): the hook cannot see what is done to it"
     for command in found:
@@ -99,7 +102,8 @@ def decide(event: dict[str, Json]) -> str | None:
     return deny(
         f"This command writes a protected file: {why}. The guards, their settings and the owner's approvals change "
         "only through Edit and Write, where the hooks see the change and the person is asked "
-        "(Docs/Quality.md -> Hooks); the owner's approvals and the guards' hashes only by his hand."
+        "(Docs/Quality.md -> Hooks); the owner's approvals and the guards' hashes only by his hand. Code fed to "
+        "an interpreter (`python3 - <<EOF`, `-c`) counts as writing every path it names: to read, use Read, cat or jq."
     )
 
 
