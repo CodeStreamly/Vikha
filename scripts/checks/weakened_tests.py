@@ -50,19 +50,30 @@ def is_test(relative: str) -> bool:
     return bool({"tests", "test"} & set(parts[:-1])) or ".test." in name or ".spec." in name or name.startswith("test_")
 
 
+def gained(root: Path, relative: str) -> set[str]:
+    """The stripped lines a file holds now and did not hold at HEAD (all of them for a new file)."""
+    before = {line.strip() for line in git(root, "show", f"HEAD:{relative}").splitlines()}
+    return {line.strip() for line in (root / relative).read_text(encoding="utf-8").splitlines()} - before
+
+
 def moved(call: FileCall, root: Path) -> bool:
-    """Is every assertion line the edit takes out already in one other test file of the same folder that differs from
-    HEAD (new or changed): a test moved there just now, not dropped?"""
-    lines = [line.strip() for line in call.removed.splitlines() if ASSERTION.search(line)]
+    """Is every assertion line the edit takes out a whole line that one other test file of the same folder gained
+    since HEAD: a test moved there just now, not dropped? A file that is no test, a line HEAD already held there or
+    one that only sits inside another line does not count."""
+    lines = {line.strip() for line in call.removed.splitlines() if ASSERTION.search(line)}
     folder = (root / call.relative).parent
     status = git(root, "status", "--porcelain", "-uall", "--", str(folder))
     changed = {line[3:].strip('"') for line in status.split("\n")}
     others = [
-        (root / relative).read_text(encoding="utf-8")
+        relative
         for relative in changed
-        if relative and relative != call.relative and (root / relative).parent == folder and (root / relative).is_file()
+        if relative
+        and relative != call.relative
+        and is_test(relative)
+        and (root / relative).parent == folder
+        and (root / relative).is_file()
     ]
-    return any(all(line in text for line in lines) for text in others)
+    return any(lines <= gained(root, relative) for relative in others)
 
 
 def weakened(call: FileCall, root: Path) -> str | None:
