@@ -22,6 +22,7 @@ ROUGH_TOKEN = re.compile(r"[<>|&;()]+|[^\s<>|&;()]+")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([\w.-]+)\1")
 MOVES = frozenset({"cd", "pushd"})
 SUBSTITUTION = re.compile(r"\$\(|`")
+ANSI_C = re.compile(r"\$'")  # bash ends $'a\'b' where shlex does not: such text is never joined across lines
 
 
 @dataclass
@@ -48,7 +49,7 @@ def bodies(text: str) -> tuple[list[str], list[str]]:
                 fed[-1] += line + "\n"
             continue
         quoted.append(line)
-        if isinstance(shell_tokens("\n".join(quoted)), Unparsed):
+        if isinstance(shell_tokens("\n".join(quoted)), Unparsed) and not ANSI_C.search("\n".join(quoted)):
             continue
         lines.append("\n".join(quoted))
         fed.append("")
@@ -71,7 +72,9 @@ def substituted(line: str) -> list[str]:
         while end < len(line) and depth:
             depth += {"(": 1, ")": -1}.get(line[end], 0)
             end += 1
-        inner.append(line[match.end() : end - (depth == 0)])
+        held = line[match.end() : end - (depth == 0)]
+        unread = isinstance(shell_tokens(held), Unparsed)  # cut short at a ")" in quotes: the whole rest is judged
+        inner.append(line[match.end() :] if unread else held)
         index = end
     return inner
 
@@ -114,11 +117,12 @@ def commands(text: str, cwd: Path) -> list[Command]:
     lines, fed = bodies(text)
     found: list[Command] = []
     for line, body in zip(lines, fed, strict=True):
+        passed = [cwd]  # a substitution runs where its place in the line is: judged in every folder the line visits
         for command in split(line, cwd, body):
             command.cwd = cwd
             if command.words[0:1] and command.words[0] in MOVES and command.words[1:]:
                 cwd = (cwd / Path(command.words[-1]).expanduser()).resolve()
+                passed.append(cwd)
             found.append(command)
-        for inner in substituted(line):
-            found.extend(commands(inner, cwd))
+        found.extend(inner for text in substituted(line) for folder in passed for inner in commands(text, folder))
     return found

@@ -96,7 +96,7 @@
     "scripts/checks/restore_check.sh": "0b16ba01002b1091ac348de82d0ca0f7b27004a0957f0292e5f6d61b9173030b",
     "scripts/checks/roadmap.py": "7fe1ca3ca9d07ec0dd365fb7dc3e8e794fa3419c01e6ebe7798605115a826e72",
     "scripts/checks/session_facts.py": "005822f335e66ba423861fc9ffd4e335472325e67debff9df4b10ca54af8508a",
-    "scripts/checks/shell_commands.py": "ac9cb60919305ed2353bd85610e1910b77c489eb7f6a141307bebaaafe9093ff",
+    "scripts/checks/shell_commands.py": "ad3d9956432470de1d5d0eed91ab91b372827e1880d04666080abb8a9da6e120",
     "scripts/checks/shell_guard.py": "2a426508919db7cc78258c59da1d2b0fd4d329e102b31b02f71a5a91ef79fd34",
     "scripts/checks/shell_targets.py": "734a86e5710f72e03f43092ff248ce4a60d8681e6667461c7417d37b47d64587",
     "scripts/checks/size-baseline.json": "f185b12ddcb99c8b1e6f7061ed2f29fe9bbd67a1253091da95c825a16cd11c29",
