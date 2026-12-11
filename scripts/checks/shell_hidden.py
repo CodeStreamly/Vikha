@@ -119,34 +119,43 @@ def elsewhere(options: list[str], cwd: Path) -> bool:
     return any(not folder.resolve().is_relative_to(ROOT) for folder in folders)
 
 
-def wrapper_moves(words: list[str], rest: list[str]) -> str | None:
-    """The wrapper before the program that runs a text or moves to another folder (`env -S`, `env -C`, `sudo -D`,
-    `sudo -R`), or None: the hook follows neither."""
-    head = words[: len(words) - len(rest)]
-    for at, name in enumerate(head):
-        wrapper = name.rsplit("/", 1)[-1]
-        if wrapper in MOVERS and any(mover(word, *MOVERS[wrapper]) for word in options(words[at + 1 :], wrapper)):
-            return wrapper
-    return None
+def chain(words: list[str]) -> list[tuple[str, list[str]]]:
+    """Every `env` and `sudo` the command starts with, one after another (`env -u X sudo -e ...`), each with its
+    options; assignments between them are skipped. A wrapper's options end at its first word that is not one."""
+    found: list[tuple[str, list[str]]] = []
+    at = 0
+    while at < len(words):
+        name = words[at].rsplit("/", 1)[-1]
+        if ASSIGNMENT.match(words[at]):
+            at += 1
+            continue
+        if name not in MOVERS:
+            break
+        given, used = options(words[at + 1 :], name)
+        found.append((name, given))
+        at += 1 + used
+    return found
 
 
-def options(words: list[str], wrapper: str) -> list[str]:
-    """A wrapper's options as getopt reads them, up to its program: an option that takes a value (`sudo -u root`,
-    `env --unset NAME`) takes the next word with it, so the options after that value are still its own."""
+def options(words: list[str], wrapper: str) -> tuple[list[str], int]:
+    """A wrapper's options as getopt reads them and how many words they take: an option that takes a value (`sudo
+    -u root`, `env --unset NAME`, also cut short) takes the next word with it."""
     letters, longs = VALUED[wrapper]
     found: list[str] = []
+    used = 0
     taking = False
     for word in words:
+        if not taking and (word in ("-", "--") or not word.startswith("-")):
+            break
+        used += 1
         if taking:
             taking = False
-        elif word in ("-", "--") or not word.startswith("-"):
-            break
-        else:
-            found.append(word)
-            short = word[1:] if not word.startswith("--") else ""
-            first = next((at for at, letter in enumerate(short) if letter in letters), None)
-            taking = word in longs or (first is not None and first == len(short) - 1)
-    return found
+            continue
+        found.append(word)
+        short = word[1:] if not word.startswith("--") else ""
+        first = next((at for at, letter in enumerate(short) if letter in letters), None)
+        taking = ("=" not in word and mover(word, "", longs)) or (first is not None and first == len(short) - 1)
+    return found, used
 
 
 def mover(word: str, letters: str, longs: tuple[str, ...]) -> bool:
@@ -182,12 +191,23 @@ def unspelled_head(words: list[str], rest: list[str]) -> str | None:
     return next((word for word in head[settings:] if UNSPELLED.search(word)), None)  # past a wrapper, `X=$y` runs
 
 
+def wrapper_reason(wrappers: list[tuple[str, list[str]]], *, anywhere: bool) -> str | None:
+    """Why a wrapper in the chain is refused, or None: one that runs a text or moves to another folder, always; next
+    to a protected file, any option at all, since the hook does not model every option of every version."""
+    for name, given in wrappers:
+        if any(mover(word, *MOVERS[name]) for word in given):
+            return f"`{name}` runs a text or moves to a folder (env -S/-C, sudo -D/-R/-e/-s/-i): the hook cannot follow"
+        if anywhere and given:
+            return f"`{name}` with options the hook does not model ({' '.join(given)}), naming a protected file"
+    return None
+
+
 def hidden_reason(command: Command, *, anywhere: bool) -> str | None:
     """Why the command hides what it runs or writes, or None."""
     words = program(command.words)
-    wrapper = wrapper_moves(command.words, words)
+    wrapper = wrapper_reason(chain(command.words), anywhere=anywhere)
     if wrapper is not None:
-        return f"`{wrapper}` runs a text or moves to a folder (`env -S/-C`, `sudo -D/-R`) the hook cannot follow"
+        return wrapper
     unread = unspelled_head(command.words, words) if anywhere else None
     if anywhere and words[:1] == ["sudoedit"]:
         unread = "sudoedit"  # an editor that writes its arguments, outside what the hook reads
