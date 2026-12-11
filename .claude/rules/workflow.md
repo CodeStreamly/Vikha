@@ -10,7 +10,10 @@
   `scripts/worktree_create.sh`, which makes `.claude/worktrees/<name>` on branch `worktree-<name>` and runs
   `bash scripts/setup.sh` there. In its worktree an agent commits on its own branch through the gate and never
   pushes, merges or touches another branch; the app runs from the main copy only. The main session merges a
-  branch after its green run, then records the guards if they changed.
+  branch after its green run, records the guards if they changed, then removes the worktree with
+  `git worktree remove .claude/worktrees/<name>` (no `--force`; the branch stays). Claude Code's own removal runs
+  `scripts/worktree_remove.sh`, which removes a worktree only when its branch is merged and nothing in it is
+  uncommitted.
 
 ## The session's task list
 

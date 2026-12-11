@@ -12,6 +12,7 @@ judged, never waved through.
 from __future__ import annotations
 
 import re
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,7 +43,9 @@ def bodies(text: str) -> tuple[list[str], list[str]]:
     fed: list[str] = []
     waiting: list[str] = []
     quoted: list[str] = []  # lines of a quote still open: one text with the line that closes it, as the shell reads it
-    for line in text.replace("\\\n", " ").split("\n"):
+    pending = deque(text.replace("\\\n", " ").split("\n"))
+    while pending:
+        line = pending.popleft()
         if waiting:
             if line.strip() == waiting[0]:
                 waiting.pop(0)
@@ -51,13 +54,14 @@ def bodies(text: str) -> tuple[list[str], list[str]]:
             continue
         quoted.append(line)
         joined = "\n".join(quoted)
-        unsure = ANSI_C.search(joined) is not None  # never joined: each line judged on its own, heredocs included
-        if isinstance(shell_tokens(joined), Unparsed) and not unsure:
+        if isinstance(shell_tokens(joined), Unparsed) and not ANSI_C.search(joined):
             continue
-        for part in quoted if unsure else [joined]:
-            lines.append(part)
-            fed.append("")
-            waiting += [found[1] for found in groups(HEREDOC, part)]
+        if ANSI_C.search(joined) and len(quoted) > 1:  # never joined: the first line alone, the rest read again
+            pending.extendleft(reversed(quoted[1:]))
+            joined = quoted[0]
+        lines.append(joined)
+        fed.append("")
+        waiting = [found[1] for found in groups(HEREDOC, joined)]
         quoted = []
     return [*lines, *quoted], [*fed, *("" for _ in quoted)]  # a quote never closed: each line judged on its own
 

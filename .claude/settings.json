@@ -322,6 +322,17 @@
           }
         ]
       }
+    ],
+    "WorktreeRemove": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/worktree_remove.sh\"",
+            "timeout": 60
+          }
+        ]
+      }
     ]
   }
 }

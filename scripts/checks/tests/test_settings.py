@@ -43,8 +43,11 @@ def hook_commands() -> list[str]:
     return [
         hook.get("command", "")
         for event, hook in every_hook()
-        if hook["type"] == "command" and event != "WorktreeCreate"
+        if hook["type"] == "command" and event not in WORKTREE_EVENTS
     ]
+
+
+WORKTREE_EVENTS = ("WorktreeCreate", "WorktreeRemove")  # plain bash: a new worktree has no .venv until setup.sh ran
 
 
 def test_the_task_tools_are_on_for_the_task_gate() -> None:
@@ -164,6 +167,8 @@ def test_a_new_worktree_is_made_ready_by_setup() -> None:
     assert "bash scripts/setup.sh" in script
     setup = (ROOT / "scripts/setup.sh").read_text(encoding="utf-8")  # worktrees share .git/config: no needless write
     assert 'if [[ "$(git config core.hooksPath || true)" != ".githooks" ]]; then' in setup
+    removed = [hook.get("command", "") for event, hook in every_hook() if event == "WorktreeRemove"]
+    assert removed == ['bash "$CLAUDE_PROJECT_DIR/scripts/worktree_remove.sh"']  # the pair the hooks docs ask for
 
 
 def test_no_path_rule_names_a_tool_claude_code_never_matches_by_path() -> None:

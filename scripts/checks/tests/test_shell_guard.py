@@ -129,6 +129,7 @@ WRITES = [
     ('echo "$(echo ")"; cp /tmp/x scripts/quality.sh)"', "writes `scripts/quality.sh`"),  # a ")" in quotes
     ("echo \"$(echo ')' x; cp /tmp/x scripts/quality.sh)\"", "writes `scripts/quality.sh`"),  # the cut part parses
     ("echo 'a\n' $'b\\'c' <<X\nX\ncp /tmp/x scripts/quality.sh\necho '", "writes `scripts/quality.sh`"),
+    ("echo 'a\n' $'b\\'c' <<X\nX\nrm x\ncp /tmp/x scripts/quality.sh", "writes `scripts/quality.sh`"),  # after X
 ]
 PASSES = [
     "printf '%s\\n' 'docs: the .claude/settings.json env' > /tmp/msg.txt",
