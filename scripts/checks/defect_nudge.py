@@ -17,9 +17,9 @@ from pathlib import Path
 
 from calls import main_of
 from parsing import Json, context
+from repo import CACHE
 
 LEVEL = "nudge"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
-CACHE = Path.home() / ".cache" / "vikha"  # the errors already named, per session
 NOTE = (
     "This {tool} call failed. If the failure is not the very thing the item in progress is fixing, TaskCreate an item "
     "for it now (what failed and why, in plain words) and handle it in this answer: fixed with the proof, or recorded "

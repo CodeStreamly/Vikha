@@ -7,6 +7,7 @@ the gate refuses it, by the rule's own id. A configuration weakened so that the 
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -88,7 +89,7 @@ def test_type_coverage_refuses_a_hidden_any() -> None:
             check=False,
         )
     assert done.returncode != 0
-    assert "trapProbe.ts" in done.stdout + done.stderr
+    assert f"trapProbe{os.getpid()}.ts" in done.stdout + done.stderr
 
 
 def test_mypy_refuses_any(tmp_path: Path) -> None:

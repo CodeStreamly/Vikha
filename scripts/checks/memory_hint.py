@@ -3,7 +3,9 @@
 A Claude Code PostToolUse hook on Write and Edit (`.claude/settings.json`). For a file in an auto memory folder
 (`projects/<project>/memory/*.md` under `CLAUDE_CONFIG_DIR` or `~/.claude`) it tells the agent what Claude Code's
 memory page asks of one ("CLAUDE.md vs auto memory": preferences, corrections, context the code cannot give; the
-index `MEMORY.md` loads only to 200 lines or 25KB): a front matter with `name`, `description` and a `type` of user,
+index `MEMORY.md` loads only to 200 lines or 25KB). At the stop (the same script on Stop) it runs the hints over the
+project's whole memory folder and names those still open, once per state of them, as a hint shown once is easily
+passed by. What it asks: a front matter with `name`, `description` and a `type` of user,
 feedback, project or reference; for feedback and project a **Why:** and a **How to apply:** line; no copy of a rule
 (a memory that says it is recorded in `AGENTS.md`, `CLAUDE.md` or `.claude/rules/` repeats it); no task notes (a
 task's notes belong to its task file); no relative dates; a line in `MEMORY.md`. The owner asked for hints, not
@@ -14,6 +16,7 @@ blocks, on 11 Dec 2026.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -21,6 +24,7 @@ from pathlib import Path
 from calls import main_of
 from keep_going import config_dirs
 from parsing import Json, context
+from repo import CACHE, ROOT
 
 LEVEL = "nudge"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 TYPES = ("user", "feedback", "project", "reference")
@@ -57,8 +61,33 @@ def hints(path: Path, text: str) -> list[str]:
     return found + ([] if listed else ["no line for it in MEMORY.md"])
 
 
+def project_memories() -> list[Path]:
+    """This project's memory folders, one under each config folder (Claude Code names a project by its path with
+    every character but letters and digits turned into `-`)."""
+    name = re.sub(r"[^A-Za-z0-9]", "-", str(ROOT))
+    return [folder / "projects" / name / "memory" for folder in config_dirs()]
+
+
+def stop(event: dict[str, Json], folders: list[Path] | None = None, cache: Path = CACHE) -> str | None:
+    """At the stop, the hints still open over the whole memory folder, once per state of them; None otherwise."""
+    session = event.get("session_id")
+    if event.get("stop_hook_active") is True or not isinstance(session, str):
+        return None
+    files = [path for folder in folders or project_memories() for path in sorted(folder.glob("*.md"))]
+    found = [f"{path.name}: {'; '.join(h)}" for path in files if (h := hints(path, path.read_text(encoding="utf-8")))]
+    state = hashlib.sha256("\n".join(found).encode()).hexdigest()
+    seen = cache / f"memory-hints-{''.join(c for c in session if c.isalnum() or c in '-_')}"
+    if not found or (seen.is_file() and seen.read_text(encoding="utf-8") == state):
+        return None
+    cache.mkdir(parents=True, exist_ok=True)
+    seen.write_text(state, encoding="utf-8")
+    return context("Stop", "Before stopping, memory hints still open: " + " | ".join(found) + ". Fix each now.")
+
+
 def decide(event: dict[str, Json]) -> str | None:
-    """The hints for a memory file just written, or None."""
+    """The hints for a memory file just written, or at the stop those left over the whole folder; None otherwise."""
+    if event.get("hook_event_name") == "Stop":
+        return stop(event)
     tool_input = event.get("tool_input")
     path = memory_file(tool_input.get("file_path") if isinstance(tool_input, dict) else None)
     if path is None or not path.is_file():

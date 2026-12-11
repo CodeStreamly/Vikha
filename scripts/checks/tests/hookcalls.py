@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -50,7 +51,7 @@ def context_of(answer: str | None) -> str:
 def page_file(code: str, folder: str = "test") -> Iterator[Path]:
     """A TypeScript file in a folder of the page for the length of the block (ESLint's type-aware rules need a
     file its tsconfig includes); the block's end takes it away again."""
-    path = PAGE / folder / "trapProbe.ts"
+    path = PAGE / folder / f"trapProbe{os.getpid()}.ts"  # one per process: two gate runs must not share it
     path.write_text(code, encoding="utf-8")
     try:
         yield path

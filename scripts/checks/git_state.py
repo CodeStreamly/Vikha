@@ -18,10 +18,9 @@ from pathlib import Path
 
 from calls import main_of
 from parsing import Json, context
-from repo import ROOT, git
+from repo import CACHE, ROOT, git
 
 LEVEL = "nudge"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
-CACHE = Path.home() / ".cache" / "vikha"
 
 
 def note(status: str, ahead: str) -> str | None:

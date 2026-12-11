@@ -4,7 +4,8 @@ Every Python hook in `.claude/settings.json` is started through this launcher. T
 `"onFailure": "block"`, so a guard that crashes blocks the call; a guard that crashes on import (a half-edited shared
 module such as `calls.py`, `parsing.py` or `keep_going.py`) would block every call, the Edit that could repair it
 included. When the script raises on a PreToolUse call, this launcher lets through only Read, Edit, Write and MultiEdit
-of a file under `scripts/checks/` and blocks everything else with the traceback (exit 2). On any other event the
+of a Python file under `scripts/checks/` (not a config that holds a threshold) and blocks everything else with the
+traceback (exit 2). On any other event the
 crash goes on as before. It imports nothing of the checks and reads the event with plain string search, so a broken
 check cannot break it.
 
@@ -42,8 +43,8 @@ def field(text: str, key: str) -> str:
 
 def repairs(text: str) -> bool:
     """Does the call only read or write a file of the checks?"""
-    path = field(text, "file_path")
-    return field(text, "tool_name") in REPAIR and bool(path) and Path(path).resolve().is_relative_to(CHECKS)
+    path = Path(field(text, "file_path") or "none").resolve()  # only code: a config holding thresholds stays guarded
+    return field(text, "tool_name") in REPAIR and path.suffix == ".py" and path.is_relative_to(CHECKS)
 
 
 def event_text(fd: int = 0) -> str:

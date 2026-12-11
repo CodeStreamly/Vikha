@@ -127,7 +127,8 @@ Python (`.venv`); when that is missing it refuses the call ("run bash scripts/se
 back to the system's python3. Every PreToolUse guard carries `"onFailure": "block"`: a guard that crashes, cannot
 start or times out blocks the call instead of letting it through (`scripts/checks/tests/test_settings.py`). Every
 Python hook starts through `scripts/checks/guard_run.py`: when a guard crashes (a half-edited shared module included),
-only Read and Edit of `scripts/checks/` pass, so the agent can repair it; everything else stays blocked.
+only Read and Edit of a Python file in `scripts/checks/` pass, so the agent can repair it; everything else, the
+checks' configs included, stays blocked.
 
 **Levels.** Each script declares its level (`LEVEL`, or `LEVELS` by argument):
 
@@ -176,6 +177,7 @@ stage `hooks` fails when it is stale.
 | Stop               | `*`                                          | type `prompt`                | nudge                              | You check the final answer of a coding agent working in the repo /Users/eugench/Projects/CodeStreamly/Vikha.         |
 | Stop               | `*`                                          | `keep_going.py`              | deny                               | While the session's task list has open items, the agent works on instead of stopping to wait.                        |
 | Stop               | `*`                                          | `git_state.py`               | nudge                              | Work the answer leaves uncommitted or unpushed is named before the stop, once per state of the repository.           |
+| Stop               | `*`                                          | `memory_hint.py`             | nudge                              | A memory the agent writes holds what the code cannot say: the hook hints, it never refuses.                          |
 | PreCompact         | `manual`, `auto`                             | `compact_state.py save`      | nudge                              | What survives when Claude Code compacts a long session: the owner's own words, verbatim, and where the work stood.   |
 
 <!-- hooks:end -->

@@ -9,6 +9,7 @@ from pathlib import Path
 import memory_hint
 import pytest
 from parsing import Json
+from repo import ROOT
 
 GOOD = (
     "---\nname: x\ndescription: d\nmetadata:\n  type: feedback\n---\n\nAsk only through the tool.\n\n"
@@ -74,3 +75,29 @@ def test_the_hook_hints_after_a_write(
     assert memory_hint.decide({"tool_input": {"file_path": str(path.with_name("gone.md"))}}) is None
     path.write_text(GOOD, encoding="utf-8")
     assert memory_hint.decide({"tool_input": {"file_path": str(path)}}) is None
+
+
+def test_hints_left_open_come_back_at_the_stop_once(tmp_path: Path) -> None:
+    path = memory(tmp_path, "no front matter\n")
+    event: dict[str, Json] = {"hook_event_name": "Stop", "session_id": "s1"}
+    answer = memory_hint.stop(event, [path.parent], tmp_path / "cache") or ""
+    assert '"hookEventName": "Stop"' in answer
+    assert "Before stopping, memory hints still open: x.md: no front matter" in answer
+    assert memory_hint.stop(event, [path.parent], tmp_path / "cache") is None
+    path.write_text(GOOD, encoding="utf-8")
+    assert memory_hint.stop(event, [path.parent], tmp_path / "cache") is None
+
+
+def test_the_stop_is_quiet_on_a_second_stop_or_without_a_session(tmp_path: Path) -> None:
+    path = memory(tmp_path, "no front matter\n")
+    assert memory_hint.stop({"stop_hook_active": True, "session_id": "s1"}, [path.parent], tmp_path) is None
+    assert memory_hint.stop({}, [path.parent], tmp_path) is None
+
+
+def test_the_stop_reads_this_projects_memory_folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(memory_hint, "config_dirs", lambda: (tmp_path,))
+    monkeypatch.setattr(memory_hint, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(memory_hint.stop, "__defaults__", (None, tmp_path / "cache"))
+    name = "".join(c if c.isalnum() else "-" for c in str(ROOT))
+    assert memory_hint.project_memories() == [tmp_path / "projects" / name / "memory"]
+    assert memory_hint.decide({"hook_event_name": "Stop", "session_id": "s1"}) is None
