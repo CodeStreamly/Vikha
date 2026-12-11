@@ -37,7 +37,7 @@ def test_every_miss_is_named(tmp_path: Path) -> None:
         "no front matter (name, description, metadata.type)",
         "a feedback or project memory needs a **Why:** and a **How to apply:** line",
         "it repeats a rule the repository keeps: point to it or drop the memory",
-        "it holds task notes (a VK key): they belong to the task file",
+        "it names a task (a VK key): keep only the decision, a task's notes belong to its task file",
         "a relative date: write the date",
         "no line for it in MEMORY.md",
     ]

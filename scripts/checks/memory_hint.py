@@ -49,7 +49,8 @@ def hints(path: Path, text: str) -> list[str]:
     lacks = kind in ("feedback", "project") and not ("**Why:**" in text and "**How to apply:**" in text)
     found += ["a feedback or project memory needs a **Why:** and a **How to apply:** line"] if lacks else []
     found += ["it repeats a rule the repository keeps: point to it or drop the memory"] if COPY.search(text) else []
-    found += ["it holds task notes (a VK key): they belong to the task file"] if TASK.search(text) else []
+    task = "it names a task (a VK key): keep only the decision, a task's notes belong to its task file"
+    found += [task] if TASK.search(text) else []
     found += ["a relative date: write the date"] if RELATIVE.search(text) else []
     index = path.parent / "MEMORY.md"
     listed = index.is_file() and f"({path.name})" in index.read_text(encoding="utf-8", errors="replace")
