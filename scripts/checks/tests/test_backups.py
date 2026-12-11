@@ -80,13 +80,13 @@ def test_no_env_file_means_no_folder(tmp_path: Path) -> None:
     assert (done.returncode, done.stdout.strip()) == (0, "")
 
 
-def test_a_folder_inside_a_git_repository_is_refused(tmp_path: Path) -> None:
-    inside = new_repo(tmp_path / "repo") / "dumps"
+def test_any_existing_folder_is_taken_where_the_workspace_chose_it(tmp_path: Path) -> None:
+    inside = new_repo(tmp_path / "repo") / "dumps"  # even inside a git repository: the workspace's own choice
     inside.mkdir()
     done = bash(f'check_folder "{inside}"', plain_env())
-    assert done.returncode == 1
-    assert "inside a git repository" in done.stderr
-    (inside.parent / ".gitignore").write_text("dumps/\n")  # ignored there: git never takes a dump
+    assert done.returncode == 0
+    assert done.stderr == ""
+    (inside.parent / ".gitignore").write_text("dumps/\n")
     assert bash(f'check_folder "{inside}"', plain_env()).returncode == 0
 
 

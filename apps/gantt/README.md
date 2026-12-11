@@ -41,14 +41,14 @@ the containers read the chart's code from this checkout and pick up changes by t
 
 What it needs, all on this Mac (`compose.yaml` wires it):
 
-| What                                        | Where it comes from                                                                                                                                                                           |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Atlassian account (Jira + Confluence, read) | `$VIKHA_SECRETS/confluence.env`, or `ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` in `apps/gantt/.env`                                                                                            |
-| Time off calendar (optional)                | `TIME_OFF_ICS_URL` in `apps/gantt/.env`                                                                                                                                                       |
-| Payments                                    | the local Supabase's Postgres (`supabase_db_vikha`, schema `public`); imported once from `$VIKHA_FINANCE/payments.json`                                                                       |
-| Database password                           | `apps/gantt/.secrets/db_password` (ignored by git): the role `vikha`'s, a Docker secret                                                                                                       |
-| Backups                                     | `$VIKHA_BACKUPS/gantt-<date>.dump` daily and `gantt-<date>-<time>-stop.dump` at every stop (`pg_dump` of `public`), 30 days, never in git; after a Docker cleaning: `bash scripts/restore.sh` |
-| People and norms                            | `$VIKHA_TEAM/config.toml`; the folder is mounted read-only (a folder, so a `git pull` there does not leave the app pointing at a deleted file)                                                |
+| What                                        | Where it comes from                                                                                                                                                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Atlassian account (Jira + Confluence, read) | `$VIKHA_SECRETS/confluence.env`, or `ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` in `apps/gantt/.env`                                                                                                                 |
+| Time off calendar (optional)                | `TIME_OFF_ICS_URL` in `apps/gantt/.env`                                                                                                                                                                            |
+| Payments                                    | the local Supabase's Postgres (`supabase_db_vikha`, schema `public`); imported once from `$VIKHA_FINANCE/payments.json`                                                                                            |
+| Database password                           | `apps/gantt/.secrets/db_password` (ignored by git): the role `vikha`'s, a Docker secret                                                                                                                            |
+| Backups                                     | `$VIKHA_BACKUPS/gantt-<date>.dump` daily and `gantt-<date>-<time>-stop.dump` at every stop (`pg_dump` of `public`), 30 days, in the folder the workspace chose; after a Docker cleaning: `bash scripts/restore.sh` |
+| People and norms                            | `$VIKHA_TEAM/config.toml`; the folder is mounted read-only (a folder, so a `git pull` there does not leave the app pointing at a deleted file)                                                                     |
 
 `.env` is ignored by git; `.env.example` lists its keys.
 

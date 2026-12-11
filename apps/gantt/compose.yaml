@@ -19,7 +19,7 @@
 #   - VIKHA_FINANCE: the folder holding payments.json, read once by `import-payments`; from then on the database
 #     is the master of payments and money received
 #   - VIKHA_BACKUPS: where `backup` writes a pg_dump of the app's schema once a day and at every stop, 30 days kept
-#     (never in git: outside every repository, or ignored by its own). After Docker was cleaned (the volumes gone): bash scripts/restore.sh, which
+#     (wherever the workspace chooses). After Docker was cleaned (the volumes gone): bash scripts/restore.sh, which
 #     starts the stack on an empty volume and loads the newest dump. Stop this file's services before
 #     `supabase stop`, so the stop dump still finds the database
 #   - ATLASSIAN_SITE, JIRA_PROJECT, PRIORITIES_PAGE_ID, TIME_OFF_CALENDAR_ID (or TIME_OFF_ICS_URL): which Jira,

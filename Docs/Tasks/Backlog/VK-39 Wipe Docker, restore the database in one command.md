@@ -33,5 +33,5 @@ The owner's whole procedure is: 1) clean Docker; 2) `bash scripts/restore.sh`.
 
 - After the volume is removed by hand, `bash scripts/restore.sh` brings the app back with the same data, checked by
   counting rows per table before and after.
-- The dump folder never goes into git (outside every repository, or ignored by its own) and comes only from the workspace's `.env`.
+- The dump folder is the workspace's own choice and comes only from its `.env`.
 - When the database moves to Supabase, this task's restore is reviewed: the cloud keeps its own backups.
