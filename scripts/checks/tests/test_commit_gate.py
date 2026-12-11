@@ -124,9 +124,9 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ('grep \\"x; git commit -m y; echo \\" f', [("commit", None)]),  # escaped quotes quote nothing
         ("grep x #'\ngit commit -m y\necho '", [("commit", None)]),  # a quote in a comment opens nothing
         ("grep x <<E\ngrep 'z\nE\ngit commit -m y\necho '", [("commit", None)]),  # nor one in a heredoc body
-        ("echo \"; grep \"; 'git' commit -m x", [("commit", None)]),  # a separator inside quotes fakes a head
-        ("'git' commit -m x", [("commit", None)]),  # a quoted program name still runs
-        ('"git" push', [("push", None)]),
+        ("echo \"; grep \"; 'git' commit -m x", [("commit", gate.HERE)]),  # a separator inside quotes fakes a head
+        ("'git' commit -m x", [("commit", gate.HERE)]),  # a quoted program name still runs
+        ('"git" push', [("push", gate.HERE)]),
         ("grep 'a|b' 'git commit' f", [("commit", None)]),  # a quote holding a separator: nothing is blanked
     ],
 )
@@ -182,6 +182,13 @@ def test_the_hook_ignores_another_repository_and_a_folder_outside_any(tmp_path: 
     outside.mkdir()
     assert gate.hook(payload("git commit -m x", outside), repo) is None
     assert gate.hook(payload("git -C /no/such/folder commit", outside), repo) is None
+
+
+def test_a_quoted_git_counts_as_one_in_this_repository_wherever_it_points(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    other = new_repo(tmp_path / "other")
+    assert gate.hook(payload(f"cd {repo} && 'git' commit -m x", other), repo) is not None
+    assert gate.hook(payload(f"git -C {other} commit -m x; 'git' push", other), repo) is not None
 
 
 @pytest.mark.parametrize("text", ["not json", "[]", '{"tool_input": "x"}', '{"tool_input": {"command": 1}}'])
