@@ -43,6 +43,7 @@ GIT_CALL = re.compile(rf"(?:^|[\s;&|(`'\"])git((?:\s+(?:-[Cc]\s+{WORD}|--?[\w-]+
 # line also hands text to something that runs it (`| sh`, `| xargs bash`, `eval`).
 SEPARATORS = str.maketrans(";&|", "\n\n\n")
 SEARCHERS = frozenset({"grep", "egrep", "fgrep", "rg", "jq", "cat", "wc", "head", "tail", "ls", "diff"})
+UNSURE = re.compile(r"[\\#$`]|<<")  # escapes, comments, substitutions, heredoc bodies: quotes that pair otherwise
 RUNS_TEXT = re.compile(
     r"(?:^|[\s;&|(`])(?:sh|bash|zsh|dash|ksh|fish|eval|source|xargs|parallel|python[\d.]*|node|perl|ruby)(?![\w.-])"
 )
@@ -142,15 +143,15 @@ def actions(command: str) -> list[tuple[str, str | None]]:
 
 def searched_text_blanked(command: str) -> str:
     """The command with every literal quoted argument of a searcher (`grep 'git commit' f`) blanked to spaces where
-    it stands; untouched when anything on the line runs text. A quote holding `$` or a backtick is not literal: a
-    substitution in it runs."""
-    if RUNS_TEXT.search(command):
+    it stands. Untouched when anything runs text, or when the shell may read the quotes otherwise than this pairing
+    does (UNSURE): then a quoted `git commit` counts, which can only refuse, never let one through."""
+    if RUNS_TEXT.search(command) or UNSURE.search(command):
         return command
     blanked = command
     for quoted in re.finditer(r"'[^']*'|\"[^\"]*\"", command):
         start, end = quoted.span()
         head = command[:start].translate(SEPARATORS).rsplit("\n", 1)[-1].split()
-        if head[:1] and head[0] in SEARCHERS and not re.search(r"[$`]", quoted.group(0)):
+        if head[:1] and head[0] in SEARCHERS:
             blanked = blanked[:start] + " " * (end - start) + blanked[end:]
     return blanked
 

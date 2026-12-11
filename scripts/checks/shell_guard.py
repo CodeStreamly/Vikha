@@ -81,11 +81,19 @@ def to_root(command: Command, item: Named) -> bool:
     return program(command.words)[:1] in (["cd"], ["pushd"]) and item.relative == "."
 
 
+def spreads(command: Command) -> bool:
+    """Does the command run another on paths it is handed (`xargs rm`, `find -exec`)? Only its program and its
+    options count: the same word inside a quoted text (`grep 'xargs'`, a commit message) runs nothing."""
+    words = program(command.words)
+    options = [word for word in words[1:] if word.startswith("-")]
+    return bool(words) and (words[0] in SPREADERS or any(word in SPREADERS for word in options))
+
+
 def reason(command_line: str, cwd: Path) -> str | None:
     """Why the command line writes a protected file, or None."""
     found = commands(command_line, cwd)
     anywhere = any(item.protected for command in found for item in named(command, ROOT) if not to_root(command, item))
-    if anywhere and any(spreader in command_line for spreader in SPREADERS):
+    if anywhere and any(spreads(command) for command in found):
         return "a protected path is handed on (`xargs`, `find -exec`): the hook cannot see what is done to it"
     for command in found:
         why = command_reason(command, anywhere=anywhere)
