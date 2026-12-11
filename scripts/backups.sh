@@ -60,6 +60,8 @@ restore_list() {
 
 # Loads a dump into the database `postgres` of a running Postgres container, in one transaction: all or nothing.
 # Arguments: the container, the dump on this machine, the user to connect as, then pg_restore's own options.
+# Owners and grants are never restored (--no-owner --no-acl): the loading role owns what it loads, and the dump's
+# `ALTER DEFAULT PRIVILEGES FOR ROLE postgres` would be refused to the app's role and fail the whole load.
 restore_into() {
   local container="$1" dump="$2" user="$3"
   shift 3
@@ -70,7 +72,7 @@ restore_into() {
   kept="$(restore_list <<< "${contents}")"
   docker exec -i "${container}" sh -c 'cat > /tmp/vikha-restore.list' <<< "${kept}"
   docker exec "${container}" pg_restore --username="${user}" --dbname=postgres --single-transaction \
-    --use-list=/tmp/vikha-restore.list "$@" /tmp/vikha-restore.dump
+    --use-list=/tmp/vikha-restore.list --no-owner --no-acl "$@" /tmp/vikha-restore.dump
   docker exec "${container}" rm -f /tmp/vikha-restore.dump /tmp/vikha-restore.list
 }
 

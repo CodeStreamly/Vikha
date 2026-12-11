@@ -49,6 +49,10 @@ it the owner's last words in the session before.
 4. One commit per task, pushed to `origin main` (this repository is the owner's, private). Never force-push, never
    rewrite history (enforced by `scripts/checks/history_guard.py`).
 
+A pull request is reviewed by Claude only when the owner says yes: after `gh pr create` the agent asks him through
+AskUserQuestion, and on yes he types `/code-review ultra <PR#> --post`; an agent never starts a review
+(`scripts/checks/pr_review.py`; what a review reads: `REVIEW.md`).
+
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), in English, the task as scope:
@@ -70,7 +74,9 @@ it the owner's last words in the session before.
 
 - `supabase start --workdir apps/gantt` (the database, local Supabase; Studio at http://127.0.0.1:63223), then
   `cd apps/gantt && docker compose up -d --build` (OrbStack): https://vikha.local, http://127.0.0.1:63200. The
-  server and the page reload by themselves on a change; rebuild only when a lock file changes.
+  server and the page reload by themselves on a change; rebuild only when a lock file changes. A change to
+  `compose.yaml` reaches the running containers only after `docker compose up -d` (a container keeps the config it
+  was created with).
 - The workspace comes from `apps/gantt/.env` (git ignores it; `.env.example` lists the keys). It points at folders
   outside the repository for secrets, the team file, payments and backups. Never copy anything from them into git.
 

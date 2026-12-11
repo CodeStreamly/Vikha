@@ -80,8 +80,8 @@ flowchart LR
     VK36["VK-36 Close the guard bypasses and prove the built image runs"]:::done
     VK37["VK-37 Every hard rule has its guard"]:::done
     VK38["VK-38 Each agent in its own worktree"]:::done
-    VK39["VK-39 Wipe Docker, restore the database in one command"]:::next
-    VK40["VK-40 Develop here, run a workspace's own copy elsewhere"]:::later
+    VK39["VK-39 Wipe Docker, restore the database in one command"]:::done
+    VK40["VK-40 Develop here, run a workspace's own copy elsewhere"]:::next
     VK41["VK-41 The shell guard reads every command that can write a file"]:::done
     VK42["VK-42 Claude reviews a pull request only when the owner asks"]:::next
     VK43["VK-43 A crashed guard never locks the agent out of repairing it"]:::done
@@ -192,8 +192,8 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-36 Close the guard bypasses and prove the built image runs   | done   |
 | VK-37 Every hard rule has its guard                             | done   |
 | VK-38 Each agent in its own worktree                            | done   |
-| VK-39 Wipe Docker, restore the database in one command          | next   |
-| VK-40 Develop here, run a workspace's own copy elsewhere        | later  |
+| VK-39 Wipe Docker, restore the database in one command          | done   |
+| VK-40 Develop here, run a workspace's own copy elsewhere        | next   |
 | VK-41 The shell guard reads every command that can write a file | done   |
 | VK-42 Claude reviews a pull request only when the owner asks    | next   |
 | VK-43 A crashed guard never locks the agent out of repairing it | done   |
