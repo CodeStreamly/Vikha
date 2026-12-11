@@ -130,7 +130,7 @@ WRITES = [
     ("echo \"$(echo ')' x; cp /tmp/x scripts/quality.sh)\"", "writes `scripts/quality.sh`"),  # the cut part parses
     ("echo 'a\n' $'b\\'c' <<X\nX\ncp /tmp/x scripts/quality.sh\necho '", "writes `scripts/quality.sh`"),
     ("echo 'a\n' $'b\\'c' <<X\nX\nrm x\ncp /tmp/x scripts/quality.sh", "writes `scripts/quality.sh`"),  # after X
-    ("/bin/c? /tmp/x scripts/quality.sh", "the program `c?`"),  # a program built by a glob, brace or expansion
+    ("/bin/c? /tmp/x scripts/quality.sh", "the program `/bin/c?`"),  # a program built by a glob, brace or expansion
     ("{c,}p /tmp/x scripts/quality.sh", "the program `{c,}p`"),
     ("${x}p /tmp/x scripts/quality.sh", "the program `${x}p`"),
     ("x=cp; $x /tmp/x scripts/quality.sh", "the program `$x`"),
@@ -141,6 +141,12 @@ WRITES = [
     ("cp /tmp/x scripts/quality.{sh,x}", "names `scripts/quality.sh`"),  # braces are spelled out as bash does
     ("cp /tmp/x scripts/{a,quality}.sh", "names `scripts/quality.sh`"),
     ("cp /tmp/x scripts/quality.{a..z}h", "names files the hook cannot spell out"),
+    ("$x=1 /tmp/a scripts/quality.sh", "the program `$x=1`"),  # not an assignment to bash: `$x` is spelled out
+    ("cp /tmp/x scripts/{q}/../quality.{sh,x}", "names `scripts/quality.sh`"),  # a group with no comma is literal
+    ("git -c core.pager=x log scripts/quality.sh", "git command the hook cannot read"),
+    ("git --config-env=core.fsmonitor=X status scripts/quality.sh", "git command the hook cannot read"),
+    ("HOME=/tmp/h git log scripts/quality.sh", "git command the hook cannot read"),
+    ("git config core.sshCommand 'cp /tmp/x scripts/quality.sh'", "git command the hook cannot read"),
 ]
 PASSES = [
     "printf '%s\\n' 'docs: the .claude/settings.json env' > /tmp/msg.txt",
@@ -185,6 +191,8 @@ PASSES = [
     "cat scripts/checks/{size,english}.py",  # a reader may name guards in braces
     "cp /tmp/{a,b}.txt /tmp/out/",
     "/bin/l? scripts",  # a globbed program in a command that names no protected file
+    "cat >> /tmp/notes.md <<'EOF'\n- **Worktrees.** a/b **c.d**\nEOF",  # `**` inside a word is a glob too, not a crash
+    "ls **foo.md scripts/**/*.py",
 ]
 
 

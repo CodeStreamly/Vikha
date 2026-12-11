@@ -19,6 +19,8 @@ from shell_commands import Command
 from shell_targets import git_command, program, reads, resolve
 
 UNSPELLED = re.compile(r"[$`*?\[{]")
+ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(\[[^]]*\])?\+?=")  # what bash takes as an assignment before the program
+GIT_SETTERS = re.compile(r"(GIT_\w*|HOME|XDG_CONFIG_HOME|PATH)\+?=")  # what changes which config git reads
 
 
 def git_builtins() -> frozenset[str]:
@@ -35,11 +37,13 @@ GIT_BUILTINS = git_builtins()
 
 def spelled(word: str) -> list[str] | None:
     """Every word bash makes of `word`'s braces (`a.{x,y}` → a.x, a.y); None for a range bash would count out."""
-    close = word.find("}")
-    start = word.rfind("{", 0, close) if close >= 0 else -1  # the first brace pair with no brace inside it
-    inside = word[start + 1 : close] if start >= 0 else ""
+    found = group(word)
+    if found is None:
+        return [word]
+    start, close = found
+    inside = word[start + 1 : close]
     if "," not in inside:
-        return None if ".." in inside else [word]
+        return None  # a range: bash counts it out
     words: list[str] = []
     for choice in inside.split(","):
         more = spelled(word[:start] + choice + word[close + 1 :])
@@ -49,13 +53,29 @@ def spelled(word: str) -> list[str] | None:
     return words
 
 
+def group(word: str) -> tuple[int, int] | None:
+    """Where the first brace group bash spells out sits (an innermost one with a comma or a range); a group with
+    neither (`{x}`, `${x}`) stays literal, so the search goes on past it."""
+    close = word.find("}")
+    while close >= 0:
+        start = word.rfind("{", 0, close)
+        inside = word[start + 1 : close] if start >= 0 else ""
+        if "," in inside or ".." in inside:
+            return start, close
+        close = word.find("}", close + 1)
+    return None
+
+
 def git_hidden(words: list[str]) -> bool:
-    """Does git run something its words do not say: an alias, set on the line or in any config file?"""
-    line = " ".join(words)
-    if any(setting in line for setting in ("GIT_CONFIG", "alias.", "include.path", "includeIf")):
+    """Does git run something its words do not say: a config set on the line (`-c`, `--config-env`, an environment
+    that moves its config), `git config` itself, or a subcommand that is not a built-in (an alias)?"""
+    rest = program(words)
+    if any(GIT_SETTERS.match(word) for word in words[: len(words) - len(rest)]):
         return True
-    sub = git_command(program(words))[:1]
-    return bool(sub) and sub[0] not in GIT_BUILTINS
+    sub = git_command(rest)
+    if any(word == "-c" or word.startswith("--config-env") for word in rest[1 : len(rest) - len(sub)]):
+        return True
+    return bool(sub) and (sub[0] not in GIT_BUILTINS or sub[0] == "config")
 
 
 def braced_reason(command: Command) -> str | None:
@@ -74,11 +94,19 @@ def braced_reason(command: Command) -> str | None:
     return None
 
 
+def unspelled_head(words: list[str], rest: list[str]) -> str | None:
+    """The first word up to the program that the shell spells out (a glob, a brace, an expansion), or None; a real
+    assignment (`X=$y`) only sets a variable, so its value may hold anything."""
+    head = words[: len(words) - len(rest) + 1]
+    return next((word for word in head if UNSPELLED.search(word) and not ASSIGNMENT.match(word)), None)
+
+
 def hidden_reason(command: Command, *, anywhere: bool) -> str | None:
     """Why the command hides what it runs or writes, or None."""
     words = program(command.words)
-    if anywhere and words and UNSPELLED.search(words[0]):
-        return f"the program `{words[0]}` is a word the hook cannot read, in a command that names a protected file"
+    unread = unspelled_head(command.words, words) if anywhere else None
+    if unread is not None:
+        return f"the program `{unread}` is a word the hook cannot read, in a command that names a protected file"
     if anywhere and words[:1] == ["git"] and git_hidden(command.words):
         return "a git command the hook cannot read (an alias or a config set on the line), naming a protected file"
     return braced_reason(command)

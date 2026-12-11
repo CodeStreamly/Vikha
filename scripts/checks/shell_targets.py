@@ -78,6 +78,7 @@ def expanded(raw: str, cwd: Path) -> list[str]:
     """The paths a glob matches, from the folder the command runs in (or from the top, for an absolute glob)."""
     path = Path(raw)
     base, pattern = (Path(path.anchor), raw.removeprefix(path.anchor)) if path.is_absolute() else (cwd, raw)
+    pattern = "/".join(part if part == "**" else re.sub(r"\*+", "*", part) for part in pattern.split("/"))  # `a**b`
     return [str(found) for found in sorted(base.glob(pattern))] if pattern else []
 
 
