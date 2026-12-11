@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 import pytest
 import weakened_tests as guard
+from gitrepo import new_repo, run_git
 from hookcalls import call, edit, reason_of, write
 from parsing import Json
 
@@ -86,6 +88,24 @@ def test_a_write_that_adds_a_skip_is_refused() -> None:
 )
 def test_test_files_by_convention(path: str, expected: bool) -> None:
     assert guard.is_test(path) is expected
+
+
+def test_assertions_moved_to_a_changed_test_file_of_the_folder_pass(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    folder = repo / "tests"
+    folder.mkdir()
+    (folder / "test_a.py").write_text("def test_x():\n    assert a == 1\n    assert b == 2\n    assert c\n")
+    (folder / "test_old.py").write_text("assert c\n")
+    run_git(repo, "add", "--all")
+    run_git(repo, "commit", "-q", "-m", "tests")
+    (folder / "test_b.py").write_text("def test_x():\n    assert a == 1\n")
+    (folder / "test_d.py").write_text("assert b == 2\n")  # one line here, the other there: no single file took both
+    (repo / "test_e.py").write_text("assert a == 1\nassert b == 2\n")  # outside the folder: not where it went
+    assert guard.decide(edit(str(folder / "test_a.py"), "    assert a == 1\n", ""), repo) is None
+    both = edit(str(folder / "test_a.py"), "    assert a == 1\n    assert b == 2\n", "")
+    assert "removes 2 assertion(s)" in reason_of(guard.decide(both, repo))
+    unchanged = edit(str(folder / "test_a.py"), "    assert c\n", "")  # only in a file HEAD already had
+    assert "removes 1 assertion(s)" in reason_of(guard.decide(unchanged, repo))
 
 
 def test_the_hook_prints_the_deny(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

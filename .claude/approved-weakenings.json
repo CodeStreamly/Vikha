@@ -59,7 +59,7 @@
     "scripts/checks/compact_state.py": "f307cd390cf91aa5c1e2b0291a447c7aa61022f5d9d85a1640f0168a1af7f94f",
     "scripts/checks/config_guard.py": "9742cd77df2912c5e3748480df45f55e31feb49bb4730cdcc4fa522a4525629d",
     "scripts/checks/config_numbers.py": "56f445e4d1b77d08d39c74a51cd3097532a9e301b666c74a9aadebf8e2d9b727",
-    "scripts/checks/config_rules.py": "aac88baf0092e5a3766359f163e57c05251d71038e99b320b301a55c487c1236",
+    "scripts/checks/config_rules.py": "6cca89b96b253f9bcab7664043f6deca03e45d48e9c73cf42de60ac416472c79",
     "scripts/checks/content_guard.py": "a52bf55f351f4555e65982d69e5f51edaa6ed610d9e1f180314beb62a4940aca",
     "scripts/checks/database_guard.py": "7b8a2328d36c138ed6ebfe5d17e994fb14edb2188e2b9c192cb324cb9509076e",
     "scripts/checks/defect_nudge.py": "00f8c7d1fd696c832d39999f99abe6b48d71c3fb32f83eb27dbe586248fd884b",
@@ -105,7 +105,7 @@
     "scripts/checks/unverified.py": "a6dc569b33d6f14e1442b4cfcfe1116a27259533f640a4d562316b1384878eff",
     "scripts/checks/vendor_names.py": "899b4192a97e13c2f5492a649ab5f061f71136d07b9f8a33030e89f9becedab6",
     "scripts/checks/version_guard.py": "4837f2338ea8d0d2c74891bc5f25f011c73ee49a06e56a2221ae93e758c92732",
-    "scripts/checks/weakened_tests.py": "c4fdc8fe69b8baf3d2e07f0f2df1cf45e0dd4957f0c5d31aa1b382f079e14ed1",
+    "scripts/checks/weakened_tests.py": "46a003745a09c18e6c19dd1a810512048ad513aae83304504e07630e1e1c2530",
     "scripts/quality.sh": "9cee529ee9053f51b3a1d1d3ed3199396249d639e7da5f252ff6c9ad0e08cc7d",
     "scripts/setup.sh": "3e0606515e0cacb4d16ef2331f7d35db16ccaff86f0f6822be491054f59bb5cb"
   }

@@ -7,7 +7,8 @@ no assertion, an expectation computed like the code: `vikha/no-assertionless-tes
 `vikha/no-computed-expectation`); this holds the rest at the moment of writing:
 
 - an Edit or MultiEdit whose new text has fewer assertions than the text it replaces (`assert`, `assert.*(`,
-  `t.assert.*(`, `expect(`, `pytest.raises`, `assert*` / `expect*` helpers);
+  `t.assert.*(`, `expect(`, `pytest.raises`, `assert*` / `expect*` helpers), unless every assertion line it takes
+  out is already in another test file of the same folder (a test moved there first, then taken out here);
 - any call that adds a way to switch a case off: `.skip`, `.only`, `.todo`, `xit`, `xdescribe`, `{ skip: ... }`,
   `{ only: ... }`, `pytest.mark.skip`, `skipif`, `xfail`, `pytest.skip(`.
 
@@ -26,7 +27,7 @@ from pathlib import Path
 
 from calls import FileCall, file_call, main_of
 from parsing import Json, count, deny
-from repo import ROOT
+from repo import ROOT, git
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
@@ -49,11 +50,26 @@ def is_test(relative: str) -> bool:
     return bool({"tests", "test"} & set(parts[:-1])) or ".test." in name or ".spec." in name or name.startswith("test_")
 
 
-def weakened(call: FileCall) -> str | None:
+def moved(call: FileCall, root: Path) -> bool:
+    """Is every assertion line the edit takes out already in one other test file of the same folder that differs from
+    HEAD (new or changed): a test moved there just now, not dropped?"""
+    lines = [line.strip() for line in call.removed.splitlines() if ASSERTION.search(line)]
+    folder = (root / call.relative).parent
+    status = git(root, "status", "--porcelain", "-uall", "--", str(folder))
+    changed = {line[3:].strip('"') for line in status.split("\n")}
+    others = [
+        (root / relative).read_text(encoding="utf-8")
+        for relative in changed
+        if relative and relative != call.relative and (root / relative).parent == folder and (root / relative).is_file()
+    ]
+    return any(all(line in text for line in lines) for text in others)
+
+
+def weakened(call: FileCall, root: Path) -> str | None:
     """What the call does to the test, or None when it proves no less than before."""
     removed, added = call.removed, call.added
     lost = count(ASSERTION, removed) - count(ASSERTION, added)
-    if call.tool != "Write" and lost > 0:
+    if call.tool != "Write" and lost > 0 and not moved(call, root):
         return f"removes {lost} assertion(s)"
     if count(SWITCH_OFF, added) > count(SWITCH_OFF, removed):
         return "switches a case off (skip, only, todo, xfail)"
@@ -65,7 +81,7 @@ def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     call = file_call(event, root)
     if call is None or not is_test(call.relative) or "@knownIssue" in call.added:
         return None
-    what = weakened(call)
+    what = weakened(call, root)
     if what is None:
         return None
     return deny(
