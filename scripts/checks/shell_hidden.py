@@ -22,7 +22,10 @@ from shell_targets import git_command, program, reads, resolve
 
 UNSPELLED = re.compile(r"[$`*?\[{]")
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(\[[^]]*\])?\+?=")  # what bash takes as an assignment before the program
-ENV_MOVERS = ("--split-string", "--chdir")
+MOVERS = {  # a wrapper's options that run a text or move to another folder: its letters and its long options
+    "env": ("SC", ("--split-string", "--chdir")),
+    "sudo": ("DR", ("--chdir", "--chroot")),
+}
 GIT_MOVERS = ("-c", "--config-env", "--exec-path", "--git-dir", "--super-prefix")  # options that change what git runs
 
 
@@ -112,19 +115,21 @@ def elsewhere(options: list[str], cwd: Path) -> bool:
     return any(not folder.resolve().is_relative_to(ROOT) for folder in folders)
 
 
-def env_moves(words: list[str], rest: list[str]) -> bool:
-    """Does `env` before the program run a text (`-S`) or move to another folder (`-C`)? The hook follows neither."""
+def wrapper_moves(words: list[str], rest: list[str]) -> str | None:
+    """The wrapper before the program that runs a text or moves to another folder (`env -S`, `env -C`, `sudo -D`,
+    `sudo -R`), or None: the hook follows neither."""
     head = words[: len(words) - len(rest)]
-    return "env" in head and any(env_mover(word) for word in head)
+    found = (name for name in head if name.rsplit("/", 1)[-1] in MOVERS)
+    return next((wrapper for wrapper in found if any(mover(word, *MOVERS[wrapper]) for word in head)), None)
 
 
-def env_mover(word: str) -> bool:
-    """Is it `-S` or `-C`, alone or in a cluster (`-iS`), or `--split-string` / `--chdir`, whole or cut short as
+def mover(word: str, letters: str, longs: tuple[str, ...]) -> bool:
+    """Is it one of the letters, alone or in a cluster (`-iS`), or one of the long options, whole or cut short as
     getopt allows (`--split`)?"""
     if word.startswith("--"):
         name = word.split("=", 1)[0]
-        return len(name) > 2 and any(long.startswith(name) for long in ENV_MOVERS)
-    return word.startswith("-") and bool({"S", "C"} & set(word[1:]))
+        return len(name) > 2 and any(long.startswith(name) for long in longs)
+    return word.startswith("-") and bool(set(letters) & set(word[1:]))
 
 
 def braced_reason(command: Command) -> str | None:
@@ -154,8 +159,9 @@ def unspelled_head(words: list[str], rest: list[str]) -> str | None:
 def hidden_reason(command: Command, *, anywhere: bool) -> str | None:
     """Why the command hides what it runs or writes, or None."""
     words = program(command.words)
-    if env_moves(command.words, words):
-        return "`env` runs a text or moves to a folder (`-S`, `-C`) the hook cannot follow"
+    wrapper = wrapper_moves(command.words, words)
+    if wrapper is not None:
+        return f"`{wrapper}` runs a text or moves to a folder (`env -S/-C`, `sudo -D/-R`) the hook cannot follow"
     unread = unspelled_head(command.words, words) if anywhere else None
     if unread is not None:
         return f"the program `{unread}` is a word the hook cannot read, in a command that names a protected file"

@@ -33,6 +33,13 @@ def test_a_held_item_in_progress_is_not_work(tmp_path: Path) -> None:
     assert task_gate.decide(call("Read"), tmp_path) is not None
 
 
+def test_a_held_item_set_in_progress_is_named_with_its_hold(tmp_path: Path) -> None:
+    task(tmp_path, "4", "in_progress", waiting="the worker agent")
+    said = task_gate.decide(call("Bash"), tmp_path) or ""
+    assert "#4 is in progress but its metadata holds it (waiting)" in said
+    assert '"waiting": null' in said
+
+
 @pytest.mark.parametrize("tool", ["TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "ToolSearch", "AskUserQuestion"])
 def test_keeping_the_list_is_free(tool: str, tmp_path: Path) -> None:
     assert task_gate.decide(call(tool), tmp_path) is None

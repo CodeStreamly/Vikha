@@ -46,8 +46,20 @@ def working(session: str, tasks: Path | tuple[Path, ...] | None) -> str | None:
 
     listed = TASKS if tasks is None else tasks
     if not any(item.get("status") == "in_progress" for item in open_items(session, listed, marks_hold=True)):
-        return NONE
+        return held_hint(open_items(session, listed)) + NONE
     return refusal(session, session_folder(session, listed), time.time())
+
+
+def held_hint(items: list[dict[str, Json]]) -> str:
+    """What to say of an item set in progress while its metadata still holds it (an old `paused` or `waiting`): it
+    does not count as work until the hold is taken off, and the refusal would otherwise not say why."""
+    for item in items:
+        meta = item.get("metadata")
+        hold = next((key for key in ("paused", "waiting") if isinstance(meta, dict) and meta.get(key)), None)
+        if item.get("status") == "in_progress" and hold:
+            fix = f'TaskUpdate it with metadata {{"{hold}": null}}'
+            return f"#{item.get('id')} is in progress but its metadata holds it ({hold}): {fix}. "
+    return ""
 
 
 def decide(event: dict[str, Json], tasks: Path | tuple[Path, ...] | None = None) -> str | None:
