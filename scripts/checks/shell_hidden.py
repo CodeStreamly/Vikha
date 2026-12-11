@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+from itertools import pairwise
+from pathlib import Path
 
 from repo import ROOT
 from shell_commands import Command
@@ -20,6 +22,7 @@ from shell_targets import git_command, program, reads, resolve
 
 UNSPELLED = re.compile(r"[$`*?\[{]")
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(\[[^]]*\])?\+?=")  # what bash takes as an assignment before the program
+ENV_MOVERS = ("--split-string", "--chdir")
 GIT_MOVERS = ("-c", "--config-env", "--exec-path", "--git-dir", "--super-prefix")  # options that change what git runs
 
 
@@ -88,16 +91,40 @@ def group(word: str) -> tuple[int, int] | None:
     return None
 
 
-def git_hidden(words: list[str]) -> bool:
+def git_hidden(command: Command) -> bool:
     """Does git run something its words do not say: a config set on the line (`-c`, `--config-env`, an environment
-    that moves its config), `git config` itself, or a subcommand that is not a built-in (an alias)?"""
+    that moves its config), another repository's config (`-C` outside this one), `git config` itself, or a
+    subcommand that is not a built-in (an alias)?"""
+    words = command.words
     rest = program(words)
     if any(ASSIGNMENT.match(word) for word in words[: len(words) - len(rest)]):
         return True  # any variable may move git's config, editor, pager or programs (GIT_*, HOME, EDITOR, PATH...)
     sub = git_command(rest)
-    if any(word.split("=", 1)[0] in GIT_MOVERS for word in rest[1 : len(rest) - len(sub)]):
+    options = rest[1 : len(rest) - len(sub)]
+    if any(word.split("=", 1)[0] in GIT_MOVERS for word in options) or elsewhere(options, command.cwd):
         return True
     return bool(sub) and (sub[0] not in GIT_BUILTINS or sub[0] == "config")
+
+
+def elsewhere(options: list[str], cwd: Path) -> bool:
+    """Does a `-C` move git out of this repository, where another repository's config may run anything?"""
+    folders = [cwd / later for word, later in pairwise(options) if word == "-C"]
+    return any(not folder.resolve().is_relative_to(ROOT) for folder in folders)
+
+
+def env_moves(words: list[str], rest: list[str]) -> bool:
+    """Does `env` before the program run a text (`-S`) or move to another folder (`-C`)? The hook follows neither."""
+    head = words[: len(words) - len(rest)]
+    return "env" in head and any(env_mover(word) for word in head)
+
+
+def env_mover(word: str) -> bool:
+    """Is it `-S` or `-C`, alone or in a cluster (`-iS`), or `--split-string` / `--chdir`, whole or cut short as
+    getopt allows (`--split`)?"""
+    if word.startswith("--"):
+        name = word.split("=", 1)[0]
+        return len(name) > 2 and any(long.startswith(name) for long in ENV_MOVERS)
+    return word.startswith("-") and bool({"S", "C"} & set(word[1:]))
 
 
 def braced_reason(command: Command) -> str | None:
@@ -127,9 +154,11 @@ def unspelled_head(words: list[str], rest: list[str]) -> str | None:
 def hidden_reason(command: Command, *, anywhere: bool) -> str | None:
     """Why the command hides what it runs or writes, or None."""
     words = program(command.words)
+    if env_moves(command.words, words):
+        return "`env` runs a text or moves to a folder (`-S`, `-C`) the hook cannot follow"
     unread = unspelled_head(command.words, words) if anywhere else None
     if unread is not None:
         return f"the program `{unread}` is a word the hook cannot read, in a command that names a protected file"
-    if anywhere and words[:1] == ["git"] and git_hidden(command.words):
+    if anywhere and words[:1] == ["git"] and git_hidden(command):
         return "a git command the hook cannot read (an alias or a config set on the line), naming a protected file"
     return braced_reason(command)
