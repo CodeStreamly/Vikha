@@ -87,6 +87,7 @@ flowchart LR
     VK43["VK-43 A crashed guard never locks the agent out of repairing it"]:::done
     VK44["VK-44 A hint left unfixed comes back before the stop"]:::done
     VK45["VK-45 A docs read before a compaction no longer counts"]:::next
+    VK46["VK-46 The item in progress says what the agent does now"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -196,6 +197,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-43 A crashed guard never locks the agent out of repairing it | done   |
 | VK-44 A hint left unfixed comes back before the stop            | done   |
 | VK-45 A docs read before a compaction no longer counts          | next   |
+| VK-46 The item in progress says what the agent does now         | next   |
 
 ### 2. Money and load
 
