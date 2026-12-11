@@ -83,7 +83,7 @@ flowchart LR
     VK39["VK-39 Wipe Docker, restore the database in one command"]:::done
     VK40["VK-40 Develop here, run a workspace's own copy elsewhere"]:::next
     VK41["VK-41 The shell guard reads every command that can write a file"]:::done
-    VK42["VK-42 Claude reviews a pull request only when the owner asks"]:::next
+    VK42["VK-42 Claude reviews a pull request only when the owner asks"]:::done
     VK43["VK-43 A crashed guard never locks the agent out of repairing it"]:::done
     VK44["VK-44 A hint left unfixed comes back before the stop"]:::done
     VK45["VK-45 A docs read before a compaction no longer counts"]:::done
@@ -195,7 +195,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-39 Wipe Docker, restore the database in one command          | done   |
 | VK-40 Develop here, run a workspace's own copy elsewhere        | next   |
 | VK-41 The shell guard reads every command that can write a file | done   |
-| VK-42 Claude reviews a pull request only when the owner asks    | next   |
+| VK-42 Claude reviews a pull request only when the owner asks    | done   |
 | VK-43 A crashed guard never locks the agent out of repairing it | done   |
 | VK-44 A hint left unfixed comes back before the stop            | done   |
 | VK-45 A docs read before a compaction no longer counts          | done   |

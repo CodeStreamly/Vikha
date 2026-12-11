@@ -124,6 +124,9 @@ WRITES = [
     ('echo "$(\ncp /tmp/x scripts/quality.sh\n)"', "writes `scripts/quality.sh`"),
     ("echo `cp /tmp/x scripts/quality.sh`", "writes `scripts/quality.sh`"),
     ('echo "$(echo "$(cp /tmp/x scripts/quality.sh)")"', "writes `scripts/quality.sh`"),
+    ("echo $'a\\'b'\ncp /tmp/x scripts/quality.sh\necho '", "writes `scripts/quality.sh`"),  # bash closes $'..\'..'
+    ('echo "$(cp /tmp/x scripts/quality.sh)"; cd apps', "writes `scripts/quality.sh`"),  # runs before the cd
+    ('echo "$(echo ")"; cp /tmp/x scripts/quality.sh)"', "writes `scripts/quality.sh`"),  # a ")" in quotes
 ]
 PASSES = [
     "printf '%s\\n' 'docs: the .claude/settings.json env' > /tmp/msg.txt",
