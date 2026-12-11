@@ -1,7 +1,7 @@
 # Coverage of the repository checks that carry tests (scripts/checks/tests). The floor is the measured value and
 # only goes up; a check that gets tests joins `source`.
 [run]
-source = along_the_way, ask_parts, attribution_guard, breaking, calls, claude_docs, commit_gate, commit_message, compact_state, config_guard, config_numbers, config_rules, content_guard, database_guard, defect_nudge, design_guard, docs_read, english, git_guard, git_state, guard_run, handoff, guard_manifest, guarded, history_guard, hook_map, keep_going, memory_hint, jscpd_files, nudges, offers, parsing, pr_review, post_lint, questions, read_whole, repo, roadmap, session_facts, shell_commands, shell_guard, shell_targets, size, stage_report, swallowed, sweep, task_gate, this_answer, todo_list, unverified, vendor_names, version_guard, weakened_tests
+source = along_the_way, ask_parts, attribution_guard, breaking, calls, claude_docs, commit_gate, commit_message, compact_state, config_guard, config_numbers, config_rules, content_guard, database_guard, defect_nudge, design_guard, docs_read, english, git_guard, git_state, guard_run, handoff, guard_manifest, guarded, history_guard, hook_map, keep_going, memory_hint, jscpd_files, nudges, offers, parsing, pr_review, post_lint, questions, read_whole, repo, roadmap, session_facts, shell_commands, shell_guard, shell_hidden, shell_targets, size, stage_report, swallowed, sweep, task_gate, this_answer, todo_list, unverified, vendor_names, version_guard, weakened_tests
 branch = true
 
 [report]
