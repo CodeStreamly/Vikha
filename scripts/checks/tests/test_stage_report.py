@@ -24,6 +24,33 @@ def test_the_summary_is_the_last_line_that_counts(tmp_path: Path) -> None:
     assert stage_report.summary(tmp_path / "none.log") == ""
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "0 dependencies outside the catalogs",
+        "107 guard files, 0 not as the owner recorded",
+        "29 hooks, the table is current",
+        "lint:shell: 8 scripts, every optional check on, severity style",
+        "47 tasks, the roadmap is current",
+        "(467 / 467) 100.00%",
+        "70 entry points detected (60 manual entry, 9 package.json, 1 default index)",
+        "dist: ds host.js index.html vendor | fonts: 56",
+        "image: /health answered 200 with version 0.1.0 and build 84781a4",
+        "ℹ tests 231",
+        "Files:                         264",
+        "92 files linted, 0 problems",
+        "412 files given to prettier, unknown kinds skipped",
+    ],
+)
+def test_the_counts_our_stages_print_are_summaries(tmp_path: Path, line: str) -> None:
+    assert stage_report.summary(log(tmp_path, f"$ run\n{line}\ndone\n")) == line
+
+
+def test_a_timing_line_after_the_count_is_no_summary(tmp_path: Path) -> None:
+    vitest = "Tests  7 passed (7)\nDuration  139ms (worker 43%, import 30%, transform 15%, tests 11%)\n"
+    assert stage_report.summary(log(tmp_path, vitest)) == "Tests  7 passed (7)"
+
+
 def test_the_excerpt_names_the_errors_first(tmp_path: Path) -> None:
     assert stage_report.excerpt(log(tmp_path, RUFF), 1) == ["scripts/checks/x.py:3:1: F401 `os` imported but unused"]
     assert stage_report.excerpt(log(tmp_path, "one\n\ntwo\nthree\n"), 2) == ["one", "two"]

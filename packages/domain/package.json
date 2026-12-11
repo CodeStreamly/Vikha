@@ -7,8 +7,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint --max-warnings 0 .",
+    "typecheck": "tsc --noEmit --extendedDiagnostics",
+    "lint": "eslint --max-warnings 0 -f ../../apps/gantt/web/lint/countFormatter.ts .",
     "depcruise": "depcruise --config .dependency-cruiser.cjs src test",
     "test": "vitest run --coverage",
     "type-coverage": "type-coverage --strict --at-least 100",

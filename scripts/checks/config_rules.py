@@ -111,7 +111,16 @@ def stages(before: str, after: str) -> list[str]:
     old = {name: command for name, _, command in groups(STAGE, before)}
     new = {name: command for name, _, command in groups(STAGE, after)}
     gone = [f"removes the stage `{name}`" for name in old if name not in new]
-    return gone + [f"changes the command of the stage `{n}`" for n in old if n in new and new[n] != old[n]]
+    return gone + [f"changes the command of the stage `{n}`" for n in old if n in new and not kept(old[n], new[n])]
+
+
+HIDES = re.compile(r"\|\||;|&(?!&)|(?<!&)&|\n")  # what lets a failure before it pass: `||`, `;`, a lone `&`, a line
+
+
+def kept(before: str, after: str) -> bool:
+    """Is the new command the old one, or the old one followed by `&& <more>` that cannot hide its failure?"""
+    more = after.removeprefix(before + " && ") if after.startswith(before + " && ") else None
+    return after == before or (more is not None and not HIDES.search(more))
 
 
 def cli_flags(before: str, after: str) -> list[str]:

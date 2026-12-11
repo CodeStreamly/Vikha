@@ -20,7 +20,12 @@ from parsing import decode
 COLOR = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 COUNT = re.compile(
     r"\b\d+(?:\.\d+)?%?\s+(?:passed|failed|tests?|files?|errors?|problems?|clones?|issues?|findings?|modules?|"
-    r"stages|warnings?|violations?|source files|already formatted|checked)\b",
+    r"stages|warnings?|violations?|source files|already formatted|checked|dependencies|guard files|hooks|scripts|"
+    r"tasks|entry points)\b"
+    r"|\(\d+ / \d+\)"  # type-coverage: (typed / all)
+    r"|ℹ tests \d+$|\bfonts: \d+"  # node --test's summary, the page build's fonts
+    r"|\banswered \d{3}\b"  # the image's /health
+    r"|^\s*Files:\s+\d+",  # tsc --extendedDiagnostics
     re.IGNORECASE,
 )
 ERROR = re.compile(r"error|fail|✘|✖|:\d+:\d+|refuse|not found|missing|differs|stale|over the|exceeds", re.IGNORECASE)

@@ -18,7 +18,7 @@
     "dup:similar": "jscpd --config .jscpd.code.json --similarity",
     "dup:tests": "jscpd --config .jscpd.tests.json",
     "dup:semantic": "jscpd --config .jscpd.code.json --semantic --kind semantic --baseline .jscpd-semantic-code.json --threshold 100 --exit-code 0 --fail-on-new-clones; code=$?; jscpd --config .jscpd.tests.json --semantic --kind semantic --baseline .jscpd-semantic-tests.json --threshold 100 --exit-code 0 --fail-on-new-clones; tests=$?; exit $((code || tests))",
-    "format": "git ls-files -z --cached --others --exclude-standard | xargs -0 prettier --check --ignore-unknown --no-error-on-unmatched-pattern",
+    "format": "git ls-files -z --cached --others --exclude-standard | xargs -0 prettier --check --ignore-unknown --no-error-on-unmatched-pattern && echo \"$(git ls-files --cached --others --exclude-standard | wc -l | tr -d ' ') files given to prettier, unknown kinds skipped\"",
     "format:write": "git ls-files -z --cached --others --exclude-standard | xargs -0 prettier --write --ignore-unknown --no-error-on-unmatched-pattern"
   },
   "packageManager": "pnpm@12.26.0"

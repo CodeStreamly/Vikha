@@ -5,8 +5,8 @@
   "description": "The Vikha server: Hono on Node, Kysely over PostgreSQL, zod at every boundary. Clean architecture: domain <- application <- infrastructure | interface <- main.",
   "scripts": {
     "start": "node src/main.ts",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint --max-warnings 0 .",
+    "typecheck": "tsc --noEmit --extendedDiagnostics",
+    "lint": "eslint --max-warnings 0 -f ../web/lint/countFormatter.ts .",
     "depcruise": "depcruise --config .dependency-cruiser.cjs src test",
     "test": "vitest run --coverage",
     "type-coverage": "type-coverage --strict --at-least 100",
