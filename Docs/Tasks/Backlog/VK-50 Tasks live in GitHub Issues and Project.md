@@ -17,9 +17,10 @@ local copy that a script pulls, and never edit it.
   (title, body with What and Done when, its milestone, labels for the group: guard, infrastructure, product), closed
   when it was in `Done/`; its `needs` become «blocked by» dependencies; each is added to Project 1. The issue keeps
   its `VK-<n>` in the title until the roadmap and the commit scopes move to issue numbers.
-- Project 1 gets a name (Vikha), fields (Status: Backlog, Ready, In progress, Done; Group; Milestone; Start and
-  Target dates) and views (a board by Status, a table by Group, a roadmap by dates); the built-in workflows set Done
-  on close.
+- Project 1 is set up: named Vikha, linked to the repository, fields Status (Todo, In Progress, Done), Group (Guard,
+  Infrastructure, Product), Milestone, Start and Target, and the views Board, Table and Roadmap. Left to do: each
+  issue gets its Group and dates, the Table groups by Group, the Roadmap reads Start and Target, and the built-in
+  workflows set Done on close.
 - `scripts/tasks_pull.py` pulls every issue (all states, paged, nothing capped at 30) with its fields and
   dependencies into a read-only local copy (`.tasks/`, ignored by git), skips the download when nothing changed
   (ETag), and runs at SessionStart and before an agent picks a task. The roadmap in `README.md` is drawn from that

@@ -4,8 +4,11 @@ Not now: the decision is the owner's. Ready means the switch on GitHub is the la
 
 1. `VIKHA_PRIVATE_WORDS=<file> bash scripts/quality.sh public-ready` passes: no word from the private list (kept
    outside the repository: names of the companies, clients and people of the workspaces) and no secret, in the files
-   **or in any commit**. Today it fails on the design system, which still calls itself after the first workspace
-   (asked of the designer on 8 Dec 2026), and on the first commits.
+   **or in any commit**. Today it fails on the design system we run, an old version that still calls itself after
+   the first workspace (the designer renamed it to Vikha in 1796753258-7899; VK-1 takes the latest), and on the
+   first commits. `apps/gantt/design-system/VERSION.json` also names that workspace, a ticket key and a project in
+   its `what` and `changeRecord`: rewritten in English with invented names in VK-1 (`design_guard.py` lets the file
+   change only with a new `version`).
 2. The history is not cleaned commit by commit: the public repository starts as **one fresh commit** of the tree that
    passed step 1, so no old commit is published.
    - Before it, `Docs/Tasks/` is gone (VK-50: the tasks live in the repository's Issues and Project 1, agents read a
