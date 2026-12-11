@@ -107,6 +107,31 @@ def test_save_then_restore(tmp_path: Path) -> None:
     assert compact.restore({"session_id": "gone", "source": "compact"}) is None
 
 
+def test_only_whole_messages_are_put_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(compact, "RESTORED", 70)  # room for the two newest messages, not for the oldest one
+    path = transcript(
+        tmp_path / "t.jsonl",
+        said("the oldest message, long enough to be cut in half"),
+        said("use Kysely", "2026-12-10T10:00:00Z"),
+        said("go on", "2026-12-10T11:00:00Z"),
+    )
+    compact.save({"session_id": "s", "transcript_path": path}, new_repo(tmp_path / "repo"))
+    restored = context(compact.restore({"session_id": "s", "source": "compact"}))
+    assert restored.split("their end follows.\n\n")[1] == (
+        "## 2026-12-10T10:00:00Z\n\nuse Kysely\n\n## 2026-12-10T11:00:00Z\n\ngo on\n"
+    )
+
+
+def test_the_newest_message_is_put_back_even_when_longer_than_the_room(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(compact, "RESTORED", 5)
+    path = transcript(tmp_path / "t.jsonl", said("an older one"), said("the newest message"))
+    compact.save({"session_id": "s", "transcript_path": path}, new_repo(tmp_path / "repo"))
+    restored = context(compact.restore({"session_id": "s", "source": "compact"}))
+    assert restored.split("their end follows.\n\n")[1] == "## 2026-12-10T09:00:00Z\n\nthe newest message\n"
+
+
 def test_save_without_a_transcript_still_writes(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
     compact.save({}, repo)

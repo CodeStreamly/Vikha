@@ -106,6 +106,10 @@ WRITES = [
     ("echo 'x;rm scripts/quality.sh", "writes `scripts/quality.sh`"),
     ("python3 - <<'PY'\nimport shutil\nshutil.rmtree('.')\nPY", "writes `.`"),
     ("cd scripts; cp /tmp/x quality.sh", "writes `scripts/quality.sh`"),
+    ("sh -c 'git checkout .'", "writes `.`"),
+    ("bash <<'SH'\ngit checkout .\nSH", "writes `.`"),
+    ("cd scripts && ls | xargs rm", "handed on"),
+    ("cd scripts; cp /tmp/x $TARGET", "a write the hook cannot read"),
 ]
 PASSES = [
     "printf '%s\\n' 'docs: the .claude/settings.json env' > /tmp/msg.txt",

@@ -135,6 +135,18 @@ def save(event: dict[str, Json], root: Path) -> str:
     return INSTRUCTIONS.format(saved=saved)
 
 
+def newest(saved: str) -> str:
+    """The newest whole messages of a saved file that fit in `RESTORED` characters, at least the newest one: a cut
+    by characters began mid-message, inside an old paste, and read as his latest words."""
+    messages = ["## " + part for part in saved.split("\n## ")[1:]]
+    kept: list[str] = []
+    for message in reversed(messages):
+        if kept and sum(map(len, kept)) + len(message) > RESTORED:
+            break
+        kept.insert(0, message)
+    return "\n".join(kept)
+
+
 def restore(event: dict[str, Json]) -> str | None:
     """SessionStart after a compaction: the summary is no source; here are the owner's own words."""
     if event.get("source") != "compact":
@@ -147,7 +159,7 @@ def restore(event: dict[str, Json]) -> str | None:
     text = (
         "The conversation was just compacted. The summary is no source: every fact in it is stale until read "
         f"again. The owner's own words before the compaction are kept verbatim in {saved}; "
-        f"their end follows.\n\n{words[-RESTORED:]}"
+        f"their end follows.\n\n{newest(words)}"
     )
     answer: Json = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
     return json.dumps(answer)

@@ -26,7 +26,8 @@ from shell_commands import Command
 PATHISH = re.compile(r"[^\s'\"`(){},;=<>|&:]+")
 UNKNOWN = re.compile(r"[$`]")
 GLOB = re.compile(r"[*?\[]")
-DOTS = re.compile(r"\.+")  # a piece of dots only: in a here-document a path only when quoted ('.'), else punctuation
+DOTS = re.compile(r"\.+")  # dots only: in code fed to a non-shell interpreter a path only when quoted ('.')
+SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "fish"})  # where a bare `.` is the folder itself
 QUOTED_DOTS = re.compile(r"""['"](\.+)['"]""")
 WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice", "builtin", "npx", "bunx"})
 RUNNERS = {"uv": "run", "pnpm": "exec", "poetry": "run", "pipx": "run", "npm": "exec", "yarn": "exec"}
@@ -98,14 +99,19 @@ def resolve(raw: str, cwd: Path, root: Path) -> list[Named]:
 
 def named(command: Command, root: Path) -> list[Named]:
     """Every path-like piece the command names, in its words, its redirects and its here-document."""
-    text = "\n".join([*command.words, *command.redirects, command.fed])
-    quoted = {*command.words, *command.redirects, *firsts(QUOTED_DOTS, command.fed)}
+    words = program(command.words)
+    code = bool(words) and bool(INTERPRETERS.match(words[0])) and words[0] not in SHELLS
+    said = "\n".join([*command.words, *command.redirects]) + ("" if code else "\n" + command.fed)
+    fed = firsts(PATHISH, command.fed) if code else []  # in Python, Node...: a bare dot is punctuation, '.' a path
+    quoted = set(firsts(QUOTED_DOTS, command.fed))
     pieces = {
         piece
-        for piece in firsts(PATHISH, text)
-        if ("/" in piece or "." in piece) and (not DOTS.fullmatch(piece) or piece in quoted)
+        for piece in [*firsts(PATHISH, said), *(item for item in fed if not DOTS.fullmatch(item) or item in quoted)]
+        if "/" in piece or "." in piece
     }
     pieces |= {word for word in [*command.words, *command.redirects] if UNKNOWN.search(word)}
+    if words[:1] in (["cd"], ["pushd"]):  # `cd scripts`: a folder named bare, with no slash or dot, is still a path
+        pieces |= set(arguments(words))
     return [item for piece in sorted(pieces) for item in resolve(piece, command.cwd, root)]
 
 
