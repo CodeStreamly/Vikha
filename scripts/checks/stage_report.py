@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from parsing import decode
+from stage_counts import counts
 
 COLOR = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 COUNT = re.compile(
@@ -40,8 +41,13 @@ def lines_of(log: Path) -> list[str]:
 
 
 def summary(log: Path) -> str:
-    """The last line of the log that counts something, trimmed; "" when none does."""
-    counted = [line.strip() for line in lines_of(log) if COUNT.search(line)]
+    """The stage's counts in the words every stage shares (`0 failed · 978 tests checked`); for a log no reader
+    knows, its last line that counts something, trimmed; "" when none does."""
+    lines = lines_of(log)
+    known = counts("\n".join(lines))
+    if known is not None:
+        return known.text()
+    counted = [line.strip() for line in lines if COUNT.search(line)]
     return counted[-1][:90] if counted else ""
 
 

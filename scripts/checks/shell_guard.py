@@ -26,6 +26,7 @@ any other route.
 
 from __future__ import annotations
 
+import re
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -35,12 +36,13 @@ from guarded import OWNER_ONLY, same
 from parsing import Json, deny
 from repo import ROOT
 from shell_commands import Command, commands
-from shell_targets import Named, named, program, reads, targets
+from shell_targets import INTERPRETERS, Named, named, program, reads, targets
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
 OWNER_NAMES = ("approved-weakenings", "settings.local")
-SPREADERS = ("xargs", "-exec", "-execdir", "parallel")
+SPREADERS = frozenset({"xargs", "parallel", "-exec", "-execdir", "-ok", "-okdir", "--exec", "--exec-batch"})
+SPREADS_IN_TEXT = re.compile(r"(?<![\w-])(?:xargs|parallel|-exec(?:dir)?|-ok(?:dir)?|--exec(?:-batch)?)(?![\w-])")
 
 
 def owner_reason(command: Command, found: list[Named]) -> str | None:
@@ -82,11 +84,14 @@ def to_root(command: Command, item: Named) -> bool:
 
 
 def spreads(command: Command) -> bool:
-    """Does the command run another on paths it is handed (`xargs rm`, `find -exec`)? Only its program and its
-    options count: the same word inside a quoted text (`grep 'xargs'`, a commit message) runs nothing."""
-    words = program(command.words)
-    options = [word for word in words[1:] if word.startswith("-")]
-    return bool(words) and (words[0] in SPREADERS or any(word in SPREADERS for word in options))
+    """Does the command run another on paths it is handed (`xargs rm`, `find -exec`, `fd -x`)? A whole word counts
+    wherever it stands (`nice -n 5 xargs`); inside a longer word only where an interpreter runs that text
+    (`sh -c '... | xargs rm'`), so a quoted pattern or commit message that names one runs nothing."""
+    words = {word.rsplit("/", 1)[-1] for word in command.words}
+    if words & SPREADERS or (words & {"fd", "fdfind"} and words & {"-x", "-X"}):
+        return True
+    runs_text = any(INTERPRETERS.match(word) or word in {"eval", "source"} for word in words)
+    return runs_text and SPREADS_IN_TEXT.search(" ".join(command.words) + command.fed) is not None
 
 
 def reason(command_line: str, cwd: Path) -> str | None:
