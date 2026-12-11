@@ -10,6 +10,7 @@ from pathlib import Path
 from parsing import decode
 
 ROOT = Path(__file__).resolve().parents[2]
+CACHE = Path.home() / ".cache" / "vikha"  # what the hooks keep between calls: verdicts, what was already said
 
 
 def report(findings: list[str], summary: str) -> int:

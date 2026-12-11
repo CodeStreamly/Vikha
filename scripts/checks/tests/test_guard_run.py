@@ -37,6 +37,7 @@ def test_a_crashed_guard_lets_only_the_repair_of_the_checks_through(
     assert run(guard, call("Edit", guard_run.CHECKS / "keep_going.py"), monkeypatch) == 0
     assert run(guard, call("Read", guard_run.CHECKS / "tests" / "x.py"), monkeypatch) == 0
     assert run(guard, call("Edit", tmp_path / "x.py"), monkeypatch) == 2
+    assert run(guard, call("Edit", guard_run.CHECKS / ".coveragerc"), monkeypatch) == 2
     assert run(guard, {"hook_event_name": "PreToolUse", "tool_name": "Bash"}, monkeypatch) == 2
     assert "the guard guard.py crashed" in capsys.readouterr().err
 
