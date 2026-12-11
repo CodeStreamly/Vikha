@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import commit_gate as gate
+import docs_read as docs
 import pytest
 import session_facts as facts
 from gitrepo import new_repo, run_git
@@ -141,17 +142,47 @@ def write(path: str, session: str = "s") -> dict[str, Json]:
 
 def test_a_migration_or_rollback_waits_for_context7(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    refused = facts.migration(write(str(repo / "apps/server/migrations/0007_x.sql")), repo)
+    refused = docs.migration(write(str(repo / "apps/server/migrations/0007_x.sql")), repo)
     assert "Context7" in field(refused, "hookSpecificOutput", "permissionDecisionReason")
-    assert facts.migration(write(str(repo / "db/Rollbacks/0007_x.sql")), repo) is not None
-    assert facts.migration(write(str(repo / "apps/server/src/a.ts")), repo) is None
-    assert facts.migration(write("/elsewhere/migrations/1.sql"), repo) is None
-    assert facts.migration({"session_id": "s", "tool_input": "x"}, repo) is None
-    facts.context7({"session_id": "s"}, repo)
-    assert facts.migration(write(str(repo / "apps/server/migrations/0007_x.sql")), repo) is None
-    assert facts.migration(write(str(repo / "migrations/0008.sql"), "fresh"), repo) is not None
-    facts.context7({}, repo)
-    assert facts.migration(write(str(repo / "migrations/0008.sql"), ""), repo) is None
+    assert docs.migration(write(str(repo / "db/Rollbacks/0007_x.sql")), repo) is not None
+    assert docs.migration(write(str(repo / "apps/server/src/a.ts")), repo) is None
+    assert docs.migration(write("/elsewhere/migrations/1.sql"), repo) is None
+    assert docs.migration({"session_id": "s", "tool_input": "x"}, repo) is None
+    docs.context7({"session_id": "s"}, repo)
+    assert docs.migration(write(str(repo / "apps/server/migrations/0007_x.sql")), repo) is None
+    assert docs.migration(write(str(repo / "migrations/0008.sql"), "fresh"), repo) is not None
+    docs.context7({}, repo)
+    assert docs.migration(write(str(repo / "migrations/0008.sql"), ""), repo) is None
+
+
+def test_a_compaction_forgets_the_docs_read_before_it(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    schema = write(str(repo / "apps/server/migrations/0009_x.sql"))
+    docs.context7({"session_id": "s"}, repo)
+    facts.start({"source": "resume", "session_id": "s"}, repo)
+    assert docs.migration(schema, repo) is None
+    facts.start({"source": "compact", "session_id": "s"}, repo)
+    assert docs.migration(schema, repo) is not None
+    facts.start({"source": "compact", "session_id": "s"}, repo)  # nothing left to forget
+    assert docs.migration(schema, repo) is not None
+
+
+def bash(command: str, repo: Path, session: str = "b") -> dict[str, Json]:
+    return {"session_id": session, "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(repo)}
+
+
+def test_a_bash_write_into_a_migration_waits_for_context7(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    heredoc = "cat > apps/server/migrations/0012_x.sql <<'EOF'\nselect 1;\nEOF"
+    refused = docs.migration(bash(heredoc, repo), repo)
+    assert "0012_x.sql is a migration" in field(refused, "hookSpecificOutput", "permissionDecisionReason")
+    assert docs.migration({"tool_name": "Bash", "tool_input": {"command": "tee migrations/1.sql"}}, repo) is not None
+    assert docs.migration(bash("cat apps/server/migrations/0012_x.sql", repo), repo) is None
+    assert docs.migration(bash("echo x > /tmp/elsewhere/migrations/1.sql", repo), repo) is None
+    assert docs.migration(bash("cp /tmp/x .claude/agents/w.md", repo, "c"), repo) is not None
+    assert docs.migration({"session_id": "b", "tool_name": "Bash", "tool_input": {"command": 1}}, repo) is None
+    docs.context7({"session_id": "b"}, repo)
+    assert docs.migration(bash(heredoc, repo), repo) is None
 
 
 def test_main_reads_the_event_and_answers(
@@ -258,12 +289,10 @@ def test_claude_code_files_wait_for_their_own_docs_page(tmp_path: Path) -> None:
         (".claude/workflows/w.md", "workflow script"),
     ):
         event: dict[str, Json] = {"session_id": name, "tool_input": {"file_path": str(repo / name)}}
-        assert facts.migration(event, repo) is not None, name
-        facts.context7({"session_id": name, "tool_input": {"libraryId": "/other/lib", "query": query}}, repo)
-        assert facts.migration(event, repo) is not None, name  # another library is not the Claude Code docs
-        facts.context7(
-            {"session_id": name, "tool_input": {"libraryId": "/websites/code_claude", "query": "cost"}}, repo
-        )
-        assert facts.migration(event, repo) is not None, name  # a page about something else
-        facts.context7({"session_id": name, "tool_input": {"libraryId": "/websites/code_claude", "query": query}}, repo)
-        assert facts.migration(event, repo) is None, name
+        assert docs.migration(event, repo) is not None, name
+        docs.context7({"session_id": name, "tool_input": {"libraryId": "/other/lib", "query": query}}, repo)
+        assert docs.migration(event, repo) is not None, name  # another library is not the Claude Code docs
+        docs.context7({"session_id": name, "tool_input": {"libraryId": "/websites/code_claude", "query": "cost"}}, repo)
+        assert docs.migration(event, repo) is not None, name  # a page about something else
+        docs.context7({"session_id": name, "tool_input": {"libraryId": "/websites/code_claude", "query": query}}, repo)
+        assert docs.migration(event, repo) is None, name

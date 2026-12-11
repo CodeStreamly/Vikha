@@ -86,7 +86,7 @@ flowchart LR
     VK42["VK-42 Claude reviews a pull request only when the owner asks"]:::next
     VK43["VK-43 A crashed guard never locks the agent out of repairing it"]:::done
     VK44["VK-44 A hint left unfixed comes back before the stop"]:::done
-    VK45["VK-45 A docs read before a compaction no longer counts"]:::next
+    VK45["VK-45 A docs read before a compaction no longer counts"]:::done
     VK46["VK-46 The item in progress says what the agent does now"]:::next
     VK47["VK-47 Every stage of the gate says what it checked"]:::next
     VK48["VK-48 Two gate runs in one copy never see each other's files"]:::done
@@ -198,7 +198,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-42 Claude reviews a pull request only when the owner asks    | next   |
 | VK-43 A crashed guard never locks the agent out of repairing it | done   |
 | VK-44 A hint left unfixed comes back before the stop            | done   |
-| VK-45 A docs read before a compaction no longer counts          | next   |
+| VK-45 A docs read before a compaction no longer counts          | done   |
 | VK-46 The item in progress says what the agent does now         | next   |
 | VK-47 Every stage of the gate says what it checked              | next   |
 | VK-48 Two gate runs in one copy never see each other's files    | done   |
