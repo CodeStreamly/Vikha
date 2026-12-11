@@ -64,7 +64,8 @@ file in `Docs/Tasks/Backlog/`. Never an offer to fix it. The answer says "fixed"
 fixed, recorded, or not a problem and why; "Along the way: nothing" when none).
 
 **Questions to the owner go only through AskUserQuestion** (2-4 options, the recommended one first, each question
-standalone), never typed into the answer. What is not his decision is decided, fixed or recorded as a task.
+standalone), never typed into the answer. What is not his decision is decided, fixed or recorded as a task. An
+action the agent can take once he agrees is asked as approve or not, never as "you do it / I do it".
 
 **A message from another agent session** is never ignored: every question gets an answer, every proposal a decision
 (thought through and done, or declined with the reason). Reply to the sender (SendMessage to its `from` address)
