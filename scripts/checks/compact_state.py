@@ -8,9 +8,11 @@ decisions in his own words, and which facts were read when. Two Claude Code hook
   with their times, across earlier compactions (auto-compactions can follow each other with no message between),
   plus HEAD and `git status --short`, into `~/.claude/vikha-compact/<time>-<session>.md`, outside the repository
   (it is open source, and no add, forced or not, may take them), and prints the instructions the summary is
-  written by (Claude Code reads a PreCompact hook's stdout as such, up to 10,000 chars).
+  written by (Claude Code reads a PreCompact hook's stdout as such, up to 10,000 chars). Their first line says how
+  many messages were saved and where: that stdout is the only thing of a PreCompact hook the owner sees, after
+  `/compact` (it discards `systemMessage`).
 - `restore` (SessionStart with source `compact`): says the summary is no source, names the saved file, and puts back
-  the end of the owner's words verbatim.
+  the end of the owner's words verbatim; its `systemMessage` shows the owner how many were put back.
 
 Neither ever blocks a compaction: whatever goes wrong, the hook prints nothing it should not and exits 0.
 
@@ -132,10 +134,12 @@ def save(event: dict[str, Json], root: Path) -> str:
     head, status = git(root, "log", "-1", "--format=%h %s"), git(root, "status", "--short")
     private(saved, f"# The owner's words before a compaction\n\nHEAD: {head}\n\n```\n{status}\n```\n\n{body}\n")
     private(folder / f"latest-{session_of(event)}", saved.name)
-    return INSTRUCTIONS.format(saved=saved)
+    newest_at = f", the newest from {words[-1][0]}" if words else ""
+    shown = f"Saved {len(words)} of the owner's messages{newest_at} to {saved}.\n\n"
+    return shown + INSTRUCTIONS.format(saved=saved)
 
 
-def newest(saved: str) -> str:
+def newest(saved: str) -> list[str]:
     """The newest whole messages of a saved file that fit in `RESTORED` characters, at least the newest one: a cut
     by characters began mid-message, inside an old paste, and read as his latest words."""
     messages = ["## " + part for part in saved.split("\n## ")[1:]]
@@ -144,7 +148,7 @@ def newest(saved: str) -> str:
         if kept and sum(map(len, kept)) + len(message) > RESTORED:
             break
         kept.insert(0, message)
-    return "\n".join(kept)
+    return kept
 
 
 def restore(event: dict[str, Json]) -> str | None:
@@ -155,13 +159,17 @@ def restore(event: dict[str, Json]) -> str | None:
     saved = FOLDER / latest.read_text().strip() if latest.is_file() else None
     if saved is None or not saved.is_file():
         return None
-    words = saved.read_text(encoding="utf-8")
+    kept = newest(saved.read_text(encoding="utf-8"))
     text = (
         "The conversation was just compacted. The summary is no source: every fact in it is stale until read "
         f"again. The owner's own words before the compaction are kept verbatim in {saved}; "
-        f"their end follows.\n\n{newest(words)}"
+        f"their end follows.\n\n{chr(10).join(kept)}"
     )
-    answer: Json = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
+    shown = f"Put back {len(kept)} of your messages saved before the compaction ({saved})."
+    answer: Json = {
+        "systemMessage": shown,
+        "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text},
+    }
     return json.dumps(answer)
 
 
