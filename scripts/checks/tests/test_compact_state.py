@@ -95,6 +95,10 @@ def test_save_then_restore(tmp_path: Path) -> None:
     instructions = compact.save({"session_id": "a/b", "transcript_path": path}, repo)
     assert "in his own words" in instructions
     saved = next((tmp_path / "saved").glob("*-a_b.md"))
+    assert instructions.startswith(f"Saved 1 of the owner's messages, the newest from 2026-12-10T09:00:00Z to {saved}.")
+    shown = parse_json(compact.restore({"session_id": "a/b", "source": "compact"}) or "{}")
+    assert isinstance(shown, dict)
+    assert shown.get("systemMessage") == f"Put back 1 of your messages saved before the compaction ({saved})."
     assert "never edit a committed migration" in saved.read_text()
     assert "HEAD: " in saved.read_text()
     assert (saved.stat().st_mode & 0o777, saved.parent.stat().st_mode & 0o777) == (0o600, 0o700)
@@ -134,7 +138,7 @@ def test_the_newest_message_is_put_back_even_when_longer_than_the_room(
 
 def test_save_without_a_transcript_still_writes(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    compact.save({}, repo)
+    assert compact.save({}, repo).startswith("Saved 0 of the owner's messages to ")
     assert "(none in this session)" in next((tmp_path / "saved").glob("*-none.md")).read_text()
 
 
