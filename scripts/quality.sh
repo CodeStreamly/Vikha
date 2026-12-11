@@ -115,6 +115,21 @@ if [[ -z "${TEST_DATABASE_URL:-}" ]] && wanted "server:test" && command -v supab
 fi
 
 mkdir -p "${LOGS}"
+# One run per copy: two runs share the logs and the trap tests' probe files, so a second one waits for the first.
+lock="${LOGS}/.lock"
+if ! mkdir "${lock}" 2> /dev/null; then
+  holder=$(cat "${lock}/pid" 2> /dev/null || true)
+  if [[ -n "${holder}" ]] && kill -0 "${holder}" 2> /dev/null; then
+    printf 'Another run of scripts/quality.sh (pid %s) is checking this copy; waiting for it to end...\n' "${holder}"
+    while kill -0 "${holder}" 2> /dev/null; do sleep 2; done
+  fi
+  rm -rf "${lock}" && mkdir "${lock}"
+fi
+echo "$$" > "${lock}/pid"
+trap 'rm -rf "${lock}"' EXIT
+# Green and red on a terminal, plain text in a log.
+green='' red='' reset=''
+if [[ -t 1 ]]; then green=$'\e[32m' red=$'\e[31m' reset=$'\e[0m'; fi
 # A full run: the tree it checks, taken before the first stage; recorded as green at the end only if unchanged.
 full_run=0
 [[ ${#selected[@]} -eq 0 && ${node_only} -eq 0 ]] && full_run=1
@@ -138,9 +153,9 @@ for stage in "${STAGES[@]}"; do
   took=$(( $(date +%s) - start ))
   summary=$(report summary "${log}")
   if [[ ${code} -eq 0 ]]; then
-    printf '  ✔ %-22s %4ss  %s\n' "${name}" "${took}" "${summary:+(${summary})}"
+    printf '  %s✔%s %-22s %4ss  %s\n' "${green}" "${reset}" "${name}" "${took}" "${summary:+(${summary})}"
   else
-    printf '  ✘ %-22s %4ss  exit %s  %s\n' "${name}" "${took}" "${code}" "${summary:+(${summary})}"
+    printf '  %s✘ %-22s %4ss  exit %s%s  %s\n' "${red}" "${name}" "${took}" "${code}" "${reset}" "${summary:+(${summary})}"
     report excerpt "${log}" 3 | sed 's/^/      → /'
     printf '      log: %s\n' "${log#"${ROOT}"/}"
   fi
@@ -152,17 +167,24 @@ for i in "${!names[@]}"; do
   [[ ${results[${i}]} -eq 0 ]] && continue
   failed=$((failed + 1))
   log="${LOGS}/${names[${i}]//:/-}.log"
-  printf '\n── %s ──\n' "${names[${i}]}"
+  printf '\n%s── %s ──%s\n' "${red}" "${names[${i}]}" "${reset}"
   report excerpt "${log}" 25 | sed 's/^/    /'
   printf '  Full log: %s\n' "${log#"${ROOT}"/}"
 done
 printf '\n==================== QUALITY SUMMARY ====================\n'
 for i in "${!names[@]}"; do
-  mark='✔' verdict='PASS'
-  [[ ${results[${i}]} -ne 0 ]] && mark='✘' verdict="FAIL exit ${results[${i}]}"
-  printf '  %s %s: %s  %ss  %s\n' "${mark}" "${names[${i}]}" "${verdict}" "${seconds[${i}]}" "${summaries[${i}]:+(${summaries[${i}]})}"
+  color="${green}" mark='✔' verdict='PASS'
+  [[ ${results[${i}]} -ne 0 ]] && color="${red}" mark='✘' verdict="FAIL exit ${results[${i}]}"
+  printf '  %s%s %s: %s%s  %ss  %s\n' "${color}" "${mark}" "${names[${i}]}" "${verdict}" "${reset}" \
+    "${seconds[${i}]}" "${summaries[${i}]:+(${summaries[${i}]})}"
 done
 printf '\n%s stages, %s failed\n' "${#names[@]}" "${failed}"
+if [[ ${failed} -gt 0 ]]; then
+  printf '%sOne or more stages FAILED: the run went on past each one, so every red above is real.%s\n' "${red}" "${reset}"
+  printf 'Full logs: .quality-reports/<stage>.log\n'
+elif [[ ${#names[@]} -gt 0 ]]; then
+  printf '%sEvery stage is green.%s\n' "${green}" "${reset}"
+fi
 if [[ ${#selected[@]} -gt 0 && ${#names[@]} -eq 0 ]]; then
   printf 'No stage matches: %s (scripts/quality.sh --list)\n' "${selected[*]}" >&2
   exit 2
