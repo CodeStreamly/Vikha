@@ -76,6 +76,15 @@ def test_after_an_account_switch_the_list_changed_last_is_read(tmp_path: Path) -
     assert keep_going.open_items("s1", (tmp_path / "none",)) == []
 
 
+def test_a_shared_list_is_read_once_it_exists(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    task(tmp_path, "1", "pending")  # the session's own list, s1
+    monkeypatch.setenv("CLAUDE_CODE_TASK_LIST_ID", "acme")
+    assert [item.get("id") for item in keep_going.open_items("s1", tmp_path)] == ["1"]  # no shared list yet
+    (tmp_path / "s1").rename(tmp_path / "acme")
+    assert [item.get("id") for item in keep_going.open_items("s1", tmp_path)] == ["1"]
+    assert keep_going.session_folder("s1", tmp_path) == tmp_path / "acme"
+
+
 def test_the_config_folder_named_by_the_environment_comes_first() -> None:
     home = Path.home() / ".claude"
     assert keep_going.config_dirs({"CLAUDE_CONFIG_DIR": "~/.claude-work"}) == (Path.home() / ".claude-work", home)

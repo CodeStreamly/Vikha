@@ -1,7 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "env": {
-    "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"
+    "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
+    "CLAUDE_CODE_TASK_LIST_ID": "vikha"
   },
   "permissions": {
     "deny": ["Edit(/.claude/approved-weakenings.json)"],
@@ -212,6 +213,15 @@
           {
             "type": "command",
             "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/compact_state.py\" restore"
+          }
+        ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/handoff.py\" start"
           }
         ]
       }

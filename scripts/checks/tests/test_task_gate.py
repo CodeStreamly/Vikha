@@ -55,6 +55,7 @@ def test_a_subagent_and_a_call_without_a_session_pass(tmp_path: Path) -> None:
 
 
 def test_the_hook_prints_a_deny(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.delenv("CLAUDE_CODE_TASK_LIST_ID", raising=False)  # a shared list of the machine's own is no part
     monkeypatch.setattr("sys.stdin", io.StringIO('{"session_id": "no-such-session", "tool_name": "Edit"}'))
     assert task_gate.main(["task_gate.py", "hook"]) == 0
     assert '"permissionDecision": "deny"' in capsys.readouterr().out

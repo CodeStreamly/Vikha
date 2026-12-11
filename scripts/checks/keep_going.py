@@ -1,7 +1,8 @@
 """While the session's task list has open items, the agent works on instead of stopping to wait.
 
-A Claude Code Stop hook (`.claude/settings.json`). It reads the session's own list, `tasks/<session>/*.json`
-(what TaskCreate and TaskUpdate write) under Claude Code's config folder: `CLAUDE_CONFIG_DIR`'s (another account's)
+A Claude Code Stop hook (`.claude/settings.json`). It reads the session's list, `tasks/<list>/*.json` (what
+TaskCreate and TaskUpdate write; `<list>` is the shared one `CLAUDE_CODE_TASK_LIST_ID` names once it exists, else the
+session id) under Claude Code's config folder: `CLAUDE_CONFIG_DIR`'s (another account's)
 or `~/.claude`, the one changed last, as a switch of account keeps the session id and starts the list anew. An
 item is open when it is pending or in progress, unless it is held where the owner sees it: metadata `paused` (he
 said stop, pause or wait) or `waiting` (on someone else) together with a subject that starts "Paused" or "Waiting"
@@ -64,10 +65,14 @@ QUESTION = (
 
 
 def session_folder(session: str, tasks: Path | tuple[Path, ...]) -> Path:
-    """The session's task folder: of those under each config folder, the one changed last (an account switch keeps
-    the session id but starts a list in the other folder)."""
-    name = "".join(c for c in session if c.isalnum() or c in "-_")
-    folders = [root / name for root in ((tasks,) if isinstance(tasks, Path) else tasks)]
+    """The session's task folder: the shared list `CLAUDE_CODE_TASK_LIST_ID` names once its folder exists (before
+    the first item it does not), else the session's own; of those under each config folder, the one changed last
+    (an account switch keeps the session id but starts a list in the other folder)."""
+    roots = (tasks,) if isinstance(tasks, Path) else tasks
+    shared = "".join(c for c in os.environ.get("CLAUDE_CODE_TASK_LIST_ID", "") if c.isalnum() or c in "-_")
+    own = "".join(c for c in session if c.isalnum() or c in "-_")
+    name = shared if shared and any((root / shared).is_dir() for root in roots) else own
+    folders = [root / name for root in roots]
     present = [folder for folder in folders if folder.is_dir()]
     newest = [max((path.stat().st_mtime for path in folder.glob("*.json")), default=0.0) for folder in present]
     return max(zip(newest, present, strict=True))[1] if present else folders[0]
