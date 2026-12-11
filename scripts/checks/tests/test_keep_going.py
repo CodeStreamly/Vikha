@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -47,6 +48,23 @@ def test_open_items_put_the_one_in_progress_first_and_skip_held_ones(tmp_path: P
     assert [item.get("id") for item in keep_going.open_items("s1", tmp_path)] == ["3", "2"]
     assert keep_going.open_items("", tmp_path) == []
     assert keep_going.number(None) == 0
+
+
+def test_after_an_account_switch_the_list_changed_last_is_read(tmp_path: Path) -> None:
+    yesterday, today = tmp_path / "home" / "tasks", tmp_path / "work" / "tasks"
+    task(yesterday, "7", "pending")
+    os.utime(yesterday / "s1" / "7.json", (1, 1))
+    task(today, "1", "in_progress")
+    assert [item.get("id") for item in keep_going.open_items("s1", (yesterday, today))] == ["1"]
+    assert [item.get("id") for item in keep_going.open_items("s1", (tmp_path / "none", yesterday))] == ["7"]
+    assert keep_going.open_items("s1", (tmp_path / "none",)) == []
+
+
+def test_the_config_folder_named_by_the_environment_comes_first() -> None:
+    home = Path.home() / ".claude"
+    assert keep_going.config_dirs({"CLAUDE_CONFIG_DIR": "~/.claude-work"}) == (Path.home() / ".claude-work", home)
+    assert keep_going.config_dirs({}) == (home,)
+    assert keep_going.config_dirs({"CLAUDE_CONFIG_DIR": str(home)}) == (home,)
 
 
 def test_open_items_block_and_name_the_next(tmp_path: Path) -> None:

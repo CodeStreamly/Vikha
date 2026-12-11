@@ -1,13 +1,15 @@
 """While the session's task list has open items, the agent works on instead of stopping to wait.
 
-A Claude Code Stop hook (`.claude/settings.json`). It reads the session's own list, `~/.claude/tasks/<session>/*.json`
-(what TaskCreate and TaskUpdate write); an item is open when it is pending or in progress and its metadata holds
-neither `paused` (the owner said stop, pause or wait) nor `waiting` (on someone else). With open items it blocks the
-stop and names the next one, the item in progress first. It lets the stop through when background work is in flight
-(the wake-up comes from it), and when the owner's last own message tells the agent to stop, pause or wait: a small
-model judges that by meaning, in any language, once per message (the verdict is cached). Claude Code caps a run of
-Stop continuations at 8 and any tool call resets the count, so a block never loops. The owner asked for it on 10 Dec
-2026 (\u00ab15 of 15, unless I said stop\u00bb).
+A Claude Code Stop hook (`.claude/settings.json`). It reads the session's own list, `tasks/<session>/*.json`
+(what TaskCreate and TaskUpdate write) under Claude Code's config folder: `CLAUDE_CONFIG_DIR`'s (another account's)
+or `~/.claude`, the one changed last, as a switch of account keeps the session id and starts the list anew. An
+item is open when it is pending or in progress and its metadata holds neither `paused` (the owner said stop, pause
+or wait) nor `waiting` (on someone else). With open items it blocks the stop and names the next one, the item in
+progress first. It lets the stop through when background work is in flight (the wake-up comes from it), and when
+the owner's last own message tells the agent to stop, pause or wait: a small model judges that by meaning, in any
+language, once per message (the verdict is cached). Claude Code caps a run of Stop continuations at 8 and any tool
+call resets the count, so a block never loops. The owner asked for it on 10 Dec 2026
+(\u00ab15 of 15, unless I said stop\u00bb).
 
     python scripts/checks/keep_going.py hook       the event on stdin, a block or nothing on stdout
 """
@@ -28,7 +30,17 @@ from read_whole import owner_prompt
 from this_answer import rows
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
-TASKS = Path.home() / ".claude" / "tasks"
+
+
+def config_dirs(env: dict[str, str] | None = None) -> tuple[Path, ...]:
+    """Claude Code's config folders: the one `CLAUDE_CONFIG_DIR` names (another account's), then `~/.claude`."""
+    named = (os.environ if env is None else env).get("CLAUDE_CONFIG_DIR", "")
+    home = Path.home() / ".claude"
+    first = Path(named).expanduser() if named else home
+    return (first, home) if first != home else (home,)
+
+
+TASKS = tuple(folder / "tasks" for folder in config_dirs())
 CACHE = Path.home() / ".cache" / "vikha" / "stop-verdicts.json"
 QUESTION = (
     "A user wrote this message to an AI assistant that works through a to-do list. Does the message tell the "
@@ -37,9 +49,19 @@ QUESTION = (
 )
 
 
-def open_items(session: str, tasks: Path = TASKS) -> list[dict[str, Json]]:
+def session_folder(session: str, tasks: Path | tuple[Path, ...]) -> Path:
+    """The session's task folder: of those under each config folder, the one changed last (an account switch keeps
+    the session id but starts a list in the other folder)."""
+    name = "".join(c for c in session if c.isalnum() or c in "-_")
+    folders = [root / name for root in ((tasks,) if isinstance(tasks, Path) else tasks)]
+    present = [folder for folder in folders if folder.is_dir()]
+    newest = [max((path.stat().st_mtime for path in folder.glob("*.json")), default=0.0) for folder in present]
+    return max(zip(newest, present, strict=True))[1] if present else folders[0]
+
+
+def open_items(session: str, tasks: Path | tuple[Path, ...] = TASKS) -> list[dict[str, Json]]:
     """The open items of the session's list, the one in progress first, then by number."""
-    folder = tasks / "".join(c for c in session if c.isalnum() or c in "-_")
+    folder = session_folder(session, tasks)
     found: list[dict[str, Json]] = []
     for path in sorted(folder.glob("*.json")) if session and folder.is_dir() else []:
         item = parse_json(path.read_text(encoding="utf-8", errors="replace"))
@@ -97,7 +119,9 @@ def said_stop(text: str, judge: Callable[[str], bool] = ask_model, cache: Path =
     return verdict
 
 
-def decide(event: dict[str, Json], tasks: Path = TASKS, judge: Callable[[str], bool] = ask_model) -> str | None:
+def decide(
+    event: dict[str, Json], tasks: Path | tuple[Path, ...] = TASKS, judge: Callable[[str], bool] = ask_model
+) -> str | None:
     """The block, or None when the stop may go through."""
     session, path, working = event.get("session_id"), event.get("transcript_path"), event.get("background_tasks")
     items = open_items(session, tasks) if isinstance(session, str) else []
