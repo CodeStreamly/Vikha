@@ -124,22 +124,44 @@ if [[ ${full_run} -eq 1 ]]; then
   : > "${green_file}"  # a run that does not end green leaves no green tree behind
   start_tree=$(uv run --quiet python scripts/checks/commit_gate.py tree) || start_tree=""
 fi
-names=() results=() seconds=()
+# What a stage's log says, read by scripts/checks/stage_report.py: its count, or its first error lines.
+report() { "${ROOT}/.venv/bin/python" "${ROOT}/scripts/checks/stage_report.py" "$@" 2> /dev/null || true; }
+names=() results=() seconds=() summaries=()
 for stage in "${STAGES[@]}"; do
   IFS='|' read -r name folder command <<< "${stage}"
   wanted "${name}" || continue
   [[ ${node_only} -eq 1 && "${command}" != pnpm* ]] && continue
-  printf '%-22s ' "${name}"
+  log="${LOGS}/${name//:/-}.log"
   start=$(date +%s)
-  (cd "${ROOT}/${folder}" && CI=true bash -c "${command}") > "${LOGS}/${name//:/-}.log" 2>&1
+  (cd "${ROOT}/${folder}" && CI=true bash -c "${command}") > "${log}" 2>&1
   code=$?
   took=$(( $(date +%s) - start ))
-  if [[ ${code} -eq 0 ]]; then printf 'ok    %4ss\n' "${took}"; else printf 'FAIL  %4ss  (.quality-reports/%s.log)\n' "${took}" "${name//:/-}"; fi
-  names+=("${name}") results+=("${code}") seconds+=("${took}")
+  summary=$(report summary "${log}")
+  if [[ ${code} -eq 0 ]]; then
+    printf '  ✔ %-22s %4ss  %s\n' "${name}" "${took}" "${summary:+(${summary})}"
+  else
+    printf '  ✘ %-22s %4ss  exit %s  %s\n' "${name}" "${took}" "${code}" "${summary:+(${summary})}"
+    report excerpt "${log}" 3 | sed 's/^/      → /'
+    printf '      log: %s\n' "${log#"${ROOT}"/}"
+  fi
+  names+=("${name}") results+=("${code}") seconds+=("${took}") summaries+=("${summary}")
 done
 
 failed=0
-for i in "${!names[@]}"; do [[ ${results[${i}]} -ne 0 ]] && failed=$((failed + 1)); done
+for i in "${!names[@]}"; do
+  [[ ${results[${i}]} -eq 0 ]] && continue
+  failed=$((failed + 1))
+  log="${LOGS}/${names[${i}]//:/-}.log"
+  printf '\n── %s ──\n' "${names[${i}]}"
+  report excerpt "${log}" 25 | sed 's/^/    /'
+  printf '  Full log: %s\n' "${log#"${ROOT}"/}"
+done
+printf '\n==================== QUALITY SUMMARY ====================\n'
+for i in "${!names[@]}"; do
+  mark='✔' verdict='PASS'
+  [[ ${results[${i}]} -ne 0 ]] && mark='✘' verdict="FAIL exit ${results[${i}]}"
+  printf '  %s %s: %s  %ss  %s\n' "${mark}" "${names[${i}]}" "${verdict}" "${seconds[${i}]}" "${summaries[${i}]:+(${summaries[${i}]})}"
+done
 printf '\n%s stages, %s failed\n' "${#names[@]}" "${failed}"
 if [[ ${#selected[@]} -gt 0 && ${#names[@]} -eq 0 ]]; then
   printf 'No stage matches: %s (scripts/quality.sh --list)\n' "${selected[*]}" >&2
