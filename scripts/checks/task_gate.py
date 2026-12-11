@@ -45,7 +45,7 @@ def working(session: str, tasks: Path | tuple[Path, ...] | None) -> str | None:
     from keep_going import TASKS, open_items, session_folder  # noqa: PLC0415 - the same
 
     listed = TASKS if tasks is None else tasks
-    if not any(item.get("status") == "in_progress" for item in open_items(session, listed)):
+    if not any(item.get("status") == "in_progress" for item in open_items(session, listed, marks_hold=True)):
         return NONE
     return refusal(session, session_folder(session, listed), time.time())
 

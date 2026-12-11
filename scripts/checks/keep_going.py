@@ -3,13 +3,13 @@
 A Claude Code Stop hook (`.claude/settings.json`). It reads the session's own list, `tasks/<session>/*.json`
 (what TaskCreate and TaskUpdate write) under Claude Code's config folder: `CLAUDE_CONFIG_DIR`'s (another account's)
 or `~/.claude`, the one changed last, as a switch of account keeps the session id and starts the list anew. An
-item is open when it is pending or in progress and its metadata holds neither `paused` (the owner said stop, pause
-or wait) nor `waiting` (on someone else). With open items it blocks the stop and names the next one, the item in
-progress first. It lets the stop through when background work is in flight (the wake-up comes from it), and when
-the owner's last own message tells the agent to stop, pause or wait: a small model judges that by meaning, in any
-language, once per message (the verdict is cached). Claude Code caps a run of Stop continuations at 8 and any tool
-call resets the count, so a block never loops. The owner asked for it on 10 Dec 2026
-(\u00ab15 of 15, unless I said stop\u00bb).
+item is open when it is pending or in progress, unless it is held where the owner sees it: metadata `paused` (he
+said stop, pause or wait) or `waiting` (on someone else) together with a subject that starts "Paused" or "Waiting"
+(he follows the list by its subjects), or his own words of holding in its subject or description. With open items
+it blocks the stop and names the next one, the item in progress first. It lets the stop through when background
+work is in flight (the wake-up comes from it), and when the owner's last own message tells the agent to stop, pause
+or wait: a small model judges that by meaning, in any language, once per message (the verdict is cached). Claude
+Code caps a run of Stop continuations at 8 and any tool call resets the count, so a block never loops.
 
     python scripts/checks/keep_going.py hook       the event on stdin, a block or nothing on stdout
 """
@@ -52,6 +52,8 @@ HELD_RU = [  # postponed, paused, do not start: an item the owner held in its ow
     )
 ]
 HELD = re.compile(r"\b(?:postponed|on hold|paused|do not start)\b|" + "|".join(HELD_RU), re.IGNORECASE)
+# The owner follows the list by its subjects (Ctrl+T); a hold kept only in metadata shows him an open item
+SHOWN = re.compile(r"\s*(?:paused|waiting)\b", re.IGNORECASE)
 QUESTION = (
     "A user wrote this message to an AI assistant that works through a to-do list. Does the message tell the "
     "assistant to stop, pause, wait, hold off or not continue working for now? Asking a question, adding a task or "
@@ -69,15 +71,20 @@ def session_folder(session: str, tasks: Path | tuple[Path, ...]) -> Path:
     return max(zip(newest, present, strict=True))[1] if present else folders[0]
 
 
-def open_items(session: str, tasks: Path | tuple[Path, ...] = TASKS) -> list[dict[str, Json]]:
-    """The open items of the session's list, the one in progress first, then by number."""
+def open_items(
+    session: str, tasks: Path | tuple[Path, ...] = TASKS, *, marks_hold: bool = False
+) -> list[dict[str, Json]]:
+    """The open items of the session's list, the one in progress first, then by number. With `marks_hold` a hold in
+    the metadata alone takes an item out (no held item is work); without it the subject must show the hold too."""
     folder = session_folder(session, tasks)
     found: list[dict[str, Json]] = []
     for path in sorted(folder.glob("*.json")) if session and folder.is_dir() else []:
         item = parse_json(path.read_text(encoding="utf-8", errors="replace"))
         meta = item.get("metadata") if isinstance(item, dict) else None
         said = f"{item.get('subject', '')} {item.get('description', '')}" if isinstance(item, dict) else ""
-        held = (isinstance(meta, dict) and bool(meta.get("paused") or meta.get("waiting"))) or bool(HELD.search(said))
+        marked = isinstance(meta, dict) and bool(meta.get("paused") or meta.get("waiting"))
+        shown = isinstance(item, dict) and bool(SHOWN.match(str(item.get("subject", ""))))
+        held = (marked and (shown or marks_hold)) or bool(HELD.search(said))
         if isinstance(item, dict) and item.get("status") in ("pending", "in_progress") and not held:
             found.append(item)
     return sorted(found, key=order)
@@ -146,7 +153,8 @@ def decide(
         f"The session task list still has {len(items)} open item(s). Do not stop to wait: go on with "
         f"#{first.get('id')} \u00ab{subject}\u00bb" + (f", then {rest}" if rest else "") + ". Stop only when every "
         "item is completed, or the owner said to stop, pause or wait (then TaskUpdate the open items with metadata "
-        '{"paused": "<his words>"}), or an item waits on someone else (metadata {"waiting": "<on whom>"}). A '
+        '{"paused": "<his words>"} and a subject starting "Paused:"), or an item waits on someone else (metadata '
+        '{"waiting": "<on whom>"} and a subject starting "Waiting on <whom>:"): he reads the subjects. A '
         "question only the owner can answer goes through AskUserQuestion, and the work goes on after his answer."
     )
     return '{"decision": "block", "reason": ' + json.dumps(reason, ensure_ascii=False) + "}"
