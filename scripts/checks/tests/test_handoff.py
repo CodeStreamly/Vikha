@@ -94,6 +94,16 @@ def test_the_previous_session_may_be_the_other_accounts(tmp_path: Path) -> None:
     assert text.splitlines()[6] == "#4 [pending] item 4"
 
 
+def test_a_copy_of_this_session_under_the_other_account_is_not_the_previous_one(tmp_path: Path) -> None:
+    current = sessions(tmp_path)
+    work = tmp_path / "work" / "projects" / "proj"
+    work.mkdir(parents=True)
+    (work / "new.jsonl").write_text(said("a copy of this session", "T8"))  # a resume under the other account copies it
+    text = handoff.handoff(event(current), tmp_path, (tmp_path / "home", tmp_path / "work"))
+    assert text is not None
+    assert text.splitlines()[0].startswith("Where the previous session (prev) stopped.")
+
+
 def test_a_previous_session_without_words_or_items_says_so(tmp_path: Path) -> None:
     current = sessions(tmp_path)
     (current.parent / "prev.jsonl").write_text("not json\n")

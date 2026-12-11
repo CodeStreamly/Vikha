@@ -34,9 +34,11 @@ CONFIGS = config_dirs()
 
 def previous(transcript: Path, configs: tuple[Path, ...]) -> Path | None:
     """The newest other transcript of this project under any account's config folder (`CLAUDE_CONFIG_DIR` gives each
-    account its own `projects/`): the session before this one, whichever account ran it."""
+    account its own `projects/`): the session before this one, whichever account ran it. This session is left out by
+    its id, not its path: resuming under the other account leaves a copy of it there."""
     folders = {transcript.parent, *(config / "projects" / transcript.parent.name for config in configs)}
-    others = [(path.stat().st_mtime, path) for f in folders for path in f.glob("*.jsonl") if path != transcript]
+    found = [path for folder in folders for path in folder.glob("*.jsonl") if path.stem != transcript.stem]
+    others = [(path.stat().st_mtime, path) for path in found]
     return max(others)[1] if others else None
 
 
