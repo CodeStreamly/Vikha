@@ -67,6 +67,8 @@ fixed, recorded, or not a problem and why; "Along the way: nothing" when none).
 standalone), never typed into the answer. What is not his decision is decided, fixed or recorded as a task. An
 action the agent can take once he agrees is asked as approve or not, never as "you do it / I do it".
 
+**Messages between agent sessions** (SendMessage, the shared `Agents_Communications/changelog/`) carry only hooks,
+guards, gates, memory, the rules agents follow and the Claude Code setup; never product or business task news.
 **A message from another agent session** is never ignored: every question gets an answer, every proposal a decision
 (thought through and done, or declined with the reason). Reply to the sender (SendMessage to its `from` address)
 only when the reply carries something: an answer, a proposal declined with its reason, or a finding of yours on the

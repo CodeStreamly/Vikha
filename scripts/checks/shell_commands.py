@@ -23,6 +23,7 @@ HEREDOC = re.compile(r"<<-?\s*(['\"]?)([\w.-]+)\1")
 MOVES = frozenset({"cd", "pushd"})
 SUBSTITUTION = re.compile(r"\$\(|`")
 ANSI_C = re.compile(r"\$'")  # bash ends $'a\'b' where shlex does not: such text is never joined across lines
+QUOTING = re.compile(r"['\"\\]")
 
 
 @dataclass
@@ -49,11 +50,14 @@ def bodies(text: str) -> tuple[list[str], list[str]]:
                 fed[-1] += line + "\n"
             continue
         quoted.append(line)
-        if isinstance(shell_tokens("\n".join(quoted)), Unparsed) and not ANSI_C.search("\n".join(quoted)):
+        joined = "\n".join(quoted)
+        unsure = ANSI_C.search(joined) is not None  # never joined: each line judged on its own, heredocs included
+        if isinstance(shell_tokens(joined), Unparsed) and not unsure:
             continue
-        lines.append("\n".join(quoted))
-        fed.append("")
-        waiting = [found[1] for found in groups(HEREDOC, lines[-1])]
+        for part in quoted if unsure else [joined]:
+            lines.append(part)
+            fed.append("")
+            waiting += [found[1] for found in groups(HEREDOC, part)]
         quoted = []
     return [*lines, *quoted], [*fed, *("" for _ in quoted)]  # a quote never closed: each line judged on its own
 
@@ -73,8 +77,9 @@ def substituted(line: str) -> list[str]:
             depth += {"(": 1, ")": -1}.get(line[end], 0)
             end += 1
         held = line[match.end() : end - (depth == 0)]
-        unread = isinstance(shell_tokens(held), Unparsed)  # cut short at a ")" in quotes: the whole rest is judged
-        inner.append(line[match.end() :] if unread else held)
+        inner.append(held)
+        if QUOTING.search(held):  # a ")" in quotes or after a backslash may have cut it short: judge the whole rest
+            inner.append(line[match.end() :])
         index = end
     return inner
 
