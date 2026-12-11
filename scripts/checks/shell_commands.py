@@ -25,7 +25,8 @@ MOVES = frozenset({"cd", "pushd"})
 SUBSTITUTION = re.compile(r"\$\(|`")
 ANSI_C = re.compile(r"\$'")  # bash ends $'a\'b' where shlex does not: such text is never joined across lines
 QUOTING = re.compile(r"['\"\\]")
-OPENERS = frozenset({"{", "()", "then", "do", "else"})  # words that may stand before a `case` statement
+OPENERS = frozenset({"{", "then", "do", "else"})  # words that may stand before a `case` statement; no program has
+# these names, so a quoted one cannot run a command whose arguments look like a case (`tee "()" case x in <file>`)
 
 
 @dataclass
@@ -108,9 +109,7 @@ def pattern_off(words: list[str], after: str, closing: str) -> None:
         words.clear()
     elif "case" in words and words[words.index("case") + 2 : words.index("case") + 3] == ["in"]:
         start = words.index("case")
-        before = words[:start]
-        heads = [word for at, word in enumerate(before) if word not in OPENERS and before[at + 1 : at + 2] != ["()"]]
-        if not heads:  # a case statement: only `{`, a function's `name ()`, `then`, `do` or `else` before it
+        if set(words[:start]) <= OPENERS:  # a case statement: only `{`, `then`, `do` or `else` before it
             del words[start + 3 :]
 
 

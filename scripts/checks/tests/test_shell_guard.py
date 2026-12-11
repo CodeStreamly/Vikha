@@ -161,6 +161,7 @@ WRITES = [
     ("case $x in a|b) cp /tmp/x scripts/quality.sh;; esac", "writes `scripts/quality.sh`"),  # an arm's command
     ("(cp /tmp/x case in scripts/quality.sh)", "writes `scripts/quality.sh`"),  # `case` as an argument, not a case
     ("(cp case x in scripts/quality.sh)", "writes `scripts/quality.sh`"),
+    ('(tee "()" case x in scripts/quality.sh)', "writes `scripts/quality.sh`"),  # a quoted `()`, not a function
     ("case $x in a) :;; *) cp /tmp/x scripts/quality.sh;; esac", "writes `scripts/quality.sh`"),
     ("sudo -D scripts cp /tmp/x quality.sh", "moves to a folder"),  # sudo has its own chdir and chroot
     ("sudo --chdir=scripts cp /tmp/x quality.sh", "moves to a folder"),
@@ -176,6 +177,9 @@ WRITES = [
     ("nice -n 5 sudo -e quality.sh", "`sudo` runs a text or moves"),  # past another wrapper and its value
     ("env -- sudo -e quality.sh", "`sudo` runs a text or moves"),  # past the end of env's options
     ("nohup time sudo -D scripts cp /tmp/x quality.sh", "`sudo` runs a text or moves"),
+    ("exec -a name sudo -e quality.sh", "`sudo` runs a text or moves"),  # a wrapper's own option value
+    ("time -o /tmp/t sudo -e quality.sh", "`sudo` runs a text or moves"),
+    ("nice --adjustment 5 sudo -e quality.sh", "`sudo` runs a text or moves"),
     ("sudo -a x cp /tmp/x scripts/quality.sh", "options the hook does not model"),  # any option, deny by default
     ("env --argv0=x cp /tmp/x scripts/quality.sh", "options the hook does not model"),
     ("git -C /tmp/elsewhere log scripts/quality.sh", "git command the hook cannot read"),  # another repo's config

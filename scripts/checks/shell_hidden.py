@@ -29,6 +29,9 @@ MOVERS = {  # a wrapper's options that run a text or move to another folder: its
 VALUED = {  # a wrapper's options that take the next word as their value: its letters and its long options
     "env": ("u", ("--unset",)),
     "sudo": ("ughpCTUrt", ("--user", "--group", "--host", "--prompt", "--close-from", "--role", "--type")),
+    "nice": ("n", ("--adjustment",)),
+    "time": ("fo", ("--format", "--output")),
+    "exec": ("a", ()),
 }
 GIT_MOVERS = ("-c", "--config-env", "--exec-path", "--git-dir", "--super-prefix")  # options that change what git runs
 
@@ -132,8 +135,10 @@ def chain(words: list[str]) -> list[tuple[str, list[str]]]:
             at += 1 + used
         elif ASSIGNMENT.match(words[at]) or words[at] == "--":
             at += 1
-        elif name in WRAPPERS:  # nice -n 5, nohup, time -p: their options and a number are passed over
-            at += 1 + len(list(takewhile(lambda word: word.startswith("-") or word.isdigit(), words[at + 1 :])))
+        elif name in VALUED:  # nice -n 5, time -o file, exec -a name: their options and their values are passed over
+            at += 1 + options(words[at + 1 :], name)[1]
+        elif name in WRAPPERS:  # nohup, command, builtin: options only
+            at += 1 + len(list(takewhile(lambda word: word.startswith("-"), words[at + 1 :])))
         else:
             break
     return found
