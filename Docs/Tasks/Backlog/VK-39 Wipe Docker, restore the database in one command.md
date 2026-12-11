@@ -8,6 +8,11 @@ design: none
 
 # Wipe Docker, restore the database in one command
 
+**Status.** Built: the stop dump (`backup` in `apps/gantt/compose.yaml` dumps on SIGTERM), `scripts/restore.sh`
+(with `scripts/backups.sh`), the stage `restore` (`scripts/checks/restore_check.sh`) and their tests
+(`scripts/checks/tests/test_backups.py`, on stubs). Waits for the live check with the owner: remove the volume,
+`bash scripts/restore.sh`, rows per table before and after; and a first run of the stage `restore` on the real dumps.
+
 **Why.** The owner cleans Docker now and then. The workspace database lives in a named Docker volume
 (`vikha_gantt-db`), so Docker Desktop's "Clean / Purge data", `docker volume prune -a` or `docker volume rm` take it
 with them. `docker system prune`, even with `--volumes`, does not: that flag prunes anonymous volumes only. The data
