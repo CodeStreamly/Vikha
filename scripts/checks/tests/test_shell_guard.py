@@ -120,6 +120,10 @@ WRITES = [
     ("python3 - <<'PY'\nimport os\nos.system('git checkout .')\nPY", "writes `.`"),
     ("node - <<'JS'\nrequire('child_process').execSync('git restore .')\nJS", "writes `.`"),
     ("cd scripts; cp /tmp/x $TARGET", "a write the hook cannot read"),
+    ('echo "$(cp /tmp/x scripts/quality.sh)"', "writes `scripts/quality.sh`"),  # a substitution runs in quotes too
+    ('echo "$(\ncp /tmp/x scripts/quality.sh\n)"', "writes `scripts/quality.sh`"),
+    ("echo `cp /tmp/x scripts/quality.sh`", "writes `scripts/quality.sh`"),
+    ('echo "$(echo "$(cp /tmp/x scripts/quality.sh)")"', "writes `scripts/quality.sh`"),
 ]
 PASSES = [
     "printf '%s\\n' 'docs: the .claude/settings.json env' > /tmp/msg.txt",
@@ -156,6 +160,9 @@ PASSES = [
     f"cd {ROOT}; cp /tmp/x $TARGET",
     "grep -n 'xargs\\|find .*-exec' scripts/checks/tests/test_shell_guard.py",  # the words are text, not programs
     "printf 'commit_gate: a pipe into xargs bash\\n' > /tmp/msg.txt && git add scripts/checks/commit_gate.py",
+    'gh pr create --title t --body "A probe (VK-42). Closed without a merge.\n\nDone."',  # lines of one quoted text
+    'gh pr create --body "a\n\n. c"',
+    "gh pr create --body 'one\nrm scripts/quality.sh is text in quotes'",
 ]
 
 

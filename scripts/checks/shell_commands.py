@@ -1,6 +1,8 @@
 """A shell command line read the way the shell guard needs it: its simple commands, where each runs, what it is fed.
 
-The line is cut at newlines and at `;`, `&&`, `||`, `|`, `&`, `(` and `)`; a line ending in a backslash goes on. A
+The line is cut at newlines and at `;`, `&&`, `||`, `|`, `&`, `(` and `)`; a line ending in a backslash goes on, and
+so does a quote left open (a multi-line `--body "..."` is one word of text). What a `$(...)` or a backquote holds is
+judged as commands of its own, also inside double quotes, where the shell still runs it. A
 here-document's body is taken out of the line and given to the command that opened it (`python3 - <<EOF`), so the
 code it carries is judged with that command. `cd` and `pushd` move the folder the commands after them run in. A line
 that does not split as shell words (an open quote) is cut at white space instead: a malformed command is still
@@ -19,6 +21,7 @@ BREAKS = frozenset({";", "&&", "||", "|", "&", "|&", "(", ")", ";;"})
 ROUGH_TOKEN = re.compile(r"[<>|&;()]+|[^\s<>|&;()]+")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([\w.-]+)\1")
 MOVES = frozenset({"cd", "pushd"})
+SUBSTITUTION = re.compile(r"\$\(|`")
 
 
 @dataclass
@@ -36,6 +39,7 @@ def bodies(text: str) -> tuple[list[str], list[str]]:
     lines: list[str] = []
     fed: list[str] = []
     waiting: list[str] = []
+    quoted: list[str] = []  # lines of a quote still open: one text with the line that closes it, as the shell reads it
     for line in text.replace("\\\n", " ").split("\n"):
         if waiting:
             if line.strip() == waiting[0]:
@@ -43,10 +47,33 @@ def bodies(text: str) -> tuple[list[str], list[str]]:
             else:
                 fed[-1] += line + "\n"
             continue
-        lines.append(line)
+        quoted.append(line)
+        if isinstance(shell_tokens("\n".join(quoted)), Unparsed):
+            continue
+        lines.append("\n".join(quoted))
         fed.append("")
-        waiting = [found[1] for found in groups(HEREDOC, line)]
-    return lines, fed
+        waiting = [found[1] for found in groups(HEREDOC, lines[-1])]
+        quoted = []
+    return [*lines, *quoted], [*fed, *("" for _ in quoted)]  # a quote never closed: each line judged on its own
+
+
+def substituted(line: str) -> list[str]:
+    """The command lines inside the line's `$(...)` and backquotes: they run even inside double quotes."""
+    inner: list[str] = []
+    index = 0
+    while match := SUBSTITUTION.search(line, index):
+        end, depth = match.end(), 1
+        if match.group() == "`":
+            close = line.find("`", end)
+            index = len(line) if close < 0 else close + 1
+            inner.append(line[end:index].removesuffix("`"))
+            continue
+        while end < len(line) and depth:
+            depth += {"(": 1, ")": -1}.get(line[end], 0)
+            end += 1
+        inner.append(line[match.end() : end - (depth == 0)])
+        index = end
+    return inner
 
 
 def tokens(line: str) -> list[str]:
@@ -92,4 +119,6 @@ def commands(text: str, cwd: Path) -> list[Command]:
             if command.words[0:1] and command.words[0] in MOVES and command.words[1:]:
                 cwd = (cwd / Path(command.words[-1]).expanduser()).resolve()
             found.append(command)
+        for inner in substituted(line):
+            found.extend(commands(inner, cwd))
     return found
