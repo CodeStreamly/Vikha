@@ -9,6 +9,7 @@ from typing import NotRequired, TypedDict
 
 import pytest
 from guarded import APPROVALS, GUARDS
+from parsing import firsts
 from pydantic import TypeAdapter
 from repo import ROOT
 
@@ -55,6 +56,14 @@ def test_a_guard_that_crashes_or_times_out_blocks_the_call() -> None:
     guards = [hook for event, hook in every_hook() if event == "PreToolUse"]
     assert len(guards) == 15
     assert all(hook.get("onFailure") == "block" for hook in guards)
+
+
+def test_every_python_hook_runs_through_the_launcher_that_keeps_the_repair_open() -> None:
+    scripts = [
+        str(hook.get("command", "")) for _, hook in every_hook() if "/scripts/checks/" in str(hook.get("command"))
+    ]
+    assert len(scripts) == 26
+    assert all('exec "$p" "$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" "' in command for command in scripts)
 
 
 def test_the_only_prompt_hook_judges_the_answer_by_meaning_once() -> None:
@@ -127,7 +136,7 @@ def test_every_hook_script_is_measured_by_coverage() -> None:
     config = (ROOT / "scripts/checks/.coveragerc").read_text(encoding="utf-8")
     source = next(line for line in config.splitlines() if line.startswith("source = "))
     measured = set(source.removeprefix("source = ").split(", "))
-    scripts = {found.group(1) for c in hook_commands() if (found := re.search(r"scripts/checks/(\w+)\.py", c))}
+    scripts = {name for c in hook_commands() for name in firsts(re.compile(r"scripts/checks/(\w+)\.py"), c)}
     assert len(scripts) >= 15
     assert sorted(scripts - measured) == []
 
