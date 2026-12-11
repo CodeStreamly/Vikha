@@ -5,8 +5,7 @@
 # The dumps are what the `backup` service of apps/gantt/compose.yaml writes: `gantt-<date>.dump` once a day and
 # `gantt-<date>-<time>-stop.dump` when the service is stopped, each a `pg_dump --format=custom --schema=public` of
 # the app's schema. Their folder is VIKHA_BACKUPS: from the environment when set there (even empty), else from the
-# workspace's apps/gantt/.env. A dump holds the workspace's money: the folder lies outside every git repository, or
-# inside one that ignores it.
+# workspace's apps/gantt/.env. Where that folder lies is the workspace's own choice; it is only checked to exist.
 #
 # A dump of one schema still carries the entries of the schema `public` itself (its creation, comment or grants);
 # the target database has its own `public`, owned by someone else, so `restore_list` leaves those out of what
@@ -26,17 +25,11 @@ backups_folder() {
   printf '%s\n' "${value}"
 }
 
-# Fails, saying why, when the folder is missing or lies inside a git repository that does not ignore its dumps.
+# Fails, saying why, when the folder is missing.
 check_folder() {
   local folder="$1"
   if [[ ! -d "${folder}" ]]; then
     printf 'No dump folder at %s (VIKHA_BACKUPS in apps/gantt/.env)\n' "${folder}" >&2
-    return 1
-  fi
-  if git -C "${folder}" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-    && ! git -C "${folder}" check-ignore -q gantt-probe.dump; then
-    printf 'The dump folder %s is inside a git repository that does not ignore it; dumps never go into git\n' \
-      "${folder}" >&2
     return 1
   fi
 }
