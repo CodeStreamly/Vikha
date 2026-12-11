@@ -3,7 +3,8 @@
 Compaction replaces the conversation with a summary, and a summary drops exactly what matters most: the owner's
 decisions in his own words, and which facts were read when. Two Claude Code hooks (`.claude/settings.json`) keep them:
 
-- `save` (PreCompact, manual or auto): copies the owner's newest messages, up to `KEPT` characters, verbatim and
+- `save` (PreCompact, manual or auto): copies the owner's newest messages, up to `KEPT` characters, verbatim
+  (a message longer than `LONGEST`, such as a pasted log, cut to it so it cannot push his older words out) and
   with their times, across earlier compactions (auto-compactions can follow each other with no message between),
   plus HEAD and `git status --short`, into `~/.claude/vikha-compact/<time>-<session>.md`, outside the repository
   (it is open source, and no add, forced or not, may take them), and prints the instructions the summary is
@@ -35,6 +36,7 @@ from repo import ROOT, git
 FOLDER = Path.home() / ".claude" / "vikha-compact"  # outside the repository: no add, forced or not, can take it
 RESTORED = 6000  # characters of the owner's words put back after a compaction
 KEPT = 20000  # characters of the owner's newest words saved before one
+LONGEST = 1500  # characters kept of one message: one paste fills at most a quarter of what is put back
 INSTRUCTIONS = """Write the summary so that the next part of this session can trust it:
 - Every decision and instruction of the owner, in his own words and with its time; never paraphrase a decision.
 - Three lists: done (with commit ids), open, waiting for an answer (with the exact question and whom it waits for).
@@ -66,8 +68,15 @@ def typed_by_owner(row: dict[str, Json]) -> str:
     return text_of(queued.get("prompt")) if isinstance(by, dict) and by.get("kind") == "human" else ""
 
 
+def cut(text: str) -> str:
+    """At most `LONGEST` characters of one message, saying how many more there were."""
+    rest = len(text) - LONGEST
+    return f"{text[:LONGEST]}\n[{rest} more characters cut]" if rest > 0 else text
+
+
 def owner_words(transcript: Path) -> list[tuple[str, str]]:
-    """(time, text) of the owner's newest messages in the session, oldest first, up to `KEPT` characters in all.
+    """(time, text) of the owner's newest messages in the session, oldest first, up to `KEPT` characters in all,
+    each cut to `LONGEST`.
 
     A compaction boundary does not reset the list: two auto-compactions can come with no message of his between them.
     """
@@ -82,7 +91,7 @@ def owner_words(transcript: Path) -> list[tuple[str, str]]:
         text = typed_by_owner(row)
         if text.strip():
             time = row.get("timestamp")
-            words.append((time if isinstance(time, str) else "?", text.strip()))
+            words.append((time if isinstance(time, str) else "?", cut(text.strip())))
     kept: list[tuple[str, str]] = []
     size = 0
     for time, text in reversed(words):

@@ -76,6 +76,19 @@ def test_only_the_newest_words_within_the_limit_are_kept(tmp_path: Path, monkeyp
     assert compact.owner_words(Path(path)) == [("2026-12-10T09:00:00Z", "newer"), ("2026-12-10T09:00:00Z", "newest")]
 
 
+def test_a_long_paste_is_cut_and_the_older_words_stay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(compact, "KEPT", 55)  # the paste uncut would push "use Kysely" out
+    monkeypatch.setattr(compact, "LONGEST", 12)
+    path = transcript(
+        tmp_path / "t.jsonl", said("use Kysely"), said("a pasted log of the gate run, line after line"), said("go on")
+    )
+    assert compact.owner_words(Path(path)) == [
+        ("2026-12-10T09:00:00Z", "use Kysely"),
+        ("2026-12-10T09:00:00Z", "a pasted log\n[33 more characters cut]"),
+        ("2026-12-10T09:00:00Z", "go on"),
+    ]
+
+
 def test_save_then_restore(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
     path = transcript(tmp_path / "t.jsonl", said("never edit a committed migration"))
