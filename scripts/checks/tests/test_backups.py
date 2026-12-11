@@ -13,6 +13,7 @@ from pathlib import Path
 
 from gitrepo import new_repo
 from repo import ROOT
+from shellstubs import SUPABASE, calls, install
 
 LIBRARY = ROOT / "scripts/backups.sh"
 # Answers, by what the call holds: the psql row count, pg_restore's table of contents, `docker info`.
@@ -68,6 +69,13 @@ def test_the_folder_comes_from_the_workspace_env_with_quotes_taken_off(tmp_path:
     assert done.stdout.strip() == "/b/dumps"
 
 
+def test_a_relative_folder_in_the_env_file_is_read_from_apps_gantt_as_compose_reads_it(tmp_path: Path) -> None:
+    (tmp_path / "apps/gantt").mkdir(parents=True)
+    (tmp_path / "apps/gantt/.env").write_text("VIKHA_BACKUPS=./.workspace/backups\n")
+    done = bash(f'backups_folder "{tmp_path}"', plain_env())
+    assert done.stdout.strip() == f"{tmp_path}/apps/gantt/./.workspace/backups"
+
+
 def test_an_environment_value_overrides_the_env_file_even_empty(tmp_path: Path) -> None:
     (tmp_path / "apps/gantt").mkdir(parents=True)
     (tmp_path / "apps/gantt/.env").write_text("VIKHA_BACKUPS=/b/dumps\n")
@@ -116,23 +124,11 @@ def test_the_restore_list_leaves_out_only_the_schema_public_itself() -> None:
 
 def stubs(tmp_path: Path, tables: str | None, **extra: str) -> dict[str, str]:
     """PATH with a logging `docker` and `supabase`; psql answers `tables` (None: no table)."""
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    (bin_dir / "docker").write_text(DOCKER)
-    (bin_dir / "supabase").write_text('#!/bin/sh\nprintf "supabase %s\\n" "$*" >> "$STUB_LOG"\n')
-    for stub in bin_dir.iterdir():
-        stub.chmod(0o755)
     answer = tmp_path / "tables.txt"
     if tables is not None:
         answer.write_text(tables)
-    env = plain_env(PATH=f"{bin_dir}:{os.environ['PATH']}", STUB_LOG=str(tmp_path / "calls.log"))
+    env = plain_env(**install(tmp_path, {"docker": DOCKER, "supabase": SUPABASE}))
     return env | {"STUB_TABLES": str(answer), "STUB_TOC": TOC} | extra
-
-
-def calls(tmp_path: Path) -> list[str]:
-    """Every stub call, in order."""
-    log = tmp_path / "calls.log"
-    return log.read_text().splitlines() if log.exists() else []
 
 
 def copy_of_restore(tmp_path: Path) -> Path:

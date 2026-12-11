@@ -1,0 +1,56 @@
+{
+  "settings": { "rates_to_usd": { "USD": 1, "EUR": 1.1 }, "paid_when_received_share": 0.95 },
+  "payments": [
+    {
+      "id": "PAY-1",
+      "client": "Acme",
+      "project": "Acme — Website",
+      "what": "Advance",
+      "trigger": "start",
+      "terms_days": 0,
+      "amount": 4000,
+      "currency": "EUR",
+      "due_by_contract": "2026-11-02",
+      "invoices": [
+        {
+          "no": "INV-101",
+          "date": "2026-11-02",
+          "period": "2026-11",
+          "amount": 4000,
+          "currency": "EUR",
+          "amount_usd": 4400,
+          "status": "paid",
+          "received_usd": 4400,
+          "paid_on": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "id": "PAY-2",
+      "client": "Acme",
+      "project": "Acme — Website",
+      "what": "Launch payment",
+      "trigger": "milestone",
+      "milestone_epic": "DEMO-2",
+      "jira_invoice": "DEMO-6",
+      "terms_days": 14,
+      "amount": 6000,
+      "currency": "EUR",
+      "due_by_contract": "2027-01-29",
+      "invoices": []
+    },
+    {
+      "id": "PAY-3",
+      "client": "Lumen Works",
+      "project": "Lumen Works — Mobile app",
+      "what": "Beta delivered",
+      "trigger": "milestone",
+      "milestone_epic": "DEMO-7",
+      "terms_days": 30,
+      "amount": 9000,
+      "currency": "USD",
+      "due_by_contract": "2027-03-15",
+      "invoices": []
+    }
+  ]
+}

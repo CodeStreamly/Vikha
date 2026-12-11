@@ -35,17 +35,15 @@ You need Docker (or OrbStack), the [Supabase CLI](https://supabase.com/docs/guid
 ```sh
 git clone https://github.com/CodeStreamly/Vikha.git && cd Vikha
 bash scripts/setup.sh                 # once: dependencies and the git hooks
-cd apps/gantt
-cp .env.example .env                  # once: your workspace (task tracker, folders, calendar)
-mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password   # once: the database password
-supabase start --workdir .            # the database: a local Supabase stack
-bash supabase/app-role.sh             # once per new stack: the app's own database role
-docker compose up -d --build          # the server and the page
+cp apps/gantt/.env.example apps/gantt/.env   # once: development's settings, on the invented workspace
+bash scripts/seed.sh                  # the database, its role, the server and the page; the invented data in
 open http://127.0.0.1:63200
 ```
 
-`apps/gantt/README.md` explains every setting, where the data lives and how backups work. A first-run wizard that
-replaces `.env` with settings in the app is on the roadmap (VK-2).
+Development runs only on invented data (Acme, Lumen Works, Nadia, Omar: `apps/gantt/seed/`). A team that uses Vikha
+runs its own copy from a released image, with its own database, secrets and dumps, in a folder of its own:
+[`deploy/README.md`](deploy/README.md). `apps/gantt/README.md` explains every setting, where the data lives and how
+backups work. A first-run wizard that replaces `.env` with settings in the app is on the roadmap (VK-2).
 
 ## The stack, in short
 
