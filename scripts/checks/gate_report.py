@@ -180,15 +180,19 @@ def report(run: list[Stage], head: str, dirty: int) -> dict[str, Json]:
     }
 
 
-def closing(run: list[Stage], view: View) -> list[str]:
-    """The last lines: how many stages, which failed, and where the report for agents is."""
+def closing(run: list[Stage], view: View, ran: tuple[int, int] | None = None) -> list[str]:
+    """The last lines: how many stages, which failed, and where the report for agents is. `ran` is what
+    `scripts/quality.sh` itself counted (stages, failed); when the report holds fewer, it says so and is not green."""
     failed = [stage.name for stage in run if stage.code != 0]
     count = f"{len(run)} stages, {len(failed)} failed" + (f": {', '.join(failed)}" if failed else "")
-    verdict = "One or more stages FAILED; each ran to the end." if failed else "Every stage is green."
-    green = not failed
+    lost = ran is not None and ran != (len(run), len(failed))
+    green = not failed and not lost
+    verdict = "Every stage is green." if green else "One or more stages FAILED; each ran to the end."
+    gap = [f"The report lost stages: {ran[0]} ran, {ran[1]} failed by their exit codes."] if ran and lost else []
     return [
         "",
         view.paint(count, passed=green),
+        *[view.paint(line, passed=False) for line in gap],
         view.paint(verdict, passed=green),
         "report: .quality-reports/report.json",
     ]
@@ -203,12 +207,12 @@ def record(stage: Stage, following: str, view: View) -> None:
         print("\n".join(shown))
 
 
-def finish(view: View) -> None:
+def finish(view: View, ran: tuple[int, int]) -> None:
     """Write report.json and show the closing lines."""
     run = read_run(RUN)
     data = report(run, git(ROOT, "rev-parse", "HEAD"), len(git(ROOT, "status", "--porcelain").splitlines()))
     (LOGS / "report.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print("\n".join(closing(run, view)))
+    print("\n".join(closing(run, view, ran)))
 
 
 def terminal() -> bool:
@@ -226,8 +230,8 @@ def main(argv: list[str]) -> int:
             RUN.write_text("", encoding="utf-8")
         case ["stage", name, code, seconds, following] if code.isdigit() and seconds.isdigit():
             record(Stage(name, int(code), int(seconds)), following, view)
-        case ["finish"]:
-            finish(view)
+        case ["finish", stages, failed] if stages.isdigit() and failed.isdigit():
+            finish(view, (int(stages), int(failed)))
         case _:
             print(__doc__, file=sys.stderr)
             return 2

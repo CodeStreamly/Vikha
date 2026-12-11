@@ -161,9 +161,11 @@ for i in "${!run[@]}"; do
   code=$?
   [[ ${code} -ne 0 ]] && failed=$((failed + 1))
   now=$(date +%s)
-  report stage "${name}" "${code}" "$((now - start))" "${following%%|*}"
+  report stage "${name}" "${code}" "$((now - start))" "${following%%|*}" \
+    || printf '  ! %s: exit %s; the report failed to show it (log: %s)\n' "${name}" "${code}" "${log}"
 done
-[[ ${#run[@]} -gt 0 ]] && report finish
+# The closing gets what this loop counted, so a stage the report lost cannot read as green.
+[[ ${#run[@]} -gt 0 ]] && report finish "${#run[@]}" "${failed}"
 if [[ ${#selected[@]} -gt 0 && ${#run[@]} -eq 0 ]]; then
   printf 'No stage matches: %s (scripts/quality.sh --list)\n' "${selected[*]}" >&2
   exit 2
