@@ -74,7 +74,7 @@
     "scripts/checks/guard_manifest.py": "d5aa6a2d77650bb9abedf1ef2ba59dbfb494af62274088671277bfcf104af689",
     "scripts/checks/guard_run.py": "7169562890af498dc8828a62dc3d01d8f7186e0b34cc903e720344ea22934906",
     "scripts/checks/guarded.py": "8cac2a06fb1f8c08cca8ffde6b45e0bb4ee95ecf3d298c7a85c557f2115b1932",
-    "scripts/checks/handoff.py": "4d8e3c3909a877c10fc3e881bf5acd712b55b6f61ed429b7dbdc57287002641a",
+    "scripts/checks/handoff.py": "8af9af29930030bb47b1b8f067a43c50bcd74becc7a098b7a3c1acaf373b8e55",
     "scripts/checks/history_guard.py": "ef61f22ebe805a291906880fe0cf8ede2e617fa44db79a029266c7a1ea0a08a7",
     "scripts/checks/hook_map.py": "546eb7da6612749e2253905b2b9e7d24eab32f3e6c246778f71904cb24a80770",
     "scripts/checks/image.sh": "3be1253659fcf391071d3bc9fdf3cf006f0fc3fd3db4a24d1fac4e7a1dc76fbf",
