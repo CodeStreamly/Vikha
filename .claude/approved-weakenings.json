@@ -45,7 +45,7 @@
     "plugins/vikha-time/eslint.config.mjs": "191c68cf90bfffdd9f517bca7ec1c954c015b4c195d935f5168a6e8099d52170",
     "plugins/vikha-time/tsconfig.json": "aa65497a047cb7b1bd3a7268d3e83de6d17c70aa7e45b503c30be4d4ffff9c81",
     "plugins/vikha-time/tsdoc.json": "66d65facfa22b1850ef571a2cba2728cf3502acd2b013dfefa8302205625e2e2",
-    "scripts/checks/.coveragerc": "ffb94e67f9bc03a60dc3333909dd546ed63d01e3cba28ad83a393573b30f4159",
+    "scripts/checks/.coveragerc": "3a2ad6133427c99bb5149a568f51a1e2ece0a24a5580d8abed4ec66f6ad735e2",
     "scripts/checks/access.py": "c3a4403282a54e39b53e03a805c5a45e0fba779e67f531f4ebdc97dfb0f44dca",
     "scripts/checks/along_the_way.py": "85469c52895515fba9c761732ff4f1038a78e1742119ab8b6a6467153f67f464",
     "scripts/checks/assertions.py": "066d313fa062bc3f239ef397d95b3105e4df56b3ab7c8883115da58deda61037",
@@ -94,6 +94,7 @@
     "scripts/checks/shell_targets.py": "3e60d5d341d97e5356cb98e20781f130cb158b8db8e52eb2b3d10ed2ae258e26",
     "scripts/checks/size-baseline.json": "f185b12ddcb99c8b1e6f7061ed2f29fe9bbd67a1253091da95c825a16cd11c29",
     "scripts/checks/size.py": "e5a44bf02a8e06b05da107ca03d8cffdcf475444b76b4397a4a1e990b2b2590c",
+    "scripts/checks/stage_report.py": "45ef44fd3f4327f4792d1526a79cc2fe3d2ee0da14c23511db7c5a2cc044cbed",
     "scripts/checks/swallowed.py": "4926ef7bfa6a6b21c74ebfe56a3623400b7504108c556a1e1d224b0b5ca9376f",
     "scripts/checks/sweep.py": "c023f6affbae41f6efe7db3ceeda67ade29c536604a58df535f6e8572445c7cf",
     "scripts/checks/task_gate.py": "f1ed3ce6cc6a0ca54636d2baa61d0068f52cf7fcb8654b0d9fb188ce6579d1c7",
@@ -104,7 +105,7 @@
     "scripts/checks/vendor_names.py": "899b4192a97e13c2f5492a649ab5f061f71136d07b9f8a33030e89f9becedab6",
     "scripts/checks/version_guard.py": "4837f2338ea8d0d2c74891bc5f25f011c73ee49a06e56a2221ae93e758c92732",
     "scripts/checks/weakened_tests.py": "c4fdc8fe69b8baf3d2e07f0f2df1cf45e0dd4957f0c5d31aa1b382f079e14ed1",
-    "scripts/quality.sh": "e5914d0721ea60f0fcfe6f045eaa9bb2642dbcff86e40ef5b927605e00ac55d5",
+    "scripts/quality.sh": "266c61cf8d2ed98358e02f38314cc77800ea8e6b5cfc975d3e21e88e6a5c8439",
     "scripts/setup.sh": "3e0606515e0cacb4d16ef2331f7d35db16ccaff86f0f6822be491054f59bb5cb"
   }
 }
