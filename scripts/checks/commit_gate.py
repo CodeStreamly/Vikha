@@ -30,7 +30,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from parsing import deny, firsts, group, parse_json, shell_words, stdin_text
+from parsing import deny, firsts, parse_json, shell_words, stdin_text
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
@@ -128,23 +128,23 @@ def verdict(repo: Path, action: str) -> str | None:
 
 
 def actions(command: str) -> list[tuple[str, str | None]]:
-    """Each `git commit` / `git push` in a shell command, with the folder it runs in when the command names one
-    (`git -C <dir>`, or the last `cd <dir>` before it)."""
-    found = located(command)
-    plain = re.sub(r"['\"]", "", searched_text_blanked(command))
-    unquoted = [group(match, 2) for match in GIT_CALL.finditer(plain)]  # `'git' commit`, `g"i"t push`
-    same = unquoted == [action for action, _ in found]  # when the two readings differ, each counts as one in here
-    return found if same else found + [(action, HERE) for action in unquoted]
+    """Each `git commit` / `git push` in a command, with its folder (`git -C <dir>`, else the last `cd <dir>`)."""
+    blanked = searched_text_blanked(command)
+    kept = [i for i, char in enumerate(blanked) if char not in "'\""]  # read once more without quotes: `'git' commit`
+    plain = "".join(blanked[i] for i in kept)
+    found, read = calls(blanked, command, list(range(len(blanked)))), calls(plain, plain, kept)
+    both = found | read  # where the two readings differ, the call counts as one in here
+    return [found[at] if found.get(at) == read.get(at) else (both[at][0], HERE) for at in sorted(both)]
 
 
-def located(command: str) -> list[tuple[str, str | None]]:
-    """Each `git commit` / `git push` written plainly, with the folder the command names for it."""
-    found: list[tuple[str, str | None]] = []
-    for match in GIT_CALL.finditer(searched_text_blanked(command)):
-        cds = firsts(CD, command[: match.start()])
+def calls(text: str, source: str, offsets: list[int]) -> dict[int, tuple[str, str | None]]:
+    """Each `git commit` / `git push` in `text` by where its verb stands, with the folder named for it."""
+    found: dict[int, tuple[str, str | None]] = {}
+    for match in GIT_CALL.finditer(text):
+        cds = firsts(CD, source[: match.start()])
         c = re.search(rf"-C\s+({WORD})", match.group(1))
         where: str | None = c.group(1) if c else (cds[-1] if cds else None)
-        found.append((match.group(2), unquote(where) if where is not None else None))
+        found[offsets[match.start(2)]] = (match.group(2), unquote(where) if where is not None else None)
     return found
 
 

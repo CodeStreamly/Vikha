@@ -165,6 +165,16 @@ def test_a_failed_stage_without_counts_or_log_still_says_how_to_run_it(logs: Pat
     }
 
 
+def test_the_closing_lines_say_so_when_the_report_lost_a_stage() -> None:
+    assert gate_report.closing([Stage("a", 0, 1)], PLAIN, (2, 1)) == [
+        "",
+        "1 stages, 0 failed",
+        "The report lost stages: 2 ran, 1 failed by their exit codes.",
+        "One or more stages FAILED; each ran to the end.",
+        "report: .quality-reports/report.json",
+    ]
+
+
 def test_the_closing_lines_name_the_failed_stages() -> None:
     assert gate_report.closing([Stage("a", 0, 1), Stage("b", 1, 1), Stage("c", 2, 1)], PLAIN) == [
         "",
@@ -183,7 +193,7 @@ def test_the_command_runs_a_whole_report(
     write(logs, "catalog", "0 dependencies outside the catalogs\n")
     assert gate_report.main(["gate_report.py", "start"]) == 0
     assert gate_report.main(["gate_report.py", "stage", "catalog", "0", "1", ""]) == 0
-    assert gate_report.main(["gate_report.py", "finish"]) == 0
+    assert gate_report.main(["gate_report.py", "finish", "1", "0"]) == 0
     assert capsys.readouterr().out == (
         "  ✔ catalog                     1s  (0 outside the catalogs)\n"
         "\n1 stages, 0 failed\nEvery stage is green.\nreport: .quality-reports/report.json\n"

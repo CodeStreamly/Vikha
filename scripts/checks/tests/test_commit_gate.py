@@ -109,7 +109,8 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ("git add -A && git commit -m x && git push origin main", [("commit", None), ("push", None)]),
         ("git -C /some/where commit -m x", [("commit", "/some/where")]),
         ("git --no-pager -c core.editor=true commit", [("commit", None)]),
-        ("cd /a && cd '/b c' && git push", [("push", "/b c")]),
+        ("cd /a && cd '/b c' && git push", [("push", gate.HERE)]),  # unquoted it reads `cd /b`: judged as here
+        ("cd /a && cd /b && git push", [("push", "/b")]),
         ("git status && git log", []),
         ("echo git commit", [("commit", None)]),  # words, not a commit: the hook errs on the side of looking
         ("legit commit", []),
@@ -189,6 +190,15 @@ def test_a_quoted_git_counts_as_one_in_this_repository_wherever_it_points(tmp_pa
     other = new_repo(tmp_path / "other")
     assert gate.hook(payload(f"cd {repo} && 'git' commit -m x", other), repo) is not None
     assert gate.hook(payload(f"git -C {other} commit -m x; 'git' push", other), repo) is not None
+
+
+def test_a_quoted_push_before_a_commit_is_still_judged_as_a_push(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    (repo / "a.txt").write_text("two\n")
+    gate.record(repo)  # the working tree is green, HEAD is not
+    reason = gate.hook(payload("'git' push; git commit -am x", repo), repo)
+    assert reason is not None
+    assert reason.startswith("commit gate (push)")
 
 
 @pytest.mark.parametrize("text", ["not json", "[]", '{"tool_input": "x"}', '{"tool_input": {"command": 1}}'])
