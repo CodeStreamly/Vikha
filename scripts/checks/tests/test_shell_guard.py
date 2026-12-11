@@ -130,6 +130,17 @@ WRITES = [
     ("echo \"$(echo ')' x; cp /tmp/x scripts/quality.sh)\"", "writes `scripts/quality.sh`"),  # the cut part parses
     ("echo 'a\n' $'b\\'c' <<X\nX\ncp /tmp/x scripts/quality.sh\necho '", "writes `scripts/quality.sh`"),
     ("echo 'a\n' $'b\\'c' <<X\nX\nrm x\ncp /tmp/x scripts/quality.sh", "writes `scripts/quality.sh`"),  # after X
+    ("/bin/c? /tmp/x scripts/quality.sh", "the program `c?`"),  # a program built by a glob, brace or expansion
+    ("{c,}p /tmp/x scripts/quality.sh", "the program `{c,}p`"),
+    ("${x}p /tmp/x scripts/quality.sh", "the program `${x}p`"),
+    ("x=cp; $x /tmp/x scripts/quality.sh", "the program `$x`"),
+    ("env c? /tmp/x scripts/quality.sh", "the program `c?`"),
+    ("git -c alias.t=checkout t -- scripts/quality.sh", "git command the hook cannot read"),
+    ("GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.t GIT_CONFIG_VALUE_0=checkout git t -- scripts/quality.sh", "git"),
+    ("git t -- scripts/quality.sh", "git command the hook cannot read"),  # an alias from any config file
+    ("cp /tmp/x scripts/quality.{sh,x}", "names `scripts/quality.sh`"),  # braces are spelled out as bash does
+    ("cp /tmp/x scripts/{a,quality}.sh", "names `scripts/quality.sh`"),
+    ("cp /tmp/x scripts/quality.{a..z}h", "names files the hook cannot spell out"),
 ]
 PASSES = [
     "printf '%s\\n' 'docs: the .claude/settings.json env' > /tmp/msg.txt",
@@ -169,6 +180,11 @@ PASSES = [
     'gh pr create --title t --body "A probe (VK-42). Closed without a merge.\n\nDone."',  # lines of one quoted text
     'gh pr create --body "a\n\n. c"',
     "gh pr create --body 'one\nrm scripts/quality.sh is text in quotes'",
+    "git status --short scripts/quality.sh",
+    "git -C apps/gantt diff -- scripts/quality.sh",
+    "cat scripts/checks/{size,english}.py",  # a reader may name guards in braces
+    "cp /tmp/{a,b}.txt /tmp/out/",
+    "/bin/l? scripts",  # a globbed program in a command that names no protected file
 ]
 
 

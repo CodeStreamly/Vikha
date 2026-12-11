@@ -36,6 +36,7 @@ from guarded import OWNER_ONLY, same
 from parsing import Json, deny
 from repo import ROOT
 from shell_commands import Command, commands
+from shell_hidden import hidden_reason
 from shell_targets import INTERPRETERS, Named, named, program, reads, targets
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
@@ -66,7 +67,7 @@ def command_reason(command: Command, *, anywhere: bool) -> str | None:
     if "guard_manifest" in words and "record" in command.words:
         return "recording the guards' hashes is the owner's step, in his own terminal"
     found = named(command, ROOT)
-    owner = owner_reason(command, found)
+    owner = owner_reason(command, found) or hidden_reason(command, anywhere=anywhere)
     if owner is not None:
         return owner
     for target in targets(command, found, ROOT):
