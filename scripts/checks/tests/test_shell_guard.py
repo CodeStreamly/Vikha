@@ -109,6 +109,9 @@ WRITES = [
     ("sh -c 'git checkout .'", "writes `.`"),
     ("bash <<'SH'\ngit checkout .\nSH", "writes `.`"),
     ("cd scripts && ls | xargs rm", "handed on"),
+    ("echo scripts/quality.sh | sudo xargs rm", "handed on"),
+    ("find scripts/checks -name '*.py' -execdir rm {} ;", "handed on"),
+    ("echo scripts/quality.sh | parallel rm", "handed on"),
     ("python3 - <<'PY'\nimport os\nos.system('git checkout .')\nPY", "writes `.`"),
     ("node - <<'JS'\nrequire('child_process').execSync('git restore .')\nJS", "writes `.`"),
     ("cd scripts; cp /tmp/x $TARGET", "a write the hook cannot read"),
@@ -146,6 +149,8 @@ PASSES = [
     "",
     "python3 - Docs/Quality.md <<'PY'\nprint('the `.env`. Then the next line...')\nPY",
     f"cd {ROOT}; cp /tmp/x $TARGET",
+    "grep -n 'xargs\\|find .*-exec' scripts/checks/tests/test_shell_guard.py",  # the words are text, not programs
+    "printf 'commit_gate: a pipe into xargs bash\\n' > /tmp/msg.txt && git add scripts/checks/commit_gate.py",
 ]
 
 

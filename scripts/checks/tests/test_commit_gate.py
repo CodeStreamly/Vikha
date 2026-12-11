@@ -121,6 +121,9 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ("grep -l 'git push' *.sh | xargs bash", [("push", None)]),
         ('grep "$(git commit -m x)" f', [("commit", None)]),  # substitution inside double quotes runs
         ('grep "`git push`" f', [("push", None)]),
+        ('grep \\"x; git commit -m y; echo \\" f', [("commit", None)]),  # escaped quotes quote nothing
+        ("grep x #'\ngit commit -m y\necho '", [("commit", None)]),  # a quote in a comment opens nothing
+        ("grep x <<E\ngrep 'z\nE\ngit commit -m y\necho '", [("commit", None)]),  # nor one in a heredoc body
     ],
 )
 def test_the_commands_the_hook_looks_at(command: str, found: list[tuple[str, str | None]]) -> None:
