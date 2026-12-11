@@ -56,7 +56,7 @@
     "scripts/checks/calls.py": "cced75d40b60deed02522d9c40b2fcaab49ac29fc2c0646d127976cdcd0a3ae4",
     "scripts/checks/catalog.py": "fd0c6f6bbcc77f64dd81b7f45e8960ea9b45651f3a97280e28b960deea358326",
     "scripts/checks/claude_docs.py": "a7d92156779ccc52ad63c9b5070575af59becd28185dccb9871c3971847b0ae7",
-    "scripts/checks/commit_gate.py": "1a80605481afdf454935bc2b86d41e9ad204d7bd8c477ebe110e5978183b9d20",
+    "scripts/checks/commit_gate.py": "f8253f47210fc3a9595d6713c8e8bee3fb59e8bd7f57cbfa846475b7bbb17209",
     "scripts/checks/commit_message.py": "c8c6ad9a27593faf47e7de6eb12210fa903e2478e7493dc96a9f9e57e731f37b",
     "scripts/checks/compact_state.py": "1a7f5c18c1fcc5830310045d2355b714c54b25697fa40eac267d41c8d6b900f9",
     "scripts/checks/config_guard.py": "9742cd77df2912c5e3748480df45f55e31feb49bb4730cdcc4fa522a4525629d",

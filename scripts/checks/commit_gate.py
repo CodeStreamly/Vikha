@@ -30,7 +30,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from parsing import deny, firsts, parse_json, shell_words, stdin_text
+from parsing import deny, group, parse_json, shell_words, stdin_text
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
@@ -50,19 +50,13 @@ RUNS_TEXT = re.compile(
     r"(?:^|[\s;&|(`])(?:sh|bash|zsh|dash|ksh|fish|eval|source|xargs|parallel|python[\d.]*|node|perl|ruby)(?![\w.-])"
 )
 CD = re.compile(rf"(?:^|[;&|(]\s*)cd\s+({WORD})")
+UNCHAINED = re.compile(r"[;|()\n]|(?<!&)&(?!&)")  # what lets a call run though the cd before it failed
 
 
 def git(repo: Path, *args: str, env: dict[str, str] | None = None) -> str:
     """Run git in `repo` and return its output without the trailing newline; raise when it fails."""
-    done = subprocess.run(  # noqa: S603 - git with fixed arguments
-        ["git", *args],  # noqa: S607 - git from PATH
-        cwd=repo,
-        capture_output=True,
-        check=True,
-        text=True,
-        env=env,
-    )
-    return done.stdout.strip()
+    call = ["git", *args]  # git from PATH with fixed arguments
+    return subprocess.run(call, cwd=repo, capture_output=True, check=True, text=True, env=env).stdout.strip()  # noqa: S603
 
 
 def worktree_tree(repo: Path) -> str:
@@ -113,12 +107,8 @@ def verdict(repo: Path, action: str) -> str | None:
     if green is None:
         return "no full green run of `bash scripts/quality.sh` is recorded; run it (every stage, no filter) first"
     if action == "push":
-        if head_tree(repo) != green:
-            return (
-                "the commit being pushed is not the tree the last full green run checked; run "
-                "`bash scripts/quality.sh` on it first"
-            )
-        return None
+        pushed = head_tree(repo) == green
+        return None if pushed else "the pushed commit is not the tree the last full green run checked; run it first"
     if worktree_tree(repo) != green:
         return (
             "the files changed since the last full green run of `bash scripts/quality.sh` (or it never covered "
@@ -141,11 +131,19 @@ def calls(text: str, source: str, offsets: list[int]) -> dict[int, tuple[str, st
     """Each `git commit` / `git push` in `text` by where its verb stands, with the folder named for it."""
     found: dict[int, tuple[str, str | None]] = {}
     for match in GIT_CALL.finditer(text):
-        cds = firsts(CD, source[: match.start()])
         c = re.search(rf"-C\s+({WORD})", match.group(1))
-        where: str | None = c.group(1) if c else (cds[-1] if cds else None)
-        found[offsets[match.start(2)]] = (match.group(2), unquote(where) if where is not None else None)
+        where = unquote(c.group(1)) if c else cd_target(source[: match.start()])
+        found[offsets[match.start(2)]] = (match.group(2), where)
     return found
+
+
+def cd_target(before: str) -> str | None:
+    """The folder the last `cd` before a call moves it to; HERE when the call may run without that cd (after `;`,
+    `||`, `|`, a lone `&` or a subshell: a failed or contained cd leaves it where the command started)."""
+    cds = list(CD.finditer(before))
+    if not cds:
+        return None
+    return HERE if UNCHAINED.search(before[cds[-1].end() :]) else unquote(group(cds[-1], 1))
 
 
 def searched_text_blanked(command: str) -> str:

@@ -167,6 +167,9 @@ def test_a_push_after_a_green_commit_in_the_same_command_passes(tmp_path: Path) 
     reason = gate.hook(payload("git push origin main", repo), repo)  # HEAD is still the old tree
     assert reason is not None
     assert reason.startswith("commit gate (push)")
+    reason = gate.hook(payload("'git' push; git commit -am x", repo), repo)  # a push before the commit: judged as one
+    assert reason is not None
+    assert reason.startswith("commit gate (push)")
     (repo / "a.txt").write_text("three\n")
     reason = gate.hook(payload("git commit -am x && git push", repo), repo)
     assert reason is not None
@@ -192,10 +195,16 @@ def test_a_quoted_git_counts_as_one_in_this_repository_wherever_it_points(tmp_pa
     assert gate.hook(payload(f"git -C {other} commit -m x; 'git' push", other), repo) is not None
 
 
-def test_a_quoted_push_before_a_commit_is_still_judged_as_a_push(tmp_path: Path) -> None:
+def test_a_cd_that_may_not_take_effect_leaves_the_call_in_the_starting_folder(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    (repo / "a.txt").write_text("two\n")
-    gate.record(repo)  # the working tree is green, HEAD is not
+    other = new_repo(tmp_path / "other")
+    assert gate.hook(payload("cd /no/such/folder; git commit -m x", repo), repo) is not None
+    assert gate.hook(payload(f"(cd {other}); git commit -m x", repo), repo) is not None
+    assert gate.hook(payload(f"cd {other} && git commit -m x", other), repo) is None
+
+
+def test_a_quoted_push_before_a_commit_is_still_judged_as_a_push(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")  # nothing green: whichever call is judged first is named
     reason = gate.hook(payload("'git' push; git commit -am x", repo), repo)
     assert reason is not None
     assert reason.startswith("commit gate (push)")
