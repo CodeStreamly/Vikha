@@ -55,6 +55,11 @@ REFUSAL = re.compile(  # a reason only when a call of this answer did fail (acce
 )
 ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(.*)$")
 STOP = re.compile(r"^\s*(?:$|#)")
+NOTHING_RU = bytes.fromhex("d0bdd0b8d187d0b5d0b3d0be").decode()  # the Russian word for "nothing"
+NO_RU = bytes.fromhex("d0bdd0b5d182").decode()  # the Russian word for "no"
+NONE = re.compile(  # a section that lists nothing ("Not checked: nothing", in English or Russian) has no point
+    rf"^[\W_]*(?:nothing|none|n/a|{NOTHING_RU}|{NO_RU})[\W_]*$", re.IGNORECASE
+)
 
 
 def points(text: str) -> list[str]:
@@ -71,7 +76,7 @@ def points(text: str) -> list[str]:
             found.append(group(item))
         elif STOP.match(line) or not item:
             listing = False
-    return [point.strip() for point in found if point.strip()]
+    return [point.strip() for point in found if point.strip() and not NONE.match(point)]
 
 
 def reasoned(text: str, *, failed: bool) -> bool:

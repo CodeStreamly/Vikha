@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 import unverified
 
 
@@ -44,6 +45,21 @@ def test_reasons_in_russian() -> None:
         r"\u041d\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043e: \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0430"
     )
     assert len(unverified.loose_ends(left)) == 1
+
+
+NOT_CHECKED_RU = bytes.fromhex("d09dd0b520d0bfd180d0bed0b2d0b5d180d0b5d0bdd0be").decode()  # "Not checked" in Russian
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        f"{NOT_CHECKED_RU}: {unverified.NOTHING_RU}.",
+        f"**{NOT_CHECKED_RU}:** {unverified.NOTHING_RU}",
+        "Not verified: none",
+    ],
+)
+def test_a_section_that_lists_nothing_has_no_loose_end(answer: str) -> None:
+    assert unverified.loose_ends(answer) == []
 
 
 def test_at_most_three() -> None:
