@@ -137,8 +137,8 @@ checks' configs included, stays blocked.
   Kept for what cannot be undone or would mislead: a false "green" or "committed", a weakened gate or test, a
   skipped git hook, a protected file written by the shell, the design system's drop, a migration without Context7,
   rewritten history, a destroyed database.
-- **ask**: the person is asked first. Held by `permissions.ask` in `.claude/settings.json` (every guard file), not by
-  a hook.
+- **ask**: the person is asked first. Held by `permissions.ask` in `.claude/settings.json` (every guard file but the
+  checks' own Python code), not by a hook.
 - **nudge**: the call goes through and the agent reads the finding as `additionalContext`, to act on it in the same
   turn: an unchecked point without its reason, a fix offered instead of made, a typed question, errors not accounted
   for, a rule changed without sweeping its twins, a dated attribution in an instruction file, a message from another
@@ -193,9 +193,11 @@ repository. Protected names are compared with case ignored.
 **Permissions.** `.claude/settings.json` → `permissions` denies Edit and Write of `.claude/approved-weakenings.json`
 (Claude Code's `Edit` rules also cover MultiEdit and NotebookEdit) and asks the person before any edit of a guard
 file: the hooks' settings (`.claude/settings.json`, `.claude/settings.local.json`), `.githooks/**`,
-`scripts/quality.sh`, `scripts/setup.sh`, the checks in `scripts/checks/`, the lint configs. A deny or ask rule
-removed from either settings file is a weakening `config_guard.py` refuses; `scripts/checks/tests/test_settings.py`
-holds that every guard file has its ask rule. Deny beats ask beats allow across every settings file, so no `allow`
+`scripts/quality.sh`, `scripts/setup.sh`, the checks' shell scripts and configs in `scripts/checks/`, the lint
+configs. The checks' Python code (`scripts/checks/*.py`) does not ask: the owner lifted that rule, and those files
+stay held by their tests at 100% coverage, `weakened_tests.py` and the guards' hashes. A deny or ask rule removed
+from either settings file is a weakening `config_guard.py` refuses; `scripts/checks/tests/test_settings.py` holds
+that every other guard file has its ask rule. Deny beats ask beats allow across every settings file, so no `allow`
 reopens them. What no project file can stop: `"disableAllHooks": true` in `.claude/settings.local.json` switches the
 project's hooks off (only managed settings, `allowManagedHooksOnly`, prevent it); an edit of that file asks first,
 the shell guard refuses writing it, and `config_guard.py` names the switch.

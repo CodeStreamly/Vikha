@@ -109,6 +109,8 @@ WRITES = [
     ("sh -c 'git checkout .'", "writes `.`"),
     ("bash <<'SH'\ngit checkout .\nSH", "writes `.`"),
     ("cd scripts && ls | xargs rm", "handed on"),
+    ("python3 - <<'PY'\nimport os\nos.system('git checkout .')\nPY", "writes `.`"),
+    ("node - <<'JS'\nrequire('child_process').execSync('git restore .')\nJS", "writes `.`"),
     ("cd scripts; cp /tmp/x $TARGET", "a write the hook cannot read"),
 ]
 PASSES = [

@@ -93,6 +93,19 @@ def test_open_items_block_and_name_the_next(tmp_path: Path) -> None:
     assert "then #2" in reason
 
 
+def test_an_open_item_whose_task_is_done_is_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    done = tmp_path / "Done"
+    done.mkdir()
+    (done / "VK-7 The board.md").write_text("done")
+    monkeypatch.setattr(keep_going, "DONE", done)
+    task(tmp_path, "4", "pending", subject="VK-7 the board: check the page")
+    task(tmp_path, "5", "pending", subject="VK-70 later work, after VK-7")
+    log = transcript(tmp_path / "t.jsonl", owner("go on"))
+    event: dict[str, Json] = {"session_id": "s1", "transcript_path": str(log), "background_tasks": []}
+    reason = reason_of(keep_going.decide(event, tmp_path, never))
+    assert reason.startswith("#4 names VK-7, which is in Docs/Tasks/Done: complete it, ")
+
+
 def test_the_stop_goes_through_when_done_working_in_background_or_told_to_stop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
