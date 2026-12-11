@@ -99,6 +99,15 @@ def test_a_rule_changed_without_the_sweep_gets_the_nudge(tmp_path: Path) -> None
         ("| Question | Answer |\n| who? | dev-1 |", 0),
         ("# Why?\nBecause.", 0),
         ("> did it pass?\nIt did.", 0),
+        ("There are two ways, pick one.", 1),
+        ("Let me know when it is signed in.", 1),
+        ("Two ways, " + bytes.fromhex("d0b2d18bd0b1d0b8d180d0b0d0b9").decode() + ".", 1),  # Russian "choose"
+        (bytes.fromhex("d09dd0b0d0bfd0b8d188d0b8").decode() + " 'yes'.", 1),  # Russian "write"
+        ("I " + bytes.fromhex("d0bdd0b0d0bfd0b8d181d0b0d0bb").decode() + " a test.", 0),  # Russian "wrote"
+        (bytes.fromhex("d090").decode() + ". keep\n" + bytes.fromhex("d091").decode() + ". drop", 2),
+        ("A) keep it\nB) drop it", 2),
+        ("A. the only line", 0),
+        ("I chose one and told me nothing.", 0),
     ],
 )
 def test_a_typed_question_is_found_outside_code_quotes_and_tables(answer: str, typed: int) -> None:
