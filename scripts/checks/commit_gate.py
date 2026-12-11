@@ -44,6 +44,7 @@ GIT_CALL = re.compile(rf"(?:^|[\s;&|(`'\"])git((?:\s+(?:-[Cc]\s+{WORD}|--?[\w-]+
 SEPARATORS = str.maketrans(";&|", "\n\n\n")
 SEARCHERS = frozenset({"grep", "egrep", "fgrep", "rg", "jq", "cat", "wc", "head", "tail", "ls", "diff"})
 QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
+HERE = "<this repository>"  # a git call whose folder the quotes hide: judged as one in the guarded repository
 UNSURE = re.compile(r"[\\#$`]|<<")  # escapes, comments, substitutions, heredoc bodies: quotes that pair otherwise
 RUNS_TEXT = re.compile(
     r"(?:^|[\s;&|(`])(?:sh|bash|zsh|dash|ksh|fish|eval|source|xargs|parallel|python[\d.]*|node|perl|ruby)(?![\w.-])"
@@ -131,8 +132,9 @@ def actions(command: str) -> list[tuple[str, str | None]]:
     (`git -C <dir>`, or the last `cd <dir>` before it)."""
     found = located(command)
     plain = re.sub(r"['\"]", "", searched_text_blanked(command))
-    unquoted: list[tuple[str, str | None]] = [(group(match, 2), None) for match in GIT_CALL.finditer(plain)]
-    return found if len(found) >= len(unquoted) else unquoted  # `'git' commit`, `g"i"t push`: run where we are
+    unquoted = [group(match, 2) for match in GIT_CALL.finditer(plain)]  # `'git' commit`, `g"i"t push`
+    same = unquoted == [action for action, _ in found]  # when the two readings differ, each counts as one in here
+    return found if same else found + [(action, HERE) for action in unquoted]
 
 
 def located(command: str) -> list[tuple[str, str | None]]:
@@ -200,7 +202,7 @@ def actions_in(command: str, cwd: Path, root: Path) -> list[str]:
     found: list[str] = []
     for action, where in actions(command):
         folder = cwd / Path(where).expanduser() if where is not None else cwd
-        if repo_of(folder) == root.resolve():
+        if where == HERE or repo_of(folder) == root.resolve():
             found.append(action)
     return found
 
