@@ -156,6 +156,8 @@ def test_a_new_worktree_is_made_ready_by_setup() -> None:
     script = (ROOT / "scripts/worktree_create.sh").read_text(encoding="utf-8")
     assert "worktree add -b" in script
     assert "bash scripts/setup.sh" in script
+    setup = (ROOT / "scripts/setup.sh").read_text(encoding="utf-8")  # worktrees share .git/config: no needless write
+    assert 'if [[ "$(git config core.hooksPath || true)" != ".githooks" ]]; then' in setup
 
 
 def test_no_path_rule_names_a_tool_claude_code_never_matches_by_path() -> None:
