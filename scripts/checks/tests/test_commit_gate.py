@@ -124,6 +124,10 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ('grep \\"x; git commit -m y; echo \\" f', [("commit", None)]),  # escaped quotes quote nothing
         ("grep x #'\ngit commit -m y\necho '", [("commit", None)]),  # a quote in a comment opens nothing
         ("grep x <<E\ngrep 'z\nE\ngit commit -m y\necho '", [("commit", None)]),  # nor one in a heredoc body
+        ("echo \"; grep \"; 'git' commit -m x", [("commit", None)]),  # a separator inside quotes fakes a head
+        ("'git' commit -m x", [("commit", None)]),  # a quoted program name still runs
+        ('"git" push', [("push", None)]),
+        ("grep 'a|b' 'git commit' f", [("commit", None)]),  # a quote holding a separator: nothing is blanked
     ],
 )
 def test_the_commands_the_hook_looks_at(command: str, found: list[tuple[str, str | None]]) -> None:

@@ -30,7 +30,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from parsing import deny, firsts, parse_json, shell_words, stdin_text
+from parsing import deny, firsts, group, parse_json, shell_words, stdin_text
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
@@ -43,6 +43,7 @@ GIT_CALL = re.compile(rf"(?:^|[\s;&|(`'\"])git((?:\s+(?:-[Cc]\s+{WORD}|--?[\w-]+
 # line also hands text to something that runs it (`| sh`, `| xargs bash`, `eval`).
 SEPARATORS = str.maketrans(";&|", "\n\n\n")
 SEARCHERS = frozenset({"grep", "egrep", "fgrep", "rg", "jq", "cat", "wc", "head", "tail", "ls", "diff"})
+QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 UNSURE = re.compile(r"[\\#$`]|<<")  # escapes, comments, substitutions, heredoc bodies: quotes that pair otherwise
 RUNS_TEXT = re.compile(
     r"(?:^|[\s;&|(`])(?:sh|bash|zsh|dash|ksh|fish|eval|source|xargs|parallel|python[\d.]*|node|perl|ruby)(?![\w.-])"
@@ -128,15 +129,19 @@ def verdict(repo: Path, action: str) -> str | None:
 def actions(command: str) -> list[tuple[str, str | None]]:
     """Each `git commit` / `git push` in a shell command, with the folder it runs in when the command names one
     (`git -C <dir>`, or the last `cd <dir>` before it)."""
+    found = located(command)
+    plain = re.sub(r"['\"]", "", searched_text_blanked(command))
+    unquoted: list[tuple[str, str | None]] = [(group(match, 2), None) for match in GIT_CALL.finditer(plain)]
+    return found if len(found) >= len(unquoted) else unquoted  # `'git' commit`, `g"i"t push`: run where we are
+
+
+def located(command: str) -> list[tuple[str, str | None]]:
+    """Each `git commit` / `git push` written plainly, with the folder the command names for it."""
     found: list[tuple[str, str | None]] = []
     for match in GIT_CALL.finditer(searched_text_blanked(command)):
-        where: str | None = None
-        options = match.group(1)
-        if c := re.search(rf"-C\s+({WORD})", options):
-            where = c.group(1)
-        else:
-            cds = firsts(CD, command[: match.start()])
-            where = cds[-1] if cds else None
+        cds = firsts(CD, command[: match.start()])
+        c = re.search(rf"-C\s+({WORD})", match.group(1))
+        where: str | None = c.group(1) if c else (cds[-1] if cds else None)
         found.append((match.group(2), unquote(where) if where is not None else None))
     return found
 
@@ -145,10 +150,11 @@ def searched_text_blanked(command: str) -> str:
     """The command with every literal quoted argument of a searcher (`grep 'git commit' f`) blanked to spaces where
     it stands. Untouched when anything runs text, or when the shell may read the quotes otherwise than this pairing
     does (UNSURE): then a quoted `git commit` counts, which can only refuse, never let one through."""
-    if RUNS_TEXT.search(command) or UNSURE.search(command):
-        return command
+    quotes = list(QUOTED.finditer(command))
+    if RUNS_TEXT.search(command) or UNSURE.search(command) or any(re.search(r"[;&|\n]", q.group(0)) for q in quotes):
+        return command  # a separator inside quotes would mislead the head read from the raw text
     blanked = command
-    for quoted in re.finditer(r"'[^']*'|\"[^\"]*\"", command):
+    for quoted in quotes:
         start, end = quoted.span()
         head = command[:start].translate(SEPARATORS).rsplit("\n", 1)[-1].split()
         if head[:1] and head[0] in SEARCHERS:
