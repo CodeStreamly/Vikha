@@ -1,7 +1,8 @@
 """A file the owner names by its absolute path in his own prompt is read whole before the answer goes out.
 
 The paths come from the owner's last typed prompt only (a `user` row whose `origin.kind` is `human`, outside a side
-chain, not a peer message or a task notification); a path in single or double quotes may hold spaces. Each one that
+chain, not a peer message or a task notification), outside the text he pasted (`<pasted_content>`); a path in single
+or double quotes may hold spaces. Each one that
 is a text file on disk must be covered, every line of it, by the Read calls made since that prompt (`file_path`,
 `offset` from line 1, `limit` 2000 when not given). grep, `sed -n`, `head` or `cat` through the shell never count: a
 part read that way is a part guessed. A missing path, a folder or a binary file is skipped.
@@ -17,6 +18,7 @@ from this_answer import NOT_A_TURN, blocks, rows, text_of
 
 DEFAULT_LIMIT = 2000
 LINE = re.compile(r"(?::\d+){1,2}$")  # file.py:12 or file.py:12:5 names the file
+PASTED = re.compile(r"<pasted_content\b[^>]*>.*?</pasted_content\b[^>]*>", re.DOTALL)
 NAMED = re.compile(r"'(/[^'\n]+)'|\"(/[^\"\n]+)\"|(?<![\w./~])(/[^\s'\"<>`]+)")
 
 
@@ -32,8 +34,10 @@ def owner_prompt(row: dict[str, Json]) -> str | None:
 
 
 def named(prompt: str) -> list[Path]:
-    """The text files the prompt names by absolute path."""
-    raws: list[str] = [group(found, 1) or group(found, 2) or group(found, 3) for found in NAMED.finditer(prompt)]
+    """The text files the prompt names by absolute path, outside text the owner pasted (a terminal's output shown as
+    an example names files he did not ask to have read)."""
+    own = PASTED.sub("", prompt)
+    raws: list[str] = [group(found, 1) or group(found, 2) or group(found, 3) for found in NAMED.finditer(own)]
     paths = [Path(LINE.sub("", raw.rstrip(".,;:!?)\u00bb"))) for raw in raws]
     unique: list[Path] = sorted(set(paths), key=paths.index)
     return [path for path in unique if path.is_file() and b"\0" not in path.read_bytes()[:8192]]
