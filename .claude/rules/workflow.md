@@ -27,8 +27,9 @@ work, this list is the session's.
   for all of it, never one per file or method. Examples: «Docs: read Anthropic on X», «Rule: ...», «Hooks: check A
   and B», «Message Cone.red: ...».
 - **The list is finished.** A question from the owner is answered and the open items go on in the same turn. Stop
-  only when he says stop, wait or pause (the open items get `paused` with his words in their metadata) or an item
-  waits on someone else (`waiting`). Held by `scripts/checks/keep_going.py` (Stop).
+  only when he says stop, wait or pause (the open items get `paused` with his words in their metadata and a
+  subject starting "Paused:") or an item waits on someone else (`waiting`, and a subject starting "Waiting on
+  <whom>:"): he follows the list by its subjects. Held by `scripts/checks/keep_going.py` (Stop).
 
 ## Done means
 

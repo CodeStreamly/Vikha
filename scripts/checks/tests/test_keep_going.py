@@ -16,9 +16,11 @@ from test_answer_checks import owner, transcript
 
 
 def task(tasks: Path, number: str, status: str, **meta: str) -> None:
+    """An item; `subject` among the keywords is its subject, the rest its metadata."""
     folder = tasks / "s1"
     folder.mkdir(parents=True, exist_ok=True)
-    item: dict[str, Json] = {"id": number, "subject": f"item {number}", "status": status, "metadata": dict(meta)}
+    said = meta.pop("subject", f"item {number}")
+    item: dict[str, Json] = {"id": number, "subject": said, "status": status, "metadata": dict(meta)}
     (folder / f"{number}.json").write_text(json.dumps(item))
 
 
@@ -42,10 +44,11 @@ def test_open_items_put_the_one_in_progress_first_and_skip_held_ones(tmp_path: P
     task(tmp_path, "1", "completed")
     task(tmp_path, "2", "pending")
     task(tmp_path, "3", "in_progress")
-    task(tmp_path, "4", "pending", paused="stop")
-    task(tmp_path, "5", "pending", waiting="Dima")
+    task(tmp_path, "4", "pending", subject="Paused: item 4", paused="stop")
+    task(tmp_path, "5", "pending", subject="Waiting on Dima: item 5", waiting="Dima")
     (tmp_path / "s1" / "6.json").write_text("not json")
-    assert [item.get("id") for item in keep_going.open_items("s1", tmp_path)] == ["3", "2"]
+    task(tmp_path, "7", "pending", paused="stop")  # held only in metadata: the owner sees a plain open item
+    assert [item.get("id") for item in keep_going.open_items("s1", tmp_path)] == ["3", "2", "7"]
     assert keep_going.open_items("", tmp_path) == []
     assert keep_going.number(None) == 0
 
