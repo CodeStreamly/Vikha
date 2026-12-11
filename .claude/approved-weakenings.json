@@ -107,7 +107,7 @@
     "scripts/checks/unverified.py": "a6dc569b33d6f14e1442b4cfcfe1116a27259533f640a4d562316b1384878eff",
     "scripts/checks/vendor_names.py": "899b4192a97e13c2f5492a649ab5f061f71136d07b9f8a33030e89f9becedab6",
     "scripts/checks/version_guard.py": "4837f2338ea8d0d2c74891bc5f25f011c73ee49a06e56a2221ae93e758c92732",
-    "scripts/checks/weakened_tests.py": "cdedadf8d7634988ab136ad9b7cd26900d2427d90130926a00325ce45f52836c",
+    "scripts/checks/weakened_tests.py": "93e0d452f1284538df1d2578d96373940c6dd888cba7e8d3616d634f4485d681",
     "scripts/quality.sh": "c7143f23f48f366ae6c74fae2cd1ad8a1f78dcf9e0fd1edc5e09046d33c8c024",
     "scripts/setup.sh": "3e0606515e0cacb4d16ef2331f7d35db16ccaff86f0f6822be491054f59bb5cb"
   }
