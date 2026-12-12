@@ -25,16 +25,17 @@ it the owner's last words in the session before.
 - **No item, no work.** Every ask of the owner becomes items before the first tool call; the item worked on is
   `in_progress` and says what the agent does now: the list changed after the owner's last message and in the last
   15 minutes, and an ask of several parts has an item per part. Claude Code empties the list once every item is
-  completed, so new work after that needs a new item first. Held by `scripts/checks/task_gate.py` (PreToolUse,
-  every tool, with `ask_parts.py`).
+  completed, so new work after that needs a new item first. Held by the shared plugin agents-core's `task_gate`
+  (PreToolUse, every tool; `.claude/agents-core.toml` → `[tasks]`).
 - **Middle-level items** the owner can follow: one per hook when reviewing hooks, one per layer or step of a
   feature (domain, application, infrastructure, presentation), one per message to another agent; never one item
   for all of it, never one per file or method. Examples: «Docs: read Anthropic on X», «Rule: ...», «Hooks: check A
   and B», «Message Cone.red: ...».
 - **The list is finished.** A question from the owner is answered and the open items go on in the same turn. Stop
   only when he says stop, wait or pause (the open items get `paused` with his words in their metadata and a
-  subject starting "Paused:") or an item waits on someone else (`waiting`, and a subject starting "Waiting on
-  <whom>:"): he follows the list by its subjects. Held by `scripts/checks/keep_going.py` (Stop).
+  subject starting "⏸ PAUSED") or an item waits on someone else (`waiting`, and a subject starting "⏳ WAITING ON
+  <whom>"): he follows the list by its subjects. A wait on the owner is asked through AskUserQuestion with the exact
+  command and where to type it. Held by agents-core's `keep_going` (Stop; `[tasks] keep_going`, `owner_asked`).
 
 ## Done means
 

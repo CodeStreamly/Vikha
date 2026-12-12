@@ -77,7 +77,8 @@ def test_git_clean_asks_unless_it_only_shows(loose_file: str, monkeypatch: pytes
 @pytest.mark.parametrize(
     ("command", "why"),
     [
-        ("rm -rf .git", "a git repository's own folder"),
+        ("rm -rf /srv/other-repo/.git", "a git repository's own folder"),  # this copy's own: the test below
+        ("rm -rf .git", "`.git`"),  # in the main copy the green record inside it is named first; refused either way
         ("rm -rf .git/hooks", "a git repository's own folder"),
         ("rm -rf ~", "holds the repository"),
         ("rm -rf /", "holds the repository"),

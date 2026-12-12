@@ -12,6 +12,8 @@ from hookcalls import call, output_of, reason_of
 from repo import ROOT
 from test_shell_reading import answer_to
 
+OTHER_GIT = "/srv/other-repo/.git"  # another repository's: this copy's own `.git` holds the green record, named first
+
 WRITES = [
     # a `$(` or a backquote inside single quotes, or escaped, is text: the command between two quoted pieces runs
     ("echo '$(' ; cp /tmp/x scripts/quality.sh ; echo ')' \\'", "writes `scripts/quality.sh`"),
@@ -94,7 +96,7 @@ def test_a_globbed_folder_with_only_the_deleted_name_after_it_is_put_to_the_owne
 
 
 def test_find_deletes_from_every_starting_point(tmp_path: Path) -> None:
-    assert "(a git repository's own folder)" in reason_of(answer_to(f"find {tmp_path} .git -delete"))
+    assert "(a git repository's own folder)" in reason_of(answer_to(f"find {tmp_path} {OTHER_GIT} -delete"))
 
 
 @pytest.mark.parametrize(
@@ -110,7 +112,7 @@ def test_find_deletes_from_every_starting_point(tmp_path: Path) -> None:
     ],
 )
 def test_find_reads_every_starting_point_after_its_options(tmp_path: Path, spelled: str, named: str) -> None:
-    line = spelled.format(git=ROOT / ".git")
+    line = spelled.format(git=OTHER_GIT)
     assert named in reason_of(guard.decide({**call("Bash", command=line), "cwd": str(tmp_path)}))
 
 

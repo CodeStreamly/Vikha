@@ -170,20 +170,28 @@ def placed(command: str, cwd: Path, root: Path) -> list[tuple[str, list[Path]]]:
     found: list[tuple[str, list[Path]]] = []
     for action, places in actions(command):
         repos: set[Path | None] = set()
-        for where in settled(places, cwd):
+        for where in settled(places):
             folder = None if where == HERE else folder_of(where, cwd)
             repos |= {repo_of(folder)} if folder is not None else {root.resolve(), repo_of(cwd)}
         found.append((action, sorted(repo for repo in repos if repo is not None and repo in family)))
     return found
 
 
-def settled(places: Places, cwd: Path) -> Places:
-    """The places once FALLBACK is read: after `;` or a newline the call runs in the last cd's folder when every cd
-    before it reaches a folder that exists (none of them fails); else in any of them or where it started."""
-    if places[:1] != (FALLBACK,):
-        return places
-    folders = [folder_of(where, cwd) for where in places[2:]]
-    return places[-1:] if all(folder is not None and folder.is_dir() for folder in folders) else places[1:]
+def settled(places: Places) -> Places:
+    """The places once FALLBACK is read: after `;` or a newline a cd may fail when the call runs (a folder that exists
+    now may be gone or closed by then), so the call is judged where it started and in every cd's folder."""
+    return places[1:] if places[:1] == (FALLBACK,) else places
+
+
+UNCHAINED_HINT = (
+    " A `cd` before it is followed by `;` or a newline, so the starting folder counts too: write the message to a"
+    " file first and chain the cd with `&&` right before the call."
+)
+
+
+def unchained(command: str) -> bool:
+    """Whether a `git commit` / `git push` of the command follows a cd only through `;` or a newline."""
+    return any(places[:1] == (FALLBACK,) for _, places in actions(command))
 
 
 def actions_in(command: str, cwd: Path, root: Path) -> list[str]:
@@ -202,7 +210,7 @@ def hook(payload: str, root: Path | None = None) -> str | None:
         # A push after a commit in the same copy and command sends that commit, whose tree the commit's check judged.
         for repo in [repo for repo in repos if action == "commit" or repo not in committed]:
             if (reason := verdict(repo, action)) is not None:
-                return f"commit gate ({action}): {reason}."
+                return f"commit gate ({action}): {reason}.{UNCHAINED_HINT if unchained(call[0]) else ''}"
             committed |= {repo} if action == "commit" else set()
     return None
 

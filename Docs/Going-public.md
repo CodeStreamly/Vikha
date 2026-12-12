@@ -11,6 +11,9 @@ Not now: the decision is the owner's. Ready means the switch on GitHub is the la
    change only with a new `version`).
 2. The history is not cleaned commit by commit: the public repository starts as **one fresh commit** of the tree that
    passed step 1, so no old commit is published.
+   - Before it, `enabledPlugins` → `agents-core@agents-local` leaves `.claude/settings.json` and
+     `.claude/agents-core.toml` is gone: the plugin comes from the owner's local marketplace, which a stranger does
+     not have; the guards it holds are taken back into `scripts/checks/` or dropped.
    - Before it, `Docs/Tasks/` is gone (VK-50: the tasks live in the repository's Issues and Project 1, agents read a
      pulled copy that git ignores), and so is every file a stranger does not need.
    - It is an orphan branch force-pushed as `main` of **this** repository, not a new one: the Issues, Project 1 and
