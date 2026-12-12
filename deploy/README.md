@@ -2,80 +2,98 @@
 
 This repository is where Vikha is developed, on invented data only (`bash scripts/seed.sh`). A team that uses Vikha
 runs its own copy: a released image, its own PostgreSQL, its own secrets and dumps, in a folder of its own outside
-this repository. Nothing in the copy's folder is code; nothing in this repository is the team's data.
+this repository. Nothing in the copy's folder is code from a checkout; nothing in this repository is the team's data.
+
+## What a release brings
+
+Each product release (`vikha-vX.Y.Z` on GitHub, `.github/workflows/release.yml`) has:
+
+- the image `ghcr.io/codestreamly/vikha:<version>` (and `:latest`): the app;
+- the image `ghcr.io/codestreamly/vikha:<version>-updater`: the copy's updater (below), the same server with the
+  Docker CLI and `upgrade.sh`;
+- the bundle `vikha-deploy-<version>.tar.gz` (`scripts/bundle.sh`): `compose.yaml`, `upgrade.sh`, `install.sh`,
+  `backups.sh`, `.env.example` and `INSTALL.md`, everything a copy's folder needs, with the version written in;
+- notes that start with the two commands to install or update, then the changelog.
+
+Only plain `X.Y.Z` tags count as releases; the server compares them by SemVer (`@vikha/domain` → `semver.ts`).
 
 ## What the copy is
 
-- `deploy/compose.yaml`: the app (`ghcr.io/codestreamly/vikha:<version>`, a released tag, never a working tree), a
-  PostgreSQL 17 of its own, and the `backup` service that dumps the app's schema once a day and at every stop.
-- The compose project is `vikha-copy`, so its containers (`vikha-copy-gantt-1`, ...) and volumes (`vikha-copy_db`,
-  `vikha-copy_data`) never share a name with development's project `vikha`. Stopping or wiping one leaves the other
-  untouched. A second copy on the same machine sets its own `COMPOSE_PROJECT_NAME` and `VIKHA_PORT` in its `.env`.
+- `compose.yaml` (from `deploy/`): the app (a released tag, never a working tree), a PostgreSQL 17 of its own, the
+  `backup` service that dumps the app's schema once a day and at every stop, and, in the profile `updater`, the
+  updater.
+- The compose project is `vikha-copy`, so its containers and volumes never share a name with development's project
+  `vikha`. A second copy on the same machine sets its own `COMPOSE_PROJECT_NAME` and `VIKHA_PORT` in its `.env`.
 - The app answers on `http://127.0.0.1:63300` (`VIKHA_PORT`), bound to this machine only; development's is 63200.
+
+## Install
+
+In a new folder, from the release's link (the commands are at the top of every release's notes, and in
+`INSTALL.md` inside the bundle):
+
+```sh
+mkdir -p ~/vikha-acme && cd ~/vikha-acme
+curl -fsSL https://github.com/codestreamly/vikha/releases/download/vikha-v0.5.0/vikha-deploy-0.5.0.tar.gz | tar -xz
+bash install.sh
+```
+
+`install.sh` (`deploy/install.sh`) refuses a folder that already has a `.env`. It writes `.env` from `.env.example`
+with the folder's absolute path, the three secrets, and the folders below. The team then fills in `.env`,
+`team/config.toml` and `secrets/confluence.env`, and runs `docker compose up -d`.
+
+The secrets are readable only by the containers' users that read them, never by the machine's other people. Compose
+mounts a `file:` secret as the host file, with its owner and mode (the long syntax's `uid`, `gid` and `mode` are
+ignored outside Swarm), so `install.sh` gives each file to its reader's numeric id, through `sudo` when it is not
+run as root: `db_admin_password` to postgres (999:999, 0400), `db_password` to postgres and the app's group
+(999:10001, 0440), `updater_secret` to the app (10001:10001, 0400), and `secrets/` to the app's group (0750). A file
+added there later for the app, such as `google-calendar-token.json`, gets the app's group and 0440:
+`sudo chgrp 10001 <file> && chmod 0440 <file>`. `confluence.env` is read by `docker compose` itself and stays yours.
 
 ## The copy's folder
 
-Anywhere outside this repository, for example `~/vikha-acme`. It holds only:
+| Path               | What                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| the bundle's files | `compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`                 |
+| `.env`             | the release the copy runs, the updater's three lines, and the workspace's settings (`.env.example`)    |
+| `secrets/`         | `db_password` (the app's role), `db_admin_password` (the superuser), `updater_secret`, the workspace's |
+| `team/config.toml` | the people, their norms and the time zone (`apps/gantt/seed/team/config.toml` shows the shape)         |
+| `finance/`         | `payments.json`, read once by `import-payments` (`apps/gantt/seed/finance/payments.json` shows it)     |
+| `backups/`         | the dumps: `gantt-<date>.dump` daily, `gantt-<date>-<time>-stop.dump` at a stop, 30 days kept          |
 
-| Path               | What                                                                                               |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| `.env`             | the image's version and the workspace's settings (below)                                           |
-| `secrets/`         | `db_password` (the app's role), `db_admin_password` (the superuser), the workspace's own secrets   |
-| `team/config.toml` | the people, their norms and the time zone (`apps/gantt/seed/team/config.toml` shows the shape)     |
-| `finance/`         | `payments.json`, read once by `import-payments` (`apps/gantt/seed/finance/payments.json` shows it) |
-| `backups/`         | the dumps: `gantt-<date>.dump` daily, `gantt-<date>-<time>-stop.dump` at a stop, 30 days kept      |
+## Update
 
-The `.env`:
+**From Settings.** Settings shows the running version, its build and the newest release (read from the registry's
+public tag list, cached for an hour). With the updater on, «Update to X» starts it; the page follows the steps
+(backup, download, restart) and reloads onto the new version, or shows that the copy went back to the old one.
 
-```sh
-VIKHA_VERSION=0.4.0          # the release the copy runs; deploy/upgrade.sh changes it
-VIKHA_PORT=63300
-# COMPOSE_PROJECT_NAME=vikha-acme   only for a second copy on the same machine
-ATLASSIAN_SITE=https://example.atlassian.net
-JIRA_PROJECT=ACME
-PRIORITIES_PAGE_ID=
-TIME_OFF_CALENDAR_ID=
-```
-
-The keys after the first three are the workspace's, as `apps/gantt/.env.example` lists them.
-
-## Start it
+**By command**, from the copy's folder, with or without the updater:
 
 ```sh
-cd ~/vikha-acme
-mkdir -p secrets team finance backups
-for name in db_password db_admin_password; do openssl rand -base64 32 | tr -d '\n' > "secrets/${name}"; done
-chmod 644 secrets/db_password secrets/db_admin_password   # read by the containers' own users
-docker compose --project-directory . --file <vikha>/deploy/compose.yaml up -d
-docker compose --project-directory . --file <vikha>/deploy/compose.yaml exec gantt node src/main.ts import-payments
+bash upgrade.sh 0.5.0
 ```
 
-`<vikha>` is a checkout of this repository at the release's tag (`git checkout vikha-v0.4.0`): only `deploy/` and
-`scripts/backups.sh` are read from it. On its first start the database makes the app's role `vikha` (no
-superuser); the app applies its migrations at every start.
+Read the release's notes first: a release marked breaking says what to do by hand before. `upgrade.sh` pulls the
+image, stops the app, dumps its schema into `backups/` (`gantt-<time>-before-0.5.0.dump`), starts the new image and
+waits for `/health` to answer `ok` with `0.5.0`; then it writes `VIKHA_VERSION=0.5.0` into `.env`. If the new
+version does not come up, it loads that dump back, starts the previous image again and ends with exit code 4. It
+prints `upgrade: step download|backup|restart` as it goes; the updater reads those lines.
 
-## Upgrade it
+### The updater
 
-Read the release's notes first (`CHANGELOG.md`, or the release on GitHub): a release marked breaking says what to do
-by hand before. Then, from the copy's folder:
-
-```sh
-bash <vikha>/deploy/upgrade.sh 0.5.0
-```
-
-It pulls the image, stops the app, dumps its schema into `backups/` (`gantt-<time>-before-0.5.0.dump`), starts the
-new image and waits for `/health` to answer `ok` with `0.5.0`; then it writes `VIKHA_VERSION=0.5.0` into `.env`. If
-the new version does not come up, it loads that dump back and starts the previous image again, and says so.
+The profile `updater` (`COMPOSE_PROFILES=updater` in `.env`) adds one container, the only one given the Docker
+socket. It is reachable only from the app, on the copy's internal network `updates`, at `VIKHA_UPDATER_URL`; it
+answers only a request that carries `secrets/updater_secret`, and only «update to `<version>`» for a published
+release newer than the running one. It runs the image's own `upgrade.sh` against the copy's folder, which it sees at
+the same absolute path (`VIKHA_FOLDER`), so the Docker daemon resolves the copy's bind mounts the same way. Without
+the three updater lines in `.env` the copy has no updater, and Settings says to update by command.
 
 ## Restore it after the volumes were lost
 
 The newest dump of `backups/` loads into the copy's empty database as the app's role, in one transaction, the way
-`scripts/restore.sh` loads one in development (`restore_into` in `scripts/backups.sh`):
+`scripts/restore.sh` loads one in development (`restore_into` in `backups.sh`):
 
 ```sh
-compose() { docker compose --project-directory . --file <vikha>/deploy/compose.yaml "$@"; }
-compose up -d --wait db
-bash -c 'source "$0"; restore_into "$1" "$2" postgres --role=vikha' \
-  <vikha>/scripts/backups.sh "$(compose ps -q db)" backups/<the newest dump>
-compose up -d
+docker compose up -d --wait db
+bash -c 'source backups.sh; restore_into "$(docker compose ps -q db)" "$1" postgres --role=vikha' _ backups/<the newest dump>
+docker compose up -d
 ```

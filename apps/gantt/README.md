@@ -74,21 +74,23 @@ server/                     the server (TypeScript: Hono on Node 24, Kysely, zod
   migrations/               the numbered SQL migrations, applied at start
   src/domain/               plan.ts, items.ts, team.ts, costs.ts, ...: the plan from the sources, pure (no I/O, no clock)
   src/application/          ports.ts (what is needed from outside), refresh.ts (the build), money.ts (import, money
-                            received, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold)
+                            received, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold),
+                            updates.ts (the version and the newest release), updating.ts (the updater's run)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
                             Kysely), calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
-                            parse.ts (zod schemas of what comes from outside)
+                            parse.ts (zod schemas of what comes from outside), registry.ts (released tags),
+                            updaterClient.ts (the app's way to the updater), upgradeScript.ts (upgrade.sh)
   src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set
   src/interface/            Hono: http.ts (the page, /api/plan, /api/refresh, /health), money.ts (/api/settings,
-                            /api/payments/<id>, /api/costs, /api/rates, /api/errors), answering.ts (JSON answers,
-                            request ids)
+                            /api/payments/<id>, /api/costs, /api/rates, /api/errors), updates.ts (/api/updates),
+                            updater.ts (the updater's own server), answering.ts (JSON answers, request ids)
   src/wiring.ts             the composition root: environment -> adapters -> services -> server
-  src/commands.ts, main.ts  serve, import-payments, authorize-calendar
-../../packages/domain/      @vikha/domain: the plan's shapes and Money, shared with the page
+  src/commands.ts, main.ts  serve, updater, import-payments, authorize-calendar
+../../packages/domain/      @vikha/domain: the plan's shapes, Money and SemVer, shared with the page
 web/src/                    the page (TypeScript)
-  domain/plan.ts            the plan as GanttApp takes it, over the design system's types
-  application/              ports.ts, loadPlan.ts (open, refresh)
-  infrastructure/           httpPlanSource.ts (the server)
+  domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
+  application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer)
+  infrastructure/           httpPlanSource.ts, httpUpdates.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; draws nothing of its own
   main.ts                   the composition root
 design-system/              the Vikha design system, a published version, vendored as is (VERSION.json)

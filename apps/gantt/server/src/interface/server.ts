@@ -77,14 +77,19 @@ export function clientError(
   };
 }
 
-/** The server over these services, listening on the port (0: any free one) of every interface. */
-export function serve(services: Services, site: Site, port: number): Promise<Server> {
-  const app = makeApp(services, site);
-  const server = createServer(listener((request) => app.fetch(request), services.reporter));
-  server.on('clientError', clientError(services.reporter));
+/** A server answering with these routes, listening on the port (0: any free one) of every interface. */
+export function listen(fetch: Fetch, reporter: ErrorReporter, port: number): Promise<Server> {
+  const server = createServer(listener(fetch, reporter));
+  server.on('clientError', clientError(reporter));
   return new Promise((resolve) => {
     server.listen(port, '0.0.0.0', () => {
       resolve(server);
     });
   });
+}
+
+/** The server over these services, listening on the port (0: any free one) of every interface. */
+export function serve(services: Services, site: Site, port: number): Promise<Server> {
+  const app = makeApp(services, site);
+  return listen((request) => app.fetch(request), services.reporter, port);
 }

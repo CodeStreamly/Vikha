@@ -40,9 +40,11 @@ def copy_folder(tmp_path: Path, env: str = ENV) -> Path:
     return folder
 
 
-def upgrade(tmp_path: Path, *args: str, health: str = "0.5.0", **extra: str) -> subprocess.CompletedProcess[str]:
-    """Run deploy/upgrade.sh with the stubs; /health answers `ok` with the version `health`."""
-    curl = f'#!/bin/sh\necho \'{{"status":"ok","version":"{health}","build":"x"}}\'\n'
+def upgrade(
+    tmp_path: Path, *args: str, health: str = "0.5.0", curl: str = "", **extra: str
+) -> subprocess.CompletedProcess[str]:
+    """Run deploy/upgrade.sh with the stubs; /health answers `ok` with the version `health` (or `curl` answers)."""
+    curl = curl or f'#!/bin/sh\necho \'{{"status":"ok","version":"{health}","build":"x"}}\'\n'
     env = {k: v for k, v in os.environ.items() if k != "VIKHA_VERSION"} | install(
         tmp_path, {"docker": DOCKER, "curl": curl}
     )
@@ -76,7 +78,7 @@ def test_an_upgrade_dumps_then_starts_the_new_image_and_records_its_version(tmp_
 def test_a_failed_start_restores_the_dump_and_starts_the_previous_image(tmp_path: Path) -> None:
     folder = copy_folder(tmp_path)
     done = upgrade(tmp_path, "0.5.0", str(folder), health="0.4.0")  # the new image never answers as 0.5.0
-    assert done.returncode == 1
+    assert done.returncode == 4  # the updater reads 4 as «rolled back»
     assert "0.5.0 did not start; the copy runs 0.4.0 again" in done.stderr
     project = f"|compose --project-directory {folder}"
     after = calls(tmp_path)[calls(tmp_path).index(f"0.5.0{project} up -d gantt") + 1 :]
@@ -91,6 +93,27 @@ def test_a_failed_start_restores_the_dump_and_starts_the_previous_image(tmp_path
     ]
     assert after[-1] == f"{project} up -d gantt"  # no VIKHA_VERSION given: compose takes .env's, the previous one
     assert (folder / ".env").read_text() == ENV
+
+
+def test_each_stage_is_announced_for_the_updater_in_order(tmp_path: Path) -> None:
+    folder = copy_folder(tmp_path)
+    done = upgrade(tmp_path, "0.5.0", str(folder))
+    steps = [line for line in done.stdout.splitlines() if line.startswith("upgrade: step ")]
+    assert steps == ["upgrade: step download", "upgrade: step backup", "upgrade: step restart"]
+
+
+def test_the_updater_names_the_compose_file_and_where_health_answers(tmp_path: Path) -> None:
+    folder = copy_folder(tmp_path)
+    curl = '#!/bin/sh\nprintf \'curl %s\\n\' "$*" >> "$STUB_LOG"\necho \'{"status":"ok","version":"0.5.0"}\'\n'
+    compose_file = str(folder / "compose.yaml")
+    health = "http://gantt:8080/health"
+    done = upgrade(tmp_path, "0.5.0", str(folder), curl=curl, VIKHA_COMPOSE_FILE=compose_file, VIKHA_HEALTH_URL=health)
+    assert done.returncode == 0, done.stderr
+    log = logged(tmp_path)
+    assert log[0] == f"0.5.0|compose --project-directory {folder} --file {compose_file} pull gantt"
+    assert [line for line in log if line.startswith("curl ")] == [
+        f"curl --silent --fail --max-time 2 --header Host: 127.0.0.1 {health}"
+    ]
 
 
 def test_a_failed_pull_changes_nothing(tmp_path: Path) -> None:

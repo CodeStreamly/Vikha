@@ -108,6 +108,14 @@ export function requestId(sent: string | undefined): string {
   return sent !== undefined && REQUEST_ID.test(sent) ? sent : randomUUID().replaceAll('-', '');
 }
 
+/** An update asked for: the version to move to. */
+const UPDATE = z.object({ version: z.string().min(1).max(64) }).strict();
+
+/** The version an update asks for. */
+export function updateVersion(text: string): string {
+  return read(UPDATE, text).version;
+}
+
 /** The receipts and the change of a payment's save. */
 export function paymentSave(text: string): readonly [GanttReceipt[], PaymentChange] {
   const sent = read(PAYMENT_SAVE, text);

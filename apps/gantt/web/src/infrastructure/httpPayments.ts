@@ -9,13 +9,7 @@ import type {
   GanttPayment as WindowPayment,
 } from '../../../design-system/index.d.ts';
 import type { CostsStore, PaymentsStore } from '../application/ports.ts';
-import { answered, jsonRequest } from './serverAnswer.ts';
-import type { Reply } from './serverAnswer.ts';
-
-type Fetch = (
-  input: string,
-  init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string },
-) => Promise<Reply>;
+import { answered, jsonRequest, type Fetch } from './serverAnswer.ts';
 
 interface Saved {
   payment: GanttPayment;
@@ -43,7 +37,7 @@ const hasRate = (answer: Partial<Rate>): answer is Rate => answer.rate !== undef
  * `POST /api/payments/<id>` keeps the receipts with the change, `GET /api/rates` gives the NBU rate of a day, and
  * `POST /api/costs` keeps a whole procurement with the change.
  */
-export function httpPayments(fetchFn: Fetch): PaymentsStore & CostsStore {
+export function httpPayments(fetchFn: Fetch<'GET' | 'POST'>): PaymentsStore & CostsStore {
   return {
     save: async (payment: WindowPayment, change: PaymentChange) =>
       (

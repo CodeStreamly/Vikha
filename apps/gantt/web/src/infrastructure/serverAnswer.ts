@@ -13,6 +13,12 @@ export interface Reply {
   json(): Promise<unknown>;
 }
 
+/** The fetch an adapter is given: the methods it uses, the headers, a JSON body when there is one. */
+export type Fetch<M extends string> = (
+  input: string,
+  init: { method: M; headers: Record<string, string>; body?: string },
+) => Promise<Reply>;
+
 /** A JSON request to the local server: the method, the headers and the body as text. */
 export function jsonRequest<M extends string>(
   method: M,

@@ -1,0 +1,181 @@
+/**
+ * Versions and updates over HTTP: the app's `/api/updates` (status, start, refusals), and the updater's own routes,
+ * which answer nothing without the secret and refuse what is not a published release newer than the copy runs.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { UpdateService } from '../../src/application/updates.ts';
+import { UpdateRunner } from '../../src/application/updating.ts';
+import { hasSecret, serveUpdater } from '../../src/interface/updater.ts';
+import { folder, get, KeptReports, running, services } from '../serving.ts';
+import { FakeReleases, FakeUpdater, FakeUpgrade, FixedVersion, progressOf, RUNNING, statusOf } from '../updating.ts';
+
+/** Run the body with the app over the fixtures and this update service. */
+async function app<T>(updates: UpdateService, body: (url: string) => Promise<T>): Promise<T> {
+  const root = folder();
+  const served = { ...(await services(root, new KeptReports())), updates };
+  return running(served, root, body);
+}
+
+/** Run the body with an updater whose secret is `s3cret`, over the fakes. */
+async function updater<T>(
+  body: (url: string, upgrade: FakeUpgrade) => Promise<T>,
+  feed = new FakeReleases(),
+): Promise<T> {
+  const upgrade = new FakeUpgrade();
+  const reporter = new KeptReports();
+  const runner = new UpdateRunner({ feed, running: new FixedVersion(), upgrade, reporter });
+  const server = await serveUpdater({ runner, secret: 's3cret', reporter }, 0);
+  try {
+    const address = server.address();
+    return await body(
+      `http://127.0.0.1:${String(typeof address === 'object' && address !== null ? address.port : 0)}`,
+      upgrade,
+    );
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+/** The secret's header. */
+const SECRET = { Authorization: 'Bearer s3cret' };
+
+test('Settings reads the version, the newest release and how to update', async () => {
+  const [status, body] = await app(new UpdateService(RUNNING, new FakeReleases(), new FakeUpdater()), (url) =>
+    get(`${url}/api/updates`),
+  );
+  assert.equal(status, 200);
+  assert.deepEqual(body['updates'], statusOf());
+});
+
+test('the button starts the update (202), a refusal is 422, a malformed body 400, a failing registry 502', async () => {
+  const updates = new UpdateService(RUNNING, new FakeReleases(), new FakeUpdater());
+  const answers = await app(updates, async (url) => [
+    await get(`${url}/api/updates`, { method: 'POST', body: '{"version":"1.5.0"}' }),
+    await get(`${url}/api/updates`, { method: 'POST', body: '{"version":"1.3.0"}' }),
+    await get(`${url}/api/updates`, { method: 'POST', body: '{"to":"1.5.0"}' }),
+  ]);
+  assert.deepEqual(
+    answers.map(([status, body]) => [status, body['progress'] ?? body['error']]),
+    [
+      [202, { state: 'running', target: '1.5.0', from: '1.4.0', step: null, lines: [] }],
+      [422, '1.3.0 is not newer than the running 1.4.0'],
+      [
+        400,
+        'not a request for an update the chart sends: ✖ Unrecognized key: "to" ✖ Invalid input: expected string, ' +
+          'received undefined',
+      ],
+    ],
+  );
+  const updaterless = new UpdateService(RUNNING, new FakeReleases(), null);
+  const failing = new UpdateService(RUNNING, new FakeReleases(new Error('down')), new FakeUpdater());
+  const [[status, body]] = await app(failing, async (url) => [
+    await get(`${url}/api/updates`, { method: 'POST', body: '{"version":"1.5.0"}' }),
+  ]);
+  assert.deepEqual([status, body['error']], [502, 'The update could not start: down']);
+  const [[refusedStatus]] = await app(updaterless, async (url) => [
+    await get(`${url}/api/updates`, { method: 'POST', body: '{"version":"1.5.0"}' }),
+  ]);
+  assert.equal(refusedStatus, 422);
+});
+
+test('the updater answers nothing without its secret', async () => {
+  const answers = await updater(async (url, upgrade) => [
+    await get(`${url}/progress`),
+    await get(`${url}/progress`, { headers: { Authorization: 'Bearer wrong' } }),
+    await get(`${url}/update`, { method: 'POST', body: '{"version":"1.5.0"}' }),
+    upgrade.ran,
+  ]);
+  assert.deepEqual(
+    answers.slice(0, 3).map((answer) => (Array.isArray(answer) ? answer[0] : 0)),
+    [401, 401, 401],
+  );
+  assert.deepEqual(answers[3], []);
+});
+
+test('the updater refuses a version that is not a published release and a downgrade', async () => {
+  const answers = await updater(async (url) => [
+    await get(`${url}/update`, { method: 'POST', body: '{"version":"9.9.9"}', headers: SECRET }),
+    await get(`${url}/update`, { method: 'POST', body: '{"version":"1.3.0"}', headers: SECRET }),
+  ]);
+  assert.deepEqual(
+    answers.map(([status, body]) => [status, body['error']]),
+    [
+      [422, '9.9.9 is not a published release'],
+      [422, '1.3.0 is not newer than the running 1.4.0'],
+    ],
+  );
+});
+
+test('with the secret the updater starts a newer release and reports its progress', async () => {
+  const [[started, body], [, progress], ran] = await updater(async (url, upgrade) => {
+    const first = await get(`${url}/update`, { method: 'POST', body: '{"version":"1.5.0"}', headers: SECRET });
+    return [first, await get(`${url}/progress`, { headers: SECRET }), upgrade.ran] as const;
+  });
+  assert.deepEqual([started, body['progress']], [202, progressOf({ state: 'running' })]);
+  assert.deepEqual(progress['progress'], {
+    state: 'done',
+    target: '1.5.0',
+    from: '1.4.0',
+    step: 'backup',
+    lines: ['upgrade: step download', 'upgrade: pulling 1.5.0', 'upgrade: step backup', 'upgrade: done'],
+  });
+  assert.deepEqual(ran, ['1.5.0']);
+});
+
+test('the updater says 400 for a body that is not an update, 502 when the registry cannot be read, 404 elsewhere', async () => {
+  const answers = await updater(
+    async (url) => [
+      await get(`${url}/update`, { method: 'POST', body: '[]', headers: SECRET }),
+      await get(`${url}/update`, { method: 'POST', body: '{"version":"1.5.0"}', headers: SECRET }),
+      await get(`${url}/elsewhere`, { headers: SECRET }),
+    ],
+    new FakeReleases(new Error('the registry could not be reached')),
+  );
+  assert.deepEqual(
+    answers.map(([status]) => status),
+    [400, 502, 404],
+  );
+  assert.equal(answers[1]?.[1]['error'], 'The update could not be checked: the registry could not be reached');
+});
+
+/** A runner whose progress cannot be read: an unexpected failure. */
+class BrokenRunner extends UpdateRunner {
+  override progress(): never {
+    throw new Error('the progress is lost');
+  }
+}
+
+test('an unexpected failure in the updater is a 500 and a report', async () => {
+  const reporter = new KeptReports();
+  const runner = new BrokenRunner({
+    feed: new FakeReleases(),
+    running: new FixedVersion(),
+    upgrade: new FakeUpgrade(),
+    reporter,
+  });
+  const server = await serveUpdater({ runner, secret: 's3cret', reporter }, 0);
+  try {
+    const address = server.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+    const [status, body] = await get(`http://127.0.0.1:${String(port)}/progress`, { headers: SECRET });
+    assert.deepEqual([status, body['error'], reporter.reports.length], [500, 'Something went wrong in the updater', 1]);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test('the secret is checked whole, and an empty secret lets nobody in', () => {
+  assert.deepEqual(
+    [
+      hasSecret('Bearer s3cret', 's3cret'),
+      hasSecret('Bearer s3cre', 's3cret'),
+      hasSecret('s3cret', 's3cret'),
+      hasSecret(undefined, 's3cret'),
+      hasSecret('Bearer ', ''),
+    ],
+    [true, false, false, false, false],
+  );
+});
