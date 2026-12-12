@@ -4,8 +4,14 @@
  * @remarks
  * Infrastructure implements these ports.
  */
-import type { CostChange, GanttCost, GanttPayment, IsoDate, PaymentChange } from '@vikha/domain';
-import type { GanttSettingsShape, GanttCost as WindowCost } from '../../../design-system/index.d.ts';
+import type { GanttCost, GanttPayment, IsoDate } from '@vikha/domain';
+import type {
+  CostChange,
+  GanttSettingsShape,
+  PaymentChange,
+  GanttCost as WindowCost,
+  GanttPayment as WindowPayment,
+} from '../../../design-system/index.d.ts';
 import type { ServerPlan } from '../domain/plan.ts';
 
 /** The plan, built by the server from Jira. */
@@ -35,7 +41,7 @@ export interface PaymentsStore {
    * @remarks
    * Resolves to the saved payment with its log; rejects with the message the form shows.
    */
-  save(payment: GanttPayment, change: PaymentChange): Promise<GanttPayment>;
+  save(payment: WindowPayment, change: PaymentChange): Promise<GanttPayment>;
   /**
    * The NBU's official rate of that day in dollars per unit, or null when the NBU has none.
    *

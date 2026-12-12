@@ -3,8 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CostChange } from '@vikha/domain';
-import type { GanttCost } from '../../../../design-system/index.d.ts';
+import type { CostChange, GanttCost } from '../../../../design-system/index.d.ts';
 import { saveCost } from '../../../src/application/costs.ts';
 import { fee as feeCost } from '../../fixtures.ts';
 
@@ -17,7 +16,7 @@ void test('a procurement goes to the store with its change; the kept one comes b
     {
       keep: (c, ch) => {
         sent.push([c, ch]);
-        return Promise.resolve({ ...c, id: 'CO-002', log: [] });
+        return Promise.resolve({ ...c, kind: 'fee', id: 'CO-002', log: [] });
       },
     },
     fee,
