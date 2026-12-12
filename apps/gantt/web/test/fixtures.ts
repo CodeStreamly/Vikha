@@ -102,6 +102,18 @@ export function shared(over: Partial<SharedSettings> = {}): SharedSettings {
     colW: {},
     rail: false,
     summary: true,
+    hoursMissing: 50,
+    weekends: 'show',
+    jiraSync: 'read',
+    sideW: null,
+    panes: {},
+    boardFolded: { project: [], person: [], priority: [] },
+    tz: null,
+    boardCols: [],
+    boardBacklog: false,
+    boardSubs: false,
+    depth: 'milestones',
+    jiraRank: {},
     ...over,
   };
 }

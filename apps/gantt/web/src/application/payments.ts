@@ -5,12 +5,22 @@
  * The page records money received only; payments, invoices and terms come from the contracts and are entered in our
  * database, never in Jira.
  */
-import type { GanttPayment, IsoDate, PaymentChange } from '@vikha/domain';
+import type { GanttPayment, IsoDate } from '@vikha/domain';
+import type { PaymentChange, GanttPayment as WindowPayment } from '../../../design-system/index.d.ts';
 import { orReported } from './fallback.ts';
 import type { ErrorReporter, PaymentsStore } from './ports.ts';
 
-/** Keep the receipt; the saved payment (with its log) or the server's reason, which the form shows. */
-export function saveReceipt(store: PaymentsStore, payment: GanttPayment, change: PaymentChange): Promise<GanttPayment> {
+/**
+ * Keep the receipt; the saved payment (with its log) or the server's reason, which the form shows.
+ *
+ * @knownIssue scope - the form offers restoring a deleted receipt, which the server does not keep yet: it refuses it
+ * with its reason.
+ */
+export function saveReceipt(
+  store: PaymentsStore,
+  payment: WindowPayment,
+  change: PaymentChange,
+): Promise<GanttPayment> {
   return store.save(payment, change);
 }
 

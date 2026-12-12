@@ -1,106 +1,121 @@
-/* CONE RED Gantt — generated from tokens.json */
-:root {
-  --stone-0: #ffffff;
-  --stone-50: #f6f5f3;
-  --stone-100: #f1efec;
-  --stone-150: #e7e3dd;
-  --stone-200: #d8d3cc;
-  --stone-300: #a39b90;
-  --stone-400: #8f877c;
-  --stone-500: #6f6962;
-  --stone-600: #5e5953;
-  --stone-650: #575049;
-  --stone-700: #4a4743;
-  --stone-750: #3a3733;
-  --stone-800: #2c2a27;
-  --stone-850: #232220;
-  --stone-875: #201f1d;
-  --stone-900: #1c1b19;
-  --stone-950: #121110;
-  --stone-25: #f2efea;
-  --stone-250: #b3ada5;
-  --stone-350: #9a938a;
-  --stone-450: #7d766d;
-  --crimson-50: #fbe7ea;
-  --crimson-75: #fbeef0;
-  --crimson-300: #ff5a6e;
-  --crimson-600: #c8102e;
-  --crimson-900: #3d1a20;
-  --crimson-950: #1a0a0c;
-  --crimson-925: #3a1d22;
-  --red-50: #fde8e6;
-  --red-300: #ff7a6e;
-  --red-700: #b4231b;
-  --red-900: #3d1b18;
-  --blue-100: #d6e4fb;
-  --blue-300: #7fb0ff;
-  --blue-400: #5b93f0;
-  --blue-600: #2f6bd6;
-  --blue-700: #1f5fbf;
-  --blue-900: #1f3354;
-  --amber-100: #fbe6c6;
-  --amber-400: #e6a24a;
-  --amber-700: #8f4e00;
-  --amber-650: #a35a06;
-  --amber-900: #4a3313;
-  --green-100: #d3eadb;
-  --green-400: #4fb478;
-  --green-700: #24683f;
-  --green-650: #2e7d4f;
-  --green-900: #1c3d29;
-  --violet-300: #b197fc;
-  --violet-700: #6d28d9;
-}
+/* Vikha — generated from tokens.json */
 :root, [data-theme="light"] {
-  --bg: var(--stone-50);
-  --surface: var(--stone-0);
-  --surface-sunk: var(--stone-100);
-  --surface-hover: var(--stone-50);
-  --surface-selected: var(--crimson-75);
-  --line: var(--stone-150);
-  --line-strong: var(--stone-200);
-  --control-border: var(--stone-400);
-  --ink: var(--stone-900);
-  --ink-muted: var(--stone-600);
-  --ink-faint: var(--stone-500);
-  --accent: var(--crimson-600);
-  --accent-ink: var(--stone-0);
-  --accent-soft: var(--crimson-50);
-  --bar-todo: var(--stone-150);
-  --bar-todo-edge: var(--stone-300);
-  --bar-progress: var(--blue-100);
-  --bar-progress-fill: var(--blue-700);
-  --bar-blocked: var(--amber-100);
-  --bar-blocked-fill: var(--amber-700);
-  --bar-done: var(--green-100);
-  --bar-done-fill: var(--green-700);
-  --critical: var(--violet-700);
-  --scrim: rgba(28,27,25,0.36);
-  --danger: var(--red-700);
-  --danger-soft: var(--red-50);
-  --load-under: var(--blue-700);
-  --load-under-soft: var(--blue-100);
-  --load-ok: var(--green-650);
-  --load-ok-soft: var(--green-100);
-  --load-over: var(--red-700);
-  --load-over-soft: var(--red-50);
-  --good: var(--green-650);
-  --warning: var(--amber-650);
-  --baseline: var(--stone-400);
-  --chart-range: var(--stone-150);
-  --weekend: var(--stone-100);
-  --offday: var(--stone-150);
-  --pay-none: var(--stone-400);
-  --pay-invoiced: var(--warning);
-  --pay-paid: var(--good);
-  --pay-overdue: var(--danger);
-  --tag-new: var(--blue-700);
-  --shadow-popover: 0 8px 24px rgba(28,26,24,0.14), 0 1px 2px rgba(28,26,24,0.08);
-  --shadow-control: 0 1px 2px rgba(28,26,24,0.08);
-  --focus-halo: color-mix(in srgb, var(--accent) 22%, transparent);
-  --danger-halo: color-mix(in srgb, var(--danger) 22%, transparent);
-  --shadow-scroll: 0 4px 8px -4px rgba(28,26,24,0.18);
-  color-scheme: light;
+  --stone-0: #ffffff; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-50: #f6f5f3; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-100: #f1efec; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-150: #e7e3dd; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-200: #d8d3cc; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-300: #a39b90; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-400: #8f877c; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-500: #6f6962; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-600: #5e5953; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-650: #575049; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-700: #4a4743; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-750: #3a3733; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-800: #2c2a27; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-850: #232220; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-875: #201f1d; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-900: #1c1b19; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-950: #121110; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-25: #f2efea; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-250: #b3ada5; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-350: #9a938a; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --stone-450: #7d766d; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --crimson-50: #fbe7ea; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --crimson-75: #fbeef0; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --crimson-300: #ff5a6e; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --crimson-600: #c8102e; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --crimson-900: #3d1a20; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --crimson-950: #1a0a0c; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --crimson-925: #3a1d22; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --red-50: #fde8e6; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --red-300: #ff7a6e; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --red-700: #b4231b; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --red-900: #3d1b18; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --blue-100: #d6e4fb; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --blue-300: #7fb0ff; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --blue-400: #5b93f0; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --blue-600: #2f6bd6; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --blue-700: #1f5fbf; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --blue-900: #1f3354; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --amber-100: #fbe6c6; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --amber-400: #e6a24a; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --amber-700: #8f4e00; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --amber-650: #a35a06; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --amber-900: #4a3313; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --green-100: #d3eadb; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --green-400: #4fb478; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --green-700: #24683f; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --green-650: #2e7d4f; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --green-900: #1c3d29; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --violet-300: #b197fc; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --violet-700: #6d28d9; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --blue-450: #6a9cf5; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --magenta-700: #b0367c; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --magenta-350: #d9709f; /* Base palette, not used by components directly: a semantic colour aliases it. */
+  --bg: var(--stone-50); /* Page background behind the header, the bars and the chart. */
+  --surface: var(--stone-0); /* Rows, panels, menus: every surface text sits on. */
+  --surface-sunk: var(--stone-100); /* The scale, the label column's header, table heads, the filter bar. */
+  --surface-hover: var(--stone-50); /* A row or a list line under the pointer. */
+  --surface-selected: var(--crimson-75); /* The open item's row. */
+  --line: var(--stone-150); /* Hairlines between rows, cells and bars of the page. */
+  --line-strong: var(--stone-200); /* Dividers that must show on sunk surfaces; never a control's only edge. */
+  --control-border: var(--stone-400); /* The edge of a control (select, stepper, button, chip): 3:1 on surface (WCAG 1.4.11). */
+  --ink: var(--stone-900); /* Text and icons on surface and bg; the milestone diamond. */
+  --ink-muted: var(--stone-600); /* Secondary text: meta, dates in a row, labels of facts (4.5:1 on surface and sunk). */
+  --ink-faint: var(--stone-500); /* Quiet text: weekday under a date, notes, hints, disabled marks (4.5:1 on surface). */
+  --accent: var(--crimson-600); /* The accent: the company's colour when its settings give one (set on the page's root), else this default; the primary button, the today line, focus, the chosen item. Its soft tint (accent-soft) is worked out from it in base.css. */
+  --accent-ink: var(--stone-0); /* Text and icons on accent. */
+  --bar-todo: var(--stone-150); /* To Do bar body. */
+  --bar-todo-edge: var(--stone-300); /* To Do bar outline and fill. */
+  --bar-progress: var(--blue-100); /* In progress bar body (In Progress, In Review). */
+  --bar-progress-fill: var(--blue-700); /* In progress: the done part of the bar; status pill text. */
+  --bar-blocked: var(--amber-100); /* Blocked bar body. */
+  --bar-blocked-fill: var(--amber-700); /* Blocked: the done part and the pill text (4.5:1 on bar-blocked). */
+  --bar-done: var(--green-100); /* Done bar body. */
+  --bar-done-fill: var(--green-700); /* Done: the bar's fill and the pill text (4.5:1 on bar-done). */
+  --critical: var(--violet-700); /* The critical path: bar outline and its arrows. */
+  --scrim: rgba(28,27,25,0.36); /* The dimmed page under a modal window (Settings). */
+  --danger: var(--red-700); /* The status colour «a problem, it needs the PM»: SPI or CPI below 0.9, late milestones, warnings, over-norm weeks, broken links, overdue money. Always with its icon or word. */
+  --danger-soft: var(--red-50); /* Background of a problem line or an over-norm week. */
+  --load-under: var(--blue-700); /* Underload: the week's hours below the under-threshold of the norm (free capacity). With its icon (arrow down) and word. */
+  --load-under-soft: var(--blue-100); /* The ground of an underloaded week's cell. */
+  --load-ok: var(--green-650); /* A week within the norm's band. With its icon (check) and word. */
+  --load-ok-soft: var(--green-100); /* The ground of a week within the norm. */
+  --load-over: var(--red-700); /* Overload: the week's hours above the over-threshold of the norm. With its icon (arrow up) and word. */
+  --load-over-soft: var(--red-50); /* The ground of an overloaded week's cell. */
+  --risk-mid-soft: var(--amber-100); /* The probability-impact matrix: a threat cell of medium score. */
+  --risk-high-soft: var(--red-50); /* The probability-impact matrix: a threat cell of high score. */
+  --opp-soft: var(--green-100); /* The probability-impact matrix: an opportunity cell of medium or high score. */
+  --good: var(--green-650); /* A status that is fine: SPI or CPI of 1 or more, a forecast within the estimate. Always with its icon and word, never colour alone. */
+  --google-btn-fill: #ffffff; /* «Sign in with Google»: the button's fill, Google's own per theme (branding guidelines; not the page's palette). */
+  --google-btn-stroke: #747775; /* «Sign in with Google»: its 1px stroke. */
+  --google-btn-ink: #1f1f1f; /* «Sign in with Google»: its text. */
+  --google-blue: #4285f4; /* Google's «G», never changed: its blue. */
+  --google-red: #ea4335; /* Google's «G»: its red. */
+  --google-yellow: #fbbc05; /* Google's «G»: its yellow. */
+  --google-green: #34a853; /* Google's «G»: its green. */
+  --toast-good: var(--green-400); /* The check of a Toast that something went through, on the Toast's inverse ground (3:1 or more). */
+  --toast-bad: var(--red-300); /* The icon of a Toast that something was deleted or failed, on the Toast's inverse ground (3:1 or more). */
+  --toast-action: var(--crimson-300); /* A Toast's action («Undo», «Try again»): the accent of the inverse ground (4.5:1 or more). */
+  --warning: var(--amber-650); /* A status to watch, not yet a problem: SPI or CPI from 0.9 to 1, the forecast over the estimate by that much. Always with its icon and word. */
+  --baseline: var(--stone-400); /* The compared day's plan under a bar; the hollow diamond; the contract day's coin. */
+  --chart-range: var(--stone-150); /* A chart's soft neutral band: the forecast's range from its likely to its worst case. */
+  --chart-1: var(--blue-700); /* A chart's first category (money in), validated with chart-2 for colour-blind separation in both themes. */
+  --chart-2: var(--magenta-700); /* A chart's second category (money out); never a status. */
+  --weekend: var(--stone-100); /* Weekend columns behind the rows. */
+  --offday: var(--stone-150); /* A person's time off on their row. */
+  --pay-none: var(--stone-400); /* A payment not invoiced yet: an empty coin, a dotted tail. */
+  --pay-invoiced: var(--warning); /* A payment invoiced or partly paid: a half-full coin. The status colour «warning»: awaited, not yet a problem. */
+  --pay-paid: var(--good); /* A payment paid in full: a full coin; money received. The status colour «good». */
+  --pay-overdue: var(--danger); /* A payment past its expected day and not paid: a full red coin with «!». The status colour «danger». */
+  --info: var(--blue-700); /* The status colour «info»: a tag's text for a neutral-positive state (new, ready, invited, soon); with info-soft behind. */
+  --info-soft: var(--blue-100); /* The ground of an «info» tag. */
+  --good-soft: var(--green-100); /* The ground of a «good» tag (accepted, active, paid). */
+  --warning-soft: var(--amber-100); /* The ground of a «warning» tag (sent back, medium score, agree the criteria); its text is ink, amber text being too faint. */
+  --shadow-popover: 0 8px 24px rgba(28,26,24,0.14), 0 1px 2px rgba(28,26,24,0.08); /* A dropdown list over the page (Select). */
+  --shadow-control: 0 1px 2px rgba(28,26,24,0.08); /* The chosen segment; a raised button. */
+  --shadow-scroll: 0 4px 8px -4px rgba(28,26,24,0.18); /* Under the chart's scale once rows have scrolled under it. */
 }
 [data-theme="dark"] {
   --bg: var(--stone-950);
@@ -116,7 +131,6 @@
   --ink-faint: var(--stone-350);
   --accent: var(--crimson-300);
   --accent-ink: var(--crimson-950);
-  --accent-soft: var(--crimson-900);
   --bar-todo: var(--stone-750);
   --bar-todo-edge: var(--stone-450);
   --bar-progress: var(--blue-900);
@@ -135,192 +149,217 @@
   --load-ok-soft: var(--green-900);
   --load-over: var(--red-300);
   --load-over-soft: var(--red-900);
+  --risk-mid-soft: var(--amber-900);
+  --risk-high-soft: var(--red-900);
+  --opp-soft: var(--green-900);
   --good: var(--green-400);
+  --google-btn-fill: #131314;
+  --google-btn-stroke: #8e918f;
+  --google-btn-ink: #e3e3e3;
+  --toast-good: var(--green-650);
+  --toast-bad: var(--red-700);
+  --toast-action: var(--crimson-600);
   --warning: var(--amber-400);
   --baseline: var(--stone-300);
   --chart-range: var(--stone-750);
+  --chart-1: var(--blue-450);
+  --chart-2: var(--magenta-350);
   --weekend: var(--stone-875);
   --offday: var(--stone-700);
   --pay-none: var(--stone-300);
   --pay-invoiced: var(--warning);
   --pay-paid: var(--good);
   --pay-overdue: var(--danger);
-  --tag-new: var(--blue-300);
+  --info: var(--blue-300);
+  --info-soft: var(--blue-900);
+  --good-soft: var(--green-900);
+  --warning-soft: var(--amber-900);
   --shadow-popover: 0 8px 24px rgba(0,0,0,0.55), 0 1px 2px rgba(0,0,0,0.4);
   --shadow-control: 0 1px 2px rgba(0,0,0,0.4);
-  --focus-halo: color-mix(in srgb, var(--accent) 38%, transparent);
-  --danger-halo: color-mix(in srgb, var(--danger) 38%, transparent);
   --shadow-scroll: 0 4px 8px -4px rgba(0,0,0,0.6);
-  color-scheme: dark;
 }
 :root {
-  --sp-2: 2px;
-  --sp-4: 4px;
-  --sp-8: 8px;
-  --sp-12: 12px;
-  --sp-16: 16px;
-  --sp-24: 24px;
-  --sp-32: 32px;
-  --sp-6: 6px;
-  --r-bar: 4px;
-  --r-control: 6px;
-  --r-panel: 12px;
-  --r-pill: 999px;
-  --r-hair: 1px;
-  --r-line: 2px;
-  --bw: 1px;
-  --bw-strong: 2px;
-  --halo-w: 3px;
-  --lh-12: 12px;
-  --lh-14: 14px;
-  --lh-16: 16px;
-  --lh-18: 18px;
-  --lh-20: 20px;
-  --lh-22: 22px;
-  --lh-24: 24px;
-  --lh-28: 28px;
-  --bp-min: 960px;
-  --bp-narrow: 1180px;
-  --bp-compare: 1300px;
-  --bp-wide: 1920px;
-  --bp-dialog: 720px;
-  --cq-evm-wrap: 860px;
-  --cq-legend: 1000px;
-  --cq-sheet: 1100px;
-  --cq-evm-chart: 1130px;
-  --row-h: 32px;
-  --row-h-person: 44px;
-  --bar-h: 16px;
-  --label-w: 320px;
-  --label-w-wide: 400px;
-  --header-h: 52px;
-  --side-w: 232px;
-  --side-rail-w: 64px;
-  --icon-box: 28px;
-  --row-h-list: 40px;
-  --row-h-two: 48px;
-  --dot: 8px;
-  --check: 16px;
-  --toggle-indent: 40px;
-  --dialog-w: 720px;
-  --dialog-w-wide: 1080px;
-  --col-w-xs: 72px;
-  --col-w-s: 84px;
-  --col-w-m: 112px;
-  --col-w-l: 148px;
-  --col-w-name: 200px;
-  --col-w-name-wide: 220px;
-  --col-w-name-narrow: 132px;
-  --chart-w: 560px;
-  --chart-w-min: 360px;
-  --read-max: 1440px;
-  --control-h: 32px;
-  --control-h-s: 26px;
-  --hit-min: 24px;
-  --focus-w: 2px;
-  --focus-offset: 2px;
-  --app-min-w: 960px;
-  --scale-tier-h: 24px;
-  --grid-head-h: 49px;
-  --fade-h: 32px;
-  --splitter-w: 9px;
-  --splitter-line: 3px;
-  --bar-h-summary: 6px;
-  --baseline-h: 3px;
-  --ms: 12px;
-  --ms-s: 10px;
-  --coin: 14px;
-  --key-w: 18px;
-  --chip-h: 20px;
-  --chip-h-s: 18px;
-  --toggle-w: 32px;
-  --toggle-h: 18px;
-  --state-icon: 48px;
-  --state-w: 440px;
-  --state-offset: 72px;
-  --stepper-value-w: 128px;
-  --select-value-max: 180px;
-  --list-max-h: 320px;
-  --cal-w: 264px;
-  --tip-max-w: 280px;
-  --tip-min-w: 180px;
-  --toast-max-w: 560px;
-  --toast-offset: 52px;
-  --input-multi-h: 64px;
-  --dialog-nav-w: 208px;
-  --dialog-w-nav: 880px;
-  --dialog-h: 640px;
-  --dialog-max-h: 800px;
-  --dialog-col-min: 520px;
-  --field-w: 340px;
-  --field-w-s: 112px;
-  --search-w: 240px;
-  --slider-w: 220px;
-  --slider-w-min: 96px;
-  --row-h-nav: 36px;
-  --row-h-setup: 52px;
-  --row-h-pref: 56px;
-  --row-h-band: 28px;
-  --name-min-w: 64px;
-  --meta-min-w: 40px;
-  --icon-xs: 10px;
-  --icon-s: 12px;
-  --icon-m: 14px;
-  --icon-l: 16px;
-  --icon-xl: 18px;
-  --icon-xxl: 24px;
-  --list-min-h: 96px;
-  --tree-indent: 18px;
-  --chart-label-room: 48px;
-  --dep-stub: 8px;
-  --skel-text: 10px;
-  --skel-head-w: 180px;
-  --trend-h: 128px;
-  --trend-h-tall: 168px;
-  --trend-axis-h: 28px;
-  --trend-axis-w: 52px;
-  --trend-line: 2px;
-  --trend-line-thin: 1.5px;
-  --trend-dot: 4px;
-  --icon-line: 1.5px;
-  --zoom-day: 32px;
-  --zoom-week: 15px;
-  --zoom-month: 4px;
-  --zoom-quarter: 1.5px;
-  --dash-plan: 5 4;
-  --dash-forecast: 2 3;
-  --label-w-min: 200px;
-  --label-w-max: 720px;
-  --col-w-min: 56px;
-  --col-w-max: 240px;
-  --timeline-min: 240px;
-  --col-w-fig: 64px;
-  --trend-end-w: 104px;
-  --fs-11: 11px;
-  --fs-12: 12px;
-  --fs-13: 13px;
-  --fs-14: 14px;
-  --fs-15: 15px;
-  --fs-20: 20px;
-  --z-lane: 1;
-  --z-link: 2;
-  --z-mark: 3;
-  --z-coin: 4;
-  --z-label: 7;
-  --z-head: 8;
-  --z-corner: 9;
-  --z-dialog: 20;
-  --z-popover: 30;
-  --z-toast: 35;
-  --z-harness: 40;
+  --sp-2: 2px; /* Inside a pill. */
+  --sp-4: 4px; /* Icon to its label; tag gaps. */
+  --sp-8: 8px; /* Between controls in a bar. */
+  --sp-12: 12px; /* Row label inset; panel item gaps. */
+  --sp-16: 16px; /* Panel padding; bar padding. */
+  --sp-24: 24px; /* Between sections of a panel. */
+  --sp-32: 32px; /* Around a state view. */
+  --sp-6: 6px; /* Tight: between an icon and its text inside a dense row or chip. */
+  --r-bar: 4px; /* Bars of the chart: soft ends at 16px high (4px is a quarter of the bar). */
+  --r-control: 6px; /* Buttons, selects, segmented, inputs. */
+  --r-panel: 12px; /* Cards and floating sheets: the windows' cards, the month table. */
+  --r-pill: 999px; /* Pills, tags, counters, toggles, avatars. */
+  --r-hair: 1px; /* The tiny rounding of a milestone diamond or a summary bar. */
+  --r-line: 2px; /* The ends of a thin line: baseline, legend keys, the drop line. */
+  --row-h: 32px; /* Every chart row but a person's. */
+  --row-h-person: 44px; /* A person's row with its load strip; a project's row in the Payments view. */
+  --bar-h: 16px; /* An item's bar. */
+  --label-w: 320px; /* The label column. */
+  --label-w-wide: 400px; /* The label column on wide screens (1920px and wider). */
+  --header-h: 52px; /* The top row: the filter bar beside the side menu, and the side menu's head - one line across. */
+  --side-w: 232px; /* The side menu open (AppSidebar). */
+  --side-rail-w: 64px; /* The side menu folded to its icons. */
+  --side-w-min: 200px; /* The side menu's narrowest when dragged by its edge. */
+  --side-w-max: 360px; /* The side menu's widest when dragged by its edge. */
+  --wsmenu-w-max: 440px; /* The workspace menu's widest: a long address, the role and the shortcut on one line. */
+  --scroll-gap: 12px; /* Room between a sideways-scrolling table's last row and its scrollbar, so an overlay scrollbar never lies on the figures. */
+  --icon-box: 28px; /* The square an icon or an avatar sits in inside a row (the side menu's items, a list's grip). */
+  --row-h-list: 40px; /* A row of a small list inside a card (a person's pay periods). */
+  --row-h-two: 48px; /* An item with two lines (the side menu's Refresh and the account). */
+  --dot: 8px; /* A badge dot (the problems on a folded side menu). */
+  --progress-h: 6px; /* A progress bar's track (the first load). */
+  --check: 16px; /* A checkbox in a list (MultiSelect). */
+  --toggle-indent: 40px; /* How far a line under a switched row starts: past the switch (a list's error or note). */
+  --dialog-w: 720px; /* A window without the parts list; the widest a list inside a window grows. */
+  --dialog-w-wide: 1080px; /* A window made for a table of many columns (the people's setup). */
+  --col-w-xs: 72px; /* A table column of a count and a chevron (Periods). */
+  --col-w-s: 84px; /* A table column of a short choice (a currency). */
+  --col-w-m: 112px; /* A table column of a number or a short choice (an amount, how paid). */
+  --col-w-l: 148px; /* A table column of a date or a rate (From, a pay period's rate). */
+  --col-w-name: 200px; /* The least a name column keeps in a table that scrolls sideways. */
+  --col-w-name-wide: 220px; /* A name column of a money table (Finance, a pay period's span). */
+  --col-w-name-narrow: 132px; /* The name column of a money table on a narrow page. */
+  --read-max: 1440px; /* The widest a page of text or a table grows (the Changes view); the timeline itself has no limit. */
+  --control-h: 32px; /* Buttons, selects, chips, segmented, icon buttons. */
+  --control-h-s: 26px; /* A step button inside a stepper or the compare day. */
+  --hit-min: 24px; /* The smallest click area of anything clickable on the chart (WCAG 2.5.8); a smaller mark gets an invisible hit zone this size. */
+  --focus-w: 2px; /* The focus ring's width. */
+  --focus-offset: 2px; /* The gap between a control and its focus ring. */
+  --app-min-w: 960px; /* The page never narrows below this (bp-min). */
+  --scale-tier-h: 24px; /* One tier of the time scale; the scale is two. */
+  --scale-day-h: 36px; /* The time scale's lower tier on the day zoom: the date over its weekday, two lines. */
+  --grid-head-h: 49px; /* The chart heading's height while it loads (the skeleton): two scale tiers and their rule. The drawn heading takes its scale's height. */
+  --fade-h: 32px; /* The fade at the chart's foot that says more rows follow. */
+  --splitter-w: 9px; /* The hit area of a column divider (window splitter). */
+  --splitter-line: 3px; /* A column divider's line under the pointer, with focus or while dragged. */
+  --bar-h-summary: 6px; /* A summary (epic) bar on the chart. */
+  --baseline-h: 3px; /* The baseline line under a bar. */
+  --ms: 12px; /* A milestone diamond. */
+  --ms-s: 10px; /* A quiet milestone, and every milestone at quarter zoom. */
+  --coin: 14px; /* A payment coin on the chart. */
+  --key-w: 18px; /* A legend key's width (a bar, a baseline). */
+  --chip-h: 20px; /* A tag, a counter, a small avatar. */
+  --chip-h-s: 18px; /* A status pill. */
+  --toggle-w: 32px; /* A switch's track width. */
+  --toggle-h: 18px; /* A switch's track height; the thumb is this less its 2 px inset. */
+  --state-icon: 48px; /* The icon circle of an empty or error state. */
+  --state-w: 440px; /* The width of an empty or error state's text. */
+  --state-offset: 72px; /* How far an empty or error state sits from the top. */
+  --stepper-value-w: 128px; /* The value between a stepper's buttons. */
+  --select-value-max: 180px; /* The longest a Select's shown value gets before it is cut. */
+  --list-max-h: 320px; /* The tallest a Select's list gets before it scrolls. */
+  --cal-w: 264px; /* The date picker. */
+  --tip-max-w: 280px; /* The widest a tooltip gets. */
+  --tip-min-w: 180px; /* A chart tooltip's least width. */
+  --z-sticky: 1; /* Inside a table or the scale: what stays (a sticky heading or name column, the today flag) above what scrolls under it. */
+  --z-sticky-corner: 2; /* A table's corner cell, where the sticky heading and the sticky name column cross. */
+  --z-lane: 1; /* Shaded days, the compared plan, slip lines. */
+  --z-link: 2; /* Bars, dependency arrows, payment tails. */
+  --z-mark: 3; /* Milestones, labels of marks. */
+  --z-coin: 4; /* Payment coins: above the marks they follow. */
+  --z-label: 7; /* The label column: above every timeline mark. */
+  --z-head: 8; /* The time scale. */
+  --z-corner: 9; /* The corner over both. */
+  --z-dialog: 20; /* A modal window and its scrim (every window: Settings, an item, a payment, a procurement, problems): over the chart, under its own dropdowns. */
+  --z-popover: 30; /* A dropdown list. */
+  --z-toast: 35; /* A Toast at the foot of the page: over the Settings window and dropdowns - the top layer. */
+  --fs-11: 11px; /* Pills, tags, counters (t-caption). */
+  --fs-12: 12px; /* Meta, keys, figures, the scale, the legend (t-small, t-key, t-figure). */
+  --fs-13: 13px; /* Controls' labels and panel text (t-label). */
+  --fs-14: 14px; /* The page's body text (t-body). */
+  --fs-15: 15px; /* Panel titles and the brand (t-heading). */
+  --fs-20: 20px; /* An item's title in its panel; a state's heading (t-title). */
+  --fw-regular: 400; /* Body text, hints, figures. */
+  --fw-medium: 500; /* Labels, controls, keys, the active item. */
+  --fw-semibold: 600; /* Headings, titles, a total, column headings. */
+  --fw-bold: 700; /* The strongest mark: a cover's name, today on a scale. */
+  --bw: 1px; /* Hairline: borders, dividers, table rules. */
+  --bw-strong: 2px; /* Strong line: rings round chart marks, dotted and dashed tails, the today line. */
+  --halo-w: 3px; /* The soft halo round a focused field. */
+  --lh-12: 12px; /* One-line figures on chart marks. */
+  --lh-14: 14px; /* Small labels: 11 px text, tags, column headings. */
+  --lh-16: 16px; /* 12 px text: notes, hints, tooltips. */
+  --lh-18: 18px; /* 13 px text: body, controls. */
+  --lh-20: 20px; /* 14 px text; figures in the summary. */
+  --lh-22: 22px; /* 15 px text: page and sheet titles, summary figures. */
+  --lh-24: 24px; /* Dialog titles. */
+  --lh-28: 28px; /* 20 px text: empty-state titles. */
+  --bp-min: 960px; /* The smallest window: the page keeps this width and the window scrolls sideways below it. */
+  --bp-narrow: 1180px; /* Below it, the narrow layout: tighter bars, the zoom as a Select. */
+  --bp-compare: 1300px; /* Below it, «Compare» and other compact buttons show their icon only. */
+  --bp-wide: 1920px; /* From it, the wide label column. */
+  --bp-phone: 600px; /* Below it, a phone: the page is «My tasks» alone (PhoneView); the chart stays a desktop screen. */
+  --bp-dialog: 720px; /* Below it, a dialog stacks its nav over its content. */
+  --cq-evm-wrap: 860px; /* EVM card narrower than this: its figures wrap. */
+  --cq-legend: 1000px; /* Legend narrower than this: tighter gaps. */
+  --cq-sheet: 1100px; /* Money sheet narrower than this: dense cells. */
+  --cq-evm-chart: 1130px; /* EVM card narrower than this: its chart hides. */
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-t-title: 600 20px/28px var(--font-sans); /* A panel's item title; a state's heading. */
+  --text-t-heading: 600 15px/22px var(--font-sans); /* Section headings in panels; the brand name. */
+  --text-t-body: 400 14px/20px var(--font-sans); /* Row labels, panel text, table cells. */
+  --text-t-label: 500 13px/18px var(--font-sans); /* Buttons, select and toggle labels, segmented options. */
+  --text-t-small: 400 12px/16px var(--font-sans); /* Meta beside a label, the scale, the legend. */
+  --text-t-caption: 600 11px/14px var(--font-sans); /* Status pills and tags (sentence case, never all caps). */
+  --text-t-key: 500 12px/16px var(--font-mono); /* Jira keys («LW-117»). */
+  --text-t-figure: 400 12px/16px var(--font-mono); /* Hours and day shifts in a table or a load cell. */
 }
-.t-title { font-family: var(--font-sans); font-size: 20px; line-height: 28px; font-weight: 600; }
-.t-heading { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 600; }
-.t-body { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
-.t-label { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 500; }
-.t-small { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
-.t-caption { font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 600; }
-.t-key { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 500; }
-.t-figure { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 400; }
+.t-title {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.t-heading {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.t-body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.t-label {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.t-small {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.t-caption {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.t-key {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.t-figure {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}

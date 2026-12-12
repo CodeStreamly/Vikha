@@ -1,8 +1,13 @@
 /**
  * The local server's money endpoints (`apps/gantt/server/src/interface/money.ts`) as the page's PaymentsStore and CostsStore.
  */
-import type { CostChange, GanttCost, GanttPayment, IsoDate, PaymentChange } from '@vikha/domain';
-import type { GanttCost as WindowCost } from '../../../design-system/index.d.ts';
+import type { GanttCost, GanttPayment, IsoDate } from '@vikha/domain';
+import type {
+  CostChange,
+  PaymentChange,
+  GanttCost as WindowCost,
+  GanttPayment as WindowPayment,
+} from '../../../design-system/index.d.ts';
 import type { CostsStore, PaymentsStore } from '../application/ports.ts';
 import { answered, jsonRequest } from './serverAnswer.ts';
 import type { Reply } from './serverAnswer.ts';
@@ -40,7 +45,7 @@ const hasRate = (answer: Partial<Rate>): answer is Rate => answer.rate !== undef
  */
 export function httpPayments(fetchFn: Fetch): PaymentsStore & CostsStore {
   return {
-    save: async (payment: GanttPayment, change: PaymentChange) =>
+    save: async (payment: WindowPayment, change: PaymentChange) =>
       (
         await answered(
           await fetchFn(

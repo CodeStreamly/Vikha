@@ -1,7 +1,7 @@
 {
-  "what": "The CONE RED Gantt design system, vendored as published: the page draws only with it (CR-772: nothing redrawn).",
+  "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files came from the owner's export of the design-system artifact while its live version was 1797030308-4aa2, written below: the export names no version of its own final publish (its last record says «1797029624-3655 … this publish»; 1797030278-d732 is the prototype's).",
   "source": "https://claude.ai/artifact/AfTm65xnMKz1eaXCqb5Spz",
-  "version": "1796412702-d9dc",
+  "version": "1797030308-4aa2",
   "files": {
     "bundle.js": "project/components/bundle.js",
     "bundle.css": "project/components/bundle.css",
@@ -10,11 +10,11 @@
   },
   "update": "Take a newer version only from a change record in the design system's dialogs/archive (canvas-…); copy these files unchanged, write its version here, run the tests (they check the files against the sha256 below).",
   "sha256": {
-    "bundle.js": "0bc18dac78c51eaa00fd466b1dacff33796d7ff3e90ea20165e6cb6ee6f8b85d",
-    "bundle.css": "e3bc0901eaa635c0f29cb2e26a55ecaab2fbe267d4025e571348dd8e27ad6f80",
-    "tokens.css": "145053ed8b999c97ae0d7981835208b7b3be2569a899916fdfd2bf33279bfa44",
-    "index.d.ts": "73585145388a6f815b00702d1c9cf1f50854f9d5794140aaaae13f0e8e82d823"
+    "bundle.js": "926f6f778a3235dc98d077dd1964bb0b3c0bd16a60ce34762f0409ba3ec40500",
+    "bundle.css": "e3288f935bff761a10e0cd7d173b392747be3a33a983f628940d375a2f115031",
+    "tokens.css": "c99bdcc77d8622c89bd3c2a91cdfea5c668e65e0d1c4b12884043f8e6410b8a7",
+    "index.d.ts": "df6f1538b226b182d3e7f0083985caca20b9520f7f6a310b419785c40695072a"
   },
-  "changeRecord": "dialogs/archive/canvas-2026-12-04-earned-value-chart.json (design system 1796412662-b2d9; served as 1796412702-d9dc): the earned-value curve redrawn on ECharts - cost overrun band, budget line, forecast range, milestones on the axis, SPI/CPI in the tooltip; Dev (1796417541-b868 + filter): «Общие — вся компания» in the «Закупки» project filter (FilterBar showShared)",
+  "changeRecord": "dialogs/archive/canvas-2026-12-12-update-by-default.json (prototype 1797030278-d732 only; the design system unchanged), which follows canvas-2026-12-12-update-in-settings.json (design system 1797029624-3655 to this publish): Settings, «About Vikha» offers updates for a copy the team runs itself (GanttApp version, onUpdate, available; all optional, not wired here). Taken with every record since 1796412702-d9dc, among them the rename to Vikha (canvas-2026-12-08-rename-to-vikha: the global window.Vikha, storage keys vikha.*, class prefix vk-) and code behind a task (canvas-2026-12-10-code-behind-tasks).",
   "library": "The chart library, Apache ECharts 6.1.0 as window.echarts (design-system.json libraries), is not copied from the design system's components/lib/echarts.min.js: the page builds it from npm (pnpm catalog), with the same parts, in web/vendor/echarts.mjs."
 }

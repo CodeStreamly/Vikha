@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { GanttPayment, PaymentChange } from '@vikha/domain';
+import type { GanttPayment, PaymentChange } from '../../../../design-system/index.d.ts';
 import type { PaymentsStore } from '../../../src/application/ports.ts';
 import { nbuRate, saveReceipt } from '../../../src/application/payments.ts';
 import { reporter } from '../../fixtures.ts';
@@ -25,7 +25,7 @@ const change: PaymentChange = { action: 'receipt.add', by: 'dev-1', comment: 'ba
 
 function store(
   rate: () => Promise<number | null>,
-  save: PaymentsStore['save'] = (p) => Promise.resolve(p),
+  save: PaymentsStore['save'] = (p) => Promise.resolve({ ...p, log: [] }),
 ): PaymentsStore {
   return { save, rate };
 }
