@@ -1,5 +1,5 @@
 // Builds the page into dist/: the host (src/main.ts bundled by esbuild into host.js), the vendored design system
-// (../design-system: its files, its fonts as ds/fonts/, its tokens.json compiled by vendor/tokens.ts), React, the
+// (../design-system: its files and its fonts as ds/fonts/), React, the
 // chart library (vendor/echarts.mjs bundled into vendor/echarts.js as window.echarts) and the IBM Plex fonts from
 // node_modules. Nothing is fetched at run time; the server
 // serves dist/ as is.
@@ -11,7 +11,6 @@ import { build, context } from 'esbuild';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tokensCss } from './vendor/tokens.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -28,12 +27,6 @@ mkdirSync(join(dist, 'vendor', 'fonts'), { recursive: true });
 mkdirSync(join(dist, 'ds'), { recursive: true });
 // The fonts bundle.css names as fonts/…, beside it.
 cpSync(join(ds, 'fonts'), join(dist, 'ds', 'fonts'), { recursive: true });
-// tokens.json, the design system's one source of every value, compiled; index.html loads it before ds/tokens.css,
-// which as published lacks some of its tokens (vendor/tokens.ts).
-const tokensJson = join(ds, 'tokens.json');
-const compileTokens = () =>
-  writeFileSync(join(dist, 'ds', 'tokens-compiled.css'), tokensCss(JSON.parse(readFileSync(tokensJson, 'utf8'))));
-compileTokens();
 
 const statics = [
   [join(here, 'src', 'index.html'), join(dist, 'index.html')],
@@ -80,10 +73,6 @@ if (watching) {
       console.log('copied', to);
     });
   }
-  watchFile(tokensJson, { interval: 1000 }, () => {
-    compileTokens();
-    console.log('compiled', tokensJson);
-  });
 } else {
   await build(host);
 }
