@@ -19,6 +19,8 @@ Each line is a decision already made. Build towards it; do not re-ask.
   self-hosted case. `.env` keeps only what is needed before the database opens (database, the
   key that encrypts secrets, port, hosts); everything else is the workspace's settings, set in the app, first by a
   first-run wizard. An environment value still overrides a setting.
+- A new install opens on a **demo workspace** filled with the invented seed data, so a newcomer sees how Vikha
+  works; they make their own workspace beside it and keep or delete the demo (VK-52).
 - A person can belong to several workspaces: their own (owner) and others' (invited). The owner sees everything.
 - Access is **flexible, per person**: a role is only a template; rights are set per area (tasks, chart, load, time
   off, money, people, settings), per project, view or edit. Two developers may see different things.
