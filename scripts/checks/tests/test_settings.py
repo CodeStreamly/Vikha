@@ -53,7 +53,7 @@ WORKTREE_EVENTS = ("WorktreeCreate", "WorktreeRemove")  # plain bash: a new work
 def test_the_task_tools_are_on_for_the_shared_task_gate() -> None:
     settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
     assert '"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"' in settings
-    assert '"agents-core@agents-local": true' in settings  # its task_gate and keep_going replace ours
+    assert '"agents-core@agents-local": true' in settings  # its task_gate and keep_going hold the list
     assert "[tasks]" in (ROOT / ".claude/agents-core.toml").read_text(encoding="utf-8")
 
 
@@ -68,7 +68,8 @@ def test_every_python_hook_runs_through_the_launcher_that_keeps_the_repair_open(
     scripts = [
         str(hook.get("command", "")) for _, hook in every_hook() if "/scripts/checks/" in str(hook.get("command"))
     ]
-    assert len(scripts) == 24  # task_gate, keep_going, compact_state and handoff are agents-core's now
+    assert len(scripts) == 24  # task_gate, keep_going, compact and handoff are agents-core's now
+    assert [c for c in scripts if re.search(r"(task_gate|keep_going|compact_state|handoff|ask_parts)\.py", c)] == []
     assert all('exec "$p" "$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" "' in command for command in scripts)
 
 
@@ -109,10 +110,8 @@ def test_a_hook_without_the_repository_python_refuses(command: str, tmp_path: Pa
     assert "run bash scripts/setup.sh" in done.stderr
 
 
-SPEAK_ALWAYS = (  # their events always get an answer; the task gate refuses a session with no task list
+SPEAK_ALWAYS = (  # their events always get an answer
     'session_facts.py" start',
-    'compact_state.py" save',
-    'task_gate.py" hook',
     'defect_nudge.py" hook',
     'git_state.py" hook',  # names the repository's own uncommitted work
 )

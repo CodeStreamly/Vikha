@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 from calls import main_of
-from keep_going import config_dirs
+from claude_config import config_dirs
 from parsing import Json, context
 from repo import CACHE, ROOT
 
