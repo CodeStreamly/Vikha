@@ -15,6 +15,7 @@ import { firstLine } from './bodies.ts';
 import { moneyRoutes } from './money.ts';
 import type { Services, Site } from './services.ts';
 import { contentType, staticFile } from './static.ts';
+import { updateRoutes } from './updates.ts';
 
 /** The answer to what nobody expected. */
 const UNEXPECTED = 'Something went wrong on the server';
@@ -59,6 +60,7 @@ export function makeApp(services: Services, site: Site): Hono<Bound> {
   app.use(answering(new Set(['127.0.0.1', 'localhost', ...site.hosts])));
   planRoutes(app, services);
   moneyRoutes(app, services);
+  updateRoutes(app, services);
   staticRoutes(app, site);
   app.notFound((c: Ctx) => json(c, 404, { error: 'Not Found' }));
   app.onError((error, c: Ctx) => failed(c, services, { error, status: 500, message: UNEXPECTED }));

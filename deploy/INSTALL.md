@@ -1,0 +1,42 @@
+# Install Vikha @VERSION@ on your own machine
+
+You need Docker (Docker Desktop, OrbStack or Docker Engine with the compose plugin) and nothing else. Everything
+below runs in a new folder of your own, for example `~/vikha`; that folder holds your copy's settings, secrets and
+database dumps.
+
+## Install
+
+```sh
+mkdir -p ~/vikha && cd ~/vikha
+curl -fsSL https://github.com/codestreamly/vikha/releases/download/vikha-v@VERSION@/vikha-deploy-@VERSION@.tar.gz | tar -xz
+bash install.sh
+```
+
+`install.sh` makes what a new copy needs, once: `.env` from `.env.example` (with this folder's path),
+`secrets/` with three random passwords (the database's, its superuser's and the one the app and the updater share),
+and the folders `team/`, `finance/` and `backups/`. Then:
+
+1. Fill in `.env`: your Atlassian site, the Jira project and, if you use them, the priorities page and the calendar.
+2. Put your team in `team/config.toml` and, if you have one, your payments in `finance/payments.json`.
+3. Put the Atlassian account into `secrets/confluence.env` (`CONFLUENCE_EMAIL=...`, `CONFLUENCE_TOKEN=...`).
+4. Start it: `docker compose up -d`, then open http://127.0.0.1:63300.
+5. Once, if you have a payments file: `docker compose exec gantt node src/main.ts import-payments`.
+
+## Update
+
+In Vikha: Settings → Updates → «Update to …». It saves a dump of your data, downloads the release and
+restarts; if the new version does not start, it loads the dump back and runs the version you had.
+
+Or by command, in this folder: `bash upgrade.sh <version>`. Read the release's notes first: a release marked
+breaking says what to do by hand before.
+
+## Back up and restore
+
+The `backup` service writes a dump of your data to `backups/` every day and at every stop, and keeps 30 days. To load
+the newest one into an empty database (after the Docker volumes were lost):
+
+```sh
+docker compose up -d --wait db
+bash -c 'source backups.sh; restore_into "$(docker compose ps -q db)" "$1" postgres --role=vikha' _ backups/<the newest dump>
+docker compose up -d
+```

@@ -3,15 +3,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { HttpAnswer, HttpRequest } from '../../src/infrastructure/http.ts';
 import { NBU, NbuApi } from '../../src/infrastructure/nbu.ts';
-import { answer } from '../http.ts';
-
-/** A sender giving this answer and keeping what it was asked. */
-function sender(given: HttpAnswer): readonly [(request: HttpRequest) => Promise<HttpAnswer>, HttpRequest[]] {
-  const asked: HttpRequest[] = [];
-  return [(request) => (asked.push(request), Promise.resolve(given)), asked];
-}
+import { answer, sender } from '../http.ts';
 
 test('hryvnias per unit of that day', async () => {
   const [send, asked] = sender(answer([{ r030: 978, txt: 'Euro', rate: 48.3, cc: 'EUR', exchangedate: '01.12.2026' }]));
