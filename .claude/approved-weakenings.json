@@ -71,7 +71,7 @@
     "scripts/checks/catalog.py": "fd0c6f6bbcc77f64dd81b7f45e8960ea9b45651f3a97280e28b960deea358326",
     "scripts/checks/claude_docs.py": "a7d92156779ccc52ad63c9b5070575af59becd28185dccb9871c3971847b0ae7",
     "scripts/checks/commit_gate.py": "f90bde52d4bf4af601e4cb7cf7f8bde197427368f32010c1c24df7250599c326",
-    "scripts/checks/commit_message.py": "3d4f787cbced5b00d999561fa51835353bf152dcc4225d4f501914294ae5c0f5",
+    "scripts/checks/commit_message.py": "f120c6c7ec4cd465deabf6e2c690af62fc2cf959756bcf3c47b33d3483c25c39",
     "scripts/checks/compact_state.py": "a4781162e7d5ae788372fa17c0f3cdfac6f515fad2346b5af87a6db5384eba90",
     "scripts/checks/config_guard.py": "d2d475b375c39820a676ec11a5ba52ce67751d77c49f6ed82be888f242f12377",
     "scripts/checks/config_numbers.py": "41cb0b6460156106ea93e20f435a3f951bbbeed9a9e45062860140b4c99d3021",

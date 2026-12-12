@@ -34,7 +34,7 @@ import sys
 from pathlib import Path
 
 from breaking import breaking_reasons
-from commit_gate import ROOT, actions_in, bash_call, git, worktree_tree
+from commit_gate import ROOT, UNCHAINED_HINT, actions_in, bash_call, git, unchained, worktree_tree
 from parsing import deny, group, shell_words, stdin_text
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
@@ -174,7 +174,8 @@ def hook(payload: str, root: Path = ROOT) -> str | None:
     if call is None or "commit" not in actions_in(*call, root):
         return None
     message = message_in(call[0])
-    return None if message is None else verdict(message, worktree_diff(root))
+    reason = None if message is None else verdict(message, worktree_diff(root))
+    return reason + UNCHAINED_HINT if reason and unchained(call[0]) else reason
 
 
 def commit_msg(message_file: Path, repo: Path) -> int:
