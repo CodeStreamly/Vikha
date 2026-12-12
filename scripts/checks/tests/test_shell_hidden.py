@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+import shell_git
 import shell_hidden
 
 
@@ -23,5 +24,5 @@ def test_without_git_no_subcommand_is_known(monkeypatch: pytest.MonkeyPatch) -> 
         assert name == "git"
 
     monkeypatch.setattr("shutil.which", nowhere)
-    assert shell_hidden.git_builtins() == frozenset()
-    assert "checkout" in shell_hidden.GIT_BUILTINS
+    assert shell_git.git_builtins() == frozenset()
+    assert "checkout" in shell_git.GIT_BUILTINS

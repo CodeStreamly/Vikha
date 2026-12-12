@@ -8,8 +8,7 @@
  * - infrastructure: implements the ports (the network); imports application and domain.
  * - presentation: mounts the design system's GanttApp; imports application and domain.
  * - main: wires them; nothing imports it.
- * - vendor/: what build.mjs makes for the page besides its own code: the chart library built from npm (echarts) into
- *   window.echarts, and the design system's tokens.json compiled to CSS (tokens.ts); nothing in src/ imports it.
+ * - vendor/: the chart library built from npm (echarts) into window.echarts; nothing in src/ imports it.
  * - lint/: the repository's own ESLint rules and configuration, Node tooling apart from the page: it imports nothing of
  *   the page, and only its own tests (test/lint/) import it.
  * Plus: no cycles, no orphans, nothing unresolvable, no npm package imported at run time by src/ (React and the
@@ -157,10 +156,8 @@ module.exports = {
       to: { path: [SRC, '^vendor/', '^test/(?!lint/)'] },
     },
     {
-      name: 'vendor-imports-nothing-of-the-page',
-      comment:
-        'vendor/ builds the chart library from npm (echarts) and compiles the design system tokens; it imports ' +
-        'nothing of the page and nothing else.',
+      name: 'vendor-is-the-chart-library-only',
+      comment: 'vendor/ builds the chart library from npm (echarts); it imports nothing of the page and nothing else.',
       severity: 'error',
       from: { path: '^vendor/' },
       to: { pathNot: ['node_modules/(echarts|zrender|tslib)/'] },

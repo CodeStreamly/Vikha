@@ -1,0 +1,72 @@
+"""Whether a git command runs something its words do not say, for the shell guard (`shell_hidden.py`).
+
+git may run what no word of the line names: an alias (`git -c alias.t=checkout t`, `GIT_CONFIG_*`, or an alias in
+any config file), a program its config or environment names (a pager, an editor, `core.fsmonitor`), or another
+repository's config (`-C` outside this one). A `git config` that sets or edits a value is such a line; one that only
+reads (`--get`, `--get-all`, `--get-regexp`, `--list`, `--show-origin`, git 2.46's `get` and `list`) is not.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+from itertools import pairwise
+from pathlib import Path
+
+from repo import ROOT
+from shell_commands import Command
+from shell_targets import git_command, program
+
+ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(\[[^]]*\])?\+?=")  # what bash takes as an assignment before the program
+GIT_MOVERS = ("-c", "--config-env", "--exec-path", "--git-dir", "--super-prefix")  # options that change what git runs
+CONFIG_READS = frozenset({"--get", "--get-all", "--get-regexp", "--list", "-l", "get", "list"})  # `git config` reads
+CONFIG_OPTIONS = frozenset(
+    {"--local", "--global", "--system", "--worktree", "--show-origin", "--show-scope", "--name-only", "--null", "-z"}
+    | {"--includes", "--no-includes", "--all", "--regexp", "--bool", "--int", "--path", "--expiry-date"}
+)  # what may stand beside a read without making it a write (no `--add`, `--unset`, `--file`, `--edit`, `--blob`)
+CONFIG_NAMES = 2  # a read names at most a key and a value pattern (`--get-regexp credential '^x'`)
+
+
+def git_builtins() -> frozenset[str]:
+    """git's built-in subcommands, as this machine's git lists them; none when git cannot say."""
+    git = shutil.which("git")
+    if git is None:
+        return frozenset()  # every subcommand is then unknown: a git line naming a protected file is refused
+    done = subprocess.run([git, "--list-cmds=builtins"], capture_output=True, text=True, check=False)  # noqa: S603  fixed words
+    return frozenset(done.stdout.split()) if done.returncode == 0 else frozenset()
+
+
+GIT_BUILTINS = git_builtins()
+
+
+def git_hidden(command: Command) -> bool:
+    """Does git run something its words do not say: a config set on the line (`-c`, `--config-env`, an environment
+    that moves its config), another repository's config (`-C` outside this one), a `git config` that sets or edits,
+    or a subcommand that is not a built-in (an alias)?"""
+    words = command.words
+    rest = program(words)
+    if any(ASSIGNMENT.match(word) for word in words[: len(words) - len(rest)]):
+        return True  # any variable may move git's config, editor, pager or programs (GIT_*, HOME, EDITOR, PATH...)
+    sub = git_command(rest)
+    options = rest[1 : len(rest) - len(sub)]
+    if any(word.split("=", 1)[0] in GIT_MOVERS for word in options) or elsewhere(options, command.cwd):
+        return True
+    return bool(sub) and (sub[0] not in GIT_BUILTINS or (sub[0] == "config" and not config_read(sub[1:])))
+
+
+def config_read(words: list[str]) -> bool:
+    """Is it a `git config` that only reads (`--get`, `--get-regexp`, `--list`, `get`, `list`), with no option that
+    writes and at most a name and a pattern after it?"""
+    verb = words[:1] if words[:1] in (["get"], ["list"]) else []  # git 2.46's `git config get`, only as the first word
+    flags = verb + [word for word in words if word.startswith("-")]
+    names = [word for word in words[len(verb) :] if not word.startswith("-")]
+    return (
+        bool(CONFIG_READS & set(flags)) and set(flags) <= CONFIG_READS | CONFIG_OPTIONS and len(names) <= CONFIG_NAMES
+    )
+
+
+def elsewhere(options: list[str], cwd: Path) -> bool:
+    """Does a `-C` move git out of this repository, where another repository's config may run anything?"""
+    folders = [cwd / later for word, later in pairwise(options) if word == "-C"]
+    return any(not folder.resolve().is_relative_to(ROOT) for folder in folders)

@@ -90,7 +90,7 @@ flowchart LR
     VK48["VK-48 Two gate runs in one copy never see each other's files"]:::done
     VK49["VK-49 Install from a release link, update from Settings"]:::later
     VK50["VK-50 Tasks live in GitHub Issues and Project"]:::next
-    VK51["VK-51 The shell guard lets a read of git config through"]:::next
+    VK51["VK-51 The shell guard lets a read of git config through"]:::done
     VK52["VK-52 A new install opens on a demo workspace"]:::next
     VK53["VK-53 A production database is read-only for agents"]:::next
     VK54["VK-54 The team works in its own copy, development runs on invented data"]:::next
@@ -209,7 +209,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-48 Two gate runs in one copy never see each other's files            | done   |
 | VK-49 Install from a release link, update from Settings                 | later  |
 | VK-50 Tasks live in GitHub Issues and Project                           | next   |
-| VK-51 The shell guard lets a read of git config through                 | next   |
+| VK-51 The shell guard lets a read of git config through                 | done   |
 | VK-52 A new install opens on a demo workspace                           | next   |
 | VK-53 A production database is read-only for agents                     | next   |
 | VK-54 The team works in its own copy, development runs on invented data | next   |

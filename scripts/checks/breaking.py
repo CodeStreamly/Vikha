@@ -1,9 +1,10 @@
 """Whether a diff is a breaking change: something a person who hosts Vikha must act on.
 
-A change is breaking when the diff adds a name to an `.env.example`, adds a migration line that drops, renames or
-changes the type of something, or removes an HTTP route or an MCP tool (a route string or a `registerTool` name that
-the diff removes and does not add back). `commit_message.py` asks such a change for `!` or a `BREAKING CHANGE:`
-footer. Standard library only, like the commit-msg hook that imports it.
+A change is breaking when the diff adds a name to an `.env.example` that already existed (a new example file, such
+as one for another way to run Vikha, adds no setting anyone already running it must set), adds a migration line
+that drops, renames or changes the type of something, or removes an HTTP route or an MCP tool (a route string or a
+`registerTool` name that the diff removes and does not add back). `commit_message.py` asks such a change for `!` or
+a `BREAKING CHANGE:` footer. Standard library only, like the commit-msg hook that imports it.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ class FileChange:
 
     added: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
+    created: bool = False  # the diff makes the file (`--- /dev/null`)
 
 
 def files_of(diff: str) -> dict[str, FileChange]:
@@ -40,6 +42,7 @@ def files_of(diff: str) -> dict[str, FileChange]:
         elif not in_hunk and line.startswith("+++ "):
             new_path = line[4:].removeprefix("b/")
             current = files.setdefault(old_path if new_path == "/dev/null" else new_path, FileChange())
+            current.created = old_path == "/dev/null"
         elif line.startswith("@@"):
             in_hunk = True
         elif current is not None and in_hunk and line.startswith("+"):
@@ -61,7 +64,7 @@ def breaking_reasons(diff: str) -> list[str]:
     gone: set[str] = set()
     back: set[str] = set()
     for path, change in files_of(diff).items():
-        if path.endswith(".env.example"):
+        if path.endswith(".env.example") and not change.created:  # a new example file asks no one to act
             added = {m.group(1) for line in change.added if (m := ENV_NAME.match(line))}
             removed = {m.group(1) for line in change.removed if (m := ENV_NAME.match(line))}
             reasons += [f"{path} adds the setting {name}" for name in sorted(added - removed)]

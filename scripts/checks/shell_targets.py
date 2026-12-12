@@ -1,15 +1,16 @@
 """What a simple shell command names and what it writes, for `shell_guard.py`.
 
 `named` finds every path-like piece of the command's words, its redirects and its here-document, resolved in the
-folder the command runs in (`guarded.relative`; globs expanded). `targets` says which of them the command writes,
-from what the program is: a redirect, a writer, a copy's destination, an in-place edit, a formatter that rewrites,
-a git command that rewrites the work tree (its paths read from every folder `-C` and `--work-tree` may point to), an
-output option's value (`cp -t`, `curl -o`, `wget -O`, `tar -C`, `unzip -d`), or any path in an interpreter's inline
-code or in the words of a command that runs them as shell (`eval`, `source`, `trap`, `mapfile -C`). A variable's
-value counts as a place written too: every `X=v`, `X+=v`, `A[i]=v` and `for X in v` (but what `echo` and `printf`
-print) and what `printf -v`, `read`, `mapfile`
-and `readarray` store, unknown when it comes from a pipe, a file or a format. `reads` says whether the command only
-reads.
+folder the command runs in (`guarded.relative`; a glob matched as text against the repository's files,
+`shell_globs.py`, never walked on disk). `targets` says which of them the command writes, from what the program is:
+a redirect, a writer, a copy's destination, an in-place edit, a formatter that rewrites, a git command that rewrites
+the work tree (its paths read from every folder `-C` and `--work-tree` may point to), an output option's value
+(`cp -t`, `curl -o`, `wget -O`, `tar -C`, `unzip -d`), or any path in an interpreter's inline code or in the words of
+a command that runs them as shell (`eval`, `source`, `trap`, `mapfile -C`). A variable's value counts as a place
+written too: every `X=v`, `X+=v`, `A[i]=v` standing alone or before `git` (one before another program is only that
+program's environment), `for X in v` when `X` has a capital letter (an environment name; a `$x` written to is a write
+the hook cannot read anyway), but not what `echo` and `printf` print; and what `printf -v`, `read`, `mapfile` and
+`readarray` store, unknown when it comes from a pipe, a file or a format. `reads` says whether the command only reads.
 """
 
 from __future__ import annotations
@@ -19,13 +20,13 @@ from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 
-from guarded import PROTECTED, covers, matches, relative
+from guarded import PROTECTED, covers, expanded, matches, relative
 from parsing import firsts
 from shell_commands import Command
+from shell_globs import GLOB, guessed, matched
 
 PATHISH = re.compile(r"[^\s'\"`(){},;=<>|&:]+")
-UNKNOWN = re.compile(r"[$`]")
-GLOB = re.compile(r"[*?\[]")
+UNKNOWN = re.compile(r"[$`]|^(?=[^\s]*/)[^\s]*%[-#0-9.]*[a-zA-Z]")  # an expansion, or a path `printf` fills (`a/%s`)
 DOTS = re.compile(r"\.+")  # dots only: in code fed to a non-shell interpreter a path only when quoted ('.')
 PROSE = re.compile(r"^(?:python[\d.]*|pypy3?|node|deno|bun)$")  # where `.` alone is punctuation unless it runs a shell
 LAUNCHES = re.compile(r"system|subprocess|popen|exec|spawn|shell|Command", re.IGNORECASE)
@@ -40,8 +41,8 @@ READERS = frozenset(
 ASSIGNMENT = re.compile(r"^\w+(?:\[[^]]*\])?\+?=(.*)$", re.DOTALL)  # X=v, X+=v, A[0]=v
 PRINTERS = frozenset({"echo", "printf"})  # their `X=$Y` arguments are text, not assignments
 WRITERS = frozenset(
-    {"tee", "rm", "rmdir", "mv", "unlink", "truncate", "touch", "chmod", "chown", "chflags", "xattr", "shred"}
-    | {"ed", "ex", "vi", "vim", "nvim", "nano", "emacs", "patch", "sponge", "mkfifo", "setfacl"}
+    {"tee", "rm", "rmdir", "mv", "unlink", "truncate", "touch", "chmod", "chown", "chflags", "xattr", "shred", "srm"}
+    | {"ed", "ex", "vi", "vim", "nvim", "nano", "emacs", "patch", "sponge", "mkfifo", "setfacl", "trash"}
 )
 DESTINATIONS = frozenset({"cp", "install", "ln", "rsync", "ditto", "scp", "gcp"})
 INTERPRETERS = re.compile(r"^(?:python[\d.]*|pypy3?|node|deno|bun|perl|ruby|php|lua|(?:ba|z|da|k)?sh|fish|osascript)$")
@@ -74,21 +75,14 @@ class Named:
     unknown: bool = False
 
 
-def expanded(raw: str, cwd: Path) -> list[str]:
-    """The paths a glob matches, from the folder the command runs in (or from the top, for an absolute glob)."""
-    path = Path(raw)
-    base, pattern = (Path(path.anchor), raw.removeprefix(path.anchor)) if path.is_absolute() else (cwd, raw)
-    pattern = "/".join(part if part == "**" else re.sub(r"\*+", "*", part) for part in pattern.split("/"))  # `a**b`
-    return [str(found) for found in sorted(base.glob(pattern))] if pattern else []
-
-
 def resolve(raw: str, cwd: Path, root: Path) -> list[Named]:
-    """The files a piece names: its glob's matches (or the piece itself), each with whether it is protected."""
+    """The files a piece names: its glob's matches as text (`shell_globs.py`; or the piece itself), protected or not."""
     if not raw:
         return []
-    if UNKNOWN.search(raw):
-        return [Named(raw, None, protected=False, unknown=True)]
-    spelled = expanded(raw, cwd) if GLOB.search(raw) else []
+    tilde = expanded(raw, cwd) is None  # `~-`, `~nobody`: may be any folder, the repository's too
+    spelled = matched(raw, cwd, root) if GLOB.search(raw) and not UNKNOWN.search(raw) and not tilde else []
+    if UNKNOWN.search(raw) or tilde or spelled is None:  # a glob git cannot list files for may name any of them
+        return [Named(raw, None, protected=spelled is None or tilde or guessed(raw, cwd, root), unknown=True)]
     found: list[Named] = []
     for piece in spelled or [raw]:
         inside = relative(piece, root, cwd)
@@ -112,6 +106,8 @@ def named(command: Command, root: Path) -> list[Named]:
     pieces |= {word for word in [*command.words, *command.redirects] if UNKNOWN.search(word)}
     if words[:1] in (["cd"], ["pushd"]):  # `cd scripts`: a folder named bare, with no slash or dot, is still a path
         pieces |= set(arguments(words))
+    if words[:1] == ["for"] and words[2:3] == ["in"]:  # `for d in scripts`: each value may be a folder written into
+        pieces |= set(words[3:])
     return [item for piece in sorted(pieces) for item in resolve(piece, command.cwd, root)]
 
 
@@ -145,12 +141,16 @@ def arguments(words: list[str]) -> list[str]:
 
 def assigned(command: Command) -> list[str]:
     """The values of the command's variable assignments (`f=path`, `export f=path`, `env GIT_WORK_TREE=dir git ...`):
-    any of them may later say where a program writes. Only what `echo` and `printf` print is no assignment."""
-    head = program(command.words)[:1]
-    if head and head[0] in PRINTERS:
+    any of them may later say where a program writes (`COVERAGE_FILE=path pytest`). Only what `echo` and `printf`
+    print is no assignment; a value set for one program that the hook cannot read is that program's own."""
+    rest = program(command.words)
+    if rest[:1] and rest[0] in PRINTERS:
         return []
-    looped = command.words[3:] if command.words[:1] == ["for"] and command.words[2:3] == ["in"] else []
-    found = (ASSIGNMENT.match(word) for word in command.words)
+    lead = [word for word in command.words[: len(command.words) - len(rest)] if not UNKNOWN.search(word)]
+    words = command.words if rest[:1] in ([], ["git"]) else lead + rest
+    name = command.words[1] if command.words[:1] == ["for"] and command.words[2:3] == ["in"] else ""
+    looped = command.words[3:] if name != name.lower() else []
+    found = (ASSIGNMENT.match(word) for word in words)
     return looped + [match.group(1) for match in found if match]
 
 

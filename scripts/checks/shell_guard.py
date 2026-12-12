@@ -1,10 +1,12 @@
-"""No shell command writes a protected file: what the Write and Edit hooks guard cannot be reached through Bash.
+"""No shell command writes a protected file; a delete git cannot undo is put to the owner, never done unseen.
 
 A Claude Code PreToolUse hook on Bash (`.claude/settings.json`). The protected paths are `guarded.PROTECTED`: the
 owner's approvals, the hooks' settings, the guard scripts and git's hooks, `scripts/quality.sh`, the lint configs,
 the manifests and release-please's files. Each simple command of the line (`shell_commands.py`) is judged in the
-folder it runs in; a path it names is matched as the file it reaches (case ignored, `..` and symlinks resolved,
-globs expanded). Refused, with the reason:
+folder it runs in; a path it names is matched as the file it reaches (case ignored, `..` and symlinks resolved, a
+glob matched as text against the repository's files, `shell_globs.py`). A delete or move of a file outside the
+repository or one git does not track asks the owner, naming each target; a `.git` folder, a folder that holds the
+repository and a target the hook cannot read are refused (`shell_deletes.py`). Refused, with the reason:
 
 - a redirect into a protected file (`>`, `>>`, `>|`, `&>`);
 - a writer on it: `tee`, `rm`, `mv`, `touch`, `truncate`, `chmod`, an editor, `patch`, `dd of=`; the destination of
@@ -33,13 +35,15 @@ from pathlib import Path
 
 from calls import bash_command, main_of
 from guarded import OWNER_ONLY, same
-from parsing import Json, deny
+from parsing import Json, ask, deny
 from repo import ROOT
 from shell_commands import Command, commands
+from shell_deletes import DELETERS, Verdict, verdict
+from shell_globs import spared
 from shell_hidden import hidden_reason
 from shell_targets import INTERPRETERS, Named, named, program, reads, targets
 
-LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
+LEVEL = "deny a protected write; ask a delete"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
 OWNER_NAMES = ("approved-weakenings", "settings.local")
 SPREADERS = frozenset({"xargs", "parallel", "-exec", "-execdir", "-ok", "-okdir", "--exec", "--exec-batch"})
@@ -70,7 +74,10 @@ def command_reason(command: Command, *, anywhere: bool) -> str | None:
     owner = owner_reason(command, found) or hidden_reason(command, anywhere=anywhere)
     if owner is not None:
         return owner
+    deletes = program(command.words)[:1] and program(command.words)[0] in DELETERS
     for target in targets(command, found, ROOT):
+        if deletes and spared(target.raw, command.cwd, ROOT):
+            continue  # a link behind a glob outside the repository: the delete is put to the owner (`shell_deletes`)
         if target.unknown and anywhere:
             return f"`{target.raw}` is a write the hook cannot read, in a command that names a protected file"
         if target.protected:
@@ -109,19 +116,34 @@ def reason(command_line: str, cwd: Path) -> str | None:
 
 
 def decide(event: dict[str, Json]) -> str | None:
-    """The deny answer for a Bash call that writes a protected file, else None."""
+    """The answer for a Bash call: deny a write to a protected file or a delete that may never happen, ask the
+    person about a delete git cannot undo, else None."""
     command, cwd = bash_command(event), event.get("cwd")
     if command is None:
         return None
-    why = reason(command, Path(cwd) if isinstance(cwd, str) else ROOT)
-    if why is None:
-        return None
-    return deny(
-        f"This command writes a protected file: {why}. The guards, their settings and the owner's approvals change "
-        "only through Edit and Write, where the hooks see the change and the person is asked "
-        "(Docs/Quality.md -> Hooks); the owner's approvals and the guards' hashes only by his hand. Code fed to "
-        "an interpreter (`python3 - <<EOF`, `-c`) counts as writing every path it names: to read, use Read, cat or jq."
-    )
+    folder = Path(cwd) if isinstance(cwd, str) else ROOT
+    why = reason(command, folder)
+    if why is not None:
+        return deny(
+            f"This command writes a protected file: {why}. The guards, their settings and the owner's approvals "
+            "change only through Edit and Write, where the hooks see the change and the person is asked "
+            "(Docs/Quality.md -> Hooks); the owner's approvals and the guards' hashes only by his hand. Code fed to "
+            "an interpreter (`python3 - <<EOF`, `-c`) counts as writing every path it names: to read, use Read, cat "
+            "or jq."
+        )
+    return delete_answer(verdict(commands(command, folder), ROOT))
+
+
+def delete_answer(found: Verdict) -> str | None:
+    """Deny a delete that may never happen; ask the person about one git cannot bring back; else None."""
+    if found.denied:
+        return deny(
+            f"This command deletes what may never go, even with a yes: {'; '.join(found.denied)}. Write each path "
+            "out (no `$var`, no `xargs rm`), and never at a `.git` folder or a folder that holds the repository."
+        )
+    if found.asked:
+        return ask(f"Delete or move what git cannot bring back? {'; '.join(found.asked)}.")
+    return None
 
 
 main = main_of(decide, __doc__)

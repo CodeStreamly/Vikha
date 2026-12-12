@@ -30,6 +30,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from guarded import folder_of
 from parsing import deny, group, parse_json, shell_words, stdin_text
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
@@ -37,8 +38,12 @@ LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells th
 ROOT = Path(__file__).resolve().parents[2]
 GREEN = Path(".quality-reports") / "green"
 # `git`, its global options (`-C <dir>`, `-c <k=v>`, `--no-pager`, ...), then the subcommand.
-WORD = r"""(?:'[^']*'|"[^"]*"|[^\s;&|()]+)"""
+WORD = r"""(?:'[^']*'|"[^"]*"|\$\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|`[^`]*`|[^\s;&|()'"`]+)+"""  # `$(a $(b))/x`
 GIT_CALL = re.compile(rf"(?:^|[\s;&|(`'\"])git((?:\s+(?:-[Cc]\s+{WORD}|--?[\w-]+(?:=\S+)?))*)\s+(commit|push)(?![\w-])")
+# `git`, a `$(` before any `commit`/`push` word, then one: WORD may not read it (nested deeper than three), so it
+# counts as a call in this repository, which can only refuse, never let one through.
+VERB = r"(?<![\w-])(commit|push)(?![\w-])"
+OPAQUE = re.compile(rf"(?<![\w-])git\s(?:(?!{VERB})[^$]|\$(?!\())*+\$\(.*?{VERB}", re.DOTALL)
 # Programs that only read their arguments: a quoted `git commit` they are given is text they search for, unless the
 # line also hands text to something that runs it (`| sh`, `| xargs bash`, `eval`).
 SEPARATORS = str.maketrans(";&|", "\n\n\n")
@@ -123,8 +128,10 @@ def actions(command: str) -> list[tuple[str, str | None]]:
     kept = [i for i, char in enumerate(blanked) if char not in "'\""]  # read once more without quotes: `'git' commit`
     plain = "".join(blanked[i] for i in kept)
     found, read = calls(blanked, command, list(range(len(blanked)))), calls(plain, plain, kept)
-    both = found | read  # where the two readings differ, the call counts as one in here
-    return [found[at] if found.get(at) == read.get(at) else (both[at][0], HERE) for at in sorted(both)]
+    last = max((verb.end() for verb in re.finditer(VERB, blanked)), default=0)  # past it nothing can match: linear
+    both = {m.start(2): (group(m, 2), HERE) for m in OPAQUE.finditer(blanked, 0, last)} | found | read
+    # Where the two readings differ, or only OPAQUE saw the call, it counts as one in here.
+    return [found[at] if at in found and found[at] == read.get(at) else (both[at][0], HERE) for at in sorted(both)]
 
 
 def calls(text: str, source: str, offsets: list[int]) -> dict[int, tuple[str, str | None]]:
@@ -172,13 +179,8 @@ def repo_of(folder: Path) -> Path | None:
     """The top folder of the git repository `folder` is in, if any."""
     if not folder.is_dir():
         return None
-    done = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],  # noqa: S607 - git from PATH, fixed arguments
-        cwd=folder,
-        capture_output=True,
-        check=False,
-        text=True,
-    )
+    call = ["git", "rev-parse", "--show-toplevel"]  # git from PATH with fixed arguments
+    done = subprocess.run(call, cwd=folder, capture_output=True, check=False, text=True)  # noqa: S603
     return Path(done.stdout.strip()).resolve() if done.returncode == 0 else None
 
 
@@ -199,8 +201,8 @@ def actions_in(command: str, cwd: Path, root: Path) -> list[str]:
     """The `git commit` / `git push` actions of the command that run in `root`'s repository, in order."""
     found: list[str] = []
     for action, where in actions(command):
-        folder = cwd / Path(where).expanduser() if where is not None else cwd
-        if where == HERE or repo_of(folder) == root.resolve():
+        folder = folder_of(where, cwd)
+        if where == HERE or folder is None or repo_of(folder) == root.resolve():
             found.append(action)
     return found
 
