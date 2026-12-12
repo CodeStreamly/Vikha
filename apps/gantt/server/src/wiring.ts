@@ -16,10 +16,17 @@
  * - `PAYMENTS_FILE`: the PM's payments file (/finance/payments.json), read only by `import-payments`.
  * - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page. `PORT`: 8080.
  * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated.
- * - `VIKHA_BUILD`: the short commit the image was built from, answered at /health with the version (version.txt).
+ * - `VIKHA_BUILD`: the short commit the image was built from, answered at /health with the version (version.txt);
+ *   `VIKHA_BUILT_AT`: when the image was built, shown in Settings.
  * - `VIKHA_TELEMETRY_ENDPOINT` or the standard `OTEL_EXPORTER_OTLP_*` variables: error reports also go there.
  * - `DATABASE_URL`: the Gantt's PostgreSQL; required. Migrations run at start. `DATABASE_PASSWORD_FILE`: its
  *   password, read from this file (a Docker secret) and kept out of the URL.
+ * - `VIKHA_UPDATER_URL` and `VIKHA_UPDATER_SECRET_FILE`: the copy's updater and the secret the two share; without
+ *   them Settings says the copy is updated by command.
+ *
+ * The updater (`updater`, deploy/compose.yaml) reads `VIKHA_FOLDER` (the copy's folder, mounted at the path it has
+ * on the host), `VIKHA_UPDATER_SECRET_FILE`, `VIKHA_UPGRADE_SCRIPT` (/app/deploy/upgrade.sh), `VIKHA_HEALTH_URL`
+ * (the app's /health on the copy's network) and `PORT` (8090).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
@@ -28,6 +35,8 @@ import { CostsService, PaymentsService, type Books } from './application/money.t
 import type { ErrorReporter, JiraItems, Priorities, TimeOffCalendar } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import { PlanService } from './application/refresh.ts';
+import { UpdateService } from './application/updates.ts';
+import { UpdateRunner } from './application/updating.ts';
 import { CachedItems, JiraCache } from './infrastructure/atlassian/cache.ts';
 import { ConfluencePriorities } from './infrastructure/atlassian/confluence.ts';
 import { JiraApi, JiraMirror } from './infrastructure/atlassian/jira.ts';
@@ -42,10 +51,20 @@ import { DbRates, DbSettings } from './infrastructure/database/stores.ts';
 import { foundUp, JsonPaymentsFile, productVersion, SystemClock, TomlTeamFile } from './infrastructure/files.ts';
 import { fetchSend } from './infrastructure/http.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
+import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
+import { HttpUpdater } from './infrastructure/updaterClient.ts';
+import { EnvFileVersion, ScriptUpgrade } from './infrastructure/upgradeScript.ts';
 import { minuteIn } from './infrastructure/zone.ts';
 import { logLine } from './interface/log.ts';
 import { serve } from './interface/server.ts';
 import type { Services } from './interface/services.ts';
+import { serveUpdater } from './interface/updater.ts';
+
+/** Where a release's notes are on GitHub; the version is appended. */
+const RELEASE_NOTES = 'https://github.com/codestreamly/vikha/releases/tag/vikha-v';
+
+/** The guide to installing and updating a copy by command. */
+const UPDATE_GUIDE = 'https://github.com/codestreamly/vikha/blob/main/deploy/README.md';
 
 /** The environment the server reads. */
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -143,20 +162,57 @@ function planOver(env: Env, db: Kysely<Database>, team: TomlTeamFile): Books {
   return { payments, plans, clock };
 }
 
+/** A secret's file read, trimmed; empty when no file is named. */
+function secretIn(env: Env, name: string): string {
+  const file = value(env, name);
+  return file === '' ? '' : readFileSync(file, 'utf8').trim();
+}
+
+/** Versions and updates: the registry's releases (cached), and the updater when the copy has one. */
+function updatesFor(env: Env, copy: { readonly version: string; readonly build: string }): UpdateService {
+  const url = value(env, 'VIKHA_UPDATER_URL');
+  const updater = url === '' ? null : new HttpUpdater({ url, secret: secretIn(env, 'VIKHA_UPDATER_SECRET_FILE') });
+  const running = { ...copy, builtAt: value(env, 'VIKHA_BUILT_AT'), notesBase: RELEASE_NOTES, guideUrl: UPDATE_GUIDE };
+  return new UpdateService(running, new CachedReleases(new RegistryReleases()), updater);
+}
+
+/**
+ * The updater: the copy's folder (mounted at the path it has on the host), its upgrade script and the shared secret.
+ *
+ * @throws RangeError when the folder or the secret is not given.
+ */
+export async function startUpdater(env: Env, reporter: ErrorReporter): Promise<Server> {
+  const [folder, secret] = [value(env, 'VIKHA_FOLDER'), secretIn(env, 'VIKHA_UPDATER_SECRET_FILE')];
+  if (folder === '' || secret === '') throw new RangeError('the updater needs VIKHA_FOLDER and its secret');
+  const upgrade = new ScriptUpgrade({
+    shell: 'bash',
+    path: value(env, 'VIKHA_UPGRADE_SCRIPT', '/app/deploy/upgrade.sh'),
+    folder,
+    env: {
+      VIKHA_COMPOSE_FILE: `${folder}/compose.yaml`,
+      VIKHA_HEALTH_URL: value(env, 'VIKHA_HEALTH_URL', 'http://gantt:8080/health'),
+    },
+  });
+  const feed = new CachedReleases(new RegistryReleases());
+  const runner = new UpdateRunner({ feed, running: new EnvFileVersion(folder), upgrade, reporter });
+  return serveUpdater({ runner, secret, reporter }, Number(value(env, 'PORT', '8090')));
+}
+
 /** Every adapter and service, over the database (migrated first). */
 export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
   if (value(env, 'DATABASE_URL') === '') throw new Error('DATABASE_URL is not set');
   const db = await database(env);
   const team = new TomlTeamFile(value(env, 'TEAM_FILE', '/team/config.toml'));
   const books = planOver(env, db, team);
+  const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
   const services: Services = {
     plan: books.plans,
     settings: new DbSettings(db),
     money: new PaymentsService(books),
     rates: new RateService(new NbuApi(), new DbRates(db), books.clock),
     costs: new CostsService(new DbCosts(db), books),
-    version: productVersion(VERSION_FILE),
-    build: value(env, 'VIKHA_BUILD'),
+    updates: updatesFor(env, copy),
+    ...copy,
     reporter,
   };
   return { services, db, paymentsFile: new JsonPaymentsFile(value(env, 'PAYMENTS_FILE', '/finance/payments.json')) };

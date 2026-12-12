@@ -117,7 +117,7 @@ interface Failure {
 }
 
 /** Report the error, log it and answer with a readable message and the request id as its code. */
-export function failed(c: Ctx, services: Services, failure: Failure): Response {
+export function failed(c: Ctx, services: Pick<Services, 'reporter'>, failure: Failure): Response {
   const fields = fieldsOf(c);
   services.reporter.report(failure.error, fields);
   const name = failure.error instanceof Error ? failure.error.constructor.name : 'Error';
