@@ -19,8 +19,8 @@
 
 The owner follows the agent's work in Claude Code's task list (Ctrl+T); the task files above are the project's
 work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TASK_LIST_ID=vikha` in
-`.claude/settings.json`), so a new session finds the open items, and `scripts/checks/handoff.py` (SessionStart) tells
-it the owner's last words in the session before.
+`.claude/settings.json`), so a new session finds the open items, and the shared plugin agents-core's `handoff`
+(SessionStart; `.claude/agents-core.toml` → `[handoff]`) tells it the owner's last words in the session before.
 
 - **No item, no work.** Every ask of the owner becomes items before the first tool call; the item worked on is
   `in_progress` and says what the agent does now: the list changed after the owner's last message and in the last

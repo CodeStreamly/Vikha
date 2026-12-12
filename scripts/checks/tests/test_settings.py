@@ -68,7 +68,7 @@ def test_every_python_hook_runs_through_the_launcher_that_keeps_the_repair_open(
     scripts = [
         str(hook.get("command", "")) for _, hook in every_hook() if "/scripts/checks/" in str(hook.get("command"))
     ]
-    assert len(scripts) == 27  # task_gate and keep_going are agents-core's now
+    assert len(scripts) == 24  # task_gate, keep_going, compact_state and handoff are agents-core's now
     assert all('exec "$p" "$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" "' in command for command in scripts)
 
 
@@ -98,7 +98,7 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
 
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 27
+    assert len(commands) == 24
     assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
 
 

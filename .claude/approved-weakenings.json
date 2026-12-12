@@ -12,11 +12,29 @@
       "change": "removes the hook Stop : p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/keep_going.py\" hook",
       "reason": "the shared core plugin agents-core runs the same check ([tasks]); one check never runs twice (owner, 12.12)",
       "date": "2026-12-12"
+    },
+    {
+      "file": ".claude/settings.json",
+      "change": "removes the hook SessionStart compact: p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/compact_state.py\" restore",
+      "reason": "the shared core plugin agents-core runs the same check ([compact], [handoff]); one check never runs twice (owner, 12.12)",
+      "date": "2026-12-12"
+    },
+    {
+      "file": ".claude/settings.json",
+      "change": "removes the hook SessionStart startup: p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/handoff.py\" start",
+      "reason": "the shared core plugin agents-core runs the same check ([compact], [handoff]); one check never runs twice (owner, 12.12)",
+      "date": "2026-12-12"
+    },
+    {
+      "file": ".claude/settings.json",
+      "change": "removes the hook PreCompact manual|auto: p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/compact_state.py\" save",
+      "reason": "the shared core plugin agents-core runs the same check ([compact], [handoff]); one check never runs twice (owner, 12.12)",
+      "date": "2026-12-12"
     }
   ],
   "guards": {
-    ".claude/agents-core.toml": "68cd9cfa9b47acf9a821694e5c23d40a8dbc9acacb20b1041981e10b548ddf2b",
-    ".claude/settings.json": "2a6e7e8d4cf73b8cb9c95f01b4e174ab78980c3eabd9a71df8ac28f3c287b05a",
+    ".claude/agents-core.toml": "76c02c9f5c02890a09965062e1aa803cd1ee9663855e057805536009f16e8064",
+    ".claude/settings.json": "6425f4550c876874705a6d3bb87f97ad064358ee4c3c049f7a7681a26c67e2ab",
     ".fallowrc.json": "f4b88f8dc353526c3a88c64aa63cde0f36f836f130877057722c6d02649e51d5",
     ".githooks/commit-msg": "ba0a2a51b0a391c7442a8fcf3388691ddb44d685666ab70f753c256e6edf6358",
     ".githooks/pre-commit": "9659264e272b144ac158bf95a5fdb3bdcf2d6834f98c7bbb0e04b840025df0a6",
