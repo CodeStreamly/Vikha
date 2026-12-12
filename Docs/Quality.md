@@ -198,7 +198,8 @@ repository. Protected names are compared with case ignored.
 
 **Permissions.** `.claude/settings.json` → `permissions` denies Edit and Write of `.claude/approved-weakenings.json`
 (Claude Code's `Edit` rules also cover MultiEdit and NotebookEdit) and asks the person before any edit of a guard
-file: the hooks' settings (`.claude/settings.json`, `.claude/settings.local.json`), `.githooks/**`,
+file: the hooks' settings (`.claude/settings.json`, `.claude/settings.local.json`, the shared plugin's
+`.claude/agents-core.toml`), `.githooks/**`,
 `scripts/quality.sh`, `scripts/setup.sh`, the checks' shell scripts and configs in `scripts/checks/`, the lint
 configs. The checks' Python code (`scripts/checks/*.py`) does not ask: the owner lifted that rule, and those files
 stay held by their tests at 100% coverage, `weakened_tests.py` and the guards' hashes. A deny or ask rule removed

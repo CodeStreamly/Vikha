@@ -38,6 +38,7 @@ WRITES = [
     ("echo x >> .Claude/Settings.JSON", "only the owner"),
     ("f=.claude/settings.json; echo x > $f", "only the owner"),
     ("echo '{}' > .claude/settings.local.json", "only the owner"),
+    ("echo '[tasks]' > .claude/agents-core.toml", "only the owner"),  # the shared plugin's settings
     ("cat a | tee scripts/quality.sh", "writes `scripts/quality.sh`"),
     ("cat a | tee -a Scripts/QUALITY.sh", "writes `scripts/quality.sh`"),
     ("echo x > scripts/../scripts/quality.sh", "writes `scripts/quality.sh`"),

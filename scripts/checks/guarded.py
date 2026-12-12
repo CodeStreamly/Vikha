@@ -31,9 +31,11 @@ WORKTREES = ".claude/worktrees"
 DATA_VOLUME = "/System/Volumes/Data"  # macOS reaches every user folder through this prefix too
 KNOWN = re.compile(r"\$(?:PWD|HOME)\b|\$\{(?:PWD|HOME)(?::?[-=][^}]*)?\}")  # the variables a hook can read itself
 VARIABLE = re.compile(r"[$`]")
-OWNER_ONLY = (APPROVALS, ".claude/settings.json", ".claude/settings.local.json")
+PLUGIN_SETTINGS = ".claude/agents-core.toml"  # what the shared plugin agents-core guards here, and how strictly
+OWNER_ONLY = (APPROVALS, ".claude/settings.json", ".claude/settings.local.json", PLUGIN_SETTINGS)
 GUARDS = (
     ".claude/settings.json",
+    PLUGIN_SETTINGS,
     ".githooks/**",
     "scripts/quality.sh",
     "scripts/setup.sh",
