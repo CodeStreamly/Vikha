@@ -96,6 +96,7 @@ flowchart LR
     VK54["VK-54 The team works in its own copy, development runs on invented data"]:::next
     VK55["VK-55 A message from another agent is not the owner's ask"]:::next
     VK56["VK-56 The question check knows which steps only the owner can take"]:::next
+    VK57["VK-57 The git guard reads a repository variable set by any builtin"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -217,6 +218,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-54 The team works in its own copy, development runs on invented data | next   |
 | VK-55 A message from another agent is not the owner's ask               | next   |
 | VK-56 The question check knows which steps only the owner can take      | next   |
+| VK-57 The git guard reads a repository variable set by any builtin      | next   |
 
 ### 2. Money and load
 

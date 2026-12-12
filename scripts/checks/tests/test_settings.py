@@ -50,16 +50,17 @@ def hook_commands() -> list[str]:
 WORKTREE_EVENTS = ("WorktreeCreate", "WorktreeRemove")  # plain bash: a new worktree has no .venv until setup.sh ran
 
 
-def test_the_task_tools_are_on_for_the_task_gate() -> None:
+def test_the_task_tools_are_on_for_the_shared_task_gate() -> None:
     settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
     assert '"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"' in settings
-    assert 'task_gate.py\\" hook' in settings
+    assert '"agents-core@agents-local": true' in settings  # its task_gate and keep_going replace ours
+    assert "[tasks]" in (ROOT / ".claude/agents-core.toml").read_text(encoding="utf-8")
 
 
 def test_a_guard_that_crashes_or_times_out_blocks_the_call() -> None:
     # onFailure exists for command, http and mcp_tool hooks only (docs: hooks, block the action when a hook fails)
     guards = [hook for event, hook in every_hook() if event == "PreToolUse" and hook["type"] == "command"]
-    assert len(guards) == 15
+    assert len(guards) == 14  # the task gate is agents-core's now
     assert all(hook.get("onFailure") == "block" for hook in guards)
 
 
@@ -67,7 +68,7 @@ def test_every_python_hook_runs_through_the_launcher_that_keeps_the_repair_open(
     scripts = [
         str(hook.get("command", "")) for _, hook in every_hook() if "/scripts/checks/" in str(hook.get("command"))
     ]
-    assert len(scripts) == 29
+    assert len(scripts) == 27  # task_gate and keep_going are agents-core's now
     assert all('exec "$p" "$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" "' in command for command in scripts)
 
 
@@ -97,7 +98,7 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
 
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 29
+    assert len(commands) == 27
     assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
 
 

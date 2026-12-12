@@ -4,6 +4,9 @@
     "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
     "CLAUDE_CODE_TASK_LIST_ID": "vikha"
   },
+  "enabledPlugins": {
+    "agents-core@agents-local": true
+  },
   "permissions": {
     "deny": ["Edit(/.claude/approved-weakenings.json)"],
     "ask": [
@@ -33,17 +36,6 @@
   },
   "hooks": {
     "PreToolUse": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/task_gate.py\" hook",
-            "timeout": 10,
-            "onFailure": "block"
-          }
-        ]
-      },
       {
         "matcher": "Bash",
         "hooks": [
@@ -270,15 +262,6 @@
             "type": "agent",
             "prompt": "You check the final answer of a coding agent working in the repo /Users/eugench/Projects/CodeStreamly/Vikha. Hook input: $ARGUMENTS. Return JSON only: {\"ok\": true} or {\"ok\": false, \"reason\": \"...\"}. If stop_hook_active is true or background_tasks is not empty, return {\"ok\": true} at once. Read last_assistant_message. If it does not say that this answer changed, moved, renamed or added a rule, hook, check, script, CLAUDE.md, AGENTS.md or settings in this repo, return {\"ok\": true} at once, with no tool calls. Otherwise use Read, Grep and Glob (at most 15 calls) to look for two things only, each reported with file:line: (1) a twin left stale: another file in the repo (CLAUDE.md, AGENTS.md, README.md, Docs/, .claude/, scripts/) still states the old path, name or the old wording of the same idea; (2) silence: something the answer itself noticed as wrong that it neither fixed nor recorded. Ignore node_modules/, dist/, .quality-reports/, apps/gantt/design-system/, Docs/Tasks/Done/ and git history. Return ok:false only for a finding you saw in a file.",
             "timeout": 90
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/keep_going.py\" hook",
-            "timeout": 60
           }
         ]
       },

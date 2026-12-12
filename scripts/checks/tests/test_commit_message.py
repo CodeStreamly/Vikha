@@ -196,12 +196,12 @@ def test_the_hook_leaves_another_repository_alone(tmp_path: Path) -> None:
 
 ELSEWHERE = [
     'cd {other} && git add a.txt && git commit -q -m "vikha: a note"',
-    'cd {other}\ngit add a.txt; git commit -q -m "vikha: a note"',  # the cd before took effect: its folder is there
     "cd {other}; cat > /tmp/m <<'EOF'\nvikha: a note\nEOF\ngit commit -F /tmp/m",
     'git -C {other} commit -q -m "vikha: a note"',
 ]
 MAYBE_HERE = [
     'git commit -q -m "vikha: a note"',
+    'cd {other}\ngit add a.txt; git commit -q -m "vikha: a note"',  # after a newline the cd may fail when it runs
     'cd $X && git commit -m "bad"',  # a folder the hook cannot read: judged as here
     'cd /no/such/folder; git commit -m "bad"',  # a cd that fails leaves the call where it started
     '(cd {other}); git commit -m "bad"',  # a subshell's cd stays in it

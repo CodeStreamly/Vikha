@@ -1,0 +1,23 @@
+# Settings of the shared guards plugin agents-core (enabled in .claude/settings.json → enabledPlugins).
+# What each section turns on: the plugin's README. Remove the plugin before going public (Docs/Going-public.md).
+
+[deny]
+# Defaults: force push, history rewrite, deleting .git or the repository root, deleting or moving a .env.
+# No production database exists yet; its markers go here when it does.
+
+[no_delete]
+keep_dir = "_to_delete/"
+
+[background]
+long_commands = ["scripts/quality\\.sh"]
+
+[tasks]
+fresh_minutes = 15
+parts = true
+long_ask = 600
+hold_words = true
+keep_going = true
+stop_judge = "haiku"
+done_dir = "Docs/Tasks/Done"
+owner_asked = true
+owner_names = ["Ievgen", "owner"]
