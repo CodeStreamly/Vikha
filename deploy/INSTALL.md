@@ -14,7 +14,9 @@ bash install.sh
 
 `install.sh` makes what a new copy needs, once: `.env` from `.env.example` (with this folder's path),
 `secrets/` with three random passwords (the database's, its superuser's and the one the app and the updater share),
-and the folders `team/`, `finance/` and `backups/`. Then:
+and the folders `team/`, `finance/` and `backups/`. It asks for your password once (`sudo`): each secret is given to
+the container user that reads it, so no one else on this machine can read it (`README.md` in the Vikha repository,
+`deploy/`, says which). Then:
 
 1. Fill in `.env`: your Atlassian site, the Jira project and, if you use them, the priorities page and the calendar.
 2. Put your team in `team/config.toml` and, if you have one, your payments in `finance/payments.json`.

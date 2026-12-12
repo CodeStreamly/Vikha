@@ -48,7 +48,9 @@ LABEL org.opencontainers.image.version="${VIKHA_VERSION}+${VIKHA_BUILD}" \
       org.opencontainers.image.revision="${VIKHA_BUILD}"
 
 WORKDIR /app/apps/gantt/server
-RUN useradd --system --uid 10001 gantt && mkdir -p /data && chown gantt /data
+# uid and gid 10001: deploy/install.sh gives a copy's secrets to these numbers.
+RUN groupadd --system --gid 10001 gantt && useradd --system --uid 10001 --gid 10001 gantt \
+  && mkdir -p /data && chown gantt:gantt /data
 USER gantt
 EXPOSE 8080
 HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=3 \
