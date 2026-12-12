@@ -15,7 +15,7 @@
     }
   ],
   "guards": {
-    ".claude/agents-core.toml": "d7a24213131e99b11b66cc45a8a4ed0b075300e114eb6b1ab739839b32993fb6",
+    ".claude/agents-core.toml": "68cd9cfa9b47acf9a821694e5c23d40a8dbc9acacb20b1041981e10b548ddf2b",
     ".claude/settings.json": "2a6e7e8d4cf73b8cb9c95f01b4e174ab78980c3eabd9a71df8ac28f3c287b05a",
     ".fallowrc.json": "f4b88f8dc353526c3a88c64aa63cde0f36f836f130877057722c6d02649e51d5",
     ".githooks/commit-msg": "ba0a2a51b0a391c7442a8fcf3388691ddb44d685666ab70f753c256e6edf6358",
