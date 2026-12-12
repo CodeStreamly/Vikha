@@ -58,6 +58,23 @@ def test_version_json_changes_only_with_a_new_version(tmp_path: Path) -> None:
     assert "never patch it" in notebook
 
 
+# @knownIssue guard - design_guard refuses a VERSION.json that names more files of the same version (the fonts and
+# tokens.json of 1797030308-4aa2); the guard's fix waits on the main session, which records guard changes
+@pytest.mark.xfail(strict=True, reason="design_guard refuses naming more files of the same version")
+def test_a_file_of_the_same_version_may_be_added_to_version_json(tmp_path: Path) -> None:
+    root = make_root(tmp_path)
+    hashes: dict[str, Json] = {
+        "bundle.js": hashlib.sha256(PUBLISHED.encode()).hexdigest(),
+        "fonts/plex.woff2": hashlib.sha256(b"font").hexdigest(),
+    }
+    kept: Json = {"version": "1-a", "sha256": hashes}
+    assert guard.decide(write(f"{DROP}/VERSION.json", json.dumps(kept)), root) is None
+    hashes["bundle.js"] = hashlib.sha256(NEXT.encode()).hexdigest()
+    swapped = guard.decide(write(f"{DROP}/VERSION.json", json.dumps(kept)), root)
+    assert swapped is not None
+    assert "changes only to declare a new `version`" in swapped
+
+
 def test_taking_a_new_version_whole_passes(tmp_path: Path) -> None:
     root = make_root(tmp_path)
     assert guard.decide(write(f"{DROP}/VERSION.json", manifest("2-b", NEXT)), root) is None
