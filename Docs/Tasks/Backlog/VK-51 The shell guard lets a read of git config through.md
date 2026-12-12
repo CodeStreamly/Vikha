@@ -15,6 +15,13 @@ design: none (a guard of the work itself)
 - `for d in a b; do [ -d "$d/.git" ] && { git -C "$d" config --local --get-regexp credential; }; done` is refused
   because «`{` is a word the hook cannot read».
 
+- `for w in .claude/worktrees/*; do git -C "$w" log --oneline main..HEAD | head -3; git -C "$w" status -s | wc -l; done`
+  is refused as «it writes ``» (a protected file with an empty name);
+- text inside a `sed` script (a `/** ... */` comment) is taken by `shell_targets.py` (`resolve`, `expanded`) as a
+  path glob and walked from `/`; on a Mac with a cloud drive it reached `~/Library/CloudStorage/.../.Trash`, and
+  `session_facts.py` crashed with `TimeoutError` (Errno 60), blocking the call; heredoc commands also timed out in a
+  hook.
+
 A false refusal sends the agent to a scratchpad script, which the guard sees less of than the command it refused.
 
 **How.** Test first in `scripts/checks/tests/test_shell_guard.py`: `git config` with only read options (`--get`,
@@ -22,5 +29,9 @@ A false refusal sends the agent to a scratchpad script, which the guard sees les
 names an alias is still refused. A `{ ...; }` group is read like a subshell, word by word, not refused as an unknown
 word.
 
-**Done when.** Both commands above pass; `git config core.hooksPath x`, `git -c alias.x=... x` and a group that
+A word is a path glob only where the program takes a path (never a `sed`, `awk` or `grep` script); a glob is
+expanded under the command's folder only, with a time limit, never from `/`; a hook that cannot finish fails closed
+with a readable reason, not a crash.
+
+**Done when.** The commands above pass and no glob is walked from `/`; `git config core.hooksPath x`, `git -c alias.x=... x` and a group that
 writes a protected file are still refused; the full gate is green.
