@@ -101,6 +101,7 @@ services:
       - ./web/build.mjs:/repo/apps/gantt/web/build.mjs:ro
       - ./web/vendor:/repo/apps/gantt/web/vendor:ro
       - ./design-system:/repo/apps/gantt/design-system:ro
+      - ../../packages/domain/src:/repo/packages/domain/src:ro
       - gantt-dist:/repo/apps/gantt/web/dist
 
   gantt:
