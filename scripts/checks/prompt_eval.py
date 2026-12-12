@@ -24,7 +24,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from keep_going import CHILD_DROPS
+from claude_config import CHILD_DROPS
 from parsing import Json, Unparsed, firsts, parse_json
 
 ROOT = Path(__file__).resolve().parents[2]

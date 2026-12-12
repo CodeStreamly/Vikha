@@ -34,7 +34,7 @@ def test_a_crashed_guard_lets_only_the_repair_of_the_checks_through(
 ) -> None:
     guard = tmp_path / "guard.py"
     guard.write_text(BROKEN, encoding="utf-8")
-    assert run(guard, call("Edit", guard_run.CHECKS / "keep_going.py"), monkeypatch) == 0
+    assert run(guard, call("Edit", guard_run.CHECKS / "parsing.py"), monkeypatch) == 0
     assert run(guard, call("Read", guard_run.CHECKS / "tests" / "x.py"), monkeypatch) == 0
     assert run(guard, call("Edit", tmp_path / "x.py"), monkeypatch) == 2
     assert run(guard, call("Edit", guard_run.CHECKS / ".coveragerc"), monkeypatch) == 2

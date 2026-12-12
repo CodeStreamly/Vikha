@@ -3,8 +3,8 @@
 A Claude Code PostToolUseFailure hook (`.claude/settings.json`, every tool). No hook can add a task itself (the
 `TaskCreated` event only checks one, Claude Code's hooks reference), so at the moment a call fails this one tells the
 agent to TaskCreate an item for the failure, unless the item in progress is that very work, and to fix it or record
-it (`AGENTS.md`: a defect found is handled in the same answer). `task_gate.py` keeps the agent from working without
-items. The owner asked for it on 11 Dec 2026.
+it (`AGENTS.md`: a defect found is handled in the same answer). The shared plugin agents-core's `task_gate` keeps the
+agent from working without items. The owner asked for it on 11 Dec 2026.
 
     python scripts/checks/defect_nudge.py hook       the failure on stdin, the note on stdout
 """

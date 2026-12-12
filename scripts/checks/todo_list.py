@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from keep_going import config_dirs
+from claude_config import config_dirs
 from this_answer import calls
 
 WRITES = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
