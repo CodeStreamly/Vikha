@@ -225,6 +225,10 @@ def test_a_commit_that_may_run_here_is_judged(tmp_path: Path, line: str) -> None
     assert "commit message:" in (answer_beside(tmp_path / "other", line) or "")
 
 
+def test_a_commit_after_a_cd_and_a_semicolon_is_told_how_to_chain_it(tmp_path: Path) -> None:
+    assert (answer_beside(tmp_path / "o", 'cd {other} && b; git commit -m "x"') or "").endswith("before the call.")
+
+
 def test_a_long_folder_before_a_git_call_is_read_in_linear_time() -> None:
     folder = "~/" + "a" * 4000  # once read with nested repeats: a path of 40 letters took minutes
     assert cm.hook(payload(f"git -C {folder} config --get core.hooksPath; echo push", ROOT), ROOT) is None
