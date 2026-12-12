@@ -93,6 +93,7 @@ flowchart LR
     VK51["VK-51 The shell guard lets a read of git config through"]:::next
     VK52["VK-52 A new install opens on a demo workspace"]:::next
     VK53["VK-53 A production database is read-only for agents"]:::next
+    VK54["VK-54 The team works in its own copy, development runs on invented data"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -186,31 +187,32 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 
 ### 1. Foundation
 
-| Task                                                            | Status |
-| --------------------------------------------------------------- | ------ |
-| VK-1 Take the latest design system                              | next   |
-| VK-15 Local Supabase                                            | done   |
-| VK-16 The TypeScript stack                                      | done   |
-| VK-17 The version in Settings                                   | later  |
-| VK-18 Strict types, no swallowed errors, guard rails            | done   |
-| VK-36 Close the guard bypasses and prove the built image runs   | done   |
-| VK-37 Every hard rule has its guard                             | done   |
-| VK-38 Each agent in its own worktree                            | done   |
-| VK-39 Wipe Docker, restore the database in one command          | done   |
-| VK-40 Develop here, run a workspace's own copy elsewhere        | next   |
-| VK-41 The shell guard reads every command that can write a file | done   |
-| VK-42 Claude reviews a pull request only when the owner asks    | done   |
-| VK-43 A crashed guard never locks the agent out of repairing it | done   |
-| VK-44 A hint left unfixed comes back before the stop            | done   |
-| VK-45 A docs read before a compaction no longer counts          | done   |
-| VK-46 The item in progress says what the agent does now         | done   |
-| VK-47 Every stage of the gate says what it checked              | done   |
-| VK-48 Two gate runs in one copy never see each other's files    | done   |
-| VK-49 Install from a release link, update from Settings         | later  |
-| VK-50 Tasks live in GitHub Issues and Project                   | next   |
-| VK-51 The shell guard lets a read of git config through         | next   |
-| VK-52 A new install opens on a demo workspace                   | next   |
-| VK-53 A production database is read-only for agents             | next   |
+| Task                                                                    | Status |
+| ----------------------------------------------------------------------- | ------ |
+| VK-1 Take the latest design system                                      | next   |
+| VK-15 Local Supabase                                                    | done   |
+| VK-16 The TypeScript stack                                              | done   |
+| VK-17 The version in Settings                                           | later  |
+| VK-18 Strict types, no swallowed errors, guard rails                    | done   |
+| VK-36 Close the guard bypasses and prove the built image runs           | done   |
+| VK-37 Every hard rule has its guard                                     | done   |
+| VK-38 Each agent in its own worktree                                    | done   |
+| VK-39 Wipe Docker, restore the database in one command                  | done   |
+| VK-40 Develop here, run a workspace's own copy elsewhere                | next   |
+| VK-41 The shell guard reads every command that can write a file         | done   |
+| VK-42 Claude reviews a pull request only when the owner asks            | done   |
+| VK-43 A crashed guard never locks the agent out of repairing it         | done   |
+| VK-44 A hint left unfixed comes back before the stop                    | done   |
+| VK-45 A docs read before a compaction no longer counts                  | done   |
+| VK-46 The item in progress says what the agent does now                 | done   |
+| VK-47 Every stage of the gate says what it checked                      | done   |
+| VK-48 Two gate runs in one copy never see each other's files            | done   |
+| VK-49 Install from a release link, update from Settings                 | later  |
+| VK-50 Tasks live in GitHub Issues and Project                           | next   |
+| VK-51 The shell guard lets a read of git config through                 | next   |
+| VK-52 A new install opens on a demo workspace                           | next   |
+| VK-53 A production database is read-only for agents                     | next   |
+| VK-54 The team works in its own copy, development runs on invented data | next   |
 
 ### 2. Money and load
 
