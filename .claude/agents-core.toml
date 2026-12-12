@@ -35,4 +35,8 @@ block = true
 # A question to the owner goes through AskUserQuestion, never typed into the answer; no offer instead of a fix.
 
 [order]
-# The task list's status labels (▶ IN PROGRESS, → NEXT, ⏸, ⏳) and the small-to-large order.
+[compact]
+save_dir = "vikha"
+state_files = "Docs/Tasks/, git log, the session task list"
+[handoff]
+plan_file = "Docs/Tasks/Backlog/"
