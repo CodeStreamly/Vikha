@@ -142,6 +142,8 @@ def test_a_delete_that_takes_a_secret_or_an_owner_file_is_refused(secret_folder:
     assert f"{secret_folder}/.env" in denied(f"rm -rf {secret_folder}")
     assert f"{secret_folder}/.env" in denied("git clean -fdx")
     assert f"{secret_folder}/.env" in denied("git clean -fdX")
+    assert f"{secret_folder}/.env" in denied("git clean -fdxe x")  # `-x` in the cluster that carries `-e`
+    assert f"{secret_folder}/.env" in denied("git clean -fXe x")
 
 
 def test_git_pathspec_magic_is_a_target_the_hook_cannot_read() -> None:

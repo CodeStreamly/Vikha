@@ -7,7 +7,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from hookcalls import output_of, reason_of
+import shell_guard as guard
+from hookcalls import call, output_of, reason_of
 from repo import ROOT
 from test_shell_reading import answer_to
 
@@ -37,6 +38,12 @@ WRITES = [
     ("GIT_WORK_TREE=`echo scripts` git restore quality.sh", "which repository git touches"),
     ("GIT_DIR=$X git reset --hard", "which repository git touches"),
     ("env GIT_INDEX_FILE=${I} GIT_COMMON_DIR=x git commit -m x", "which repository git touches"),
+    # ... or earlier on the line, by an assignment, `export` or `declare`
+    ("export GIT_WORK_TREE=$(echo scripts); git checkout quality.sh", "which repository git touches"),
+    ("declare -x GIT_DIR=$X; git reset --hard", "which repository git touches"),
+    ("GIT_DIR=$(pwd); export GIT_DIR; git commit -m x", "which repository git touches"),
+    ("typeset -x GIT_INDEX_FILE=$Y && git add -A", "which repository git touches"),
+    ("GIT_DIR=$X\ngit status; git stash", "which repository git touches"),
     # `find` deletes from every starting point
     ("find /tmp scripts -name quality.sh -delete", "writes `scripts"),
 ]
@@ -48,6 +55,10 @@ PASSES = [
     'e="$PWD"; .venv/bin/python scripts/checks/git_guard.py hook',  # exported, it is refused (test_shell_guard)
     "GIT_DIR=$(git rev-parse --git-common-dir) git status",  # git reads only
     "GIT_WORK_TREE=/tmp/w git checkout x",  # a value the hook reads is judged as a path
+    "export GIT_DIR=$(git rev-parse --git-common-dir); git status; git log -1",  # set for reads only
+    "export GIT_DIR=$X; unset GIT_DIR; git stash",  # taken back before git writes
+    "GIT_DIR=$X; GIT_DIR=/tmp/r; git stash",  # set again to a value the hook reads
+    "X=$(pwd); git stash",  # another variable
     "grep -n '$(' scripts/quality.sh",  # a quoted `$(` is text that bash never runs
     "grep -c '`' scripts/quality.sh; echo '`'",
 ]
@@ -84,3 +95,29 @@ def test_a_globbed_folder_with_only_the_deleted_name_after_it_is_put_to_the_owne
 
 def test_find_deletes_from_every_starting_point(tmp_path: Path) -> None:
     assert "(a git repository's own folder)" in reason_of(answer_to(f"find {tmp_path} .git -delete"))
+
+
+@pytest.mark.parametrize(
+    ("spelled", "named"),
+    [
+        ("find -Q {git} -delete", "the hook cannot read"),  # an option it does not know: what follows is unread
+        ("find -s -q {git} -delete", "the hook cannot read"),
+        ("find -- {git} -delete", "(a git repository's own folder)"),
+        ("find -f{git} -delete", "(a git repository's own folder)"),
+        ("find -sxf {git} -delete", "(a git repository's own folder)"),
+        ("find -HLf{git} -name x -delete", "(a git repository's own folder)"),
+        ("find -O2 -D tree -- . {git} -delete", "(a git repository's own folder)"),
+    ],
+)
+def test_find_reads_every_starting_point_after_its_options(tmp_path: Path, spelled: str, named: str) -> None:
+    line = spelled.format(git=ROOT / ".git")
+    assert named in reason_of(guard.decide({**call("Bash", command=line), "cwd": str(tmp_path)}))
+
+
+@pytest.mark.parametrize(
+    "line", ["find -L -- . -name '*.log' -delete", "find -name '*.log' -delete", "find -x -delete"]
+)
+def test_find_from_a_folder_outside_the_repository_is_put_to_the_owner(tmp_path: Path, line: str) -> None:
+    output = output_of(guard.decide({**call("Bash", command=line), "cwd": str(tmp_path)}))
+    assert output["permissionDecision"] == "ask"
+    assert f"`{tmp_path.resolve()}` (outside the repository)" in str(output["permissionDecisionReason"])

@@ -15,8 +15,9 @@ repository and a target the hook cannot read are refused (`shell_deletes.py`). R
 - an interpreter (`python`, `node`, `bash`, `perl`...) whose inline code (`-c`, `-e`) or here-document names one;
 - a protected path kept in a variable, handed to `xargs` or `find -exec`, or a write whose target the hook cannot
   read (`$f`, `` `...` ``) in a command that names a protected path anywhere;
-- a git command that may write, with `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` or `GIT_COMMON_DIR` set before it
-  to a value the hook cannot read (`shell_git.py`), wherever it points;
+- a git command that may write, with `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` or `GIT_COMMON_DIR` set to a value
+  the hook cannot read before it or earlier on the line (an assignment, `export`, `declare -x`; `shell_git.py`),
+  wherever it points;
 - anything but a reader (`cat`, `grep`, `jq`, `diff`, `git diff`...) on the owner's files (`guarded.OWNER_ONLY`,
   also by their bare names; what `echo` and `printf` print is text, where they print to counts), and recording the
   guards' hashes (`guard_manifest.py record`, the owner's alone).
@@ -74,8 +75,6 @@ def command_reason(command: Command, *, anywhere: bool) -> str | None:
     words = " ".join(command.words)
     if "guard_manifest" in words and "record" in command.words:
         return "recording the guards' hashes is the owner's step, in his own terminal"
-    if repository_unread(command):
-        return "git's repository, work tree or index is a value the hook cannot read: which repository git touches"
     found = named(command, ROOT)
     owner = owner_reason(command, found) or hidden_reason(command, anywhere=anywhere)
     if owner is not None:
@@ -118,6 +117,8 @@ def reason(command_line: str, cwd: Path) -> str | None:
         why = command_reason(command, anywhere=anywhere)
         if why is not None:
             return why
+    if repository_unread(found):
+        return "git's repository, work tree or index is a value the hook cannot read: which repository git touches"
     return None
 
 

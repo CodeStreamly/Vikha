@@ -11,7 +11,8 @@ Patterns match case-insensitively: `*` within one folder, `**` across folders.
   (`.claude/settings.json` → `permissions.ask`).
 - `OWNER_ONLY`: what no agent writes in any way, not even through a tool that only names it.
 - `PROTECTED`: everything a shell command may not write (`shell_guard.py`): the two above, the manifests whose
-  gate settings `config_guard.py` reads, and the files release-please owns.
+  gate settings `config_guard.py` reads, the files release-please owns, and the green record every copy shares
+  (`.git/quality-green`, `commit_gate.py`).
 - `KEPT`: what no delete takes even with the owner's yes (`shell_deletes.py`): `PROTECTED` and the secrets (`.env`).
 
 A leading tilde is read as bash reads it (`expanded`); one it cannot read (`~-`, an unknown user) is never guessed.
@@ -56,7 +57,8 @@ GUARDS = (
     ".prettierignore",
 )
 RELEASES = ("**/CHANGELOG.md", ".release-please-manifest.json", "version.txt")
-PROTECTED = (*OWNER_ONLY, *GUARDS, "**/pyproject.toml", "**/package.json", *RELEASES)
+GREEN_RECORD = ".git/quality-green"  # the trees full green runs checked, shared by every copy (`commit_gate.py`)
+PROTECTED = (*OWNER_ONLY, *GUARDS, "**/pyproject.toml", "**/package.json", *RELEASES, GREEN_RECORD)
 SECRETS = ("**/.env", "**/.env.*")
 KEPT = (*PROTECTED, *SECRETS)  # what no delete takes, even with the owner's yes (`shell_deletes.py`)
 

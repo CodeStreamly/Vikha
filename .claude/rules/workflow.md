@@ -44,7 +44,7 @@ it the owner's last words in the session before.
    signed in to.
 2. `bash scripts/quality.sh`: every stage green (each stage's log in `.quality-reports/`). A full green run records
    the tree it checked; the commit gate (`.claude/settings.json` and git's `.githooks/pre-commit` →
-   `scripts/checks/commit_gate.py`) denies a `git commit` while the working tree differs from it and a `git push` while HEAD's tree does. Change
+   `scripts/checks/commit_gate.py`) denies a `git commit` while the working tree differs from it and a `git push` while HEAD's tree is no tree a green run checked in any copy (worktrees included). Change
    anything after the run, run it again. Commit everything the run checked (the gate cannot see a partial commit).
 3. Docs follow the code: `README.md`, `Docs/`, `apps/gantt/README.md`, these rules, when what they say changed.
    A task moved to `Done/`, added or changed: draw the roadmap again with

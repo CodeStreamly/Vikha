@@ -135,7 +135,8 @@ def verdict(message: str, diff: str) -> str | None:
 def message_in(command: str) -> str | None:
     """The message a `git commit` command gives (a here-document, or its -m / --message values); None when it
     gives none (an editor, -F): git's commit-msg hook checks those."""
-    start = command.find("commit")
+    verb = re.search(r"(?<![\w-])commit(?![\w-])", command)  # the word, not a folder or file named after it
+    start = verb.start() if verb else -1
     if heredoc := HEREDOC.search(command, start):
         return heredoc.group(3)
     words = shell_words(command[start:])
