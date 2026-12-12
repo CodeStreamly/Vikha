@@ -58,17 +58,26 @@ def test_version_json_changes_only_with_a_new_version(tmp_path: Path) -> None:
     assert "never patch it" in notebook
 
 
-# @knownIssue guard - design_guard refuses a VERSION.json that names more files of the same version (the fonts and
-# tokens.json of 1797030308-4aa2); the guard's fix waits on the main session, which records guard changes
-@pytest.mark.xfail(strict=True, reason="design_guard refuses naming more files of the same version")
-def test_a_file_of_the_same_version_may_be_added_to_version_json(tmp_path: Path) -> None:
+def test_a_file_of_the_same_version_already_in_the_drop_may_be_added_to_version_json(tmp_path: Path) -> None:
     root = make_root(tmp_path)
     hashes: dict[str, Json] = {
         "bundle.js": hashlib.sha256(PUBLISHED.encode()).hexdigest(),
         "fonts/plex.woff2": hashlib.sha256(b"font").hexdigest(),
     }
     kept: Json = {"version": "1-a", "sha256": hashes}
+    absent = guard.decide(write(f"{DROP}/VERSION.json", json.dumps(kept)), root)
+    assert absent is not None
+    (tmp_path / DROP / "fonts").mkdir()
+    (tmp_path / DROP / "fonts" / "plex.woff2").write_bytes(b"other")
+    assert guard.decide(write(f"{DROP}/VERSION.json", json.dumps(kept)), root) is not None
+    (tmp_path / DROP / "fonts" / "plex.woff2").write_bytes(b"font")
     assert guard.decide(write(f"{DROP}/VERSION.json", json.dumps(kept)), root) is None
+    hashes["../outside"] = hashlib.sha256(b"font").hexdigest()
+    assert guard.decide(write(f"{DROP}/VERSION.json", json.dumps(kept)), root) is not None
+    del hashes["../outside"]
+    no_hashes: Json = {"version": "1-a", "sha256": "x"}
+    shapeless = guard.decide(write(f"{DROP}/VERSION.json", json.dumps(no_hashes)), root)
+    assert shapeless is not None
     hashes["bundle.js"] = hashlib.sha256(NEXT.encode()).hexdigest()
     swapped = guard.decide(write(f"{DROP}/VERSION.json", json.dumps(kept)), root)
     assert swapped is not None

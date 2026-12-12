@@ -6,7 +6,8 @@ A Claude Code PreToolUse hook on Write, Edit, MultiEdit and NotebookEdit (`.clau
 - any Edit, MultiEdit or NotebookEdit of a file there: a patch is never the way;
 - a Write of a published file (`bundle.js`, `tokens.css`, ...) whose sha256 is not the one `VERSION.json` names for
   it: only the bytes of the version `VERSION.json` declares come in;
-- a write of `VERSION.json` that leaves its `version` as it is: the file changes only to declare a new version.
+- a write of `VERSION.json` that leaves its `version` as it is: the file changes only to declare a new version, or
+  to attest more files of the same version that are already in the drop byte for byte (every sha256 it named stays).
 
 Taking a new version, as `design.md` says, passes: write `VERSION.json` with the new `version` and each file's
 sha256, then copy the files unchanged. A copy made by the shell is not seen here; the architecture test
@@ -48,12 +49,40 @@ def published(manifest: Path) -> dict[str, str]:
     return {name.casefold(): value for name, value in hashes.items() if isinstance(value, str)}
 
 
+def hashes_of(text: str) -> dict[str, str]:
+    """Each file's sha256 as a `VERSION.json` text names it; empty when the text is not that shape."""
+    document = parse_json(text)
+    hashes = document.get("sha256") if isinstance(document, dict) else None
+    if not isinstance(hashes, dict):
+        return {}
+    return {name: value for name, value in hashes.items() if isinstance(value, str)}
+
+
+def on_disk(drop: Path, name: str) -> str | None:
+    """The sha256 of the drop's file `name` as it is on disk, or None when it is missing or outside the drop."""
+    path = (drop / name).resolve()
+    if not path.is_file() or not path.is_relative_to(drop.resolve()):
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def only_adds(before: str, after: str, drop: Path) -> bool:
+    """Does the write keep every sha256 it named and only attest more files already in the drop, byte for byte?"""
+    kept, named = hashes_of(before), hashes_of(after)
+    added = {name: digest for name, digest in named.items() if name not in kept}
+    if not added or version_of(after) != version_of(before) or any(named.get(n) != d for n, d in kept.items()):
+        return False
+    return all(on_disk(drop, name) == digest for name, digest in added.items())
+
+
 def manifest_reason(event: dict[str, Json], relative: str, root: Path) -> str | None:
     """Why a write of `VERSION.json` is refused (its `version` stays), or None for a new version."""
     call = file_call(event, root)
     if call is None:
         return f"{relative} {NEVER}."
     if version_of(call.after) is not None and version_of(call.before) != version_of(call.after):
+        return None
+    if only_adds(call.before, call.after, (root / relative).parent):
         return None
     return f"{relative} changes only to declare a new `version`; {relative.rsplit('/', 1)[0]}/ {NEVER}."
 
