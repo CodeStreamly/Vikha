@@ -12,6 +12,7 @@
     "ask": [
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/settings.local.json)",
+      "Edit(/.claude/agents-core.toml)",
       "Edit(/.githooks/**)",
       "Edit(/scripts/quality.sh)",
       "Edit(/scripts/setup.sh)",
@@ -145,7 +146,7 @@
         "hooks": [
           {
             "type": "prompt",
-            "prompt": "You check a question a coding agent is about to ask the owner. Judge by meaning, in any language; never by keywords. Hook input: $ARGUMENTS (tool_input.questions holds each question and its options). Answer {\"ok\": false, \"reason\": \"<which and what to ask instead>\"} when a question: (1) offers a choice without a choice: one option has the owner do himself what the agent can do with its own tools once he says yes (run a command, record hashes, edit a file, run a check), beside an option where the agent does the same thing; the agent asks only for his approval (approve / do not) and does it; (2) asks him a technical decision the agent owns (how to code, which test, which tool), not a product decision, a permission, a deletion, a push or a publish; (3) has an option that is a pause or a refusal dressed as a recommendation when the work can go on. Otherwise answer {\"ok\": true}.",
+            "prompt": "You check a question a coding agent is about to ask the owner. Judge by meaning, in any language; never by keywords. Hook input: $ARGUMENTS (tool_input.questions holds each question and its options). Answer {\"ok\": false, \"reason\": \"<which and what to ask instead>\"} when a question: (1) offers a choice without a choice: one option has the owner do himself what the agent can do with its own tools once he says yes (run a command, edit a file, run a check), beside an option where the agent does the same thing; the agent asks only for his approval (approve / do not) and does it. Steps only the owner can take are not this: recording the guard hashes (`guard_manifest.py record`, refused to every agent), an entry in `.claude/approved-weakenings.json` (no agent writes it), `claude plugin install` (it writes `.claude/settings.json` from his terminal), a sign-in, his own device or account; a question that gives him the exact command and where to type it, with options such as done / it failed, passes; (2) asks him a technical decision the agent owns (how to code, which test, which tool), not a product decision, a permission, a deletion, a push or a publish; (3) has an option that is a pause or a refusal dressed as a recommendation when the work can go on. Otherwise answer {\"ok\": true}.",
             "timeout": 30,
             "continueOnBlock": true
           }
