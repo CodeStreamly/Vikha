@@ -2,7 +2,7 @@
  * The page: the design system's GanttApp, mounted with the plan.
  *
  * @remarks
- * It draws nothing of its own: every element, token and style comes from `window.ConeRedGantt` and its stylesheets.
+ * It draws nothing of its own: every element, token and style comes from `window.Vikha` and its stylesheets.
  * GanttApp is mounted once and given each new plan as its `data` (it keeps the route, the open panel, filters and
  * zoom). Settings come from the server (application/settings.ts) and every change goes back to it; money received
  * is recorded through `onPaymentSave` and `getRate` (application/payments.ts), procurements and referral fees through
@@ -86,11 +86,11 @@ export function mountPage(
 ): (opened: Opened | 'loading', settings: Partial<GanttSettingsShape> | null) => void {
   const host = deps.window.document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
-  const { React, ReactDOM, ConeRedGantt } = deps.window;
-  const components: { readonly GanttApp: (props: GanttAppProps) => ReactElement } = ConeRedGantt;
+  const { React, ReactDOM, Vikha } = deps.window;
+  const components: { readonly GanttApp: (props: GanttAppProps) => ReactElement } = Vikha;
   const { GanttApp } = components;
   const root = ReactDOM.createRoot(host);
-  const wired: PropDeps = { ...deps, share: (s) => ConeRedGantt.GanttSettings.shared(s) };
+  const wired: PropDeps = { ...deps, share: (s) => Vikha.GanttSettings.shared(s) };
   return (opened, settings) => {
     root.render(React.createElement(GanttApp, appProps(opened, wired, settings)));
   };
