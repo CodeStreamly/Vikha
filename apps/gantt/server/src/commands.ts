@@ -1,17 +1,19 @@
 /**
- * What `node src/main.ts` does: serve the chart, or one of the two commands run once by hand.
+ * What `node src/main.ts` does: serve the chart, serve a copy's updater, or one of the two commands run once by hand.
  *
  * @remarks
+ * `updater` serves the copy's updater (deploy/compose.yaml) instead of the chart.
  * `import-payments` fills the empty database from the PM's payments file; `authorize-calendar` asks the PM's
  * consent to read the team's calendars and saves it (compose service `calendar-auth`, which publishes the port).
  */
+import type { Server } from 'node:http';
 import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
 import { authorize, localServerFlow, type Flow } from './infrastructure/calendar/consent.ts';
 import { fetchSend } from './infrastructure/http.ts';
 import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
 import { logLine } from './interface/log.ts';
 import type { Services } from './interface/services.ts';
-import { start, tokenFile, wire, type Env } from './wiring.ts';
+import { start, startUpdater, tokenFile, wire, type Env } from './wiring.ts';
 
 /** Where the commands say what they did: stderr; a test may read it instead. */
 type Say = (line: string) => void;
@@ -92,13 +94,17 @@ interface World {
   readonly events?: Hooked;
 }
 
+/** What is served: the chart, or the copy's updater. */
+type Starting = (env: Env, reporter: ErrorReporter) => Promise<Server>;
+
 /** Serve until stopped: the hooks installed, the server started, its port logged; closed when the signal says so. */
-async function serveUntilStopped(world: World): Promise<number> {
+async function serveUntilStopped(world: World, starting: Starting = start): Promise<number> {
   const reporter = reporterFrom(world.env);
   installHooks(reporter, world.events ?? process);
-  const server = await start(world.env, reporter);
+  const server = await starting(world.env, reporter);
   const address = server.address();
-  logLine('info', `Vikha on port ${typeof address === 'object' && address !== null ? String(address.port) : '?'}`);
+  const what = starting === start ? 'Vikha' : 'The updater';
+  logLine('info', `${what} on port ${typeof address === 'object' && address !== null ? String(address.port) : '?'}`);
   const closed = new Promise<void>((resolve) => {
     server.once('close', resolve);
   });
@@ -117,5 +123,6 @@ export async function main(argv: readonly string[], world: World): Promise<numbe
   const command = argv.join(' ');
   if (command === 'import-payments') return importPayments(world.env, world.say);
   if (command === 'authorize-calendar') return authorizeCalendar(world.env, world.say, world.flow ?? CONSENT);
+  if (command === 'updater') return serveUntilStopped(world, startUpdater);
   return serveUntilStopped(world);
 }

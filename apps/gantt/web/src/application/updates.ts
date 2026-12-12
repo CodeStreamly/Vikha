@@ -1,0 +1,102 @@
+/**
+ * The page's version and updates: read what the server runs, offer a reload when it runs a newer version than the
+ * page, and follow an update the person started until the page can reload onto the new version.
+ *
+ * @remarks
+ * The page's own version is the one the server ran when the page opened: the server and the page ship together.
+ * While an update restarts the app the server does not answer; those failures are expected and only the last one
+ * is reported if the update is never seen to end.
+ */
+import { isNewer, type Release, type ServerUpdates } from '@vikha/domain';
+import { hasEnded } from './version.ts';
+import { orReported } from './fallback.ts';
+import type { ErrorReporter } from './ports.ts';
+
+/** The server's versions and updates (`/api/updates`). */
+export interface UpdatesSource {
+  /** What the server runs and how its updates stand; rejects when the server cannot be reached. */
+  status(): Promise<ServerUpdates>;
+  /** Start the update to the version; rejects with the server's reason when it refuses or fails. */
+  start(version: string): Promise<void>;
+}
+
+/** Milliseconds between two looks at an update that runs. */
+export const POLL_MS = 2000;
+
+/** The most looks before an update that never ends is given up: ten minutes. */
+export const MAX_POLLS = 300;
+
+/** What following an update needs: the server, a wait, the page's reload, its redraw and the reporter. */
+export interface Following {
+  readonly source: UpdatesSource;
+  readonly wait: (ms: number) => Promise<void>;
+  readonly reload: () => void;
+  /** Draw the page with this answer. */
+  readonly draw: (updates: ServerUpdates) => void;
+  readonly reporter: ErrorReporter;
+}
+
+/** The server's answer, or null once its failure is reported; a problem it names is reported too. */
+export async function readUpdates(source: UpdatesSource, reporter: ErrorReporter): Promise<ServerUpdates | null> {
+  const updates = await orReported(() => source.status(), reporter, { action: 'read the updates' });
+  if (updates !== null && updates.problem !== null)
+    reporter.report(new Error(updates.problem), { action: 'read the updates' });
+  return updates;
+}
+
+/** The release the strip offers a reload onto: what the server runs, when it is newer than the page; else null. */
+export function availableOver(page: string, updates: ServerUpdates): Release | null {
+  return isNewer(updates.current, page) ? { version: updates.current, notesUrl: updates.notesUrl ?? null } : null;
+}
+
+/** One look at a running update: true once it is over (the page reloads, or its end is drawn), else false. */
+async function looked(following: Following, target: string, failures: unknown[]): Promise<boolean> {
+  try {
+    const updates = await following.source.status();
+    if (updates.current === target) {
+      following.reload();
+      return true;
+    }
+    following.draw(updates);
+    return hasEnded(updates.update);
+  } catch (error: unknown) {
+    failures.push(error);
+    return false;
+  }
+}
+
+/**
+ * Follow an update to the target until the server runs it (the page reloads) or the update ended without it.
+ *
+ * @remarks
+ * Gives up after `MAX_POLLS` looks and reports why.
+ */
+export async function followUpdate(following: Following, target: string): Promise<void> {
+  const failures: unknown[] = [];
+  for (let polls = 0; polls < MAX_POLLS; polls += 1) {
+    await following.wait(POLL_MS);
+    if (await looked(following, target, failures)) return;
+  }
+  const last = failures.at(-1) ?? new Error(`the update to ${target} did not end`);
+  following.reporter.report(last, { action: 'follow the update', target });
+}
+
+/**
+ * Start the update to the newest release, then follow it; nothing when no newer release is offered.
+ *
+ * @remarks
+ * A refusal or a failure to start is reported, and the page is drawn again with what the server says now.
+ */
+export async function startUpdate(following: Following, updates: ServerUpdates): Promise<void> {
+  const target = updates.latest?.version;
+  if (target === undefined) return;
+  try {
+    await following.source.start(target);
+  } catch (error: unknown) {
+    following.reporter.report(error, { action: 'start the update', target });
+    const now = await readUpdates(following.source, following.reporter);
+    if (now !== null) following.draw(now);
+    return;
+  }
+  await followUpdate(following, target);
+}

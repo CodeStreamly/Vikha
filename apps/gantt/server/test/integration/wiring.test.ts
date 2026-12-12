@@ -7,14 +7,13 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { authorizeCalendar, importPayments, main } from '../../src/commands.ts';
-import { LOG } from '../../src/interface/log.ts';
 import { GoogleCalendar } from '../../src/infrastructure/calendar/google.ts';
 import { IcsCalendar } from '../../src/infrastructure/calendar/ics.ts';
 import { connect, migrate } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
 import { atlassian, NoCredentials, start, timeOffCalendar } from '../../src/wiring.ts';
-import { FakeProcess, folder, KeptReports } from '../serving.ts';
+import { FakeProcess, folder, KeptReports, servedUntilStopped } from '../serving.ts';
 import { FIXTURES } from '../support.ts';
 import { withDatabase } from './databases.ts';
 
@@ -46,6 +45,8 @@ function fullEnv(url: string, root: string): Record<string, string> {
     DATABASE_PASSWORD_FILE: secret,
     VIKHA_BUILD: 'abc1234',
     ALLOWED_HOSTS: ' Vikha.local ,',
+    VIKHA_UPDATER_URL: 'http://updater:8090',
+    VIKHA_UPDATER_SECRET_FILE: secret,
   };
 }
 
@@ -127,22 +128,9 @@ test('the authorize command asks the consent with the files and the port', async
 
 test('the run serves until it is told to stop, then ends with 0', async () => {
   await withDatabase(async (url) => {
-    const lines: string[] = [];
-    LOG.sink = { write: (text: string) => lines.push(text) };
-    const stopping = new AbortController();
-    const world = {
-      env: { ...baseEnv(folder()), DATABASE_URL: url },
-      say: () => undefined,
-      stop: stopping.signal,
-      events: new FakeProcess(),
-    };
-    const running = main([], world);
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    stopping.abort();
-    const code = await running;
-    LOG.sink = process.stderr;
+    const { code, logged } = await servedUntilStopped([], { ...baseEnv(folder()), DATABASE_URL: url });
     assert.equal(code, 0);
-    assert.match(lines.join(''), /"message":"Vikha on port \d+"/u);
+    assert.match(logged, /"message":"Vikha on port \d+"/u);
   });
 });
 

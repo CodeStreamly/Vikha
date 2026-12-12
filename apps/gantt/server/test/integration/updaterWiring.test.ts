@@ -1,0 +1,56 @@
+/**
+ * The updater as its command starts it: the copy's folder and the shared secret are required, every request without
+ * the secret is refused, and the command serves until it is told to stop.
+ */
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import type { Server } from 'node:http';
+import { join } from 'node:path';
+import { test } from 'vitest';
+import { startUpdater } from '../../src/wiring.ts';
+import { folder, KeptReports, servedUntilStopped } from '../serving.ts';
+
+/** A copy's folder with its `.env` and the updater's secret, and the updater's environment over it. */
+function updaterEnv(): Record<string, string> {
+  const root = folder();
+  writeFileSync(join(root, '.env'), 'VIKHA_VERSION=1.4.0\n');
+  writeFileSync(join(root, 'updater_secret'), 'shared-secret\n');
+  return { VIKHA_FOLDER: root, VIKHA_UPDATER_SECRET_FILE: join(root, 'updater_secret'), PORT: '0' };
+}
+
+/** The port a server listens on. */
+function portOf(server: Server): number {
+  const address = server.address();
+  return typeof address === 'object' && address !== null ? address.port : 0;
+}
+
+test('the updater answers its progress only with the secret, nothing run yet', async () => {
+  const server = await startUpdater(updaterEnv(), new KeptReports());
+  try {
+    const url = `http://127.0.0.1:${String(portOf(server))}/progress`;
+    const refused = await fetch(url);
+    const given = await fetch(url, { headers: { Authorization: 'Bearer shared-secret' } });
+    assert.deepEqual(
+      [refused.status, given.status, await given.json()],
+      [401, 200, { progress: { state: 'idle', target: null, from: null, step: null, lines: [] } }],
+    );
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test('the updater refuses to start without the copy folder or the secret', async () => {
+  const { VIKHA_UPDATER_SECRET_FILE: secret = '' } = updaterEnv();
+  await assert.rejects(
+    startUpdater({ VIKHA_UPDATER_SECRET_FILE: secret }, new KeptReports()),
+    /the updater needs VIKHA_FOLDER and its secret/u,
+  );
+  await assert.rejects(startUpdater({ VIKHA_FOLDER: folder() }, new KeptReports()), /VIKHA_FOLDER and its secret/u);
+});
+
+test('the updater command serves until it is told to stop, then ends with 0', async () => {
+  const { code, logged } = await servedUntilStopped(['updater'], updaterEnv());
+  assert.equal(code, 0);
+  assert.match(logged, /"message":"The updater on port \d+"/u);
+});

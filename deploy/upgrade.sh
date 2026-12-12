@@ -5,28 +5,48 @@
 #   3. starts the new image (its migrations run at start) and waits for /health to answer `ok` with that version;
 #   4. on success writes VIKHA_VERSION=<version> into the folder's .env; on a failure stops the new image, loads the
 #      dump back into an emptied `public` (scripts/backups.sh, as scripts/restore.sh loads one) and starts the
-#      previous image again, which .env still names.
+#      previous image again, which .env still names, and ends with 4.
+# Each of the three stages is announced by a line `upgrade: step download|backup|restart`, which the copy's updater
+# (the Settings button) shows. Any other failure ends with another code, before the copy was changed.
 # Read the release's notes before: a breaking release says what to do by hand first (Docs/Stack.md → Versions).
 #
-#   bash <vikha>/deploy/upgrade.sh <version> [<the copy's folder>, the current one by default]
+#   bash upgrade.sh <version> [<the copy's folder>, the current one by default]     from the release's bundle
+#   bash <vikha>/deploy/upgrade.sh <version> [<folder>]                             from a checkout
+# VIKHA_COMPOSE_FILE names the compose file (the one beside this script by default); VIKHA_HEALTH_URL where /health
+# answers (this machine's VIKHA_PORT by default).
 set -euo pipefail
 
 DEPLOY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# backups.sh lies beside this script in the release's bundle and in the updater's image, in scripts/ in a checkout.
+BACKUPS="${DEPLOY}/backups.sh"
+[[ -f "${BACKUPS}" ]] || BACKUPS="${DEPLOY}/../scripts/backups.sh"
 # shellcheck source=scripts/backups.sh
-source "${DEPLOY}/../scripts/backups.sh"
+source "${BACKUPS}"
 WAIT_SECONDS="${VIKHA_UPGRADE_WAIT:-120}"
 RELEASES="https://github.com/codestreamly/vikha/releases/tag/vikha-v"
 
 if [[ $# -lt 1 || ! "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-  echo "usage: bash deploy/upgrade.sh <version, e.g. 0.5.0> [<the copy's folder>]" >&2
+  echo "usage: bash ${BASH_SOURCE[0]} <version, e.g. 0.5.0> [<the copy's folder>]" >&2
   exit 2
 fi
 VERSION="$1"
 FOLDER="$(cd "${2:-.}" && pwd)"
+# The copy's compose file: VIKHA_COMPOSE_FILE (the updater names the folder's), else the one beside this script.
+COMPOSE_FILE="${VIKHA_COMPOSE_FILE:-${DEPLOY}/compose.yaml}"
+# Where the app's /health answers: this machine's published port, or VIKHA_HEALTH_URL (the updater reaches the app
+# on the copy's own network). The Host header names this machine, the only host the app answers besides its own.
+HEALTH_URL="${VIKHA_HEALTH_URL:-}"
+# The exit code after the copy went back to the previous version (the updater reads it as «rolled back»).
+ROLLED_BACK=4
 
-# docker compose over the copy: its folder is the project directory, the compose file is this checkout's.
+# docker compose over the copy: its folder is the project directory.
 compose() {
-  docker compose --project-directory "${FOLDER}" --file "${DEPLOY}/compose.yaml" "$@"
+  docker compose --project-directory "${FOLDER}" --file "${COMPOSE_FILE}" "$@"
+}
+
+# One line the updater reads as the step the upgrade is at: download, backup or restart.
+step() {
+  echo "upgrade: step $1"
 }
 
 # The value of one key in the copy's .env, quotes taken off; empty when the key is missing.
@@ -42,7 +62,7 @@ env_value() {
 healthy() {
   local answer _
   for _ in $(seq "${WAIT_SECONDS}"); do
-    answer="$(curl --silent --fail --max-time 2 "http://127.0.0.1:${PORT}/health" || true)"
+    answer="$(curl --silent --fail --max-time 2 --header 'Host: 127.0.0.1' "${HEALTH_URL}" || true)"
     if [[ "${answer}" == *'"status":"ok"'* && "${answer}" == *"\"version\":\"$1\""* ]]; then return 0; fi
     sleep 1
   done
@@ -88,6 +108,7 @@ PREVIOUS="$(env_value VIKHA_VERSION)"
 # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
 PORT="$(env_value VIKHA_PORT)"
 PORT="${PORT:-63300}"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:${PORT}/health}"
 if [[ -z "${PREVIOUS}" ]]; then
   echo "upgrade: ${FOLDER}/.env names no VIKHA_VERSION: is this a copy's folder? (deploy/README.md)" >&2
   exit 1
@@ -98,12 +119,15 @@ if [[ "${PREVIOUS}" == "${VERSION}" ]]; then
 fi
 
 echo "upgrade: ${PREVIOUS} -> ${VERSION}; the release's notes: ${RELEASES}${VERSION}"
+step download
 VIKHA_VERSION="${VERSION}" compose pull gantt
+step backup
 compose up -d --wait db backup
 compose stop gantt
 # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
 dump="$(take_dump)"
 echo "upgrade: dumped the app's schema to ${dump}"
+step restart
 # shellcheck disable=SC2310 # a failure here is the branch taken: it leads to the way back
 if VIKHA_VERSION="${VERSION}" compose up -d gantt && healthy "${VERSION}"; then
   record_version
@@ -112,4 +136,4 @@ if VIKHA_VERSION="${VERSION}" compose up -d gantt && healthy "${VERSION}"; then
 fi
 roll_back "${dump}"
 echo "upgrade: ${VERSION} did not start; the copy runs ${PREVIOUS} again, on the data of ${dump##*/}" >&2
-exit 1
+exit "${ROLLED_BACK}"

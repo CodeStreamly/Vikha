@@ -4,6 +4,7 @@
 import type { GanttCost } from '../../design-system/index.d.ts';
 import type { ErrorReporter, ReportContext, PlanSource, SharedSettings } from '../src/application/ports.ts';
 import type { ServerPlan } from '../src/domain/plan.ts';
+import type { ServerUpdates } from '@vikha/domain';
 
 /** A plan with these task keys and nothing else on it, as the server sends it. */
 export function plan(items: string[] = ['CR-1', 'CR-2']): ServerPlan {
@@ -80,6 +81,23 @@ export function fakeServer(status: number, body: unknown): FakeServer {
     return { ok: status === 200, status, json: async () => body };
   };
   return { calls, fetchFn };
+}
+
+/** The server's answer about versions: 1.4.0 with the button, 1.5.0 newer; `over` changes some of it. */
+export function serverUpdates(over: Partial<ServerUpdates> = {}): ServerUpdates {
+  const latest = { version: '1.5.0', notesUrl: 'https://example.test/notes/1.5.0' };
+  const running = { current: '1.4.0', build: 'abc1234', builtAt: '2026-12-01T10:00:00Z' };
+  const notesUrl = 'https://example.test/notes/1.4.0';
+  return {
+    ...running,
+    notesUrl,
+    by: 'button',
+    latest,
+    guideUrl: 'https://example.test/guide',
+    update: null,
+    problem: null,
+    ...over,
+  };
 }
 
 /** The shared settings as the design system keeps them, every field set; `over` changes some of them. */

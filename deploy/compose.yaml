@@ -1,10 +1,11 @@
-# A team's own copy of Vikha (VK-40): a released image, its own PostgreSQL and its own daily and stop dumps, all in a
-# folder of the team's, outside this repository. The guide: deploy/README.md. Run from that folder:
-#   docker compose --project-directory . --file <vikha>/deploy/compose.yaml up -d
-# Relative paths below are read from the project directory, the team's folder, which holds only:
-#   .env                 VIKHA_VERSION (the image's tag), VIKHA_PORT, and the workspace's keys (.env.example)
-#   secrets/             db_password (the app's role), db_admin_password (the database's superuser); confluence.env
-#                        and the Google files when the workspace uses them
+# A team's own copy of Vikha: a released image, its own PostgreSQL, its own daily and stop dumps and, when on, the
+# updater behind Settings' update button, all in a folder of the team's. Each release attaches this file to its
+# GitHub release in vikha-deploy-<version>.tar.gz, with upgrade.sh, backups.sh, .env.example and INSTALL.md; the
+# folder is where that bundle was unpacked, and compose runs there (`docker compose up -d`). The guide:
+# deploy/README.md. Relative paths below are read from the folder, which holds besides the bundle:
+#   .env                 VIKHA_VERSION (the image's tag), VIKHA_PORT, the updater's keys and the workspace's
+#   secrets/             db_password (the app's role), db_admin_password (the database's superuser), updater_secret
+#                        (shared by the app and the updater); confluence.env and the Google files when used
 #   team/config.toml     the people, norms and time zone
 #   finance/             payments.json, read once by `import-payments`
 #   backups/             the dumps
@@ -96,6 +97,8 @@ services:
       DATABASE_URL: postgresql://vikha@db:5432/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
+      # Read only when .env sets VIKHA_UPDATER_URL (the updater is on): the secret the app and the updater share.
+      VIKHA_UPDATER_SECRET_FILE: /secrets/updater_secret
     secrets: [db_password]
     depends_on:
       db:
@@ -105,12 +108,41 @@ services:
       - ./secrets:/secrets:ro
       - ./team:/team:ro
       - data:/data
+    networks: [default, updates]
     ports:
       - "127.0.0.1:${VIKHA_PORT:-63300}:8080"
+
+  # The updater: the Settings button's «Update to <version>», on only with COMPOSE_PROFILES=updater in .env (the
+  # install guide sets it, with VIKHA_FOLDER and VIKHA_UPDATER_URL). The only service with the Docker socket; it
+  # publishes no port and sits on the internal network `updates` with the app alone (and on `outside`, to read the
+  # registry's tags); every request must carry secrets/updater_secret, which the app reads too. It accepts only a
+  # published release newer than the one .env names and runs the image's upgrade.sh on this folder, which it sees at
+  # the path it has on this machine (VIKHA_FOLDER): compose resolves the folder's paths for this machine's Docker.
+  updater:
+    image: ghcr.io/codestreamly/vikha:${VIKHA_VERSION}-updater
+    profiles: [updater]
+    restart: unless-stopped
+    environment:
+      VIKHA_FOLDER: ${VIKHA_FOLDER:-}
+      VIKHA_UPDATER_SECRET_FILE: ${VIKHA_FOLDER:-}/secrets/updater_secret
+      VIKHA_HEALTH_URL: http://gantt:8080/health
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${VIKHA_FOLDER:-./}:${VIKHA_FOLDER:-/copy}
+    networks: [updates, outside]
 
 volumes:
   db: {}
   data: {}
+
+networks:
+  # The app and its database, as compose makes it.
+  default: {}
+  # The app and the updater only; no way out.
+  updates:
+    internal: true
+  # The updater's way to the registry.
+  outside: {}
 
 secrets:
   db_password:

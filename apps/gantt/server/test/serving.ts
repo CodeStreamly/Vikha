@@ -13,14 +13,17 @@ import { CostsService, PaymentsService, type Books } from '../src/application/mo
 import type { Clock, ErrorReporter, SettingsStore } from '../src/application/ports.ts';
 import { RateService } from '../src/application/rates.ts';
 import { PlanService } from '../src/application/refresh.ts';
+import { UpdateService } from '../src/application/updates.ts';
 import { JiraCache } from '../src/infrastructure/atlassian/cache.ts';
 import { TomlTeamFile } from '../src/infrastructure/files.ts';
 import { settingsText } from '../src/infrastructure/settings.ts';
 import { serve } from '../src/interface/server.ts';
 import type { Services } from '../src/interface/services.ts';
-import type { Hooked } from '../src/commands.ts';
+import { main, type Hooked } from '../src/commands.ts';
+import { LOG } from '../src/interface/log.ts';
 import { NoCredentials } from '../src/wiring.ts';
 import { FakeNbu, FIXTURES, loadedPayments, MemoryCosts, MemoryRates, rawItems } from './support.ts';
+import { FakeReleases, RUNNING } from './updating.ts';
 
 /** A reporter that keeps every report, as [error, context]. */
 export class KeptReports implements ErrorReporter {
@@ -71,6 +74,7 @@ export async function services(root: string, reporter: ErrorReporter): Promise<S
     money: new PaymentsService(books),
     rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),
     costs: new CostsService(costs, books),
+    updates: new UpdateService(RUNNING, new FakeReleases(), null),
     version: '1.4.0',
     build: 'abc1234',
     reporter,
@@ -166,4 +170,20 @@ export class FakeProcess extends EventEmitter implements Hooked {
   exit(code: number): void {
     this.codes.push(code);
   }
+}
+
+/** Run the command over the environment, stop it once it served for a while, and give its code and its log. */
+export async function servedUntilStopped(
+  args: readonly string[],
+  env: Readonly<Record<string, string>>,
+): Promise<{ readonly code: number; readonly logged: string }> {
+  const lines: string[] = [];
+  LOG.sink = { write: (text: string) => lines.push(text) };
+  const stopping = new AbortController();
+  const running = main([...args], { env, say: () => undefined, stop: stopping.signal, events: new FakeProcess() });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  stopping.abort();
+  const code = await running;
+  LOG.sink = process.stderr;
+  return { code, logged: lines.join('') };
 }

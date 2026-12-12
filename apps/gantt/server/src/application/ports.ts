@@ -6,6 +6,7 @@ import type { Imported } from '../domain/importing.ts';
 import type { RawItem, RawPaymentsDoc } from '../domain/raw.ts';
 import type { StoredCost, StoredFinance, StoredPayment, StoredReceipt } from '../domain/stored.ts';
 import type { Team } from '../domain/team.ts';
+import type { UpdateProgress } from '../domain/updates.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
 
 /** The chart's copy of Jira. */
@@ -98,6 +99,35 @@ export interface SettingsStore {
   read(): Promise<Settings | null>;
   /** Keep the settings document the page sent, as JSON text; rejects when it is not one or is too large. */
   keep(document: string): Promise<Settings>;
+}
+
+/** The product's published releases: the image's tags in its public registry. */
+export interface ReleaseFeed {
+  /** Every tag published; rejects with a readable reason when the registry cannot be read. */
+  versions(): Promise<readonly string[]>;
+}
+
+/** The copy's updater service, which alone may replace the running image. */
+export interface Updater {
+  /** Start the update to the version; rejects with a RefusedError when the updater refuses it. */
+  start(version: string): Promise<UpdateProgress>;
+  /** Where the last update stands; rejects when the updater cannot be reached. */
+  progress(): Promise<UpdateProgress>;
+}
+
+/** How an upgrade of the copy ended: moved, moved back to the dump and the previous version, or stopped. */
+export type UpgradeEnd = 'done' | 'rolledBack' | 'failed';
+
+/** The steps that move the copy to another version: pull, dump, start, wait for /health, roll back on a failure. */
+export interface Upgrade {
+  /** Run them to the end, each line they say handed to `say`; resolves with how they ended. */
+  run(version: string, say: (line: string) => void): Promise<UpgradeEnd>;
+}
+
+/** The version the copy runs, as its own folder names it. */
+export interface RunningVersion {
+  /** The version; rejects when the folder names none. */
+  read(): Promise<string>;
 }
 
 /**

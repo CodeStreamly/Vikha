@@ -1,0 +1,119 @@
+/**
+ * Fakes for updates: the registry's releases, the updater, the upgrade's steps and the copy's version, in memory.
+ */
+import type { ServerUpdates } from '@vikha/domain';
+import type { ReleaseFeed, RunningVersion, Updater, Upgrade, UpgradeEnd } from '../src/application/ports.ts';
+import type { RunningCopy } from '../src/application/updates.ts';
+import { IDLE, type UpdateProgress } from '../src/domain/updates.ts';
+
+/** The copy the tests run: 1.4.0, built from abc1234. */
+export const RUNNING: RunningCopy = {
+  version: '1.4.0',
+  build: 'abc1234',
+  builtAt: '2026-12-01T10:00:00Z',
+  notesBase: 'https://example.test/releases/vikha-v',
+  guideUrl: 'https://example.test/guide',
+};
+
+/** A progress of an update from 1.4.0 to the target. */
+export function progressOf(over: Partial<UpdateProgress> & Pick<UpdateProgress, 'state'>): UpdateProgress {
+  return { target: '1.5.0', from: '1.4.0', step: null, lines: [], ...over };
+}
+
+/** What Settings is told about the running copy with the button and 1.10.0 newest; `over` changes some of it. */
+export function statusOf(over: Partial<ServerUpdates> = {}): ServerUpdates {
+  return {
+    current: '1.4.0',
+    build: 'abc1234',
+    builtAt: '2026-12-01T10:00:00Z',
+    notesUrl: 'https://example.test/releases/vikha-v1.4.0',
+    by: 'button',
+    latest: { version: '1.10.0', notesUrl: 'https://example.test/releases/vikha-v1.10.0' },
+    guideUrl: 'https://example.test/guide',
+    update: null,
+    problem: null,
+    ...over,
+  };
+}
+
+/** The tags the fake registry publishes: releases on both sides of 1.4.0 and tags that are not releases. */
+export const PUBLISHED = ['1.3.0', '1.4.0', '1.5.0', '1.10.0', 'latest', '1.10.0-updater'] as const;
+
+/** Releases from a list, or a failure. */
+export class FakeReleases implements ReleaseFeed {
+  asked = 0;
+  readonly #answer: readonly string[] | Error;
+
+  /** A registry publishing these tags, or failing with this error. */
+  constructor(answer: readonly string[] | Error = PUBLISHED) {
+    this.#answer = answer;
+  }
+
+  /** The tags, or the failure; each call counted. */
+  versions(): Promise<readonly string[]> {
+    this.asked += 1;
+    return this.#answer instanceof Error ? Promise.reject(this.#answer) : Promise.resolve(this.#answer);
+  }
+}
+
+/** An updater that starts whatever it is asked, or refuses, or cannot be reached. */
+export class FakeUpdater implements Updater {
+  readonly started: string[] = [];
+  readonly #failure: Error | null;
+
+  /** An updater answering, or failing every call with this error. */
+  constructor(failure: Error | null = null) {
+    this.#failure = failure;
+  }
+
+  /** Started, or the failure. */
+  start(version: string): Promise<UpdateProgress> {
+    if (this.#failure !== null) return Promise.reject(this.#failure);
+    this.started.push(version);
+    return Promise.resolve(progressOf({ state: 'running', target: version }));
+  }
+
+  /** The last start's progress at its backup, idle before one, or the failure. */
+  progress(): Promise<UpdateProgress> {
+    if (this.#failure !== null) return Promise.reject(this.#failure);
+    const target = this.started.at(-1);
+    return Promise.resolve(target === undefined ? IDLE : progressOf({ state: 'running', target, step: 'backup' }));
+  }
+}
+
+/** Steps that say their lines and end as told, or cannot start at all. */
+export class FakeUpgrade implements Upgrade {
+  readonly ran: string[] = [];
+  readonly #end: UpgradeEnd | Error;
+
+  /** Steps ending this way. */
+  constructor(end: UpgradeEnd | Error = 'done') {
+    this.#end = end;
+  }
+
+  /** Say the steps as upgrade.sh does, then end. */
+  run(version: string, say: (line: string) => void): Promise<UpgradeEnd> {
+    this.ran.push(version);
+    if (this.#end instanceof Error) return Promise.reject(this.#end);
+    say('upgrade: step download');
+    say(`upgrade: pulling ${version}`);
+    say('upgrade: step backup');
+    say(`upgrade: ${this.#end}`);
+    return Promise.resolve(this.#end);
+  }
+}
+
+/** The copy's version, fixed. */
+export class FixedVersion implements RunningVersion {
+  readonly #version: string;
+
+  /** A copy running this version. */
+  constructor(version = RUNNING.version) {
+    this.#version = version;
+  }
+
+  /** The version. */
+  read(): Promise<string> {
+    return Promise.resolve(this.#version);
+  }
+}

@@ -82,8 +82,9 @@ Decided 8 December 2026 (the owner approved; the technical choices are ours). Th
   `vikha-time-vX.Y.Z`). release-please keeps one release pull request open; **a release happens only when the owner
   merges it**, never automatically. Nobody edits a version or a changelog by hand (a hook refuses it). A product
   release also publishes its image: the same workflow builds `apps/gantt/Dockerfile` at the tagged commit and pushes
-  `ghcr.io/codestreamly/vikha:<version>` and `:latest`; a team's copy runs that image (`deploy/`) and moves between
-  releases with `deploy/upgrade.sh <version>`.
+  `ghcr.io/codestreamly/vikha:<version>` and `:latest`, the copy's updater as `:<version>-updater`, and attaches the
+  install bundle `vikha-deploy-<version>.tar.gz` (`scripts/bundle.sh`). A team's copy is installed from that bundle
+  and moves between releases from Settings (the updater) or with `bash upgrade.sh <version>` (`deploy/README.md`).
 - **Commit messages are Conventional Commits** with the task as scope (`feat(VK-16): ...`), checked by
   `scripts/checks/commit_message.py`: git's `commit-msg` hook (`scripts/setup.sh`), the agent's PreToolUse hook, and
   GitHub Actions (`.github/workflows/commits.yml`), since a local hook can be skipped.

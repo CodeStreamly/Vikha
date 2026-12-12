@@ -13,10 +13,13 @@ import type { GanttAppProps, GanttLoadResult, GanttSettingsShape } from '../../.
 import type { SharedSettings } from '../application/ports.ts';
 import type { Opened } from '../application/loadPlan.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
+import type { VersionProps } from './versionProps.ts';
 
 /** What the page needs from the composition root: the window it lives in, today, and the use cases it calls. */
 interface PageDeps {
   readonly window: Window;
+  /** The version, the update button and the reload offer, as they stand at each draw. */
+  readonly versionProps: () => VersionProps;
   readonly today: string;
   readonly onRefresh: () => Promise<GanttLoadResult>;
   /**
@@ -32,7 +35,7 @@ interface PageDeps {
 }
 
 /** What GanttApp's props are made from: the page's needs without the window, and the design system's share. */
-export type PropDeps = Omit<PageDeps, 'window'> & {
+export type PropDeps = Omit<PageDeps, 'window' | 'versionProps'> & {
   /** The design system's GanttSettings.shared. */
   readonly share: (settings: GanttSettingsShape) => SharedSettings;
 };
@@ -92,6 +95,7 @@ export function mountPage(
   const root = ReactDOM.createRoot(host);
   const wired: PropDeps = { ...deps, share: (s) => Vikha.GanttSettings.shared(s) };
   return (opened, settings) => {
-    root.render(React.createElement(GanttApp, appProps(opened, wired, settings)));
+    const props: GanttAppProps & VersionProps = { ...appProps(opened, wired, settings), ...deps.versionProps() };
+    root.render(React.createElement(GanttApp, props));
   };
 }

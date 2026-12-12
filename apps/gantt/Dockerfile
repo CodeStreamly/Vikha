@@ -27,7 +27,7 @@ FROM deps AS server
 RUN pnpm install --frozen-lockfile --prod --filter vikha-server...
 
 # 4. The server: TypeScript run by Node as it is (type stripping), the shared domain beside it, the built page.
-FROM node:24-slim
+FROM node:24-slim AS runtime
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=server /repo/node_modules node_modules
@@ -42,14 +42,36 @@ COPY --from=web /repo/apps/gantt/web/dist apps/gantt/web/dist
 COPY version.txt ./
 ARG VIKHA_BUILD=""
 ARG VIKHA_VERSION=""
-ENV VIKHA_BUILD=${VIKHA_BUILD} NODE_ENV=production
+ARG VIKHA_BUILT_AT=""
+ENV VIKHA_BUILD=${VIKHA_BUILD} VIKHA_BUILT_AT=${VIKHA_BUILT_AT} NODE_ENV=production
 LABEL org.opencontainers.image.version="${VIKHA_VERSION}+${VIKHA_BUILD}" \
       org.opencontainers.image.revision="${VIKHA_BUILD}"
 
 WORKDIR /app/apps/gantt/server
-RUN useradd --system --uid 10001 gantt && mkdir -p /data && chown gantt /data
+# uid and gid 10001: deploy/install.sh gives a copy's secrets to these numbers.
+RUN groupadd --system --gid 10001 gantt && useradd --system --uid 10001 --gid 10001 gantt \
+  && mkdir -p /data && chown gantt:gantt /data
 USER gantt
 EXPOSE 8080
 HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:8080/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "src/main.ts"]
+
+# 5. A copy's updater (`--target updater`, pushed as <version>-updater): the same server run as `updater`, with the
+# Docker CLI and its compose plugin (static binaries from the official docker image), curl, and the upgrade script
+# it runs. It runs as root: it alone is given the Docker socket, which is root's on this machine anyway.
+FROM docker:29.10.2-cli AS docker-cli
+
+FROM runtime AS updater
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+COPY deploy/upgrade.sh /app/deploy/upgrade.sh
+COPY scripts/backups.sh /app/deploy/backups.sh
+EXPOSE 8090
+HEALTHCHECK NONE
+CMD ["node", "src/main.ts", "updater"]
+
+# The default target: the app.
+FROM runtime
