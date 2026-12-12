@@ -34,7 +34,7 @@ Not now: the decision is the owner's. Ready means the switch on GitHub is the la
 4. The README is written for a stranger: what Vikha is, `docker compose up`, the first-run wizard, where the
    database lives, how to report a problem (`SECURITY.md` for vulnerabilities). Done on 8 Dec 2026 as far as the
    code allows (no screenshot: real data must never appear in one); the wizard comes with VK-2. `LICENSE`,
-   `CONTRIBUTING.md`, `CLA.md` (a draft for the owner), `SECURITY.md` and `CODE_OF_CONDUCT.md` are in place.
+   `CONTRIBUTING.md`, `CLA.md` (signed by a comment on the first pull request), `SECURITY.md` and `CODE_OF_CONDUCT.md` are in place.
 5. Only then: GitHub → Settings → Change visibility → Public.
    The image `ghcr.io/codestreamly/vikha` does not follow: a package takes the repository's access, not its
    visibility. Make it public by hand (the package's settings → Danger Zone → Change visibility); that cannot be

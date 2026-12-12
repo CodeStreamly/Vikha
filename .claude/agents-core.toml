@@ -21,3 +21,18 @@ stop_judge = "haiku"
 done_dir = "Docs/Tasks/Done"
 owner_asked = true
 owner_names = ["Ievgen", "owner"]
+owner_waits = true
+wait_on_others = false
+plan_file = "Docs/Tasks/Backlog/"
+
+[evidence]
+# A claim in the answer (green, committed, no access, not checked) needs its proof in the same turn.
+owner_names = ["Ievgen", "owner"]
+test_commands = ["quality\\.sh", "pytest", "vitest", "pnpm (?:run )?test"]
+block = true
+
+[questions]
+# A question to the owner goes through AskUserQuestion, never typed into the answer; no offer instead of a fix.
+
+[order]
+# The task list's status labels (▶ IN PROGRESS, → NEXT, ⏸, ⏳) and the small-to-large order.

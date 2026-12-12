@@ -1,7 +1,6 @@
-> **Draft: to be reviewed by the owner before the repository is public.** Adapted from the Apache Software
+> **Draft until VK-59** (entity, version, outbound promise, signing tool). Adapted from the Apache Software
 > Foundation's Individual Contributor License Agreement v2.0 (https://www.apache.org/licenses/icla.pdf), with
-> CodeStreamly as the party receiving the contributions. Not legal advice; have it reviewed before use. How it is
-> signed (a CLA bot on pull requests) is decided with it.
+> CodeStreamly as the party receiving the contributions.
 
 # Vikha Individual Contributor License Agreement
 
@@ -81,5 +80,12 @@ CodeStreamly, You reserve all right, title, and interest in and to Your Contribu
 
 ---
 
-Signed by the Contributor (full name, e-mail, GitHub account, date), in the way CodeStreamly sets out before the
-first merge of their Contribution.
+## How to sign
+
+On your first pull request, post this comment, exactly:
+
+> I have read the CLA Document and I hereby sign the CLA
+
+The comment is kept with the pull request: it records your GitHub account and the date, and it covers your later
+Contributions too. A Contribution on behalf of a company also needs the company's written permission (section 4),
+sent to CodeStreamly before the merge. Nothing is merged from a Contributor who has not signed.
