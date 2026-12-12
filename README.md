@@ -92,6 +92,7 @@ flowchart LR
     VK50["VK-50 Tasks live in GitHub Issues and Project"]:::next
     VK51["VK-51 The shell guard lets a read of git config through"]:::next
     VK52["VK-52 A new install opens on a demo workspace"]:::next
+    VK53["VK-53 A production database is read-only for agents"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -209,6 +210,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-50 Tasks live in GitHub Issues and Project                   | next   |
 | VK-51 The shell guard lets a read of git config through         | next   |
 | VK-52 A new install opens on a demo workspace                   | next   |
+| VK-53 A production database is read-only for agents             | next   |
 
 ### 2. Money and load
 
