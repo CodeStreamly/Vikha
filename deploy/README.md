@@ -41,6 +41,14 @@ bash install.sh
 with the folder's absolute path, the three secrets, and the folders below. The team then fills in `.env`,
 `team/config.toml` and `secrets/confluence.env`, and runs `docker compose up -d`.
 
+The secrets are readable only by the containers' users that read them, never by the machine's other people. Compose
+mounts a `file:` secret as the host file, with its owner and mode (the long syntax's `uid`, `gid` and `mode` are
+ignored outside Swarm), so `install.sh` gives each file to its reader's numeric id, through `sudo` when it is not
+run as root: `db_admin_password` to postgres (999:999, 0400), `db_password` to postgres and the app's group
+(999:10001, 0440), `updater_secret` to the app (10001:10001, 0400), and `secrets/` to the app's group (0750). A file
+added there later for the app, such as `google-calendar-token.json`, gets the app's group and 0440:
+`sudo chgrp 10001 <file> && chmod 0440 <file>`. `confluence.env` is read by `docker compose` itself and stays yours.
+
 ## The copy's folder
 
 | Path               | What                                                                                                   |

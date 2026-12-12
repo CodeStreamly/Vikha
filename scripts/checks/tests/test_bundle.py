@@ -2,17 +2,28 @@
 
 The bundle is built for real into a temporary folder, unpacked into a new copy's folder and installed there; nothing
 in the unpacked folder may name this repository's paths. No container, image or network is touched.
+
+The secrets' owners are checked as the chown calls install.sh makes, not by a container reading them: Compose
+bind-mounts a `file:` secret as the host file, with its owner and mode, and ignores the long syntax's uid, gid and
+mode outside Swarm (docker/compose pkg/compose/create.go and secrets.go), so the numeric owner and the mode are what
+decides whether postgres (uid 999) and the app (uid and gid 10001) can read it.
 """
 
 from __future__ import annotations
 
+import os
+import stat
 import subprocess
 import tarfile
 from pathlib import Path
 
 from repo import ROOT
+from shellstubs import calls as logged
+from shellstubs import install
 
 BUNDLE = ROOT / "scripts/bundle.sh"
+# sudo logs what it was asked: the test is not root and cannot give files to other ids.
+SUDO = '#!/bin/sh\nprintf "sudo %s\\n" "$*" >> "$STUB_LOG"\n'
 FILES = [".env.example", "INSTALL.md", "backups.sh", "compose.yaml", "install.sh", "upgrade.sh"]
 
 
@@ -60,9 +71,16 @@ def test_a_version_that_is_not_a_release_is_refused(tmp_path: Path) -> None:
     assert (run.returncode, run.stderr) == (2, "usage: bash scripts/bundle.sh <version, e.g. 0.5.0> <out folder>\n")
 
 
-def test_install_makes_the_env_secrets_and_folders_once(tmp_path: Path) -> None:
+def installed(tmp_path: Path) -> Path:
+    """The bundle unpacked and installed, `sudo` a stub that logs what it was asked instead of running it."""
     folder = bundled(tmp_path)
-    subprocess.run(["bash", "install.sh"], cwd=folder, check=True, capture_output=True)
+    stubs = install(tmp_path, {"sudo": SUDO})
+    subprocess.run(["bash", "install.sh"], cwd=folder, check=True, capture_output=True, env=os.environ | stubs)
+    return folder
+
+
+def test_install_makes_the_env_secrets_and_folders_once(tmp_path: Path) -> None:
+    folder = installed(tmp_path)
     env = (folder / ".env").read_text()
     assert f"VIKHA_FOLDER={folder.resolve()}\n" in env
     secrets = sorted(p.name for p in (folder / "secrets").iterdir())
@@ -73,6 +91,29 @@ def test_install_makes_the_env_secrets_and_folders_once(tmp_path: Path) -> None:
     assert again.returncode == 1
     assert "this folder is a copy already; nothing was changed" in again.stderr
     assert (folder / ".env").read_text() == env
+
+
+def test_the_secrets_are_readable_by_no_one_on_the_machine_but_their_owners(tmp_path: Path) -> None:
+    folder = installed(tmp_path)
+    secrets = folder / "secrets"
+    modes = {p.name: stat.S_IMODE(p.stat().st_mode) for p in [secrets, *secrets.iterdir()]}
+    assert modes == {"secrets": 0o750, "db_admin_password": 0o400, "db_password": 0o440, "updater_secret": 0o400}
+
+
+def test_each_secret_is_given_to_the_container_users_that_read_it(tmp_path: Path) -> None:
+    folder = installed(tmp_path)
+    secrets = folder.resolve() / "secrets"
+    assert logged(tmp_path) == [
+        f"sudo chown 999:999 {secrets}/db_admin_password",
+        f"sudo chown 999:10001 {secrets}/db_password",
+        f"sudo chown 10001:10001 {secrets}/updater_secret",
+        f"sudo chgrp 10001 {secrets}",
+    ]
+
+
+def test_the_app_image_runs_as_the_uid_and_gid_the_secrets_are_given_to() -> None:
+    dockerfile = (ROOT / "apps/gantt/Dockerfile").read_text()
+    assert "groupadd --system --gid 10001 gantt && useradd --system --uid 10001 --gid 10001 gantt" in dockerfile
 
 
 def test_install_refuses_a_folder_without_a_bundle(tmp_path: Path) -> None:
