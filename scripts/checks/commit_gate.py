@@ -5,13 +5,18 @@ in `.quality-reports/green` (`record`). The fingerprint is the git tree object t
 change, staged or not, and every untracked file git does not ignore were committed: it is built in a throwaway
 index (`git add -A` over a copy of the real one), so it does not depend on what is staged, nor on HEAD. After a
 commit of everything, the commit's tree is that same object; that is what lets one green run cover both the
-commit and the push.
+commit and the push. The same tree is added to `quality-green` in the git folder every copy shares (the main
+copy's `.git`, which no shell command may write: `guarded.PROTECTED`): a worktree's green run, merged by a fast
+forward, lets the main copy push that very tree. A commit is judged only against its own copy's record: the files
+it takes are that copy's.
 
-`.claude/settings.json` runs `hook` before every Bash call of an agent (PreToolUse). For a command that runs
-`git commit`, the working tree must still be the green one; for `git push`, HEAD's tree must be (or, after a
-`git commit` earlier in the same command, the commit's check stands for it: HEAD has not moved yet). Anything else
-passes at once, so the hook costs one JSON parse on an ordinary command. A partial commit (some changes left out)
-is not caught: the command's own `git add` has not run yet when the hook looks.
+`.claude/settings.json` runs `hook` before every Bash call of an agent (PreToolUse). Each `git commit` / `git push`
+is judged in the copy it runs in, the main copy or any of its worktrees (`git_calls.py` reads the folders a call
+may run in; another repository is not this gate's). For `git commit`, the working tree must still be the green
+one; for `git push`, HEAD's tree must be (or, after a `git commit` in the same copy earlier in the same command, the
+commit's check stands for it: HEAD has not moved yet). Anything else passes at once, so the hook costs one JSON
+parse on an ordinary command. A partial commit (some changes left out) is not caught: the command's own `git add`
+has not run yet when the hook looks.
 
     python scripts/checks/commit_gate.py record    after a green full run (scripts/quality.sh does it)
     python scripts/checks/commit_gate.py check     is the working tree the green one? (exit 0 / 1)
@@ -30,32 +35,16 @@ import sys
 import tempfile
 from pathlib import Path
 
+from git_calls import FALLBACK, HERE, OPAQUE, VERB, Places, calls, searched_text_blanked
 from guarded import folder_of
-from parsing import deny, group, parse_json, shell_words, stdin_text
+from parsing import deny, group, parse_json, stdin_text
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
 ROOT = Path(__file__).resolve().parents[2]
 GREEN = Path(".quality-reports") / "green"
-# `git`, its global options (`-C <dir>`, `-c <k=v>`, `--no-pager`, ...), then the subcommand.
-WORD = r"""(?:'[^']*'|"[^"]*"|\$\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|`[^`]*`|[^\s;&|()'"`]+)+"""  # `$(a $(b))/x`
-GIT_CALL = re.compile(rf"(?:^|[\s;&|(`'\"])git((?:\s+(?:-[Cc]\s+{WORD}|--?[\w-]+(?:=\S+)?))*)\s+(commit|push)(?![\w-])")
-# `git`, a `$(` before any `commit`/`push` word, then one: WORD may not read it (nested deeper than three), so it
-# counts as a call in this repository, which can only refuse, never let one through.
-VERB = r"(?<![\w-])(commit|push)(?![\w-])"
-OPAQUE = re.compile(rf"(?<![\w-])git\s(?:(?!{VERB})[^$]|\$(?!\())*+\$\(.*?{VERB}", re.DOTALL)
-# Programs that only read their arguments: a quoted `git commit` they are given is text they search for, unless the
-# line also hands text to something that runs it (`| sh`, `| xargs bash`, `eval`).
-SEPARATORS = str.maketrans(";&|", "\n\n\n")
-SEARCHERS = frozenset({"grep", "egrep", "fgrep", "rg", "jq", "cat", "wc", "head", "tail", "ls", "diff"})
-QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
-HERE = "<this repository>"  # a git call whose folder the quotes hide: judged as one in the guarded repository
-UNSURE = re.compile(r"[\\#$`]|<<")  # escapes, comments, substitutions, heredoc bodies: quotes that pair otherwise
-RUNS_TEXT = re.compile(
-    r"(?:^|[\s;&|(`])(?:sh|bash|zsh|dash|ksh|fish|eval|source|xargs|parallel|python[\d.]*|node|perl|ruby)(?![\w.-])"
-)
-CD = re.compile(rf"(?:^|[;&|(]\s*)cd\s+({WORD})")
-UNCHAINED = re.compile(r"[;|()\n]|(?<!&)&(?!&)")  # what lets a call run though the cd before it failed
+SHARED = "quality-green"  # in the git folder every copy shares: the trees full green runs checked, newest first
+SHARED_KEPT = 50  # enough for every worktree's latest runs
 
 
 def git(repo: Path, *args: str, env: dict[str, str] | None = None) -> str:
@@ -93,9 +82,17 @@ def green_tree(repo: Path) -> str | None:
     return tree or None  # scripts/quality.sh empties the file when a full run starts
 
 
+def shared_trees(repo: Path) -> tuple[Path, list[str]]:
+    """The shared record of green trees, in the git folder every copy shares, and the trees full green runs in any
+    copy of the repository checked, newest first."""
+    path = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")) / SHARED
+    return path, path.read_text().split() if path.exists() else []
+
+
 def record(repo: Path, expected: str | None = None) -> int:
-    """Write the working tree's fingerprint as green. With `expected` (the tree when the run began), only if the
-    tree did not change while the run went on: a change made meanwhile was not checked."""
+    """Write the working tree's fingerprint as green, in the copy and in the shared record. With `expected` (the
+    tree when the run began), only if the tree did not change while the run went on: a change made meanwhile was not
+    checked."""
     tree = worktree_tree(repo)
     if expected is not None and tree != expected:
         print("commit gate: the files changed during the run; nothing recorded, run it again", file=sys.stderr)
@@ -103,17 +100,19 @@ def record(repo: Path, expected: str | None = None) -> int:
     path = repo / GREEN
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(tree + "\n")
+    shared, trees = shared_trees(repo)
+    shared.write_text("\n".join([tree, *(old for old in trees if old != tree)][:SHARED_KEPT]) + "\n")
     return 0
 
 
 def verdict(repo: Path, action: str) -> str | None:
     """Why `action` (commit or push) must wait, or None when the tree it takes is the green one."""
     green = green_tree(repo)
+    if action == "push":
+        pushed = head_tree(repo) in {green, *shared_trees(repo)[1]}
+        return None if pushed else "the pushed commit is no tree a full green run checked in any copy; run it first"
     if green is None:
         return "no full green run of `bash scripts/quality.sh` is recorded; run it (every stage, no filter) first"
-    if action == "push":
-        pushed = head_tree(repo) == green
-        return None if pushed else "the pushed commit is not the tree the last full green run checked; run it first"
     if worktree_tree(repo) != green:
         return (
             "the files changed since the last full green run of `bash scripts/quality.sh` (or it never covered "
@@ -122,57 +121,16 @@ def verdict(repo: Path, action: str) -> str | None:
     return None
 
 
-def actions(command: str) -> list[tuple[str, str | None]]:
-    """Each `git commit` / `git push` in a command, with its folder (`git -C <dir>`, else the last `cd <dir>`)."""
+def actions(command: str) -> list[tuple[str, Places]]:
+    """Each `git commit` / `git push` in a command, with the folders it may run in (`git_calls.py`)."""
     blanked = searched_text_blanked(command)
     kept = [i for i, char in enumerate(blanked) if char not in "'\""]  # read once more without quotes: `'git' commit`
     plain = "".join(blanked[i] for i in kept)
     found, read = calls(blanked, command, list(range(len(blanked)))), calls(plain, plain, kept)
     last = max((verb.end() for verb in re.finditer(VERB, blanked)), default=0)  # past it nothing can match: linear
-    both = {m.start(2): (group(m, 2), HERE) for m in OPAQUE.finditer(blanked, 0, last)} | found | read
+    both = {m.start(2): (group(m, 2), (HERE,)) for m in OPAQUE.finditer(blanked, 0, last)} | found | read
     # Where the two readings differ, or only OPAQUE saw the call, it counts as one in here.
-    return [found[at] if at in found and found[at] == read.get(at) else (both[at][0], HERE) for at in sorted(both)]
-
-
-def calls(text: str, source: str, offsets: list[int]) -> dict[int, tuple[str, str | None]]:
-    """Each `git commit` / `git push` in `text` by where its verb stands, with the folder named for it."""
-    found: dict[int, tuple[str, str | None]] = {}
-    for match in GIT_CALL.finditer(text):
-        c = re.search(rf"-C\s+({WORD})", match.group(1))
-        where = unquote(c.group(1)) if c else cd_target(source[: match.start()])
-        found[offsets[match.start(2)]] = (match.group(2), where)
-    return found
-
-
-def cd_target(before: str) -> str | None:
-    """The folder the last `cd` before a call moves it to; HERE when the call may run without that cd (after `;`,
-    `||`, `|`, a lone `&` or a subshell: a failed or contained cd leaves it where the command started)."""
-    cds = list(CD.finditer(before))
-    if not cds:
-        return None
-    return HERE if UNCHAINED.search(before[cds[-1].end() :]) else unquote(group(cds[-1], 1))
-
-
-def searched_text_blanked(command: str) -> str:
-    """The command with every literal quoted argument of a searcher (`grep 'git commit' f`) blanked to spaces where
-    it stands. Untouched when anything runs text, or when the shell may read the quotes otherwise than this pairing
-    does (UNSURE): then a quoted `git commit` counts, which can only refuse, never let one through."""
-    quotes = list(QUOTED.finditer(command))
-    if RUNS_TEXT.search(command) or UNSURE.search(command) or any(re.search(r"[;&|\n]", q.group(0)) for q in quotes):
-        return command  # a separator inside quotes would mislead the head read from the raw text
-    blanked = command
-    for quoted in quotes:
-        start, end = quoted.span()
-        head = command[:start].translate(SEPARATORS).rsplit("\n", 1)[-1].split()
-        if head[:1] and head[0] in SEARCHERS:
-            blanked = blanked[:start] + " " * (end - start) + blanked[end:]
-    return blanked
-
-
-def unquote(word: str) -> str:
-    """A shell word as the shell would pass it (quotes removed); the word itself when it does not parse."""
-    parts = shell_words(word)
-    return parts[0] if isinstance(parts, list) and parts else word
+    return [found[at] if at in found and found[at] == read.get(at) else (both[at][0], (HERE,)) for at in sorted(both)]
 
 
 def repo_of(folder: Path) -> Path | None:
@@ -182,6 +140,14 @@ def repo_of(folder: Path) -> Path | None:
     call = ["git", "rev-parse", "--show-toplevel"]  # git from PATH with fixed arguments
     done = subprocess.run(call, cwd=folder, capture_output=True, check=False, text=True)  # noqa: S603
     return Path(done.stdout.strip()).resolve() if done.returncode == 0 else None
+
+
+def copies(root: Path) -> set[Path]:
+    """The repository's copies: `root` and every working tree git lists for it, the main one included."""
+    call = ["git", "worktree", "list", "--porcelain"]  # git from PATH with fixed arguments
+    done = subprocess.run(call, cwd=root, capture_output=True, check=False, text=True)  # noqa: S603
+    lines = done.stdout.splitlines() if done.returncode == 0 else []
+    return {root.resolve()} | {Path(line.split(" ", 1)[1]).resolve() for line in lines if line.startswith("worktree ")}
 
 
 def bash_call(payload: str) -> tuple[str, Path] | None:
@@ -197,14 +163,32 @@ def bash_call(payload: str) -> tuple[str, Path] | None:
     return command, Path(cwd_value) if isinstance(cwd_value, str) else Path.cwd()
 
 
-def actions_in(command: str, cwd: Path, root: Path) -> list[str]:
-    """The `git commit` / `git push` actions of the command that run in `root`'s repository, in order."""
-    found: list[str] = []
-    for action, where in actions(command):
-        folder = folder_of(where, cwd)
-        if where == HERE or folder is None or repo_of(folder) == root.resolve():
-            found.append(action)
+def placed(command: str, cwd: Path, root: Path) -> list[tuple[str, list[Path]]]:
+    """Each `git commit` / `git push` of the command with the copies of `root`'s repository it may run in: the one its
+    folder is in; for a folder the gate cannot read, `root` and the starting folder's copy."""
+    family = copies(root)
+    found: list[tuple[str, list[Path]]] = []
+    for action, places in actions(command):
+        repos: set[Path | None] = set()
+        for where in settled(places, cwd):
+            folder = None if where == HERE else folder_of(where, cwd)
+            repos |= {repo_of(folder)} if folder is not None else {root.resolve(), repo_of(cwd)}
+        found.append((action, sorted(repo for repo in repos if repo is not None and repo in family)))
     return found
+
+
+def settled(places: Places, cwd: Path) -> Places:
+    """The places once FALLBACK is read: after `;` or a newline the call runs in the last cd's folder when every cd
+    before it reaches a folder that exists (none of them fails); else in any of them or where it started."""
+    if places[:1] != (FALLBACK,):
+        return places
+    folders = [folder_of(where, cwd) for where in places[2:]]
+    return places[-1:] if all(folder is not None and folder.is_dir() for folder in folders) else places[1:]
+
+
+def actions_in(command: str, cwd: Path, root: Path) -> list[str]:
+    """The `git commit` / `git push` actions of the command that may run in `root`'s own copy, in order."""
+    return [action for action, repos in placed(command, cwd, root) if root.resolve() in repos]
 
 
 def hook(payload: str, root: Path | None = None) -> str | None:
@@ -213,14 +197,13 @@ def hook(payload: str, root: Path | None = None) -> str | None:
     call = bash_call(payload)
     if call is None or "git" not in call[0]:
         return None
-    committed = False
-    for action in actions_in(*call, root):
-        # A push after a commit in the same command sends that commit, whose tree the commit's check just judged.
-        if action == "push" and committed:
-            continue
-        if (reason := verdict(root, action)) is not None:
-            return f"commit gate ({action}): {reason}."
-        committed = committed or action == "commit"
+    committed: set[Path] = set()
+    for action, repos in placed(*call, root):
+        # A push after a commit in the same copy and command sends that commit, whose tree the commit's check judged.
+        for repo in [repo for repo in repos if action == "commit" or repo not in committed]:
+            if (reason := verdict(repo, action)) is not None:
+                return f"commit gate ({action}): {reason}."
+            committed |= {repo} if action == "commit" else set()
     return None
 
 

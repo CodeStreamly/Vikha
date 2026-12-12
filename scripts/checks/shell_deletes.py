@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from guarded import KEPT, SECRETS, expanded, main_copy, matches
-from parsing import firsts
+from parsing import firsts, groups
 from shell_commands import Command
 from shell_globs import GLOB, Unlisted, git_names, regex
 from shell_hidden import spelled
@@ -30,7 +30,9 @@ from shell_targets import UNKNOWN, git_command, program
 DELETERS = frozenset({"rm", "rmdir", "unlink", "shred", "trash", "srm"})
 SPREADERS = frozenset({"xargs", "parallel", "-exec", "-execdir", "-ok", "-okdir", "-x", "-X", "--exec", "--exec-batch"})
 DRY_RUN = frozenset({"-n", "--dry-run"})
-FIND_OPTIONS = frozenset({"-H", "-L", "-P", "-E", "-X", "-s", "-x", "-d", "-f", "-D", "-O0", "-O1", "-O2", "-O3"})
+FIND_OPTION = re.compile(r"^-(?=.)(?:([HLPEXsxd]*)(?:([fD])(.*))?|O\d)\Z", re.DOTALL)
+# `find`'s own options, clustered as getopt reads them (`-sx`, `-HLf path`, `-fpath`), GNU's `-D opts` and `-O2`
+FIND_EXPRESSION = re.compile(r"^-(?:[a-z][a-z0-9_-]+|[ao])\Z")  # `-name`, `-delete`, `-o`: the expression begins
 GIT_IGNORED = re.compile(r"^-[a-zA-Z]*[xX]")  # `git clean -fdx`: ignored files go too
 GIT_SECONDS = 5
 SHOWN = 5  # untracked names shown per target: enough to see what would go
@@ -57,7 +59,8 @@ def operands(words: list[str]) -> list[str]:
 
 
 def doomed(words: list[str]) -> list[tuple[str, str]]:
-    """Each word the command deletes or moves, with its role: `delete`, `move` (a source) or `onto` (a destination)."""
+    """Each word the command deletes or moves, with its role: `delete`, `move` (a source) or `onto` (a destination);
+    the whole command as `unread` when its targets cannot be told."""
     head = words[0] if words else ""
     if head in DELETERS:
         return [(word, "delete") for word in operands(words)]
@@ -65,18 +68,25 @@ def doomed(words: list[str]) -> list[tuple[str, str]]:
         found = operands(words)
         return [(word, "move") for word in found[:-1]] + [(word, "onto") for word in found[-1:]]
     if head == "find" and "-delete" in words:
-        return [(word, "delete") for word in starts(words)]
+        points = starts(words)
+        return [(" ".join(words), "unread")] if points is None else [(word, "delete") for word in points]
     return []
 
 
-def starts(words: list[str]) -> list[str]:
-    """`find`'s starting points: every word after its options (`-H`, `-L`, `-P`, `-E`, `-X`, `-s`, `-x`; BSD's
-    `-f path` names one) up to the first expression (`-name`, `(`, `!`, `,`); `.` when there is none."""
+def starts(words: list[str]) -> list[str] | None:
+    """`find`'s starting points: every word after its options (`-H`, `-L`, `-P`, `-E`, `-X`, `-s`, `-x`, `-d`,
+    clustered or not; BSD's `-f path` or `-fpath` names one; then `--`) up to the first expression (`-name`, `(`,
+    `!`, `,`); `.` when there is none. None when a word before them is an option the hook does not know: what
+    follows it may be a starting point it never reads."""
     rest = words[1:]
     found: list[str] = []
-    while rest[:1] and rest[0] in FIND_OPTIONS:
-        found += rest[1:2] if rest[0] == "-f" else []
-        rest = rest[2:] if rest[0] in {"-f", "-D"} else rest[1:]  # GNU's `-D debugopts` takes a value too
+    while rest[:1] and (option := groups(FIND_OPTION, rest[0])):
+        _, takes, attached = option[0]
+        found += ([attached] if attached else rest[1:2]) if takes == "f" else []
+        rest = rest[1 + (bool(takes) and not attached) :]  # `-f path`, GNU's `-D debugopts`: the next word is its value
+    rest = rest[1:] if rest[:1] == ["--"] else rest
+    if rest[:1] and rest[0].startswith("-") and not FIND_EXPRESSION.match(rest[0]):
+        return None
     for word in rest:
         if word[:1] in {"-", "(", "!", ","}:
             break
@@ -178,7 +188,7 @@ def cleaned(words: list[str], git: list[str]) -> list[tuple[str, str]]:
     moved = len(words) - len(git) > 1  # `git -C dir clean`: the folder it cleans is git's to pick
     rest, back = excluded(git)
     magic = any(word.startswith(":") for word in operands(rest))  # `:/x`, `:(top)x`: git's pathspec magic
-    role = "purge" if back or any(GIT_IGNORED.match(word) for word in rest) else "clean"
+    role = "purge" if back or any(GIT_IGNORED.match(word) for word in git) else "clean"  # `-fdxe x`: in an -e cluster
     return [(" ".join(words), "unread")] if moved or magic else [(word, role) for word in operands(rest) or ["."]]
 
 

@@ -194,6 +194,42 @@ def test_the_hook_leaves_another_repository_alone(tmp_path: Path) -> None:
     assert cm.hook(payload('git commit -m "bad message"', other), ROOT) is None
 
 
+ELSEWHERE = [
+    'cd {other} && git add a.txt && git commit -q -m "vikha: a note"',
+    'cd {other}\ngit add a.txt; git commit -q -m "vikha: a note"',  # the cd before took effect: its folder is there
+    "cd {other}; cat > /tmp/m <<'EOF'\nvikha: a note\nEOF\ngit commit -F /tmp/m",
+    'git -C {other} commit -q -m "vikha: a note"',
+]
+MAYBE_HERE = [
+    'git commit -q -m "vikha: a note"',
+    'cd $X && git commit -m "bad"',  # a folder the hook cannot read: judged as here
+    'cd /no/such/folder; git commit -m "bad"',  # a cd that fails leaves the call where it started
+    '(cd {other}); git commit -m "bad"',  # a subshell's cd stays in it
+    'cd /no/such && cd {other}; git commit -m "bad"',  # the second cd never ran
+    'cd {other} | true; git commit -m "bad"',
+]
+
+
+def answer_beside(other: Path, line: str) -> str | None:
+    """The hook's answer, in this repository, to a line that may name `other`, a repository of its own."""
+    return cm.hook(payload(line.format(other=new_repo(other)), ROOT), ROOT)
+
+
+@pytest.mark.parametrize("line", ELSEWHERE)
+def test_a_commit_that_runs_in_another_repository_is_not_judged(tmp_path: Path, line: str) -> None:
+    assert answer_beside(tmp_path / "other", line) is None
+
+
+@pytest.mark.parametrize("line", MAYBE_HERE)
+def test_a_commit_that_may_run_here_is_judged(tmp_path: Path, line: str) -> None:
+    assert "commit message:" in (answer_beside(tmp_path / "other", line) or "")
+
+
+def test_a_long_folder_before_a_git_call_is_read_in_linear_time() -> None:
+    folder = "~/" + "a" * 4000  # once read with nested repeats: a path of 40 letters took minutes
+    assert cm.hook(payload(f"git -C {folder} config --get core.hooksPath; echo push", ROOT), ROOT) is None
+
+
 def test_the_hook_runs_without_a_cwd_and_in_a_repository_with_no_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

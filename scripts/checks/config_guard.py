@@ -33,7 +33,7 @@ from typing import NotRequired, TypedDict
 import config_rules as rules
 from calls import APPROVALS, file_call, main_of
 from config_numbers import flags, numbers
-from guarded import same
+from guarded import main_copy, resolved, same
 from parsing import Json, deny
 from pydantic import TypeAdapter, ValidationError
 from repo import ROOT
@@ -135,6 +135,15 @@ def approved(root: Path) -> set[tuple[str, str]]:
     return {(entry["file"], entry["change"]) for entry in document["approved"]}
 
 
+def copy_of(event: dict[str, Json], root: Path) -> Path:
+    """The copy that holds the written file: the worktree it lies in (`.claude/worktrees/<name>`), else `root`. Its
+    approvals file is the owner's as much as the main copy's (`guarded.OWNER_ONLY` covers every worktree's)."""
+    tool_input = event.get("tool_input")
+    raw = tool_input.get("file_path") if isinstance(tool_input, dict) else None
+    path = resolved(raw, root) if isinstance(raw, str) else root
+    return next((folder for folder in path.parents if main_copy(folder) != folder), root)
+
+
 def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     """The deny answer for a weakening the owner has not approved, or for any write to the approvals, else None."""
     call = file_call(event, root)
@@ -147,7 +156,8 @@ def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
         )
     if not call.before:
         return None
-    allowed = {change for file, change in approved(root) if file == call.relative}
+    owners = approved(root) | approved(copy_of(event, root))  # a worktree's approvals are merged with its change
+    allowed = {change for file, change in owners if file == call.relative}
     found = [line for line in weakenings(call.relative, call.before, call.after) if line not in allowed]
     if not found:
         return None

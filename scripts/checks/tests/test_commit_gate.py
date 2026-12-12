@@ -8,6 +8,7 @@ from typing import TypedDict
 
 import commit_gate as gate
 import pytest
+from git_calls import FALLBACK, HERE, Places, unquote
 from gitrepo import new_repo, run_git
 from parsing import Json, deny
 from pydantic import TypeAdapter
@@ -109,7 +110,7 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ("git add -A && git commit -m x && git push origin main", [("commit", None), ("push", None)]),
         ("git -C /some/where commit -m x", [("commit", "/some/where")]),
         ("git --no-pager -c core.editor=true commit", [("commit", None)]),
-        ("cd /a && cd '/b c' && git push", [("push", gate.HERE)]),  # unquoted it reads `cd /b`: judged as here
+        ("cd /a && cd '/b c' && git push", [("push", HERE)]),  # unquoted it reads `cd /b`: judged as here
         ("cd /a && cd /b && git push", [("push", "/b")]),
         ("git status && git log", []),
         ("git log --grep commit", []),  # `commit` as a search word after a subcommand: no commit
@@ -126,20 +127,37 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ('grep \\"x; git commit -m y; echo \\" f', [("commit", None)]),  # escaped quotes quote nothing
         ("grep x #'\ngit commit -m y\necho '", [("commit", None)]),  # a quote in a comment opens nothing
         ("grep x <<E\ngrep 'z\nE\ngit commit -m y\necho '", [("commit", None)]),  # nor one in a heredoc body
-        ("echo \"; grep \"; 'git' commit -m x", [("commit", gate.HERE)]),  # a separator inside quotes fakes a head
-        ("'git' commit -m x", [("commit", gate.HERE)]),  # a quoted program name still runs
-        ('"git" push', [("push", gate.HERE)]),
+        ("echo \"; grep \"; 'git' commit -m x", [("commit", HERE)]),  # a separator inside quotes fakes a head
+        ("'git' commit -m x", [("commit", HERE)]),  # a quoted program name still runs
+        ('"git" push', [("push", HERE)]),
         ("grep 'a|b' 'git commit' f", [("commit", None)]),  # a quote holding a separator: nothing is blanked
     ],
 )
 def test_the_commands_the_hook_looks_at(command: str, found: list[tuple[str, str | None]]) -> None:
-    assert gate.actions(command) == found
+    assert gate.actions(command) == [(verb, (where,)) for verb, where in found]
+
+
+@pytest.mark.parametrize(
+    ("command", "places"),
+    [
+        ("cd /a && cd /b && git commit", ("/b",)),
+        ("cd /a; git commit", (FALLBACK, None, "/a")),  # the cd may fail: settled by whether /a exists
+        ("cd /a && cd /b; git commit", (FALLBACK, None, "/a", "/b")),
+        (
+            "cd /w && cat > /tmp/m <<'EOF'\nfix: x\nEOF\ngit commit -F /tmp/m",
+            (FALLBACK, None, "/w"),
+        ),  # a newline is a `;`
+        ("(cd /a); git push", (None, "/a")),  # a subshell keeps its cd
+    ],
+)
+def test_a_call_after_a_cd_it_does_not_depend_on_may_run_in_each_folder(command: str, places: Places) -> None:
+    assert [where for _, where in gate.actions(command)] == [places]
 
 
 def test_unquote_keeps_a_word_that_does_not_parse() -> None:
-    assert gate.unquote("'open") == "'open"
-    assert gate.unquote("''") == ""
-    assert gate.unquote('"/a b"') == "/a b"
+    assert unquote("'open") == "'open"
+    assert unquote("''") == ""
+    assert unquote('"/a b"') == "/a b"
 
 
 def test_the_hook_denies_a_commit_without_a_green_run(tmp_path: Path) -> None:
@@ -264,7 +282,8 @@ def test_the_command_line(
     assert gate.main(["record", tree]) == 1
     assert gate.main(["record"]) == 0
     capsys.readouterr()
-    monkeypatch.setattr("sys.stdin", _Stdin(payload("git push", repo)))
+    (repo / "a.txt").write_text("three\n")  # HEAD's tree was green once, so a push would pass: a commit of this
+    monkeypatch.setattr("sys.stdin", _Stdin(payload("git commit -am x", repo)))
     assert gate.main(["hook"]) == 0
     assert "deny" in capsys.readouterr().out
     monkeypatch.setattr("sys.stdin", _Stdin(payload("ls", repo)))
