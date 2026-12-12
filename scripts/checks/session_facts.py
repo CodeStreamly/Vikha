@@ -15,22 +15,24 @@ Claude Code hooks (`.claude/settings.json`) that hold a long session to what was
   tasks run, and never judges an answer that claims none of it. The claims are found by English and Russian
   keywords only: this is the fast path, and an answer in another language ("gotowe, zacommitowane") passes it; the
   Stop hook of type `prompt` in `.claude/settings.json` judges the same claims by meaning, in any language.
-- `context7` and `migration`: the docs this session has read and the writes that wait for them (`docs_read.py`);
-  `start` after a compaction forgets the reads made before it.
 
-    python scripts/checks/session_facts.py start|prompt|stop|context7|migration
+The docs a write waits for (a migration, Claude Code's own files) are the shared core plugin agents-core's
+docs_first.
+
+    python scripts/checks/session_facts.py start|prompt|stop
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
 from commit_gate import green_tree, worktree_tree
-from docs_read import context7, forget, migration, state
 from nudges import nudges, peer
 from parsing import Json, parse_json, stdin_text
 from read_whole import unread
@@ -40,7 +42,6 @@ from todo_list import untracked
 from unverified import QUOTED
 
 LEVELS = {
-    "migration": "deny",
     "stop": "deny a false claim, nudge the rest",
 }  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
@@ -61,6 +62,12 @@ COMMIT_CLAIM = re.compile(rf"(?<![\w-])(?:committed|{COMMIT_RU})", re.IGNORECASE
 NEGATION = re.compile(r"(?:\bnot|n't|\b\u043d\u0435|\b\u0431\u0435\u0437|\bnothing)\s*$", re.IGNORECASE)
 
 
+def state(session_id: str, kind: str) -> Path:
+    """A small per-session file outside the repository (the temporary folder, this user only)."""
+    safe = re.sub(r"[^\w-]", "_", session_id) or "none"
+    return Path(tempfile.gettempdir()) / f"vikha-session.{os.getuid()}.{safe}.{kind}"
+
+
 def start(event: dict[str, Json], root: Path) -> str:
     """SessionStart: the facts a session begins from, and that nothing outside the repository is checked yet."""
     head = git(root, "rev-parse", "--short", "HEAD") or "none"
@@ -70,8 +77,6 @@ def start(event: dict[str, Json], root: Path) -> str:
     version = version_file.read_text().strip() if version_file.is_file() else "unknown"
     source = event.get("source")
     began = source if isinstance(source, str) else "start"
-    if began == "compact":
-        forget(event)
     now = f"{datetime.now().astimezone():%Y-%m-%d %H:%M %Z}"
     text = (
         f"Session facts ({began}): now {now}; "
@@ -193,13 +198,13 @@ def stop(event: dict[str, Json], root: Path) -> str | None:
 
 def main(argv: list[str], root: Path = ROOT) -> int:
     """`start`, `prompt` or `stop`: read the event on stdin, answer on stdout. A hook never fails the session."""
-    if argv[1:] not in (["start"], ["prompt"], ["stop"], ["context7"], ["migration"]):
+    if argv[1:] not in (["start"], ["prompt"], ["stop"]):
         print(__doc__, file=sys.stderr)
         return 2
     event = parse_json(stdin_text())
     if not isinstance(event, dict):
         return 0
-    handlers = {"start": start, "prompt": prompt, "stop": stop, "context7": context7, "migration": migration}
+    handlers = {"start": start, "prompt": prompt, "stop": stop}
     answer = handlers[argv[1]](event, root)
     if answer:
         print(answer)

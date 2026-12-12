@@ -1,4 +1,4 @@
-"""The session hooks: the facts a session starts from, the long-session notice, the end-of-answer check, Context7."""
+"""The session hooks: the facts a session starts from, the long-session notice, the end-of-answer check."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import tempfile
 from pathlib import Path
 
 import commit_gate as gate
-import docs_read as docs
 import pytest
 import session_facts as facts
 from gitrepo import new_repo, run_git
@@ -135,56 +134,6 @@ def test_committed_is_believed_only_when_head_moved_this_turn(tmp_path: Path) ->
     assert facts.stop({"last_assistant_message": 3}, repo) is None
 
 
-def write(path: str, session: str = "s") -> dict[str, Json]:
-    tool_input: dict[str, Json] = {"file_path": path, "content": "select 1;"}
-    return {"session_id": session, "tool_name": "Write", "tool_input": tool_input}
-
-
-def test_a_migration_or_rollback_waits_for_context7(tmp_path: Path) -> None:
-    repo = new_repo(tmp_path / "repo")
-    refused = docs.migration(write(str(repo / "apps/server/migrations/0007_x.sql")), repo)
-    assert "Context7" in field(refused, "hookSpecificOutput", "permissionDecisionReason")
-    assert docs.migration(write(str(repo / "db/Rollbacks/0007_x.sql")), repo) is not None
-    assert docs.migration(write(str(repo / "apps/server/src/a.ts")), repo) is None
-    assert docs.migration(write("/elsewhere/migrations/1.sql"), repo) is None
-    assert docs.migration({"session_id": "s", "tool_input": "x"}, repo) is None
-    docs.context7({"session_id": "s"}, repo)
-    assert docs.migration(write(str(repo / "apps/server/migrations/0007_x.sql")), repo) is None
-    assert docs.migration(write(str(repo / "migrations/0008.sql"), "fresh"), repo) is not None
-    docs.context7({}, repo)
-    assert docs.migration(write(str(repo / "migrations/0008.sql"), ""), repo) is None
-
-
-def test_a_compaction_forgets_the_docs_read_before_it(tmp_path: Path) -> None:
-    repo = new_repo(tmp_path / "repo")
-    schema = write(str(repo / "apps/server/migrations/0009_x.sql"))
-    docs.context7({"session_id": "s"}, repo)
-    facts.start({"source": "resume", "session_id": "s"}, repo)
-    assert docs.migration(schema, repo) is None
-    facts.start({"source": "compact", "session_id": "s"}, repo)
-    assert docs.migration(schema, repo) is not None
-    facts.start({"source": "compact", "session_id": "s"}, repo)  # nothing left to forget
-    assert docs.migration(schema, repo) is not None
-
-
-def bash(command: str, repo: Path, session: str = "b") -> dict[str, Json]:
-    return {"session_id": session, "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(repo)}
-
-
-def test_a_bash_write_into_a_migration_waits_for_context7(tmp_path: Path) -> None:
-    repo = new_repo(tmp_path / "repo")
-    heredoc = "cat > apps/server/migrations/0012_x.sql <<'EOF'\nselect 1;\nEOF"
-    refused = docs.migration(bash(heredoc, repo), repo)
-    assert "0012_x.sql is a migration" in field(refused, "hookSpecificOutput", "permissionDecisionReason")
-    assert docs.migration({"tool_name": "Bash", "tool_input": {"command": "tee migrations/1.sql"}}, repo) is not None
-    assert docs.migration(bash("cat apps/server/migrations/0012_x.sql", repo), repo) is None
-    assert docs.migration(bash("echo x > /tmp/elsewhere/migrations/1.sql", repo), repo) is None
-    assert docs.migration(bash("cp /tmp/x .claude/agents/w.md", repo, "c"), repo) is not None
-    assert docs.migration({"session_id": "b", "tool_name": "Bash", "tool_input": {"command": 1}}, repo) is None
-    docs.context7({"session_id": "b"}, repo)
-    assert docs.migration(bash(heredoc, repo), repo) is None
-
-
 def test_main_reads_the_event_and_answers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -197,10 +146,11 @@ def test_main_reads_the_event_and_answers(
     assert facts.main(["x", "stop"], repo) == 0
     marked: dict[str, Json] = {"session_id": "m"}
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(marked)))
-    assert facts.main(["x", "context7"], repo) == 0
+    assert facts.main(["x", "prompt"], repo) == 0
     assert capsys.readouterr().out == ""
     assert facts.main(["x"], repo) == 2
-    assert "start|prompt|stop|context7|migration" in capsys.readouterr().err
+    assert "start|prompt|stop\n" in capsys.readouterr().err
+    assert facts.main(["x", "migration"], repo) == 2  # the docs a write waits for are agents-core's docs_first
 
 
 def test_a_loose_end_is_sent_back_unless_work_is_still_running(tmp_path: Path) -> None:
@@ -278,21 +228,3 @@ def test_a_file_the_owner_named_and_left_unread_blocks_once(tmp_path: Path) -> N
     assert answer is not None
     assert "not read whole" in answer
     assert facts.stop({**event, "stop_hook_active": True}, repo) is None
-
-
-def test_claude_code_files_wait_for_their_own_docs_page(tmp_path: Path) -> None:
-    repo = tmp_path / "repo"
-    for name, query in (
-        (".claude/settings.json", "PreToolUse hook input"),
-        (".claude/agents/worker.md", "subagent frontmatter"),
-        (".claude/skills/x/SKILL.md", "skill description"),
-        (".claude/workflows/w.md", "workflow script"),
-    ):
-        event: dict[str, Json] = {"session_id": name, "tool_input": {"file_path": str(repo / name)}}
-        assert docs.migration(event, repo) is not None, name
-        docs.context7({"session_id": name, "tool_input": {"libraryId": "/other/lib", "query": query}}, repo)
-        assert docs.migration(event, repo) is not None, name  # another library is not the Claude Code docs
-        docs.context7({"session_id": name, "tool_input": {"libraryId": "/websites/code_claude", "query": "cost"}}, repo)
-        assert docs.migration(event, repo) is not None, name  # a page about something else
-        docs.context7({"session_id": name, "tool_input": {"libraryId": "/websites/code_claude", "query": query}}, repo)
-        assert docs.migration(event, repo) is None, name

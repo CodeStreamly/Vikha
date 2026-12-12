@@ -1,7 +1,7 @@
 """Where Claude Code keeps its own files, and what a `claude -p` a check starts must not inherit.
 
-Shared by the checks that tell Claude Code's own memory and settings from the work (`todo_list.py`,
-`memory_hint.py`) and by the one that starts a child run (`prompt_eval.py`).
+Shared by the check that tells Claude Code's own memory and settings from the work (`todo_list.py`) and by the one
+that starts a child run (`prompt_eval.py`).
 """
 
 from __future__ import annotations

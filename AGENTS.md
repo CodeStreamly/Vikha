@@ -41,8 +41,8 @@ project's work. The code runs ahead of the docs; when they disagree, the code is
 **Check technical facts in Context7, every time:** before using a library, framework, tool or platform (its API,
 options, defaults, versions, limits), ask Context7 (`resolve-library-id`, then `query-docs`), not memory. In any
 unclear situation, Context7 first. A migration or a rollback is written only after Context7 was asked how to do it
-right for the PostgreSQL and Supabase versions in use (locks, transactions, how it is undone); enforced by
-`scripts/checks/session_facts.py migration`, which also holds Claude Code's own files (settings, agents, skills,
+right for the PostgreSQL and Supabase versions in use (locks, transactions, how it is undone); enforced by the
+shared core plugin agents-core's docs_first, which also holds Claude Code's own files (settings, agents, skills,
 workflows) until their docs page was read in Context7. If Context7 has no answer, say what was not checked.
 
 **A pattern in a nearby file is a hypothesis, not a source:** before repeating how existing code uses a library,
