@@ -6,7 +6,9 @@
   the word, as in bash; a character no path can hold (a lone surrogate, a code past Unicode) becomes `${A}`.
 - `$(...)` and backquotes: the commands they hold are judged on their own (`substituted`); in the line around them
   each becomes `${S}`, so the text glued to it stays one word (`scripts/$(printf q)uality.sh`) and is judged as a
-  word the hook cannot read. A `$(` never closed is left as it is.
+  word the hook cannot read. A `$(` never closed is left as it is. Only what bash expands is made `${S}`: one inside
+  single quotes or after a backslash is text (`echo '$(' ; cp ... ; echo ')'` runs the `cp`), but its commands are
+  judged too, in case the hook misreads the quoting.
 """
 
 from __future__ import annotations
@@ -27,30 +29,55 @@ UNREAD = "${A}"  # a character no path can hold (a lone surrogate): an expansion
 SURROGATE = re.compile("[\ud800-\udfff]")
 
 
-def spans(line: str) -> list[tuple[int, int, str]]:
+def spans(line: str) -> list[tuple[int, int, str, bool]]:
     """Each `$(...)` and backquoted part of the line: where it starts, where it ends (-1 for a `$(` never closed),
-    and the commands it holds."""
-    found: list[tuple[int, int, str]] = []
-    index = 0
-    while match := SUBSTITUTION.search(line, index):
-        end, depth = match.end(), 1
-        if match.group() == "`":
-            close = line.find("`", end)
-            index = len(line) if close < 0 else close + 1
-            found.append((match.start(), index, line[end:index].removesuffix("`")))
-            continue
-        while end < len(line) and depth:
-            depth += {"(": 1, ")": -1}.get(line[end], 0)
-            end += 1
-        found.append((match.start(), -1 if depth else end, line[match.end() : end - (depth == 0)]))
-        index = end
+    the commands it holds, and whether bash expands it. One inside single quotes or after a backslash is text to
+    bash; it is still listed, so its commands are judged (`substituted`) when the quoting is misread."""
+    found: list[tuple[int, int, str, bool]] = []
+    index, quote = 0, ""
+    while index < len(line):
+        at = index + (line[index] == "\\" and quote != "'")
+        if SUBSTITUTION.match(line, at):
+            start, end, held = span(line, at)
+            expands = at == index and quote != "'"
+            found.append((start, end, held, expands))
+            if expands:
+                index = len(line) if end < 0 else end
+                continue
+        index, quote = step(line, index, quote)
     return found
 
 
+def step(line: str, index: int, quote: str) -> tuple[int, str]:
+    """One step through the line outside substitutions, as bash quotes: a backslash takes the next character (not in
+    single quotes), a single quote is plain inside double ones and a double one inside single ones."""
+    char = line[index]
+    if char == "\\" and quote != "'":
+        return index + 2, quote
+    if char in "'\"" and quote in ("", char):
+        return index + 1, "" if quote else char
+    return index + 1, quote
+
+
+def span(line: str, at: int) -> tuple[int, int, str]:
+    """The `$(...)` or backquoted part that starts at `at`: its start, its end (-1 for a `$(` never closed) and the
+    commands it holds. A `)` is counted, not parsed: one in quotes may end it early (`substituted`)."""
+    if line[at] == "`":
+        close = line.find("`", at + 1)
+        end = len(line) if close < 0 else close + 1
+        return at, end, line[at + 1 : end].removesuffix("`")
+    end, depth = at + 2, 1
+    while end < len(line) and depth:
+        depth += {"(": 1, ")": -1}.get(line[end], 0)
+        end += 1
+    return at, -1 if depth else end, line[at + 2 : end - (depth == 0)]
+
+
 def substituted(line: str) -> list[str]:
-    """The command lines inside the line's `$(...)` and backquotes: they run even inside double quotes."""
+    """The command lines inside the line's `$(...)` and backquotes: they run even inside double quotes. A quoted one
+    bash never runs is judged too: the hook fails closed where its reading of the quotes may be wrong."""
     inner: list[str] = []
-    for start, _, held in spans(line):
+    for start, _, held, _ in spans(line):
         inner.append(held)
         if QUOTING.search(held) or CASE.search(held):  # a ")" in quotes, after a backslash or ending a case pattern
             inner.append(line[start + 2 :])  # may have cut it short: the whole rest is judged too
@@ -58,11 +85,13 @@ def substituted(line: str) -> list[str]:
 
 
 def flattened(line: str) -> str:
-    """The line with each `$(...)` and backquoted part as `${S}`: one piece of the word it stands in. A `$(` never
-    closed stays for the command reader, which keeps it one word to the line's end."""
+    """The line with each `$(...)` and backquoted part bash expands as `${S}`: one piece of the word it stands in. A
+    quoted one stays text for the command reader; a `$(` never closed stays too, kept one word to the line's end."""
     out: list[str] = []
     at = 0
-    for start, end, _ in spans(line):
+    for start, end, _, expands in spans(line):
+        if not expands:
+            continue
         if end < 0:
             break
         out += [line[at:start], HELD]

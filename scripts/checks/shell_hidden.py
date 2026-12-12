@@ -17,7 +17,8 @@ from itertools import takewhile
 from repo import ROOT
 from shell_commands import Command
 from shell_git import ASSIGNMENT, git_hidden
-from shell_targets import WRAPPERS, program, reads, resolve
+from shell_reads import reads
+from shell_targets import WRAPPERS, program, resolve
 
 UNSPELLED = re.compile(r"[$`*?\[{]")
 MOVERS = {  # a wrapper's options that run a text or move to another folder: its letters and its long options

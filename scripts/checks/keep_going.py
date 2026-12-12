@@ -6,7 +6,8 @@ session id) under Claude Code's config folder: `CLAUDE_CONFIG_DIR`'s (another ac
 or `~/.claude`, the one changed last, as a switch of account keeps the session id and starts the list anew. An
 item is open when it is pending or in progress, unless it is held where the owner sees it: metadata `paused` (he
 said stop, pause or wait) or `waiting` (on someone else) together with a subject that starts "Paused" or "Waiting"
-(he follows the list by its subjects), or his own words of holding in its subject or description. With open items
+(he follows the list by its subjects), or his own words of holding in its subject or description (a word quoted
+in the description, `«...»`, `"..."` or a code span, is a label, not a hold). With open items
 it blocks the stop and names the next one, the item in progress first. It lets the stop through when background
 work is in flight (the wake-up comes from it), and when the owner's last own message tells the agent to stop, pause
 or wait: a small model judges that by meaning, in any language, once per message (the verdict is cached). Claude
@@ -57,6 +58,7 @@ HELD_RU = [  # postponed, paused, do not start: an item the owner held in its ow
     )
 ]
 HELD = re.compile(r"\b(?:postponed|on hold|paused|do not start)\b|" + "|".join(HELD_RU), re.IGNORECASE)
+QUOTED = re.compile(r"«[^»]*»|\"[^\"]*\"|`[^`]*`")  # a description that quotes a hold word (a label) holds nothing
 # The owner follows the list by its subjects (Ctrl+T); a hold kept only in metadata shows him an open item
 SHOWN = re.compile(r"\s*(?:paused|waiting)\b", re.IGNORECASE)
 QUESTION = (
@@ -90,7 +92,8 @@ def open_items(
     for path in sorted(folder.glob("*.json")) if session and folder.is_dir() else []:
         item = parse_json(path.read_text(encoding="utf-8", errors="replace"))
         meta = item.get("metadata") if isinstance(item, dict) else None
-        said = f"{item.get('subject', '')} {item.get('description', '')}" if isinstance(item, dict) else ""
+        description = QUOTED.sub(" ", str(item.get("description", ""))) if isinstance(item, dict) else ""
+        said = f"{item.get('subject', '')} {description}" if isinstance(item, dict) else ""
         marked = isinstance(meta, dict) and bool(meta.get("paused") or meta.get("waiting"))
         shown = isinstance(item, dict) and bool(SHOWN.match(str(item.get("subject", ""))))
         held = (marked and (shown or marks_hold)) or bool(HELD.search(said))

@@ -66,6 +66,21 @@ def test_an_item_held_in_its_own_words_is_not_open(tmp_path: Path) -> None:
     assert [item.get("id") for item in keep_going.open_items("s1", tmp_path)] == ["1"]
 
 
+def test_a_hold_word_only_quoted_in_the_description_is_no_hold(tmp_path: Path) -> None:
+    folder = tmp_path / "s1"
+    folder.mkdir()
+    label = keep_going.HELD_RU[1].upper()  # the shared core's pause label, without its sign
+    for number, description in (
+        ("1", f"Adopt the status labels «⏸ {label}» and the rest"),
+        ("2", 'Show "paused" items last; mark `on hold` ones grey'),
+        ("3", f"The owner said: {label}"),  # his own words, unquoted: still held
+        ("4", "Paused by the owner until the review"),
+    ):
+        item = {"id": number, "subject": "Labels", "description": description, "status": "in_progress"}
+        (folder / f"{number}.json").write_text(json.dumps(item))
+    assert [item.get("id") for item in keep_going.open_items("s1", tmp_path)] == ["1", "2"]
+
+
 def test_after_an_account_switch_the_list_changed_last_is_read(tmp_path: Path) -> None:
     yesterday, today = tmp_path / "home" / "tasks", tmp_path / "work" / "tasks"
     task(yesterday, "7", "pending")

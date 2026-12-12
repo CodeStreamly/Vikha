@@ -139,7 +139,7 @@ PASSES = [
     "grep -n '/**' scripts/quality.sh",
     "awk '/^\\/\\*\\*/ {print}' scripts/checks/size.py > /tmp/out",
     "ls ~/**/x.md; cat scripts/quality.sh",
-    # a variable set for one program only (`X=$(...) program`) is that program's environment, not a write
+    # an unread value set for one program counts as a place written, unless the variable never names one
     "TEST_DATABASE_URL=$(supabase status -o env | grep DB_URL) uv run pytest scripts/checks",
     "nice -n -5 cat scripts/quality.sh",  # nice's value may start with `-`: a niceness, not an option
 ]

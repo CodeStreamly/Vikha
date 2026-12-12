@@ -89,7 +89,7 @@ WRITES = [
     ("sudo GIT_WORK_TREE=scripts git restore quality.sh", "writes `scripts`"),
     ("export GIT_WORK_TREE=scripts; git restore quality.sh", "writes `scripts`"),
     ("GIT_WORK_TREE=scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
-    ('e="$PWD"; .venv/bin/python scripts/checks/git_guard.py hook', "cannot read"),
+    ('export e="$PWD"; .venv/bin/python scripts/checks/git_guard.py hook', "cannot read"),  # bare: test_shell_review
     ("printf -v GIT_WORK_TREE scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
     ("read GIT_WORK_TREE <<< scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
     ("printf -v x y > scripts/quality.sh", "writes `scripts/quality.sh`"),

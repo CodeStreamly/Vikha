@@ -30,6 +30,7 @@ from shell_targets import UNKNOWN, git_command, program
 DELETERS = frozenset({"rm", "rmdir", "unlink", "shred", "trash", "srm"})
 SPREADERS = frozenset({"xargs", "parallel", "-exec", "-execdir", "-ok", "-okdir", "-x", "-X", "--exec", "--exec-batch"})
 DRY_RUN = frozenset({"-n", "--dry-run"})
+FIND_OPTIONS = frozenset({"-H", "-L", "-P", "-E", "-X", "-s", "-x", "-d", "-f", "-D", "-O0", "-O1", "-O2", "-O3"})
 GIT_IGNORED = re.compile(r"^-[a-zA-Z]*[xX]")  # `git clean -fdx`: ignored files go too
 GIT_SECONDS = 5
 SHOWN = 5  # untracked names shown per target: enough to see what would go
@@ -64,8 +65,23 @@ def doomed(words: list[str]) -> list[tuple[str, str]]:
         found = operands(words)
         return [(word, "move") for word in found[:-1]] + [(word, "onto") for word in found[-1:]]
     if head == "find" and "-delete" in words:
-        return [(([word for word in words[1:] if word[:1] not in {"-", "(", "!"}] or ["."])[0], "delete")]
+        return [(word, "delete") for word in starts(words)]
     return []
+
+
+def starts(words: list[str]) -> list[str]:
+    """`find`'s starting points: every word after its options (`-H`, `-L`, `-P`, `-E`, `-X`, `-s`, `-x`; BSD's
+    `-f path` names one) up to the first expression (`-name`, `(`, `!`, `,`); `.` when there is none."""
+    rest = words[1:]
+    found: list[str] = []
+    while rest[:1] and rest[0] in FIND_OPTIONS:
+        found += rest[1:2] if rest[0] == "-f" else []
+        rest = rest[2:] if rest[0] in {"-f", "-D"} else rest[1:]  # GNU's `-D debugopts` takes a value too
+    for word in rest:
+        if word[:1] in {"-", "(", "!", ","}:
+            break
+        found.append(word)
+    return found or ["."]
 
 
 def place(raw: str, cwd: Path) -> str:

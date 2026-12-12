@@ -5,7 +5,8 @@ so does a quote left open (a multi-line `--body "..."` is one word of text). Wha
 judged as commands of its own, also inside double quotes, where the shell still runs it. A
 here-document's body is taken out of the line and given to the command that opened it (`python3 - <<EOF`), so the
 code it carries is judged with that command. An unquoted reserved word where a command starts (`do`, `then`, `{`,
-`coproc`, `select`) runs nothing, so the word after it is the program (after `function`, the function's name); a
+`coproc`, `select`) runs nothing, so the word after it is the program (after `function`, the function's name; in
+`coproc NAME { ...; }` the compound command after the name); a
 `case` arm's pattern (`a | /*)`, over lines too) is text matched against, never a command. A quoted word (`"case"`,
 `\\case`, `c''ase`, `"|"`) is never a reserved word or an operator, and a `$(...)` that holds a `case` is judged to
 the line's end, since a pattern's `)` may look like its close. `cd` and `pushd` move the folder the commands after
@@ -33,6 +34,7 @@ KEYWORDS = frozenset({"{", "}", "!", "if", "then", "elif", "else", "fi", "while"
 KEYWORDS |= {"coproc", "select", "function"}
 # an unquoted reserved word where a command starts opens or closes a compound command and runs nothing: the next
 # word is the program (`do rm x`, `{ cp a b; }`); after `function` it is the function's name
+COMPOUND = KEYWORDS | {"for", "case", "[[", "(("}  # after `coproc NAME`, one of these starts NAME's command
 CASE_HEAD = 3  # `case <word> in`
 MARK = ""  # set before a quote or a backslash outside quotes: a token holding one was quoted, so no keyword
 
@@ -123,6 +125,7 @@ class Reader:
     depth: int = 0  # inside a `$(` never closed (`flattened` leaves it): its commands are judged on their own
     naming: bool = False  # after `function`: the next word is the function's name, not a program
     casing: bool = False  # the command began with an unquoted `case`
+    coproc: bool = False  # after `coproc`: a word then a compound command (`coproc X {`) is that command's name
 
     def take(self, word: str, target: str) -> None:
         """One token, with the token after it (a redirect's target); a quoted one carries `MARK`."""
@@ -136,7 +139,7 @@ class Reader:
         if self.pattern:
             self.pattern = word not in {")", "esac"}  # `(`, `|` and the pattern's own words are text
         elif word in BREAKS:
-            self.pattern, self.casing = word == ";;", False
+            self.pattern, self.casing, self.coproc = word == ";;", False, False
             self.found.append(Command([], self.cwd))
         elif operator(word):
             self.redirect(word, target)
@@ -144,10 +147,16 @@ class Reader:
             self.word(word)
 
     def opens(self, word: str) -> bool:
-        """Is it an unquoted reserved word where a command starts (`do`, `{`, `function`)? It runs nothing."""
-        if self.found[-1].words or word not in KEYWORDS:
+        """Is it an unquoted reserved word where a command starts (`do`, `{`, `function`)? It runs nothing. In
+        `coproc NAME {`, `coproc NAME while`, NAME is a name and the compound command after it starts afresh."""
+        words = self.found[-1].words
+        if self.coproc and len(words) == 1:
+            self.coproc = False
+            if word in COMPOUND:
+                words.clear()
+        if words or word not in KEYWORDS:
             return False
-        self.naming = word == "function"
+        self.naming, self.coproc = word == "function", word == "coproc"
         return True
 
     def substitution(self, word: str) -> bool:

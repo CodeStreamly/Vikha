@@ -3,7 +3,9 @@
 git may run what no word of the line names: an alias (`git -c alias.t=checkout t`, `GIT_CONFIG_*`, or an alias in
 any config file), a program its config or environment names (a pager, an editor, `core.fsmonitor`), or another
 repository's config (`-C` outside this one). A `git config` that sets or edits a value is such a line; one that only
-reads (`--get`, `--get-all`, `--get-regexp`, `--list`, `--show-origin`, git 2.46's `get` and `list`) is not.
+reads (`--get`, `--get-all`, `--get-regexp`, `--list`, `--show-origin`, git 2.46's `get` and `list`) is not. Apart
+from that, a git command that may write with its repository, work tree or index set to a value the hook cannot read
+(`repository_unread`) touches files the hook cannot name.
 """
 
 from __future__ import annotations
@@ -16,7 +18,8 @@ from pathlib import Path
 
 from repo import ROOT
 from shell_commands import Command
-from shell_targets import git_command, program
+from shell_reads import GIT_READS
+from shell_targets import UNKNOWN, git_command, program
 
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(\[[^]]*\])?\+?=")  # what bash takes as an assignment before the program
 GIT_MOVERS = ("-c", "--config-env", "--exec-path", "--git-dir", "--super-prefix")  # options that change what git runs
@@ -25,6 +28,7 @@ CONFIG_OPTIONS = frozenset(
     {"--local", "--global", "--system", "--worktree", "--show-origin", "--show-scope", "--name-only", "--null", "-z"}
     | {"--includes", "--no-includes", "--all", "--regexp", "--bool", "--int", "--path", "--expiry-date"}
 )  # what may stand beside a read without making it a write (no `--add`, `--unset`, `--file`, `--edit`, `--blob`)
+REPOSITORY = frozenset({"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"})  # where git reads and writes
 CONFIG_NAMES = 2  # a read names at most a key and a value pattern (`--get-regexp credential '^x'`)
 
 
@@ -53,6 +57,19 @@ def git_hidden(command: Command) -> bool:
     if any(word.split("=", 1)[0] in GIT_MOVERS for word in options) or elsewhere(options, command.cwd):
         return True
     return bool(sub) and (sub[0] not in GIT_BUILTINS or (sub[0] == "config" and not config_read(sub[1:])))
+
+
+def repository_unread(command: Command) -> bool:
+    """Does a git command that may write (any but a read, `shell_reads.GIT_READS`) run with its repository, work tree
+    or index set before it to a value the hook cannot read (`GIT_WORK_TREE=$(...) git checkout x`)? The hook cannot
+    tell which files it touches, whether or not the line names a protected one."""
+    words = command.words
+    rest = program(words)
+    if rest[:1] != ["git"] or GIT_READS & set(git_command(rest)[:1]):
+        return False
+    lead = words[: len(words) - len(rest)]
+    values = [word.split("=", 1) for word in lead if "=" in word]
+    return any(name in REPOSITORY and UNKNOWN.search(value) for name, value in values)
 
 
 def config_read(words: list[str]) -> bool:
