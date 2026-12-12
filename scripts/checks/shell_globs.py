@@ -153,12 +153,17 @@ def unfollowed(patterns: list[str], main: str) -> bool:
 def spared(raw: str, cwd: Path, root: Path) -> bool:
     """Is it a delete target outside the repository behind a glob the hook does not follow, whose last part names no
     guard, owner's file or secret? `rm` takes a link itself, not what it points to; the owner is asked instead of
-    the delete being refused. A trailing `/` goes through a link, so it is never spared."""
+    the delete being refused. Only the folder right before the last part may hold the glob (`/tmp/pytest-of-*/x`):
+    a folder after it (`/tmp/*/lnk/x`), or a `**`, may be a link that leads into the repository. A trailing `/` goes
+    through a link, so it is never spared."""
     paths = listed(root)
     if raw.endswith("/") or isinstance(paths, Unlisted):
         return False
     pattern = os.path.normpath(cwd.resolve() / (expanded(raw, cwd) or raw))
     if not unfollowed(landed(pattern, str(main_copy(root.resolve()))), str(main_copy(root.resolve()))):
+        return False
+    folders = pattern.split("/")[:-1]
+    if [at for at, part in enumerate(folders) if GLOB.search(part)] != [len(folders) - 1] or "**" in folders[-1]:
         return False
     last = regex(pattern.rpartition("/")[2])
     names = {Path(path).name for path in paths if matches(path, KEPT)} | {".env", ".env.local"}

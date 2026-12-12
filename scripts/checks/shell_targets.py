@@ -7,10 +7,9 @@ a redirect, a writer, a copy's destination, an in-place edit, a formatter that r
 the work tree (its paths read from every folder `-C` and `--work-tree` may point to), an output option's value
 (`cp -t`, `curl -o`, `wget -O`, `tar -C`, `unzip -d`), or any path in an interpreter's inline code or in the words of
 a command that runs them as shell (`eval`, `source`, `trap`, `mapfile -C`). A variable's value counts as a place
-written too: every `X=v`, `X+=v`, `A[i]=v` standing alone or before `git` (one before another program is only that
-program's environment), `for X in v` when `X` has a capital letter (an environment name; a `$x` written to is a write
-the hook cannot read anyway), but not what `echo` and `printf` print; and what `printf -v`, `read`, `mapfile` and
-`readarray` store, unknown when it comes from a pipe, a file or a format. `reads` says whether the command only reads.
+written too (`assigned`): `X=v`, `X+=v`, `A[i]=v`, `for X in v` when `X` has a capital letter, not what `echo` and
+`printf` print; and what `printf -v`, `read`, `mapfile` and `readarray` store, unknown when it comes from a pipe, a
+file or a format. Whether a command only reads: `shell_reads.py`.
 """
 
 from __future__ import annotations
@@ -33,12 +32,8 @@ LAUNCHES = re.compile(r"system|subprocess|popen|exec|spawn|shell|Command", re.IG
 QUOTED_DOTS = re.compile(r"""['"](\.+)['"]""")
 WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice", "builtin", "npx", "bunx"})
 RUNNERS = {"uv": "run", "pnpm": "exec", "poetry": "run", "pipx": "run", "npm": "exec", "yarn": "exec"}
-READERS = frozenset(
-    {"cat", "head", "tail", "less", "more", "grep", "egrep", "fgrep", "rg", "wc", "jq", "diff", "cmp", "ls", "stat"}
-    | {"shasum", "sha256sum", "md5", "md5sum", "file", "bat", "sort", "uniq", "cut", "nl", "readlink", "realpath"}
-    | {"basename", "dirname", "test", "[", "echo", "printf", "true", "find", "tree", "du", "awk", "sed", "column"}
-)
-ASSIGNMENT = re.compile(r"^\w+(?:\[[^]]*\])?\+?=(.*)$", re.DOTALL)  # X=v, X+=v, A[0]=v
+ASSIGNMENT = re.compile(r"^(\w+)(?:\[[^]]*\])?\+?=(.*)$", re.DOTALL)  # X=v, X+=v, A[0]=v
+NO_PLACE = frozenset({"TEST_DATABASE_URL", "DATABASE_URL", "CI", "NODE_ENV", "LANG", "LC_ALL", "TZ"})  # never a path
 PRINTERS = frozenset({"echo", "printf"})  # their `X=$Y` arguments are text, not assignments
 WRITERS = frozenset(
     {"tee", "rm", "rmdir", "mv", "unlink", "truncate", "touch", "chmod", "chown", "chflags", "xattr", "shred", "srm"}
@@ -61,8 +56,6 @@ INLINE = frozenset({"-c", "-e", "-E", "--eval", "-", "-p", "--print", "-r"})
 IN_PLACE = re.compile(r"^(?:-[a-zA-Z]*i|--in-place|-i\S*|inplace)")
 REWRITES = frozenset({"--write", "-w", "--fix", "--fix-only", "--apply", "--apply-unsafe"})
 GIT_WRITES = frozenset({"checkout", "restore", "rm", "mv", "apply", "reset", "clean", "stash", "switch", "am"})
-GIT_READS = frozenset({"show", "log", "diff", "status", "blame", "grep", "ls-files", "cat-file", "rev-parse"})
-STAGE_PLAIN = frozenset({"-A", "--all", "-u", "--update", "--"})  # `git add` with only these stages files as they are
 
 
 @dataclass(frozen=True)
@@ -141,17 +134,26 @@ def arguments(words: list[str]) -> list[str]:
 
 def assigned(command: Command) -> list[str]:
     """The values of the command's variable assignments (`f=path`, `export f=path`, `env GIT_WORK_TREE=dir git ...`):
-    any of them may later say where a program writes (`COVERAGE_FILE=path pytest`). Only what `echo` and `printf`
-    print is no assignment; a value set for one program that the hook cannot read is that program's own."""
+    any of them may later say where a program writes (`COVERAGE_FILE=path pytest`); `for X in v` when `X` has a
+    capital letter (an environment name; a `$x` written to is a write the hook cannot read anyway). Only what `echo`
+    and `printf` print is no assignment. A value the hook cannot read counts too, unless the variable never names a
+    place (`NO_PLACE`) or is a shell variable set with no program after it (`f=$(...)`: written through only by a
+    later word, itself a write the hook cannot read)."""
     rest = program(command.words)
     if rest[:1] and rest[0] in PRINTERS:
         return []
-    lead = [word for word in command.words[: len(command.words) - len(rest)] if not UNKNOWN.search(word)]
-    words = command.words if rest[:1] in ([], ["git"]) else lead + rest
     name = command.words[1] if command.words[:1] == ["for"] and command.words[2:3] == ["in"] else ""
     looped = command.words[3:] if name != name.lower() else []
-    found = (ASSIGNMENT.match(word) for word in words)
-    return looped + [match.group(1) for match in found if match]
+    found = [match for match in (ASSIGNMENT.match(word) for word in command.words) if match]
+    return looped + [match.group(2) for match in found if counted(match.group(1), match.group(2), alone=not rest)]
+
+
+def counted(name: str, value: str, *, alone: bool) -> bool:
+    """Does an assignment's value count as a place written? A plain value always; one the hook cannot read unless
+    the variable never names a place, or is a shell variable (no capital letter) set with no program after it."""
+    if not UNKNOWN.search(value):
+        return True
+    return name not in NO_PLACE and not (alone and name == name.lower())
 
 
 def set_values(words: list[str], fed: str) -> list[str]:
@@ -229,22 +231,3 @@ def git_folders(words: list[str], cwd: Path) -> list[Path]:
         rest = rest[2:] if rest[0] in GIT_VALUED else rest[1:]
     found = [cwd, folder, folder / tree]
     return [path for index, path in enumerate(found) if path not in found[:index]]
-
-
-def reads(command: Command) -> bool:
-    """Does the command only read: a reader with no redirect but to `/dev/null` or another of its own outputs (`2>&1`),
-    `sed` without `-i`, or a git command that reads?"""
-    words = program(command.words)
-    writes = [target for target in command.redirects if target != "/dev/null" and not target.isdigit()]
-    if writes or not words or written_words(words):
-        return False
-    git_reads = words[0] == "git" and bool(GIT_READS & set(git_command(words)[:1]))
-    return words[0] in READERS or git_reads or staged(command.words)
-
-
-def staged(words: list[str]) -> bool:
-    """Is it a plain `git add` that puts files into the index as they are? No git option before it (`-c core.editor`),
-    no option of its own but `-A`, `-u` and `--` (`-e`, `-p`, `-i` would let an editor choose what is staged), and no
-    environment set for it (`GIT_EDITOR=...`)."""
-    plain = all(word in STAGE_PLAIN or not word.startswith("-") for word in words[2:])
-    return words[:2] == ["git", "add"] and plain

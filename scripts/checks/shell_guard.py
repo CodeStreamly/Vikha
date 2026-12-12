@@ -15,6 +15,8 @@ repository and a target the hook cannot read are refused (`shell_deletes.py`). R
 - an interpreter (`python`, `node`, `bash`, `perl`...) whose inline code (`-c`, `-e`) or here-document names one;
 - a protected path kept in a variable, handed to `xargs` or `find -exec`, or a write whose target the hook cannot
   read (`$f`, `` `...` ``) in a command that names a protected path anywhere;
+- a git command that may write, with `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` or `GIT_COMMON_DIR` set before it
+  to a value the hook cannot read (`shell_git.py`), wherever it points;
 - anything but a reader (`cat`, `grep`, `jq`, `diff`, `git diff`...) on the owner's files (`guarded.OWNER_ONLY`,
   also by their bare names; what `echo` and `printf` print is text, where they print to counts), and recording the
   guards' hashes (`guard_manifest.py record`, the owner's alone).
@@ -39,9 +41,11 @@ from parsing import Json, ask, deny
 from repo import ROOT
 from shell_commands import Command, commands
 from shell_deletes import DELETERS, Verdict, verdict
+from shell_git import repository_unread
 from shell_globs import spared
 from shell_hidden import hidden_reason
-from shell_targets import INTERPRETERS, Named, named, program, reads, targets
+from shell_reads import reads
+from shell_targets import INTERPRETERS, Named, named, program, targets
 
 LEVEL = "deny a protected write; ask a delete"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
@@ -70,6 +74,8 @@ def command_reason(command: Command, *, anywhere: bool) -> str | None:
     words = " ".join(command.words)
     if "guard_manifest" in words and "record" in command.words:
         return "recording the guards' hashes is the owner's step, in his own terminal"
+    if repository_unread(command):
+        return "git's repository, work tree or index is a value the hook cannot read: which repository git touches"
     found = named(command, ROOT)
     owner = owner_reason(command, found) or hidden_reason(command, anywhere=anywhere)
     if owner is not None:
