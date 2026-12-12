@@ -20,11 +20,12 @@ repository and a target the hook cannot read are refused (`shell_deletes.py`). R
   wherever it points;
 - anything but a reader (`cat`, `grep`, `jq`, `diff`, `git diff`...) on the owner's files (`guarded.OWNER_ONLY`,
   also by their bare names; what `echo` and `printf` print is text, where they print to counts), and recording the
-  guards' hashes (`guard_manifest.py record`, the owner's alone).
+  guards' hashes by the shared core's `guard_manifest.py record` (the owner's alone, in his terminal; after his yes
+  in AskUserQuestion the agent runs `record-asked`, which the core's own_config.py lets through once).
 
 Running a protected script (`bash scripts/quality.sh`, `uv run python scripts/checks/roadmap.py write`) passes. A
-shell is too rich to judge completely; the stage `guards` (`guard_manifest.py`) is what catches a guard changed by
-any other route.
+shell is too rich to judge completely; the stage `guards` (the core's `guard_manifest.py check`) is what catches a
+guard changed by any other route.
 
     python scripts/checks/shell_guard.py hook
 """
@@ -74,7 +75,7 @@ def command_reason(command: Command, *, anywhere: bool) -> str | None:
     """Why one simple command writes a protected file, or None."""
     words = " ".join(command.words)
     if "guard_manifest" in words and "record" in command.words:
-        return "recording the guards' hashes is the owner's step, in his own terminal"
+        return "recording the guards' hashes is the owner's step: his yes, then the core's record-asked"
     found = named(command, ROOT)
     owner = owner_reason(command, found) or hidden_reason(command, anywhere=anywhere)
     if owner is not None:

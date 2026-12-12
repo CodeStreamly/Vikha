@@ -23,7 +23,8 @@
 # runs only where the model is on this machine.
 #
 # `guards` fails while any guard file differs from the sha256 the owner recorded in .claude/approved-weakenings.json
-# (scripts/checks/guard_manifest.py); after reading a guard's change he records it, by hand. `image` builds the
+# (the shared core's guard_manifest.py, [guards] in .claude/agents-core.toml; AGENTS_CORE overrides where the core is).
+# A record follows his yes (.claude/rules/workflow.md, Guard changes). `image` builds the
 # production image and runs it against a throwaway PostgreSQL until /health answers (scripts/checks/image.sh; Docker).
 # `restore` loads the newest dump of VIKHA_BACKUPS into a throwaway PostgreSQL and counts its tables
 # (scripts/checks/restore_check.sh; Docker); it skips, saying why, where no dump folder is set or Docker is down.
@@ -45,7 +46,7 @@ STAGES=(
   "size|.|uv run python scripts/checks/size.py"
   "swallowed|.|uv run python scripts/checks/swallowed.py"
   "content|.|uv run python scripts/checks/content_guard.py"
-  "guards|.|uv run python scripts/checks/guard_manifest.py"
+  "guards|.|python3 \"\${AGENTS_CORE:-\${HOME}/Projects/CodeStreamly/Agents_Communications/core}/hooks/guard_manifest.py\" check ."
   "vendor-names|.|uv run python scripts/checks/vendor_names.py"
   "roadmap|.|uv run python scripts/checks/roadmap.py"
   "hooks|.|uv run python scripts/checks/hook_map.py"

@@ -74,6 +74,7 @@ class Approvals(TypedDict):
 
     note: str
     approved: list[Approval]
+    guards_note: NotRequired[str]  # the shared core's guard_manifest.py writes it beside `guards`
     guards: NotRequired[dict[str, str]]
 
 

@@ -10,10 +10,27 @@
   `scripts/worktree_create.sh`, which makes `.claude/worktrees/<name>` on branch `worktree-<name>` and runs
   `bash scripts/setup.sh` there. In its worktree an agent commits on its own branch through the gate and never
   pushes, merges or touches another branch; the app runs from the main copy only. The main session merges a
-  branch after its green run, records the guards if they changed, then removes the worktree with
+  branch after its green run, has the guards recorded if they changed (Guard changes, below), then removes the worktree with
   `git worktree remove .claude/worktrees/<name>` (no `--force`; the branch stays). Claude Code's own removal runs
   `scripts/worktree_remove.sh`, which removes a worktree only when its branch is merged and nothing in it is
   uncommitted.
+
+## Guard changes
+
+A guard file changed (the stage `guards`, or the core's list at session start) is recorded only on the owner's yes,
+and he cannot judge a weakening from a click, so the check comes first:
+
+1. The main agent runs a separate reviewer subagent on the guard diff since the last record, and only the diff (never
+   the author's explanation): does any change let through something that was refused before? The reviewer also runs
+   the guard tests (`scripts/checks/tests`, the core's `tests/run.sh`) and gives a verdict per file: does not weaken,
+   or weakens: what starts to pass.
+2. The main agent asks the core's question (worded as the core's `guard_manifest.py check` prints it, listing every
+   item of `guard_manifest.py items`) through AskUserQuestion with yes and no, saying in plain Russian, per file, what
+   changed and the reviewer's verdict. A weakening is never folded into that yes: it is its own question that names
+   what starts to pass. The question check (`.claude/settings.json`, PreToolUse on AskUserQuestion) refuses one
+   without the verdicts.
+3. On his yes the main agent runs `python3 ~/Projects/CodeStreamly/Agents_Communications/core/hooks/guard_manifest.py
+record-asked <repository>`, alone on the line; the core's `own_config.py` lets it through once for that answer.
 
 ## The session's task list
 

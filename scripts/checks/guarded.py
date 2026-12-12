@@ -7,7 +7,8 @@ owner's file), and taken relative to the repository. A path inside one of the re
 Patterns match case-insensitively: `*` within one folder, `**` across folders.
 
 - `GUARDS`: the files that hold the gates (the hooks, the checks, the stage runner, git's hooks, the lint configs).
-  Their sha256 hashes are the owner's manifest (`guard_manifest.py`); editing one asks the person first
+  Their sha256 hashes are the owner's manifest (the shared core's `guard_manifest.py`, `[guards]` in
+  `.claude/agents-core.toml`, the same list by `tests/test_core_guards.py`); editing one asks the person first
   (`.claude/settings.json` → `permissions.ask`).
 - `OWNER_ONLY`: what no agent writes in any way, not even through a tool that only names it.
 - `PROTECTED`: everything a shell command may not write (`shell_guard.py`): the two above, the manifests whose

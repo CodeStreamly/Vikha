@@ -35,8 +35,41 @@ block = true
 # A question to the owner goes through AskUserQuestion, never typed into the answer; no offer instead of a fix.
 
 [order]
+[memory]
 [compact]
 save_dir = "vikha"
 state_files = "Docs/Tasks/, git log, the session task list"
 [handoff]
 plan_file = "Docs/Tasks/Backlog/"
+
+[guards]
+# The core's guard manifest (hooks/guard_manifest.py): the files of scripts/checks/guarded.py GUARDS
+# (held equal by scripts/checks/tests/test_core_guards.py), hashed into the owner's approvals file.
+files = [
+  ".claude/settings.json",
+  ".claude/agents-core.toml",
+  ".githooks/**",
+  "scripts/quality.sh",
+  "scripts/setup.sh",
+  "scripts/checks/*.py",
+  "scripts/checks/*.sh",
+  "scripts/checks/*.json",
+  "scripts/checks/pytest.ini",
+  "scripts/checks/.coveragerc",
+  "apps/gantt/web/lint/**",
+  "**/eslint.config.*",
+  "**/tsconfig*.json",
+  "**/tsdoc.json",
+  "**/.coveragerc",
+  "**/pytest.ini",
+  "**/stryker*.json",
+  "**/stryker*.config.*",
+  "**/vitest.config.*",
+  "**/.dependency-cruiser.cjs",
+  ".jscpd*.json",
+  ".fallowrc.json",
+  ".prettierignore",
+]
+store = ".claude/approved-weakenings.json"
+# Never hashed: Stryker's temporary copies, and what waits in _to_delete/ for the owner's hand.
+skip = ["**/.stryker-tmp/**", "_to_delete/**"]
