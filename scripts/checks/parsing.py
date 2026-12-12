@@ -115,7 +115,18 @@ def interactive() -> bool:
 
 def deny(reason: str) -> str:
     """A PreToolUse answer that refuses the call, with the reason the agent reads."""
-    output: Json = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
+    return decision("deny", reason)
+
+
+def ask(reason: str) -> str:
+    """A PreToolUse answer that puts the call to the person (the permission prompt), with the reason he reads; in
+    auto mode too the prompt decides, not the classifier."""
+    return decision("ask", reason)
+
+
+def decision(kind: str, reason: str) -> str:
+    """A PreToolUse answer with its permission decision (`deny`, `ask`) and the reason."""
+    output: Json = {"hookEventName": "PreToolUse", "permissionDecision": kind, "permissionDecisionReason": reason}
     answer: Json = {"hookSpecificOutput": output}
     return json.dumps(answer)
 

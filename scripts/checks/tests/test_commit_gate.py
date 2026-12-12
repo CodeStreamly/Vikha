@@ -112,6 +112,7 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ("cd /a && cd '/b c' && git push", [("push", gate.HERE)]),  # unquoted it reads `cd /b`: judged as here
         ("cd /a && cd /b && git push", [("push", "/b")]),
         ("git status && git log", []),
+        ("git log --grep commit", []),  # `commit` as a search word after a subcommand: no commit
         ("echo git commit", [("commit", None)]),  # words, not a commit: the hook errs on the side of looking
         ("legit commit", []),
         ("git commit-tree HEAD^{tree}", []),
@@ -186,6 +187,30 @@ def test_the_hook_ignores_another_repository_and_a_folder_outside_any(tmp_path: 
     outside.mkdir()
     assert gate.hook(payload("git commit -m x", outside), repo) is None
     assert gate.hook(payload("git -C /no/such/folder commit", outside), repo) is None
+
+
+def test_a_folder_the_gate_cannot_read_counts_as_this_repository(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")  # these once crashed the gate; now each commit is judged as one here
+    assert gate.hook(payload(f"cd {repo} && git -C ~+ commit -m x", tmp_path), repo) is not None
+    answers = [gate.hook(payload(f"git -C {folder} commit -m x", repo), repo) for folder in ("~-", "~no-such-user-x")]
+    assert len([answer for answer in answers if answer is not None]) == 2
+
+
+@pytest.mark.parametrize(
+    "spelled",
+    [
+        *("git -C $HOME/{name} commit", "git -C ${{HOME}}/{name} commit", "cd $HOME/{name} && git commit -m x"),
+        *('git -C "$PWD" commit', "git -C $(pwd) commit -m x", "git -C `pwd` commit", "git -C $X commit"),
+        *("git -C $(realpath $(pwd)) commit -m x", "git -C $(dirname $(pwd))/x commit", "git -C $(a $(b $(c))) commit"),
+        *("git -C $(a $(b $(c $(d)))) commit", "git -C $(a $(b $(c $(d $(e))))) commit -m x"),  # too deep: fail closed
+    ],
+)
+def test_a_folder_spelled_with_home_pwd_or_a_substitution_is_judged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spelled: str
+) -> None:
+    repo = new_repo(tmp_path / "repo")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert gate.actions_in(spelled.format(name="repo"), repo, repo)[:1] == ["commit"]
 
 
 def test_a_quoted_git_counts_as_one_in_this_repository_wherever_it_points(tmp_path: Path) -> None:

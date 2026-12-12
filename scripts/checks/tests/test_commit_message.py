@@ -76,6 +76,11 @@ def diff_of(path: str, added: list[str] = [], removed: list[str] = []) -> str:  
     return "\n".join([*lines, *(f"-{r}" for r in removed), *(f"+{a}" for a in added)]) + "\n"
 
 
+def created_diff(path: str, added: list[str]) -> str:
+    lines = [f"diff --git a/{path} b/{path}", "new file mode 100644", "--- /dev/null", f"+++ b/{path}", "@@ -0,0 +1 @@"]
+    return "\n".join([*lines, *(f"+{a}" for a in added)]) + "\n"
+
+
 def deleted_diff(path: str) -> str:
     return f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ /dev/null\n@@ -1 +1 @@\n"
 
@@ -93,6 +98,8 @@ def test_the_diff_is_read_file_by_file_even_where_a_line_looks_like_a_header() -
     [
         (diff_of("apps/gantt/.env.example", ["NEW_KEY=", "export OTHER=1", "# NOT_A_KEY="]), 2),
         (diff_of("apps/gantt/.env.example", ["MOVED=1"], ["MOVED=0"]), 0),
+        (created_diff("deploy/.env.example", ["VIKHA_PORT=63200", "DATABASE_URL="]), 0),  # a new example asks nothing
+        (created_diff("deploy/.env.example", ["A=1"]) + diff_of("apps/gantt/.env.example", ["NEW_KEY="]), 1),
         (diff_of("apps/gantt/gantt/infrastructure/migrations/0007_x.sql", ["ALTER TABLE t DROP COLUMN c;"]), 1),
         (diff_of("migrations/0007_x.sql", ["alter table t rename column a to b;"]), 1),
         (diff_of("db/migrations/0007_x.sql", ["ALTER TABLE t ALTER COLUMN c TYPE bigint;"]), 1),
@@ -151,9 +158,17 @@ def payload(command: str, cwd: Path) -> str:
     return call(tool_name="Bash", tool_input={"command": command}, cwd=str(cwd))
 
 
+def a_new_setting(repo: Path) -> None:
+    """The repository's `.env.example`, committed, gains a setting: a breaking change (a new example file is not)."""
+    (repo / ".env.example").write_text("FIRST=1\n")
+    run_git(repo, "add", ".env.example")
+    run_git(repo, "commit", "-q", "-m", "an example")
+    (repo / ".env.example").write_text("FIRST=1\nSECOND=2\n")
+
+
 def test_the_hook_judges_a_commit_in_its_repository(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    (repo / ".env.example").write_text("FIRST=1\n")
+    a_new_setting(repo)
     assert cm.hook(payload(f'git commit -m "{GOOD}"', repo), repo) is not None
     assert cm.hook(payload(f'git commit -m "{GOOD}!"', repo), repo) is not None
     assert cm.hook(payload('git commit -m "feat!: first setting"', repo), repo) is None
@@ -191,7 +206,7 @@ def test_the_hook_runs_without_a_cwd_and_in_a_repository_with_no_commit(
 
 def test_git_commit_msg_hook_reads_the_file_and_the_staged_diff(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    (repo / ".env.example").write_text("FIRST=1\n")
+    a_new_setting(repo)
     run_git(repo, "add", ".env.example")
     message = tmp_path / "MSG"
     message.write_text(f"{GOOD}\n")

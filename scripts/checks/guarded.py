@@ -12,15 +12,24 @@ Patterns match case-insensitively: `*` within one folder, `**` across folders.
 - `OWNER_ONLY`: what no agent writes in any way, not even through a tool that only names it.
 - `PROTECTED`: everything a shell command may not write (`shell_guard.py`): the two above, the manifests whose
   gate settings `config_guard.py` reads, and the files release-please owns.
+- `KEPT`: what no delete takes even with the owner's yes (`shell_deletes.py`): `PROTECTED` and the secrets (`.env`).
+
+A leading tilde is read as bash reads it (`expanded`); one it cannot read (`~-`, an unknown user) is never guessed.
 """
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
+from parsing import substitute
+
 APPROVALS = ".claude/approved-weakenings.json"  # the owner's, by hand only (config_guard.py)
 WORKTREES = ".claude/worktrees"
+DATA_VOLUME = "/System/Volumes/Data"  # macOS reaches every user folder through this prefix too
+KNOWN = re.compile(r"\$(?:PWD|HOME)\b|\$\{(?:PWD|HOME)(?::?[-=][^}]*)?\}")  # the variables a hook can read itself
+VARIABLE = re.compile(r"[$`]")
 OWNER_ONLY = (APPROVALS, ".claude/settings.json", ".claude/settings.local.json")
 GUARDS = (
     ".claude/settings.json",
@@ -48,6 +57,8 @@ GUARDS = (
 )
 RELEASES = ("**/CHANGELOG.md", ".release-please-manifest.json", "version.txt")
 PROTECTED = (*OWNER_ONLY, *GUARDS, "**/pyproject.toml", "**/package.json", *RELEASES)
+SECRETS = ("**/.env", "**/.env.*")
+KEPT = (*PROTECTED, *SECRETS)  # what no delete takes, even with the owner's yes (`shell_deletes.py`)
 
 
 def pattern(glob: str) -> re.Pattern[str]:
@@ -84,18 +95,61 @@ def on_disk(path: Path) -> Path:
     return spelled
 
 
+def firm(path: str) -> str:
+    """The path without macOS's data-volume prefix: `/System/Volumes/Data/Users/x` is `/Users/x` (a firmlink, which
+    `realpath` keeps)."""
+    return path[len(DATA_VOLUME) :] if path.startswith(DATA_VOLUME + "/") else path
+
+
+def expanded(raw: str, cwd: Path) -> str | None:
+    """`raw` with its leading tilde read as bash reads it: `~` and `~name` a home folder, `~+` the folder the command
+    runs in; None when it cannot be read (`~-`, the shell's last folder, or a user the system does not know)."""
+    if not raw.startswith("~"):
+        return raw
+    if raw == "~+" or raw.startswith("~+/"):
+        return str(cwd) + raw[2:]
+    home = os.path.expanduser(raw)  # noqa: PTH111 - Path.expanduser raises on a user the system does not know
+    return None if home.startswith("~") else home
+
+
+def known(raw: str, cwd: Path) -> str:
+    """`raw` with `$HOME` and `$PWD` read: the home folder and the folder the command runs in, also braced and with
+    a default (`${HOME:-x}`, `${PWD-x}`), which is not used when the variable is set."""
+
+    def value(name: str) -> str:
+        return str(cwd) if "PWD" in name[:6] else expanded("~", cwd) or "~"
+
+    return substitute(KNOWN, raw, value)
+
+
+def folder_of(where: str | None, cwd: Path) -> Path | None:
+    """The folder a git command runs in (`git -C <where>`), or None when it cannot be told (`~-`, `~+` after a `cd`,
+    a user the system does not know, a variable or a substitution): the caller judges it as one in its repository."""
+    if where is None:
+        return cwd
+    spelled = known(where, cwd)
+    home = None if where.startswith("~+") or VARIABLE.search(spelled) else expanded(spelled, cwd)
+    return None if home is None else cwd / home
+
+
 def resolved(raw: str, root: Path, cwd: Path | None = None) -> Path:
-    """The file `raw` reaches: absolute, `..` and symlinks resolved, in the disk's own case."""
-    path = Path(raw).expanduser()
-    return on_disk((path if path.is_absolute() else (cwd or root) / path).resolve())
+    """The file `raw` reaches: absolute, `..` and symlinks resolved, in the disk's own case; a tilde the hook cannot
+    read stays as it is written."""
+    path = Path(expanded(raw, cwd or root) or raw)
+    return on_disk(Path(firm(str((path if path.is_absolute() else (cwd or root) / path).resolve()))))
+
+
+def main_copy(root: Path) -> Path:
+    """The repository's main copy: a worktree's hook guards the main copy's files as its own."""
+    return root.parents[2] if root.parent.name == "worktrees" and root.parent.parent.name == ".claude" else root
 
 
 def relative(raw: str, root: Path, cwd: Path | None = None) -> str | None:
     """`raw` as a path relative to the repository (a worktree's paths as the repository's), or None outside it."""
     absolute = resolved(raw, root, cwd)
-    base = on_disk(root.resolve())
+    base = main_copy(on_disk(root.resolve()))
     if not absolute.is_relative_to(base):
         return None
     inside = absolute.relative_to(base).as_posix()
-    worktree = re.match(rf"{re.escape(WORKTREES)}/[^/]+(?:/|$)", inside, re.IGNORECASE)
-    return inside[worktree.end() :] if worktree else inside
+    worktree = re.match(rf"(?:{re.escape(WORKTREES)}/[^/]+(?:/|$))+", inside, re.IGNORECASE)
+    return (inside[worktree.end() :] or ".") if worktree else inside  # a worktree's own folder is the repository's

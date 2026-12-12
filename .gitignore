@@ -24,7 +24,7 @@ apps/gantt/.secrets/
 # Saved state of a Claude Code compaction; the hooks keep it in ~/.claude/vikha-compact/, never here
 .compact/
 
-# Files waiting for the owner to delete them by hand; agents move, never delete
+# Files waiting for the owner to delete them by hand; agents move here (a delete git cannot undo asks the owner)
 _to_delete/
 # Third-party material read for a task (transcripts, articles): kept locally, never published.
 Docs/Sources/

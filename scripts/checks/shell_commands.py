@@ -4,9 +4,13 @@ The line is cut at newlines and at `;`, `&&`, `||`, `|`, `&`, `(` and `)`; a lin
 so does a quote left open (a multi-line `--body "..."` is one word of text). What a `$(...)` or a backquote holds is
 judged as commands of its own, also inside double quotes, where the shell still runs it. A
 here-document's body is taken out of the line and given to the command that opened it (`python3 - <<EOF`), so the
-code it carries is judged with that command. `cd` and `pushd` move the folder the commands after them run in. A line
-that does not split as shell words (an open quote) is cut at white space instead: a malformed command is still
-judged, never waved through.
+code it carries is judged with that command. An unquoted reserved word where a command starts (`do`, `then`, `{`,
+`coproc`, `select`) runs nothing, so the word after it is the program (after `function`, the function's name); a
+`case` arm's pattern (`a | /*)`, over lines too) is text matched against, never a command. A quoted word (`"case"`,
+`\\case`, `c''ase`, `"|"`) is never a reserved word or an operator, and a `$(...)` that holds a `case` is judged to
+the line's end, since a pattern's `)` may look like its close. `cd` and `pushd` move the folder the commands after
+them run in. A line that does not split as shell words (an open quote) is cut at white space instead: a malformed
+command is still judged, never waved through.
 """
 
 from __future__ import annotations
@@ -16,17 +20,21 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from guarded import expanded
 from parsing import Unparsed, firsts, groups, shell_tokens
+from shell_quotes import ansi, flattened, substituted
 
-BREAKS = frozenset({";", "&&", "||", "|", "&", "|&", "(", ")", ";;"})
+BREAKS = frozenset({";", "&&", "||", "|", "&", "|&", "(", ")", "()", ";;"})  # `f() {`: shlex keeps `()` whole
 ROUGH_TOKEN = re.compile(r"[<>|&;()]+|[^\s<>|&;()]+")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([\w.-]+)\1")
 MOVES = frozenset({"cd", "pushd"})
-SUBSTITUTION = re.compile(r"\$\(|`")
 ANSI_C = re.compile(r"\$'")  # bash ends $'a\'b' where shlex does not: such text is never joined across lines
-QUOTING = re.compile(r"['\"\\]")
-OPENERS = frozenset({"{", "then", "do", "else"})  # words that may stand before a `case` statement; no program has
-# these names, so a quoted one cannot run a command whose arguments look like a case (`tee "()" case x in <file>`)
+KEYWORDS = frozenset({"{", "}", "!", "if", "then", "elif", "else", "fi", "while", "until", "do", "done", "esac"})
+KEYWORDS |= {"coproc", "select", "function"}
+# an unquoted reserved word where a command starts opens or closes a compound command and runs nothing: the next
+# word is the program (`do rm x`, `{ cp a b; }`); after `function` it is the function's name
+CASE_HEAD = 3  # `case <word> in`
+MARK = ""  # set before a quote or a backslash outside quotes: a token holding one was quoted, so no keyword
 
 
 @dataclass
@@ -68,31 +76,33 @@ def bodies(text: str) -> tuple[list[str], list[str]]:
     return [*lines, *quoted], [*fed, *("" for _ in quoted)]  # a quote never closed: each line judged on its own
 
 
-def substituted(line: str) -> list[str]:
-    """The command lines inside the line's `$(...)` and backquotes: they run even inside double quotes."""
-    inner: list[str] = []
-    index = 0
-    while match := SUBSTITUTION.search(line, index):
-        end, depth = match.end(), 1
-        if match.group() == "`":
-            close = line.find("`", end)
-            index = len(line) if close < 0 else close + 1
-            inner.append(line[end:index].removesuffix("`"))
-            continue
-        while end < len(line) and depth:
-            depth += {"(": 1, ")": -1}.get(line[end], 0)
-            end += 1
-        held = line[match.end() : end - (depth == 0)]
-        inner.append(held)
-        if QUOTING.search(held):  # a ")" in quotes or after a backslash may have cut it short: judge the whole rest
-            inner.append(line[match.end() :])
-        index = end
-    return inner
+def marked(line: str) -> str:
+    """The line with `MARK` before each quote and backslash that quotes (outside other quotes), so the tokens keep
+    a trace of their quoting: `"case"`, `\\case` and `c''ase` are words, never the reserved word."""
+    out: list[str] = []
+    quote, escaped = "", False
+    for char in line:
+        if escaped:
+            escaped = False
+        elif quote:
+            escaped = quote == '"' and char == "\\"
+            quote = "" if char == quote else quote
+        elif char in "\\'\"":
+            out.append(MARK)
+            escaped, quote = char == "\\", "" if char == "\\" else char
+        out.append(char)
+    return "".join(out)
+
+
+def plain(word: str) -> str:
+    """A token without its quoting trace."""
+    return word.replace(MARK, "")
 
 
 def tokens(line: str) -> list[str]:
-    """The line's shell tokens, or, when it does not parse, its words split at white space and at every operator."""
-    found = shell_tokens(line)
+    """The line's shell tokens, each quoted one keeping `MARK`, or, when it does not parse, its words split at white
+    space and at every operator."""
+    found = shell_tokens(marked(line))
     return firsts(ROUGH_TOKEN, line) if isinstance(found, Unparsed) else found
 
 
@@ -101,54 +111,102 @@ def operator(word: str) -> bool:
     return bool(word) and set(word) <= set("<>&|0123456789") and bool({"<", ">"} & set(word))
 
 
-def pattern_off(words: list[str], after: str, closing: str) -> None:
-    """Drop a `case` arm's pattern (`/*)`, `;; *)`): text matched against, never a program."""
-    if closing != ")":
-        return
-    if after == ";;":
-        words.clear()
-    elif "case" in words and words[words.index("case") + 2 : words.index("case") + 3] == ["in"]:
-        start = words.index("case")
-        if set(words[:start]) <= OPENERS:  # a case statement: only `{`, `then`, `do` or `else` before it
-            del words[start + 3 :]
+@dataclass
+class Reader:
+    """Reads a line's tokens into simple commands; whether a `case` pattern is open goes on to the next line."""
 
+    cwd: Path
+    fed: str
+    pattern: bool = False  # inside a `case` arm's pattern, up to its `)`: text matched against, never a program
+    found: list[Command] = field(default_factory=list)
+    skip: bool = False  # the token is a redirect's target, already taken
+    depth: int = 0  # inside a `$(` never closed (`flattened` leaves it): its commands are judged on their own
+    naming: bool = False  # after `function`: the next word is the function's name, not a program
+    casing: bool = False  # the command began with an unquoted `case`
 
-def split(line: str, cwd: Path, fed: str) -> list[Command]:
-    """One line's simple commands, each with the files it redirects into and the bodies it is fed."""
-    found = [Command([], cwd)]
-    words = tokens(line)
-    skip = False
-    after = ""  # the break before the command being read
-    for index, word in enumerate(words):
-        target = words[index + 1] if index + 1 < len(words) else ""
-        if skip:
-            skip = False
+    def take(self, word: str, target: str) -> None:
+        """One token, with the token after it (a redirect's target); a quoted one carries `MARK`."""
+        if self.skip:
+            self.skip = False
+        elif not self.substitution(word):
+            self.read(word, target)
+
+    def read(self, word: str, target: str) -> None:
+        """A token outside an unclosed `$(`: a break, a redirect, a reserved word or a word of the command."""
+        if self.pattern:
+            self.pattern = word not in {")", "esac"}  # `(`, `|` and the pattern's own words are text
         elif word in BREAKS:
-            pattern_off(found[-1].words, after, word)
-            after = word
-            found.append(Command([], cwd))
+            self.pattern, self.casing = word == ";;", False
+            self.found.append(Command([], self.cwd))
         elif operator(word):
-            skip = True
-            if word.startswith("<<"):
-                found[-1].fed += fed if word in {"<<", "<<-"} else target
-            elif ">" in word:
-                found[-1].redirects.append(target)
-        else:
-            found[-1].words.append(word)
-    return [command for command in found if command.words or command.redirects or command.fed]
+            self.redirect(word, target)
+        elif not self.opens(word):
+            self.word(word)
+
+    def opens(self, word: str) -> bool:
+        """Is it an unquoted reserved word where a command starts (`do`, `{`, `function`)? It runs nothing."""
+        if self.found[-1].words or word not in KEYWORDS:
+            return False
+        self.naming = word == "function"
+        return True
+
+    def substitution(self, word: str) -> bool:
+        """Is the token part of a `$(...)` that stays one word of its command (`X=$(a | b) program`)?"""
+        words = self.found[-1].words
+        if self.depth:
+            self.depth += {"(": 1, ")": -1}.get(word, 0)
+            return True
+        if word == "(" and words[-1:] and words[-1].endswith("$"):
+            words[-1] += "(...)"
+            self.depth = 1
+            return True
+        return False
+
+    def redirect(self, word: str, target: str) -> None:
+        """A redirection: the file it writes into, or the body or text it feeds the command."""
+        self.skip = True
+        if word.startswith("<<"):
+            self.found[-1].fed += self.fed if word in {"<<", "<<-"} else plain(target)
+        elif ">" in word:
+            self.found[-1].redirects.append(plain(target))
+
+    def word(self, word: str) -> None:
+        """A word of the command; an unquoted `case <word> in` runs nothing: the arms' patterns follow it."""
+        words = self.found[-1].words
+        if self.naming:
+            self.naming = False  # `function name`: a name, run only where it is called
+            return
+        self.casing = self.casing or (not words and word == "case")
+        words.append(plain(word))
+        if self.casing and word == "in" and len(words) == CASE_HEAD:
+            words.clear()
+            self.pattern, self.casing = True, False
+
+
+def split(line: str, reader: Reader) -> list[Command]:
+    """One line's simple commands, each with the files it redirects into and the bodies it is fed."""
+    reader.found = [Command([], reader.cwd)]
+    words = tokens(line)
+    for index, word in enumerate(words):
+        reader.take(word, words[index + 1] if index + 1 < len(words) else "")
+    return [command for command in reader.found if command.words or command.redirects or command.fed]
 
 
 def commands(text: str, cwd: Path) -> list[Command]:
     """Every simple command of the line, each with the folder it runs in after the `cd`s before it."""
     lines, fed = bodies(text)
     found: list[Command] = []
-    for line, body in zip(lines, fed, strict=True):
+    pattern = False  # a `case` pattern left open at a line's end goes on in the next line
+    for raw, body in zip(lines, fed, strict=True):
+        line = ansi(raw)
         passed = [cwd]  # a substitution runs where its place in the line is: judged in every folder the line visits
-        for command in split(line, cwd, body):
+        reader = Reader(cwd, body, pattern)
+        for command in split(flattened(line), reader):
             command.cwd = cwd
             if command.words[0:1] and command.words[0] in MOVES and command.words[1:]:
-                cwd = (cwd / Path(command.words[-1]).expanduser()).resolve()
+                cwd = (cwd / (expanded(command.words[-1], cwd) or command.words[-1])).resolve()
                 passed.append(cwd)
             found.append(command)
+        pattern = reader.pattern
         found.extend(inner for text in substituted(line) for folder in passed for inner in commands(text, folder))
     return found
