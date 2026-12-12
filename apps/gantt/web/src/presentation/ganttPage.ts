@@ -95,7 +95,7 @@ export function mountPage(
   const root = ReactDOM.createRoot(host);
   const wired: PropDeps = { ...deps, share: (s) => Vikha.GanttSettings.shared(s) };
   return (opened, settings) => {
-    const props: GanttAppProps & VersionProps = { ...appProps(opened, wired, settings), ...deps.versionProps() };
+    const props: GanttAppProps = { ...appProps(opened, wired, settings), ...deps.versionProps() };
     root.render(React.createElement(GanttApp, props));
   };
 }

@@ -10326,13 +10326,18 @@ Object.assign(NS, { TrendChart, BarChart, HeatChart, useChart, chartInk, useChar
  * @module
  */
 
+/** The zoom tokens' own values (tokens.json zoom-*), used only when the page's tokens.css lacks them: never a day 0 px wide. */
+const ZOOM_OWN = { day: 32, week: 15, month: 4, quarter: 1.5 };
+
 /**
  * Pixels per day at each zoom.
  *
  * @remarks
- * The tokens zoom-day, zoom-week, zoom-month, zoom-quarter; an unknown zoom is the week's.
+ * The tokens zoom-day, zoom-week, zoom-month, zoom-quarter; an unknown zoom is the week's. A page whose tokens.css
+ * lacks them (an old or partial copy) still gets a day of width - ZOOM_OWN, the tokens' own values: a day 0 px wide
+ * would make the timeline's count of days endless and freeze the page.
  */
-const ZOOM_PPD = (zoom) => NS.tokenPx('zoom-' + zoom) || NS.tokenPx('zoom-week');
+const ZOOM_PPD = (zoom) => NS.tokenPx('zoom-' + zoom) || ZOOM_OWN[zoom] || NS.tokenPx('zoom-week') || ZOOM_OWN.week;
 
 /**
  * The timeline's day axis: where each day stands, in pixels from the range's first day.
