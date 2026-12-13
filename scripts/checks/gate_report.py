@@ -5,7 +5,7 @@ Two readers share one run. A person's terminal gets every stage, green or red. A
 does it (`AI_AGENT`, then each agent's own variable; `VIKHA_REPORT=full` overrides), gets only the failed stages and
 the closing line, and reads `report.json`: the stages that passed, and for each failed one its counts, its log, the
 command that runs it again and its findings as `path`, `line`, `col`, `rule`, `message`. The same shape as
-the shared gate report (Agents_Communications, thread 2026-12-11-gate-report).
+the shared gate report (agent-kit, thread 2026-12-11-gate-report).
 
     python scripts/checks/gate_report.py start                                begin a run
     python scripts/checks/gate_report.py stage <name> <exit> <seconds> <next>   a stage ended; <next> follows it

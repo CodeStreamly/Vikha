@@ -207,4 +207,4 @@ out Stryker's temporary copies and `_to_delete/`). The stage `guards` runs the c
 at session start, so both read one record. Agents cannot write that file (the permissions, every write hook, the
 shell guard), so a guard changed by an agent, by any route, stays red until the owner approves it: how is
 `.claude/rules/workflow.md` → Guard changes. His own terminal still works: `python3
-~/Projects/CodeStreamly/Agents_Communications/core/hooks/guard_manifest.py record <repository>`, typed `yes`.
+~/Projects/CodeStreamly/agent-kit/core/hooks/guard_manifest.py record <repository>`, typed `yes`.
