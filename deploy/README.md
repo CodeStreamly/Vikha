@@ -22,8 +22,8 @@ Only plain `X.Y.Z` tags count as releases; the server compares them by SemVer (`
 - `compose.yaml` (from `deploy/`): the app (a released tag, never a working tree), a PostgreSQL 17 of its own, the
   `backup` service that dumps the app's schema once a day and at every stop, and, in the profile `updater`, the
   updater.
-- The compose project is `vikha-copy`, so its containers and volumes never share a name with development's project
-  `vikha`. A second copy on the same machine sets its own `COMPOSE_PROJECT_NAME` and `VIKHA_PORT` in its `.env`.
+- The compose project is `vikha`; development's is `vikha-dev`, so their containers and volumes never share a name.
+  A second install on the same machine sets its own `COMPOSE_PROJECT_NAME` and `VIKHA_PORT` in its `.env`.
 - The app answers on `http://127.0.0.1:63300` (`VIKHA_PORT`), bound to this machine only; development's is 63200.
 
 ## Install

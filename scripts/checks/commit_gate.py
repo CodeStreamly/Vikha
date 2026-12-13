@@ -35,7 +35,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from git_calls import FALLBACK, HERE, OPAQUE, VERB, Places, calls, searched_text_blanked
+from git_calls import FALLBACK, HERE, OPAQUE, VERB, Places, args_blanked, calls, messages_blanked, searched_text_blanked
 from guarded import folder_of
 from parsing import deny, group, parse_json, stdin_text
 
@@ -123,10 +123,12 @@ def verdict(repo: Path, action: str) -> str | None:
 
 def actions(command: str) -> list[tuple[str, Places]]:
     """Each `git commit` / `git push` in a command, with the folders it may run in (`git_calls.py`)."""
+    command = messages_blanked(command)
     blanked = searched_text_blanked(command)
     kept = [i for i, char in enumerate(blanked) if char not in "'\""]  # read once more without quotes: `'git' commit`
-    plain = "".join(blanked[i] for i in kept)
-    found, read = calls(blanked, command, list(range(len(blanked)))), calls(plain, plain, kept)
+    plain, text = "".join(blanked[i] for i in kept), args_blanked(command)  # text: where each cd leaves a call
+    found = calls(blanked, text, list(range(len(blanked))))
+    read = calls(plain, "".join(text[i] for i in kept), kept)
     last = max((verb.end() for verb in re.finditer(VERB, blanked)), default=0)  # past it nothing can match: linear
     both = {m.start(2): (group(m, 2), (HERE,)) for m in OPAQUE.finditer(blanked, 0, last)} | found | read
     # Where the two readings differ, or only OPAQUE saw the call, it counts as one in here.

@@ -81,5 +81,70 @@ def test_an_empty_public_is_never_dumped(tmp_path: Path, compose: str) -> None:
     assert run_then_stop(tmp_path, "0", compose) == []
 
 
+CLOCK_STUBS = {
+    # the calendar day comes from a file the test turns over; every other date format is the real one
+    "date": '#!/bin/sh\nif [ "$1" = "+%Y-%m-%d" ]; then cat "$STUB_DAY"; else exec /bin/date "$@"; fi\n',
+    # a short wait passes at once; a day-long one outlasts the test, as Docker's VM may not count a laptop's sleep
+    "sleep": '#!/bin/sh\nif [ "$1" -le 900 ]; then exec /bin/sleep 0.05; fi\nexec /bin/sleep 15\n',
+}
+
+
+def wait_for(path: Path) -> None:
+    """Until the file exists, at most ten seconds."""
+    deadline = time.monotonic() + 10
+    while not path.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+
+
+@pytest.mark.parametrize("compose", COMPOSE_FILES)
+def test_a_new_calendar_day_brings_its_dump_however_long_the_wait_slept(tmp_path: Path, compose: str) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, text in (STUBS | CLOCK_STUBS).items():
+        (bin_dir / name).write_text(text)
+        (bin_dir / name).chmod(0o755)
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    day = tmp_path / "day"
+    day.write_text("2026-12-01\n")
+    stubs = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "STUB_LOG": str(tmp_path / "calls.log"), "STUB_TABLES": "3"}
+    env = os.environ | stubs | {"PGHOST": "db-host", "STUB_DAY": str(day)}
+    service = subprocess.Popen(["sh", "-c", service_script(tmp_path, compose)], env=env, start_new_session=True)
+    wait_for(backups / "gantt-2026-12-01.dump")
+    day.write_text("2026-12-02\n")
+    wait_for(backups / "gantt-2026-12-02.dump")
+    service.send_signal(signal.SIGTERM)
+    assert service.wait(timeout=10) == 0
+    daily = sorted(path.name for path in backups.iterdir() if not path.name.endswith("-stop.dump"))
+    assert daily == ["gantt-2026-12-01.dump", "gantt-2026-12-02.dump"]
+
+
+@pytest.mark.parametrize("compose", COMPOSE_FILES)
+def test_a_database_filled_later_the_same_day_gets_that_day_s_dump(tmp_path: Path, compose: str) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    # the table count comes from a file the test fills, as a seed loads tables after the service started
+    late_psql = {"psql": '#!/bin/sh\necho psql >> "$STUB_LOG"\ncat "$STUB_TABLES_FILE"\n'}
+    for name, text in (STUBS | CLOCK_STUBS | late_psql).items():
+        (bin_dir / name).write_text(text)
+        (bin_dir / name).chmod(0o755)
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    (tmp_path / "day").write_text("2026-12-01\n")
+    tables = tmp_path / "tables"
+    tables.write_text("0\n")
+    log = tmp_path / "calls.log"
+    stubs = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "STUB_LOG": str(log), "STUB_TABLES_FILE": str(tables)}
+    env = os.environ | stubs | {"PGHOST": "db-host", "STUB_DAY": str(tmp_path / "day")}
+    service = subprocess.Popen(["sh", "-c", service_script(tmp_path, compose)], env=env, start_new_session=True)
+    wait_for(log)
+    tables.write_text("3\n")
+    wait_for(backups / "gantt-2026-12-01.dump")
+    service.send_signal(signal.SIGTERM)
+    assert service.wait(timeout=10) == 0
+    daily = sorted(path.name for path in backups.iterdir() if not path.name.endswith("-stop.dump"))
+    assert daily == ["gantt-2026-12-01.dump"]
+
+
 def test_development_and_a_copy_run_the_same_backup_script() -> None:
     assert compose_script("deploy/compose.yaml") == compose_script("apps/gantt/compose.yaml")

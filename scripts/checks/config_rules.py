@@ -17,6 +17,7 @@ import re
 from collections import Counter
 
 from parsing import count, firsts, group, groups, parse_json
+from repo import ROOT
 
 LIST_WORDS = re.compile(r"ignore|exclude|omit|skip|allowunmatched|passwithnotests|pathnot|per-file")
 ANY_KEY = re.compile(r"""["']?([\w@-]+)["']?\s*[:=]""")
@@ -171,12 +172,29 @@ def tools(matcher: str) -> list[str]:
 LAUNCHER = '"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" '
 
 
-def hooks(before: str, after: str) -> list[str]:
-    """A hook removed, every hook switched off, or settings that no longer parse."""
+# Our hooks the shared core replaces under the same name, each once its section is on in `.claude/agents-core.toml`
+# (a file only the owner's yes changes)
+CORE_TWINS = re.compile(
+    r'"\$CLAUDE_PROJECT_DIR/scripts/checks/(git_guard|git_state|pr_review|weakened_tests)\.py" hook$'
+)
+
+
+def replaced(command: str, core: str) -> bool:
+    """Is this removed hook a twin whose core hook is on?"""
+    twin = CORE_TWINS.search(command)
+    return twin is not None and re.search(rf"^\[{twin.group(1)}\]", core, re.MULTILINE) is not None
+
+
+def hooks(before: str, after: str, core: str | None = None) -> list[str]:
+    """A hook removed (unless the core now runs it), every hook switched off, or settings that no longer parse."""
     old, new = hook_commands(before), hook_commands(after)
     if new is None:
         return ["the settings are no longer a JSON object"] if old is not None else []
-    found = [f"removes the hook {command}" for command in sorted((old or set()) - new)]
+    if core is None:
+        toml = ROOT / ".claude" / "agents-core.toml"
+        core = toml.read_text(encoding="utf-8") if toml.is_file() else ""
+    gone = [command for command in sorted((old or set()) - new) if not replaced(command, core)]
+    found = [f"removes the hook {command}" for command in gone]
     return found + (["switches every hook off (disableAllHooks)"] if '"disableAllHooks": true' in after else [])
 
 

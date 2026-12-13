@@ -46,14 +46,26 @@ from shell_deletes import DELETERS, Verdict, verdict
 from shell_git import repository_unread
 from shell_globs import spared
 from shell_hidden import hidden_reason
-from shell_reads import reads
-from shell_targets import INTERPRETERS, Named, named, program, targets
+from shell_reads import READERS, reads
+from shell_targets import INTERPRETERS, Named, named, program, targets, written_words
 
 LEVEL = "deny a protected write; ask a delete"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
 OWNER_NAMES = ("approved-weakenings", "settings.local")
 SPREADERS = frozenset({"xargs", "parallel", "-exec", "-execdir", "-ok", "-okdir", "--exec", "--exec-batch"})
 SPREADS_IN_TEXT = re.compile(r"(?<![\w-])(?:xargs|parallel|-exec(?:dir)?|-ok(?:dir)?|--exec(?:-batch)?)(?![\w-])")
+# readers whose words run nothing: find runs -exec, awk system(), sed its w command, less and more a shell, rg --pre
+PLAIN_READERS = READERS - {"find", "awk", "sed", "less", "more", "rg", "bat"}
+# an option with a value; -I, -J and -i are left out: their replace string makes the program unknown (fails closed)
+XARGS_VALUED = frozenset({"-n", "-L", "-P", "-s", "-d", "-E", "-a", "-R", "-S"})
+XARGS_FLAGS = frozenset({"-0", "-r", "-t", "-x", "-o"})  # options without a value
+# readers that an option turns into writers (`sort -o`), with the options of theirs that take no value: under xargs
+# only these may stand before the closing `--`, so that `--` cannot be an option's value (`sort -o --`)
+OPTION_WRITERS = {
+    "sort": frozenset({"-b", "-d", "-f", "-g", "-i", "-M", "-h", "-n", "-R", "-r", "-V", "-c", "-C", "-m", "-s", "-u"}),
+    "tree": frozenset({"-a", "-d", "-f", "-i", "-l", "-x", "-p", "-s", "-h", "-u", "-g", "-D", "-F", "-q", "-N", "-r"}),
+    "file": frozenset({"-b", "-i", "-L", "-h", "-z", "-k", "-s", "-N", "-n", "-r", "-E", "-0", "-p"}),
+}
 
 
 def owner_reason(command: Command, found: list[Named]) -> str | None:
@@ -97,11 +109,42 @@ def to_root(command: Command, item: Named) -> bool:
     return program(command.words)[:1] in (["cd"], ["pushd"]) and item.relative == "."
 
 
+def xargs_reads(words: list[str]) -> bool:
+    """Does `xargs` hand its paths to a plain reader (`xargs -n1 basename`, `xargs wc -l`)? Its options and their
+    values are skipped; the first other word is the program it runs. Only options it knows are skipped: a long option
+    or an unknown one may take the next word as its value, so the program is not known (fails closed)."""
+    rest = words[[word.rsplit("/", 1)[-1] for word in words].index("xargs") + 1 :]
+    while rest and rest[0].startswith("-") and rest[0] != "--":
+        if rest[0] in XARGS_VALUED:
+            rest = rest[2:]
+        elif rest[0] in XARGS_FLAGS or (rest[0][:2] in XARGS_VALUED and len(rest[0]) > 2):
+            rest = rest[1:]
+        else:
+            return False
+    rest = rest[1:] if rest[:1] == ["--"] else rest
+    # a reader that writes (`sort -o`), or `uniq`, whose output file xargs may append, runs no plain read; nor one
+    # that can write when a piped word is an option (`-o x`) unless `--` closes its options after flags only
+    if not rest or rest[0] == "uniq" or (rest[0] in OPTION_WRITERS and not closed_options(rest)):
+        return False
+    return rest[0] in PLAIN_READERS and not written_words(rest)
+
+
+def closed_options(rest: list[str]) -> bool:
+    """Does `sort`, `tree` or `file` end in a `--` that closes its options, with only its value-less flags before it
+    (`sort -u --`)? A word before `--` that may take a value (`sort -o --`, `tree -L --`) could make `--` that value."""
+    flags = OPTION_WRITERS[rest[0]]
+    return rest[-1] == "--" and all(word in flags for word in rest[1:-1])
+
+
 def spreads(command: Command) -> bool:
     """Does the command run another on paths it is handed (`xargs rm`, `find -exec`, `fd -x`)? A whole word counts
     wherever it stands (`nice -n 5 xargs`); inside a longer word only where an interpreter runs that text
     (`sh -c '... | xargs rm'`), so a quoted pattern or commit message that names one runs nothing."""
+    if program(command.words)[:1] and program(command.words)[0] in PLAIN_READERS:
+        return False  # `grep xargs file`: a plain reader's words are text it reads
     words = {word.rsplit("/", 1)[-1] for word in command.words}
+    if words & SPREADERS == {"xargs"} and xargs_reads(command.words):
+        words = words - {"xargs"}
     if words & SPREADERS or (words & {"fd", "fdfind"} and words & {"-x", "-X"}):
         return True
     runs_text = any(INTERPRETERS.match(word) or word in {"eval", "source"} for word in words)

@@ -24,12 +24,15 @@ and he cannot judge a weakening from a click, so the check comes first:
    the author's explanation): does any change let through something that was refused before? The reviewer also runs
    the guard tests (`scripts/checks/tests`, the core's `tests/run.sh`) and gives a verdict per file: does not weaken,
    or weakens: what starts to pass.
-2. The main agent asks the core's question (worded as the core's `guard_manifest.py check` prints it, listing every
-   item of `guard_manifest.py items`) through AskUserQuestion with yes and no, saying in plain Russian, per file, what
-   changed and the reviewer's verdict. A weakening is never folded into that yes: it is its own question that names
-   what starts to pass. The question check (`.claude/settings.json`, PreToolUse on AskUserQuestion) refuses one
-   without the verdicts.
-3. On his yes the main agent runs `python3 ~/Projects/CodeStreamly/Agents_Communications/core/hooks/guard_manifest.py
+2. Each weakening is the main agent's technical decision, never a question to the owner: a hole (a way to write a
+   test, delete or slip past a check) is fixed and reviewed again; a relaxation that removes a false refusal is
+   kept, with its reason and test row in the changelog.
+3. Once every verdict is in and no hole is left, the main agent asks the core's question (worded as the core's
+   `guard_manifest.py check` prints it, listing every item of `guard_manifest.py items`) through AskUserQuestion
+   with yes and no, saying in plain words in the owner's language, per file, what changed and the reviewer's verdict, each kept relaxation
+   with its reason. The question check (`.claude/settings.json`, PreToolUse on AskUserQuestion) refuses one without
+   the verdicts.
+4. On his yes the main agent runs `python3 ~/Projects/CodeStreamly/Agents_Communications/core/hooks/guard_manifest.py
 record-asked <repository>`, alone on the line; the core's `own_config.py` lets it through once for that answer.
 
 ## The session's task list
@@ -47,7 +50,7 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
 - **Middle-level items** the owner can follow: one per hook when reviewing hooks, one per layer or step of a
   feature (domain, application, infrastructure, presentation), one per message to another agent; never one item
   for all of it, never one per file or method. Examples: «Docs: read Anthropic on X», «Rule: ...», «Hooks: check A
-  and B», «Message Cone.red: ...».
+  and B», «Message <session>: ...».
 - **The list is finished.** A question from the owner is answered and the open items go on in the same turn. Stop
   only when he says stop, wait or pause (the open items get `paused` with his words in their metadata and a
   subject starting "⏸ PAUSED") or an item waits on someone else (`waiting`, and a subject starting "⏳ WAITING ON
@@ -72,7 +75,7 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
 
 A pull request is reviewed by Claude only when the owner says yes: after `gh pr create` the agent asks him through
 AskUserQuestion, and on yes he types `/code-review ultra <PR#> --post`; an agent never starts a review
-(`scripts/checks/pr_review.py`; what a review reads: `REVIEW.md`).
+(agents-core's `pr_review`; what a review reads: `REVIEW.md`).
 
 ## Commit messages
 

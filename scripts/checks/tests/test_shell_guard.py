@@ -53,6 +53,18 @@ WRITES = [
     ("cd scripts && echo > quality.sh", "writes `scripts/quality.sh`"),
     ("cd scripts; rm -rf checks", "writes `scripts/checks`"),
     ("rm -rf .", "writes `.`"),
+    # readers that write: sort -o, uniq's second file, tree -o, file -C (guard reviewer 13.12)
+    ("sort -o scripts/quality.sh x", "writes `scripts/quality.sh`"),
+    ("uniq /etc/hosts scripts/quality.sh", "writes `scripts/quality.sh`"),
+    ("tree -o scripts/quality.sh .", "writes `scripts/quality.sh`"),
+    ("echo scripts/quality.sh | xargs uniq /etc/hosts", "writes"),
+    ("echo x | xargs sort -o scripts/quality.sh", "writes"),
+    ("echo x | xargs tree -o scripts/quality.sh", "writes"),
+    ("echo x | xargs file -C -m scripts/quality.sh", "writes"),
+    ("echo scripts/quality.sh | xargs sort", "handed on"),  # a piped word may be `-o`: `--` must close the options
+    ("echo scripts/quality.sh | xargs tree -L --", "handed on"),  # `--` is -L's value: options stay open
+    ("echo scripts/quality.sh | xargs file", "handed on"),
+    ("echo scripts/quality.sh | xargs uniq --", "handed on"),
     ("truncate -s0 apps/gantt/web/tsconfig.json", "writes `apps/gantt/web/tsconfig.json`"),
     ("dd if=/dev/zero of=pyproject.toml count=1", "writes `pyproject.toml`"),
     ('echo "a; b" && rm -f "apps/gantt/web/lint/config.ts"', "writes `apps/gantt/web/lint/config.ts`"),
@@ -90,7 +102,7 @@ WRITES = [
     ("sudo GIT_WORK_TREE=scripts git restore quality.sh", "writes `scripts`"),
     ("export GIT_WORK_TREE=scripts; git restore quality.sh", "writes `scripts`"),
     ("GIT_WORK_TREE=scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
-    ('export e="$PWD"; .venv/bin/python scripts/checks/git_guard.py hook', "cannot read"),  # bare: test_shell_review
+    ('export e="$PWD"; .venv/bin/python scripts/checks/shell_guard.py hook', "cannot read"),  # bare: test_shell_review
     ("printf -v GIT_WORK_TREE scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
     ("read GIT_WORK_TREE <<< scripts; export GIT_WORK_TREE; git restore quality.sh", "writes `scripts`"),
     ("printf -v x y > scripts/quality.sh", "writes `scripts/quality.sh`"),
@@ -116,6 +128,13 @@ WRITES = [
     ("sh -c 'echo scripts/quality.sh | xargs rm'", "handed on"),
     ("echo scripts/quality.sh | nice -n 5 xargs rm", "handed on"),
     ("echo scripts/quality.sh | timeout 5 /usr/bin/xargs rm", "handed on"),
+    ("ls scripts/checks/*.py | xargs -n1 sed -i s/a/b/", "handed on"),  # only a plain reader is let through
+    ("ls scripts/checks/*.py | xargs -I {} sh -c 'rm {}'", "handed on"),
+    ("ls scripts/checks/*.py | xargs -n1 awk -f /tmp/x.awk", "handed on"),
+    ("ls scripts/checks/*.py | xargs -n1 basename | xargs rm", "handed on"),
+    ("ls scripts/checks/*.py | xargs --delimiter cat rm", "handed on"),  # a long option's value is not the program
+    ("ls scripts/checks/*.py | xargs -Z cat rm", "handed on"),  # an option the hook does not know fails closed
+    ("ls scripts/checks/*.py | xargs -n", "handed on"),
     ("fd quality.sh scripts/checks -x rm", "handed on"),
     ("find scripts/checks -name '*.py' -okdir rm {} ;", "handed on"),
     ("python3 - <<'PY'\nimport os\nos.system('git checkout .')\nPY", "writes `.`"),
@@ -232,6 +251,17 @@ PASSES = [
     "ls **foo.md scripts/**/*.py",
     'abs() { case "$1" in /*) printf x;; *) printf y;; esac; }; cat scripts/quality.sh',  # case patterns, not programs
     "sudo cat -e scripts/quality.sh",  # the program's own options are not sudo's
+    'grep -n "xargs" scripts/checks/shell_guard.py',  # a reader's argument runs nothing
+    "ls scripts/checks/*.py | xargs -n1 basename",  # xargs hands the paths to a plain reader
+    "ls scripts/checks | xargs -n 1 basename",
+    "ls scripts/checks/*.py | xargs wc -l",
+    "sort -u scripts/quality.sh",  # readers that only read stay readers
+    "uniq -c scripts/quality.sh",
+    "tree -L 1 scripts",
+    "file scripts/quality.sh",
+    "ls scripts | xargs sort",  # no protected path in sight
+    "echo scripts/quality.sh | xargs sort --",
+    "echo scripts/quality.sh | xargs file -b --",
 ]
 
 

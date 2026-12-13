@@ -35,7 +35,19 @@ concept has one word everywhere, from the table to the page.
 ## Files
 
 - Python: `snake_case.py` after what the module holds (`payments.py`, `google_calendar.py`).
-- TypeScript: `camelCase.ts` after the main export (`loadPlan.ts`, `ganttPage.ts`).
+- TypeScript: `camelCase.ts` after the topic the module holds (`money.ts`, `timeOff.ts`, `updaterClient.ts`); a
+  module that holds one export may carry its name.
+
+## By layer (TypeScript; folders: `architecture.md`)
+
+- `domain/`: a type is a noun (`Milestone`, `Money`); a rule is a function named by what it answers (`isLate`,
+  `dueDate`, `placeItems`). No technology words.
+- `application/`: a use case is a verb phrase (`refreshPlan`, `recordRate`); every port lives in `ports.ts`, named by
+  what it provides (`PlanSource`, `Clock`), never `I…` or `…Port`.
+- `infrastructure/`: an adapter is the technology and the port (`PostgresRatesStore`, `JiraPlanSource`); a folder per
+  technology (`database/`, `atlassian/`); boundary parsing in `parse.ts`.
+- `interface/` (server) and `presentation/` (page): a handler is named by its route or tool, never by a rule; an MCP
+  tool name is the use case in `snake_case` (`refresh_plan`); a component keeps the design system's name.
 - A migration: `NNNN_snake_what_it_does.sql`, the next number after the highest (`database.md`).
 - A task: `VK-<n> <Title in plain words>.md` (`workflow.md`).
 

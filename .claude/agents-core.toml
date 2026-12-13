@@ -28,11 +28,26 @@ plan_file = "Docs/Tasks/Backlog/"
 [evidence]
 # A claim in the answer (green, committed, no access, not checked) needs its proof in the same turn.
 owner_names = ["Ievgen", "owner"]
-test_commands = ["quality\\.sh", "pytest", "vitest", "pnpm (?:run )?test"]
+test_commands = ["quality\\.sh", "pytest", "vitest", "pnpm (?:run )?test", "tests/run\\.sh"]
 block = true
 
 [questions]
 # A question to the owner goes through AskUserQuestion, never typed into the answer; no offer instead of a fix.
+
+[git_guard]
+# git's own hooks always run: no --no-verify, no other hooks folder than ours.
+hooks_paths = [".githooks"]
+
+[git_state]
+# Work left uncommitted or unpushed is named before the stop, with our way to finish it.
+how = "bash scripts/quality.sh, then git commit and git push origin main"
+
+[pr_review]
+# A pull request is reviewed by Claude only on the owner's yes.
+
+[weakened_tests]
+# An edit to a test may not take assertions out or switch a case off.
+rule = ".claude/rules/tests.md"
 
 [order]
 [memory]

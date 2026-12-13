@@ -23,8 +23,8 @@ separate the two.
 
 **What.**
 
-1. Back up both databases first: the dev one with `scripts/backup.sh`, the copy's through its `backup` service
-   (`deploy/backups.sh`). Each dump is kept. Nothing is deleted before both dumps exist and are read back with
+1. Back up both databases first: each through its `backup` service (`apps/gantt/compose.yaml` and
+   `deploy/compose.yaml`; `scripts/backups.sh` lists the dumps). Each dump is kept. Nothing is deleted before both dumps exist and are read back with
    `pg_restore --list`.
 2. Move the workspace's data from the dev database into the copy's. Follow the documented way
    (`deploy/README.md` → Restore). It loads into an empty database, so the copy's old database is set aside:
@@ -35,9 +35,8 @@ separate the two.
 4. Point the dev copy at the invented workspace: `.env` from `.env.example` (seed folders, `.workspace/`), and
    `bash scripts/seed.sh`. The dev database's real data stays in the step-1 dump only; it is not deleted by hand.
 5. The team is a user like any other, so its install looks like any user's. Its folder is named `vikha` inside the
-   team's own folder, not `vikha-copy`. Its compose project gets a name of its own in its `.env`
-   (`COMPOSE_PROJECT_NAME`), so it never shares containers or volumes with development, whose project is also
-   `vikha`. The rename happens together with step 2, onto the fresh volume, and the old folder and volume are kept
+   team's own folder. Its compose project is `vikha` (`COMPOSE_PROJECT_NAME` in its `.env`); development's compose
+   project and Supabase `project_id` are `vikha-dev`, so they never share containers or volumes. The rename happens together with step 2, onto the fresh volume, and the old folder and volume are kept
    until the owner says they can go. `deploy/INSTALL.md` says to set the project name.
 6. Make it hold: a check that refuses a dev `.env` pointing outside `apps/gantt/seed/` and `.workspace/`.
 

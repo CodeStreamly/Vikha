@@ -13,7 +13,7 @@ set -euo pipefail
 
 GANTT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SECRET="${GANTT}/.secrets/db_password"
-CONTAINER="${VIKHA_SUPABASE_DB:-supabase_db_vikha}"
+CONTAINER="${VIKHA_SUPABASE_DB:-supabase_db_vikha-dev}"
 
 if [[ ! -s "${SECRET}" ]]; then
   printf 'No password at %s: mkdir -p .secrets && openssl rand -base64 32 | tr -d "\\n" > .secrets/db_password\n' \

@@ -60,7 +60,7 @@ def test_the_task_tools_are_on_for_the_shared_task_gate() -> None:
 def test_a_guard_that_crashes_or_times_out_blocks_the_call() -> None:
     # onFailure exists for command, http and mcp_tool hooks only (docs: hooks, block the action when a hook fails)
     guards = [hook for event, hook in every_hook() if event == "PreToolUse" and hook["type"] == "command"]
-    assert len(guards) == 13  # the task gate and docs_first are agents-core's now
+    assert len(guards) == 11  # the task gate, docs_first, git_guard and weakened_tests are agents-core's now
     assert all(hook.get("onFailure") == "block" for hook in guards)
 
 
@@ -68,8 +68,12 @@ def test_every_python_hook_runs_through_the_launcher_that_keeps_the_repair_open(
     scripts = [
         str(hook.get("command", "")) for _, hook in every_hook() if "/scripts/checks/" in str(hook.get("command"))
     ]
-    assert len(scripts) == 20  # task_gate, keep_going, compact, handoff, docs_first and memory are agents-core's now
-    twins = r"(task_gate|keep_going|compact_state|handoff|ask_parts|memory_hint|docs_read|claude_docs)\.py"
+    assert len(scripts) == 16  # task_gate, keep_going, compact, handoff, docs_first, memory, git_guard, git_state,
+    # pr_review and weakened_tests are agents-core's now
+    twins = (
+        r"(task_gate|keep_going|compact_state|handoff|ask_parts|memory_hint|docs_read|claude_docs|git_guard|git_state"
+        r"|pr_review|weakened_tests)\.py"
+    )
     assert [c for c in scripts if re.search(twins, c)] == []
     assert [c for c in scripts if re.search(r'session_facts\.py" (migration|context7)', c)] == []
     assert all('exec "$p" "$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" "' in command for command in scripts)
@@ -101,7 +105,7 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
 
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 20
+    assert len(commands) == 16
     assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
 
 
@@ -115,7 +119,6 @@ def test_a_hook_without_the_repository_python_refuses(command: str, tmp_path: Pa
 SPEAK_ALWAYS = (  # their events always get an answer
     'session_facts.py" start',
     'defect_nudge.py" hook',
-    'git_state.py" hook',  # names the repository's own uncommitted work
 )
 
 

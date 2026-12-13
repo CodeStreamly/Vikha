@@ -9,10 +9,10 @@
 #   team/config.toml     the people, norms and time zone
 #   finance/             payments.json, read once by `import-payments`
 #   backups/             the dumps
-# The project is `vikha-copy` (COMPOSE_PROJECT_NAME in .env names a second copy on the same machine), so its
-# containers and volumes (vikha-copy_db, vikha-copy_data) never share a name with development's project `vikha`.
+# The project is `vikha` (COMPOSE_PROJECT_NAME in .env names a second install on the same machine); development's
+# project is `vikha-dev`, so their containers and volumes (vikha_db, vikha_data) never share a name.
 # Nothing here builds, and no file of a working tree is mounted: the code is the image's.
-name: vikha-copy
+name: vikha
 
 services:
   # PostgreSQL 17, the major version development runs (apps/gantt/supabase/config.jsonc), so dumps move both ways.
@@ -64,20 +64,27 @@ services:
           file="/backups/gantt-$$1.dump"
           if [ "$$(psql -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")" = 0 ]; then
             echo "backup: public holds no table, $$file not written (a wiped database must not be the newest dump)"
-            return 0
+            return 1
           fi
           if pg_dump --format=custom --schema=public --file="$$file.part"; then
             mv "$$file.part" "$$file" && echo "backup: $$file"
           else
             rm -f "$$file.part"
             echo "backup: pg_dump failed, $$file not written" >&2
+            return 1
           fi
         }
-        trap 'dump "$$(date +%Y-%m-%d-%H%M%S)-stop"; exit 0' TERM INT
+        trap 'dump "$$(date +%Y-%m-%d-%H%M%S)-stop" || true; exit 0' TERM INT
+        last=
         while true; do
-          dump "$$(date +%Y-%m-%d)"
-          find /backups -name 'gantt-*.dump' -mtime +30 -exec rm -f {} +
-          sleep 86400 &
+          # the wall clock decides, read every 10 minutes: a sleeping laptop stops a day-long sleep, not the date
+          day="$$(date +%Y-%m-%d)"
+          # a day is done only once its dump is written: a database still empty or down is tried again
+          if [ "$$day" != "$$last" ] && dump "$$day"; then
+            last="$$day"
+            find /backups -name 'gantt-*.dump' -mtime +30 -exec rm -f {} +
+          fi
+          sleep 600 &
           wait $$!
         done
 
