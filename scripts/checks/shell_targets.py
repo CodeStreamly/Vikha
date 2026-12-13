@@ -16,12 +16,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from itertools import pairwise
 from pathlib import Path
 
 from guarded import PROTECTED, covers, expanded, matches, relative
 from parsing import firsts
-from shell_commands import Command
+from shell_commands import Command, option_values
 from shell_globs import GLOB, guessed, matched
 
 PATHISH = re.compile(r"[^\s'\"`(){},;=<>|&:]+")
@@ -33,7 +32,8 @@ QUOTED_DOTS = re.compile(r"""['"](\.+)['"]""")
 WRAPPERS = frozenset({"sudo", "env", "command", "exec", "nohup", "time", "nice", "builtin", "npx", "bunx"})
 RUNNERS = {"uv": "run", "pnpm": "exec", "poetry": "run", "pipx": "run", "npm": "exec", "yarn": "exec"}
 ASSIGNMENT = re.compile(r"^(\w+)(?:\[[^]]*\])?\+?=(.*)$", re.DOTALL)  # X=v, X+=v, A[0]=v
-NO_PLACE = frozenset({"TEST_DATABASE_URL", "DATABASE_URL", "CI", "NODE_ENV", "LANG", "LC_ALL", "TZ"})  # never a path
+TOKENS = frozenset({"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"})  # GitHub's tokens
+NO_PLACE = TOKENS | {"TEST_DATABASE_URL", "DATABASE_URL", "CI", "NODE_ENV", "LANG", "LC_ALL", "TZ"}  # never a path
 PRINTERS = frozenset({"echo", "printf"})  # their `X=$Y` arguments are text, not assignments
 WRITERS = frozenset(
     {"tee", "rm", "rmdir", "mv", "unlink", "truncate", "touch", "chmod", "chown", "chflags", "xattr", "shred", "srm"}
@@ -167,12 +167,6 @@ def set_values(words: list[str], fed: str) -> list[str]:
     return [*args, *fed.split()] + (["$?"] if formatted or (not printf and not fed) else [])
 
 
-def option_values(words: list[str], names: frozenset[str]) -> list[str]:
-    """The values given to the named options, as `-o value` or `--name=value`."""
-    found = [value for option, value in pairwise(words) if option in names]
-    return found + [word.split("=", 1)[1] for word in words if word.split("=", 1)[0] in names and "=" in word]
-
-
 def git_command(words: list[str]) -> list[str]:
     """A git command's words from its subcommand on, git's own options (`-C dir`, `--work-tree=dir`) taken off."""
     rest = words[1:]
@@ -189,7 +183,8 @@ def written_words(words: list[str]) -> list[str]:
 
 
 def reader_writes(head: str, words: list[str]) -> list[str]:
-    """The words a reader writes (`sort -o`, `tree -o`, `uniq`'s second file, `file -C`). An output option in any
+    """The words a reader writes (`sort -o`, `tree -o`, `less -o`/`-O`/`--log-file` and any long option of less,
+    `uniq`'s second file, `file -C`). An output option in any
     spelling (`-uo f`, `-of`, `--out=f`) counts every word after the program, so a value glued or clustered is not
     missed (fails closed); every word of `uniq` after its first file may be its output."""
     options = [word for word in words[1:] if word.startswith("-")]
@@ -198,7 +193,8 @@ def reader_writes(head: str, words: list[str]) -> list[str]:
     long = any(name.startswith("--o") or (len(name) > 3 and "--compress-program".startswith(name)) for name in names)
     compiles = head == "file" and any(not word.startswith("--") and "C" in word for word in options)
     preprocess = head == "rg" and any(word.startswith("--pre") for word in options)  # runs a program on each file
-    if (head == "sort" and (short or long)) or (head == "tree" and short) or compiles or preprocess:
+    logs = head == "less" and any(word.startswith("--") or "o" in word.lower() for word in options)
+    if (head == "sort" and (short or long)) or (head == "tree" and short) or logs or compiles or preprocess:
         # a glued value may start after any letter (`-uo.claude/x`) or after `=`: every tail of every word counts
         return [word[i:] for word in words[1:] for i in range(len(word))] + [w.split("=", 1)[-1] for w in words[1:]]
     return arguments(words)[1:] if head == "uniq" else []
@@ -222,7 +218,8 @@ def changed_words(head: str, words: list[str]) -> list[str]:
 
 
 def targets(command: Command, found: list[Named], root: Path) -> list[Named]:
-    """Every file the command writes, as far as the hook can tell."""
+    """Every file the command writes, as far as the hook can tell. A variable holding the repository's top counts
+    too, `CLAUDE_PROJECT_DIR` included: `declare -n` earlier on the line can make it another name (`HOME`)."""
     words = program(command.words)
     if words and INTERPRETERS.match(words[0]) and (INLINE & set(words) or command.fed):
         return found
@@ -230,10 +227,10 @@ def targets(command: Command, found: list[Named], root: Path) -> list[Named]:
     if words and (words[0] in SHELL_RUNNERS or callback):  # their words run as shell code
         return found
     folders = git_folders(words, command.cwd) if words[:1] == ["git"] else [command.cwd]
-    raws = [*command.redirects, *assigned(command), *set_values(words, command.fed)]
-    return [item for raw in raws for item in resolve(raw, command.cwd, root)] + [
-        item for raw in written_words(words) for folder in folders for item in resolve(raw, folder, root)
-    ]
+    raws = [*command.redirects, *set_values(words, command.fed)]
+    values = [item for raw in assigned(command) for item in resolve(raw, command.cwd, root)]
+    values += [item for raw in raws for item in resolve(raw, command.cwd, root)]
+    return values + [item for raw in written_words(words) for folder in folders for item in resolve(raw, folder, root)]
 
 
 def git_folders(words: list[str], cwd: Path) -> list[Path]:

@@ -27,6 +27,7 @@ from collections import Counter
 from pathlib import Path
 
 from calls import FileCall, file_call, main_of
+from guarded import resolved
 from parsing import Json, count, deny
 from repo import ROOT, git
 
@@ -51,37 +52,59 @@ def is_test(relative: str) -> bool:
     return bool({"tests", "test"} & set(parts[:-1])) or ".test." in name or ".spec." in name or name.startswith("test_")
 
 
-def gained(root: Path, relative: str) -> Counter[str]:
-    """The stripped lines a file holds now beyond what it held at HEAD, counted (all of them for a new file)."""
-    before = Counter(line.strip() for line in git(root, "show", f"HEAD:{relative}").splitlines())
+def gained(root: Path, relative: str, bases: tuple[str, ...]) -> Counter[str]:
+    """The stripped lines a file holds now beyond what it held at each of `bases`, counted (all of them for a new
+    file): a line any base held is no gain."""
+    before: Counter[str] = Counter()
+    for base in bases:
+        before |= Counter(line.strip() for line in git(root, "show", f"{base}:{relative}").splitlines())
     return Counter(line.strip() for line in (root / relative).read_text(encoding="utf-8").splitlines()) - before
 
 
-def moved(call: FileCall, root: Path) -> bool:
+def own_worktree(folder: Path, root: Path) -> Path:
+    """The worktree that holds the folder when the checkout lists it and it lies in `.claude/worktrees/` (it has its
+    own HEAD and is ignored in the main copy), else the checkout: a repository, a `.git` file or a worktree record
+    the agent wrote by hand elsewhere gives no baseline."""
+    top = git(folder, "rev-parse", "--show-toplevel") if folder.is_dir() else ""
+    listed = git(root, "worktree", "list", "--porcelain").splitlines()
+    trees = {Path(line.removeprefix("worktree ")).resolve() for line in listed if line.startswith("worktree ")}
+    home = (root / ".claude" / "worktrees").resolve()
+    found = Path(top).resolve() if top else None
+    return Path(top) if found and found in trees and found.is_relative_to(home) else root
+
+
+def moved(call: FileCall, path: Path, root: Path) -> bool:
     """Is every assertion line the edit takes out a whole line that one other test file of the same folder gained
     since HEAD, as many times as it is taken out: a test moved there just now, not dropped? A file that is no test, a
     line HEAD already held there or one that only sits inside another line does not count."""
     lines = Counter(line.strip() for line in call.removed.splitlines() if ASSERTION.search(line))
-    folder = (root / call.relative).parent
-    status = git(root, "status", "--porcelain", "-uall", "--", str(folder))
+    folder = path.parent
+    top = own_worktree(folder, root)
+    status = git(top, "status", "--porcelain", "-uall", "--", str(folder))
     changed = {line[3:].strip('"') for line in status.split("\n")}
     others = [
         relative
         for relative in changed
         if relative
-        and relative != call.relative
+        and (top / relative).resolve() != path.resolve()
         and is_test(relative)
-        and (root / relative).parent == folder
-        and (root / relative).is_file()
+        and (top / relative).parent.resolve() == folder.resolve()
+        and (top / relative).is_file()
     ]
-    return any(lines <= gained(root, relative) for relative in others)
+    # a worktree's own HEAD counts only when it descends from the main copy's: moved back or elsewhere, no baseline
+    main_head = git(root, "rev-parse", "HEAD").strip()
+    if top != root and (not main_head or git(top, "merge-base", main_head, "HEAD").strip() != main_head):
+        return False
+    bases = ("HEAD", main_head)  # a line main held, dropped on the branch and written back, moved nothing
+    return any(lines <= gained(top, relative, bases) for relative in others)
 
 
-def weakened(call: FileCall, root: Path) -> str | None:
-    """What the call does to the test, or None when it proves no less than before."""
+def weakened(call: FileCall, path: Path, root: Path) -> str | None:
+    """What the call does to the test at `path` (where it is on disk, a worktree's own), or None when it proves no
+    less than before."""
     removed, added = call.removed, call.added
     lost = count(ASSERTION, removed) - count(ASSERTION, added)
-    if call.tool != "Write" and lost > 0 and not moved(call, root):
+    if call.tool != "Write" and lost > 0 and not moved(call, path, root):
         return f"removes {lost} assertion(s)"
     if count(SWITCH_OFF, added) > count(SWITCH_OFF, removed):
         return "switches a case off (skip, only, todo, xfail)"
@@ -93,7 +116,9 @@ def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     call = file_call(event, root)
     if call is None or not is_test(call.relative) or "@knownIssue" in call.added:
         return None
-    what = weakened(call, root)
+    tool_input = event.get("tool_input")
+    raw = tool_input.get("file_path") if isinstance(tool_input, dict) else None
+    what = weakened(call, resolved(raw, root) if isinstance(raw, str) else root / call.relative, root)
     if what is None:
         return None
     return deny(

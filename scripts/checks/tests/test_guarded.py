@@ -100,10 +100,13 @@ def test_a_worktree_copy_of_a_gate_is_judged_as_the_gate(tmp_path: Path) -> None
 
 
 def test_a_command_line_splits_into_its_commands_and_folders(tmp_path: Path) -> None:
+    (tmp_path / "sub").mkdir()  # bash may skip any cd, so the commands after it are judged in both folders
     found = commands("cd sub && cat <<-EOF > out.txt\nbody line\n\tEOF\necho 'open", tmp_path)
     assert [(c.words, c.cwd.name, c.redirects, c.fed) for c in found] == [
         (["cd", "sub"], tmp_path.name, [], ""),
+        (["cat"], tmp_path.name, ["out.txt"], "body line\n"),
         (["cat"], "sub", ["out.txt"], "body line\n"),
+        (["echo", "'open"], tmp_path.name, [], ""),
         (["echo", "'open"], "sub", [], ""),
     ]
 

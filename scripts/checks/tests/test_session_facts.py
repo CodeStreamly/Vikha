@@ -120,16 +120,12 @@ def test_green_is_believed_only_for_the_tree_a_green_run_recorded(tmp_path: Path
     assert stop("All green.", repo, active=True) is None
 
 
-def test_committed_is_believed_only_when_head_moved_this_turn(tmp_path: Path) -> None:
+def test_a_commit_claim_is_left_to_the_core_s_evidence_hook(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    facts.prompt({"session_id": "s"}, repo)
-    assert "HEAD has not moved" in field(stop("Committed it as fix(VK-1).", repo), "reason")
+    assert stop("Committed it as fix(VK-1).", repo) is None
     assert stop("Nothing committed; the change waits for review.", repo) is None
     assert stop(NOT_YET_RU, repo) is None
-    (repo / "b.txt").write_text("b\n")
-    run_git(repo, "add", "b.txt")
-    run_git(repo, "commit", "-q", "-m", "second")
-    assert stop(DONE_RU + run_git(repo, "rev-parse", "--short", "HEAD"), repo) is None
+    assert stop(DONE_RU + "abc1234", repo) is None
     assert facts.stop({"session_id": "other", "last_assistant_message": "committed"}, repo) is None
     assert facts.stop({"last_assistant_message": 3}, repo) is None
 
@@ -161,16 +157,12 @@ def test_a_loose_end_is_sent_back_unless_work_is_still_running(tmp_path: Path) -
     assert facts.stop({"last_assistant_message": answer, "background_tasks": running}, repo) is None
 
 
-def test_a_notification_is_no_new_turn(tmp_path: Path) -> None:
+def test_a_prompt_keeps_no_turn_state(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    facts.prompt({"session_id": "n"}, repo)
-    (repo / "c.txt").write_text("c\n")
-    run_git(repo, "add", "c.txt")
-    run_git(repo, "commit", "-q", "-m", "third")
     facts.prompt({"session_id": "n", "prompt": "<task-notification>done</task-notification>"}, repo)
-    assert facts.stop({"session_id": "n", "last_assistant_message": "Committed it."}, repo) is None
     facts.prompt({"session_id": "n", "prompt": "next, please"}, repo)
-    assert facts.stop({"session_id": "n", "last_assistant_message": "Committed it."}, repo) is not None
+    assert not list(Path(tempfile.gettempdir()).glob("*.head"))
+    assert not list(Path(tempfile.gettempdir()).glob("*.stopped"))
 
 
 def test_an_offer_to_fix_is_sent_back_once(tmp_path: Path) -> None:
@@ -183,40 +175,32 @@ def test_an_offer_to_fix_is_sent_back_once(tmp_path: Path) -> None:
 
 def test_a_false_claim_blocks_with_the_soft_findings_too(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    facts.prompt({"session_id": "s"}, repo)
-    reason = field(stop("Committed it. Shall I fix the parser?", repo), "reason")
-    assert "HEAD has not moved" in reason
+    reason = field(stop("All 3 stages are green. Shall I fix the parser?", repo), "reason")
+    assert "quality.sh" in reason
     assert "offers a fix" in reason
 
 
 def test_a_quoted_claim_describes_the_check(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    facts.prompt({"session_id": "s"}, repo)
-    quoted = ru(r"\u00ab\u0437\u0430\u043a\u043e\u043c\u043c\u0438\u0442\u0438\u043b\u00bb")
-    assert stop(f"The check catches a false {quoted}.", repo) is None
-    assert stop("Committed it.", repo) is not None
+    assert stop("The check catches a false «all green».", repo) is None
+    assert stop("All green.", repo) is not None
 
 
-def test_a_prompt_mid_answer_keeps_the_turn_head(tmp_path: Path) -> None:
+def test_a_green_claim_waits_while_work_runs_and_never_loops(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    facts.prompt({"session_id": "m"}, repo)
-    (repo / "c.txt").write_text("c\n")
-    run_git(repo, "add", "c.txt")
-    run_git(repo, "commit", "-q", "-m", "third")
-    facts.prompt({"session_id": "m", "prompt": "also this"}, repo)
-    assert facts.stop({"session_id": "m", "last_assistant_message": "Committed it."}, repo) is None
-    facts.prompt({"session_id": "m", "prompt": "next"}, repo)
-    assert facts.stop({"session_id": "m", "last_assistant_message": "Committed it."}, repo) is not None
+    running: list[Json] = [{"id": "t", "status": "running"}]
+    assert facts.stop({"last_assistant_message": "All green.", "background_tasks": running}, repo) is None
+    assert stop("All green.", repo, active=True) is None
 
 
 def test_a_claim_in_another_language_is_left_to_the_prompt_hook(tmp_path: Path) -> None:
+    polish, tagalog = "wszystko zielone, gotowe", "tapos na, naka-commit na"
     repo = new_repo(tmp_path / "repo")
-    facts.prompt({"session_id": "s"}, repo)
-    assert stop("gotowe, zacommitowane", repo) is None
-    assert stop("tapos na, naka-commit na", repo) is None
+    assert stop(polish, repo) is None
+    assert stop(tagalog, repo) is None
 
 
-def test_a_file_the_owner_named_and_left_unread_blocks_once(tmp_path: Path) -> None:
+def test_a_file_the_owner_named_is_left_to_the_core_s_evidence_hook(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
     named = tmp_path / "plan.md"
     named.write_text("one\ntwo\n")
@@ -224,7 +208,6 @@ def test_a_file_the_owner_named_and_left_unread_blocks_once(tmp_path: Path) -> N
     log = tmp_path / "t.jsonl"
     log.write_text(json.dumps(row) + "\n")
     event: dict[str, Json] = {"session_id": "s", "last_assistant_message": "Done.", "transcript_path": str(log)}
-    answer = facts.stop(event, repo)
-    assert answer is not None
-    assert "not read whole" in answer
+    assert facts.stop(event, repo) is None
     assert facts.stop({**event, "stop_hook_active": True}, repo) is None
+    assert facts.stop({"session_id": "s", "last_assistant_message": "Done."}, repo) is None

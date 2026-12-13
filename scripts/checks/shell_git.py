@@ -2,7 +2,8 @@
 
 git may run what no word of the line names: an alias (`git -c alias.t=checkout t`, `GIT_CONFIG_*`, or an alias in
 any config file), a program its config or environment names (a pager, an editor, `core.fsmonitor`), or another
-repository's config (`-C` outside this one). A `git config` that sets or edits a value is such a line; one that only
+repository's config (`-C` outside this one), and any variable set before it but GitHub's tokens (`GH_TOKEN`,
+`shell_targets.TOKENS`), which git never reads. A `git config` that sets or edits a value is such a line; one that only
 reads (`--get`, `--get-all`, `--get-regexp`, `--list`, `--show-origin`, git 2.46's `get` and `list`) is not. Apart
 from that, a git command that may write with its repository, work tree or index set to a value the hook cannot read,
 on the command or earlier on the line (`repository_unread`), touches files the hook cannot name.
@@ -19,7 +20,7 @@ from pathlib import Path
 from repo import ROOT
 from shell_commands import Command
 from shell_reads import GIT_READS
-from shell_targets import UNKNOWN, git_command, program
+from shell_targets import TOKENS, UNKNOWN, git_command, program
 
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*(\[[^]]*\])?\+?=")  # what bash takes as an assignment before the program
 GIT_MOVERS = ("-c", "--config-env", "--exec-path", "--git-dir", "--super-prefix")  # options that change what git runs
@@ -51,8 +52,10 @@ def git_hidden(command: Command) -> bool:
     or a subcommand that is not a built-in (an alias)?"""
     words = command.words
     rest = program(words)
-    if any(ASSIGNMENT.match(word) for word in words[: len(words) - len(rest)]):
-        return True  # any variable may move git's config, editor, pager or programs (GIT_*, HOME, EDITOR, PATH...)
+    # GitHub's tokens (`TOKENS`): git never reads them; a credential helper that does (`gh auth git-credential`)
+    # only hands one on, so `GH_TOKEN=... git push` runs nothing its words do not say
+    if any(ASSIGNMENT.match(word) and word.split("=", 1)[0] not in TOKENS for word in words[: len(words) - len(rest)]):
+        return True  # any other variable may move git's config, editor, pager or programs (GIT_*, HOME, EDITOR...)
     sub = git_command(rest)
     options = rest[1 : len(rest) - len(sub)]
     if any(word.split("=", 1)[0] in GIT_MOVERS for word in options) or elsewhere(options, command.cwd):

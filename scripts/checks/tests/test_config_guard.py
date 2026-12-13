@@ -35,6 +35,8 @@ JSCPD = ".jscpd.code.json"
 PY = "pyproject.toml"
 SIZE_TS = "apps/gantt/web/lint/size.ts"
 SIZE_PY = "scripts/checks/size.py"
+PLUGIN_ESL = "plugins/vikha-time/eslint.config.mjs"
+FN = "def f():\n    "
 ROOT_PY = "pyproject.toml"
 WEB_TSC = "apps/gantt/web/tsconfig.json"
 WEB_PKG = "apps/gantt/web/package.json"
@@ -197,15 +199,15 @@ ATTEMPTS = [
         "at-least lowered (100 -> 99)",
     ),
     real(WEB_PKG, ("type-coverage --strict --at-least", "type-coverage --at-least"), "removes `--strict`"),
-    Case(
-        "plugins/vikha-time/eslint.config.mjs",
-        "complexity: ['error', 8],",
-        "complexity: ['error', 20],",
-        "complexity raised",
-    ),
+    Case(PLUGIN_ESL, "complexity: ['error', 8],", "complexity: ['error', 20],", "complexity raised"),
     Case("scripts/checks/repo.py", "MIN_FILES = 50\n", "MIN_FILES = 5\n", "MIN_FILES lowered (50 -> 5)"),
     Case("scripts/checks/repo.py", "MIN_FILES = 50\n", "MIN_FILES = 60\n", None),
     Case("scripts/checks/post_lint.py", "TIMEOUT = 25\n", "TIMEOUT = 40\n", None),
+    Case("scripts/checks/shell_commands.py", FN + "nested = 0\n    nested += 1\n", FN + "pass\n", None),
+    Case(SIZE_PY, FN + "max_errors = 0\n    a = b > max_errors\n", FN + "a = b > 5\n", "removes max_errors (1 -> 0)"),
+    Case(SIZE_PY, "MAX_NESTED = 0\n", "", "removes MAX_NESTED (1 -> 0)"),
+    Case(SIZE_PY, FN + "max_depth = 3\n", FN + "pass\n", "removes max_depth (1 -> 0)"),
+    Case(SIZE_PY, FN + "max_depth = 0\n", FN + "max_depth = 5\n", "max_depth raised (0 -> 5)"),
     Case(TSC, '"noEmit": true,', '"noEmit": false,', None),
     Case(TSC, '"allowJs": false,', '"allowJs": true,', "allowJs moved to its weak side"),
     Case(VIT, "thresholds: { statements: 90 },", "thresholds: {},", "removes statements"),
