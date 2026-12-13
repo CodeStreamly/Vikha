@@ -16,7 +16,7 @@ floors, such as `FILE_LIMITS` or `MIN_FILES`).
 
 Refused always. The one way through is the owner's: an entry in `.claude/approved-weakenings.json` with the file,
 the change exactly as this hook names it, the reason and the date. The owner writes that file by hand; this hook and
-`content_guard.py` refuse every Write or Edit to it, and `git_guard.py` every shell command that writes it. Lowering
+`content_guard.py` refuse every Write or Edit to it, and `shell_guard.py` every shell command that writes it. Lowering
 or removing a baseline entry is never a weakening.
 
     python scripts/checks/config_guard.py hook

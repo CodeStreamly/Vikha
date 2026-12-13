@@ -68,7 +68,9 @@ def test_a_delete_of_an_untracked_file_asks_and_a_tracked_one_passes(loose_file:
 
 def test_git_clean_asks_unless_it_only_shows(loose_file: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shell_deletes, "SHOWN", 10_000)  # every name, so the one this test made is among them
-    assert loose_file in asked("git clean -fd")  # what git ignores stays: not named
+    # scoped to the test's own file: a whole-tree clean also meets whatever else is untracked, a guard among them
+    assert loose_file in asked(f"git clean -fd {loose_file}")
+    assert ".venv/" not in asked(f"git clean -fd {loose_file} .venv")  # what git ignores stays: not named
     assert ".venv/" in asked("git clean -fdx .venv")  # with `-x` the ignored files go too
     assert passes("git clean -n")
     assert "the hook cannot read" in denied("git -C /tmp clean -fd")
@@ -126,7 +128,12 @@ def test_the_hook_answers_ask_as_claude_code_reads_it(
 
 @pytest.fixture(name="secret_folder")
 def a_folder_with_a_secret() -> Iterator[str]:
-    """A folder git does not track, holding a `.env` (which git ignores), for the length of the test."""
+    """A folder git does not track, holding a `.env` (which git ignores), for the length of the test. One left by a run
+    that was stopped before its cleanup is taken away first, so it never stays in the repository."""
+    for left in ROOT.glob("loose-secret-*"):
+        for child in (left / ".env", left / "notes.txt"):
+            child.unlink(missing_ok=True)
+        left.rmdir()
     name = f"loose-secret-{os.getpid()}"
     (ROOT / name).mkdir()
     (ROOT / name / ".env").write_text("TOKEN=x\n")

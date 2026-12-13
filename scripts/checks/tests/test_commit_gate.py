@@ -143,11 +143,11 @@ def test_the_commands_the_hook_looks_at(command: str, found: list[tuple[str, str
         ("cd /a && cd /b && git commit", ("/b",)),
         ("cd /a; git commit", (FALLBACK, None, "/a")),  # the cd may fail: settled by whether /a exists
         ("cd /a && cd /b; git commit", (FALLBACK, None, "/a", "/b")),
-        (
-            "cd /w && cat > /tmp/m <<'EOF'\nfix: x\nEOF\ngit commit -F /tmp/m",
-            (FALLBACK, None, "/w"),
-        ),  # a newline is a `;`
+        ("cd /w && cat > /tmp/m <<'EOF'\nfix: x\nEOF\ngit commit -F /tmp/m", (FALLBACK, None, "/w")),  # \n is ;
         ("(cd /a); git push", (None, "/a")),  # a subshell keeps its cd
+        ("cd /a && git log | head -8 && git commit", ("/a",)),  # a pipe after the cd leaves the cd in force
+        ("cd /a | cat && git commit", (None, "/a")),  # a cd inside a pipeline may stay in it
+        ("true || cd /a && git commit", (None, "/a")),  # a cd after || may be skipped
     ],
 )
 def test_a_call_after_a_cd_it_does_not_depend_on_may_run_in_each_folder(command: str, places: Places) -> None:

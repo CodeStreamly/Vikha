@@ -34,7 +34,8 @@ RUNS_TEXT = re.compile(
     r"(?:^|[\s;&|(`])(?:sh|bash|zsh|dash|ksh|fish|eval|source|xargs|parallel|python[\d.]*|node|perl|ruby)(?![\w.-])"
 )
 CD = re.compile(rf"(?:^|[;&|(]\s*)cd\s+({WORD})")
-UNCHAINED = re.compile(r"[;|()\n]|(?<!&)&(?!&)")  # what lets a call run though the cd before it failed
+# what lets a call run though the cd before it failed; a lone `|` binds tighter than `&&` and starts no new chain
+UNCHAINED = re.compile(r"[;()\n]|\|\||(?<!&)&(?!&)")
 CONTAINED = re.compile(r"[|()]|(?<!&)&(?!&)")  # a pipe, a subshell, a background job: the cd's move stays in it
 FALLBACK = "<the starting folder, if the last cd failed>"  # after `;` or a newline: the cd's folder when it exists
 
@@ -62,9 +63,64 @@ def cd_targets(before: str) -> Places:
     if not after:
         return (None,)
     folders = tuple(unquote(group(cd, 1)) for cd in cds)
-    if CONTAINED.search(before[after:]):
+    if may_not_move(before, cds[-1]):
         return (None, *folders)
     return (FALLBACK, None, *folders) if UNCHAINED.search(before[after:]) else folders[-1:]
+
+
+PAIRING_UNSURE = re.compile(r"""\\[\\'"`$]|[#$`]|<<""")  # what may pair quotes otherwise than QUOTED reads them
+CD_ARGUMENT = re.compile(r"(?:^|[;&|(]\s*)cd\s+$")
+EDGE = " \t;&|()"  # what stands around a whole quoted word (not glued: `c'd'` is the command cd)
+SPECIAL = re.compile(r"[()|;&\n]")
+
+
+def args_blanked(command: str) -> str:
+    """The command with each whole quoted word that holds `(`, `)`, `;`, `|`, `&` or a newline blanked to spaces
+    where it stands: text, so no subshell or separator before a commit, and never `cd` or `git`; a cd's own folder
+    stays. Untouched when something may run quoted text (`eval`, `bash -c`) or the quotes may pair otherwise
+    (PAIRING_UNSURE): then they are read as code, which can only refuse."""
+    if RUNS_TEXT.search(command) or PAIRING_UNSURE.search(command):
+        return command
+
+    out = list(command)
+    for first, last in quoted_spans(command):
+        alone = (first == 0 or command[first - 1] in EDGE) and (last + 1 == len(command) or command[last + 1] in EDGE)
+        if alone and SPECIAL.search(command[first : last + 1]) and not CD_ARGUMENT.search(command[:first]):
+            out[first : last + 1] = " " * (last + 1 - first)
+    return "".join(out)
+
+
+def quoted_spans(command: str) -> list[tuple[int, int]]:
+    """Where each quoted string starts and ends, paired the way bash pairs them: from the first quote, left to right
+    (no backslash or expansion is in the command: PAIRING_UNSURE)."""
+    spans, start = list[tuple[int, int]](), -1
+    for i, char in enumerate(command):
+        if start < 0 and char in "'\"":
+            start = i
+        elif start >= 0 and char == command[start]:
+            spans.append((start, i))
+            start = -1
+    return spans
+
+
+def may_not_move(before: str, cd: re.Match[str]) -> bool:
+    """Whether the last `cd` may leave the call where the command started though every cd succeeds: it sits in a
+    pipeline or a background job of its own (`cd a | x`, `x | cd a`, `cd a &`), a subshell is around (a parenthesis
+    after it), or an `||` earlier in its list may skip it (`x || cd a && git commit`). A pipeline later in the chain
+    (`cd a && git log | head && git commit`) runs after the cd and leaves it in force."""
+    rest = before[cd.end() :]
+    first = CONTAINED.search(rest)
+    own = before[: cd.start() + cd.group(0).index("cd")]
+    piped_in = re.search(r"(?<!\|)\|\s*$", own) is not None
+    skipped = "||" in re.split(r"[;\n]", own)[-1]
+    return bool(re.search(r"[()]", rest)) or own_pipeline(rest, first) or piped_in or skipped
+
+
+def own_pipeline(rest: str, first: re.Match[str] | None) -> bool:
+    """Whether the first separator after the cd joins it to a pipeline or a background job (`|` or a lone `&`), not
+    `&&`, `||`, `;` or a newline before that."""
+    chain = re.search(r"\|\||&&|[;\n]", rest)
+    return first is not None and (chain is None or first.start() < chain.start())
 
 
 def searched_text_blanked(command: str) -> str:
@@ -81,6 +137,32 @@ def searched_text_blanked(command: str) -> str:
         if head[:1] and head[0] in SEARCHERS:
             blanked = blanked[:start] + " " * (end - start) + blanked[end:]
     return blanked
+
+
+MESSAGE_HEREDOC = re.compile(
+    r"""^\s*(?:(?:cd\s+[\w./~@+-]+|git\s+add(?:\s+[\w./@+:=-]+)*)\s*&&\s*)*git\s+(?:commit|tag)\s(?!(?:[^\n]*\s)?(?:-[A-Za-z]*[ec]|--(?:re)?edit))"""
+    r"""[^'"$`\\#<\n;&|(){}]*"""
+    r"""(?:-F\s*-|--file(?:=|\s+)-)\s*<<(-?)[ \t]*(['"])(\w+)\2[ \t]*$"""
+)
+
+
+def messages_blanked(command: str) -> str:
+    """The command with the body of each quoted heredoc that is the stdin message of `git commit` or `git tag`
+    (`-F -`, `--file=-`) blanked to spaces where it stands: text git stores, never a call. Only on the command's first
+    line, after at most a plain `cd` and `git add` chained with `&&`, with nothing quoted, escaped or expanded and no
+    editor option (`-e`, `-c`, `--edit`, `--reedit-message`): a quote left open above, an alias or function that
+    makes `git` a shell, or another git call before it (`git config core.editor sh`) turns the body into calls. The
+    subcommand stands right after `git`: a global option (`-c core.hooksPath=…`) may set a hook that runs the
+    message."""
+    lines, out, i = command.split("\n"), list[str](), 0
+    while i < len(lines):
+        found = MESSAGE_HEREDOC.match(lines[i]) if not "".join(out).strip() else None
+        out.append(lines[i])
+        i += 1
+        while found and i < len(lines) and (lines[i].lstrip("\t") if group(found, 1) else lines[i]) != group(found, 3):
+            out.append(" " * len(lines[i]))
+            i += 1
+    return "\n".join(out)
 
 
 def unquote(word: str) -> str:

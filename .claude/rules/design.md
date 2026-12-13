@@ -32,7 +32,7 @@ whose handler the page does not pass stays read-only until its own task switches
   `project/dialogs/ask-<date>-<topic>.json` in the artifact,
   `{status: "open", awaiting: "design", title, messages: [{from: "Dev", to: "Design", date, kind: "proposal", text}]}`.
   Say what is needed and why, what data the page has, and what stays unchanged. Read `project/dialogs/README.json` for the channel's rules.
-- **Russian first:** show the owner the thread's text in Russian in the chat; publish the English translation only
+- **The owner's language first:** show the owner the thread's text in the language he writes in, in the chat; publish the English translation only
   after his OK.
 - While waiting, build what does not need the design (server, use cases, storage, tests). A page part that cannot
   wait is assembled from the design system's existing parts only and marked `@knownIssue design - ...`

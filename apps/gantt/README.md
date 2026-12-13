@@ -33,17 +33,17 @@ A team's own data never goes through this checkout: its copy runs a released ima
 (`deploy/README.md`).
 
 **The database** is the Postgres of a local Supabase stack run by the Supabase CLI under OrbStack
-(`supabase/config.jsonc`: project `vikha`, Postgres 17, ports in Vikha's block: API 63221, Postgres 63222, Studio
+(`supabase/config.jsonc`: project `vikha-dev`, Postgres 17, ports in Vikha's block: API 63221, Postgres 63222, Studio
 http://127.0.0.1:63223, mail 63224; storage, edge functions and analytics off). Nothing goes to a cloud project. The
-app and the backup join the stack's Docker network (`supabase_network_vikha`) and connect to `supabase_db_vikha` as
+app and the backup join the stack's Docker network (`supabase_network_vikha-dev`) and connect to `supabase_db_vikha-dev` as
 the role `vikha`: a login with no superuser, CREATEDB, CREATEROLE or BYPASSRLS, which owns our tables in `public`
 and nothing else; Supabase's schemas (auth, storage, ...) stay Supabase's, and our tables get none of the grants
 `anon` and `authenticated` get, so the Data API serves none of them. The schema is our numbered migrations
 (`server/migrations`), applied by the app at start; the CLI's own migrations and seed are off.
 `supabase stop --workdir .` stops the stack and keeps the data. **Never** `supabase db reset` or
-`supabase stop --no-backup`: both destroy the data. The data moved here from the plain PostgreSQL 18 container on
-8 Dec 2026 (VK-15); that container (`vikha-db-1`, stopped) and its volume `vikha_gantt-db` stay until the owner
-removes them.
+`supabase stop --no-backup`: both destroy the data. Development runs on the invented workspace only; a team's own
+data lives in its install (`deploy/README.md`). Older volumes from before the split (`supabase_db_vikha`, the plain
+PostgreSQL 18 volume `vikha_gantt-db`) stay until the owner removes them.
 
 The first open pulls the whole Jira project (a minute or two); after that each open and each «Refresh» pulls only what changed.
 `docker compose logs -f` shows what was pulled and every payment that could not be placed. Nothing has to stay open:
@@ -56,7 +56,7 @@ What it needs, all on this Mac (`compose.yaml` wires it):
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Atlassian account (Jira + Confluence, read) | `$VIKHA_SECRETS/confluence.env`, or `ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` in `apps/gantt/.env`                                                                                                                 |
 | Time off calendar (optional)                | `TIME_OFF_ICS_URL` in `apps/gantt/.env`                                                                                                                                                                            |
-| Payments                                    | the local Supabase's Postgres (`supabase_db_vikha`, schema `public`); imported once from `$VIKHA_FINANCE/payments.json`                                                                                            |
+| Payments                                    | the local Supabase's Postgres (`supabase_db_vikha-dev`, schema `public`); imported once from `$VIKHA_FINANCE/payments.json`                                                                                        |
 | Database password                           | `apps/gantt/.secrets/db_password` (ignored by git): the role `vikha`'s, a Docker secret                                                                                                                            |
 | Backups                                     | `$VIKHA_BACKUPS/gantt-<date>.dump` daily and `gantt-<date>-<time>-stop.dump` at every stop (`pg_dump` of `public`), 30 days, in the folder the workspace chose; after a Docker cleaning: `bash scripts/restore.sh` |
 | People and norms                            | `$VIKHA_TEAM/config.toml`; the folder is mounted read-only (a folder, so a `git pull` there does not leave the app pointing at a deleted file)                                                                     |

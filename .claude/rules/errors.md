@@ -25,5 +25,5 @@ is never only guidance.
 | **Every request has an id.** `X-Request-Id` is taken when it is safe, else made; it is in every log line (JSON lines on stderr), every report and the 500 body's `code`                                                                                                                                                                                                                                                 | the server's HTTP tests                                                                                                                                       |
 
 A gate that caught real code is answered by changing the code. Weakening the gate instead is refused at the moment of
-writing, every time (`config_guard.py`, `weakened_tests.py`, `git_guard.py`, `shell_guard.py`; `Docs/Quality.md` → Hooks); only the
+writing, every time (`config_guard.py`, `shell_guard.py`, agents-core's `weakened_tests` and `git_guard`; `Docs/Quality.md` → Hooks); only the
 owner allows one, by hand, in `.claude/approved-weakenings.json`.

@@ -184,7 +184,24 @@ def git_command(words: list[str]) -> list[str]:
 def written_words(words: list[str]) -> list[str]:
     """The words a program writes: the values of its output options and what the program itself changes."""
     head = words[0] if words else ""
-    return option_values(words, OUTPUTS.get(head, frozenset())) + changed_words(head, words)
+    outputs = option_values(words, OUTPUTS.get(head, frozenset()))
+    return outputs + changed_words(head, words) + reader_writes(head, words)
+
+
+def reader_writes(head: str, words: list[str]) -> list[str]:
+    """The words a reader writes (`sort -o`, `tree -o`, `uniq`'s second file, `file -C`). An output option in any
+    spelling (`-uo f`, `-of`, `--out=f`) counts every word after the program, so a value glued or clustered is not
+    missed (fails closed); every word of `uniq` after its first file may be its output."""
+    options = [word for word in words[1:] if word.startswith("-")]
+    short = any(not word.startswith("--") and "o" in word for word in options)
+    names = [word.split("=")[0] for word in options]  # sort's --o*, and --compress-program (any prefix) runs a program
+    long = any(name.startswith("--o") or (len(name) > 3 and "--compress-program".startswith(name)) for name in names)
+    compiles = head == "file" and any(not word.startswith("--") and "C" in word for word in options)
+    preprocess = head == "rg" and any(word.startswith("--pre") for word in options)  # runs a program on each file
+    if (head == "sort" and (short or long)) or (head == "tree" and short) or compiles or preprocess:
+        # a glued value may start after any letter (`-uo.claude/x`) or after `=`: every tail of every word counts
+        return [word[i:] for word in words[1:] for i in range(len(word))] + [w.split("=", 1)[-1] for w in words[1:]]
+    return arguments(words)[1:] if head == "uniq" else []
 
 
 def changed_words(head: str, words: list[str]) -> list[str]:

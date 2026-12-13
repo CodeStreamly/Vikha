@@ -14,7 +14,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/backups.sh
 source "${ROOT}/scripts/backups.sh"
-CONTAINER="${VIKHA_SUPABASE_DB:-supabase_db_vikha}"
+CONTAINER="${VIKHA_SUPABASE_DB:-supabase_db_vikha-dev}"
 
 # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
 folder="$(backups_folder "${ROOT}")"

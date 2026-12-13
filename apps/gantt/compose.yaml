@@ -28,15 +28,17 @@
 # The database: the local Supabase stack (VK-15), started by the Supabase CLI before this file, from the repository
 # root (supabase/config.jsonc here sets its ports and services):
 #       supabase start --workdir apps/gantt
-# The app and the backup join its Docker network and reach Postgres as `supabase_db_vikha:5432`, database
+# The app and the backup join its Docker network and reach Postgres as `supabase_db_vikha-dev:5432`, database
 # `postgres`, as the app's own role `vikha` (no superuser; it owns the tables in `public`). The schema is
 # server/migrations, applied when the app starts; Supabase's own schemas stay Supabase's. The role's
 # password is a file made once on this Mac, then given to the role:
 #       mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password
 #       bash supabase/app-role.sh
 # Before VK-15 the data lived in a plain PostgreSQL 18 service `db` (volume vikha_gantt-db); it was copied over on
-# 8 Dec 2026 and the service left this file. Its container and volume stay until the owner removes them.
-name: vikha
+# 8 Dec 2026 and the service left this file; its volume stays until the owner removes it.
+# The project is `vikha-dev`: a team's own install on the same Mac is the project `vikha` (deploy/compose.yaml), so
+# their containers and volumes never share a name.
+name: vikha-dev
 
 services:
   # pg_dump of the app's schema (`public`) once a day, gantt-<date>.dump, and once more when the service is stopped
@@ -50,7 +52,7 @@ services:
     stop_grace_period: 2m
     networks: [supabase]
     environment:
-      PGHOST: supabase_db_vikha
+      PGHOST: supabase_db_vikha-dev
       PGUSER: vikha
       PGDATABASE: postgres
       PGPASSFILE: /tmp/pgpass
@@ -68,20 +70,27 @@ services:
           file="/backups/gantt-$$1.dump"
           if [ "$$(psql -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")" = 0 ]; then
             echo "backup: public holds no table, $$file not written (a wiped database must not be the newest dump)"
-            return 0
+            return 1
           fi
           if pg_dump --format=custom --schema=public --file="$$file.part"; then
             mv "$$file.part" "$$file" && echo "backup: $$file"
           else
             rm -f "$$file.part"
             echo "backup: pg_dump failed, $$file not written" >&2
+            return 1
           fi
         }
-        trap 'dump "$$(date +%Y-%m-%d-%H%M%S)-stop"; exit 0' TERM INT
+        trap 'dump "$$(date +%Y-%m-%d-%H%M%S)-stop" || true; exit 0' TERM INT
+        last=
         while true; do
-          dump "$$(date +%Y-%m-%d)"
-          find /backups -name 'gantt-*.dump' -mtime +30 -exec rm -f {} +
-          sleep 86400 &
+          # the wall clock decides, read every 10 minutes: a sleeping laptop stops a day-long sleep, not the date
+          day="$$(date +%Y-%m-%d)"
+          # a day is done only once its dump is written: a database still empty or down is tried again
+          if [ "$$day" != "$$last" ] && dump "$$day"; then
+            last="$$day"
+            find /backups -name 'gantt-*.dump' -mtime +30 -exec rm -f {} +
+          fi
+          sleep 600 &
           wait $$!
         done
 
@@ -127,7 +136,7 @@ services:
       TEAM_FILE: /team/config.toml
       CACHE_DIR: /data
       ALLOWED_HOSTS: vikha.local,gantt.vikha.orb.local
-      DATABASE_URL: postgresql://vikha@supabase_db_vikha:5432/postgres
+      DATABASE_URL: postgresql://vikha@supabase_db_vikha-dev:5432/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
     secrets: [db_password]
@@ -174,9 +183,9 @@ volumes:
 
 networks:
   default: {}
-  # The local Supabase stack's network, made by `supabase start --workdir apps/gantt` (project_id vikha).
+  # The local Supabase stack's network, made by `supabase start --workdir apps/gantt` (project_id vikha-dev).
   supabase:
-    name: supabase_network_vikha
+    name: supabase_network_vikha-dev
     external: true
 
 secrets:

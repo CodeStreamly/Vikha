@@ -51,6 +51,23 @@ outdated, do it the documented way and mark the old places `@refactor`; if they 
 hypothesis in the report. This does not cover the project's own conventions that have no outside source (naming,
 folders, how dependencies are wired): those are in `.claude/rules/`.
 
+**A technical decision is researched, then recorded:** a choice of stack, library, service, database or approach
+starts from the business facts that decision depends on (whichever they are for it: load, growth, deadlines, where the
+users are, money, the law) and is made only after research done now:
+
+1. The candidates, at least two: the official docs (Context7 first, then the vendor's site) for what each does and
+   does not do against those facts.
+2. Whether each is alive: the latest release and its date, how often it releases, open and closed issues, the
+   licence, known security advisories (the package registry and the repository, read now).
+3. What people who run it write: migration stories, complaints and limits met in production (web search), each
+   with its link and date.
+4. The choice, why it beats the others, what it costs, and a plan by milestones: what holds now and what changes as
+   the business grows.
+
+It is recorded in `Docs/Stack.md` (the row in the decision table, the reason, the sources with the date they were
+read) before the first line of code that uses it, and then built towards without re-opening. The owner is told the
+choice in plain words; he is never asked to make it.
+
 **A fact is what was read or run now:** not memory, not a summary, not an earlier message. A service said to be down
 is tried before saying so. A point left unchecked carries its reason on the same point (only the owner can see it,
 he said not to, it was tried and failed with this error); what waits on another agent or person is a task, not an
@@ -74,14 +91,19 @@ guards, gates, memory, the rules agents follow and the Claude Code setup; never 
 only when the reply carries something: an answer, a proposal declined with its reason, or a finding of yours on the
 same point; never a bare "received", "thanks" or "all fine here" (a check that finds nothing gets no reply, and
 silence means "checked, nothing to report"). Tell the owner in one line what was taken and what was not. A
-finding, fix or update to a hook, gate or agent rule is sent at once to every other agent session working on hooks
-(list them with ListAgents), to each directly: what changed, why, the commit, what to check on their side. Every
-message ends with "Reply needed: <what>" or "No reply needed".
+finding or fix in a hook is not sent to other sessions: the core's `CHANGELOG.md` records it, and other projects
+take it from there. Every message ends with "Reply needed: <what>" or "No reply needed".
 
 **Rules and guards stay one source:** instructions state the current fact once, with no date or name of who decided
 it and no story of how it came to be (history lives in git). A change to a rule or a guard sweeps its stale twins
 (the old wording in this file, `CLAUDE.md`, `.claude/rules/`, `Docs/Quality.md`, the hooks' docstrings, the task
 file), and the answer ends with "Swept: <what was searched, what was fixed>".
+
+**A rule that must hold every time is a hook:** text in this file and `.claude/rules/` is guidance the model may
+judge not to apply; a rule with no exceptions is also enforced by a `command` hook, a deny rule or a quality stage,
+which the harness runs whatever the model decides (Claude Code docs: Best practices → Enforce the rules that can't
+have exceptions; Features overview → Hook vs Skill). A rule that needs judgement stays text, or becomes a skill when
+it is a workflow. A check any project can use lives in the shared core, not in a Vikha hook.
 
 **Everything in the repository is in English:** code, comments, docstrings, TSDoc, tests and their data, task
 files, rules, docs and commit messages. No Cyrillic at all (no Russian, no Ukrainian); the only exception is the
@@ -94,5 +116,9 @@ functions 40, complexity 8, nesting 3, three parameters; `Docs/Quality.md` → s
 rules, and their level (deny, ask, nudge): `Docs/Quality.md` → Hooks. A refusal is answered by fixing the code, not
 the gate.
 
-**Talking to the owner:** in Russian, plain words, short. He decides product questions; you decide technical ones
-yourself (docs, the code, the gates) and never ask him those.
+**Talking to the owner:** in the language of his last message, whatever it is; plain words, short. He is asked business questions only; every technical
+decision is yours (the database, dependencies, hosting, the code, the gates, the guards and their relaxations), and
+never a question to him. When a business fact a technical decision needs is missing, ask him that fact, then decide it as "A technical decision is researched, then
+recorded" says. The one yes that stays
+his is the guard hash record (Guard changes in `.claude/rules/workflow.md`): an agent never approves a guard it
+changed.

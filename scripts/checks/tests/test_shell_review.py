@@ -54,7 +54,7 @@ PASSES = [
     "TEST_DATABASE_URL=$(supabase status -o env | grep DB_URL) uv run pytest scripts/checks",
     # a shell variable set alone writes nothing; only a later write through it would
     "f=$(grep -rln 'def open_items' scripts/checks/*.py | head -1); grep -n 'def open_items' -A30 \"$f\"",
-    'e="$PWD"; .venv/bin/python scripts/checks/git_guard.py hook',  # exported, it is refused (test_shell_guard)
+    'e="$PWD"; .venv/bin/python scripts/checks/shell_guard.py hook',  # exported, it is refused (test_shell_guard)
     "GIT_DIR=$(git rev-parse --git-common-dir) git status",  # git reads only
     "GIT_WORK_TREE=/tmp/w git checkout x",  # a value the hook reads is judged as a path
     "export GIT_DIR=$(git rev-parse --git-common-dir); git status; git log -1",  # set for reads only

@@ -46,6 +46,7 @@ STAGES=(
   "size|.|uv run python scripts/checks/size.py"
   "swallowed|.|uv run python scripts/checks/swallowed.py"
   "content|.|uv run python scripts/checks/content_guard.py"
+  "dev-env|.|uv run python scripts/checks/dev_env.py"
   "guards|.|python3 \"\${AGENTS_CORE:-\${HOME}/Projects/CodeStreamly/Agents_Communications/core}/hooks/guard_manifest.py\" check ."
   "vendor-names|.|uv run python scripts/checks/vendor_names.py"
   "roadmap|.|uv run python scripts/checks/roadmap.py"

@@ -159,7 +159,7 @@ def test_restore_loads_the_newest_dump_into_an_empty_database_then_starts_the_ap
     assert steps[:2] == ["supabase", "app-role"]
     loads = [line for line in calls(tmp_path) if "--use-list" in line]
     assert loads == [
-        "exec supabase_db_vikha pg_restore --username=supabase_admin --dbname=postgres --single-transaction "
+        "exec supabase_db_vikha-dev pg_restore --username=supabase_admin --dbname=postgres --single-transaction "
         "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha /tmp/vikha-restore.dump"
     ]  # --no-acl: the dump's ALTER DEFAULT PRIVILEGES FOR ROLE postgres is refused to vikha and fails the load
     assert calls(tmp_path)[-1].startswith("compose up -d --build")
