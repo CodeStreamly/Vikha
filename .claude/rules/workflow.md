@@ -35,7 +35,7 @@ and he cannot judge a weakening from a click, so the check comes first:
    with yes and no, saying in plain words in the owner's language, per file, what changed and the reviewer's verdict, each kept relaxation
    with its reason. The question check (`.claude/settings.json`, PreToolUse on AskUserQuestion) refuses one without
    the verdicts.
-4. On his yes the main agent runs `python3 ~/Projects/CodeStreamly/Agents_Communications/core/hooks/guard_manifest.py
+4. On his yes the main agent runs `python3 ~/Projects/CodeStreamly/agent-kit/core/hooks/guard_manifest.py
 record-asked <repository>`, alone on the line; the core's `own_config.py` lets it through once for that answer.
 
 ## The session's task list

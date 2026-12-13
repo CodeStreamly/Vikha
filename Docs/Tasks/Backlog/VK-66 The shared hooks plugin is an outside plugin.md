@@ -42,6 +42,6 @@ repository names it, its folder or its files.
 
 ## Done when
 
-- `git grep -i -e agents-core -e Agents_Communications` names only `.claude/settings.json`,
+- `git grep -i -e agents-core -e agent-kit` names only `.claude/settings.json`,
   `.claude/agents-core.toml`, `Docs/Quality.md` (one line) and `Docs/Tasks/Done/`.
 - The hash question lists only Vikha's files; `bash scripts/quality.sh` is green.

@@ -23,6 +23,10 @@ here. Defects of the shared plugin's hooks are not Vikha's work and are not kept
    runs its quoted argument and is not in RUNS_TEXT (trap, watch, su, script, ssh, osascript,
    `git -c alias.x=...`, `env -S`, nohup, timeout) hides a `cd` or a commit from commit_gate. Fix: `calls()` takes
    the union of the places found in the raw command and in the blanked text; a test row per program.
+   Confirmed: `cd /tmp/other && script -qc "cd <vikha>; git commit -m x"` (also su -c, env -S, trap, nohup, ssh,
+   watch) is placed in `/tmp/other`, only `git -c alias` counts here. A union with the raw text does not catch a
+   quoted `"cd`; the fix is that a call standing inside quotes counts here, except the quoted message of
+   `git commit -m` / `--message` with no `$` or backtick in it.
 6. `dev_env`: an `export VIKHA_TEAM=...` line is not read, and symlinks are not followed.
 7. `scripts/checks/git_guard.py`, `git_state.py`, `pr_review.py`, `weakened_tests.py` and their tests are still
    tracked though the shared plugin replaced them: move them out with their tests and `.coveragerc` lines.

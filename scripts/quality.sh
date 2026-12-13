@@ -48,7 +48,7 @@ STAGES=(
   "swallowed|.|uv run python scripts/checks/swallowed.py"
   "content|.|uv run python scripts/checks/content_guard.py"
   "dev-env|.|uv run python scripts/checks/dev_env.py"
-  "guards|.|python3 \"\$(python3 -c 'import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)')/Projects/CodeStreamly/Agents_Communications/core/hooks/guard_manifest.py\" check ."
+  "guards|.|python3 \"\$(python3 -c 'import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)')/Projects/CodeStreamly/agent-kit/core/hooks/guard_manifest.py\" check ."
   "vendor-names|.|uv run python scripts/checks/vendor_names.py"
   "roadmap|.|uv run python scripts/checks/roadmap.py"
   "hooks|.|uv run python scripts/checks/hook_map.py"
