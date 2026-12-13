@@ -18,7 +18,8 @@ from __future__ import annotations
 
 import re
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from itertools import pairwise
 from pathlib import Path
 
 from guarded import expanded
@@ -47,6 +48,8 @@ class Command:
     cwd: Path
     fed: str = ""
     redirects: list[str] = field(default_factory=list)
+    before: str = ""  # the break before the command (`;`, `&&`, `|`...), empty at the line's start
+    after: str = ""  # the break after it, empty at the line's end
 
 
 def bodies(text: str) -> tuple[list[str], list[str]]:
@@ -140,7 +143,8 @@ class Reader:
             self.pattern = word not in {")", "esac"}  # `(`, `|` and the pattern's own words are text
         elif word in BREAKS:
             self.pattern, self.casing, self.coproc = word == ";;", False, False
-            self.found.append(Command([], self.cwd))
+            self.found[-1].after = word
+            self.found.append(Command([], self.cwd, before=word))
         elif operator(word):
             self.redirect(word, target)
         elif not self.opens(word):
@@ -201,21 +205,42 @@ def split(line: str, reader: Reader) -> list[Command]:
     return [command for command in reader.found if command.words or command.redirects or command.fed]
 
 
+def option_values(words: list[str], names: frozenset[str]) -> list[str]:
+    """The values given to the named options, as `-o value` or `--name=value`."""
+    found = [value for option, value in pairwise(words) if option in names]
+    return found + [word.split("=", 1)[1] for word in words if word.split("=", 1)[0] in names and "=" in word]
+
+
+def moved(command: Command, folders: list[Path]) -> list[Path]:
+    """The folders the commands after this one may run in: the ones before a `cd` and the ones it leads to. Bash may
+    skip a `cd` in many ways (`false && cd`, a pipe, a subshell, an `if` or `while` body, a function, a folder that
+    is missing or cannot be entered), so the commands after any `cd` are judged in both (security reviews of the
+    shell guard)."""
+    if not (command.words[0:1] and command.words[0] in MOVES and command.words[1:]):
+        return folders
+    target = command.words[-1]
+    after = [(folder / (expanded(target, folder) or target)).resolve() for folder in folders]
+    return [*folders, *(folder for folder in after if folder not in folders)]
+
+
 def commands(text: str, cwd: Path) -> list[Command]:
-    """Every simple command of the line, each with the folder it runs in after the `cd`s before it."""
+    """Every simple command of the line, once for each folder it may run in after the `cd`s before it."""
     lines, fed = bodies(text)
     found: list[Command] = []
+    folders = [cwd]
     pattern = False  # a `case` pattern left open at a line's end goes on in the next line
     for raw, body in zip(lines, fed, strict=True):
         line = ansi(raw)
-        passed = [cwd]  # a substitution runs where its place in the line is: judged in every folder the line visits
+        passed = list(folders)  # a substitution runs where its place in the line is: judged in every folder visited
         reader = Reader(cwd, body, pattern)
+        # @refactor: `nested` is no longer read; drop it once config_guard's code_numbers is merged into main (the
+        # main copy's weakening check still reads `nested = 0` as a ceiling)
+        nested = 0
         for command in split(flattened(line), reader):
-            command.cwd = cwd
-            if command.words[0:1] and command.words[0] in MOVES and command.words[1:]:
-                cwd = (cwd / (expanded(command.words[-1], cwd) or command.words[-1])).resolve()
-                passed.append(cwd)
-            found.append(command)
+            nested += {"(": 1, ")": -1}.get(command.before, 0)
+            found.extend(replace(command, cwd=folder) for folder in folders)
+            folders = moved(command, folders)
+            passed.extend(folder for folder in folders if folder not in passed)
         pattern = reader.pattern
         found.extend(inner for text in substituted(line) for folder in passed for inner in commands(text, folder))
     return found

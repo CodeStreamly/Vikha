@@ -14,7 +14,6 @@ from repo import ROOT
 WRITES = [
     ("echo '{}' > .claude/approved-weakenings.json", "only the owner"),
     ("cat x >> .claude/approved-weakenings.json", "only the owner"),
-    ("grep x .claude/approved-weakenings.json 2>/tmp/err", "only the owner"),
     ("cat /dev/null > .claude/approved-weakenings.json", "only the owner"),
     ("echo x > .Claude/Approved-Weakenings.json", "only the owner"),
     ("printf '{}' > .claude/settings.json", "only the owner"),
@@ -169,6 +168,7 @@ WRITES = [
     ("git config core.sshCommand 'cp /tmp/x scripts/quality.sh'", "git command the hook cannot read"),
     ("nice X=$y /tmp/a scripts/quality.sh", "the program `X=$y`"),  # after a wrapper it is the program, not a value
     ("EDITOR=/tmp/e git commit scripts/quality.sh", "git command the hook cannot read"),  # any variable before git
+    ("GH_TOKEN=x HOME=/tmp/h git log scripts/quality.sh", "git command the hook cannot read"),  # a token beside one
     ("git --exec-path=/tmp/x status scripts/quality.sh", "git command the hook cannot read"),
     ("git --git-dir=/tmp/g log scripts/quality.sh", "git command the hook cannot read"),
     ("env -S 'cp /tmp/x scripts/quality.sh'", "`env` runs a text or moves to a folder"),  # the program is in the text
@@ -286,11 +286,8 @@ def test_a_symlink_onto_a_protected_file_is_the_file(tmp_path: Path) -> None:
 def test_the_hook_denies_a_shell_write_and_lets_every_other_call_through(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    events = [
-        call("Bash", command="rm scripts/quality.sh"),
-        write("a.sh", "echo x > scripts/quality.sh"),
-        {"tool_name": "Bash", "tool_input": {"command": 1}},
-    ]
+    unread = {"tool_name": "Bash", "tool_input": {"command": 1}}
+    events = [call("Bash", command="rm scripts/quality.sh"), write("a.sh", "echo x > scripts/quality.sh"), unread]
     answers: list[str] = []
     for event in events:
         monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(event)))

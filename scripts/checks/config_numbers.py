@@ -56,7 +56,8 @@ class Bar:
 
 
 # @knownIssue: in a check's Python code `max(xs, default=0)` reads as a ceiling labelled `max default`, so moving such
-# a call from one file to another is refused as a removed ceiling (found moving `commit_gate.actions`). A fix narrows
+# a call from one file to another is refused as a removed ceiling (found moving `commit_gate.actions`); a counter
+# `nested = 0` reads as a ceiling `nested` too, so dropping it from shell_commands.py was refused. A fix narrows
 # what the detector reads in Python, which is the owner's to approve.
 def direction(name: str, *, scanner: bool) -> bool | None:
     """True for a ceiling, False for a floor, None for a name that says neither."""

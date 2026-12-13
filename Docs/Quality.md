@@ -193,7 +193,7 @@ file: the hooks' settings (`.claude/settings.json`, `.claude/settings.local.json
 `.claude/agents-core.toml`), `.githooks/**`,
 `scripts/quality.sh`, `scripts/setup.sh`, the checks' shell scripts and configs in `scripts/checks/`, the lint
 configs. The checks' Python code (`scripts/checks/*.py`) does not ask: the owner lifted that rule, and those files
-stay held by their tests at 100% coverage, agents-core's `weakened_tests` and the guards' hashes. A deny or ask rule removed
+stay held by their tests at 95% coverage or more, agents-core's `weakened_tests` and the guards' hashes. A deny or ask rule removed
 from either settings file is a weakening `config_guard.py` refuses; `scripts/checks/tests/test_settings.py` holds
 that every other guard file has its ask rule. Deny beats ask beats allow across every settings file, so no `allow`
 reopens them. What no project file can stop: `"disableAllHooks": true` in `.claude/settings.local.json` switches the

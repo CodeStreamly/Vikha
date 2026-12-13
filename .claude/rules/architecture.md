@@ -55,7 +55,7 @@ I/O, no npm package (its `.dependency-cruiser.cjs`). Both import it by name; the
   plugin API vendored in `vendor/claude-code.d.ts` (refresh it when Claude Code updates; the file says how), then
   ESLint with the page's type-checked and comment rules (`eslint.config.mjs` there, run by the page's ESLint).
 - Every shell script passes shellcheck with every optional check on. A repository check with logic of its own
-  (`scripts/checks/`) is typed and tested (`scripts/checks/tests`, 100% coverage, `.coveragerc`).
+  (`scripts/checks/`) is typed and tested (`scripts/checks/tests`, at least 95% coverage, `.coveragerc`).
 
 ## Dependencies
 

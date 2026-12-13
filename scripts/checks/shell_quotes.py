@@ -40,6 +40,8 @@ def spans(line: str) -> list[tuple[int, int, str, bool]]:
         if SUBSTITUTION.match(line, at):
             start, end, held = span(line, at)
             expands = at == index and quote != "'"
+            # @knownIssue: an escaped backquote is judged too, so `grep "a \`x\` b" scripts/quality.sh` is refused
+            # (the program `\``); passing it needs the escaped pair read as text without opening a misread quoting
             found.append((start, end, held, expands))
             if expands:
                 index = len(line) if end < 0 else end

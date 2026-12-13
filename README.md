@@ -105,6 +105,7 @@ flowchart LR
     VK63["VK-63 Hook false refusals queued behind the guard review"]:::next
     VK64["VK-64 The naming convention is checked by the linter, not only written"]:::next
     VK65["VK-65 A new dependency is refused until its research is recorded"]:::next
+    VK66["VK-66 The shared hooks plugin is an outside plugin"]:::next
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::later
@@ -235,6 +236,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-63 Hook false refusals queued behind the guard review                 | next   |
 | VK-64 The naming convention is checked by the linter, not only written   | next   |
 | VK-65 A new dependency is refused until its research is recorded         | next   |
+| VK-66 The shared hooks plugin is an outside plugin                       | next   |
 
 ### 2. Money and load
 

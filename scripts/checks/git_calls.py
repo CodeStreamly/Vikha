@@ -37,6 +37,9 @@ CD = re.compile(rf"(?:^|[;&|(]\s*)cd\s+({WORD})")
 # what lets a call run though the cd before it failed; a lone `|` binds tighter than `&&` and starts no new chain
 UNCHAINED = re.compile(r"[;()\n]|\|\||(?<!&)&(?!&)")
 CONTAINED = re.compile(r"[|()]|(?<!&)&(?!&)")  # a pipe, a subshell, a background job: the cd's move stays in it
+LONE_AND = r"(?<![&|<>])&(?![&>])"  # a background job: not `&&`, `|&`, `2>&1` or `&>`
+OPERATOR = re.compile(rf"&&|\|\||\|&|[;|()\n]|{LONE_AND}")
+PIPES = frozenset({"|", "|&"})  # a cd joined to one runs in the pipe's own shell
 FALLBACK = "<the starting folder, if the last cd failed>"  # after `;` or a newline: the cd's folder when it exists
 
 Places = tuple[str | None, ...]  # the folders a call may run in: None is the starting folder
@@ -57,13 +60,14 @@ def cd_targets(before: str) -> Places:
     """The folders the `cd`s before a call may leave it in: the last one's when the call runs only after it; after
     `;` or a newline, FALLBACK first (the last cd's folder if every cd's folder exists, else every folder); else the
     starting folder and each `cd`'s (after `||`, `|`, a lone `&` or a subshell, a failed or contained cd leaves it
-    where the command started or where an earlier one took it)."""
+    where the command started or where an earlier one took it). `may_not_move`, `closed` and `piped` each may say
+    so; any one of them is enough."""
     cds = list(CD.finditer(before))
     after = max((cd.end() for cd in cds), default=0)  # where the last cd ends; 0 when there is none
     if not after:
         return (None,)
     folders = tuple(unquote(group(cd, 1)) for cd in cds)
-    if may_not_move(before, cds[-1]):
+    if may_not_move(before, cds[-1]) or closed(before[after:]) or piped(before, cds[-1]):
         return (None, *folders)
     return (FALLBACK, None, *folders) if UNCHAINED.search(before[after:]) else folders[-1:]
 
@@ -121,6 +125,57 @@ def own_pipeline(rest: str, first: re.Match[str] | None) -> bool:
     `&&`, `||`, `;` or a newline before that."""
     chain = re.search(r"\|\||&&|[;\n]", rest)
     return first is not None and (chain is None or first.start() < chain.start())
+
+
+# places where bash reads a paren as text or by rules of their own (`${x:-(}`, a backtick, a here-string, `[[ =~ ( ]]`,
+# a case pattern): the parens cannot be counted, so the cd may have been left
+UNREAD_PARENS = re.compile(r"\$\{|\$\(|`|<<<|\[\[|\bcase\b")  # `"$(echo "(")"`: quotes nest inside `$(`
+
+
+def closed(text: str) -> bool:
+    """Does a `)` in the text after a cd close a subshell the cd ran in (`(cd x); y`)? One opened after it and
+    closed again (`cd x && (y) && z`) leaves the move in place. Only the parens bash reads count: a quoted or
+    escaped one (`echo "("`, `echo \\(`) is text; a quote left open may hide the close, so it counts as one."""
+    plain = unquoted(text)
+    if plain is None or UNREAD_PARENS.search(plain):
+        return True
+    depth = 0
+    for char in plain:
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if depth < 0:
+            return True
+    return False
+
+
+def unquoted(text: str) -> str | None:
+    """The text with every quoted or escaped character blanked, as bash quotes (`$'...'` takes escapes); None when
+    a quote is left open."""
+    out: list[str] = []
+    at, quote = 0, ""
+    while at < len(text):
+        char = text[at]
+        if char == "\\" and quote not in ("'",):
+            out.append("  ")
+            at += 2
+            continue
+        if not quote and text.startswith("$'", at):
+            quote, at = "$'", at + 2
+            out.append("  ")
+            continue
+        if (quote == "$'" and char == "'") or (char in "'\"" and quote in ("", char)):
+            quote = "" if quote else char
+            out.append(" ")
+        else:
+            out.append(" " if quote else char)
+        at += 1
+    return None if quote else "".join(out)
+
+
+def piped(before: str, cd: re.Match[str]) -> bool:
+    """Is the cd itself a part of a pipe (`cd x | y`, `y | cd x`), whose shell keeps its move?"""
+    ahead = OPERATOR.search(before, cd.end())
+    behind = [found.group(0) for found in OPERATOR.finditer(before, 0, cd.start() + 1)][-1:]
+    return bool(ahead and ahead.group(0) in PIPES) or bool(set(behind) & PIPES)
 
 
 def searched_text_blanked(command: str) -> str:

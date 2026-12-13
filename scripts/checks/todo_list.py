@@ -5,6 +5,9 @@ Claude Code config folder: `CLAUDE_CONFIG_DIR`'s, then ~/.claude) or a Bash line
 answer with work and no TaskCreate, TaskUpdate or TodoWrite call is blocked once by the Stop hook
 (`session_facts.py stop`), whatever the language of the answer: the check reads calls, never words. The owner asked
 for it on 10 Dec 2026: the list is kept by the agent, not by his reminders.
+
+@refactor No hook runs this check: the shared core agents-core holds it. The owner removes the file by hand (a
+guard file is refused to agents).
 """
 
 from __future__ import annotations

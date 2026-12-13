@@ -19,9 +19,10 @@ repository and a target the hook cannot read are refused (`shell_deletes.py`). R
   the hook cannot read before it or earlier on the line (an assignment, `export`, `declare -x`; `shell_git.py`),
   wherever it points;
 - anything but a reader (`cat`, `grep`, `jq`, `diff`, `git diff`...) on the owner's files (`guarded.OWNER_ONLY`,
-  also by their bare names; what `echo` and `printf` print is text, where they print to counts), and recording the
-  guards' hashes by the shared core's `guard_manifest.py record` (the owner's alone, in his terminal; after his yes
-  in AskUserQuestion the agent runs `record-asked`, which the core's own_config.py lets through once).
+  also by their bare names; what `echo` and `printf` print is text, where they print to counts; a reader's redirect
+  that lands outside the repository, in no owner file, is a copy, `cat .claude/settings.json > /tmp/s.json`), and
+  recording the guards' hashes by the shared core's `guard_manifest.py record` (the owner's alone, in his terminal;
+  after his yes in AskUserQuestion the agent runs `record-asked`, which the core's own_config.py lets through once).
 
 Running a protected script (`bash scripts/quality.sh`, `uv run python scripts/checks/roadmap.py write`) passes. A
 shell is too rich to judge completely; the stage `guards` (the core's `guard_manifest.py check`) is what catches a
@@ -32,6 +33,7 @@ guard changed by any other route.
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from dataclasses import replace
@@ -47,7 +49,7 @@ from shell_git import repository_unread
 from shell_globs import spared
 from shell_hidden import hidden_reason
 from shell_reads import READERS, reads
-from shell_targets import INTERPRETERS, Named, named, program, targets, written_words
+from shell_targets import INTERPRETERS, UNKNOWN, Named, assigned, named, program, resolve, targets, written_words
 
 LEVEL = "deny a protected write; ask a delete"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
@@ -59,6 +61,12 @@ PLAIN_READERS = READERS - {"find", "awk", "sed", "less", "more", "rg", "bat"}
 # an option with a value; -I, -J and -i are left out: their replace string makes the program unknown (fails closed)
 XARGS_VALUED = frozenset({"-n", "-L", "-P", "-s", "-d", "-E", "-a", "-R", "-S"})
 XARGS_FLAGS = frozenset({"-0", "-r", "-t", "-x", "-o"})  # options without a value
+ASSIGNED_NAME = re.compile(r"([A-Za-z_]\w*)\+?=")
+# names a reader takes from its environment to find a config or a program, whether or not the shell exports them yet
+EXPORTED_NAMES = re.compile(
+    r"(?:HOME|PATH|DIR|ENV|PAGER|EDITOR|VISUAL|IFS|SHELL)$|CONFIG|OPEN"
+    r"|^(?:XDG_|GIT_|LESS|BAT_|LD_|DYLD_|PYTHON|NODE_|NPM_|BASH|ZSH|PROMPT|PS\d)"
+)
 # readers that an option turns into writers (`sort -o`), with the options of theirs that take no value: under xargs
 # only these may stand before the closing `--`, so that `--` cannot be an option's value (`sort -o --`)
 OPTION_WRITERS = {
@@ -78,12 +86,49 @@ def owner_reason(command: Command, found: list[Named]) -> str | None:
     mentioned = any(name in text for name in OWNER_NAMES) or any(
         item.relative is not None and same(item.relative, owner) for item in found for owner in OWNER_ONLY
     )
-    if mentioned and not reads(command):
+    if mentioned and not reads(command) and not copied_out(command):
         return "only the owner changes his files (`.claude/approved-weakenings.json`, `.claude/settings*.json`)"
     return None
 
 
-def command_reason(command: Command, *, anywhere: bool) -> str | None:
+def copied_out(command: Command) -> bool:
+    """Is it a reader whose every redirect lands outside the repository, in no owner file by path or by name
+    (`cat .claude/settings.json > /tmp/s.json`)? A target the hook cannot read (`> "$f"`) may be any file."""
+    writes = [target for target in command.redirects if target != "/dev/null" and not target.isdigit()]
+    if not writes or not reads(replace(command, redirects=[])):
+        return False
+    by_name = any(name in target.casefold() for target in writes for name in OWNER_NAMES)
+    # any .claude folder holds Claude Code's own settings, the user's global ones too (`> ~/.claude/settings.json`)
+    by_name = by_name or any(".claude" in target.casefold().replace("\\", "/").split("/") for target in writes)
+    found = [item for target in writes for item in resolve(target, command.cwd, ROOT)]
+    return not by_name and all(item.relative is None and not item.unknown for item in found)
+
+
+def only_reads(found: list[Command]) -> bool:
+    """Does every command on the line but its bare assignments only read? git does not count: it takes its index
+    and folders from variables the line may have set (`GIT_INDEX_FILE=x; git status` writes x)."""
+    return all(program(c.words)[0] != "git" and reads(c) for c in found if program(c.words))
+
+
+def private(command: Command) -> bool:
+    """Does the command set only names no program sees: none the shell exports already (`HOME`, `PATH`) and none
+    that tells a program where its config is (`XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, `BAT_CONFIG_PATH`)?"""
+    matches = [ASSIGNED_NAME.match(word) for word in command.words]  # `HOME[0]=.` sets HOME: an odd left side fails
+    names = [match.group(1) for match in matches if match]
+    plain = all(matches)
+    return plain and all(name not in os.environ and not EXPORTED_NAMES.search(name) for name in names)
+
+
+def reading_targets(command: Command, found: list[Named], root: Path) -> list[Named]:
+    """`targets` on a line whose every other command only reads: a private variable set alone
+    (`C=dir; sed -n 1p $C/x`) is no place written there, since nothing on the line writes through it."""
+    values = assigned(command)
+    if not program(command.words) and private(command) and not any(UNKNOWN.search(value) for value in values):
+        return [item for raw in command.redirects for item in resolve(raw, command.cwd, root)]
+    return targets(command, found, root)
+
+
+def command_reason(command: Command, *, anywhere: bool, quiet: bool = False) -> str | None:
     """Why one simple command writes a protected file, or None."""
     words = " ".join(command.words)
     if "guard_manifest" in words and "record" in command.words:
@@ -93,7 +138,7 @@ def command_reason(command: Command, *, anywhere: bool) -> str | None:
     if owner is not None:
         return owner
     deletes = program(command.words)[:1] and program(command.words)[0] in DELETERS
-    for target in targets(command, found, ROOT):
+    for target in (reading_targets if quiet else targets)(command, found, ROOT):
         if deletes and spared(target.raw, command.cwd, ROOT):
             continue  # a link behind a glob outside the repository: the delete is put to the owner (`shell_deletes`)
         if target.unknown and anywhere:
@@ -157,8 +202,9 @@ def reason(command_line: str, cwd: Path) -> str | None:
     anywhere = any(item.protected for command in found for item in named(command, ROOT) if not to_root(command, item))
     if anywhere and any(spreads(command) for command in found):
         return "a protected path is handed on (`xargs`, `find -exec`): the hook cannot see what is done to it"
+    quiet = only_reads(found) and "<(" not in command_line and ">(" not in command_line  # what runs inside is unseen
     for command in found:
-        why = command_reason(command, anywhere=anywhere)
+        why = command_reason(command, anywhere=anywhere, quiet=quiet)
         if why is not None:
             return why
     if repository_unread(found):

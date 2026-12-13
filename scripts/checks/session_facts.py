@@ -5,19 +5,17 @@ Claude Code hooks (`.claude/settings.json`) that hold a long session to what was
 - `start` (SessionStart, also after a resume or a compaction): the time, HEAD, the branch, how many files differ,
   the product version, and that nothing outside the repository (Docker, the local Supabase, the network, GitHub)
   has been checked in this session, so whatever was said about it earlier is stale.
-- `prompt` (UserPromptSubmit; fast, no network): notes HEAD at the start of the turn and, from 150,000 tokens of
-  context and then at every further 100,000, says the session is long; the owner sees that line too.
+- `prompt` (UserPromptSubmit; fast, no network): from 150,000 tokens of context and then at every further 100,000,
+  says the session is long; the owner sees that line too.
 - `stop` (Stop): an answer that says the checks are green while the working tree is not the one a full green run of
-  `scripts/quality.sh` recorded, or that says it committed while HEAD has not moved this turn, or that leaves a file
-  the owner named by path unread (`read_whole.py`), work done with the task list untouched
-  (`todo_list.py`), is blocked once with the reason. The soft findings
-  (`nudges.py`) come back as context, not a block. It never loops (`stop_hook_active`), waits while background
-  tasks run, and never judges an answer that claims none of it. The claims are found by English and Russian
-  keywords only: this is the fast path, and an answer in another language ("gotowe, zacommitowane") passes it; the
+  `scripts/quality.sh` recorded is blocked once with the reason. The soft findings (`nudges.py`) come back as
+  context, not a block. It never loops (`stop_hook_active`), waits while background tasks run, and never judges an
+  answer that claims none of it. The claim is found by English and Russian keywords only: this is the fast path; the
   Stop hook of type `prompt` in `.claude/settings.json` judges the same claims by meaning, in any language.
 
-The docs a write waits for (a migration, Claude Code's own files) are the shared core plugin agents-core's
-docs_first.
+The shared core plugin agents-core holds the rest: its evidence hook blocks a claimed commit with no commit call in
+the turn and a file the owner named left unread; its task_gate refuses work without an item in progress; its
+docs_first holds the docs a write waits for (a migration, Claude Code's own files).
 
     python scripts/checks/session_facts.py start|prompt|stop
 """
@@ -35,10 +33,7 @@ from pathlib import Path
 from commit_gate import green_tree, worktree_tree
 from nudges import nudges, peer
 from parsing import Json, parse_json, stdin_text
-from read_whole import unread
 from repo import ROOT, git
-from this_answer import NOT_A_TURN
-from todo_list import untracked
 from unverified import QUOTED
 
 LEVELS = {
@@ -53,12 +48,6 @@ GREEN_CLAIM = re.compile(
     r"|\b\d+\s+(?:of|\u0438\u0437)\s+\d+\b[^.\n]{0,25}(?:green|\u0437\u0435\u043b\u0451\u043d)|\b\u0432\u0441\u0435\b[^.\n]{0,30}\u0437\u0435\u043b\u0451\u043d",
     re.IGNORECASE,
 )
-COMMIT_RU = (  # "committed", "made a commit", "commit <hash>" in Russian, spelled as escapes: the code is English only
-    r"\u0437\u0430\u043a\u043e\u043c\u043c\u0438\u0442\u0438\u043b\w*"
-    r"|\u0441\u0434\u0435\u043b\u0430\u043b \u043a\u043e\u043c\u043c\u0438\u0442"
-    r"|\u043a\u043e\u043c\u043c\u0438\u0442\s+`?[0-9a-f]{7,}"
-)
-COMMIT_CLAIM = re.compile(rf"(?<![\w-])(?:committed|{COMMIT_RU})", re.IGNORECASE)
 NEGATION = re.compile(r"(?:\bnot|n't|\b\u043d\u0435|\b\u0431\u0435\u0437|\bnothing)\s*$", re.IGNORECASE)
 
 
@@ -127,17 +116,13 @@ def long_session(session_id: str, transcript: Path) -> str:
     )
 
 
-def prompt(event: dict[str, Json], root: Path) -> str | None:
-    """UserPromptSubmit: note HEAD for this turn (a peer message or a task notification starts none); say once per
-    step when the session has grown long."""
+def prompt(event: dict[str, Json], _root: Path) -> str | None:
+    """UserPromptSubmit: say once per step when the session has grown long; a peer message gets its instruction.
+
+    `_root` keeps the shape every handler has; this one reads only the event."""
     session = event.get("session_id")
     session_id = session if isinstance(session, str) else ""
     text = event.get("prompt")
-    head, stopped = state(session_id, "head"), state(session_id, "stopped")
-    turn = not (isinstance(text, str) and any(mark in text for mark in NOT_A_TURN))
-    if turn and (not head.is_file() or (stopped.is_file() and stopped.read_text())):  # mid-answer: no new turn
-        head.write_text(git(root, "rev-parse", "HEAD"))
-        stopped.write_text("")
     path = event.get("transcript_path")
     notice = long_session(session_id, Path(path)) if isinstance(path, str) else ""
     context = "\n".join(part for part in (notice, peer(text) if isinstance(text, str) else "") if part)
@@ -153,39 +138,26 @@ def claims(pattern: re.Pattern[str], text: str) -> bool:
     return any(not NEGATION.search(text[max(0, m.start() - 12) : m.start()]) for m in pattern.finditer(text))
 
 
-def problems(message: str, session_id: str, root: Path) -> list[str]:
+def problems(message: str, root: Path) -> list[str]:
     """What the answer claims that the repository does not bear out."""
-    found = []
     message = QUOTED.sub("", message)  # a quoted claim describes the check, it does not make the claim
     if claims(GREEN_CLAIM, message) and green_tree(root) != worktree_tree(root):
-        found.append(
+        return [
             "it says the checks are green, but the working tree is not the one a full green run of "
             "`bash scripts/quality.sh` recorded (.quality-reports/green): run it, or say what is not green"
-        )
-    before = state(session_id, "head")
-    if claims(COMMIT_CLAIM, message) and before.is_file() and before.read_text() == git(root, "rev-parse", "HEAD"):
-        found.append(
-            "it says a commit was made, but HEAD has not moved since this turn began: commit, or say it was not"
-        )
-    return found
+        ]
+    return []
 
 
 def stop(event: dict[str, Json], root: Path) -> str | None:
     """Stop: block the answer once when a claim in it does not hold; nudge it once for a soft finding."""
-    message, working, session = (
-        event.get("last_assistant_message"),
-        event.get("background_tasks"),
-        event.get("session_id"),
-    )
-    session_id = session if isinstance(session, str) else ""
-    hard = problems(message, session_id, root) if isinstance(message, str) and not working else []
+    message, working = event.get("last_assistant_message"), event.get("background_tasks")
+    judged = message if isinstance(message, str) and not working else None
     path = event.get("transcript_path")
     transcript = Path(path) if isinstance(path, str) else None
-    soft = nudges(message, transcript, root) if isinstance(message, str) and not working else []
-    hard += unread(transcript) if transcript is not None and not working else []
-    hard += untracked(transcript) if transcript is not None and not working else []
+    hard = problems(judged, root) if judged is not None else []
+    soft = nudges(judged, transcript, root) if judged is not None else []
     if event.get("stop_hook_active") is True or not (hard or soft):
-        state(session_id, "stopped").write_text("stopped")
         return None
     text = "Before this answer goes out: " + "; ".join(hard + soft) + "."
     answer: Json = (

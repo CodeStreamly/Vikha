@@ -58,6 +58,10 @@ def test_a_file_with_changes_is_never_checked_out_over(tmp_path: Path) -> None:
     assert guard.decide(bash("cd missing && git restore a.txt", repo)) is not None
 
 
+def test_a_folder_that_does_not_exist_counts_as_holding_changes(tmp_path: Path) -> None:
+    assert guard.changed(["a.txt"], tmp_path / "missing") is True
+
+
 @pytest.mark.parametrize(
     "command",
     [

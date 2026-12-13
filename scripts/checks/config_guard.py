@@ -24,6 +24,7 @@ or removing a baseline entry is never a weakening.
 
 from __future__ import annotations
 
+import re
 import sys
 from collections.abc import Callable
 from fnmatch import fnmatch
@@ -34,7 +35,7 @@ import config_rules as rules
 from calls import APPROVALS, file_call, main_of
 from config_numbers import flags, numbers
 from guarded import same
-from parsing import Json, deny
+from parsing import Json, deny, firsts, substitute
 from pydantic import TypeAdapter, ValidationError
 from repo import ROOT
 
@@ -86,6 +87,22 @@ def scanner_numbers(before: str, after: str) -> list[str]:
     return numbers(before, after, scanner=True)
 
 
+COUNTER = re.compile(r"^[ \t]+([a-z_][a-z0-9_]*) = 0[ \t]*$", re.MULTILINE)
+
+
+def code_numbers(before: str, after: str) -> list[str]:
+    """`numbers` for a check's Python: a counter started at zero inside a function (`    nested = 0`), counted up or
+    down in the old text (`nested += 1`) and gone from the new text, was code, not a setting, so its removal is no
+    weakening. A zero that is never counted is a ceiling (`max_errors = 0` swapped for a literal 5 is caught); a name
+    still in the new text, module constants and arguments are judged as before."""
+    gone = {
+        name
+        for name in firsts(COUNTER, before)
+        if re.search(rf"\b{name} [+-]= ", before) and not re.search(rf"\b{name}\b", after)
+    }
+    return numbers(substitute(COUNTER, before, lambda line: "" if line.split("=")[0].strip() in gone else line), after)
+
+
 def added_lines(before: str, after: str) -> list[str]:
     """Each pattern an ignore file gains."""
     old = {line.strip() for line in before.splitlines()}
@@ -111,7 +128,7 @@ def detectors(relative: str) -> list[Detector] | None:
     if any(fnmatch(name, pattern) for pattern in SCANNERS):
         return [rules.severity, flags, scanner_numbers, rules.lists]
     if fnmatch(relative, "scripts/checks/*.py"):
-        return [numbers]
+        return [code_numbers]
     if relative.startswith("apps/gantt/web/lint/") or any(fnmatch(name, pattern) for pattern in NAMES):
         return [rules.severity, flags, numbers, rules.lists, rules.contracts, rules.cli_flags]
     return None

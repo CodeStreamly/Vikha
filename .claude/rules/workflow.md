@@ -26,7 +26,10 @@ and he cannot judge a weakening from a click, so the check comes first:
    or weakens: what starts to pass.
 2. Each weakening is the main agent's technical decision, never a question to the owner: a hole (a way to write a
    test, delete or slip past a check) is fixed and reviewed again; a relaxation that removes a false refusal is
-   kept, with its reason and test row in the changelog.
+   kept, with its reason and test row in the changelog. At most two review rounds per batch, the second only over
+   the first round's fixes: a hole the second round finds in a change is closed either by a fix that only refuses
+   more (fails closed, with its test row) or by taking that file back to its recorded version, never by a third
+   round; a hole the recorded version already had becomes a task file, not a fix in this batch.
 3. Once every verdict is in and no hole is left, the main agent asks the core's question (worded as the core's
    `guard_manifest.py check` prints it, listing every item of `guard_manifest.py items`) through AskUserQuestion
    with yes and no, saying in plain words in the owner's language, per file, what changed and the reviewer's verdict, each kept relaxation
@@ -47,6 +50,8 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
   15 minutes, and an ask of several parts has an item per part. Claude Code empties the list once every item is
   completed, so new work after that needs a new item first. Held by the shared plugin agents-core's `task_gate`
   (PreToolUse, every tool; `.claude/agents-core.toml` → `[tasks]`).
+- **Only Vikha's work** goes into this list and into `Docs/Tasks/`. The shared hooks plugin is another project:
+  its defects go into its own backlog, and work on it runs in a session started in its own folder.
 - **Middle-level items** the owner can follow: one per hook when reviewing hooks, one per layer or step of a
   feature (domain, application, infrastructure, presentation), one per message to another agent; never one item
   for all of it, never one per file or method. Examples: «Docs: read Anthropic on X», «Rule: ...», «Hooks: check A

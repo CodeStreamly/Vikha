@@ -63,7 +63,45 @@ PASSES = [
     "X=$(pwd); git stash",  # another variable
     "grep -n '$(' scripts/quality.sh",  # a quoted `$(` is text that bash never runs
     "grep -c '`' scripts/quality.sh; echo '`'",
+    # a folder in a shell variable, then only reads through it: nothing on the line can write
+    f"C={ROOT}/scripts/checks; sed -n 1,2p $C/nudges.py",
+    f"C={ROOT}/scripts/checks; grep -n def $C/nudges.py | head -3",
 ]
+# ... but a write through it, an export, or git (which takes its index and folders from the environment) still counts
+WRITES += [
+    (f"C={ROOT}/scripts/checks; echo x > $C/nudges.py", "writes `scripts/checks`"),
+    (f"C={ROOT}/scripts/checks/nudges.py; export C; cat /tmp/x", "writes `scripts/checks/nudges.py`"),
+    (f"GIT_INDEX_FILE={ROOT}/scripts/checks/nudges.py; git status", "writes `scripts/checks/nudges.py`"),
+    # a variable the shell exports already (HOME, PATH) or one that names a config reaches every reader the line runs
+    ("HOME=.; cat <(git status)", "writes"),
+    ("XDG_CONFIG_HOME=.; cat <(git status)", "writes"),
+    ("PATH=.; cat README.md", "writes"),
+    ("HOME=.; bat README.md", "writes"),
+    ("HOME=.; less README.md", "writes"),
+    ("HOME[0]=.; cat <(git status)", "writes"),  # element 0 of a plain variable is the variable itself
+    # a process substitution runs a command the line's readers do not show
+    ("C=scripts/checks/repo.py; cat <(git checkout -- $C)", "writes"),
+    ("C=scripts/checks/repo.py; cat README.md >(tee $C)", "writes"),
+    # the top in any variable may make git read a config written there (HOME=. reads ./.gitconfig); also in
+    # CLAUDE_PROJECT_DIR, which `declare -n CLAUDE_PROJECT_DIR=HOME` earlier on the line can point at HOME
+    (f"CLAUDE_PROJECT_DIR={ROOT} python3 /tmp/x.py", "writes"),
+    ("declare -n CLAUDE_PROJECT_DIR=HOME; CLAUDE_PROJECT_DIR=.; git status", "writes"),
+    ("export HOME=.; git status", "writes"),
+    ("HOME=.; git push origin main", "writes"),
+    ("XDG_CONFIG_HOME=.; git status", "writes"),
+    (f"HOME={ROOT} CLAUDE_PROJECT_DIR={ROOT} python3 /tmp/x.py", "writes"),
+    ("for HOME in . CLAUDE_PROJECT_DIR=.; do git status; done", "writes"),
+    (f"for XDG_CONFIG_HOME in {ROOT} CLAUDE_PROJECT_DIR={ROOT}; do git status; done", "writes"),
+]
+
+# a variable naming a protected file below the top is still a write the program may make
+WRITES_BY_VARIABLE = [("OUT=apps/../scripts/quality.sh python3 /tmp/x.py", "scripts/quality.sh")]  # a dotted way
+
+
+@pytest.mark.parametrize(("command", "named"), WRITES_BY_VARIABLE)
+def test_a_variable_naming_a_protected_file_is_a_write(command: str, named: str) -> None:
+    refused = guard.decide(call("Bash", command=command))
+    assert named in reason_of(refused)
 
 
 @pytest.mark.parametrize(("command", "named"), [*WRITES, *((line, None) for line in PASSES)])

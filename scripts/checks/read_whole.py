@@ -6,6 +6,9 @@ or double quotes may hold spaces. Each one that
 is a text file on disk must be covered, every line of it, by the Read calls made since that prompt (`file_path`,
 `offset` from line 1, `limit` 2000 when not given). grep, `sed -n`, `head` or `cat` through the shell never count: a
 part read that way is a part guessed. A missing path, a folder or a binary file is skipped.
+
+@refactor No hook runs this check: the shared core agents-core holds it. The owner removes the file by hand (a
+guard file is refused to agents).
 """
 
 from __future__ import annotations
