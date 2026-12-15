@@ -72,15 +72,44 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
    the tree it checked; the commit gate (`.claude/settings.json` and git's `.githooks/pre-commit` →
    `scripts/checks/commit_gate.py`) denies a `git commit` while the working tree differs from it and a `git push` while HEAD's tree is no tree a green run checked in any copy (worktrees included). Change
    anything after the run, run it again. Commit everything the run checked (the gate cannot see a partial commit).
-3. Docs follow the code: `README.md`, `Docs/`, `apps/gantt/README.md`, these rules, when what they say changed.
+3. A fix, or a change to existing behaviour, went through «Checking a fix» below, and the report names what it
+   reached and what was checked.
+4. Docs follow the code: `README.md`, `Docs/`, `apps/gantt/README.md`, these rules, when what they say changed.
    A task moved to `Done/`, added or changed: draw the roadmap again with
    `uv run python scripts/checks/roadmap.py write` (the stage `roadmap` fails otherwise).
-4. One commit per task, pushed to `origin main` (this repository is the owner's, private). Never force-push, never
+5. One commit per task, pushed to `origin main` (this repository is the owner's, private). Never force-push, never
    rewrite history (enforced by `scripts/checks/history_guard.py`).
 
 A pull request is reviewed by Claude only when the owner says yes: after `gh pr create` the agent asks him through
 AskUserQuestion, and on yes he types `/code-review ultra <PR#> --post`; an agent never starts a review
 (agents-core's `pr_review`; what a review reads: `REVIEW.md`).
+
+## Checking a fix
+
+From software testing practice (ISTQB Certified Tester Foundation Level v4.0: impact analysis, confirmation and
+regression testing, state transition, boundary value and equivalence partitioning, error guessing, test levels). A fix
+that makes the reported case work and breaks the one next to it is not a fix.
+
+1. **What it reaches (impact analysis), before the change.** The changed function's callers and the use cases above
+   it, the other states of the same thing, the page parts and routes that show it, the data it reads and writes, and
+   the action that undoes it. Ask the code graph (`graphify_callers`, `graphify_impact`) or grep; write the list in
+   the session task list.
+2. **The test first (confirmation).** A test at the lowest level that can see the defect (domain, then application,
+   then interface, then the page: `architecture.md` §Tests) fails on the old code, then passes on the fix. It stays as
+   the regression test, named for the behaviour, not the bug number.
+3. **The way back (state transitions).** Every state the fix touches is entered and left again: collapse and expand,
+   open and close, add and remove, sign in and out, a setting on and off. The control that leads out of a state stays
+   visible and works in that state. A rule with states gets a table test of its transitions, including the ones that
+   must be refused.
+4. **The neighbours (regression).** Each place from step 1 still does what it did: its existing tests, and on the
+   page the controls beside the changed one keep their place, size and action.
+5. **The edges (boundary values, equivalence classes).** Empty, one, many; the first and last day, a month's end, a
+   leap day, time zones; zero, a negative amount, the largest one; the longest name; a person without the right; the
+   narrowest and widest screen, both themes and languages.
+6. **The same mistake elsewhere (error guessing).** Search for the same pattern in other places; each hit is fixed in
+   this change or becomes a task.
+7. **Seen where it shows.** A fix that shows on the page is checked in the running app (Done means, 1): the fixed case
+   and the way back, with a screenshot of each.
 
 ## Commit messages
 
