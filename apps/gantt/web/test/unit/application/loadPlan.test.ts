@@ -39,7 +39,7 @@ void test('refresh hands GanttApp the new plan with its times inside it, in data
   const r = await refresh(source(plan(), new Error('unused')));
   assert.deepEqual(
     [r.mirrorAsOf, r.data.asOf, r.data.paymentsAsOf, Object.keys(r.data.byKey)],
-    [undefined, '2026-12-03T19:40', '2026-12-03T19:41', ['CR-1', 'CR-2']],
+    [undefined, '2026-12-03T19:40', '2026-12-03T19:41', ['DEMO-1', 'DEMO-2']],
   );
 });
 
