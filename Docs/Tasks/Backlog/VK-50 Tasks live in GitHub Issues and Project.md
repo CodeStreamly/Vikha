@@ -39,6 +39,12 @@ local copy that a script pulls, and never edit it.
   `credential.https://github.com.helper` that prints that account's token. Nothing runs `gh auth switch` or
   `gh auth login`.
 
+**Waiting (2026-12-15).** Every `gh` call in the form above is refused by the shared hooks plugin's
+`weakened_tests` (a substitution in `GH_TOKEN`); the plugin lets it through from 1.51.6, and 1.51.7 (in work)
+closes an escaped-separator hole the security review found in it. A worker builds the task now from `main`. Earlier unfinished attempts, uncommitted: `.claude/worktrees/agent-ae80fef55a5c6a6cd`
+(newest, 13.12: `tasks_pull.py`, `task_issues.py`, `github_rest.py`, roadmap from issues) and
+`.claude/worktrees/agent-ab71f2f266061ce7f` (12.12); the next worker starts from `main` and ports from the newer one.
+
 **Done when.**
 
 - Project 1 shows every task with its status, group, milestone and dependencies; closed tasks are Done.

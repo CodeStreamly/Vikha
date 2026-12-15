@@ -129,5 +129,17 @@ ruff format --diff <test file>` is still refused (point 19). Vikha's `shell_guar
     reached by `cd`s or a long working folder) is refused: `resolve()` follows no link past that length, so a link
     there may lead into the repository. A name too long to exist at all still passes.
 
+**Waiting (2026-12-15).** A worker in `.claude/worktrees/agent-a6bbcc5bf7d09958f` closes the two holes the security
+review of `ed78659` found (HOME rebinding in `shell_assignments.py`, the array rewrite in `shell_quotes.py`) and the
+false refusal of `gh auth status 2>&1 | grep -E "account|Active"`, as point 30, uncommitted. Look again when it
+reports; if that folder has no report, start the points again from this paragraph.
+
+The first review of that diff (probes in the session scratchpad `r30/`) found both changes weaken: a `cd` to an
+unread `$HOME` folder or a quote on the line makes later writes unread and let through when no protected file is
+named, and an array with `$`, a backquote, `<` or `>` is no longer split, so `${f[0]}` hides a protected path. The
+same worker does the last round: fail-closed fixes only, every probe a test row, plus the `config_guard.py` false
+refusal of an Edit that changes a hook HEAD does not have (it blocks VK-50's SessionStart hook). Look again when it
+reports; then the hash question, merge, push, and VK-50's `settings.json` edit.
+
 **Done when.** Every point has a test row that failed before and passes after, `scripts/checks/tests` is green, and
 the owner has recorded the new guard hashes.
