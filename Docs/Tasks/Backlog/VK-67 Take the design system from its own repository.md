@@ -12,8 +12,9 @@ design: none
 owner's Mac is `~/Projects/CodeStreamly/Vikha-Design`). The design session keeps the design system, its rules and
 its threads there; this repository keeps the code and takes the built `bundle.js` of a named version from it.
 
-**Waiting.** On 15 Dec 2026 the repository and the clone were empty. Look again (`gh repo view
-CodeStreamly/Vikha-design --json isEmpty`) before starting; the design session publishes the first version.
+**Left.** The rule and `apps/gantt/README.md` point at the repository. Its first commit (`3cfe21f`) holds design
+version `1797353887-c20e`; this repository still vendors `1797067762-7094` from the artifact. Taking that version
+(files by `VERSION.json`, `source` naming the repository and commit, the page checked) closes the task.
 
 **Done when.** `.claude/rules/design.md` takes a new version from that repository at a named commit or tag;
 `apps/gantt/design-system/VERSION.json` → `source` names it; threads to Design go through its dialogs folder; the
