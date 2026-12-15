@@ -102,7 +102,7 @@ flowchart LR
     VK60["VK-60 A weakening is approved by the owner's yes, not by his hand"]:::next
     VK61["VK-61 A daily backup survives a sleeping laptop and a re-created network"]:::next
     VK62["VK-62 A fresh install shows its plan without a manual refresh"]:::next
-    VK63["VK-63 Hook false refusals queued behind the guard review"]:::next
+    VK63["VK-63 Hook false refusals queued behind the guard review"]:::done
     VK64["VK-64 The naming convention is checked by the linter, not only written"]:::next
     VK65["VK-65 A new dependency is refused until its research is recorded"]:::next
     VK66["VK-66 The shared hooks plugin is an outside plugin"]:::next
@@ -233,7 +233,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-60 A weakening is approved by the owner's yes, not by his hand        | next   |
 | VK-61 A daily backup survives a sleeping laptop and a re-created network | next   |
 | VK-62 A fresh install shows its plan without a manual refresh            | next   |
-| VK-63 Hook false refusals queued behind the guard review                 | next   |
+| VK-63 Hook false refusals queued behind the guard review                 | done   |
 | VK-64 The naming convention is checked by the linter, not only written   | next   |
 | VK-65 A new dependency is refused until its research is recorded         | next   |
 | VK-66 The shared hooks plugin is an outside plugin                       | next   |
