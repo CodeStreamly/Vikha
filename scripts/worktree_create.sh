@@ -4,9 +4,10 @@
 # Claude Code calls it for `claude --worktree <name>` and for a subagent with `isolation: worktree`; the hook replaces
 # Claude Code's own `git worktree add`, so it makes the worktree the same way (.claude/worktrees/<name>, branch
 # worktree-<name>, from HEAD), then runs `bash scripts/setup.sh` in it: the hooks need the repository's .venv and the
-# packages their node_modules, and fail closed until they are there. The git-ignored apps/gantt/.env is copied (it
-# only points at folders outside the repository). The last line of stdout is the path, as the hook contract asks;
-# everything else goes to stderr. Its pair, scripts/worktree_remove.sh, removes a worktree once its branch is merged.
+# packages their node_modules, and fail closed until they are there. The git-ignored apps/gantt/.env is copied, its
+# folders in the git-ignored .workspace pointed at the main copy's (a worktree has none, so the restore stage would
+# find no dumps); tracked folders such as seed/ stay the worktree's own. The last line of stdout is the path, as the
+# hook contract asks; everything else goes to stderr. Its pair, scripts/worktree_remove.sh, removes a worktree once its branch is merged.
 #
 #   echo '{"name": "vk-38"}' | bash scripts/worktree_create.sh
 set -euo pipefail
@@ -22,7 +23,7 @@ if [[ ! -d "${dir}" ]]; then
   git -C "${root}" worktree add -b "worktree-${name}" "${dir}" HEAD >&2
 fi
 if [[ -f "${root}/apps/gantt/.env" && ! -f "${dir}/apps/gantt/.env" ]]; then
-  cp "${root}/apps/gantt/.env" "${dir}/apps/gantt/.env"
+  sed -E "s#=\./\.workspace/#=${root}/apps/gantt/.workspace/#" "${root}/apps/gantt/.env" >"${dir}/apps/gantt/.env"
 fi
 (cd "${dir}" && bash scripts/setup.sh) >&2
 echo "${dir}"

@@ -106,7 +106,7 @@ flowchart LR
     VK64["VK-64 The naming convention is checked by the linter, not only written"]:::next
     VK65["VK-65 A new dependency is refused until its research is recorded"]:::next
     VK66["VK-66 The shared hooks plugin is an outside plugin"]:::next
-    VK67["VK-67 Take the design system from its own repository"]:::next
+    VK67["VK-67 Take the design system from its own repository"]:::done
   end
   subgraph M2["2. Money and load"]
     VK19["VK-19 Acceptance and the payment schedule"]:::next
@@ -238,7 +238,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-64 The naming convention is checked by the linter, not only written   | next   |
 | VK-65 A new dependency is refused until its research is recorded         | next   |
 | VK-66 The shared hooks plugin is an outside plugin                       | next   |
-| VK-67 Take the design system from its own repository                     | next   |
+| VK-67 Take the design system from its own repository                     | done   |
 
 ### 2. Money and load
 
