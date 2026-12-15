@@ -1,7 +1,9 @@
 {
-  "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files came from the owner's export of the design-system artifact while its live version was 1797067762-7094, written below, except tokens.css: the export's copy is truncated (365 lines, without the zoom-* and icon-* tokens), so tokens.css is the artifact's project/tokens.css as published (401 lines), read from the artifact itself.",
-  "source": "https://claude.ai/artifact/AfTm65xnMKz1eaXCqb5Spz",
-  "version": "1797067762-7094",
+  "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files are copied unchanged from the design repository named in source, at the commit written there, from the paths under files.",
+  "source": "https://github.com/CodeStreamly/Vikha-design at commit 3cfe21f6223d1f3d2a278293756fa6440fe708a6",
+  "repository": "CodeStreamly/Vikha-design",
+  "commit": "3cfe21f6223d1f3d2a278293756fa6440fe708a6",
+  "version": "1797353887-c20e",
   "files": {
     "bundle.js": "project/components/bundle.js",
     "bundle.css": "project/components/bundle.css",
@@ -30,7 +32,7 @@
     "fonts/roboto-cyrillic-500-normal.woff2": "project/components/fonts/roboto-cyrillic-500-normal.woff2",
     "fonts/roboto-latin-500-normal.woff2": "project/components/fonts/roboto-latin-500-normal.woff2"
   },
-  "update": "Take a newer version only from a change record in the design system's dialogs/archive (canvas-…); copy these files unchanged, write its version here, run the tests (they check the files against the sha256 below).",
+  "update": "Take a newer version only from the design repository, with the change records in its project/dialogs/archive (canvas-...) newer than this version: copy these files unchanged from the clone at the new commit, write the version, the commit and each file's sha256 here, run the tests (they check the files against the sha256 below).",
   "sha256": {
     "bundle.js": "86cec43503b18081d2178ec8bab36785afe9736e89854cd14641463a2791ecff",
     "bundle.css": "e3288f935bff761a10e0cd7d173b392747be3a33a983f628940d375a2f115031",
@@ -59,7 +61,7 @@
     "fonts/roboto-cyrillic-500-normal.woff2": "0991339551f58fb49d106c4b2a2beaf403823c0cdd0ed99d1a38f1a8b20d1595",
     "fonts/roboto-latin-500-normal.woff2": "5bcc3aa180e7f26f643cd5b2621cd7c2de193d0661d913a94afd3d4881a7a34b"
   },
-  "changeRecord": "dialogs/archive/canvas-2026-12-12-day-width-guard.json (design system 1797067633-98cb and later): GanttGrid's day width falls back to the zoom tokens' own values (ZOOM_OWN), so a day is never 0 px wide; no change on screen, no props changed. It answers ask-2026-12-12-tokens-css.json: project/tokens.css holds every token of tokens.json, so the page loads it alone. Taken with every record since 1796412702-d9dc, among them canvas-2026-12-12-update-in-settings (GanttApp version, onUpdate, available), the rename to Vikha (canvas-2026-12-08-rename-to-vikha: the global window.Vikha, storage keys vikha.*, class prefix vk-) and code behind a task (canvas-2026-12-10-code-behind-tasks).",
+  "changeRecord": "The design repository's first commit (3cfe21f, 15 Dec 2026) holds design system 1797353887-c20e, byte for byte the files of 1797067762-7094 taken before: no change record is newer than project/dialogs/archive/canvas-2026-12-12-day-width-guard.json (design system 1797067633-98cb and later: GanttGrid's day width falls back to the zoom tokens' own values, so a day is never 0 px wide; no props changed), and canvas-2026-12-12-update-by-default.json changes the prototype only. Every record since 1796412702-d9dc was taken before, among them canvas-2026-12-12-update-in-settings (GanttApp version, onUpdate, available), canvas-2026-12-08-rename-to-vikha (the global window.Vikha, storage keys vikha.*, class prefix vk-) and canvas-2026-12-10-code-behind-tasks.",
   "library": "The chart library, Apache ECharts 6.1.0 as window.echarts (design-system.json libraries), is not copied from the design system's components/lib/echarts.min.js: the page builds it from npm (pnpm catalog), with the same parts, in web/vendor/echarts.mjs.",
-  "fonts": "The fonts bundle.css names (fonts/…, served as ds/fonts/), with their SIL OFL 1.1 licences, as published in project/components/fonts/."
+  "fonts": "The fonts bundle.css names (fonts/..., served as ds/fonts/), with their SIL OFL 1.1 licences, as published in project/components/fonts/."
 }
