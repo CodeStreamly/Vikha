@@ -92,6 +92,42 @@ here. Defects of the shared plugin's hooks are not Vikha's work and are not kept
 23. The shell guard refuses `CLAUDE_PROJECT_DIR=<repo> python3 <core>/hooks/<hook>.py < <scratchpad>/x.json` as
     «writes `.`»: an environment prefix before a script that reads a file from stdin writes nothing. The same
     command without the prefix passes. Row: it passes; `X=1 python3 - <<EOF` naming a guard file stays refused.
+24. The shell guard refused another agent three times on commands that wrote no protected file: (a) «the program
+    `${S}` is a word the hook cannot read, in a command that names a protected file» on a heredoc appending test
+    rows to a file under another repository (not reproduced from its smallest forms: quoted heredoc bodies with
+    `$(...)`, backquotes or `<(...)` pass; the exact command is needed); (b) «`$HOME/.claude` is a write the hook
+    cannot read» in the same kind of command; (c) «only the owner changes his files» on a Python replace script
+    that named `.claude/approved-weakenings.json` and `.claude/settings.json` only as text (stays refused: code fed
+    to an interpreter that names an owner file can write it through any variable, and the hook cannot tell).
+25. `shell_guard`: an array assignment (`f=(a scripts/checks/repo.py); rm $f`) was read as a subshell, so its values
+    were no assignment and the write passed (a hole HEAD had); found while fixing point 14.
+26. Refusals met by the VK-63 worker (15 Dec). The shared core's (not Vikha's work; its backlog): `weakened_tests`
+    refused `ls scripts/checks/tests | sed -n '28,200p'`, a heredoc that writes a probe script into the scratchpad,
+    `../../.venv/bin/python -m pytest -q tests/test_x.py | tail -8` and `.venv/bin/python <scratch probe> "$PWD/..."`
+    as writes over a test file; a subagent hook refused `cd scripts/checks && git log --oneline -S <word> -- .` as
+    «names no delete program, but the hook cannot see what it runs», and the same for `git add -N . && git diff
+--stat`; it refused a Monitor `until [ -s <file> ]; do sleep 3; done` as a program on an unread value; `uv run
+ruff format --diff <test file>` is still refused (point 19). Vikha's `shell_guard` refused
+    `git rm -q scripts/checks/git_guard.py ...` (points 7 and 22) as «writes a protected file»: removing a guard is
+    the main session's step with the owner's yes, so the twins stay until then.
+
+27. Holes main has too, found by the guard review of this batch (not fixed in it): the repository's root
+    `conftest.py` and `.gitconfig` are writable by a redirect (pytest and git read them and can run code from them);
+    a new file in `.claude/rules/` passes `shell_guard`; an array with a quoted paren (`x=("a)" b); cp ... guarded.py`)
+    is not split into its values, so the write passes.
+
+28. A hole main has too (second round of the guard review, not fixed in this batch): `cp --ta=scripts/checks
+/tmp/guarded.py` passes `shell_guard`; GNU cp takes `--ta` for `--target-directory`, which the guard reads only in
+    full.
+
+29. `shell_guard` crashed on a word the file system cannot take as a path:
+    `tail -c 400000 <file> | python3 -c "<multi-line script>"` died in `shell_targets.resolve` with
+    `OSError [Errno 63] File name too long` (the script text taken as a path), and a NUL byte raised `ValueError`.
+    Fixed in this batch: where the disk's answer decides a write or a delete, no answer counts as the worse one, and
+    any file-system error left refuses the command instead of crashing the hook
+    (`tests/test_shell_guard_long_names.py`). A path past the longest one the system reads (folders of short names,
+    reached by `cd`s or a long working folder) is refused: `resolve()` follows no link past that length, so a link
+    there may lead into the repository. A name too long to exist at all still passes.
 
 **Done when.** Every point has a test row that failed before and passes after, `scripts/checks/tests` is green, and
 the owner has recorded the new guard hashes.

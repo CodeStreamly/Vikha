@@ -238,7 +238,10 @@ def test_a_glob_in_a_real_folder_above_a_link_fails_closed(tmp_path: Path) -> No
 def test_home_is_read_before_a_path_into_the_repository(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(ROOT.parent))
     tail = f"{ROOT.name}/scripts/quality.sh"
-    for target in (f"$HOME/{tail}", f'"${{HOME}}/{tail}"', f'"${{HOME:-/u}}/{tail}"', f"${{HOME-/u}}/{tail}"):
+    # a plain `$HOME` is read (VK-63 point 24) and the file named; a default form stays a write the hook cannot read
+    for target in (f"$HOME/{tail}", f'"${{HOME}}/{tail}"'):
+        assert "it writes `scripts/quality.sh`" in reason_of(answer_to(f"cp /tmp/x {target}"))
+    for target in (f'"${{HOME:-/u}}/{tail}"', f"${{HOME-/u}}/{tail}"):
         assert "a write the hook cannot read" in reason_of(answer_to(f"cp /tmp/x {target}"))
 
 

@@ -21,8 +21,10 @@ A leading tilde is read as bash reads it (`expanded`); one it cannot read (`~-`,
 
 from __future__ import annotations
 
+import errno
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from parsing import substitute
@@ -32,6 +34,8 @@ WORKTREES = ".claude/worktrees"
 DATA_VOLUME = "/System/Volumes/Data"  # macOS reaches every user folder through this prefix too
 KNOWN = re.compile(r"\$(?:PWD|HOME)\b|\$\{(?:PWD|HOME)(?::?[-=][^}]*)?\}")  # the variables a hook can read itself
 VARIABLE = re.compile(r"[$`]")
+PATH_MAX = os.pathconf("/", "PC_PATH_MAX")  # the longest path the system reads: 1024 bytes on macOS
+NAME_MAX = os.pathconf("/", "PC_NAME_MAX")  # the longest name of one file or folder: 255 bytes
 PLUGIN_SETTINGS = ".claude/agents-core.toml"  # what the shared plugin agents-core guards here, and how strictly
 OWNER_ONLY = (APPROVALS, ".claude/settings.json", ".claude/settings.local.json", PLUGIN_SETTINGS)
 GUARDS = (
@@ -61,7 +65,9 @@ GUARDS = (
 )
 RELEASES = ("**/CHANGELOG.md", ".release-please-manifest.json", "version.txt")
 GREEN_RECORD = ".git/quality-green"  # the trees full green runs checked, shared by every copy (`commit_gate.py`)
-PROTECTED = (*OWNER_ONLY, *GUARDS, "**/pyproject.toml", "**/package.json", *RELEASES, GREEN_RECORD)
+# git's own settings and the copies it registers: a line written there sets a hook, an editor or fsmonitor (VK-63 11)
+GIT_SETTINGS = (".git/config", ".git/config.worktree", ".git/hooks/**", ".git/info/**", ".git/worktrees/**")
+PROTECTED = (*OWNER_ONLY, *GUARDS, "**/pyproject.toml", "**/package.json", *RELEASES, GREEN_RECORD, *GIT_SETTINGS)
 SECRETS = ("**/.env", "**/.env.*")
 KEPT = (*PROTECTED, *SECRETS)  # what no delete takes, even with the owner's yes (`shell_deletes.py`)
 
@@ -90,11 +96,53 @@ def covers(folder: str, globs: tuple[str, ...]) -> bool:
     return any(not prefix or glob.startswith(prefix + "/") for glob in fixed)
 
 
+@dataclass(frozen=True)
+class Unread:
+    """The file system could not answer (a name too long, a NUL byte, a loop of links, no right to read), and why."""
+
+    why: str
+
+
+def is_folder(path: Path) -> bool | Unread:
+    """Is it a folder on disk, or why the file system could not tell (the caller decides which way to fail)."""
+    try:
+        return path.is_dir()
+    except (OSError, ValueError) as error:
+        return Unread(str(error))
+
+
+def exists(path: Path) -> bool | Unread:
+    """Is there anything at the path, a dangling link too, or why the file system could not tell."""
+    try:
+        return path.is_symlink() or path.exists()
+    except (OSError, ValueError) as error:
+        return Unread(str(error))
+
+
+def entries(folder: Path) -> list[str] | Unread:
+    """The names in a folder (none when it is no folder), or why the file system could not tell."""
+    try:
+        return [entry.name for entry in folder.iterdir()] if folder.is_dir() else []
+    except (OSError, ValueError) as error:
+        return Unread(str(error))
+
+
+def impossible(path: Path) -> bool:
+    """Does a part of the path have a name longer than the file system takes? Then no file is there, and none can be
+    written there, whatever the folders before it are."""
+    return any(len(os.fsencode(part)) > NAME_MAX for part in path.parts)
+
+
 def on_disk(path: Path) -> Path:
-    """`path` spelled as the disk spells it: each part that exists in another case takes the disk's case."""
+    """`path` spelled as the disk spells it: each part that exists in another case takes the disk's case. A folder
+    the file system cannot read raises `OSError` (its links may lead anywhere: the caller fails closed), unless a
+    name in it is too long to exist at all."""
     spelled = Path(path.anchor)
     for part in path.parts[1:]:
-        names = [entry.name for entry in spelled.iterdir()] if spelled.is_dir() else []
+        found = entries(spelled)
+        if isinstance(found, Unread) and not impossible(spelled):
+            raise OSError(errno.ENAMETOOLONG, f"the file system cannot read the folder ({found.why})", str(spelled))
+        names = found if isinstance(found, list) else []
         exact = part if part in names else next((name for name in names if name.casefold() == part.casefold()), part)
         spelled /= exact
     return spelled
@@ -141,7 +189,10 @@ def resolved(raw: str, root: Path, cwd: Path | None = None) -> Path:
     """The file `raw` reaches: absolute, `..` and symlinks resolved, in the disk's own case; a tilde the hook cannot
     read stays as it is written."""
     path = Path(expanded(raw, cwd or root) or raw)
-    return on_disk(Path(firm(str((path if path.is_absolute() else (cwd or root) / path).resolve()))))
+    absolute = (path if path.is_absolute() else (cwd or root) / path).resolve()
+    if len(os.fsencode(absolute)) >= PATH_MAX and not impossible(absolute):  # `resolve()` follows no link past it
+        raise OSError(errno.ENAMETOOLONG, "a path longer than the system reads: its links may lead anywhere", raw)
+    return on_disk(Path(firm(str(absolute))))
 
 
 def main_copy(root: Path) -> Path:

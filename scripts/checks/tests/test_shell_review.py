@@ -83,8 +83,9 @@ WRITES += [
     ("C=scripts/checks/repo.py; cat <(git checkout -- $C)", "writes"),
     ("C=scripts/checks/repo.py; cat README.md >(tee $C)", "writes"),
     # the top in any variable may make git read a config written there (HOME=. reads ./.gitconfig); also in
-    # CLAUDE_PROJECT_DIR, which `declare -n CLAUDE_PROJECT_DIR=HOME` earlier on the line can point at HOME
-    (f"CLAUDE_PROJECT_DIR={ROOT} python3 /tmp/x.py", "writes"),
+    # CLAUDE_PROJECT_DIR, which `declare -n CLAUDE_PROJECT_DIR=HOME` earlier on the line can point at HOME (with no
+    # such word on the line the top there is where the program runs anyway: VK-63 point 23)
+    (f"declare -n CLAUDE_PROJECT_DIR=HOME; CLAUDE_PROJECT_DIR={ROOT} python3 /tmp/x.py", "writes"),
     ("declare -n CLAUDE_PROJECT_DIR=HOME; CLAUDE_PROJECT_DIR=.; git status", "writes"),
     ("export HOME=.; git status", "writes"),
     ("HOME=.; git push origin main", "writes"),

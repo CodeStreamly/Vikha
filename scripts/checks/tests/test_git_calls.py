@@ -26,6 +26,9 @@ QUOTED_RUNS = [
     f'cd /tmp/other && nohup "cd /x; {VERB_TEXT}"',
     'cd /tmp/other && ssh h "cd /x; git push"',
     "cd /tmp/other && watch 'cd /x; git push'",
+    f"cd /tmp/other && flock /tmp/l -c 'cd /x && {VERB_TEXT}'",  # VK-63 point 1: a lock wrapper runs its text
+    f"cd /tmp/other && flock -c 'cd /x; {VERB_TEXT}' /tmp/l",
+    f'cd /tmp/other && flock /tmp/l bash -lc "cd /x; {VERB_TEXT}"',
     f"cd /tmp/other && osascript -e 'do shell script \"cd /x; {VERB_TEXT}\"'",
     f'cd /tmp/other && git commit -m "$(cd /x; {VERB_TEXT})"',  # a substitution in a message runs
     f'cd /tmp/other && git commit -m "a" -m "{VERB_TEXT}"',  # only the first message is read as text
@@ -50,6 +53,7 @@ MESSAGE_RUNS = [
     f"GIT_EDITOR=sh git commit -e -m '{PUSH}'",
     f"EDITOR=sh git commit -e -m '{PUSH}'",
     f"X=1 git commit -m '{PUSH}'",  # any assignment before git
+    f"git commit --edi -m '{PUSH}'",  # VK-63 point 3: git takes `--edi` for `--edit`
     f"git -c core.editor=sh commit -e -m '{PUSH}'",
     f"git -c core.hooksPath=/tmp/h commit -m '{PUSH}'",
     f"git --no-pager commit -m '{PUSH}'",  # any global option

@@ -25,8 +25,10 @@ repository and a target the hook cannot read are refused (`shell_deletes.py`). R
   after his yes in AskUserQuestion the agent runs `record-asked`, which the core's own_config.py lets through once).
 
 Running a protected script (`bash scripts/quality.sh`, `uv run python scripts/checks/roadmap.py write`) passes. A
-shell is too rich to judge completely; the stage `guards` (the core's `guard_manifest.py check`) is what catches a
-guard changed by any other route.
+shell is too rich to judge completely. A word the file system cannot take as a path (too long, a NUL byte) is
+judged as text; where the disk's answer decides a write or a delete, no answer counts as the worse one, and a
+file-system error the hook did not foresee refuses the command, never crashes the hook. The stage `guards` (the
+core's `guard_manifest.py check`) is what catches a guard changed by any other route.
 
     python scripts/checks/shell_guard.py hook
 """
@@ -41,10 +43,11 @@ from pathlib import Path
 
 from calls import bash_command, main_of
 from guarded import OWNER_ONLY, same
-from parsing import Json, ask, deny
+from parsing import Json, deny
 from repo import ROOT
+from shell_assignments import home_spelled, project_dir_dropped
 from shell_commands import Command, commands
-from shell_deletes import DELETERS, Verdict, verdict
+from shell_deletes import DELETERS, Verdict, delete_answer, verdict
 from shell_git import repository_unread
 from shell_globs import spared
 from shell_hidden import hidden_reason
@@ -198,7 +201,7 @@ def spreads(command: Command) -> bool:
 
 def reason(command_line: str, cwd: Path) -> str | None:
     """Why the command line writes a protected file, or None."""
-    found = commands(command_line, cwd)
+    found = [project_dir_dropped(c, command_line, ROOT) for c in commands(home_spelled(command_line), cwd)]
     anywhere = any(item.protected for command in found for item in named(command, ROOT) if not to_root(command, item))
     if anywhere and any(spreads(command) for command in found):
         return "a protected path is handed on (`xargs`, `find -exec`): the hook cannot see what is done to it"
@@ -218,8 +221,12 @@ def decide(event: dict[str, Json]) -> str | None:
     command, cwd = bash_command(event), event.get("cwd")
     if command is None:
         return None
-    folder = Path(cwd) if isinstance(cwd, str) else ROOT
-    why = reason(command, folder)
+    folder, found = Path(cwd) if isinstance(cwd, str) else ROOT, Verdict()
+    try:
+        why = reason(command, folder)
+        found = verdict(commands(command, folder), ROOT) if why is None else found
+    except (OSError, ValueError, RuntimeError) as error:  # a name the file system cannot take (too long, a NUL)
+        why = f"a path the file system cannot read, so the hook fails closed ({type(error).__name__}: {error!s:.80})"
     if why is not None:
         return deny(
             f"This command writes a protected file: {why}. The guards, their settings and the owner's approvals "
@@ -228,19 +235,7 @@ def decide(event: dict[str, Json]) -> str | None:
             "an interpreter (`python3 - <<EOF`, `-c`) counts as writing every path it names: to read, use Read, cat "
             "or jq."
         )
-    return delete_answer(verdict(commands(command, folder), ROOT))
-
-
-def delete_answer(found: Verdict) -> str | None:
-    """Deny a delete that may never happen; ask the person about one git cannot bring back; else None."""
-    if found.denied:
-        return deny(
-            f"This command deletes what may never go, even with a yes: {'; '.join(found.denied)}. Write each path "
-            "out (no `$var`, no `xargs rm`), and never at a `.git` folder or a folder that holds the repository."
-        )
-    if found.asked:
-        return ask(f"Delete or move what git cannot bring back? {'; '.join(found.asked)}.")
-    return None
+    return delete_answer(found)
 
 
 main = main_of(decide, __doc__)

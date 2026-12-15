@@ -24,7 +24,7 @@ from pathlib import Path
 
 from guarded import expanded
 from parsing import Unparsed, firsts, groups, shell_tokens
-from shell_quotes import ansi, flattened, substituted
+from shell_quotes import ansi, arrays, flattened, substituted
 
 BREAKS = frozenset({";", "&&", "||", "|", "&", "|&", "(", ")", "()", ";;"})  # `f() {`: shlex keeps `()` whole
 ROUGH_TOKEN = re.compile(r"[<>|&;()]+|[^\s<>|&;()]+")
@@ -218,7 +218,7 @@ def moved(command: Command, folders: list[Path]) -> list[Path]:
     shell guard)."""
     if not (command.words[0:1] and command.words[0] in MOVES and command.words[1:]):
         return folders
-    target = command.words[-1]
+    target = command.words[-1].split("\0", 1)[0]  # a program's argument ends at a NUL byte
     after = [(folder / (expanded(target, folder) or target)).resolve() for folder in folders]
     return [*folders, *(folder for folder in after if folder not in folders)]
 
@@ -230,7 +230,7 @@ def commands(text: str, cwd: Path) -> list[Command]:
     folders = [cwd]
     pattern = False  # a `case` pattern left open at a line's end goes on in the next line
     for raw, body in zip(lines, fed, strict=True):
-        line = ansi(raw)
+        line = arrays(ansi(raw))
         passed = list(folders)  # a substitution runs where its place in the line is: judged in every folder visited
         reader = Reader(cwd, body, pattern)
         # @refactor: `nested` is no longer read; drop it once config_guard's code_numbers is merged into main (the

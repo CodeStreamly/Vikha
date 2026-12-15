@@ -35,6 +35,7 @@ from pathlib import Path
 
 from breaking import breaking_reasons
 from commit_gate import ROOT, UNCHAINED_HINT, actions_in, bash_call, git, unchained, worktree_tree
+from git_calls import unquoted
 from parsing import deny, group, shell_words, stdin_text
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
@@ -50,6 +51,9 @@ EXAMPLE = "feat(VK-16): the server answers its version"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 SHORT_M = re.compile(r"-[a-zA-Z]*m")  # -m, or short flags ending in it: -am
+# what ends a simple command: `;`, a newline, a pipe, `&&`, a lone `&`; never the `&` of `2>&1`, `>&2` or `&>`
+ENDS = re.compile(r"[;\n|]|&&|(?<![<>&])&(?![>&])")
+SUBSTITUTES = re.compile(r"\$[({]|`")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n[ \t]*\2(?!\w)", re.DOTALL)
 
 
@@ -137,9 +141,11 @@ def message_in(command: str) -> str | None:
     gives none (an editor, -F): git's commit-msg hook checks those."""
     verb = re.search(r"(?<![\w-])commit(?![\w-])", command)  # the word, not a folder or file named after it
     start = verb.start() if verb else -1
-    if heredoc := HEREDOC.search(command, start):
+    heredoc = HEREDOC.search(command, start)
+    if heredoc and command_end(command[start : heredoc.start()]) is None:  # else it feeds another program
         return heredoc.group(3)
-    words = shell_words(command[start:])
+    end = command_end(command[start:])  # `git commit -m 'x'; y` gives no `x;`
+    words = shell_words(command[start : start + end.start()] if end else command[start:])
     if not isinstance(words, list):
         return None
     parts: list[str] = []
@@ -153,6 +159,15 @@ def message_in(command: str) -> str | None:
         elif word.startswith("-m") and len(word) > 2 and not word.startswith("--"):
             parts.append(word[2:])
     return "\n\n".join(parts) if parts else None
+
+
+def command_end(text: str) -> re.Match[str] | None:
+    """The first separator outside quotes that ends the commit's own command (`git commit -m x && cat <<EOF`: the
+    heredoc feeds `cat`; VK-63 point 20); None when there is none, a quote is left open (`-m "$(cat <<EOF`), or a
+    `$(`, `${` or backquote stands before it (`git commit $(:;) -m x`: the `;` may be inside it)."""
+    plain = unquoted(text)
+    end = ENDS.search(plain) if plain is not None else None
+    return None if end is None or SUBSTITUTES.search(text, 0, end.start()) else end
 
 
 def worktree_diff(repo: Path) -> str:

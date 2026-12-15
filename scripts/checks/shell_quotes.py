@@ -14,11 +14,13 @@
 from __future__ import annotations
 
 import re
+import shlex
 import sys
 
-from parsing import substitute
+from parsing import shell_words, substitute
 
-SUBSTITUTION = re.compile(r"\$\(|`")
+# `$(`, a backquote, and a process substitution (`<(`, `>(`, zsh's `=(` at a word's start, never `a=(` an array)
+SUBSTITUTION = re.compile(r"\$\(|`|[<>]\(|(?<![\w\]+])=\(")
 QUOTING = re.compile(r"['\"\\]")
 CASE = re.compile(r"(?<![\w-])case(?![\w-])")  # a `case` in a substitution: its patterns' `)` do not close it
 ESCAPE = re.compile(r"\\(?:x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|U[0-9a-fA-F]{1,8}|[0-7]{1,3}|c.|.)", re.DOTALL)
@@ -39,7 +41,7 @@ def spans(line: str) -> list[tuple[int, int, str, bool]]:
         at = index + (line[index] == "\\" and quote != "'")
         if SUBSTITUTION.match(line, at):
             start, end, held = span(line, at)
-            expands = at == index and quote != "'"
+            expands = at == index and quote != "'" and (line[at] in "$`" or not quote)  # `"<("` is text
             # @knownIssue: an escaped backquote is judged too, so `grep "a \`x\` b" scripts/quality.sh` is refused
             # (the program `\``); passing it needs the escaped pair read as text without opening a misread quoting
             found.append((start, end, held, expands))
@@ -84,6 +86,22 @@ def substituted(line: str) -> list[str]:
         if QUOTING.search(held) or CASE.search(held):  # a ")" in quotes, after a backslash or ending a case pattern
             inner.append(line[start + 2 :])  # may have cut it short: the whole rest is judged too
     return inner
+
+
+ARRAY = re.compile(r"(?<![\w$])(\w+)(\+?=)\(([^()]*)\)")  # `f=(a b)`, `f+=(c)`: shlex reads a subshell
+
+
+def arrays(line: str) -> str:
+    """The line with each array assignment `f=(a "b c")` written as one assignment per value (`f=a f='b c'`), so
+    each value is judged as a place the variable may name. One whose values do not split is left as it is."""
+
+    def spelled(found: re.Match[str]) -> str:
+        values = shell_words(found.group(3))
+        if not isinstance(values, list) or not values:
+            return found.group(0)
+        return " ".join(f"{found.group(1)}{found.group(2)}{shlex.quote(value)}" for value in values)
+
+    return ARRAY.sub(spelled, line)
 
 
 def flattened(line: str) -> str:

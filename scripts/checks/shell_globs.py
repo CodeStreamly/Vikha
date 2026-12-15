@@ -20,7 +20,19 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from guarded import KEPT, OWNER_ONLY, PROTECTED, WORKTREES, expanded, firm, known, main_copy, matches, relative
+from guarded import (
+    KEPT,
+    OWNER_ONLY,
+    PROTECTED,
+    WORKTREES,
+    expanded,
+    firm,
+    is_folder,
+    known,
+    main_copy,
+    matches,
+    relative,
+)
 
 GLOB = re.compile(r"[*?\[]")
 PIECE = re.compile(r"\*\*/?|\*|\?|\[[!^]?\]?(?:\[([:=.])[^]]+\1\]|[^]/])*\]")  # `[[:alpha:]]`, `[[=h=]]`, `[[.h.]]`
@@ -119,7 +131,7 @@ def landed(pattern: str, base: str) -> list[str]:
 def readable(folder: str, base: str) -> bool:
     """Is it a folder outside the repository whose entries may be read?"""
     outside = inside(folder.rstrip("/") + "/", base) is None
-    return outside and Path(folder).is_dir() and os.access(folder, os.R_OK)
+    return outside and is_folder(Path(folder)) is True and os.access(folder, os.R_OK)  # unread: not followed
 
 
 def matched(raw: str, cwd: Path, root: Path) -> list[str] | None:
