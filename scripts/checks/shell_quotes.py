@@ -17,7 +17,7 @@ import re
 import shlex
 import sys
 
-from parsing import shell_words, substitute
+from parsing import group, shell_words, substitute
 
 # `$(`, a backquote, and a process substitution (`<(`, `>(`, zsh's `=(` at a word's start, never `a=(` an array)
 SUBSTITUTION = re.compile(r"\$\(|`|[<>]\(|(?<![\w\]+])=\(")
@@ -88,20 +88,46 @@ def substituted(line: str) -> list[str]:
     return inner
 
 
-ARRAY = re.compile(r"(?<![\w$])(\w+)(\+?=)\(([^()]*)\)")  # `f=(a b)`, `f+=(c)`: shlex reads a subshell
+# `f=(a b)`, `f+=(c)`, `f=(a $(b))`: shlex reads a subshell
+ARRAY = re.compile(r"(?<![\w$])(\w+)(\+?=)\(((?:[^()]|\$\([^()]*\))*)\)")
+RUNS = re.compile(r"[$`<>()]")  # a value that expands or redirects: the array is left for the reader to judge whole
 
 
 def arrays(line: str) -> str:
-    """The line with each array assignment `f=(a "b c")` written as one assignment per value (`f=a f='b c'`), so
-    each value is judged as a place the variable may name. One whose values do not split is left as it is."""
+    """The line with each array assignment `f=(a "b c")` outside quotes written as one assignment per value
+    (`f=a f='b c'`), so each value is judged as a place the variable may name. One in quotes is text; one whose
+    values do not split, or hold an expansion or a redirect (`` a=(`cp x guarded.py`) ``), is left as it is, so the
+    command it runs is still seen, after an assignment of each of its plain words (`left_whole`; VK-63 point 30)."""
+    plain = bare(line)
 
     def spelled(found: re.Match[str]) -> str:
         values = shell_words(found.group(3))
-        if not isinstance(values, list) or not values:
+        if found.start() not in plain:
             return found.group(0)
+        if RUNS.search(found.group(3)) or not isinstance(values, list) or not values:
+            return left_whole(found)
         return " ".join(f"{found.group(1)}{found.group(2)}{shlex.quote(value)}" for value in values)
 
     return ARRAY.sub(spelled, line)
+
+
+def left_whole(found: re.Match[str]) -> str:
+    """An array left as it is, after one assignment of each plain word of it, its quotes and backslashes dropped
+    (`f=(guarded.py $y)` is `f=guarded.py; f=(guarded.py $y)`): its values are still places the variable may name."""
+    words = (re.sub(r"""['"\\]""", "", word) for word in group(found, 3).split())
+    kept = [f"{group(found)}={shlex.quote(word)}" for word in words if word and not RUNS.search(word)]
+    return "; ".join([*dict.fromkeys(kept, ""), group(found, 0)])
+
+
+def bare(line: str) -> set[int]:
+    """Where the line's characters stand outside quotes and escapes, as bash reads them (`step`)."""
+    found: set[int] = set()
+    index, quote = 0, ""
+    while index < len(line):
+        if not quote and line[index] not in "\\'\"":
+            found.add(index)
+        index, quote = step(line, index, quote)
+    return found
 
 
 def flattened(line: str) -> str:

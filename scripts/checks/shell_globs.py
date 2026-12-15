@@ -25,6 +25,7 @@ from guarded import (
     OWNER_ONLY,
     PROTECTED,
     WORKTREES,
+    covers,
     expanded,
     firm,
     is_folder,
@@ -39,6 +40,7 @@ PIECE = re.compile(r"\*\*/?|\*|\?|\[[!^]?\]?(?:\[([:=.])[^]]+\1\]|[^]/])*\]")  #
 LIST_SECONDS = 5
 EXPANSION = re.compile(r"\$\{[^}]*\}?|\$\w+|\$.?|`[^`]*`?|%[-#0-9.]*[a-zA-Z]")  # `%s`: printf fills it
 LEADING = re.compile(r"^(?:\$\{[^}]*\}|\$\w+)/")
+UNREAD_PART = re.compile(r"[$`]")  # a folder part a `cd` reached through a value the hook cannot read
 
 
 def regex(glob: str) -> re.Pattern[str]:
@@ -204,4 +206,35 @@ def guessed(raw: str, cwd: Path, root: Path) -> bool:
     if found is None:
         return True
     found += absolute(f"/{spelled}", root) if LEADING.match(here) else []
-    return any(matches(relative(path, root) or "", PROTECTED) for path in found)
+    return any(matches(relative(path, root) or "", PROTECTED) for path in found) or holds_guarded(here, cwd, root)
+
+
+def holds_guarded(here: str, cwd: Path, root: Path) -> bool:
+    """May the word, read as `guessed` reads it, name a folder that holds a protected file (`$d/scripts/checks`,
+    `$d/.githooks/`, the repository's top; VK-63 point 30)? Its trailing `/` is dropped; a word of expansions, dots
+    and slashes only says nothing here. Only ever adds to `guessed`."""
+    folder = EXPANSION.sub("*", LEADING.sub("**/", here)).rstrip("/")
+    if not folder.strip("*/."):
+        return False
+    found = matched(folder, cwd, root)
+    if found is None:
+        return True
+    copies = {str(root.resolve()), str(main_copy(root.resolve()))}
+    if LEADING.match(here) and any(regex(f"/{folder}").fullmatch(copy) for copy in copies):
+        return True  # the repository's top
+    found += absolute(f"/{folder}", root) if LEADING.match(here) else []
+    inside = [path for path in (relative(path, root) for path in found) if path is not None]
+    return any(covers(path, PROTECTED) for path in inside)
+
+
+def unread_folder(raw: str, cwd: Path) -> str:
+    """`raw` as the command spells it from a folder a `cd` to a value the hook cannot read led to (`cd $d/scripts`,
+    then `rm checks/x.py`): that folder's spelling from its first unread part on, joined to a relative `raw`, so the
+    word is judged as one with an expansion (VK-63 point 30). A `..` that climbs out of it puts an unread folder in
+    front, which may be every folder. A word that is not relative, or a folder with no unread part, stays as is."""
+    parts = cwd.parts
+    at = next((index for index, part in enumerate(parts) if UNREAD_PART.search(part)), None)
+    if at is None or raw.startswith(("/", "~", "$", "`")):
+        return raw
+    joined = os.path.normpath("/".join([*parts[at:], raw]))
+    return joined if joined.startswith(parts[at]) else f"${{A}}/{joined}"
