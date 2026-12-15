@@ -32,6 +32,7 @@ KEY_BEFORE = (
     re.compile(r"""["']?([A-Za-z_@$][\w@$/.-]*)["']?\s*(?::|(?<![=!<>])=)\s*$"""),
     re.compile(r"--([a-z][\w-]*)[= ]$"),
 )
+TUPLE = re.compile(r"^\s*(\w+(?:\s*,\s*\w+)+)\s*=(?!=)([^=]*)$")  # `a, b = 1, ` before a number
 NAME_BEFORE = re.compile(r"""["']?([A-Za-z_@$][\w@$.-]*)["']?\s*(?:(?::|=)\s*)?$""")
 COVERAGE = frozenset({"lines", "branches", "functions", "statements", "perfile", "high", "low", "break"})
 FLOOR = re.compile(r"coverage|threshold|floor|at-?least|fail[_-]under|minimum|^min")
@@ -71,10 +72,46 @@ def direction(name: str, *, scanner: bool) -> bool | None:
     return True if CEILING.search(lowered) else None
 
 
-def key_before(line: str) -> str | None:
-    """The key a number on this line is set under, or None when it is no setting."""
+def key_before(line: str, whole: str = "") -> str | None:
+    """The key a number on this line is set under, or None when it is no setting. `line` is the text before the
+    number, `whole` the whole line it stands on."""
+    if tuple_key := in_tuple(line, whole):
+        return tuple_key
     found = next((m for pattern in KEY_BEFORE if (m := pattern.search(line))), None)
     return group(found) if found else None
+
+
+def top_commas(text: str) -> list[int] | None:
+    """Where the commas outside brackets stand in the text; None when a bracket closes that the text never opened
+    (`80)`: the line goes on a call) or a lone `=` stands outside brackets (`b=1, c=2`: keyword arguments)."""
+    depth, found = 0, []
+    for at, char in enumerate(text):
+        depth += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(char, 0)
+        lone = char == "=" and text[at - 1 : at] not in {"=", "!", "<", ">"} and text[at + 1 : at + 2] != "="
+        if depth < 0 or (depth == 0 and lone):
+            return None
+        found += [at] if char == "," and depth == 0 else []
+    return found
+
+
+def in_tuple(line: str, whole: str) -> str | None:
+    """The name a number is set under in a tuple assignment (`out, at, quote = [], 0, ""` gives `at` for the 0),
+    counted by the commas outside brackets before it (VK-63 point 18). Only a whole line whose right side has as many
+    values as names on the left counts: `cov, fail_under=80)` and `verbose, max_complexity=8,` are call arguments,
+    read by KEY_BEFORE."""
+    found = TUPLE.match(line)
+    if found is None:
+        return None
+    names = [name.strip() for name in group(found, 1).split(",")]
+    right = whole[found.start(2) :].rstrip()
+    commas = top_commas(right)
+    if commas is None or len(commas) + 1 != len(names) or right.endswith(","):
+        return None
+    prefix = group(found, 2)
+    if sum({"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(char, 0) for char in prefix):
+        return None  # the number stands inside brackets (`{"fail_under": 80}`): its own key names it
+    before = top_commas(prefix) or []
+    return names[len(before)]
 
 
 def bar(names: list[str], value: float, *, scanner: bool) -> Bar | None:
@@ -94,7 +131,8 @@ def bars(text: str, *, scanner: bool = False) -> list[Bar]:
     stack: list[str] = []
     table = ""
     for token in TOKEN.finditer(text):
-        line = text[text.rfind("\n", 0, token.start()) + 1 : token.start()]
+        start, end = text.rfind("\n", 0, token.start()) + 1, text.find("\n", token.start())
+        line, whole = text[start : token.start()], text[start : end if end >= 0 else len(text)]
         kind = token.lastgroup
         if kind == "table":
             table, stack = group(token, "table"), []
@@ -102,7 +140,7 @@ def bars(text: str, *, scanner: bool = False) -> list[Bar]:
             stack.append(group(name) if (name := NAME_BEFORE.search(line)) else "")
         elif kind == "close":
             stack = stack[:-1]
-        elif (key := key_before(line)) is not None:
+        elif (key := key_before(line, whole)) is not None:
             names = [key, *(name for name in reversed(stack) if name), table]
             found += [b] if (b := bar(names, float(group(token, "number")), scanner=scanner)) else []
     return found

@@ -18,13 +18,14 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from guarded import PROTECTED, covers, expanded, matches, relative
+from guarded import PROTECTED, covers, expanded, is_folder, matches, relative
 from parsing import firsts
 from shell_commands import Command, option_values
+from shell_copies import copied_to
 from shell_globs import GLOB, guessed, matched
 
 PATHISH = re.compile(r"[^\s'\"`(){},;=<>|&:]+")
-UNKNOWN = re.compile(r"[$`]|^(?=[^\s]*/)[^\s]*%[-#0-9.]*[a-zA-Z]")  # an expansion, or a path `printf` fills (`a/%s`)
+UNKNOWN = re.compile(r"[$`\0]|^(?=[^\s]*/)[^\s]*%[-#0-9.]*[a-zA-Z]")  # an expansion, a NUL, or what `printf` fills
 DOTS = re.compile(r"\.+")  # dots only: in code fed to a non-shell interpreter a path only when quoted ('.')
 PROSE = re.compile(r"^(?:python[\d.]*|pypy3?|node|deno|bun)$")  # where `.` alone is punctuation unless it runs a shell
 LAUNCHES = re.compile(r"system|subprocess|popen|exec|spawn|shell|Command", re.IGNORECASE)
@@ -75,11 +76,12 @@ def resolve(raw: str, cwd: Path, root: Path) -> list[Named]:
     tilde = expanded(raw, cwd) is None  # `~-`, `~nobody`: may be any folder, the repository's too
     spelled = matched(raw, cwd, root) if GLOB.search(raw) and not UNKNOWN.search(raw) and not tilde else []
     if UNKNOWN.search(raw) or tilde or spelled is None:  # a glob git cannot list files for may name any of them
-        return [Named(raw, None, protected=spelled is None or tilde or guessed(raw, cwd, root), unknown=True)]
+        guess = spelled is None or tilde or "\0" in raw or guessed(raw, cwd, root)  # a NUL is no path: fails closed
+        return [Named(raw, None, protected=guess, unknown=True)]
     found: list[Named] = []
     for piece in spelled or [raw]:
-        inside = relative(piece, root, cwd)
-        folder = inside is not None and (root / inside).is_dir() and covers(inside, PROTECTED)
+        inside = relative(piece, root, cwd)  # a folder the file system cannot read may hold protected files
+        folder = inside is not None and is_folder(root / inside) is not False and covers(inside, PROTECTED)
         found.append(Named(piece, inside, protected=inside is not None and (matches(inside, PROTECTED) or folder)))
     return found
 
@@ -210,7 +212,7 @@ def changed_words(head: str, words: list[str]) -> list[str]:
     if head in WRITERS or in_place or rewrites or (head == "find" and "-delete" in options):
         return args
     if head in DESTINATIONS:
-        return args[-1:]
+        return copied_to(head, args, options)
     if head == "dd":
         return [word.removeprefix("of=") for word in words if word.startswith("of=")]
     git = git_command(words) if head == "git" else []

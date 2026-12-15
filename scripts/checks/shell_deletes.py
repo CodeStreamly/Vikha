@@ -20,8 +20,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from guarded import KEPT, SECRETS, expanded, main_copy, matches
-from parsing import firsts, groups
+from guarded import KEPT, SECRETS, exists, expanded, main_copy, matches
+from parsing import ask, deny, firsts, groups
 from shell_commands import Command
 from shell_globs import GLOB, Unlisted, git_names, regex
 from shell_hidden import spelled
@@ -130,9 +130,9 @@ def judged(path: str, role: str, root: str) -> tuple[str, str] | None:
     why = never(path, root) if role not in CLEANS or not within(root, path) else None  # git clean keeps the repo
     if why is not None:
         return "deny", why
-    exists = GLOB.search(path) is not None or os.path.lexists(path)
+    found = GLOB.search(path) is not None or exists(Path(path)) is not False  # a path too long to read may be there
     if not within(path, root):
-        return outside(path, role, root) if exists or role != "delete" else None
+        return outside(path, role, root) if found or role != "delete" else None
     if role == "move" or (role == "onto" and not Path(path).is_file()):
         return None  # a move that stays inside the repository loses nothing
     return loose(path, root, ignored=role != "clean")
@@ -218,3 +218,15 @@ def verdict(commands: list[Command], root: Path) -> Verdict:
             if answer is not None:
                 (found.denied if answer[0] == "deny" else found.asked).append(answer[1])
     return found
+
+
+def delete_answer(found: Verdict) -> str | None:
+    """Deny a delete that may never happen; ask the person about one git cannot bring back; else None."""
+    if found.denied:
+        return deny(
+            f"This command deletes what may never go, even with a yes: {'; '.join(found.denied)}. Write each path "
+            "out (no `$var`, no `xargs rm`), and never at a `.git` folder or a folder that holds the repository."
+        )
+    if found.asked:
+        return ask(f"Delete or move what git cannot bring back? {'; '.join(found.asked)}.")
+    return None

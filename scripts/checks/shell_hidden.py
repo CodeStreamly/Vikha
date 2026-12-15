@@ -16,6 +16,7 @@ from itertools import takewhile
 
 from repo import ROOT
 from shell_commands import Command
+from shell_configs import config_reason
 from shell_git import ASSIGNMENT, git_hidden
 from shell_reads import reads
 from shell_targets import WRAPPERS, program, resolve
@@ -202,4 +203,4 @@ def hidden_reason(command: Command, *, anywhere: bool) -> str | None:
         return f"the program `{unread}` is a word the hook cannot read, in a command that names a protected file"
     if anywhere and words[:1] == ["git"] and git_hidden(command):
         return "a git command the hook cannot read (an alias or a config set on the line), naming a protected file"
-    return braced_reason(command)
+    return braced_reason(command) or config_reason(command, ROOT)
