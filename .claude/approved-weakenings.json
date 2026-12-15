@@ -205,7 +205,7 @@
     "scripts/checks/git_state.py": "cde20f8a8d5cc7124056c95eb7e266c5c2353abfcd24400ae29715684a641c9a",
     "scripts/checks/guard_run.py": "6ed9cdc08ba9e27773ded599e88525b6a86090b5897c76cceeeabed1cce3b07e",
     "scripts/checks/guarded.py": "8309800a92d3f33b26162327fb279c9a88c11e44a49c69879eaa93241edf8f51",
-    "scripts/checks/history_guard.py": "ef61f22ebe805a291906880fe0cf8ede2e617fa44db79a029266c7a1ea0a08a7",
+    "scripts/checks/history_guard.py": "11bd49b6adeb3ac910349ffe282babe0a65f58e581c9cb8003cf53539f5cf8f2",
     "scripts/checks/hook_map.py": "546eb7da6612749e2253905b2b9e7d24eab32f3e6c246778f71904cb24a80770",
     "scripts/checks/image.sh": "3be1253659fcf391071d3bc9fdf3cf006f0fc3fd3db4a24d1fac4e7a1dc76fbf",
     "scripts/checks/jscpd_files.py": "ab15148713aa98c4a3a3ceba83b3edaadd6a3dd5a18cfce55d048be222fba361",

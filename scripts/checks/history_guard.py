@@ -5,7 +5,8 @@ A Claude Code PreToolUse hook on Bash (`.claude/settings.json`). It refuses a co
 - a force push: `git push --force`, `-f` (alone or in a cluster), `--force-with-lease`, `--force-if-includes`,
   `--mirror`, or a refspec that starts with `+` (`.claude/rules/workflow.md`: never force-push);
 - a history rewrite: `git commit --amend`, `git rebase` (only `--abort` and `--quit` pass), `git filter-branch`,
-  `git filter-repo`, `git replace`, `git reset --hard` (workflow.md: never rewrite history);
+  `git filter-repo`, `git replace`, `git reset --hard` (workflow.md: never rewrite history), `git reflog expire` and
+  `git reflog delete` (a commit HEAD was moved away from stays in a reflog, which `config_guard.py` reads);
 - `git checkout ... -- <path>` or `git restore <path>` (not only `--staged`) over a file with changes git has not
   committed: they are lost (`.claude/rules/tests.md`: copy the file first and write the copy back).
 
@@ -92,7 +93,8 @@ def git_reason(words: list[str], cwd: Path) -> str | None:
     if sub == "push" and forced(args):
         return "a force push rewrites the remote's history; never force-push (.claude/rules/workflow.md)"
     rebase = sub == "rebase" and not {"--abort", "--quit"} & set(args)
-    if rebase or sub in REWRITES or (sub == "commit" and "--amend" in args) or (sub == "reset" and "--hard" in args):
+    dropped = (sub == "reflog" and args[:1] in (["expire"], ["delete"])) or (sub == "reset" and "--hard" in args)
+    if rebase or sub in REWRITES or (sub == "commit" and "--amend" in args) or dropped:
         return f"`git {sub}` rewrites history or throws work away; never rewrite history: add a new commit instead"
     paths = overwritten(sub, args)
     if paths and changed(paths, cwd):

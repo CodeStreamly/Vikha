@@ -34,6 +34,8 @@ def bash(command: str, cwd: Path) -> dict[str, Json]:
         ("git rebase --continue", "`git rebase` rewrites history"),
         ("git filter-repo --path secrets", "`git filter-repo` rewrites history"),
         ("git reset --hard HEAD~1", "`git reset` rewrites history"),
+        ("git reflog expire --expire=now --all", "`git reflog` rewrites history"),
+        ("git reflog delete HEAD@{1}", "`git reflog` rewrites history"),
     ],
 )
 def test_a_rewrite_or_a_wipe_is_refused(tmp_path: Path, command: str, says: str) -> None:
@@ -74,6 +76,8 @@ def test_a_folder_that_does_not_exist_counts_as_holding_changes(tmp_path: Path) 
         "git rebase --abort",
         "git commit -m 'fix: rebase the docs, then --amend nothing'",
         "git reset HEAD a.txt",
+        "git reflog",
+        "git reflog show main",
         "git status",
         "git -C repo",
         "git --no-pager log",
