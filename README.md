@@ -70,10 +70,10 @@ flowchart LR
   classDef next fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef later fill:#6e7781,stroke:#57606a,color:#ffffff
   subgraph M1["1. Foundation"]
-    VK1["VK-1 Take the latest design system"]:::next
+    VK1["VK-1 Take the latest design system"]:::done
     VK15["VK-15 Local Supabase"]:::done
     VK16["VK-16 The TypeScript stack"]:::done
-    VK17["VK-17 The version in Settings"]:::later
+    VK17["VK-17 The version in Settings"]:::next
     VK18["VK-18 Strict types, no swallowed errors, guard rails"]:::done
     VK36["VK-36 Close the guard bypasses and prove the built image runs"]:::done
     VK37["VK-37 Every hard rule has its guard"]:::done
@@ -108,7 +108,7 @@ flowchart LR
     VK66["VK-66 The shared hooks plugin is an outside plugin"]:::next
   end
   subgraph M2["2. Money and load"]
-    VK19["VK-19 Acceptance and the payment schedule"]:::later
+    VK19["VK-19 Acceptance and the payment schedule"]:::next
     VK20["VK-20 Budgets by milestone"]:::later
     VK21["VK-21 People's rates and pay"]:::later
     VK22["VK-22 Commissions and other costs"]:::later
@@ -117,11 +117,11 @@ flowchart LR
     VK25["VK-25 Money for management on the web"]:::later
   end
   subgraph M3["3. Workspace and access"]
-    VK2["VK-2 Workspace settings in the database"]:::later
+    VK2["VK-2 Workspace settings in the database"]:::next
     VK8["VK-8 Sign-in and flexible access"]:::later
   end
   subgraph M4["4. Tasks"]
-    VK3["VK-3 Own tasks stored in Vikha, with the PM's list imported"]:::later
+    VK3["VK-3 Own tasks stored in Vikha, with the PM's list imported"]:::next
     VK4["VK-4 The task board page"]:::later
     VK6["VK-6 Task spaces"]:::later
     VK10["VK-10 Recurring tasks"]:::later
@@ -201,10 +201,10 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 
 | Task                                                                     | Status |
 | ------------------------------------------------------------------------ | ------ |
-| VK-1 Take the latest design system                                       | next   |
+| VK-1 Take the latest design system                                       | done   |
 | VK-15 Local Supabase                                                     | done   |
 | VK-16 The TypeScript stack                                               | done   |
-| VK-17 The version in Settings                                            | later  |
+| VK-17 The version in Settings                                            | next   |
 | VK-18 Strict types, no swallowed errors, guard rails                     | done   |
 | VK-36 Close the guard bypasses and prove the built image runs            | done   |
 | VK-37 Every hard rule has its guard                                      | done   |
@@ -242,7 +242,7 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 
 | Task                                       | Status |
 | ------------------------------------------ | ------ |
-| VK-19 Acceptance and the payment schedule  | later  |
+| VK-19 Acceptance and the payment schedule  | next   |
 | VK-20 Budgets by milestone                 | later  |
 | VK-21 People's rates and pay               | later  |
 | VK-22 Commissions and other costs          | later  |
@@ -254,14 +254,14 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 
 | Task                                    | Status |
 | --------------------------------------- | ------ |
-| VK-2 Workspace settings in the database | later  |
+| VK-2 Workspace settings in the database | next   |
 | VK-8 Sign-in and flexible access        | later  |
 
 ### 4. Tasks
 
 | Task                                                        | Status |
 | ----------------------------------------------------------- | ------ |
-| VK-3 Own tasks stored in Vikha, with the PM's list imported | later  |
+| VK-3 Own tasks stored in Vikha, with the PM's list imported | next   |
 | VK-4 The task board page                                    | later  |
 | VK-6 Task spaces                                            | later  |
 | VK-10 Recurring tasks                                       | later  |
