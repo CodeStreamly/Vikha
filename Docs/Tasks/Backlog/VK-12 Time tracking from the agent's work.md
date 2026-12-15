@@ -21,5 +21,8 @@ Steps:
 **Open.** The person's time, not the machine's: two agents at once must not count double. Work without the agent
 (calls, review) is added by hand. Cloud sessions do not run a plugin from the developer's machine.
 
+**Known defect.** `plugins/vikha-time/hooks/register.ts:165`: the `/take` help shows an old workspace's ticket key
+as its example; it becomes an invented one (`DEMO-1`) with the plugin's first tests, which the TDD hook asks for.
+
 **Done when (step 1).** A week of records on one project; `/time` matches the real hours closely enough to decide
 on step 2.

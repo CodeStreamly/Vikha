@@ -53,3 +53,7 @@ closes an escaped-separator hole the security review found in it. A worker build
 - The roadmap drawn from `.tasks/` matches the one drawn from `Docs/Tasks/` before the move.
 - An agent's write into `.tasks/` (Edit, Write, `>`, `sed -i`, `cp`) is refused by the core, with a test row each.
 - `bash scripts/quality.sh` green.
+
+**Waiting.** Since 15 Dec 2026 VK-50 waits on agent-kit AK-7 (P0): the settings guard refuses changing a hook added
+to `.claude/settings.json` and never committed. A first fix was taken back after review (its hole is in AK-7). Look
+at AK-7 in `~/Projects/CodeStreamly/agent-kit/Docs/Tasks/` before starting VK-50.

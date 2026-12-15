@@ -10,16 +10,19 @@ paths:
   the design system in `apps/gantt/design-system/` (`index.d.ts` lists the API). `presentation/` only mounts
   `GanttApp` and passes props and callbacks. ESLint fails an element created anywhere else. No CSS, colours,
   spacing or fonts of our own.
-- The design system is made by **Design**, in the claude.ai artifact «Vikha» (slug in
-  `apps/gantt/design-system/VERSION.json` → `source`). It is vendored **unchanged**: `VERSION.json` holds the
+- The design system is made by **Design**, in its own repository `CodeStreamly/Vikha-design` (private); its clone
+  on the owner's Mac is `~/Projects/CodeStreamly/Vikha-Design`, a plain copy Dev only reads and pulls. The
+  prototype lives there too (`prototype/`) and Design publishes it as an artifact; Dev takes nothing from it. The
+  design system is vendored here **unchanged**: `apps/gantt/design-system/VERSION.json` holds the source, the
   version and each file's sha256, and `scripts/checks/tests/test_repository.py` fails on any edit.
 
 ## Taking a new version
 
-1. A new version comes with a change record in the artifact: `project/dialogs/archive/canvas-<date>-<topic>.json`
-   (what changed, the API, «Your side»: what the developer must do). Read every record newer than our version.
-2. Copy the files named in `VERSION.json` → `files` from that version, unchanged; write the version and the new
-   sha256 into `VERSION.json`.
+1. `git pull` in the clone. A new version comes with a change record there:
+   `project/dialogs/archive/canvas-<date>-<topic>.json` (what changed, the API, «Your side»: what the developer
+   must do). Read every record newer than our version.
+2. Copy the files named in `VERSION.json` → `files` from the clone's `project/components/`, unchanged; write the
+   version, the clone's commit and the new sha256 into `VERSION.json`.
 3. Do «Your side» of each record: new props, callbacks, renamed globals. Run `bash scripts/quality.sh`.
 
 The design runs ahead of the product: a version holds screens no task has built yet. Take the latest version as
@@ -29,7 +32,7 @@ whose handler the page does not pass stays read-only until its own task switches
 ## When the design lacks something
 
 - Never draw it yourself, never patch the bundle (enforced by `scripts/checks/design_guard.py`). Write a thread to Design: a JSON file
-  `project/dialogs/ask-<date>-<topic>.json` in the artifact,
+  `project/dialogs/ask-<date>-<topic>.json` in the design repository (Dev writes only its own threads there),
   `{status: "open", awaiting: "design", title, messages: [{from: "Dev", to: "Design", date, kind: "proposal", text}]}`.
   Say what is needed and why, what data the page has, and what stays unchanged. Read `project/dialogs/README.json` for the channel's rules.
 - **The owner's language first:** show the owner the thread's text in the language he writes in, in the chat; publish the English translation only
