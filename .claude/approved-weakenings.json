@@ -109,7 +109,7 @@
     ".jscpd.code.json": "8ee71ef4e58c369984139f7d9bce27306e6a203d28ccb751a22788ea4f0eb660",
     ".jscpd.tests.json": "4ff9e8725cb09af2cfa1f76e99bde4ee09f5048810ddcaf0f98a3bbb094b2e52",
     ".prettierignore": "c87890b9a9085f86c933aedc5275c6dbffbc6166ff8511c5eaabc748a9776d99",
-    "agents-core/.claude-plugin/plugin.json": "fd3546f76b76a7d18ffd986162ded6eb172e590020df09044a68631bdef4ecc9",
+    "agents-core/.claude-plugin/plugin.json": "a3904c4b240834055cc7daaab43fb868e3e2f0e978756abcc0e8d4d7510f2235",
     "agents-core/hooks/background.py": "9b5f7b2793404b2ffaf34fbfbb28ebc91dd019275557c04e5ffb7538e22ded7a",
     "agents-core/hooks/cause_first.py": "82178f250aff04d85859f4c47d3037399d6c740938083533b1d3db6ba9d29819",
     "agents-core/hooks/channel_lang.py": "006b9aabfa077f32deb7326cdf02cf034fb31769df4310e07542cb6f8c141ef2",

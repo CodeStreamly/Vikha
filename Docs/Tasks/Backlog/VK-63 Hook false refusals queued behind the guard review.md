@@ -80,6 +80,18 @@ here. Defects of the shared plugin's hooks are not Vikha's work and are not kept
 20. The commit-message hook (`scripts/checks/commit_message.py` on PreToolUse) reads the first line of any heredoc
     as a commit message: `cat >> expected.txt <<'EOF'` with a test row was refused as «not `<type>(<scope>):
 <subject>`». Judge only a heredoc that feeds `git commit -F -`. Row: the append passes.
+21. A commit from a quoted heredoc (`git commit -q -F - <<'EOF'`) whose body holds an apostrophe («the owner's
+    yes») is refused as «an unbalanced quote or substitution is on a line that runs git»: the body of a quoted
+    heredoc is data and holds no quotes to balance. Row: that commit passes; an unquoted heredoc with `$(..)` in
+    its body stays judged.
+22. The test guard twin `scripts/checks/weakened_tests.py` (with `tests/test_weakened_tests.py` and the row in
+    `config_rules.py:178` that refuses wiring it back) is wired nowhere: the core's `weakened_tests` runs from
+    `[weakened_tests]` and refuses `cp <empty> scripts/checks/tests/<test>.py` (probe, 15 Dec). Remove the twin and
+    its test with `git rm`, keep the `config_rules.py` row, and sweep `Docs/Quality.md`; a guard change, so it goes
+    with the next guard record.
+23. The shell guard refuses `CLAUDE_PROJECT_DIR=<repo> python3 <core>/hooks/<hook>.py < <scratchpad>/x.json` as
+    «writes `.`»: an environment prefix before a script that reads a file from stdin writes nothing. The same
+    command without the prefix passes. Row: it passes; `X=1 python3 - <<EOF` naming a guard file stays refused.
 
 **Done when.** Every point has a test row that failed before and passes after, `scripts/checks/tests` is green, and
 the owner has recorded the new guard hashes.
