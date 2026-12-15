@@ -6,7 +6,8 @@ repository's config (`-C` outside this one), and any variable set before it but 
 `shell_targets.TOKENS`), which git never reads. A `git config` that sets or edits a value is such a line; one that only
 reads (`--get`, `--get-all`, `--get-regexp`, `--list`, `--show-origin`, git 2.46's `get` and `list`) is not. Apart
 from that, a git command that may write with its repository, work tree or index set to a value the hook cannot read,
-on the command or earlier on the line (`repository_unread`), touches files the hook cannot name.
+on the command or earlier on the line, or run in a folder the hook cannot read (`repository_unread`), touches files
+the hook cannot name.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from repo import ROOT
 from shell_commands import Command
+from shell_globs import UNREAD_PART
 from shell_reads import GIT_READS
 from shell_targets import TOKENS, UNKNOWN, git_command, program
 
@@ -73,7 +75,7 @@ def repository_unread(commands: list[Command]) -> bool:
         words = command.words
         rest = program(words)
         if rest[:1] == ["git"] and not GIT_READS & set(git_command(rest)[:1]):
-            if unread or unread_names(words[: len(words) - len(rest)], set()):
+            if unread or unread_names(words[: len(words) - len(rest)], set()) or unread_place(command, rest):
                 return True
         elif not rest:
             unread = unread_names(words, unread)  # `GIT_DIR=$(...)` alone: the shell keeps it, exported or not
@@ -82,6 +84,17 @@ def repository_unread(commands: list[Command]) -> bool:
         elif rest[0] == "unset":
             unread -= set(rest[1:])
     return False
+
+
+def unread_place(command: Command, rest: list[str]) -> bool:
+    """Does git run in a folder a `cd` reached through a value the hook cannot read (`cd $d && git stash pop`), or
+    take one in its own options (`git -C $d apply x`, `--git-dir`, `--work-tree`; VK-63 point 30)? A `git config`
+    that only reads writes nothing wherever it runs."""
+    sub = git_command(rest)
+    if sub[:1] == ["config"] and config_read(sub[1:]):
+        return False
+    options = rest[1 : len(rest) - len(sub)]
+    return UNREAD_PART.search(str(command.cwd)) is not None or any(UNKNOWN.search(word) for word in options)
 
 
 def unread_names(words: list[str], unread: set[str]) -> set[str]:

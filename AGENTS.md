@@ -76,7 +76,8 @@ unchecked point. Anything a tool can settle is settled before the answer.
 **A defect found is handled in the same answer:** it becomes an item of the session task list at once (a false
 refusal, a wrong result or a gap is a defect, never "acceptable"); small (a few files, no decision of the owner's), it is fixed now,
 test first; bigger, or waiting on the owner, it is marked at the spot (`@knownIssue`, `@refactor`) or becomes a task
-file in `Docs/Tasks/Backlog/`. Never an offer to fix it. The answer says "fixed" with the proof or "marked" with
+file in `Docs/Tasks/Backlog/`. A defect in a hook or a guard is not Vikha's task: it goes, graded, into the hooks
+project's task list (`~/Projects/CodeStreamly/agent-kit/Docs/Tasks/`). Never an offer to fix it. The answer says "fixed" with the proof or "marked" with
 `file:line`. When the answer's own commands printed errors or warnings, it ends with "Along the way: ..." (each
 fixed, recorded, or not a problem and why; "Along the way: nothing" when none).
 

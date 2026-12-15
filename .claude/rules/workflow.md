@@ -25,11 +25,11 @@ and he cannot judge a weakening from a click, so the check comes first:
    the guard tests (`scripts/checks/tests`, the core's `tests/run.sh`) and gives a verdict per file: does not weaken,
    or weakens: what starts to pass.
 2. Each weakening is the main agent's technical decision, never a question to the owner: a hole (a way to write a
-   test, delete or slip past a check) is fixed and reviewed again; a relaxation that removes a false refusal is
-   kept, with its reason and test row in the changelog. At most two review rounds per batch, the second only over
-   the first round's fixes: a hole the second round finds in a change is closed either by a fix that only refuses
-   more (fails closed, with its test row) or by taking that file back to its recorded version, never by a third
-   round; a hole the recorded version already had becomes a task file, not a fix in this batch.
+   test, delete or slip past a check) takes that file back to its recorded version; a relaxation that removes a
+   false refusal and opens no hole is kept, with its reason and test row in the changelog. One review round per
+   batch: nothing is fixed and reviewed again in the same batch. A hole the review found, the false refusal its
+   revert brings back, and a hole the recorded version already had each become a graded point in the hooks project's
+   task list (`~/Projects/CodeStreamly/agent-kit/Docs/Tasks/`), fixed in a later batch.
 3. Once every verdict is in and no hole is left, the main agent asks the core's question (worded as the core's
    `guard_manifest.py check` prints it, listing every item of `guard_manifest.py items`) through AskUserQuestion
    with yes and no, saying in plain words in the owner's language, per file, what changed and the reviewer's verdict, each kept relaxation

@@ -11,31 +11,42 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
-from parsing import group
-from shell_commands import Command
+from parsing import group, substitute
+from shell_commands import Command, bodies
 from shell_targets import program, resolve
 
 ASSIGNMENT = re.compile(r"^(\w+)(?:\[[^]]*\])?\+?=(.*)$", re.DOTALL)  # X=v, X+=v, A[0]=v
 PROJECT_DIR = "CLAUDE_PROJECT_DIR"
-# what can make `CLAUDE_PROJECT_DIR` another name (`declare -n CLAUDE_PROJECT_DIR=HOME`) or run text that does
-RENAMES = re.compile(r"(?<![\w-])(?:declare|typeset|local|eval|source|\.)(?![\w-])")
-# a quote, an escape, an expansion, a brace or a glob may spell one of RENAMES otherwise (`de''clare`,
-# `$'\x64eclare'`, `d${E}clare`, `{typese,-n}t`, `decla*`)
+# what can make `CLAUDE_PROJECT_DIR` or `HOME` another name or set it (`declare -n CLAUDE_PROJECT_DIR=HOME`,
+# `read HOME`, `printf -v HOME`), run text that does, or move the folder a later relative path starts from (`cd`)
+RENAMES = re.compile(
+    r"(?<![\w-])(?:declare|typeset|local|eval|source|\.|read|printf|export|mapfile|readarray|cd)(?![\w-])"
+)
+# a quote, an escape, an expansion, a brace or a glob may spell one of RENAMES or a name otherwise (`de''clare`,
+# `$'\x64eclare'`, `d${E}clare`, `{typese,-n}t`, `decla*`, `H\OME`)
 SPELLED = re.compile(r"""['"\\$`{}*?\[]""")
 
 
 HOME_READ = re.compile(r"\$(?:HOME\b|\{HOME\})")
+UNREAD_HOME = "HOME_UNREAD"  # a name `guarded.known` does not read: the home is a value the hook cannot read
 PLAIN_FOLDER = re.compile(r"/[\w./-]*")
+QUOTED_END = re.compile(r"""<<-?\s*(['"])\w+\1""")  # `<<'EOF'`: quotes around a plain word that ends a body
 
 
 def home_spelled(line: str) -> str:
     """The line with `$HOME` and `${HOME}` written as the home folder (VK-63 point 24), when every `HOME` on it is
-    such a read: one set, looped over, read into, renamed (`declare -n h=HOME`) or named any other way leaves the
-    line as it is, a write the hook cannot read. So does a home folder whose name would need quoting."""
+    such a read and nothing else on it may set the variable: one set, looped over or named any other way, a rename
+    builtin or a `cd` (RENAMES), any quote, escape, other expansion, brace or glob (SPELLED, VK-63 point 30) outside
+    a here-document's body and the quotes of its end word, any `HOME` in a body, or a home folder whose name would
+    need quoting turns each read into one the hook cannot read (UNREAD_HOME)."""
     home = os.environ.get("HOME", "")
-    if not PLAIN_FOLDER.fullmatch(home) or HOME_READ.sub("", line).count("HOME"):
-        return line
-    return HOME_READ.sub(home.replace("\\", "\\\\"), line)  # a replacement string: only `\` is special
+    lines, fed = bodies(line)  # a here-document's body is text fed to a program: only a `HOME` in it counts
+    rest = QUOTED_END.sub("<<", HOME_READ.sub("", "\n".join(lines)))
+    named = "HOME" in "".join(fed) or "HOME" in rest or "\\\n" in line  # `bodies` reads `\` and a newline as a
+    # space, where bash joins the words around them (`H\`, `OME=x`)
+    if PLAIN_FOLDER.fullmatch(home) and not (named or RENAMES.search(rest) or SPELLED.search(rest)):
+        return HOME_READ.sub(home.replace("\\", "\\\\"), line)  # a replacement string: only `\` is special
+    return substitute(HOME_READ, line, lambda read: read.replace("HOME", UNREAD_HOME))
 
 
 def project_dir_dropped(command: Command, line: str, root: Path) -> Command:

@@ -129,17 +129,33 @@ ruff format --diff <test file>` is still refused (point 19). Vikha's `shell_guar
     reached by `cd`s or a long working folder) is refused: `resolve()` follows no link past that length, so a link
     there may lead into the repository. A name too long to exist at all still passes.
 
-**Waiting (2026-12-15).** A worker in `.claude/worktrees/agent-a6bbcc5bf7d09958f` closes the two holes the security
-review of `ed78659` found (HOME rebinding in `shell_assignments.py`, the array rewrite in `shell_quotes.py`) and the
-false refusal of `gh auth status 2>&1 | grep -E "account|Active"`, as point 30, uncommitted. Look again when it
-reports; if that folder has no report, start the points again from this paragraph.
-
-The first review of that diff (probes in the session scratchpad `r30/`) found both changes weaken: a `cd` to an
-unread `$HOME` folder or a quote on the line makes later writes unread and let through when no protected file is
-named, and an array with `$`, a backquote, `<` or `>` is no longer split, so `${f[0]}` hides a protected path. The
-same worker does the last round: fail-closed fixes only, every probe a test row, plus the `config_guard.py` false
-refusal of an Edit that changes a hook HEAD does not have (it blocks VK-50's SessionStart hook). Look again when it
-reports; then the hash question, merge, push, and VK-50's `settings.json` edit.
+30. Two holes in `shell_guard` found by the security reviews of `ed78659`, closed fail closed
+    (`tests/test_shell_guard_rebinds.py`): (a) `$HOME` was read as the real home whenever the line had no plain
+    `HOME`, and `guarded.known` read it on every line; a line could still set it (`read H''OME`, `export H\OME=`,
+    `printf -v "HO"ME`, `source` a file, `{H,}OME`, `$'\x48OME'`), so a write to `$HOME/...` was judged against the
+    real home while bash wrote into the repository. Now `$HOME` is read only on a line with no other `HOME`, no
+    rename or set builtin and no `cd` (`RENAMES`, shared with `project_dir_dropped`) and no quote, escape, other
+    expansion, brace or glob (`SPELLED`) outside a here-document's body and the quotes of its end word (`<<'EOF'`),
+    no `HOME` in a body and no backslash-newline (bash joins `H\` and `OME`); on any other line it becomes
+    `$HOME_UNREAD`, a value the hook cannot read. Cost: a write to `$HOME/...` on such a line (a quote, a `cd`) is now
+    refused when its tail may name a protected file. `$PWD` is still read on every line (a `PWD` set the same ways is
+    the same kind of hole; not fixed in this batch). (b) An array assignment was rewritten value by value with
+    `shlex.quote`, so ``a=(`echo x > guarded.py`)`` became quoted text and the write passed; one in quotes was
+    rewritten too. Now an array whose values hold `$`, a backquote, `<`, `>` or a paren is left whole, after one
+    assignment of each of its plain words (`left_whole`), one holding `$(...)` is read as an array, and one inside
+    quotes is never rewritten. Round 2 of the review (each probe a row of `tests/shell_guard_review_30.json`): a
+    value the hook cannot read let writes through whenever the word named no protected file
+    (`cp -t $X/scripts/checks x`, `cp -a h/. $X/.githooks/`, `cd $X/scripts/checks && cp x shell_guard.py`; HEAD
+    had the `$X` forms too). Now a guessed word also counts when it may name a folder that holds a protected file or
+    the repository's top (`shell_globs.holds_guarded`, only added to `guessed`), a relative word after a `cd` to an
+    unread folder is spelled from that folder (`unread_folder`), a git command that may write in such a folder or
+    with an unread `-C`, `--git-dir` or `--work-tree` is refused (`shell_git.unread_place`), and `patch -d` writes
+    its folder. The relaxations tried in round 2 (`config_guard`, `shell_guard`, `shell_copies`, and a `/.` dropped
+    in `guessed`) let writes through and were taken back to HEAD. What is left of hooks is not Vikha's task: the hooks project's backlog
+    (`~/Projects/CodeStreamly/agent-kit/Docs/Tasks/`, AK-6 to AK-8). VK-63 is done with this batch.
+    Also checked: `gh auth status 2>&1 | grep -E "account|Active"` passes the guard at `ed78659` from the
+    repository's root, a worktree, `scripts/checks` and `/tmp` (rows kept as passing); the reported refusal «it
+    writes `.`» was not reproduced from that command alone.
 
 **Done when.** Every point has a test row that failed before and passes after, `scripts/checks/tests` is green, and
 the owner has recorded the new guard hashes.
