@@ -100,9 +100,10 @@ Atoms, molecules, organisms, views and tokens are the design system's (`design-s
 page adds no component of its own: ESLint fails any element created outside `presentation/`, and there only
 GanttApp is mounted.
 
-The look is the design system's and nothing else: a change of the design comes from Design as a new published
-version (a `canvas-…` record in the design system's `dialogs/archive`), copied into `design-system/` unchanged.
-Anything the build needs from the design is asked as a thread in the design system's `dialogs/`.
+The look is the design system's and nothing else: a change of the design comes from Design as a new version in its
+own repository, `CodeStreamly/Vikha-design` (a `canvas-…` record in its `project/dialogs/archive`), copied into
+`design-system/` unchanged at a named commit (`.claude/rules/design.md`). Anything the build needs from the design is
+asked as a thread in that repository's `project/dialogs/`.
 
 ## Errors, logs and reports
 
