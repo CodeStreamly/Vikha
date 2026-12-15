@@ -21,8 +21,9 @@ paths:
 1. `git pull` in the clone. A new version comes with a change record there:
    `project/dialogs/archive/canvas-<date>-<topic>.json` (what changed, the API, «Your side»: what the developer
    must do). Read every record newer than our version.
-2. Copy the files named in `VERSION.json` → `files` from the clone's `project/components/`, unchanged; write the
-   version, the clone's commit and the new sha256 into `VERSION.json`.
+2. Copy the files named in `VERSION.json` → `files` from the clone, each from the path it names there (most under
+   `project/components/`, `tokens.css` from `project/tokens.css`), unchanged; write the version, the clone's commit
+   (`commit`, `source`) and the new sha256 into `VERSION.json`.
 3. Do «Your side» of each record: new props, callbacks, renamed globals. Run `bash scripts/quality.sh`.
 
 The design runs ahead of the product: a version holds screens no task has built yet. Take the latest version as
