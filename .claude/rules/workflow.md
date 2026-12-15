@@ -79,6 +79,8 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
    `uv run python scripts/checks/roadmap.py write` (the stage `roadmap` fails otherwise).
 5. One commit per task, pushed to `origin main` (this repository is the owner's, private). Never force-push, never
    rewrite history (enforced by `scripts/checks/history_guard.py`).
+6. A branch is deleted as soon as it is merged, on GitHub too; only
+   `main`, release-please's branch and branches with unmerged work stay.
 
 A pull request is reviewed by Claude only when the owner says yes: after `gh pr create` the agent asks him through
 AskUserQuestion, and on yes he types `/code-review ultra <PR#> --post`; an agent never starts a review
