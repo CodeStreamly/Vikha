@@ -3,8 +3,8 @@
 Each `git commit` / `git push` of a command is found with the folders it may run in: `git -C <dir>`, else the folder
 of the last `cd` before it, else the folder the command started in. A `cd` the call does not depend on (after `;`,
 `||`, `|`, a newline, a lone `&` or a subshell) may have failed or been contained, so the call may run in the starting
-folder or after any `cd` before it: each is a place. Where quotes hide the call or its folder, the place is `HERE`,
-judged as the guarded repository, which can only refuse, never let one through.
+folder or after any `cd` before it: each is a place. Where quotes hide the call or its folder, or the call stands
+in quotes a program may run (`su -c "..."`), the place is `HERE`, the guarded repository, which can only refuse.
 
 Standard library only, Python 3.10 and up: the hook may run on the system's python3 when .venv is missing.
 """
@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 
 from parsing import group, shell_words
+from stored_message import EDITS, FIRST_MESSAGE, RUNS_MESSAGE
 
 # `git`, its global options (`-C <dir>`, `-c <k=v>`, `--no-pager`, ...), then the subcommand.
 WORD = r"""(?:'[^']*'|"[^"]*"|\$\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|`[^`]*`|[^\s;&|()'"`])+"""  # `$(a $(b))/x`
@@ -56,6 +57,30 @@ def calls(text: str, source: str, offsets: list[int]) -> dict[int, tuple[str, Pl
     return found
 
 
+def quoted_verbs(command: str) -> tuple[set[int], set[int]]:
+    """Where a `commit` / `push` stands inside quotes: first, quotes a program may run (`su -c`, `ssh`), counted in
+    this repository (VK-63 point 5); second, a message git only stores. A quote left open puts all in the first."""
+    plain = unquoted(command)
+    verbs = {verb.start(1) for verb in re.finditer(VERB, command)}
+    if plain is None:
+        return verbs, set()
+    stored = {at for call in GIT_CALL.finditer(command) for at in stored_message(command, plain, call)}
+    inside = {at for at in verbs if plain[at] == " "}  # a span misread as a message holds only unquoted verbs
+    return inside - stored, inside & stored
+
+
+def stored_message(command: str, plain: str, call: re.Match[str]) -> range:
+    """Where the first plain `-m` / `--message` of a `git commit` stands when git only stores it (the rule:
+    `stored_message.py`); else an empty range."""
+    cut = max(plain.rfind(c, 0, call.start(1)) for c in ";&|(\n") + 1  # where git's simple command may start
+    message = FIRST_MESSAGE.match(command, call.end()) if group(call, 2) == "commit" else None
+    if message is None or command[cut : call.start(1) - 3].strip() or group(call, 1).strip():
+        return range(0)
+    spans = ((call.start(1) - 3, call.start(1)), (message.start(1), message.end()))
+    rest = "".join(" " if any(a <= i < b for a, b in spans) else char for i, char in enumerate(command))
+    return range(0) if RUNS_MESSAGE.search(rest) or EDITS.search(rest) else range(message.start(1), message.end())
+
+
 def cd_targets(before: str) -> Places:
     """The folders the `cd`s before a call may leave it in: the last one's when the call runs only after it; after
     `;` or a newline, FALLBACK first (the last cd's folder if every cd's folder exists, else every folder); else the
@@ -85,7 +110,6 @@ def args_blanked(command: str) -> str:
     (PAIRING_UNSURE): then they are read as code, which can only refuse."""
     if RUNS_TEXT.search(command) or PAIRING_UNSURE.search(command):
         return command
-
     out = list(command)
     for first, last in quoted_spans(command):
         alone = (first == 0 or command[first - 1] in EDGE) and (last + 1 == len(command) or command[last + 1] in EDGE)

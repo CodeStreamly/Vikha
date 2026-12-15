@@ -35,6 +35,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import git_calls
 from git_calls import FALLBACK, HERE, OPAQUE, VERB, Places, args_blanked, calls, messages_blanked, searched_text_blanked
 from guarded import folder_of
 from parsing import deny, group, parse_json, stdin_text
@@ -131,8 +132,10 @@ def actions(command: str) -> list[tuple[str, Places]]:
     read = calls(plain, "".join(text[i] for i in kept), kept)
     last = max((verb.end() for verb in re.finditer(VERB, blanked)), default=0)  # past it nothing can match: linear
     both = {m.start(2): (group(m, 2), (HERE,)) for m in OPAQUE.finditer(blanked, 0, last)} | found | read
-    # Where the two readings differ, or only OPAQUE saw the call, it counts as one in here.
-    return [found[at] if at in found and found[at] == read.get(at) else (both[at][0], (HERE,)) for at in sorted(both)]
+    # Where the two readings differ, only OPAQUE saw the call, or it stands in quotes, it counts as one in here.
+    inside, stored = git_calls.quoted_verbs(blanked)  # a verb in the commit's first plain message is no call
+    sure = {at for at in found if found[at] == read.get(at)} - inside
+    return [found[at] if at in sure else (both[at][0], (HERE,)) for at in sorted(both) if at not in stored]
 
 
 def repo_of(folder: Path) -> Path | None:

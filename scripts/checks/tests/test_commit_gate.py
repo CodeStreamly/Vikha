@@ -120,17 +120,17 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ("grep -F -e 'Bash(git commit:*)' settings.json", []),  # a quoted pattern a reader only searches for
         ('jq .ask s.json | grep -c "git push"', []),
         ("grep 'git commit' notes; git commit -m x", [("commit", None)]),
-        ("echo 'git commit -m x' | sh", [("commit", None)]),  # printed into a shell: run
-        ("grep -l 'git push' *.sh | xargs bash", [("push", None)]),
-        ('grep "$(git commit -m x)" f', [("commit", None)]),  # substitution inside double quotes runs
-        ('grep "`git push`" f', [("push", None)]),
+        ("echo 'git commit -m x' | sh", [("commit", HERE)]),  # a call in quotes counts here (VK-63 point 5)
+        ("grep -l 'git push' *.sh | xargs bash", [("push", HERE)]),
+        ('grep "$(git commit -m x)" f', [("commit", HERE)]),  # substitution inside double quotes runs
+        ('grep "`git push`" f', [("push", HERE)]),
         ('grep \\"x; git commit -m y; echo \\" f', [("commit", None)]),  # escaped quotes quote nothing
-        ("grep x #'\ngit commit -m y\necho '", [("commit", None)]),  # a quote in a comment opens nothing
-        ("grep x <<E\ngrep 'z\nE\ngit commit -m y\necho '", [("commit", None)]),  # nor one in a heredoc body
+        ("grep x #'\ngit commit -m y\necho '", [("commit", HERE)]),  # a quote in a comment: read as open
+        ("grep x <<E\ngrep 'z\nE\ngit commit -m y\necho '", [("commit", HERE)]),  # one in a heredoc body too
         ("echo \"; grep \"; 'git' commit -m x", [("commit", HERE)]),  # a separator inside quotes fakes a head
         ("'git' commit -m x", [("commit", HERE)]),  # a quoted program name still runs
         ('"git" push', [("push", HERE)]),
-        ("grep 'a|b' 'git commit' f", [("commit", None)]),  # a quote holding a separator: nothing is blanked
+        ("grep 'a|b' 'git commit' f", [("commit", HERE)]),  # a quote holding a separator: nothing is blanked
     ],
 )
 def test_the_commands_the_hook_looks_at(command: str, found: list[tuple[str, str | None]]) -> None:

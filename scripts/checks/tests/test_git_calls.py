@@ -12,7 +12,91 @@ from test_commit_message import answer_beside
 ELSEWHERE = [
     "cd {other} && printf 'vikha: a note\\n' > msg && git commit -q -m \"vikha: a note\"",
     'cd {other} && git status | head -1 && git commit -q -m "vikha: a note"',  # a later pipe holds no cd
+    'cd {other} && git commit -q -m "vikha: say git push in the docs"',  # a message is text git stores
+    "cd {other} && git commit -q --message='vikha: say git commit twice'",
+    'cd {other} && git commit -q -m "vikha: no expansion here"',  # a plain first message stays text
 ]
+# A program that runs its quoted text (VK-63 point 5): a call inside the quotes may run anywhere, so it counts here.
+VERB_TEXT = "git " + "commit -m x"
+QUOTED_RUNS = [
+    f'cd /tmp/other && script -qc "cd /x; {VERB_TEXT}" /dev/null',
+    f'cd /tmp/other && su me -c "cd /x && {VERB_TEXT}"',
+    f'cd /tmp/other && timeout 5 env -S "cd /x; {VERB_TEXT}"',
+    f'cd /tmp/other && trap "cd /x; {VERB_TEXT}" EXIT',
+    f'cd /tmp/other && nohup "cd /x; {VERB_TEXT}"',
+    'cd /tmp/other && ssh h "cd /x; git push"',
+    "cd /tmp/other && watch 'cd /x; git push'",
+    f"cd /tmp/other && osascript -e 'do shell script \"cd /x; {VERB_TEXT}\"'",
+    f'cd /tmp/other && git commit -m "$(cd /x; {VERB_TEXT})"',  # a substitution in a message runs
+    f'cd /tmp/other && git commit -m "a" -m "{VERB_TEXT}"',  # only the first message is read as text
+    f'cd /tmp/other && echo "x; {VERB_TEXT}',  # a quote left open: where the shell reads on is unknown
+    # `git commit` as an argument of a program that runs its later arguments: the "message" is code, not text
+    f"cd /tmp/other && sh -c 'eval \"$3\"' {VERB_TEXT[:10]} -m 'cd /x && {VERB_TEXT}'",
+    f"cd /tmp/other && bash -c 'eval $3' {VERB_TEXT[:10]} -m 'cd /x && {VERB_TEXT}'",
+    f"cd /tmp/other && sh -c 'eval \"$3\"' {VERB_TEXT[:10]} -m 'cd /x; git push'",
+    f'cd /tmp/other && sh -c \'eval "$3"\' {VERB_TEXT[:10]} -m "cd /x; git push"',
+]
+
+
+@pytest.mark.parametrize("line", QUOTED_RUNS)
+def test_a_call_inside_quotes_another_program_runs_counts_here(line: str) -> None:
+    assert (HERE,) in [places for _, places in commit_gate.actions(line)]
+
+
+# Text git stores may still run: an editor, a hook, a function or alias named git, a later call that prints it into
+# a shell. The message's verb then counts here.
+PUSH = "git -C /x push"
+MESSAGE_RUNS = [
+    f"GIT_EDITOR=sh git commit -e -m '{PUSH}'",
+    f"EDITOR=sh git commit -e -m '{PUSH}'",
+    f"X=1 git commit -m '{PUSH}'",  # any assignment before git
+    f"git -c core.editor=sh commit -e -m '{PUSH}'",
+    f"git -c core.hooksPath=/tmp/h commit -m '{PUSH}'",
+    f"git --no-pager commit -m '{PUSH}'",  # any global option
+    f"git(){{ eval \"$3\"; }}; git commit -m '{PUSH}'",
+    f"git () {{ :; }}; git commit -m '{PUSH}'",
+    f"function git {{ eval \"$3\"; }}; git commit -m '{PUSH}'",
+    f"cd /tmp/x && git commit -m '{PUSH}' && git log -1 --format=%s | sh",
+    f"alias git='sh -c'; git commit -m '{PUSH}'",
+    f"git commit -m '{PUSH}' -e",
+    f"git commit -qe -m '{PUSH}'",
+    f"git commit --ed -m '{PUSH}'",
+    f"git commit -m '{PUSH}' -C HEAD",
+    f"git commit -m '{PUSH}' -c HEAD",
+    f"git commit -m '{PUSH}' --reuse-message=HEAD",
+    f"git commit -m '{PUSH}' --reedit-message HEAD",
+    f"git commit -m '{PUSH}' -t f",
+    f"git commit -m '{PUSH}' --template=f",
+    f"git commit -m '{PUSH}' -F f",
+    f"git commit -m '{PUSH}' --file=f",
+    f"git commit -m '{PUSH}' > F; chmod +x F; ./F",
+    f"git commit -m '{PUSH}'; . F",
+    f"git commit -m '{PUSH}'; source F",
+    f"git commit -m '{PUSH}'; env F",
+    f"git commit -m '{PUSH}'; exec F",
+    f"git commit -m '{PUSH}'; xargs F",
+    f"VISUAL=sh; git commit -m '{PUSH}'",
+    "cd /x && git add a b && git commit -m 'x: git push mentioned'",  # a second git call: fails closed
+]
+
+
+@pytest.mark.parametrize("line", MESSAGE_RUNS)
+def test_a_message_that_may_run_counts_here(line: str) -> None:
+    assert ("push", (HERE,)) in commit_gate.actions(line)
+
+
+@pytest.mark.parametrize(
+    ("line", "verbs"),
+    [
+        ('git commit -m "say git push"', ["commit"]),  # the first plain message is text git stores: no call
+        ('git commit -q -m "fix(VK-1): say git push in text"', ["commit"]),
+        ("echo 'git commit -m ' ; git push ; echo ' x'", ["commit", "push"]),  # quotes misread as a message
+    ],
+)
+def test_only_a_verb_quoted_in_the_first_message_is_text(line: str, verbs: list[str]) -> None:
+    assert [verb for verb, _ in commit_gate.actions(line)] == verbs
+
+
 MAYBE_HERE = [
     # main's UNCHAINED reads the `&` of `2>&1` and `|&` as a background job: the commit is judged here too
     'cd {other} && git add a.txt 2>&1 | tail -1 && git commit -m "bad"',

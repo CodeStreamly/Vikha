@@ -67,6 +67,19 @@ here. Defects of the shared plugin's hooks are not Vikha's work and are not kept
     a false refusal). `shell_guard` refused `mkdir -p $S/head && git archive | tar -x -C $S/head` with a scratchpad
     variable, `zsh -c 'T=zz1; cat < (tee $T </dev/null)'`, and `cd <scratchpad> && ... cp <file> . && git add -f .`
     (it resolved `.` against the repository); the subagent git hook refused `git merge-base "" HEAD; echo "rc=$?"`.
+16. `commit_gate` refuses a `python3 - <<'EOF'` heredoc and a `uv run python -c "..."` whose text holds `git commit`
+    (text a Python program reads, no shell runs it), as a commit in this repository.
+17. A hole the recorded version has (guard review, 15 Dec): `cd /tmp && ssh localhost git commit -m 'x; cd <vikha>
+&& git commit -m y'` places the remote shell's commit in `/tmp`; `ssh` (and any program that joins its
+    arguments into a shell line) runs the quoted message as code. Count every verb after such a program as `HERE`.
+18. The weakening check refuses a cosmetic line merge in `scripts/checks/git_calls.py` (`out: list[str] = []` and
+    `at, quote = 0, ""` joined into one line) as «removes max quote (1 -> 0)»: a counter is read by line, not by
+    name. Row: the merge passes; removing the `quote` variable stays refused.
+19. `uv run ruff format --diff scripts/checks/tests/test_git_calls.py` (and `--check`) is refused as a write over a
+    test file; `--diff` and `--check` only read. Row for each; `ruff format <test file>` stays refused.
+20. The commit-message hook (`scripts/checks/commit_message.py` on PreToolUse) reads the first line of any heredoc
+    as a commit message: `cat >> expected.txt <<'EOF'` with a test row was refused as «not `<type>(<scope>):
+<subject>`». Judge only a heredoc that feeds `git commit -F -`. Row: the append passes.
 
 **Done when.** Every point has a test row that failed before and passes after, `scripts/checks/tests` is green, and
 the owner has recorded the new guard hashes.
