@@ -60,6 +60,12 @@ added there later for the app, such as `google-calendar-token.json`, gets the ap
 | `finance/`         | `payments.json`, read once by `import-payments` (`apps/gantt/seed/finance/payments.json` shows it)     |
 | `backups/`         | the dumps: `gantt-<date>.dump` daily, `gantt-<date>-<time>-stop.dump` at a stop, 30 days kept          |
 
+**Moving the folder.** The containers keep the absolute paths of their bind mounts (`secrets/`, `backups/`), and
+a plain `docker compose up -d` from the new place does not recreate every one of them: the database then fails to
+start on a path that is gone. Stop the copy (`docker compose stop`, which also writes a stop dump), move the
+folder, then from the new place run `docker compose up -d --force-recreate`. The data lives in the named volume
+(`<project>_db`), which a recreate keeps.
+
 ## Update
 
 **From Settings.** Settings shows the running version, its build and the newest release (read from the registry's
