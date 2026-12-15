@@ -1,15 +1,14 @@
 """What a simple shell command names and what it writes, for `shell_guard.py`.
 
-`named` finds every path-like piece of the command's words, its redirects and its here-document, resolved in the
-folder the command runs in (`guarded.relative`; a glob matched as text against the repository's files,
-`shell_globs.py`, never walked on disk). `targets` says which of them the command writes, from what the program is:
-a redirect, a writer, a copy's destination, an in-place edit, a formatter that rewrites, a git command that rewrites
-the work tree (its paths read from every folder `-C` and `--work-tree` may point to), an output option's value
-(`cp -t`, `curl -o`, `wget -O`, `tar -C`, `unzip -d`), or any path in an interpreter's inline code or in the words of
-a command that runs them as shell (`eval`, `source`, `trap`, `mapfile -C`). A variable's value counts as a place
-written too (`assigned`): `X=v`, `X+=v`, `A[i]=v`, `for X in v` when `X` has a capital letter, not what `echo` and
-`printf` print; and what `printf -v`, `read`, `mapfile` and `readarray` store, unknown when it comes from a pipe, a
-file or a format. Whether a command only reads: `shell_reads.py`.
+`named` finds every path-like piece of a command's words, redirects and here-document, resolved where it runs
+(`guarded.relative`; a glob matched as text against the repository's files, `shell_globs.py`, never walked on disk).
+`targets` says which of them it writes, from what the program is: a redirect, a writer, a copy's destination, an
+in-place edit, a formatter that rewrites, a git command that rewrites the work tree (its paths read from every folder
+`-C` and `--work-tree` may point to), an output option's value (`cp -t`, `curl -o`, `wget -O`, `tar -C`, `unzip -d`,
+`patch -d`), or any path in an interpreter's inline code or in the words of a command that runs them as shell
+(`eval`, `source`, `trap`, `mapfile -C`). A variable's value is a place written too (`assigned`): `X=v`, `X+=v`,
+`A[i]=v`, `for X in v` when `X` has a capital letter, not what `echo` and `printf` print; and what `printf -v`,
+`read`, `mapfile` and `readarray` store, unknown from a pipe, a file or a format. Reads only: `shell_reads.py`.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from guarded import PROTECTED, covers, expanded, is_folder, matches, relative
 from parsing import firsts
 from shell_commands import Command, option_values
 from shell_copies import copied_to
-from shell_globs import GLOB, guessed, matched
+from shell_globs import GLOB, guessed, matched, unread_folder
 
 PATHISH = re.compile(r"[^\s'\"`(){},;=<>|&:]+")
 UNKNOWN = re.compile(r"[$`\0]|^(?=[^\s]*/)[^\s]*%[-#0-9.]*[a-zA-Z]")  # an expansion, a NUL, or what `printf` fills
@@ -50,6 +49,7 @@ OUTPUTS = {
     "wget": frozenset({"-O", "--output-document", "-P", "--directory-prefix"}),
     "tar": frozenset({"-C", "--directory"}),
     "unzip": frozenset({"-d"}),
+    "patch": frozenset({"-d", "--directory"}),  # the folder it patches files in
     **dict.fromkeys(("cp", "mv", "ln", "install", "gcp"), TARGET_DIRECTORY),
 }
 GIT_VALUED = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
@@ -73,6 +73,7 @@ def resolve(raw: str, cwd: Path, root: Path) -> list[Named]:
     """The files a piece names: its glob's matches as text (`shell_globs.py`; or the piece itself), protected or not."""
     if not raw:
         return []
+    raw = unread_folder(raw, cwd)  # a relative word after a `cd` to a value the hook cannot read
     tilde = expanded(raw, cwd) is None  # `~-`, `~nobody`: may be any folder, the repository's too
     spelled = matched(raw, cwd, root) if GLOB.search(raw) and not UNKNOWN.search(raw) and not tilde else []
     if UNKNOWN.search(raw) or tilde or spelled is None:  # a glob git cannot list files for may name any of them
