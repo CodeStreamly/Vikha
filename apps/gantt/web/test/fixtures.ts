@@ -7,7 +7,7 @@ import type { ServerPlan } from '../src/domain/plan.ts';
 import type { ServerUpdates } from '@vikha/domain';
 
 /** A plan with these task keys and nothing else on it, as the server sends it. */
-export function plan(items: string[] = ['CR-1', 'CR-2']): ServerPlan {
+export function plan(items: string[] = ['DEMO-1', 'DEMO-2']): ServerPlan {
   return {
     today: '2026-12-03',
     asOf: '2026-12-03T19:40',

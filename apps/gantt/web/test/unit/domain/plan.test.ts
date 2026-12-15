@@ -8,7 +8,7 @@ import { plan } from '../../fixtures.ts';
 
 void test('prepare indexes items by key and keeps the plan', () => {
   const data = prepare(plan());
-  assert.deepEqual(Object.keys(data.byKey), ['CR-1', 'CR-2']);
+  assert.deepEqual(Object.keys(data.byKey), ['DEMO-1', 'DEMO-2']);
   assert.equal(data.asOf, '2026-12-03T19:40');
 });
 
