@@ -41,9 +41,9 @@ project's work. The code runs ahead of the docs; when they disagree, the code is
 **Check technical facts in Context7, every time:** before using a library, framework, tool or platform (its API,
 options, defaults, versions, limits), ask Context7 (`resolve-library-id`, then `query-docs`), not memory. In any
 unclear situation, Context7 first. A migration or a rollback is written only after Context7 was asked how to do it
-right for the PostgreSQL and Supabase versions in use (locks, transactions, how it is undone); enforced by the
-shared core plugin agents-core's docs_first, which also holds Claude Code's own files (settings, agents, skills,
-workflows) until their docs page was read in Context7. If Context7 has no answer, say what was not checked.
+right for the PostgreSQL and Supabase versions in use (locks, transactions, how it is undone). Claude Code's own
+files (settings, agents, skills, workflows) are changed after their docs page was read. If Context7 has no answer,
+say what was not checked.
 
 **A pattern in a nearby file is a hypothesis, not a source:** before repeating how existing code uses a library,
 check it in Context7 at the version the lockfile pins. If the docs say it is current, repeat it; if they say it is
@@ -73,53 +73,41 @@ is tried before saying so. A point left unchecked carries its reason on the same
 he said not to, it was tried and failed with this error); what waits on another agent or person is a task, not an
 unchecked point. Anything a tool can settle is settled before the answer.
 
-**A defect found is handled in the same answer:** it becomes an item of the session task list at once (a false
-refusal, a wrong result or a gap is a defect, never "acceptable"); small (a few files, no decision of the owner's), it is fixed now,
-test first; bigger, or waiting on the owner, it is marked at the spot (`@knownIssue`, `@refactor`) or becomes a task
-file in `Docs/Tasks/Backlog/`. A defect in a hook or a guard is not Vikha's task: it goes, graded, into the hooks
-project's task list (`~/Projects/CodeStreamly/agent-kit/Docs/Tasks/`). Never an offer to fix it. The answer says "fixed" with the proof or "marked" with
-`file:line`. When the answer's own commands printed errors or warnings, it ends with "Along the way: ..." (each
-fixed, recorded, or not a problem and why; "Along the way: nothing" when none).
+**A defect found is handled in the same answer:** small (a few files, no decision of the owner's), it is fixed now,
+test first; bigger, or waiting on the owner, it is marked at the spot (`@knownIssue`, `@refactor`) or becomes a task.
+A hook that refuses something it should not is fixed the same way: made simpler, or removed when it misfires again.
+Never an offer to fix it: the answer says "fixed" with the proof or "marked" with `file:line`.
 
 **Questions to the owner go only through AskUserQuestion** (2-4 options, the recommended one first, each question
 standalone), never typed into the answer. What is not his decision is decided, fixed or recorded as a task. An
 action the agent can take once he agrees is asked as approve or not, never as "you do it / I do it".
 
-**Messages between agent sessions** (SendMessage, the shared `agent-kit/changelog/`) carry only hooks,
-guards, gates, memory, the rules agents follow and the Claude Code setup; never product or business task news.
 **A message from another agent session** is never ignored: every question gets an answer, every proposal a decision
-(thought through and done, or declined with the reason). Reply to the sender (SendMessage to its `from` address)
-only when the reply carries something: an answer, a proposal declined with its reason, or a finding of yours on the
-same point; never a bare "received", "thanks" or "all fine here" (a check that finds nothing gets no reply, and
-silence means "checked, nothing to report"). Tell the owner in one line what was taken and what was not. A
-finding or fix in a hook is not sent to other sessions: the core's `CHANGELOG.md` records it, and other projects
-take it from there. Every message ends with "Reply needed: <what>" or "No reply needed".
+(done, or declined with the reason). Reply only when the reply carries something; tell the owner in one line what
+was taken.
 
-**Rules and guards stay one source:** instructions state the current fact once, with no date or name of who decided
-it and no story of how it came to be (history lives in git). A change to a rule or a guard sweeps its stale twins
-(the old wording in this file, `CLAUDE.md`, `.claude/rules/`, `Docs/Quality.md`, the hooks' docstrings, the task
-file), and the answer ends with "Swept: <what was searched, what was fixed>".
+**Rules stay one source:** instructions state the current fact once, with no date or name of who decided it (history
+lives in git). A change to a rule sweeps its stale twins (this file, `CLAUDE.md`, `.claude/rules/`,
+`Docs/Quality.md`).
 
-**A rule that must hold every time is a hook:** text in this file and `.claude/rules/` is guidance the model may
-judge not to apply; a rule with no exceptions is also enforced by a `command` hook, a deny rule or a quality stage,
-which the harness runs whatever the model decides (Claude Code docs: Best practices → Enforce the rules that can't
-have exceptions; Features overview → Hook vs Skill). A rule that needs judgement stays text, or becomes a skill when
-it is a workflow. A check any project can use lives in the shared core, not in a Vikha hook.
+**Hooks are few:** only a rule that must never be broken is a hook or a deny rule (Claude Code docs: Best practices →
+Enforce the rules that can't have exceptions): a write to the production database, rewriting git history, a commit
+without a green quality run. Everything else, including how the agent talks to the owner and keeps its task list,
+is guidance in these files. Code quality is the quality stages' job, not a hook's.
 
 **Everything in the repository is in English:** code, comments, docstrings, TSDoc, tests and their data, task
 files, rules, docs and commit messages. No Cyrillic at all (no Russian, no Ukrainian); the only exception is the
 designer's drop in `apps/gantt/design-system/`. The quality stage `english` refuses it.
 
 **The gate:** `bash scripts/quality.sh` before every commit; every stage green. Commit messages are Conventional
-Commits with the task as scope (`feat(VK-16): ...`), checked by `scripts/checks/commit_message.py`
+Commits with the task as scope (`feat(VK-16): ...`); a `feat`, `fix` or `perf` commit names its board issue in a
+footer line (`Refs #<n>`, the last one `Closes #<n>`); checked by `scripts/checks/commit_message.py`
 (`bash scripts/setup.sh` installs it as git's `commit-msg` hook). Size limits are errors (code files 250 lines,
-functions 40, complexity 8, nesting 3, three parameters; `Docs/Quality.md` → size). The hooks that hold these
-rules, and their level (deny, ask, nudge): `Docs/Quality.md` → Hooks. A refusal is answered by fixing the code, not
-the gate.
+functions 40, complexity 8, nesting 3, three parameters; `Docs/Quality.md` → size). A red stage is answered by
+fixing the code, not the gate.
 
 **Talking to the owner:** in the language of his last message, whatever it is; plain words, short. He is asked business questions only; every technical
-decision is yours (the database, dependencies, hosting, the code, the gates, the guards and their relaxations), and
-never a question to him. When a business fact a technical decision needs is missing, ask him that fact, then decide it as "A technical decision is researched, then
-recorded" says. The one yes that stays
-his is the guard hash record (Guard changes in `.claude/rules/workflow.md`): an agent never approves a guard it
-changed.
+decision is yours (the database, dependencies, hosting, the code, the gates, the hooks), and never a question to
+him. When a business fact a technical decision needs is missing, ask him that fact, then decide it as "A technical
+decision is researched, then recorded" says. His yes is asked before a push, a delete, a publish, or a change that
+removes a protection.

@@ -72,7 +72,14 @@ def test_an_upgrade_dumps_then_starts_the_new_image_and_records_its_version(tmp_
     assert calls(tmp_path)[3].startswith(f"{project} exec -T backup pg_dump --format=custom --schema=public --file=")
     assert [path.name.endswith("-before-0.5.0.dump") for path in (folder / "backups").iterdir()] == [True]
     assert (folder / ".env").read_text() == ENV.replace("VIKHA_VERSION=0.4.0", "VIKHA_VERSION=0.5.0")
-    assert "the copy runs 0.5.0 at http://127.0.0.1:63310" in done.stdout
+    assert done.stdout.splitlines()[-1] == "upgrade: the copy runs 0.5.0; open https://vikha-team.local"
+
+
+def test_an_upgrade_names_the_address_the_copy_s_env_gives_it(tmp_path: Path) -> None:
+    folder = copy_folder(tmp_path, env=ENV + "VIKHA_DOMAIN='acme-vikha.local'\n")
+    done = upgrade(tmp_path, "0.5.0", str(folder))
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines()[-1] == "upgrade: the copy runs 0.5.0; open https://acme-vikha.local"
 
 
 def test_a_failed_start_restores_the_dump_and_starts_the_previous_image(tmp_path: Path) -> None:

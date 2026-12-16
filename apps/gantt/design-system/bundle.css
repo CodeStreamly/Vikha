@@ -725,6 +725,11 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-side__item[aria-disabled="true"]:hover { color: var(--ink-faint); background: transparent; }
 .vk-side__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vk-side__count { flex: none; }
+/* E: an entry's news as a dot (Settings navBadge), its count read out */
+.vk-side__dot { flex: none; width: var(--dot); height: var(--dot); border-radius: var(--r-pill); background: var(--accent); }
+.vk-side__dot.is-neutral { background: var(--ink-muted); }
+.vk-side__dot.is-danger { background: var(--danger); }
+.vk-side__badge.is-news { background: var(--ink-muted); }
 .vk-side__icon { position: relative; display: inline-grid; place-items: center; width: var(--icon-box); height: var(--icon-box); }
 /* the problems' count, folded: a dot on the icon (the number is the item's name) */
 .vk-side__badge { position: absolute; top: var(--sp-2); right: var(--sp-2); width: var(--dot); height: var(--dot); border-radius: var(--r-pill); background: var(--danger); box-shadow: 0 0 0 var(--sp-2) var(--surface); display: none; }
@@ -743,6 +748,8 @@ p.vk-meta { display: flex; margin: 0; }
 /* folded to its icons: each item is its icon, named by its tooltip */
 .vk-side.is-rail { width: var(--side-rail-w); }
 .vk-side.is-rail .vk-side__head { justify-content: center; padding: 0; }
+.vk-side.is-rail .vk-side__mark { display: flex; justify-content: center; }
+.vk-side.is-rail .vk-ws--btn, .vk-side.is-rail .vk-ws { flex: none; margin: 0; }
 .vk-side.is-rail :is(.vk-ws__name, .vk-side__label, .vk-side__count, .vk-side__text, .vk-side__end) { display: none; }
 .vk-side.is-rail .vk-side__title { height: var(--bw); margin: var(--sp-4) var(--sp-8); padding: 0; font-size: 0; background: var(--line); }
 .vk-side.is-rail .vk-side__group:first-child .vk-side__title { display: none; }
@@ -1446,6 +1453,8 @@ body.vk-is-carrying, body.vk-is-carrying * { cursor: grabbing; user-select: none
 .vk-meet__head { flex: none; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-16) var(--sp-24) var(--sp-12); border-bottom: var(--bw) solid var(--line); }
 .vk-meet__sub { margin: 0; font-size: var(--fs-12); line-height: var(--lh-16); color: var(--ink-muted); }
 .vk-meet__facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); }
+.vk-meet__confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); margin-top: var(--sp-8); padding: var(--sp-8) var(--sp-12); border-radius: var(--r-control); background: var(--surface-sunk); }
+.vk-meet__confirm .vk-meta { flex-basis: 100%; }
 .vk-meet__people { display: inline-flex; gap: var(--sp-2); }
 .vk-meet__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--splitter-w) var(--meet-props); }
 .vk-meet__lines { list-style: none; margin: 0; padding: var(--sp-12) var(--sp-24) var(--sp-24); overflow: auto; display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -1521,6 +1530,22 @@ body.vk-is-carrying, body.vk-is-carrying * { cursor: grabbing; user-select: none
 /* DataTable: a record's key before its name - mono, muted */
 .vk-dtable__key { margin-right: var(--sp-6); font-family: var(--font-mono); font-size: var(--fs-12); font-weight: var(--fw-regular); color: var(--ink-muted); }
 .vk-dtable__band .vk-dtable__corner { position: sticky; top: 0; left: 0; z-index: var(--z-sticky-corner); padding: 0; background: var(--surface-sunk); border-bottom: 0; }
+
+/* ── O: the milestones lane and a phase's progress ── */
+.vk-row--milestones { background: var(--surface-sunk); }
+.vk-row--milestones .vk-row__label { font-weight: var(--fw-semibold); }
+.vk-ms__name {
+  position: absolute; top: 50%; transform: translateY(-50%); max-width: var(--ms-name-max); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-11); line-height: var(--lh-16); color: var(--ink-muted); pointer-events: none; z-index: var(--z-mark);
+}
+.vk-phase { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); margin-top: var(--sp-2); }
+.vk-phase__bar { flex: none; display: flex; gap: var(--bw); width: var(--phase-w); height: var(--sp-6); border-radius: var(--r-pill); overflow: hidden; }
+.vk-phase__seg { flex-basis: 0; min-width: var(--sp-2); }
+.vk-phase__seg.is-done { background: var(--bar-done-fill); }
+.vk-phase__seg.is-doing { background: var(--bar-progress-fill); }
+.vk-phase__seg.is-blocked { background: var(--bar-blocked-fill); }
+.vk-phase__seg.is-todo { background: var(--bar-todo-edge); }
+.vk-phase__text { font-family: var(--font-mono); font-size: var(--fs-11); font-weight: var(--fw-regular); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
 /* src/web/panels.css */
 
@@ -1738,6 +1763,16 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-paylog__who { color: var(--ink); font-weight: var(--fw-medium); }
 .vk-paylog__what { color: var(--ink); }
 .vk-paylog__comment { color: var(--ink-muted); font-style: italic; }
+/* a contract line's history (LineDialog): its steps from the contract to today; a replaced version struck through,
+   its hours kept in sight (PMBOK 8 configuration management: earlier versions kept, never overwritten) */
+.vk-chain { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.vk-chain__step { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-12) var(--sp-16); font-size: var(--fs-13); line-height: var(--lh-18); }
+.vk-chain__step + .vk-chain__step { border-top: var(--bw) solid var(--line); }
+.vk-chain__head { font-size: var(--fs-12); color: var(--ink-muted); }
+.vk-chain__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); color: var(--ink); font-weight: var(--fw-medium); }
+.vk-chain__meta { color: var(--ink-muted); }
+.vk-chain__step.is-replaced .vk-chain__name { text-decoration: line-through; text-decoration-color: var(--ink-muted); }
+.vk-chain__step.is-ended { color: var(--ink-muted); }
 
 /* a quiet add under a card (a payment's «Add a payout»): it belongs to the card above */
 .vk-prefs__more { display: flex; margin-top: calc(var(--sp-16) * -1); }
@@ -1783,6 +1818,13 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-setup__result.is-good { color: var(--good); }
 .vk-setup__result.is-bad { color: var(--danger); }
 .vk-setup__saved { display: inline-flex; align-items: center; gap: var(--sp-8); }
+/* who made a change: a person, or the «Agent» tag with the agent and the person it worked for (AuthorMark) */
+.vk-author { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-6); }
+.vk-author .vk-tag { display: inline-flex; align-items: center; gap: var(--sp-4); }
+/* ItemSuggest: the agent's value on a line, Accept and Dismiss under it */
+.vk-suggest { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-4); }
+.vk-suggest__value, .vk-suggest__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); }
+.vk-suggest .vk-tag { display: inline-flex; align-items: center; gap: var(--sp-4); }
 .vk-setup__person { flex-direction: column; align-items: stretch; gap: var(--sp-4); }
 .vk-setup__accts { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); padding-left: var(--toggle-indent); font-size: var(--fs-12); line-height: var(--lh-16); }
 .vk-setup__acct { display: inline-flex; align-items: center; gap: var(--sp-6); min-width: 0; }
@@ -1894,6 +1936,17 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-gbtn__g { flex: none; width: var(--google-logo); height: var(--google-logo); }
 .vk-gbtn__busy { position: absolute; right: var(--google-pad); display: grid; place-items: center; animation: vk-spin var(--dur-spin) linear infinite; }
 .vk-g--r { fill: var(--google-red); } .vk-g--b { fill: var(--google-blue); } .vk-g--y { fill: var(--google-yellow); } .vk-g--g { fill: var(--google-green); }
+
+/* ── Template tiles (TemplateTile): a gallery of as many columns as fit, each tile one button ── */
+.vk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr)); gap: var(--sp-8); padding: var(--sp-12); }
+.vk-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-12); border: var(--bw) solid var(--line); border-radius: var(--r-panel);
+  background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.vk-tile:hover { border-color: var(--line-strong); background: var(--surface-sunk); }
+.vk-tile:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: var(--focus-offset); }
+.vk-tile__icon { display: grid; place-items: center; width: var(--hit-touch); height: var(--hit-touch); border-radius: var(--r-control); background: var(--accent-soft); color: var(--accent); }
+.vk-tile__title { font-size: var(--fs-13); font-weight: var(--fw-semibold); }
+.vk-tile__text { font-size: var(--fs-12); color: var(--ink-muted); }
+.vk-tile__foot { margin-top: auto; padding-top: var(--sp-8); font-size: var(--fs-12); color: var(--ink-muted); }
 
 /* ── Connectors: the workspace's sources, a card each ── */
 .vk-connectors { display: flex; flex-direction: column; gap: var(--sp-8); margin-bottom: var(--sp-16); }

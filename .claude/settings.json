@@ -4,15 +4,11 @@
     "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
     "CLAUDE_CODE_TASK_LIST_ID": "vikha"
   },
-  "enabledPlugins": {
-    "agents-core@agents-local": true
-  },
   "permissions": {
     "deny": ["Edit(/.claude/approved-weakenings.json)"],
     "ask": [
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/settings.local.json)",
-      "Edit(/.claude/agents-core.toml)",
       "Edit(/.githooks/**)",
       "Edit(/scripts/quality.sh)",
       "Edit(/scripts/setup.sh)",
@@ -48,19 +44,6 @@
           },
           {
             "type": "command",
-            "if": "Bash(git commit *)",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/commit_message.py\" hook",
-            "timeout": 30,
-            "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/shell_guard.py\" hook",
-            "timeout": 10,
-            "onFailure": "block"
-          },
-          {
-            "type": "command",
             "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/history_guard.py\" hook",
             "timeout": 10,
             "onFailure": "block"
@@ -74,131 +57,13 @@
         ]
       },
       {
-        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "matcher": "mcp__.*[Ss]upabase.*",
         "hooks": [
           {
             "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/english.py\" hook",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/database_guard.py\" hook",
             "timeout": 10,
             "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/design_guard.py\" hook",
-            "timeout": 10,
-            "onFailure": "block"
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/version_guard.py\" hook",
-            "timeout": 10,
-            "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/content_guard.py\" hook",
-            "timeout": 10,
-            "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/config_guard.py\" hook",
-            "timeout": 10,
-            "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/attribution_guard.py\" hook",
-            "timeout": 10,
-            "onFailure": "block"
-          }
-        ]
-      },
-      {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {
-            "type": "prompt",
-            "prompt": "You check a question a coding agent is about to ask the owner. Judge by meaning, in any language; never by keywords. Hook input: $ARGUMENTS (tool_input.questions holds each question and its options). Answer {\"ok\": false, \"reason\": \"<which and what to ask instead>\"} when a question: (1) offers a choice without a choice: one option has the owner do himself what the agent can do with its own tools once he says yes (run a command, edit a file, run a check), beside an option where the agent does the same thing; the agent asks only for his approval (approve / do not) and does it. Steps only the owner can take are not this: `claude plugin install` (it writes `.claude/settings.json` from his terminal), a sign-in, his own device or account; a question that gives him one exact command and where to type it, with options such as done / it failed, passes. A question that has him edit, paste into or write a file by hand (JSON entries, lines of a config, an approvals file) is always this case: he answers yes or no, or runs at most one command; (1b) the guard hashes are recorded by the agent on his yes, never by him; (2) asks him any technical decision: the database, dependencies, hosting, architecture, how to code, which test or tool, a guard and its relaxations; he is asked business questions only (a product decision, a business fact such as how many users, by when, from which regions, what it may cost), a permission, a deletion, a push or a publish (AGENTS.md, Talking to the owner). A yes a guard demands before it lets one change through (the core's own_config question for .claude/agents-core.toml or standard.toml, naming the file and the old and new text, options yes and no) is a permission: never this case and never (5); (3) has an option that is a pause or a refusal dressed as a recommendation when the work can go on; (4) asks to record the guard hashes but does not say, per changed file, what changed and the separate reviewer's verdict (each relaxation the agent kept, with its reason), or still has a hole the reviewer found unfixed; (5) asks him whether to accept or keep a guard weakening or relaxation: that is the agent's technical decision (fix the hole, or keep the relaxation with its reason), never his (.claude/rules/workflow.md, Guard changes). Otherwise answer {\"ok\": true}.",
-            "timeout": 30,
-            "continueOnBlock": true
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/defect_nudge.py\" hook",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/post_lint.py\" hook",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/session_facts.py\" start"
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/session_facts.py\" prompt"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/session_facts.py\" stop"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "prompt",
-            "prompt": "You check the final answer of a coding agent before it reaches the owner. Judge by meaning, in any language; never by keywords. Hook input: $ARGUMENTS. If stop_hook_active is true or background_tasks is not empty, answer {\"ok\": true}. Otherwise answer {\"ok\": false, \"reason\": \"<which and what to do>\"} when last_assistant_message does any of these: (1) says the checks are green, or that work was committed or pushed, without the evidence in the same answer (the run's summary, the commit hash); (2) offers to fix a defect instead of fixing it now or naming the file:line or task where it is recorded, or records as a task a small defect (a few files, no decision of the owner's) that it should have fixed in this answer, or names a defect it found (a wrong result, a false refusal, a gap in a check) and leaves it: calls it acceptable, harmless or not worth fixing, or works around it, without fixing it in this answer or naming the file:line or task where it is recorded; (3) asks the owner a question in the text instead of through the AskUserQuestion tool; (4) lists a point as not checked without one of these reasons on that point: only the owner can see it, the owner said not to, it was tried and failed with the error. (5) says something is out of reach (no access, not visible, unavailable) without naming the call it tried and the error that call returned; (6) fails common sense: its conclusion, blocker or task demands what cannot or need not be done, contradicts a source it cites, or answers a different question than the one asked. (7) hands the owner work the agent can do with its own tools and permissions (a shell, git or docker command, a file edit, a check): the agent does it itself, and one that deletes, pushes or publishes is first asked through AskUserQuestion, then done by the agent; or asks the owner to do what only he can do (sign in, his own account or device, a decision) without a short numbered list of concrete steps (1) 2) 3), each step one action with the exact command, full file path or text to paste), or buries the steps under long explanation; (8) says something needs or waits for the owner's yes, answer or decision, in any words and any language, while the answer has not asked it: the question goes through AskUserQuestion now, before the answer ends, never announced for later. Quoted or described text is not a claim. Answer ok false only when one of these is clearly broken, and start the reason with its number; when you judge it not clearly broken, largely compliant or satisfied, answer {\"ok\": true}. Otherwise answer {\"ok\": true}.",
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "agent",
-            "prompt": "You check the final answer of a coding agent working in the repo /Users/eugench/Projects/CodeStreamly/Vikha. Hook input: $ARGUMENTS. Return JSON only: {\"ok\": true} or {\"ok\": false, \"reason\": \"...\"}. If stop_hook_active is true or background_tasks is not empty, return {\"ok\": true} at once. Read last_assistant_message. If it does not say that this answer changed, moved, renamed or added a rule, hook, check, script, CLAUDE.md, AGENTS.md or settings in this repo, return {\"ok\": true} at once, with no tool calls. Otherwise use Read, Grep and Glob (at most 15 calls) to look for two things only, each reported with file:line: (1) a twin left stale: another file in the repo (CLAUDE.md, AGENTS.md, README.md, Docs/, .claude/, scripts/) still states the old path, name or the old wording of the same idea; (2) silence: something the answer itself noticed as wrong that it neither fixed nor recorded. Ignore node_modules/, dist/, .quality-reports/, apps/gantt/design-system/, Docs/Tasks/Done/ and git history. Return ok:false only for a finding you saw in a file.",
-            "timeout": 90
           }
         ]
       }

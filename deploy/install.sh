@@ -54,5 +54,7 @@ as_root chown "${APP_ID}:${APP_ID}" "${FOLDER}/secrets/updater_secret"
 as_root chgrp "${APP_ID}" "${FOLDER}/secrets"
 sed "s|__FOLDER__|${FOLDER}|" "${FOLDER}/.env.example" > "${FOLDER}/.env"
 
+# The one address to open: https://<VIKHA_DOMAIN>, the domain compose gives OrbStack (deploy/compose.yaml).
+DOMAIN="$(sed -n 's/^VIKHA_DOMAIN=//p' "${FOLDER}/.env" | tail -n 1)"
 echo "install: ${FOLDER} is ready. Fill in .env, team/config.toml and secrets/confluence.env (INSTALL.md),"
-echo "install: then start it: docker compose up -d"
+echo "install: then start it: docker compose up -d, and open https://${DOMAIN:-vikha-team.local}"

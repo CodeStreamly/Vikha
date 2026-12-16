@@ -266,6 +266,8 @@
   --bar-h-summary: 6px;
   --baseline-h: 3px;
   --ms: 12px;
+  --ms-name-max: 160px;
+  --phase-w: 56px;
   --ms-s: 10px;
   --coin: 14px;
   --key-w: 18px;
@@ -321,6 +323,7 @@
   --chart-bar-w: 24px;
   --chart-card-h: 200px;
   --chart-card-min: 480px;
+  --tile-min: 240px;
   --board-col-min: 192px;
   --board-scroll-edge: 48px;
   --meet-list-w: 280px;

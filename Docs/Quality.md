@@ -45,7 +45,6 @@ and the other variables std-env reads; `VIKHA_REPORT=full` overrides) shows only
 | vendor names                | telemetry vendors (Sentry, Datadog, Honeycomb, New Relic) are named, and OpenTelemetry or a vendor SDK imported, only in `*/infrastructure/telemetry/` (and in `Docs/`, `.claude/rules/`, manifests and lock files): a vendor is only an OTLP endpoint in the configuration                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `uv run python scripts/checks/vendor_names.py`                                                                                                                                                                                                                   |
 | type-coverage               | no hidden `any` in the server, the shared domain, the page or the plugin: `type-coverage --strict --at-least 100` (every identifier typed, vendored `.d.ts` left out). The checks' Python has mypy's `disallow_any_expr` (every expression of type `Any` is an error) outside the boundary modules listed in `pyproject.toml`'s `[[tool.mypy.overrides]]`, a list the config guard holds                                                                                                                                                                                                                                                                                                                                                      | `pnpm run type-coverage` in the package's folder                                                                                                                                                                                                                 |
 | trap tests                  | `scripts/checks/tests/test_traps.py` runs the real gates on code that breaks a rule and asserts each refuses it by the rule's id: ESLint on `any`, a swallowed `catch`, a long and a complex function and a long test; type-coverage on a hidden `any`; mypy on `Any`; Ruff on `except: pass` and four parameters; the size and swallowed checks. A configuration weakened so that the violation passes turns them red                                                                                                                                                                                                                                                                                                                        | `cd scripts/checks && uv run pytest tests/test_traps.py`                                                                                                                                                                                                         |
-| guards                      | the sha256 of every guard file (`scripts/checks/guarded.py` `GUARDS`: the hooks' settings, the checks, `quality.sh`, `setup.sh`, git's hooks, the lint configs) equals the one the owner recorded under `guards` in `.claude/approved-weakenings.json`; a guard changed, added or removed without his record fails, whatever route the change took: the shared core's `guard_manifest.py check` (`[guards]` in `.claude/agents-core.toml`; below, The guards' manifest). A record follows the owner's yes (`.claude/rules/workflow.md` → Guard changes)                                                                                                                                                                                       |
 | image                       | the production image starts: `scripts/checks/image.sh` builds `apps/gantt/Dockerfile` as `vikha:image-check`, runs it with its own command on a free port of 127.0.0.1 against a throwaway PostgreSQL and the tests' invented team, checks the label `org.opencontainers.image.version` reads `<version>+<commit>`, waits for `GET /health` to answer 200 with the version in `version.txt` and that commit as `build`, then removes the containers and their network. A module the server imports that the image lacks fails it (the server dies at start; the stage prints the log and fails). Needs Docker                                                                                                                                 |
 | restore                     | the newest dump restores: `scripts/checks/restore_check.sh` takes the newest `gantt-*.dump` of `VIKHA_BACKUPS` (the environment, else `apps/gantt/.env`, wherever the workspace keeps it), copies that one file into a throwaway PostgreSQL 17 with no network, loads it as `scripts/restore.sh` does (one transaction, without the entries of the schema `public` itself; here also without owners and grants) and counts every table's rows. No table loaded fails it, and so does a configured folder with no dump. Skips, saying why, where no dump folder is set (a fresh clone) or Docker does not answer. Needs Docker                                                                                                                 |
 
@@ -70,141 +69,70 @@ here. The aim is an empty baseline: a pair leaves it when the code it names chan
 
 Not stages: they judge a commit or an edit as it happens. Each is a tested script in `scripts/checks/`.
 
-| Guard                   | What it holds                                                                                                                                                                                                                                                                                                  | Where it runs                                                                                                                                                                                        |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| commit message          | Conventional Commits with the task as scope (`.claude/rules/workflow.md`); a breaking change found in the diff (a new name in an `.env.example`; a migration that drops, renames or changes a type; a removed HTTP route or MCP tool) needs `!` or a `BREAKING CHANGE:` footer (`.claude/rules/versioning.md`) | git's `commit-msg` hook (`.githooks/`, set by `bash scripts/setup.sh`); the agent's PreToolUse hook on `git commit`; GitHub Actions on every push and pull request (`.github/workflows/commits.yml`) |
-| version guard           | release-please's files (`CHANGELOG.md`, `.release-please-manifest.json`, `version.txt`) and the `version` field of a `package.json` or `plugin.json` are not edited by hand; a migration git tracks is never edited or overwritten                                                                             | the agent's PreToolUse hook on Write and Edit (`scripts/checks/version_guard.py`)                                                                                                                    |
-| English only, as a hook | no Cyrillic written into a file of the repository                                                                                                                                                                                                                                                              | the agent's PreToolUse hook on Write and Edit (`scripts/checks/english.py hook`)                                                                                                                     |
+| Guard          | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                            | Where it runs                                                                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| commit message | Conventional Commits with the task as scope (`.claude/rules/workflow.md`); a breaking change found in the diff (a new name in an `.env.example`; a migration that drops, renames or changes a type; a removed HTTP route or MCP tool) needs `!` or a `BREAKING CHANGE:` footer (`.claude/rules/versioning.md`); a `feat`, `fix` or `perf` commit names its board issue in a footer line `Refs #<n>` or `Closes #<n>` (a pull request's title needs none) | git's `commit-msg` hook (`.githooks/`, set by `bash scripts/setup.sh`); GitHub Actions on every push and pull request (`.github/workflows/commits.yml`) |
 
 ## Every hard rule and what holds it
 
 Each "never", "always" or "must" in `AGENTS.md`, `CLAUDE.md` and `.claude/rules/`, with the hook or stage that holds
 it, or "judgement" and how it is checked. A rule's mechanics live in the script it names.
 
-| Rule                                                                          | Where                              | Held by                                                                   |
-| ----------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------- |
-| Everything in the repository is in English                                    | `AGENTS.md`                        | `english.py`; stage `english`                                             |
-| A check is fixed, never silenced; no weakened gate or test                    | `AGENTS.md`, `architecture.md`     | `config_guard.py`, agents-core's `weakened_tests`; stage `guards`         |
-| Commit only a tree the full gate passed                                       | `AGENTS.md`, `workflow.md`         | `commit_gate.py`                                                          |
-| Conventional Commits with the task as scope; `!` on a breaking change         | `workflow.md`, `versioning.md`     | `commit_message.py`                                                       |
-| Never force-push, never rewrite history                                       | `workflow.md`                      | `history_guard.py`                                                        |
-| No protected file written by the shell                                        | `CLAUDE.md`                        | `shell_guard.py`                                                          |
-| A delete or move git cannot undo asks the owner; `.git` and the repo never go | `workflow.md`                      | `shell_guard.py` (`shell_deletes.py`)                                     |
-| Release files and committed migrations are never edited by hand               | `versioning.md`, `database.md`     | `version_guard.py`                                                        |
-| No command wipes a database; nothing is deleted without a way back            | `database.md`, `workflow.md`       | `database_guard.py`; the migration rules: judgement, review of the diff   |
-| A migration, or a Claude Code file, is written only after its docs were read  | `AGENTS.md`                        | agents-core's `docs_first`                                                |
-| The design system's drop is never patched                                     | `design.md`                        | `design_guard.py`                                                         |
-| No `any`, no `@ts-ignore`, no swallowed error                                 | `types.md`, `errors.md`            | `content_guard.py`; stages `types`, `lint`                                |
-| Never an ESLint directive, never `TODO`/`FIXME`/`XXX`                         | `code-documentation.md`            | ESLint (`no-warning-comments`, `eslint-comments/no-use`); Ruff `FIX`      |
-| Never `@param` or `@returns`; comments only as TSDoc                          | `code-documentation.md`            | ESLint (`vikha/only-tsdoc-comments`)                                      |
-| A test's expected value is written out; a test is never adjusted to hide      | `tests.md`                         | agents-core's `weakened_tests`; the rest: judgement, review               |
-| Size limits                                                                   | `AGENTS.md`                        | stage `size`                                                              |
-| Dependencies point inward only                                                | `architecture.md`                  | stage `architecture`                                                      |
-| Invented data only: no real company, client or person                         | `tests.md`, `workflow.md`          | `public_ready.py` (on demand, with the private word list); judgement      |
-| Secrets never in git, logs or the page                                        | `security.md`, `workflow.md`       | `public_ready.py` (secret shapes); stage `lint` (Ruff `S`); judgement     |
-| Parameters are always bound, never formatted into SQL                         | `database.md`                      | Ruff `S608`                                                               |
-| Instructions state the current fact once, with no date or name of who decided | `AGENTS.md`                        | `attribution_guard.py`                                                    |
-| A claim of green or committed carries its evidence                            | `CLAUDE.md`                        | `session_facts.py stop`; the Stop hook of type `prompt`                   |
-| An unchecked point carries its reason                                         | `AGENTS.md`                        | `session_facts.py stop` (`unverified.py`); the Stop hook of type `prompt` |
-| A defect is fixed or marked, never offered                                    | `AGENTS.md`                        | `session_facts.py stop` (`offers.py`); the Stop hook of type `prompt`     |
-| Questions to the owner only through AskUserQuestion                           | `AGENTS.md`                        | `session_facts.py stop` (`questions.py`); the Stop hook of type `prompt`  |
-| Errors printed by the answer's commands are accounted for                     | `AGENTS.md`                        | `session_facts.py stop` (`along_the_way.py`)                              |
-| A changed rule or guard sweeps its twins                                      | `AGENTS.md`                        | `session_facts.py stop` (`sweep.py`); stage `hooks` for the Hooks table   |
-| A message from another session is answered                                    | `AGENTS.md`                        | `session_facts.py prompt` (nudge); the answer itself: judgement           |
-| Findings about hooks go to every other hook session                           | `AGENTS.md`                        | judgement: no event shows which sessions exist                            |
-| Technical facts come from Context7, not memory                                | `AGENTS.md`, `calling-an-api.md`   | judgement, except migrations (agents-core's `docs_first`)                 |
-| The server sends only what a person may see; the person comes from a token    | `product.md`, `security.md`        | judgement: the use-case tests of each endpoint                            |
-| Writing to Jira only under «both ways» and a board move                       | `workflow.md`, `calling-an-api.md` | judgement: the adapter's tests                                            |
-| Vikha never reads another tool's config                                       | `product.md`                       | judgement, review                                                         |
+| Rule                                                                                                             | Where                              | Held by                                                                 |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------- |
+| Everything in the repository is in English                                                                       | `AGENTS.md`                        | stage `english`                                                         |
+| A check is fixed, never silenced; no weakened gate or test                                                       | `AGENTS.md`, `architecture.md`     | judgement, review of the diff                                           |
+| Commit only a tree the full gate passed                                                                          | `AGENTS.md`, `workflow.md`         | `commit_gate.py`                                                        |
+| Conventional Commits with the task as scope; `!` on a breaking change; a feat, fix or perf commit refs its issue | `workflow.md`, `versioning.md`     | `commit_message.py`                                                     |
+| Never force-push, never rewrite history                                                                          | `workflow.md`                      | `history_guard.py`                                                      |
+| No protected file written by the shell                                                                           | `CLAUDE.md`                        | `permissions.ask` on the guard files                                    |
+| A delete or move git cannot undo asks the owner; `.git` and the repo never go                                    | `workflow.md`                      | judgement; Claude Code's auto mode                                      |
+| Release files and committed migrations are never edited by hand                                                  | `versioning.md`, `database.md`     | judgement, review of the diff                                           |
+| No command wipes a database; nothing is deleted without a way back                                               | `database.md`, `workflow.md`       | `database_guard.py`; the migration rules: judgement, review of the diff |
+| No hand-made change to a database but the local one, from shell or MCP                                           | `database.md`                      | `database_guard.py` (`database_production.py`, `database_targets.py`)   |
+| A migration, or a Claude Code file, is written only after its docs were read                                     | `AGENTS.md`                        | judgement                                                               |
+| The design system's drop is never patched                                                                        | `design.md`                        | judgement, review of the diff                                           |
+| No `any`, no `@ts-ignore`, no swallowed error                                                                    | `types.md`, `errors.md`            | stages `types`, `lint`, `content`, `swallowed`                          |
+| Never an ESLint directive, never `TODO`/`FIXME`/`XXX`                                                            | `code-documentation.md`            | ESLint (`no-warning-comments`, `eslint-comments/no-use`); Ruff `FIX`    |
+| Never `@param` or `@returns`; comments only as TSDoc                                                             | `code-documentation.md`            | ESLint (`vikha/only-tsdoc-comments`)                                    |
+| A test's expected value is written out; a test is never adjusted to hide                                         | `tests.md`                         | judgement, review                                                       |
+| Size limits                                                                                                      | `AGENTS.md`                        | stage `size`                                                            |
+| Dependencies point inward only                                                                                   | `architecture.md`                  | stage `architecture`                                                    |
+| Invented data only: no real company, client or person                                                            | `tests.md`, `workflow.md`          | `public_ready.py` (on demand, with the private word list); judgement    |
+| Secrets never in git, logs or the page                                                                           | `security.md`, `workflow.md`       | `public_ready.py` (secret shapes); stage `lint` (Ruff `S`); judgement   |
+| Parameters are always bound, never formatted into SQL                                                            | `database.md`                      | Ruff `S608`                                                             |
+| Instructions state the current fact once, with no date or name of who decided                                    | `AGENTS.md`                        | judgement                                                               |
+| A claim of green or committed carries its evidence                                                               | `CLAUDE.md`                        | judgement                                                               |
+| An unchecked point carries its reason                                                                            | `AGENTS.md`                        | judgement                                                               |
+| A defect is fixed or marked, never offered                                                                       | `AGENTS.md`                        | judgement                                                               |
+| Questions to the owner only through AskUserQuestion                                                              | `AGENTS.md`                        | judgement                                                               |
+| A changed rule or guard sweeps its twins                                                                         | `AGENTS.md`                        | judgement; stage `hooks` for the Hooks table                            |
+| A message from another session is answered                                                                       | `AGENTS.md`                        | judgement                                                               |
+| Technical facts come from Context7, not memory                                                                   | `AGENTS.md`, `calling-an-api.md`   | judgement                                                               |
+| The server sends only what a person may see; the person comes from a token                                       | `product.md`, `security.md`        | judgement: the use-case tests of each endpoint                          |
+| Writing to Jira only under «both ways» and a board move                                                          | `workflow.md`, `calling-an-api.md` | judgement: the adapter's tests                                          |
+| Vikha never reads another tool's config                                                                          | `product.md`                       | judgement, review                                                       |
 
-**Judgement rules: no prompt or agent hook beyond one.** Claude Code can judge with a model: a hook of type `prompt`
-sends the hook's input (on Stop, the final message) to a model and reads `{"ok", "reason"}`; a hook of type `agent`
-runs a subagent with tools for up to 50 turns. Stop fires on every answer, so either runs on every answer; the docs
-give a default timeout of 30 s for a prompt hook and 60 s for an agent hook, and list agent hooks as experimental
-(Claude Code docs, hooks and hooks guide, read through Context7). A prompt hook sees only the message, not the code
-or the diff, so it cannot judge a rule about code. One prompt hook is kept, on Stop: it judges the answer's claims
-(green, committed, unchecked points, offers, typed questions) by meaning, in any language, because the keyword checks
-know only English and Russian. Rules about code stay with review and tests: an agent hook on every answer would cost
-a subagent run per answer for what the gates and the tests already hold.
+## Hooks: only what must never happen
 
-## Hooks: the agent's edits, judged as they happen
-
-Claude Code runs these from `.claude/settings.json`; each is a typed, tested script in `scripts/checks/` (100%
-coverage, `scripts/checks/.coveragerc`) whose docstring says what it holds. Every hook runs on the repository's own
-Python (`.venv`); when that is missing it refuses the call ("run bash scripts/setup.sh", exit 2) instead of falling
-back to the system's python3. Every PreToolUse guard carries `"onFailure": "block"`: a guard that crashes, cannot
-start or times out blocks the call instead of letting it through (`scripts/checks/tests/test_settings.py`). Every
-Python hook starts through `scripts/checks/guard_run.py`: when a guard crashes (a half-edited shared module included),
-only Read and Edit of a Python file in `scripts/checks/` pass, so the agent can repair it; everything else, the
-checks' configs included, stays blocked.
-
-**Levels.** Each script declares its level (`LEVEL`, or `LEVELS` by argument):
-
-- **deny**: the call is refused with the reason (PreToolUse `permissionDecision: "deny"`; Stop `decision: "block"`).
-  Kept for what cannot be undone or would mislead: a false "green" or "committed", a weakened gate or test, a
-  skipped git hook, a protected file written by the shell, the design system's drop, rewritten history, a destroyed
-  database. A migration or a Claude Code file written before its docs were read is refused by agents-core's
-  docs_first.
-- **ask**: the person is asked first. Held by `permissions.ask` in `.claude/settings.json` (every guard file but the
-  checks' own Python code), not by a hook.
-- **nudge**: the call goes through and the agent reads the finding as `additionalContext`, to act on it in the same
-  turn: an unchecked point without its reason, a fix offered instead of made, a typed question, errors not accounted
-  for, a rule changed without sweeping its twins, a dated attribution in an instruction file, a message from another
-  session. A hook on an event that only adds context is a nudge without saying so.
-
-The table below is drawn from `.claude/settings.json` and the scripts by `scripts/checks/hook_map.py write`; the
-stage `hooks` fails when it is stale.
+Claude Code runs these from `.claude/settings.json`, on the repository's own Python (`.venv`); each is a tested
+script in `scripts/checks/` whose docstring says what it holds. Every PreToolUse hook carries `"onFailure": "block"`.
+Hooks are kept to rules that must hold every time; everything else is guidance in `AGENTS.md` and `.claude/rules/`,
+and code quality is the stages' job. The table below is drawn by `scripts/checks/hook_map.py write`; the stage
+`hooks` fails when it is stale.
 
 <!-- hooks:start -->
 
-| Event              | Matcher                                      | Script                    | Level                                | What it does                                                                                                         |
-| ------------------ | -------------------------------------------- | ------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| PreToolUse         | `Bash`                                       | `commit_gate.py`          | deny                                 | The commit gate: an agent commits or pushes only the tree the last full green quality run checked.                   |
-| PreToolUse         | `Bash` (git commit *)                        | `commit_message.py`       | deny                                 | Commit messages: Conventional Commits with the task as scope, and `!` on a change a self-hoster must act on.         |
-| PreToolUse         | `Bash`                                       | `shell_guard.py`          | deny a protected write; ask a delete | No shell command writes a protected file; a delete git cannot undo is put to the owner, never done unseen.           |
-| PreToolUse         | `Bash`                                       | `history_guard.py`        | deny                                 | No command rewrites git history or throws away uncommitted work: refused at the moment it is typed, with the reason. |
-| PreToolUse         | `Bash`                                       | `database_guard.py`       | deny                                 | No command destroys a database: the local one holds the owner's live data, a production one everyone's.              |
-| PreToolUse         | `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | `english.py`              | deny                                 | English only: no Cyrillic (Russian, Ukrainian or any other) anywhere in the repository.                              |
-| PreToolUse         | `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | `design_guard.py`         | deny                                 | The design system's drop is the designer's: an agent never patches it, only takes a whole new version.               |
-| PreToolUse         | `Write`, `Edit`, `MultiEdit`                 | `version_guard.py`        | deny                                 | What an agent never edits by hand: what release-please owns, and a migration git already tracks.                     |
-| PreToolUse         | `Write`, `Edit`, `MultiEdit`                 | `content_guard.py`        | deny                                 | No `any` and no swallowed error is ever written into our code: refused at the moment of writing, with the reason.    |
-| PreToolUse         | `Write`, `Edit`, `MultiEdit`                 | `config_guard.py`         | deny                                 | A change to a quality configuration that makes a check weaker is refused, every time, named.                         |
-| PreToolUse         | `Write`, `Edit`, `MultiEdit`                 | `attribution_guard.py`    | nudge                                | Instructions state the current fact once: no date or name of who decided it, no story of how it came to be.          |
-| PreToolUse         | `AskUserQuestion`                            | type `prompt`             | nudge                                | You check a question a coding agent is about to ask the owner.                                                       |
-| PostToolUseFailure | `*`                                          | `defect_nudge.py`         | nudge                                | A tool call that failed becomes an item of the session task list at once, never a note at the end of the answer.     |
-| PostToolUse        | `Write`, `Edit`, `MultiEdit`                 | `post_lint.py`            | nudge                                | Right after a file of code is written, the agent reads what the gates will say about it.                             |
-| SessionStart       | `*`                                          | `session_facts.py start`  | nudge                                | What an agent working here is told about its own session, and the one check on what it claims at the end.            |
-| UserPromptSubmit   | `*`                                          | `session_facts.py prompt` | nudge                                | What an agent working here is told about its own session, and the one check on what it claims at the end.            |
-| Stop               | `*`                                          | `session_facts.py stop`   | deny a false claim, nudge the rest   | What an agent working here is told about its own session, and the one check on what it claims at the end.            |
-| Stop               | `*`                                          | type `prompt`             | nudge                                | You check the final answer of a coding agent before it reaches the owner.                                            |
-| Stop               | `*`                                          | type `prompt`             | nudge                                | You check the final answer of a coding agent working in the repo /Users/eugench/Projects/CodeStreamly/Vikha.         |
+| Event      | Matcher                | Script              | Level | What it does                                                                                                         |
+| ---------- | ---------------------- | ------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- |
+| PreToolUse | `Bash`                 | `commit_gate.py`    | deny  | The commit gate: an agent commits or pushes only the tree the last full green quality run checked.                   |
+| PreToolUse | `Bash`                 | `history_guard.py`  | deny  | No command rewrites git history or throws away uncommitted work: refused at the moment it is typed, with the reason. |
+| PreToolUse | `Bash`                 | `database_guard.py` | deny  | No command destroys a database, and no hand-made change reaches one that is not the local development one.           |
+| PreToolUse | `mcp__.*[Ss]upabase.*` | `database_guard.py` | deny  | No command destroys a database, and no hand-made change reaches one that is not the local development one.           |
 
 <!-- hooks:end -->
 
-**Paths as the disk sees them.** Every hook judges a path as the file it reaches (`scripts/checks/guarded.py`): made
-absolute against the folder the call runs in, `..` and symlinks resolved, spelled as the disk spells it (macOS paths
-are case-insensitive, so `.Claude/Approved-Weakenings.json` is the owner's file and `Scripts/Quality.SH` is the stage
-runner), and a path inside one of the repository's worktrees (`.claude/worktrees/<name>/...`) as the same path of the
-repository. Protected names are compared with case ignored.
-
 **Permissions.** `.claude/settings.json` → `permissions` denies Edit and Write of `.claude/approved-weakenings.json`
-(Claude Code's `Edit` rules also cover MultiEdit and NotebookEdit) and asks the person before any edit of a guard
-file: the hooks' settings (`.claude/settings.json`, `.claude/settings.local.json`, the shared plugin's
-`.claude/agents-core.toml`), `.githooks/**`,
-`scripts/quality.sh`, `scripts/setup.sh`, the checks' shell scripts and configs in `scripts/checks/`, the lint
-configs. The checks' Python code (`scripts/checks/*.py`) does not ask: the owner lifted that rule, and those files
-stay held by their tests at 95% coverage or more, agents-core's `weakened_tests` and the guards' hashes. A deny or ask rule removed
-from either settings file is a weakening `config_guard.py` refuses; `scripts/checks/tests/test_settings.py` holds
-that every other guard file has its ask rule. Deny beats ask beats allow across every settings file, so no `allow`
-reopens them. What no project file can stop: `"disableAllHooks": true` in `.claude/settings.local.json` switches the
-project's hooks off (only managed settings, `allowManagedHooksOnly`, prevent it); an edit of that file asks first,
-the shell guard refuses writing it, and `config_guard.py` names the switch.
-
-**The guards' manifest.** The owner's approvals file also holds the sha256 of every guard file as he last read it
-(`guards`), kept by the shared core's `guard_manifest.py` (`[guards]` in `.claude/agents-core.toml`: its `files` are
-`guarded.GUARDS` and its `store` this file, held equal by `scripts/checks/tests/test_core_guards.py`; `skip` leaves
-out Stryker's temporary copies and `_to_delete/`). The stage `guards` runs the core's `check`, and the core names the same differences
-at session start, so both read one record. Agents cannot write that file (the permissions, every write hook, the
-shell guard), so a guard changed by an agent, by any route, stays red until the owner approves it: how is
-`.claude/rules/workflow.md` → Guard changes. His own terminal still works: `python3
-~/Projects/CodeStreamly/agent-kit/core/hooks/guard_manifest.py record <repository>`, typed `yes`.
+and asks the person before any edit of the settings, `.githooks/**`, `scripts/quality.sh`, `scripts/setup.sh`, the
+checks' shell scripts and configs in `scripts/checks/`, and the lint configs. Deny beats ask beats allow across every
+settings file.

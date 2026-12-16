@@ -4,9 +4,11 @@ A Gantt chart over a workspace's Jira project on the PM's Mac: milestones, the w
 person's load, the problems, and the payments. Jira is read only; payments live in the chart's own PostgreSQL (a local Supabase stack), where
 the page records money received (with the NBU rate of the day, an author and a comment).
 
-**Where it runs:** only on the PM's Mac, in OrbStack, at **https://vikha.local** or **http://127.0.0.1:63200**
-(the same container; the port is bound to this Mac only). It is never deployed: the
-plan holds the PM's money.
+**Where it runs:** only on the PM's Mac, in OrbStack, at **https://vikha.local**, the one address to open. The app
+answers no other host name: OrbStack's automatic `<service>.vikha-dev.orb.local` names are not addresses of the app
+(`web.vikha-dev.orb.local` is the page builder and serves nothing). `127.0.0.1:63200`, bound to this Mac only, is
+for scripts and checks. It is never deployed: the plan holds the PM's money. A team's own copy has its own address
+(`deploy/README.md`).
 
 ## Start it
 

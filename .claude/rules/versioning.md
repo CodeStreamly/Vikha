@@ -32,7 +32,7 @@ The decision and its reasons: `Docs/Stack.md` → Versions.
 
 - `CHANGELOG.md` (both), `.release-please-manifest.json`, `version.txt` and every `version` field of a
   `package.json` or `plugin.json` are written only by release-please, from the commit messages. Never edit them by
-  hand (enforced by `scripts/checks/version_guard.py`): describe the change in the commit message instead.
+  hand: describe the change in the commit message instead.
 - release-please keeps one release pull request open. A release happens only when **the owner merges it**; nothing
   merges it automatically.
 
@@ -64,6 +64,4 @@ message without `!` or the footer. Before `1.0.0` a breaking change makes a mino
 
 ## Migrations
 
-Forward only, numbered, one file each. A migration git tracks is never edited or overwritten (enforced by
-`scripts/checks/version_guard.py`):
-a fix is a new migration. Never delete data in one (`workflow.md`).
+Forward only, numbered, one file each. A migration git tracks is never edited or overwritten: a fix is a new migration. Never delete data in one (`workflow.md`).

@@ -109,6 +109,10 @@ PREVIOUS="$(env_value VIKHA_VERSION)"
 PORT="$(env_value VIKHA_PORT)"
 PORT="${PORT:-63300}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:${PORT}/health}"
+# The one address a person opens: https://<VIKHA_DOMAIN>, the domain compose gives OrbStack (deploy/compose.yaml).
+# shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
+DOMAIN="$(env_value VIKHA_DOMAIN)"
+DOMAIN="${DOMAIN:-vikha-team.local}"
 if [[ -z "${PREVIOUS}" ]]; then
   echo "upgrade: ${FOLDER}/.env names no VIKHA_VERSION: is this a copy's folder? (deploy/README.md)" >&2
   exit 1
@@ -131,7 +135,7 @@ step restart
 # shellcheck disable=SC2310 # a failure here is the branch taken: it leads to the way back
 if VIKHA_VERSION="${VERSION}" compose up -d gantt && healthy "${VERSION}"; then
   record_version
-  echo "upgrade: the copy runs ${VERSION} at http://127.0.0.1:${PORT}"
+  echo "upgrade: the copy runs ${VERSION}; open https://${DOMAIN}"
   exit 0
 fi
 roll_back "${dump}"

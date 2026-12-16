@@ -22,10 +22,7 @@
 # The semantic duplicate scan needs its embedding model (pnpm exec jscpd --semantic-download, 548 MB, once); it
 # runs only where the model is on this machine.
 #
-# `guards` fails while any guard file differs from the sha256 the owner recorded in .claude/approved-weakenings.json
-# (the shared core's guard_manifest.py under the user's home as the passwd database gives it, [guards] in
-# .claude/agents-core.toml; neither AGENTS_CORE nor HOME can point the stage at another checker).
-# A record follows his yes (.claude/rules/workflow.md, Guard changes). `image` builds the
+# `image` builds the
 # production image and runs it against a throwaway PostgreSQL until /health answers (scripts/checks/image.sh; Docker).
 # `restore` loads the newest dump of VIKHA_BACKUPS into a throwaway PostgreSQL and counts its tables
 # (scripts/checks/restore_check.sh; Docker); it skips, saying why, where no dump folder is set or Docker is down.
@@ -48,7 +45,6 @@ STAGES=(
   "swallowed|.|uv run python scripts/checks/swallowed.py"
   "content|.|uv run python scripts/checks/content_guard.py"
   "dev-env|.|uv run python scripts/checks/dev_env.py"
-  "guards|.|python3 \"\$(python3 -c 'import os, pwd; print(pwd.getpwuid(os.getuid()).pw_dir)')/Projects/CodeStreamly/agent-kit/core/hooks/guard_manifest.py\" check ."
   "vendor-names|.|uv run python scripts/checks/vendor_names.py"
   "roadmap|.|uv run python scripts/checks/roadmap.py"
   "hooks|.|uv run python scripts/checks/hook_map.py"

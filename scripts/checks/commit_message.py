@@ -6,10 +6,12 @@ The shape (`.claude/rules/workflow.md`, `.claude/rules/versioning.md`):
 
     <body>
 
+    Refs #<n>
     BREAKING CHANGE: <what someone who hosts Vikha must do>
 
 `type` is one of TYPES; `scope` is optional, a task id (`VK-16`) or one lowercase word; `!` and the footer mark a
-breaking change. The subject starts in lower case and ends without a full stop; the first line is at most 100
+breaking change. A feat, fix or perf commit names its board issue in a footer (`issue_footer.py`); a pull request's
+title needs none. The subject starts in lower case and ends without a full stop; the first line is at most 100
 characters. Merges, reverts and fixups git writes itself pass as they are.
 
 A change is breaking when the diff adds a name to an `.env.example`, adds a migration line that drops, renames or
@@ -36,6 +38,7 @@ from pathlib import Path
 from breaking import breaking_reasons
 from commit_gate import ROOT, UNCHAINED_HINT, actions_in, bash_call, git, unchained, worktree_tree
 from git_calls import unquoted
+from issue_footer import issue_problems
 from parsing import deny, group, shell_words, stdin_text
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
@@ -117,9 +120,9 @@ def marked_breaking(message: str) -> bool:
     return bool(match and match.group("bang")) or bool(FOOTER.search("\n".join(lines)))
 
 
-def verdict(message: str, diff: str) -> str | None:
+def verdict(message: str, diff: str, *, needs_issue: bool = True) -> str | None:
     """Everything wrong with the message for this diff, with exactly what to write instead; None when it passes."""
-    found = problems(message)
+    found = problems(message) + (issue_problems(lines_of(message)) if needs_issue else [])
     reasons = breaking_reasons(diff)
     if reasons and not marked_breaking(message):
         found.append(
@@ -234,7 +237,7 @@ def main(argv: list[str]) -> int:
         case ["range", base, head]:
             return commit_range(base, head, Path.cwd())
         case ["title", text]:
-            return fail_on(verdict(text, ""))
+            return fail_on(verdict(text, "", needs_issue=False))
         case _:
             print(__doc__, file=sys.stderr)
             return 2

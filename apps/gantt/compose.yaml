@@ -1,6 +1,9 @@
-# Vikha on this Mac only (OrbStack): https://vikha.local or http://127.0.0.1:63200
-# Port 63200: an unusual block, so it meets no other local project. Bound to 127.0.0.1 only: the plan holds the
-# PM's money and is never reachable from the network.
+# Vikha on this Mac only (OrbStack). The one address a person opens: https://vikha.local (the label on `gantt`, and
+# the app's only ALLOWED_HOSTS name). 127.0.0.1:63200 is for scripts and checks only (scripts/seed.sh waits on it):
+# an unusual block, so it meets no other local project, bound to 127.0.0.1 only, as the plan holds the PM's money and
+# is never reachable from the network. OrbStack's automatic `<service>.vikha-dev.orb.local` names are not addresses
+# of the app: `web.vikha-dev.orb.local` is the page builder and serves nothing, and the app refuses any host but
+# vikha.local, 127.0.0.1 and localhost.
 #   cd apps/gantt && VIKHA_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build
 #       once; again only when pnpm-lock.yaml changes (VIKHA_BUILD: the commit /health answers as `build`)
 # Nothing has to stay open: the app reads its code from this checkout (mounted read-only) and picks up changes by
@@ -135,7 +138,7 @@ services:
       PAYMENTS_FILE: /finance/payments.json
       TEAM_FILE: /team/config.toml
       CACHE_DIR: /data
-      ALLOWED_HOSTS: vikha.local,gantt.vikha.orb.local
+      ALLOWED_HOSTS: vikha.local
       DATABASE_URL: postgresql://vikha@supabase_db_vikha-dev:5432/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json

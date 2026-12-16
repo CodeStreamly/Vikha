@@ -53,6 +53,7 @@ def test_the_seed_starts_development_and_fills_the_cache_and_the_payments(tmp_pa
     root = checkout(tmp_path, SEEDED)
     done = seed(tmp_path, root)
     assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines()[-1] == "seed: the invented workspace is at https://vikha.local"
     gantt = root / "apps/gantt"
     assert calls(tmp_path) == [
         f"supabase start --workdir {gantt}",

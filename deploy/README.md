@@ -23,8 +23,14 @@ Only plain `X.Y.Z` tags count as releases; the server compares them by SemVer (`
   `backup` service that dumps the app's schema once a day and at every stop, and, in the profile `updater`, the
   updater.
 - The compose project is `vikha`; development's is `vikha-dev`, so their containers and volumes never share a name.
-  A second install on the same machine sets its own `COMPOSE_PROJECT_NAME` and `VIKHA_PORT` in its `.env`.
-- The app answers on `http://127.0.0.1:63300` (`VIKHA_PORT`), bound to this machine only; development's is 63200.
+  A second install on the same machine sets its own `COMPOSE_PROJECT_NAME`, `VIKHA_DOMAIN` and `VIKHA_PORT` in its
+  `.env`.
+- The one address to open is `https://<VIKHA_DOMAIN>`: `https://vikha-team.local` unless `.env` sets another
+  `.local` name. Compose gives it to OrbStack as the app's domain (over https, with OrbStack's own certificate) and
+  to the app as its only host name (`ALLOWED_HOSTS`); a request for any other host is refused. `install.sh` and
+  `upgrade.sh` print it. On a machine without OrbStack the app is at `http://127.0.0.1:63300` (`VIKHA_PORT`), bound
+  to this machine only. OrbStack's automatic `<service>.vikha.orb.local` names are not addresses of the app.
+  Development's address is `https://vikha.local` (`apps/gantt/README.md`).
 
 ## Install
 

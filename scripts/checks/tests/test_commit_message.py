@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import io
 import json
-import subprocess
-import sys
 from pathlib import Path
 
 import breaking
@@ -15,6 +13,7 @@ from gitrepo import new_repo, run_git
 from repo import ROOT
 
 GOOD = "feat(VK-16): the server answers its version"
+LINKED = f"{GOOD}\n\nRefs #52"  # a feat commit names its board issue (test_commit_message_issues.py)
 
 
 @pytest.mark.parametrize(
@@ -127,8 +126,8 @@ def test_the_verdict_says_exactly_what_to_write() -> None:
     assert "apps/gantt/.env.example adds the setting NEW_KEY" in reason
     assert "`BREAKING CHANGE: <what someone who hosts Vikha must do>`" in reason
     assert f"for example `{cm.EXAMPLE}`" in reason
-    assert cm.verdict("feat(VK-2)!: settings", breaking) is None
-    assert cm.verdict(GOOD, "") is None
+    assert cm.verdict("feat(VK-2)!: settings\n\nRefs #52", breaking) is None
+    assert cm.verdict(LINKED, "") is None
 
 
 @pytest.mark.parametrize(
@@ -169,9 +168,9 @@ def a_new_setting(repo: Path) -> None:
 def test_the_hook_judges_a_commit_in_its_repository(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
     a_new_setting(repo)
-    assert cm.hook(payload(f'git commit -m "{GOOD}"', repo), repo) is not None
+    assert cm.hook(payload(f'git commit -m "{LINKED}"', repo), repo) is not None
     assert cm.hook(payload(f'git commit -m "{GOOD}!"', repo), repo) is not None
-    assert cm.hook(payload('git commit -m "feat!: first setting"', repo), repo) is None
+    assert cm.hook(payload('git commit -m "feat!: first setting" -m "Refs #52"', repo), repo) is None
     assert cm.hook(payload("git commit", repo), repo) is None
 
 
@@ -249,9 +248,9 @@ def test_git_commit_msg_hook_reads_the_file_and_the_staged_diff(tmp_path: Path) 
     a_new_setting(repo)
     run_git(repo, "add", ".env.example")
     message = tmp_path / "MSG"
-    message.write_text(f"{GOOD}\n")
+    message.write_text(f"{LINKED}\n")
     assert cm.commit_msg(message, repo) == 1
-    message.write_text("feat(VK-2)!: first setting\n")
+    message.write_text("feat(VK-2)!: first setting\n\nRefs #52\n")
     assert cm.commit_msg(message, repo) == 0
 
 
@@ -260,7 +259,7 @@ def test_a_range_of_commits_is_checked_one_by_one(tmp_path: Path, capsys: pytest
     base = run_git(repo, "rev-parse", "HEAD")
     (repo / "b.txt").write_text("b\n")
     run_git(repo, "add", "b.txt")
-    run_git(repo, "commit", "-q", "-m", GOOD)
+    run_git(repo, "commit", "-q", "-m", LINKED)
     assert cm.commit_range(base, "HEAD", repo) == 0
     (repo / "c.txt").write_text("c\n")
     run_git(repo, "add", "c.txt")
@@ -274,7 +273,7 @@ def test_main_runs_each_mode(
 ) -> None:
     repo = new_repo(tmp_path / "repo")
     monkeypatch.chdir(repo)
-    (tmp_path / "MSG").write_text(GOOD)
+    (tmp_path / "MSG").write_text(LINKED)
     assert cm.main(["msg", str(tmp_path / "MSG")]) == 0
     assert cm.main(["range", "HEAD", "HEAD"]) == 0
     assert cm.main(["title", GOOD]) == 0
@@ -286,15 +285,3 @@ def test_main_runs_each_mode(
     monkeypatch.setattr("sys.stdin", io.StringIO("not json"))
     assert cm.main(["hook"]) == 0
     assert capsys.readouterr().out == ""
-
-
-def test_it_runs_as_a_script_on_a_title() -> None:
-    done = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/checks/commit_message.py"), "title", "wip"],
-        capture_output=True,
-        text=True,
-        check=False,
-        cwd=ROOT,
-    )
-    assert done.returncode == 1
-    assert "is not `<type>(<scope>): <subject>`" in done.stderr

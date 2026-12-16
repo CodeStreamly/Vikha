@@ -163,6 +163,7 @@ def test_restore_loads_the_newest_dump_into_an_empty_database_then_starts_the_ap
         "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha /tmp/vikha-restore.dump"
     ]  # --no-acl: the dump's ALTER DEFAULT PRIVILEGES FOR ROLE postgres is refused to vikha and fails the load
     assert calls(tmp_path)[-1].startswith("compose up -d --build")
+    assert done.stdout.splitlines()[-1] == "restore: the app is starting at https://vikha.local"
 
 
 def test_restore_refuses_a_database_that_already_holds_tables(tmp_path: Path) -> None:

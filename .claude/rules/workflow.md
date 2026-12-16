@@ -2,65 +2,34 @@
 
 ## Tasks
 
-- `Docs/Tasks/Backlog/VK-<n> <title>.md` → when done, `git mv` to `Docs/Tasks/Done/` unchanged. No epics, no stages.
+- `Docs/Tasks/Backlog/VK-<n> <title>.md` → when done, `git mv` to `Docs/Tasks/Done/` unchanged. No stages.
+- Every task's issue on the GitHub board (CodeStreamly project 1) is a sub-issue of one epic: an issue of type
+  Epic titled `Epic: <area>`. A task that fits no epic gets a new epic, never the nearest one.
 - A new task is cut only from an agreed decision or a design record; anything else is a question to the owner.
 - VK-15, then VK-16 come first (`Docs/Stack.md` → Order of work); the product tasks follow on the new stack.
-- Parallel work: each task goes to its own git worktree, through the `worker` subagent (`.claude/agents/worker.md`,
-  `isolation: worktree`) or `claude --worktree <task>` for an agent the owner watches himself. Claude Code calls
+- Parallel work: the main session hands each task to the `worker` subagent (`.claude/agents/worker.md`,
+  `isolation: worktree`), which works in its own git worktree. Claude Code names it and calls
   `scripts/worktree_create.sh`, which makes `.claude/worktrees/<name>` on branch `worktree-<name>` and runs
-  `bash scripts/setup.sh` there. In its worktree an agent commits on its own branch through the gate and never
+  `bash scripts/setup.sh` there. A name is never reused before its branch is merged: Claude Code overwrites the
+  branch `worktree-<name>` without checking. The main session gives each worker its board issue number in the
+  brief; the tie between the work and the issue is the commit footer (every feat, fix or perf commit says
+  `Refs #<n>`, the last one `Closes #<n>`; Commit messages, below). In its worktree an agent commits on its own branch through the gate and never
   pushes, merges or touches another branch; the app runs from the main copy only. The main session merges a
-  branch after its green run, has the guards recorded if they changed (Guard changes, below), then removes the worktree with
+  branch after its green run, then removes the worktree with
   `git worktree remove .claude/worktrees/<name>` (no `--force`; the branch stays). Claude Code's own removal runs
   `scripts/worktree_remove.sh`, which removes a worktree only when its branch is merged and nothing in it is
   uncommitted.
-
-## Guard changes
-
-A guard file changed (the stage `guards`, or the core's list at session start) is recorded only on the owner's yes,
-and he cannot judge a weakening from a click, so the check comes first:
-
-1. The main agent runs a separate reviewer subagent on the guard diff since the last record, and only the diff (never
-   the author's explanation): does any change let through something that was refused before? The reviewer also runs
-   the guard tests (`scripts/checks/tests`, the core's `tests/run.sh`) and gives a verdict per file: does not weaken,
-   or weakens: what starts to pass.
-2. Each weakening is the main agent's technical decision, never a question to the owner: a hole (a way to write a
-   test, delete or slip past a check) takes that file back to its recorded version; a relaxation that removes a
-   false refusal and opens no hole is kept, with its reason and test row in the changelog. One review round per
-   batch: nothing is fixed and reviewed again in the same batch. A hole the review found, the false refusal its
-   revert brings back, and a hole the recorded version already had each become a graded point in the hooks project's
-   task list (`~/Projects/CodeStreamly/agent-kit/Docs/Tasks/`), fixed in a later batch.
-3. Once every verdict is in and no hole is left, the main agent asks the core's question (worded as the core's
-   `guard_manifest.py check` prints it, listing every item of `guard_manifest.py items`) through AskUserQuestion
-   with yes and no, saying in plain words in the owner's language, per file, what changed and the reviewer's verdict, each kept relaxation
-   with its reason. The question check (`.claude/settings.json`, PreToolUse on AskUserQuestion) refuses one without
-   the verdicts.
-4. On his yes the main agent runs `python3 ~/Projects/CodeStreamly/agent-kit/core/hooks/guard_manifest.py
-record-asked <repository>`, alone on the line; the core's `own_config.py` lets it through once for that answer.
 
 ## The session's task list
 
 The owner follows the agent's work in Claude Code's task list (Ctrl+T); the task files above are the project's
 work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TASK_LIST_ID=vikha` in
-`.claude/settings.json`), so a new session finds the open items, and the shared plugin agents-core's `handoff`
-(SessionStart; `.claude/agents-core.toml` → `[handoff]`) tells it the owner's last words in the session before.
+`.claude/settings.json`), so a new session finds the open items.
 
-- **No item, no work.** Every ask of the owner becomes items before the first tool call; the item worked on is
-  `in_progress` and says what the agent does now: the list changed after the owner's last message and in the last
-  15 minutes, and an ask of several parts has an item per part. Claude Code empties the list once every item is
-  completed, so new work after that needs a new item first. Held by the shared plugin agents-core's `task_gate`
-  (PreToolUse, every tool; `.claude/agents-core.toml` → `[tasks]`).
-- **Only Vikha's work** goes into this list and into `Docs/Tasks/`. The shared hooks plugin is another project:
-  its defects go into its own backlog, and work on it runs in a session started in its own folder.
-- **Middle-level items** the owner can follow: one per hook when reviewing hooks, one per layer or step of a
-  feature (domain, application, infrastructure, presentation), one per message to another agent; never one item
-  for all of it, never one per file or method. Examples: «Docs: read Anthropic on X», «Rule: ...», «Hooks: check A
-  and B», «Message <session>: ...».
-- **The list is finished.** A question from the owner is answered and the open items go on in the same turn. Stop
-  only when he says stop, wait or pause (the open items get `paused` with his words in their metadata and a
-  subject starting "⏸ PAUSED") or an item waits on someone else (`waiting`, and a subject starting "⏳ WAITING ON
-  <whom>"): he follows the list by its subjects. A wait on the owner is asked through AskUserQuestion with the exact
-  command and where to type it. Held by agents-core's `keep_going` (Stop; `[tasks] keep_going`, `owner_asked`).
+- Every ask of the owner becomes items before the work starts; the item worked on is `in_progress`, named in plain
+  words by what it does. Middle-level items: one per step of a feature, never one per file.
+- A question from the owner is answered and the open items go on in the same turn. Stop when he says stop, wait or
+  pause, or when an item waits on someone else (a subject starting "⏳ WAITING ON <whom>").
 
 ## Done means
 
@@ -80,7 +49,7 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
 
 A pull request is reviewed by Claude only when the owner says yes: after `gh pr create` the agent asks him through
 AskUserQuestion, and on yes he types `/code-review ultra <PR#> --post`; an agent never starts a review
-(agents-core's `pr_review`; what a review reads: `REVIEW.md`).
+(what a review reads: `REVIEW.md`).
 
 ## Commit messages
 
@@ -93,6 +62,9 @@ AskUserQuestion, and on yes he types `/code-review ultra <PR#> --post`; an agent
 - The subject in lower case, no full stop; the first line at most 100 characters; a body after an empty line.
 - A breaking change (a self-hoster must act: a new required setting, a manual or destructive migration, a removed
   route or MCP tool): `!` before the colon and a footer `BREAKING CHANGE: <what to do>` (`versioning.md`).
+- A `feat`, `fix` or `perf` commit names its issue on the GitHub board in a footer line: `Refs #<n>` while the work
+  goes on, `Closes #<n>` on the last commit of the issue (`Fixes #<n>` and `Resolves #<n>` also pass); GitHub closes
+  the issue when that commit reaches `main`. Other types and a pull request's title need none.
 - Checked by `scripts/checks/commit_message.py`, three times: git's `commit-msg` hook (`.githooks/`, set up by
   `bash scripts/setup.sh`, so a person's commit is checked too), the agent's PreToolUse hook on `git commit`
   (`.claude/settings.json`), and GitHub Actions on every push and pull request (`.github/workflows/commits.yml`),
@@ -102,7 +74,9 @@ AskUserQuestion, and on yes he types `/code-review ultra <PR#> --post`; an agent
 ## Running it
 
 - `supabase start --workdir apps/gantt` (the database, local Supabase; Studio at http://127.0.0.1:63223), then
-  `cd apps/gantt && docker compose up -d --build` (OrbStack): https://vikha.local, http://127.0.0.1:63200. The
+  `cd apps/gantt && docker compose up -d --build` (OrbStack): https://vikha.local, the one address to open
+  (`127.0.0.1:63200` is for scripts and checks; OrbStack's automatic `<service>.vikha-dev.orb.local` names are not
+  addresses of the app). A team's copy opens at `https://<VIKHA_DOMAIN>` (`deploy/README.md`). The
   server and the page reload by themselves on a change; rebuild only when a lock file changes. A change to
   `compose.yaml` reaches the running containers only after `docker compose up -d` (a container keeps the config it
   was created with).

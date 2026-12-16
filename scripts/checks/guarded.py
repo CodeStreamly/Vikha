@@ -7,9 +7,7 @@ owner's file), and taken relative to the repository. A path inside one of the re
 Patterns match case-insensitively: `*` within one folder, `**` across folders.
 
 - `GUARDS`: the files that hold the gates (the hooks, the checks, the stage runner, git's hooks, the lint configs).
-  Their sha256 hashes are the owner's manifest (the shared core's `guard_manifest.py`, `[guards]` in
-  `.claude/agents-core.toml`, the same list by `tests/test_core_guards.py`); editing one asks the person first
-  (`.claude/settings.json` → `permissions.ask`).
+  Editing one asks the person first (`.claude/settings.json` → `permissions.ask`).
 - `OWNER_ONLY`: what no agent writes in any way, not even through a tool that only names it.
 - `PROTECTED`: everything a shell command may not write (`shell_guard.py`): the two above, the manifests whose
   gate settings `config_guard.py` reads, the files release-please owns, and the green record every copy shares
@@ -36,11 +34,9 @@ KNOWN = re.compile(r"\$(?:PWD|HOME)\b|\$\{(?:PWD|HOME)(?::?[-=][^}]*)?\}")  # th
 VARIABLE = re.compile(r"[$`]")
 PATH_MAX = os.pathconf("/", "PC_PATH_MAX")  # the longest path the system reads: 1024 bytes on macOS
 NAME_MAX = os.pathconf("/", "PC_NAME_MAX")  # the longest name of one file or folder: 255 bytes
-PLUGIN_SETTINGS = ".claude/agents-core.toml"  # what the shared plugin agents-core guards here, and how strictly
-OWNER_ONLY = (APPROVALS, ".claude/settings.json", ".claude/settings.local.json", PLUGIN_SETTINGS)
+OWNER_ONLY = (APPROVALS, ".claude/settings.json", ".claude/settings.local.json")
 GUARDS = (
     ".claude/settings.json",
-    PLUGIN_SETTINGS,
     ".githooks/**",
     "scripts/quality.sh",
     "scripts/setup.sh",

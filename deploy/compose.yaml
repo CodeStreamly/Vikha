@@ -3,7 +3,8 @@
 # GitHub release in vikha-deploy-<version>.tar.gz, with upgrade.sh, backups.sh, .env.example and INSTALL.md; the
 # folder is where that bundle was unpacked, and compose runs there (`docker compose up -d`). The guide:
 # deploy/README.md. Relative paths below are read from the folder, which holds besides the bundle:
-#   .env                 VIKHA_VERSION (the image's tag), VIKHA_PORT, the updater's keys and the workspace's
+#   .env                 VIKHA_VERSION (the image's tag), VIKHA_DOMAIN, VIKHA_PORT, the updater's keys and the
+#                        workspace's settings
 #   secrets/             db_password (the app's role), db_admin_password (the database's superuser), updater_secret
 #                        (shared by the app and the updater); confluence.env and the Google files when used
 #   team/config.toml     the people, norms and time zone
@@ -12,6 +13,10 @@
 # The project is `vikha` (COMPOSE_PROJECT_NAME in .env names a second install on the same machine); development's
 # project is `vikha-dev`, so their containers and volumes (vikha_db, vikha_data) never share a name.
 # Nothing here builds, and no file of a working tree is mounted: the code is the image's.
+# The one address a person opens: https://<VIKHA_DOMAIN> (a `.local` name; vikha-team.local unless .env names
+# another), OrbStack's domain for `gantt` and the app's only ALLOWED_HOSTS name. 127.0.0.1:<VIKHA_PORT> stays for a
+# machine without OrbStack. OrbStack's automatic `<service>.vikha.orb.local` names are not addresses of the app: it
+# refuses any host but VIKHA_DOMAIN, 127.0.0.1 and localhost.
 name: vikha
 
 services:
@@ -101,6 +106,7 @@ services:
       PAYMENTS_FILE: /finance/payments.json
       TEAM_FILE: /team/config.toml
       CACHE_DIR: /data
+      ALLOWED_HOSTS: ${VIKHA_DOMAIN:-vikha-team.local}
       DATABASE_URL: postgresql://vikha@db:5432/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
@@ -118,6 +124,9 @@ services:
     networks: [default, updates]
     ports:
       - "127.0.0.1:${VIKHA_PORT:-63300}:8080"
+    labels:
+      - dev.orbstack.domains=${VIKHA_DOMAIN:-vikha-team.local}
+      - dev.orbstack.http-port=8080
 
   # The updater: the Settings button's «Update to <version>», on only with COMPOSE_PROFILES=updater in .env (the
   # install guide sets it, with VIKHA_FOLDER and VIKHA_UPDATER_URL). The only service with the Docker socket; it

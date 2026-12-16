@@ -16,6 +16,9 @@ Not now: the decision is the owner's. Ready means the switch on GitHub is the la
    - It is an orphan branch force-pushed as `main` of **this** repository, not a new one: the Issues, Project 1 and
      the releases stay attached to it. Other branches and old tags are deleted on GitHub the same day.
    - The old history is kept first as a `git bundle` outside the repository, with the owner.
+   - The Issues stay attached, and with them each issue's edit history (every earlier text of its body, open to
+     anyone who reads the issue): before the switch, every issue whose earlier texts name something private gets those
+     revisions deleted, or is recreated with its current text.
    - The force push is the only one ever: `history_guard.py` refuses it, so the owner runs it by hand.
 3. The licence is **AGPL-3.0** (the owner's decision, 8 Dec 2026: Vikha is meant to earn through paid hosting). Anyone
    may run and change it for free; whoever runs a changed Vikha as a service for others must publish their changes,

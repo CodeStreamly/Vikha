@@ -50,17 +50,16 @@ def hook_commands() -> list[str]:
 WORKTREE_EVENTS = ("WorktreeCreate", "WorktreeRemove")  # plain bash: a new worktree has no .venv until setup.sh ran
 
 
-def test_the_task_tools_are_on_for_the_shared_task_gate() -> None:
+def test_the_task_tools_are_on_and_the_list_is_shared_across_sessions() -> None:
     settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
     assert '"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"' in settings
-    assert '"agents-core@agents-local": true' in settings  # its task_gate and keep_going hold the list
-    assert "[tasks]" in (ROOT / ".claude/agents-core.toml").read_text(encoding="utf-8")
+    assert '"CLAUDE_CODE_TASK_LIST_ID": "vikha"' in settings
 
 
 def test_a_guard_that_crashes_or_times_out_blocks_the_call() -> None:
     # onFailure exists for command, http and mcp_tool hooks only (docs: hooks, block the action when a hook fails)
     guards = [hook for event, hook in every_hook() if event == "PreToolUse" and hook["type"] == "command"]
-    assert len(guards) == 11  # the task gate, docs_first, git_guard and weakened_tests are agents-core's now
+    assert len(guards) == 4
     assert all(hook.get("onFailure") == "block" for hook in guards)
 
 
@@ -68,28 +67,8 @@ def test_every_python_hook_runs_through_the_launcher_that_keeps_the_repair_open(
     scripts = [
         str(hook.get("command", "")) for _, hook in every_hook() if "/scripts/checks/" in str(hook.get("command"))
     ]
-    assert len(scripts) == 16  # task_gate, keep_going, compact, handoff, docs_first, memory, git_guard, git_state,
-    # pr_review and weakened_tests are agents-core's now
-    twins = (
-        r"(task_gate|keep_going|compact_state|handoff|ask_parts|memory_hint|docs_read|claude_docs|git_guard|git_state"
-        r"|pr_review|weakened_tests)\.py"
-    )
-    assert [c for c in scripts if re.search(twins, c)] == []
-    assert [c for c in scripts if re.search(r'session_facts\.py" (migration|context7)', c)] == []
+    assert len(scripts) == 4
     assert all('exec "$p" "$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" "' in command for command in scripts)
-
-
-def test_the_prompt_hooks_judge_the_answer_and_the_owners_questions_by_meaning() -> None:
-    prompts = [(event, hook) for event, hook in every_hook() if hook["type"] == "prompt"]
-    assert [event for event, _ in prompts] == ["PreToolUse", "Stop"]
-    asks, answer = prompts[0][1], str(prompts[1][1].get("prompt", ""))
-    assert "$ARGUMENTS" in answer
-    assert "If stop_hook_active is true" in answer
-    assert "in any language; never by keywords" in answer
-    assert "fails common sense" in answer
-    assert asks.get("continueOnBlock") is True  # the agent asks again instead of the turn ending
-    assert "a choice without a choice" in str(asks.get("prompt", ""))
-    assert "in any language; never by keywords" in str(asks.get("prompt", ""))
 
 
 def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
@@ -103,9 +82,15 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+def test_only_the_hooks_for_what_must_never_happen_are_wired() -> None:
+    events = sorted({event for event, _ in every_hook()})
+    assert events == ["PreToolUse", "WorktreeCreate", "WorktreeRemove"]
+    assert [hook["type"] for _, hook in every_hook()] == ["command"] * 6
+
+
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 16
+    assert len(commands) == 4
     assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
 
 
@@ -116,13 +101,7 @@ def test_a_hook_without_the_repository_python_refuses(command: str, tmp_path: Pa
     assert "run bash scripts/setup.sh" in done.stderr
 
 
-SPEAK_ALWAYS = (  # their events always get an answer
-    'session_facts.py" start',
-    'defect_nudge.py" hook',
-)
-
-
-@pytest.mark.parametrize("command", [c for c in hook_commands() if not c.endswith(SPEAK_ALWAYS)])
+@pytest.mark.parametrize("command", hook_commands())
 def test_a_hook_with_it_answers_a_harmless_call(command: str) -> None:
     done = run(command, ROOT)
     assert (done.returncode, done.stdout) == (0, "")
@@ -151,17 +130,8 @@ def test_every_hook_script_is_measured_by_coverage() -> None:
     source = next(line for line in config.splitlines() if line.startswith("source = "))
     measured = set(source.removeprefix("source = ").split(", "))
     scripts = {name for c in hook_commands() for name in firsts(re.compile(r"scripts/checks/(\w+)\.py"), c)}
-    assert len(scripts) >= 15
+    assert sorted(scripts) == ["commit_gate", "database_guard", "guard_run", "history_guard"]
     assert sorted(scripts - measured) == []
-
-
-def test_the_agent_hook_looks_for_stale_twins_only_after_a_rule_changes() -> None:
-    agents = [(event, hook) for event, hook in every_hook() if hook["type"] == "agent"]
-    assert [event for event, _ in agents] == ["Stop"]
-    text = agents[0][1].get("prompt", "")
-    assert "If stop_hook_active is true" in text
-    assert "with no tool calls" in text
-    assert "a twin left stale" in text
 
 
 def test_a_new_worktree_is_made_ready_by_setup() -> None:

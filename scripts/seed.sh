@@ -79,4 +79,4 @@ load_cache
 docker compose exec -T gantt node src/main.ts import-payments
 docker compose restart gantt
 wait_for_app
-echo "seed: the invented workspace is at http://127.0.0.1:63200"
+echo "seed: the invented workspace is at https://vikha.local"

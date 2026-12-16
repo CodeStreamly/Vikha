@@ -18,6 +18,9 @@ commit's check stands for it: HEAD has not moved yet). Anything else passes at o
 parse on an ordinary command. A partial commit (some changes left out) is not caught: the command's own `git add`
 has not run yet when the hook looks.
 
+@knownIssue: the words `git commit` inside a heredoc's body (a script fed to `python3 - <<'EOF'`) are read as a
+call and the command is refused; write such a script to a file and run the file until heredoc bodies are skipped.
+
     python scripts/checks/commit_gate.py record    after a green full run (scripts/quality.sh does it)
     python scripts/checks/commit_gate.py check     is the working tree the green one? (exit 0 / 1)
     python scripts/checks/commit_gate.py hook      the PreToolUse hook: the tool call as JSON on stdin

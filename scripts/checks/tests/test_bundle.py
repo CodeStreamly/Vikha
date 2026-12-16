@@ -93,6 +93,17 @@ def test_install_makes_the_env_secrets_and_folders_once(tmp_path: Path) -> None:
     assert (folder / ".env").read_text() == env
 
 
+def test_install_names_the_one_address_to_open(tmp_path: Path) -> None:
+    folder = bundled(tmp_path)
+    stubs = install(tmp_path, {"sudo": SUDO})
+    run = subprocess.run(
+        ["bash", "install.sh"], cwd=folder, check=True, capture_output=True, text=True, env=os.environ | stubs
+    )
+    last = run.stdout.splitlines()[-1]
+    assert last == "install: then start it: docker compose up -d, and open https://vikha-team.local"
+    assert "\n# VIKHA_DOMAIN=vikha-team.local\n" in (folder / ".env").read_text()
+
+
 def test_the_secrets_are_readable_by_no_one_on_the_machine_but_their_owners(tmp_path: Path) -> None:
     folder = installed(tmp_path)
     secrets = folder / "secrets"

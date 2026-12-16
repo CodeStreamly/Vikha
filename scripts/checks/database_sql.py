@@ -1,0 +1,36 @@
+"""What a piece of SQL does to a database: it reads, or it may change something, and a doubt counts as a change.
+
+SQL changes a database when it holds a word that writes, changes the schema or the rights (`insert`, `update`,
+`delete`, `merge`, `alter`, `create`, `drop`, `truncate`, `grant`, `revoke`, `comment on`, `copy`, `select ...
+into`, `vacuum`, `call`, `do`...), calls a function that changes state (`setval`, `nextval`, `set_config`,
+`pg_terminate_backend`, `dblink_exec`, the large-object and the `pg_create_*` / `pg_drop_*` functions), or a psql
+meta-command that runs what the guard cannot read (`\\i`, `\\ir`, `\\include`, `\\gexec`, `\\copy`, `\\!`). The words
+are matched anywhere, also inside a quoted string, so a read that only names `update` in a literal is refused too:
+the guard fails closed. Everything else is a read: `select`, `show`, `explain`, `\\d`, `\\dt`.
+
+@knownIssue A function the project defines itself (`select wipe_all()`), or SQL built at run time and handed to an
+unlisted function, reads as a read: the guard cannot know what a function body does. Hand-made SQL against
+production stays a rule (`.claude/rules/database.md`); the guard catches the plain writes. A client run on another
+machine (`ssh host psql ...`) is not looked into either.
+"""
+
+from __future__ import annotations
+
+import re
+
+WRITE_WORDS = re.compile(
+    r"\b(?:insert|update|delete|merge|upsert|alter|create|drop|truncate|grant|revoke|comment\s+on|copy|into|vacuum"
+    r"|reindex|cluster|refresh|lock|call|do|import|reassign|security\s+label|discard|notify|set\s+(?:role|session))\b",
+    re.IGNORECASE,
+)
+WRITE_CALLS = re.compile(
+    r"\b(?:setval|nextval|set_config|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|pg_rotate_logfile"
+    r"|dblink_exec|lo_\w+|pg_(?:create|drop)_\w+)\s*\(",
+    re.IGNORECASE,
+)
+UNSEEN_META = re.compile(r"\\(?:copy|ir?|include\w*|gexec)\b|\\!")
+
+
+def changes(sql: str) -> bool:
+    """Does this SQL (or psql input) change a database, or run something the guard cannot read?"""
+    return any(pattern.search(sql) for pattern in (WRITE_WORDS, WRITE_CALLS, UNSEEN_META))

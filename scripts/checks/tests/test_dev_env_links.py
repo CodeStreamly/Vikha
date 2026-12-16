@@ -1,10 +1,12 @@
-"""The dev-env stage reads `export` lines and follows links out of the invented workspace (VK-63 point 6)."""
+"""The dev-env stage reads `export` lines, follows links out of the invented workspace (VK-63 point 6), and lets
+a worktree use the main copy's workspace."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from dev_env import outside
+from dev_env import main_copy, outside
+from gitrepo import new_repo, run_git
 
 GANTT = Path("/work/vikha/apps/gantt")
 TAIL = "is outside apps/gantt/seed and apps/gantt/.workspace"
@@ -33,3 +35,31 @@ def test_a_linked_workspace_whose_folder_stays_inside_passes(tmp_path: Path) -> 
     (gantt / ".workspace" / "team").mkdir(parents=True)
     (gantt / ".workspace" / "here").symlink_to(gantt / ".workspace" / "team")
     assert outside("VIKHA_TEAM=./.workspace/here\n", gantt) == []
+
+
+WORKTREE_GANTT = Path("/work/vikha/.claude/worktrees/w1/apps/gantt")
+
+
+def test_a_worktree_may_use_the_main_copy_s_workspace() -> None:
+    # scripts/worktree_create.sh points a worktree's .env at the main copy's .workspace
+    env = "VIKHA_BACKUPS=/work/vikha/apps/gantt/.workspace/backups\nVIKHA_TEAM=./seed/team\n"
+    assert outside(env, WORKTREE_GANTT, GANTT) == []
+
+
+def test_a_worktree_folder_outside_both_copies_is_named() -> None:
+    assert outside("VIKHA_TEAM=/work/vikha/apps/gantt/team\n", WORKTREE_GANTT, GANTT) == [
+        f"apps/gantt/.env: VIKHA_TEAM=/work/vikha/apps/gantt/team {TAIL}"
+    ]
+
+
+def test_a_worktree_may_not_use_the_main_copy_s_seed() -> None:
+    # only the git-ignored workspace is pointed at the main copy; tracked seed stays the worktree's own
+    assert outside("VIKHA_TEAM=/work/vikha/apps/gantt/seed/team\n", WORKTREE_GANTT, GANTT) == [
+        f"apps/gantt/.env: VIKHA_TEAM=/work/vikha/apps/gantt/seed/team {TAIL}"
+    ]
+
+
+def test_the_main_copy_of_a_worktree_is_found(tmp_path: Path) -> None:
+    main = new_repo(tmp_path / "main")
+    run_git(main, "worktree", "add", "-q", str(tmp_path / "w1"))
+    assert (main_copy(tmp_path / "w1"), main_copy(main), main_copy(tmp_path)) == (main, None, None)

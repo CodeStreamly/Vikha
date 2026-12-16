@@ -19,11 +19,13 @@ the container user that reads it, so no one else on this machine can read it (`R
 `deploy/`, says which). Then:
 
 1. Fill in `.env`: your Atlassian site, the Jira project and, if you use them, the priorities page and the calendar.
-   The install's Docker project is `vikha`; a second install on the same machine sets its own `COMPOSE_PROJECT_NAME`
-   and `VIKHA_PORT` there, so the two never share containers, volumes or a port.
+   The install's Docker project is `vikha`; a second install on the same machine sets its own `COMPOSE_PROJECT_NAME`,
+   `VIKHA_DOMAIN` and `VIKHA_PORT` there, so the two never share containers, volumes, an address or a port.
 2. Put your team in `team/config.toml` and, if you have one, your payments in `finance/payments.json`.
 3. Put the Atlassian account into `secrets/confluence.env` (`CONFLUENCE_EMAIL=...`, `CONFLUENCE_TOKEN=...`).
-4. Start it: `docker compose up -d`, then open http://127.0.0.1:63300.
+4. Start it: `docker compose up -d`, then open https://vikha-team.local (or the `.local` name you set as
+   `VIKHA_DOMAIN` in `.env`). With OrbStack that is your copy's only address; any other host name is refused. Without
+   OrbStack, open http://127.0.0.1:63300 (`VIKHA_PORT`) instead.
 5. Once, if you have a payments file: `docker compose exec gantt node src/main.ts import-payments`.
 
 ## Update

@@ -1,4 +1,7 @@
-"""The database guard: no command destroys a database, local or production; reading one passes."""
+"""The database guard: no command destroys a database, local or production; reading one passes.
+
+A hand-made change to a production database: `test_database_production.py`.
+"""
 
 from __future__ import annotations
 
@@ -45,7 +48,7 @@ def test_destroying_a_database_is_refused(command: str) -> None:
         "docker compose down",
         "docker volume ls",
         "pg_dump vikha > /tmp/copy.sql",
-        "createdb vikha_copy && psql vikha_copy < /tmp/copy.sql",
+        "createdb -h 127.0.0.1 -p 63222 vikha_copy && psql -h 127.0.0.1 -p 63222 vikha_copy < /tmp/copy.sql",
         "echo 'drop table' > notes.txt",
     ],
 )

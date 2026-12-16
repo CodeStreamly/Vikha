@@ -32,7 +32,7 @@ whose handler the page does not pass stays read-only until its own task switches
 
 ## When the design lacks something
 
-- Never draw it yourself, never patch the bundle (enforced by `scripts/checks/design_guard.py`). Write a thread to Design: a JSON file
+- Never draw it yourself, never patch the bundle. Write a thread to Design: a JSON file
   `project/dialogs/ask-<date>-<topic>.json` in the design repository (Dev writes only its own threads there),
   `{status: "open", awaiting: "design", title, messages: [{from: "Dev", to: "Design", date, kind: "proposal", text}]}`.
   Say what is needed and why, what data the page has, and what stays unchanged. Read `project/dialogs/README.json` for the channel's rules.

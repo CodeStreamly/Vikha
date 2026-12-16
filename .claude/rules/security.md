@@ -11,7 +11,8 @@ paths:
 
 # Security
 
-Who may call what and see which rows. Today Vikha runs on the owner's Mac only (`127.0.0.1`, `vikha.local`). The
+Who may call what and see which rows. Today Vikha runs on the owner's Mac only: development at `vikha.local`, a team's copy at its `VIKHA_DOMAIN`,
+each the only host name its app answers besides `127.0.0.1` and `localhost` (`ALLOWED_HOSTS`). The
 decided path: a local Supabase stack (VK-15), sign-in through Supabase Auth with Google (VK-8), then the internet on
 Vercel plus Supabase at codestreamly.com/vikha, with the owner as the first and only user (`product.md`). The rules below hold now, so nothing has to be redone
 for that step.

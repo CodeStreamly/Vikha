@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # Claude Code's WorktreeCreate hook (.claude/settings.json): a new worktree that is ready to work in.
 #
-# Claude Code calls it for `claude --worktree <name>` and for a subagent with `isolation: worktree`; the hook replaces
-# Claude Code's own `git worktree add`, so it makes the worktree the same way (.claude/worktrees/<name>, branch
+# Claude Code calls it for the `worker` subagent (`isolation: worktree`), the only way work gets a worktree: the main
+# session hands each task to a worker and gives it the board issue number in the brief. The hook gets only the name
+# Claude Code generated, no issue, so it refuses nothing: the tie between the work and its issue is the commit footer
+# (every feat, fix or perf commit says `Refs #<n>`, the last one `Closes #<n>`), held by
+# scripts/checks/commit_message.py. A name is never reused before its branch is merged: Claude Code overwrites the
+# branch worktree-<name> without checking. The hook replaces Claude Code's own `git worktree add`, so it makes the
+# worktree the same way (.claude/worktrees/<name>, branch
 # worktree-<name>, from HEAD), then runs `bash scripts/setup.sh` in it: the hooks need the repository's .venv and the
 # packages their node_modules, and fail closed until they are there. The git-ignored apps/gantt/.env is copied, its
 # folders in the git-ignored .workspace pointed at the main copy's (a worktree has none, so the restore stage would

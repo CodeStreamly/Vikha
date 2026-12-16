@@ -37,7 +37,7 @@ git clone https://github.com/CodeStreamly/Vikha.git && cd Vikha
 bash scripts/setup.sh                 # once: dependencies and the git hooks
 cp apps/gantt/.env.example apps/gantt/.env   # once: development's settings, on the invented workspace
 bash scripts/seed.sh                  # the database, its role, the server and the page; the invented data in
-open http://127.0.0.1:63200
+open https://vikha.local
 ```
 
 Development runs only on invented data (Acme, Lumen Works, Nadia, Omar: `apps/gantt/seed/`). A team that uses Vikha
