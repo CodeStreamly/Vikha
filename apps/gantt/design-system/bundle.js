@@ -94,8 +94,18 @@ function todayOn(today, asOf, from, to) {
   return asOf && asOf.slice(0, 10) === today && from !== to ? toZone(asOf, from, to).slice(0, 10) : today;
 }
 
+/**
+ * Whole hours from one wall-clock date-time to a later one on the same clock: `hoursBetween('2026-12-01T14:30',
+ * '2026-12-04T09:10')` is 66. A missing time, or the second before the first, gives 0.
+ */
+function hoursBetween(from, to) {
+  if (!from || !to) return 0;
+  const ms = Date.parse(to.slice(0, 16) + ':00Z') - Date.parse(from.slice(0, 16) + ':00Z');
+  return ms > 0 ? Math.floor(ms / 3600000) : 0;
+}
+
 /** The date helpers as one namespace on `window.Vikha`: day numbers, ISO dates, weekdays and working days, time zones. */
-const GanttDates = { dayNum, isoOf, addDays, weekday, isWeekend, mondayOf, workingDays, fmtTime, toZone, todayOn };
+const GanttDates = { dayNum, isoOf, addDays, weekday, isWeekend, mondayOf, workingDays, fmtTime, toZone, todayOn, hoursBetween };
 NS.GanttDates = GanttDates;
 
 // src/data/i18n.js
@@ -187,7 +197,7 @@ const GanttI18n = (function () {
       'evm.st.spi.good': 'по плану', 'evm.st.spi.warn': 'отстаём', 'evm.st.spi.bad': 'сильно отстаём', 'evm.st.cpi.good': 'в оценке', 'evm.st.cpi.warn': 'перерасход', 'evm.st.cpi.bad': 'большой перерасход', 'evm.st.over': 'перерасход {h}',
       'evm.tip.eac': 'Сколько часов уйдёт на всю работу, если дальше пойдёт так же, как шло: вся оценка ÷ CPI. Если число больше оценки — будет перерасход.', 'evm.tip.pct': 'Какая часть всей оценённой работы уже сделана: освоено ÷ вся оценка.',
       'rule.lowEvm': 'Веха отстаёт или съедает больше часов', 'warn.lowEvm': 'SPI {spi}, CPI {cpi}: освоено {ev} из плановых {pv} за {ac} факта', 'warn.lowSpi': 'SPI {spi}: освоено {ev} из плановых {pv}', 'warn.lowCpi': 'CPI {cpi}: освоено {ev} за {ac} факта',
-      'pay.unplaced': 'Не на графике: {n} на {sum}', 'pay.unplacedTitle': 'Не на графике', 'pay.unplaced.noProject': 'Нет проекта в Jira', 'pay.unplaced.noDate': 'Нет даты', 'pay.unplaced.noDateCell': 'нет даты', 'pay.unplaced.got': 'пришло {sum}', 'pay.unplaced.none': 'Все оплаты на графике.', 'pay.m.expected': 'Ожидается', 'pay.m.received': 'Получено', 'pay.m.contract': 'По договору', 
+      'pay.unplaced': 'Вне графика: {n} на {sum}', 'pay.unplacedTitle': 'Оплаты вне графика', 'pay.unplaced.noProject': 'Под неизвестным проектом', 'pay.unplaced.noDate': 'Дата не согласована', 'pay.unplaced.noDateCell': 'нет даты', 'pay.unplaced.got': 'пришло {sum}', 'pay.unplaced.none': 'Все оплаты на графике.', 'pay.m.expected': 'Ожидается', 'pay.m.received': 'Получено', 'pay.m.contract': 'По договору', 
       'pay.amount': 'Сумма по договору', 'pay.contractDate': 'Дата по договору', 'pay.expected': 'Ожидается', 'pay.expectedHow.forecast': 'прогноз: веха {ms} + {days}; точнее — когда клиент примет', 'pay.expectedHow.accepted': 'принята {ms} + {days}', 'pay.expectedHow.invoice': 'счёт {ms} + {days}', 'pay.acceptance': 'Приёмка вехи', 'pay.earlyHint': 'Счёт выставлен {date}, до приёмки: клиент готовит оплату, пока мы закрываем веху',
       'pay.paidOn': 'Оплачено', 'pay.terms': 'Условия', 'pay.termsDays': '{days} после счёта; счёт — после приёмки', 'pay.termsBefore': 'предоплата, до начала работ по вехе', 'pay.invoices': 'Счета', 'pay.noInvoices': 'Счёт ещё не выставлен.',
       'pay.received': 'Получено', 'pay.noReceived': 'Денег ещё не было.', 'pay.taskDue': 'Срок в Jira', 'pay.noTask': 'Нет задачи-счёта в Jira',
@@ -266,6 +276,18 @@ const GanttI18n = (function () {
       'strip.refreshFailed': 'Не получилось обновить · показаны данные: {what}. Нажмите «Обновить», чтобы попробовать снова.', 'strip.offline': 'Нет соединения · показаны данные: {what}',
       'status.To Do': 'К выполнению', 'status.In Progress': 'В работе', 'status.In Review': 'На проверке', 'status.Blocked': 'Заблокировано', 'status.Done': 'Готово', 'status.Canceled': 'Отменено',
       'date.none': 'Нет даты', 'date.noShift': 'без сдвига', 'date.shift': '{sign}{n} дн.', 'hours.unit': 'ч',
+      'strip.staleTitle': 'Данные Jira от {when} — прошло {ago}.', 'strip.stale': 'Синхронизация остановилась: всё на странице может быть устаревшим.', 'strip.staleWhy': 'Последняя ошибка: {reason}', 'settings.staleHours': 'Данные устарели через', 'settings.staleHoursHint': 'Сколько часов данным Jira можно не обновляться. Старше — на каждом экране красная полоса, а время в меню становится датой',
+      'pay.editBtn': 'Изменить', 'pay.edit.title': 'Оплата · {title}', 'pay.edit.lead': 'Что записано в договоре. Изменение попадёт в историю оплаты с причиной, и его можно будет вернуть.', 'pay.f.currency': 'Валюта', 'pay.f.title': 'Название', 'pay.f.dated': 'Дата', 'pay.f.day': 'День оплаты', 'pay.f.days': 'дн.', 'pay.dateNotAgreed': 'Не согласована', 'pay.dateNotAgreedHint': 'График ещё не согласован: оплата стоит у проекта как «дата не согласована» и не попадает ни в один месяц', 'pay.err.title': 'Назовите оплату.', 'log.f.contractDate': 'дата по договору', 'log.payment.edit': 'Оплата изменена: {what}', 'log.payment.restore': 'Возвращено как до {date}: {what}', 'log.restore': 'Вернуть как было', 'pay.restore.title': 'Вернуть оплату как до {date}', 'pay.restore.lead': 'Оплата станет такой, какой была до этого шага. Это новый шаг истории: прежние остаются.', 'pay.restore.g': 'Что вернётся', 'pay.restore.same': 'Оплата уже такая, как была.', 'pay.restore.do': 'Вернуть',
+      'pay.assign': 'Отнести к проекту', 'pay.setDate': 'Указать дату', 'pay.assignTitle': 'Отнести оплату к проекту', 'pay.setDateTitle': 'Дата оплаты', 'pay.assignLead': 'В файле оплат проект назван «{name}» — такого проекта нет. Выберите, к какому он относится.', 'pay.pickProject': 'Выберите проект', 'pay.err.project': 'Выберите проект.', 'pay.remember': 'Запомнить «{name}» как прежнее название', 'pay.rememberHint': 'Следующие оплаты с этим названием сразу попадут в выбранный проект.', 'log.payment.assign': 'отнесена к проекту {project}', 'proj.ownTag': 'только в Vikha', 'proj.newInVikha': 'Новый проект в Vikha…', 'proj.newInVikhaHint': 'Для клиента без проекта в трекере.', 'proj.former': 'Прежние названия', 'proj.formerUntil': 'до {date}',
+      'proj.editBtn': 'Изменить', 'proj.edit.title': 'Проект «{name}»', 'proj.edit.lead': 'Проект узнаётся по себе, а не по названию: после переименования оплаты, задачи и записи остаются при нём.', 'proj.new.title': 'Новый проект в Vikha', 'proj.new.lead': 'Для клиента, у которого нет проекта в трекере: план, оплаты и записи ведутся только в Vikha.', 'proj.new.do': 'Создать проект', 'proj.g.identity': 'Проект', 'proj.f.name': 'Название', 'proj.f.code': 'Код', 'proj.f.codeHint': 'Коротко, для списков и файла оплат.', 'proj.f.tasks': 'Задачи', 'proj.inTracker': 'В трекере команды', 'proj.f.start': 'Начало', 'proj.f.deadline': 'Срок', 'proj.f.deadlineHint': 'Пусто — пока не договорились.', 'proj.renameHint': '«{name}» станет прежним названием — по нему проект найдётся.', 'proj.formerNote': 'По ним проект найдётся в файле оплат и в стенограммах.', 'proj.formerClient': 'так называет клиент', 'proj.formerNew': 'будет добавлено', 'proj.formerRemove': 'Убрать', 'proj.formerAdd': 'Ещё название', 'proj.formerAddBtn': 'Добавить', 'proj.formerItem': '{name} (до {date})', 'proj.err.name': 'Напишите название.', 'proj.err.taken': 'Так называется или назывался другой проект.', 'proj.err.deadline': 'Срок не может быть раньше начала.', 'log.project.add': 'Новый проект «{name}»', 'log.project.edit': 'Проект «{name}»: {what}', 'log.f.formerNames': 'прежние названия', 'log.f.code': 'код',
+      'log.f.start': 'начало', 'log.f.deadline': 'срок',
+      'imp.title': 'Сверка с файлом оплат', 'imp.lead': 'Vikha — главный учёт оплат. Файл не перезапишет её: каждое расхождение вы примете или оставите как в Vikha.', 'imp.reading': 'Читаю файл…', 'imp.pick': 'Выбрать файл', 'imp.retry': 'Попробовать ещё раз', 'imp.failed': 'Файл не прочитался', 'imp.same': 'Совпадают с Vikha: {n}.', 'imp.agreeTitle': 'Файл совпадает с Vikha', 'imp.agreeBody': 'Новых оплат нет, суммы и даты те же.', 'imp.g.added': 'Новые в файле · {n}', 'imp.g.changed': 'Отличаются · {n}', 'imp.changedNote': 'Изменённое в Vikha по умолчанию остаётся как в Vikha.', 'imp.g.only': 'Только в Vikha · {n}', 'imp.onlyNote': 'Остаются. Удалить оплату можно только в её окне.', 'imp.take': 'Взять', 'imp.unknownProject': 'проект «{name}» не найден — уйдёт во «Вне графика»', 'imp.fileVikha': 'в файле {file} · в Vikha {vikha}', 'imp.changedIn': 'изменил {who} {date}: {why}', 'imp.which': 'Что оставить', 'imp.file': 'Файл', 'imp.apply': 'Применить: {n}', 'imp.open': 'Сверить с файлом', 'log.payments.import': 'Сверка с файлом оплат: новых {add}, изменено {change}',
+      'rule.answerLate': 'Ответ на вопрос задерживается', 'warn.answerLate': '«{title}» — {to} не ответил(а) к {date}, держит «{item}»', 'q.g': 'Вопросы без ответа · {n}', 'q.none': 'Открытых вопросов нет.', 'q.line': 'кому: {to} · спросили {asked} · ответ до {by} · {pings}', 'q.late': 'Срок ответа прошёл', 'q.waiting': 'Ждём', 'q.ask': 'Задать вопрос', 'it.g.jiraComments': 'Комментарии в Jira · {n}', 'it.earlier': 'Ещё {n} раньше', 'it.showAll': 'Показать все {n}', 'tasks.f.to': 'Кому', 'tasks.f.toHint': 'Кого спросили: имя или роль.', 'known.g': 'Что уже известно по {key}', 'known.note': 'Проверьте перед вопросом: может, ответ уже есть.', 'known.none': 'По задаче пока ничего: ни ответов, ни комментариев, ни PR.', 'known.answered': 'ответ получен {date}', 'known.more': 'Ещё {n} комментариев — в окне задачи.', 'known.merged': 'слит {date}',
+      'q.tip': 'Вопросов без ответа: {n}', 'q.tipLate': 'Вопросов без ответа: {n}, срок ответа прошёл',
+      'plan.f.audit': 'Порядок в трекере', 'plan.h.audit': 'Что Vikha проверяет в задачах проекта и показывает в «Проблемах»', 'plan.audit.none': 'Не проверять', 'plan.audit.epicDoneOpen': 'Веха закрыта, работа открыта', 'plan.audit.doneNoHours': 'Закрыто без часов', 'plan.audit.hoursElsewhere': 'Часы не того человека', 'plan.audit.duplicate': 'Работа заведена дважды', 'plan.auditHint.epicDoneOpen': 'Веха в Done, а задачи под ней открыты', 'plan.auditHint.doneNoHours': 'За 30 дней закрыли задачу, а часов на ней нет', 'plan.auditHint.hoursElsewhere': 'Подзадача на одном человеке, а часы пишет другой', 'plan.auditHint.duplicate': 'Открытая задача с тем же названием, заведённая неделей позже', 'rule.epicDoneOpen': 'Веха закрыта, работа под ней открыта', 'warn.epicDoneOpen': '«{ms}» в Done, а открыто ещё {n}: {keys}', 'rule.doneNoHours': 'Закрыто без часов', 'warn.doneNoHours': 'Закрыто {date}, часов не записано', 'rule.hoursElsewhere': 'Часы не того человека', 'warn.hoursElsewhere': 'Подзадача на {assignee}, а {hours} из {total} записал(а) {person}', 'rule.duplicate': 'Работа заведена дважды', 'warn.duplicate': 'Та же задача уже есть: {of} от {date}',
+      'prj.auditOn': 'проверок включено: {n} из 4',
+      'meet.kind.change': 'Изменения от клиента', 'meet.state.request': 'Запрос на изменение', 'meet.contractLine': 'Пункт договора: {text}', 'meet.beyond': 'Сверх договора', 'meet.toRequest': 'Сделать запрос на изменение', 'meet.openRequest': 'Открыть запрос', 'meet.crEvidence': 'Встреча «{title}», {at}: «{text}»', 'log.meeting.request': 'Запрос на изменение из встречи: «{what}»',
+      'pay.rowUndated': '+{sum} без даты', 'pay.rowUndatedLong': 'ещё {sum} — дата не согласована',
     },
     uk: {
       'about.updates': 'Оновлення', 'about.upToDate': 'Встановлено останню версію', 'about.available': 'Доступна версія {version}', 'about.update': 'Оновити до {version}', 'about.notesOf': 'Що нового в {version}', 'about.updating': 'Оновлюємо до {version}', 'about.updatingHint': 'Коли завершиться, сторінка перезавантажиться сама', 'about.step.backup': 'Зберігаємо копію даних', 'about.step.download': 'Завантажуємо {version}', 'about.step.restart': 'Перезапускаємо', 'about.stepOf': 'Крок {n} з {total}: {step}', 'about.done': 'Оновлено до {version}', 'about.doneHint': 'Було {from}', 'about.failed': 'Не вдалося — повернулася версія {version}', 'about.failedHint': 'Дані не постраждали', 'about.retry': 'Спробувати знову', 'about.byCommand': 'Оновлюється командою', 'about.byCommandHint': 'Цю копію встановлено без служби оновлень', 'about.guide': 'Як оновити',
@@ -305,7 +327,7 @@ const GanttI18n = (function () {
       'evm.tip.eac': 'Скільки годин піде на всю роботу, якщо далі йтиме так само, як ішло: уся оцінка ÷ CPI. Якщо число більше за оцінку — буде перевитрата.',
       'evm.tip.pct': 'Яка частина всієї оціненої роботи вже зроблена: освоєно ÷ уся оцінка.', 'rule.lowEvm': 'Віха відстає або з’їдає більше годин', 'warn.lowEvm': 'SPI {spi}, CPI {cpi}: освоєно {ev} з планових {pv} за {ac} факту',
       'warn.lowSpi': 'SPI {spi}: освоєно {ev} з планових {pv}', 'warn.lowCpi': 'CPI {cpi}: освоєно {ev} за {ac} факту',
-      'pay.unplaced': 'Не на графіку: {n} на {sum}', 'pay.unplacedTitle': 'Не на графіку', 'pay.unplaced.noProject': 'Немає проєкту в Jira', 'pay.unplaced.noDate': 'Немає дати',
+      'pay.unplaced': 'Поза графіком: {n} на {sum}', 'pay.unplacedTitle': 'Оплати поза графіком', 'pay.unplaced.noProject': 'Під невідомим проєктом', 'pay.unplaced.noDate': 'Дату не погоджено',
       'pay.unplaced.noDateCell': 'немає дати', 'pay.unplaced.got': 'надійшло {sum}', 'pay.unplaced.none': 'Усі оплати на графіку.', 'pay.m.expected': 'Очікується',
       'pay.m.received': 'Отримано', 'pay.m.contract': 'За договором', 'pay.amount': 'Сума за договором', 'pay.contractDate': 'Дата за договором', 'pay.expected': 'Очікується',
       'pay.expectedHow.forecast': 'прогноз: віха {ms} + {days}; точніше — коли клієнт прийме', 'pay.expectedHow.accepted': 'прийнята {ms} + {days}', 'pay.expectedHow.invoice': 'рахунок {ms} + {days}', 'pay.acceptance': 'Приймання віхи', 'pay.earlyHint': 'Рахунок виставлено {date}, до приймання: клієнт готує оплату, поки ми закриваємо віху', 'pay.paidOn': 'Оплачено', 'pay.terms': 'Умови', 'pay.termsDays': '{days} після рахунку; рахунок — після приймання',
@@ -509,6 +531,18 @@ const GanttI18n = (function () {
       'status.Canceled': 'Скасовано', 'date.none': 'Немає дати', 'date.noShift': 'без зсуву', 'date.shift': '{sign}{n} дн.', 'hours.unit': 'год',
       'grid.depth.items': 'Розгорнути задачі', 'grid.depth.subtasks': 'Розгорнути підзадачі', 'grid.depth.milestones': 'Згорнути все',
       'tasks.laneAltHint': '{alt}-клацання — згорнути або розгорнути всі доріжки',
+      'strip.staleTitle': 'Дані Jira від {when} — минуло {ago}.', 'strip.stale': 'Синхронізація зупинилася: усе на сторінці може бути застарілим.', 'strip.staleWhy': 'Остання помилка: {reason}', 'settings.staleHours': 'Дані застаріли через', 'settings.staleHoursHint': 'Скільки годин даним Jira можна не оновлюватися. Старші — на кожному екрані червона смуга, а час у меню стає датою',
+      'pay.editBtn': 'Змінити', 'pay.edit.title': 'Оплата · {title}', 'pay.edit.lead': 'Що записано в договорі. Зміна потрапить в історію оплати з причиною, і її можна буде повернути.', 'pay.f.currency': 'Валюта', 'pay.f.title': 'Назва', 'pay.f.dated': 'Дата', 'pay.f.day': 'День оплати', 'pay.f.days': 'дн.', 'pay.dateNotAgreed': 'Не погоджена', 'pay.dateNotAgreedHint': 'Графік ще не погоджено: оплата стоїть біля проєкту як «дата не погоджена» і не потрапляє в жоден місяць', 'pay.err.title': 'Назвіть оплату.', 'log.f.contractDate': 'дата за договором', 'log.payment.edit': 'Оплату змінено: {what}', 'log.payment.restore': 'Повернуто як до {date}: {what}', 'log.restore': 'Повернути як було', 'pay.restore.title': 'Повернути оплату як до {date}', 'pay.restore.lead': 'Оплата стане такою, якою була до цього кроку. Це новий крок історії: попередні лишаються.', 'pay.restore.g': 'Що повернеться', 'pay.restore.same': 'Оплата вже така, як була.', 'pay.restore.do': 'Повернути',
+      'pay.assign': 'Віднести до проєкту', 'pay.setDate': 'Вказати дату', 'pay.assignTitle': 'Віднести оплату до проєкту', 'pay.setDateTitle': 'Дата оплати', 'pay.assignLead': 'У файлі оплат проєкт названо «{name}» — такого проєкту немає. Виберіть, до якого він належить.', 'pay.pickProject': 'Виберіть проєкт', 'pay.err.project': 'Виберіть проєкт.', 'pay.remember': 'Запам\'ятати «{name}» як колишню назву', 'pay.rememberHint': 'Наступні оплати з цією назвою одразу потраплять у вибраний проєкт.', 'log.payment.assign': 'віднесено до проєкту {project}', 'proj.ownTag': 'лише у Vikha', 'proj.newInVikha': 'Новий проєкт у Vikha…', 'proj.newInVikhaHint': 'Для клієнта без проєкту в трекері.', 'proj.former': 'Колишні назви', 'proj.formerUntil': 'до {date}',
+      'proj.editBtn': 'Змінити', 'proj.edit.title': 'Проєкт «{name}»', 'proj.edit.lead': 'Проєкт упізнається за собою, а не за назвою: після перейменування оплати, задачі й записи лишаються при ньому.', 'proj.new.title': 'Новий проєкт у Vikha', 'proj.new.lead': 'Для клієнта, у якого немає проєкту в трекері: план, оплати й записи ведуться лише у Vikha.', 'proj.new.do': 'Створити проєкт', 'proj.g.identity': 'Проєкт', 'proj.f.name': 'Назва', 'proj.f.code': 'Код', 'proj.f.codeHint': 'Коротко, для списків і файлу оплат.', 'proj.f.tasks': 'Задачі', 'proj.inTracker': 'У трекері команди', 'proj.f.start': 'Початок', 'proj.f.deadline': 'Термін', 'proj.f.deadlineHint': 'Порожньо — поки не домовились.', 'proj.renameHint': '«{name}» стане колишньою назвою — за нею проєкт знайдеться.', 'proj.formerNote': 'За ними проєкт знайдеться у файлі оплат і в стенограмах.', 'proj.formerClient': 'так називає клієнт', 'proj.formerNew': 'буде додано', 'proj.formerRemove': 'Прибрати', 'proj.formerAdd': 'Ще назва', 'proj.formerAddBtn': 'Додати', 'proj.formerItem': '{name} (до {date})', 'proj.err.name': 'Напишіть назву.', 'proj.err.taken': 'Так називається або називався інший проєкт.', 'proj.err.deadline': 'Термін не може бути раніше початку.', 'log.project.add': 'Новий проєкт «{name}»', 'log.project.edit': 'Проєкт «{name}»: {what}', 'log.f.formerNames': 'колишні назви', 'log.f.code': 'код',
+      'log.f.start': 'початок', 'log.f.deadline': 'термін',
+      'imp.title': 'Звірка з файлом оплат', 'imp.lead': 'Vikha — головний облік оплат. Файл не перезапише її: кожну розбіжність ви приймете або залишите як у Vikha.', 'imp.reading': 'Читаю файл…', 'imp.pick': 'Вибрати файл', 'imp.retry': 'Спробувати ще раз', 'imp.failed': 'Файл не прочитався', 'imp.same': 'Збігаються з Vikha: {n}.', 'imp.agreeTitle': 'Файл збігається з Vikha', 'imp.agreeBody': 'Нових оплат немає, суми й дати ті самі.', 'imp.g.added': 'Нові у файлі · {n}', 'imp.g.changed': 'Відрізняються · {n}', 'imp.changedNote': 'Змінене у Vikha типово лишається як у Vikha.', 'imp.g.only': 'Лише у Vikha · {n}', 'imp.onlyNote': 'Лишаються. Видалити оплату можна лише в її вікні.', 'imp.take': 'Взяти', 'imp.unknownProject': 'проєкт «{name}» не знайдено — піде в «Поза графіком»', 'imp.fileVikha': 'у файлі {file} · у Vikha {vikha}', 'imp.changedIn': 'змінив {who} {date}: {why}', 'imp.which': 'Що залишити', 'imp.file': 'Файл', 'imp.apply': 'Застосувати: {n}', 'imp.open': 'Звірити з файлом', 'log.payments.import': 'Звірка з файлом оплат: нових {add}, змінено {change}',
+      'rule.answerLate': 'Відповідь на питання затримується', 'warn.answerLate': '«{title}» — {to} не відповів(ла) до {date}, тримає «{item}»', 'q.g': 'Питання без відповіді · {n}', 'q.none': 'Відкритих питань немає.', 'q.line': 'кому: {to} · запитали {asked} · відповідь до {by} · {pings}', 'q.late': 'Строк відповіді минув', 'q.waiting': 'Чекаємо', 'q.ask': 'Поставити питання', 'it.g.jiraComments': 'Коментарі в Jira · {n}', 'it.earlier': 'Ще {n} раніше', 'it.showAll': 'Показати всі {n}', 'tasks.f.to': 'Кому', 'tasks.f.toHint': 'Кого запитали: ім\'я або роль.', 'known.g': 'Що вже відомо про {key}', 'known.note': 'Перевірте перед питанням: може, відповідь уже є.', 'known.none': 'По задачі поки нічого: ні відповідей, ні коментарів, ні PR.', 'known.answered': 'відповідь отримано {date}', 'known.more': 'Ще {n} коментарів — у вікні задачі.', 'known.merged': 'злито {date}',
+      'q.tip': 'Питань без відповіді: {n}', 'q.tipLate': 'Питань без відповіді: {n}, строк відповіді минув',
+      'plan.f.audit': 'Порядок у трекері', 'plan.h.audit': 'Що Vikha перевіряє в задачах проєкту й показує в «Проблемах»', 'plan.audit.none': 'Не перевіряти', 'plan.audit.epicDoneOpen': 'Віху закрито, робота відкрита', 'plan.audit.doneNoHours': 'Закрито без годин', 'plan.audit.hoursElsewhere': 'Години не тієї людини', 'plan.audit.duplicate': 'Роботу заведено двічі', 'plan.auditHint.epicDoneOpen': 'Віха в Done, а задачі під нею відкриті', 'plan.auditHint.doneNoHours': 'За 30 днів закрили задачу, а годин на ній немає', 'plan.auditHint.hoursElsewhere': 'Підзадача на одній людині, а години пише інша', 'plan.auditHint.duplicate': 'Відкрита задача з тією самою назвою, заведена тижнем пізніше', 'rule.epicDoneOpen': 'Віху закрито, робота під нею відкрита', 'warn.epicDoneOpen': '«{ms}» у Done, а відкрито ще {n}: {keys}', 'rule.doneNoHours': 'Закрито без годин', 'warn.doneNoHours': 'Закрито {date}, годин не записано', 'rule.hoursElsewhere': 'Години не тієї людини', 'warn.hoursElsewhere': 'Підзадача на {assignee}, а {hours} з {total} записав(ла) {person}', 'rule.duplicate': 'Роботу заведено двічі', 'warn.duplicate': 'Та сама задача вже є: {of} від {date}',
+      'prj.auditOn': 'перевірок увімкнено: {n} з 4',
+      'meet.kind.change': 'Зміни від клієнта', 'meet.state.request': 'Запит на зміну', 'meet.contractLine': 'Пункт договору: {text}', 'meet.beyond': 'Понад договір', 'meet.toRequest': 'Зробити запит на зміну', 'meet.openRequest': 'Відкрити запит', 'meet.crEvidence': 'Зустріч «{title}», {at}: «{text}»', 'log.meeting.request': 'Запит на зміну із зустрічі: «{what}»',
+      'pay.rowUndated': '+{sum} без дати', 'pay.rowUndatedLong': 'ще {sum} — дату не погоджено',
     },
     en: {
       'about.updates': 'Updates', 'about.upToDate': 'This is the latest version', 'about.available': '{version} is available', 'about.update': 'Update to {version}', 'about.notesOf': 'What’s new in {version}', 'about.updating': 'Updating to {version}', 'about.updatingHint': 'The page reloads by itself when it is done', 'about.step.backup': 'Saving a copy of the data', 'about.step.download': 'Downloading {version}', 'about.step.restart': 'Restarting', 'about.stepOf': 'Step {n} of {total}: {step}', 'about.done': 'Updated to {version}', 'about.doneHint': 'From {from}', 'about.failed': 'It did not work; {version} is back', 'about.failedHint': 'No data was lost', 'about.retry': 'Try again', 'about.byCommand': 'Updated by command', 'about.byCommandHint': 'This copy was installed without the update service', 'about.guide': 'How to update',
@@ -548,7 +582,7 @@ const GanttI18n = (function () {
       'evm.st.spi.good': 'on plan', 'evm.st.spi.warn': 'behind', 'evm.st.spi.bad': 'well behind', 'evm.st.cpi.good': 'within estimate', 'evm.st.cpi.warn': 'over estimate', 'evm.st.cpi.bad': 'well over estimate', 'evm.st.over': '{h} over',
       'evm.tip.eac': 'How many hours all the work will take if it goes on as it has: the whole estimate ÷ CPI. Above the estimate means an overrun.', 'evm.tip.pct': 'How much of all the estimated work is done: earned ÷ the whole estimate.',
       'rule.lowEvm': 'Milestone behind its plan or over its hours', 'warn.lowEvm': 'SPI {spi}, CPI {cpi}: earned {ev} of {pv} planned, for {ac} logged', 'warn.lowSpi': 'SPI {spi}: earned {ev} of {pv} planned', 'warn.lowCpi': 'CPI {cpi}: earned {ev} for {ac} logged',
-      'pay.unplaced': 'Not on the chart: {n} for {sum}', 'pay.unplacedTitle': 'Not on the chart', 'pay.unplaced.noProject': 'No project in Jira', 'pay.unplaced.noDate': 'No date', 'pay.unplaced.noDateCell': 'no date', 'pay.unplaced.got': '{sum} received', 'pay.unplaced.none': 'Every payment is on the chart.', 'pay.m.expected': 'Expected', 'pay.m.received': 'Received', 'pay.m.contract': 'By contract', 
+      'pay.unplaced': 'Off the chart: {n} for {sum}', 'pay.unplacedTitle': 'Payments off the chart', 'pay.unplaced.noProject': 'Under an unknown project', 'pay.unplaced.noDate': 'Date not agreed', 'pay.unplaced.noDateCell': 'no date', 'pay.unplaced.got': '{sum} received', 'pay.unplaced.none': 'Every payment is on the chart.', 'pay.m.expected': 'Expected', 'pay.m.received': 'Received', 'pay.m.contract': 'By contract', 
       'pay.amount': 'Amount by contract', 'pay.contractDate': 'Date by contract', 'pay.expected': 'Expected', 'pay.expectedHow.forecast': 'forecast: milestone {ms} + {days}; exact once the client accepts', 'pay.expectedHow.accepted': 'accepted {ms} + {days}', 'pay.expectedHow.invoice': 'invoice {ms} + {days}', 'pay.acceptance': 'Milestone acceptance', 'pay.earlyHint': 'Invoiced on {date}, before the acceptance: the client prepares the payment while we close the milestone',
       'pay.paidOn': 'Paid', 'pay.terms': 'Terms', 'pay.termsDays': '{days} after the invoice; the invoice after the acceptance', 'pay.termsBefore': 'prepayment, before the milestone’s work', 'pay.invoices': 'Invoices', 'pay.noInvoices': 'Not invoiced yet.',
       'pay.received': 'Received', 'pay.noReceived': 'No money yet.', 'pay.taskDue': 'Due in Jira', 'pay.noTask': 'No invoice task in Jira',
@@ -627,6 +661,18 @@ const GanttI18n = (function () {
       'strip.refreshFailed': 'Couldn’t refresh · showing {what}. Refresh to try again.', 'strip.offline': 'No connection · showing {what}',
       'status.To Do': 'To Do', 'status.In Progress': 'In Progress', 'status.In Review': 'In Review', 'status.Blocked': 'Blocked', 'status.Done': 'Done', 'status.Canceled': 'Canceled',
       'date.none': 'No date', 'date.noShift': 'no change', 'date.shift': '{sign}{n} d', 'hours.unit': 'h',
+      'strip.staleTitle': 'Jira data from {when}, {ago} ago.', 'strip.stale': 'The sync has stopped: anything on this page may be out of date.', 'strip.staleWhy': 'Last error: {reason}', 'settings.staleHours': 'Data is stale after', 'settings.staleHoursHint': 'How many hours the Jira data may go without an update. Older than that, every screen shows a red strip and the menu’s time turns to a date',
+      'pay.editBtn': 'Edit', 'pay.edit.title': 'Payment · {title}', 'pay.edit.lead': 'What the contract says. The change goes into the payment’s history with its reason and can be restored.', 'pay.f.currency': 'Currency', 'pay.f.title': 'Title', 'pay.f.dated': 'Date', 'pay.f.day': 'Payment day', 'pay.f.days': 'd', 'pay.dateNotAgreed': 'Not agreed', 'pay.dateNotAgreedHint': 'The schedule is not agreed yet: the payment stays with its project as “date not agreed” and is in no month', 'pay.err.title': 'Name the payment.', 'log.f.contractDate': 'date by contract', 'log.payment.edit': 'Payment changed: {what}', 'log.payment.restore': 'Restored as before {date}: {what}', 'log.restore': 'Restore', 'pay.restore.title': 'Restore the payment as before {date}', 'pay.restore.lead': 'The payment becomes what it was before this step. This is a new step of its history: the earlier ones stay.', 'pay.restore.g': 'What comes back', 'pay.restore.same': 'The payment is already as it was.', 'pay.restore.do': 'Restore',
+      'pay.assign': 'Assign to a project', 'pay.setDate': 'Set the date', 'pay.assignTitle': 'Assign the payment to a project', 'pay.setDateTitle': 'Payment date', 'pay.assignLead': 'The payments file names the project «{name}», and no project has that name. Choose the one it belongs to.', 'pay.pickProject': 'Choose a project', 'pay.err.project': 'Choose a project.', 'pay.remember': 'Remember «{name}» as a former name', 'pay.rememberHint': 'Later payments under this name go straight to the chosen project.', 'log.payment.assign': 'assigned to project {project}', 'proj.ownTag': 'Vikha only', 'proj.newInVikha': 'New project in Vikha…', 'proj.newInVikhaHint': 'For a client with no project in the tracker.', 'proj.former': 'Former names', 'proj.formerUntil': 'until {date}',
+      'proj.editBtn': 'Change', 'proj.edit.title': 'Project «{name}»', 'proj.edit.lead': 'A project is known by itself, not by its name: after a rename its payments, tasks and records stay with it.', 'proj.new.title': 'New project in Vikha', 'proj.new.lead': 'For a client with no project in the tracker: the plan, payments and records are kept in Vikha alone.', 'proj.new.do': 'Create the project', 'proj.g.identity': 'Project', 'proj.f.name': 'Name', 'proj.f.code': 'Code', 'proj.f.codeHint': 'Short, for lists and the payments file.', 'proj.f.tasks': 'Tasks', 'proj.inTracker': 'In the team\'s tracker', 'proj.f.start': 'Start', 'proj.f.deadline': 'Deadline', 'proj.f.deadlineHint': 'Empty while not agreed.', 'proj.renameHint': '«{name}» becomes a former name, and the project is still found by it.', 'proj.formerNote': 'The payments file and transcripts find the project by these.', 'proj.formerClient': 'the client\'s name for it', 'proj.formerNew': 'to be added', 'proj.formerRemove': 'Remove', 'proj.formerAdd': 'Another name', 'proj.formerAddBtn': 'Add', 'proj.formerItem': '{name} (until {date})', 'proj.err.name': 'Write the name.', 'proj.err.taken': 'Another project has or had this name.', 'proj.err.deadline': 'The deadline cannot be before the start.', 'log.project.add': 'New project «{name}»', 'log.project.edit': 'Project «{name}»: {what}', 'log.f.formerNames': 'former names', 'log.f.code': 'code',
+      'log.f.start': 'start', 'log.f.deadline': 'deadline',
+      'imp.title': 'Compare with the payments file', 'imp.lead': 'Vikha is the main record of payments. The file does not overwrite it: you take each difference or keep it as in Vikha.', 'imp.reading': 'Reading the file…', 'imp.pick': 'Choose the file', 'imp.retry': 'Try again', 'imp.failed': 'The file could not be read', 'imp.same': 'Agree with Vikha: {n}.', 'imp.agreeTitle': 'The file agrees with Vikha', 'imp.agreeBody': 'No new payments; the amounts and dates are the same.', 'imp.g.added': 'New in the file · {n}', 'imp.g.changed': 'Differ · {n}', 'imp.changedNote': 'What was changed in Vikha stays as in Vikha by default.', 'imp.g.only': 'Only in Vikha · {n}', 'imp.onlyNote': 'They stay. A payment is removed only in its own window.', 'imp.take': 'Take', 'imp.unknownProject': 'project «{name}» not found: goes to «Off the chart»', 'imp.fileVikha': 'in the file {file} · in Vikha {vikha}', 'imp.changedIn': 'changed by {who} on {date}: {why}', 'imp.which': 'Which to keep', 'imp.file': 'File', 'imp.apply': 'Apply: {n}', 'imp.open': 'Compare with the file', 'log.payments.import': 'Payments file compared: {add} new, {change} changed',
+      'rule.answerLate': 'An answer is late', 'warn.answerLate': '«{title}»: {to} has not answered by {date}; it holds «{item}»', 'q.g': 'Questions waiting · {n}', 'q.none': 'No open questions.', 'q.line': 'to {to} · asked {asked} · answer by {by} · {pings}', 'q.late': 'Answer late', 'q.waiting': 'Waiting', 'q.ask': 'Ask a question', 'it.g.jiraComments': 'Jira comments · {n}', 'it.earlier': '{n} earlier', 'it.showAll': 'Show all {n}', 'tasks.f.to': 'To', 'tasks.f.toHint': 'Whom it was asked: a name or a role.', 'known.g': 'What is known about {key}', 'known.note': 'Check before asking: the answer may be here.', 'known.none': 'Nothing on this item yet: no answers, comments or pull requests.', 'known.answered': 'answered {date}', 'known.more': '{n} more comments in the item\'s window.', 'known.merged': 'merged {date}',
+      'q.tip': 'Questions waiting: {n}', 'q.tipLate': 'Questions waiting: {n}, an answer is late',
+      'plan.f.audit': 'Order in the tracker', 'plan.h.audit': 'What Vikha checks in the project\'s tasks and lists in Problems', 'plan.audit.none': 'Do not check', 'plan.audit.epicDoneOpen': 'Milestone closed, work open', 'plan.audit.doneNoHours': 'Closed with no hours', 'plan.audit.hoursElsewhere': 'Hours of the wrong person', 'plan.audit.duplicate': 'Work made twice', 'plan.auditHint.epicDoneOpen': 'The milestone is Done while tasks under it are open', 'plan.auditHint.doneNoHours': 'An item closed in the last 30 days with no hours on it', 'plan.auditHint.hoursElsewhere': 'A sub-task on one person while another writes its hours', 'plan.auditHint.duplicate': 'An open task with the same title, made a week or more later', 'rule.epicDoneOpen': 'Milestone closed with work open', 'warn.epicDoneOpen': '«{ms}» is Done while {n} are open: {keys}', 'rule.doneNoHours': 'Closed with no hours', 'warn.doneNoHours': 'Closed on {date} with no hours written', 'rule.hoursElsewhere': 'Hours of the wrong person', 'warn.hoursElsewhere': 'The sub-task is on {assignee}, but {person} wrote {hours} of {total}', 'rule.duplicate': 'Work made twice', 'warn.duplicate': 'The same task exists: {of} of {date}',
+      'prj.auditOn': '{n} of 4 checks on',
+      'meet.kind.change': 'Changes from the client', 'meet.state.request': 'Change request', 'meet.contractLine': 'Contract line: {text}', 'meet.beyond': 'Beyond the contract', 'meet.toRequest': 'Make a change request', 'meet.openRequest': 'Open the request', 'meet.crEvidence': 'Meeting «{title}», {at}: «{text}»', 'log.meeting.request': 'Change request from a meeting: «{what}»',
+      'pay.rowUndated': '+{sum} undated', 'pay.rowUndatedLong': '{sum} more with no agreed date',
     },
   };
   const CAL = {
@@ -654,6 +700,7 @@ const GanttI18n = (function () {
   const LANG_NAMES = { ru: 'Русский', uk: 'Українська', en: 'English' };
   /** Counted words by key (`plural(n, 'n.tasks')`): one, few, many in Russian and Ukrainian; one, other in English. */
   const PLURALS = {
+    'n.hours': { ru: ['час', 'часа', 'часов'], uk: ['година', 'години', 'годин'], en: ['hour', 'hours'] },
     'n.days': { ru: ['день', 'дня', 'дней'], uk: ['день', 'дні', 'днів'], en: ['day', 'days'] },
     'n.weeks': { ru: ['неделю', 'недели', 'недель'], uk: ['тиждень', 'тижні', 'тижнів'], en: ['week', 'weeks'] },
     'n.months': { ru: ['месяц', 'месяца', 'месяцев'], uk: ['місяць', 'місяці', 'місяців'], en: ['month', 'months'] },
@@ -1019,6 +1066,8 @@ NS.GanttIndex = GanttIndex;
  * @remarks
  * - `lang` - `ru` (default), `uk` or `en`; the viewer's own (below)
  * - `theme` - `light` (default), `dark` or `system` (follows the computer); the viewer's own
+ * - `staleHours` - how many hours old the Jira data may get before the page calls it stale (VK-82): a red strip on every
+ *   screen and the menu's time turned to its date, 1…72, default 4
  * - `blockedLimit` - working days an item may stay Blocked before it is a problem: 1…20, default 3
  * - `hoursMissing` - the share of a salary's hours available (%) its month must have logged, else «Hours not logged»: 10…100, default 50
  * - `chainRoot`, `newWork`, `clientHours`, `chainWarn` - the workspace's rules for chains of change requests (GanttChains),
@@ -1115,7 +1164,7 @@ const GanttSettings = (function () {
    * The range of each number setting, both ends included. The two widths (`labelW`, `colW`) come from the size tokens
    * label-w-min/max and col-w-min/max; before the stylesheet has loaded they are [0, 0] and a stored width is kept as it is.
    */
-  const BOUNDS = { chainWarn: [2, 20], blockedLimit: [1, 20], hoursMissing: [10, 100], lateDays: [1, 10], horizonWeeks: [1, 26], hoursMonth: [0, 300], loadUnder: [0, 95], loadOver: [100, 200],
+  const BOUNDS = { staleHours: [1, 72], chainWarn: [2, 20], blockedLimit: [1, 20], hoursMissing: [10, 100], lateDays: [1, 10], horizonWeeks: [1, 26], hoursMonth: [0, 300], loadUnder: [0, 95], loadOver: [100, 200],
     get labelW() { return [px('label-w-min'), px('label-w-max')]; }, get colW() { return [px('col-w-min'), px('col-w-max')]; },
     get sideW() { return [px('side-w-min'), px('side-w-max')]; },
     get meetList() { return [px('meet-list-w-min'), px('meet-list-w-max')]; }, get meetProps() { return [px('meet-props-w-min'), px('meet-props-w-max')]; } };
@@ -1130,7 +1179,7 @@ const GanttSettings = (function () {
    * The settings a first visit starts with. The language is the browser's when Vikha speaks it, else English
    * (GanttI18n.browser); the theme follows the system (`system`: light when the browser does not say).
    */
-  const DEFAULTS = { lang: NS.GanttI18n ? NS.GanttI18n.browser() : 'en', theme: 'system', blockedLimit: 3, chainRoot: 'requirement', newWork: 'line', clientHours: 'hide', chainWarn: 3, hoursMissing: 50, lateDays: 2, horizonWeeks: 6, weekends: 'show', jiraSync: 'read', emptyMonths: 'show', hiddenProjects: [], emptyProjects: 'show', hiddenMoney: 'count', hiddenPeople: [], priorities: {}, deadlines: {}, people: {}, peopleOrder: [], loadUnder: 70, loadOver: 100, labelW: null, colW: {}, sideW: null, rail: false, summary: true, boardFolded: { project: [], person: [], priority: [] }, boardCols: [], boardBacklog: false, boardSubs: false, depth: 'milestones', jiraRank: {}, panes: {}, tz: null, skipVersion: null, digest: 'weekly', navShow: {}, navBadge: 'count' };
+  const DEFAULTS = { lang: NS.GanttI18n ? NS.GanttI18n.browser() : 'en', theme: 'system', staleHours: 4, blockedLimit: 3, chainRoot: 'requirement', newWork: 'line', clientHours: 'hide', chainWarn: 3, hoursMissing: 50, lateDays: 2, horizonWeeks: 6, weekends: 'show', jiraSync: 'read', emptyMonths: 'show', hiddenProjects: [], emptyProjects: 'show', hiddenMoney: 'count', hiddenPeople: [], priorities: {}, deadlines: {}, people: {}, peopleOrder: [], loadUnder: 70, loadOver: 100, labelW: null, colW: {}, sideW: null, rail: false, summary: true, boardFolded: { project: [], person: [], priority: [] }, boardCols: [], boardBacklog: false, boardSubs: false, depth: 'milestones', jiraRank: {}, panes: {}, tz: null, skipVersion: null, digest: 'weekly', navShow: {}, navBadge: 'count' };
   /**
    * A settings object made safe: defaults filled in, numbers rounded into BOUNDS, priorities kept 0-100 and unique from 1
    * up (a repeated one is dropped; 0, no priority yet, may repeat).
@@ -1345,7 +1394,7 @@ const GanttData = (function () {
       epics: ['Signed contract and strategy', 'Baseline of AI answers before the test', 'First two pages live', 'Second report against the signed targets', 'Tracked orders before the spring fair'] },
     { id: 'p4', name: 'Neighbr', priority: 5, team: ['u2', 'u5', 'u6'], off: 14,
       epics: ['Outreach plan for 120 shop owners', 'Partner sites sell the packs and show the score'] },
-    { id: 'p5', name: 'Cantora', priority: 10, team: ['u1', 'u3', 'u6'], off: 0,
+    { id: 'p5', name: 'Cantora', priority: 10, team: ['u1', 'u3', 'u6'], off: 0, formerNames: [{ name: 'Cantora Tour', until: '2026-10-20' }],
       epics: ['Map prototype', 'First show: recording in the bot', 'Show 2', 'Stage 1 result', 'Light web app before the holidays', 'MVP: recording, shared map and the tour countries'] },
     { id: 'p6', name: 'Quill', priority: 0, team: ['u1', 'u6', 'u4'], off: 7, deadlines: 'ongoing', epics: ['Requested pages, paid access and analytics'] },
     { id: 'p7', name: 'Harbor — Agents', priority: 9, team: ['u4', 'u2', 'u1'], off: -3,
@@ -1620,6 +1669,16 @@ const GanttData = (function () {
     const back = own.filter((w) => gap(w.date) >= 3).pop();
     if (back && back !== own[0]) Object.assign(back, { source: 'manual', enteredAt: today + 'T09:15' });
   })();
+  // VK-89: a milestone kept in Jira with its Jira comments - a long answer among them, a month old
+  (function () {
+    const ms = items.find((x) => x.key === 'LW-279');
+    if (!ms) return;
+    ms.comments = [
+      { at: '2026-11-12T10:05', by: 'u1', text: 'Recording slots: the bot keeps the schedule; the venue sends the final list a week before the show.' },
+      { at: '2026-11-14T15:30', by: 'u3', text: 'About the countries for show 2: the client confirmed on the call that show 2 runs in the same three countries as show 1. Poland moves to the MVP. The map keeps one layer per country, so nothing changes in the data; only the labels need the new dates. I wrote it here so we do not lose it.' },
+      { at: '2026-11-28T09:40', by: 'u6', text: 'Design for the schedule screen is in the file, page «Show 2».' },
+      { at: '2026-12-03T11:15', by: 'u1', text: 'Schedule merged (PR 9). Waiting for the venue list.' }];
+  })();
   // a task kept in Vikha (Harbor — Agents, its plan's tracker: vikha): a description, comments and the history of
   // what was changed here - the status and the owner, beside the dates
   (function () {
@@ -1744,9 +1803,26 @@ const GanttData = (function () {
 
   items.forEach((it) => { byKey[it.key] = it; });
   // receivables the chart cannot place: filed under a client that is not a Jira project, or with no date at all
+  // VK-88: a sub-task left on a person who does not do it - another writes its hours (the tracker's order, hoursElsewhere)
+  (function () {
+    const st = items.find((x) => x.project === 'p4' && x.type === 'subtask' && x.status === 'In Progress' && worklogs.some((w) => w.key === x.key));
+    if (!st) return;
+    const doer = worklogs.find((w) => w.key === st.key).person;
+    const other = projects.find((p) => p.id === 'p4').team.find((u) => u !== doer && !worklogs.some((w) => w.key === st.key && w.person === u));
+    if (other) st.assignee = other;
+  })();
+  // VK-84: a payment changed in Vikha with its reason - an annex raised it; the payments file still says the old sum (VK-85)
+  (function () {
+    const p = payments.find((x) => x.project === 'p3' && !x.received.length && x.amount);
+    if (!p) return;
+    const was = p.amount;
+    p.amount = was + 1000;
+    p.log = (p.log || []).concat([{ at: '2026-12-10T11:20', by: 'u1', action: 'payment.edit', summary: 'Amount: ' + was + ' → ' + p.amount, comment: 'Annex 2 signed on 9 Dec: the second report costs more', before: { amount: was } }]);
+  })();
   const unplaced = [
     { id: 'UNP-1', label: 'Creditor Group', title: 'Discovery workshop', amount: 4000, currency: 'USD', dueByContract: '2026-12-15', received: [], reason: 'noProject' },
-    { id: 'UNP-2', label: 'Cantora', title: 'Extra design round', amount: 1500, currency: 'EUR', dueByContract: null, received: [], reason: 'noDate' }];
+    { id: 'UNP-2', label: 'Cantora', project: 'p5', title: 'Extra design round', amount: 1500, currency: 'EUR', dueByContract: null, received: [], reason: 'noDate' },
+    { id: 'UNP-3', label: 'Orchard Studio', title: 'Final brand files', amount: 2200, currency: 'USD', dueByContract: '2026-12-20', received: [], reason: 'noProject' }];
   // commissions and referral fees paid out of what came in (invented): procurements of kind fee - a one-off, on the
   // day it was paid, tied to the client payments it was paid for; the referral covers two clients one person brought
   const feeOf = (pid, n) => (payments.filter((x) => x.project === pid && x.received.length)[n || 0] || {}).id;
@@ -1901,6 +1977,9 @@ const GanttData = (function () {
     // a space the PM is not in: Leyla's own notes - never on his screen, not even as a count
     // two tasks made from last week's Cantora meeting: they keep their source, the meeting and its line
     t('T-17', { space: 'me', rank: 4, title: 'Ask the client for the checkout error copy', project: 'p5', status: 'done', doneOn: '2026-11-26', owner: 'u9', due: '2026-11-25', source: { meeting: 'M-1', line: 2 } }),
+    // VK-87: a question that holds a milestone, its answer late; and one answered before, which «What is known» shows
+    t('T-30', { space: 'me', rank: 3, title: 'Ask the client which countries show 2 covers', project: 'p5', status: 'waiting', kind: 'ask', to: 'Sara Ilyas, Cantora', jiraKey: 'LW-279', sentOn: '2026-11-25', checkOn: '2026-11-28', pings: 1, channel: 'Telegram', due: '2026-12-04' }),
+    t('T-31', { space: 'me', rank: 5, title: 'Ask venue for the show 2 recording slots', project: 'p5', status: 'done', doneOn: '2026-11-20', kind: 'ask', to: 'Omar, venue', jiraKey: 'LW-279', sentOn: '2026-11-17', note: 'Answered 20 Nov by email: two slots a day, 10:00 and 15:00; the list a week before.' }),
     t('T-18', { rank: 2, title: 'Profile search results on big catalogues', project: 'p5', status: 'done', doneOn: '2026-11-28', owner: 'u3', due: '2026-11-27', source: { meeting: 'M-1', line: 3 } }),
     t('T-15', { space: 'dev', rank: 1, title: 'Moodboard for the Quill search page', project: 'p6', status: 'todo', owner: 'u2' }),
     // the PM's follow-up on a team task, seen only in his space and as a mark on that card
@@ -1933,12 +2012,17 @@ const GanttData = (function () {
         L('00:03:48', 'u9', 'Daniel, can you call the provider and ask whether they need the review?'),
         L('00:04:10', 'u6', 'Who signs off the QA report, us or the client?'),
         L('00:04:31', 'u9', 'Not sure. I will check the contract. Marko, please update the search ticket with the profile numbers by Wednesday.'),
-        L('00:05:02', 'u3', 'Will do.')],
+        L('00:05:02', 'u3', 'Will do.'),
+        L('00:06:10', 'u9', 'Sara asked on the call: show 2 needs a Polish version of the recording.'),
+        L('00:06:45', 'u1', 'And the map should show the tour dates beside each country, not only the countries.')],
       proposals: [{ id: 'M-2.1', kind: 'decision', text: 'Launch on 9 Dec, if the payment provider signs this week', owner: null, due: '2026-12-09', line: 2, state: 'open', task: null },
         { id: 'M-2.2', kind: 'action', text: 'Call the payment provider about a security review', owner: 'u7', due: '2026-12-03', line: 4, state: 'open', task: null },
         { id: 'M-2.3', kind: 'action', text: 'Update the search ticket with the profile numbers', owner: 'u3', due: '2026-12-02', line: 6, state: 'open', task: null },
         { id: 'M-2.4', kind: 'risk', text: 'A security review by the provider could move the launch by two weeks', owner: null, due: null, line: 3, state: 'open', task: null },
-        { id: 'M-2.5', kind: 'question', text: 'Who signs off the QA report: us or the client?', owner: 'u9', due: null, line: 5, state: 'open', task: null }] },
+        { id: 'M-2.5', kind: 'question', text: 'Who signs off the QA report: us or the client?', owner: 'u9', due: null, line: 5, state: 'open', task: null },
+        // VK-91: what the client changed - beyond the contract, and on its line 3.1
+        { id: 'M-2.6', kind: 'change', text: 'Show 2: a Polish version of the recording', owner: null, due: null, line: 8, requirement: null, state: 'open', task: null },
+        { id: 'M-2.7', kind: 'change', text: 'The map shows the tour dates beside each country', owner: null, due: null, line: 9, requirement: 'RQ-12', state: 'open', task: null }] },
     { id: 'M-3', title: 'GEO review: Bloomwell and Fieldnote', series: null, at: '2026-11-30T15:00', minutes: 50, projects: ['p3', 'p2'], people: ['u9', 'u2', 'u5'], addedBy: 'u5', open: 'participants', source: 'Fireflies',
       lines: [L('00:00:10', 'u5', 'Both GEO projects: Bloomwell first, then Fieldnote.'),
         L('00:02:40', 'u2', 'Bloomwell needs the demo environment before the client review.'),
@@ -2211,6 +2295,8 @@ const GanttData = (function () {
     rq('RQ-10', { project: 'p9', text: 'Templates for slides, letters and social posts', source: 'SH-13', milestone: msOf('p9', 1), items: kidsKeys(epicOf('p9', 1), 2) }),
     rq('RQ-11', { project: 'p1', text: 'The shop’s catalogue: a list with a price filter', source: 'SH-2', milestone: msOf('p1', 1), items: kidsKeys(epicOf('p1', 1), 1),
       baseline: { sp: 13, hours: 40, spent: 38 }, note: 'Contract, 2.4.' }),
+    // VK-91: a contract line a meeting changes (M-2.7)
+    rq('RQ-12', { project: 'p5', text: 'The map shows the tour countries', source: 'SH-6', milestone: msOf('p5', 2), items: kidsKeys(epicOf('p5', 2), 1), note: 'Contract, 3.1.' }),
   ];
   // quality assurance (PMBOK 8 1.5): audits and reviews; one failed with nothing done about it
   const qa = (id, o) => Object.assign({ id, kind: 'audit', milestone: null, by: 'u9', findings: '', action: '' }, o,
@@ -2493,6 +2579,7 @@ const GanttData = (function () {
     pulls: [
       { repo: 'lumen-works/harbor-agents', number: 42, title: 'LW-346 Account settings: profile and password', url: gh('harbor-agents') + '/pull/42', state: 'open', branch: 'LW-346-account-settings', author: 'Leyla Nasirova', opened: '2026-11-30T16:10', merged: null },
       { repo: 'lumen-works/harbor-agents', number: 38, title: 'LW-330 Meetings: the agenda and the notes', url: gh('harbor-agents') + '/pull/38', state: 'merged', branch: 'LW-330-meetings', author: 'Ilya Chernov', opened: '2026-11-26T11:00', merged: '2026-11-28T15:20' },
+      { repo: 'lumen-works/cantora', number: 9, title: 'LW-279 Show 2: the recording schedule in the bot', url: gh('cantora') + '/pull/9', state: 'merged', branch: 'LW-279-schedule', author: 'Timur Bekov', opened: '2026-11-30T12:00', merged: '2026-12-02T17:45' },
       { repo: 'lumen-works/harbor-web', number: 17, title: 'LW-115 Import the members from the old site', url: gh('harbor-web') + '/pull/17', state: 'draft', branch: 'LW-115-data-import', author: 'Mila G.', opened: '2026-11-29T10:05', merged: null },
     ],
     commits: [
@@ -2513,7 +2600,7 @@ const GanttData = (function () {
     { project: 'p4', buffer: 20, log: [{ at: '2026-11-10T10:00', by: 'u9', action: 'plan.edit', summary: 'Management plan: estimates without padding, a project buffer of 20%', comment: 'Critical chain: the safety in one place' }] },
     { project: 'p6', approach: 'adaptive', raciRequired: false, contract: 'tm', tracker: 'mirror', log: [{ at: '2026-12-02T09:30', by: 'u9', action: 'plan.edit', summary: 'Management plan: tasks are kept in Vikha, with a copy in Jira', comment: 'The client still looks at the Jira board' }, { at: '2026-10-05T12:00', by: 'u9', action: 'plan.edit', summary: 'Management plan: adaptive, no RACI per milestone', comment: 'Our own product, worked on in iterations' }] },
   ];
-  return { code, plans, delivery, agents, shares, staffing, sourcing, scope, statusReports, charters, lessons, changeRequests, requirements, audits, raci, teamCharters, assessments, commPlan, commLog, calendars, calendarEvents, feeRules, bonuses, payroll, company, workspaces, members, stakeholders, risks, issues, acceptance, tasks, spaces, meetings, today, asOf, paymentsAsOf, historyStart, jiraBase, people, timeOff, worklogs, timers: [], unplaced, payments, finance, costs, rates, budgets, baselines, projects: projects.map(({ id, name, priority, team, deadlines }) => ({ id, name, priority, team, deadlines: deadlines || 'dated' })), items, byKey };
+  return { code, plans, delivery, agents, shares, staffing, sourcing, scope, statusReports, charters, lessons, changeRequests, requirements, audits, raci, teamCharters, assessments, commPlan, commLog, calendars, calendarEvents, feeRules, bonuses, payroll, company, workspaces, members, stakeholders, risks, issues, acceptance, tasks, spaces, meetings, today, asOf, paymentsAsOf, historyStart, jiraBase, people, timeOff, worklogs, timers: [], unplaced, payments, finance, costs, rates, budgets, baselines, projects: projects.map(({ id, name, priority, team, deadlines, formerNames, own }) => ({ id, name, priority, team, deadlines: deadlines || 'dated', formerNames: formerNames || [], own: !!own })), items, byKey };
 })();
 
 NS.GanttData = GanttData;
@@ -2573,9 +2660,10 @@ NS.GanttMoney = GanttMoney;
  *
  * @remarks
  * A payment joins two sources: its invoice task in Jira (when the money should arrive) and our payments database on the
- * local server (amounts, the date by contract, terms, invoices, money received, the history of changes). Payments,
- * invoices and terms are fixed from the contracts; in the Gantt a person only records that money came («Paid»)
- * and fixes such a record; Jira is never written. Paid = received ≥ the paid
+ * local server (amounts, the date by contract, terms, invoices, money received, the history of changes). Vikha's database
+ * is the main record of payments: a payments file only fills it and is compared with it on each re-import (compareFile,
+ * VK-85); a person records that money came («Paid»), and changes a payment's project, amount and dates with a reason and
+ * its history (VK-84) - the contract changed, the client moved a payment. Jira is never written. Paid = received ≥ the paid
  * share (95%) of the amount; less is «partly paid».
  *
  * Milestone payments (PMBOK Guide 8th ed., 2025, Finance domain and its procurement guidance: a payment schedule tied
@@ -2854,7 +2942,46 @@ const GanttPay = (function () {
     return out;
   }
 
-  return { info, edit, receiptUsd, overdue: overdueOf, forProject, forEpic, byKey, months, warnings };
+  /**
+   * The project a name in a payments file or a transcript means: its name, its code or one of its former names (VK-83);
+   * `null` when none matches (the payment waits under an unknown project).
+   */
+  function projectByName(data, name) {
+    const n = String(name || '').trim().toLowerCase();
+    if (!n) return null;
+    const hit = (data.projects || []).find((x) => x.name.toLowerCase() === n || (x.code && x.code.toLowerCase() === n) || (x.formerNames || []).some((f) => f.name.toLowerCase() === n));
+    return hit ? hit.id : null;
+  }
+
+  /**
+   * A payments file against the payments Vikha keeps (VK-85): what is new in the file, what differs field by field
+   * (each with the history step that changed it in Vikha, when one did), what only Vikha has, and how many agree.
+   *
+   * @remarks
+   * `rows`: the file's lines `{id, project (a name), title, amount, currency, dueByContract}`; a line with no id or an
+   * unknown one is new. Nothing is written here: the person takes or leaves each difference (PaymentImportDialog).
+   */
+  function compareFile(data, rows) {
+    const FIELDS = ['project', 'title', 'amount', 'currency', 'dueByContract'];
+    const all = data.payments || [];
+    const byId = new Map(all.map((p) => [p.id, p]));
+    const seen = new Set();
+    const out = { added: [], changed: [], onlyVikha: [], same: 0 };
+    rows.forEach((r0) => {
+      const r = Object.assign({}, r0, { projectName: r0.project, project: projectByName(data, r0.project) });
+      const p = r.id ? byId.get(r.id) : null;
+      if (!p) { out.added.push(r); return; }
+      seen.add(p.id);
+      const fields = FIELDS.filter((f) => (r[f] == null ? null : r[f]) !== (p[f] == null ? null : p[f])).map((f) => ({
+        field: f, file: r[f] == null ? null : r[f], vikha: p[f] == null ? null : p[f],
+        step: (p.log || []).slice().reverse().find((st) => st.before && f in st.before) || null }));
+      if (fields.length) out.changed.push({ payment: p, row: r, fields }); else out.same += 1;
+    });
+    out.onlyVikha = all.filter((p) => !seen.has(p.id));
+    return out;
+  }
+
+  return { info, edit, receiptUsd, projectByName, compareFile, overdue: overdueOf, forProject, forEpic, byKey, months, warnings };
 })();
 
 NS.GanttPay = GanttPay;
@@ -3779,7 +3906,7 @@ NS.GanttFinance = GanttFinance;
  * keeps only what this project does differently (tailoring), the rest is inherited.
  *
  * A plan (`data.plans`): `{project, approach, buffer, byMilestone, spiLimit, cpiLimit, blockedLimit, acceptanceWait, changeWait,
- * changeBoard, contract, chainRoot, newWork, clientHours, chainWarn, budgetTolerance, funding, fundingNote, raciRequired, assessEvery, riskAppetite, reviewEvery, estimates,
+ * changeBoard, contract, chainRoot, newWork, clientHours, chainWarn, budgetTolerance, funding, fundingNote, raciRequired, audit, assessEvery, riskAppetite, reviewEvery, estimates,
  * pipeline, gates, panelOn, agentAlone, humanWait, gateHours, aiTime, runCap, tracker, log}` -
  * every value but `project` and `log` may be null (inherited):
  *
@@ -3797,6 +3924,7 @@ NS.GanttFinance = GanttFinance;
  * | `budgetTolerance` | 4.1 | the share (%) of the budget a forecast may pass before it is a problem (overBudget) | 0 |
  * | `funding`, `fundingNote` | 4.1 | the funding strategy: an advance, by milestones, monthly, time and materials, internal | by milestones |
  * | `raciRequired` | 6.1 | every milestone needs its RACI row with one Accountable (raciNoA) | yes |
+ * | `audit` | 1.2, 1.5 | the tracker's order checked on the project (AUDITS, VK-88): a milestone done with open work, an item closed with no hours, a sub-task whose hours are another's, work started twice | all four |
  * | `assessEvery` | 6.1 | weeks between team assessments | 4 |
  * | `riskAppetite`, `reviewEvery` | 7.1 | how much threat the project accepts: the score a threat is high from (low 9, medium 12, high 16); days between risk reviews | medium, 14 |
  * | `estimates` | 3.1, 4.1 | the work is estimated in hours (earned value by hours), or not at all - agents' work sized by outcomes and forecast from measured time (earned value by units: accepted criteria and plan rows, GanttDelivery) | hours |
@@ -3835,6 +3963,8 @@ const GanttPlans = (function () {
   const PIPELINES = ['none', 'stations'];
   /** The points where a person acts before the work goes on. */
   const GATES = ['questions', 'priority', 'manual', 'merge', 'deploy'];
+  /** The tracker audits a project's plan may switch on (VK-88; ganttRules). */
+  const AUDITS = ['epicDoneOpen', 'doneNoHours', 'hoursElsewhere', 'duplicate'];
   /** What buys an independent check: a database migration, a contract between layers, money, access to data. */
   const TRIGGERS = ['migration', 'contract', 'money', 'access'];
   /** The highest risk an agent's work may close alone. */
@@ -3847,7 +3977,7 @@ const GanttPlans = (function () {
   const AI_TIME = ['next', 'none'];
   /** Vikha's defaults: what a project inherits when its plan says nothing (and Settings has no say). */
   const DEFAULTS = { approach: 'predictive', buffer: null, byMilestone: null, spiLimit: 0.9, cpiLimit: 0.9, blockedLimit: null, acceptanceWait: 5, changeWait: 5, changeBoard: 'sponsor', contract: 'fixed', chainRoot: 'requirement', newWork: 'line', clientHours: 'hide', chainWarn: 3,
-    budgetTolerance: 0, funding: 'milestones', fundingNote: '', raciRequired: true, assessEvery: 4, riskAppetite: 'medium', reviewEvery: 14,
+    budgetTolerance: 0, funding: 'milestones', fundingNote: '', raciRequired: true, audit: ['epicDoneOpen', 'doneNoHours', 'hoursElsewhere', 'duplicate'], assessEvery: 4, riskAppetite: 'medium', reviewEvery: 14,
     estimates: 'hours', pipeline: 'none', gates: ['questions', 'manual', 'deploy'], panelOn: TRIGGERS.slice(), agentAlone: 'low', humanWait: 2, gateHours: 1, aiTime: 'next', runCap: null, tracker: 'jira' };
   /** The fields a plan holds, in the form's order. */
   const FIELDS = Object.keys(DEFAULTS);
@@ -3904,7 +4034,7 @@ const GanttPlans = (function () {
   /** True when Vikha is the source of the project's tasks (vikha or mirror): they are created and changed here. */
   const ownTasks = (data, pid) => !!pid && tracker(data, pid) !== 'jira';
 
-  return { AI_TIME, TRACKERS, CONTRACTS, tracker, ownTasks, APPROACHES, BOARDS, FUNDING, APPETITES, HIGH_FROM, ESTIMATES, PIPELINES, GATES, TRIGGERS, ALONE, hours, DEFAULTS, FIELDS, saved, of, get, highFrom, edit };
+  return { AI_TIME, TRACKERS, CONTRACTS, tracker, ownTasks, APPROACHES, BOARDS, FUNDING, APPETITES, HIGH_FROM, ESTIMATES, PIPELINES, GATES, AUDITS, TRIGGERS, ALONE, hours, DEFAULTS, FIELDS, saved, of, get, highFrom, edit };
 })();
 
 Object.assign(NS, { GanttPlans });
@@ -4776,6 +4906,11 @@ Object.assign(NS, { GanttCode });
  * | sourcingIdle | a decided make-or-buy with nothing made of it: no procurement for «buy», no staffing need for «make» (PMBOK 8 1.3 → 6.3); `sourcing` its id |
  * | scopeCreep | work added since a project's scope baseline that no approved change request covers (GanttScope; PMBOK 8 2.4); `scope` the project |
  * | raciNoA | (where the project's plan requires RACI, GanttPlans raciRequired) a milestone's responsibility row with no or two Accountable (GanttTeam; PMBOK 8 6.1); `raci` the milestone |
+ * | epicDoneOpen | (where the project's plan audits it, GanttPlans `audit`) a milestone is Done while work under it is open (VK-88) |
+ * | doneNoHours | (audit) an item closed in the last 30 days with no hours written on it or under it, on a project estimated in hours |
+ * | hoursElsewhere | (audit) a sub-task whose hours are mostly another person's: it hangs on someone who does not do it, so its estimate and hours land on the wrong person |
+ * | duplicate | (audit) open work with the same title as earlier open work of the same project, made a week or more after it: started again because the first was not found; `of` the first |
+ * | answerLate | a question asked about an open item (an «ask» task with its Jira key, GanttTasks.questionsOn) whose day to check on it has passed with no answer (VK-87; PMBOK 8 5.5); `key` the item, `task` the question |
  * | poQuestion | a story's question only a person answers, blocking it, unanswered longer than the plan's `humanWait` (GanttDelivery; PMBOK 8 1.7, PMI AI standard: a recommendation is not a decision); `key` the story |
  * | waitingHuman | a gate station - the manual test, the release - waiting for a person longer than the plan's `humanWait` (GanttDelivery); `key` the story |
  * | agentDecision | an agent's decision that changes what the product does, not yet confirmed by a person (GanttDelivery); `key` the story |
@@ -5251,7 +5386,33 @@ const GanttRules = (function () {
     const add = (rule, item, msg, args) => out.push({ id: rule + ':' + item.key + (msg ? ':' + msg : ''), rule, key: item.key, project: item.project, msg: msg || rule, args: args || {} });
     // an invoice task is a payment, not work: the payment rules (GanttPay) speak for it
     const live = data.items.filter((i) => i.status !== 'Canceled' && !i.invoice);
+    // VK-88: the tracker's order - each rule on where the project's plan audits it (GanttPlans `audit`)
+    const audits = (pid, r) => !NS.GanttPlans || (NS.GanttPlans.get(data, pid, 'audit') || []).indexOf(r) >= 0;
+    const logged = new Map();
+    (data.worklogs || []).forEach((w) => { const m = logged.get(w.key) || new Map(); m.set(w.person, (m.get(w.person) || 0) + (w.hours || 0)); logged.set(w.key, m); });
+    const hoursOf = (k) => { let n = 0; (logged.get(k) || new Map()).forEach((h) => { n += h; }); return n; };
+    const firstOf = new Map();
+    live.filter((i) => i.type !== 'epic' && i.type !== 'subtask' && i.cat !== 'done' && i.created).slice().sort((a, b) => a.created.localeCompare(b.created)).forEach((i) => {
+      const k = i.project + '|' + i.title.trim().toLowerCase();
+      const first = firstOf.get(k);
+      if (!first) { firstOf.set(k, i); return; }
+      if (D.dayNum(i.created) - D.dayNum(first.created) >= 7 && audits(i.project, 'duplicate')) add('duplicate', i, null, { of: first.key, title: i.title, date: first.created });
+    });
     live.forEach((i) => {
+      if (i.type === 'epic' && i.cat === 'done' && audits(i.project, 'epicDoneOpen')) {
+        const open = data.items.filter((x) => x.epic === i.key && x.type !== 'subtask' && x.cat !== 'done' && x.status !== 'Canceled');
+        if (open.length) add('epicDoneOpen', i, null, { ms: i.title, n: open.length, keys: open.slice(0, 3).map((x) => x.key).join(', ') });
+      }
+      if (i.type !== 'epic' && !i.loe && i.cat === 'done' && i.closed && T - D.dayNum(i.closed) <= 30 && audits(i.project, 'doneNoHours')
+        && (!NS.GanttPlans || NS.GanttPlans.hours(data, i.project, i.key)) && hoursOf(i.key) === 0 && !kids(data, i.key).some((x) => hoursOf(x.key) > 0))
+        add('doneNoHours', i, null, { date: i.closed });
+      if (i.type === 'subtask' && i.assignee && audits(i.project, 'hoursElsewhere')) {
+        const m = logged.get(i.key);
+        const total = hoursOf(i.key);
+        const mine = m ? m.get(i.assignee) || 0 : 0;
+        if (total > 0 && mine < total / 2) { let top = null; m.forEach((h, who) => { if (who !== i.assignee && (!top || h > m.get(top))) top = who; });
+          add('hoursElsewhere', i, null, { person: top, assignee: i.assignee, hours: Math.round((total - mine) * 10) / 10, total: Math.round(total * 10) / 10 }); }
+      }
       const parent = i.parent && data.byKey[i.parent];
       const epic = i.epic && data.byKey[i.epic];
       if (i.type !== 'epic' && i.type !== 'subtask' && epic && !epic.loe && epic.due && i.due && D.dayNum(i.due) > D.dayNum(epic.due))
@@ -5431,6 +5592,10 @@ const GanttRules = (function () {
       if (cap != null) (r.runs || []).filter((x) => x.cost != null && x.cost > cap).forEach((x, k) => out.push(Object.assign({ id: 'runOverCap:' + r.key + ':' + x.station + ':' + k, rule: 'runOverCap', msg: 'runOverCap',
         args: { station: x.station, cost: x.cost, cap } }, base)));
     });
+    // VK-87: a question that holds an open item, its day to check on it passed with no answer
+    (data.tasks || []).filter((t) => t.kind === 'ask' && t.jiraKey && t.status !== 'done' && t.checkOn && t.checkOn < data.today && data.byKey && data.byKey[t.jiraKey] && data.byKey[t.jiraKey].status !== 'Done')
+      .forEach((t) => { const it = data.byKey[t.jiraKey]; out.push({ id: 'answerLate:' + t.id, rule: 'answerLate', msg: 'answerLate', key: it.key, task: t.id, project: it.project,
+        args: { title: t.title, to: t.to || '—', date: t.checkOn, n: t.pings || 0, item: it.title } }); });
     // a project whose work has begun with no approved charter (PMBOK 8 1.1: the sponsor authorizes it first); an approved
     // one whose every milestone is accepted (1.9: time to start its close)
     if (NS.GanttCharters) NS.GanttCharters.projects(data).forEach((p) => {
@@ -5446,6 +5611,8 @@ const GanttRules = (function () {
     ['due', 'msDue', 'parentDue', 'start', 'blockerDue', 'date', 'expected', 'limitDay'].forEach((k) => { if (a[k]) a[k] = L.fmtDate(a[k]); });
     if (a.week) a.week = L.fmtDate(a.week, { short: true });
     if (a.person) { const p = data.people.find((x) => x.id === a.person); a.person = p ? p.name : a.person; }
+    if (a.assignee) { const p = data.people.find((x) => x.id === a.assignee); a.assignee = p ? p.name : a.assignee; }
+    if (w.rule === 'hoursElsewhere') { a.hours = L.fmtHours(a.hours); a.total = L.fmtHours(a.total); }
     if (a.status) a.status = L.t('status.' + a.status);
     if (w.rule === 'blockedLong' && !a.note) a.note = L.t('warn.noBlockNote');
     const wd = 'n.working_days';
@@ -5577,7 +5744,8 @@ NS.GanttRules = GanttRules;
  * A task (`data.tasks`): `space` (a space id, or null - a project task), `id` («T-12»), `title`, `owner` (a person id, or `agent` - the assistant), `project` (an
  * id or null), `status` (a column), `due`, `kind` (`do` | `ask` | `follow` - do it, ask someone, follow up), `priority`
  * (`high` | `normal` | `low`), `checkOn` (when to check on a waiting task), `pings` (reminders sent), `sentOn` (when
- * it was asked), `channel` (where: «Slack», «email»), `link`, `jiraKey`, `blocks` and `after` (task ids), `note`,
+ * it was asked), `to` (whom it was asked: a name), `channel` (where: «Slack», «email»), `link`, `jiraKey`, `blocks` and
+ * `after` (task ids), `note` (for a question answered: the answer, where and when),
  * `rank` (its place in its column, smaller higher: moving a card rewrites its own rank only, halfway between its new
  * neighbours, so one move is one save), `log` (every change: who, when, what).
  *
@@ -5752,7 +5920,19 @@ const GanttTasks = (function () {
     return Object.assign({}, item, { status: STATUS_OF[col] }, col === 'done' && item.status !== 'Done' ? { closed: today } : {});
   }
 
-  return { COLUMNS, OWN_ONLY, JIRA, STATUS_OF, takes, jiraMove, spacesOf, followUps, handoff, KINDS, PRIORITIES, DONE_DAYS, AGENT, cards, filter, lanes, late, rankOf, column, edit };
+  /**
+   * The open questions on a Jira item (VK-87): «ask» tasks not done whose `jiraKey` is the item or one under it (an epic's
+   * tasks, a task's sub-tasks) - by the day they were asked, oldest first. `late` when the day to check on it has passed.
+   */
+  function questionsOn(data, key, done) {
+    const it = data.byKey ? data.byKey[key] : null;
+    const under = (k) => { const x = data.byKey ? data.byKey[k] : null; return k === key || !!(x && (x.epic === key || x.parent === key)); };
+    return (data.tasks || []).filter((t) => t.kind === 'ask' && t.jiraKey && under(t.jiraKey) && (done ? t.status === 'done' : t.status !== 'done'))
+      .map((t) => Object.assign({}, t, { late: !done && !!t.checkOn && t.checkOn < data.today, item: it }))
+      .sort((a, b) => String(a.sentOn || a.due || '').localeCompare(String(b.sentOn || b.due || '')));
+  }
+
+  return { questionsOn, COLUMNS, OWN_ONLY, JIRA, STATUS_OF, takes, jiraMove, spacesOf, followUps, handoff, KINDS, PRIORITIES, DONE_DAYS, AGENT, cards, filter, lanes, late, rankOf, column, edit };
 })();
 
 NS.GanttTasks = GanttTasks;
@@ -6078,8 +6258,11 @@ Object.assign(NS, { GanttSetup });
  * meetings stand together); `projects` (it may be about several); `people` (its participants); `open` - `participants`
  * (by default: whoever added it and its participants see it) or `workspace` (opened wider, a separate action);
  * `lines` - the text transcript `[{at: '00:12:31', who: person id | name, text}]` (text only: no audio, no video);
- * `proposals` - `[{id, kind: decision | action | risk | question, text, owner, due, line (its index in lines), state:
- * open | mine | project | rejected, task (the task made from it)}]`, or null while the AI has not read it.
+ * `proposals` - `[{id, kind: action | decision | change | risk | question, text, owner, due, line (its index in lines),
+ * state: open | mine | project | rejected, task (the task made from it)}]`, or null while the AI has not read it. A
+ * `change` (VK-91) is what the client changed or added: `requirement` - the contract line it changes (a requirement), or
+ * null - beyond the contract; `request` - the change request made from it (state `request`), so the line's history
+ * keeps its source: the meeting and the line said.
  * `projectState` (G-7) - `proposed` on a meeting copied from a person's Fireflies whose `projects` Vikha proposed from
  * what was said: it waits for a person's yes (confirmed, or changed and confirmed - meeting.project); absent - confirmed.
  *
@@ -6089,7 +6272,7 @@ Object.assign(NS, { GanttSetup });
  */
 const GanttMeetings = (function () {
   /** What an AI proposes, in the order they are shown. */
-  const KINDS = ['action', 'decision', 'risk', 'question'];
+  const KINDS = ['action', 'decision', 'change', 'risk', 'question'];
 
   /** The meetings a person sees: those they added or were in, and those opened to the workspace. */
   function visible(data, person) {
@@ -9951,11 +10134,28 @@ function StateView({ kind, title, body, actionLabel, onAction }) {
  * only, and the strip says so, with `actionLabel` / `onAction` («Sources», for the one who may change them). Quiet, in the
  * muted ink, for as long as Jira stays off.
  *
- * Used in: Under the filter bar, after a failed Refresh; the update reminder; Jira's archive.
+ * `stale` - the Jira data is older than the workspace's limit (Settings `staleHours`; VK-82): the sync has stopped and
+ * every figure may be wrong. `since` - the mirror's last pull (`'2026-12-01T14:30'`, on the viewer's clock), `hours` - how
+ * old it is, `reason` - the host's words for the last failed sync, when it has them. The loudest of the strips, in the
+ * danger ink like a failed Refresh, on every screen, with no ✕: it goes only when fresh data comes (NN/g: a system
+ * status that makes the page wrong is shown where the work is, not in a passing toast). No button: «Refresh» in the
+ * side menu is the retry, as for the other data strips.
+ *
+ * Used in: Under the filter bar, after a failed Refresh; the update reminder; Jira's archive; stale data.
+ *
+ * @task VK-82 (CodeStreamly/Vikha#128)
  */
-function StatusStrip({ kind, asOf, payAsOf, actionLabel, onAction, version, notesUrl, onDismiss }) {
+function StatusStrip({ kind, asOf, payAsOf, actionLabel, onAction, version, notesUrl, onDismiss, since, hours, reason }) {
   const L = useI18n();
   if (!kind) return null;
+  if (kind === 'stale') {
+    // an age in hours up to two days, then in days: «18 часов», «3 дня»
+    const ago = hours < 48 ? L.plural(hours, 'n.hours') : L.plural(Math.floor(hours / 24), 'n.days');
+    const when = L.fmtDate(since.slice(0, 10), { short: true }) + ', ' + since.slice(11, 16);
+    return (
+      React.createElement('div', { className: "vk-strip vk-strip--stale" , role: "alert",}, React.createElement(Icon, { name: "alert", size: "m",} )
+        , React.createElement('span', null, React.createElement('b', null, L.t('strip.staleTitle', { when, ago })), " " , L.t('strip.stale'), reason ? ' ' + L.t('strip.staleWhy', { reason }) : '')));
+  }
   if (kind === 'update') {
     return (
       React.createElement('div', { className: "vk-strip vk-strip--quiet" , role: "status",}, React.createElement(Icon, { name: "refresh", size: "m",} )
@@ -11534,7 +11734,10 @@ function PhaseProgress({ parts }) {
  * One row of the chart: its label cell on the left and its marks on the timeline.
  *
  * @remarks
- * Props: `r` (a `GanttRow`; `anchor` names a row with no item key, a person, so a problem line can point at it), `top`, `h`, `left` (the label column's width), `from`, `ppd`, `onOpen`, `selectedKey`, `flashKey`. Used by GanttGrid only.
+ * Props: `r` (a `GanttRow`; `anchor` names a row with no item key, a person, so a problem line can point at it; `ask`
+ * `{n, late}` - VK-87: questions open on its item, a mark with their count, danger once an answer is late), `top`, `h`, `left` (the label column's width), `from`, `ppd`, `onOpen`, `selectedKey`, `flashKey`. Used by GanttGrid only.
+ *
+ * @task VK-87 (CodeStreamly/Vikha#133)
  */
 function GanttRowView({ r, top, h, left, columns, tree, from, to, ppd, onOpen, selectedKey, flashKey }) {
   const L = useI18n();
@@ -11552,6 +11755,7 @@ function GanttRowView({ r, top, h, left, columns, tree, from, to, ppd, onOpen, s
             : React.createElement('span', { className: "vk-row__name",}, r.label)
         , r.tag ? React.createElement(Tag, { tone: r.tag.tone,}, r.tag.text) : null
         , r.meta ? React.createElement('span', { className: "vk-row__meta", 'data-tip': r.metaTitle || r.meta, 'data-tip-clip': r.metaTitle ? undefined : '',}, r.meta, r.parts ? React.createElement(PhaseProgress, { parts: r.parts,} ) : null) : null
+        , r.ask ? React.createElement('span', { className: 'vk-row__ask' + (r.ask.late ? ' is-late' : ''), 'data-tip': L.t(r.ask.late ? 'q.tipLate' : 'q.tip', { n: r.ask.n }),}, React.createElement(Icon, { name: "messages", size: "s", label: L.t(r.ask.late ? 'q.tipLate' : 'q.tip', { n: r.ask.n }),} ), r.ask.n) : null
         , r.warn ? React.createElement('span', { className: "vk-row__warn", 'data-tip': L.t('grid.problems', { n: r.warn }),}, React.createElement(Icon, { name: "alert", size: "m", label: L.t('grid.problems', { n: r.warn }),} )) : null
         , r.person && r.kind !== 'person' ? React.createElement(Avatar, { person: r.person, size: "s",} ) : null
         )
@@ -11805,8 +12009,8 @@ Object.assign(NS, { textW, EvmCurve, GanttLayoutContext, GanttAxisContext, makeA
  */
 const PROBLEM_SECTIONS = [
   ['money', ['payOverdue', 'acceptanceLate', 'invoiceNow', 'feeOwed', 'payUnpaid', 'commLate', 'charterMissing', 'closeDue', 'changeWaiting', 'changeUnsigned', 'scopeCreep', 'overBudget', 'runOverCap', 'noInvoiceTask', 'invoiceDate']],
-  ['schedule', ['bufferBurn', 'overdue', 'lowEvm', 'blockedLong', 'poQuestion', 'waitingHuman', 'agentDecision', 'overNorm', 'dayOff', 'riskReview', 'auditOpen', 'staffingGap', 'sourcingLate', 'sourcingIdle']],
-  ['data', ['afterMilestone', 'afterParent', 'outsideLimits', 'beforeBlocker', 'noMilestoneDate', 'parentMismatch', 'noEstimate', 'estimateLate', 'lateWorklog', 'noRate', 'hoursMissing', 'reqUntraced', 'raciNoA', 'unproven', 'manyOutcomes']],
+  ['schedule', ['bufferBurn', 'overdue', 'lowEvm', 'blockedLong', 'answerLate', 'poQuestion', 'waitingHuman', 'agentDecision', 'overNorm', 'dayOff', 'riskReview', 'auditOpen', 'staffingGap', 'sourcingLate', 'sourcingIdle']],
+  ['data', ['afterMilestone', 'afterParent', 'outsideLimits', 'beforeBlocker', 'noMilestoneDate', 'parentMismatch', 'epicDoneOpen', 'doneNoHours', 'hoursElsewhere', 'duplicate', 'noEstimate', 'estimateLate', 'lateWorklog', 'noRate', 'hoursMissing', 'reqUntraced', 'raciNoA', 'unproven', 'manyOutcomes']],
 ];
 /** The rules in the order the Problems panel lists them. */
 const PROBLEM_RULES = PROBLEM_SECTIONS.reduce((a, x) => a.concat(x[1]), []);
@@ -12042,7 +12246,8 @@ function WorkspaceSwitcher({ company, workspaces, current, switching, onSwitch, 
  * - `problems` - how many warnings the current filters leave (no count is drawn at 0, or while the plan is not
  *   read - a badge is hidden when there is nothing to count, as on Apple's and Material's badges); `problemsOpen`,
  *   `onProblems()` - the problems window (none: no problems item - a client's menu)
- * - `asOf` - the time the export script last pulled Jira into the mirror («14:30»); `payAsOf` - the time the local
+ * - `asOf` - the time the export script last pulled Jira into the mirror («14:30»), or its day («1 дек») once the data is
+ *   `stale` (VK-82): then the line under «Refresh» is in the danger ink; `payAsOf` - the time the local
  *   payments database was last read or saved («14:32»); Refresh reads both. `refreshing`, `onRefresh()`
  * - `you` - who enters changes here (a person `{name, short}`): their name with «Settings» under it; null (not chosen
  *   yet) - the row says «Settings» alone, with the gear; `settingsOpen`, `onSettings()` - the row opens Settings
@@ -12094,8 +12299,9 @@ function WorkspaceSwitcher({ company, workspaces, current, switching, onSwitch, 
  *
  * @task VK-69 (CodeStreamly/Vikha#86)
  * @task VK-79 (CodeStreamly/Vikha#96)
+ * @task VK-82 (CodeStreamly/Vikha#128)
  */
-function AppSidebar({ timer, onTimer, navFolded, onNavFold, navShow, navBadge, news, company, view, views, soon, onView, spaces, space, onSpace, onMine, onAddSpace, onWorkspaceSettings, problems, problemsOpen, onProblems, asOf, payAsOf, refreshing, onRefresh, you, settingsOpen, onSettings, rail, onRail, width, onWidth, workspaces, workspace, switching, onWorkspace, onAddWorkspace, onSignIn, onSignOut }) {
+function AppSidebar({ timer, onTimer, navFolded, onNavFold, navShow, navBadge, news, company, view, views, soon, onView, spaces, space, onSpace, onMine, onAddSpace, onWorkspaceSettings, problems, problemsOpen, onProblems, asOf, stale, payAsOf, refreshing, onRefresh, you, settingsOpen, onSettings, rail, onRail, width, onWidth, workspaces, workspace, switching, onWorkspace, onAddWorkspace, onSignIn, onSignOut }) {
   const L = useI18n();
   // open or folded only by the person (Apple HIG, Sidebars: people show and hide it); it never closes on its own
   const folded = !!rail;
@@ -12212,7 +12418,7 @@ function AppSidebar({ timer, onTimer, navFolded, onNavFold, navShow, navBadge, n
             'data-tip': tip(L.t('header.refresh') + ' · ' + times), 'aria-label': L.t('header.refresh') + ' · ' + times, onClick: refreshing ? undefined : onRefresh,}
             , React.createElement('span', { className: "vk-side__icon vk-side__spin" ,}, React.createElement(Icon, { name: "refresh", size: "xl",} ))
             , React.createElement('span', { className: "vk-side__text",}, React.createElement('span', { className: "vk-side__label",}, L.t('header.refresh'))
-              , React.createElement('span', { className: "vk-side__sub",}, asOf && payAsOf ? L.t('nav.times', { jira: asOf, pay: payAsOf }) : asOf ? L.t('nav.timesJira', { jira: asOf }) : payAsOf ? L.t('nav.timesPay', { pay: payAsOf }) : null))) : null
+              , React.createElement('span', { className: 'vk-side__sub' + (stale ? ' is-stale' : ''),}, asOf && payAsOf ? L.t('nav.times', { jira: asOf, pay: payAsOf }) : asOf ? L.t('nav.timesJira', { jira: asOf }) : payAsOf ? L.t('nav.timesPay', { pay: payAsOf }) : null))) : null
           , you ? (
             React.createElement('button', { type: "button", className: "vk-side__item vk-side__item--two vk-side__me"  , 'aria-pressed': !!settingsOpen, 'data-tip': tip(L.t('settings.title')),
               'aria-label': you.name + ' · ' + L.t('settings.title'), onClick: done(onSettings),}
@@ -12635,6 +12841,9 @@ function jiraFoot(L, href) {
  * - a task kept in Vikha (GanttItems.editable - its project's plan keeps tasks in Vikha): its description under «Task»,
  *   a sub-task's «Time» (ItemTime: its timer, a worklog by hand, its worklogs - with `time`, the host's `{author,
  *   onStart(key), onStop(), onLog(v)}`; absent - the worklogs only), and «Comments» (ItemComments)
+ * - «Questions» under the lead (ItemQuestions, VK-87): what is asked about it and not answered, whom, by when; with
+ *   `onQuestion(id, key)` a row opens its question and «Ask a question» starts one with the item's key
+ * - a task kept in Jira: its Jira comments whole, the latest three, «Show all» for the rest (ItemComments, VK-89)
  * - «Code» once GitHub is connected (ItemCode, GanttCode): what the code suggests (a task kept in Vikha, with `edit`),
  *   its pull requests, branches and commits by the task's key, and the agents that took part
  * - «History of changes»: when, which field from → to, who (a task kept in Jira: its dates; one kept in Vikha: every
@@ -12657,8 +12866,10 @@ function jiraFoot(L, href) {
  * @task VK-74 (CodeStreamly/Vikha#91)
  * @task VK-75 (CodeStreamly/Vikha#92)
  * @task VK-76 (CodeStreamly/Vikha#93)
+ * @task VK-87 (CodeStreamly/Vikha#133)
+ * @task VK-89 (CodeStreamly/Vikha#135)
  */
-function ItemDialog({ data, itemKey, warnings, onOpen, onClose, brief, onAcceptance, onChangeRequest, delivery, edit, onNew, time, agentRun }) {
+function ItemDialog({ data, itemKey, warnings, onOpen, onClose, brief, onAcceptance, onChangeRequest, delivery, edit, onNew, time, agentRun, onQuestion }) {
   const L = useI18n();
   const R = NS.GanttRules;
   const it = data.byKey[itemKey];
@@ -12719,6 +12930,8 @@ function ItemDialog({ data, itemKey, warnings, onOpen, onClose, brief, onAccepta
     React.createElement(Dialog, { title: title, onClose: onClose, foot: foot,}
       , React.createElement(Lead, null, React.createElement('span', { className: "vk-row__key",}, it.key), " · "  , typeName, it.blockedNote ? ' · ' + it.blockedNote : '', it.ai ? React.createElement(React.Fragment, null, " " , React.createElement(Tag, { tone: "info",}, L.t('it.aiTag'))) : null)
       , React.createElement(WarnList, { data: data, warnings: warnings.filter((w) => w.key === it.key),} )
+      /* VK-87: what is asked about it and not answered yet */
+      , React.createElement(NS.ItemQuestions, { data: data, item: it, onQuestion: onQuestion ? (id) => onQuestion(id, it.key) : null,} )
       , React.createElement(PrefGroup, { title: L.t('item.g.main'),}
         , React.createElement(ReadRow, { name: L.t('item.project'),}, project.name)
         , it.description ? React.createElement(ReadRow, { name: L.t('it.f.description'),}, React.createElement('span', { className: "vk-pref__text",}, it.description)) : null
@@ -12781,7 +12994,7 @@ function ItemDialog({ data, itemKey, warnings, onOpen, onClose, brief, onAccepta
       , subs.length ? React.createElement(ListGroup, { title: L.t(it.type === 'epic' ? 'item.items' : 'item.subtasks'),}, subs.map(link)) : null
       , own && it.type === 'subtask' ? React.createElement(NS.ItemTime, { data: data, item: it, time: time || null,} ) : null
       , !it.loe && !it.invoice ? React.createElement(NS.ItemCode, { data: data, item: it, edit: own && edit ? edit : null,} ) : null
-      , own ? React.createElement(NS.ItemComments, { data: data, item: it, edit: edit || null,} ) : null
+      , own ? React.createElement(NS.ItemComments, { data: data, item: it, edit: edit || null,} ) : (it.comments || []).length ? React.createElement(NS.ItemComments, { data: data, item: it, edit: null, jira: true,} ) : null
       , React.createElement(PrefGroup, { title: L.t(own ? 'it.history' : 'item.history'), empty: it.history.length ? null : L.t('item.noHistory', { date: short(it.created < data.historyStart ? data.historyStart : it.created) }),}
         , it.history.slice().reverse().map((h, i) => (
           React.createElement(ReadRow, { key: i, name: short(h.at.slice(0, 10)), hint: React.createElement(React.Fragment, null, React.createElement(AuthorMark, { data: data, by: h.by, agent: h.agent,} ), h.comment ? ' · ' + h.comment : ''),}
@@ -12888,39 +13101,125 @@ function ChangesList({ rows, data, onOpen, from, to }) {
 }
 
 /**
- * The payments the chart cannot place, in a window: grouped by why (no Jira project; no date at all).
+ * The payments outside the chart, in a window: those filed under a name Vikha knows as no project, and those whose date
+ * is not agreed yet - each with the act that puts it right.
  *
  * @remarks
- * Props: `data` (its `unplaced`), `onClose`. A card per reason, a row per payment: what it was filed under (the
- * client's name) with its title under it, and in the field column the date by contract or «no date», the amount and
- * what came already. Read only: a project or a date is entered in the database (from the finance lead's or the PO's words), and
- * the payment then moves onto the chart.
+ * Props: `data` (its `unplaced`: `{id, label, title, amount, currency, dueByContract, received, reason, project?}`),
+ * `onClose`, `edit` (absent: the window only reads) - the host's `{people, author, onAuthor, onSave(next, change)}`,
+ * `onNewProject(name)` (VK-90: «New project in Vikha…» - the project's window, its name filled with what the payment
+ * was filed under).
  *
- * Used in: GanttApp over the Payments view, from the line under the month table (address `unplaced=1`).
+ * Two cards, by why it is off the chart:
+ * - «Under an unknown project» (reason `noProject`, VK-83): what it was filed under (a client's name, a project's old
+ *   name) with its title under it, the date by contract or «not agreed», the amount and what came already; «Assign to
+ *   a project» on the row.
+ * - «Date not agreed» (reason `noDate` with its `project`, VK-86): the contract's amount is known, its schedule is not;
+ *   the row names its project; «Set the date» on the row. The same payments stand with their project in the Payments
+ *   view, counted in its total but in no month - they are not hidden here, only listed together.
+ *
+ * Assigning is a state of this window (no window over a window; HIG: a sheet that changes in place): the payment's
+ * project (our Select, every project, Vikha's own included, and «New project in Vikha…»), «Remember «<label>» as a
+ * former name of the project» (on by default: the next import that brings the old name finds the project by itself,
+ * VK-83), the date by contract or «Not agreed», and «The change». Saving sends `edit.onSave(next, change)` with
+ * `next` = the payment with `project`, `dueByContract` and `formerName` (the label to remember, or null) and `change` =
+ * `{action: 'payment.assign', summary, comment}`; the host files it under the project (on the chart once it has a date,
+ * else with its project as «date not agreed») and adds the former name to the project.
+ *
+ * Used in: GanttApp over the Payments view, from the lines under the month table (address `unplaced=1`), and from the
+ * problem «Filed under an unknown project».
  *
  * @task VK-16 (CodeStreamly/Vikha#18)
+ * @task VK-83 (CodeStreamly/Vikha#129)
+ * @task VK-86 (CodeStreamly/Vikha#132)
  */
-function UnplacedDialog({ data, onClose }) {
+function UnplacedDialog({ data, onClose, edit, onNewProject }) {
   const L = useI18n();
+  const [mode, setMode] = React.useState(null);
   const list = data.unplaced || [];
-  const groups = ['noProject', 'noDate'].map((reason) => ({ reason, rows: list.filter((u) => u.reason === reason) })).filter((g) => g.rows.length);
   const money = (v, c) => L.fmtMoney(v, c, { exact: true });
+  const pname = (id) => (data.projects.find((x) => x.id === id) || { name: id }).name;
+  if (edit && mode) {
+    const u = list.find((x) => x.id === mode);
+    if (u) return React.createElement(AssignWindow, { data: data, entry: u, edit: edit, onNewProject: onNewProject, onBack: () => setMode(null), onClose: onClose,} );
+  }
+  const groups = ['noProject', 'noDate'].map((reason) => ({ reason, rows: list.filter((u) => u.reason === reason) })).filter((g) => g.rows.length);
   return (
     React.createElement(Dialog, { title: L.t('pay.unplacedTitle'), onClose: onClose,}
       , groups.map((g) => (
         React.createElement(PrefGroup, { key: g.reason, title: L.t('pay.unplaced.' + g.reason),}
           , g.rows.map((u) => {
             const got = (u.received || []).reduce((a, r) => a + r.amount, 0);
+            const act = edit ? React.createElement(Button, { kind: "ghost", onClick: () => setMode(u.id),}, L.t(u.reason === 'noProject' ? 'pay.assign' : 'pay.setDate')) : null;
             return (
-              React.createElement(ReadRow, { key: u.id, name: u.label, hint: u.title,}
-                , React.createElement('span', { className: "vk-pref__lines",}
-                  , React.createElement(Num, null, (u.dueByContract ? L.fmtDate(u.dueByContract, { short: true, year: true }) : L.t('pay.unplaced.noDateCell')) + ' · ' + money(u.amount, u.currency))
-                  , got ? React.createElement('span', { className: "vk-pref__note",}, L.t('pay.unplaced.got', { sum: money(got, u.currency) })) : null
+              React.createElement(Pref, { key: u.id, name: u.reason === 'noDate' && u.project ? pname(u.project) : u.label, hint: u.title, field: true,}
+                , React.createElement('div', { className: "vk-recv",}
+                  , React.createElement('span', { className: "vk-pref__lines",}
+                    , React.createElement(Num, null, (u.dueByContract ? L.fmtDate(u.dueByContract, { short: true, year: true }) : L.t('pay.unplaced.noDateCell')) + ' · ' + money(u.amount, u.currency))
+                    , got ? React.createElement('span', { className: "vk-pref__note",}, L.t('pay.unplaced.got', { sum: money(got, u.currency) })) : null
+                  )
+                  , act
                 )
               ));
           })
         )))
       , !groups.length ? React.createElement(Lead, null, L.t('pay.unplaced.none')) : null
+    )
+  );
+}
+
+// @nocard - a state of UnplacedDialog, shown in its card
+/**
+ * Putting a payment that is off the chart in its place (VK-83, VK-86): its project, the old name to remember, its date.
+ *
+ * @remarks
+ * Props: `entry` (an `unplaced` payment), `edit`, `onNewProject(name)`, `onBack`, `onClose`. A payment under an unknown
+ * name starts with no project and «Remember» on; one whose date is not agreed starts on its project with «Not agreed».
+ * States: fresh, invalid (no project, no day while «Date» is chosen), saving, failed.
+ */
+function AssignWindow({ data, entry, edit, onNewProject, onBack, onClose }) {
+  const L = useI18n();
+  const u = entry;
+  const NEW = '__new';
+  const [project, setProject] = React.useState(u.project || '');
+  const [remember, setRemember] = React.useState(u.reason === 'noProject');
+  const [dated, setDated] = React.useState(!!u.dueByContract);
+  const [due, setDue] = React.useState(u.dueByContract || data.today);
+  const form = useEditForm((comment) => Object.assign({ project: project ? null : 'pay.err.project', due: dated && !due ? 'err.date' : null }, commentErrors(comment, edit.author)));
+  const e = (k) => { const x = form.err(k); return x ? L.t(x) : null; };
+  const pname = (id) => (data.projects.find((x) => x.id === id) || { name: id }).name;
+  const lock = form.saving;
+  const submit = form.submit(() => {
+    const next = Object.assign({}, u, { project, dueByContract: dated ? due : null, formerName: remember && u.reason === 'noProject' ? u.label : null });
+    const summary = L.t('log.payment.assign', { project: pname(project), date: dated ? L.fmtDate(due, { short: true, year: true }) : L.t('pay.dateNotAgreed') });
+    return edit.onSave(next, { action: 'payment.assign', summary, comment: form.comment.trim() }).then(onBack);
+  }, L);
+  const options = [{ value: '', label: L.t('pay.pickProject') }].concat(NS.GanttView.byPriority(data.projects).map((x) => ({ value: x.id, label: x.name, hint: x.own ? L.t('proj.ownTag') : null })))
+    .concat(onNewProject ? [{ value: NEW, label: L.t('proj.newInVikha'), hint: L.t('proj.newInVikhaHint') }] : []);
+  return (
+    React.createElement(Dialog, { title: L.t(u.reason === 'noProject' ? 'pay.assignTitle' : 'pay.setDateTitle', { label: u.label }), onClose: lock ? () => {} : onClose,
+      foot: React.createElement(EditFoot, { form: form, onSubmit: submit, onCancel: onBack,} ),}
+      , React.createElement('form', { className: "vk-editform", ref: form.ref, noValidate: true, onSubmit: submit,}
+        , React.createElement(Lead, null, L.t('pay.assignLead', { title: u.title, amount: L.fmtMoney(u.amount, u.currency, { exact: true }) }))
+        , React.createElement(PrefGroup, { title: L.t('pay.g.payment'),}
+          , React.createElement(Pref, { name: L.t('item.project'), error: e('project'), field: true,}
+            , (a) => React.createElement('div', { id: a.id, tabIndex: -1, 'aria-invalid': a.invalid || undefined,}, React.createElement(Select, { label: L.t('item.project'), hideLabel: true, value: project,
+              onChange: (x) => { if (x === NEW) { onNewProject(u.label); return; } setProject(x); }, options: options,} ))
+          )
+          , u.reason === 'noProject' ? (
+            React.createElement(Pref, { name: L.t('pay.remember'), hint: L.t('pay.rememberHint', { label: u.label }),}
+              , React.createElement(Toggle, { label: L.t('pay.remember'), hideLabel: true, checked: remember, onChange: setRemember,} )
+            )) : null
+          , React.createElement(Pref, { name: L.t('pay.contractDate'), hint: dated ? null : L.t('pay.dateNotAgreedHint'),}
+            , React.createElement(Segmented, { label: L.t('pay.contractDate'), value: dated ? 'date' : 'none', onChange: (x) => setDated(x === 'date'),
+              options: [{ value: 'date', label: L.t('pay.f.dated') }, { value: 'none', label: L.t('pay.dateNotAgreed') }],} )
+          )
+          , dated ? React.createElement(Pref, { name: L.t('pay.f.day'), error: e('due'), field: true,}
+            , (a) => React.createElement(DateField, { ...a, value: due, onChange: (x) => { setDue(x); form.leave('due')(); }, today: data.today, readOnly: lock,} )
+          ) : null
+        )
+        , React.createElement(ChangeGroup, { form: form, edit: edit,} )
+      )
     )
   );
 }
@@ -13454,6 +13753,7 @@ const VIKHA_AUTHOR_URL = 'https://www.linkedin.com/in/evgen-chugunov/';
  *
  * @task VK-71 (CodeStreamly/Vikha#88)
  * @task VK-73 (CodeStreamly/Vikha#90)
+ * @task VK-82 (CodeStreamly/Vikha#128)
  */
 function SettingsDialog({ settings, onSettings, onClose, tab, onTab, who, rules, tzAuto, version, onUpdate, fireflies }) {
   const L = useI18n();
@@ -13521,6 +13821,8 @@ function SettingsDialog({ settings, onSettings, onClose, tab, onTab, who, rules,
       , React.createElement(PrefGroup, null
         , React.createElement(Pref, { name: L.t('rule.blockedLong'), hint: L.t('settings.blockedHint'),}, React.createElement(Stepper, { label: L.t('rule.blockedLong'), value: settings.blockedLimit, min: S.BOUNDS.blockedLimit[0], max: S.BOUNDS.blockedLimit[1],
           onChange: set('blockedLimit'), format: (v) => L.plural(v, wd),} ))
+        , React.createElement(Pref, { name: L.t('settings.staleHours'), hint: L.t('settings.staleHoursHint'),}, React.createElement(Stepper, { label: L.t('settings.staleHours'), value: settings.staleHours, min: S.BOUNDS.staleHours[0], max: S.BOUNDS.staleHours[1],
+          onChange: set('staleHours'), format: (v) => L.plural(v, 'n.hours'),} ))
         , React.createElement(Pref, { name: L.t('rule.hoursMissing'), hint: L.t('settings.hoursMissingHint'),}, React.createElement(Stepper, { label: L.t('rule.hoursMissing'), value: settings.hoursMissing, min: S.BOUNDS.hoursMissing[0], max: S.BOUNDS.hoursMissing[1],
           step: 10, onChange: set('hoursMissing'), format: (v) => v + '%',} ))
         , React.createElement(Pref, { name: L.t('settings.lateDays'), hint: L.t('settings.lateDaysHint'),}, React.createElement(Stepper, { label: L.t('settings.lateDays'), value: settings.lateDays, min: S.BOUNDS.lateDays[0], max: S.BOUNDS.lateDays[1],
@@ -13824,8 +14126,9 @@ function EditFoot({ form, left, submitLabel, submitIcon, danger, onSubmit, onCan
  * «History of changes»: every change of a record, newest first - when, who, what, and the comment.
  *
  * @remarks
- * Props: `data` (for the names), `log` (the record's `log`, as the host keeps it), `open` (shown unfolded). A record
- * from before the log was kept says «No changes yet».
+ * Props: `data` (for the names), `log` (the record's `log`, as the host keeps it), `open` (shown unfolded), `onRestore(step)`
+ * (VK-84: a step that carries `before` - the record as it was - offers «Restore»; the record's window takes it from
+ * there). A record from before the log was kept says «No changes yet».
  *
  * Folded by default to one line - «History of changes · 3 · the last on 2 Dec, Ilya Chernov» - that opens it in place
  * (a disclosure, WAI-ARIA APG; Apple HIG: progressive disclosure - what is seldom needed waits behind a click).
@@ -13833,8 +14136,9 @@ function EditFoot({ form, left, submitLabel, submitIcon, danger, onSubmit, onCan
  * Used in: every editing window (CostDialog, PaymentDialog, TaskDialog, RiskDialog, IssueDialog, StakeholderDialog…).
  *
  * @task VK-19 (CodeStreamly/Vikha#21)
+ * @task VK-84 (CodeStreamly/Vikha#130)
  */
-function ChangeLog({ data, log, open: openAtFirst }) {
+function ChangeLog({ data, log, open: openAtFirst, onRestore }) {
   const L = useI18n();
   const [open, setOpen] = React.useState(!!openAtFirst);
   // a member's name, or a client's (a stakeholder who signs in decides acceptances, changes, charters)
@@ -13856,6 +14160,7 @@ function ChangeLog({ data, log, open: openAtFirst }) {
               , React.createElement('span', { className: "vk-paylog__who",}, name(r.by)))
             , React.createElement('div', { className: "vk-paylog__what",}, r.summary)
             , r.comment ? React.createElement('div', { className: "vk-paylog__comment",}, "«", r.comment, "»") : null
+            , onRestore && r.before ? React.createElement('div', { className: "vk-paylog__acts",}, React.createElement(Button, { kind: "ghost", icon: "undo", onClick: () => onRestore(r),}, L.t('log.restore'))) : null
           ))))
       ) : React.createElement(Lead, null, L.t('pay.log.empty'))
     )
@@ -13952,16 +14257,20 @@ Object.assign(NS, { ChangeLog, DecideForm, ChangeGroup, EditFoot, DayRateRows, u
  * A payment in its window: what the contract says, the invoices, the money that came - and «Paid».
  *
  * @remarks
- * The one thing the page writes about a payment: that money came, into our database on the local server (never Jira,
- * never git). The payment itself - amount, dates by contract, terms, invoices - is fixed from the contract outside
- * this page; nobody issues an invoice or adds a payment here (the PO, 3 Dec 2026). So the window has one act and its
- * fixes, each a state of the same window (the Settings pattern, like CostDialog; the rules are editKit.jsx's):
+ * What the page writes about a payment, into Vikha's database (never Jira, never git): that money came, and - since the
+ * PO's decision of 16 Dec 2026 (VK-84) - the payment itself: its project, title, amount, currency, date by contract (or
+ * «not agreed») and terms, each change with its reason and a step in the history that can be restored. Vikha's
+ * database is the payment's main record; a payments file imported again only offers its differences (VK-85). Nobody
+ * issues an invoice here. Each act is a state of the same window (the Settings pattern, like CostDialog; the rules are
+ * editKit.jsx's):
  *
  * | Act | Where it starts | What the window shows |
  * | --- | --- | --- |
  * | The money came | «Paid» in the foot, while money is still open | «The receipt»: when (today by default), amount (what is still open; less is a part payment), rate (NBU of that day, if not $) |
  * | Fix a receipt entered wrong | ✎ on the receipt's row | the same, filled in |
  * | Remove a receipt entered wrong | 🗑 on the receipt's row | the confirmation: what goes and why |
+ * | Change the payment (VK-84) | «Edit» in the foot | «The payment»: project, title, amount and currency, date by contract or «Not agreed», terms; then «The change» |
+ * | Undo a change of the payment | «Restore» on its step in «History of changes» | the payment as it was before that step, saved as a new step |
  * @module
  */
 
@@ -14059,6 +14368,122 @@ function DropReceiptWindow({ data, payment, index, edit, onBack, onClose, onSave
   );
 }
 
+// @nocard - a state of PaymentDialog, shown in its card
+/**
+ * Bringing a payment back to how it was before one step of its history (VK-84): what changes back, and why.
+ *
+ * @remarks
+ * Props: `step` (the history entry, with `before`). The window lists the fields that return (now → then) and asks the
+ * reason; saving sends the payment with those fields as `{action: 'payment.restore', summary, comment, before}` - a new
+ * step of its own, so nothing in the history is lost.
+ *
+ * @task VK-84 (CodeStreamly/Vikha#130)
+ */
+function PaymentRestoreWindow({ data, payment, step, edit, onBack, onClose, onSaved }) {
+  const L = useI18n();
+  const p = payment, was = step.before || {};
+  const pname = (id) => (data.projects.find((x) => x.id === id) || { name: id }).name;
+  const money = (x, c) => L.fmtMoney(x, c, { exact: true });
+  const day = (d) => (d ? L.fmtDate(d, { short: true, year: true }) : L.t('pay.dateNotAgreed'));
+  const next = Object.assign({}, p, was);
+  const rows = [['project', p.project, next.project, pname], ['title', p.title, next.title], ['amount', money(p.amount, p.currency), money(next.amount, next.currency)],
+    ['contractDate', p.dueByContract, next.dueByContract, day], ['terms', p.termsDays || 0, next.termsDays || 0, (x) => L.fmtDays(x)]]
+    .filter(([, a, b]) => (a == null ? null : a) !== (b == null ? null : b));
+  const form = useEditForm((comment) => commentErrors(comment, edit.author));
+  const before = { project: p.project, title: p.title, amount: p.amount, currency: p.currency, dueByContract: p.dueByContract, termsDays: p.termsDays };
+  const when = L.fmtDate(L.at(step.at).slice(0, 10), { short: true });
+  const submit = form.submit(() => edit.onSave(next, { action: 'payment.restore', comment: form.comment.trim(), before,
+    summary: L.t('log.payment.restore', { date: when, what: diffText(L, rows) }) }).then(onSaved), L);
+  return (
+    React.createElement(Dialog, { title: L.t('pay.restore.title', { date: when }), onClose: form.saving ? () => {} : onClose,
+      foot: React.createElement(EditFoot, { form: form, submitLabel: L.t('pay.restore.do'), onSubmit: submit, onCancel: onBack,} ),}
+      , React.createElement('form', { className: "vk-editform", ref: form.ref, noValidate: true, onSubmit: submit,}
+        , React.createElement(Lead, null, L.t('pay.restore.lead'))
+        , React.createElement(PrefGroup, { title: L.t('pay.restore.g'), empty: rows.length ? null : L.t('pay.restore.same'),}
+          , rows.map(([k, a, b, f]) => React.createElement(ReadRow, { key: k, name: L.t('log.f.' + k),}, React.createElement(Num, null, (f ? f(a) : a) + ' → ' + (f ? f(b) : b))))
+        )
+        , React.createElement(ChangeGroup, { form: form, edit: edit,} )
+      )
+    )
+  );
+}
+
+// @nocard - a state of PaymentDialog, shown in its card
+/**
+ * The payment's own state of the window (VK-84): what the contract says, changed in Vikha with a reason.
+ *
+ * @remarks
+ * Fields (Material 3 text fields, one column, the label on the left as every Settings-pattern form): «Project» (our
+ * Select: every project, Vikha's own included), «Title», «Amount» with its «Currency» (two currencies a Segmented, more a
+ * Select), «Date by contract» - «Date» or «Not agreed» (a Segmented: a payment whose schedule is not agreed yet stays
+ * with its project as «date not agreed», VK-86) and the day itself, «Terms» (days after acceptance, for a payment of a
+ * milestone). Then «The change»: why, required. Saving sends `edit.onSave(next, {action: 'payment.edit', summary,
+ * comment, before})` - `before` is the payment as it was, so its history step can be restored.
+ *
+ * States: fresh (the payment's values), invalid (no amount, no date while «Date» is chosen), saving, failed.
+ *
+ * @task VK-84 (CodeStreamly/Vikha#130)
+ * @task VK-86 (CodeStreamly/Vikha#132)
+ */
+function PaymentEditWindow({ data, payment, edit, onBack, onClose, onSaved }) {
+  const L = useI18n();
+  const p = payment;
+  const [v, setV] = React.useState(() => ({ project: p.project, title: p.title, amount: p.amount, currency: p.currency, dated: !!p.dueByContract, due: p.dueByContract || data.today, termsDays: p.termsDays || 0 }));
+  const set = (k) => (x) => setV((o) => Object.assign({}, o, { [k]: x }));
+  const curs = Object.keys(data.finance.rates);
+  const form = useEditForm((comment) => Object.assign({
+    title: v.title.trim() ? null : 'pay.err.title',
+    amount: v.amount != null && Number.isNaN(v.amount) ? 'err.number' : bad(v.amount) ? 'err.amount' : null,
+    due: v.dated && !v.due ? 'err.date' : null,
+  }, commentErrors(comment, edit.author)));
+  const e = (k) => { const x = form.err(k); return x ? L.t(x) : null; };
+  const pname = (id) => (data.projects.find((x) => x.id === id) || { name: id }).name;
+  const money = (x, c) => L.fmtMoney(x, c, { exact: true });
+  const day = (d) => (d ? L.fmtDate(d, { short: true, year: true }) : L.t('pay.dateNotAgreed'));
+  const next = Object.assign({}, p, { project: v.project, title: v.title.trim(), amount: v.amount, currency: v.currency, dueByContract: v.dated ? v.due : null, termsDays: v.termsDays });
+  const summary = L.t('log.payment.edit', { what: diffText(L, [
+    ['project', p.project, next.project, pname], ['title', p.title, next.title], ['amount', money(p.amount, p.currency), money(next.amount, next.currency)],
+    ['contractDate', p.dueByContract, next.dueByContract, day], ['terms', p.termsDays || 0, next.termsDays, (x) => L.fmtDays(x)]]) });
+  const before = { project: p.project, title: p.title, amount: p.amount, currency: p.currency, dueByContract: p.dueByContract, termsDays: p.termsDays };
+  const submit = form.submit(() => edit.onSave(next, { action: 'payment.edit', summary, comment: form.comment.trim(), before }).then(onSaved), L);
+  const lock = form.saving;
+  const curPick = curs.length > 2
+    ? React.createElement(Select, { label: L.t('pay.f.currency'), hideLabel: true, value: v.currency, onChange: set('currency'), options: curs.map((c) => ({ value: c, label: c })),} )
+    : React.createElement(Segmented, { label: L.t('pay.f.currency'), value: v.currency, onChange: set('currency'), options: curs.map((c) => ({ value: c, label: c })),} );
+  return (
+    React.createElement(Dialog, { title: L.t('pay.edit.title', { title: p.title }), onClose: lock ? () => {} : onClose,
+      foot: React.createElement(EditFoot, { form: form, onSubmit: submit, onCancel: onBack,} ),}
+      , React.createElement('form', { className: "vk-editform", ref: form.ref, noValidate: true, onSubmit: submit,}
+        , React.createElement(Lead, null, L.t('pay.edit.lead'))
+        , React.createElement(PrefGroup, { title: L.t('pay.g.payment'),}
+          , React.createElement(Pref, { name: L.t('item.project'), field: true,}
+            , (a) => React.createElement('div', { id: a.id, tabIndex: -1,}, React.createElement(Select, { label: L.t('item.project'), hideLabel: true, value: v.project, onChange: set('project'),
+              options: NS.GanttView.byPriority(data.projects).map((x) => ({ value: x.id, label: x.name, hint: x.own ? L.t('proj.ownTag') : null })),} ))
+          )
+          , React.createElement(Pref, { name: L.t('pay.f.title'), error: e('title'), field: true,}
+            , (a) => React.createElement(TextInput, { ...a, value: v.title, onChange: set('title'), onBlur: form.leave('title'), readOnly: lock,} )
+          )
+          , React.createElement(Pref, { name: L.t('pay.amount'), error: e('amount'), field: true,}
+            , (a) => React.createElement(NumberInput, { ...a, value: v.amount, onChange: set('amount'), decimals: 2, suffix: v.currency, readOnly: lock,} )
+          )
+          , React.createElement(Pref, { name: L.t('pay.f.currency'),}, curPick)
+          , React.createElement(Pref, { name: L.t('pay.contractDate'), hint: v.dated ? null : L.t('pay.dateNotAgreedHint'),}
+            , React.createElement(Segmented, { label: L.t('pay.contractDate'), value: v.dated ? 'date' : 'none', onChange: (x) => set('dated')(x === 'date'),
+              options: [{ value: 'date', label: L.t('pay.f.dated') }, { value: 'none', label: L.t('pay.dateNotAgreed') }],} )
+          )
+          , v.dated ? React.createElement(Pref, { name: L.t('pay.f.day'), error: e('due'), field: true,}
+            , (a) => React.createElement(DateField, { ...a, value: v.due, onChange: (x) => { set('due')(x); form.leave('due')(); }, today: data.today, readOnly: lock,} )
+          ) : null
+          , p.epic && p.trigger !== 'before' ? React.createElement(Pref, { name: L.t('pay.terms'), field: true,}
+            , (a) => React.createElement(NumberInput, { ...a, value: v.termsDays, onChange: (x) => set('termsDays')(x == null || Number.isNaN(x) ? 0 : Math.max(0, Math.round(x))), suffix: L.t('pay.f.days'), readOnly: lock,} )
+          ) : null
+        )
+        , React.createElement(ChangeGroup, { form: form, edit: edit,} )
+      )
+    )
+  );
+}
+
 /**
  * Everything about one payment in a modal window: its state, the contract's amount and dates, the invoices, the money
  * received and the history of its changes - with «Open in Jira» and, when the page can save, «Paid».
@@ -14089,7 +14514,12 @@ function DropReceiptWindow({ data, payment, index, edit, onBack, onClose, onSave
  * back and a Toast says what was saved.
  *
  * States: open, with problems, no invoices, no money yet, part paid, paid, foreign currency, read-only (no `edit`),
- * receipt (new / fixed; see ReceiptWindow), removing a receipt.
+ * receipt (new / fixed; see ReceiptWindow), removing a receipt, the payment changed (see PaymentEditWindow).
+ *
+ * «Edit» (VK-84, with `edit`): a secondary button at the foot's start, beside «Open in Jira» - the payment's own fields
+ * open as a state of this window. «History of changes» offers «Restore» on every step that changed the payment (it
+ * carries `before`): the payment as it was then is saved again as a new step, `action: 'payment.restore'`, asking why
+ * like any change (Material 3: an undo that is itself recorded).
  *
  * «Commissions out of this payment» (FeeRows): the commissions and referral fees paid for it (procurements of kind fee,
  * GanttCosts), with ✎, and a quiet «Add a commission» under them (`costEdit`: the host's procurement saving). Each
@@ -14099,6 +14529,7 @@ function DropReceiptWindow({ data, payment, index, edit, onBack, onClose, onSave
  * Used in: GanttApp, when `item=` is a payment's invoice task key, or the payment's id when it has none.
  *
  * @task VK-16 (CodeStreamly/Vikha#18)
+ * @task VK-84 (CodeStreamly/Vikha#130)
  */
 function PaymentDialog({ data, payment, warnings, onOpen, onClose, edit, costEdit }) {
   const L = useI18n();
@@ -14111,6 +14542,8 @@ function PaymentDialog({ data, payment, warnings, onOpen, onClose, edit, costEdi
   // a commission paid out of this payment: its procurement window, as a state of this one; closing comes back here
   if (mode && mode.kind === 'fee') return React.createElement(CostDialog, { data: data, costId: mode.id || 'new', edit: costEdit, onClose: back,
     defaults: { kind: 'fee', payments: [p.id], project: p.project, currency: p.currency, title: '' },} );
+  if (edit && mode && mode.kind === 'payment') return React.createElement(PaymentEditWindow, { data: data, payment: p, edit: edit, onBack: back, onClose: onClose, onSaved: back,} );
+  if (edit && mode && mode.kind === 'restore') return React.createElement(PaymentRestoreWindow, { data: data, payment: p, step: mode.step, edit: edit, onBack: back, onClose: onClose, onSaved: back,} );
   if (edit && mode && (mode.kind === 'receipt' || mode.kind === 'dropReceipt')) {
     const Win = mode.kind === 'receipt' ? ReceiptWindow : DropReceiptWindow;
     return React.createElement(Win, { data: data, payment: p, index: mode.index, edit: edit, onBack: back, onClose: onClose, onSaved: back,} );
@@ -14138,7 +14571,11 @@ function PaymentDialog({ data, payment, warnings, onOpen, onClose, edit, costEdi
   const canPay = edit && i.state !== 'paid';
   // one main action per window (Material): «Paid» while money is due, with Jira beside it on the left; once there is
   // nothing to enter, «Open in Jira» is the window's one action and takes the main place, as in an item's window
-  const foot = canPay ? React.createElement(EditFoot, { left: jira, submitLabel: L.t('pay.markPaid'), submitIcon: "banknote", onSubmit: () => setMode({ kind: 'receipt', index: null }),} )
+  // VK-84: the payment's own fields are changed from the foot's start, beside Jira
+  const change = edit ? React.createElement(Button, { kind: "secondary", icon: "pencil", onClick: () => setMode({ kind: 'payment' }),}, L.t('pay.editBtn')) : null;
+  const startOf = jira && change ? React.createElement(React.Fragment, null, jira, change) : jira || change;
+  const foot = canPay ? React.createElement(EditFoot, { left: startOf, submitLabel: L.t('pay.markPaid'), submitIcon: "banknote", onSubmit: () => setMode({ kind: 'receipt', index: null }),} )
+    : change ? React.createElement(React.Fragment, null, React.createElement('span', { className: "vk-dialog__footstart",}, change), p.task ? jiraFoot(L, data.jiraBase + p.task) : null)
     : p.task ? jiraFoot(L, data.jiraBase + p.task) : null;
   const rowActs = (what, index) => (edit ? (
     React.createElement('span', { className: "vk-rowacts",}
@@ -14217,12 +14654,94 @@ function PaymentDialog({ data, payment, warnings, onOpen, onClose, edit, costEdi
       /* commissions paid out of this payment (an agency's share, a referral): shown once money came, or when one is tied to it */
       , fees.length || (costEdit && i.receipts.length) ? React.createElement(FeeRows, { data: data, list: fees, onOpen: (id) => setMode({ kind: 'fee', id }),
         onAdd: costEdit ? () => setMode({ kind: 'fee' }) : null,} ) : null
-      , p.log ? React.createElement(ChangeLog, { data: data, log: p.log,} ) : null
+      , p.log ? React.createElement(ChangeLog, { data: data, log: p.log, onRestore: edit ? (step) => setMode({ kind: 'restore', step }) : null,} ) : null
     )
   );
 }
 
 Object.assign(NS, { PaymentDialog });
+
+/**
+ * Re-import of the payments file against Vikha's own payments (VK-85): every difference shown, each taken or left.
+ *
+ * @remarks
+ * Vikha's database is the main record of payments; the file (the accountant's sheet, the contract register) is read
+ * again and compared, never laid over it (GanttPay.compareFile). The window (Dialog, 720 px), states of one window:
+ * - pick: what happens, and «Choose the file» (the host's `onReadFile()`: a promise of the file's lines).
+ * - reading: the same lead, busy.
+ * - compared: a lead with how many agree; then the groups, each only when it has rows:
+ *   - «New in the file»: each line with its project, date and amount, a Toggle «Take» (on); a line whose project no
+ *     project's name, code or former name matches goes to «Payments off the chart» under an unknown project (VK-83).
+ *   - «Differ»: per payment, each field as «in the file → in Vikha», and a Segmented «File / Vikha» (two options). The
+ *     default is Vikha when the field was changed in Vikha (its history step is named: who, when, why), else the file.
+ *   - «Only in Vikha»: read rows - they stay; a payment is removed only from its own window.
+ *   - nothing differs: an empty state «The file agrees with Vikha».
+ * - failed: the reading's error and «Try again» (StateView `error`).
+ * Then «The change» (why, required) and «Apply» with the count of what is taken. Saving sends
+ * `edit.onSave({add, change}, {action: 'payments.import', summary, comment})`: `add` the new lines taken, `change` each
+ * payment with the fields taken from the file.
+ *
+ * Used in: GanttApp, over Payments (`import=1`); opened by «Compare with the file» in the view's money table.
+ *
+ * @task VK-85 (CodeStreamly/Vikha#131)
+ */
+function PaymentImportDialog({ data, edit, onReadFile, onClose }) {
+  const L = useI18n();
+  const [st, setSt] = React.useState({ kind: 'pick' });
+  const [take, setTake] = React.useState({});
+  const form = useEditForm((comment) => commentErrors(comment, edit.author));
+  const pname = (id) => (data.projects.find((x) => x.id === id) || { name: '—' }).name;
+  const money = (x, c) => L.fmtMoney(x, c, { exact: true });
+  const day = (d) => (d ? L.fmtDate(d, { short: true, year: true }) : L.t('pay.dateNotAgreed'));
+  const show = (f, x, cur) => (x == null ? '—' : f === 'project' ? pname(x) : f === 'amount' ? money(x, cur) : f === 'dueByContract' ? day(x) : String(x));
+  const read = () => { setSt({ kind: 'reading' }); Promise.resolve().then(onReadFile).then((rows) => {
+    const cmp = NS.GanttPay.compareFile(data, rows || []);
+    const t = {};
+    cmp.added.forEach((r, i) => { t['a' + i] = true; });
+    cmp.changed.forEach((c) => c.fields.forEach((f) => { t[c.payment.id + '.' + f.field] = f.step ? 'vikha' : 'file'; }));
+    setTake(t); setSt({ kind: 'compared', cmp });
+  }).catch((err) => setSt({ kind: 'failed', why: err && err.message ? err.message : String(err) })); };
+  const set = (k) => (x) => setTake((o) => Object.assign({}, o, { [k]: x }));
+  const person = (id) => (data.people.find((u) => u.id === id) || { name: id || '—' }).name;
+  const cmp = st.kind === 'compared' ? st.cmp : null;
+  const add = cmp ? cmp.added.filter((r, i) => take['a' + i]) : [];
+  const change = cmp ? cmp.changed.map((c) => ({ payment: c.payment, fields: c.fields.filter((f) => take[c.payment.id + '.' + f.field] === 'file') })).filter((c) => c.fields.length)
+    .map((c) => Object.assign({}, c.payment, c.fields.reduce((o, f) => Object.assign(o, { [f.field]: f.file }), {}))) : [];
+  const n = add.length + change.length;
+  const differs = cmp && (cmp.added.length || cmp.changed.length || cmp.onlyVikha.length);
+  const summary = L.t('log.payments.import', { add: add.length, change: change.length });
+  const submit = form.submit(() => edit.onSave({ add, change }, { action: 'payments.import', summary, comment: form.comment.trim() }).then(onClose), L);
+  const foot = st.kind === 'compared' && differs ? React.createElement(EditFoot, { form: form, submitLabel: L.t('imp.apply', { n }), onSubmit: n ? submit : (ev) => { if (ev) ev.preventDefault(); onClose(); }, onCancel: onClose,} )
+    : st.kind === 'pick' ? React.createElement(Button, { kind: "primary", icon: "upload", onClick: read,}, L.t('imp.pick')) : null;
+  return (
+    React.createElement(Dialog, { title: L.t('imp.title'), onClose: form.saving ? () => {} : onClose, foot: foot,}
+      , React.createElement('form', { className: "vk-editform", ref: form.ref, noValidate: true, onSubmit: submit, 'aria-busy': st.kind === 'reading',}
+        , st.kind === 'pick' || st.kind === 'reading' ? React.createElement(Lead, null, L.t(st.kind === 'reading' ? 'imp.reading' : 'imp.lead')) : null
+        , st.kind === 'failed' ? React.createElement(StateView, { kind: "error", title: L.t('imp.failed'), body: st.why, actionLabel: L.t('imp.retry'), onAction: read,} ) : null
+        , cmp ? React.createElement(Lead, null, L.t('imp.same', { n: L.plural(cmp.same, 'n.payments') })) : null
+        , cmp && !differs ? React.createElement(StateView, { kind: "empty", title: L.t('imp.agreeTitle'), body: L.t('imp.agreeBody'),} ) : null
+        , cmp && cmp.added.length ? React.createElement(PrefGroup, { title: L.t('imp.g.added', { n: cmp.added.length }),}
+          , cmp.added.map((r, i) => React.createElement(Pref, { key: i, name: r.title, hint: (r.project ? pname(r.project) : L.t('imp.unknownProject', { name: r.projectName })) + ' · ' + day(r.dueByContract) + ' · ' + money(r.amount, r.currency),}
+            , () => React.createElement(Toggle, { label: L.t('imp.take'), checked: !!take['a' + i], onChange: set('a' + i),} )))
+        ) : null
+        , cmp && cmp.changed.length ? React.createElement(PrefGroup, { title: L.t('imp.g.changed', { n: cmp.changed.length }), note: L.t('imp.changedNote'),}
+          , cmp.changed.map((c) => c.fields.map((f) => React.createElement(Pref, { key: c.payment.id + f.field, name: c.payment.title + ' · ' + L.t('log.f.' + (f.field === 'dueByContract' ? 'contractDate' : f.field)),
+            hint: L.t('imp.fileVikha', { file: show(f.field, f.file, c.row.currency), vikha: show(f.field, f.vikha, c.payment.currency) })
+              + (f.step ? ' · ' + L.t('imp.changedIn', { who: person(f.step.by), date: L.fmtDate(f.step.at.slice(0, 10), { short: true }), why: f.step.comment }) : ''),}
+            , React.createElement(Segmented, { label: L.t('imp.which'), value: take[c.payment.id + '.' + f.field], onChange: set(c.payment.id + '.' + f.field),
+              options: [{ value: 'file', label: L.t('imp.file') }, { value: 'vikha', label: 'Vikha' }],} )
+          )))
+        ) : null
+        , cmp && cmp.onlyVikha.length ? React.createElement(PrefGroup, { title: L.t('imp.g.only', { n: cmp.onlyVikha.length }), note: L.t('imp.onlyNote'),}
+          , cmp.onlyVikha.map((p) => React.createElement(ReadRow, { key: p.id, name: p.title, hint: pname(p.project),}, day(p.dueByContract) + ' · ' + money(p.amount, p.currency)))
+        ) : null
+        , cmp && n ? React.createElement(ChangeGroup, { form: form, edit: edit,} ) : null
+      )
+    )
+  );
+}
+
+Object.assign(NS, { PaymentImportDialog });
 
 // src/shell/costDialog.jsx
 /**
@@ -18548,15 +19067,21 @@ function ItemForm({ data, itemKey, at, edit, onClose, onCancel, onSaved, onOpen,
  * The comments of a task kept in Vikha, in its window: oldest first, each with who and when; a line to write one.
  *
  * @remarks
- * Props: `data` (for the names), `item`, `edit` (the host's saving, as ItemForm's; without it the list only reads).
+ * Props: `data` (for the names), `item`, `edit` (the host's saving, as ItemForm's; without it the list only reads),
+ * `jira` (VK-89: the item is kept in Jira - its comments are read from Jira whole, never cut, and written there).
  * A comment is saved at once («Send», or Enter with Ctrl/⌘), as `item.comment`; it cannot be changed afterwards
- * (History is sacred). A task kept in Jira has its comments in Jira: none here.
+ * (History is sacred). More than FOLD comments: the latest FOLD show, and «Show all N» opens the rest above them - an
+ * answer given a month ago stays one click away, not lost to a search that cuts long text.
  *
- * States: empty («No comments yet»), populated, saving, failed.
+ * States: empty («No comments yet»), populated, folded, saving, failed.
  *
  * Used in: ItemDialog.
+ *
+ * @task VK-89 (CodeStreamly/Vikha#135)
  */
-function ItemComments({ data, item, edit }) {
+function ItemComments({ data, item, edit, jira }) {
+  const FOLD = 3;
+  const [all, setAll] = React.useState(false);
   const L = useI18n();
   const [text, setText] = React.useState('');
   const [state, setState] = React.useState({ saving: false, failure: null });
@@ -18571,8 +19096,10 @@ function ItemComments({ data, item, edit }) {
       .then(() => { setText(''); setState({ saving: false, failure: null }); }, (x) => setState({ saving: false, failure: (x && x.message) || L.t('form.failedUnknown') }));
   };
   return (
-    React.createElement(PrefGroup, { title: L.t('it.g.comments'), empty: list.length ? null : L.t('it.noComments'),}
-      , list.map((c, i) => (
+    React.createElement(PrefGroup, { title: L.t(jira ? 'it.g.jiraComments' : 'it.g.comments', { n: list.length }), empty: list.length ? null : L.t('it.noComments'),}
+      , !all && list.length > FOLD ? React.createElement(ReadRow, { name: L.t('it.earlier', { n: list.length - FOLD }),}
+        , React.createElement(Button, { kind: "ghost", compact: true, icon: "chevronDown", onClick: () => setAll(true),}, L.t('it.showAll', { n: list.length }))) : null
+      , (all ? list : list.slice(-FOLD)).map((c, i) => (
         React.createElement(ReadRow, { key: i, name: who(c.by), hint: L.fmtDate(c.at.slice(0, 10), { short: true }),}, React.createElement('span', { className: "vk-pref__text",}, c.text))))
       , edit ? (
         React.createElement(Pref, { name: L.t('it.commentNew'), optional: false, hint: author ? null : L.t('err.author'), error: state.failure ? L.t('form.failed', { why: state.failure }) : null, field: true,}
@@ -18581,6 +19108,41 @@ function ItemComments({ data, item, edit }) {
               onKeyDown: (ev) => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); send(); } },} )
             , React.createElement(Button, { icon: state.saving ? 'refresh' : 'forward', busy: state.saving, onClick: text.trim() && author ? send : undefined,}, L.t('it.send')))
         )) : null
+    )
+  );
+}
+
+// @nocard - shown in ItemDialog's card
+/**
+ * The questions open on an item, in its window (VK-87): what was asked, whom, since when and by when the answer is due -
+ * red once that day has passed.
+ *
+ * @remarks
+ * A question is the manager's «ask» task with the item's key (GanttTasks.questionsOn: the item's own and those on the
+ * work under it - a milestone shows its tasks' questions too). Props: `data`, `item`, `onQuestion(id)` (opens the
+ * question; `null` - a new question with the item's key: «Ask a question»; absent - read only).
+ * Each row: the question, «to {whom} · asked {day} · answer by {day} · {n} reminders», a Tag - «Waiting», or «Answer
+ * late» (danger) once its day to check has passed; the rule answerLate lists the same in Problems.
+ *
+ * States: none open (only «Ask a question», with `onQuestion`), populated, late.
+ *
+ * Used in: ItemDialog.
+ *
+ * @task VK-87 (CodeStreamly/Vikha#133)
+ */
+function ItemQuestions({ data, item, onQuestion }) {
+  const L = useI18n();
+  const list = NS.GanttTasks.questionsOn(data, item.key);
+  if (!list.length && !onQuestion) return null;
+  const short = (d) => (d ? L.fmtDate(d, { short: true }) : '—');
+  return (
+    React.createElement(PrefGroup, { title: L.t('q.g', { n: list.length }), empty: list.length ? null : L.t('q.none'),}
+      , list.map((t) => (
+        React.createElement(ReadRow, { key: t.id, name: onQuestion ? React.createElement(InlineLink, { onClick: () => onQuestion(t.id),}, t.title) : t.title,
+          hint: L.t('q.line', { to: t.to || '—', asked: short(t.sentOn), by: short(t.checkOn), pings: L.plural(t.pings || 0, 'n.reminders') })
+            + (t.jiraKey !== item.key ? ' · ' + t.jiraKey : ''),}
+          , React.createElement(Tag, { tone: t.late ? 'danger' : 'neutral',}, L.t(t.late ? 'q.late' : 'q.waiting')))))
+      , onQuestion ? React.createElement(ReadRow, { name: "",}, React.createElement(Button, { kind: "ghost", compact: true, icon: "plus", onClick: () => onQuestion(null),}, L.t('q.ask'))) : null
     )
   );
 }
@@ -18786,7 +19348,7 @@ function ItemSuggest({ data, draft, onSuggest, onAccept, lock }) {
     ));
 }
 
-Object.assign(NS, { ItemForm, ItemSuggest, ItemComments, ItemTime, ItemCode });
+Object.assign(NS, { ItemForm, ItemSuggest, ItemComments, ItemQuestions, ItemTime, ItemCode });
 
 // src/shell/briefDialog.jsx
 /**
@@ -19235,6 +19797,88 @@ Object.assign(NS, { WhatIf });
  * @module
  */
 
+// @nocard - a state of ProjectDialog, shown in its card
+/**
+ * The project's own state of the window (VK-83, VK-90): its name, its code and, for a project kept only in Vikha, its
+ * dates - changed with a reason; a new project starts here too.
+ *
+ * @remarks
+ * A project is known by its id, never by its name: a rename keeps every payment, task and record where it was, and the
+ * old name goes to «Former names» with the day it stopped (`formerNames: [{name, until}]`), so a payments file or a
+ * transcript that still says the old name finds the project (VK-83). A former name can be removed; one is added by
+ * hand when the client uses a name the team never did.
+ *
+ * Fields (Settings-pattern form): «Name», «Code» (short, for lists and the payments file), «Tasks» (read: the tracker's
+ * project, or «Only in Vikha» - VK-90: a client with no project in the tracker keeps its plan, payments and records in
+ * Vikha alone), «Start» and «Deadline» for a project only in Vikha, «Former names» (each with its day and a remove
+ * button, then «Add a former name»). Then «The change»: why, required.
+ *
+ * Saving sends `edit.onSave(next, {action: 'project.edit' | 'project.add', summary, comment, before})`.
+ *
+ * States: fresh, new (from «New project in Vikha», the name the payments file used prefilled), invalid (no name, a
+ * name another project has or had), saving, failed.
+ *
+ * @task VK-83 (CodeStreamly/Vikha#129)
+ * @task VK-90 (CodeStreamly/Vikha#136)
+ */
+function ProjectEditWindow({ data, project, draft, edit, onBack, onClose, onSaved }) {
+  const L = useI18n();
+  const isNew = !project;
+  const p = project || { id: null, name: draft || '', code: '', own: true, formerNames: [], start: data.today, deadline: null };
+  const [v, setV] = React.useState(() => ({ name: p.name, code: p.code || '', start: p.start || data.today, deadline: p.deadline || null, former: (p.formerNames || []).slice(), adding: '' }));
+  const set = (k) => (x) => setV((o) => Object.assign({}, o, { [k]: x }));
+  const taken = (name) => { const n = name.trim().toLowerCase(); return !!n && (data.projects || []).some((x) => x.id !== p.id && (x.name.toLowerCase() === n || (x.formerNames || []).some((f) => f.name.toLowerCase() === n))); };
+  const form = useEditForm((comment) => Object.assign({
+    name: !v.name.trim() ? 'proj.err.name' : taken(v.name) ? 'proj.err.taken' : null,
+    deadline: p.own && v.deadline && v.deadline < v.start ? 'proj.err.deadline' : null,
+  }, isNew ? {} : commentErrors(comment, edit.author)));
+  const e = (k) => { const x = form.err(k); return x ? L.t(x) : null; };
+  const renamed = !isNew && v.name.trim() !== p.name;
+  const former = renamed && !v.former.some((f) => f.name === p.name) ? v.former.concat([{ name: p.name, until: data.today }]) : v.former;
+  const next = Object.assign({}, p, { name: v.name.trim(), code: v.code.trim(), formerNames: former }, p.own ? { start: v.start, deadline: v.deadline } : {});
+  const day = (d) => (d ? L.fmtDate(d, { short: true, year: true }) : '—');
+  const summary = isNew ? L.t('log.project.add', { name: next.name }) : L.t('log.project.edit', { name: p.name, what: diffText(L, [
+    ['name', p.name, next.name], ['code', p.code || '', next.code], ['formerNames', (p.formerNames || []).map((f) => f.name).join(', '), former.map((f) => f.name).join(', ')],
+    ['start', p.start, next.start, day], ['deadline', p.deadline, next.deadline, day]]) });
+  const before = isNew ? null : { name: p.name, code: p.code, formerNames: p.formerNames, start: p.start, deadline: p.deadline };
+  const submit = form.submit(() => edit.onSave(next, Object.assign({ action: isNew ? 'project.add' : 'project.edit', summary, comment: form.comment.trim() }, before ? { before } : {})).then(onSaved), L);
+  const lock = form.saving;
+  const addFormer = () => { const n = v.adding.trim(); if (n && !taken(n) && !v.former.some((f) => f.name === n)) setV((o) => Object.assign({}, o, { former: o.former.concat([{ name: n, until: null }]), adding: '' })); };
+  return (
+    React.createElement(Dialog, { title: isNew ? L.t('proj.new.title') : L.t('proj.edit.title', { name: p.name }), onClose: lock ? () => {} : onClose,
+      foot: React.createElement(EditFoot, { form: form, submitLabel: isNew ? L.t('proj.new.do') : null, onSubmit: submit, onCancel: onBack,} ),}
+      , React.createElement('form', { className: "vk-editform", ref: form.ref, noValidate: true, onSubmit: submit,}
+        , React.createElement(Lead, null, L.t(isNew ? 'proj.new.lead' : 'proj.edit.lead'))
+        , React.createElement(PrefGroup, { title: L.t('proj.g.identity'),}
+          , React.createElement(Pref, { name: L.t('proj.f.name'), error: e('name'), hint: renamed ? L.t('proj.renameHint', { name: p.name }) : null, field: true,}
+            , (a) => React.createElement(TextInput, { ...a, value: v.name, onChange: set('name'), onBlur: form.leave('name'), readOnly: lock,} )
+          )
+          , React.createElement(Pref, { name: L.t('proj.f.code'), hint: L.t('proj.f.codeHint'), field: true,}
+            , (a) => React.createElement(TextInput, { ...a, value: v.code, onChange: (x) => set('code')(x.toUpperCase().slice(0, 10)), readOnly: lock,} )
+          )
+          , React.createElement(ReadRow, { name: L.t('proj.f.tasks'), hint: p.own ? L.t('proj.newInVikhaHint') : null,}, p.own ? React.createElement(Tag, { tone: "neutral",}, L.t('proj.ownTag')) : L.t('proj.inTracker'))
+          , p.own ? React.createElement(Pref, { name: L.t('proj.f.start'), field: true,}
+            , (a) => React.createElement(DateField, { ...a, value: v.start, onChange: set('start'), today: data.today, readOnly: lock,} )
+          ) : null
+          , p.own ? React.createElement(Pref, { name: L.t('proj.f.deadline'), error: e('deadline'), hint: L.t('proj.f.deadlineHint'), field: true,}
+            , (a) => React.createElement(DateField, { ...a, value: v.deadline, onChange: (x) => { set('deadline')(x); form.leave('deadline')(); }, today: data.today, readOnly: lock,} )
+          ) : null
+        )
+        , !isNew ? React.createElement(PrefGroup, { title: L.t('proj.former'), note: L.t('proj.formerNote'),}
+          , former.map((f) => React.createElement(ReadRow, { key: f.name, name: f.name, hint: f.until ? L.t('proj.formerUntil', { date: day(f.until) }) : L.t('proj.formerClient'),}
+            , renamed && f.name === p.name ? React.createElement(Tag, { tone: "info",}, L.t('proj.formerNew'))
+              : React.createElement(Button, { kind: "ghost", icon: "close", disabled: lock, onClick: () => set('former')(v.former.filter((x) => x.name !== f.name)),}, L.t('proj.formerRemove'))))
+          , React.createElement(Pref, { name: L.t('proj.formerAdd'), hint: v.adding.trim() && taken(v.adding) ? L.t('proj.err.taken') : null, field: true,}
+            , (a) => React.createElement('span', { className: "vk-inlinefield",}, React.createElement(TextInput, { ...a, value: v.adding, onChange: set('adding'), readOnly: lock,} )
+              , React.createElement(Button, { icon: "plus", disabled: lock || !v.adding.trim() || taken(v.adding), onClick: addFormer,}, L.t('proj.formerAddBtn')))
+          )
+        ) : null
+        , !isNew ? React.createElement(ChangeGroup, { form: form, edit: edit,} ) : null
+      )
+    )
+  );
+}
+
 /**
  * One project's card in a window - the integrated project management plan, live.
  *
@@ -19242,7 +19886,8 @@ Object.assign(NS, { WhatIf });
  * PMBOK Guide 8th ed., 1.2 Integrate and Align Project Plans: the project management plan brings the subsidiary plans
  * and baselines together so they agree. Here they are not written again - the card reads each from its own register and
  * links there. Props: `data`, `projectId`, `warnings` (the problems the page shows; this project's are counted), `onClose`,
- * `onGo(view, item)` (opens a register, on a record when given).
+ * `onGo(view, item)` (opens a register, on a record when given), `edit` (writer + `onSave`, VK-83/VK-90: «Change» in the foot
+ * opens ProjectEditWindow; `projectId` `new` opens it empty, `draft` its name), `onSaved(project)` (after a save).
  *
  * The window (Dialog, 720 px), titled with the project, its stage (the charter's), its status (this week's report) and
  * «Unpaid» for a project with no revenue (GanttFinance.paid):
@@ -19255,7 +19900,7 @@ Object.assign(NS, { WhatIf });
  *   milestones (first start to last due).
  * - «Team»: the people, the responsibility matrix set of all, the latest team assessment and the next one due (the
  *   plan's cadence, amber once past), open staffing needs.
- * - «Open»: problems, change requests waiting, make-or-buy decisions still compared (PMBOK 8 1.3), issues open, requirements not traced, work outside the baseline.
+ * - «Open»: problems, the tracker's order (VK-88: its audits' problems, how many audits the plan runs), change requests waiting, make-or-buy decisions still compared (PMBOK 8 1.3), issues open, requirements not traced, work outside the baseline.
  * Every row links to its register. The foot: «Gantt chart» and «Status report».
  *
  * States: populated, ongoing work (no charter, no report areas but those that apply), not found.
@@ -19263,10 +19908,16 @@ Object.assign(NS, { WhatIf });
  * Used in: GanttApp, over the Portfolio (`item=prj:<project>`) - its project names open it.
  *
  * @task VK-16 (CodeStreamly/Vikha#18)
+ * @task VK-83 (CodeStreamly/Vikha#129)
+ * @task VK-90 (CodeStreamly/Vikha#136)
+ * @task VK-88 (CodeStreamly/Vikha#134)
  */
-function ProjectDialog({ data, projectId, warnings, onClose, onGo }) {
+function ProjectDialog({ data, projectId, warnings, onClose, onGo, edit, draft, onSaved }) {
   const L = useI18n();
+  const [editing, setEditing] = React.useState(projectId === 'new');
   const p = (data.projects || []).find((x) => x.id === projectId);
+  if (editing && edit) return React.createElement(ProjectEditWindow, { data: data, project: p || null, draft: draft, edit: edit, onClose: onClose,
+    onBack: p ? () => setEditing(false) : onClose, onSaved: (saved) => { setEditing(false); if (onSaved) onSaved(saved); },} );
   if (!p) return React.createElement(Dialog, { title: L.t('prj.panel'), onClose: onClose,}, React.createElement(Lead, null, L.t('ch.notFound')));
   const C = NS.GanttCharters, R = NS.GanttReports, SC = NS.GanttScope, T = NS.GanttTeam, CR = NS.GanttChanges, RQ = NS.GanttRequirements, ST = NS.GanttStaffing;
   const ch = C ? C.of(data, projectId) : null;
@@ -19285,11 +19936,13 @@ function ProjectDialog({ data, projectId, warnings, onClose, onGo }) {
   const ongoing = C ? C.ongoing(p) : false;
   const title = React.createElement('span', { className: "vk-dialog__titleline",}, React.createElement('span', null, p.name)
     , !ongoing ? React.createElement(Tag, { tone: stage === 'approved' ? 'good' : stage === 'closing' ? 'info' : stage === 'none' && C && C.needsCharter(data, p) ? 'danger' : 'neutral',}, L.t('ch.stage.' + stage)) : React.createElement(Tag, { tone: "neutral",}, L.t('prj.ongoing'))
+    , p.own ? React.createElement(Tag, { tone: "neutral",}, L.t('proj.ownTag')) : null
     , rep ? React.createElement(Tag, { tone: tone(rep.status),}, L.t('rep.st.' + rep.status)) : null
     /* an unpaid project (GanttFinance.paid - kept on a plan without money): what the company invests in */
     , NS.GanttFinance && !NS.GanttFinance.paid(data, projectId) ? React.createElement(Tag, { tone: "neutral",}, L.t('fin.unpaidTag')) : null);
   const foot = React.createElement(React.Fragment, null
-    , React.createElement('span', { className: "vk-dialog__footstart",}, onGo ? React.createElement(Button, { icon: "gantt", onClick: () => onGo('project', null),}, L.t('prj.gantt')) : null)
+    , React.createElement('span', { className: "vk-dialog__footstart",}, onGo ? React.createElement(Button, { icon: "gantt", onClick: () => onGo('project', null),}, L.t('prj.gantt')) : null
+      , edit ? React.createElement(Button, { icon: "pencil", onClick: () => setEditing(true),}, L.t('proj.editBtn')) : null)
     , onGo && rep ? React.createElement(Button, { kind: "primary", icon: "mail", onClick: () => onGo('reports', projectId),}, L.t('prj.report')) : null);
   const a = rep ? rep.areas : null;
   const bud = NS.GanttFinance ? NS.GanttFinance.budgetOf(data, projectId) : null;
@@ -19301,6 +19954,7 @@ function ProjectDialog({ data, projectId, warnings, onClose, onGo }) {
   // make-or-buy still being compared (PMBOK 8 1.3)
   const srcOpen = NS.GanttSourcing ? NS.GanttSourcing.all(data).filter((r) => r.project === projectId && r.state === 'analysis').length : 0;
   const probs = (warnings || []).filter((w) => w.project === projectId).length;
+  const tidy = (warnings || []).filter((w) => w.project === projectId && ['epicDoneOpen', 'doneNoHours', 'hoursElsewhere', 'duplicate', 'parentMismatch'].indexOf(w.rule) >= 0).length;
   const crOpen = CR ? CR.forProject(data, projectId).filter(CR.open).length : 0;
   const crOk = CR ? CR.approvedImpact(data, projectId) : null;
   const issues = (data.issues || []).filter((i) => i.project === projectId && i.state === 'open').length;
@@ -19310,6 +19964,10 @@ function ProjectDialog({ data, projectId, warnings, onClose, onGo }) {
   return (
     React.createElement(Dialog, { title: title, onClose: onClose, foot: foot,}
       , ch && ch.purpose ? React.createElement(Lead, null, ch.purpose) : null
+      /* VK-83: the names it had - a payments file or a transcript that says one still finds the project */
+      , (p.formerNames || []).length ? React.createElement(PrefGroup, { title: L.t('proj.g.identity'),}
+        , React.createElement(ReadRow, { name: L.t('proj.former'),}, p.formerNames.map((f) => (f.until ? L.t('proj.formerItem', { name: f.name, date: short(f.until) }) : f.name)).join(' · '))
+      ) : null
       , !ongoing ? (
         React.createElement(PrefGroup, { title: L.t('nav.governance'),}
           , React.createElement(ReadRow, { name: L.t('prj.charter'), hint: ch && ch.approved ? L.t('ch.approvedOn', { date: short(ch.approved) }) : null,}, go('charters', projectId, L.t('ch.stage.' + stage)))
@@ -19346,6 +20004,8 @@ function ProjectDialog({ data, projectId, warnings, onClose, onGo }) {
       )
       , React.createElement(PrefGroup, { title: L.t('prj.g.open'),}
         , React.createElement(ReadRow, { name: L.t('problems.title'),}, probs ? React.createElement(ToneText, { tone: "danger",}, probs) : '0')
+        /* VK-88: the tracker's order on this project - its share of the problems, by what is checked (the plan's `audit`) */
+        , React.createElement(ReadRow, { name: L.t('plan.f.audit'), hint: NS.GanttPlans ? L.t('prj.auditOn', { n: (NS.GanttPlans.get(data, projectId, 'audit') || []).length }) : null,}, tidy ? React.createElement(ToneText, { tone: "danger",}, tidy) : '0')
         , React.createElement(ReadRow, { name: L.t('view.requests'), hint: L.t('cr.sum.open'),}, n(crOpen, 'requests'))
         , React.createElement(ReadRow, { name: L.t('view.sourcing'), hint: L.t('src.sum.analysis'),}, n(srcOpen, 'sourcing'))
         , React.createElement(ReadRow, { name: L.t('rep.f.issues'),}, n(issues, 'issues'))
@@ -19357,6 +20017,7 @@ function ProjectDialog({ data, projectId, warnings, onClose, onGo }) {
 }
 
 NS.ProjectDialog = ProjectDialog;
+NS.ProjectEditWindow = ProjectEditWindow;
 
 // src/shell/planDialog.jsx
 /**
@@ -19384,10 +20045,11 @@ NS.ProjectDialog = ProjectDialog;
  *   is high from its score - and days between reviews), «Delivery and oversight» (3.1, 1.5, 1.7 and PMI's Standard for AI:
  *   how the work is estimated, how a story is delivered, the points where a person acts, what buys an independent
  *   check, the highest risk an agent closes alone, the days a station may wait for a person, and with the money area
- *   the most one agent run may cost). A value the project set reads as its own; an inherited one
+ *   the most one agent run may cost), «Tasks» (1.2: where they are kept; «Order in the tracker» - VK-88: which audits
+ *   run on the project, each a rule in Problems). A value the project set reads as its own; an inherited one
  *   says «as the workspace» in the muted ink. «History of changes» folded. The foot: «Back to the project», «Edit».
  * - The form: each value a Select or a number with «As the workspace (…)» as the empty choice - clearing a value
- *   inherits it again; the two lists (gates, independent checks) are a MultiSelect - a list equal to the workspace's
+ *   inherits it again; the three lists (gates, independent checks, the tracker's audits) are a MultiSelect - a list equal to the workspace's
  *   inherits it. The foot: «Cancel», «Save».
  *
  * States: inherited all, some own, form, invalid, saving, failed, read-only, not found.
@@ -19395,6 +20057,7 @@ NS.ProjectDialog = ProjectDialog;
  * Used in: GanttApp, over the Portfolio (`item=plan:<project>`), opened from the project's card.
  *
  * @task VK-71 (CodeStreamly/Vikha#88)
+ * @task VK-88 (CodeStreamly/Vikha#134)
  */
 function PlanDialog({ data, projectId, inherit, onClose, onProject, edit }) {
   const L = useI18n();
@@ -19434,7 +20097,7 @@ function PlanDialog({ data, projectId, inherit, onClose, onProject, edit }) {
     if (k === 'humanWait') return L.plural(x, 'n.working_days');
     if (k === 'gateHours') return L.fmtHours(x);
     if (k === 'runCap') return NS.finMoney(L, x, reporting);
-    if (k === 'gates' || k === 'panelOn') return x.length ? x.map((g, i) => (i ? L.t('plan.' + k + '.' + g).toLowerCase() : L.t('plan.' + k + '.' + g))).join(', ') : L.t('plan.' + k + '.none');
+    if (k === 'gates' || k === 'panelOn' || k === 'audit') return x.length ? x.map((g, i) => (i ? L.t('plan.' + k + '.' + g).toLowerCase() : L.t('plan.' + k + '.' + g))).join(', ') : L.t('plan.' + k + '.none');
     return L.t('plan.' + k + '.' + x);
   };
   const row = (k, title) => (
@@ -19466,7 +20129,7 @@ function PlanDialog({ data, projectId, inherit, onClose, onProject, edit }) {
         , React.createElement(PrefGroup, { title: L.t('plan.g.risk'),}, ['riskAppetite', 'reviewEvery'].map((k) => row(k)))
         , React.createElement(PrefGroup, { title: L.t('plan.g.delivery'),}, oversight.map((k) => row(k)))
         , React.createElement(PrefGroup, { title: L.t('plan.f.byMilestone'),}, row('byMilestone'))
-        , React.createElement(PrefGroup, { title: L.t('plan.g.tasks'),}, row('tracker'))
+        , React.createElement(PrefGroup, { title: L.t('plan.g.tasks'),}, row('tracker'), row('audit'))
         , React.createElement(ChangeLog, { data: data, log: (rec && rec.log) || [],} )
       ));
   }
@@ -19507,7 +20170,7 @@ function PlanDialog({ data, projectId, inherit, onClose, onProject, edit }) {
         , React.createElement(PrefGroup, { title: L.t('plan.g.delivery'),}, pick('estimates', P.ESTIMATES), pick('pipeline', P.PIPELINES), many('gates', P.GATES), many('panelOn', P.TRIGGERS)
           , pick('agentAlone', P.ALONE), num('humanWait'), num('gateHours', 1, L.t('it.unitH')), pick('aiTime', P.AI_TIME), money ? num('runCap', 0, reporting) : null)
         , msModes().length ? React.createElement(PrefGroup, { title: L.t('plan.f.byMilestone'),}, msModes()) : null
-        , React.createElement(PrefGroup, { title: L.t('plan.g.tasks'),}, pick('tracker', P.TRACKERS))
+        , React.createElement(PrefGroup, { title: L.t('plan.g.tasks'),}, pick('tracker', P.TRACKERS), many('audit', P.AUDITS))
         , edit ? React.createElement(ChangeGroup, { form: form, edit: edit, optional: true, dirty: dirty,} ) : null
       )
     )
@@ -19521,6 +20184,44 @@ NS.PlanDialog = PlanDialog;
  * An own task in its window: what it is, who and when, waiting, links, its history; created or changed in place.
  * @module
  */
+
+// @nocard - shown in TaskDialog's card, on a question with a Jira key
+/**
+ * What is known already about the item a question is about (VK-89): read before asking, so a question answered in a
+ * long comment or a merged pull request is not asked again.
+ *
+ * @remarks
+ * Props: `data`, `itemKey` (the question's Jira key), `self` (the question's own id, left out of the answered ones).
+ * Rows, each only when there is one: the questions on the item already answered (GanttTasks.questionsOn with done: the
+ * question, its answer from its note, the day), the item's comments - whole, never cut, the latest three and how many
+ * more the item's window has - and its pull requests with their state (GanttCode.forItem; merged ones say the day).
+ * Nothing known: the group says so in one line.
+ *
+ * Used in: TaskDialog.
+ *
+ * @task VK-89 (CodeStreamly/Vikha#135)
+ */
+function KnownSoFar({ data, itemKey, self }) {
+  const L = useI18n();
+  const it = data.byKey[itemKey];
+  const short = (d) => L.fmtDate(String(d).slice(0, 10), { short: true });
+  const who = (id) => (data.people.find((p) => p.id === id) || { name: id || '—' }).name;
+  const answered = NS.GanttTasks.questionsOn(data, itemKey, true).filter((t) => t.id !== self);
+  const comments = it.comments || [];
+  const code = NS.GanttCode ? NS.GanttCode.forItem(data, it) : null;
+  const pulls = code ? code.pulls : [];
+  const tones = { draft: 'neutral', open: 'info', merged: 'good', closed: 'neutral' };
+  const none = !answered.length && !comments.length && !pulls.length;
+  return (
+    React.createElement(PrefGroup, { title: L.t('known.g', { key: itemKey }), note: none ? null : L.t('known.note'), empty: none ? L.t('known.none') : null,}
+      , answered.map((t) => React.createElement(ReadRow, { key: t.id, name: t.title, hint: L.t('known.answered', { date: short(t.doneOn || t.due || data.today) }),}, React.createElement('span', { className: "vk-pref__text",}, t.note || '—')))
+      , comments.slice(-3).map((c, i) => React.createElement(ReadRow, { key: 'c' + i, name: who(c.by), hint: short(c.at),}, React.createElement('span', { className: "vk-pref__text",}, c.text)))
+      , comments.length > 3 ? React.createElement(ReadRow, { name: "", hint: L.t('known.more', { n: comments.length - 3 }),}, null) : null
+      , pulls.map((p) => React.createElement(ReadRow, { key: 'p' + p.number, name: '#' + p.number + ' ' + p.title, hint: p.state === 'merged' && p.merged ? L.t('known.merged', { date: short(p.merged) }) : null,}
+        , React.createElement(Tag, { tone: tones[p.state] || 'neutral',}, L.t('code.pr.' + p.state))))
+    )
+  );
+}
 
 /**
  * One own task in a modal window: a new one («Add a task»), or one opened from the board, its fields ready to
@@ -19542,8 +20243,10 @@ NS.PlanDialog = PlanDialog;
  *   weekdays as chips, a month's day (its date, first or last working day, k-th weekday), and the end - never, on a
  *   day, after N times). A repeat needs a due day: with none, the first time is set and said. Done, a repeating task
  *   closes and its next time joins the board (GanttApp)
- * - «Waiting» - on a waiting task, an ask or a follow-up: Sent (when it was asked), Channel (where: Slack,
- *   e-mail…), Check on (the day to check on it; the board marks it when it comes), Reminders (a Stepper)
+ * - «Waiting» - on a waiting task, an ask or a follow-up: To (an ask: whom it was asked, VK-87), Sent (when it was
+ *   asked), Channel (where: Slack, e-mail…), Check on (the day to check on it; the board marks it when it comes), Reminders (a Stepper)
+ * - «What is known already» (KnownSoFar, VK-89) - an ask with a Jira key: the item's answered questions, its comments
+ *   whole and its pull requests, so the question is not asked again
  * - «Links», folded (MoreGroup: what is set inside named on its row): Link, Jira key (a link to its Jira item), Blocks
  *   and After (other own tasks, MultiSelect), Note
  * - «The change»: a comment (optional here) and who - only once something changed; then «History of changes», folded
@@ -19559,6 +20262,8 @@ NS.PlanDialog = PlanDialog;
  *
  * @task VK-3 (CodeStreamly/Vikha#6)
  * @task VK-26 (CodeStreamly/Vikha#28)
+ * @task VK-87 (CodeStreamly/Vikha#133)
+ * @task VK-89 (CodeStreamly/Vikha#135)
  */
 function TaskDialog({ data, taskId, onClose, edit, defaults, spaces, onSource }) {
   const L = useI18n();
@@ -19567,7 +20272,7 @@ function TaskDialog({ data, taskId, onClose, edit, defaults, spaces, onSource })
   const old = isNew ? null : (data.tasks || []).find((t) => t.id === taskId);
   const ro = !edit;
   const [v, setV] = React.useState(() => Object.assign({ title: '', owner: edit && edit.author ? edit.author : null, project: null, space: null, status: 'todo', due: null, kind: 'do',
-    priority: 'normal', checkOn: null, pings: 0, sentOn: null, channel: '', link: '', jiraKey: '', blocks: [], after: [], note: '', repeat: null }, isNew ? defaults || {} : {}, old || {}));
+    priority: 'normal', checkOn: null, pings: 0, sentOn: null, to: '', channel: '', link: '', jiraKey: '', blocks: [], after: [], note: '', repeat: null }, isNew ? defaults || {} : {}, old || {}));
   const set = (k) => (x) => setV((o) => Object.assign({}, o, { [k]: x }));
   const RP = NS.GanttRepeat;
   const [custom, setCustom] = React.useState(() => RP.presetOf(v.repeat) === 'custom');
@@ -19607,7 +20312,7 @@ function TaskDialog({ data, taskId, onClose, edit, defaults, spaces, onSource })
   const save = () => {
     const next = Object.assign({}, old || { id: null, log: [] }, {
       title: v.title.trim(), owner: v.owner || null, project: v.project || null, space: v.space || null, status: v.status, due: v.due || null, kind: v.kind, priority: v.priority,
-      checkOn: v.checkOn || null, pings: v.pings || 0, sentOn: v.sentOn || null, channel: (v.channel || '').trim(), link: (v.link || '').trim(),
+      checkOn: v.checkOn || null, pings: v.pings || 0, sentOn: v.sentOn || null, to: (v.to || '').trim(), channel: (v.channel || '').trim(), link: (v.link || '').trim(),
       jiraKey: (v.jiraKey || '').trim(), blocks: v.blocks.slice(), after: v.after.slice(), note: (v.note || '').trim(),
       // a repeat falls from its due day: a new due day re-anchors it
       repeat: v.repeat ? Object.assign({}, v.repeat, { anchor: v.repeat.anchor && old && old.due === v.due ? v.repeat.anchor : v.due || v.repeat.anchor }) : null,
@@ -19683,6 +20388,7 @@ function TaskDialog({ data, taskId, onClose, edit, defaults, spaces, onSource })
         )
         , waiting ? (
           React.createElement(PrefGroup, { title: L.t('tasks.g.wait'),}
+            , v.kind === 'ask' ? React.createElement(Pref, { name: L.t('tasks.f.to'), optional: true, hint: L.t('tasks.f.toHint'), field: true,}, (a) => React.createElement(TextInput, { ...a, value: v.to || '', onChange: set('to'), readOnly: lock,} )) : null
             , React.createElement(Pref, { name: L.t('tasks.f.sentOn'), optional: true, field: true,}, (a) => React.createElement(DateField, { ...a, value: v.sentOn, onChange: set('sentOn'), today: data.today, readOnly: lock,} ))
             , React.createElement(Pref, { name: L.t('tasks.f.channel'), optional: true, field: true,}, (a) => React.createElement(TextInput, { ...a, value: v.channel || '', onChange: set('channel'), readOnly: lock,} ))
             , React.createElement(Pref, { name: L.t('tasks.f.checkOn'), hint: L.t('tasks.f.checkOnHint'), optional: true, field: true,}, (a) => React.createElement(DateField, { ...a, value: v.checkOn, onChange: set('checkOn'), today: data.today, readOnly: lock,} ))
@@ -19690,6 +20396,7 @@ function TaskDialog({ data, taskId, onClose, edit, defaults, spaces, onSource })
               , React.createElement(Stepper, { label: L.t('tasks.f.pings'), value: v.pings || 0, min: 0, max: 99, onChange: lock ? () => {} : set('pings'), format: (x) => String(x),} )
             )
           )) : null
+        , v.kind === 'ask' && v.jiraKey && data.byKey && data.byKey[v.jiraKey.trim()] ? React.createElement(KnownSoFar, { data: data, itemKey: v.jiraKey.trim(), self: old ? old.id : null,} ) : null
         , React.createElement(MoreGroup, { label: L.t('tasks.g.links'), filled: [v.link ? L.t('tasks.f.link').toLowerCase() : null, v.jiraKey || null, (v.blocks || []).length || (v.after || []).length ? L.t('tasks.f.blocks').toLowerCase() : null, v.note ? L.t('tasks.f.note').toLowerCase() : null].filter(Boolean).join(', '),}
         , React.createElement(PrefGroup, null
           , React.createElement(Pref, { name: L.t('tasks.f.link'), optional: true, field: true,}, (a) => React.createElement(TextInput, { ...a, value: v.link || '', onChange: set('link'), readOnly: lock,} ))
@@ -21987,6 +22694,7 @@ const DEPTHS = ['milestones', 'items', 'subtasks'];
  * Used in: GanttApp. Answers «what has to happen, in what order, for this milestone?».
  *
  * @task VK-16 (CodeStreamly/Vikha#18)
+ * @task VK-87 (CodeStreamly/Vikha#133)
  */
 function ProjectView({ data, projectIds, filters, zoom, compare, warnings, unfolded, onToggle, onDepth, onSetup, selectedKey, flashKey, onOpen, empty }) {
   const L = useI18n();
@@ -22016,12 +22724,14 @@ function ProjectView({ data, projectIds, filters, zoom, compare, warnings, unfol
   // «start no earlier than» / «finish no later than», red where the rules found the bar outside them
   const limitsOf = (i) => (i.notBefore || i.notAfter ? { notBefore: i.notBefore || null, notAfter: i.notAfter || null,
     early: warnings.some((w) => w.key === i.key && w.msg === 'limitStart'), late: warnings.some((w) => w.key === i.key && w.msg === 'limitEnd') } : null);
+  // VK-87: the questions open on a row's item - a mark with their count, red once an answer is late
+  const asked = (k) => { const q = NS.GanttTasks ? NS.GanttTasks.questionsOn(data, k) : []; return q.length ? { n: q.length, late: q.some((x) => x.late) } : null; };
   const itemRow = (i, d) => {
     const depth = d + base;
     if (i.invoice) {
       // an invoice task is a payment: its coin with the amount, no bar
       const pay = NS.GanttPay.byKey(data, i.key);
-      rows.push({ id: i.key, key: i.key, kind: 'item', depth, label: i.title, person: person(i.assignee), warn: ctx.warnCount(i.key),
+      rows.push({ id: i.key, key: i.key, kind: 'item', depth, label: i.title, person: person(i.assignee), warn: ctx.warnCount(i.key), ask: asked(i.key),
         pays: pay ? [NS.GanttView.payMarker(data, pay, L, { amount: true })] : [] });
       return;
     }
@@ -22033,7 +22743,7 @@ function ProjectView({ data, projectIds, filters, zoom, compare, warnings, unfol
     const place = R.placeOf(data, i);
     rows.push({
       id: i.key, key: i.key, kind: i.type === 'subtask' ? 'subtask' : 'item', depth, label: i.title,
-      person: person(i.assignee), warn: ctx.warnCount(i.key), tag: cmp && cmp.tag,
+      person: person(i.assignee), warn: ctx.warnCount(i.key), ask: asked(i.key), tag: cmp && cmp.tag,
       dim: i.cat === 'done' && i.status === 'Canceled',
       // the assignee's days off, hatched in the row, so work that falls on them reads where the plan is read
       offDays: i.assignee ? R.offDays(data, i.assignee) : null, partOff: i.assignee ? R.partOff(data, i.assignee) : null, offName: i.assignee && person(i.assignee) ? person(i.assignee).name : '',
@@ -22053,7 +22763,7 @@ function ProjectView({ data, projectIds, filters, zoom, compare, warnings, unfol
     // the LOE epic folds like the rest
     const folded = (filters.depth || 'milestones') === 'milestones' ? !unfolded.has('fold:' + e.key) : unfolded.has('fold:' + e.key);
     if (e.loe) {
-      rows.push({ id: e.key, key: e.key, kind: 'epic', depth: base, label: e.title, person: person(e.assignee), warn: ctx.warnCount(e.key),
+      rows.push({ id: e.key, key: e.key, kind: 'epic', depth: base, label: e.title, person: person(e.assignee), warn: ctx.warnCount(e.key), ask: asked(e.key),
         foldable: true, folded, onToggle: () => onToggle('fold:' + e.key) });
     } else {
       const late = !!(e.due && D.dayNum(e.due) < T && e.cat !== 'done');
@@ -22063,7 +22773,7 @@ function ProjectView({ data, projectIds, filters, zoom, compare, warnings, unfol
       const work = ctx.kidsOf(e.key).filter((c) => c.type !== 'subtask' && c.status !== 'Canceled' && !c.invoice);
       const parts = work.reduce((a, c) => { const k = c.cat === 'done' ? 'done' : c.status === 'Blocked' ? 'blocked' : c.cat === 'progress' ? 'doing' : 'todo'; a[k] += 1; return a; }, { done: 0, doing: 0, blocked: 0, todo: 0 });
       rows.push({
-        id: e.key, key: e.key, kind: 'epic', depth: base, label: e.title, warn: ctx.warnCount(e.key), tag: cmp && cmp.tag,
+        id: e.key, key: e.key, kind: 'epic', depth: base, label: e.title, warn: ctx.warnCount(e.key), ask: asked(e.key), tag: cmp && cmp.tag,
         // a milestone has no assignee; who answers for it, when set
         person: e.owner ? person(e.owner) : null,
         meta: e.due ? L.t('meta.due', { date: L.fmtDate(e.due, { short: true }) }) + (mm.moves ? ' · ' + L.t('meta.moved', { n: mm.moves }) : '') : L.t(R.ongoing(data, e.project) ? 'meta.ongoing' : 'meta.noDue'),
@@ -22238,7 +22948,8 @@ NS.PeopleView = PeopleView;
  * Answers «what is each client to pay us, when, and is it late?». Props: `data`, `filters` (project and «only
  * problems» apply; person and status do not, a payment has neither), `zoom`, `warnings`, `selectedKey`, `flashKey`,
  * `onOpen(key)` (a coin opens its payment; a diamond its milestone), `onProject(id)`, `onOverdue()` (the overdue
- * row's head: the list of overdue payments), `onUnplaced()` (opens the list of payments the chart cannot place),
+ * row's head: the list of overdue payments), `onUnplaced()` (opens the list of payments the chart cannot place), `onImport()` (VK-85: «Compare with the file» in
+ * the table's note, PaymentImportDialog),
  * `onPaidOut()` (the «Sent on» row's head: opens «Procurement», where commissions are recorded). Once any commission or
  * referral fee was paid (GanttCosts, kind fee), the table adds «Sent on» under «Received» and «Net» = «Received» −
  * «Sent on», as the company's ledger (revenue stays gross; a fee is an expense, IFRS 15.91),
@@ -22274,8 +22985,10 @@ NS.PeopleView = PeopleView;
  *
  * @task VK-16 (CodeStreamly/Vikha#18)
  * @task VK-19 (CodeStreamly/Vikha#21)
+ * @task VK-85 (CodeStreamly/Vikha#131)
+ * @task VK-86 (CodeStreamly/Vikha#132)
  */
-function PaymentsView({ data, filters, zoom, warnings, selectedKey, flashKey, onOpen, onProject, onOverdue, onUnplaced, onPaidOut, onSetup, empty, emptyMonths, hiddenMoney }) {
+function PaymentsView({ data, filters, zoom, warnings, selectedKey, flashKey, onOpen, onProject, onOverdue, onUnplaced, onImport, onPaidOut, onSetup, empty, emptyMonths, hiddenMoney }) {
   const L = useI18n();
   const sum = useShowSummary();
   const D = NS.GanttDates, P = NS.GanttPay;
@@ -22286,6 +22999,8 @@ function PaymentsView({ data, filters, zoom, warnings, selectedKey, flashKey, on
   const projects = NS.GanttView.byPriority(data.projects).filter((p) => P.forProject(data, p.id).length && (!fp || fp.includes(p.id)));
 
   const rows = [];
+  const own = data.full || data;
+  const undated = (pid) => (own.unplaced || []).filter((u) => u.reason === 'noDate' && u.project === pid).reduce((a, u) => a + NS.GanttMoney.toReporting(own, u.amount, u.currency), 0);
   let lo = ctx.range.from, hi = ctx.range.to;
   projects.forEach((p) => {
     let pays = P.forProject(data, p.id);
@@ -22302,8 +23017,9 @@ function PaymentsView({ data, filters, zoom, warnings, selectedKey, flashKey, on
     const epics = data.items.filter((i) => i.project === p.id && i.type === 'epic' && !i.loe && i.due);
     rows.push({
       id: 'pay:' + p.id, anchor: 'pay:' + p.id, kind: 'payrow', label: p.name, onLabelClick: () => onProject(p.id),
-      meta: L.t('pay.row', { received: L.fmtMoney(got, cur, { compact: true }), total: L.fmtMoney(total, cur, { compact: true }) }),
-      metaTitle: L.t('pay.row', { received: L.fmtMoney(got, cur), total: L.fmtMoney(total, cur) }),
+      // VK-86: a payment whose date is not agreed stays with its project - its sum beside the row's, never hidden
+      meta: L.t('pay.row', { received: L.fmtMoney(got, cur, { compact: true }), total: L.fmtMoney(total, cur, { compact: true }) }) + (undated(p.id) ? ' · ' + L.t('pay.rowUndated', { sum: L.fmtMoney(undated(p.id), rep, { compact: true }) }) : ''),
+      metaTitle: L.t('pay.row', { received: L.fmtMoney(got, cur), total: L.fmtMoney(total, cur) }) + (undated(p.id) ? ' · ' + L.t('pay.rowUndatedLong', { sum: L.fmtMoney(undated(p.id), rep) }) : ''),
       warn: warnings.filter((w) => w.payment && w.project === p.id).length,
       milestones: epics.map((e) => ({ key: e.key, due: e.cat === 'done' && e.closed ? e.closed : e.due, title: e.title, quiet: true })),
       pays: placeAmounts(pays.map((x) => NS.GanttView.payMarker(data, x, L, { amount: true })), ZOOM_PPD(zoom),
@@ -22331,7 +23047,10 @@ function PaymentsView({ data, filters, zoom, warnings, selectedKey, flashKey, on
   const unplacedUsd = unplaced.reduce((a, u) => a + NS.GanttMoney.toReporting(money0, Math.max(0, u.amount - (u.received || []).reduce((s, r) => s + r.amount, 0)), u.currency), 0);
   const unplacedNote = unplaced.length ? React.createElement(InlineLink, { onClick: onUnplaced,}
     , L.t('pay.unplaced', { n: L.plural(unplaced.length, 'n.payments'), sum: L.fmtMoney(unplacedUsd, rep) })) : null;
-  const note = hiddenNote && unplacedNote ? React.createElement(React.Fragment, null, unplacedNote, " · "  , hiddenNote) : unplacedNote || hiddenNote;
+  // VK-85: the payments file compared again with Vikha's own payments
+  const importNote = onImport ? React.createElement(InlineLink, { onClick: onImport,}, L.t('imp.open')) : null;
+  const parts = [unplacedNote, hiddenNote, importNote].filter(Boolean);
+  const note = parts.length ? parts.reduce((a, x, i) => (i ? React.createElement(React.Fragment, null, a, " · "  , x) : x), null) : null;
   // the month table's rows: overdue (its head carries everything overdue now and opens the list), expected, received,
   // by contract, and the exchange difference only when there is one
   const odHead = React.createElement(React.Fragment, null, L.t('pay.kpi.overdue'), " " , React.createElement(Num, { strong: true,}, L.fmtMoney(od.usd, rep)));
@@ -25029,7 +25748,13 @@ Object.assign(NS, { PhoneView, PHONE_GROUPS });
  * Props: `data`, `meeting`, `p` (a proposal: `{id, kind, text, owner, due, line, state, task}`), `like` (an open task
  * that already says much the same - GanttMeetings.similar - or null), `mine` (the viewer's list it would go to, or null:
  * no «To my list»), `onLine(index)` (the time link: the transcript scrolls to that line and marks it), `onAccept(where)`
- * (`mine` | `project`; a promise), `onReject(back)` (`back` - undo a rejection), `onTask(id)` (opens the task made).
+ * (`mine` | `project`; a promise), `onReject(back)` (`back` - undo a rejection), `onTask(id)` (opens the task made),
+ * `onChangeRequest()` (VK-91: a change - «Make a change request», filled from it), `onRequest(id)` (opens the request made).
+ *
+ * A change (VK-91) names its contract line under the words - «Contract line: …» (a requirement), or «Beyond the contract»
+ * (warning: work the contract does not pay for, which needs the client's yes) - and its choice is «Make a change
+ * request» (a change goes through change control, never straight to a task); made - «Change request» and «Open the
+ * request».
  *
  * One row, not a card of buttons: the words, then a quiet line - its state once taken, whose, by when, the line's time
  * (a link) - and at the row's end its choices as icon buttons named by their tooltips (Material 3 list item with
@@ -25038,18 +25763,20 @@ Object.assign(NS, { PhoneView, PHONE_GROUPS });
  * before the choice («A similar one exists: „…“», a link to it) - the choice is still the person's. While saving the
  * buttons wait; a failure says why under the words.
  *
- * States: open, similar exists, saving, failed, taken (mine, project), rejected.
+ * States: open, similar exists, saving, failed, taken (mine, project, request), rejected.
  *
  * Used in: MeetingsView.
  *
  * @task VK-7 (CodeStreamly/Vikha#10)
+ * @task VK-91 (CodeStreamly/Vikha#137)
  */
-function ProposalCard({ data, meeting, p, like, mine, onLine, onAccept, onReject, onTask }) {
+function ProposalCard({ data, meeting, p, like, mine, onLine, onAccept, onReject, onTask, onChangeRequest, onRequest }) {
   const L = useI18n();
   const [busy, setBusy] = React.useState(null);
   const [why, setWhy] = React.useState(null);
   const owner = p.owner ? taskOwner(data, L, p.owner) : null;
   const line = meeting.lines[p.line];
+  const rq = p.kind === 'change' && p.requirement ? (data.requirements || []).find((x) => x.id === p.requirement) : null;
   const run = (what, fn) => { setBusy(what); setWhy(null); Promise.resolve().then(fn).then(() => setBusy(null), (x) => { setBusy(null); setWhy((x && x.message) || String(x)); }); };
   const act = (what, fn) => (busy ? undefined : () => run(what, fn));
   return (
@@ -25060,6 +25787,7 @@ function ProposalCard({ data, meeting, p, like, mine, onLine, onAccept, onReject
           , p.state !== 'open' ? React.createElement(Tag, { tone: p.state === 'rejected' ? 'neutral' : 'info',}, L.t('meet.state.' + p.state)) : null
           , owner ? React.createElement('span', { className: "vk-prop__who",}, React.createElement(Avatar, { person: owner, size: "s",} ), owner.name) : null
           , p.due ? React.createElement('span', null, L.t('meet.due', { date: L.fmtDate(p.due, { short: true }) })) : null
+          , p.kind === 'change' ? (rq ? React.createElement('span', { className: "vk-prop__line-of",}, L.t('meet.contractLine', { text: rq.text })) : React.createElement(Tag, { tone: "warning",}, L.t('meet.beyond'))) : null
           , line ? React.createElement('button', { type: "button", className: "vk-prop__line", onClick: () => onLine(p.line), 'aria-label': L.t('meet.toLine', { at: line.at }),}, line.at) : null
         )
         , like && p.state === 'open' ? (
@@ -25067,7 +25795,12 @@ function ProposalCard({ data, meeting, p, like, mine, onLine, onAccept, onReject
         , why ? React.createElement(FieldError, null, L.t('meet.failed', { why })) : null
       )
       , React.createElement('div', { className: "vk-prop__acts",}
-        , p.state === 'open' ? React.createElement(React.Fragment, null
+        , p.state === 'open' && p.kind === 'change' ? React.createElement(React.Fragment, null
+          , onChangeRequest ? React.createElement(IconButton, { icon: "compare", label: L.t('meet.toRequest'), onClick: onChangeRequest,} ) : null
+          , onReject ? React.createElement(IconButton, { icon: "close", label: L.t('meet.reject'), disabled: !!busy, onClick: act('reject', () => onReject(false)),} ) : null
+        ) : null
+        , p.request && onRequest ? React.createElement(IconButton, { icon: "expand", label: L.t('meet.openRequest'), onClick: () => onRequest(p.request),} ) : null
+        , p.state === 'open' && p.kind !== 'change' ? React.createElement(React.Fragment, null
           , mine && onAccept ? React.createElement(IconButton, { icon: "person", label: L.t('meet.toMine'), disabled: !!busy, onClick: act('mine', () => onAccept('mine')),} ) : null
           , onAccept ? React.createElement(IconButton, { icon: "list", label: L.t('meet.toProject'), disabled: !!busy, onClick: act('project', () => onAccept('project')),} ) : null
           , onReject ? React.createElement(IconButton, { icon: "close", label: L.t('meet.reject'), disabled: !!busy, onClick: act('reject', () => onReject(false)),} ) : null
@@ -25101,7 +25834,8 @@ function ProposalCard({ data, meeting, p, like, mine, onLine, onAccept, onReject
  * series. The open meeting: its title, when, how long, from where (Fireflies), its projects and people, and who sees it
  * - «Participants see it» with «Open to everyone» (and back): opening it wider is its own action, never the default. Then the
  * transcript - each line its time, who spoke, what was said - and beside it «AI proposals» by kind: Actions,
- * Decisions, Risks, Questions (ProposalCard); a line's time scrolls the transcript there and marks the line. A meeting of a
+ * Decisions, Changes (VK-91: what the client changed, by contract line; `onChangeRequest(meetingId, proposalId)` makes
+ * the change request, `onRequest(id)` opens one made), Risks, Questions (ProposalCard); a line's time scrolls the transcript there and marks the line. A meeting of a
  * series shows «Since last time»: last time's actions and where they stand now (the task's column, or rejected), so
  * last week's promises sit next to this week's.
  *
@@ -25113,8 +25847,9 @@ function ProposalCard({ data, meeting, p, like, mine, onLine, onAccept, onReject
  * Used in: GanttApp (`#/meetings`, `item=` a meeting's id, `item=meeting:new` the import).
  *
  * @task VK-73 (CodeStreamly/Vikha#90)
+ * @task VK-91 (CodeStreamly/Vikha#137)
  */
-function MeetingsView({ data, filters, selectedKey, line: lineProp, viewer, onOpen, onTask, onAdd, onAccept, onReject, onPropose, onAiSetup, aiProvider, onWiden, onProject, empty, panes, onPanes }) {
+function MeetingsView({ data, filters, selectedKey, line: lineProp, viewer, onOpen, onTask, onAdd, onAccept, onReject, onChangeRequest, onRequest, onPropose, onAiSetup, aiProvider, onWiden, onProject, empty, panes, onPanes }) {
   const L = useI18n();
   const M = NS.GanttMeetings;
   const all = (data.meetings || []).slice().sort((a, b) => (a.at < b.at ? 1 : -1));
@@ -25212,7 +25947,8 @@ function MeetingsView({ data, filters, selectedKey, line: lineProp, viewer, onOp
                 , React.createElement('h4', { className: "vk-meet__gtitle",}, L.t('meet.kind.' + k), " · "  , ps.length)
                 , React.createElement('ul', { className: "vk-meet__cards",}
                   , ps.map((p) => React.createElement(ProposalCard, { key: p.id, data: data, meeting: m, p: p, like: M.similar(data.tasks, p.text), mine: mine, onLine: toLine,
-                    onAccept: onAccept ? (where) => onAccept(m.id, p.id, where) : null, onReject: onReject ? (back) => onReject(m.id, p.id, back) : null, onTask: onTask,} ))
+                    onAccept: onAccept ? (where) => onAccept(m.id, p.id, where) : null, onReject: onReject ? (back) => onReject(m.id, p.id, back) : null, onTask: onTask,
+                    onChangeRequest: onChangeRequest ? () => onChangeRequest(m.id, p.id) : null, onRequest: onRequest,} ))
                 )
               )))
               : onPropose ? (
@@ -25292,7 +26028,7 @@ const NEWS_VIEW = { riskReview: 'risks', changeWaiting: 'requests', changeUnsign
 
 /** The route a first visit opens: Portfolio by week, every filter off, milestones folded. */
 const GANTT_DEFAULT_ROUTE = {
-  view: 'portfolio', item: null, unplaced: false, problems: false, settings: false, compare: null, zoom: 'week', period: 'quarter', baseline: false, setup: false, lanes: 'project', side: 'threat', show: 'open', month: null, space: null, line: null,
+  view: 'portfolio', item: null, unplaced: false, reimport: false, problems: false, settings: false, compare: null, zoom: 'week', period: 'quarter', baseline: false, setup: false, lanes: 'project', side: 'threat', show: 'open', month: null, space: null, line: null,
   filters: { project: [], person: [], status: [], source: [], text: '', onlyProblems: false, onlyPayments: false, onlyDated: false, subtasks: false, depth: null },
 };
 
@@ -25321,6 +26057,7 @@ function parseGanttRoute(hash) {
     else if (k === 'settings') { if (v === 'projects' || v === 'people') r.setup = v; else r.settings = v === 'rules' || v === 'menu' || v === 'connections' ? v : 'app'; }
     else if (k === 'setup') r.setup = v === 'projects' || v === 'people' || /^workspace(:[a-z]+)?$/.test(v) ? v : false;
     else if (k === 'unplaced') r.unplaced = v === '1';
+    else if (k === 'import') r.reimport = v === '1';
     else if (k === 'baseline') r.baseline = v === '1';
     else if (k === 'fp') r.filters.project = list(v);
     else if (k === 'person') r.filters.person = list(v);
@@ -25353,6 +26090,7 @@ function ganttRouteHash(r) {
   if (r.settings) q.set('settings', r.settings === true ? 'app' : r.settings);
   if (r.setup) q.set('setup', r.setup);
   if (r.unplaced) q.set('unplaced', '1');
+  if (r.reimport) q.set('import', '1');
   if (r.baseline) q.set('baseline', '1');
   ['project', 'person', 'status'].forEach((k) => { const v = r.filters[k] || []; if (v.length) q.set(k === 'project' ? 'fp' : k, v.join(',')); });
   if (r.filters.onlyProblems) q.set('only', '1');
@@ -25392,6 +26130,13 @@ function ganttRouteHash(r) {
  * - `dataState` - `ready`, `loading`, `empty` (the mirror holds no items), `error` (it could not be read)
  * - `strip` - `''`, `refreshFailed` or `offline`: the line that says older data is shown
  * - `refreshFails` - the next Refresh fails (for review)
+ * - `now` - the host's clock (`'2026-12-04T09:10'`, the workspace's time): with it the page knows how old the Jira data is.
+ *   Once the mirror's last pull (`mirrorAsOf`, else `data.asOf`) is older than Settings `staleHours` (default 4 hours),
+ *   the data is stale: a red strip on every screen says as of when and how long ago, with `syncError` - the host's
+ *   words for why the last sync failed, when it knows - and the menu's Jira time turns to its date in the danger ink. It
+ *   stays until a Refresh brings data younger than the limit; it cannot be dismissed (NN/g, «Indicators, Validations,
+ *   and Notifications»: a state that makes every figure wrong is shown in place, not as a passing note). Without `now`
+ *   the page never judges the data's age
  * - `mirrorAsOf` - when the export script last pulled Jira (`'2026-12-01T16:05'`); Refresh reads the mirror and shows
  *   this time. Without it Refresh finds nothing newer and the time stays `data.asOf`: the page never invents a time
  * - `paymentsAsOf` - the same for the payments database (`data.paymentsAsOf` until a Refresh finds a newer one or a
@@ -25409,7 +26154,9 @@ function ganttRouteHash(r) {
  * - `onPaymentSave(payment, change)` - recording money received (without it the page only reads payments): the
  *   payment as it should now be (one receipt added, fixed or removed) and `change` = `{action, by, comment, summary}`
  *   (`action`: receipt.add / receipt.edit / receipt.delete / receipt.restore - «Undo» on the delete's toast saves the
- *   payment as it was; `by` a person id; `comment` required; `summary` the change
+ *   payment as it was; payment.edit / payment.restore (VK-84) - the payment's own fields changed, with `before`, the
+ *   payment as it was, which the host keeps on the log's step so it can be restored; a payment left with no date and no
+ *   milestone moves to the project's «date not agreed» (`data.unplaced`, reason noDate, VK-86); `by` a person id; `comment` required; `summary` the change
  *   in words of the page's language). Returns a promise of the saved payment with its `log` (the host appends `{at,
  *   by, action, summary, comment}`); the page draws it at once. A rejection keeps the form and shows its message
  * - `onCostSave(cost, change)` - recording procurements («Procurement»; without it the view only reads): the procurement as
@@ -25430,6 +26177,12 @@ function ganttRouteHash(r) {
  * - `viewer` - who is looking (a person id; default `author`, else who enters here): the task spaces drawn are only
  *   theirs (GanttTasks.spacesOf) - another space's tasks are left out of the plan altogether, not hidden - and their
  *   follow-ups mark the project cards they follow
+ * - `onPaymentsFile()`, `onPaymentsImport({add, change}, change)` - VK-85: the payments file read again (a promise of its
+ *   lines) and compared with Vikha's payments in PaymentImportDialog (`import=1` over Payments); the differences taken are
+ *   saved as one step (action payments.import): a promise of `{added, changed}` - the payments as saved.
+ * - `onProjectSave(project, change)` - VK-83/VK-90: a project's name, code and former names changed in its window
+ *   (`item=prj:<id>`, «Change»; action project.edit with `before`), or a project made in Vikha alone (`item=prj:new`,
+ *   action project.add; `own: true`); a promise of the saved project.
  * - `onSpaceSave(space, change)` - a task space made or changed in its window (`item=space:new` / `space:<id>`;
  *   `change.action` space.add / space.edit): a promise of the saved space with its id. Without it no «New
  *   list» and the space windows only read
@@ -25573,9 +26326,10 @@ function ganttRouteHash(r) {
  *   in «Finance».
  *
  * @task VK-16 (CodeStreamly/Vikha#18)
+ * @task VK-82 (CodeStreamly/Vikha#128)
  */
-function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAsOf, settings: initial, onSettings, useHash, onRefresh, onRetry, onRateSave, onBudgetSave, onBaselineSave,
-  onPaymentSave, onCostSave, onTaskSave, onJiraStatus, onItemSave, onTimerSave, onWorklogSave, onPersonSave, seeMoney, personNotes, onNoteSave, onSpaceSave, viewer, workspaceSetup, onWorkspaceSave, onTestJira, onJiraMeta, jiraMeta, backupAt, onBackup, onMeetingSave, onPropose, onMemberSave, onInvite, onMoveFromJira, onStakeholderSave, onRiskSave, onIssueSave, onAcceptanceSave, onCharterSave, onLessonSave, onStaffingSave, onSourcingSave, onDeliverySave, onScopeSave, onReportSave, onChangeSave, onRequirementSave, onAuditSave, onRaciSave, onTeamCharterSave, onAssessmentSave, onFeeRuleSave, onBonusSave, onPayrollSave, onShareSave, onPlanSave, onCommSave, onCommSent, onCalendarSave, onCalendarSync, onCalendarConnect, onConnectAi, onSlack, fireflies, onFirefliesConnect, onFirefliesSave, onAgentRun, onAgentStop, onDraftNote, onSuggest, onDraftProject, onCreateProject, onExport, version, onUpdate, available, onReload, getRate, author: hostAuthor, company: hostCompany, workspaces, workspace, switching, onWorkspace, onAddWorkspace, onSignIn, onSignOut }) {
+function GanttApp({ data, dataState, strip, refreshFails, now, syncError, mirrorAsOf, paymentsAsOf, settings: initial, onSettings, useHash, onRefresh, onRetry, onRateSave, onBudgetSave, onBaselineSave,
+  onPaymentSave, onCostSave, onTaskSave, onJiraStatus, onItemSave, onTimerSave, onWorklogSave, onPersonSave, seeMoney, personNotes, onNoteSave, onSpaceSave, onProjectSave, onPaymentsFile, onPaymentsImport, viewer, workspaceSetup, onWorkspaceSave, onTestJira, onJiraMeta, jiraMeta, backupAt, onBackup, onMeetingSave, onPropose, onMemberSave, onInvite, onMoveFromJira, onStakeholderSave, onRiskSave, onIssueSave, onAcceptanceSave, onCharterSave, onLessonSave, onStaffingSave, onSourcingSave, onDeliverySave, onScopeSave, onReportSave, onChangeSave, onRequirementSave, onAuditSave, onRaciSave, onTeamCharterSave, onAssessmentSave, onFeeRuleSave, onBonusSave, onPayrollSave, onShareSave, onPlanSave, onCommSave, onCommSent, onCalendarSave, onCalendarSync, onCalendarConnect, onConnectAi, onSlack, fireflies, onFirefliesConnect, onFirefliesSave, onAgentRun, onAgentStop, onDraftNote, onSuggest, onDraftProject, onCreateProject, onExport, version, onUpdate, available, onReload, getRate, author: hostAuthor, company: hostCompany, workspaces, workspace, switching, onWorkspace, onAddWorkspace, onSignIn, onSignOut }) {
   // the plan drawn: what the host's onRefresh / onRetry last returned (or a saved payment changed), else the data prop, else the sample
   const [loaded, setLoaded] = React.useState(null);
   const full = loaded || data || NS.GanttData;
@@ -25591,7 +26345,10 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
   const L = NS.GanttI18n.make(settings.lang);
   const dark = useGanttDark(settings.theme);
   const [state, setState] = React.useState(dataState || 'ready');
-  const [asOf, setAsOf] = React.useState(full.asOf.slice(11, 16));
+  const [asOf, setAsOfTime] = React.useState(full.asOf.slice(11, 16));
+  // the mirror's last pull in full (the day too): how old the data is, against the host's clock (`now`)
+  const [syncedAt, setSyncedAt] = React.useState(full.asOf);
+  const setAsOf = (iso) => { setAsOfTime(iso.slice(11, 16)); setSyncedAt(iso); };
   const [payAsOf, setPayAsOf] = React.useState(full.paymentsAsOf ? full.paymentsAsOf.slice(11, 16) : null);
   // the plan every view draws: the projects switched off in Settings (and empty ones, if hidden) are left out;
   // `plan.full` keeps everything for a person's load and, by the setting, the money totals
@@ -25665,7 +26422,7 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
     if (firstData.current) { firstData.current = false; return; }
     if (!data) return;
     setLoaded(null);
-    setAsOf(data.asOf.slice(11, 16));
+    setAsOf(data.asOf);
     setPayAsOf(data.paymentsAsOf ? data.paymentsAsOf.slice(11, 16) : null);
   }, [data]);
   // an open item the new plan no longer has closes (an item's key, a payment's id, a procurement's id - or `new`, the
@@ -25675,7 +26432,7 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
       || NS.GanttPay.byKey(plan, k) || (route.view === 'costs' && (k === 'new' || NS.GanttCosts.byId(plan, k)))
       || (route.view === 'comms' && (k === 'new' || k === 'calendar' || NS.GanttComms.byId(plan, k)))
       || (route.view === 'otherCosts' && (k === 'new' || NS.GanttCosts.byId(plan, k)))
-      || (/^prj:/.test(k) && plan.projects.some((p) => 'prj:' + p.id === k))
+      || (/^prj:/.test(k) && (plan.projects.some((p) => 'prj:' + p.id === k) || (k === 'prj:new' && !!onProjectSave)))
       || (/^plan:/.test(k) && plan.projects.some((p) => 'plan:' + p.id === k))
       || (route.view === 'staffing' && (k === 'new' || NS.GanttStaffing.byId(plan, k)))
       || (route.view === 'sourcing' && (k === 'new' || NS.GanttSourcing.byId(plan, k)))
@@ -25706,7 +26463,7 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
   }, [plan, route.space]);
   const takeResult = (res) => {
     setLoaded(res.data);
-    setAsOf((res.mirrorAsOf || res.data.asOf).slice(11, 16));
+    setAsOf(res.mirrorAsOf || res.data.asOf);
     const pay = res.paymentsAsOf || res.data.paymentsAsOf;
     setPayAsOf(pay ? pay.slice(11, 16) : null);
   };
@@ -25808,7 +26565,7 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
       setRefreshing(false);
       if (refreshFails) { setOwnStrip('refreshFailed'); return; }
       // Refresh reads the mirror again: the time shown is the script's last pull, never the clock of this page
-      setAsOf((mirrorAsOf || full.asOf).slice(11, 16));
+      setAsOf(mirrorAsOf || full.asOf);
       if (full.paymentsAsOf) setPayAsOf((paymentsAsOf || full.paymentsAsOf).slice(11, 16));
       setOwnStrip('');
       note(L.t('toast.refreshed'));
@@ -25862,9 +26619,29 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
   };
   const stamp = (saved) => { const at = (saved && saved.log || []).reduce((a, r) => (r.at > a ? r.at : a), ''); if (at) setPayAsOf(at.slice(11, 16)); };
   const edit = onPaymentSave && may('money', 'edit') ? Object.assign({}, writer, { getRate, onSave: saveVia(onPaymentSave, (next, saved) => {
-    withList('payments', (list) => list.map((x) => (x.id === saved.id ? saved : x)));
+    // VK-86: a payment left with no date and no milestone is no longer on the chart: it stays with its project as «date not agreed»
+    const undated = !saved.dueByContract && !saved.epic;
+    withList('payments', (list) => (undated ? list.filter((x) => x.id !== saved.id) : list.map((x) => (x.id === saved.id ? saved : x))));
+    if (undated) withList('unplaced', (list) => list.concat([Object.assign({}, saved, { label: (fullRef.current.projects.find((x) => x.id === saved.project) || {}).name || saved.project, reason: 'noDate' })]));
     stamp(saved);
   }, (next) => (fullRef.current.payments || []).find((x) => x.id === next.id) || null) }) : null;
+  // VK-83, VK-86: a payment off the chart put in its place - its project (and the old name it carried, remembered as one
+  // of the project's former names) and its date; dated, it joins the chart, else it stays with its project undated
+  // VK-85: the payments file compared again; new lines with a project join the payments, others wait off the chart
+  const importEdit = onPaymentsFile && onPaymentsImport && may('money', 'edit') ? Object.assign({}, writer, { onSave: saveVia(onPaymentsImport, (next, saved) => {
+    const ch = new Map((saved.changed || []).map((x) => [x.id, x]));
+    const added = saved.added || [];
+    withList('payments', (list) => list.map((x) => ch.get(x.id) || x).concat(added.filter((x) => x.project && x.dueByContract)));
+    withList('unplaced', (list) => list.concat(added.filter((x) => !x.project || !x.dueByContract).map((x) => Object.assign({}, x, { label: x.projectName, reason: x.project ? 'noDate' : 'noProject' }))));
+  }) }) : null;
+  const unplacedEdit = onPaymentSave && may('money', 'edit') ? Object.assign({}, writer, { onSave: saveVia(onPaymentSave, (next, saved) => {
+    const dated = !!(saved.dueByContract || saved.epic);
+    withList('unplaced', (list) => (dated ? list.filter((x) => x.id !== saved.id) : list.map((x) => (x.id === saved.id ? Object.assign({}, saved, { reason: 'noDate' }) : x))));
+    if (dated) withList('payments', (list) => list.concat([Object.assign({ epic: null, trigger: 'after', task: null, termsDays: 0, invoices: [], received: [] }, saved, { reason: undefined, label: undefined })]));
+    if (next.formerName) withList('projects', (list) => list.map((x) => (x.id === saved.project && !(x.formerNames || []).some((f) => f.name === next.formerName)
+      ? Object.assign({}, x, { formerNames: (x.formerNames || []).concat([{ name: next.formerName, until: plan.today }]) }) : x)));
+    stamp(saved);
+  }) }) : null;
   // a repeating task marked done closes, and its next time (GanttRepeat) is saved after it as a new task, last in «To
   // do»; a rule that has ended makes none
   const repeatNext = (prev, next) => {
@@ -25973,6 +26750,11 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
       });
   };
   // a task space made or changed: the list takes the saved one
+  // VK-83, VK-90: a project's name, code and former names; a new project kept only in Vikha (`own`)
+  const [projDraft, setProjDraft] = React.useState('');
+  const projectEdit = onProjectSave && may('settings', 'edit') ? Object.assign({}, writer, { onSave: saveVia(onProjectSave, (next, saved) => {
+    withList('projects', (list) => (list.some((x) => x.id === saved.id) ? list.map((x) => (x.id === saved.id ? saved : x)) : list.concat([Object.assign({ priority: 0, team: [], deadlines: 'dated', own: true, formerNames: [] }, saved)])));
+  }) }) : null;
   const spaceEdit = onSpaceSave && tasksEdit ? Object.assign({}, writer, { onSave: saveVia(onSpaceSave, (next, saved) => {
     withList('spaces', (list) => (list.some((x) => x.id === saved.id) ? list.map((x) => (x.id === saved.id ? saved : x)) : list.concat([saved])));
   }) }) : null;
@@ -26015,6 +26797,9 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
   }) : null;
   const LZ = React.useMemo(() => (zone === wsTz ? L : Object.assign({}, L, { at: (iso) => NS.GanttDates.toZone(iso, wsTz, zone) })), [L, zone, wsTz]);
   const hm = (t) => (t && zone !== wsTz ? LZ.at(full.today + 'T' + t).slice(11, 16) : t);
+  // VK-82: the Jira data older than the workspace's limit - the strip on every screen and the menu's time in its date
+  const staleFor = now && !NS.GanttSetup.jiraOff(setupHere) ? NS.GanttDates.hoursBetween(syncedAt, now) : 0;
+  const stale = staleFor > settings.staleHours ? { since: LZ.at(syncedAt), hours: staleFor } : null;
   const backup = onBackup && may('settings', 'edit') ? { at: backupHere, today: plan.today, onExport: onExport || null,
     onSave: () => Promise.resolve().then(onBackup).then((res) => { if (res && res.at) setBackupHere(res.at); return res; }) } : null;
   // a newer Vikha on the server than this open page: a quiet strip until reloaded, or dismissed for that version
@@ -26038,6 +26823,19 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
         withList('tasks', (list) => NS.GanttTasks.edit.save(list, saved));
         return meetingSave(withProposal(m, pid, { state: where, task: saved.id }), { action: 'meeting.proposal', comment: '', summary: L.t('log.meeting.taken', { what: p.text }) });
       });
+  } : null;
+  // VK-91: a change the client asked for at a meeting becomes a change request, filled from it - its contract line (a
+  // requirement) or beyond the contract, the words said, the meeting and the line as its evidence; once saved the
+  // proposal points at it (state request)
+  const changeProposal = onChangeSave && may('chart', 'edit') ? (mid, pid) => {
+    const m = (fullRef.current.meetings || []).find((x) => x.id === mid);
+    const p = m && m.proposals.find((x) => x.id === pid);
+    if (!p) return;
+    const rq = p.requirement ? (fullRef.current.requirements || []).find((x) => x.id === p.requirement) : null;
+    const line = m.lines[p.line] || { at: '' };
+    crGo({ project: rq ? rq.project : m.projects[0] || null, requirement: rq ? rq.id : null, milestone: rq ? rq.milestone : null, kind: rq ? 'substitute' : 'add',
+      title: p.text, from: rq ? rq.text : '', to: p.text, source: 'client', ref: m.title + ' · ' + line.at, raised: m.at.slice(0, 10),
+      evidence: L.t('meet.crEvidence', { title: m.title, at: line.at, text: line.text }), meetingRef: { meeting: mid, proposal: pid } });
   } : null;
   const rejectProposal = meetingSave ? (mid, pid, back) => {
     const m = (fullRef.current.meetings || []).find((x) => x.id === mid);
@@ -26091,6 +26889,13 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
   const [issueFrom, setIssueFrom] = React.useState(null);
   // a task to fix what the client sent back (PMBOK 2.6: a rejected deliverable is a change request - rework)
   const [taskFrom, setTaskFrom] = React.useState(null);
+  // VK-87: a question on an item - its row opens the question; «Ask a question» starts one with the item's key, asked today
+  const askAbout = (id, key) => {
+    if (id) { nav({ view: 'tasks', item: id, space: null, line: null }); return; }
+    const it = fullRef.current.byKey ? fullRef.current.byKey[key] : null;
+    setTaskFrom({ kind: 'ask', jiraKey: key, project: it ? it.project : null, status: 'waiting', sentOn: fullRef.current.today, checkOn: NS.GanttDates.addDays(fullRef.current.today, 2) });
+    nav({ view: 'tasks', item: 'new', space: null, line: null });
+  };
   const issueEdit = onIssueSave && may('chart', 'edit') ? Object.assign({}, writer, { onSave: saveVia(onIssueSave, (next, saved, change) => {
     withList('issues', (list) => (change.action === 'issue.delete' ? NS.GanttIssues.edit.drop(list, next.id) : NS.GanttIssues.edit.save(list, saved)));
     const r = change.action === 'issue.add' && saved.risk ? (fullRef.current.risks || []).find((x) => x.id === saved.risk) : null;
@@ -26169,7 +26974,13 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
   // an approved change request updates the plan: its cost into the budget, the plan fixed as a baseline (PMBOK 8 1.8)
   const scopeEdit = onScopeSave && may('chart', 'edit') ? Object.assign({}, writer, { onSave: saveVia(onScopeSave, (next, saved) => withList('scope', (list) => NS.GanttScope.edit.save(list, saved))) }) : null;
   // an approved change updates every baseline it touches (PMBOK 8 1.8): the budget, the plan's dates, the scope baseline
-  const requestEdit = requestEdit0 ? Object.assign({}, requestEdit0, { onBudget: budgetEdit ? budgetEdit.onSave : null, onBaseline: baselineEdit ? baselineEdit.onSave : null, onScope: scopeEdit ? scopeEdit.onSave : null }) : null;
+  // VK-91: a request made from a meeting's change marks that proposal as taken, pointing at the request
+  const crSaved = (saved) => {
+    const ref = crFrom && crFrom.meetingRef;
+    const m = ref && saved && saved.id ? (fullRef.current.meetings || []).find((x) => x.id === ref.meeting) : null;
+    if (m && meetingSave) meetingSave(withProposal(m, ref.proposal, { state: 'request', request: saved.id }), { action: 'meeting.proposal', comment: '', summary: L.t('log.meeting.request', { what: saved.title }) });
+  };
+  const requestEdit = requestEdit0 ? Object.assign({}, requestEdit0, { onSave: (next, change) => requestEdit0.onSave(next, change).then((saved) => { if (!next.id) crSaved(saved); return saved; }), onBudget: budgetEdit ? budgetEdit.onSave : null, onBaseline: baselineEdit ? baselineEdit.onSave : null, onScope: scopeEdit ? scopeEdit.onSave : null }) : null;
   const staffEdit = listEdit(onStaffingSave, 'staffing', NS.GanttStaffing, 'load');
   // make or buy (PMBOK 8 1.3): the options carry prices, so it is money's to edit; a decision is carried out as a
   // staffing need (make) or a procurement (buy) started with its fields, pointing back to it (6.3 Acquire Resources)
@@ -26305,6 +27116,7 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
       onDepth: (d) => { setUnfolded(new Set()); patchSettings({ depth: d }); nav({ filters: Object.assign({}, route.filters, { depth: null }) }, true); },} );
     else if (view === 'people') body = React.createElement(PeopleView, { ...common, onSetup: setupPeople, loadLimits: { loadUnder, loadOver }, unfolded: unfolded, onToggle: toggle, onFoldAll: foldAll('subtasks'),} );
     else if (view === 'payments') body = React.createElement(PaymentsView, { ...common, onSetup: setupProjects, onUnplaced: () => nav({ unplaced: true, item: null, problems: false, settings: false }),
+        onImport: importEdit ? () => nav({ reimport: true, item: null, problems: false, settings: false, unplaced: false }) : null,
       onPaidOut: () => nav({ view: 'fees', item: null, problems: false, settings: false, unplaced: false }), emptyMonths: settings.emptyMonths, hiddenMoney: settings.hiddenMoney, onOverdue: () => nav({ problems: 'payOverdue', item: null, settings: false }), onProject: toProject,
       empty: React.createElement(StateView, { kind: "empty", title: L.t('pay.emptyTitle'), body: L.t('pay.emptyBody'),} ),} );
     else if (view === 'staffing') body = React.createElement(StaffingView, { data: plan, filters: route.filters, selectedKey: route.item, onOpen: (id) => nav({ item: id, problems: false, settings: false }), empty: noMatch,} );
@@ -26344,7 +27156,7 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
       space: hereSpace ? hereSpace.id : null, mine: mineOn ? me : null, follows: hereSpace || mineOn ? null : NS.GanttTasks.followUps(plan, me), onHandoff: taskEdit ? handoffTask : null,} );
     else if (view === 'meetings') body = React.createElement(MeetingsView, { data: plan, filters: route.filters, selectedKey: route.item && route.item !== 'meeting:new' ? route.item : null, viewer: me, line: route.line,
       onOpen: (id) => nav({ item: id, line: null }), onTask: openTask, onAdd: meetingEdit ? () => nav({ item: 'meeting:new' }) : null,
-      onAccept: acceptProposal, onReject: rejectProposal, onPropose: propose, aiProvider: aiSetup ? L.t('setup.ai.p.' + aiSetup.provider) : null,
+      onAccept: acceptProposal, onReject: rejectProposal, onChangeRequest: changeProposal, onRequest: (id) => nav({ view: 'requests', item: id, problems: false }), onPropose: propose, aiProvider: aiSetup ? L.t('setup.ai.p.' + aiSetup.provider) : null,
       onAiSetup: setupHere ? () => nav({ setup: 'workspace:ai', item: null }) : null, onWiden: widen, onProject: meetProject, empty: noMatch,
       panes: settings.panes, onPanes: (x) => patchSettings({ panes: x }),} );
     else body = React.createElement(ChangesView, { data: plan, filters: route.filters, compare: route.compare, onOpen: open,
@@ -26381,7 +27193,7 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
         onAddWorkspace: onAddWorkspace, onSignIn: onSignIn, onSignOut: onSignOut, view: view, views: views, onView: onView,
         onWorkspaceSettings: setupHere && may('settings') ? () => nav({ setup: 'workspace', item: null, problems: false, settings: false, unplaced: false }) : null,
         spaces: boards, space: view === 'tasks' ? (mineOn ? 'mine' : openSpace ? openSpace.id : null) : null, onSpace: onSpace, onMine: client ? null : () => onSpace('mine'), onAddSpace: spaceEdit ? () => nav({ item: 'space:new', problems: false, settings: false, unplaced: false }) : null, problems: state === 'ready' ? warnings.length : 0, problemsOpen: !!route.problems,
-        onProblems: client ? null : () => nav({ problems: !route.problems, item: null, unplaced: false, settings: false }), asOf: NS.GanttSetup.jiraOff(setupHere) ? null : hm(asOf), payAsOf: hm(shown), soon: NAV_SOON.filter((v) => may(NAV_SOON_AREA[v])), refreshing: refreshing, onRefresh: client ? null : refresh,
+        onProblems: client ? null : () => nav({ problems: !route.problems, item: null, unplaced: false, settings: false }), asOf: NS.GanttSetup.jiraOff(setupHere) ? null : stale ? L.fmtDate(stale.since.slice(0, 10), { short: true }) : hm(asOf), stale: !!stale, payAsOf: hm(shown), soon: NAV_SOON.filter((v) => may(NAV_SOON_AREA[v])), refreshing: refreshing, onRefresh: client ? null : refresh,
         you: full.people.find((p) => p.id === writer.author) || null, settingsOpen: !!route.settings,
         onSettings: () => nav({ settings: route.settings ? false : 'app', item: null, unplaced: false, problems: false }),
         rail: settings.rail, onRail: (r) => setSettings(Object.assign({}, settings, { rail: r })),
@@ -26445,7 +27257,8 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
       , route.compare && !REGISTERS.includes(view) && view !== 'costs' && view !== 'finance' ? React.createElement(CompareBar, { date: route.compare, min: plan.historyStart, max: plan.today, onDate: (d) => nav({ compare: d }, true),
         counts: compareCounts || { later: 0, earlier: 0, added: 0, closed: 0 }, onClose: () => nav({ compare: null, baseline: false }),
         baselines: plan.baselines, onFix: baselineEdit ? () => nav({ baseline: true, item: null, problems: false, settings: false }) : null,} ) : null
-      , !(strip || ownStrip) && updateDue ? (
+      , stale ? React.createElement(StatusStrip, { kind: "stale", since: stale.since, hours: stale.hours, reason: syncError || null,} )
+        : !(strip || ownStrip) && updateDue ? (
         React.createElement(StatusStrip, { kind: "update", version: available.version, notesUrl: available.notesUrl || null, onAction: onReload || (() => window.location.reload()),
           onDismiss: () => patchSettings({ skipVersion: available.version }),} ))
         : !(strip || ownStrip) && scoped.jiraReadOnly ? (
@@ -26463,6 +27276,7 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
         , route.item && state === 'ready' && /^plan:/.test(route.item) ? React.createElement(PlanDialog, { key: route.item, data: plan, projectId: route.item.slice(5), inherit: Object.assign({ blockedLimit: settings.blockedLimit }, chainRules),
           onClose: () => nav({ item: null }), onProject: (pid) => nav({ item: 'prj:' + pid }), edit: planEdit,} ) : null
         , route.item && state === 'ready' && /^prj:/.test(route.item) ? React.createElement(ProjectDialog, { key: route.item, data: plan, projectId: route.item.slice(4), warnings: allWarnings, onClose: () => nav({ item: null }),
+          edit: projectEdit, draft: projDraft, onSaved: (saved) => { if (route.item === 'prj:new') nav({ item: 'prj:' + saved.id }); },
           onGo: (v, id) => { const pid = route.item.slice(4); if (v === 'project') { toProject(pid); return; }
             nav({ view: v, item: id, show: v === 'scope' && id && /^sc:/.test(id) ? 'baseline' : 'open', filters: Object.assign({}, route.filters, { project: [pid] }) }); },} ) : null
         , route.item && state === 'ready' && view === 'staffing' ? React.createElement(StaffingDialog, { key: route.item, data: plan, requestId: route.item, defaults: route.item === 'new' ? staffFrom || { project: (NS.GanttView.chosen(route.filters.project) || [])[0] || null } : null,
@@ -26534,13 +27348,16 @@ function GanttApp({ data, dataState, strip, refreshFails, mirrorAsOf, paymentsAs
         , route.item && state === 'ready' && /^person:/.test(route.item)
           ? React.createElement(PersonDialog, { key: route.item, data: plan, personId: route.item.slice(7), onClose: () => nav({ item: null }), onOpen: (key) => nav({ item: key }), edit: personEdit, seeMoney: (seeMoney == null || !!seeMoney) && money,
             notes: notesHere[route.item.slice(7)] || null, onNote: saveNote ? (text) => saveNote(route.item.slice(7), text) : null,} ) : null
-        , route.item && state === 'ready' && !REGISTERS.includes(view) && view !== 'costs' && view !== 'finance' && !openPay && !/^person:/.test(route.item) && !/^space:/.test(route.item) && !/^prj:/.test(route.item) && !/^plan:/.test(route.item) && view !== 'meetings' && !(view === 'tasks' && (route.item === 'new' || (plan.tasks || []).some((t) => t.id === route.item))) ? React.createElement(ItemDialog, { data: plan, itemKey: route.item, warnings: allWarnings, onOpen: open, onClose: () => nav({ item: null }), onChangeRequest: crGo, delivery: deliveryEdit, agentRun: agentRun, edit: itemEdit, time: timeEdit, onNew: itemEdit ? (at) => nav({ item: 'new:' + plan.byKey[at.parent].project + ':' + at.parent }) : null,
+        , route.item && state === 'ready' && !REGISTERS.includes(view) && view !== 'costs' && view !== 'finance' && !openPay && !/^person:/.test(route.item) && !/^space:/.test(route.item) && !/^prj:/.test(route.item) && !/^plan:/.test(route.item) && view !== 'meetings' && !(view === 'tasks' && (route.item === 'new' || (plan.tasks || []).some((t) => t.id === route.item))) ? React.createElement(ItemDialog, { data: plan, itemKey: route.item, warnings: allWarnings, onOpen: open, onClose: () => nav({ item: null }), onChangeRequest: crGo, delivery: deliveryEdit, agentRun: agentRun, edit: itemEdit, time: timeEdit,
+          onQuestion: taskEdit ? askAbout : null, onNew: itemEdit ? (at) => nav({ item: 'new:' + plan.byKey[at.parent].project + ':' + at.parent }) : null,
           onAcceptance: (key) => nav({ view: 'acceptance', item: key, problems: false }),} ) : null
         /* a new task kept in Vikha: «New task» of the Project view, «Add a task» of a milestone, «Add a sub-task» of a task */
         , route.item && state === 'ready' && /^new:/.test(route.item) && itemEdit ? (() => { const [, pid, parent] = route.item.split(':');
           return React.createElement(NS.ItemForm, { key: route.item, data: plan, at: { project: pid || null, parent: parent || null }, edit: itemEdit, onClose: () => nav({ item: null }),
             suggest: agentRun && onSuggest ? { onSuggest } : null, onSaved: (key) => nav({ item: key }), onOpen: (key) => nav({ item: key }),} ); })() : null
-        , route.unplaced && view === 'payments' && state === 'ready' ? React.createElement(UnplacedDialog, { data: plan, onClose: () => nav({ unplaced: false }),} ) : null
+        , route.reimport && view === 'payments' && state === 'ready' && importEdit ? React.createElement(PaymentImportDialog, { data: plan, edit: importEdit, onReadFile: onPaymentsFile, onClose: () => nav({ reimport: false }),} ) : null
+        , route.unplaced && view === 'payments' && state === 'ready' ? React.createElement(UnplacedDialog, { data: plan, edit: unplacedEdit, onClose: () => nav({ unplaced: false }),
+          onNewProject: projectEdit ? (name) => { setProjDraft(name); nav({ unplaced: false, view: 'portfolio', item: 'prj:new' }); } : null,} ) : null
         , route.problems && state === 'ready' ? React.createElement(ProblemsDialog, { warnings: warnings, data: plan, onGo: goProblem, onClose: () => nav({ problems: false }),
           only: route.problems === true ? null : route.problems, onAll: () => nav({ problems: true }),} ) : null
         , route.baseline && baselineEdit && state === 'ready' ? React.createElement(BaselineDialog, { data: plan, edit: baselineEdit, onClose: () => nav({ baseline: false }),

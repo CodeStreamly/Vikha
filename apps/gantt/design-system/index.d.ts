@@ -103,11 +103,15 @@ export interface GanttPayment {
   log?: PaymentLogEntry[];
 }
 /** One change of a payment: when (Kyiv, «2026-12-03T14:05»), who (a person id), what, and why. */
-export interface PaymentLogEntry { at: string; by: string; action: PaymentAction; summary: string; comment: string }
+export interface PaymentLogEntry { at: string; by: string; action: PaymentAction; summary: string; comment: string; /** VK-84: the fields as they were before a payment.edit - the step can be restored. */ before?: Partial<GanttPayment> }
 /** The page records only money received; payments, invoices and terms come from the contracts. */
-export type PaymentAction = 'receipt.add' | 'receipt.edit' | 'receipt.delete' | 'receipt.restore';
+export type PaymentAction = 'receipt.add' | 'receipt.edit' | 'receipt.delete' | 'receipt.restore' | 'payment.edit' | 'payment.restore' | 'payment.assign';
 /** What the receipt form sends with a payment: the page adds `by`; the host adds `at` and keeps it in the payment's log. */
-export interface PaymentChange { action: PaymentAction; by: string; comment: string; summary: string }
+export interface PaymentChange { action: PaymentAction; by: string; comment: string; summary: string; before?: Partial<GanttPayment> }
+/** VK-85: one line of a payments file - its project by name, code or a former name. */
+export interface PaymentFileRow { id?: string; project: string; title: string; amount: number; currency: string; dueByContract: string | null }
+/** VK-83: a name a project had, and the day it stopped (null - the client's own name for it). */
+export interface FormerName { name: string; until: string | null }
 /** A procurement (GanttCosts, «Procurement»): a tool or subscription, a contractor, a one-off purchase; a project's own (direct) or shared (indirect). */
 export interface GanttCost { id: string | null; /** `fee`: a commission or referral fee paid out of what came in (an expense of obtaining a contract; revenue stays gross). */ kind: 'tool' | 'contractor' | 'other' | 'fee' | 'overhead'; /** An overhead only: what it is for. */ category?: 'rent' | 'bank' | 'accounting' | 'legal' | 'taxes' | 'office' | 'other'; title: string; /** A fee: to whom (optional). */ vendor: string; /** The project it serves; null: shared by the company. A fee tied to payments: the project of the largest share. */ project: string | null; /** A fee only: the client payments it was paid for, one or several; its cost goes to their projects by the money each brought. */ payments?: string[]; /** A fee: the agreement it was paid under (GanttFees), or null - a one-off. */ rule?: string | null; /** A one-off in another currency: the rate of its day (NBU, or typed). */ rate?: number | null; rateSource?: 'nbu' | 'manual'; /** The make-or-buy decision it carries out (GanttSourcing; PMBOK 8 1.3). */ sourcing?: string; amount: number; currency: string; billing: 'month' | 'year' | 'once'; /** First day; a one-off's payment day. */ from: IsoDate; /** Last day; null until cancelled (and for a one-off). */ to: IsoDate | null; seats: number | null; owner: string | null; note: string; log: { at: string; by: string; action: string; summary: string; comment: string }[] }
 export interface CostChange { action: 'cost.add' | 'cost.edit' | 'cost.delete' | 'cost.restore'; by: string; comment: string; summary: string }
@@ -539,7 +543,7 @@ export interface PaymentEdit {
   /** Absent when the host knows who is entering. */
   onAuthor?: ((id: string | null) => void) | null;
 }
-export interface UnplacedDialogProps { data: GanttDataShape; onClose: () => void }
+export interface UnplacedDialogProps { data: GanttDataShape; onClose: () => void; /** VK-83/86: assign a payment to a project, or set its date (writer + onSave). */ edit?: { author: string | null; onSave: (next: unknown, change: PaymentChange) => Promise<unknown> } | null; /** VK-90: «New project in Vikha…», its name filled. */ onNewProject?: ((name: string) => void) | null }
 /** useDayRate's result: the day's rate of money in another currency. */
 export interface DayRate { foreign: boolean; rate: { v: number | null; src: 'nbu' | 'manual' }; setRate(r: { v: number | null; src: 'nbu' | 'manual' }): void; nbu: { v?: number | null; loading: boolean; off: boolean } }
 export interface PaymentDialogProps { data: GanttDataShape; payment: GanttPayment; warnings: GanttWarning[]; onOpen: (key: string) => void; onClose: () => void; /** Absent: the window only reads. */ edit?: PaymentEdit | null; /** The host's procurement saving: «Commissions out of this payment» open and add there; absent - only read. */ costEdit?: CostEdit | null }
@@ -549,7 +553,7 @@ export interface EditWriter { people: GanttPerson[]; author: string | null; /** 
 export interface EditFormState { comment: string; setComment: (v: string) => void; saving: boolean; failure: string | null; err: (field: string) => string | null; leave: (field: string) => () => void }
 export interface ChangeGroupProps { form: EditFormState; edit: EditWriter; /** The comment may stay empty. */ optional?: boolean; /** False: nothing changed yet - not drawn. */ dirty?: boolean }
 export interface EditFootProps { form?: EditFormState | null; left?: ReactNode; submitLabel?: string | null; submitIcon?: string; danger?: boolean; onSubmit?: (() => void) | null; onCancel?: (() => void) | null }
-export interface ChangeLogProps { data: GanttDataShape; log: PaymentLogEntry[]; /** Unfolded at first (folded to one line by default). */ open?: boolean }
+export interface ChangeLogProps { data: GanttDataShape; log: PaymentLogEntry[]; /** Unfolded at first (folded to one line by default). */ open?: boolean; /** VK-84: «Restore» on a step that kept `before`. */ onRestore?: ((step: PaymentLogEntry) => void) | null }
 /** «More details»: the fields a record seldom needs, folded under one row (progressive disclosure). */
 export interface MoreGroupProps { label?: string; /** What is set inside, named on the folded row. */ filled?: string; open?: boolean; children: ReactNode }
 export interface TextInputProps { id?: string; describedBy?: string; invalid?: boolean; value: string; onChange: (v: string) => void; onBlur?: () => void; placeholder?: string; multiline?: boolean; readOnly?: boolean; autoFocus?: boolean; maxLength?: number; label?: string; onKeyDown?: (e: KeyboardEvent) => void; rows?: number; /** `secret`: a token or a password, hidden and never autofilled. */ kind?: 'text' | 'email' | 'url' | 'secret'; autoComplete?: string }
@@ -573,7 +577,7 @@ export interface SkelProps { /** A CSS length or a size token's name. */ w?: str
 /** The body of a view that has nothing to draw. */
 export interface StateViewProps { kind: 'empty' | 'noMatch' | 'error' | 'offline'; title?: string; body?: string; actionLabel?: string; onAction?: () => void }
 /** The line that says older data is shown. */
-export interface StatusStripProps { kind: '' | 'refreshFailed' | 'offline' | 'update' | 'archive'; asOf?: string; /** `update`: the newer version, its notes, and «Not now». */ version?: string; notesUrl?: string | null; onDismiss?: () => void; payAsOf?: string | null; actionLabel?: string; onAction?: () => void }
+export interface StatusStripProps { /** VK-82: `stale` - the data is older than the workspace allows (since, hours, reason). */ since?: string; hours?: number; reason?: string | null; kind: '' | 'refreshFailed' | 'offline' | 'update' | 'archive' | 'stale'; asOf?: string; /** `update`: the newer version, its notes, and «Not now». */ version?: string; notesUrl?: string | null; onDismiss?: () => void; payAsOf?: string | null; actionLabel?: string; onAction?: () => void }
 /** The chart while the mirror is read. */
 export interface ChartSkeletonProps { rows?: number }
 /** The two-tier time scale. */
@@ -608,7 +612,7 @@ export interface CompareBarProps { date: IsoDate; min: IsoDate; max: IsoDate; on
 /** Dialog's props: a modal window with its parts on the left. */
 export interface DialogProps { title: ReactNode; /** The part list's name for readers. */ label?: string; nav?: { value: string; label: string; icon: string; /** The part still lacks something: a dot, and these words for readers. */ dot?: string | null }[]; value?: string; onNav?: (v: string) => void; onClose: () => void; /** The window's buttons, under the body. */ foot?: ReactNode; /** Without the list: 1080 px for a table of many columns (instead of 720). */ wide?: boolean; children: ReactNode }
 /** Everything about one item. */
-export interface ItemDialogProps { /** Opens a new change request with these fields (absent - no button). */ onChangeRequest?: ((defaults: Partial<GanttChangeRequest>) => void) | null; /** A milestone: opens its acceptance. */ onAcceptance?: (key: string) => void; data: GanttDataShape; itemKey: string; warnings: GanttWarning[]; onOpen: (key: string) => void; onClose: () => void; /** A phone: «Hours» in place of the earned value. */ brief?: boolean; /** A delivery's answers, confirmations, «keep whole» (absent - read only). */ delivery?: (EditWriter & { onSave: (x: GanttDelivery, change: { action: string; summary: string; comment: string }) => Promise<GanttDelivery> }) | null; /** A task kept in Vikha: «Edit» and its comments (absent - read only). */ edit?: ItemEdit | null; /** «Add a task» / «Add a sub-task» under this item. */ onNew?: ((at: { parent: string }) => void) | null; /** A sub-task kept in Vikha: its timer and a worklog by hand (absent - its worklogs only). */ time?: ItemTimeEdit | null; /** «Ask the agent» on a story (absent - not drawn). */ agentRun?: AgentRun | null }
+export interface ItemDialogProps { /** VK-87: opens a question on the item (`id`), or starts one with its key (`id` null). */ onQuestion?: ((id: string | null, key: string) => void) | null; /** Opens a new change request with these fields (absent - no button). */ onChangeRequest?: ((defaults: Partial<GanttChangeRequest>) => void) | null; /** A milestone: opens its acceptance. */ onAcceptance?: (key: string) => void; data: GanttDataShape; itemKey: string; warnings: GanttWarning[]; onOpen: (key: string) => void; onClose: () => void; /** A phone: «Hours» in place of the earned value. */ brief?: boolean; /** A delivery's answers, confirmations, «keep whole» (absent - read only). */ delivery?: (EditWriter & { onSave: (x: GanttDelivery, change: { action: string; summary: string; comment: string }) => Promise<GanttDelivery> }) | null; /** A task kept in Vikha: «Edit» and its comments (absent - read only). */ edit?: ItemEdit | null; /** «Add a task» / «Add a sub-task» under this item. */ onNew?: ((at: { parent: string }) => void) | null; /** A sub-task kept in Vikha: its timer and a worklog by hand (absent - its worklogs only). */ time?: ItemTimeEdit | null; /** «Ask the agent» on a story (absent - not drawn). */ agentRun?: AgentRun | null }
 /** The host's «Ask the agent» (AgentAsk): a run proposes changes; each waits for a person's yes. */
 /** The agents' runs this month (Q). */
 export interface AgentUsage { runs: number; minutes: number; cost: number | null; currency: string }
@@ -672,7 +676,7 @@ export interface ChangesViewProps { data: GanttDataShape; filters: Filters; comp
 /** The whole page. */
 /** The Payments view. */
 /** Money by month in one place: overdue, expected, received, by contract (and exchange differences when there are any), one column per month. */
-export interface PaymentsViewProps extends SetupProp { data: GanttDataShape; filters: Filters; zoom: Zoom; warnings: GanttWarning[]; selectedKey?: string | null; flashKey?: string | null; onOpen: (key: string) => void; onProject: (id: string) => void; /** The overdue row's head: open the list of overdue payments. */ onOverdue?: () => void; /** The «Not on the chart» line: open their list. */ onUnplaced?: () => void; /** The «Sent on» row's head: opens «Procurement» (commissions are recorded there). */ onPaidOut?: (() => void) | null; empty?: ReactElement; /** From the settings, default `show`. */ emptyMonths?: 'show' | 'hide'; /** From the settings, default `count`. */ hiddenMoney?: 'count' | 'skip' }
+export interface PaymentsViewProps extends SetupProp { data: GanttDataShape; filters: Filters; zoom: Zoom; warnings: GanttWarning[]; selectedKey?: string | null; flashKey?: string | null; onOpen: (key: string) => void; onProject: (id: string) => void; /** The overdue row's head: open the list of overdue payments. */ onOverdue?: () => void; /** The «Not on the chart» line: open their list. */ onUnplaced?: () => void; /** VK-85: «Compare with the file». */ onImport?: (() => void) | null; /** The «Sent on» row's head: opens «Procurement» (commissions are recorded there). */ onPaidOut?: (() => void) | null; empty?: ReactElement; /** From the settings, default `show`. */ emptyMonths?: 'show' | 'hide'; /** From the settings, default `count`. */ hiddenMoney?: 'count' | 'skip' }
 /** What the host's Refresh or Retry returns: the new plan and, if they differ from the plan's own, the pull times. */
 export interface GanttLoadResult { data: GanttDataShape; mirrorAsOf?: string; paymentsAsOf?: string }
 /** A copy of Vikha a team runs on its own machine: how it updates and where an update stands (UpdateRows in Settings). */
@@ -734,6 +738,14 @@ export interface GanttAppProps extends WorkspaceHostProps {
   company?: WorkspaceCompany | null;
   /** Recording money received (without it the page only reads payments): the payment with one receipt added, fixed or removed, and the change; resolves to the saved payment with its log; a rejection's message shows in the form. */
   onPaymentSave?: (payment: GanttPayment, change: PaymentChange) => Promise<GanttPayment>;
+  /** VK-85: the payments file read again (its lines), and the differences taken saved as one step. */
+  onPaymentsFile?: () => Promise<PaymentFileRow[]>;
+  onPaymentsImport?: (r: { add: PaymentFileRow[]; change: GanttPayment[] }, change: { action: 'payments.import'; by?: string | null; comment: string; summary: string }) => Promise<{ added: GanttPayment[]; changed: GanttPayment[] }>;
+  /** VK-83/90: a project's name, code and former names; a project kept only in Vikha (`own`). */
+  onProjectSave?: (project: { id: string | null; name: string; code?: string; own?: boolean; formerNames: FormerName[]; start?: string; deadline?: string | null }, change: { action: 'project.add' | 'project.edit'; by?: string | null; comment: string; summary: string; before?: unknown }) => Promise<{ id: string; name: string }>;
+  /** VK-82: the wall-clock now (ISO) and why the last sync failed - for the freshness strip. */
+  now?: string;
+  syncError?: string | null;
   /** A Jira card carried to another column on the task board (Settings jiraSync `both`): move the issue to `status` in Jira; resolves with the item as Jira has it now; a rejection puts the card back with the message on it. */
   onJiraStatus?: (key: string, status: string, change: { by: string | null; from: string; to: string }) => Promise<Partial<GanttItem> | null>;
   /** A person's card changed in its window; resolves with the person as saved. */

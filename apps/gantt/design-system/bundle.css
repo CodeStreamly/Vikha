@@ -437,6 +437,9 @@ p.vk-meta { display: flex; margin: 0; }
   background: var(--danger-soft); color: var(--danger); font-size: var(--fs-13); font-weight: var(--fw-medium); border-bottom: var(--bw) solid var(--line);
 }
 .vk-strip--offline { background: var(--surface-sunk); color: var(--ink-muted); }
+/* stale data (VK-82): the danger strip, its words wrap on a narrow screen and its title is bold */
+.vk-strip--stale > span { flex: 1; min-width: 0; }
+.vk-strip--stale b { font-weight: var(--fw-semibold); }
 /* the backup reminder: quiet, with its one button at the line's end */
 .vk-strip--quiet { background: var(--surface-sunk); color: var(--ink-muted); padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
 .vk-strip--quiet > span { flex: 1; }
@@ -740,6 +743,8 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-side__timer .vk-side__label { font-variant-numeric: tabular-nums; color: var(--ink); }
 .vk-side__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .vk-side__sub { font-size: var(--fs-12); font-weight: var(--fw-regular); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the data's time once it is stale (VK-82): its day, in the danger ink */
+.vk-side__sub.is-stale { color: var(--danger); font-weight: var(--fw-medium); }
 .vk-side__me .vk-side__label { color: var(--ink); }
 .vk-side__end { flex: none; color: var(--ink-muted); display: inline-flex; }
 .vk-side__item.is-busy { cursor: progress; }
@@ -993,6 +998,10 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 /* the name takes the room first; its note keeps at most 40 % of it, at least 40px, and wraps rather than being cut */
 .vk-row__meta { flex: 0 1 auto; max-width: 40%; min-width: var(--meta-min-w); margin-left: auto; text-align: right; font-size: var(--fs-12); line-height: var(--lh-16); font-weight: var(--fw-regular); color: var(--ink-muted); white-space: normal; overflow-wrap: break-word; }
 .vk-row__warn { flex: none; margin-left: auto; color: var(--danger); display: inline-flex; }
+/* VK-87: questions open on the row's item; after the meta or the name, before the problems */
+.vk-row__ask { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-12); font-weight: var(--fw-medium); color: var(--ink-muted); }
+.vk-row__ask.is-late { color: var(--danger); }
+.vk-row__meta + .vk-row__ask, .vk-row__ask + .vk-row__warn { margin-left: var(--sp-6); }
 .vk-row__lane { position: absolute; top: 0; bottom: 0; right: 0; }
 
 /* ── GanttBar ── */
@@ -1763,6 +1772,8 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-paylog__who { color: var(--ink); font-weight: var(--fw-medium); }
 .vk-paylog__what { color: var(--ink); }
 .vk-paylog__comment { color: var(--ink-muted); font-style: italic; }
+/* a step that changed the record offers «Restore» under it (VK-84) */
+.vk-paylog__acts { display: flex; margin-top: var(--sp-4); }
 /* a contract line's history (LineDialog): its steps from the contract to today; a replaced version struck through,
    its hours kept in sight (PMBOK 8 configuration management: earlier versions kept, never overwritten) */
 .vk-chain { margin: 0; padding: 0; list-style: none; counter-reset: step; }
@@ -2033,6 +2044,8 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-score__table.is-edit :is(.vk-select, .vk-select__btn) { width: 100%; }
 .vk-score__table.is-edit .vk-select__btn { justify-content: space-between; }
 .vk-score__table thead .vk-score__head { align-items: flex-start; }
+.vk-inlinefield { display: flex; gap: var(--sp-8); align-items: center; }
+.vk-inlinefield > :first-child { flex: 1; min-width: 0; }
 
 /* src/gallery/card.css */
 .gx { display: grid; grid-template-columns: 1fr 1fr; gap: 0; min-height: 100%; font-family: var(--font-sans); }
