@@ -15,7 +15,7 @@ package = false
 default-groups = ["lint"]
 # The catalog: every dependency of the checks above has its exact version here, once (scripts/checks/catalog.py).
 constraint-dependencies = [
-    "mypy==1.19.0",
+    "mypy==2.4.1",
     "pydantic==2.14.4",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
