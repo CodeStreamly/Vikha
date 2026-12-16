@@ -20,6 +20,7 @@ LINKED = f"{GOOD}\n\nRefs #52"  # a feat commit names its board issue (test_comm
     "message",
     [
         GOOD,
+        "feat(#52): the tasks come from the board",
         "docs: open-source project files",
         "fix(VK-3)!: payments keep their date\n\nBREAKING CHANGE: run the 0007 migration by hand.",
         "chore(deps): newer prettier\n# a comment git drops\n",
@@ -41,7 +42,8 @@ def test_a_conventional_message_passes(message: str) -> None:
         ("# only a comment", "the message is empty"),
         ("VK-3: board page", "the first line `VK-3: board page` is not `<type>(<scope>): <subject>`"),
         ("feature(VK-3): board", "`feature` is not a type; use one of feat, fix,"),
-        ("feat(Board Page): board", "the scope `Board Page` is neither a task id (VK-16) nor one lowercase word"),
+        ("feat(Board Page): board", "the scope `Board Page` is neither a task's issue (#52) nor one lowercase word"),
+        ("feat(#5x): board", "the scope `#5x` is neither a task's issue (#52) nor one lowercase word"),
         ("feat(VK-3): ", "the subject is empty"),
         ("feat(VK-3): Board page", "the subject starts with a capital letter"),
         ("feat(VK-3): board page.", "the subject ends with a full stop"),

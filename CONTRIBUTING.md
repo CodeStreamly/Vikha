@@ -14,11 +14,12 @@ Running the app itself: [`README.md`](README.md) → Quick start and [`apps/gant
 
 ## Picking work
 
-Work comes from the task files in [`Docs/Tasks/`](Docs/Tasks/README.md), one Markdown file per task, drawn as the
-roadmap in the README. Take the lowest-numbered task in `Backlog/` whose `needs` are all in `Done/`, unless one is
-agreed with you. A task is cut only from an agreed product decision or a design record: if what you want to build has
-no task, open a feature request first. When a task is done, its file moves to `Done/` (`git mv`) unchanged and the
-roadmap is drawn again (`uv run python scripts/checks/roadmap.py write`).
+Work comes from the issues on the project board (CodeStreamly project 1); [`Docs/Tasks/`](Docs/Tasks/README.md)
+holds a read-only copy of it that git does not keep, drawn as the roadmap in the README. Take the lowest-numbered issue in `Backlog/` whose
+`needs` are all in `Done/`, unless one is agreed with you. A task is cut only from an agreed product decision or a
+design record: if what you want to build has no issue, open a feature request first. A task changes only on GitHub;
+the copy is pulled again with `.venv/bin/python scripts/checks/tasks_pull.py`, and the roadmap drawn again
+(`uv run python scripts/checks/roadmap.py write`).
 
 ## The rules that always hold
 
@@ -40,8 +41,8 @@ roadmap is drawn again (`uv run python scripts/checks/roadmap.py write`).
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), with the task as scope:
 
 ```
-feat(VK-16): the server answers its version
-fix(VK-3): a payment without a date keeps its place
+feat(#19): the version in Settings
+fix(#21): a payment without a date keeps its place
 docs: contributing guide
 chore: newer Prettier
 ```

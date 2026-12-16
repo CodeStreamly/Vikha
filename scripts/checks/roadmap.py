@@ -1,14 +1,14 @@
-"""The roadmap in README.md, drawn from the task files, so it is always the tasks' own state.
+"""The roadmap in README.md, drawn from the local copy of the task board, so it is always the tasks' own state.
 
-Every task in `Docs/Tasks/Backlog/` and `Docs/Tasks/Done/` names its `milestone` and what it `needs` in its front
-matter (`Docs/Tasks/README.md`). From them this check draws, between `<!-- roadmap:start -->` and `<!-- roadmap:end -->`
-in README.md: a Mermaid flowchart (one subgraph per milestone, in order; an edge from each task a task needs; done,
-next and later in colours that read on GitHub's light and dark themes), then a table per milestone. A task is
-**done** in `Done/`, **next** when everything it needs is done, **later** otherwise.
+`tasks_pull.py` writes each task on the board as `Docs/Tasks/<folder>/<number> <title>.md`, the folder its status
+(Backlog, In Progress, Done), with its `milestone` and what it `needs` in its front matter. From them this check
+draws the roadmap (`roadmap_chart.py`) between `<!-- roadmap:start -->` and `<!-- roadmap:end -->` in README.md. A
+task is **done** in `Done/`, **in progress** in `In Progress/`, **next** when everything it needs is done, **later**
+otherwise.
 
     uv run python scripts/checks/roadmap.py          the quality stage `roadmap`: fails when README.md differs from
-                                                     what the tasks give, a task has no milestone or an unknown one,
-                                                     or a `needs` id does not exist or forms a cycle
+                                                     what the tasks give, a task's file is out of shape or names an
+                                                     unknown milestone, or a `needs` number is no task or forms a cycle
     uv run python scripts/checks/roadmap.py write    draw it again into README.md
 """
 
@@ -16,47 +16,20 @@ from __future__ import annotations
 
 import re
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 from repo import ROOT, report
+from roadmap_chart import MILESTONES, Task, render
 
-MILESTONES: tuple[str, ...] = (
-    "Foundation",
-    "Money and load",
-    "Workspace and access",
-    "Tasks",
-    "Project management",
-    "Agent",
-    "Team and knowledge",
-)
 START = "<!-- roadmap:start -->"
 END = "<!-- roadmap:end -->"
 TASKS = Path("Docs/Tasks")
+FOLDERS = ("Backlog", "In Progress", "Done")
 README = Path("README.md")
-FILE_NAME = re.compile(r"^(VK-(\d+)) (.+)\.md$")
+FILE_NAME = re.compile(r"^(\d+) (.+)\.md$")
 KEY = re.compile(r"[a-z]+")
-ID = re.compile(r"^VK-\d+$")
+NUMBER = re.compile(r"^\d+$")
 WRITE_HINT = "run `uv run python scripts/checks/roadmap.py write`"
-# Fill, border and text per status: strong fills with white text read the same on a light and a dark page.
-STYLES: dict[str, str] = {
-    "done": "fill:#1a7f37,stroke:#116329,color:#ffffff",
-    "next": "fill:#0969da,stroke:#0550ae,color:#ffffff",
-    "later": "fill:#6e7781,stroke:#57606a,color:#ffffff",
-}
-
-
-@dataclass(frozen=True)
-class Task:
-    """One task file, as the roadmap needs it."""
-
-    id: str
-    number: int
-    title: str
-    milestone: str
-    needs: tuple[str, ...]
-    done: bool
-    source: str
 
 
 def front_matter(text: str) -> dict[str, str]:
@@ -72,43 +45,44 @@ def front_matter(text: str) -> dict[str, str]:
     return fields
 
 
-def id_list(value: str) -> tuple[str, ...] | None:
-    """`[VK-1, VK-2]` as its ids; None when it is not such a list."""
+def number_list(value: str) -> tuple[int, ...] | None:
+    """`[18, 4]` as its numbers; None when it is not such a list."""
     if not (value.startswith("[") and value.endswith("]")):
         return None
-    ids = tuple(part.strip() for part in value[1:-1].split(",") if part.strip())
-    return ids if all(ID.match(i) for i in ids) else None
+    parts = [part.strip() for part in value[1:-1].split(",") if part.strip()]
+    return tuple(int(part) for part in parts) if all(NUMBER.match(part) for part in parts) else None
 
 
-def read_task(path: Path, root: Path, *, done: bool) -> Task | str:
+def read_task(path: Path, root: Path, folder: str) -> Task | str:
     """The task in `path`, or what is wrong with it."""
     source = path.relative_to(root).as_posix()
     name = FILE_NAME.match(path.name)
     if name is None:
-        return f"{source}: the file name is not `VK-<n> <title>.md`"
+        return f"{source}: the file name is not `<number> <title>.md`"
     fields = front_matter(path.read_text(encoding="utf-8"))
     problems = []
-    if fields.get("id") != name.group(1):
-        problems.append(f"`id` is not {name.group(1)}, as the file name says")
+    if fields.get("number") != name.group(1):
+        problems.append(f"`number` is not {name.group(1)}, as the file name says")
     milestone = fields.get("milestone", "")
-    if milestone not in MILESTONES:
+    if milestone not in (*MILESTONES, "none"):
         known = ", ".join(MILESTONES)
-        problems.append(f"`milestone: {milestone}` is not one of {known}" if milestone else "no `milestone`")
-    needs = id_list(fields.get("needs", ""))
+        problems.append(f"`milestone: {milestone}` is not one of {known} or none" if milestone else "no `milestone`")
+    needs = number_list(fields.get("needs", ""))
     if needs is None:
-        problems.append("`needs` is not a list of task ids such as [VK-1, VK-2]")
+        problems.append("`needs` is not a list of issue numbers such as [18, 4]")
     if problems:
         return f"{source}: " + "; ".join(problems)
-    return Task(name.group(1), int(name.group(2)), name.group(3), milestone, needs or (), done, source)
+    placed = "" if milestone == "none" else milestone
+    return Task(int(name.group(1)), name.group(2), placed, needs or (), folder, source)
 
 
 def load(root: Path) -> tuple[list[Task], list[str]]:
-    """Every task in Backlog and Done, ordered by number, and every problem found in them."""
+    """Every task in the status folders, ordered by number, and every problem found in them."""
     tasks: list[Task] = []
     problems: list[str] = []
-    for folder, done in (("Backlog", False), ("Done", True)):
+    for folder in FOLDERS:
         for path in sorted((root / TASKS / folder).glob("*.md")):
-            found = read_task(path, root, done=done)
+            found = read_task(path, root, folder)
             if isinstance(found, Task):
                 tasks.append(found)
             else:
@@ -118,91 +92,44 @@ def load(root: Path) -> tuple[list[Task], list[str]]:
 
 
 def links(tasks: list[Task]) -> list[str]:
-    """What is wrong between the tasks: a repeated id, a `needs` id that does not exist, a cycle."""
-    by_id: dict[str, Task] = {}
+    """What is wrong between the tasks: a repeated number, a `needs` number that is no task, a cycle."""
+    by_number: dict[int, Task] = {}
     problems: list[str] = []
     for task in tasks:
-        if task.id in by_id:
-            problems.append(f"{task.source}: {task.id} is also {by_id[task.id].source}")
-        by_id[task.id] = task
+        if task.number in by_number:
+            problems.append(f"{task.source}: #{task.number} is also {by_number[task.number].source}")
+        by_number[task.number] = task
     problems += [
-        f"{task.source}: needs {need}, which is no task" for task in tasks for need in task.needs if need not in by_id
+        f"{task.source}: needs #{need}, which is no task"
+        for task in tasks
+        for need in task.needs
+        if need not in by_number
     ]
-    cycle = find_cycle(by_id)
+    cycle = find_cycle(by_number)
     if cycle:
-        problems.append("`needs` form a cycle: " + " -> ".join(cycle))
+        problems.append("`needs` form a cycle: " + " -> ".join(f"#{n}" for n in cycle))
     return problems
 
 
-def find_cycle(by_id: dict[str, Task]) -> list[str]:
-    """One cycle of `needs` as the ids along it (the first again at the end), or an empty list."""
-    finished: set[str] = set()
+def find_cycle(by_number: dict[int, Task]) -> list[int]:
+    """One cycle of `needs` as the numbers along it (the first again at the end), or an empty list."""
+    finished: set[int] = set()
 
-    def visit(task_id: str, path: list[str]) -> list[str]:
-        if task_id in path:
-            return [*path[path.index(task_id) :], task_id]
-        if task_id in finished or task_id not in by_id:
+    def visit(number: int, path: list[int]) -> list[int]:
+        if number in path:
+            return [*path[path.index(number) :], number]
+        if number in finished or number not in by_number:
             return []
-        for need in by_id[task_id].needs:
-            if cycle := visit(need, [*path, task_id]):
+        for need in by_number[number].needs:
+            if cycle := visit(need, [*path, number]):
                 return cycle
-        finished.add(task_id)
+        finished.add(number)
         return []
 
-    for task_id in by_id:
-        if cycle := visit(task_id, []):
+    for number in by_number:
+        if cycle := visit(number, []):
             return cycle
     return []
-
-
-def status(task: Task, done: set[str]) -> str:
-    """done, next (everything it needs is done) or later."""
-    if task.done:
-        return "done"
-    return "next" if all(need in done for need in task.needs) else "later"
-
-
-def node(task: Task) -> str:
-    """The task's node id in the flowchart."""
-    return task.id.replace("-", "")
-
-
-def label(task: Task) -> str:
-    """The node's text, quoted for Mermaid."""
-    return '"' + f"{task.id} {task.title}".replace('"', "#quot;") + '"'
-
-
-def table(rows: list[tuple[str, str]]) -> list[str]:
-    """A Markdown table of task and status, padded the way Prettier pads one, so formatting leaves it alone."""
-    header = ("Task", "Status")
-    widths = [max(3, *(len(row[i]) for row in [header, *rows])) for i in range(2)]
-
-    def line(cells: tuple[str, str]) -> str:
-        return "| " + " | ".join(cell.ljust(width) for cell, width in zip(cells, widths, strict=True)) + " |"
-
-    return [line(header), "| " + " | ".join("-" * width for width in widths) + " |", *map(line, rows)]
-
-
-def render(tasks: list[Task]) -> str:
-    """The roadmap as it goes between the markers: the flowchart, its key, a table per milestone."""
-    done = {task.id for task in tasks if task.done}
-    chart = ["```mermaid", "flowchart LR"]
-    chart += [f"  classDef {name} {style}" for name, style in STYLES.items()]
-    sections: list[str] = []
-    for number, milestone in enumerate(MILESTONES, 1):
-        members = [task for task in tasks if task.milestone == milestone]
-        chart.append(f'  subgraph M{number}["{number}. {milestone}"]')
-        chart += [f"    {node(task)}[{label(task)}]:::{status(task, done)}" for task in members]
-        chart.append("  end")
-        rows = [(f"{task.id} {task.title}", status(task, done)) for task in members]
-        sections += ["", f"### {number}. {milestone}", "", *table(rows)]
-    chart += [f"  {need.replace('-', '')} --> {node(task)}" for task in tasks for need in task.needs]
-    chart.append("```")
-    key = (
-        "Green: done. Blue: next, everything it needs is done. Grey: later. "
-        "An arrow points from a task to one that needs it."
-    )
-    return "\n".join(["", *chart, "", key, *sections, ""])
 
 
 def replaced(readme: str, roadmap: str) -> str | None:
@@ -214,7 +141,10 @@ def replaced(readme: str, roadmap: str) -> str | None:
 
 
 def check(root: Path = ROOT) -> int:
-    """The quality stage: the tasks are sound and README.md shows them as they are."""
+    """The quality stage: the tasks are sound and README.md shows them as they are. A copy that was never pulled here
+    (git does not track it: a fresh clone, a worktree) has nothing to compare."""
+    if not any((root / TASKS / folder).is_dir() for folder in FOLDERS):
+        return report([], f"no copy of the task board in {TASKS}/ here (run tasks_pull.py): nothing to compare")
     tasks, problems = load(root)
     if problems:
         return report(problems, f"{len(problems)} problems in the tasks")

@@ -1,4 +1,4 @@
-<!-- The title is a commit message too: `feat(VK-16): ...`, `fix(VK-3): ...`, `docs: ...` (CONTRIBUTING.md). -->
+<!-- The title is a commit message too: `feat(#52): ...`, `fix(#21): ...`, `docs: ...` (CONTRIBUTING.md). -->
 
 ## Task
 

@@ -82,6 +82,8 @@ def test_a_clone_outside_the_repository_never_pushes(tmp_path: Path) -> None:
     gate.record(main)
     run_git(tmp_path, "clone", "-q", str(main), "clone")
     assert gate.hook(payload("git push origin main", tmp_path / "clone"), main) == ONLY_MAIN
+    assert gate.hook(payload("git push origin main", (tmp_path / "clone").resolve()), main) == ONLY_MAIN
+    assert gate.hook(payload("git push origin main", tmp_path), main) == ONLY_MAIN  # no repository at all
     assert gate.hook(payload("git push origin main", main), main) is None
 
 

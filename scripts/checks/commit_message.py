@@ -9,7 +9,7 @@ The shape (`.claude/rules/workflow.md`, `.claude/rules/versioning.md`):
     Refs #<n>
     BREAKING CHANGE: <what someone who hosts Vikha must do>
 
-`type` is one of TYPES; `scope` is optional, a task id (`VK-16`) or one lowercase word; `!` and the footer mark a
+`type` is one of TYPES; `scope` is optional, the task's issue (`#52`) or one lowercase word; `!` and the footer mark a
 breaking change. A feat, fix or perf commit names its board issue in a footer (`issue_footer.py`); a pull request's
 title needs none. The subject starts in lower case and ends without a full stop; the first line is at most 100
 characters. Merges, reverts and fixups git writes itself pass as they are.
@@ -45,12 +45,12 @@ LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells th
 
 TYPES: tuple[str, ...] = ("feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore", "style", "revert")
 HEADER = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^()]*)\))?(?P<bang>!)?:(?P<subject>(?: .*)?)$")
-SCOPE = re.compile(r"^(?:VK-\d+|[a-z][a-z0-9-]*)$")
+SCOPE = re.compile(r"^(?:#\d+|VK-\d+|[a-z][a-z0-9-]*)$")  # VK-<n>: a task's id while tasks lived in files
 GIT_WROTE = ("Merge ", 'Revert "', "fixup! ", "squash! ", "amend! ")
 FOOTER = re.compile(r"^BREAKING[ -]CHANGE: \S", re.MULTILINE)
 MAX_HEADER = 100
 SCISSORS = "# ------------------------ >8 ------------------------"
-EXAMPLE = "feat(VK-16): the server answers its version"
+EXAMPLE = "feat(#52): the tasks come from the board"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 SHORT_M = re.compile(r"-[a-zA-Z]*m")  # -m, or short flags ending in it: -am
@@ -102,7 +102,7 @@ def header_problems(match: re.Match[str]) -> list[str]:
         found.append(f"`{kind}` is not a type; use one of {', '.join(TYPES)}")
     scope = group(match, "scope")
     if scope and not SCOPE.match(scope):
-        found.append(f"the scope `{scope}` is neither a task id (VK-16) nor one lowercase word")
+        found.append(f"the scope `{scope}` is neither a task's issue (#52) nor one lowercase word")
     subject = group(match, "subject")[1:]
     if not subject.strip():
         found.append("the subject is empty")
@@ -135,7 +135,7 @@ def verdict(message: str, diff: str, *, needs_issue: bool = True) -> str | None:
         "commit message: "
         + "; ".join(found)
         + f". Write `<type>(<scope>): <subject>`, for example `{EXAMPLE}` (types: {', '.join(TYPES)}; the scope is "
-        "the task id). See .claude/rules/versioning.md."
+        "the task's issue). See .claude/rules/versioning.md."
     )
 
 

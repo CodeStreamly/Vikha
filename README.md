@@ -59,7 +59,7 @@ Versions follow SemVer, one version for the server and the page, `0.x` until the
 
 ## Roadmap
 
-Drawn from the task files in [`Docs/Tasks/`](Docs/Tasks/README.md) by `scripts/checks/roadmap.py`, and checked on
+Drawn from the issues on the project board, through their copy in [`Docs/Tasks/`](Docs/Tasks/README.md), by `scripts/checks/roadmap.py`, and checked on
 every quality run, so it is always the tasks' own state. The plan in words: [`Docs/Direction.md`](Docs/Direction.md).
 
 <!-- roadmap:start -->
@@ -67,229 +67,269 @@ every quality run, so it is always the tasks' own state. The plan in words: [`Do
 ```mermaid
 flowchart LR
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef doing fill:#9a6700,stroke:#7d4e00,color:#ffffff
   classDef next fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef later fill:#6e7781,stroke:#57606a,color:#ffffff
   subgraph M1["1. Foundation"]
-    VK1["VK-1 Take the latest design system"]:::done
-    VK15["VK-15 Local Supabase"]:::done
-    VK16["VK-16 The TypeScript stack"]:::done
-    VK17["VK-17 The version in Settings"]:::next
-    VK18["VK-18 Strict types, no swallowed errors, guard rails"]:::done
-    VK36["VK-36 Close the guard bypasses and prove the built image runs"]:::done
-    VK37["VK-37 Every hard rule has its guard"]:::done
-    VK38["VK-38 Each agent in its own worktree"]:::done
-    VK39["VK-39 Wipe Docker, restore the database in one command"]:::done
-    VK40["VK-40 Develop here, run a workspace's own copy elsewhere"]:::next
-    VK41["VK-41 The shell guard reads every command that can write a file"]:::done
-    VK42["VK-42 Claude reviews a pull request only when the owner asks"]:::done
-    VK43["VK-43 A crashed guard never locks the agent out of repairing it"]:::done
-    VK44["VK-44 A hint left unfixed comes back before the stop"]:::done
-    VK45["VK-45 A docs read before a compaction no longer counts"]:::done
-    VK46["VK-46 The item in progress says what the agent does now"]:::done
-    VK47["VK-47 Every stage of the gate says what it checked"]:::done
-    VK48["VK-48 Two gate runs in one copy never see each other's files"]:::done
-    VK49["VK-49 Install from a release link, update from Settings"]:::later
-    VK50["VK-50 Tasks live in GitHub Issues and Project"]:::next
-    VK51["VK-51 The shell guard lets a read of git config through"]:::done
-    VK52["VK-52 A new install opens on a demo workspace"]:::next
-    VK53["VK-53 A production database is read-only for agents"]:::next
-    VK54["VK-54 The team works in its own copy, development runs on invented data"]:::done
-    VK55["VK-55 A message from another agent is not the owner's ask"]:::done
-    VK56["VK-56 The question check knows which steps only the owner can take"]:::done
-    VK59["VK-59 The CLA and the open-core licences, done the way the sources do it"]:::next
-    VK61["VK-61 A daily backup survives a sleeping laptop and a re-created network"]:::next
-    VK62["VK-62 A fresh install shows its plan without a manual refresh"]:::next
-    VK63["VK-63 Hook false refusals queued behind the guard review"]:::done
-    VK64["VK-64 The naming convention is checked by the linter, not only written"]:::next
-    VK65["VK-65 A new dependency is refused until its research is recorded"]:::next
-    VK67["VK-67 Take the design system from its own repository"]:::done
+    T4["#4 Take the latest design system"]:::done
+    T17["#17 Local Supabase"]:::done
+    T18["#18 The TypeScript stack"]:::done
+    T19["#19 The version in Settings"]:::next
+    T20["#20 Strict types, no swallowed errors, guard rails"]:::done
+    T38["#38 Close the guard bypasses and prove the built image runs"]:::done
+    T39["#39 Every hard rule has its guard"]:::done
+    T40["#40 Each agent in its own worktree"]:::done
+    T41["#41 Wipe Docker, restore the database in one command"]:::done
+    T42["#42 Develop here, run a workspace's own copy elsewhere"]:::next
+    T43["#43 The shell guard reads every command that can write a file"]:::done
+    T44["#44 Claude reviews a pull request only when the owner asks"]:::done
+    T45["#45 A crashed guard never locks the agent out of repairing it"]:::done
+    T46["#46 A hint left unfixed comes back before the stop"]:::done
+    T47["#47 A docs read before a compaction no longer counts"]:::done
+    T48["#48 The item in progress says what the agent does now"]:::done
+    T49["#49 Every stage of the gate says what it checked"]:::done
+    T50["#50 Two gate runs in one copy never see each other's files"]:::done
+    T51["#51 Install from a release link, update from Settings"]:::later
+    T52["#52 Tasks live in GitHub Issues and Project"]:::next
+    T53["#53 The shell guard lets a read of git config through"]:::done
+    T54["#54 A new install opens on a demo workspace"]:::next
+    T55["#55 A production database is read-only for agents"]:::next
+    T56["#56 The team works in its own copy, development runs on invented data"]:::done
+    T57["#57 A message from another agent is not the owner's ask"]:::done
+    T58["#58 The question check knows which steps only the owner can take"]:::done
+    T61["#61 The CLA and the open-core licences, done the way the sources do it"]:::next
+    T63["#63 A daily backup survives a sleeping laptop and a re-created network"]:::next
+    T64["#64 A fresh install shows its plan without a manual refresh"]:::next
+    T65["#65 Hook false refusals queued behind the guard review"]:::done
+    T66["#66 The naming convention is checked by the linter, not only written"]:::next
+    T67["#67 A new dependency is refused until its research is recorded"]:::next
   end
   subgraph M2["2. Money and load"]
-    VK19["VK-19 Acceptance and the payment schedule"]:::next
-    VK20["VK-20 Budgets by milestone"]:::later
-    VK21["VK-21 People's rates and pay"]:::later
-    VK22["VK-22 Commissions and other costs"]:::later
-    VK23["VK-23 Billable hours and who works on what"]:::next
-    VK24["VK-24 The real money in"]:::later
-    VK25["VK-25 Money for management on the web"]:::later
+    T21["#21 Acceptance and the payment schedule"]:::next
+    T22["#22 Budgets by milestone"]:::later
+    T23["#23 People's rates and pay"]:::later
+    T24["#24 Commissions and other costs"]:::later
+    T25["#25 Billable hours and who works on what"]:::next
+    T26["#26 The real money in"]:::later
+    T27["#27 Money for management on the web"]:::later
   end
   subgraph M3["3. Workspace and access"]
-    VK2["VK-2 Workspace settings in the database"]:::next
-    VK8["VK-8 Sign-in and flexible access"]:::later
+    T5["#5 Workspace settings in the database"]:::next
+    T11["#11 Sign-in and flexible access"]:::later
   end
   subgraph M4["4. Tasks"]
-    VK3["VK-3 Own tasks stored in Vikha, with the PM's list imported"]:::next
-    VK4["VK-4 The task board page"]:::later
-    VK6["VK-6 Task spaces"]:::later
-    VK10["VK-10 Recurring tasks"]:::later
-    VK11["VK-11 Jira status moves both ways, when allowed"]:::later
-    VK26["VK-26 Tasks kept in Vikha"]:::next
-    VK27["VK-27 Time at the moment"]:::later
-    VK28["VK-28 Leaving Jira project by project"]:::later
+    T6["#6 Own tasks stored in Vikha, with the PM's list imported"]:::next
+    T7["#7 The task board page"]:::later
+    T9["#9 Task spaces"]:::later
+    T13["#13 Recurring tasks"]:::later
+    T14["#14 Jira status moves both ways, when allowed"]:::later
+    T28["#28 Tasks kept in Vikha"]:::next
+    T29["#29 Time at the moment"]:::later
+    T30["#30 Leaving Jira project by project"]:::later
   end
   subgraph M5["5. Project management"]
-    VK29["VK-29 Charters, change requests and baselines"]:::later
-    VK30["VK-30 Scope, requirements and quality"]:::later
-    VK31["VK-31 Risks and issues"]:::later
-    VK32["VK-32 Status reports, stakeholders and communications"]:::later
-    VK33["VK-33 Resources and sourcing"]:::later
-    VK34["VK-34 The client cabinet"]:::later
+    T31["#31 Charters, change requests and baselines"]:::later
+    T32["#32 Scope, requirements and quality"]:::later
+    T33["#33 Risks and issues"]:::later
+    T34["#34 Status reports, stakeholders and communications"]:::later
+    T35["#35 Resources and sourcing"]:::later
+    T36["#36 The client cabinet"]:::later
   end
   subgraph M6["6. Agent"]
-    VK5["VK-5 MCP server over the use cases"]:::later
-    VK12["VK-12 Time tracking from the agent's work"]:::next
-    VK35["VK-35 Delivery by agents"]:::later
+    T8["#8 MCP server over the use cases"]:::later
+    T15["#15 Time tracking from the agent's work"]:::next
+    T37["#37 Delivery by agents"]:::later
   end
   subgraph M7["7. Team and knowledge"]
-    VK7["VK-7 Meetings with transcripts"]:::later
-    VK9["VK-9 Team with closed fields"]:::later
-    VK13["VK-13 Project knowledge"]:::later
+    T10["#10 Meetings with transcripts"]:::later
+    T12["#12 Team with closed fields"]:::later
+    T16["#16 Project knowledge"]:::later
   end
-  VK1 --> VK2
-  VK1 --> VK3
-  VK3 --> VK4
-  VK3 --> VK5
-  VK8 --> VK5
-  VK4 --> VK6
-  VK6 --> VK7
-  VK2 --> VK8
-  VK16 --> VK8
-  VK8 --> VK9
-  VK3 --> VK10
-  VK4 --> VK11
-  VK2 --> VK11
-  VK5 --> VK13
-  VK15 --> VK16
-  VK18 --> VK16
-  VK1 --> VK17
-  VK1 --> VK19
-  VK16 --> VK19
-  VK19 --> VK20
-  VK19 --> VK21
-  VK19 --> VK22
-  VK16 --> VK23
-  VK20 --> VK24
-  VK21 --> VK24
-  VK22 --> VK24
-  VK23 --> VK24
-  VK24 --> VK25
-  VK8 --> VK25
-  VK16 --> VK26
-  VK26 --> VK27
-  VK26 --> VK28
-  VK2 --> VK28
-  VK19 --> VK29
-  VK19 --> VK30
-  VK19 --> VK31
-  VK19 --> VK32
-  VK19 --> VK33
-  VK8 --> VK34
-  VK19 --> VK34
-  VK29 --> VK34
-  VK32 --> VK34
-  VK26 --> VK35
-  VK39 --> VK40
-  VK40 --> VK49
+  subgraph M8["Not placed in a milestone yet"]
+    T69["#69 Take the design system from its own repository"]:::done
+    T86["#86 Take design system 1797369528-b5f0"]:::next
+    T87["#87 Change kinds and the contract"]:::next
+    T88["#88 Change request chains and new work"]:::next
+    T89["#89 The agent under control"]:::next
+    T90["#90 Fireflies meetings copied into Vikha"]:::next
+    T91["#91 What if a task slips; the milestones lane"]:::next
+    T92["#92 Code behind a task"]:::next
+    T93["#93 The agent pack"]:::next
+    T94["#94 The agent proposes"]:::next
+    T95["#95 Automations"]:::next
+    T96["#96 Small additions"]:::next
+    T97["#97 Slack"]:::next
+    T98["#98 Earned value and the charts page"]:::next
+    T99["#99 One address per install"]:::next
+    T100["#100 Change requests - baseline, was and now, client approval"]:::next
+    T102["#102 The green record is written by a step the checked code cannot reach"]:::next
+  end
+  T4 --> T5
+  T4 --> T6
+  T6 --> T7
+  T6 --> T8
+  T11 --> T8
+  T7 --> T9
+  T9 --> T10
+  T5 --> T11
+  T18 --> T11
+  T11 --> T12
+  T6 --> T13
+  T5 --> T14
+  T7 --> T14
+  T8 --> T16
+  T17 --> T18
+  T20 --> T18
+  T4 --> T19
+  T4 --> T21
+  T18 --> T21
+  T21 --> T22
+  T21 --> T23
+  T21 --> T24
+  T18 --> T25
+  T22 --> T26
+  T23 --> T26
+  T24 --> T26
+  T25 --> T26
+  T11 --> T27
+  T26 --> T27
+  T18 --> T28
+  T28 --> T29
+  T5 --> T30
+  T28 --> T30
+  T21 --> T31
+  T21 --> T32
+  T21 --> T33
+  T21 --> T34
+  T21 --> T35
+  T11 --> T36
+  T21 --> T36
+  T31 --> T36
+  T34 --> T36
+  T28 --> T37
+  T41 --> T42
+  T42 --> T51
 ```
 
-Green: done. Blue: next, everything it needs is done. Grey: later. An arrow points from a task to one that needs it.
+Green: done. Amber: in progress. Blue: next, everything it needs is done. Grey: later. An arrow points from a task to one that needs it. Each task is the issue of that number.
 
 ### 1. Foundation
 
-| Task                                                                     | Status |
-| ------------------------------------------------------------------------ | ------ |
-| VK-1 Take the latest design system                                       | done   |
-| VK-15 Local Supabase                                                     | done   |
-| VK-16 The TypeScript stack                                               | done   |
-| VK-17 The version in Settings                                            | next   |
-| VK-18 Strict types, no swallowed errors, guard rails                     | done   |
-| VK-36 Close the guard bypasses and prove the built image runs            | done   |
-| VK-37 Every hard rule has its guard                                      | done   |
-| VK-38 Each agent in its own worktree                                     | done   |
-| VK-39 Wipe Docker, restore the database in one command                   | done   |
-| VK-40 Develop here, run a workspace's own copy elsewhere                 | next   |
-| VK-41 The shell guard reads every command that can write a file          | done   |
-| VK-42 Claude reviews a pull request only when the owner asks             | done   |
-| VK-43 A crashed guard never locks the agent out of repairing it          | done   |
-| VK-44 A hint left unfixed comes back before the stop                     | done   |
-| VK-45 A docs read before a compaction no longer counts                   | done   |
-| VK-46 The item in progress says what the agent does now                  | done   |
-| VK-47 Every stage of the gate says what it checked                       | done   |
-| VK-48 Two gate runs in one copy never see each other's files             | done   |
-| VK-49 Install from a release link, update from Settings                  | later  |
-| VK-50 Tasks live in GitHub Issues and Project                            | next   |
-| VK-51 The shell guard lets a read of git config through                  | done   |
-| VK-52 A new install opens on a demo workspace                            | next   |
-| VK-53 A production database is read-only for agents                      | next   |
-| VK-54 The team works in its own copy, development runs on invented data  | done   |
-| VK-55 A message from another agent is not the owner's ask                | done   |
-| VK-56 The question check knows which steps only the owner can take       | done   |
-| VK-59 The CLA and the open-core licences, done the way the sources do it | next   |
-| VK-61 A daily backup survives a sleeping laptop and a re-created network | next   |
-| VK-62 A fresh install shows its plan without a manual refresh            | next   |
-| VK-63 Hook false refusals queued behind the guard review                 | done   |
-| VK-64 The naming convention is checked by the linter, not only written   | next   |
-| VK-65 A new dependency is refused until its research is recorded         | next   |
-| VK-67 Take the design system from its own repository                     | done   |
+| Task                                                                   | Status |
+| ---------------------------------------------------------------------- | ------ |
+| #4 Take the latest design system                                       | done   |
+| #17 Local Supabase                                                     | done   |
+| #18 The TypeScript stack                                               | done   |
+| #19 The version in Settings                                            | next   |
+| #20 Strict types, no swallowed errors, guard rails                     | done   |
+| #38 Close the guard bypasses and prove the built image runs            | done   |
+| #39 Every hard rule has its guard                                      | done   |
+| #40 Each agent in its own worktree                                     | done   |
+| #41 Wipe Docker, restore the database in one command                   | done   |
+| #42 Develop here, run a workspace's own copy elsewhere                 | next   |
+| #43 The shell guard reads every command that can write a file          | done   |
+| #44 Claude reviews a pull request only when the owner asks             | done   |
+| #45 A crashed guard never locks the agent out of repairing it          | done   |
+| #46 A hint left unfixed comes back before the stop                     | done   |
+| #47 A docs read before a compaction no longer counts                   | done   |
+| #48 The item in progress says what the agent does now                  | done   |
+| #49 Every stage of the gate says what it checked                       | done   |
+| #50 Two gate runs in one copy never see each other's files             | done   |
+| #51 Install from a release link, update from Settings                  | later  |
+| #52 Tasks live in GitHub Issues and Project                            | next   |
+| #53 The shell guard lets a read of git config through                  | done   |
+| #54 A new install opens on a demo workspace                            | next   |
+| #55 A production database is read-only for agents                      | next   |
+| #56 The team works in its own copy, development runs on invented data  | done   |
+| #57 A message from another agent is not the owner's ask                | done   |
+| #58 The question check knows which steps only the owner can take       | done   |
+| #61 The CLA and the open-core licences, done the way the sources do it | next   |
+| #63 A daily backup survives a sleeping laptop and a re-created network | next   |
+| #64 A fresh install shows its plan without a manual refresh            | next   |
+| #65 Hook false refusals queued behind the guard review                 | done   |
+| #66 The naming convention is checked by the linter, not only written   | next   |
+| #67 A new dependency is refused until its research is recorded         | next   |
 
 ### 2. Money and load
 
-| Task                                       | Status |
-| ------------------------------------------ | ------ |
-| VK-19 Acceptance and the payment schedule  | next   |
-| VK-20 Budgets by milestone                 | later  |
-| VK-21 People's rates and pay               | later  |
-| VK-22 Commissions and other costs          | later  |
-| VK-23 Billable hours and who works on what | next   |
-| VK-24 The real money in                    | later  |
-| VK-25 Money for management on the web      | later  |
+| Task                                     | Status |
+| ---------------------------------------- | ------ |
+| #21 Acceptance and the payment schedule  | next   |
+| #22 Budgets by milestone                 | later  |
+| #23 People's rates and pay               | later  |
+| #24 Commissions and other costs          | later  |
+| #25 Billable hours and who works on what | next   |
+| #26 The real money in                    | later  |
+| #27 Money for management on the web      | later  |
 
 ### 3. Workspace and access
 
-| Task                                    | Status |
-| --------------------------------------- | ------ |
-| VK-2 Workspace settings in the database | next   |
-| VK-8 Sign-in and flexible access        | later  |
+| Task                                  | Status |
+| ------------------------------------- | ------ |
+| #5 Workspace settings in the database | next   |
+| #11 Sign-in and flexible access       | later  |
 
 ### 4. Tasks
 
-| Task                                                        | Status |
-| ----------------------------------------------------------- | ------ |
-| VK-3 Own tasks stored in Vikha, with the PM's list imported | next   |
-| VK-4 The task board page                                    | later  |
-| VK-6 Task spaces                                            | later  |
-| VK-10 Recurring tasks                                       | later  |
-| VK-11 Jira status moves both ways, when allowed             | later  |
-| VK-26 Tasks kept in Vikha                                   | next   |
-| VK-27 Time at the moment                                    | later  |
-| VK-28 Leaving Jira project by project                       | later  |
+| Task                                                      | Status |
+| --------------------------------------------------------- | ------ |
+| #6 Own tasks stored in Vikha, with the PM's list imported | next   |
+| #7 The task board page                                    | later  |
+| #9 Task spaces                                            | later  |
+| #13 Recurring tasks                                       | later  |
+| #14 Jira status moves both ways, when allowed             | later  |
+| #28 Tasks kept in Vikha                                   | next   |
+| #29 Time at the moment                                    | later  |
+| #30 Leaving Jira project by project                       | later  |
 
 ### 5. Project management
 
-| Task                                                  | Status |
-| ----------------------------------------------------- | ------ |
-| VK-29 Charters, change requests and baselines         | later  |
-| VK-30 Scope, requirements and quality                 | later  |
-| VK-31 Risks and issues                                | later  |
-| VK-32 Status reports, stakeholders and communications | later  |
-| VK-33 Resources and sourcing                          | later  |
-| VK-34 The client cabinet                              | later  |
+| Task                                                | Status |
+| --------------------------------------------------- | ------ |
+| #31 Charters, change requests and baselines         | later  |
+| #32 Scope, requirements and quality                 | later  |
+| #33 Risks and issues                                | later  |
+| #34 Status reports, stakeholders and communications | later  |
+| #35 Resources and sourcing                          | later  |
+| #36 The client cabinet                              | later  |
 
 ### 6. Agent
 
-| Task                                      | Status |
-| ----------------------------------------- | ------ |
-| VK-5 MCP server over the use cases        | later  |
-| VK-12 Time tracking from the agent's work | next   |
-| VK-35 Delivery by agents                  | later  |
+| Task                                    | Status |
+| --------------------------------------- | ------ |
+| #8 MCP server over the use cases        | later  |
+| #15 Time tracking from the agent's work | next   |
+| #37 Delivery by agents                  | later  |
 
 ### 7. Team and knowledge
 
-| Task                           | Status |
-| ------------------------------ | ------ |
-| VK-7 Meetings with transcripts | later  |
-| VK-9 Team with closed fields   | later  |
-| VK-13 Project knowledge        | later  |
+| Task                          | Status |
+| ----------------------------- | ------ |
+| #10 Meetings with transcripts | later  |
+| #12 Team with closed fields   | later  |
+| #16 Project knowledge         | later  |
+
+### Not placed in a milestone yet
+
+| Task                                                                     | Status |
+| ------------------------------------------------------------------------ | ------ |
+| #69 Take the design system from its own repository                       | done   |
+| #86 Take design system 1797369528-b5f0                                   | next   |
+| #87 Change kinds and the contract                                        | next   |
+| #88 Change request chains and new work                                   | next   |
+| #89 The agent under control                                              | next   |
+| #90 Fireflies meetings copied into Vikha                                 | next   |
+| #91 What if a task slips; the milestones lane                            | next   |
+| #92 Code behind a task                                                   | next   |
+| #93 The agent pack                                                       | next   |
+| #94 The agent proposes                                                   | next   |
+| #95 Automations                                                          | next   |
+| #96 Small additions                                                      | next   |
+| #97 Slack                                                                | next   |
+| #98 Earned value and the charts page                                     | next   |
+| #99 One address per install                                              | next   |
+| #100 Change requests - baseline, was and now, client approval            | next   |
+| #102 The green record is written by a step the checked code cannot reach | next   |
 
 <!-- roadmap:end -->
 

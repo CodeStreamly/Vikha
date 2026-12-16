@@ -28,14 +28,16 @@ When touching code, also the rules for it in `.claude/rules/`: `tests.md`, `nami
 and `versioning.md` (versions, releases, the changelog, what makes a change
 breaking). The rules are plain Markdown; the `paths:` in each one's front matter say which files it covers.
 
-Work comes from `Docs/Tasks/Backlog/` (one file per task, `Docs/Tasks/README.md`). The order:
-first the tasks that guard the work itself (hooks, gates, the rules agents follow), at once; then
-infrastructure (the stack, the server, the page, upgrades); then product tasks. Within a group, take the
-lowest-numbered task whose `needs` are all in `Done/`, unless the owner names one. The README's roadmap is drawn
-from these files (`scripts/checks/roadmap.py write`).
+Work comes from the GitHub board (CodeStreamly project 1): each task is an issue, its id the issue number. Agents read
+the local copy in `Docs/Tasks/` that `.venv/bin/python scripts/checks/tasks_pull.py` pulls (run it before picking a
+task), never edit it, and change a task only on GitHub with `gh issue` (`Docs/Tasks/README.md`). The order: first the
+tasks that guard the work itself (hooks, gates, the rules agents follow), at once; then infrastructure (the stack,
+the server, the page, upgrades); then product tasks. Within a group, take the lowest-numbered task in `Backlog/`
+whose `needs` are all in `Done/`, unless the owner names one. The README's roadmap is drawn from the copy
+(`scripts/checks/roadmap.py write`).
 
 **Where the truth is:** the code, the design system (`apps/gantt/design-system/`, from the designer) and the task
-files in `Docs/Tasks/`. Vikha has no tracker of its own: the Jira it reads is the users' data, never a record of this
+board on GitHub. Vikha has no tracker of its own: the Jira it reads is the users' data, never a record of this
 project's work. The code runs ahead of the docs; when they disagree, the code is what is, and the doc is fixed.
 
 **Check technical facts in Context7, every time:** before using a library, framework, tool or platform (its API,
@@ -105,7 +107,7 @@ files, rules, docs and commit messages. No Cyrillic at all (no Russian, no Ukrai
 designer's drop in `apps/gantt/design-system/`. The quality stage `english` refuses it.
 
 **The gate:** `bash scripts/quality.sh` before every commit; every stage green. Commit messages are Conventional
-Commits with the task as scope (`feat(VK-16): ...`); a `feat`, `fix` or `perf` commit names its board issue in a
+Commits with the task's issue as scope (`feat(#52): ...`); a `feat`, `fix` or `perf` commit names its board issue in a
 footer line (`Refs #<n>`, the last one `Closes #<n>`); checked by `scripts/checks/commit_message.py`
 (`bash scripts/setup.sh` installs it as git's `commit-msg` hook). Size limits are errors (code files 250 lines,
 functions 40, complexity 8, nesting 3, three parameters; `Docs/Quality.md` → size). A red stage is answered by

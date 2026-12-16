@@ -49,7 +49,7 @@ concept has one word everywhere, from the table to the page.
 - `interface/` (server) and `presentation/` (page): a handler is named by its route or tool, never by a rule; an MCP
   tool name is the use case in `snake_case` (`refresh_plan`); a component keeps the design system's name.
 - A migration: `NNNN_snake_what_it_does.sql`, the next number after the highest (`database.md`).
-- A task: `VK-<n> <Title in plain words>.md` (`workflow.md`).
+- A task: an issue titled in plain words; its copy is `<number> <title>.md`, written by `tasks_pull.py` (`workflow.md`).
 
 ## Tests
 

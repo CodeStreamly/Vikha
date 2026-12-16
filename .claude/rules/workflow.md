@@ -2,11 +2,16 @@
 
 ## Tasks
 
-- `Docs/Tasks/Backlog/VK-<n> <title>.md` → when done, `git mv` to `Docs/Tasks/Done/` unchanged. No stages.
+- A task is an issue on the GitHub board (CodeStreamly project 1), created there only (`gh issue create`, or by a
+  person on the board); its id is the issue number. Its status is the board's Status column: Todo, In Progress, Done.
+  The agent moves it there and closes it with `gh issue close` after the push.
+- `Docs/Tasks/` is a read-only copy: `.venv/bin/python scripts/checks/tasks_pull.py` writes it (one file per task,
+  in `Backlog/`, `In Progress/` or `Done/` by status) and nothing else does (the sandbox and a deny rule in
+  `.claude/settings.json`). Git does not keep it (`.gitignore`): pull before picking a task and after changing one on the board,
+  then draw the roadmap again.
 - Every task's issue on the GitHub board (CodeStreamly project 1) is a sub-issue of one epic: an issue of type
   Epic titled `Epic: <area>`. A task that fits no epic gets a new epic, never the nearest one.
 - A new task is cut only from an agreed decision or a design record; anything else is a question to the owner.
-- VK-15, then VK-16 come first (`Docs/Stack.md` → Order of work); the product tasks follow on the new stack.
 - Parallel work: the main session hands each task to the `worker` subagent (`.claude/agents/worker.md`,
   `isolation: worktree`), which works in its own git worktree. Claude Code names it and calls
   `scripts/worktree_create.sh`, which makes `.claude/worktrees/<name>` on branch `worktree-<name>` and runs
@@ -87,8 +92,9 @@ that makes the reported case work and breaks the one next to it is not a fix.
 
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), in English, the task as scope:
 
-- `<type>(<scope>)!: <subject>`: `feat(VK-16): the server answers its version`, `fix(VK-3): ...`, `docs: ...`,
-  `chore: ...`. The scope is the task id (`VK-<n>`) when there is a task, else one lowercase word or none.
+- `<type>(<scope>)!: <subject>`: `feat(#52): the tasks come from the board`, `fix(#21): ...`, `docs: ...`,
+  `chore: ...`. The scope is the task's issue (`#<n>`) when there is a task, else one lowercase word or none
+  (`VK-<n>` in older commits was the task's id while tasks lived in files).
 - Types: `feat` (a new capability: minor release), `fix`, `perf` (patch release), `refactor`, `test`, `docs`,
   `build`, `ci`, `chore`, `style`, `revert` (no release).
 - The subject in lower case, no full stop; the first line at most 100 characters; a body after an empty line.

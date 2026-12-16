@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Ideas are welcome. Work is done from agreed tasks (Docs/Tasks); a request becomes a task once the owner
+        Ideas are welcome. Work is done from agreed tasks (the issues on the project board); a request becomes a task once the owner
         agrees with it. Check the roadmap in the README first: it may be planned already.
   - type: textarea
     id: problem

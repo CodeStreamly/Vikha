@@ -214,7 +214,7 @@ def hook(payload: str, root: Path | None = None) -> str | None:
         return None
     committed: set[Path] = set()
     for action, repos in placed(*call, root):
-        if action == "push" and repos != [root.resolve()]:
+        if action == "push" and (repos != [root.resolve()] or repo_of(call[1]) != root.resolve()):
             return ONLY_MAIN
         # A push after a commit in the same copy and command sends that commit, whose tree the commit's check judged.
         for repo in [repo for repo in repos if action == "commit" or repo not in committed]:

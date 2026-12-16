@@ -38,7 +38,7 @@ The decision and its reasons: `Docs/Stack.md` → Versions.
 
 ## Commit messages
 
-Conventional Commits, the task as scope: `feat(VK-16): ...`, `fix(VK-3): ...`, `docs: ...`, `chore: ...`
+Conventional Commits, the task's issue as scope: `feat(#52): ...`, `fix(#21): ...`, `docs: ...`, `chore: ...`
 (`.claude/rules/workflow.md` lists the types). `feat` makes a minor release, `fix` and `perf` a patch, the rest
 none.
 

@@ -34,3 +34,8 @@ Docs/Sources/
 
 # The seeded development workspace's secrets and dumps (scripts/seed.sh); a team's copy lives outside the repository
 apps/gantt/.workspace/
+
+# The copy of the task board (scripts/checks/tasks_pull.py): the tasks live on GitHub, so git keeps none of them
+Docs/Tasks/Backlog/
+Docs/Tasks/In Progress/
+Docs/Tasks/Done/
