@@ -1,8 +1,9 @@
 """The documentation site's pages build: what Mintlify would refuse is caught before a push publishes it.
 
 Mintlify reads every page as MDX. Each page `docs.json` names must exist as `<page>.mdx` or `<page>.md`; it must not
-be a README, CONTRIBUTING, LICENSE or CHANGELOG file, which Mintlify never publishes (such a file reaches the site
-through an `.mdx` page that imports it); and neither the page nor a file it imports may hold an HTML comment, a syntax
+be a README, CONTRIBUTING, LICENSE or CHANGELOG file, which Mintlify never publishes, not even through an import,
+which renders empty (such a file reaches the site through a symlink under another name: Mintlify resolves
+symlinks when it builds); and neither the page nor a file it imports may hold an HTML comment, a syntax
 error in MDX (Mintlify's docs: comments), outside fenced code. A Markdown comment, `[//]: # 'text'`, reads on GitHub
 and in MDX alike. Run as the quality stage `docs-site`.
 """
@@ -18,6 +19,7 @@ from repo import ROOT, report
 
 CONFIG = "docs.json"
 SKIPPED = frozenset({"README.md", "CONTRIBUTING.md", "LICENSE.md", "CHANGELOG.md"})  # Mintlify's own ignore list
+SKIP = "is a file Mintlify never publishes, as a page or an import: symlink it under another name"
 IMPORT = re.compile(r"^import \w+ from ['\"]/([^'\"]+\.mdx?)['\"];?$", re.MULTILINE)
 NAVIGATION = frozenset({"navigation", "groups", "pages"})  # the keys that hold pages
 FENCE = re.compile(r"^\s*(```|~~~)")
@@ -51,13 +53,18 @@ def page_problems(page: str, root: Path) -> tuple[list[str], int]:
     if path is None:
         return [f"{CONFIG}: page {page} has no {page}.mdx or {page}.md"], 0
     if path.name in SKIPPED:
-        return [f"{CONFIG}: page {page} is a file Mintlify never publishes: import it into an .mdx page"], 0
+        return [f"{path.relative_to(root).as_posix()} {SKIP}"], 0
     text = path.read_text(encoding="utf-8")
     imported = firsts(IMPORT, text)
     problems = comments(path.relative_to(root).as_posix(), text)
     for name in imported:
         target = root / name
-        problems += comments(name, target.read_text(encoding="utf-8")) if target.is_file() else [f"{name}: missing"]
+        if Path(name).name in SKIPPED:
+            problems.append(f"{name} {SKIP}")
+        elif target.is_file():
+            problems += comments(name, target.read_text(encoding="utf-8"))
+        else:
+            problems.append(f"{name}: missing")
     return problems, len(imported)
 
 

@@ -1,10 +1,11 @@
 # The documentation site (Mintlify) publishes only the pages docs.json names; everything else in the repository
 # stays out of it. README.md and CONTRIBUTING.md, which Mintlify never publishes as pages, reach the site through
-# the .mdx pages that import them. gitignore syntax: ignore all, then let the published files back in.
+# symlinks under other names (start.md, contribute.md, deploy/self-hosting.md), which Mintlify resolves.
+# gitignore syntax: ignore all, then let the published files back in.
 /*
 !/docs.json
-!/index.mdx
-!/contributing.mdx
+!/start.md
+!/contribute.md
 !/README.md
 !/CONTRIBUTING.md
 !/CLA.md
@@ -12,7 +13,7 @@
 /deploy/*
 !/deploy/INSTALL.md
 !/deploy/README.md
-!/deploy/self-hosting.mdx
+!/deploy/self-hosting.md
 !/Docs/
 /Docs/*
 !/Docs/Direction.md

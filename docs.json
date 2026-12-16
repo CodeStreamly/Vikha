@@ -12,7 +12,7 @@
     "groups": [
       {
         "group": "Start",
-        "pages": ["index"]
+        "pages": ["start"]
       },
       {
         "group": "Install and run",
@@ -20,7 +20,7 @@
       },
       {
         "group": "Contribute",
-        "pages": ["contributing", "CLA"]
+        "pages": ["contribute", "CLA"]
       },
       {
         "group": "How it is built",
