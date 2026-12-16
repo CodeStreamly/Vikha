@@ -73,6 +73,18 @@ Not stages: they judge a commit or an edit as it happens. Each is a tested scrip
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | commit message | Conventional Commits with the task as scope (`.claude/rules/workflow.md`); a breaking change found in the diff (a new name in an `.env.example`; a migration that drops, renames or changes a type; a removed HTTP route or MCP tool) needs `!` or a `BREAKING CHANGE:` footer (`.claude/rules/versioning.md`); a `feat`, `fix` or `perf` commit names its board issue in a footer line `Refs #<n>` or `Closes #<n>` (a pull request's title needs none) | git's `commit-msg` hook (`.githooks/`, set by `bash scripts/setup.sh`); GitHub Actions on every push and pull request (`.github/workflows/commits.yml`) |
 
+## On GitHub
+
+The repository is public, so GitHub's own security scanning runs on it at no cost. It is set in the repository's
+Settings → Advanced Security, not in a file, so nothing here can switch it off. An alert there is read like a red
+stage: fixed, or dismissed with its reason written in the dismissal.
+
+| Scan                             | What it holds                                                                                                                          | Where it runs                                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| CodeQL (code scanning)           | security flaws in the TypeScript and JavaScript, the Python checks and the GitHub Actions workflows, with GitHub's default query suite | default setup: every push to `main`, every pull request to it, and once a week (Security → Code scanning) |
+| Secret scanning, push protection | a token or key in a commit; a push that carries one is refused                                                                         | every push (Security → Secret scanning)                                                                   |
+| Dependabot alerts                | a known advisory in a package the lock files pin                                                                                       | when an advisory is published or the lock file changes (Security → Dependabot)                            |
+
 ## Every hard rule and what holds it
 
 Each "never", "always" or "must" in `AGENTS.md`, `CLAUDE.md` and `.claude/rules/`, with the hook or stage that holds

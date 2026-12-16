@@ -14,7 +14,7 @@
 const HRN = '\u0433\u0440\u043d';
 
 /** Dollar, euro, pound, hryvnia and yen signs, inside a character class. */
-const SIGNS = '$€£₴¥'.replace(/[$]/g, '\\$');
+const SIGNS = '$€£₴¥';
 
 /** Currency codes and names. */
 const CODES = `USD|EUR|UAH|GBP|PLN|CHF|CZK|JPY|CAD|AUD|SEK|NOK|DKK|USDT|hrn|${HRN}`;
