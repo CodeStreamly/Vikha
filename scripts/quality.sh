@@ -76,7 +76,7 @@ STAGES=(
   "server:lint|apps/gantt/server|pnpm run lint"
   "server:depcruise|apps/gantt/server|pnpm run depcruise"
   "server:test|apps/gantt/server|pnpm test"
-  "test:scripts|scripts/checks|uv run pytest -q"
+  "test:scripts|scripts/checks|COVERAGE_FILE=../../.quality-reports/coverage-scripts uv run pytest -q -p no:cacheprovider"
   "image|.|bash scripts/checks/image.sh"
   "restore|.|bash scripts/checks/restore_check.sh"
 )
@@ -130,6 +130,20 @@ if ! mkdir "${lock}" 2> /dev/null; then
 fi
 echo "$$" > "${lock}/pid"
 trap 'rm -rf "${lock}"' EXIT
+# What the gate trusts after the stages (the start tree, the report, the record) runs on the base Python under .venv,
+# with no environment, user site or site packages, so nothing a stage writes can change it. Each stage runs under
+# scripts/checks/stage_sandbox.py's Seatbelt profile, which denies writes to the records, git's config and hooks, the gate, the
+# checks and that Python (issue #102). Where there is no sandbox-exec (Linux for now), the stages run as they are
+# and a full run records nothing.
+python=$(realpath "${ROOT}/.venv/bin/python")
+trusted() { "${python}" -E -s -S "$@"; }
+sandbox=()
+if command -v sandbox-exec > /dev/null; then
+  prefix=$(trusted -c 'import os, sys; print(os.path.realpath(sys.base_prefix))') \
+    && git_dir=$(git rev-parse --path-format=absolute --git-common-dir) \
+    && profile=$(trusted scripts/checks/stage_sandbox.py "${ROOT}" "${git_dir}" "${prefix}" "${HOME}") \
+    && sandbox=(sandbox-exec -p "${profile}")
+fi
 # A full run: the tree it checks, taken before the first stage; recorded as green at the end only if unchanged.
 full_run=0
 [[ ${#selected[@]} -eq 0 && ${node_only} -eq 0 ]] && full_run=1
@@ -137,11 +151,11 @@ start_tree=""
 if [[ ${full_run} -eq 1 ]]; then
   green_file="${LOGS}/green"
   : > "${green_file}"  # a run that does not end green leaves no green tree behind
-  start_tree=$(uv run --quiet python scripts/checks/commit_gate.py tree) || start_tree=""
+  start_tree=$(trusted scripts/checks/commit_gate.py tree) || start_tree=""
 fi
 # The report (scripts/checks/gate_report.py): a line per stage as it ends, a package's stages grouped, the closing
 # line, and .quality-reports/report.json for agents; an agent's terminal shows only what failed.
-report() { "${ROOT}/.venv/bin/python" "${ROOT}/scripts/checks/gate_report.py" "$@"; }
+report() { trusted "${ROOT}/scripts/checks/gate_report.py" "$@"; }
 run=()
 for stage in "${STAGES[@]}"; do
   IFS='|' read -r name folder command <<< "${stage}"
@@ -156,7 +170,7 @@ for i in "${!run[@]}"; do
   following="${run[$((i + 1))]:-}"
   log="${LOGS}/${name//:/-}.log"
   start=$(date +%s)
-  (cd "${ROOT}/${folder}" && CI=true bash -c "${command}") > "${log}" 2>&1
+  (cd "${ROOT}/${folder}" && CI=true ${sandbox[@]+"${sandbox[@]}"} bash -c "${command}") > "${log}" 2>&1
   code=$?
   [[ ${code} -ne 0 ]] && failed=$((failed + 1))
   now=$(date +%s)
@@ -170,7 +184,11 @@ if [[ ${#selected[@]} -gt 0 && ${#run[@]} -eq 0 ]]; then
   exit 2
 fi
 if [[ ${failed} -eq 0 && ${full_run} -eq 1 && -n "${start_tree}" ]]; then
-  uv run --quiet python scripts/checks/commit_gate.py record "${start_tree}" \
-    && printf 'Green: the commit gate (.claude/settings.json) now lets this tree be committed and pushed.\n'
+  if [[ ${#sandbox[@]} -eq 0 ]]; then
+    printf 'Green, but the stages ran with no sandbox (sandbox-exec), so the commit gate records nothing.\n'
+  else
+    trusted scripts/checks/commit_gate.py record "${start_tree}" \
+      && printf 'Green: the commit gate (.claude/settings.json) now lets this tree be committed and pushed.\n'
+  fi
 fi
 [[ ${failed} -eq 0 ]]

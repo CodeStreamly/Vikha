@@ -11,10 +11,9 @@ What keeps the gate from being forged is Claude Code's sandbox (`.claude/setting
 commands cannot write the green records, `.githooks/`, `scripts/quality.sh` or git's own hooks and config, and
 cannot reach GitHub; only `bash scripts/quality.sh` (which writes the record), `git push` and `gh` run outside it,
 and the Claude Code hook judges those by their text. The hooks' own code (`scripts/checks/`) and Python (`.venv`)
-are closed to sandboxed writes too.
-
-@knownIssue `bash scripts/quality.sh` runs outside the sandbox and runs the working tree's tests and scripts, so a
-test written to append to the green record forges it; only the commit's diff shows it (issue #102).
+are closed to sandboxed writes too. `bash scripts/quality.sh` itself runs outside that sandbox, so each of its stages
+runs under its own (`stage_sandbox.py`), which denies writes to the records, git's config and hooks, the gate and
+the checks.
 
     python scripts/checks/push_gate.py    from .githooks/pre-push, the refs on stdin
 """
