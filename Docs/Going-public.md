@@ -17,9 +17,16 @@ Not now: the decision is the owner's. Ready means the switch on GitHub is the la
    may run and change it for free; whoever runs a changed Vikha as a service for others must publish their changes,
    so nobody builds a closed paid hosting on this code. `LICENSE` is added with the AGPL-3.0 text; the design
    system's files go under the same one.
-   - **A contributor licence agreement (CLA)** from the first outside contribution (a CLA bot on GitHub): each
-     contributor grants CodeStreamly the right to use their code under other licences too, so a commercial licence
-     and paid features stay possible. It cannot be added for code already taken without it.
+   - **A contributor licence agreement (CLA)** from the first outside contribution: `CLA.md` v1.0, signed through
+     the CLA assistant GitHub App (https://cla-assistant.io), its text in a gist linked to the repository and bots
+     allowlisted. Each contributor grants CodeStreamly (Ievgen Chugunov's sole proprietorship in Ukraine) the right
+     to use their code under other licences too, and CodeStreamly promises it stays available under AGPL-3.0 or
+     another OSI-approved licence. It cannot be added for code already taken without it.
+   - **Open core**: `ee/LICENSE.md` (the Vikha Commercial License, in Papermark's shape) covers the `ee/` folder,
+     empty for now; `LICENSE` stays the verbatim AGPL-3.0 text so GitHub and the image registry name the licence,
+     and the README says which folder is which.
+   - `CLA.md` and `ee/LICENSE.md` follow the sources above; they are not legal advice. A lawyer reads them when the
+     business needs one (the first paid feature in `ee/`, a dispute), not before the switch.
    - **The name «Vikha» is a trademark** to register before the paid hosting starts: the licence covers the code,
      not the name.
    - How it earns: the hosted Vikha (sign up, pay, nothing to install); paid features for large teams (open core:

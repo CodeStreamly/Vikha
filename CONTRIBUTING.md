@@ -71,8 +71,8 @@ what changed, the gate green, the docs that changed with it. The owner reviews a
 
 ## Contributor License Agreement
 
-Before your first contribution is merged, you sign the [Contributor License Agreement](CLA.md) by posting its
-one-line comment on your pull request. It lets CodeStreamly offer Vikha under other licences too (a commercial licence, paid
+Before your first contribution is merged, you sign the [Contributor License Agreement](CLA.md): the CLA assistant
+bot comments on your first pull request with a link, and you sign there with your GitHub account. It lets CodeStreamly offer Vikha under other licences too (a commercial licence, paid
 features), which keeps the open-source project funded; you keep the rights to your own work.
 
 ## How the repository is laid out
