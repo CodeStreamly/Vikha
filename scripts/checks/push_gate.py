@@ -10,7 +10,11 @@ checked, and one commit per task keeps the commits under it few.
 What keeps the gate from being forged is Claude Code's sandbox (`.claude/settings.json` → `sandbox`): an agent's
 commands cannot write the green records, `.githooks/`, `scripts/quality.sh` or git's own hooks and config, and
 cannot reach GitHub; only `bash scripts/quality.sh` (which writes the record), `git push` and `gh` run outside it,
-and the Claude Code hook judges those by their text.
+and the Claude Code hook judges those by their text. The hooks' own code (`scripts/checks/`) and Python (`.venv`)
+are closed to sandboxed writes too.
+
+@knownIssue `bash scripts/quality.sh` runs outside the sandbox and runs the working tree's tests and scripts, so a
+test written to append to the green record forges it; only the commit's diff shows it (VK-68).
 
     python scripts/checks/push_gate.py    from .githooks/pre-push, the refs on stdin
 """

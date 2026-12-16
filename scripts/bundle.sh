@@ -17,7 +17,7 @@ if [[ $# -ne 2 || ! "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 VERSION="$1"
 OUT="$(mkdir -p "$2" && cd "$2" && pwd)"
-STAGE="$(mktemp -d)"
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/vikha-bundle.XXXXXX")"
 trap 'rm -rf "${STAGE}"' EXIT
 
 cp "${ROOT}/deploy/compose.yaml" "${ROOT}/deploy/upgrade.sh" "${ROOT}/deploy/install.sh" "${STAGE}/"

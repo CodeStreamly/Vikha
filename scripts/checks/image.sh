@@ -19,7 +19,7 @@ cd "${ROOT}"
 
 IMAGE="vikha:image-check"
 NAME="vikha-image-check-$$"
-TEAM="$(mktemp -d)"
+TEAM="$(mktemp -d "${TMPDIR:-/tmp}/vikha-image.XXXXXX")"
 WAIT_SECONDS=90
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap below

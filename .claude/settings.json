@@ -16,8 +16,16 @@
       "git fetch -q origin",
       "git pull --ff-only origin main",
       "gh issue *",
-      "gh pr *",
-      "gh run *",
+      "gh pr view *",
+      "gh pr list",
+      "gh pr list *",
+      "gh pr checks *",
+      "gh pr diff *",
+      "gh pr create *",
+      "gh run list",
+      "gh run list *",
+      "gh run view *",
+      "gh run watch *",
       "docker compose -f apps/gantt/compose.yaml up -d",
       "docker compose -f apps/gantt/compose.yaml up -d --build",
       "docker compose -f apps/gantt/compose.yaml ps",
@@ -27,12 +35,26 @@
       "supabase status --workdir apps/gantt"
     ],
     "filesystem": {
-      "allowWrite": ["/private/tmp/claude-501", "~/.cache/uv", "~/.npm", "~/Library/Caches/pnpm", "~/Library/pnpm"],
+      "allowWrite": [
+        "/private/tmp/claude-501",
+        "~/.cache/uv",
+        "~/.npm",
+        "~/Library/Caches/pnpm",
+        "~/Library/pnpm",
+        "/private/tmp/pnpm-store-operation-locks-501",
+        "/private/tmp/pnpm-dir-locks-501",
+        "/private/tmp/pnpm-modules-swaps-501"
+      ],
       "denyWrite": [
         "./.git/quality-green",
         "./.quality-reports/green",
         "./.claude/worktrees/*/.quality-reports/green",
         "./.githooks",
+        "./.git/config",
+        "./.git/hooks",
+        "./.git/info",
+        "./.venv",
+        "./scripts/checks",
         "./scripts/quality.sh",
         "./apps/gantt/compose.yaml",
         "./apps/gantt/supabase/config.toml"
@@ -75,6 +97,7 @@
       "Edit(/.jscpd*.json)",
       "Edit(/.fallowrc.json)",
       "Edit(/.prettierignore)",
+      "Edit(/scripts/checks/**)",
       "Edit(/apps/gantt/compose.yaml)",
       "Edit(/apps/gantt/supabase/config.toml)"
     ]
