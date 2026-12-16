@@ -86,6 +86,9 @@ from hookcalls import call, reason_of
         "psql -h 127.0.0.1 -p 63222 <<'SQL'\n\\connect host=db.acme.example\ndelete from t;\nSQL",
         "psql -h 127.0.0.1 -p 63222 -c '\\! psql -h db.acme.example -c \"delete from t\"'",
         "psql -h 127.0.0.1 -p 63222 -c '\\o | psql -h db.acme.example' -c 'select 1'",
+        "psql -h db.acme.example -v q='delete from t' -c 'select 1'",
+        "psql -h db.acme.example --set=q=1 -c 'select 1'",
+        "psql -h db.acme.example --variable q=1 -c 'select 1'",
     ],
 )
 def test_a_hand_made_change_to_a_production_database_is_refused(command: str) -> None:

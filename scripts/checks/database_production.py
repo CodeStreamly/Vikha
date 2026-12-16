@@ -38,6 +38,7 @@ CLIENTS = frozenset({"psql", "pgcli", "usql"})
 WRITERS = frozenset({"pg_restore", "createdb", "createuser", "dropuser", "vacuumdb", "reindexdb", "clusterdb"})
 SQL_OPTIONS = frozenset({"-c", "--command"})
 FILE_OPTIONS = frozenset({"-f", "--file"})
+VARIABLE_OPTIONS = frozenset({"-v", "--set", "--variable"})  # a psql variable can carry a write into the SQL
 NO_SQL = frozenset({"-l", "--list", "-V", "--version", "--help", "-?"})
 LITERALS = frozenset({"echo", "printf"})
 PREFIXES = frozenset({"sudo", "env", "time", "nice", "nohup", "exec", "command"})  # they run the next word
@@ -62,11 +63,13 @@ READ_TOOLS = re.compile(r"^(?:list|get|search|show|app_get|app_paginate)_|^(?:qu
 
 @dataclass(frozen=True)
 class Arguments:
-    """A client's arguments: the SQL it is given in `-c`, the rest, and whether it reads SQL from a file."""
+    """A client's arguments: the SQL it is given in `-c`, the rest, whether it reads SQL from a file, and whether it
+    sets a psql variable (`-v`, `--set`, `--variable`), which the guard counts as SQL it cannot see."""
 
     sql: list[str]
     others: list[str]
     from_file: bool
+    sets_variables: bool
 
 
 def split(args: list[str]) -> Arguments:
@@ -84,7 +87,8 @@ def split(args: list[str]) -> Arguments:
             others.append(word)
         taking = not taking and word in SQL_OPTIONS
     from_file = any(word.partition("=")[0] in FILE_OPTIONS for word in others)
-    return Arguments(sql=sql, others=others, from_file=from_file)
+    sets_variables = any(word.partition("=")[0] in VARIABLE_OPTIONS or word.startswith("-v") for word in others)
+    return Arguments(sql=sql, others=others, from_file=from_file, sets_variables=sets_variables)
 
 
 def leading(words: list[str]) -> int:
@@ -112,7 +116,7 @@ def program(words: list[str]) -> int | None:
 def unseen(command: Command, source: Command | None, arguments: Arguments) -> bool:
     """Does the client read SQL the guard cannot see: a file, a pipe from a program, stdin or a session?"""
     feeder = source.words[0] if source is not None and source.words else None
-    if arguments.from_file or (source is not None and feeder not in LITERALS):
+    if arguments.from_file or arguments.sets_variables or (source is not None and feeder not in LITERALS):
         return True
     given = [*arguments.sql, command.fed, *(source.words[1:] if source is not None else [])]
     return not "".join(given).strip() and not NO_SQL & set(arguments.others)

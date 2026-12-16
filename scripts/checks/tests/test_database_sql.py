@@ -17,6 +17,15 @@ from database_sql import changes
         "\\w /tmp/out.sql",
         "\\e",
         "\\ef wipe_all",
+        "select 1 \\g |sh",
+        "select 1 \\gx /tmp/f",
+        "\\lo_unlink 1",
+        "\\setenv PGHOST db.acme.example",
+        "\\cd /tmp",
+        "\\s /tmp/history",
+        "select x:::q",
+        "\\getenv q PGQ",
+        "\\prompt q",
     ],
 )
 def test_a_write_hidden_in_psql_variables_or_output_counts_as_a_change(sql: str) -> None:
@@ -31,6 +40,13 @@ def test_a_write_hidden_in_psql_variables_or_output_counts_as_a_change(sql: str)
         "show server_version",
         "\\dt",
         "explain select 1",
+        "\\d+ t",
+        "\\l+",
+        "\\conninfo",
+        "\\x\nselect 1;",
+        "\\timing\nselect 1;",
+        "\\echo hi",
+        "\\q",
     ],
 )
 def test_a_read_with_casts_and_times_is_still_a_read(sql: str) -> None:
