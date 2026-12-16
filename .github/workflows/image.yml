@@ -1,0 +1,135 @@
+# The product's release image (VK-40): apps/gantt/Dockerfile at the release's commit, for both machines a copy runs on
+# (a server, linux/amd64, and an Apple-silicon Mac, linux/arm64), as ghcr.io/codestreamly/vikha:<version>, :latest,
+# :<version>-updater and, unless the release is breaking, :<version>-night.
+#
+# The release workflow calls it for a new release. It also runs every three hours by itself and builds the newest
+# release's image if that image is missing, so a release whose build failed for a reason outside the code (a registry
+# that refused a pull, a runner lost) gets its image without anyone rerunning anything.
+#
+# A copy reads the releases from these tags (apps/gantt/server/src/infrastructure/registry.ts), so the tags are set
+# last and in this order: the updater, the night mark, then <version> itself. A copy sees a release only once all of
+# it is there, and <version> present is what "the image is built" means here.
+name: image
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      sha:
+        type: string
+        required: true
+  schedule:
+    - cron: '17 */3 * * *'
+
+permissions: {}
+
+concurrency:
+  group: image
+  cancel-in-progress: false
+
+jobs:
+  # Which release to build: the one the release workflow names, or on a schedule the newest product release whose
+  # image is missing (none when it is there).
+  which:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read # to list the releases
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+      sha: ${{ steps.pick.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      CALLED_VERSION: ${{ inputs.version }}
+      CALLED_SHA: ${{ inputs.sha }}
+    steps:
+      - id: pick
+        run: |
+          set -euo pipefail
+          if [ -n "${CALLED_VERSION}" ]; then
+            echo "version=${CALLED_VERSION}" >> "${GITHUB_OUTPUT}"
+            echo "sha=${CALLED_SHA}" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          tag="$(gh release list --limit 30 --exclude-drafts --json tagName \
+            --jq '[.[].tagName | select(test("^vikha-v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0] // ""')"
+          if [ -z "${tag}" ]; then echo "no product release yet"; exit 0; fi
+          version="${tag#vikha-v}"
+          if docker buildx imagetools inspect "ghcr.io/codestreamly/vikha:${version}" > /dev/null 2>&1; then
+            echo "${tag}: its image is there"
+            exit 0
+          fi
+          sha="$(gh api "repos/${GH_REPO}/commits/${tag}" --jq .sha)"
+          echo "${tag}: its image is missing, building it at ${sha}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+
+  amd64:
+    needs: which
+    if: ${{ needs.which.outputs.version != '' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image-platform.yml
+    with:
+      version: ${{ needs.which.outputs.version }}
+      sha: ${{ needs.which.outputs.sha }}
+      platform: linux/amd64
+      runner: ubuntu-24.04
+
+  arm64:
+    needs: which
+    if: ${{ needs.which.outputs.version != '' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image-platform.yml
+    with:
+      version: ${{ needs.which.outputs.version }}
+      sha: ${{ needs.which.outputs.sha }}
+      platform: linux/arm64
+      runner: ubuntu-24.04-arm
+
+  # Both halves pushed: one tag over both for each image. A release with no commit marked breaking since the last
+  # release (`!` or `BREAKING CHANGE:`, scripts/checks/release_kind.py) gets <version>-night, the only mark that lets
+  # a copy install it at night by itself. Fail closed: a breaking release, or any failure here, leaves no mark, and
+  # that release waits for Settings' button.
+  tags:
+    needs: [which, amd64, arm64]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.which.outputs.version }}
+      IMAGE: ghcr.io/codestreamly/vikha
+      SERVER_AMD64: ${{ needs.amd64.outputs.server }}
+      SERVER_ARM64: ${{ needs.arm64.outputs.server }}
+      UPDATER_AMD64: ${{ needs.amd64.outputs.updater }}
+      UPDATER_ARM64: ${{ needs.arm64.outputs.updater }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.which.outputs.sha }}
+          persist-credentials: false
+          fetch-depth: 0 # the tags and commits release_kind.py reads
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          set -euo pipefail
+          server=("${IMAGE}@${SERVER_AMD64}" "${IMAGE}@${SERVER_ARM64}")
+          updater=("${IMAGE}@${UPDATER_AMD64}" "${IMAGE}@${UPDATER_ARM64}")
+          docker buildx imagetools create --tag "${IMAGE}:${VERSION}-updater" "${updater[@]}"
+          kind="$(python3 scripts/checks/release_kind.py "vikha-v${VERSION}")"
+          case "${kind}" in
+            plain) docker buildx imagetools create --tag "${IMAGE}:${VERSION}-night" "${server[@]}" ;;
+            breaking) echo "vikha-v${VERSION} is breaking: no night tag, the button only" ;;
+            *) echo "release_kind.py said '${kind}'" >&2; exit 1 ;;
+          esac
+          docker buildx imagetools create --tag "${IMAGE}:${VERSION}" --tag "${IMAGE}:latest" "${server[@]}"

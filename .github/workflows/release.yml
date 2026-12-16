@@ -3,9 +3,8 @@
 # (vikha-time-vX.Y.Z), their CHANGELOG.md, version.txt, the README's badge and the plugin's manifest. Only
 # scripts/checks/release_merge.py merges that pull request (a squash, .claude/rules/versioning.md); when it does, this
 # workflow tags the release and publishes it on GitHub.
-# A release of the product (the root component, path ".") also publishes its image (VK-40): apps/gantt/Dockerfile
-# built at the tagged commit and pushed as ghcr.io/codestreamly/vikha:<version> and :latest, the image a team's copy
-# runs (deploy/), and :<version>-updater, its updater; the release gets the install bundle vikha-deploy-<version>.tar.gz
+# A release of the product (the root component, path ".") also publishes its image, the one a team's copy runs
+# (deploy/; built by .github/workflows/image.yml); the release gets the install bundle vikha-deploy-<version>.tar.gz
 # and notes that start with the commands to install or update. The plugin's releases make no image.
 name: release
 
@@ -38,79 +37,17 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+  # The image, built and tagged by image.yml (which also builds a release's missing image by itself later).
   image:
     needs: release-please
     if: ${{ needs.release-please.outputs.created == 'true' }}
-    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write # to push the image to GHCR
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.release-please.outputs.sha }}
-          persist-credentials: false
-          fetch-depth: 0 # the tags and commits release_kind.py reads
-      # The short commit /health answers as `build`, as scripts/checks/image.sh builds it.
-      - id: commit
-        run: echo "short=$(git rev-parse --short HEAD)" >> "${GITHUB_OUTPUT}"
-      # One image for both machines a copy runs on: a server (linux/amd64) and an Apple-silicon Mac (linux/arm64).
-      # The runner is amd64, so QEMU builds the arm64 half. Its emulator image runs privileged, so it is pinned by
-      # digest (the action's default is `binfmt:latest`) and installs arm64 only.
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        with:
-          image: docker.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
-          platforms: arm64
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: built
-        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_OUTPUT}"
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: apps/gantt/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          build-args: |
-            VIKHA_BUILD=${{ steps.commit.outputs.short }}
-            VIKHA_VERSION=${{ needs.release-please.outputs.version }}
-            VIKHA_BUILT_AT=${{ steps.built.outputs.at }}
-          tags: |
-            ghcr.io/codestreamly/vikha:${{ needs.release-please.outputs.version }}
-            ghcr.io/codestreamly/vikha:latest
-      # The copy's updater (deploy/compose.yaml, profile `updater`): the same server with the Docker CLI and the
-      # upgrade script, tagged <version>-updater in the same package, so one visibility switch makes both public.
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: apps/gantt/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          target: updater
-          push: true
-          build-args: |
-            VIKHA_BUILD=${{ steps.commit.outputs.short }}
-            VIKHA_VERSION=${{ needs.release-please.outputs.version }}
-            VIKHA_BUILT_AT=${{ steps.built.outputs.at }}
-          tags: ghcr.io/codestreamly/vikha:${{ needs.release-please.outputs.version }}-updater
-      # Last, once both images are pushed: a release with no commit marked breaking (`!` or `BREAKING CHANGE:` since
-      # the last release, scripts/checks/release_kind.py) gets the tag <version>-night, the only mark that lets a
-      # copy install it at night by itself. Fail closed: a breaking release, or any failure here, leaves no mark, and
-      # that release waits for Settings' button.
-      - env:
-          VERSION: ${{ needs.release-please.outputs.version }}
-          IMAGE: ghcr.io/codestreamly/vikha:${{ needs.release-please.outputs.version }}
-        run: |
-          set -euo pipefail
-          kind="$(python3 scripts/checks/release_kind.py "vikha-v${VERSION}")"
-          case "${kind}" in
-            plain) docker buildx imagetools create --tag "${IMAGE}-night" "${IMAGE}" ;;
-            breaking) echo "vikha-v${VERSION} is breaking: no night tag, the button only" ;;
-            *) echo "release_kind.py said '${kind}'" >&2; exit 1 ;;
-          esac
+    uses: ./.github/workflows/image.yml
+    with:
+      version: ${{ needs.release-please.outputs.version }}
+      sha: ${{ needs.release-please.outputs.sha }}
 
   # The install bundle (scripts/bundle.sh) attached to the release, and its notes headed by the two commands that
   # install or update a copy.

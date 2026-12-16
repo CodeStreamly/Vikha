@@ -120,8 +120,11 @@ The rule for everyday work: `.claude/rules/versioning.md`; here, why it is so.
   and the plugin `plugins/vikha-time` (its own version in `.claude-plugin/plugin.json`, its own `CHANGELOG.md`, tags
   `vikha-time-vX.Y.Z`). release-please keeps one release pull request open; **a release happens when the agent merges it**
   (`scripts/checks/release_merge.py`, `versioning.md`), never on a schedule. Nobody edits a version or a changelog by hand (a hook refuses it). A product
-  release also publishes its image: the same workflow builds `apps/gantt/Dockerfile` at the tagged commit and pushes
-  `ghcr.io/codestreamly/vikha:<version>` and `:latest`, the copy's updater as `:<version>-updater`, and attaches the
+  release also publishes its image (`.github/workflows/image.yml`): `apps/gantt/Dockerfile` at the tagged commit,
+  each platform built on a runner of its own (amd64 and arm64, no emulator), tagged only once both are pushed as
+  `ghcr.io/codestreamly/vikha:<version>` and `:latest` and the copy's updater as `:<version>-updater`; every three
+  hours the same workflow builds the newest release's image if it is missing, so a build that failed outside the code
+  heals without anyone. The release workflow also attaches the
   install bundle `vikha-deploy-<version>.tar.gz` (`scripts/bundle.sh`). A team's copy is installed from that bundle
   and moves between releases from Settings (the updater) or with `bash upgrade.sh <version>` (`deploy/README.md`).
 - **Commit messages are Conventional Commits** with the task as scope (`feat(VK-16): ...`), checked by

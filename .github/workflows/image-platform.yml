@@ -1,0 +1,82 @@
+# One platform's half of a release image (.github/workflows/image.yml): the server and its updater built on a runner
+# of that platform, so no emulator is set up and nothing is pulled for one, and pushed by digest only. No tag is set
+# here: image.yml tags both halves together once both are pushed, so a copy never sees half a release.
+name: image-platform
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      sha:
+        type: string
+        required: true
+      platform:
+        description: linux/amd64 or linux/arm64
+        type: string
+        required: true
+      runner:
+        description: the GitHub-hosted runner of that platform
+        type: string
+        required: true
+    outputs:
+      server:
+        description: the server image's digest
+        value: ${{ jobs.build.outputs.server }}
+      updater:
+        description: the updater image's digest
+        value: ${{ jobs.build.outputs.updater }}
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    permissions:
+      contents: read
+      packages: write # to push the image to GHCR
+    outputs:
+      server: ${{ steps.server.outputs.digest }}
+      updater: ${{ steps.updater.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      # The short commit /health answers as `build`, as scripts/checks/image.sh builds it.
+      - id: commit
+        run: echo "short=$(git rev-parse --short HEAD)" >> "${GITHUB_OUTPUT}"
+      - id: built
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_OUTPUT}"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: server
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/gantt/Dockerfile
+          platforms: ${{ inputs.platform }}
+          outputs: type=image,name=ghcr.io/codestreamly/vikha,push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            VIKHA_BUILD=${{ steps.commit.outputs.short }}
+            VIKHA_VERSION=${{ inputs.version }}
+            VIKHA_BUILT_AT=${{ steps.built.outputs.at }}
+      # The copy's updater (deploy/compose.yaml, profile `updater`): the same server with the Docker CLI and the
+      # upgrade script, in the same package, so one visibility switch makes both public.
+      - id: updater
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/gantt/Dockerfile
+          platforms: ${{ inputs.platform }}
+          target: updater
+          outputs: type=image,name=ghcr.io/codestreamly/vikha,push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            VIKHA_BUILD=${{ steps.commit.outputs.short }}
+            VIKHA_VERSION=${{ inputs.version }}
+            VIKHA_BUILT_AT=${{ steps.built.outputs.at }}
