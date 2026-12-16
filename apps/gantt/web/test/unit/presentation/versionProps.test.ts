@@ -22,6 +22,12 @@ void test('a copy with an updater and a newer release gets the button; the page 
   assert.equal(props.available, null);
 });
 
+void test('a server upgraded under an open page: Settings names the page version, the strip the newer server one', () => {
+  const props = versionProps(serverUpdates({ current: '0.10.0', notesUrl: null }), '0.9.0', onUpdate);
+  assert.equal(props.version?.current, '0.9.0');
+  assert.deepEqual(props.available, { version: '0.10.0', notesUrl: null });
+});
+
 void test('no button for a copy updated by command or with nothing newer', () => {
   assert.equal(versionProps(serverUpdates({ by: 'command' }), '1.4.0', onUpdate).onUpdate, null);
   assert.equal(versionProps(serverUpdates({ latest: null }), '1.4.0', onUpdate).onUpdate, null);

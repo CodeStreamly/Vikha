@@ -5,7 +5,8 @@
  * page, and follow an update the person started until the page can reload onto the new version.
  *
  * @remarks
- * The page's own version is the one the server ran when the page opened: the server and the page ship together.
+ * The page's own version is the one it was built from (`version.txt`, put in by the build), so a page the browser
+ * kept from before an upgrade knows it is older than the server from the first answer on.
  * While an update restarts the app the server does not answer; those failures are expected and only the last one
  * is reported if the update is never seen to end.
  */

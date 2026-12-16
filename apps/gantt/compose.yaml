@@ -116,6 +116,7 @@ services:
       - ./web/vendor:/repo/apps/gantt/web/vendor:ro
       - ./design-system:/repo/apps/gantt/design-system:ro
       - ../../packages/domain/src:/repo/packages/domain/src:ro
+      - ../../version.txt:/repo/version.txt:ro
       - gantt-dist:/repo/apps/gantt/web/dist
 
   gantt:

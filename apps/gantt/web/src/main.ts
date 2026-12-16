@@ -31,8 +31,8 @@ const payments = httpPayments((input, init) => window.fetch(input, init));
 /** How often an open page asks whether the server runs a newer version: every ten minutes. */
 const VERSION_CHECK_MS = 600_000;
 const updatesSource = httpUpdates((input, init) => window.fetch(input, init));
-/** The server's last answer about versions, and the page's own version: what the server ran when it opened. */
-const versions: { updates: ServerUpdates | null; page: string } = { updates: null, page: '' };
+/** The server's last answer about versions, and the page's own version: the one it was built from. */
+const versions: { updates: ServerUpdates | null; page: string } = { updates: null, page: VIKHA_PAGE_VERSION };
 /** The page as last drawn, so a new answer about versions draws it again. */
 let last: Parameters<typeof draw> = ['loading', null];
 const following: Following = {
@@ -74,11 +74,10 @@ void startPage(
     draw(...state);
   },
 );
-/** Read the server's versions again and draw them; the first answer names the page's own version. */
+/** Read the server's versions again and draw them. */
 const readVersions = (): Promise<void> =>
   readUpdates(updatesSource, reporter).then((updates) => {
     versions.updates = updates ?? versions.updates;
-    if (versions.page === '') versions.page = updates?.current ?? '';
     draw(...last);
   });
 void readVersions();
