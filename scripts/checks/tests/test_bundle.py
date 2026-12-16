@@ -42,9 +42,10 @@ def test_the_bundle_holds_the_copy_files_flat_with_the_version_written_in(tmp_pa
     folder = bundled(tmp_path)
     assert sorted(p.name for p in folder.iterdir()) == FILES
     assert "VIKHA_VERSION=1.5.0\n" in (folder / ".env.example").read_text()
-    assert (folder / "INSTALL.md").read_text().startswith("# Install Vikha 1.5.0 on your own machine\n")
-    assert "vikha-v1.5.0/vikha-deploy-1.5.0.tar.gz" in (folder / "INSTALL.md").read_text()
-    assert "@VERSION@" not in (folder / ".env.example").read_text() + (folder / "INSTALL.md").read_text()
+    assert "@VERSION@" not in (folder / ".env.example").read_text()
+    # The instructions an agent reads in the repository are the bundle's, word for word: they name no version.
+    assert (folder / "INSTALL.md").read_text() == (ROOT / "deploy/INSTALL.md").read_text()
+    assert "@VERSION@" not in (folder / "INSTALL.md").read_text()
 
 
 def test_the_bundled_upgrade_reads_backups_beside_it_not_the_repository(tmp_path: Path) -> None:

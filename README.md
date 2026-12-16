@@ -7,6 +7,10 @@ problems and the money, in one view, over your task tracker or Vikha's own tasks
 [![Version](https://img.shields.io/badge/version-0.3.0)](CHANGELOG.md) <!-- x-release-please-version -->
 ![Status: early, not yet public](https://img.shields.io/badge/status-early%2C%20not%20yet%20public-orange.svg)
 
+> **Installing Vikha, or asked to by a person? AI agents start at [`deploy/INSTALL.md`](deploy/INSTALL.md)**: every
+> step with its command and expected result, what to ask the person, and how to prove the copy works. People can
+> follow it by hand. To work on Vikha's code instead, read [`AGENTS.md`](AGENTS.md).
+
 ## Why Vikha
 
 A project manager keeps the plan in one tool, the team's tasks in another, who is away in a calendar and the money
