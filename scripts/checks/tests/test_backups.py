@@ -159,8 +159,10 @@ def test_restore_loads_the_newest_dump_into_an_empty_database_then_starts_the_ap
     assert steps[:2] == ["supabase", "app-role"]
     loads = [line for line in calls(tmp_path) if "--use-list" in line]
     assert loads == [
-        "exec supabase_db_vikha-dev pg_restore --username=supabase_admin --dbname=postgres --single-transaction "
-        "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha /tmp/vikha-restore.dump"
+        (
+            "exec supabase_db_vikha-dev pg_restore --username=supabase_admin --dbname=postgres --single-transaction "
+            "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha /tmp/vikha-restore.dump"
+        )
     ]  # --no-acl: the dump's ALTER DEFAULT PRIVILEGES FOR ROLE postgres is refused to vikha and fails the load
     assert calls(tmp_path)[-1].startswith("compose up -d --build")
     assert done.stdout.splitlines()[-1] == "restore: the app is starting at https://vikha.local"
@@ -218,8 +220,10 @@ def test_the_stage_counts_the_tables_and_rows_of_the_restored_dump(tmp_path: Pat
     assert any(line.startswith("rm -f vikha-restore-check-") for line in calls(tmp_path))
     loads = [line.split(" pg_restore ", 1)[1] for line in calls(tmp_path) if "--use-list" in line]
     assert loads == [  # as scripts/restore.sh loads it: as the app's role, which may not alter another role's grants
-        "--username=postgres --dbname=postgres --single-transaction "
-        "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha /tmp/vikha-restore.dump"
+        (
+            "--username=postgres --dbname=postgres --single-transaction "
+            "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha /tmp/vikha-restore.dump"
+        )
     ]
     assert any("CREATE ROLE vikha NOLOGIN" in line for line in calls(tmp_path))
 

@@ -95,8 +95,10 @@ def test_a_failed_start_restores_the_dump_and_starts_the_previous_image(tmp_path
     )
     loads = [line for line in after if "--use-list" in line]
     assert loads == [
-        "|exec db-container pg_restore --username=postgres --dbname=postgres --single-transaction "
-        "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha /tmp/vikha-restore.dump"
+        (
+            "|exec db-container pg_restore --username=postgres --dbname=postgres --single-transaction "
+            "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha /tmp/vikha-restore.dump"
+        )
     ]
     assert after[-1] == f"{project} up -d gantt"  # no VIKHA_VERSION given: compose takes .env's, the previous one
     assert (folder / ".env").read_text() == ENV

@@ -29,8 +29,10 @@ def test_a_folder_in_a_team_s_own_tree_is_named() -> None:
 def test_a_relative_folder_that_climbs_out_is_named() -> None:
     text = "VIKHA_BACKUPS=./.workspace/../../acme/backups\n"
     assert outside(text, GANTT) == [
-        "apps/gantt/.env: VIKHA_BACKUPS=./.workspace/../../acme/backups is outside apps/gantt/seed and "
-        "apps/gantt/.workspace"
+        (
+            "apps/gantt/.env: VIKHA_BACKUPS=./.workspace/../../acme/backups is outside apps/gantt/seed and "
+            "apps/gantt/.workspace"
+        )
     ]
 
 

@@ -40,8 +40,10 @@ def test_every_pinned_package_with_a_full_record_passes() -> None:
 
 def test_a_pinned_package_without_a_record_is_refused() -> None:
     assert dependencies.problems(["zod", "hono"], dependencies.recorded(stack(row("zod")))) == [
-        "hono: no research record in Docs/Stack.md → Dependencies (what it does for us, what it was weighed "
-        "against, whether it is alive, its licence, read on a date)",
+        (
+            "hono: no research record in Docs/Stack.md → Dependencies (what it does for us, what it was weighed "
+            "against, whether it is alive, its licence, read on a date)"
+        ),
     ]
 
 

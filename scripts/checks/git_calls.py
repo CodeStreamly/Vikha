@@ -178,7 +178,7 @@ def unquoted(text: str) -> str | None:
     at, quote = 0, ""
     while at < len(text):
         char = text[at]
-        if char == "\\" and quote not in ("'",):
+        if char == "\\" and quote != "'":
             out.append("  ")
             at += 2
             continue

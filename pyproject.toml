@@ -20,7 +20,7 @@ constraint-dependencies = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "pytest-randomly==5.1.0",
-    "ruff==0.14.7",
+    "ruff==0.17.7",
 ]
 
 # ---------------------------------------------------------------- ruff
@@ -46,6 +46,7 @@ ignore = [
     "PLR2004",                      # magic values in comparisons
     "T201",                         # print: the scripts and servers log to stderr on purpose
     "TC001", "TC002", "TC003",      # type-only imports stay ordinary imports (readability over import cost)
+    "CPY001",                       # a licence line in every file comes with #115, for every language at once
 ]
 
 # Size limits (.claude/rules/errors.md, Docs/Quality.md "size"): complexity 8, three parameters (more travel as one
