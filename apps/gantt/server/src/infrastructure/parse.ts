@@ -8,7 +8,8 @@
  * read are dropped. Each schema is typed with the domain's shape, so the compiler holds the two together.
  */
 import { z } from 'zod';
-import type { AdfNode, RawHistory, RawItem, RawPaymentsDoc, RawUser, RawWorklog } from '../domain/raw.ts';
+import type { RawPaymentsDoc } from '../domain/raw.ts';
+import type { AdfNode, RawHistory, RawItem, RawUser, RawWorklog } from './atlassian/raw.ts';
 import type { TeamToml } from '../domain/team.ts';
 
 /** A Jira user. */
@@ -135,7 +136,7 @@ export const WORKLOG_PAGE = z.object({ worklogs: z.array(WORKLOG).optional(), to
 /** A number that may be null. */
 const amount = z.number().nullable().optional();
 
-/** The PM's payments file. */
+/** The PM's payments file; a payment's invoice task is `invoice_task`, or `jira_invoice` in files written before. */
 export const PAYMENTS: z.ZodType<RawPaymentsDoc> = z.object({
   settings: z
     .object({
@@ -145,55 +146,70 @@ export const PAYMENTS: z.ZodType<RawPaymentsDoc> = z.object({
     .optional(),
   payments: z
     .array(
-      z.object({
-        id: z.string(),
-        client: maybe,
-        project: maybe,
-        what: maybe,
-        trigger: maybe,
-        milestone_epic: maybe,
-        jira_invoice: maybe,
-        terms_days: whole,
-        amount,
-        currency: maybe,
-        due_by_contract: maybe,
-        plan_status: maybe,
-        invoices: z
-          .array(
-            z.object({
-              no: maybe,
-              date: maybe,
-              period: maybe,
-              amount,
-              currency: maybe,
-              amount_usd: amount,
-              status: maybe,
-              received_usd: amount,
-              paid_on: maybe,
-            }),
-          )
-          .optional(),
-      }),
+      z
+        .object({
+          id: z.string(),
+          client: maybe,
+          project: maybe,
+          what: maybe,
+          trigger: maybe,
+          milestone_epic: maybe,
+          invoice_task: maybe,
+          jira_invoice: maybe,
+          terms_days: whole,
+          amount,
+          currency: maybe,
+          due_by_contract: maybe,
+          plan_status: maybe,
+          invoices: z
+            .array(
+              z.object({
+                no: maybe,
+                date: maybe,
+                period: maybe,
+                amount,
+                currency: maybe,
+                amount_usd: amount,
+                status: maybe,
+                received_usd: amount,
+                paid_on: maybe,
+              }),
+            )
+            .optional(),
+        })
+        .transform(({ jira_invoice: older, invoice_task: task, ...rest }) => ({
+          ...rest,
+          invoice_task: task ?? older,
+        })),
     )
     .optional(),
 });
+
+/**
+ * A `[[person]]` of the team file: their account in the task source is `account`, or `jira` in files written before.
+ */
+const PERSON = z
+  .object({
+    name: z.string(),
+    account: z.string().optional(),
+    jira: z.string().optional(),
+    week_hours: z.number().int().optional(),
+    aliases: z.array(z.string()).optional(),
+    email: z.string().optional(),
+    away: z.array(z.string()).optional(),
+  })
+  .transform(({ jira, account, ...rest }, ctx) => {
+    const id = account ?? jira;
+    if (id !== undefined) return { ...rest, account: id };
+    ctx.addIssue({ code: 'custom', message: `${rest.name} has no account: give their id in the task source` });
+    return z.NEVER;
+  });
 
 /** The team file. */
 export const TEAM: z.ZodType<TeamToml> = z.object({
   timezone: z.string().optional(),
   not_checked: z.array(z.string()).optional(),
-  person: z
-    .array(
-      z.object({
-        name: z.string(),
-        jira: z.string(),
-        week_hours: z.number().int().optional(),
-        aliases: z.array(z.string()).optional(),
-        email: z.string().optional(),
-        away: z.array(z.string()).optional(),
-      }),
-    )
-    .optional(),
+  person: z.array(PERSON).optional(),
 });
 
 /** JSON text, parsed and checked against a schema; throws a SyntaxError or zod's error when it is not one. */

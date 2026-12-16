@@ -5,7 +5,7 @@ not_checked = ["Pat"]
 
 [[person]]
 name = "Nadia"
-jira = "acct-nadia"
+account = "acct-nadia"
 week_hours = 40
 aliases = ["Nadia K"]
 email = "nadia@acme.example"
@@ -13,11 +13,11 @@ away = ["2026-12-24..2026-12-31"]
 
 [[person]]
 name = "Omar"
-jira = "acct-omar"
+account = "acct-omar"
 week_hours = 30
 email = "omar@acme.example"
 
 [[person]]
 name = "Pat"
-jira = "acct-pat"
+account = "acct-pat"
 email = "pat@acme.example"

@@ -8,12 +8,12 @@
  * its worklogs, and kept in the cache folder one file per item, so a pull after the first takes a few seconds.
  */
 import type { z } from 'zod';
-import type { JiraItems } from '../../application/ports.ts';
-import { JIRA_FIELDS } from '../../domain/items.ts';
-import type { RawHistory, RawItem, RawWorklog } from '../../domain/raw.ts';
+import type { TaskSource } from '../../application/ports.ts';
 import { nonZero } from '../../domain/values.ts';
 import { CHANGELOG_PAGE, ITEM, parsed, SEARCH_PAGE, WORKLOG_PAGE } from '../parse.ts';
 import { CachedItems, type JiraCache } from './cache.ts';
+import { JIRA_FIELDS } from './issues.ts';
+import type { RawHistory, RawItem, RawWorklog } from './raw.ts';
 import { readText, type Atlassian } from './site.ts';
 
 /** Items fetched at once. */
@@ -141,7 +141,7 @@ export class JiraApi {
 }
 
 /** The chart's copy of the Jira project: the API, the cache on disk, and the minute of each pull. */
-export class JiraMirror extends CachedItems implements JiraItems {
+export class JiraMirror extends CachedItems implements TaskSource {
   readonly #api: JiraApi;
   readonly #minute: () => string;
 

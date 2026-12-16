@@ -11,6 +11,7 @@ import { place, type Attached } from '../../src/domain/placing.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
 import type { RawPayment, RawPaymentsDoc } from '../../src/domain/raw.ts';
 import type { StoredPayment } from '../../src/domain/stored.ts';
+import { parsed, PAYMENTS } from '../../src/infrastructure/parse.ts';
 import { importedDoc, paymentsDoc, sources, storedPayment } from '../support.ts';
 
 /** The payments placed on the fixtures' plan, with the settings `got` was imported with. */
@@ -72,7 +73,7 @@ test('money in another currency has no rate', () => {
 test('an unmatched payment is kept without a project and not shown', () => {
   const got = importedDoc();
   assert.deepEqual([storedPayment('PL-3', got).project, storedPayment('PL-3', got).label], [null, 'Unknown']);
-  assert.ok(got.gaps.includes('PL-3: no Jira project matches «Unknown»; kept without a project'));
+  assert.ok(got.gaps.includes('PL-3: no project of the plan matches «Unknown»; kept without a project'));
   assert.ok(!attach(got.payments, got).payments.some((p) => p.id === 'PL-3'));
 });
 
@@ -81,8 +82,8 @@ test('placing drops what Jira does not have and says so', () => {
   const attached = attach(got.payments, got);
   const p5 = attached.payments.find((p) => p.id === 'PL-5');
   assert.deepEqual([p5?.epic, p5?.dueByContract, p5?.log], [null, '2026-03-05', undefined]);
-  assert.ok(attached.gaps.includes('PL-5: AC-999 is not in the Jira project'));
-  assert.ok(attached.gaps.includes('PL-3: no Jira project for «Unknown»; listed as not on the chart'));
+  assert.ok(attached.gaps.includes('PL-5: AC-999 is not among the tasks'));
+  assert.ok(attached.gaps.includes('PL-3: no project of the plan for «Unknown»; listed as not on the chart'));
   assert.deepEqual(attached.unplaced, [
     {
       id: 'PL-3',
@@ -170,4 +171,11 @@ test.each(['Referrals, fees', 'referrals', ' Referrals '])('a row filed under %j
 test('a file without rates plans in dollars at one to one', () => {
   const got = importedDoc({ payments: [] });
   assert.deepEqual([got.rates, got.paidShare], [{ USD: 1 }, 0.95]);
+});
+
+test('a payment names its invoice task under the key invoice_task or the older jira_invoice', () => {
+  const tasks = ['invoice_task', 'jira_invoice'].map(
+    (key) => parsed(PAYMENTS, JSON.stringify({ payments: [{ id: 'p-1', [key]: 'AC-9' }] })).payments?.[0]?.invoice_task,
+  );
+  assert.deepEqual(tasks, ['AC-9', 'AC-9']);
 });

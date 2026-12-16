@@ -1,23 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The people on the chart and their time off: the team of config.toml, plus anyone else Jira names.
+ * The people on the chart and their time off: the team of config.toml, plus anyone else the tasks name.
  *
  * @remarks
- * Only people: an app account («Automation for Jira», accountType «app») is no one who can record money or take work.
- * A calendar event belongs to the people its title names; one naming nobody on the chart belongs to whoever created
+ * The task source names only people, never an app account. A calendar event belongs to the people its title names; one naming nobody on the chart belongs to whoever created
  * it (their config.toml `email`). An event inside one day keeps its hours, at most the person's working day (a fifth
  * of their week).
  */
 import { roundHalfEven, type GanttPerson, type TimeOffEntry } from '@vikha/domain';
 import { byKeys, byText } from './days.ts';
-import type { RawItem, RawUser } from './raw.ts';
+import type { SourcedTask } from './tasks.ts';
 import { byId, DEFAULT_WEEK_HOURS, namesOf, type Team } from './team.ts';
 import { isFor, type TimeOff } from './timeOff.ts';
 import { filled } from './values.ts';
-
-/** Jira's accountType of a person; «app» is a bot, «customer» a service-desk customer. */
-const HUMAN = 'atlassian';
 
 /** Working days in a week: a day's hours are a fifth of the week's. */
 const WORKING_DAYS = 5;
@@ -35,30 +31,19 @@ function short(name: string): string {
   return filled(initials.toUpperCase()) ?? '?';
 }
 
-/** A member's full name from Jira, unless Jira holds only a login («a.novak»): then config.toml's. */
-function displayName(jiraName: string | undefined, configName: string): string {
-  return jiraName?.trim().includes(' ') ? jiraName : configName;
+/** A member's full name from the task source, unless it holds only a login («a.novak»): then config.toml's. */
+function displayName(sourceName: string | undefined, configName: string): string {
+  return sourceName?.trim().includes(' ') ? sourceName : configName;
 }
 
-/** The users an item names: the authors of its changes, then its assignee. */
-function usersOf(raw: RawItem): RawUser[] {
-  const authors = (raw.changelog?.histories ?? []).map((entry) => entry.author ?? {});
-  return [...authors, raw.fields?.assignee ?? {}];
+/** Every person the tasks name (assignees and authors of changes), id to name; a later mention wins. */
+function namesOn(tasks: readonly SourcedTask[]): Map<string, string> {
+  return new Map(tasks.flatMap((task) => task.people.map((person) => [person.id, person.name] as const)));
 }
 
-/** Every person Jira names on these items (assignees and authors of changes), id to name. */
-function jiraNames(raws: readonly RawItem[]): Map<string, string> {
-  const names = new Map<string, string>();
-  for (const user of raws.flatMap(usersOf)) {
-    const id = user.accountId;
-    if (id !== undefined && (user.accountType ?? HUMAN) === HUMAN) names.set(id, filled(user.displayName) ?? id);
-  }
-  return names;
-}
-
-/** The team of config.toml, then everyone else Jira names, by name; the others with the default norm. */
-export function people(team: Team, raws: readonly RawItem[]): GanttPerson[] {
-  const names = jiraNames(raws);
+/** The team of config.toml, then everyone else the tasks name, by name; the others with the default norm. */
+export function people(team: Team, tasks: readonly SourcedTask[]): GanttPerson[] {
+  const names = namesOn(tasks);
   const out = team.members.map((member): GanttPerson => {
     const name = displayName(names.get(member.id), member.name);
     return { id: member.id, name, short: short(name), norm: member.weekHours };

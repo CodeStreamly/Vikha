@@ -52,6 +52,6 @@ facts in through the MCP tools (VK-13), checking for an existing record first. C
 there too. The project page shows it beside the chart and the tasks. A presales funnel (deals by stage, a won deal
 becoming a project) may come later.
 
-5. **Connectors.** A task source is a connector behind one port: Jira first (read-only today), then Linear, GitHub
-   Issues and others; the calendar the same way.
+5. **Connectors.** A task source is a connector behind one port: Jira first (read-only today), then GitHub Issues and
+   others; the calendar the same way.
 6. **Open source.** See `Docs/Going-public.md`.

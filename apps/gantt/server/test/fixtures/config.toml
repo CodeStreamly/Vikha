@@ -3,7 +3,7 @@ not_checked = ["Pat"]
 
 [[person]]
 name = "Dana"
-jira = "dev-1"
+account = "dev-1"
 slack = "U1"
 week_hours = 30
 aliases = ["Danka"]
@@ -12,5 +12,5 @@ away = ["2026-12-24..2026-12-26"]
 
 [[person]]
 name = "Pat"
-jira = "pm-1"
+account = "pm-1"
 slack = "U2"

@@ -6,8 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { itemOf } from '../../src/domain/items.ts';
-import type { RawHistory } from '../../src/domain/raw.ts';
+import { itemOf } from '../../src/infrastructure/atlassian/issues.ts';
+import type { RawHistory } from '../../src/infrastructure/atlassian/raw.ts';
 
 /** A change of status on this day by Kim. */
 function moved(created: string, to: string): RawHistory {

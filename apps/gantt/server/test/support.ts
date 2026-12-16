@@ -7,12 +7,15 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { CostAction, GanttCost, LogEntry, PaymentAction } from '@vikha/domain';
-import type { Clock, CostsStore, NbuRates, PaymentsStore, RatesCache } from '../src/application/ports.ts';
+import type { Clock, CostsStore, ExchangeRates, PaymentsStore, RatesCache } from '../src/application/ports.ts';
 import { imported, type Imported } from '../src/domain/importing.ts';
 import { buildPlan, type Sources } from '../src/domain/plan.ts';
-import type { RawItem, RawPaymentsDoc } from '../src/domain/raw.ts';
+import type { RawPaymentsDoc } from '../src/domain/raw.ts';
+import type { SourcedTask } from '../src/domain/tasks.ts';
 import type { StoredCost, StoredFinance, StoredPayment, StoredReceipt } from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
+import type { RawItem } from '../src/infrastructure/atlassian/raw.ts';
+import { taskOf } from '../src/infrastructure/atlassian/tasks.ts';
 import { TomlTeamFile } from '../src/infrastructure/files.ts';
 import { ITEM, parsed, PAYMENTS } from '../src/infrastructure/parse.ts';
 
@@ -25,6 +28,11 @@ export function rawItems(): RawItem[] {
   return z.array(ITEM).parse(value);
 }
 
+/** The invented Jira items as the task source gives them. */
+export function sourcedTasks(): SourcedTask[] {
+  return rawItems().map(taskOf);
+}
+
 /** The invented team. */
 export function team(): Team {
   return new TomlTeamFile(`${FIXTURES}config.toml`).readNow();
@@ -33,7 +41,7 @@ export function team(): Team {
 /** Every source of the fixtures' plan, on 3 Dec 2026. */
 export function sources(over: Partial<Sources> = {}): Sources {
   return {
-    items: rawItems(),
+    tasks: sourcedTasks(),
     team: team(),
     timeOff: [
       { summary: 'Vacation — Danka', first: '2026-12-07', last: '2026-12-08', creator: '', hours: null },
@@ -42,7 +50,7 @@ export function sources(over: Partial<Sources> = {}): Sources {
     priorities: { 'Acme — Website': 9 },
     today: '2026-12-03',
     asOf: '2026-12-03T19:40',
-    jiraBase: 'https://example.atlassian.net/browse/',
+    taskUrlBase: 'https://example.atlassian.net/browse/',
     ...over,
   };
 }
@@ -115,7 +123,7 @@ export async function loadedPayments(): Promise<MemoryPayments> {
 }
 
 /** The NBU: hryvnias per unit (USD 42, EUR 48.3) on any day; nothing for other currencies; down in 2025. */
-export class FakeNbu implements NbuRates {
+export class FakeNbu implements ExchangeRates {
   readonly asked: string[] = [];
 
   /** The rate, or an error for a day of 2025. */

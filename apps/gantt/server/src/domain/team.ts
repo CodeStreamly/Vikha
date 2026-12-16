@@ -4,8 +4,8 @@
  * The team: config.toml (TEAM_FILE) is the one list of people, norms and aliases.
  *
  * @remarks
- * The chart reads the file, never writes it. `[[person]]` `jira` is the person's id (their Jira accountId); `name`
- * and `aliases` are the names shown and the names a time off title may use; `email` is their work Google account (a
+ * The chart reads the file, never writes it. `[[person]]` `account` is the person's id (their account in the task
+ * source); `name` and `aliases` are the names shown and the names a time off title may use; `email` is their work calendar account (a
  * time off event naming nobody belongs to whoever created it); `week_hours` (40 by default) is the weekly norm;
  * `away` adds days off; `timezone` is where «today» is counted.
  */
@@ -14,7 +14,7 @@ import { dayRange } from './timeOff.ts';
 /** A `[[person]]` of config.toml, as far as the chart reads it. */
 interface TomlPerson {
   name: string;
-  jira: string;
+  account: string;
   week_hours?: number | undefined;
   aliases?: string[] | undefined;
   email?: string | undefined;
@@ -30,12 +30,12 @@ export interface TeamToml {
 
 /** A person of the team. */
 interface Member {
-  /** Their Jira accountId. */
+  /** Their account in the task source. */
   readonly id: string;
   readonly name: string;
   readonly weekHours: number;
   readonly aliases: readonly string[];
-  /** Their work Google account, lower case; empty when not given. */
+  /** Their work calendar account, lower case; empty when not given. */
   readonly email: string;
   readonly away: readonly (readonly [string, string])[];
 }
@@ -66,7 +66,7 @@ export function byId(team: Team): ReadonlyMap<string, Member> {
  */
 export function teamFrom(raw: TeamToml): Team {
   const members = (raw.person ?? []).map((person): Member => ({
-    id: person.jira,
+    id: person.account,
     name: person.name,
     weekHours: person.week_hours ?? DEFAULT_WEEK_HOURS,
     aliases: person.aliases ?? [],

@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The plan GanttApp draws, from raw Jira items: projects, epics, statuses, hours, links, history, people, time off and
+ * The plan GanttApp draws, from the invented Jira items as tasks: projects, epics, statuses, hours, links, history, people, time off and
  * hours logged, all from the invented fixtures.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { GanttItem, GanttPlan } from '@vikha/domain';
 import { buildPlan, type Sources } from '../../src/domain/plan.ts';
-import type { RawItem } from '../../src/domain/raw.ts';
+import type { RawItem } from '../../src/infrastructure/atlassian/raw.ts';
+import { taskOf } from '../../src/infrastructure/atlassian/tasks.ts';
 import type { TimeOff } from '../../src/domain/timeOff.ts';
 import { rawItems, sources } from '../support.ts';
 
@@ -21,6 +22,11 @@ function planOf(src: Sources = sources()): readonly [GanttPlan, Map<string, Gant
 /** One item of the fixtures' plan. */
 function itemOf(key: string): GanttItem | undefined {
   return planOf()[1].get(key);
+}
+
+/** The fixtures' sources with these Jira items as their tasks. */
+function over(items: readonly RawItem[]): Sources {
+  return sources({ tasks: items.map(taskOf) });
 }
 
 /** The time off the calendar alone gives, for these events. */
@@ -42,15 +48,15 @@ test('the top level carries the day, the pull, the history start and the site', 
   const [plan] = planOf();
   assert.equal(plan.today, '2026-12-03');
   assert.equal(plan.asOf, '2026-12-03T19:40');
-  assert.equal(plan.jiraBase, 'https://example.atlassian.net/browse/');
+  assert.equal(plan.taskUrlBase, 'https://example.atlassian.net/browse/');
   assert.equal(plan.historyStart, '2026-11-09');
   assert.deepEqual(Object.keys(plan).sort(), [
     'asOf',
     'historyStart',
     'items',
-    'jiraBase',
     'people',
     'projects',
+    'taskUrlBase',
     'timeOff',
     'today',
     'worklogs',
@@ -183,7 +189,7 @@ test('who changed a date is named even outside the team', () => {
     author: { accountId: 'acc-outside', displayName: 'Outside Person' },
     items: [],
   });
-  const person = planOf(sources({ items }))[0].people.find((p) => p.id === 'acc-outside');
+  const person = planOf(over(items))[0].people.find((p) => p.id === 'acc-outside');
   assert.equal(person?.name, 'Outside Person');
 });
 
@@ -193,7 +199,7 @@ test('a Jira login gives way to the name in the team file', () => {
       ? { ...raw, fields: { ...raw.fields, assignee: { accountId: 'dev-1', displayName: 'dana.d' } } }
       : raw,
   );
-  assert.equal(planOf(sources({ items }))[0].people.find((p) => p.id === 'dev-1')?.name, 'Dana');
+  assert.equal(planOf(over(items))[0].people.find((p) => p.id === 'dev-1')?.name, 'Dana');
 });
 
 test('hours logged in the last 26 weeks count, by their author', () => {
@@ -205,7 +211,7 @@ test('hours logged in the last 26 weeks count, by their author', () => {
     { started: '2026-12-02T10:00:00.000+0200', timeSpentSeconds: 600 },
   ];
   const items = rawItems().map((raw) => (raw.key === 'AC-1' ? { ...raw, worklogs } : raw));
-  assert.deepEqual(planOf(sources({ items }))[0].worklogs, [
+  assert.deepEqual(planOf(over(items))[0].worklogs, [
     { person: 'pm-1', date: '2026-11-30', hours: 1, key: 'AC-1' },
     { person: 'dev-1', date: '2026-12-01', hours: 1.5, key: 'AC-1' },
   ]);
@@ -225,6 +231,6 @@ test('an app account is not a person', () => {
       items: [{ field: 'status', fieldId: 'status', from: '3', to: '1', toString: null }],
     },
   );
-  const ids = planOf(sources({ items }))[0].people.map((p) => p.id);
+  const ids = planOf(over(items))[0].people.map((p) => p.id);
   assert.deepEqual([ids.includes('bot-1'), ids.includes('guest-1')], [false, true]);
 });

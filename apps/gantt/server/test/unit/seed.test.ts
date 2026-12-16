@@ -11,6 +11,7 @@ import { test } from 'vitest';
 import { imported } from '../../src/domain/importing.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
 import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
+import { taskOf } from '../../src/infrastructure/atlassian/tasks.ts';
 import { TomlTeamFile } from '../../src/infrastructure/files.ts';
 import { parsed, PAYMENTS } from '../../src/infrastructure/parse.ts';
 
@@ -21,13 +22,13 @@ const SEED = new URL('../../../seed/', import.meta.url).pathname;
 function seedPlan(): ReturnType<typeof buildPlan> {
   const cache = new JiraCache(`${SEED}jira`);
   return buildPlan({
-    items: cache.items(),
+    tasks: cache.items().map(taskOf),
     team: new TomlTeamFile(`${SEED}team/config.toml`).readNow(),
     timeOff: [],
     priorities: {},
     today: '2026-12-11',
     asOf: cache.state().asOf ?? '',
-    jiraBase: '',
+    taskUrlBase: '',
   });
 }
 

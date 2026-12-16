@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Building the plan: pull Jira if asked, read every other source, join them; one build at a time.
+ * Building the plan: pull the task source if asked, read every other source, join them; one build at a time.
  *
  * @remarks
  * Payments, procurements and fees come from our database; a receipt or a procurement saved puts them into the last
- * plan again without pulling Jira. A source other than Jira that cannot be read does not cost the plan: the plan is
- * built without it and the reason is listed in `notes`. Jira failing on a pull is an error: the caller keeps the last
+ * plan again without pulling the tasks. A source other than the task source that cannot be read does not cost the
+ * plan: the plan is built without it and the reason is listed in `notes`. The task source failing on a pull is an error: the caller keeps the last
  * plan and the page says the refresh failed.
  */
 import type { GanttPlan } from '@vikha/domain';
@@ -14,7 +14,7 @@ import { place } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
 import { costShown } from '../domain/stored.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
-import type { Clock, CostsStore, JiraItems, PaymentsStore, Priorities, TeamFile, TimeOffCalendar } from './ports.ts';
+import type { Clock, CostsStore, PaymentsStore, Priorities, TaskSource, TeamFile, TimeOffCalendar } from './ports.ts';
 
 /** A plan, and what could not be read or placed while building it. */
 interface Built {
@@ -22,16 +22,16 @@ interface Built {
   readonly notes: readonly string[];
 }
 
-/** Where the plan comes from: Jira, the team, our database, the clock, and the sources it can do without. */
+/** Where the plan comes from: the tasks, the team, our database, the clock, and the sources it can do without. */
 export interface PlanSources {
-  readonly jira: JiraItems;
+  readonly tasks: TaskSource;
   readonly team: TeamFile;
   readonly payments: PaymentsStore;
   readonly clock: Clock;
   readonly priorities?: Priorities | null;
   readonly calendar?: TimeOffCalendar | null;
   readonly costs?: CostsStore | null;
-  readonly jiraBase?: string;
+  readonly taskUrlBase?: string;
 }
 
 /** The prefix of every note about payments. */
@@ -69,7 +69,7 @@ export class PlanService {
     });
   }
 
-  /** Pull Jira and build again. */
+  /** Pull the task source and build again. */
   refresh(): Promise<Built> {
     return this.#serial(async () => {
       this.#last = await this.#build(true);
@@ -84,9 +84,9 @@ export class PlanService {
     });
   }
 
-  /** When Jira was last pulled. */
+  /** When the task source was last pulled. */
   pulledAt(): Promise<string> {
-    return this.#src.jira.pulledAt();
+    return this.#src.tasks.pulledAt();
   }
 
   /** The built plan with the payments read again. */
@@ -103,7 +103,7 @@ export class PlanService {
     try {
       this.#priorities = await priorities.read();
     } catch (error) {
-      notes.push(`Confluence priorities not read: ${messageOf(error)}`);
+      notes.push(`Priorities not read: ${messageOf(error)}`);
     }
   }
 
@@ -119,23 +119,23 @@ export class PlanService {
     }
   }
 
-  /** The plan from every source, pulling Jira first when asked. */
+  /** The plan from every source, pulling the tasks first when asked. */
   async #build(pull: boolean): Promise<Built> {
     const notes: string[] = [];
     if (pull) {
-      await this.#src.jira.pull();
+      await this.#src.tasks.pull();
       await this.#readPriorities(notes);
     }
     const timeOff = await this.#events(notes);
-    const { jira, team, clock } = this.#src;
+    const { tasks, team, clock } = this.#src;
     const plan = buildPlan({
-      items: await jira.items(),
+      tasks: await tasks.tasks(),
       team: await team.read(),
       timeOff,
       priorities: this.#priorities,
       today: clock.today(),
-      asOf: await jira.pulledAt(),
-      jiraBase: this.#src.jiraBase ?? '',
+      asOf: await tasks.pulledAt(),
+      taskUrlBase: this.#src.taskUrlBase ?? '',
     });
     const attached = await this.#attach(plan);
     return { plan: attached.plan, notes: [...notes, ...attached.notes] };

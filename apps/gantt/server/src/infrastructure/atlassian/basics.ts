@@ -3,7 +3,7 @@
 /**
  * What the chart reads from a Jira issue the same way everywhere: its basics, and the plain text of a comment.
  */
-import { day } from './days.ts';
+import { day } from '../../domain/days.ts';
 import type { AdfNode, RawFields } from './raw.ts';
 
 /** The basics of an issue; empty text where Jira sent nothing. */

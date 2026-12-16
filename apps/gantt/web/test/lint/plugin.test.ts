@@ -39,7 +39,7 @@ void test('every message of every rule is a sentence that ends with a full stop'
     messages.filter((message) => !/^(?:[A-Z]|\{\{).*\.$/s.test(message)),
     [],
   );
-  assert.equal(messages.length, 12);
+  assert.equal(messages.length, 13);
 });
 
 void test('every rule refuses an option, since none takes any', () => {

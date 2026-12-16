@@ -110,9 +110,9 @@ test('a refresh that succeeds answers the new plan', async () => {
   const root = folder();
   const cache = new JiraCache(join(root, 'data', 'jira'));
   cache.writeState({ asOf: '2026-12-03T19:40', updated: {} });
-  const jira = Object.assign(new NoCredentials(cache), { pull: () => Promise.resolve() });
+  const tasks = Object.assign(new NoCredentials(cache), { pull: () => Promise.resolve() });
   const plan = new PlanService({
-    jira,
+    tasks,
     team: new TomlTeamFile(`${FIXTURES}config.toml`),
     payments: await loadedPayments(),
     clock: { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' },

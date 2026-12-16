@@ -6,11 +6,11 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { JiraItems, PaymentsStore } from '../../src/application/ports.ts';
+import type { PaymentsStore, TaskSource } from '../../src/application/ports.ts';
 import { messageOf, PlanService, type PlanSources } from '../../src/application/refresh.ts';
-import type { RawItem } from '../../src/domain/raw.ts';
+import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { Team } from '../../src/domain/team.ts';
-import { CLOCK, importedDoc, loadedPayments, MemoryPayments, rawItems } from '../support.ts';
+import { CLOCK, importedDoc, loadedPayments, MemoryPayments, sourcedTasks } from '../support.ts';
 
 /** A team of one. */
 const TEAM: Team = {
@@ -18,28 +18,28 @@ const TEAM: Team = {
   members: [{ id: 'dev-1', name: 'Dana', weekHours: 40, aliases: [], email: '', away: [] }],
 };
 
-/** Jira that counts its pulls, or fails them. */
-class FakeJira implements JiraItems {
+/** A task source that counts its pulls, or fails them. */
+class FakeTasks implements TaskSource {
   pulls = 0;
-  readonly #items: RawItem[];
+  readonly #tasks: SourcedTask[];
   readonly #fail: boolean;
 
-  /** Jira holding these items. */
-  constructor(items: RawItem[], fail = false) {
-    this.#items = items;
+  /** A source holding these tasks. */
+  constructor(tasks: SourcedTask[], fail = false) {
+    this.#tasks = tasks;
     this.#fail = fail;
   }
 
-  /** A pull, or the error of Jira down. */
+  /** A pull, or the error of the source down. */
   pull(): Promise<void> {
-    if (this.#fail) return Promise.reject(new Error('Jira down'));
+    if (this.#fail) return Promise.reject(new Error('source down'));
     this.pulls += 1;
     return Promise.resolve();
   }
 
-  /** The items. */
-  items(): Promise<RawItem[]> {
-    return Promise.resolve(this.#items);
+  /** The tasks. */
+  tasks(): Promise<SourcedTask[]> {
+    return Promise.resolve(this.#tasks);
   }
 
   /** When it was pulled. */
@@ -53,43 +53,47 @@ function down(): Promise<never> {
   return Promise.reject(new Error('down'));
 }
 
-/** The sources of a plan: this Jira, the team of one, these payments (none by default), the clock. */
-function planSources(jira: JiraItems, payments: PaymentsStore = new MemoryPayments()): PlanSources {
-  return { jira, team: { read: () => Promise.resolve(TEAM) }, payments, clock: CLOCK };
+/** The sources of a plan: these tasks, the team of one, these payments (none by default), the clock. */
+function planSources(tasks: TaskSource, payments: PaymentsStore = new MemoryPayments()): PlanSources {
+  return { tasks, team: { read: () => Promise.resolve(TEAM) }, payments, clock: CLOCK };
 }
 
 test('the last plan is built from the cache without pulling', async () => {
-  const jira = new FakeJira(rawItems());
-  const built = await new PlanService(planSources(jira)).last();
-  assert.deepEqual([jira.pulls, built.plan.asOf], [0, '2026-12-03T19:40']);
+  const source = new FakeTasks(sourcedTasks());
+  const built = await new PlanService(planSources(source)).last();
+  assert.deepEqual([source.pulls, built.plan.asOf], [0, '2026-12-03T19:40']);
   assert.ok(built.notes.includes('Payments: none imported yet; the chart shows no payments'));
 });
 
 test('a refresh pulls and reads the priorities', async () => {
-  const jira = new FakeJira(rawItems());
+  const source = new FakeTasks(sourcedTasks());
   const priorities = { read: () => Promise.resolve({ 'Acme — Website': 9 }) };
-  const built = await new PlanService({ ...planSources(jira), priorities }).refresh();
-  assert.deepEqual([jira.pulls, built.plan.projects[0]?.priority], [1, 9]);
+  const built = await new PlanService({ ...planSources(source), priorities }).refresh();
+  assert.deepEqual([source.pulls, built.plan.projects[0]?.priority], [1, 9]);
 });
 
 test('Jira failing is an error', async () => {
-  const service = new PlanService(planSources(new FakeJira(rawItems(), true)));
-  await assert.rejects(service.refresh(), /Jira down/);
+  const service = new PlanService(planSources(new FakeTasks(sourcedTasks(), true)));
+  await assert.rejects(service.refresh(), /source down/);
 });
 
 test('other sources failing cost only themselves', async () => {
-  const sources = { ...planSources(new FakeJira(rawItems())), priorities: { read: down }, calendar: { events: down } };
+  const sources = {
+    ...planSources(new FakeTasks(sourcedTasks())),
+    priorities: { read: down },
+    calendar: { events: down },
+  };
   const built = await new PlanService(sources).refresh();
   assert.ok(built.plan.items.length > 0);
-  assert.ok(built.notes.includes('Confluence priorities not read: down'));
+  assert.ok(built.notes.includes('Priorities not read: down'));
   assert.ok(built.notes.includes('Time off calendar not read: down'));
 });
 
 test('payments are attached as of the import', async () => {
-  const built = await new PlanService(planSources(new FakeJira(rawItems()), await loadedPayments())).last();
+  const built = await new PlanService(planSources(new FakeTasks(sourcedTasks()), await loadedPayments())).last();
   assert.equal(built.plan.paymentsAsOf, '2026-12-01T10:00');
   assert.equal(built.plan.finance?.reporting, 'USD');
-  assert.ok(built.notes.includes('Payments: PL-3: no Jira project for «Unknown»; listed as not on the chart'));
+  assert.ok(built.notes.includes('Payments: PL-3: no project of the plan for «Unknown»; listed as not on the chart'));
   assert.deepEqual(
     built.plan.unplaced?.map((u) => u.id),
     ['PL-3'],
@@ -98,8 +102,8 @@ test('payments are attached as of the import', async () => {
 
 test('a saved receipt reaches the last plan without a pull, and the notes are not doubled', async () => {
   const store = await loadedPayments();
-  const jira = new FakeJira(rawItems());
-  const service = new PlanService(planSources(jira, store));
+  const source = new FakeTasks(sourcedTasks());
+  const service = new PlanService(planSources(source, store));
   await service.last();
   const entry = {
     at: '2026-12-03T20:10',
@@ -111,28 +115,28 @@ test('a saved receipt reaches the last plan without a pull, and the notes are no
   await store.keepReceipts('PL-5', [], entry);
   await service.reloadPayments();
   const { plan, notes } = await service.last();
-  assert.deepEqual([jira.pulls, plan.paymentsAsOf], [0, '2026-12-03T20:10']);
+  assert.deepEqual([source.pulls, plan.paymentsAsOf], [0, '2026-12-03T20:10']);
   assert.deepEqual(plan.payments?.find((p) => p.id === 'PL-5')?.received, []);
   assert.equal(notes.filter((note) => note.startsWith('Payments: ')).length, 2);
 });
 
 test('reloading before any build waits for the first', async () => {
-  const service = new PlanService(planSources(new FakeJira(rawItems()), await loadedPayments()));
+  const service = new PlanService(planSources(new FakeTasks(sourcedTasks()), await loadedPayments()));
   await service.reloadPayments();
   assert.equal((await service.last()).plan.paymentsAsOf, '2026-12-01T10:00');
 });
 
 test('payments changed elsewhere show on the next read', async () => {
   const store = new MemoryPayments();
-  const service = new PlanService(planSources(new FakeJira(rawItems()), store));
+  const service = new PlanService(planSources(new FakeTasks(sourcedTasks()), store));
   assert.equal((await service.last()).plan.payments, undefined);
   await store.load(importedDoc(), '2026-12-03T23:40');
   assert.equal((await service.last()).plan.paymentsAsOf, '2026-12-03T23:40');
 });
 
 test('a failed refresh does not stop the next build', async () => {
-  const service = new PlanService(planSources(new FakeJira(rawItems(), true)));
-  await assert.rejects(service.refresh(), /Jira down/);
+  const service = new PlanService(planSources(new FakeTasks(sourcedTasks(), true)));
+  await assert.rejects(service.refresh(), /source down/);
   assert.equal((await service.last()).plan.today, '2026-12-03');
   assert.equal(await service.pulledAt(), '2026-12-03T19:40');
 });

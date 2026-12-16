@@ -5,7 +5,7 @@
  *
  * @remarks
  * A payment whose project is not in the plan, or that has no date at all, is not on the chart but in `unplaced`, with
- * its reason. A payment of nothing (amount 0) is not shown. An epic or invoice task Jira does not have is dropped from
+ * its reason. A payment of nothing (amount 0) is not shown. An epic or invoice task the task source does not have is dropped from
  * the payment. Each such case is one line in `gaps`.
  */
 import {
@@ -26,7 +26,7 @@ export interface Attached {
   readonly gaps: string[];
 }
 
-/** A stored payment as the chart draws it: the epic and invoice task only when Jira has them. */
+/** A stored payment as the chart draws it: the epic and invoice task only when the task source has them. */
 export function shown(p: StoredPayment, due: string, byKey: ReadonlyMap<string, GanttItem>): GanttPayment {
   const out: GanttPayment = {
     id: p.id,
@@ -84,13 +84,13 @@ export function place(stored: readonly StoredPayment[], finance: StoredFinance, 
     const due = p.dueByContract;
     const reason = whyUnplaced(p, projects);
     if (reason !== null || due === null) {
-      const why = reason === 'noProject' ? `no Jira project for «${p.label}»` : 'no date';
+      const why = reason === 'noProject' ? `no project of the plan for «${p.label}»` : 'no date';
       got.gaps.push(`${p.id}: ${why}; listed as not on the chart`);
       got.unplaced.push(unplacedOf(p, reason ?? 'noDate'));
       continue;
     }
     const missing = [p.epic, p.task].filter((key): key is string => key !== null && key !== '' && !byKey.has(key));
-    got.gaps.push(...missing.map((key) => `${p.id}: ${key} is not in the Jira project`));
+    got.gaps.push(...missing.map((key) => `${p.id}: ${key} is not among the tasks`));
     got.payments.push(shown(p, due, byKey));
   }
   return got;

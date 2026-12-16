@@ -5,7 +5,7 @@
  *
  * @remarks
  * Recording keeps the receipts and the log entry in one transaction, then puts the saved payment into the last plan,
- * so the next page load shows it without pulling Jira again.
+ * so the next page load shows it without pulling the tasks again.
  */
 import type { CostChange, GanttCost, GanttPayment, GanttReceipt, PaymentChange } from '@vikha/domain';
 import { checked, nextId } from '../domain/costs.ts';

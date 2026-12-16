@@ -15,11 +15,11 @@ import {
   type DateChange,
   type GanttItem,
   type ItemType,
-  type JiraStatus,
   type StatusCat,
+  type TaskStatus,
 } from '@vikha/domain';
-import { byText, day } from './days.ts';
-import { adfText, basics, type Basics } from './jira.ts';
+import { byText, day } from '../../domain/days.ts';
+import { adfText, basics, type Basics } from './basics.ts';
 import type { RawFields, RawHistory, RawItem } from './raw.ts';
 
 /** The field «Project». */
@@ -59,7 +59,7 @@ const TYPES: Readonly<Record<string, ItemType>> = {
 };
 
 /** Jira's status names as the chart's. */
-const STATUSES: Readonly<Record<string, JiraStatus>> = {
+const STATUSES: Readonly<Record<string, TaskStatus>> = {
   'To Do': 'To Do',
   'In Progress': 'In Progress',
   'Ready For QA': 'In Review',
@@ -72,7 +72,7 @@ const STATUSES: Readonly<Record<string, JiraStatus>> = {
 };
 
 /** A status the chart does not know, named by its category. */
-const CATEGORY_STATUS: Readonly<Record<string, JiraStatus>> = { indeterminate: 'In Progress', done: 'Done' };
+const CATEGORY_STATUS: Readonly<Record<string, TaskStatus>> = { indeterminate: 'In Progress', done: 'Done' };
 
 /** Jira's status categories as the chart's. */
 const CATEGORIES: Readonly<Record<string, StatusCat>> = { new: 'todo', indeterminate: 'progress', done: 'done' };
@@ -133,7 +133,7 @@ function blocks(fields: RawFields): string[] {
 }
 
 /** The chart's status and category. */
-function status(found: Basics): readonly [JiraStatus, StatusCat] {
+function status(found: Basics): readonly [TaskStatus, StatusCat] {
   const category = found.category === '' ? 'new' : found.category;
   const name = own(STATUSES, found.statusName) ?? own(CATEGORY_STATUS, category) ?? 'To Do';
   return [name, own(CATEGORIES, category) ?? 'todo'];

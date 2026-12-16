@@ -8,7 +8,7 @@
  */
 import { saveCost } from './application/costs.ts';
 import { open, refresh } from './application/loadPlan.ts';
-import { nbuRate, saveReceipt } from './application/payments.ts';
+import { officialRate, saveReceipt } from './application/payments.ts';
 import { keepSettings, startPage } from './application/settings.ts';
 import { readUpdates, startUpdate, type Following } from './application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
@@ -63,7 +63,7 @@ const draw = mountPage({
    */
   onSettings: (reported) => void keepSettings(settings, reported),
   onPaymentSave: (payment, change) => saveReceipt(payments, payment, change),
-  getRate: nbuRate(payments, reporter),
+  getRate: officialRate(payments, reporter),
   onCostSave: (cost, change) => saveCost(payments, cost, change),
 });
 void startPage(

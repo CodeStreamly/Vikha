@@ -4,14 +4,14 @@
  * The one-time import of the PM's payments file into our database: the file reshaped, nothing corrected.
  *
  * @remarks
- * `id`, `what` become `id`, `title`; `milestone_epic`, `jira_invoice` become `epic`, `task` (a monthly fee gets no
+ * `id`, `what` become `id`, `title`; `milestone_epic`, `invoice_task` become `epic`, `task` (a monthly fee gets no
  * epic: it is due by its contract date, not a milestone's); `invoices[]` become invoices, and those with
  * `received_usd` become money received with that day's rate. `trigger` «start» is a prepayment (`before`). A
  * cancelled row is skipped; a row filed under «Referrals» is money we pay, not a receivable, so it is not imported.
  * A receipt's rate is known only when the invoice is in the contract currency with both its amount and the dollars
  * received written: a paid invoice came in full, else the part the dollars cover at the invoice's own rate. Money
  * received in another currency than the contract's is counted at the planning rate and its `rate` is null, so the
- * chart asks for it. A rate from the file is `manual`: the bank's, not the NBU's.
+ * chart asks for it. A rate from the file is `manual`: the bank's, not the official one.
  */
 import { moneyOf, roundHalfEven, type GanttItem } from '@vikha/domain';
 import { byText } from './days.ts';
@@ -32,9 +32,9 @@ export interface Imported {
   readonly gaps: string[];
 }
 
-/** The project of the Jira item a payment hangs on (its invoice task, else its milestone); null when none. */
+/** The project of the task a payment hangs on (its invoice task, else its milestone); null when none. */
 function projectByKey(p: RawPayment, byKey: ReadonlyMap<string, GanttItem>): string | null {
-  const keys = [filled(p.jira_invoice), filled(p.milestone_epic)];
+  const keys = [filled(p.invoice_task), filled(p.milestone_epic)];
   const projects = keys.map((key) => (key === null ? null : filled(byKey.get(key)?.project)));
   return projects.find((project) => project !== null) ?? null;
 }
@@ -48,7 +48,7 @@ function projectByClient(client: string, ids: ReadonlyMap<string, string>): stri
   return found === undefined ? null : found[0];
 }
 
-/** The chart's project of a payment: from the Jira item it hangs on, else by name, else by the client's name. */
+/** The chart's project of a payment: from the task it hangs on, else by name, else by the client's name. */
 function projectId(
   p: RawPayment,
   byKey: ReadonlyMap<string, GanttItem>,
@@ -127,7 +127,7 @@ function due(p: RawPayment, held: readonly StoredInvoice[], gaps: string[]): str
 function terms(p: RawPayment): Pick<StoredPayment, 'epic' | 'task' | 'termsDays' | 'trigger'> {
   return {
     epic: p.trigger === 'monthly' ? null : (p.milestone_epic ?? null),
-    task: p.jira_invoice ?? null,
+    task: p.invoice_task ?? null,
     termsDays: nonZero(p.terms_days) ?? 0,
     trigger: p.trigger === 'start' ? 'before' : 'after',
   };
@@ -176,7 +176,7 @@ export function imported(doc: RawPaymentsDoc, items: readonly GanttItem[], ids: 
     }
     const project = projectId(p, byKey, ids);
     if (project === null) {
-      book.gaps.push(`${p.id}: no Jira project matches «${p.project ?? 'None'}»; kept without a project`);
+      book.gaps.push(`${p.id}: no project of the plan matches «${p.project ?? 'None'}»; kept without a project`);
     }
     book.payments.push(stored(p, project, book));
   }

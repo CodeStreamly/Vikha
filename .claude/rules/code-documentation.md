@@ -21,12 +21,12 @@ source file opens with (stage `licence-headers`), a `/// <reference>`. Never an
 `HACK`, `TBD`, `WIP`: known debt is a `@knownIssue` (below).
 
 ```ts
-/** The NBU rate the form prefills, or null when the NBU has none or did not answer. */
-export async function nbuRate(...)
+/** The official rate the form prefills, or null when there is none or the source did not answer. */
+export async function officialRate(...)
 ```
 
 ```ts
-// try the NBU first, fall back to null  <- refused: a line comment
+// try the rate source first, fall back to null  <- refused: a line comment
 ```
 
 ## What a block says
@@ -66,7 +66,7 @@ after one blank line. No empty block, no block of tags only.
 
 ```ts
 /**
- * Refresh (and retry): pull Jira and hand GanttApp the new plan.
+ * Refresh (and retry): pull the tasks and hand GanttApp the new plan.
  *
  * @remarks
  * Rejects when the pull fails, so GanttApp keeps the plan it has.
@@ -74,7 +74,7 @@ after one blank line. No empty block, no block of tags only.
 ```
 
 ```ts
-/** Refresh: pull Jira. Rejects when the pull fails. */  <- refused: two sentences
+/** Refresh: pull the tasks. Rejects when the pull fails. */  <- refused: two sentences
 ```
 
 ## Tags

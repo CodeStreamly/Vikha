@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Recording money received: the receipt goes to the store, and the NBU rate is prefilled or left to the person.
+ * Recording money received: the receipt goes to the store, and the official rate is prefilled or left to the person.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GanttPayment, PaymentChange } from '../../../../design-system/index.d.ts';
 import type { PaymentsStore } from '../../../src/application/ports.ts';
-import { nbuRate, saveReceipt } from '../../../src/application/payments.ts';
+import { officialRate, saveReceipt } from '../../../src/application/payments.ts';
 import { reporter } from '../../fixtures.ts';
 
 const payment: GanttPayment = {
@@ -62,24 +62,24 @@ void test("the server's refusal reaches the form as the rejection", async () => 
   );
 });
 
-void test('the NBU rate, null when it has none, null when it did not answer, which is reported', async () => {
+void test('the official rate, null when it has none, null when it did not answer, which is reported', async () => {
   const reported = reporter();
   const rates = [
-    await nbuRate(
+    await officialRate(
       store(() => Promise.resolve(1.0749)),
       reported,
     )('2026-12-01', 'EUR'),
-    await nbuRate(
+    await officialRate(
       store(() => Promise.resolve(null)),
       reported,
     )('2026-12-01', 'USDT'),
-    await nbuRate(
-      store(() => Promise.reject(new Error('the NBU did not answer'))),
+    await officialRate(
+      store(() => Promise.reject(new Error('the rate source did not answer'))),
       reported,
     )('2026-12-01', 'EUR'),
   ];
   assert.deepEqual(rates, [1.0749, null, null]);
   assert.deepEqual(reported.reports, [
-    ['the NBU did not answer', { action: 'read the NBU rate', date: '2026-12-01', currency: 'EUR' }],
+    ['the rate source did not answer', { action: 'read the official rate', date: '2026-12-01', currency: 'EUR' }],
   ]);
 });

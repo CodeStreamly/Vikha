@@ -14,7 +14,7 @@ export interface TimeOff {
   readonly summary: string;
   readonly first: string;
   readonly last: string;
-  /** Who put it in the calendar (their Google email); empty when the source does not say. */
+  /** Who put it in the calendar (their calendar email); empty when the source does not say. */
   readonly creator: string;
   /** For an event inside one day, how long it lasts; null for whole days. */
   readonly hours: number | null;

@@ -68,7 +68,7 @@ export async function services(root: string, reporter: ErrorReporter): Promise<S
   cache.writeState({ asOf: '2026-12-03T19:40', updated: {} });
   const [payments, costs] = [await loadedPayments(), new MemoryCosts()];
   const team = new TomlTeamFile(`${FIXTURES}config.toml`);
-  const plans = new PlanService({ jira: new NoCredentials(cache), team, payments, clock: CLOCK, costs });
+  const plans = new PlanService({ tasks: new NoCredentials(cache), team, payments, clock: CLOCK, costs });
   const books: Books = { payments, plans, clock: CLOCK };
   return {
     plan: plans,

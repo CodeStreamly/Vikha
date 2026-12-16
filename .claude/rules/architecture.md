@@ -22,7 +22,8 @@ never by the service. The adapter turns the service's answer into Vikha's types 
 shape (its fields, statuses, ids, paging) passes the port. A new service is a new adapter beside the others, chosen in
 the workspace's settings. `domain/` and `application/` name no service: the stage `vendor-names` refuses the error
 trackers' names (Sentry, Datadog...) outside `infrastructure/telemetry/`; `vikha/layer-names` refuses an
-infrastructure word there, and the other services' names join it with the task that moves Jira out of the core (#105).
+infrastructure word there and any service's name (Jira, Atlassian, Confluence, Google, NBU, ClickUp, Fireflies, Claude,
+OpenAI...) as a word of a declared name, a member or a parameter, in both apps and `packages/domain`.
 
 ## Server (TypeScript, `apps/gantt/server/src/`)
 

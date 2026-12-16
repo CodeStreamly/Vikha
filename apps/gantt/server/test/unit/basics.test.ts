@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { addDays, byKeys, day, isDay } from '../../src/domain/days.ts';
-import { adfText, basics } from '../../src/domain/jira.ts';
+import { adfText, basics } from '../../src/infrastructure/atlassian/basics.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import { dayRange, isFor } from '../../src/domain/timeOff.ts';
 import { team } from '../support.ts';
@@ -135,10 +135,10 @@ test('the fixture team reads as expected', () => {
 });
 
 test('a team file says little and the rest takes its defaults', () => {
-  const plain = teamFrom({ person: [{ name: 'Zed', jira: 'z' }] });
+  const plain = teamFrom({ person: [{ name: 'Zed', account: 'z' }] });
   assert.deepEqual(plain, {
     timezone: 'Europe/Kyiv',
     members: [{ id: 'z', name: 'Zed', weekHours: 40, aliases: [], email: '', away: [] }],
   });
-  assert.throws(() => teamFrom({ person: [{ name: 'Zed', jira: 'z', away: ['soon'] }] }), /Zed/);
+  assert.throws(() => teamFrom({ person: [{ name: 'Zed', account: 'z', away: ['soon'] }] }), /Zed/);
 });

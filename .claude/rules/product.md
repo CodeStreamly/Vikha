@@ -11,7 +11,7 @@ Each line is a decision already made. Build towards it; do not re-ask.
   mock data are invented (Acme, Lumen Works, Nadia, Omar...). `scripts/quality.sh public-ready` checks it.
 - Vikha is its own product: it never reads another tool's or project's config. Its people come from its own team
   file today, from the workspace's settings later.
-- **Every outside service is a replaceable connector.** Jira today, ClickUp or Linear tomorrow; Fireflies today,
+- **Every outside service is a replaceable connector.** Jira today, another tracker tomorrow; Fireflies today,
   another transcript source tomorrow; Claude today, ChatGPT tomorrow (the AI model a workspace brings its key for, and
   the AI clients that reach Vikha's MCP server); Sentry today, another error tracker tomorrow; calendars, exchange
   rates; any service added later. Whatever the service, Vikha's core speaks its own words (a task, a meeting, a

@@ -65,15 +65,16 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
    Expected: the file exists with both names (check with `grep -c '^CONFLUENCE_' secrets/confluence.env` → `2`,
    never by reading it).
 
-8. **The team.** Ask the person who is on the team, then write `team/config.toml`, one block per person (`jira` is
-   the person's Atlassian account id: in Jira, the profile page's address ends with it):
+8. **The team.** Ask the person who is on the team, then write `team/config.toml`, one block per person (`account`
+   is the person's id in the task source; for Jira, the Atlassian account id that ends the profile page's address;
+   an older file's `jira` key is read the same):
 
    ```toml
    timezone = "Europe/Lisbon"
 
    [[person]]
    name = "Nadia"
-   jira = "<account id>"
+   account = "<account id>"
    week_hours = 40
    email = "nadia@example.com"
    away = ["2026-12-24..2026-12-31"]  # optional: days off

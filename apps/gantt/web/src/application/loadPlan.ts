@@ -4,7 +4,7 @@
  * The page's use cases: open the chart, and refresh it.
  *
  * @remarks
- * Opening pulls Jira. If the pull fails, the last plan the server built is shown with the strip «refreshFailed»;
+ * Opening pulls the tasks. If the pull fails, the last plan the server built is shown with the strip «refreshFailed»;
  * with neither, the page shows its error state. Refresh and retry return what GanttApp's `onRefresh` resolves to.
  */
 import type { GanttLoadResult } from '../../../design-system/index.d.ts';
@@ -31,7 +31,7 @@ function stateOf(plan: ServerPlan): DataState {
 }
 
 /**
- * Open the chart: pull Jira; on failure fall back to the last plan; with neither, the error state.
+ * Open the chart: pull the tasks; on failure fall back to the last plan; with neither, the error state.
  *
  * @remarks
  * Each failure goes to the reporter before the fallback, so the page shows what it can and nothing is lost.
@@ -46,7 +46,7 @@ export async function open(source: PlanSource, reporter: ErrorReporter): Promise
 }
 
 /**
- * Refresh (and retry): pull Jira and hand GanttApp the new plan.
+ * Refresh (and retry): pull the tasks and hand GanttApp the new plan.
  *
  * @remarks
  * The plan carries its own times (`asOf`, `paymentsAsOf`). Rejects when the pull fails, so GanttApp keeps the plan it

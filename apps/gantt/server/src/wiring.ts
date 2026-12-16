@@ -34,7 +34,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { Kysely } from 'kysely';
 import { CostsService, PaymentsService, type Books } from './application/money.ts';
-import type { ErrorReporter, JiraItems, Priorities, TimeOffCalendar } from './application/ports.ts';
+import type { ErrorReporter, TaskSource, Priorities, TimeOffCalendar } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import { PlanService } from './application/refresh.ts';
 import { UpdateService } from './application/updates.ts';
@@ -81,7 +81,7 @@ const PAGE = new URL('../../web/dist/', import.meta.url).pathname;
 const NO_ACCOUNT = 'No Atlassian settings: set ATLASSIAN_SITE, JIRA_PROJECT, ATLASSIAN_EMAIL and ATLASSIAN_API_TOKEN';
 
 /** The Jira items without an account: the cache is served, and a pull says what is missing. */
-export class NoCredentials extends CachedItems implements JiraItems {
+export class NoCredentials extends CachedItems implements TaskSource {
   /** Refused: there is no account to pull with. */
   pull(): Promise<void> {
     return Promise.reject(new Error(NO_ACCOUNT));
@@ -107,7 +107,7 @@ function siteOf(env: Env): string {
 }
 
 /** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
-export function atlassian(env: Env, zone: string): readonly [JiraItems, Priorities | null] {
+export function atlassian(env: Env, zone: string): readonly [TaskSource, Priorities | null] {
   const cache = new JiraCache(`${value(env, 'CACHE_DIR', '/data')}/jira`);
   const email = value(env, 'ATLASSIAN_EMAIL', value(env, 'CONFLUENCE_EMAIL'));
   const token = value(env, 'ATLASSIAN_API_TOKEN', value(env, 'CONFLUENCE_TOKEN'));
@@ -148,18 +148,18 @@ async function database(env: Env): Promise<Kysely<Database>> {
 function planOver(env: Env, db: Kysely<Database>, team: TomlTeamFile): Books {
   const zone = team.readNow().timezone;
   const clock = new SystemClock(zone);
-  const [jira, priorities] = atlassian(env, zone);
+  const [tasks, priorities] = atlassian(env, zone);
   const site = siteOf(env);
   const payments = new DbPayments(db);
   const plans = new PlanService({
-    jira,
+    tasks,
     team,
     payments,
     clock,
     priorities,
     calendar: timeOffCalendar(env, zone),
     costs: new DbCosts(db),
-    jiraBase: site === '' ? '' : `${site}/browse/`,
+    taskUrlBase: site === '' ? '' : `${site}/browse/`,
   });
   return { payments, plans, clock };
 }

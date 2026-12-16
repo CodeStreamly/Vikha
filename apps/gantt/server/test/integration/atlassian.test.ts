@@ -137,7 +137,7 @@ test('a pull fetches only what changed', async () => {
   await mirror.pull();
   assert.deepEqual(site.fetched(before), ['AC-2']);
   assert.deepEqual(
-    (await mirror.items()).map((i) => i.key),
+    (await mirror.tasks()).map((task) => task.item.key),
     ['AC-2'],
   );
   assert.equal(await mirror.pulledAt(), '2026-12-03T19:40');

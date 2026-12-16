@@ -32,7 +32,7 @@
       "what": "Launch payment",
       "trigger": "milestone",
       "milestone_epic": "DEMO-2",
-      "jira_invoice": "DEMO-6",
+      "invoice_task": "DEMO-6",
       "terms_days": 14,
       "amount": 6000,
       "currency": "EUR",

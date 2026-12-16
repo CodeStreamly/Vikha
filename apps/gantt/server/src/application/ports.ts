@@ -5,19 +5,20 @@
  */
 import type { CostAction, LogEntry, PaymentAction, Settings } from '@vikha/domain';
 import type { Imported } from '../domain/importing.ts';
-import type { RawItem, RawPaymentsDoc } from '../domain/raw.ts';
+import type { RawPaymentsDoc } from '../domain/raw.ts';
 import type { StoredCost, StoredFinance, StoredPayment, StoredReceipt } from '../domain/stored.ts';
+import type { SourcedTask } from '../domain/tasks.ts';
 import type { Team } from '../domain/team.ts';
 import type { UpdateProgress } from '../domain/updates.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
 
-/** The chart's copy of Jira. */
-export interface JiraItems {
-  /** Fetch what changed in Jira since the last pull; rejects when Jira cannot be read. */
+/** The chart's copy of the team's task source. */
+export interface TaskSource {
+  /** Fetch what changed in the source since the last pull; rejects when it cannot be read. */
   pull(): Promise<void>;
-  /** Every item as last pulled. */
-  items(): Promise<RawItem[]>;
-  /** When Jira was last pulled, `2026-12-03T19:40` in the team's time; empty before the first pull. */
+  /** Every task as last pulled. */
+  tasks(): Promise<SourcedTask[]>;
+  /** When the source was last pulled, `2026-12-03T19:40` in the team's time; empty before the first pull. */
   pulledAt(): Promise<string>;
 }
 
@@ -73,13 +74,13 @@ export interface CostsStore {
   remove(id: string, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]>;
 }
 
-/** The NBU's official rates. */
-export interface NbuRates {
-  /** Hryvnias per one unit on that day; null when the NBU has none; rejects when the NBU cannot be reached. */
+/** The official exchange rates of the hryvnia. */
+export interface ExchangeRates {
+  /** Hryvnias per one unit on that day; null when the source has none; rejects when it cannot be reached. */
   uah(day: string, currency: string): Promise<number | null>;
 }
 
-/** NBU rates once fetched: an official rate of a past day never changes. */
+/** Official rates once fetched: an official rate of a past day never changes. */
 export interface RatesCache {
   /** The rate kept, or null. */
   get(day: string, currency: string): Promise<number | null>;

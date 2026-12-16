@@ -11,7 +11,7 @@
  * asks for the bank's rate.
  */
 import { z } from 'zod';
-import type { NbuRates } from '../application/ports.ts';
+import type { ExchangeRates } from '../application/ports.ts';
 import { body, fetchSend, type Send } from './http.ts';
 
 /** The NBU's exchange rates service. */
@@ -24,7 +24,7 @@ const TIMEOUT = 8;
 const ANSWER = z.array(z.object({ cc: z.string(), rate: z.number() }));
 
 /** The NBU's rates over this sender. */
-export class NbuApi implements NbuRates {
+export class NbuApi implements ExchangeRates {
   readonly #send: Send;
 
   /** The NBU asked with this sender, `fetch` by default. */

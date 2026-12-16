@@ -16,9 +16,9 @@ import type {
 } from '../../../design-system/index.d.ts';
 import type { ServerPlan } from '../domain/plan.ts';
 
-/** The plan, built by the server from Jira. */
+/** The plan, built by the server from the tasks. */
 export interface PlanSource {
-  /** Pull Jira and build the plan again; rejects when the pull fails. */
+  /** Pull the tasks and build the plan again; rejects when the pull fails. */
   refresh(): Promise<ServerPlan>;
   /** The plan as last built, without pulling; rejects when the server cannot be reached. */
   last(): Promise<ServerPlan>;
@@ -35,7 +35,7 @@ export interface SettingsStore {
   save(settings: SharedSettings): Promise<void>;
 }
 
-/** Payments in our database: money received is recorded there, never in Jira. */
+/** Payments in our database: money received is recorded there, never in the task source. */
 export interface PaymentsStore {
   /**
    * Keep the payment's receipts with the change.
@@ -45,10 +45,10 @@ export interface PaymentsStore {
    */
   save(payment: WindowPayment, change: PaymentChange): Promise<GanttPayment>;
   /**
-   * The NBU's official rate of that day in dollars per unit, or null when the NBU has none.
+   * The official rate of that day in dollars per unit, or null when there is none.
    *
    * @remarks
-   * Rejects when the NBU did not answer.
+   * Rejects when the rate source did not answer.
    */
   rate(date: IsoDate, currency: string): Promise<number | null>;
 }

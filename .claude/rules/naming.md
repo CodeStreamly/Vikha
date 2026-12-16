@@ -71,7 +71,7 @@ A change that touches a bad name renames it, with every importer, test and doc t
 | TypeScript: a boolean starts with `is`, `has`, `can`, `should`, `did`, `will`                                     | the same                                                                                |
 | TypeScript: `data`, `info`, `helper`, `util`, `manager`, `new`, `old`... refused as a whole name                  | the same                                                                                |
 | A TypeScript file in camelCase, a test `<file>.test.ts`                                                           | `vikha/file-name`                                                                       |
-| No technology word in `domain/` and `application/`; a port never `…Port`                                          | `vikha/layer-names` (the names of outside services join it with #105)                   |
+| No technology word and no outside service's name in `domain/` and `application/`; a port never `…Port`            | `vikha/layer-names`                                                                     |
 | A migration `NNNN_snake_case.sql`, numbered with no gap                                                           | `apps/gantt/server/test/architecture/migrations.test.ts`                                |
 | Python: modules, functions and variables in snake_case, classes in CapWords, constants in UPPER_SNAKE             | ruff's pep8-naming rules (`N`, on through `select = ["ALL"]` in `pyproject.toml`)       |
 | A name says what a thing does; a use case is a verb phrase; an adapter names its technology; one word per concept | review: no check can read intent                                                        |

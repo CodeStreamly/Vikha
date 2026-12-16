@@ -25,3 +25,9 @@ void test('a body without a plan is an error, never an empty chart', async () =>
   const s = server(200, 'not json');
   await assert.rejects(httpPlanSource(s.fetchFn).last(), /HTTP 200/);
 });
+
+void test("the server's address of a task becomes the design system's, and nothing else of the plan changes", async () => {
+  const { jiraBase, ...rest } = plan();
+  const s = server(200, { plan: { ...rest, taskUrlBase: jiraBase } });
+  assert.deepEqual(await httpPlanSource(s.fetchFn).last(), plan());
+});

@@ -24,6 +24,67 @@ for (const [what, code] of TECHNOLOGY) {
   });
 }
 
+/** Names that carry an outside service, each reported once in an inner layer: on line 1, or on the line given. */
+const SERVICE: [string, string, string?][] = [
+  ['a type', 'export type JiraStatus = string;\n'],
+  ['a port', 'export interface NbuRates {\n  a: number;\n}\n'],
+  ['a lower camel value', 'export const nbuRate = 1;\n'],
+  ['an upper snake constant', 'export const JIRA_FIELDS = 1;\n'],
+  ['a snake field', 'export interface Row { jira_invoice: string }\n'],
+  ['a field', 'export interface Plan { jiraBase: string }\n'],
+  ['a parameter', 'export function show(confluencePage: string): string {\n  return confluencePage;\n}\n'],
+  ['a class property', 'export class Notes { firefliesKey = 1 }\n'],
+  ['a word inside a name', 'export const readGoogleCalendar = 1;\n'],
+  ['an acronym', 'export const askOpenAI = 1;\n'],
+  ['a mixed-case name', 'export const ChatGPTClient = 1;\n'],
+  ['another vendor', 'export const claudeModel = 1;\n'],
+  ['an AI company', 'export const anthropicKey = 1;\n'],
+  ['the site', 'export const atlassianSite = 1;\n'],
+  ['a tracker spelled in two words', 'export const ClickUpTask = 1;\n'],
+  ['an arrow parameter', 'export const show = (googleId: string): string => googleId;\n'],
+  ['a constructor property', 'export class Notes {\n  constructor(readonly jiraKey: string) {}\n}\n', '2:service'],
+  ['a method parameter in an interface', 'export interface Rates {\n  uah(nbuDay: string): number;\n}\n', '2:service'],
+];
+
+for (const [what, code, at = '1:service'] of SERVICE) {
+  void test(`refuses ${what} named after an outside service in domain/`, () => {
+    assert.deepEqual(findings('layer-names', code, 'server/src/domain/probe.ts'), [at]);
+  });
+}
+
+void test('refuses an outside service in the shared domain and in the page application/', () => {
+  const code = 'export type JiraStatus = string;\n';
+  assert.deepEqual(
+    [
+      findings('layer-names', code, 'packages/domain/src/plan.ts'),
+      findings('layer-names', code, 'web/src/application/probe.ts'),
+    ],
+    [['1:service'], ['1:service']],
+  );
+});
+
+void test('leaves an outside service alone in infrastructure/ and presentation/', () => {
+  const code = 'export type JiraStatus = string;\n';
+  assert.deepEqual(
+    [
+      findings('layer-names', code, 'server/src/infrastructure/atlassian/probe.ts'),
+      findings('layer-names', code, 'web/src/presentation/probe.ts'),
+    ],
+    [[], []],
+  );
+});
+
+void test('leaves a destructured parameter and a quoted key alone, since they declare no plain name', () => {
+  const code = "export const show = ({ a }: { a: string }): string => a;\nexport interface Row { 'x-y': string }\n";
+  assert.deepEqual(findings('layer-names', code, 'server/src/domain/probe.ts'), []);
+});
+
+void test('leaves a word that only holds a service word alone', () => {
+  const code =
+    'export const unbu = 1;\nexport const googly = 2;\nexport const claudette = 3;\nexport const nbux = 4;\n';
+  assert.deepEqual(findings('layer-names', code, 'server/src/domain/probe.ts'), []);
+});
+
 void test('refuses a technology in application/ too', () => {
   assert.deepEqual(findings('layer-names', 'export class SqlStore {}\n', 'web/src/application/probe.ts'), [
     '1:technology',

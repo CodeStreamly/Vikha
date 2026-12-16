@@ -21,18 +21,18 @@ import {
   MemoryPayments,
   MemoryRates,
   paymentsDoc,
-  rawItems,
+  sourcedTasks,
   team,
 } from '../support.ts';
 
 /** The sources of the fixtures' plan over these payments, and procurements when given. */
 function planSources(payments: MemoryPayments, costs: CostsStore | null = null): PlanSources {
-  const jira = {
+  const tasks = {
     pull: () => Promise.resolve(),
-    items: () => Promise.resolve(rawItems()),
+    tasks: () => Promise.resolve(sourcedTasks()),
     pulledAt: () => Promise.resolve('2026-12-03T19:40'),
   };
-  return { jira, team: { read: () => Promise.resolve(team()) }, payments, clock: CLOCK, costs };
+  return { tasks, team: { read: () => Promise.resolve(team()) }, payments, clock: CLOCK, costs };
 }
 
 /** The payments service and its plans over this store. */
@@ -61,7 +61,7 @@ test('the import fills the store and the plan, once', async () => {
   const gaps = await money.importFile(file);
   assert.equal((await store.all()).length, 4);
   assert.equal(gaps[0], 'added: PL-1, PL-2, PL-3, PL-5');
-  assert.ok(gaps.includes('PL-3: no Jira project matches «Unknown»; kept without a project'));
+  assert.ok(gaps.includes('PL-3: no project of the plan matches «Unknown»; kept without a project'));
   assert.equal((await plans.last()).plan.paymentsAsOf, '2026-12-03T14:05');
   assert.deepEqual(await money.importFile(file), ['added: nothing new']);
 });

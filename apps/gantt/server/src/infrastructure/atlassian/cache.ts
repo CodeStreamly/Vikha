@@ -9,10 +9,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { JiraItems } from '../../application/ports.ts';
+import type { TaskSource } from '../../application/ports.ts';
 import { byText } from '../../domain/days.ts';
-import type { RawItem } from '../../domain/raw.ts';
+import type { SourcedTask } from '../../domain/tasks.ts';
 import { ITEM, parsed } from '../parse.ts';
+import type { RawItem } from './raw.ts';
+import { taskOf } from './tasks.ts';
 
 /** What the last pull left: when, each item's «updated» stamp, how much it fetched and removed, the cache schema. */
 const STATE = z.object({
@@ -77,7 +79,7 @@ export class JiraCache {
 }
 
 /** What the chart reads from the cache on disk, whether or not it can pull from Jira. */
-export class CachedItems implements Omit<JiraItems, 'pull'> {
+export class CachedItems implements Omit<TaskSource, 'pull'> {
   protected readonly cache: JiraCache;
 
   /** The items of this cache. */
@@ -85,9 +87,9 @@ export class CachedItems implements Omit<JiraItems, 'pull'> {
     this.cache = cache;
   }
 
-  /** The cached items. */
-  items(): Promise<RawItem[]> {
-    return Promise.resolve(this.cache.items());
+  /** The cached items, as tasks. */
+  tasks(): Promise<SourcedTask[]> {
+    return Promise.resolve(this.cache.items().map(taskOf));
   }
 
   /** When the cache was last pulled, `2026-12-03T19:40`; empty before the first pull. */

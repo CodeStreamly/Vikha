@@ -42,7 +42,7 @@ export interface StoredInvoice {
  * A payment in our database: the chart's payment, plus what could not yet be placed.
  *
  * @remarks
- * `project` is the chart's project id, or null when no Jira project matched at import (`label` keeps the name it
+ * `project` is the chart's project id, or null when no project of the plan matched at import (`label` keeps the name it
  * was filed under). `dueByContract` is null when there is no date by contract and no invoice date.
  */
 export interface StoredPayment {

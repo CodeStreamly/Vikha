@@ -13,16 +13,16 @@
 /** An ISO day, `2026-12-01`. */
 export type IsoDate = string;
 
-/** The kinds of Jira item the chart draws. */
+/** The kinds of task the chart draws. */
 export type ItemType = 'epic' | 'story' | 'task' | 'bug' | 'subtask';
 
-/** A Jira status as the chart names it. */
-export type JiraStatus = 'To Do' | 'In Progress' | 'In Review' | 'Blocked' | 'Done' | 'Canceled';
+/** A task's status as the chart names it. */
+export type TaskStatus = 'To Do' | 'In Progress' | 'In Review' | 'Blocked' | 'Done' | 'Canceled';
 
 /** The category of a status. */
 export type StatusCat = 'todo' | 'progress' | 'done';
 
-/** One change of an item's start or due day in Jira's history. */
+/** One change of an item's start or due day in its source's history. */
 export interface DateChange {
   field: 'start' | 'due';
   from: IsoDate | null;
@@ -31,7 +31,7 @@ export interface DateChange {
   at: IsoDate | null;
 }
 
-/** One Jira item as the chart draws it. */
+/** One task as the chart draws it. */
 export interface GanttItem {
   key: string;
   type: ItemType;
@@ -41,7 +41,7 @@ export interface GanttItem {
   epic: string | null;
   start: IsoDate | null;
   due: IsoDate | null;
-  status: JiraStatus;
+  status: TaskStatus;
   cat: StatusCat;
   assignee: string | null;
   estimate: number | null;
@@ -181,7 +181,7 @@ export interface GanttFinance {
   paidShare: number;
 }
 
-/** Hours logged in Jira, one entry per worklog. */
+/** Hours logged on tasks, one entry per worklog. */
 export interface Worklog {
   person: string;
   date: IsoDate;
@@ -189,7 +189,7 @@ export interface Worklog {
   key: string;
 }
 
-/** A receivable the chart cannot place: no Jira project, or no date at all. */
+/** A receivable the chart cannot place: no project of the plan, or no date at all. */
 export interface UnplacedPayment {
   id: string;
   label: string;
@@ -206,7 +206,8 @@ export interface GanttPlan {
   today: IsoDate;
   asOf: string;
   historyStart: IsoDate;
-  jiraBase: string;
+  /** The address a task's key is appended to, to open it in its source; empty when there is none. */
+  taskUrlBase: string;
   people: GanttPerson[];
   timeOff: TimeOffEntry[];
   projects: GanttProject[];

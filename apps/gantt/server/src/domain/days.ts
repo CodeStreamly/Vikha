@@ -7,7 +7,7 @@
  * A day is ISO text everywhere in the domain; two days compare as strings. Nothing here reads the clock.
  */
 
-/** «YYYY-MM-DD» at the start of a Jira date or timestamp. */
+/** «YYYY-MM-DD» at the start of a date or an ISO-8601 timestamp. */
 const DAY_LENGTH = 10;
 
 /** The shape of an ISO day. */
@@ -16,7 +16,7 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Milliseconds in a day. */
 const DAY_MS = 86_400_000;
 
-/** «YYYY-MM-DD» of a Jira date or timestamp; null when there is none. */
+/** «YYYY-MM-DD» of a date or an ISO-8601 timestamp; null when there is none. */
 export function day(stamp: string | null | undefined): string | null {
   return stamp !== null && stamp !== undefined && stamp.length >= DAY_LENGTH ? stamp.slice(0, DAY_LENGTH) : null;
 }

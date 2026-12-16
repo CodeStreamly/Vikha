@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Empty values read the way the payments file and Jira mean them: an empty text or a zero is no value.
+ * Empty values read the way the payments file and the task source mean them: an empty text or a zero is no value.
  */
 
 /** The text when it holds something; null for none or an empty one. */
