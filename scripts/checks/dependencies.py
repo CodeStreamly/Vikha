@@ -24,6 +24,8 @@ SECTION = re.compile(r"^## Dependencies \(read \d{4}-\d{2}-\d{2}\)$", re.MULTILI
 RECORD = re.compile(r"^\|\s*`([^`]+)`\s*\|(.*)$")  # a table row, however Prettier aligns its columns
 PARTS = ("what it does for us", "what it was weighed against", "whether it is alive", "its licence")
 WHERE = "Docs/Stack.md → Dependencies"
+ALIVE, HELD = 2, 4  # the cells after the name: the alive one, and the one that says what holds an older pin
+BEHIND = "latest "  # how the alive cell names a newer release than the pinned one
 
 
 def pinned(workspace: str, pyproject: str) -> list[str]:
@@ -60,12 +62,14 @@ def problems(names: list[str], records: dict[str, list[list[str]]]) -> list[str]
         elif len(rows) > 1:
             out.append(f"{name}: recorded {len(rows)} times in {WHERE}")
         else:
-            cells = rows[0] + [""] * len(PARTS)
+            cells = rows[0] + [""] * (len(PARTS) + 1)
             out += [
                 f"{name}: the record in {WHERE} does not say {part}"
                 for part, cell in zip(PARTS, cells, strict=False)
                 if not cell
             ]
+            if BEHIND in cells[ALIVE] and not cells[HELD]:
+                out.append(f"{name}: pinned below its latest, and the record in {WHERE} does not say what holds it")
     out += [f"{name}: recorded in {WHERE}, but no catalog pins it" for name in sorted(set(records) - set(names))]
     return out
 

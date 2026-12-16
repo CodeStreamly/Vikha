@@ -42,7 +42,7 @@ async function branchOf($: Engine, cwd: string): Promise<string> {
   const r = await $.process
     .run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], { cwd, timeoutMs: 5000 })
     .catch((error: unknown) => debugged($, 'git branch', error));
-  return r !== null && r.exitCode === 0 ? r.stdout.trim() : '';
+  return r?.exitCode === 0 ? r.stdout.trim() : '';
 }
 
 async function taskOf($: Engine, cwd: string, branch: string): Promise<string> {

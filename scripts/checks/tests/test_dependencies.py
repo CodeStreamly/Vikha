@@ -78,6 +78,22 @@ def test_a_section_without_the_date_it_was_read_is_refused() -> None:
     ]
 
 
+def test_a_package_below_its_latest_without_a_reason_is_refused() -> None:
+    record = row("zod", alive="4.6.7, latest 5.0.0 (2026-12-01); no advisory")
+    assert dependencies.problems(["zod"], dependencies.recorded(stack(record))) == [
+        "zod: pinned below its latest, and the record in Docs/Stack.md → Dependencies does not say what holds it",
+    ]
+
+
+def test_a_package_below_its_latest_with_a_reason_passes() -> None:
+    record = "| `zod` | lints | biome | 4.6.7, latest 5.0.0 (2026-12-01) | MIT | a major; tried with #9 |\n"
+    assert dependencies.problems(["zod"], dependencies.recorded(stack(record))) == []
+
+
+def test_a_package_at_its_latest_needs_no_reason() -> None:
+    assert dependencies.problems(["zod"], dependencies.recorded(stack(row("zod")))) == []
+
+
 def test_a_record_aligned_by_prettier_is_read() -> None:
     text = stack("| `zod`        | lints   | biome | 1.0.0, 2026-12-01 | MIT   |\n")
     assert dependencies.problems(["zod"], dependencies.recorded(text)) == []

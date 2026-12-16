@@ -73,7 +73,10 @@ I/O, no npm package (its `.dependency-cruiser.cjs`). Both import it by name; the
 - One catalog: Node versions only in `pnpm-workspace.yaml` → `catalog:`, Python (the repository checks' tools only) in
   the root `pyproject.toml` → `[tool.uv] constraint-dependencies`; manifests say `catalog:` or a bare name. `pnpm add` and `uv add` from the
   root; `scripts/checks/catalog.py` fails on anything else. No npm code runs in the page at run time.
-- Exact versions, strict peers, isolated node_modules; pnpm installs only versions old enough (its default).
+- Exact versions, strict peers, isolated node_modules, strict engines. pnpm installs only versions at least a day old
+  (its default cooldown), and a younger one stops the install (`minimumReleaseAgeStrict`) instead of being exempted.
+- Every entry sits at its newest release; one held below says what holds it in `Docs/Stack.md` → Dependencies. A major
+  moves on its own, as a task on the board.
 
 ## Duplication and dead code
 
