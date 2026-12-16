@@ -3,7 +3,8 @@
     Refs #<n>       the work goes on
     Closes #<n>     the last commit of the issue (also `Fixes #<n>`, `Resolves #<n>`)
 
-GitHub closes the issue when a commit with a closing word reaches the default branch. Other types need no footer;
+The `commits` workflow closes the issue when a commit with a closing word reaches `main` (`closed_issues.py`). Other
+types need no footer;
 nor does a pull request's title, which `commit_message.py` judges without it. Standard library only: GitHub Actions
 runs `commit_message.py`, which imports this, on the runner's python3.
 """

@@ -34,3 +34,34 @@ jobs:
             exit 0
           fi
           python3 scripts/checks/commit_message.py range "${BASE}" "${HEAD}"
+
+  # GitHub reads a `Closes #<n>` footer on main yet leaves the issue open here (scripts/checks/closed_issues.py), so
+  # every push to main closes the issues its new commits close, each with a comment naming the commit.
+  close-issues:
+    if: github.event_name == 'push'
+    needs: messages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Close the issues the new commits close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          if [ -z "${BASE}" ] || [ "${BASE}" = "0000000000000000000000000000000000000000" ]; then
+            echo "No earlier commit to compare with; nothing to close."
+            exit 0
+          fi
+          python3 scripts/checks/closed_issues.py "${BASE}" "${HEAD}" | while read -r issue sha; do
+            if [ "$(gh issue view "${issue}" --json state --jq .state)" = "OPEN" ]; then
+              gh issue close "${issue}" --reason completed --comment "Closed by ${sha}."
+            else
+              echo "#${issue} is already closed."
+            fi
+          done

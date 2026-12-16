@@ -9,8 +9,9 @@
   1. **Start**: `.venv/bin/python scripts/checks/tasks_pull.py start <n>` moves its card to In Progress and pulls
      the copy; its steps become items of the session's task list (below).
   2. **Work**: every `feat`, `fix` or `perf` commit says `Refs #<n>`; the last one `Closes #<n>`.
-  3. **Done**: the push to `main` closes the issue (`Closes #<n>`), and the board's automation moves the card to Done.
-     Pull the copy. An issue still open after the push is closed with `gh issue close`.
+  3. **Done**: the push to `main` closes the issue (`Closes #<n>`): the `commits` workflow's job `close-issues` closes
+     each issue the new commits close, with a comment naming the commit (`scripts/checks/closed_issues.py`; GitHub reads
+     the footer but leaves the issue open here). The board's automation moves the card to Done. Pull the copy.
   - The board's own automations this relies on (Project 1 → Workflows), kept on: _Item closed_ → Done, _Item added
     to project_ → Todo, _Auto-add sub-issues to project_; _Pull request linked to issue_ → In Progress and _Pull
     request merged_ → Done when a pull request is used. A pull request is not needed for a task: one is opened only
@@ -119,8 +120,8 @@ that makes the reported case work and breaks the one next to it is not a fix.
 - A breaking change (a self-hoster must act: a new required setting, a manual or destructive migration, a removed
   route or MCP tool): `!` before the colon and a footer `BREAKING CHANGE: <what to do>` (`versioning.md`).
 - A `feat`, `fix` or `perf` commit names its issue on the GitHub board in a footer line: `Refs #<n>` while the work
-  goes on, `Closes #<n>` on the last commit of the issue (`Fixes #<n>` and `Resolves #<n>` also pass); GitHub closes
-  the issue when that commit reaches `main`. Other types and a pull request's title need none.
+  goes on, `Closes #<n>` on the last commit of the issue (`Fixes #<n>` and `Resolves #<n>` also pass); the
+  `commits` workflow closes the issue when that commit reaches `main`. Other types and a pull request's title need none.
 - Checked by `scripts/checks/commit_message.py`, three times: git's `commit-msg` hook (`.githooks/`, set up by
   `bash scripts/setup.sh`, so a person's commit is checked too), the agent's PreToolUse hook on `git commit`
   (`.claude/settings.json`), and GitHub Actions on every push and pull request (`.github/workflows/commits.yml`),
