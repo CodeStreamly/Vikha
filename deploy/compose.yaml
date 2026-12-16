@@ -121,7 +121,7 @@ services:
       - ./secrets:/secrets:ro
       - ./team:/team:ro
       - data:/data
-    networks: [default, updates]
+    networks: [default, updater]
     ports:
       - "127.0.0.1:${VIKHA_PORT:-63300}:8080"
     labels:
@@ -130,10 +130,10 @@ services:
 
   # The updater: the Settings button's «Update to <version>», on only with COMPOSE_PROFILES=updater in .env (the
   # install guide sets it, with VIKHA_FOLDER and VIKHA_UPDATER_URL). The only service with the Docker socket; it
-  # publishes no port and sits on the internal network `updates` with the app alone (and on `outside`, to read the
-  # registry's tags); every request must carry secrets/updater_secret, which the app reads too. It accepts only a
-  # published release newer than the one .env names and runs the image's upgrade.sh on this folder, which it sees at
-  # the path it has on this machine (VIKHA_FOLDER): compose resolves the folder's paths for this machine's Docker.
+  # publishes no port and shares the network `updater` with the app alone, also its way to the registry's tags; every
+  # request must carry secrets/updater_secret, which the app reads too. It accepts only a published release newer
+  # than the one .env names and runs the image's upgrade.sh on this folder, which it sees at the path it has on this
+  # machine (VIKHA_FOLDER): compose resolves the folder's paths for this machine's Docker.
   updater:
     image: ghcr.io/codestreamly/vikha:${VIKHA_VERSION}-updater
     profiles: [updater]
@@ -145,7 +145,7 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${VIKHA_FOLDER:-./}:${VIKHA_FOLDER:-/copy}
-    networks: [updates, outside]
+    networks: [updater]
 
 volumes:
   db: {}
@@ -154,11 +154,9 @@ volumes:
 networks:
   # The app and its database, as compose makes it.
   default: {}
-  # The app and the updater only; no way out.
-  updates:
-    internal: true
-  # The updater's way to the registry.
-  outside: {}
+  # The app and the updater only, and the updater's way to the registry. Not internal: OrbStack may send the app's
+  # domain to the app's address on any of its networks, and an internal one has no route from the machine.
+  updater: {}
 
 secrets:
   db_password:

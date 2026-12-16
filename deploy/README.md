@@ -90,10 +90,34 @@ waits for `/health` to answer `ok` with `0.5.0`; then it writes `VIKHA_VERSION=0
 version does not come up, it loads that dump back, starts the previous image again and ends with exit code 4. It
 prints `upgrade: step download|backup|restart` as it goes; the updater reads those lines.
 
+### Which kind of copy this is
+
+A copy is one of three kinds; the folder and the line under «Updates» in Settings tell which.
+
+| The copy                                    | Its folder holds                                      | Settings → Updates                        | Update it                                                         |
+| ------------------------------------------- | ----------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------- |
+| installed from the release's link           | `compose.yaml`, `upgrade.sh`, `.env` with the updater | «Update to …» when a newer release is out | the button, or `bash upgrade.sh <version>` in the folder          |
+| installed from a release, updater taken out | `compose.yaml`, `upgrade.sh`, `.env` without it       | «Updated by command»                      | `bash upgrade.sh <version>` in the folder                         |
+| set up by hand, run from a checkout         | `.env`, `secrets/`, the data; no `compose.yaml`       | «Updated by command»                      | `bash <checkout>/deploy/upgrade.sh <version> <the copy's folder>` |
+
+**Give a copy of the second or third kind the button.** In its folder, unpack the bundle of the version it runs (its
+`VIKHA_VERSION`) and run the installer; in a folder that already has a `.env` it adds only what the updater needs (the
+three updater lines in `.env`, `secrets/updater_secret`) and never changes a setting, a secret or the data; run again,
+it says there is nothing to add. Then restart the copy from its folder, which starts the updater beside it:
+
+```sh
+curl -fsSL https://github.com/codestreamly/vikha/releases/download/vikha-v<version>/vikha-deploy-<version>.tar.gz | tar -xz && bash install.sh
+docker compose up -d
+```
+
+From then on the copy is of the first kind: it runs from its own `compose.yaml`, no longer from a checkout, and the
+button appears with the next release.
+
 ### The updater
 
 The profile `updater` (`COMPOSE_PROFILES=updater` in `.env`) adds one container, the only one given the Docker
-socket. It is reachable only from the app, on the copy's internal network `updates`, at `VIKHA_UPDATER_URL`; it
+socket. It publishes no port and shares the network `updater` with the app alone, at `VIKHA_UPDATER_URL` (no
+internal network: OrbStack may send the app's domain to its address on any of its networks); it
 answers only a request that carries `secrets/updater_secret`, and only «update to `<version>`» for a published
 release newer than the running one. It runs the image's own `upgrade.sh` against the copy's folder, which it sees at
 the same absolute path (`VIKHA_FOLDER`), so the Docker daemon resolves the copy's bind mounts the same way. Without

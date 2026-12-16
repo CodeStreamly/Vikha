@@ -103,6 +103,12 @@ By command, in the copy's folder: read the release's notes first (a release mark
 before), then `bash upgrade.sh <version>`. Expected: its last line `upgrade: the copy runs <version>; open https://...`,
 and `/health` answers that version. If the new version does not start, it says so and runs the old one again.
 
+A copy whose Settings says «Updated by command» has no updater (`README.md` → Which kind of copy this is says how
+to tell the kinds apart). To give it the button, in its folder: unpack the bundle of the version it runs, as in
+Install, and run `bash install.sh`; expected: `install: restart the copy to start what was added: docker compose up -d`.
+Run that, then Settings → Updates shows the updater, and «Update to …» once a newer release is out. A copy that was
+run from a checkout (its folder held no `compose.yaml`) runs from its own folder from then on.
+
 ## Back up and restore
 
 The `backup` service writes a dump of the data to `backups/` every day and at every stop, and keeps 30 days. To load
@@ -119,7 +125,7 @@ docker compose up -d
 | Symptom                                                         | Fix                                                                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `denied` or `unauthorized` pulling `ghcr.io/codestreamly/vikha` | An old login to ghcr.io is in the way: `docker logout ghcr.io`, then try again.             |
-| `install: ... .env exists`                                      | The folder is a copy already: use another folder, or update this one instead.               |
+| `install: this copy has everything` in a folder meant to be new | The folder is a copy already, left as it was: use another folder, or update this one.       |
 | `sudo: a password is required` when you run `install.sh`        | The person runs it (step 4); you cannot type their password.                                |
 | `port is already allocated`                                     | Another copy or program holds `VIKHA_PORT`: pick another port in `.env` (step 5).           |
 | The address does not answer, `/health` on `127.0.0.1` does      | No OrbStack, or `VIKHA_DOMAIN` is not a `.local` name: use `http://127.0.0.1:<VIKHA_PORT>`. |

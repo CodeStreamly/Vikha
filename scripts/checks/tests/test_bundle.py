@@ -90,10 +90,84 @@ def test_install_makes_the_env_secrets_and_folders_once(tmp_path: Path) -> None:
     assert secrets == ["db_admin_password", "db_password", "updater_secret"]
     assert len((folder / "secrets/updater_secret").read_text()) == 44
     assert all((folder / name).is_dir() for name in ["team", "finance", "backups"])
-    again = subprocess.run(["bash", "install.sh"], cwd=folder, capture_output=True, text=True, check=False)
-    assert again.returncode == 1
-    assert "this folder is a copy already; nothing was changed" in again.stderr
+
+
+def test_a_second_run_on_a_complete_copy_changes_nothing_and_needs_no_root(tmp_path: Path) -> None:
+    folder = installed(tmp_path)
+    env = (folder / ".env").read_text()
+    secret = (folder / "secrets/updater_secret").read_text()
+    stubs = install(tmp_path, {"sudo": SUDO})
+    before = len(logged(tmp_path))
+    again = subprocess.run(
+        ["bash", "install.sh"], cwd=folder, capture_output=True, text=True, check=False, env=os.environ | stubs
+    )
+    assert (again.returncode, again.stdout) == (0, "install: this copy has everything; nothing was changed\n")
     assert (folder / ".env").read_text() == env
+    assert (folder / "secrets/updater_secret").read_text() == secret
+    assert len(logged(tmp_path)) == before
+
+
+HAND_ENV = (
+    "VIKHA_VERSION=0.5.0\nVIKHA_PORT=63300\nATLASSIAN_SITE=https://acme.atlassian.net\nCOMPOSE_PROJECT_NAME=vikha\n"
+)
+
+
+def hand_copy(tmp_path: Path, env: str = HAND_ENV) -> Path:
+    """A copy set up by hand before the updater: its .env, its database secrets and data, then the bundle beside."""
+    folder = bundled(tmp_path)
+    (folder / ".env").write_text(env)
+    (folder / "secrets").mkdir()
+    for name, text in [("db_password", "kept-pw"), ("db_admin_password", "kept-admin")]:
+        (folder / "secrets" / name).write_text(text)
+        (folder / "secrets" / name).chmod(0o644)
+    (folder / "team").mkdir()
+    (folder / "team/config.toml").write_text("[[people]]\nname = 'Nadia'\n")
+    return folder
+
+
+def test_a_copy_set_up_by_hand_gets_only_what_the_updater_needs(tmp_path: Path) -> None:
+    folder = hand_copy(tmp_path)
+    stubs = install(tmp_path, {"sudo": SUDO})
+    run = subprocess.run(
+        ["bash", "install.sh"], cwd=folder, capture_output=True, text=True, check=False, env=os.environ | stubs
+    )
+    assert run.returncode == 0, run.stderr
+    assert (folder / ".env").read_text() == (
+        HAND_ENV + "\n# The updater, the Settings button's «Update to …», added by install.sh.\n"
+        f"COMPOSE_PROFILES=updater\nVIKHA_FOLDER={folder.resolve()}\nVIKHA_UPDATER_URL=http://updater:8090\n"
+    )
+    secrets = folder.resolve() / "secrets"
+    assert [(secrets / n).read_text() for n in ["db_password", "db_admin_password"]] == ["kept-pw", "kept-admin"]
+    assert stat.S_IMODE((secrets / "db_password").stat().st_mode) == 0o644
+    assert len((secrets / "updater_secret").read_text()) == 44
+    assert stat.S_IMODE((secrets / "updater_secret").stat().st_mode) == 0o400
+    assert logged(tmp_path) == [f"sudo chown 10001:10001 {secrets}/updater_secret"]
+    assert (folder / "team/config.toml").read_text() == "[[people]]\nname = 'Nadia'\n"
+    assert run.stdout.splitlines()[-1] == "install: restart the copy to start what was added: docker compose up -d"
+
+
+def test_a_refused_sudo_leaves_no_secret_behind_and_the_next_run_finishes(tmp_path: Path) -> None:
+    folder = hand_copy(tmp_path)
+    refused = install(tmp_path, {"sudo": "#!/bin/sh\nexit 1\n"})
+    run = subprocess.run(
+        ["bash", "install.sh"], cwd=folder, capture_output=True, text=True, check=False, env=os.environ | refused
+    )
+    assert run.returncode == 1
+    assert not (folder / "secrets/updater_secret").exists()
+    stubs = install(tmp_path, {"sudo": SUDO})
+    subprocess.run(["bash", "install.sh"], cwd=folder, capture_output=True, check=True, env=os.environ | stubs)
+    assert logged(tmp_path) == [f"sudo chown 10001:10001 {folder.resolve()}/secrets/updater_secret"]
+    assert (folder / ".env").read_text().count("COMPOSE_PROFILES=") == 1
+
+
+def test_a_setting_the_copy_already_has_is_never_overwritten_or_doubled(tmp_path: Path) -> None:
+    folder = hand_copy(tmp_path, HAND_ENV + "VIKHA_UPDATER_URL=http://updater:9999\n")
+    stubs = install(tmp_path, {"sudo": SUDO})
+    subprocess.run(["bash", "install.sh"], cwd=folder, capture_output=True, check=True, env=os.environ | stubs)
+    env = (folder / ".env").read_text()
+    assert env.count("VIKHA_UPDATER_URL=") == 1
+    assert "VIKHA_UPDATER_URL=http://updater:9999\n" in env
+    assert "COMPOSE_PROFILES=updater\n" in env
 
 
 def test_install_names_the_one_address_to_open(tmp_path: Path) -> None:
