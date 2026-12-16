@@ -141,7 +141,7 @@ def test_a_task_needs_only_the_tasks_that_block_it(tmp_path: Path) -> None:
     assert tasks_pull.pull(root, run=board) == 0
     assert (root / "Docs/Tasks/Backlog/9 Ready - to do.md").read_text(encoding="utf-8") == (
         "---\nnumber: 9\nmilestone: none\nneeds: [4]\nepic: none\nlabels: []\ncreated: 2026-12-08\n---\n\n"
-        "# Ready: to do\n\nBody of 9.\n"
+        "# Ready: to do\n\nIts text comes with `.venv/bin/python scripts/checks/tasks_pull.py start 9`.\n"
     )
 
 
@@ -159,12 +159,12 @@ def test_the_fields_of_a_task_are_written_as_the_board_gives_them(tmp_path: Path
         "milestone": {"title": "Money and load"},
         "labels": {"nodes": [{"name": "product"}, {"name": "money"}]},
         "parent": {"number": 75},
-        "body": "",
     }
     assert tasks_pull.pull(root, run=Board([issue(21, "Acceptance", **fields)])) == 0
     assert (root / "Docs/Tasks/Backlog/21 Acceptance.md").read_text(encoding="utf-8") == (
         "---\nnumber: 21\nmilestone: Money and load\nneeds: []\nepic: 75\nlabels: [money, product]\n"
-        "created: 2026-12-08\n---\n\n# Acceptance\n"
+        "created: 2026-12-08\n---\n\n# Acceptance\n\n"
+        "Its text comes with `.venv/bin/python scripts/checks/tasks_pull.py start 21`.\n"
     )
 
 

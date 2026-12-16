@@ -37,7 +37,9 @@ def file_name(task: Task) -> str:
 
 
 def text(task: Task) -> str:
-    """The task file: its fields as front matter, then the title and the issue's body."""
+    """The task file: its fields as front matter, then the title and the issue's body. A task not started yet carries
+    no body, only how to start it: what a task asks is read once its card is In Progress, so no work begins on a task
+    the board still shows as waiting (the fields are enough to pick one: workflow.md → Tasks)."""
     fields = [
         f"number: {task.number}",
         f"milestone: {task.milestone}" if task.milestone else "milestone: none",
@@ -46,7 +48,10 @@ def text(task: Task) -> str:
         "labels: [" + ", ".join(task.labels) + "]",
         f"created: {task.created}",
     ]
-    body = f"\n\n{task.body}" if task.body else ""
+    if task.folder == "Backlog":
+        body = f"\n\nIts text comes with `.venv/bin/python scripts/checks/tasks_pull.py start {task.number}`."
+    else:
+        body = f"\n\n{task.body}" if task.body else ""
     return "\n".join(["---", *fields, "---", "", f"# {task.title}"]) + body + "\n"
 
 

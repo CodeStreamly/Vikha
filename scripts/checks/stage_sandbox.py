@@ -27,6 +27,8 @@ GUARDED_IN_ROOT = (
     "scripts/quality.sh",
     "scripts/checks",
     ".githooks",
+    "scripts/worktree_create.sh",  # run by Claude Code's worktree hooks, like the checks
+    "scripts/worktree_remove.sh",
     ".venv/pyvenv.cfg",
     *CLAUDE_SETTINGS,
 )
