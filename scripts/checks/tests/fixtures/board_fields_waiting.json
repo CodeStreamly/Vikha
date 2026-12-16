@@ -5,7 +5,9 @@
     "data_type": "single_select",
     "options": [
       { "id": "opt-Blocked", "name": { "raw": "Blocked", "html": "Blocked" } },
-      { "id": "opt-Paused", "name": { "raw": "Paused", "html": "Paused" } }
+      { "id": "opt-Paused", "name": { "raw": "Paused", "html": "Paused" } },
+      { "id": "opt-Released", "name": { "raw": "Released", "html": "Released" } }
     ]
-  }
+  },
+  { "id": 461742054, "name": "Release", "data_type": "text" }
 ]

@@ -3,7 +3,8 @@
 ## Tasks
 
 - A task is an issue on the GitHub board (CodeStreamly project 1), created there only (`gh issue create`, or by a
-  person on the board); its id is the issue number. Its status is the board's Status column: Todo, In Progress, Blocked, Paused, Done.
+  person on the board); its id is the issue number. Its status is the board's Status column: Todo,
+  In Progress, Blocked, Paused, Done, Released, Cancelled.
   No work starts without one, apart from a small fix to the checks or the docs (a `fix`, `chore` or `docs` commit).
 - A task's way across the board:
   1. **Start**: `.venv/bin/python scripts/checks/tasks_pull.py start <n>` moves its card to In Progress and pulls
@@ -11,7 +12,12 @@
   2. **Work**: every `feat`, `fix` or `perf` commit says `Refs #<n>`; the last one `Closes #<n>`.
   3. **Done**: the push to `main` closes the issue (`Closes #<n>`): the `commits` workflow's job `close-issues` closes
      each issue the new commits close, with a comment naming the commit (`scripts/checks/closed_issues.py`; GitHub reads
-     the footer but leaves the issue open here). The board's automation moves the card to Done. Pull the copy.
+     the footer but leaves the issue open here). The next pull moves the card to Done (`scripts/checks/board_closed.py`:
+     the board's _Item closed_ does not answer a close made by the workflow's token). Pull the copy.
+  4. **Released**: once a release carries it, a pull after `git fetch origin` moves the card to Released and writes
+     the version into its field `Release` (the first `vikha-v<version>` tag whose commits hold the closing one,
+     `scripts/checks/released.py`). An issue closed as not planned or as a duplicate goes to **Cancelled**, which the
+     board's default view hides.
   - **Todo** holds only what can be taken now. **Blocked** is a task that waits on another: the link is the issue's
     `blocked by` (`gh issue edit <n> --add-blocked-by <m>`; a person's step is a task too), and every pull moves the
     card by it, to Blocked while a blocker is open and back to Todo once all are done (`scripts/checks/board_blocked.py`).

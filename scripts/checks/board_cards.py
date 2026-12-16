@@ -58,16 +58,24 @@ FIELDS = TypeAdapter(list[Field])
 CARDS = TypeAdapter(list[list[Card]])  # one list per page
 
 
-def status_field(run: Runner) -> Field | Unparsed:
-    """The board's Status field, with its choices."""
+def fields(run: Runner) -> list[Field] | Unparsed:
+    """The board's fields, each single-select one with its choices."""
     text = answer([f"{BOARD}/fields"], run)
     if isinstance(text, Unparsed):
         return text
     try:
-        found = [field for field in FIELDS.validate_json(text) if field["name"] == "Status"]
+        return FIELDS.validate_json(text)
     except ValidationError as error:
         return Unparsed(f"the board's fields are not the expected shape: {error}")
-    return found[0] if found else Unparsed("the board has no field `Status`")
+
+
+def status_field(run: Runner) -> Field | Unparsed:
+    """The board's Status field, with its choices."""
+    found = fields(run)
+    if isinstance(found, Unparsed):
+        return found
+    status = [field for field in found if field["name"] == "Status"]
+    return status[0] if status else Unparsed("the board has no field `Status`")
 
 
 def board(run: Runner) -> tuple[Field, list[Card]] | Unparsed:

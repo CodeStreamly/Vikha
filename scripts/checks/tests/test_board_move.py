@@ -16,7 +16,7 @@ import pytest
 import tasks_board
 import tasks_pull
 from gitrepo import new_repo
-from parsing import Json
+from parsing import Json, Unparsed
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EMPTY = '{"data": {"repository": {"issues": {"pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": []}}}}'
@@ -149,6 +149,20 @@ def test_a_pull_moves_a_task_with_an_open_blocker_out_of_todo(tmp_path: Path) ->
     item = "/orgs/CodeStreamly/projectsV2/1/items/339999001"
     assert board.patches == [(item, '{"fields": [{"id": 459363886, "value": "opt-Blocked"}]}')]
     assert [p.name for p in (root / "Docs/Tasks/Blocked").iterdir()] == ["5 Waits.md"]
+
+
+def test_a_released_card_gets_its_status_and_its_version_in_one_change() -> None:
+    board = Board(fields=(FIXTURES / "board_fields_waiting.json").read_text("utf-8"))
+    assert board_move.update(5, {"Status": "Released", "Release": "0.8.0"}, board) is None
+    item = "/orgs/CodeStreamly/projectsV2/1/items/339926489"
+    change = '{"fields": [{"id": 459363886, "value": "opt-Released"}, {"id": 461742054, "value": "0.8.0"}]}'
+    assert board.patches == [(item, change)]
+
+
+def test_a_field_the_board_does_not_have_is_named() -> None:
+    board = Board()
+    assert board_move.update(5, {"Release": "0.8.0"}, board) == Unparsed("the board has no field `Release`")
+    assert board.patches == []
 
 
 def test_main_moves_only_a_number_by_a_known_verb(monkeypatch: pytest.MonkeyPatch) -> None:

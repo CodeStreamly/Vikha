@@ -26,7 +26,9 @@ from pathlib import Path
 
 import board_blocked
 import board_cards
+import board_closed
 import board_move
+import released
 import tasks_board
 from parsing import Unparsed
 from repo import ROOT
@@ -104,8 +106,9 @@ def linked(root: Path) -> Path | None:
     return next((way for way in ways if way.is_symlink()), None)
 
 
-def read(run: Runner | None) -> list[Task] | Unparsed:
-    """The board's tasks, through `run` or, by default, `gh` on the board's own token."""
+def read(run: Runner | None, root: Path) -> list[Task] | Unparsed:
+    """The board's tasks, through `run` or, by default, `gh` on the board's own token, after the closed ones' cards
+    are settled (`board_closed.py`, with the versions of `root`'s release tags) and Blocked is made true."""
     runner = tasks_board.board_gh() if run is None else run
     if isinstance(runner, Unparsed):
         return runner
@@ -115,6 +118,10 @@ def read(run: Runner | None) -> list[Task] | Unparsed:
     status = board_cards.statuses(runner)
     if isinstance(status, Unparsed):
         return status
+    known = board_closed.Known(status, released.versions(root))
+    unsettled = board_closed.settle(found, known, lambda number, values: board_move.update(number, values, runner))
+    if unsettled is not None:
+        return unsettled
     return board_blocked.regroup(
         tasks_board.tasks(found, status), lambda number, to: board_move.move(number, to, runner)
     )
@@ -123,7 +130,7 @@ def read(run: Runner | None) -> list[Task] | Unparsed:
 def pull(root: Path = ROOT, run: Runner | None = None) -> int:
     """Pull the board into the copy; 0 when the copy is the board's, 1 with the reason when it could not be read."""
     link = linked(root)
-    tasks = read(run) if link is None else Unparsed(f"{link.relative_to(root)} is a symbolic link")
+    tasks = read(run, root) if link is None else Unparsed(f"{link.relative_to(root)} is a symbolic link")
     if isinstance(tasks, Unparsed):
         print(f"tasks pull: {tasks.reason}; the copy is left as it was", file=sys.stderr)
         return 1

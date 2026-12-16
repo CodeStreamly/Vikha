@@ -5,30 +5,15 @@ fake that records the Status each card is set to."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import board_blocked
 import pytest
+from board_fakes import FakeChanges
 from parsing import Unparsed
 from tasks_board import Task
 
 
 def make_task(number: int, folder: str, needs: tuple[int, ...] = ()) -> Task:
     return Task(number, f"Task {number}", "", folder, "", needs, None, (), "2026-12-16")
-
-
-@dataclass
-class FakeMoves:
-    """Records each move; refuses every one when `refuse` is set."""
-
-    refuse: str = ""
-    moved: list[tuple[int, str]] = field(default_factory=list)
-
-    def __call__(self, number: int, status: str) -> Unparsed | None:
-        if self.refuse:
-            return Unparsed(self.refuse)
-        self.moved.append((number, status))
-        return None
 
 
 @pytest.mark.parametrize(
@@ -46,13 +31,13 @@ class FakeMoves:
 def test_a_task_is_blocked_exactly_while_an_issue_it_needs_is_not_done(case: tuple[Task, str, list[object]]) -> None:
     task, folder, moves = case
     board = [make_task(1, "In Progress"), make_task(3, "Done"), task]
-    fake = FakeMoves()
+    fake = FakeChanges[str]()
     regrouped = board_blocked.regroup(board, fake)
     assert not isinstance(regrouped, Unparsed)
     assert [t.folder for t in regrouped] == ["In Progress", "Done", folder]
-    assert fake.moved == moves
+    assert fake.made == moves
 
 
 def test_a_move_the_board_refuses_leaves_the_copy_as_it_was() -> None:
     board = [make_task(1, "Backlog"), make_task(2, "Backlog", (1,))]
-    assert board_blocked.regroup(board, FakeMoves(refuse="no token")) == Unparsed("#2 is not Blocked: no token")
+    assert board_blocked.regroup(board, FakeChanges[str](refuse="no token")) == Unparsed("#2 is not Blocked: no token")
