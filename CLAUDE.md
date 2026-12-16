@@ -7,5 +7,11 @@ Everything above is for every agent. What only Claude Code adds:
 - **Hooks** are wired in `.claude/settings.json`, four of them: `database_guard.py` (no write to the production
   database, Bash and the Supabase tools), `history_guard.py` (no rewritten git history), `commit_gate.py` (a commit
   only after a green quality run), and the worktree scripts. Changing the settings asks the owner (`permissions.ask`).
+- **Sandbox**: every Bash command runs in Claude Code's sandbox (`.claude/settings.json` → `sandbox`, strict): it
+  cannot write the green records, `.githooks/`, `scripts/quality.sh` or `.git/config`, and cannot reach GitHub. Run
+  the gate exactly as `bash scripts/quality.sh` (no `cd`, no pipe): only that form runs outside the sandbox and can
+  record a green run. Outside it too, only in these exact forms: `git push origin main`, `git fetch origin`,
+  `git pull --ff-only origin main`, `gh issue|pr|run ...`, `docker compose -f apps/gantt/compose.yaml up -d [--build]`
+  (`ps`, `logs`) and `supabase start|stop|status --workdir apps/gantt` (`sandbox.excludedCommands`).
 - **Rules** in `.claude/rules/` load by the `paths:` in their front matter when you touch matching files; the
   reading list above names the ones to read first.

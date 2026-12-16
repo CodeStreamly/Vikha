@@ -4,7 +4,13 @@ The Claude Code hook (`commit_gate.py`) judges a `git push` from the text of a c
 holds however git was started: by a person, a script, or a program an agent ran (`subprocess.run(["git", "push"])`).
 git hands it one line per ref on stdin (`<local ref> <local sha> <remote ref> <remote sha>`); each pushed commit's
 tree must be one a full green run checked in any copy of the repository (`commit_gate.shared_trees`). A deleted ref
-sends no tree and passes.
+sends no tree and passes. Only each ref's tip is judged: the rule is that the tree a push leaves on the remote was
+checked, and one commit per task keeps the commits under it few.
+
+What keeps the gate from being forged is Claude Code's sandbox (`.claude/settings.json` → `sandbox`): an agent's
+commands cannot write the green records, `.githooks/`, `scripts/quality.sh` or git's own hooks and config, and
+cannot reach GitHub; only `bash scripts/quality.sh` (which writes the record), `git push` and `gh` run outside it,
+and the Claude Code hook judges those by their text.
 
     python scripts/checks/push_gate.py    from .githooks/pre-push, the refs on stdin
 """

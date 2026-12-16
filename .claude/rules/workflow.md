@@ -105,7 +105,7 @@ that makes the reported case work and breaks the one next to it is not a fix.
 ## Running it
 
 - `supabase start --workdir apps/gantt` (the database, local Supabase; Studio at http://127.0.0.1:63223), then
-  `cd apps/gantt && docker compose up -d --build` (OrbStack): https://vikha.local, the one address to open
+  `docker compose -f apps/gantt/compose.yaml up -d --build` (OrbStack): https://vikha.local, the one address to open
   (`127.0.0.1:63200` is for scripts and checks; OrbStack's automatic `<service>.vikha-dev.orb.local` names are not
   addresses of the app). A team's copy opens at `https://<VIKHA_DOMAIN>` (`deploy/README.md`). The
   server and the page reload by themselves on a change; rebuild only when a lock file changes. A change to

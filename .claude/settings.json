@@ -4,6 +4,52 @@
     "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
     "CLAUDE_CODE_TASK_LIST_ID": "vikha"
   },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [
+      "bash scripts/quality.sh",
+      "bash scripts/quality.sh *",
+      "git push origin main",
+      "git fetch origin",
+      "git fetch -q origin",
+      "git pull --ff-only origin main",
+      "gh issue *",
+      "gh pr *",
+      "gh run *",
+      "docker compose -f apps/gantt/compose.yaml up -d",
+      "docker compose -f apps/gantt/compose.yaml up -d --build",
+      "docker compose -f apps/gantt/compose.yaml ps",
+      "docker compose -f apps/gantt/compose.yaml logs",
+      "supabase start --workdir apps/gantt",
+      "supabase stop --workdir apps/gantt",
+      "supabase status --workdir apps/gantt"
+    ],
+    "filesystem": {
+      "allowWrite": ["/private/tmp/claude-501", "~/.cache/uv", "~/.npm", "~/Library/Caches/pnpm", "~/Library/pnpm"],
+      "denyWrite": [
+        "./.git/quality-green",
+        "./.quality-reports/green",
+        "./.claude/worktrees/*/.quality-reports/green",
+        "./.githooks",
+        "./scripts/quality.sh",
+        "./apps/gantt/compose.yaml",
+        "./apps/gantt/supabase/config.toml"
+      ]
+    },
+    "network": {
+      "deniedDomains": ["github.com", "*.github.com", "*.githubusercontent.com"],
+      "allowedDomains": [
+        "registry.npmjs.org",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "localhost",
+        "127.0.0.1",
+        "vikha.local"
+      ]
+    }
+  },
   "permissions": {
     "deny": ["Edit(/.claude/approved-weakenings.json)"],
     "ask": [
@@ -28,7 +74,9 @@
       "Edit(**/.dependency-cruiser.cjs)",
       "Edit(/.jscpd*.json)",
       "Edit(/.fallowrc.json)",
-      "Edit(/.prettierignore)"
+      "Edit(/.prettierignore)",
+      "Edit(/apps/gantt/compose.yaml)",
+      "Edit(/apps/gantt/supabase/config.toml)"
     ]
   },
   "hooks": {
