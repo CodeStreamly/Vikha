@@ -26,6 +26,14 @@ interface SettingsTable {
   updated_at: Defaulted<string>;
 }
 
+/** The last update the copy started by itself at night, one row. */
+interface NightUpdatesTable {
+  id: number;
+  version: string;
+  started_at: string;
+  updated_at: Defaulted<string>;
+}
+
 /** The planning rates and when the payments were imported, one row. */
 interface FinanceTable {
   id: number;
@@ -147,9 +155,10 @@ interface CostTables {
   cost_log: CostLogTable;
 }
 
-/** Every table: the shared settings, the NBU's rates, the migrations applied, the payments and the procurements. */
+/** Every table: the shared settings, the NBU's rates, the night updates, the migrations, payments, procurements. */
 export interface Database extends PaymentTables, CostTables {
   settings: SettingsTable;
+  night_updates: NightUpdatesTable;
   nbu_rates: NbuRatesTable;
   schema_migrations: SchemaMigrationsTable;
 }

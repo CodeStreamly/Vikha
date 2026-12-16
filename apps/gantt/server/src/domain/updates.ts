@@ -3,7 +3,7 @@
 /**
  * Which version a copy may be updated to: only a published release newer than the one it runs.
  */
-import { isNewer, isRelease, type UpdateShown, type UpdateStep } from '@vikha/domain';
+import { isNewer, isRelease, type NightRun, type NightShown, type UpdateShown, type UpdateStep } from '@vikha/domain';
 
 /** Where an update stands, as the updater reports it. */
 export type UpdateState = 'idle' | 'running' | 'done' | 'rolledBack' | 'failed';
@@ -98,6 +98,11 @@ interface NightCheck {
   readonly last: UpdateProgress;
 }
 
+/** Whether a release needs a person's button: its night tag is not published. */
+export function isByHand(release: string, published: readonly string[]): boolean {
+  return !published.includes(`${release}${NIGHT_TAG}`);
+}
+
 /** The releases newer than the running version, oldest first. */
 function newerReleases(running: string, published: readonly string[]): string[] {
   return published.filter((tag) => isRelease(tag) && isNewer(tag, running)).sort((a, b) => (isNewer(a, b) ? 1 : -1));
@@ -114,7 +119,7 @@ export function nightTarget(check: NightCheck): string | null {
   const { running, published, last } = check;
   if (last.state === 'running') return null;
   const newer = newerReleases(running, published);
-  const unmarked = newer.findIndex((tag) => !published.includes(`${tag}${NIGHT_TAG}`));
+  const unmarked = newer.findIndex((tag) => isByHand(tag, published));
   const target = (unmarked === -1 ? newer : newer.slice(0, unmarked)).at(-1) ?? null;
   const isFailed = last.state === 'rolledBack' || last.state === 'failed';
   return isFailed && last.target === target ? null : target;
@@ -127,4 +132,24 @@ const NIGHT = { from: 2, to: 5 } as const;
 export function isNight(minute: string): boolean {
   const hour = Number(minute.slice(11, 13));
   return hour >= NIGHT.from && hour < NIGHT.to;
+}
+
+/** What the night updates are shown from: the copy's own word on them (null: none), its version, the last night run. */
+interface NightFacts {
+  readonly isOnByCopy: boolean | null;
+  readonly running: string;
+  readonly last: NightRun | null;
+}
+
+/**
+ * The night updates as Settings shows them.
+ *
+ * @remarks
+ * The last night update is shown only while the copy runs the version it brought: a version the button moved to
+ * afterwards was not the night's.
+ */
+export function nightShown(facts: NightFacts): NightShown {
+  const { isOnByCopy, running, last } = facts;
+  const lastShown = last?.version === running ? last : null;
+  return isOnByCopy === null ? { locked: false, last: lastShown } : { locked: true, on: isOnByCopy, last: lastShown };
 }

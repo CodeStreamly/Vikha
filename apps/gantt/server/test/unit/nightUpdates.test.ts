@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import type { Clock, SettingsStore } from '../../src/application/ports.ts';
 import { NightUpdates } from '../../src/application/nightUpdates.ts';
 import { IDLE, isNight, nightTarget } from '../../src/domain/updates.ts';
-import { FakeReleases, FakeUpdater, progressOf } from '../updating.ts';
+import { FakeReleases, FakeUpdater, KeptNightRuns, progressOf } from '../updating.ts';
 import type { Settings } from '@vikha/domain';
 
 /** A clock stopped at a minute of the team's day. */
@@ -28,19 +28,21 @@ function nightWith(over: {
   readonly tags?: readonly string[];
   readonly minute?: string;
   readonly saved?: Settings | null;
-  readonly forced?: boolean | null;
+  readonly isOnByCopy?: boolean | null;
   readonly updater?: FakeUpdater;
-}): { readonly night: NightUpdates; readonly updater: FakeUpdater } {
+}): { readonly night: NightUpdates; readonly updater: FakeUpdater; readonly log: KeptNightRuns } {
   const updater = over.updater ?? new FakeUpdater();
+  const log = new KeptNightRuns();
   const night = new NightUpdates({
     feed: new FakeReleases(over.tags ?? ['1.4.0', '1.5.0', '1.5.0-night', '1.6.0', '1.6.0-night']),
     updater,
     clock: clockAt(over.minute ?? '2026-12-17T03:10'),
     settings: settingsOf(over.saved ?? null),
     running: '1.4.0',
-    forced: over.forced ?? null,
+    isOnByCopy: over.isOnByCopy ?? null,
+    log,
   });
-  return { night, updater };
+  return { night, updater, log };
 }
 
 const TARGETS = [
@@ -102,9 +104,9 @@ test('switched off in Settings nothing starts, switched on again it does', async
 });
 
 test('the environment overrides the setting both ways', async () => {
-  const off = nightWith({ saved: { autoUpdate: true }, forced: false });
+  const off = nightWith({ saved: { autoUpdate: true }, isOnByCopy: false });
   assert.equal(await off.night.tick(), null);
-  const on = nightWith({ saved: { autoUpdate: false }, forced: true });
+  const on = nightWith({ saved: { autoUpdate: false }, isOnByCopy: true });
   assert.equal(await on.night.tick(), '1.6.0');
 });
 
@@ -124,4 +126,12 @@ test('the next night tick does not start the same update again while it runs', a
 test('an updater that cannot be reached rejects the tick with its reason', async () => {
   const { night } = nightWith({ updater: new FakeUpdater(new Error('updater down')) });
   await assert.rejects(night.tick(), /updater down/u);
+});
+
+test('a night start is kept with its version and minute, and a night that starts nothing keeps nothing', async () => {
+  const started = nightWith({});
+  await started.night.tick();
+  const idle = nightWith({ minute: '2026-12-17T14:00' });
+  await idle.night.tick();
+  assert.deepEqual([started.log.runs, idle.log.runs], [[{ version: '1.6.0', at: '2026-12-17T03:10' }], []]);
 });

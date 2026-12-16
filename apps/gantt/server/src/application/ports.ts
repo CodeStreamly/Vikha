@@ -3,7 +3,7 @@
 /**
  * What the chart needs from outside, as interfaces: infrastructure implements them, tests give fakes.
  */
-import type { CostAction, LogEntry, PaymentAction, Settings } from '@vikha/domain';
+import type { CostAction, LogEntry, NightRun, PaymentAction, Settings } from '@vikha/domain';
 import type { Imported } from '../domain/importing.ts';
 import type { RawPaymentsDoc } from '../domain/raw.ts';
 import type { StoredCost, StoredFinance, StoredPayment, StoredReceipt } from '../domain/stored.ts';
@@ -116,6 +116,14 @@ export interface Updater {
   start(version: string): Promise<UpdateProgress>;
   /** Where the last update stands; rejects when the updater cannot be reached. */
   progress(): Promise<UpdateProgress>;
+}
+
+/** The updates the copy started by itself at night, kept across its restarts. */
+export interface NightLog {
+  /** The last one started; null before any. */
+  last(): Promise<NightRun | null>;
+  /** Keep one just started. */
+  keep(run: NightRun): Promise<void>;
 }
 
 /** How an upgrade of the copy ended: moved, moved back to the dump and the previous version, or stopped. */

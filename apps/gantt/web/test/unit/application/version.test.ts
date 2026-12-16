@@ -19,8 +19,16 @@ void test('Settings is shown everything the server answered but the problem', ()
     'latest',
     'guideUrl',
     'update',
+    'night',
   ]);
   assert.equal(shown.latest?.version, '1.5.0');
+});
+
+void test('Settings is shown the night updates and a release that needs steps by hand as the server said them', () => {
+  const night = { locked: true, on: false, last: { version: '1.4.0', at: '2026-12-17T03:10' } };
+  const latest = { version: '1.5.0', notesUrl: 'https://example.test/notes/1.5.0', manual: true };
+  const shown = shownVersion(serverUpdates({ night, latest }));
+  assert.deepEqual([shown.night, shown.latest], [night, latest]);
 });
 
 void test('a hosted copy that says nothing of updates is shown only its version', () => {

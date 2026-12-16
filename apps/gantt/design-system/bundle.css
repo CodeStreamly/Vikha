@@ -362,6 +362,9 @@ ol, ul { padding: 0; list-style: none; }
 .vk-toggle__thumb { position: absolute; top: var(--sp-2); left: var(--sp-2); width: calc(var(--toggle-h) - var(--sp-2) * 2); height: calc(var(--toggle-h) - var(--sp-2) * 2); border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-control); transition: transform var(--dur-quick); }
 .vk-toggle.is-on .vk-toggle__track { background: var(--accent); }
 .vk-toggle.is-on .vk-toggle__thumb { transform: translateX(calc(var(--toggle-w) - var(--toggle-h))); }
+.vk-toggle.is-disabled { cursor: default; color: var(--ink-faint); }
+.vk-toggle.is-disabled .vk-toggle__track { background: var(--line); }
+.vk-toggle.is-disabled.is-on .vk-toggle__track { background: var(--ink-faint); }
 .vk-toggle input:focus-visible + .vk-toggle__track { outline: var(--focus-w) solid var(--accent); outline-offset: var(--focus-offset); }
 
 /* ── StatusPill ── */

@@ -50,7 +50,7 @@ import { DbCosts } from './infrastructure/database/costs.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import { DbPayments } from './infrastructure/database/payments.ts';
 import type { Database } from './infrastructure/database/schema.ts';
-import { DbRates, DbSettings } from './infrastructure/database/stores.ts';
+import { DbNightLog, DbRates, DbSettings } from './infrastructure/database/stores.ts';
 import { foundUp, JsonPaymentsFile, productVersion, SystemClock, TomlTeamFile } from './infrastructure/files.ts';
 import { fetchSend } from './infrastructure/http.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
@@ -174,7 +174,7 @@ function secretIn(env: Env, name: string): string {
 }
 
 /** What the night job needs from around it: the team's clock, the settings, and where its failures go. */
-type Around = Pick<Night, 'clock' | 'settings'> & Pick<Services, 'reporter'>;
+type Around = Pick<Night, 'clock' | 'settings' | 'log'> & Pick<Services, 'reporter'>;
 
 /** Versions and updates: the releases (cached), and the updater when the copy has one, also run at night. */
 function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: Around): UpdateService {
@@ -182,12 +182,11 @@ function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: 
   const updater = url === '' ? null : new HttpUpdater({ url, secret: secretIn(env, 'VIKHA_UPDATER_SECRET_FILE') });
   const running = { ...copy, builtAt: value(env, 'VIKHA_BUILT_AT'), notesBase: RELEASE_NOTES, guideUrl: UPDATE_GUIDE };
   const feed = new CachedReleases(new RegistryReleases());
-  if (updater !== null) {
-    const isOnByCopy = switchOf(value(env, 'VIKHA_AUTO_UPDATE'));
-    const job = new NightUpdates({ ...night, feed, updater, running: copy.version, forced: isOnByCopy });
-    repeat(NIGHT_TICK_MS, () => job.tick(), night.reporter);
-  }
-  return new UpdateService(running, feed, updater);
+  if (updater === null) return new UpdateService(running, feed, null);
+  const isOnByCopy = switchOf(value(env, 'VIKHA_AUTO_UPDATE'));
+  const job = new NightUpdates({ ...night, feed, updater, running: copy.version, isOnByCopy });
+  repeat(NIGHT_TICK_MS, () => job.tick(), night.reporter);
+  return new UpdateService(running, feed, { updater, log: night.log, isOnByCopy });
 }
 
 /**
@@ -226,7 +225,7 @@ export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
     money: new PaymentsService(books),
     rates: new RateService(new NbuApi(), new DbRates(db), books.clock),
     costs: new CostsService(new DbCosts(db), books),
-    updates: updatesFor(env, copy, { clock: books.clock, settings, reporter }),
+    updates: updatesFor(env, copy, { clock: books.clock, settings, log: new DbNightLog(db), reporter }),
     ...copy,
     reporter,
   };

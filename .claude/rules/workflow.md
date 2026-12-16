@@ -76,7 +76,9 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
 5. One commit per task, pushed to `origin main` (this repository is the owner's, private). Never force-push, never
    rewrite history (enforced by `scripts/checks/history_guard.py`).
 6. A branch is deleted as soon as it is merged, on GitHub too; only
-   `main`, release-please's branch and branches with unmerged work stay.
+   `main`, release-please's branch and branches with unmerged work stay. GitHub deletes a pull request's branch
+   when it merges (Settings → General → Automatically delete head branches, kept on); a branch merged without a pull
+   request is deleted by hand.
 
 A pull request is reviewed by Claude only when the owner says yes: a pull request is opened
 in the sandbox only by the owner (`! gh pr create ...`); then the agent asks him through

@@ -12,7 +12,7 @@ import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
 import { connect, migrate, MIGRATIONS, waitFor } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { DbRates, DbSettings } from '../../src/infrastructure/database/stores.ts';
+import { DbNightLog, DbRates, DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { importedDoc } from '../support.ts';
 import { withDatabase, withMigrated } from './databases.ts';
 
@@ -79,6 +79,26 @@ test('a bad document keeps nothing', async () => {
 test('the schema refuses a second settings row', async () => {
   await withMigrated(async (db) => {
     await assert.rejects(sql`INSERT INTO settings (id, value) VALUES (2, '{}')`.execute(db), /settings_id_check/);
+  });
+});
+
+test('the last night update survives a new connection, and a later one replaces it', async () => {
+  await withMigrated(async (db, url) => {
+    const log = new DbNightLog(db);
+    assert.equal(await log.last(), null);
+    await log.keep({ version: '1.5.0', at: '2026-12-17T03:10' });
+    await log.keep({ version: '1.6.0', at: '2026-12-18T02:00' });
+    const again = connect(url);
+    assert.deepEqual(await new DbNightLog(again).last(), { version: '1.6.0', at: '2026-12-18T02:00' });
+    await again.destroy();
+  });
+});
+
+test('the schema refuses a night update that is no release or no minute', async () => {
+  await withMigrated(async (db) => {
+    const log = new DbNightLog(db);
+    await assert.rejects(log.keep({ version: 'latest', at: '2026-12-17T03:10' }), /night_updates_version_check/);
+    await assert.rejects(log.keep({ version: '1.5.0', at: 'tonight' }), /night_updates_started_at_check/);
   });
 });
 

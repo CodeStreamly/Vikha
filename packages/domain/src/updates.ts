@@ -22,6 +22,28 @@ export type UpdateShown =
 export interface Release {
   readonly version: string;
   readonly notesUrl?: string | null;
+  /** It needs a person's steps, so it never installs by itself at night. */
+  readonly manual?: boolean;
+}
+
+/** An update the copy started by itself at night: the version, and the minute it started in the team's time zone. */
+export interface NightRun {
+  readonly version: string;
+  /** `2026-12-17T03:10`. */
+  readonly at: string;
+}
+
+/**
+ * The night updates of a copy with the button.
+ *
+ * @remarks
+ * `locked`: the copy's own settings (`VIKHA_AUTO_UPDATE`) decide them, `on` their value, and the switch is shown
+ * disabled; otherwise the shared setting `autoUpdate` says. `last`: the night update that brought the running version.
+ */
+export interface NightShown {
+  readonly locked?: boolean;
+  readonly on?: boolean;
+  readonly last?: NightRun | null;
 }
 
 /** What Settings shows: the running version and, for a copy a team runs itself, how it updates. */
@@ -35,6 +57,8 @@ export interface VersionShown {
   readonly latest?: Release | null;
   readonly guideUrl?: string | null;
   readonly update?: UpdateShown;
+  /** Night updates; absent for a copy updated by command. */
+  readonly night?: NightShown | null;
 }
 
 /** The server's answer: what Settings shows, and what could not be read, in words (null when everything was). */

@@ -11,18 +11,19 @@
  * Who may start one: until sign-in exists, whoever the server answers (127.0.0.1 and
  * the allowed hosts) holds the settings right; once it exists, the route asks for that right before `start`.
  */
-import { isNewer, newestRelease, type UpdateShown } from '@vikha/domain';
+import { isNewer, newestRelease, type NightRun, type NightShown, type UpdateShown } from '@vikha/domain';
 import { RefusedError } from '../domain/recording.ts';
-import { IDLE, shownUpdate, updateRefusal, type UpdateProgress } from '../domain/updates.ts';
-import type { ReleaseFeed, Updater } from './ports.ts';
+import { IDLE, isByHand, nightShown, shownUpdate, updateRefusal, type UpdateProgress } from '../domain/updates.ts';
+import type { NightLog, ReleaseFeed, Updater } from './ports.ts';
 
 /** How this copy is updated: by the button (it has an updater) or by a command run in its folder. */
 type UpdateWay = 'button' | 'command';
 
-/** A release and its notes. */
+/** A release, its notes, and whether it needs a person's steps. */
 interface Release {
   readonly version: string;
   readonly notesUrl: string;
+  readonly manual: boolean;
 }
 
 /** What Settings shows about this copy's version and its updates. */
@@ -41,6 +42,8 @@ interface UpdateStatus {
   /** The guide to updating by command. */
   readonly guideUrl: string;
   readonly update: UpdateShown;
+  /** Night updates; null for a copy updated by command. */
+  readonly night: NightShown | null;
   /** What could not be read, readable; null when everything was. */
   readonly problem: string | null;
 }
@@ -52,6 +55,13 @@ export interface RunningCopy {
   readonly builtAt: string;
   readonly notesBase: string;
   readonly guideUrl: string;
+}
+
+/** A copy's button: its updater, the night updates it started, and the copy's own word on them (null: none). */
+export interface ButtonCopy {
+  readonly updater: Updater;
+  readonly log: NightLog;
+  readonly isOnByCopy: boolean | null;
 }
 
 /** An error's message, for a person to read. */
@@ -71,31 +81,31 @@ function valueOf<T>(read: Read<T>, fallback: T): T {
 export class UpdateService {
   readonly #copy: RunningCopy;
   readonly #feed: ReleaseFeed;
-  readonly #updater: Updater | null;
+  readonly #button: ButtonCopy | null;
 
-  /** The service over the copy, the registry's releases, and the updater (null when the copy has none). */
-  constructor(copy: RunningCopy, feed: ReleaseFeed, updater: Updater | null) {
+  /** The service over the copy, the registry's releases, and its button (null when it is updated by command). */
+  constructor(copy: RunningCopy, feed: ReleaseFeed, button: ButtonCopy | null) {
     this.#copy = copy;
     this.#feed = feed;
-    this.#updater = updater;
+    this.#button = button;
   }
 
-  /** The version running, a newer release if there is one, how to update and how the last update went. */
+  /** The version running, a newer release if there is one, how to update, the night updates and the last update. */
   async status(): Promise<UpdateStatus> {
-    const [found, progress] = await Promise.all([this.#latest(), this.#progress()]);
-    const latest = valueOf(found, null);
-    const problems = [found, progress].flatMap((read) => ('problem' in read ? [read.problem] : []));
+    const [found, progress, last] = await Promise.all([this.#published(), this.#progress(), this.#lastNight()]);
+    const problems = [found, progress, last].flatMap((read) => ('problem' in read ? [read.problem] : []));
     const { version, build, builtAt, notesBase, guideUrl } = this.#copy;
+    const isOnByCopy = this.#button?.isOnByCopy ?? null;
     return {
       current: version,
       build,
       builtAt,
       notesUrl: `${notesBase}${version}`,
-      by: this.#updater === null ? 'command' : 'button',
-      latest:
-        latest !== null && isNewer(latest, version) ? { version: latest, notesUrl: `${notesBase}${latest}` } : null,
+      by: this.#button === null ? 'command' : 'button',
+      latest: this.#newer(valueOf(found, [])),
       guideUrl,
       update: shownUpdate(valueOf(progress, IDLE)),
+      night: this.#button === null ? null : nightShown({ isOnByCopy, running: version, last: valueOf(last, null) }),
       problem: problems.join('; ') || null,
     };
   }
@@ -107,31 +117,48 @@ export class UpdateService {
    * running one.
    */
   async start(version: string): Promise<UpdateProgress> {
-    if (this.#updater === null) {
+    if (this.#button === null) {
       throw new RefusedError(`this copy is updated by command, in its folder: bash upgrade.sh ${version}`);
     }
     const published = await this.#feed.versions();
     const refusal = updateRefusal({ target: version, running: this.#copy.version, published });
     if (refusal !== null) throw new RefusedError(refusal);
-    return this.#updater.start(version);
+    return this.#button.updater.start(version);
   }
 
-  /** The newest release, or why the registry could not be read. */
-  async #latest(): Promise<Read<string | null>> {
+  /** The newest release when it is newer than the running one, its notes and whether it needs a person; else null. */
+  #newer(published: readonly string[]): Release | null {
+    const newest = newestRelease(published);
+    if (newest === null || !isNewer(newest, this.#copy.version)) return null;
+    return { version: newest, notesUrl: `${this.#copy.notesBase}${newest}`, manual: isByHand(newest, published) };
+  }
+
+  /** The tags published, or why the registry could not be read. */
+  async #published(): Promise<Read<readonly string[]>> {
     try {
-      return { value: newestRelease(await this.#feed.versions()) };
+      return { value: await this.#feed.versions() };
     } catch (error: unknown) {
       return { problem: `the newest release is unknown: ${reasonOf(error)}` };
     }
   }
 
-  /** The updater's progress, or why it could not be read; idle without an updater. */
+  /** The updater's progress, or why it could not be read; idle without one. */
   async #progress(): Promise<Read<UpdateProgress>> {
-    if (this.#updater === null) return { value: IDLE };
+    if (this.#button === null) return { value: IDLE };
     try {
-      return { value: await this.#updater.progress() };
+      return { value: await this.#button.updater.progress() };
     } catch (error: unknown) {
       return { problem: `the updater did not answer: ${reasonOf(error)}` };
+    }
+  }
+
+  /** The last night update, or why it could not be read; none without a button. */
+  async #lastNight(): Promise<Read<NightRun | null>> {
+    if (this.#button === null) return { value: null };
+    try {
+      return { value: await this.#button.log.last() };
+    } catch (error: unknown) {
+      return { problem: `the last night update is unknown: ${reasonOf(error)}` };
     }
   }
 }

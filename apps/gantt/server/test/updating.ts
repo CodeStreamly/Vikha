@@ -3,9 +3,9 @@
 /**
  * Fakes for updates: the registry's releases, the updater, the upgrade's steps and the copy's version, in memory.
  */
-import type { ServerUpdates } from '@vikha/domain';
-import type { ReleaseFeed, RunningVersion, Updater, Upgrade, UpgradeEnd } from '../src/application/ports.ts';
-import type { RunningCopy } from '../src/application/updates.ts';
+import type { NightRun, ServerUpdates } from '@vikha/domain';
+import type { NightLog, ReleaseFeed, RunningVersion, Updater, Upgrade, UpgradeEnd } from '../src/application/ports.ts';
+import type { ButtonCopy, RunningCopy } from '../src/application/updates.ts';
 import { IDLE, type UpdateProgress } from '../src/domain/updates.ts';
 
 /** The copy the tests run: 1.4.0, built from abc1234. */
@@ -30,16 +30,17 @@ export function statusOf(over: Partial<ServerUpdates> = {}): ServerUpdates {
     builtAt: '2026-12-01T10:00:00Z',
     notesUrl: 'https://example.test/releases/vikha-v1.4.0',
     by: 'button',
-    latest: { version: '1.10.0', notesUrl: 'https://example.test/releases/vikha-v1.10.0' },
+    latest: { version: '1.10.0', notesUrl: 'https://example.test/releases/vikha-v1.10.0', manual: false },
     guideUrl: 'https://example.test/guide',
     update: null,
+    night: { locked: false, last: null },
     problem: null,
     ...over,
   };
 }
 
-/** The tags the fake registry publishes: releases on both sides of 1.4.0 and tags that are not releases. */
-export const PUBLISHED = ['1.3.0', '1.4.0', '1.5.0', '1.10.0', 'latest', '1.10.0-updater'] as const;
+/** The tags the fake registry publishes: releases on both sides of 1.4.0, 1.10.0 marked for the night, other tags. */
+export const PUBLISHED = ['1.3.0', '1.4.0', '1.5.0', '1.10.0', 'latest', '1.10.0-updater', '1.10.0-night'] as const;
 
 /** Releases from a list, or a failure. */
 export class FakeReleases implements ReleaseFeed {
@@ -118,4 +119,32 @@ export class FixedVersion implements RunningVersion {
   read(): Promise<string> {
     return Promise.resolve(this.#version);
   }
+}
+
+/** The night updates started, in memory, or a log that cannot be read. */
+export class KeptNightRuns implements NightLog {
+  readonly runs: NightRun[] = [];
+  readonly #failure: Error | null;
+
+  /** A log holding these runs, or failing every read with this error. */
+  constructor(runs: readonly NightRun[] = [], failure: Error | null = null) {
+    this.runs.push(...runs);
+    this.#failure = failure;
+  }
+
+  /** The last run kept, null before one, or the failure. */
+  last(): Promise<NightRun | null> {
+    return this.#failure === null ? Promise.resolve(this.runs.at(-1) ?? null) : Promise.reject(this.#failure);
+  }
+
+  /** Keep the run. */
+  keep(run: NightRun): Promise<void> {
+    this.runs.push(run);
+    return Promise.resolve();
+  }
+}
+
+/** The copy's button: this updater, these night runs, and the copy's own word on night updates (null: none). */
+export function buttonOf(updater: Updater, over: { log?: NightLog; isOnByCopy?: boolean | null } = {}): ButtonCopy {
+  return { updater, log: over.log ?? new KeptNightRuns(), isOnByCopy: over.isOnByCopy ?? null };
 }

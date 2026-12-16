@@ -14,6 +14,8 @@ import { IDLE, shownUpdate, stepOf, updateRefusal } from '../../src/domain/updat
 import { KeptReports } from '../serving.ts';
 import {
   FakeReleases,
+  buttonOf,
+  KeptNightRuns,
   FakeUpdater,
   FakeUpgrade,
   FixedVersion,
@@ -78,18 +80,67 @@ test('Settings is shown the step while it runs, then done from the old version, 
 test('Settings is told the running version, a newer release by number, its notes, the button and the step', async () => {
   const updater = new FakeUpdater();
   await updater.start('1.5.0');
-  const status = await new UpdateService(RUNNING, new FakeReleases(), updater).status();
+  const status = await new UpdateService(RUNNING, new FakeReleases(), buttonOf(updater)).status();
   assert.deepEqual(status, statusOf({ update: { step: 'backup', version: '1.5.0' } }));
 });
 
 test('a copy without an updater is updated by command, and nothing newer means no release offered', async () => {
   const status = await new UpdateService(RUNNING, new FakeReleases(['1.3.0', '1.4.0']), null).status();
-  assert.deepEqual([status.latest, status.by, status.update], [null, 'command', null]);
+  assert.deepEqual([status.latest, status.by, status.update, status.night], [null, 'command', null, null]);
+});
+
+test('a newest release not marked for the night is said to need steps by hand', async () => {
+  const feed = new FakeReleases(['1.4.0', '1.5.0', '1.5.0-night', '1.6.0']);
+  const status = await new UpdateService(RUNNING, feed, buttonOf(new FakeUpdater())).status();
+  assert.deepEqual(status.latest, {
+    version: '1.6.0',
+    notesUrl: 'https://example.test/releases/vikha-v1.6.0',
+    manual: true,
+  });
+});
+
+test("the copy's own settings lock the night switch at their value, both ways", async () => {
+  const shown = async (isOnByCopy: boolean): Promise<unknown> =>
+    (await new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater(), { isOnByCopy })).status()).night;
+  assert.deepEqual(
+    [await shown(false), await shown(true)],
+    [
+      { locked: true, on: false, last: null },
+      { locked: true, on: true, last: null },
+    ],
+  );
+});
+
+test('the night update that brought the running version is shown, one that brought another is not', async () => {
+  const shown = async (version: string): Promise<unknown> => {
+    const log = new KeptNightRuns([{ version, at: '2026-12-17T03:10' }]);
+    return (await new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater(), { log })).status()).night;
+  };
+  assert.deepEqual(
+    [await shown('1.4.0'), await shown('1.3.0')],
+    [
+      { locked: false, last: { version: '1.4.0', at: '2026-12-17T03:10' } },
+      { locked: false, last: null },
+    ],
+  );
+});
+
+test('a night log that cannot be read is said in the status, and the switch is still shown', async () => {
+  const log = new KeptNightRuns([], new Error('the database is down'));
+  const status = await new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater(), { log })).status();
+  assert.deepEqual(
+    [status.night, status.problem],
+    [{ locked: false, last: null }, 'the last night update is unknown: the database is down'],
+  );
 });
 
 test('a registry or an updater that cannot be read is said in the status, never dropped', async () => {
   const feed = new FakeReleases(new Error('the registry does not let anyone read ghcr.io/x: the image is not public'));
-  const status = await new UpdateService(RUNNING, feed, new FakeUpdater(new Error('connect ECONNREFUSED'))).status();
+  const status = await new UpdateService(
+    RUNNING,
+    feed,
+    buttonOf(new FakeUpdater(new Error('connect ECONNREFUSED'))),
+  ).status();
   assert.deepEqual([status.latest, status.update], [null, null]);
   assert.equal(
     status.problem,
@@ -100,13 +151,13 @@ test('a registry or an updater that cannot be read is said in the status, never 
 
 test('the button starts the updater for a newer published release', async () => {
   const updater = new FakeUpdater();
-  const progress = await new UpdateService(RUNNING, new FakeReleases(), updater).start('1.5.0');
+  const progress = await new UpdateService(RUNNING, new FakeReleases(), buttonOf(updater)).start('1.5.0');
   assert.deepEqual([progress.state, progress.target, updater.started], ['running', '1.5.0', ['1.5.0']]);
 });
 
 test('the app refuses a downgrade, an unpublished version, and any update of a copy without an updater', async () => {
   const updater = new FakeUpdater();
-  const service = new UpdateService(RUNNING, new FakeReleases(), updater);
+  const service = new UpdateService(RUNNING, new FakeReleases(), buttonOf(updater));
   await assert.rejects(service.start('1.3.0'), new RefusedError('1.3.0 is not newer than the running 1.4.0'));
   await assert.rejects(service.start('2.0.0'), new RefusedError('2.0.0 is not a published release'));
   await assert.rejects(

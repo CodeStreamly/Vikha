@@ -563,7 +563,7 @@ export interface DateFieldProps { id?: string; describedBy?: string; invalid?: b
 export interface StepperProps { label: string; value: number; min: number; max: number; onChange: (v: number) => void; format?: (v: number) => string; step?: number }
 /** An on/off switch with its label. */
 export interface FilterChipProps { label: string; checked: boolean; onChange: (checked: boolean) => void; icon?: string }
-export interface ToggleProps { label: string; checked: boolean; onChange: (checked: boolean) => void; /** In a row whose name says it: the label for readers only. */ hideLabel?: boolean }
+export interface ToggleProps { label: string; checked: boolean; onChange: (checked: boolean) => void; /** In a row whose name says it: the label for readers only. */ hideLabel?: boolean; /** Set elsewhere: shown, not changed (the row's hint says where). */ disabled?: boolean }
 /** A Jira status as a pill. */
 export interface StatusPillProps { status: JiraStatus }
 /** A short mark on a row. */
@@ -684,7 +684,9 @@ export interface VikhaUpdateInfo {
   /** `button` - the update service is installed: «Update to …»; `command` - it is not: «Updated by command» and the guide. Absent - no «Updates» at all (a hosted Vikha). */
   by?: 'button' | 'command';
   /** The newest release; null, or the running one, when none is newer. */
-  latest?: { version: string; notesUrl?: string | null } | null;
+  latest?: { version: string; notesUrl?: string | null; /** VK-143: it needs a person's steps; never installed at night; «What to do» opens its notes. */ manual?: boolean } | null;
+  /** VK-143: night updates (`by: 'button'`). `locked` - the copy's own file sets them, `on` its value (the switch shown disabled); otherwise the shared setting `autoUpdate` says. `last` - the last night update: the version and when (ISO). */
+  night?: { locked?: boolean; on?: boolean; last?: { version: string; at: string } | null } | null;
   /** The guide to updating by command (`by: 'command'`). */
   guideUrl?: string | null;
   /** The run: a step while it runs (the page shows it until it reloads), then how it ended. Null - none running or just ended. */

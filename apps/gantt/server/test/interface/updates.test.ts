@@ -10,7 +10,16 @@ import { UpdateService } from '../../src/application/updates.ts';
 import { UpdateRunner } from '../../src/application/updating.ts';
 import { hasSecret, serveUpdater } from '../../src/interface/updater.ts';
 import { folder, get, KeptReports, running, services } from '../serving.ts';
-import { FakeReleases, FakeUpdater, FakeUpgrade, FixedVersion, progressOf, RUNNING, statusOf } from '../updating.ts';
+import {
+  buttonOf,
+  FakeReleases,
+  FakeUpdater,
+  FakeUpgrade,
+  FixedVersion,
+  progressOf,
+  RUNNING,
+  statusOf,
+} from '../updating.ts';
 
 /** Run the body with the app over the fixtures and this update service. */
 async function app<T>(updates: UpdateService, body: (url: string) => Promise<T>): Promise<T> {
@@ -44,7 +53,7 @@ async function updater<T>(
 const SECRET = { Authorization: 'Bearer s3cret' };
 
 test('Settings reads the version, the newest release and how to update', async () => {
-  const [status, body] = await app(new UpdateService(RUNNING, new FakeReleases(), new FakeUpdater()), (url) =>
+  const [status, body] = await app(new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater())), (url) =>
     get(`${url}/api/updates`),
   );
   assert.equal(status, 200);
@@ -52,7 +61,7 @@ test('Settings reads the version, the newest release and how to update', async (
 });
 
 test('the button starts the update (202), a refusal is 422, a malformed body 400, a failing registry 502', async () => {
-  const updates = new UpdateService(RUNNING, new FakeReleases(), new FakeUpdater());
+  const updates = new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater()));
   const answers = await app(updates, async (url) => [
     await get(`${url}/api/updates`, { method: 'POST', body: '{"version":"1.5.0"}' }),
     await get(`${url}/api/updates`, { method: 'POST', body: '{"version":"1.3.0"}' }),
@@ -71,7 +80,7 @@ test('the button starts the update (202), a refusal is 422, a malformed body 400
     ],
   );
   const updaterless = new UpdateService(RUNNING, new FakeReleases(), null);
-  const failing = new UpdateService(RUNNING, new FakeReleases(new Error('down')), new FakeUpdater());
+  const failing = new UpdateService(RUNNING, new FakeReleases(new Error('down')), buttonOf(new FakeUpdater()));
   const [[status, body]] = await app(failing, async (url) => [
     await get(`${url}/api/updates`, { method: 'POST', body: '{"version":"1.5.0"}' }),
   ]);
