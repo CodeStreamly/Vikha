@@ -8,26 +8,6 @@
     "light": "#ff5a6e",
     "dark": "#c8102e"
   },
-  "navigation": {
-    "groups": [
-      {
-        "group": "Start",
-        "pages": ["start"]
-      },
-      {
-        "group": "Install and run",
-        "pages": ["deploy/INSTALL", "deploy/self-hosting"]
-      },
-      {
-        "group": "Contribute",
-        "pages": ["contribute", "CLA"]
-      },
-      {
-        "group": "How it is built",
-        "pages": ["Docs/Direction", "Docs/Stack", "Docs/Quality"]
-      }
-    ]
-  },
   "contextual": {
     "options": ["copy", "view", "claude", "chatgpt", "mcp"]
   },
@@ -41,5 +21,40 @@
     "metatags": {
       "canonical": "https://docs.vikha.codestreamly.com"
     }
+  },
+  "navigation": {
+    "global": {
+      "anchors": [
+        {
+          "anchor": "Readme",
+          "icon": "book-open",
+          "href": "https://github.com/CodeStreamly/Vikha/blob/main/README.md"
+        },
+        {
+          "anchor": "Self-hosting",
+          "icon": "server",
+          "href": "https://github.com/CodeStreamly/Vikha/blob/main/deploy/README.md"
+        },
+        {
+          "anchor": "Contributing",
+          "icon": "code-pull-request",
+          "href": "https://github.com/CodeStreamly/Vikha/blob/main/CONTRIBUTING.md"
+        }
+      ]
+    },
+    "groups": [
+      {
+        "group": "Start",
+        "pages": ["index", "deploy/INSTALL"]
+      },
+      {
+        "group": "Contribute",
+        "pages": ["CLA"]
+      },
+      {
+        "group": "How it is built",
+        "pages": ["Docs/Direction", "Docs/Stack", "Docs/Quality"]
+      }
+    ]
   }
 }

@@ -1,9 +1,9 @@
 """The documentation site's pages build: what Mintlify would refuse is caught before a push publishes it.
 
 Mintlify reads every page as MDX. Each page `docs.json` names must exist as `<page>.mdx` or `<page>.md`; it must not
-be a README, CONTRIBUTING, LICENSE or CHANGELOG file, which Mintlify never publishes, not even through an import,
-which renders empty (such a file reaches the site through a symlink under another name: Mintlify resolves
-symlinks when it builds); and neither the page nor a file it imports may hold an HTML comment, a syntax
+be a README, CONTRIBUTING, LICENSE or CHANGELOG file, which Mintlify never publishes, nor a symlink, which it does
+not publish either; an import of such a file renders empty. The site links to those files on GitHub instead (the
+home page's cards, docs.json's anchors). Neither the page nor a file it imports may hold an HTML comment, a syntax
 error in MDX (Mintlify's docs: comments), outside fenced code. A Markdown comment, `[//]: # 'text'`, reads on GitHub
 and in MDX alike. Run as the quality stage `docs-site`.
 """
@@ -19,7 +19,7 @@ from repo import ROOT, report
 
 CONFIG = "docs.json"
 SKIPPED = frozenset({"README.md", "CONTRIBUTING.md", "LICENSE.md", "CHANGELOG.md"})  # Mintlify's own ignore list
-SKIP = "is a file Mintlify never publishes, as a page or an import: symlink it under another name"
+SKIP = "is a file Mintlify never publishes (as a page, an import or a symlink): link to it on GitHub"
 IMPORT = re.compile(r"^import \w+ from ['\"]/([^'\"]+\.mdx?)['\"];?$", re.MULTILINE)
 NAVIGATION = frozenset({"navigation", "groups", "pages"})  # the keys that hold pages
 FENCE = re.compile(r"^\s*(```|~~~)")
@@ -52,7 +52,7 @@ def page_problems(page: str, root: Path) -> tuple[list[str], int]:
     path = next((root / f"{page}{suffix}" for suffix in (".mdx", ".md") if (root / f"{page}{suffix}").is_file()), None)
     if path is None:
         return [f"{CONFIG}: page {page} has no {page}.mdx or {page}.md"], 0
-    if path.name in SKIPPED:
+    if path.name in SKIPPED or path.is_symlink():
         return [f"{path.relative_to(root).as_posix()} {SKIP}"], 0
     text = path.read_text(encoding="utf-8")
     imported = firsts(IMPORT, text)
