@@ -90,7 +90,7 @@ flowchart LR
     T49["#49 Every stage of the gate says what it checked"]:::done
     T50["#50 Two gate runs in one copy never see each other's files"]:::done
     T51["#51 Install from a release link, update from Settings"]:::later
-    T52["#52 Tasks live in GitHub Issues and Project"]:::next
+    T52["#52 Tasks live in GitHub Issues and Project"]:::done
     T53["#53 The shell guard lets a read of git config through"]:::done
     T54["#54 A new install opens on a demo workspace"]:::next
     T55["#55 A production database is read-only for agents"]:::next
@@ -236,7 +236,7 @@ Green: done. Amber: in progress. Blue: next, everything it needs is done. Grey: 
 | #49 Every stage of the gate says what it checked                       | done   |
 | #50 Two gate runs in one copy never see each other's files             | done   |
 | #51 Install from a release link, update from Settings                  | later  |
-| #52 Tasks live in GitHub Issues and Project                            | next   |
+| #52 Tasks live in GitHub Issues and Project                            | done   |
 | #53 The shell guard lets a read of git config through                  | done   |
 | #54 A new install opens on a demo workspace                            | next   |
 | #55 A production database is read-only for agents                      | next   |
