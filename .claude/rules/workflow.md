@@ -54,8 +54,10 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
 
 - Every ask of the owner becomes items before the work starts; the item worked on is `in_progress`, named in plain
   words by what it does. Middle-level items: one per step of a feature, never one per file.
-- A question from the owner is answered and the open items go on in the same turn. Stop when he says stop, wait or
-  pause, or when an item waits on someone else (a subject starting "⏳ WAITING ON <whom>").
+- A question from the owner is answered and the open items go on in the same turn. A finished item is no reason to
+  stop either: its report is a line or two, and the next open item starts in the same turn. A turn ends only when he
+  says stop, wait or pause, when every open item waits on someone else (a subject starting "⏳ WAITING ON <whom>"), or
+  when none is left.
 
 ## Done means
 
