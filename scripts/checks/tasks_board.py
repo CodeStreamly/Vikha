@@ -55,7 +55,7 @@ query($owner: String!, $name: String!, $after: String) {
     issues(first: 100, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        number title body state stateReason createdAt
+        number title body state stateReason createdAt closedAt
         issueType { name }
         milestone { title }
         labels(first: 20) { nodes { name } }
@@ -90,6 +90,7 @@ class Node(TypedDict):
     state: str
     stateReason: str | None
     createdAt: str
+    closedAt: str | None
     issueType: Named | None
     milestone: dict[str, str] | None
     labels: dict[str, list[Named]]

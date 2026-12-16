@@ -14,25 +14,26 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from parsing import Unparsed
+from released import Releases
 from tasks_board import DROPPED, Node
 
 Update = Callable[[int, dict[str, str]], Unparsed | None]  # set fields of issue n's card, by field name
 
 
-def wanted(found: Node, versions: dict[int, str]) -> dict[str, str]:
+def wanted(found: Node, releases: Releases) -> dict[str, str]:
     """The fields a closed task's card should hold: its Status and, once released, the version."""
     if found["stateReason"] in DROPPED:
         return {"Status": "Cancelled"}
-    version = versions.get(found["number"])
+    version = releases.carrying(found["number"], found["closedAt"])
     return {"Status": "Released", "Release": version} if version else {"Status": "Done"}
 
 
 @dataclass(frozen=True)
 class Known:
-    """What the pull knows besides the issues: each card's Status by issue, and each released issue's version."""
+    """What the pull knows besides the issues: each card's Status by issue, and the release tags."""
 
     status: dict[int, str]
-    versions: dict[int, str]
+    releases: Releases
 
 
 def settle(found: list[Node], known: Known, update: Update) -> Unparsed | None:
@@ -42,7 +43,7 @@ def settle(found: list[Node], known: Known, update: Update) -> Unparsed | None:
         number = issue["number"]
         if epic or issue["state"] != "CLOSED" or number not in known.status:
             continue
-        values = wanted(issue, known.versions)
+        values = wanted(issue, known.releases)
         if known.status[number] == values["Status"]:
             continue
         refused = update(number, values)

@@ -118,7 +118,7 @@ def read(run: Runner | None, root: Path) -> list[Task] | Unparsed:
     status = board_cards.statuses(runner)
     if isinstance(status, Unparsed):
         return status
-    known = board_closed.Known(status, released.versions(root))
+    known = board_closed.Known(status, released.releases(root))
     unsettled = board_closed.settle(found, known, lambda number, values: board_move.update(number, values, runner))
     if unsettled is not None:
         return unsettled
