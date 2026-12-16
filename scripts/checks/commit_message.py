@@ -204,8 +204,10 @@ def commit_msg(message_file: Path, repo: Path) -> int:
 
 
 def commit_range(base: str, head: str, repo: Path) -> int:
-    """Every commit in base..head (merges left out), each message against its own diff."""
-    shas = git(repo, "rev-list", "--no-merges", "--reverse", f"{base}..{head}").split()
+    """Every commit in base..head but merges; after a forced push (base not under head), head alone."""
+    under = subprocess.run(["git", "merge-base", "--is-ancestor", base, head], cwd=repo, capture_output=True)  # noqa: S603, S607, PLW1510
+    span = [f"{base}..{head}"] if under.returncode == 0 else ["-1", head]
+    shas = git(repo, "rev-list", "--no-merges", "--reverse", *span).split()
     failed = 0
     for sha in shas:
         message = git(repo, "log", "-1", "--format=%B", sha)
