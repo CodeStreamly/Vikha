@@ -31,8 +31,9 @@
 # The database: the local Supabase stack (VK-15), started by the Supabase CLI before this file, from the repository
 # root (supabase/config.jsonc here sets its ports and services):
 #       supabase start --workdir apps/gantt
-# The app and the backup join its Docker network and reach Postgres as `supabase_db_vikha-dev:5432`, database
-# `postgres`, as the app's own role `vikha` (no superuser; it owns the tables in `public`). The schema is
+# The app and the backup reach Postgres through the port it publishes on this Mac, `host.docker.internal:63222`
+# (supabase/config.jsonc → db.port), never through its Docker network: `supabase start` re-creates that network, and
+# a container that joined it does not start again until it is re-created. Database `postgres`, as the app's own role `vikha` (no superuser; it owns the tables in `public`). The schema is
 # server/migrations, applied when the app starts; Supabase's own schemas stay Supabase's. The role's
 # password is a file made once on this Mac, then given to the role:
 #       mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password
@@ -53,9 +54,10 @@ services:
     image: postgres:17
     restart: unless-stopped
     stop_grace_period: 2m
-    networks: [supabase]
+    extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
-      PGHOST: supabase_db_vikha-dev
+      PGHOST: host.docker.internal
+      PGPORT: "63222"
       PGUSER: vikha
       PGDATABASE: postgres
       PGPASSFILE: /tmp/pgpass
@@ -66,7 +68,7 @@ services:
     command:
       - |
         set -eu
-        printf '%s:5432:postgres:vikha:%s\n' "$$PGHOST" "$$(cat /run/secrets/db_password)" > /tmp/pgpass
+        printf '%s:%s:postgres:vikha:%s\n' "$$PGHOST" "$${PGPORT:-5432}" "$$(cat /run/secrets/db_password)" > /tmp/pgpass
         chmod 600 /tmp/pgpass
         until pg_isready -q; do sleep 2; done
         dump() {
@@ -139,11 +141,11 @@ services:
       TEAM_FILE: /team/config.toml
       CACHE_DIR: /data
       ALLOWED_HOSTS: vikha.local
-      DATABASE_URL: postgresql://vikha@supabase_db_vikha-dev:5432/postgres
+      DATABASE_URL: postgresql://vikha@host.docker.internal:63222/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
     secrets: [db_password]
-    networks: [default, supabase]
+    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       web:
         condition: service_started
@@ -183,13 +185,6 @@ services:
 volumes:
   gantt-data: {}
   gantt-dist: {}
-
-networks:
-  default: {}
-  # The local Supabase stack's network, made by `supabase start --workdir apps/gantt` (project_id vikha-dev).
-  supabase:
-    name: supabase_network_vikha-dev
-    external: true
 
 secrets:
   db_password:

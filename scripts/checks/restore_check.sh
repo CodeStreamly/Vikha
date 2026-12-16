@@ -11,7 +11,8 @@
 #
 # It skips, saying why, where there is nothing to check: no dump folder configured (VIKHA_BACKUPS set empty, or no
 # apps/gantt/.env, as in a fresh clone), or no Docker to run the throwaway database. A folder that is configured
-# but holds no dump fails: the backups are not being made.
+# but holds no dump fails: the backups are not being made; so does a newest dump more than two days old while Docker
+# runs (scripts/backups.sh → check_fresh).
 #
 #   bash scripts/checks/restore_check.sh
 set -euo pipefail
@@ -35,6 +36,10 @@ if ! docker info >/dev/null 2>&1; then
   echo "restore: skipped (0 checked): Docker does not answer, so no throwaway database for ${dump##*/}"
   exit 0
 fi
+# With Docker up the backup service runs, so its newest dump is at most two days old (VIKHA_NOW: a test's clock).
+now="${VIKHA_NOW:-}"
+if [[ -z "${now}" ]]; then now="$(date '+%s')"; fi
+check_fresh "${dump}" "${now}"
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap below
 cleanup() {

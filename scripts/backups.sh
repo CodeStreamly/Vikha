@@ -58,6 +58,20 @@ dump_time() {
   date -r "$1" '+%Y-%m-%d %H:%M'
 }
 
+# Fails, saying when it was written, when the dump is more than two days old at the given time (seconds since the
+# epoch): the backup service dumps once a day, so an older newest dump means it has stopped writing them.
+check_fresh() {
+  local dump="$1" now="$2" written shown
+  written="$(date -r "${dump}" '+%s')"
+  if (( now - written > 2 * 86400 )); then
+    # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
+    shown="$(dump_time "${dump}")"
+    printf 'The newest dump %s was written %s, more than two days ago: %s\n' "${dump##*/}" "${shown}" \
+      'the backup service is not writing dumps (docker compose ps, then its logs)' >&2
+    return 1
+  fi
+}
+
 # pg_restore's table of contents (stdin) without the entries of the schema `public` itself (stdout).
 restore_list() {
   grep -v -E '^[0-9]+; [0-9]+ [0-9]+ (SCHEMA|COMMENT|ACL) - (SCHEMA )?public ' || true

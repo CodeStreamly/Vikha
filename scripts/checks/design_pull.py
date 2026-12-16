@@ -2,11 +2,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Bring the designer's clone up to its origin, so a new design system version is taken from git (design.md).
 
-The clone is `~/Projects/CodeStreamly/Vikha-Design`, or the folder `VIKHA_DESIGN_CLONE` names. It is fetched, every
-branch with it (Design may publish a version before its branch is merged), then fast-forwarded; a clone whose origin
-is not the design repository is not touched, and one with commits of its own is left for a person, never merged.
-Claude Code keeps every `git -C` call in its sandbox, which cannot reach GitHub, so this script runs outside it by its
-exact command (`.claude/settings.json` → `sandbox.excludedCommands`), from the repository's root:
+The clone is `~/Projects/CodeStreamly/Vikha-Design`, fixed here: this script runs outside Claude Code's sandbox (a
+`git -C` call always stays in it, and the sandbox cannot reach GitHub), by its exact command
+(`.claude/settings.json` → `sandbox.excludedCommands`) from the repository's root, so nothing the sandboxed agent can
+set (the environment, a file it may write) chooses where git runs. The clone's origin must be the design repository
+on GitHub, written as one of `ORIGINS`, and its own config may hold only what a plain clone's holds (`PLAIN`); git
+runs without the clone's hooks, without fsmonitor, without the `ext` transport, without the system's config and with
+none of the caller's GIT_* variables (`KEPT`), so nothing in the clone or the environment can run a program here.
+It fetches every branch (Design may publish a version before its branch is merged), then fast-forwards; a clone with
+commits of its own is left for a person, never merged.
 
     .venv/bin/python scripts/checks/design_pull.py
 """
@@ -14,40 +18,62 @@ exact command (`.claude/settings.json` → `sandbox.excludedCommands`), from the
 from __future__ import annotations
 
 import os
+import re
+import subprocess
 import sys
 from pathlib import Path
 
-from tasks_board import command
+from tasks_board import TIMEOUT
 
-DEFAULT = "~/Projects/CodeStreamly/Vikha-Design"
-REPOSITORY = "vikha-design"
+ORIGINS = frozenset(
+    {
+        "https://github.com/CodeStreamly/Vikha-design",
+        "https://github.com/CodeStreamly/Vikha-design.git",
+        "git@github.com:CodeStreamly/Vikha-design.git",
+        "ssh://git@github.com/CodeStreamly/Vikha-design.git",
+    }
+)
+SAFE = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "protocol.ext.allow=never"]
+# What a plain clone's own config holds; any other key (core.sshCommand, credential.*, url.*, include.*...) is refused.
+PLAIN = re.compile(
+    r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode)"
+    r"|remote\.origin\.(url|fetch)|branch\..+\.(remote|merge)"
+)
+# The environment git gets: the user's home, path and locale, and the SSH agent; never a GIT_* variable of the caller.
+KEPT = ("HOME", "PATH", "USER", "LANG", "LC_ALL", "TMPDIR", "SSH_AUTH_SOCK")
 
 
 def clone_path() -> Path:
-    """Where the designer's clone is on this machine."""
-    return Path(os.environ.get("VIKHA_DESIGN_CLONE", DEFAULT)).expanduser()
+    """Where the designer's clone is: the folder design.md names, in the home folder of whoever runs this."""
+    return Path.home() / "Projects/CodeStreamly/Vikha-Design"
 
 
 def git(clone: Path, *args: str) -> tuple[bool, str]:
     """Whether git succeeded in the clone, and what it said (its output, else its error)."""
-    done = command(["git", "-C", str(clone), *args])
+    kept = {name: os.environ[name] for name in KEPT if name in os.environ}
+    env = kept | {"GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
+    call = ["git", *SAFE, "-C", str(clone), *args]
+    try:
+        done = subprocess.run(call, capture_output=True, check=False, text=True, timeout=TIMEOUT, env=env)  # noqa: S603
+    except subprocess.TimeoutExpired as error:
+        return False, f"git did not answer within {error.timeout:.0f} s"
     return done.returncode == 0, (done.stdout if done.returncode == 0 else done.stderr).strip()
-
-
-def is_design(url: str) -> bool:
-    """Whether a remote's address is the design repository's, whatever host or form it is written in."""
-    name = url.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1].rsplit(":", 1)[-1]
-    return name.lower() == REPOSITORY
 
 
 def pull(clone: Path) -> int:
     """Fetch the clone's origin and fast-forward it; exit 1, saying why, when it cannot be done."""
-    found, url = git(clone, "remote", "get-url", "origin")
+    found, url = git(clone, "config", "--get", "remote.origin.url")
     if not clone.is_dir() or not found:
         print(f"design pull: no clone of the design repository at {clone}", file=sys.stderr)
         return 1
-    if not is_design(url):
+    if url not in ORIGINS:
         print(f"design pull: the origin of {clone} ({url}) is not the design repository", file=sys.stderr)
+        return 1
+    _, local = git(clone, "config", "--local", "--name-only", "--list")
+    foreign = [key for key in local.splitlines() if not PLAIN.fullmatch(key)]
+    if foreign:
+        said = f"its config sets {foreign[0]}, which is not a plain clone's"
+        print(f"design pull: {clone} is left alone: {said}", file=sys.stderr)
         return 1
     steps: list[list[str]] = [["fetch", "--prune", "origin"], ["pull", "--ff-only"]]
     for step in steps:

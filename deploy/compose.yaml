@@ -62,7 +62,7 @@ services:
     command:
       - |
         set -eu
-        printf '%s:5432:postgres:vikha:%s\n' "$$PGHOST" "$$(cat /run/secrets/db_password)" > /tmp/pgpass
+        printf '%s:%s:postgres:vikha:%s\n' "$$PGHOST" "$${PGPORT:-5432}" "$$(cat /run/secrets/db_password)" > /tmp/pgpass
         chmod 600 /tmp/pgpass
         until pg_isready -q; do sleep 2; done
         dump() {

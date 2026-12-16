@@ -117,6 +117,19 @@ def test_a_folder_without_a_dump_has_no_newest(tmp_path: Path) -> None:
     assert "No gantt-*.dump" in done.stderr
 
 
+WRITTEN = 1_800_000_000  # when make_dumps writes its newest dump
+DAYS = 86_400
+
+
+def test_a_dump_two_days_old_is_fresh_and_a_second_more_is_stale(tmp_path: Path) -> None:
+    (dump,) = make_dumps(tmp_path, "gantt-2027-01-15.dump")
+    fresh = bash(f'check_fresh "{dump}" {WRITTEN + 2 * DAYS}', plain_env())
+    stale = bash(f'check_fresh "{dump}" {WRITTEN + 2 * DAYS + 1}', plain_env())
+    assert (fresh.returncode, stale.returncode) == (0, 1)
+    assert "The newest dump gantt-2027-01-15.dump was written " in stale.stderr
+    assert "more than two days ago: the backup service is not writing dumps" in stale.stderr
+
+
 def test_the_restore_list_leaves_out_only_the_schema_public_itself() -> None:
     done = bash('restore_list <<< "$STUB_TOC"', plain_env(STUB_TOC=TOC))
     kept = done.stdout.splitlines()
@@ -130,7 +143,7 @@ def stubs(tmp_path: Path, tables: str | None, **extra: str) -> dict[str, str]:
     if tables is not None:
         answer.write_text(tables)
     env = plain_env(**install(tmp_path, {"docker": DOCKER, "supabase": SUPABASE}))
-    return env | {"STUB_TABLES": str(answer), "STUB_TOC": TOC} | extra
+    return env | {"STUB_TABLES": str(answer), "STUB_TOC": TOC, "VIKHA_NOW": str(WRITTEN)} | extra
 
 
 def copy_of_restore(tmp_path: Path) -> Path:
@@ -228,6 +241,22 @@ def test_the_stage_counts_the_tables_and_rows_of_the_restored_dump(tmp_path: Pat
         )
     ]
     assert any("CREATE ROLE vikha NOLOGIN" in line for line in calls(tmp_path))
+
+
+def test_the_stage_fails_on_a_stale_dump_before_any_container_starts(tmp_path: Path) -> None:
+    make_dumps(tmp_path / "dumps", "gantt-2027-01-15.dump")
+    later = str(WRITTEN + 3 * DAYS)
+    done = check(stubs(tmp_path, "payments 1\n", VIKHA_BACKUPS=str(tmp_path / "dumps"), VIKHA_NOW=later))
+    assert done.returncode == 1
+    assert "more than two days ago" in done.stderr
+    assert [line for line in calls(tmp_path) if line.startswith("run ")] == []
+
+
+def test_the_stage_without_docker_skips_even_a_stale_dump(tmp_path: Path) -> None:
+    make_dumps(tmp_path / "dumps", "gantt-2027-01-15.dump")
+    later = str(WRITTEN + 3 * DAYS)
+    env = stubs(tmp_path, None, VIKHA_BACKUPS=str(tmp_path / "dumps"), VIKHA_NOW=later, STUB_DOCKER_DOWN="1")
+    assert check(env).returncode == 0
 
 
 def test_the_stage_fails_when_the_dump_loads_no_table(tmp_path: Path) -> None:

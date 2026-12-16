@@ -79,6 +79,15 @@ def test_a_database_with_tables_is_dumped_daily_and_at_the_stop(tmp_path: Path, 
 
 
 @pytest.mark.parametrize("compose", COMPOSE_FILES)
+def test_the_password_file_names_the_port_the_service_gives(
+    tmp_path: Path, compose: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PGPORT", "63222")
+    run_then_stop(tmp_path, "3", compose)
+    assert (tmp_path / "pgpass").read_text() == "db-host:63222:postgres:vikha:pw\n"
+
+
+@pytest.mark.parametrize("compose", COMPOSE_FILES)
 def test_an_empty_public_is_never_dumped(tmp_path: Path, compose: str) -> None:
     assert run_then_stop(tmp_path, "0", compose) == []
 

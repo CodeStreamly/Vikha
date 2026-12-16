@@ -37,8 +37,9 @@ A team's own data never goes through this checkout: its copy runs a released ima
 **The database** is the Postgres of a local Supabase stack run by the Supabase CLI under OrbStack
 (`supabase/config.jsonc`: project `vikha-dev`, Postgres 17, ports in Vikha's block: API 63221, Postgres 63222, Studio
 http://127.0.0.1:63223, mail 63224; storage, edge functions and analytics off). Nothing goes to a cloud project. The
-app and the backup join the stack's Docker network (`supabase_network_vikha-dev`) and connect to `supabase_db_vikha-dev` as
-the role `vikha`: a login with no superuser, CREATEDB, CREATEROLE or BYPASSRLS, which owns our tables in `public`
+app and the backup connect to the port Postgres publishes on the Mac, `host.docker.internal:63222`, not through the
+stack's Docker network, which `supabase start` re-creates (so they keep working across a stop and start), as the role
+`vikha`: a login with no superuser, CREATEDB, CREATEROLE or BYPASSRLS, which owns our tables in `public`
 and nothing else; Supabase's schemas (auth, storage, ...) stay Supabase's, and our tables get none of the grants
 `anon` and `authenticated` get, so the Data API serves none of them. The schema is our numbered migrations
 (`server/migrations`), applied by the app at start; the CLI's own migrations and seed are off.

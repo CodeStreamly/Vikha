@@ -19,7 +19,8 @@ paths:
 ## Taking a new version
 
 1. `.venv/bin/python scripts/checks/design_pull.py` brings the clone up to its origin (every branch fetched, then a
-   fast-forward; the clone is `VIKHA_DESIGN_CLONE` when it is elsewhere). A new version comes with a change record there:
+   fast-forward; only a clone of the design repository, with its hooks off). A new version comes with a change record
+   there:
    `project/dialogs/archive/canvas-<date>-<topic>.json` (what changed, the API, «Your side»: what the developer
    must do). Read every record newer than our version.
 2. Copy the files named in `VERSION.json` → `files` from the clone, each from the path it names there (most under

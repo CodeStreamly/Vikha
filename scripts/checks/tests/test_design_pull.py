@@ -10,14 +10,29 @@ import design_pull
 import pytest
 from gitrepo import new_repo, run_git, write_file
 
+GITHUB = "https://github.com/CodeStreamly/Vikha-design.git"
 
-def origin_and_clone(tmp_path: Path, name: str = "Vikha-design.git") -> tuple[Path, Path]:
-    """A repository standing for the design repository on GitHub, and a clone of it as the owner's Mac holds it."""
+
+@pytest.fixture(autouse=True)
+def own_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A home folder of the test's own, so its global git config is the test's and nobody else's."""
+    (tmp_path / "home").mkdir()
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)
+
+
+def origin_and_clone(tmp_path: Path, url: str = GITHUB) -> tuple[Path, Path]:
+    """A repository standing for the design repository, and a clone of it whose origin is named by `url`.
+
+    Git reaches the stand-in through `url.<path>.insteadOf` in the home's global config, as the owner's own settings
+    would be, so the clone's local config holds only what a fresh clone holds."""
     work = new_repo(tmp_path / "work")
-    origin = tmp_path / name
+    origin = tmp_path / "origin.git"
     run_git(tmp_path, "clone", "-q", "--bare", str(work), str(origin))
     clone = tmp_path / "Vikha-Design"
     run_git(tmp_path, "clone", "-q", str(origin), str(clone))
+    run_git(clone, "remote", "set-url", "origin", url)
+    run_git(tmp_path, "config", "--global", f"url.{origin}.insteadOf", url)
     return origin, clone
 
 
@@ -62,13 +77,72 @@ def test_a_missing_clone_is_refused_with_its_path(tmp_path: Path, capsys: pytest
     assert f"no clone of the design repository at {tmp_path / 'nowhere'}" in capsys.readouterr().err
 
 
-def test_a_clone_of_another_repository_is_not_touched(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    origin, clone = origin_and_clone(tmp_path, "something-else.git")
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/someone/Vikha-design.git",
+        "https://example.com/CodeStreamly/Vikha-design.git",
+        "ext::sh -c touch% /tmp/x",
+    ],
+)
+def test_a_clone_of_another_repository_is_not_touched(
+    tmp_path: Path, url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    origin, clone = origin_and_clone(tmp_path, url)
     before = run_git(clone, "rev-parse", "HEAD")
     push_commit(origin, "main", "not design")
     assert design_pull.pull(clone) == 1
     assert run_git(clone, "rev-parse", "HEAD") == before
     assert "is not the design repository" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["https://github.com/CodeStreamly/Vikha-design", "git@github.com:CodeStreamly/Vikha-design.git"],
+)
+def test_every_way_of_writing_the_design_repository_is_accepted(tmp_path: Path, url: str) -> None:
+    origin, clone = origin_and_clone(tmp_path, url)
+    head = push_commit(origin, "main", "by another address")
+    assert design_pull.pull(clone) == 0
+    assert run_git(clone, "rev-parse", "HEAD") == head
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [("core.sshCommand", "touch ran"), ("credential.helper", "!touch ran"), ("include.path", "other.gitconfig")],
+)
+def test_a_clone_whose_config_could_run_a_program_is_not_fetched(
+    tmp_path: Path, setting: tuple[str, str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    key, value = setting
+    origin, clone = origin_and_clone(tmp_path)
+    before = run_git(clone, "rev-parse", "HEAD")
+    push_commit(origin, "main", "not taken")
+    run_git(clone, "config", key, value)
+    assert design_pull.pull(clone) == 1
+    assert run_git(clone, "rev-parse", "HEAD") == before
+    assert f"its config sets {key.lower()}, which is not a plain clone's" in capsys.readouterr().err
+
+
+def test_git_settings_of_the_caller_s_environment_never_reach_git(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    origin, clone = origin_and_clone(tmp_path)
+    head = push_commit(origin, "main", "taken in spite of GIT_DIR")
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "elsewhere"))
+    assert design_pull.pull(clone) == 0
+    monkeypatch.delenv("GIT_DIR")
+    assert run_git(clone, "rev-parse", "HEAD") == head
+
+
+def test_the_clone_s_hooks_never_run_outside_the_sandbox(tmp_path: Path) -> None:
+    origin, clone = origin_and_clone(tmp_path)
+    push_commit(origin, "main", "with a hook waiting")
+    ran = tmp_path / "hook-ran"
+    hook = write_file(clone, ".git/hooks/post-merge", f"#!/bin/sh\ntouch {ran}\n")
+    hook.chmod(0o755)
+    assert design_pull.pull(clone) == 0
+    assert not ran.exists()
 
 
 def test_a_clone_with_its_own_commit_is_not_merged(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -83,14 +157,14 @@ def test_a_clone_with_its_own_commit_is_not_merged(tmp_path: Path, capsys: pytes
     assert "design pull: git pull --ff-only failed" in capsys.readouterr().err
 
 
-def test_the_clone_is_found_where_the_environment_says(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_clone_is_the_folder_the_rules_name_whatever_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIKHA_DESIGN_CLONE", "/somewhere/else")
+    assert design_pull.clone_path() == Path.home() / "Projects/CodeStreamly/Vikha-Design"
+
+
+def test_main_pulls_the_clone_the_rules_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     origin, clone = origin_and_clone(tmp_path)
     head = push_commit(origin, "main", "from main()")
-    monkeypatch.setenv("VIKHA_DESIGN_CLONE", str(clone))
+    monkeypatch.setattr(design_pull, "clone_path", lambda: clone)
     assert design_pull.main() == 0
     assert run_git(clone, "rev-parse", "HEAD") == head
-
-
-def test_the_clone_defaults_to_the_folder_the_rules_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("VIKHA_DESIGN_CLONE", raising=False)
-    assert design_pull.clone_path() == Path.home() / "Projects/CodeStreamly/Vikha-Design"
