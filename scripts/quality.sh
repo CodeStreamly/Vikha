@@ -49,6 +49,7 @@ STAGES=(
   "vendor-names|.|uv run python scripts/checks/vendor_names.py"
   "hooks|.|uv run python scripts/checks/hook_map.py"
   "docs-site|.|uv run python scripts/checks/docs_site.py"
+  "open-core|.|uv run python scripts/checks/open_core.py"
   "ruff|.|uv run ruff check apps packages scripts && echo \"\$(uv run ruff check --show-files apps packages scripts | wc -l | tr -d ' ') files checked\""
   "format:python|.|uv run ruff format --check apps packages scripts"
   "format:prettier|.|pnpm run format"
