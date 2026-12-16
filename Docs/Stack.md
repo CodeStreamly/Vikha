@@ -31,6 +31,7 @@ as it is, this file why and what is still to come (the cloud, sign-in, MCP).
 | Hosting                                       | **Vercel** (page and server functions) + **Supabase**, at codestreamly.com/vikha, the owner first and alone; the owner decides when. **Self-hosting**: Docker compose (server, static page, Supabase self-hosted or any PostgreSQL with Supabase Auth).                                                                                                                                                                                                                                                      |
 | Versions                                      | **One product version** (server and page ship together), SemVer, `0.x` until the code is public; releases by **release-please** from Conventional Commits; the plugin, MCP, a public API and the schema version on their own terms. Below: Versions.                                                                                                                                                                                                                                                         |
 | Quality gate                                  | `bash scripts/quality.sh` runs each stage under its own **macOS Seatbelt profile** (`sandbox-exec`): network, Docker and local ports as before, writes only to the repository, the temporary folders and the package caches, never to `.git`, `.quality-reports`, `scripts/checks`, `.githooks` or `scripts/quality.sh`. The steps that record a green run run outside it on the base Python, not the `.venv` a stage can change. Linux (bubblewrap) and the gate in GitHub Actions are the next milestones. |
+| Documentation site                            | **Mintlify, Free plan**, a project of its own in the owner's existing Mintlify organization; it renders the repository's Markdown in place (`docs.json` at the root, `.mintignore` lets only the docs through), and a push to `main` publishes it. Below: Why.                                                                                                                                                                                                                                               |
 | Rust                                          | Not now. If metrics show the need: a separate live-connection service (Axum) after the Linear sync-engine pattern, or job workers. The ports make it a swap of one adapter.                                                                                                                                                                                                                                                                                                                                  |
 
 ## Why
@@ -70,6 +71,31 @@ as it is, this file why and what is still to come (the cloud, sign-in, MCP).
   Flavio Copes on test commands handing over the account
   (https://flaviocopes.com/agent-sandboxing-permissions/, read 2026-12-16); mise's Seatbelt task sandboxing
   (https://mise.jdx.dev/sandboxing.html, read 2026-12-16).
+- **The documentation site is Mintlify's Free plan** (read 2026-12-16). The facts it rests on: the site is read by
+  AI agents installing Vikha as much as by people (an install page an agent follows, `llms.txt`, each page as
+  Markdown, a search server over MCP); there is no budget for docs tooling; the docs are Markdown in this repository
+  and must stay the one source; a push to `main` publishes. Weighed: (1) Mintlify, whose Free plan (5 editors, custom
+  domain, Git sync, search, the MCP server, `llms.txt`, `.md` page URLs, the "Open in Claude / ChatGPT" menu) does all
+  of it with no code of ours; its OSS programme is closed to a project a for-profit owns, and Pro is $450 a month;
+  the `mint` CLI is released almost daily (4.3.176 of 2026-12-16, Elastic-2.0), the platform is closed SaaS, and it
+  had a cross-domain XSS on customer domains (CVE-2025-67842, fixed November 2025) and leaked customer GitHub tokens
+  in March 2024; (2) Astro Starlight (0.43.3 of 2026-12-11, 45 releases in 2026, MIT) on GitHub Pages, with
+  `starlight-llms-txt` and `starlight-llm-actions` for `llms.txt`, Markdown pages and the chat buttons: free and
+  open, but no MCP server, a loader of our own to read files outside `src/content/docs/`, and a `title` in every
+  file's front matter; (3) Docusaurus (3.10.2, 3 releases in 2026) and VitePress (no stable release since 2025-08),
+  the same picture as Starlight with less for agents. Mintlify wins on what agents need at no cost and no code to
+  keep; the content stays plain Markdown in the repository, so leaving it is cheap. Cost: lock-in to a closed
+  platform whose free tier may change. Milestones: now the Free project at `docs.vikha.codestreamly.com` (a CNAME at the
+  domain's DNS); Pro only if its analytics or assistant earn $450 a month; Starlight
+  if the Free plan goes or the lock-in starts to matter. Sources: https://www.mintlify.com/pricing (2026-12-16);
+  Mintlify's docs on projects, `llms.txt`, Markdown export, the contextual menu, monorepos and `.mintignore`
+  (https://www.mintlify.com/docs, via Context7, 2026-12-16); Mintlify's security post
+  (https://mintlify.com/blog/working-with-security-researchers-november-2025); TechCrunch on the 2024 token leak
+  (https://techcrunch.com/2024/03/18/mintlify-customer-github-tokens-data-breach); Starlight's configuration and
+  front-matter reference (Context7, 2026-12-16); https://delucis.github.io/starlight-llms-txt/;
+  https://holdenhewett.github.io/starlight-llm-actions/; npm registry for each package (2026-12-16); a move from
+  Mintlify for not being open source (https://arv-anshul.github.io/blog/migrate-docs-to-fumadocs, 2026-01); Fern's
+  review of Mintlify's credit overages (https://buildwithfern.com/post/mintlify-reviews-pricing-alternatives).
 
 ## Versions
 

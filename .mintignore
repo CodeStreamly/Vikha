@@ -1,0 +1,16 @@
+# The documentation site (Mintlify) publishes only the pages docs.json names; everything else in the repository
+# stays out of it. gitignore syntax: ignore all, then let the published files back in.
+/*
+!/docs.json
+!/README.md
+!/CONTRIBUTING.md
+!/CLA.md
+!/deploy/
+/deploy/*
+!/deploy/INSTALL.md
+!/deploy/README.md
+!/Docs/
+/Docs/*
+!/Docs/Direction.md
+!/Docs/Stack.md
+!/Docs/Quality.md

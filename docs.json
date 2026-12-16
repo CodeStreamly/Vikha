@@ -1,0 +1,45 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Vikha",
+  "description": "A planning chart for a project manager and the team, over your task tracker, with an MCP server for AI agents.",
+  "colors": {
+    "primary": "#c8102e",
+    "light": "#ff5a6e",
+    "dark": "#c8102e"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Start",
+        "pages": ["README"]
+      },
+      {
+        "group": "Install and run",
+        "pages": ["deploy/INSTALL", "deploy/README"]
+      },
+      {
+        "group": "Contribute",
+        "pages": ["CONTRIBUTING", "CLA"]
+      },
+      {
+        "group": "How it is built",
+        "pages": ["Docs/Direction", "Docs/Stack", "Docs/Quality"]
+      }
+    ]
+  },
+  "contextual": {
+    "options": ["copy", "view", "claude", "chatgpt", "mcp"]
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/CodeStreamly/Vikha"
+    }
+  },
+  "seo": {
+    "metatags": {
+      "canonical": "https://docs.vikha.codestreamly.com"
+    }
+  }
+}

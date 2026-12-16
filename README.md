@@ -5,7 +5,9 @@ problems and the money, in one view, over your task tracker or Vikha's own tasks
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.4.2)](CHANGELOG.md) <!-- x-release-please-version -->
-![Status: early, not yet public](https://img.shields.io/badge/status-early%2C%20not%20yet%20public-orange.svg)
+![Status: early](https://img.shields.io/badge/status-early-orange.svg)
+[![Docs](https://img.shields.io/badge/docs-docs.vikha.codestreamly.com-c8102e.svg)](https://docs.vikha.codestreamly.com)
+[![Downloads](https://img.shields.io/github/downloads/CodeStreamly/Vikha/total.svg)](https://github.com/CodeStreamly/Vikha/releases)
 
 > **Installing Vikha, or asked to by a person? AI agents start at [`deploy/INSTALL.md`](deploy/INSTALL.md)**: every
 > step with its command and expected result, what to ask the person, and how to prove the copy works. People can
