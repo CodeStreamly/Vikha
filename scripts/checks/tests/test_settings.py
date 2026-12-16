@@ -126,7 +126,7 @@ def test_the_permissions_deny_the_approvals_and_ask_before_every_guard() -> None
     assert sorted(rules - set(permissions["ask"])) == sorted(lifted)
     assert "Edit(/.claude/settings.local.json)" in permissions["ask"]
     # the code tasks_pull.py runs outside the sandbox still asks, so no edit turns it into a way out
-    unsandboxed = ("tasks_pull", "tasks_board", "board_cards", "board_move", "parsing", "repo")
+    unsandboxed = ("tasks_pull", "tasks_board", "board_cards", "board_move", "parsing", "repo", "release_merge")
     assert {f"Edit(/scripts/checks/{name}.py)" for name in unsandboxed} <= set(permissions["ask"])
 
 

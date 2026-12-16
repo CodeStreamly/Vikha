@@ -17,7 +17,9 @@ Everything above is for every agent. What only Claude Code adds:
   `git pull --ff-only origin main`, `gh issue ...`, `gh pr view|list|checks|diff`, `gh run list|view|watch`, `docker compose -f apps/gantt/compose.yaml up -d [--build]`
   (`ps`, `logs`) and `supabase start|stop|status --workdir apps/gantt` (`sandbox.excludedCommands`), and
   `.venv/bin/python scripts/checks/tasks_pull.py [start <n>]`, the only writer of the task copy in `Docs/Tasks/` (an
-  Edit there is denied) and, with `start`, of a card's move to In Progress.
+  Edit there is denied) and, with `start`, of a card's move to In Progress; and
+  `.venv/bin/python scripts/checks/release_merge.py`, which merges release-please's pull request and no other
+  (`.claude/rules/versioning.md`).
 - **pnpm in the sandbox** installs only when it is told where its store is: with no `storeDir` it probes the folders
   above the project, the sandbox refuses the write, and pnpm falls back to a store inside `node_modules` and tries to
   recreate it. Each machine sets its own store in `.claude/settings.local.json` → `env`:

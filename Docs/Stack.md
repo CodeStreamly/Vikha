@@ -97,8 +97,8 @@ Decided 8 December 2026 (the owner approved; the technical choices are ours). Th
   mode (`release-please-config.json`, `.release-please-manifest.json`, starting at `0.1.0`), two components: the
   product (the root, release type `simple`, tags `vikha-vX.Y.Z`, `CHANGELOG.md`, `version.txt`, the README badge)
   and the plugin `plugins/vikha-time` (its own version in `.claude-plugin/plugin.json`, its own `CHANGELOG.md`, tags
-  `vikha-time-vX.Y.Z`). release-please keeps one release pull request open; **a release happens only when the owner
-  merges it**, never automatically. Nobody edits a version or a changelog by hand (a hook refuses it). A product
+  `vikha-time-vX.Y.Z`). release-please keeps one release pull request open; **a release happens when the agent merges it**
+  (`scripts/checks/release_merge.py`, `versioning.md`), never on a schedule. Nobody edits a version or a changelog by hand (a hook refuses it). A product
   release also publishes its image: the same workflow builds `apps/gantt/Dockerfile` at the tagged commit and pushes
   `ghcr.io/codestreamly/vikha:<version>` and `:latest`, the copy's updater as `:<version>-updater`, and attaches the
   install bundle `vikha-deploy-<version>.tar.gz` (`scripts/bundle.sh`). A team's copy is installed from that bundle

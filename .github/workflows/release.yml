@@ -1,7 +1,8 @@
 # Releases by release-please (Docs/Stack.md → Versions): on every push to main it keeps one release pull request up
 # to date from the Conventional Commit messages: the next version of the product (vikha-vX.Y.Z) and of the plugin
-# (vikha-time-vX.Y.Z), their CHANGELOG.md, version.txt, the README's badge and the plugin's manifest. Nothing merges
-# that pull request but the owner; when he does, this workflow tags the release and publishes it on GitHub.
+# (vikha-time-vX.Y.Z), their CHANGELOG.md, version.txt, the README's badge and the plugin's manifest. Only
+# scripts/checks/release_merge.py merges that pull request (a squash, .claude/rules/versioning.md); when it does, this
+# workflow tags the release and publishes it on GitHub.
 # A release of the product (the root component, path ".") also publishes its image (VK-40): apps/gantt/Dockerfile
 # built at the tagged commit and pushed as ghcr.io/codestreamly/vikha:<version> and :latest, the image a team's copy
 # runs (deploy/), and :<version>-updater, its updater; the release gets the install bundle vikha-deploy-<version>.tar.gz
