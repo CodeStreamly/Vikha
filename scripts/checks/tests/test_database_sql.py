@@ -26,6 +26,7 @@ from database_sql import changes
         "select x:::q",
         "\\getenv q PGQ",
         "\\prompt q",
+        "\\echo `psql -h db.acme.example -c 'drop table t'`",
     ],
 )
 def test_a_write_hidden_in_psql_variables_or_output_counts_as_a_change(sql: str) -> None:

@@ -41,7 +41,7 @@ CAST = re.compile(r"::")  # psql reads `::` as a cast and the colon after it as 
 
 def changes(sql: str) -> bool:
     """Does this SQL (or psql input) change a database, or run something the guard cannot read?"""
-    unseen = any(not READ_META.fullmatch(name) for name in firsts(META, sql))
+    unseen = "`" in sql or any(not READ_META.fullmatch(name) for name in firsts(META, sql))  # `...` runs a shell
     return (
         unseen
         or bool(VARIABLE.search(CAST.sub(" ", sql)))

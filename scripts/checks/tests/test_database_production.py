@@ -89,6 +89,10 @@ from hookcalls import call, reason_of
         "psql -h db.acme.example -v q='delete from t' -c 'select 1'",
         "psql -h db.acme.example --set=q=1 -c 'select 1'",
         "psql -h db.acme.example --variable q=1 -c 'select 1'",
+        "psql -h db.acme.example -qv q=1 -c 'select 1'",
+        "psql -h db.acme.example --var=q=1 -c 'select 1'",
+        "psql -h db.acme.example --fil=x.sql",
+        "psql -h db.acme.example -qf x.sql",
     ],
 )
 def test_a_hand_made_change_to_a_production_database_is_refused(command: str) -> None:
