@@ -1,0 +1,32 @@
+Vikha Design System Licence
+
+Copyright (c) 2026 Ievgen Chugunov, doing business as CodeStreamly. All rights reserved.
+
+This licence covers the files of this folder, the build of the Vikha design system (bundle.js, bundle.css,
+tokens.css, index.d.ts, VERSION.json), except the fonts in fonts/, which keep their own licences (the OFL-*.txt files
+beside them), and the third-party parts named below, which keep theirs.
+
+1. Permission. You may copy and distribute these files, unchanged, and use them, only as part of Vikha: the software
+   published at https://github.com/CodeStreamly/Vikha under the GNU Affero General Public License, version 3, and
+   any fork or modified version of it distributed under that licence.
+
+2. Limits. You may not modify these files, reverse-engineer them to recreate the design system's sources, use them
+   or any part of them in any other software or design, or distribute them apart from Vikha. Keep this notice with
+   every copy.
+
+3. Sources. The sources of the design system are not published. This licence gives no right to them, and they are
+   not the "Corresponding Source" of Vikha under the GNU Affero General Public License: these files are a separate
+   work that Vikha uses unchanged.
+
+4. No warranty. THE FILES ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+   LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+   SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE FILES OR THEIR USE.
+
+5. Any other use needs a written licence from CodeStreamly.
+
+Third-party parts
+
+- Icons from Lucide (lucide-icons/lucide 1.87.0), ISC License, with icons derived from Feather under the MIT
+  License: LICENSE-lucide.txt.
+- The Google "G" mark in the sign-in button is Google's trademark, shown as Google's sign-in branding guidelines
+  allow; this licence grants no right to it.

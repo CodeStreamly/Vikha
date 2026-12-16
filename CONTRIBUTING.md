@@ -75,6 +75,10 @@ Before your first contribution is merged, you sign the [Contributor License Agre
 bot comments on your first pull request with a link, and you sign there with your GitHub account. It lets CodeStreamly offer Vikha under other licences too (a commercial licence, paid
 features), which keeps the open-source project funded; you keep the rights to your own work.
 
+The design system's build in `apps/gantt/design-system/` is not open to changes here: it comes unchanged from a
+closed design repository under [a licence of its own](apps/gantt/design-system/LICENSE). A change to how Vikha looks
+is an issue, not a pull request against that folder.
+
 ## How the repository is laid out
 
 ```

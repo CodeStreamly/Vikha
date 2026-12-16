@@ -37,6 +37,9 @@ The decision and its reasons: `Docs/Stack.md` → Versions.
   owner asked for is pushed and its workflows are green: `.venv/bin/python scripts/checks/release_merge.py` (outside
   the sandbox, in that exact form) squash-merges release-please's pull request and no other; nothing merges it on a
   schedule.
+- **One release per batch, not per task.** `main` is the staging line: each task lands there after its green run and
+  no copy sees it; the release pull request gathers them. The agent merges it once the batch of tasks the owner named
+  is done (or he asks for a release), and does not wait on GitHub's checks between tasks.
 
 ## Commit messages
 

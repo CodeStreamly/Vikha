@@ -16,7 +16,7 @@ import pytest
 import tasks_board
 import tasks_pull
 from gitrepo import new_repo
-from parsing import Json, Unparsed
+from parsing import Json
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EMPTY = '{"data": {"repository": {"issues": {"pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": []}}}}'
@@ -29,10 +29,17 @@ class Board:
     fields: str = field(default_factory=lambda: (FIXTURES / "board_fields.json").read_text("utf-8"))
     items: str = field(default_factory=lambda: (FIXTURES / "board_items.json").read_text("utf-8"))
     refuse: str = ""
+    added: str = '{"id": 339999001, "content": {"number": 6}}'
     patches: list[tuple[str, str]] = field(default_factory=list)
+    posts: list[tuple[str, str]] = field(default_factory=list)
     bodies: list[Path] = field(default_factory=list)
 
     def __call__(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+        if "POST" in args:
+            body = Path(args[args.index("--input") + 1])
+            self.bodies.append(body)
+            self.posts.append((args[1], body.read_text("utf-8")))
+            return subprocess.CompletedProcess(args, 0, self.added, "")
         if "PATCH" in args:
             body = Path(args[args.index("--input") + 1])
             self.bodies.append(body)
@@ -55,10 +62,28 @@ def test_start_moves_the_card_to_in_progress_then_pulls(tmp_path: Path, capsys: 
     assert capsys.readouterr().out.splitlines()[0] == "tasks start: #5 is In Progress"
 
 
+def test_start_puts_an_issue_with_no_card_on_the_board_then_moves_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    board = Board()
+    assert tasks_pull.start(6, new_repo(tmp_path / "repo"), board) == 0
+    assert board.posts == [
+        (
+            "/orgs/CodeStreamly/projectsV2/1/items",
+            '{"type": "Issue", "owner": "CodeStreamly", "repo": "Vikha", "number": 6}',
+        )
+    ]
+    assert board.patches == [
+        ("/orgs/CodeStreamly/projectsV2/1/items/339999001", '{"fields": [{"id": 459363886, "value": "47fc9ee4"}]}')
+    ]
+    assert [body.exists() for body in board.bodies] == [False, False]
+    assert capsys.readouterr().out.splitlines()[0] == "tasks start: #6 is In Progress"
+
+
 @pytest.mark.parametrize(
     "case",
     [
-        (Board(), "the board's issue #6 has no card"),
+        (Board(added="{}"), "the board did not say the card it made for issue #6"),
         (Board(fields='[{"id": 1, "name": "Status", "options": []}]'), "Status has no choice `In Progress`"),
         (Board(fields='[{"id": 1, "name": "Title"}]'), "the board has no field `Status`"),
         (Board(items="[[{}]]"), "the board's cards are not the expected shape"),
@@ -75,7 +100,7 @@ def test_a_card_that_cannot_move_says_why_and_nothing_is_pulled(
     assert (reason in printed.err, printed.err.endswith("; the card did not move\n"), printed.out) == (True, True, "")
 
 
-def test_a_card_of_another_repository_or_archived_is_not_moved() -> None:
+def test_a_card_of_another_repository_or_archived_is_not_the_task_s_card() -> None:
     other: Json = {"number": 5, "repository_url": "https://api.github.com/repos/CodeStreamly/Other"}
     here: Json = {"number": 5, "repository_url": "https://api.github.com/repos/CodeStreamly/Vikha"}
     cards: Json = [
@@ -84,9 +109,11 @@ def test_a_card_of_another_repository_or_archived_is_not_moved() -> None:
             {"id": 8, "content": here, "archived_at": "2026-12-15T09:00:00Z", "fields": []},
         ]
     ]
-    board = Board(items=json.dumps(cards))
-    assert board_move.move(5, "In Progress", board) == Unparsed("the board's issue #5 has no card")
-    assert board.patches == []
+    board = Board(items=json.dumps(cards), added='{"id": 9}')
+    assert board_move.move(5, "In Progress", board) is None
+    assert board.patches == [
+        ("/orgs/CodeStreamly/projectsV2/1/items/9", '{"fields": [{"id": 459363886, "value": "47fc9ee4"}]}')
+    ]
 
 
 def test_start_without_a_token_moves_nothing(

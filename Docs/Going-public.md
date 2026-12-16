@@ -15,8 +15,10 @@ kept for the record.
    - Those force pushes were the owner's own, typed by him: `history_guard.py` refuses one from an agent.
 3. The licence is **AGPL-3.0** (the owner's decision, 8 Dec 2026: Vikha is meant to earn through paid hosting). Anyone
    may run and change it for free; whoever runs a changed Vikha as a service for others must publish their changes,
-   so nobody builds a closed paid hosting on this code. `LICENSE` is added with the AGPL-3.0 text; the design
-   system's files go under the same one.
+   so nobody builds a closed paid hosting on this code. `LICENSE` is added with the AGPL-3.0 text. The design
+   system's build (`apps/gantt/design-system/`) stays in the repository, so Vikha builds and runs for everyone, under
+   a licence of its own (`apps/gantt/design-system/LICENSE`, `REUSE.toml`): used unchanged and only as part of Vikha;
+   its sources stay closed; its fonts keep the OFL and its Lucide icons the ISC licence (`LICENSE-lucide.txt`).
    - **A contributor licence agreement (CLA)** from the first outside contribution: `CLA.md` v1.0, signed through
      the CLA assistant GitHub App (https://cla-assistant.io), its text in a gist linked to the repository and bots
      allowlisted. Each contributor grants CodeStreamly (Ievgen Chugunov's sole proprietorship in Ukraine) the right

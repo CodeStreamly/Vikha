@@ -90,4 +90,4 @@ privately as [`SECURITY.md`](SECURITY.md) says.
 [GNU Affero General Public License v3.0](LICENSE). Anyone may run, study and change Vikha; whoever offers a changed
 Vikha as a service to others must publish their changes under the same licence. The `ee/` folder, when it holds
 anything, is under the [Vikha Commercial License](ee/LICENSE.md) instead: Vikha is open core, and everything
-outside `ee/` builds and runs with that folder deleted. Copyright Ievgen Chugunov, doing business as CodeStreamly. "Vikha" is a name of CodeStreamly; the licences cover the code, not the name.
+outside `ee/` builds and runs with that folder deleted. The design system's build in `apps/gantt/design-system/` is under [a licence of its own](apps/gantt/design-system/LICENSE): it may be used, unchanged, only as part of Vikha; its sources are not published. Copyright Ievgen Chugunov, doing business as CodeStreamly. "Vikha" is a name of CodeStreamly; the licences cover the code, not the name.
