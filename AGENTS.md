@@ -78,6 +78,11 @@ test first; bigger, or waiting on the owner, it is marked at the spot (`@knownIs
 A hook that refuses something it should not is fixed the same way: made simpler, or removed when it misfires again.
 Never an offer to fix it: the answer says "fixed" with the proof or "marked" with `file:line`.
 
+**A fix is checked with what it touches:** before a fix is called done, list what the changed code reaches (its
+callers, the other states of the same thing, the action that undoes it), then check the reported case, the way back
+(collapse and expand, open and close, add and remove), the neighbours and the edges, and leave a test that fails on
+the defect. The steps: `.claude/rules/workflow.md` → Checking a fix.
+
 **Questions to the owner go only through AskUserQuestion** (2-4 options, the recommended one first, each question
 standalone), never typed into the answer. What is not his decision is decided, fixed or recorded as a task. An
 action the agent can take once he agrees is asked as approve or not, never as "you do it / I do it".
