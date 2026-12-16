@@ -72,7 +72,7 @@ server and the page share the plan's types and the money rules through `packages
 is integer minor units in code and a decimal only in the database and on the wire.
 
 ```
-server/                     the server (TypeScript: Hono on Node 24, Kysely, zod)
+server/                     the server (TypeScript: Hono on Node 26, Kysely, zod)
   migrations/               the numbered SQL migrations, applied at start
   src/domain/               plan.ts, items.ts, team.ts, costs.ts, ...: the plan from the sources, pure (no I/O, no clock)
   src/application/          ports.ts (what is needed from outside), refresh.ts (the build), money.ts (import, money

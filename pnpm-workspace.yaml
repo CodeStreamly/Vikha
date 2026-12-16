@@ -18,7 +18,7 @@ catalog:
   "@stryker-mutator/core": 10.1.1
   "@stryker-mutator/typescript-checker": 10.1.1
   "@stryker-mutator/vitest-runner": 10.1.1
-  "@types/node": 22.20.7
+  "@types/node": 26.6.12
   "@types/pg": 8.23.1
   "@types/react": 18.3.32
   "@types/react-dom": 18.3.7

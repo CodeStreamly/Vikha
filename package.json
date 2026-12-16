@@ -3,7 +3,7 @@
   "private": true,
   "description": "Node side of Vikha: the page (apps/gantt/web) and the repository-wide checks (fallow, jscpd, prettier).",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "devDependencies": {
     "fallow": "catalog:",

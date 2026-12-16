@@ -29,7 +29,7 @@ in a spreadsheet, and joins them by hand every week. Vikha joins them for you:
 ## Quick start
 
 Vikha runs today as a local server and its page, on PostgreSQL from a local [Supabase](https://supabase.com) stack.
-You need Docker (or OrbStack), the [Supabase CLI](https://supabase.com/docs/guides/cli), Node 22+ with pnpm, and
+You need Docker (or OrbStack), the [Supabase CLI](https://supabase.com/docs/guides/cli), Node 26+ with pnpm, and
 [uv](https://docs.astral.sh/uv/).
 
 ```sh

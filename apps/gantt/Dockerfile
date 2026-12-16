@@ -6,10 +6,11 @@
 #   VIKHA_VERSION  the product's version (version.txt); with the commit, the image's version label <version>+<sha>
 
 # 1. The workspace's manifests, for installs exactly as pnpm-lock.yaml says.
-FROM node:24-slim AS deps
+FROM node:26-slim AS deps
 WORKDIR /repo
-RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Node ships no Corepack since 25: pnpm comes from npm, at the version `packageManager` in package.json names.
+RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY apps/gantt/web/package.json apps/gantt/web/
 COPY apps/gantt/server/package.json apps/gantt/server/
 COPY packages/domain/package.json packages/domain/
@@ -27,7 +28,7 @@ FROM deps AS server
 RUN pnpm install --frozen-lockfile --prod --filter vikha-server...
 
 # 4. The server: TypeScript run by Node as it is (type stripping), the shared domain beside it, the built page.
-FROM node:24-slim AS runtime
+FROM node:26-slim AS runtime
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=server /repo/node_modules node_modules
