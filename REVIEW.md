@@ -19,8 +19,7 @@ Report at most five Nits per review.
 - What `bash scripts/quality.sh` already enforces: lint, formatting, types, size limits, duplication, dead code,
   English only, the catalog of versions.
 - `apps/gantt/design-system/`: the designer's drop, taken as it is.
-- `pnpm-lock.yaml`, `uv.lock`, `README.md`'s roadmap (drawn by `scripts/checks/roadmap.py`) and the hooks table in
-  `Docs/Quality.md` (drawn by `scripts/checks/hook_map.py`).
+- `pnpm-lock.yaml`, `uv.lock` and the hooks table in `Docs/Quality.md` (drawn by `scripts/checks/hook_map.py`).
 
 ## Always check
 

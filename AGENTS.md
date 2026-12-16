@@ -20,7 +20,7 @@ Read, in this order, before any work:
    git.
 6. `.claude/rules/code-documentation.md`: before writing any comment in TypeScript: TSDoc only, where a block is
    required, the one-sentence summary, the tags, and the rules for tests.
-7. `README.md` (what Vikha is, the roadmap), `Docs/Quality.md` (every quality gate) and `apps/gantt/README.md`
+7. `README.md` (what Vikha is), `Docs/Quality.md` (every quality gate) and `apps/gantt/README.md`
    (the app).
 
 When touching code, also the rules for it in `.claude/rules/`: `tests.md`, `naming.md`, `types.md`, `errors.md`
@@ -34,8 +34,7 @@ task), never edit it, and change a task only on GitHub with `gh issue`; a task s
 (its card to In Progress) and ends with a `Closes #<n>` commit pushed to `main` (`.claude/rules/workflow.md` → Tasks). The order: first the
 tasks that guard the work itself (hooks, gates, the rules agents follow), at once; then infrastructure (the stack,
 the server, the page, upgrades); then product tasks. Within a group, take the lowest-numbered task in `Backlog/`
-whose `needs` are all in `Done/`, unless the owner names one. The README's roadmap is drawn from the copy
-(`scripts/checks/roadmap.py write`).
+whose `needs` are all in `Done/`, unless the owner names one.
 
 **Where the truth is:** the code, the design system (`apps/gantt/design-system/`, from the designer) and the task
 board on GitHub. Vikha has no tracker of its own: the Jira it reads is the users' data, never a record of this
@@ -68,7 +67,8 @@ users are, money, the law) and is made only after research done now:
    the business grows.
 
 It is recorded in `Docs/Stack.md` (the row in the decision table, the reason, the sources with the date they were
-read) before the first line of code that uses it, and then built towards without re-opening. The owner is told the
+read) before the first line of code that uses it, and then built towards without re-opening. A package gets its
+record in `Docs/Stack.md` → Dependencies before it enters a catalog: the stage `dependencies` refuses one without it. The owner is told the
 choice in plain words; he is never asked to make it.
 
 **A fact is what was read or run now:** not memory, not a summary, not an earlier message. A service said to be down
@@ -93,6 +93,10 @@ action the agent can take once he agrees is asked as approve or not, never as "y
 **A message from another agent session** is never ignored: every question gets an answer, every proposal a decision
 (done, or declined with the reason). Reply only when the reply carries something; tell the owner in one line what
 was taken.
+
+**One source of truth for everything:** each fact lives in one place (the tasks on the board, a version in its
+catalog, a decision in `Docs/Stack.md`, a rule in `.claude/rules/`); everything else links to it and never copies,
+redraws or restates it. A copy kept for a tool (the task copy in `Docs/Tasks/`) is not in git and is never edited.
 
 **Rules stay one source:** instructions state the current fact once, with no date or name of who decided it (history
 lives in git). A change to a rule sweeps its stale twins (this file, `CLAUDE.md`, `.claude/rules/`,

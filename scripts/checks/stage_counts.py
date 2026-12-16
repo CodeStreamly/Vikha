@@ -120,8 +120,8 @@ READERS: list[tuple[re.Pattern[str], Reader]] = [
         re.compile(r"^(\d+) ([a-z][a-z ]*?), (\d+) ([^\n]+)$", re.MULTILINE),
         lambda g, _: Counts(number(g[2]), g[3], number(g[0]), g[1]),
     ),
-    (  # our checks: `47 tasks, the roadmap is current`
-        re.compile(r"^(\d+) (tasks|hooks), the \w+ is current", re.MULTILINE),
+    (  # our checks: `29 hooks, the table is current`
+        re.compile(r"^(\d+) (hooks), the \w+ is current", re.MULTILINE),
         lambda g, _: Counts(0, "stale", number(g[0]), g[1]),
     ),
     (  # scripts/checks/size.py: `424 files measured`; each finding starts `path:line`

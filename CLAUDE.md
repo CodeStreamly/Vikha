@@ -17,5 +17,9 @@ Everything above is for every agent. What only Claude Code adds:
   (`ps`, `logs`) and `supabase start|stop|status --workdir apps/gantt` (`sandbox.excludedCommands`), and
   `.venv/bin/python scripts/checks/tasks_pull.py [start <n>]`, the only writer of the task copy in `Docs/Tasks/` (an
   Edit there is denied) and, with `start`, of a card's move to In Progress.
+- **pnpm in the sandbox** installs only when it is told where its store is: with no `storeDir` it probes the folders
+  above the project, the sandbox refuses the write, and pnpm falls back to a store inside `node_modules` and tries to
+  recreate it. Each machine sets its own store in `.claude/settings.local.json` → `env`:
+  `"pnpm_config_store_dir": "<home>/Library/pnpm/store"` (macOS; `~/.local/share/pnpm/store` on Linux).
 - **Rules** in `.claude/rules/` load by the `paths:` in their front matter when you touch matching files; the
   reading list above names the ones to read first.

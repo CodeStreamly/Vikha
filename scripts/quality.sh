@@ -38,6 +38,7 @@ cd "${ROOT}" || exit 2
 # name|folder|command - the folder is relative to the root.
 STAGES=(
   "catalog|.|uv run python scripts/checks/catalog.py"
+  "dependencies|.|uv run python scripts/checks/dependencies.py"
   "unicode|.|uv run python scripts/checks/unicode.py"
   "english|.|uv run python scripts/checks/english.py"
   "assertions|.|uv run python scripts/checks/assertions.py"
@@ -46,7 +47,6 @@ STAGES=(
   "content|.|uv run python scripts/checks/content_guard.py"
   "dev-env|.|uv run python scripts/checks/dev_env.py"
   "vendor-names|.|uv run python scripts/checks/vendor_names.py"
-  "roadmap|.|uv run python scripts/checks/roadmap.py"
   "hooks|.|uv run python scripts/checks/hook_map.py"
   "ruff|.|uv run ruff check apps packages scripts && echo \"\$(uv run ruff check --show-files apps packages scripts | wc -l | tr -d ' ') files checked\""
   "format:python|.|uv run ruff format --check apps packages scripts"

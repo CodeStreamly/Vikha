@@ -15,11 +15,10 @@ Running the app itself: [`README.md`](README.md) → Quick start and [`apps/gant
 ## Picking work
 
 Work comes from the issues on the project board (CodeStreamly project 1); `Docs/Tasks/` (`.claude/rules/workflow.md` → Tasks)
-holds a read-only copy of it that git does not keep, drawn as the roadmap in the README. Take the lowest-numbered issue in `Backlog/` whose
+holds a read-only copy of it that git does not keep. Take the lowest-numbered issue in `Backlog/` whose
 `needs` are all in `Done/`, unless one is agreed with you. A task is cut only from an agreed product decision or a
 design record: if what you want to build has no issue, open a feature request first. A task changes only on GitHub;
-the copy is pulled again with `.venv/bin/python scripts/checks/tasks_pull.py`, and the roadmap drawn again
-(`uv run python scripts/checks/roadmap.py write`).
+the copy is pulled again with `.venv/bin/python scripts/checks/tasks_pull.py`.
 
 ## The rules that always hold
 

@@ -31,7 +31,6 @@ def test_the_summary_says_what_was_found_and_what_was_checked(tmp_path: Path) ->
         ("107 guard files, 0 not as the owner recorded", "0 not as the owner recorded · 107 guard files checked"),
         ("29 hooks, the table is current", "0 stale · 29 hooks checked"),
         ("lint:shell: 8 scripts, every optional check on, severity style", "0 findings · 8 scripts checked"),
-        ("47 tasks, the roadmap is current", "0 stale · 47 tasks checked"),
         ("(467 / 467) 100.00%", "0 untyped · 467 identifiers checked"),
         ("70 entry points detected (60 manual entry)\n✓ No issues found (0.05s)", "0 issues · 70 entry points checked"),
         ("dist: ds host.js index.html vendor | fonts: 56", "0 errors · 56 fonts checked"),
