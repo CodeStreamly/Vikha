@@ -1,0 +1,11 @@
+[
+  {
+    "id": 459363886,
+    "name": "Status",
+    "data_type": "single_select",
+    "options": [
+      { "id": "opt-Blocked", "name": { "raw": "Blocked", "html": "Blocked" } },
+      { "id": "opt-Paused", "name": { "raw": "Paused", "html": "Paused" } }
+    ]
+  }
+]

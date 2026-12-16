@@ -37,6 +37,7 @@ def issue(number: int, title: str, **fields: Json) -> dict[str, Json]:
         "labels": {"nodes": []},
         "parent": None,
         "blockedBy": {"nodes": []},
+        "comments": {"nodes": []},
     }
     return {**found, **fields}
 
@@ -122,6 +123,20 @@ def test_each_task_lands_in_its_status_folder_and_the_rest_are_left_out(tmp_path
     ]
 
 
+def test_a_blocked_or_paused_task_lands_in_its_folder_without_its_text(tmp_path: Path) -> None:
+    root = repo(tmp_path)
+    board = Board(
+        [issue(13, "Waits on another", blockedBy={"nodes": [{"number": 14}]}), issue(14, "Put aside")],
+        cards=[card(13, "Blocked"), card(14, "Paused")],
+    )
+    assert tasks_pull.pull(root, run=board) == 0
+    assert files(root) == ["Blocked/13 Waits on another.md", "Paused/14 Put aside.md", "README.md"]
+    paused = (root / "Docs/Tasks/Paused/14 Put aside.md").read_text(encoding="utf-8")
+    assert paused.endswith(
+        "# Put aside\n\nIts text comes with `.venv/bin/python scripts/checks/tasks_pull.py start 14`.\n"
+    )
+
+
 def test_a_card_of_another_repository_on_the_board_moves_no_task(tmp_path: Path) -> None:
     root = repo(tmp_path)
     elsewhere: Json = {"number": 12, "repository_url": f"https://api.github.com/repos/{OTHER}"}
@@ -185,7 +200,7 @@ def test_a_second_pull_of_the_same_board_writes_nothing(tmp_path: Path, capsys: 
     capsys.readouterr()
     assert tasks_pull.pull(root, run=board) == 0
     assert capsys.readouterr().out == (
-        "tasks pull: 1 tasks (1 Backlog, 0 In Progress, 0 Done); 0 files written, 0 removed\n"
+        "tasks pull: 1 tasks (1 Backlog, 0 In Progress, 0 Blocked, 0 Paused, 0 Done); 0 files written, 0 removed\n"
     )
 
 

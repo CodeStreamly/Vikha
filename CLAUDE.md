@@ -16,8 +16,8 @@ Everything above is for every agent. What only Claude Code adds:
   another clone). Outside it too, only in these exact forms: `git push origin main`, `git fetch origin`,
   `git pull --ff-only origin main`, `gh issue ...`, `gh pr view|list|checks|diff`, `gh run list|view|watch`, `docker compose -f apps/gantt/compose.yaml up -d [--build]`
   (`ps`, `logs`) and `supabase start|stop|status --workdir apps/gantt` (`sandbox.excludedCommands`), and
-  `.venv/bin/python scripts/checks/tasks_pull.py [start <n>]`, the only writer of the task copy in `Docs/Tasks/` (an
-  Edit there is denied) and, with `start`, of a card's move to In Progress; and
+  `.venv/bin/python scripts/checks/tasks_pull.py [start|pause <n>]`, the only writer of the task copy in `Docs/Tasks/` (an
+  Edit there is denied) and, with `start` or `pause`, of a card's move; and
   `.venv/bin/python scripts/checks/release_merge.py`, which merges release-please's pull request and no other
   (`.claude/rules/versioning.md`); and `.venv/bin/python scripts/checks/design_pull.py`, which brings the designer's
   clone up to its origin (`.claude/rules/design.md`; a `git -C` call always stays in the sandbox).

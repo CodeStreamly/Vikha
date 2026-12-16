@@ -1,0 +1,39 @@
+{
+  "data": {
+    "repository": {
+      "issues": {
+        "pageInfo": { "hasNextPage": false, "endCursor": null },
+        "nodes": [
+          {
+            "number": 4,
+            "title": "Comes first",
+            "body": "",
+            "state": "OPEN",
+            "stateReason": null,
+            "createdAt": "2026-12-08T09:00:00Z",
+            "issueType": null,
+            "milestone": null,
+            "labels": { "nodes": [] },
+            "parent": null,
+            "blockedBy": { "nodes": [] },
+            "comments": { "nodes": [] }
+          },
+          {
+            "number": 5,
+            "title": "Waits",
+            "body": "",
+            "state": "OPEN",
+            "stateReason": null,
+            "createdAt": "2026-12-08T09:00:00Z",
+            "issueType": null,
+            "milestone": null,
+            "labels": { "nodes": [] },
+            "parent": null,
+            "blockedBy": { "nodes": [{ "number": 4 }] },
+            "comments": { "nodes": [{ "body": "Paused: until the first paid feature." }] }
+          }
+        ]
+      }
+    }
+  }
+}

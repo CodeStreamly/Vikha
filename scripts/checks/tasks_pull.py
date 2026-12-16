@@ -3,15 +3,17 @@
 """Pull the task board into `Docs/Tasks/`: the one way the local copy of the tasks changes.
 
 The tasks live on GitHub (`tasks_board.py`); this writes each one as `Docs/Tasks/<folder>/<number> <title>.md`, the
-folder its status (Backlog, In Progress, Done), and removes from those folders every file the board no longer has.
-An agent never writes there (`.claude/settings.json`: the sandbox and a deny rule); this script runs outside the
-sandbox by its exact command. It downloads the whole board each time (a page per hundred issues): GraphQL answers
-have no ETag, and GitHub's reference does not say that a project's `updatedAt` moves when a card does, so nothing
-cheaper can tell that the board did not change. A file is written only when its text changed. A failed request
-leaves the copy as it was and says why.
+folder its status (Backlog, In Progress, Blocked, Paused, Done), and removes from those folders every file the board
+no longer has. A pull also keeps Blocked true (`board_blocked.py`): a card with an open blocker leaves Todo, and comes
+back once its blockers are done. An agent never writes there (`.claude/settings.json`: the sandbox and a deny rule);
+this script runs outside the sandbox by its exact command. It downloads the whole board each time (a page per hundred
+issues): GraphQL answers have no ETag, and GitHub's reference does not say that a project's `updatedAt` moves when a
+card does, so nothing cheaper can tell that the board did not change. A file is written only when its text changed.
+A failed request leaves the copy as it was and says why.
 
     .venv/bin/python scripts/checks/tasks_pull.py             pull the board
     .venv/bin/python scripts/checks/tasks_pull.py start <n>   move issue <n>'s card to In Progress, then pull
+    .venv/bin/python scripts/checks/tasks_pull.py pause <n>   to Paused: put aside on purpose (say why on the issue)
 """
 
 from __future__ import annotations
@@ -19,8 +21,10 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
+import board_blocked
 import board_cards
 import board_move
 import tasks_board
@@ -29,7 +33,9 @@ from repo import ROOT
 from tasks_board import Runner, Task
 
 TASKS = Path("Docs/Tasks")
-FOLDERS = ("Backlog", "In Progress", "Done")
+FOLDERS = ("Backlog", "In Progress", "Blocked", "Paused", "Done")
+WAITING = ("Backlog", "Blocked", "Paused")  # folders of tasks nobody works on, whose text start brings
+MOVES = {"start": "In Progress", "pause": "Paused"}  # a verb of the command, the Status it sets
 
 
 def file_name(task: Task) -> str:
@@ -50,7 +56,7 @@ def text(task: Task) -> str:
         "labels: [" + ", ".join(task.labels) + "]",
         f"created: {task.created}",
     ]
-    if task.folder == "Backlog":
+    if task.folder in WAITING:
         body = f"\n\nIts text comes with `.venv/bin/python scripts/checks/tasks_pull.py start {task.number}`."
     else:
         body = f"\n\n{task.body}" if task.body else ""
@@ -109,7 +115,9 @@ def read(run: Runner | None) -> list[Task] | Unparsed:
     status = board_cards.statuses(runner)
     if isinstance(status, Unparsed):
         return status
-    return tasks_board.tasks(found, status)
+    return board_blocked.regroup(
+        tasks_board.tasks(found, status), lambda number, to: board_move.move(number, to, runner)
+    )
 
 
 def pull(root: Path = ROOT, run: Runner | None = None) -> int:
@@ -127,19 +135,52 @@ def pull(root: Path = ROOT, run: Runner | None = None) -> int:
 
 def start(number: int, root: Path = ROOT, run: Runner | None = None) -> int:
     """Move issue `number`'s card to In Progress, then pull; 1 with the reason when the card did not move."""
+    return move(Request(number, "start"), root, run)
+
+
+def refusal(run: Runner, request: Request) -> Unparsed | None:
+    """Why the card may not go where the verb sends it, else None: a Paused task's last comment says why
+    (`Paused: <why>`). Starting asks nothing."""
+    if request.verb == "start":
+        return None
+    found = tasks_board.nodes(run)
+    if isinstance(found, Unparsed):
+        return found
+    number = request.number
+    node = next((node for node in found if node["number"] == number), None)
+    if node is None:
+        return Unparsed(f"the board has no issue #{number}")
+    last = [comment["body"] for comment in node["comments"]["nodes"]]
+    if not (last and last[-1].startswith("Paused: ")):
+        why = f"gh issue comment {number} --body 'Paused: <why>' first"
+        return Unparsed(f"#{number}'s last comment says no reason: {why}")
+    return None
+
+
+@dataclass(frozen=True)
+class Request:
+    """What the command asks: the issue and the verb (`MOVES`) that names the Status its card goes to."""
+
+    number: int
+    verb: str
+
+
+def move(request: Request, root: Path = ROOT, run: Runner | None = None) -> int:
+    """Move the issue's card to the Status its verb sets, then pull; 1 with the reason when the card did not move."""
+    number, verb = request.number, request.verb
     runner = tasks_board.board_gh() if run is None else run
     if isinstance(runner, Unparsed):
-        return not_moved(runner)
-    refused = board_move.move(number, "In Progress", runner)
+        return not_moved(verb, runner)
+    refused = refusal(runner, request) or board_move.move(number, MOVES[verb], runner)
     if refused is not None:
-        return not_moved(refused)
-    print(f"tasks start: #{number} is In Progress")
+        return not_moved(verb, refused)
+    print(f"tasks {verb}: #{number} is {MOVES[verb]}")
     return pull(root, runner)
 
 
-def not_moved(reason: Unparsed) -> int:
+def not_moved(verb: str, reason: Unparsed) -> int:
     """Say why the card did not move; 1."""
-    print(f"tasks start: {reason.reason}; the card did not move", file=sys.stderr)
+    print(f"tasks {verb}: {reason.reason}; the card did not move", file=sys.stderr)
     return 1
 
 
@@ -147,8 +188,8 @@ def main(argv: list[str]) -> int:
     match argv:
         case []:
             return pull()
-        case ["start", number] if number.isdigit():
-            return start(int(number))
+        case [verb, number] if verb in MOVES and number.isdigit():
+            return move(Request(int(number), verb))
         case _:
             print(__doc__, file=sys.stderr)
             return 2

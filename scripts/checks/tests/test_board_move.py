@@ -29,6 +29,7 @@ class Board:
     fields: str = field(default_factory=lambda: (FIXTURES / "board_fields.json").read_text("utf-8"))
     items: str = field(default_factory=lambda: (FIXTURES / "board_items.json").read_text("utf-8"))
     refuse: str = ""
+    issues: str = EMPTY
     added: str = '{"id": 339999001, "content": {"number": 6}}'
     patches: list[tuple[str, str]] = field(default_factory=list)
     posts: list[tuple[str, str]] = field(default_factory=list)
@@ -49,7 +50,7 @@ class Board:
             return subprocess.CompletedProcess(args, 0, self.fields, "")
         if "--paginate" in args:
             return subprocess.CompletedProcess(args, 0, self.items, "")
-        return subprocess.CompletedProcess(args, 0, EMPTY, "")
+        return subprocess.CompletedProcess(args, 0, self.issues, "")
 
 
 def test_start_moves_the_card_to_in_progress_then_pulls(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -127,14 +128,37 @@ def test_start_without_a_token_moves_nothing(
     assert "no token `vikha-board-token` in the Keychain" in capsys.readouterr().err
 
 
-def test_main_starts_only_a_number(monkeypatch: pytest.MonkeyPatch) -> None:
-    started: list[int] = []
+def test_pause_moves_the_card_to_paused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The board's Status with the two choices added by hand (ids invented); issue #5's last comment gives the reason
+    to pause."""
+    verb, status = "pause", "Paused"
+    fields = (FIXTURES / "board_fields_waiting.json").read_text("utf-8")
+    board = Board(fields=fields, issues=(FIXTURES / "board_issue_waiting.json").read_text("utf-8"))
+    assert tasks_pull.move(tasks_pull.Request(5, verb), new_repo(tmp_path / "repo"), board) == 0
+    item = "/orgs/CodeStreamly/projectsV2/1/items/339926489"
+    assert board.patches == [(item, f'{{"fields": [{{"id": 459363886, "value": "opt-{status}"}}]}}')]
+    assert capsys.readouterr().out.splitlines()[0] == f"tasks {verb}: #5 is {status}"
 
-    def start(number: int) -> int:
-        started.append(number)
+
+def test_a_pull_moves_a_task_with_an_open_blocker_out_of_todo(tmp_path: Path) -> None:
+    """Issue #5, with no card yet, is blocked by #4, which the board does not show as done."""
+    fields = (FIXTURES / "board_fields_waiting.json").read_text("utf-8")
+    board = Board(fields=fields, items="[[]]", issues=(FIXTURES / "board_issue_waiting.json").read_text("utf-8"))
+    root = new_repo(tmp_path / "repo")
+    assert tasks_pull.pull(root, board) == 0
+    item = "/orgs/CodeStreamly/projectsV2/1/items/339999001"
+    assert board.patches == [(item, '{"fields": [{"id": 459363886, "value": "opt-Blocked"}]}')]
+    assert [p.name for p in (root / "Docs/Tasks/Blocked").iterdir()] == ["5 Waits.md"]
+
+
+def test_main_moves_only_a_number_by_a_known_verb(monkeypatch: pytest.MonkeyPatch) -> None:
+    moved: list[tuple[int, str]] = []
+
+    def move(request: tasks_pull.Request) -> int:
+        moved.append((request.number, request.verb))
         return 0
 
-    monkeypatch.setattr(tasks_pull, "start", start)
-    runs = [["start", "12"], ["start", "12; rm"], ["start"]]
-    assert [tasks_pull.main(run) for run in runs] == [0, 2, 2]
-    assert started == [12]
+    monkeypatch.setattr(tasks_pull, "move", move)
+    runs = [["start", "12"], ["block", "13"], ["pause", "14"], ["start", "12; rm"], ["start"], ["close", "12"]]
+    assert [tasks_pull.main(run) for run in runs] == [0, 2, 0, 2, 2, 2]
+    assert moved == [(12, "start"), (14, "pause")]
