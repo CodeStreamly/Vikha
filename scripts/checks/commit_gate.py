@@ -6,7 +6,7 @@ change, staged or not, and every untracked file git does not ignore were committ
 index (`git add -A` over a copy of the real one), so it does not depend on what is staged, nor on HEAD. After a
 commit of everything, the commit's tree is that same object; that is what lets one green run cover both the
 commit and the push. The same tree is added to `quality-green` in the git folder every copy shares (the main
-copy's `.git`, which no shell command may write: `guarded.PROTECTED`): a worktree's green run, merged by a fast
+copy's `.git`, which no hook command writes): a worktree's green run, merged by a fast
 forward, lets the main copy push that very tree. A commit is judged only against its own copy's record: the files
 it takes are that copy's.
 

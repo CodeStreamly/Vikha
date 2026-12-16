@@ -15,7 +15,7 @@ level deny, no ask, not even with the owner's yes. It refuses
 Experiments run on a `pg_dump` copy restored into a database of their own on the local stack; production data
 changes only through a script or a use case committed in the repository, its `--dry-run` run first, then run as
 written (`.claude/rules/database.md`). Such a script is run by its path, which the guard does not look into. The
-line is split into simple commands as the shell guard splits it (`shell_commands.py`), so `cd x && ...` and quoting
+line is split into simple commands (`shell_commands.py`), so `cd x && ...` and quoting
 do not hide one.
 
     python scripts/checks/database_guard.py hook

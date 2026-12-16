@@ -101,3 +101,9 @@ def test_an_unquoted_script_heredoc_keeps_the_body_read() -> None:
 def test_a_call_after_a_script_heredoc_still_counts() -> None:
     command = f"cd {CORE} && python3 - <<'EOF'\nprint(1)\nEOF\ngit push"
     assert [verb for verb, _ in gate.actions(command)] == ["push"]
+
+
+def test_an_abbreviated_edit_option_keeps_the_body_read() -> None:
+    for option in ("--edi", "--e", "--reedit", "--re"):
+        command = f"git commit {option} -F - <<'EOF'\ngit push\nEOF"
+        assert [verb for verb, _ in gate.actions(command)] == ["commit", "push"], option

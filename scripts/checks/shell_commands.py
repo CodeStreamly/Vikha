@@ -1,4 +1,4 @@
-"""A shell command line read the way the shell guard needs it: its simple commands, where each runs, what it is fed.
+"""A shell command line read the way the hooks need it: its simple commands, where each runs, what it is fed.
 
 The line is cut at newlines and at `;`, `&&`, `||`, `|`, `&`, `(` and `)`; a line ending in a backslash goes on, and
 so does a quote left open (a multi-line `--body "..."` is one word of text). What a `$(...)` or a backquote holds is
@@ -214,8 +214,7 @@ def option_values(words: list[str], names: frozenset[str]) -> list[str]:
 def moved(command: Command, folders: list[Path]) -> list[Path]:
     """The folders the commands after this one may run in: the ones before a `cd` and the ones it leads to. Bash may
     skip a `cd` in many ways (`false && cd`, a pipe, a subshell, an `if` or `while` body, a function, a folder that
-    is missing or cannot be entered), so the commands after any `cd` are judged in both (security reviews of the
-    shell guard)."""
+    is missing or cannot be entered), so the commands after any `cd` are judged in both (security reviews)."""
     if not (command.words[0:1] and command.words[0] in MOVES and command.words[1:]):
         return folders
     target = command.words[-1].split("\0", 1)[0]  # a program's argument ends at a NUL byte
@@ -233,11 +232,7 @@ def commands(text: str, cwd: Path) -> list[Command]:
         line = arrays(ansi(raw))
         passed = list(folders)  # a substitution runs where its place in the line is: judged in every folder visited
         reader = Reader(cwd, body, pattern)
-        # @refactor: `nested` is no longer read; drop it once config_guard's code_numbers is merged into main (the
-        # main copy's weakening check still reads `nested = 0` as a ceiling)
-        nested = 0
         for command in split(flattened(line), reader):
-            nested += {"(": 1, ")": -1}.get(command.before, 0)
             found.extend(replace(command, cwd=folder) for folder in folders)
             folders = moved(command, folders)
             passed.extend(folder for folder in folders if folder not in passed)

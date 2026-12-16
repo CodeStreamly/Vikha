@@ -118,7 +118,9 @@ def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     """The deny answer for a call that writes `any` or a swallowed error into our code, else None."""
     call = file_call(event, root)
     if call is not None and same(call.relative, APPROVALS):
-        return deny(f"{APPROVALS} is the owner's: only he writes it, by hand (scripts/checks/config_guard.py).")
+        return deny(
+            f"{APPROVALS} is the owner's: only he writes it, by hand (`permissions.deny` in .claude/settings.json)."
+        )
     lang = language(call.relative) if call is not None else None
     if call is None or lang is None:
         return None

@@ -97,15 +97,12 @@ flowchart LR
     VK55["VK-55 A message from another agent is not the owner's ask"]:::done
     VK56["VK-56 The question check knows which steps only the owner can take"]:::done
     VK57["VK-57 The git guard reads a repository variable set by any builtin"]:::next
-    VK58["VK-58 The shell guard reads a quote joined across quoting styles"]:::next
     VK59["VK-59 The CLA and the open-core licences, done the way the sources do it"]:::next
-    VK60["VK-60 A weakening is approved by the owner's yes, not by his hand"]:::next
     VK61["VK-61 A daily backup survives a sleeping laptop and a re-created network"]:::next
     VK62["VK-62 A fresh install shows its plan without a manual refresh"]:::next
     VK63["VK-63 Hook false refusals queued behind the guard review"]:::done
     VK64["VK-64 The naming convention is checked by the linter, not only written"]:::next
     VK65["VK-65 A new dependency is refused until its research is recorded"]:::next
-    VK66["VK-66 The shared hooks plugin is an outside plugin"]:::next
     VK67["VK-67 Take the design system from its own repository"]:::done
   end
   subgraph M2["2. Money and load"]
@@ -229,15 +226,12 @@ Green: done. Blue: next, everything it needs is done. Grey: later. An arrow poin
 | VK-55 A message from another agent is not the owner's ask                | done   |
 | VK-56 The question check knows which steps only the owner can take       | done   |
 | VK-57 The git guard reads a repository variable set by any builtin       | next   |
-| VK-58 The shell guard reads a quote joined across quoting styles         | next   |
 | VK-59 The CLA and the open-core licences, done the way the sources do it | next   |
-| VK-60 A weakening is approved by the owner's yes, not by his hand        | next   |
 | VK-61 A daily backup survives a sleeping laptop and a re-created network | next   |
 | VK-62 A fresh install shows its plan without a manual refresh            | next   |
 | VK-63 Hook false refusals queued behind the guard review                 | done   |
 | VK-64 The naming convention is checked by the linter, not only written   | next   |
 | VK-65 A new dependency is refused until its research is recorded         | next   |
-| VK-66 The shared hooks plugin is an outside plugin                       | next   |
 | VK-67 Take the design system from its own repository                     | done   |
 
 ### 2. Money and load

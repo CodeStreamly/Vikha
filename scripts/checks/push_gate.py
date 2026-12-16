@@ -1,0 +1,48 @@
+"""git's pre-push hook: a push sends only commits whose tree a full green run of `scripts/quality.sh` checked.
+
+The Claude Code hook (`commit_gate.py`) judges a `git push` from the text of a command; this one is git's own, so it
+holds however git was started: by a person, a script, or a program an agent ran (`subprocess.run(["git", "push"])`).
+git hands it one line per ref on stdin (`<local ref> <local sha> <remote ref> <remote sha>`); each pushed commit's
+tree must be one a full green run checked in any copy of the repository (`commit_gate.shared_trees`). A deleted ref
+sends no tree and passes.
+
+    python scripts/checks/push_gate.py    from .githooks/pre-push, the refs on stdin
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from commit_gate import git, green_tree, shared_trees
+from parsing import stdin_text
+from repo import ROOT
+
+DELETED = "0" * 40
+
+
+def refused(repo: Path, refs: str) -> list[str]:
+    """Why each ref of git's pre-push input may not be pushed; empty when every one may."""
+    green = {green_tree(repo), *shared_trees(repo)[1]}
+    reasons: list[str] = []
+    for line in refs.splitlines():
+        words = [*line.split(), "", ""]
+        local_ref, sha = words[0], words[1]
+        if not sha or sha == DELETED:
+            continue
+        if git(repo, "rev-parse", f"{sha}^{{tree}}") not in green:
+            reasons.append(
+                f"{local_ref}: its tree is no tree a full green run of `bash scripts/quality.sh` checked in any copy"
+            )
+    return reasons
+
+
+def main(repo: Path, refs: str) -> int:
+    reasons = refused(repo, refs)
+    for reason in reasons:
+        print(f"pre-push: {reason}; run it first", file=sys.stderr)
+    return 1 if reasons else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(ROOT, stdin_text()))

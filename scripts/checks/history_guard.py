@@ -6,13 +6,13 @@ A Claude Code PreToolUse hook on Bash (`.claude/settings.json`). It refuses a co
   `--mirror`, or a refspec that starts with `+` (`.claude/rules/workflow.md`: never force-push);
 - a history rewrite: `git commit --amend`, `git rebase` (only `--abort` and `--quit` pass), `git filter-branch`,
   `git filter-repo`, `git replace`, `git reset --hard` (workflow.md: never rewrite history), `git reflog expire` and
-  `git reflog delete` (a commit HEAD was moved away from stays in a reflog, which `config_guard.py` reads);
+  `git reflog delete` (a commit HEAD was moved away from stays in a reflog, which keeps it reachable);
 - `git checkout ... -- <path>` or `git restore <path>` (not only `--staged`) over a file with changes git has not
   committed: they are lost (`.claude/rules/tests.md`: copy the file first and write the copy back).
 
 A command that destroys a database is `database_guard.py`'s.
 
-The line is split into its simple commands as the shell guard splits it (`shell_commands.py`), each run in the
+The line is split into its simple commands (`shell_commands.py`), each run in the
 folder the `cd`s before it lead to.
 
     python scripts/checks/history_guard.py hook

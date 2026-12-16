@@ -38,8 +38,8 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
    uses the owner's Chrome through the Claude in Chrome plugin (`mcp__claude-in-chrome__*`), also for sites he is
    signed in to.
 2. `bash scripts/quality.sh`: every stage green (each stage's log in `.quality-reports/`). A full green run records
-   the tree it checked; the commit gate (`.claude/settings.json` and git's `.githooks/pre-commit` →
-   `scripts/checks/commit_gate.py`) denies a `git commit` while the working tree differs from it and a `git push` while HEAD's tree is no tree a green run checked in any copy (worktrees included). Change
+   the tree it checked; the commit gate (`.claude/settings.json`, git's `.githooks/pre-commit` →
+   `scripts/checks/commit_gate.py` and `.githooks/pre-push` → `scripts/checks/push_gate.py`) denies a `git commit` while the working tree differs from it and a `git push` while HEAD's tree is no tree a green run checked in any copy (worktrees included). Change
    anything after the run, run it again. Commit everything the run checked (the gate cannot see a partial commit).
 3. A fix, or a change to existing behaviour, went through «Checking a fix» below, and the report names what it
    reached and what was checked.

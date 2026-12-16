@@ -1,4 +1,4 @@
-"""Which paths the guards protect, and how a path an agent names is matched against them.
+"""The files that hold the gates, and how a path a check names is read as the file it reaches.
 
 A path is judged as the file it reaches: made absolute against the working folder, `..` and symlinks resolved, then
 spelled the way the disk spells it (macOS paths are case-insensitive, so `.Claude/Approved-Weakenings.json` is the
@@ -8,11 +8,6 @@ Patterns match case-insensitively: `*` within one folder, `**` across folders.
 
 - `GUARDS`: the files that hold the gates (the hooks, the checks, the stage runner, git's hooks, the lint configs).
   Editing one asks the person first (`.claude/settings.json` → `permissions.ask`).
-- `OWNER_ONLY`: what no agent writes in any way, not even through a tool that only names it.
-- `PROTECTED`: everything a shell command may not write (`shell_guard.py`): the two above, the manifests whose
-  gate settings `config_guard.py` reads, the files release-please owns, and the green record every copy shares
-  (`.git/quality-green`, `commit_gate.py`).
-- `KEPT`: what no delete takes even with the owner's yes (`shell_deletes.py`): `PROTECTED` and the secrets (`.env`).
 
 A leading tilde is read as bash reads it (`expanded`); one it cannot read (`~-`, an unknown user) is never guessed.
 """
@@ -27,14 +22,13 @@ from pathlib import Path
 
 from parsing import substitute
 
-APPROVALS = ".claude/approved-weakenings.json"  # the owner's, by hand only (config_guard.py)
+APPROVALS = ".claude/approved-weakenings.json"  # the owner's, by hand only (`permissions.deny`)
 WORKTREES = ".claude/worktrees"
 DATA_VOLUME = "/System/Volumes/Data"  # macOS reaches every user folder through this prefix too
 KNOWN = re.compile(r"\$(?:PWD|HOME)\b|\$\{(?:PWD|HOME)(?::?[-=][^}]*)?\}")  # the variables a hook can read itself
 VARIABLE = re.compile(r"[$`]")
 PATH_MAX = os.pathconf("/", "PC_PATH_MAX")  # the longest path the system reads: 1024 bytes on macOS
 NAME_MAX = os.pathconf("/", "PC_NAME_MAX")  # the longest name of one file or folder: 255 bytes
-OWNER_ONLY = (APPROVALS, ".claude/settings.json", ".claude/settings.local.json")
 GUARDS = (
     ".claude/settings.json",
     ".githooks/**",
@@ -59,25 +53,6 @@ GUARDS = (
     ".fallowrc.json",
     ".prettierignore",
 )
-RELEASES = ("**/CHANGELOG.md", ".release-please-manifest.json", "version.txt")
-GREEN_RECORD = ".git/quality-green"  # the trees full green runs checked, shared by every copy (`commit_gate.py`)
-# git's own settings and the copies it registers: a line written there sets a hook, an editor or fsmonitor (VK-63 11)
-GIT_SETTINGS = (".git/config", ".git/config.worktree", ".git/hooks/**", ".git/info/**", ".git/worktrees/**")
-PROTECTED = (*OWNER_ONLY, *GUARDS, "**/pyproject.toml", "**/package.json", *RELEASES, GREEN_RECORD, *GIT_SETTINGS)
-SECRETS = ("**/.env", "**/.env.*")
-KEPT = (*PROTECTED, *SECRETS)  # what no delete takes, even with the owner's yes (`shell_deletes.py`)
-
-
-def pattern(glob: str) -> re.Pattern[str]:
-    """A glob as a case-insensitive regular expression over a whole relative path."""
-    parts = re.split(r"(\*\*/|\*\*|\*|\?)", glob)
-    wild = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
-    return re.compile("".join(wild.get(part, re.escape(part)) for part in parts), re.IGNORECASE)
-
-
-def matches(relative: str, globs: tuple[str, ...]) -> bool:
-    """Does the relative path match any of the globs, case ignored?"""
-    return any(pattern(glob).fullmatch(relative) for glob in globs)
 
 
 def same(relative: str, other: str) -> bool:
@@ -85,34 +60,11 @@ def same(relative: str, other: str) -> bool:
     return relative.casefold() == other.casefold()
 
 
-def covers(folder: str, globs: tuple[str, ...]) -> bool:
-    """Does a folder (relative; `.` is the repository) hold a file a glob with a fixed folder names?"""
-    prefix = "" if folder == "." else folder.casefold().rstrip("/")
-    fixed = [glob.casefold() for glob in globs if not glob.startswith("**")]
-    return any(not prefix or glob.startswith(prefix + "/") for glob in fixed)
-
-
 @dataclass(frozen=True)
 class Unread:
     """The file system could not answer (a name too long, a NUL byte, a loop of links, no right to read), and why."""
 
     why: str
-
-
-def is_folder(path: Path) -> bool | Unread:
-    """Is it a folder on disk, or why the file system could not tell (the caller decides which way to fail)."""
-    try:
-        return path.is_dir()
-    except (OSError, ValueError) as error:
-        return Unread(str(error))
-
-
-def exists(path: Path) -> bool | Unread:
-    """Is there anything at the path, a dangling link too, or why the file system could not tell."""
-    try:
-        return path.is_symlink() or path.exists()
-    except (OSError, ValueError) as error:
-        return Unread(str(error))
 
 
 def entries(folder: Path) -> list[str] | Unread:
