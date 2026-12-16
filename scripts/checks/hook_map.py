@@ -1,6 +1,6 @@
 """The table of hooks in `Docs/Quality.md` is drawn from the hooks themselves, so it cannot drift from them.
 
-Between `<!-- hooks:start -->` and `<!-- hooks:end -->` it lists every hook `.claude/settings.json` wires: the event,
+Between `[//]: # 'hooks:start'` and `[//]: # 'hooks:end'` it lists every hook `.claude/settings.json` wires: the event,
 the matcher (and its `if`), the script and its argument, the level and the first line of the script's docstring
 (for a hook of type `prompt`, the first sentence of its prompt).
 The level is the script's own `LEVEL` (or `LEVELS`, by argument): `deny` refuses the call, `ask` puts it to the
@@ -24,7 +24,7 @@ from parsing import Json, parse_json
 from repo import ROOT, report
 
 DOC = "Docs/Quality.md"
-START, END = "<!-- hooks:start -->", "<!-- hooks:end -->"
+START, END = "[//]: # 'hooks:start'", "[//]: # 'hooks:end'"  # Markdown comments that MDX (the docs site) also reads
 SCRIPT = re.compile(r"scripts/checks/(?!guard_run\.py)(\w+\.py)\"?\s*(\w*)")  # the script guard_run.py launches
 CONTEXT_ONLY = frozenset({"SessionStart", "UserPromptSubmit", "PostToolUse", "PreCompact"})
 HEADER = ("Event", "Matcher", "Script", "Level", "What it does")

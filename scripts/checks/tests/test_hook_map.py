@@ -12,7 +12,7 @@ from repo import ROOT
 
 GUARD = '"""Refuses the bad call.\n\nMore.\n"""\n\nLEVEL = "deny"\n'
 SESSION = '"""Tells the session.\n"""\n\nLEVELS = {"stop": "deny a false claim", 1: 2}\n'
-QUALITY = "# Quality\n\n## Hooks\n\n<!-- hooks:start -->\n<!-- hooks:end -->\n\nAfter.\n"
+QUALITY = "# Quality\n\n## Hooks\n\n[//]: # 'hooks:start'\n\n[//]: # 'hooks:end'\n\nAfter.\n"
 
 
 def entry(script: str, argument: str = "hook", condition: str | None = None) -> dict[str, Json]:
@@ -93,7 +93,7 @@ def test_a_missing_script_or_missing_markers_fail(tmp_path: Path, capsys: pytest
     other = make_root(tmp_path / "other")
     (other / "Docs/Quality.md").write_text("# Quality\n")
     assert hook_map.main(["hook_map.py"], other) == 1
-    assert "has no `<!-- hooks:start -->`" in capsys.readouterr().err
+    assert "has no `[//]: # 'hooks:start'`" in capsys.readouterr().err
 
 
 def test_the_repository_table_is_current() -> None:

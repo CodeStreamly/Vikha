@@ -133,7 +133,7 @@ Hooks are kept to rules that must hold every time; everything else is guidance i
 and code quality is the stages' job. The table below is drawn by `scripts/checks/hook_map.py write`; the stage
 `hooks` fails when it is stale.
 
-<!-- hooks:start -->
+[//]: # 'hooks:start'
 
 | Event      | Matcher                | Script                  | Level | What it does                                                                                                         |
 | ---------- | ---------------------- | ----------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- |
@@ -143,7 +143,7 @@ and code quality is the stages' job. The table below is drawn by `scripts/checks
 | PreToolUse | `Bash`                 | `database_guard.py`     | deny  | No command destroys a database, and no hand-made change reaches one that is not the local development one.           |
 | PreToolUse | `mcp__.*[Ss]upabase.*` | `database_guard.py`     | deny  | No command destroys a database, and no hand-made change reaches one that is not the local development one.           |
 
-<!-- hooks:end -->
+[//]: # 'hooks:end'
 
 **Permissions.** `.claude/settings.json` → `permissions` denies Edit and Write of `.claude/approved-weakenings.json`
 and asks the person before any edit of the settings, `.githooks/**`, `scripts/quality.sh`, `scripts/setup.sh`, the
