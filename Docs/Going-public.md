@@ -1,6 +1,7 @@
 # Going public
 
-Not now: the decision is the owner's. Ready means the switch on GitHub is the last step.
+Done on 16 Dec 2026: the repository and the image `ghcr.io/codestreamly/vikha` are public. This list is what it took,
+kept for the record.
 
 1. `VIKHA_PRIVATE_WORDS=<file> bash scripts/quality.sh public-ready` passes: no word from the private list (kept
    outside the repository: names of the companies, clients and people of the workspaces) and no secret, in the files
@@ -8,10 +9,9 @@ Not now: the decision is the owner's. Ready means the switch on GitHub is the la
 2. The history starts as **one commit** (`chore: first commit`, made twice on 16 Dec 2026, the second time with the
    first released version 0.4.1): the old commits were replaced by it on `main` of this repository, so the Issues and
    Project 1 stay attached; the old tags, releases, images and branches are gone, and the changelogs start empty. The
-   old history is kept as a `git bundle` outside the repository, with the owner. What is left before the switch:
+   old history is kept as a `git bundle` outside the repository, with the owner.
    - The Issues keep each issue's edit history (every earlier text of its body, open to anyone who reads the issue):
-     every issue whose earlier texts name something private gets those revisions deleted, or is recreated with its
-     current text.
+     read for private words before the switch (112 issues and their comments, 16 Dec 2026), none found.
    - Those force pushes were the owner's own, typed by him: `history_guard.py` refuses one from an agent.
 3. The licence is **AGPL-3.0** (the owner's decision, 8 Dec 2026: Vikha is meant to earn through paid hosting). Anyone
    may run and change it for free; whoever runs a changed Vikha as a service for others must publish their changes,
@@ -34,11 +34,14 @@ Not now: the decision is the owner's. Ready means the switch on GitHub is the la
 4. The README is written for a stranger: what Vikha is, `docker compose up`, the first-run wizard, where the
    database lives, how to report a problem (`SECURITY.md` for vulnerabilities). Done on 8 Dec 2026 as far as the
    code allows (no screenshot: real data must never appear in one); the wizard comes with VK-2. `LICENSE`,
-   `CONTRIBUTING.md`, `CLA.md` (signed by a comment on the first pull request), `SECURITY.md` and `CODE_OF_CONDUCT.md` are in place.
-5. Only then: GitHub → Settings → Change visibility → Public.
+   `CONTRIBUTING.md`, `CLA.md` (signed through CLA assistant on the first pull request), `SECURITY.md` and `CODE_OF_CONDUCT.md` are in place.
+5. Then: GitHub → Settings → Change visibility → Public. With it, in the repository's settings: secret scanning
+   with push protection, private vulnerability reporting, the dependency graph and Dependabot alerts on (Dependabot's
+   own pull requests off: each dependency passes `Docs/Stack.md` first); a fork's pull request runs workflows only
+   after approval for every outside contributor.
    The image `ghcr.io/codestreamly/vikha` does not follow: a package takes the repository's access, not its
-   visibility. Make it public by hand (the package's settings → Danger Zone → Change visibility); that cannot be
-   undone. Until then a team's copy pulls it after `docker login ghcr.io` with a `read:packages` token.
+   visibility. It was made public by hand (the organisation's Packages settings allow public packages; the package's
+   settings → Danger Zone → Change visibility); that cannot be undone. Anyone pulls it without a login.
 6. The same day, a live demo on invented data (the owner's decision, 9 Dec 2026: not before the code opens, so
    nothing leaks early): the designer's clickable prototype as static files on codestreamly.com (`/vikha`, or
    `/vikha/demo` once the hosted app takes `/vikha`). It opens straight on the app, English by default, with a thin
