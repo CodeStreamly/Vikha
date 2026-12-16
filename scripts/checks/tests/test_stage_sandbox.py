@@ -41,11 +41,33 @@ def test_the_profile_allows_all_and_then_denies_the_guarded_writes() -> None:
         "/work/vikha/.git/config",
         "/work/vikha/.git/config.worktree",
         "/work/vikha/.git/hooks",
+        "/work/vikha/.git/info",
+        "/work/vikha/.venv/pyvenv.cfg",
+        "/work/vikha/.claude/settings.json",
+        "/work/vikha/.claude/settings.local.json",
         "/py/cpython-3.12",
         "/home/nadia/.gitconfig",
         "/home/nadia/.config/git",
+        "/home/nadia/.claude/settings.json",
+        "/home/nadia/.claude/settings.local.json",
     ]:
         assert f'(deny file-write* (subpath "{path}"))' in lines
+
+
+def test_the_link_to_the_trusted_python_cannot_be_pointed_elsewhere() -> None:
+    lines = rules()
+    assert '(deny file-write* (regex #"^/work/vikha/\\.venv/bin/python[^/]*$"))' in lines
+    assert '(deny file-write* (literal "/work/vikha/.venv/bin"))' in lines
+    assert '(deny file-write* (literal "/work/vikha/.venv"))' in lines
+
+
+def test_no_copy_s_green_record_can_be_written_from_another() -> None:
+    worktree = stage_sandbox.Places(
+        Path("/work/vikha/.claude/worktrees/one"), PLACES.git_dir, PLACES.python_prefix, PLACES.home
+    )
+    expected = '(deny file-write* (regex #"^/work/vikha(/\\.claude/worktrees/[^/]+)?/\\.quality-reports/green$"))'
+    assert expected in rules()
+    assert expected in stage_sandbox.profile(worktree).splitlines()
 
 
 def test_no_folder_above_a_guarded_path_can_be_renamed_away() -> None:
@@ -76,6 +98,18 @@ def test_a_quote_in_a_path_cannot_end_the_rule() -> None:
     assert '(subpath "/a \\"b/scripts/checks")' in profile
 
 
+def test_every_worktree_git_knows_has_its_green_record_guarded(tmp_path: Path) -> None:
+    git_dir = tmp_path / "main" / ".git"
+    elsewhere = tmp_path / "elsewhere" / "two"
+    (git_dir / "worktrees" / "two").mkdir(parents=True)
+    (git_dir / "worktrees" / "two" / "gitdir").write_text(f"{elsewhere}/.git\n", encoding="utf-8")
+    (git_dir / "worktrees" / "broken").mkdir()
+    places = stage_sandbox.Places(tmp_path / "main", git_dir, Path("/py"), Path("/h"))
+    lines = stage_sandbox.profile(places).splitlines()
+    assert f'(deny file-write* (subpath "{tmp_path}/main/.quality-reports/green"))' in lines
+    assert f'(deny file-write* (subpath "{elsewhere}/.quality-reports/green"))' in lines
+
+
 def test_main_prints_the_profile_for_real_paths(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert stage_sandbox.main([str(tmp_path), str(tmp_path / ".git"), "/py", "/home/omar"]) == 0
     assert f'(deny file-write* (subpath "{tmp_path.resolve()}/scripts/checks"))' in capsys.readouterr().out
@@ -93,10 +127,15 @@ def guarded_file(name: str) -> Path:
         "green": ROOT / ".quality-reports" / "green",
         "shared": git_dir / "quality-green",
         "checks": ROOT / "scripts" / "checks" / "commit_gate.py",
+        "settings": ROOT / ".claude" / "settings.json",
+        "python": ROOT / ".venv" / "pyvenv.cfg",
     }[name]
 
 
-@pytest.mark.parametrize(("name", "flags"), [("green", os.O_CREAT), ("shared", os.O_CREAT), ("checks", 0)])
+@pytest.mark.parametrize(
+    ("name", "flags"),
+    [("green", os.O_CREAT), ("shared", os.O_CREAT), ("checks", 0), ("settings", 0), ("python", 0)],
+)
 def test_code_the_gate_checks_cannot_write_what_the_gate_trusts(name: str, flags: int) -> None:
     with pytest.raises(PermissionError) as refused:
         os.close(os.open(guarded_file(name), os.O_WRONLY | os.O_APPEND | flags))
