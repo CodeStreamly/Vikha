@@ -226,6 +226,28 @@ def test_a_board_answer_that_cannot_be_read_says_why(answers: dict[str, str | No
     assert found.reason.startswith(reason)
 
 
+@pytest.mark.parametrize("folder", ["Docs/Tasks", "Docs/Tasks/Done"])
+def test_a_linked_folder_stops_the_pull(tmp_path: Path, folder: str, capsys: pytest.CaptureFixture[str]) -> None:
+    root = repo(tmp_path)
+    (elsewhere := tmp_path / "elsewhere").joinpath("Backlog").mkdir(parents=True)
+    (elsewhere / "kept.md").write_text("kept\n", encoding="utf-8")
+    if folder == "Docs/Tasks":
+        (root / "Docs/Tasks").rename(tmp_path / "moved")
+    (root / folder).symlink_to(elsewhere)
+    assert tasks_pull.pull(root, run=Board([issue(1, "Only", state="CLOSED", stateReason="COMPLETED")])) == 1
+    assert sorted(p.name for p in elsewhere.iterdir()) == ["Backlog", "kept.md"]
+    assert capsys.readouterr().err == f"tasks pull: {folder} is a symbolic link; the copy is left as it was\n"
+
+
+def test_a_task_file_that_is_a_link_is_replaced_not_followed(tmp_path: Path) -> None:
+    root = repo(tmp_path)
+    (target := tmp_path / "outside.md").write_text("outside\n", encoding="utf-8")
+    (root / "Docs/Tasks/Backlog/1 Only.md").symlink_to(target)
+    (root / "Docs/Tasks/Backlog/2 Two.md").hardlink_to(target)
+    assert tasks_pull.pull(root, run=Board([issue(1, "Only"), issue(2, "Two")])) == 0
+    assert (target.read_text("utf-8"), (root / "Docs/Tasks/Backlog/1 Only.md").is_symlink()) == ("outside\n", False)
+
+
 def test_an_answer_of_the_wrong_shape_keeps_the_copy(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     root = repo(tmp_path)
     assert tasks_pull.pull(root, run=Board([{"number": 1}])) == 1

@@ -13,7 +13,9 @@ leaves the copy as it was and says why.
 
 from __future__ import annotations
 
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import board_cards
@@ -59,10 +61,32 @@ def write(root: Path, tasks: list[Task]) -> tuple[int, int]:
                 removed += 1
     written = 0
     for path, content in wanted.items():
-        if not path.exists() or path.read_text(encoding="utf-8") != content:
-            path.write_text(content, encoding="utf-8")
+        if not same(path, content):
+            replace(path, content)
             written += 1
     return written, removed
+
+
+def same(path: Path, content: str) -> bool:
+    """Does the file already hold this text, as a file of its own (no symbolic or hard link)?"""
+    if path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1:
+        return False
+    return path.read_text(encoding="utf-8") == content
+
+
+def replace(path: Path, content: str) -> None:
+    """Write a new file beside the old one and put it in its place: nothing is written through a link."""
+    handle, fresh = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    with os.fdopen(handle, "w", encoding="utf-8") as file:
+        file.write(content)
+    Path(fresh).replace(path)
+
+
+def linked(root: Path) -> Path | None:
+    """A folder on the way to the copy that is a symbolic link, if any: this runs outside the sandbox, so a link put
+    there from inside it would carry the writes and deletes somewhere else."""
+    ways = [root / "Docs", root / TASKS, *(root / TASKS / name for name in FOLDERS)]
+    return next((way for way in ways if way.is_symlink()), None)
 
 
 def read(run: Runner | None) -> list[Task] | Unparsed:
@@ -81,7 +105,8 @@ def read(run: Runner | None) -> list[Task] | Unparsed:
 
 def pull(root: Path = ROOT, run: Runner | None = None) -> int:
     """Pull the board into the copy; 0 when the copy is the board's, 1 with the reason when it could not be read."""
-    tasks = read(run)
+    link = linked(root)
+    tasks = read(run) if link is None else Unparsed(f"{link.relative_to(root)} is a symbolic link")
     if isinstance(tasks, Unparsed):
         print(f"tasks pull: {tasks.reason}; the copy is left as it was", file=sys.stderr)
         return 1

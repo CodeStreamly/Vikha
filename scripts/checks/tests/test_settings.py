@@ -125,6 +125,9 @@ def test_the_permissions_deny_the_approvals_and_ask_before_every_guard() -> None
     lifted = {rule for rule in rules if rule.startswith("Edit(/scripts/checks/")}
     assert sorted(rules - set(permissions["ask"])) == sorted(lifted)
     assert "Edit(/.claude/settings.local.json)" in permissions["ask"]
+    # the code tasks_pull.py runs outside the sandbox still asks, so no edit turns it into a way out
+    unsandboxed = ("tasks_pull", "tasks_board", "board_cards", "parsing", "repo")
+    assert {f"Edit(/scripts/checks/{name}.py)" for name in unsandboxed} <= set(permissions["ask"])
 
 
 def test_every_hook_script_is_measured_by_coverage() -> None:
