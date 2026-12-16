@@ -14,6 +14,7 @@ import { maxTestLines } from './rules/maxTestLines.ts';
 import { noAssertionlessTest } from './rules/noAssertionlessTest.ts';
 import { noCommentInTest } from './rules/noCommentInTest.ts';
 import { noComputedExpectation } from './rules/noComputedExpectation.ts';
+import { noInlineTestData } from './rules/noInlineTestData.ts';
 import { noSwallowedError } from './rules/noSwallowedError.ts';
 import { noTicketKey } from './rules/noTicketKey.ts';
 import { onlyTsdocComments } from './rules/onlyTsdocComments.ts';
@@ -29,6 +30,7 @@ export const vikha: ESLint.Plugin = {
     'no-comment-in-test': noCommentInTest,
     'no-assertionless-test': noAssertionlessTest,
     'no-computed-expectation': noComputedExpectation,
+    'no-inline-test-data': noInlineTestData,
     'no-swallowed-error': noSwallowedError,
     'max-test-lines': maxTestLines,
     'file-name': fileName,

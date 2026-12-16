@@ -10,19 +10,11 @@ import { addDays, byKeys, day, isDay } from '../../src/domain/days.ts';
 import { adfText, basics } from '../../src/infrastructure/atlassian/basics.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import { dayRange, isFor } from '../../src/domain/timeOff.ts';
+import { makeFields, makeTimeOff } from '../factories.ts';
 import { team } from '../support.ts';
 
 test('the basics of a full issue', () => {
-  const fields = {
-    summary: 'Launch',
-    issuetype: { name: 'Story' },
-    status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } },
-    assignee: { accountId: 'acc-1' },
-    parent: { key: 'AC-68' },
-    duedate: '2026-12-04',
-    updated: '2026-12-01T10:00:00.000+0200',
-  };
-  assert.deepEqual(basics(fields), {
+  assert.deepEqual(basics(makeFields()), {
     summary: 'Launch',
     typeName: 'Story',
     statusName: 'In Progress',
@@ -100,7 +92,7 @@ test('the text of a comment keeps its lines and drops empty parts', () => {
 });
 
 test('an event is for a person named by a whole word, any case, any alias', () => {
-  const event = { summary: 'Vacation — kym', first: '2026-12-01', last: '2026-12-02', creator: '', hours: null };
+  const event = makeTimeOff({ summary: 'Vacation — kym', first: '2026-12-01' });
   assert.equal(isFor(event, ['Kim', 'Kym']), true);
   assert.equal(isFor({ ...event, summary: 'Vacation — Kymberly' }, ['Kym']), false);
   assert.equal(isFor(event, ['', 'Ray']), false);

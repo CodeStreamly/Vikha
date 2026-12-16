@@ -1,0 +1,124 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Factories of the server's test data: each returns a fresh, valid, minimal entity, with only the fields a test
+ * asserts on overridden.
+ *
+ * @remarks
+ * Every name, email and amount is invented. Each factory's defaults are pinned by `test/smoke/factories.test.ts`, so a
+ * change to an entity is one change here and every test still reads the same data.
+ */
+import { moneyOf, type LogEntry } from '@vikha/domain';
+import type { StoredCost, StoredReceipt } from '../src/domain/stored.ts';
+import type { Team } from '../src/domain/team.ts';
+import type { TimeOff } from '../src/domain/timeOff.ts';
+import type { RawFields, RawHistory } from '../src/infrastructure/atlassian/raw.ts';
+import type { HttpRequest } from '../src/infrastructure/http.ts';
+
+/** A person of the team. */
+type Member = Team['members'][number];
+
+/** One field change of a Jira history. */
+type RawChange = NonNullable<RawHistory['items']>[number];
+
+/** An invented email at Acme: `dana@acme.example` by default. */
+export function makeEmail(name = 'dana'): string {
+  return `${name}@acme.example`;
+}
+
+/** Dana, developer `dev-1`: 40 hours a week, no aliases, no email, never away. */
+export function makeMember(over: Partial<Member> = {}): Member {
+  return { id: 'dev-1', name: 'Dana', weekHours: 40, aliases: [], email: '', away: [], ...over };
+}
+
+/** A whole day off on 2 Dec 2026 that names Danka, put in by nobody known. */
+export function makeTimeOff(over: Partial<TimeOff> = {}): TimeOff {
+  return { summary: 'Vacation — Danka', first: '2026-12-02', last: '2026-12-02', creator: '', hours: null, ...over };
+}
+
+/** A change Dana made on 3 Dec 2026 at 14:05, with no comment. */
+export function makeLogEntry<A extends string>(action: A, over: Partial<LogEntry<A>> = {}): LogEntry<A> {
+  return { at: '2026-12-03T14:05', by: 'dev-1', action, summary: 'Received', comment: '', ...over };
+}
+
+/** A receipt of 1,000 EUR on 2 Dec 2026, at a rate set by hand. */
+export function makeReceipt(over: Partial<StoredReceipt> = {}): StoredReceipt {
+  return { date: '2026-12-02', amount: moneyOf(1000, 'EUR'), rate: 1.15, rateSource: 'manual', ...over };
+}
+
+/** A receipt of 150.50 EUR on 3 Dec 2026 against invoice A-1, at the NBU's rate. */
+export function makeInvoicedReceipt(over: Partial<StoredReceipt> = {}): StoredReceipt {
+  return makeReceipt({
+    date: '2026-12-03',
+    amount: moneyOf(150.5, 'EUR'),
+    invoice: 'A-1',
+    rate: 1.0749,
+    rateSource: 'nbu',
+    ...over,
+  });
+}
+
+/** A monthly team plan of 30 USD for three seats of project alpha through 2026, owned by nobody. */
+export function makeStoredTool(over: Partial<StoredCost> = {}): StoredCost {
+  return {
+    id: 'CO-002',
+    kind: 'tool',
+    title: 'Team plan',
+    vendor: 'Acme Tools',
+    project: 'alpha',
+    amount: moneyOf(30, 'USD'),
+    billing: 'month',
+    from: '2026-01-01',
+    to: '2026-12-31',
+    seats: 3,
+    owner: null,
+    note: '',
+    log: [],
+    ...over,
+  };
+}
+
+/** A referral fee of 300 EUR paid once by Dana for the fixtures' first payment, at the NBU's rate. */
+export function makeStoredFee(over: Partial<StoredCost> = {}): StoredCost {
+  return makeStoredTool({
+    id: 'CO-001',
+    kind: 'fee',
+    title: 'Referral fee',
+    vendor: 'Partner Studio',
+    project: null,
+    payments: ['PL-1'],
+    amount: moneyOf(300, 'EUR'),
+    billing: 'once',
+    from: '2026-02-01',
+    to: null,
+    seats: null,
+    owner: 'dev-1',
+    rate: 1.08,
+    rateSource: 'nbu',
+    ...over,
+  });
+}
+
+/** A Jira status change from To Do (1) to Done (3). */
+export function makeChange(over: Partial<RawChange> = {}): RawChange {
+  return { field: 'status', fieldId: 'status', from: '1', to: '3', toString: 'Done', ...over };
+}
+
+/** The fields Jira gives a story in progress, assigned and due on 4 Dec 2026, under an epic. */
+export function makeFields(over: Partial<RawFields> = {}): RawFields {
+  return {
+    summary: 'Launch',
+    issuetype: { name: 'Story' },
+    status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } },
+    assignee: { accountId: 'acc-1' },
+    parent: { key: 'AC-68' },
+    duedate: '2026-12-04',
+    updated: '2026-12-01T10:00:00.000+0200',
+    ...over,
+  };
+}
+
+/** A GET of `url` with no headers, given up after five seconds. */
+export function makeRequest(url: string, over: Partial<HttpRequest> = {}): HttpRequest {
+  return { method: 'GET', url, headers: {}, timeout: 5, ...over };
+}

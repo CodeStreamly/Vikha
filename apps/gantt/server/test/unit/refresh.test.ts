@@ -10,12 +10,13 @@ import type { PaymentsStore, TaskSource } from '../../src/application/ports.ts';
 import { messageOf, PlanService, type PlanSources } from '../../src/application/refresh.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { Team } from '../../src/domain/team.ts';
+import { makeLogEntry, makeMember } from '../factories.ts';
 import { CLOCK, importedDoc, loadedPayments, MemoryPayments, sourcedTasks } from '../support.ts';
 
 /** A team of one. */
 const TEAM: Team = {
   timezone: 'Europe/Kyiv',
-  members: [{ id: 'dev-1', name: 'Dana', weekHours: 40, aliases: [], email: '', away: [] }],
+  members: [makeMember()],
 };
 
 /** A task source that counts its pulls, or fails them. */
@@ -105,13 +106,7 @@ test('a saved receipt reaches the last plan without a pull, and the notes are no
   const source = new FakeTasks(sourcedTasks());
   const service = new PlanService(planSources(source, store));
   await service.last();
-  const entry = {
-    at: '2026-12-03T20:10',
-    by: 'dev-1',
-    action: 'receipt.delete',
-    summary: 'Removed',
-    comment: 'no',
-  } as const;
+  const entry = makeLogEntry('receipt.delete', { at: '2026-12-03T20:10', summary: 'Removed', comment: 'no' });
   await store.keepReceipts('PL-5', [], entry);
   await service.reloadPayments();
   const { plan, notes } = await service.last();

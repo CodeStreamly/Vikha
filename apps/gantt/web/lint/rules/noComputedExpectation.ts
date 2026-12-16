@@ -15,16 +15,13 @@
  * which can only fail when wrong.
  */
 import type { Rule, SourceCode } from 'eslint';
-import { forEachCall, isAssertion, memberName, type Call, type EsNode } from '../syntax.ts';
+import { FIXTURE_NAME as FIXTURE, forEachCall, isAssertion, memberName, type Call, type EsNode } from '../syntax.ts';
 
 /** The asserts that compare an actual value with an expected one. */
 const VALUE_ASSERTS = new Set(['equal', 'strictEqual', 'deepEqual', 'deepStrictEqual', 'partialDeepStrictEqual']);
 
 /** The array methods that fold an input into a result. */
 const FOLDS = new Set(['reduce', 'reduceRight', 'map', 'filter', 'flatMap', 'sort']);
-
-/** A fixture builder's name: test data, never the code under test. */
-const FIXTURE = /^(?:create|make|build|fake)[A-Z]/;
 
 /** An argument of a call. */
 type Argument = Call['arguments'][number];

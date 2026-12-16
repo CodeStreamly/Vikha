@@ -8,21 +8,27 @@ import { test } from 'node:test';
 import type { GanttSettingsShape } from '../../../../design-system/index.d.ts';
 import { appProps } from '../../../src/presentation/ganttPage.ts';
 import type { PropDeps } from '../../../src/presentation/ganttPage.ts';
-import { plan, shared } from '../../fixtures.ts';
+import { plan, makeShared } from '../../fixtures.ts';
 
 const unused = () => Promise.reject(new Error('unused'));
 const kept: unknown[] = [];
-const deps: PropDeps = {
-  today: '2026-12-03',
-  onRefresh: unused,
-  onSettings: (s) => {
-    kept.push(s);
-  },
-  onPaymentSave: unused,
-  onCostSave: unused,
-  getRate: unused,
-  share: ({ lang: _lang, theme: _theme, ...shared }) => shared,
-};
+/** The page's dependencies on 3 Dec 2026: settings kept in `kept`, every call to the server refused. */
+function makeDeps(): PropDeps {
+  return {
+    today: '2026-12-03',
+    onRefresh: unused,
+    onSettings: (s) => {
+      kept.push(s);
+    },
+    onPaymentSave: unused,
+    onCostSave: unused,
+    getRate: unused,
+    share: ({ lang: _lang, theme: _theme, ...shared }) => shared,
+  };
+}
+
+/** Those dependencies, one set for every test, so a test can compare the callbacks the page was handed. */
+const deps = makeDeps();
 
 void test('loading: the empty plan, never the sample data', () => {
   const p = appProps('loading', deps, {});
@@ -49,7 +55,7 @@ void test('the saved settings go in, and a change goes back through onSettings a
   const all: GanttSettingsShape = {
     lang: 'en',
     theme: 'dark',
-    ...shared({ hiddenPeople: ['bot'], priorities: { acme: 100 }, people: { 'dev-1': { hours: 120 } } }),
+    ...makeShared({ hiddenPeople: ['bot'], priorities: { acme: 100 }, people: { 'dev-1': { hours: 120 } } }),
   };
   p.onSettings?.({ ...all, dark: true });
   const { lang: _l, theme: _t, ...sharedPart } = all;

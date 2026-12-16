@@ -14,10 +14,16 @@ import { authorize, localServerFlow } from '../../src/infrastructure/calendar/co
 import { GoogleCalendar } from '../../src/infrastructure/calendar/google.ts';
 import { GoogleToken } from '../../src/infrastructure/calendar/token.ts';
 import type { HttpAnswer, HttpRequest } from '../../src/infrastructure/http.ts';
+import { makeEmail } from '../factories.ts';
 import { answer } from '../http.ts';
 
+/** The calendar's id: an address Google gives a shared calendar. */
+function makeCalendarId(): string {
+  return 'c_abc@group.calendar.google.com';
+}
+
 /** The calendar's id. */
-const CAL = 'c_abc@group.calendar.google.com';
+const CAL = makeCalendarId();
 
 /** The consent as saved. */
 const SAVED = '{"refresh_token": "r", "client_id": "c", "client_secret": "s", "type": "authorized_user"}';
@@ -41,7 +47,7 @@ function tokenWith(...pages: HttpAnswer[]): readonly [GoogleToken, HttpRequest[]
 }
 
 /** A calendar event over (start, end); its creator and status may be given. */
-function event(
+function makeEvent(
   summary: string,
   span: readonly [object, object],
   over: { creator?: string; status?: string } = {},
@@ -49,7 +55,7 @@ function event(
   return {
     status: over.status ?? 'confirmed',
     summary,
-    creator: { email: over.creator ?? 'Dana.D@acme.example' },
+    creator: { email: over.creator ?? makeEmail('Dana.D') },
     start: span[0],
     end: span[1],
   };
@@ -64,11 +70,14 @@ const APPOINTMENT = [
 /** The two pages of the calendar the first tests read. */
 function twoPages(): HttpAnswer[] {
   return [
-    answer({ items: [event('Day off — Pat', [{ date: '2026-12-02' }, { date: '2026-12-04' }])], nextPageToken: 'p2' }),
+    answer({
+      items: [makeEvent('Day off — Pat', [{ date: '2026-12-02' }, { date: '2026-12-04' }])],
+      nextPageToken: 'p2',
+    }),
     answer({
       items: [
-        event('Appointment with doctor ', APPOINTMENT),
-        event('Moved', [{ date: '2026-12-09' }, { date: '2026-12-10' }], { status: 'cancelled' }),
+        makeEvent('Appointment with doctor ', APPOINTMENT),
+        makeEvent('Moved', [{ date: '2026-12-09' }, { date: '2026-12-10' }], { status: 'cancelled' }),
       ],
     }),
   ];
@@ -113,9 +122,9 @@ test('a timed event over midnight covers both days whole', async () => {
   const [token] = tokenWith(
     answer({
       items: [
-        event('Trip', [{ dateTime: '2026-12-02T22:00:00+02:00' }, { dateTime: '2026-12-03T10:00:00+02:00' }]),
-        event('Instant', [{ dateTime: '2026-12-05T10:00:00+02:00' }, { dateTime: '2026-12-05T10:00:00+02:00' }]),
-        event('No time', [{}, {}]),
+        makeEvent('Trip', [{ dateTime: '2026-12-02T22:00:00+02:00' }, { dateTime: '2026-12-03T10:00:00+02:00' }]),
+        makeEvent('Instant', [{ dateTime: '2026-12-05T10:00:00+02:00' }, { dateTime: '2026-12-05T10:00:00+02:00' }]),
+        makeEvent('No time', [{}, {}]),
       ],
     }),
   );

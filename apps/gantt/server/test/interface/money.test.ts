@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { ERROR, get, PLAN, server } from '../serving.ts';
+import { makeFee } from '../support.ts';
 
 /** Two receipts of a payment and the change that adds the second. */
 const RECEIPT = JSON.stringify({
@@ -21,23 +22,7 @@ const RECEIPT = JSON.stringify({
 
 /** A referral fee on a payment. */
 const FEE = JSON.stringify({
-  cost: {
-    id: null,
-    kind: 'fee',
-    title: 'Referral fee',
-    vendor: '',
-    project: null,
-    payments: ['PL-1'],
-    amount: 300,
-    currency: 'USD',
-    billing: 'once',
-    from: '2026-02-01',
-    to: null,
-    seats: null,
-    owner: null,
-    note: '',
-    log: [],
-  },
+  cost: makeFee(),
   change: { action: 'cost.add', by: 'dev-1', comment: 'Payments 2026', summary: 'Added 300 USD' },
 });
 
@@ -58,14 +43,9 @@ test('money received is kept, logged and in the next plan', async () => {
     payment.received.map((r) => r.amount),
     [1000, 150],
   );
-  const entry = {
-    at: '2026-12-03T20:15',
-    by: 'dev-1',
-    action: 'receipt.add',
-    summary: 'Received 150 EUR',
-    comment: 'bank',
-  };
-  assert.deepEqual(payment.log, [entry]);
+  assert.deepEqual(payment.log, [
+    { at: '2026-12-03T20:15', by: 'dev-1', action: 'receipt.add', summary: 'Received 150 EUR', comment: 'bank' },
+  ]);
   assert.equal(plan.paymentsAsOf, '2026-12-03T20:15');
   assert.equal(plan.payments.find((p) => p.id === 'PL-1')?.received.length, 2);
 });

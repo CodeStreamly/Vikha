@@ -9,6 +9,7 @@ import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test, vi } from 'vitest';
 import { fetchSend, REAL_WAITING } from '../../src/infrastructure/http.ts';
+import { makeRequest } from '../factories.ts';
 
 /** A local server answering 201 with a header and echoing what it was sent; the requests it saw kept. */
 async function echo<T>(body: (url: string, seen: string[]) => Promise<T>): Promise<T> {
@@ -35,8 +36,8 @@ async function echo<T>(body: (url: string, seen: string[]) => Promise<T>): Promi
 
 test('a request goes out with its method, headers and body, and its answer is read whole', async () => {
   const [posted, got, seen] = await echo(async (url, kept) => [
-    await fetchSend({ method: 'POST', url, headers: { 'X-Asked': 'yes' }, body: 'a=1', timeout: 5 }),
-    await fetchSend({ method: 'GET', url, headers: {}, timeout: 5 }),
+    await fetchSend(makeRequest(url, { method: 'POST', headers: { 'X-Asked': 'yes' }, body: 'a=1' })),
+    await fetchSend(makeRequest(url)),
     kept,
   ]);
   assert.deepEqual(

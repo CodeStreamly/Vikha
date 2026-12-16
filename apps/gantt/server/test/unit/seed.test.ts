@@ -19,7 +19,7 @@ import { parsed, PAYMENTS } from '../../src/infrastructure/parse.ts';
 const SEED = new URL('../../../seed/', import.meta.url).pathname;
 
 /** The seed's plan on 11 Dec 2026, built as the server builds it from the cache and the team file. */
-function seedPlan(): ReturnType<typeof buildPlan> {
+function buildSeedPlan(): ReturnType<typeof buildPlan> {
   const cache = new JiraCache(`${SEED}jira`);
   return buildPlan({
     tasks: cache.items().map(taskOf),
@@ -33,7 +33,7 @@ function seedPlan(): ReturnType<typeof buildPlan> {
 }
 
 test('the seed makes a chart of two invented projects and its three people, by their Jira names', () => {
-  const plan = seedPlan();
+  const plan = buildSeedPlan();
   assert.deepEqual(plan.projects.map((project) => project.name).sort(), ['Acme — Website', 'Lumen Works — Mobile app']);
   assert.deepEqual(plan.people.map((person) => person.name).sort(), ['Nadia K', 'Omar Haddad', 'Pat Lee']);
   assert.equal(plan.items.length, 10);
@@ -41,7 +41,7 @@ test('the seed makes a chart of two invented projects and its three people, by t
 });
 
 test("the seed's payments all land on a project of the chart, with nothing left unread", () => {
-  const plan = seedPlan();
+  const plan = buildSeedPlan();
   const doc = parsed(PAYMENTS, readFileSync(`${SEED}finance/payments.json`, 'utf8'));
   const got = imported(doc, plan.items, new Map(plan.projects.map((project) => [project.id, project.name])));
   assert.deepEqual(

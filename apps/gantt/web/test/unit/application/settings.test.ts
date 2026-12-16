@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SettingsStore, SharedSettings } from '../../../src/application/ports.ts';
 import { keepSettings, openSettings, startPage } from '../../../src/application/settings.ts';
-import { reporter, shared } from '../../fixtures.ts';
+import { reporter, makeShared } from '../../fixtures.ts';
 
-const kept: SharedSettings = shared({
+const kept: SharedSettings = makeShared({
   blockedLimit: 5,
   emptyMonths: 'hide',
   hiddenProjects: ['beta'],

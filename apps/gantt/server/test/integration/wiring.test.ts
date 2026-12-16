@@ -34,7 +34,7 @@ function splitSecret(url: string, root: string): readonly [string, string] {
 }
 
 /** The environment of a start with an account, the database's password in a secret file. */
-function fullEnv(url: string, root: string): Record<string, string> {
+function makeFullEnv(url: string, root: string): Record<string, string> {
   const [bare, secret] = splitSecret(url, root);
   return {
     ...baseEnv(root),
@@ -53,9 +53,23 @@ function fullEnv(url: string, root: string): Record<string, string> {
   };
 }
 
+/** An Atlassian site and project with the email of a Confluence account but no token. */
+function makeAccountEnv(): Record<string, string> {
+  return { ATLASSIAN_SITE: 'https://acme.example', JIRA_PROJECT: 'AC', CONFLUENCE_EMAIL: 'pm@acme.example' };
+}
+
+/** A shared time-off calendar, its consent saved at `token`, and an iCal address beside it. */
+function makeCalendarEnv(token: string): Record<string, string> {
+  return {
+    TIME_OFF_CALENDAR_ID: 'team@group.calendar.google.com',
+    GOOGLE_CALENDAR_TOKEN_FILE: token,
+    TIME_OFF_ICS_URL: 'https://x/a.ics',
+  };
+}
+
 test('the server starts migrated, its password read from the secret file, and answers its health', async () => {
   await withDatabase(async (url) => {
-    const server = await start(fullEnv(url, folder()), new KeptReports());
+    const server = await start(makeFullEnv(url, folder()), new KeptReports());
     try {
       const address = server.address();
       const port = typeof address === 'object' && address !== null ? address.port : 0;
@@ -74,7 +88,7 @@ test('the server starts migrated, its password read from the secret file, and an
 
 test('the server refuses a night-update switch that is neither on nor off', async () => {
   await withDatabase(async (url) => {
-    const env = { ...fullEnv(url, folder()), VIKHA_AUTO_UPDATE: 'sometimes' };
+    const env = { ...makeFullEnv(url, folder()), VIKHA_AUTO_UPDATE: 'sometimes' };
     await assert.rejects(start(env, new KeptReports()), /VIKHA_AUTO_UPDATE is on or off, not sometimes/u);
   });
 });
@@ -98,7 +112,7 @@ test('the import command fills the empty database from the payments file', async
 
 test('Jira is mirrored only when the whole account is set', () => {
   const root = folder();
-  const account = { ATLASSIAN_SITE: 'https://acme.example', JIRA_PROJECT: 'AC', CONFLUENCE_EMAIL: 'pm@acme.example' };
+  const account = makeAccountEnv();
   const [without, none] = atlassian({ ...account, CACHE_DIR: root }, 'Europe/Kyiv');
   const [mirrored, page] = atlassian({ ...account, CONFLUENCE_TOKEN: 't', CACHE_DIR: root }, 'Europe/Kyiv');
   assert.ok(without instanceof NoCredentials && none === null);
@@ -108,11 +122,7 @@ test('Jira is mirrored only when the whole account is set', () => {
 test('the chart reads the calendar API once consent is saved, else the iCal address', () => {
   const root = folder();
   const token = join(root, 'token.json');
-  const env = {
-    TIME_OFF_CALENDAR_ID: 'team@group.calendar.google.com',
-    GOOGLE_CALENDAR_TOKEN_FILE: token,
-    TIME_OFF_ICS_URL: 'https://x/a.ics',
-  };
+  const env = makeCalendarEnv(token);
   assert.ok(timeOffCalendar(env, 'Europe/Kyiv') instanceof IcsCalendar);
   writeFileSync(token, '{"refresh_token": "r", "client_id": "c", "client_secret": "s", "type": "authorized_user"}');
   assert.ok(timeOffCalendar(env, 'Europe/Kyiv') instanceof GoogleCalendar);

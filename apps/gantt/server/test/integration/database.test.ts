@@ -13,6 +13,7 @@ import { moneyOf } from '@vikha/domain';
 import { connect, migrate, MIGRATIONS, waitFor } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbNightLog, DbRates, DbSettings } from '../../src/infrastructure/database/stores.ts';
+import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
 import { withDatabase, withMigrated } from './databases.ts';
 
@@ -156,20 +157,11 @@ test('monthly fees imported with a milestone are dated by contract', async () =>
 });
 
 test('receipts are replaced and logged in one go', async () => {
-  const entry = {
-    at: '2026-12-03T14:05',
-    by: 'dev-1',
-    action: 'receipt.add',
-    summary: 'Received',
-    comment: 'ok',
-  } as const;
+  const entry = makeLogEntry('receipt.add', { comment: 'ok' });
   await withMigrated(async (db) => {
     const store = new DbPayments(db);
     await store.load(importedDoc(), '2026-12-01T10:00');
-    const received = [
-      { date: '2026-12-02', amount: moneyOf(1000, 'EUR'), rate: 1.15, rateSource: 'manual' as const },
-      { date: '2026-12-03', amount: moneyOf(150.5, 'EUR'), invoice: 'A-1', rate: 1.0749, rateSource: 'nbu' as const },
-    ];
+    const received = [makeReceipt(), makeInvoicedReceipt()];
     const saved = await store.keepReceipts('PL-1', received, entry);
     assert.deepEqual([saved.received, saved.log], [received, [entry]]);
     await assert.rejects(store.keepReceipts('PL-404', [], { ...entry, action: 'receipt.delete' }), /no payment PL-404/);

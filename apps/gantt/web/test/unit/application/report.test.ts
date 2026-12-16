@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { errorReport, scrub } from '../../../src/application/report.ts';
+import { makeEmail } from '../../fixtures.ts';
 
 /** Texts and what is left of each once scrubbed. */
 const SCRUBBED: [string, string, string][] = [
@@ -22,7 +23,7 @@ const SCRUBBED: [string, string, string][] = [
   ['an api key', 'api_key: "k-9"', 'api_key: "[secret]"'],
   ['a password', 'password=hunter2', 'password=[secret]'],
   ['a client secret', 'client_secret=s3', 'client_secret=[secret]'],
-  ['an email', 'from dana@acme.example', 'from [email]'],
+  ['an email', `from ${makeEmail()}`, 'from [email]'],
   ['a long hex run', 'id 0123456789abcdef0123456789abcdef!', 'id [secret]!'],
   ['a long base64 run', 'k QWxhZGRpbjpvcGVuIHNlc2FtZTEyMzQ1Njc4OTA= end', 'k [secret] end'],
 ];

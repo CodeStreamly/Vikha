@@ -10,6 +10,7 @@ import type { SettingsStore } from '../../src/application/ports.ts';
 import { StderrReporter } from '../../src/infrastructure/telemetry/stderr.ts';
 import { PageError } from '../../src/interface/bodies.ts';
 import { LOG } from '../../src/interface/log.ts';
+import { makeEmail } from '../factories.ts';
 import { ask, ERROR, folder, get, KeptReports, running, server, services } from '../serving.ts';
 
 /** A report as the page sends it. */
@@ -131,7 +132,7 @@ test('a page report leaves through the real reporter, scrubbed', async () => {
     ...(await services(root, new KeptReports())),
     reporter: new StderrReporter({ write: (text: string) => written.push(text) }),
   };
-  const report = REPORT.replace('x is undefined', 'dana@acme.example paid $1,234.50').replace(
+  const report = REPORT.replace('x is undefined', `${makeEmail()} paid $1,234.50`).replace(
     'gantt.js:1',
     'gantt.js:1 token=sk-0123456789abcdef',
   );

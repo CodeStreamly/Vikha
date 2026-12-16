@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { scrub, scrubbedContext } from '../../src/application/scrub.ts';
+import { makeEmail } from '../factories.ts';
 
 test.each([
   ['Paid $1,200.50 today', 'Paid [money] today'],
@@ -22,7 +23,7 @@ test.each([
   ['api_key: XYZ', 'api_key: [secret]'],
   ['jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig', 'jwt [secret]'],
   ['key 0123456789abcdef0123456789abcdef end', 'key [secret] end'],
-  ['mail dana@acme.example now', 'mail [email] now'],
+  [`mail ${makeEmail()} now`, 'mail [email] now'],
 ])('%j is replaced', (text, expected) => {
   assert.equal(scrub(text), expected);
 });
@@ -36,15 +37,19 @@ test.each([
   assert.equal(scrub(text), text);
 });
 
-test('a context loses money and secrets by key and keeps the request id', () => {
-  const context = {
+/** A request's context as a log line carries it: an id, an amount, a session token, a path and an email in a note. */
+function makeLoggedContext(): Record<string, string> {
+  return {
     request_id: '0123456789abcdef0123456789abcdef',
     amount: '1200',
     session_token: 'abc',
     path: '/api/payments/PL-1',
-    note: 'from dana@acme.example',
+    note: `from ${makeEmail()}`,
   };
-  assert.deepEqual(scrubbedContext(context), {
+}
+
+test('a context loses money and secrets by key and keeps the request id', () => {
+  assert.deepEqual(scrubbedContext(makeLoggedContext()), {
     request_id: '0123456789abcdef0123456789abcdef',
     amount: '[money]',
     session_token: '[secret]',

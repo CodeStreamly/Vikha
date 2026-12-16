@@ -13,6 +13,7 @@ import { ConfluencePriorities, parsePriorities } from '../../src/infrastructure/
 import { JiraApi, JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
 import { headersOf, type Atlassian } from '../../src/infrastructure/atlassian/site.ts';
 import type { HttpAnswer, HttpRequest } from '../../src/infrastructure/http.ts';
+import { makeEmail } from '../factories.ts';
 import { answer, RecordedWaits } from '../http.ts';
 
 /** Jira as a function of each request; the requests are kept. */
@@ -27,12 +28,12 @@ class FakeSite {
   }
 
   /** The account over this site. */
-  account(): Atlassian {
+  fakeAccount(): Atlassian {
     const send = (request: HttpRequest): Promise<HttpAnswer> => {
       this.asked.push(request);
       return Promise.resolve(this.#answer(request, this));
     };
-    return { site: 'https://x', email: 'me@x', token: 'token', send, waiting: new RecordedWaits() };
+    return { site: 'https://x', email: makeEmail('me'), token: 'token', send, waiting: new RecordedWaits() };
   }
 
   /** The last part of each path asked with GET, from the first `since` on. */
@@ -84,12 +85,12 @@ function cacheFolder(): string {
 
 /** A mirror of this site in a new cache. */
 function mirrorOf(site: FakeSite, cache = new JiraCache(cacheFolder())): JiraMirror {
-  return new JiraMirror(new JiraApi(site.account(), 'AC'), cache, () => '2026-12-03T19:40');
+  return new JiraMirror(new JiraApi(site.fakeAccount(), 'AC'), cache, () => '2026-12-03T19:40');
 }
 
 test('worklogs come with an item that has time spent', async () => {
   const site = new FakeSite(logged);
-  const api = new JiraApi(site.account(), 'AC');
+  const api = new JiraApi(site.fakeAccount(), 'AC');
   assert.equal((await api.item('AC-2')).worklogs?.length, 3);
   assert.deepEqual((await api.item('AC-1')).worklogs, []);
   const starts = site.asked.map((r) => new URL(r.url).searchParams.get('startAt'));
@@ -149,7 +150,7 @@ test('an empty cache was never pulled', async () => {
 
 test('an answer of the wrong shape fails at the boundary', async () => {
   const site = new FakeSite(() => answer({ key: 'AC-9', fields: { summary: 42 } }));
-  await assert.rejects(new JiraApi(site.account(), 'AC').item('AC-9'), /summary/);
+  await assert.rejects(new JiraApi(site.fakeAccount(), 'AC').item('AC-9'), /summary/);
 });
 
 test('the priorities table', () => {
@@ -178,13 +179,13 @@ function paged(request: HttpRequest): HttpAnswer {
 }
 
 test('the index follows every page', async () => {
-  const index = await new JiraApi(new FakeSite(paged).account(), 'AC').index();
+  const index = await new JiraApi(new FakeSite(paged).fakeAccount(), 'AC').index();
   assert.deepEqual(Object.fromEntries(index), { 'AC-1': 'a', 'AC-2': 'b' });
 });
 
 test('a long history is read page by page', async () => {
   const site = new FakeSite(paged);
-  const item = await new JiraApi(site.account(), 'AC').item('AC-7');
+  const item = await new JiraApi(site.fakeAccount(), 'AC').item('AC-7');
   assert.equal(item.changelog?.histories?.length, 2);
   assert.deepEqual(site.fetched(), ['AC-7', 'changelog', 'changelog']);
 });
@@ -193,19 +194,19 @@ test('the priorities are read from the page', async () => {
   const site = new FakeSite(() =>
     answer({ body: { storage: { value: '<table><tr><td>Acme</td><td>7</td></tr></table>' } } }),
   );
-  assert.deepEqual(await new ConfluencePriorities(site.account(), '42').read(), { Acme: 7 });
+  assert.deepEqual(await new ConfluencePriorities(site.fakeAccount(), '42').read(), { Acme: 7 });
   assert.deepEqual(
     site.asked.map((r) => r.url),
     ['https://x/wiki/api/v2/pages/42?body-format=storage'],
   );
   const empty = new FakeSite(() => answer({}));
-  assert.deepEqual(await new ConfluencePriorities(empty.account(), '42').read(), {});
+  assert.deepEqual(await new ConfluencePriorities(empty.fakeAccount(), '42').read(), {});
 });
 
 test('the session signs in and asks for JSON', () => {
-  const headers = headersOf(new FakeSite(twoItems).account());
+  const headers = headersOf(new FakeSite(twoItems).fakeAccount());
   assert.deepEqual(headers, {
-    Authorization: `Basic ${Buffer.from('me@x:token').toString('base64')}`,
+    Authorization: 'Basic bWVAYWNtZS5leGFtcGxlOnRva2Vu',
     Accept: 'application/json',
   });
 });

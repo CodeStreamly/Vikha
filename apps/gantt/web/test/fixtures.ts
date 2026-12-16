@@ -3,7 +3,7 @@
 /**
  * The page's test data and fakes, all invented: no client data.
  */
-import type { GanttCost } from '../../design-system/index.d.ts';
+import type { GanttCost, GanttPayment } from '../../design-system/index.d.ts';
 import type { ErrorReporter, ReportContext, PlanSource, SharedSettings } from '../src/application/ports.ts';
 import type { ServerPlan } from '../src/domain/plan.ts';
 import type { ServerUpdates } from '@vikha/domain';
@@ -104,7 +104,7 @@ export function serverUpdates(over: Partial<ServerUpdates> = {}): ServerUpdates 
 }
 
 /** The shared settings as the design system keeps them, every field set; `over` changes some of them. */
-export function shared(over: Partial<SharedSettings> = {}): SharedSettings {
+export function makeShared(over: Partial<SharedSettings> = {}): SharedSettings {
   return {
     blockedLimit: 3,
     horizonWeeks: 6,
@@ -162,6 +162,29 @@ export function fee(over: Partial<GanttCost> = {}): GanttCost {
     owner: null,
     note: '',
     log: [],
+    ...over,
+  };
+}
+
+/** An invented email at Acme: `dana@acme.example` by default. */
+export function makeEmail(name = 'dana'): string {
+  return `${name}@acme.example`;
+}
+
+/** A payment of 1,000 EUR for the launch of project acme, due by contract on 28 Dec 2026, 200 EUR of it received. */
+export function makePayment(over: Partial<GanttPayment> = {}): GanttPayment {
+  return {
+    id: 'PL-1',
+    project: 'acme',
+    title: 'Launch',
+    epic: null,
+    task: null,
+    amount: 1000,
+    currency: 'EUR',
+    dueByContract: '2026-12-28',
+    termsDays: 10,
+    invoices: [],
+    received: [{ date: '2026-12-02', amount: 200, rate: 1.07, rateSource: 'nbu' }],
     ...over,
   };
 }

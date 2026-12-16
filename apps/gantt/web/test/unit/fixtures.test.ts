@@ -1,0 +1,49 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The page's factories in `test/fixtures.ts`: each one's defaults written out, a fresh object on every call, and an
+ * override that changes only its field.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fee, makeEmail, makePayment, makeShared } from '../fixtures.ts';
+
+void test('an email is invented, at Acme', () => {
+  assert.deepEqual([makeEmail(), makeEmail('pm')], ['dana@acme.example', 'pm@acme.example']);
+});
+
+void test('a payment is 1,000 EUR for the launch of acme, 200 EUR of it received at the NBU rate', () => {
+  const payment = makePayment();
+  assert.deepEqual(
+    [payment.id, payment.project, payment.amount, payment.currency, payment.dueByContract, payment.invoices],
+    ['PL-1', 'acme', 1000, 'EUR', '2026-12-28', []],
+  );
+  assert.deepEqual(payment.received, [{ date: '2026-12-02', amount: 200, rate: 1.07, rateSource: 'nbu' }]);
+});
+
+void test('a fee is a new referral fee of 300 USD paid once for one payment', () => {
+  const cost = fee();
+  assert.deepEqual(
+    [cost.id, cost.kind, cost.amount, cost.currency, cost.billing, cost.payments, cost.owner],
+    [null, 'fee', 300, 'USD', 'once', ['PL-044'], null],
+  );
+});
+
+void test('the shared settings hold the design system defaults the tests start from', () => {
+  const settings = makeShared();
+  assert.deepEqual(
+    [settings.blockedLimit, settings.horizonWeeks, settings.priorities, settings.depth, settings.jiraSync],
+    [3, 6, { a: 90 }, 'milestones', 'read'],
+  );
+});
+
+void test('each call is a fresh object, so a test that changes one leaves the next untouched', () => {
+  assert.notEqual(makePayment().received, makePayment().received);
+  assert.notEqual(makeShared().boardFolded, makeShared().boardFolded);
+  assert.notEqual(fee().payments, fee().payments);
+});
+
+void test('an override changes only its own field', () => {
+  const payment = makePayment({ id: 'PL 1/x' });
+  assert.deepEqual([payment.id, payment.project, payment.amount], ['PL 1/x', 'acme', 1000]);
+});

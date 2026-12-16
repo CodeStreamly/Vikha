@@ -142,8 +142,9 @@ void test('a money flow and a custom series each draw', () => {
   for (const out of drawn) assert.match(out, /<path|<rect/);
 });
 
-void test('zoom, a period band, a legend and a shared dataset are accepted', () => {
-  const out = svg({
+/** A line over a shared dataset of two weeks, with a legend, a tooltip, a zoom slider and a band over the period. */
+function makeZoomedLine(): Option {
+  return {
     dataset: {
       source: [
         ['w', 'plan'],
@@ -157,6 +158,10 @@ void test('zoom, a period band, a legend and a shared dataset are accepted', () 
     xAxis: { type: 'category' },
     yAxis: { type: 'value' },
     series: [{ type: 'line', name: 'plan', markArea: { data: [[{ xAxis: 'w1' }, { xAxis: 'w2' }]] } }],
-  });
+  };
+}
+
+void test('zoom, a period band, a legend and a shared dataset are accepted', () => {
+  const out = svg(makeZoomedLine());
   assert.match(out, /plan/);
 });

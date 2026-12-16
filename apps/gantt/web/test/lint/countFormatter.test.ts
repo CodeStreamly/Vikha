@@ -9,7 +9,7 @@ import type { ESLint } from 'eslint';
 import countFormatter from '../../lint/countFormatter.ts';
 
 /** A result for one file with the given counts and no messages. */
-function result(errorCount: number, warningCount: number): ESLint.LintResult {
+function makeLintResult(errorCount: number, warningCount: number): ESLint.LintResult {
   return {
     filePath: '/repo/a.ts',
     messages: [],
@@ -24,9 +24,11 @@ function result(errorCount: number, warningCount: number): ESLint.LintResult {
 }
 
 void test('clean files end with how many were linted', async () => {
-  assert.equal(await countFormatter([result(0, 0), result(0, 0)]), '2 files linted, 0 problems\n');
+  assert.equal(await countFormatter([makeLintResult(0, 0), makeLintResult(0, 0)]), '2 files linted, 0 problems\n');
 });
 
 void test('errors and warnings are counted across the files', async () => {
-  assert.ok((await countFormatter([result(1, 2), result(3, 0)])).endsWith('2 files linted, 6 problems\n'));
+  assert.ok(
+    (await countFormatter([makeLintResult(1, 2), makeLintResult(3, 0)])).endsWith('2 files linted, 6 problems\n'),
+  );
 });

@@ -37,7 +37,7 @@ function source(answers: (ServerUpdates | Error)[], start: Error | null = null) 
 }
 
 /** Following over this server, its waits, reloads, draws and reports kept. */
-function following(s: UpdatesSource) {
+function makeFollowing(s: UpdatesSource) {
   const events: string[] = [];
   const kept = reporter();
   const f: Following = {
@@ -86,7 +86,7 @@ void test('the button starts the newest release, each step is drawn, and the pag
     restarting,
     serverUpdates({ current: '1.5.0' }),
   ]);
-  const { f, events, kept } = following(server.s);
+  const { f, events, kept } = makeFollowing(server.s);
   await startUpdate(f, serverUpdates());
   assert.deepEqual(server.started, ['1.5.0']);
   assert.deepEqual(events, [
@@ -101,14 +101,14 @@ void test('the button starts the newest release, each step is drawn, and the pag
 
 void test('a release that did not start is drawn rolled back, and the page stays', async () => {
   const back = serverUpdates({ update: { outcome: 'rolledBack', version: '1.5.0' } });
-  const { f, events } = following(source([back]).s);
+  const { f, events } = makeFollowing(source([back]).s);
   await followUpdate(f, '1.5.0');
   assert.deepEqual(events, ['wait 2000', 'draw 1.4.0 {"outcome":"rolledBack","version":"1.5.0"}']);
 });
 
 void test('a refused start is reported and the page drawn with what the server says now', async () => {
   const server = source([serverUpdates()], new Error('1.5.0 is not a published release'));
-  const { f, events, kept } = following(server.s);
+  const { f, events, kept } = makeFollowing(server.s);
   await startUpdate(f, serverUpdates());
   assert.deepEqual(events, ['draw 1.4.0 null']);
   assert.deepEqual(kept.reports, [
@@ -118,20 +118,20 @@ void test('a refused start is reported and the page drawn with what the server s
 
 void test('a refused start while the server cannot be reached is reported twice and nothing drawn', async () => {
   const server = source([new Error('offline')], new Error('Failed to fetch'));
-  const { f, events, kept } = following(server.s);
+  const { f, events, kept } = makeFollowing(server.s);
   await startUpdate(f, serverUpdates());
   assert.deepEqual([events, kept.reports.length], [[], 2]);
 });
 
 void test('nothing starts when no newer release is offered', async () => {
   const server = source([serverUpdates()]);
-  const { f, events } = following(server.s);
+  const { f, events } = makeFollowing(server.s);
   await startUpdate(f, serverUpdates({ latest: null }));
   assert.deepEqual([server.started, events], [[], []]);
 });
 
 void test('an update never seen to end is given up after ten minutes and its last failure reported', async () => {
-  const { f, events, kept } = following(source([new Error('Failed to fetch')]).s);
+  const { f, events, kept } = makeFollowing(source([new Error('Failed to fetch')]).s);
   await followUpdate(f, '1.5.0');
   assert.deepEqual([events.length, MAX_POLLS * POLL_MS], [300, 600_000]);
   assert.deepEqual(kept.reports, [['Failed to fetch', { action: 'follow the update', target: '1.5.0' }]]);
@@ -139,7 +139,7 @@ void test('an update never seen to end is given up after ten minutes and its las
 
 void test('an update that runs on and on is given up with a reason of its own', async () => {
   const running = serverUpdates({ update: { step: 'restart', version: '1.5.0' } });
-  const { f, kept } = following(source([running]).s);
+  const { f, kept } = makeFollowing(source([running]).s);
   await followUpdate(f, '1.5.0');
   assert.deepEqual(kept.reports, [
     ['the update to 1.5.0 did not end', { action: 'follow the update', target: '1.5.0' }],

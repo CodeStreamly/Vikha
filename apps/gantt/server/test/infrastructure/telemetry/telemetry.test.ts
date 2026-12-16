@@ -10,11 +10,12 @@ import { SpanStatusCode } from '@opentelemetry/api';
 import { OtelReporter, providerFrom } from '../../../src/infrastructure/telemetry/otel.ts';
 import { Reporters, reporterFrom } from '../../../src/infrastructure/telemetry/reporters.ts';
 import { frames, StderrReporter } from '../../../src/infrastructure/telemetry/stderr.ts';
+import { makeEmail } from '../../factories.ts';
 import { KeptReports } from '../../serving.ts';
 
 /** The error the telemetry tests report: money and an email in its message. */
 function refuse(): never {
-  throw new RangeError('refused 1200 USD for dana@acme.example');
+  throw new RangeError(`refused 1200 USD for ${makeEmail()}`);
 }
 
 /** That error, thrown and caught, with its stack. */

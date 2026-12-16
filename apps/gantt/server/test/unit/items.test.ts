@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { itemOf } from '../../src/infrastructure/atlassian/issues.ts';
-import type { RawHistory } from '../../src/infrastructure/atlassian/raw.ts';
+import type { RawHistory, RawItem } from '../../src/infrastructure/atlassian/raw.ts';
+import { makeFields } from '../factories.ts';
 
 /** A change of status on this day by Kim. */
 function moved(created: string, to: string): RawHistory {
@@ -18,48 +19,56 @@ function moved(created: string, to: string): RawHistory {
   };
 }
 
+/** Its history out of date order: blocked on 5 Mar, dates and priority set on 1 Mar, in progress on 3 Mar, priority on 6 Mar. */
+function makeBlockedHistory(): RawHistory[] {
+  return [
+    moved('2026-03-05', 'Blocked'),
+    {
+      created: '2026-03-01T09:00:00.000+0200',
+      author: { accountId: 'acc-kim' },
+      items: [
+        { field: 'status', toString: 'Blocked' },
+        { fieldId: 'duedate', field: 'Due date', from: '2026-03-10', to: '2026-03-20', toString: null },
+        { field: 'Start date', from: null, to: '2026-03-02', toString: null },
+        { fieldId: 'priority', field: 'Priority', from: 'Low', to: 'High', toString: 'High' },
+      ],
+    },
+    moved('2026-03-03', 'In Progress'),
+    { created: '2026-03-06T09:00:00.000+0200', items: [{ field: 'priority', toString: 'High' }] },
+  ];
+}
+
 /** A sub-task that is Blocked, with hours, links, labels, comments and a history given out of order. */
-const BLOCKED = itemOf({
-  key: 'AC-2',
-  fields: {
-    summary: 'Wire the form',
-    issuetype: { name: 'Sub-task' },
-    status: { name: 'Blocked', statusCategory: { key: 'indeterminate' } },
-    assignee: { accountId: 'acc-kim' },
-    parent: { key: 'AC-1' },
-    customfield_10015: '2026-03-02',
-    duedate: '2026-03-20',
-    created: '2026-02-27T08:00:00.000+0200',
-    resolutiondate: '2026-03-21T08:00:00.000+0200',
-    timeoriginalestimate: 5400,
-    timespent: 3600,
-    labels: ['b', 'invoice', 'a'],
-    issuelinks: [
-      { type: { name: 'Blocks' }, outwardIssue: { key: 'AC-9' } },
-      { type: { name: 'Blocks' }, outwardIssue: { key: 'AC-5' } },
-      { type: { name: 'Relates' }, outwardIssue: { key: 'AC-7' } },
-      { type: { name: 'Blocks' }, inwardIssue: { key: 'AC-8' } },
-    ],
-    comment: { comments: [{ body: 'first' }, { body: 'waiting for the client' }] },
-  },
-  changelog: {
-    histories: [
-      moved('2026-03-05', 'Blocked'),
-      {
-        created: '2026-03-01T09:00:00.000+0200',
-        author: { accountId: 'acc-kim' },
-        items: [
-          { field: 'status', toString: 'Blocked' },
-          { fieldId: 'duedate', field: 'Due date', from: '2026-03-10', to: '2026-03-20', toString: null },
-          { field: 'Start date', from: null, to: '2026-03-02', toString: null },
-          { fieldId: 'priority', field: 'Priority', from: 'Low', to: 'High', toString: 'High' },
-        ],
-      },
-      moved('2026-03-03', 'In Progress'),
-      { created: '2026-03-06T09:00:00.000+0200', items: [{ field: 'priority', toString: 'High' }] },
-    ],
-  },
-});
+function makeBlockedSubtask(): RawItem {
+  return {
+    key: 'AC-2',
+    fields: {
+      summary: 'Wire the form',
+      issuetype: { name: 'Sub-task' },
+      status: { name: 'Blocked', statusCategory: { key: 'indeterminate' } },
+      assignee: { accountId: 'acc-kim' },
+      parent: { key: 'AC-1' },
+      customfield_10015: '2026-03-02',
+      duedate: '2026-03-20',
+      created: '2026-02-27T08:00:00.000+0200',
+      resolutiondate: '2026-03-21T08:00:00.000+0200',
+      timeoriginalestimate: 5400,
+      timespent: 3600,
+      labels: ['b', 'invoice', 'a'],
+      issuelinks: [
+        { type: { name: 'Blocks' }, outwardIssue: { key: 'AC-9' } },
+        { type: { name: 'Blocks' }, outwardIssue: { key: 'AC-5' } },
+        { type: { name: 'Relates' }, outwardIssue: { key: 'AC-7' } },
+        { type: { name: 'Blocks' }, inwardIssue: { key: 'AC-8' } },
+      ],
+      comment: { comments: [{ body: 'first' }, { body: 'waiting for the client' }] },
+    },
+    changelog: { histories: makeBlockedHistory() },
+  };
+}
+
+/** That sub-task as the chart reads it. */
+const BLOCKED = itemOf(makeBlockedSubtask());
 
 test('a blocked sub-task: its hours, sorted links and labels, date changes and the day it was blocked', () => {
   assert.deepEqual(BLOCKED, {
@@ -104,15 +113,14 @@ test('a Blocked item whose last change of status unblocked it has no day blocked
 test('a task in progress has no hours, no closing day and none of the marks', () => {
   const item = itemOf({
     key: 'AC-4',
-    fields: {
+    fields: makeFields({
       summary: 'Support — LOE',
       issuetype: { name: 'Task' },
-      status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } },
       resolutiondate: '2026-03-21T08:00:00.000+0200',
       timeoriginalestimate: 3600,
       timespent: 3600,
       comment: { comments: [{ body: 'on it' }] },
-    },
+    }),
   });
   assert.deepEqual(
     [item.estimate, item.spent, item.closed, item.loe, item.blockedNote],

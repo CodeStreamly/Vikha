@@ -130,6 +130,7 @@ const TEST_RULES: Linter.RulesRecord = {
   'vikha/no-comment-in-test': 'error',
   'vikha/no-assertionless-test': 'error',
   'vikha/no-computed-expectation': 'error',
+  'vikha/no-inline-test-data': 'error',
 };
 
 /** One block of comment rules over some files. */

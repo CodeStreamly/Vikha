@@ -11,6 +11,7 @@ import { buildPlan, type Sources } from '../../src/domain/plan.ts';
 import type { RawItem } from '../../src/infrastructure/atlassian/raw.ts';
 import { taskOf } from '../../src/infrastructure/atlassian/tasks.ts';
 import type { TimeOff } from '../../src/domain/timeOff.ts';
+import { makeChange, makeEmail, makeTimeOff } from '../factories.ts';
 import { rawItems, sources } from '../support.ts';
 
 /** The plan of these sources and its items by key. */
@@ -126,26 +127,14 @@ test('time off comes from the calendar by alias and from the team file', () => {
 });
 
 test('an event whose title names nobody belongs to its creator', () => {
-  const event = {
-    summary: 'Appointment with doctor ',
-    first: '2026-12-02',
-    last: '2026-12-02',
-    creator: 'dana@acme.example',
-    hours: 2,
-  };
+  const event = makeTimeOff({ summary: 'Appointment with doctor ', creator: makeEmail(), hours: 2 });
   assert.deepEqual(calendarOnly(event), [
     { person: 'dev-1', from: '2026-12-02', to: '2026-12-02', note: 'Appointment with doctor', hours: 2 },
   ]);
 });
 
 test('the title wins over the creator', () => {
-  const event = {
-    summary: 'Day off — Pat',
-    first: '2026-12-02',
-    last: '2026-12-02',
-    creator: 'dana@acme.example',
-    hours: null,
-  };
+  const event = makeTimeOff({ summary: 'Day off — Pat', creator: makeEmail() });
   assert.deepEqual(
     calendarOnly(event).map((entry) => entry.person),
     ['pm-1'],
@@ -153,18 +142,12 @@ test('the title wins over the creator', () => {
 });
 
 test('an event of nobody on the chart is dropped', () => {
-  const event = {
-    summary: 'Dentist',
-    first: '2026-12-02',
-    last: '2026-12-02',
-    creator: 'stranger@acme.example',
-    hours: 1,
-  };
+  const event = makeTimeOff({ summary: 'Dentist', creator: makeEmail('stranger'), hours: 1 });
   assert.deepEqual(calendarOnly(event), []);
 });
 
 test("part of a day takes at most the person's working day", () => {
-  const event = { summary: 'Half day — Danka', first: '2026-12-02', last: '2026-12-02', creator: '', hours: 9 };
+  const event = makeTimeOff({ summary: 'Half day — Danka', hours: 9 });
   assert.equal(calendarOnly(event)[0]?.hours, 6);
 });
 
@@ -223,12 +206,12 @@ test('an app account is not a person', () => {
     {
       created: '2026-11-21T12:00:00.000+0200',
       author: { accountId: 'bot-1', displayName: 'Automation for Jira', accountType: 'app' },
-      items: [{ field: 'status', fieldId: 'status', from: '1', to: '3', toString: null }],
+      items: [makeChange({ toString: null })],
     },
     {
       created: '2026-11-22T12:00:00.000+0200',
       author: { accountId: 'guest-1', displayName: 'Gina Guest', accountType: 'atlassian' },
-      items: [{ field: 'status', fieldId: 'status', from: '3', to: '1', toString: null }],
+      items: [makeChange({ from: '3', to: '1', toString: null })],
     },
   );
   const ids = planOf(over(items))[0].people.map((p) => p.id);

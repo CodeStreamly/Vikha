@@ -24,7 +24,7 @@ function settingsOf(saved: Settings | null): SettingsStore {
 }
 
 /** A night job over a copy running 1.4.0 with these tags, at this minute, with these settings and environment. */
-function nightWith(over: {
+function makeNight(over: {
   readonly tags?: readonly string[];
   readonly minute?: string;
   readonly saved?: Settings | null;
@@ -85,53 +85,53 @@ for (const [minute, isNightThen] of MINUTES) {
 }
 
 test('at night, with nothing saved, the copy starts the newest release by itself', async () => {
-  const { night, updater } = nightWith({});
+  const { night, updater } = makeNight({});
   assert.equal(await night.tick(), '1.6.0');
   assert.deepEqual(updater.started, ['1.6.0']);
 });
 
 test('in the day nothing starts, and at night it does', async () => {
-  const day = nightWith({ minute: '2026-12-17T11:00' });
+  const day = makeNight({ minute: '2026-12-17T11:00' });
   assert.equal(await day.night.tick(), null);
   assert.deepEqual(day.updater.started, []);
 });
 
 test('switched off in Settings nothing starts, switched on again it does', async () => {
-  const off = nightWith({ saved: { autoUpdate: false } });
+  const off = makeNight({ saved: { autoUpdate: false } });
   assert.equal(await off.night.tick(), null);
-  const on = nightWith({ saved: { autoUpdate: true } });
+  const on = makeNight({ saved: { autoUpdate: true } });
   assert.equal(await on.night.tick(), '1.6.0');
 });
 
 test('the environment overrides the setting both ways', async () => {
-  const off = nightWith({ saved: { autoUpdate: true }, isOnByCopy: false });
+  const off = makeNight({ saved: { autoUpdate: true }, isOnByCopy: false });
   assert.equal(await off.night.tick(), null);
-  const on = nightWith({ saved: { autoUpdate: false }, isOnByCopy: true });
+  const on = makeNight({ saved: { autoUpdate: false }, isOnByCopy: true });
   assert.equal(await on.night.tick(), '1.6.0');
 });
 
 test('a release not marked for the night, a breaking one, waits for the button', async () => {
-  const { night, updater } = nightWith({ tags: ['1.4.0', '1.5.0'] });
+  const { night, updater } = makeNight({ tags: ['1.4.0', '1.5.0'] });
   assert.equal(await night.tick(), null);
   assert.deepEqual(updater.started, []);
 });
 
 test('the next night tick does not start the same update again while it runs', async () => {
-  const { night, updater } = nightWith({});
+  const { night, updater } = makeNight({});
   await night.tick();
   assert.equal(await night.tick(), null);
   assert.deepEqual(updater.started, ['1.6.0']);
 });
 
 test('an updater that cannot be reached rejects the tick with its reason', async () => {
-  const { night } = nightWith({ updater: new FakeUpdater(new Error('updater down')) });
+  const { night } = makeNight({ updater: new FakeUpdater(new Error('updater down')) });
   await assert.rejects(night.tick(), /updater down/u);
 });
 
 test('a night start is kept with its version and minute, and a night that starts nothing keeps nothing', async () => {
-  const started = nightWith({});
+  const started = makeNight({});
   await started.night.tick();
-  const idle = nightWith({ minute: '2026-12-17T14:00' });
+  const idle = makeNight({ minute: '2026-12-17T14:00' });
   await idle.night.tick();
   assert.deepEqual([started.log.runs, idle.log.runs], [[{ version: '1.6.0', at: '2026-12-17T03:10' }], []]);
 });

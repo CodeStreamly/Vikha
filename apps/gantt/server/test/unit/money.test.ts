@@ -26,7 +26,7 @@ import {
 } from '../support.ts';
 
 /** The sources of the fixtures' plan over these payments, and procurements when given. */
-function planSources(payments: MemoryPayments, costs: CostsStore | null = null): PlanSources {
+function makePlanSources(payments: MemoryPayments, costs: CostsStore | null = null): PlanSources {
   const tasks = {
     pull: () => Promise.resolve(),
     tasks: () => Promise.resolve(sourcedTasks()),
@@ -37,7 +37,7 @@ function planSources(payments: MemoryPayments, costs: CostsStore | null = null):
 
 /** The payments service and its plans over this store. */
 function paymentsService(store: MemoryPayments): readonly [PaymentsService, PlanService] {
-  const plans = new PlanService(planSources(store));
+  const plans = new PlanService(makePlanSources(store));
   return [new PaymentsService({ payments: store, plans, clock: CLOCK }), plans];
 }
 
@@ -45,7 +45,7 @@ function paymentsService(store: MemoryPayments): readonly [PaymentsService, Plan
 async function costsService(): Promise<readonly [CostsService, MemoryCosts, PlanService]> {
   const store = new MemoryCosts();
   const payments = await loadedPayments();
-  const plans = new PlanService(planSources(payments, store));
+  const plans = new PlanService(makePlanSources(payments, store));
   return [new CostsService(store, { payments, plans, clock: CLOCK }), store, plans];
 }
 

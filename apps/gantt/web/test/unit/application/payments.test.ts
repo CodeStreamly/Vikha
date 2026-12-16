@@ -8,21 +8,9 @@ import { test } from 'node:test';
 import type { GanttPayment, PaymentChange } from '../../../../design-system/index.d.ts';
 import type { PaymentsStore } from '../../../src/application/ports.ts';
 import { officialRate, saveReceipt } from '../../../src/application/payments.ts';
-import { reporter } from '../../fixtures.ts';
+import { makePayment, reporter } from '../../fixtures.ts';
 
-const payment: GanttPayment = {
-  id: 'PL-1',
-  project: 'acme',
-  title: 'Launch',
-  epic: null,
-  task: null,
-  amount: 1000,
-  currency: 'EUR',
-  dueByContract: '2026-12-28',
-  termsDays: 10,
-  invoices: [],
-  received: [{ date: '2026-12-02', amount: 200, rate: 1.07, rateSource: 'nbu' }],
-};
+const payment = makePayment();
 const change: PaymentChange = { action: 'receipt.add', by: 'dev-1', comment: 'bank', summary: 'Received 200 €' };
 
 function store(

@@ -5,24 +5,12 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fakeServer, fee as feeCost } from '../fixtures.ts';
-import type { CostChange, GanttPayment } from '@vikha/domain';
+import { fakeServer, fee as feeCost, makePayment } from '../fixtures.ts';
+import type { CostChange } from '@vikha/domain';
 import type { GanttCost } from '../../../design-system/index.d.ts';
 import { httpPayments } from '../../src/infrastructure/httpPayments.ts';
 
-const payment: GanttPayment = {
-  id: 'PL 1/x',
-  project: 'acme',
-  title: 'Launch',
-  epic: null,
-  task: null,
-  amount: 1000,
-  currency: 'EUR',
-  dueByContract: '2026-12-28',
-  termsDays: 10,
-  invoices: [{ number: 'A-1', date: '2026-12-01', amount: 1000 }],
-  received: [{ date: '2026-12-02', amount: 200, rate: 1.07, rateSource: 'nbu' }],
-};
+const payment = makePayment({ id: 'PL 1/x', invoices: [{ number: 'A-1', date: '2026-12-01', amount: 1000 }] });
 
 void test('save posts only the receipts and the change, to the payment by its id', async () => {
   const s = fakeServer(200, { payment: { ...payment, log: [] } });

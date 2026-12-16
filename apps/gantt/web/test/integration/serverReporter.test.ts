@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { consoleLine, serverReporter } from '../../src/infrastructure/telemetry/serverReporter.ts';
+import { makeEmail } from '../fixtures.ts';
 
 /** A server that answers every post with this status (or rejects with this error), and the lines written aside. */
 function setup(answer: number | Error) {
@@ -30,7 +31,7 @@ function parsed(text: string): unknown {
 
 /** The error every test reports. */
 function failure(): Error {
-  const error = new Error('no plan for dana@acme.example');
+  const error = new Error(`no plan for ${makeEmail()}`);
   delete error.stack;
   return error;
 }

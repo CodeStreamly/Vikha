@@ -25,6 +25,9 @@ export type Comment = ReturnType<SourceCode['getAllComments']>[number];
 /** A call that asserts: `assert`, `assert.*`, `t.assert.*`, or a helper whose name starts with assert or expect. */
 const ASSERTING = /^(?:assert|expect)(?:[A-Z]|$)/;
 
+/** A fixture builder's name (`makeItem`, `createClock`, `buildPlan`, `fakeNbu`): test data, never the code under test. */
+export const FIXTURE_NAME = /^(?:create|make|build|fake)[A-Z]/;
+
 /** The node types of a function, whose body runs apart from the code around it. */
 const FUNCTION_TYPES = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
 
