@@ -14,6 +14,7 @@ author must all match, a squash merge as release-please advises, at the head com
 
 from __future__ import annotations
 
+import re
 import sys
 
 from parsing import Json, Unparsed, parse_json
@@ -22,7 +23,18 @@ from tasks_board import Runner, command
 BRANCH = "release-please--branches--main"
 LABEL = "autorelease: pending"
 BOT = "app/github-actions"
-LIST = ["pr", "list", "--state", "open", "--head", BRANCH, "--json", "number,headRefName,headRefOid,author,labels"]
+LIST = ["pr", "list", "--state", "open", "--head", BRANCH, "--json", "number,headRefName,headRefOid,author,labels,body"]
+CLOSING_WORD = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b(\s+\[?#\d)", re.IGNORECASE)
+
+
+def referring(text: str) -> str:
+    """The text with every closing keyword before an issue (`closes [#51]`, `Fixes #7`) turned into `refs`.
+
+    release-please lists each commit's issues as `closes`, a `Refs #<n>` footer too, and GitHub closes every issue a
+    merged pull request's text says it closes; an issue a release finishes was closed already by the push of its
+    `Closes #<n>` commit (`closed_issues.py`), so a release closes none.
+    """
+    return CLOSING_WORD.sub(r"refs\1", text)
 
 
 def is_release(pull: Json) -> bool:
@@ -57,7 +69,13 @@ def release(gh: Runner) -> int:
         return 1
     pull = found[0]
     number, head = str(pull["number"]), str(pull["headRefOid"])
-    merged = gh(["pr", "merge", number, "--squash", "--delete-branch", "--match-head-commit", head])
+    body = referring(str(pull.get("body") or ""))
+    if body != pull.get("body"):
+        edited = gh(["pr", "edit", number, "--body", body])
+        if edited.returncode != 0:
+            print(f"release: gh could not edit #{number}: {edited.stderr.strip()}", file=sys.stderr)
+            return 1
+    merged = gh(["pr", "merge", number, "--squash", "--delete-branch", "--match-head-commit", head, "--body", body])
     if merged.returncode != 0:
         print(f"release: gh refused to merge #{number}: {merged.stderr.strip()}", file=sys.stderr)
         return 1

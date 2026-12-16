@@ -11,6 +11,7 @@ import pytest
 import release_merge
 
 HEAD = "1f3c9a7e5b2d4c6a8e0f1a2b3c4d5e6f7a8b9c0d"
+PLAIN = "* a fix ([abc1234](https://example.invalid/c/abc1234))"
 
 
 def pull(**changes: object) -> dict[str, object]:
@@ -21,6 +22,7 @@ def pull(**changes: object) -> dict[str, object]:
         "headRefOid": HEAD,
         "author": {"login": "app/github-actions"},
         "labels": [{"name": "autorelease: pending"}],
+        "body": PLAIN,
         **changes,
     }
 
@@ -45,8 +47,20 @@ def test_the_release_pull_request_is_merged_squashed_at_the_commit_that_was_chec
 ) -> None:
     gh = FakeGh([pull()])
     assert release_merge.release(gh) == 0
-    assert gh.calls[-1] == ["pr", "merge", "103", "--squash", "--delete-branch", "--match-head-commit", HEAD]
+    merge = ["pr", "merge", "103", "--squash", "--delete-branch", "--match-head-commit", HEAD, "--body", PLAIN]
+    assert gh.calls[-1] == merge
     assert "Merged release pull request #103" in capsys.readouterr().out
+
+
+def test_a_release_closes_no_issue_its_commits_only_refer_to() -> None:
+    listed = (
+        "* night ([6d2c967](https://x.invalid/c/6d2c967)), closes [#51](https://x.invalid/i/51)\nFixes #7, resolved #8"
+    )
+    gh = FakeGh([pull(body=listed)])
+    assert release_merge.release(gh) == 0
+    told = "* night ([6d2c967](https://x.invalid/c/6d2c967)), refs [#51](https://x.invalid/i/51)\nrefs #7, refs #8"
+    assert gh.calls[1] == ["pr", "edit", "103", "--body", told]
+    assert gh.calls[2][-2:] == ["--body", told]
 
 
 @pytest.mark.parametrize(
