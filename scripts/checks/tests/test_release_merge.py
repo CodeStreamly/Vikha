@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """An agent releases by merging release-please's pull request, and that pull request only."""
 
 from __future__ import annotations

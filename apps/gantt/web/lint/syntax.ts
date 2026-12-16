@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The syntax-tree helpers the local ESLint rules share.
  *
@@ -32,6 +34,14 @@ const TEST_NAMES = new Set(['test', 'it']);
 /** Whether a comment is a TSDoc block, the one comment the code may carry. */
 export function isTsdoc(comment: Comment): boolean {
   return comment.type === 'Block' && comment.value.startsWith('*');
+}
+
+/** An SPDX tag line, `// SPDX-License-Identifier: ...` or `// SPDX-FileCopyrightText: ...`, the text after `//`. */
+const SPDX_TAG = /^ SPDX-[A-Za-z-]+: \S/;
+
+/** Whether a comment is an SPDX licence line, which tools read and every source file opens with. */
+export function isSpdxLine(comment: Comment): boolean {
+  return comment.type === 'Line' && SPDX_TAG.test(comment.value);
 }
 
 /** Whether a value read off a node is itself a node. */

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """How many problems a stage's log names and how much the stage checked, in the same words for every stage.
 
 Each tool counts in its own words (`Tests  284 passed (284)`, `Files: 392`, `(500 / 500) 100.00%`). A reader per

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The restore after a Docker cleaning (VK-39): scripts/backups.sh, scripts/restore.sh and the stage `restore`.
 
 The scripts run for real, in bash, on throwaway folders; `docker`, `supabase` and the app role's script are stubs on

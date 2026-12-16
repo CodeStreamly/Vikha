@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Money as the server and the page keep it: whole minor units (cents) with the currency, never a float.
  *

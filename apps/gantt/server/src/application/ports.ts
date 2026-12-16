@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What the chart needs from outside, as interfaces: infrastructure implements them, tests give fakes.
  */

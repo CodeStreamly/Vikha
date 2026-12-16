@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The issues a pushed range of commits closes: each `Closes`, `Fixes` or `Resolves #<n>` footer, with its commit."""
 
 from __future__ import annotations

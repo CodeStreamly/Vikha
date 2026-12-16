@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Jira Cloud REST v3, read only, and the chart's mirror of the workspace's project.
  *

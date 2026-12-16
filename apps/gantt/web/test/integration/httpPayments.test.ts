@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The money endpoints over HTTP: the requests the page sends for receipts, rates and procurements, and how answers and refusals come back.
  */

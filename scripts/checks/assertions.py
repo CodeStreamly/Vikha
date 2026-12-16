@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Every Python test asserts something.
 
 A test that asserts nothing stays green however wrong the code is, so a green run would prove nothing.

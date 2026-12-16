@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """No command destroys a database, and no hand-made change reaches one that is not the local development one.
 
 A Claude Code PreToolUse hook on Bash and on the Supabase MCP tools (`mcp__.*[Ss]upabase.*`, `.claude/settings.json`),

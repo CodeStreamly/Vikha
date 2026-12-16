@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Each stage of `scripts/quality.sh` runs under a Seatbelt profile that denies writes to what the gate trusts.
 
 The last test is the regression test of issue #102: it is code the gate checks, and it tries to write the green

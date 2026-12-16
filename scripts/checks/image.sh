@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # The production image starts and answers (stage `image`): build apps/gantt/Dockerfile for the checkout's commit, run
 # it as it ships, on a free port of 127.0.0.1, against a throwaway PostgreSQL and the invented team of the tests, then
 # wait for GET /health to answer 200 with the version in version.txt and the commit it was built from. The image's

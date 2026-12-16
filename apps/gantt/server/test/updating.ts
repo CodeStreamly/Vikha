@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Fakes for updates: the registry's releases, the updater, the upgrade's steps and the copy's version, in memory.
  */

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The chart's copy of the Jira project on disk: `<cache>/items/<KEY>.json`, validated, and `<cache>/state.json`.
  *

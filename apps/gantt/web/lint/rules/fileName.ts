@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The rule `vikha/file-name`: a TypeScript file is named in camelCase after what it holds, a test `<file>.test.ts`.
  *

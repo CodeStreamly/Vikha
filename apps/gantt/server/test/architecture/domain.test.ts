@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The domain reads no clock: what day it is comes in through a port (dependency-cruiser checks it imports no I/O).
  */

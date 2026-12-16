@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The commit gate reads `(`, `;` and `|` inside a closed quoted argument before a commit as text, not as a subshell
 or a separator that may leave the commit in the starting folder; quotes that something runs stay read as code."""
 

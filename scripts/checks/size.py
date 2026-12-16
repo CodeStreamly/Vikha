@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Size limits for every file of code we own, and for every Python function, with a baseline that only shrinks.
 
 Files (lines, blank and comment lines included): code 250; a presentation component (`.tsx`, or a `.ts` under

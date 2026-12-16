@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The task board on GitHub, read: every issue of the repository, with what the local copy of the tasks needs.
 
 GitHub is the one source of Vikha's tasks (`.claude/rules/workflow.md` → Tasks); `tasks_pull.py` writes what this

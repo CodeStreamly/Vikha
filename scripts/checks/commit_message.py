@@ -1,13 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Commit messages: Conventional Commits with the task as scope, and `!` on a change a self-hoster must act on.
 
-The shape (`.claude/rules/workflow.md`, `.claude/rules/versioning.md`):
-
-    <type>(<scope>)!: <subject>
-
-    <body>
-
-    Refs #<n>
-    BREAKING CHANGE: <what someone who hosts Vikha must do>
+The shape (`.claude/rules/workflow.md`, `.claude/rules/versioning.md`), its parts each after an empty line:
+`<type>(<scope>)!: <subject>`, the body, then the footers `Refs #<n>` and
+`BREAKING CHANGE: <what someone who hosts Vikha must do>`.
 
 `type` is one of TYPES; `scope` is optional, the task's issue (`#52`) or one lowercase word; `!` and the footer mark a
 breaking change. A feat, fix or perf commit names its board issue in a footer (`issue_footer.py`); a pull request's

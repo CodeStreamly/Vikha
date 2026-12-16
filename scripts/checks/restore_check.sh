@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # The newest dump really restores (stage `restore`, VK-39): it is loaded into a throwaway PostgreSQL 17 (the server's
 # major version, apps/gantt/supabase/config.jsonc) the way scripts/restore.sh loads it, as the app's role `vikha`, in
 # one transaction, and every table of `public` is counted. A dump that does not load, or loads no table, fails the

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """English only: Cyrillic found in files and refused in tool calls, the design system's drop left out."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Did jscpd read every file its config covers? A clean duplicate scan proves nothing about a file it dropped.
 
 jscpd leaves a file out of a scan without a word: one over its size limit, one whose format it does not detect, one

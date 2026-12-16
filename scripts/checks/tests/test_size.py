@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The size limits: files and Python functions over a limit fail, and the baseline only ratchets down."""
 
 from __future__ import annotations

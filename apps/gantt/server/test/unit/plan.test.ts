@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The plan GanttApp draws, from raw Jira items: projects, epics, statuses, hours, links, history, people, time off and
  * hours logged, all from the invented fixtures.

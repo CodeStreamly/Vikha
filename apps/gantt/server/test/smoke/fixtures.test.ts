@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The test data itself is sound: every fixture passes the boundary the real data passes, so a broken fixture fails
  * here first and not in some unrelated test.

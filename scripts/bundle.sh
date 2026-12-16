@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # The install bundle of a release, and the head of its notes (the release workflow attaches both to the GitHub
 # release, .github/workflows/release.yml):
 #   <out>/vikha-deploy-<version>.tar.gz   compose.yaml, upgrade.sh, install.sh, backups.sh, .env.example and

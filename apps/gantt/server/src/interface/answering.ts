@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * How every answer goes out: JSON (or a page file) with its length, no caching, and the request's id; one log line
  * per answer; foreign hosts refused.

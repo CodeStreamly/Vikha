@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Each run of the checks' tests has a base temporary folder of its own.
 
 pytest numbers its runs in one shared folder (`pytest-of-<user>/pytest-<n>`) and deletes all but the last three at the

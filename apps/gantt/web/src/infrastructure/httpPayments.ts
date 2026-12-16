@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The local server's money endpoints (`apps/gantt/server/src/interface/money.ts`) as the page's PaymentsStore and CostsStore.
  */

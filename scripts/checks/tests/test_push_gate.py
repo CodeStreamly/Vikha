@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """git's pre-push hook: a push sends only commits whose tree a full green run checked, however git was started."""
 
 from __future__ import annotations

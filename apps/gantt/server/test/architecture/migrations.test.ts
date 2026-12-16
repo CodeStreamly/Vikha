@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A migration's file is `NNNN_snake_case.sql`, numbered one after another from 0001 with no gap or repeat.
  */

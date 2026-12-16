@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Error reports as OpenTelemetry spans, exported over OTLP/HTTP to the configured endpoint.
  *

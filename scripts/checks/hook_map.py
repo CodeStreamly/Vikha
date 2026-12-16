@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The table of hooks in `Docs/Quality.md` is drawn from the hooks themselves, so it cannot drift from them.
 
 Between `[//]: # 'hooks:start'` and `[//]: # 'hooks:end'` it lists every hook `.claude/settings.json` wires: the event,

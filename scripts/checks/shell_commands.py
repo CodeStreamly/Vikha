@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """A shell command line read the way the hooks need it: its simple commands, where each runs, what it is fed.
 
 The line is cut at newlines and at `;`, `&&`, `||`, `|`, `&`, `(` and `)`; a line ending in a backslash goes on, and

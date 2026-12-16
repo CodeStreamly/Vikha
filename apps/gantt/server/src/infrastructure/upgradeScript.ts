@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The upgrade's steps as `upgrade.sh` runs them, and the copy's version as its `.env` names it: the updater's
  * adapters.

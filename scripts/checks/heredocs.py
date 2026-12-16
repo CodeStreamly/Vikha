@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Heredoc bodies the commit gate reads as text, never as shell: a commit's message and a script for an interpreter."""
 
 from __future__ import annotations

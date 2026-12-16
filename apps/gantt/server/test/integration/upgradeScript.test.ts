@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The updater's adapters on this machine: the upgrade script run with the version, the folder and its variables,
  * each output line said, its exit code read as done, rolled back or failed; and the copy's version read from `.env`.

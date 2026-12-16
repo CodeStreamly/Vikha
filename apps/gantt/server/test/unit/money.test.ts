@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The money use cases: the one-time import, recording money received, procurements and fees, and the NBU rate of a
  * day, with a fake for every port.

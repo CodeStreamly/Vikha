@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * GanttApp's props for each state of the page: the plan, the wired actions, and the settings it reads and reports.
  */

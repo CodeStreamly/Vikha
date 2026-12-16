@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Telemetry vendors stay behind the telemetry adapters: their names and SDKs appear nowhere else.
 
 Errors are reported through the ErrorReporter port; the adapters live in `*/infrastructure/telemetry/` and speak

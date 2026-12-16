@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """How the commit gate (`commit_gate.actions`) reads where a shell command commits or pushes.
 
 Each `git commit` / `git push` of a command is found with the folders it may run in: `git -C <dir>`, else the folder

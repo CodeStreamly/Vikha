@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The local server for the HTTP tests: the fixtures' plan behind it, a reporter that keeps its reports, a client.
  */

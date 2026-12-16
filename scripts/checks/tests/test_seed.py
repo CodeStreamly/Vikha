@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Development on the invented workspace in one command (VK-40): scripts/seed.sh.
 
 The script runs for real, in bash, in a throwaway checkout holding the real seed (apps/gantt/seed); `docker`,

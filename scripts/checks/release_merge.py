@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Release: merge release-please's open pull request, the one pull request an agent merges.
 
 release-please keeps one release pull request open on the branch `release-please--branches--main`, labelled

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * ESLint for the shared domain: the page's type-checked TypeScript, its comment rules and its size limits.
  *

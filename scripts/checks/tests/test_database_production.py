@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The database guard: no hand-made change reaches a database other than the local development one; reads pass."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """A feat, fix or perf commit names its board issue in a footer line; other types and pull request titles need none."""
 
 from __future__ import annotations

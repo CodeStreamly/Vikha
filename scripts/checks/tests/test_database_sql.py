@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """SQL that may change a database: psql variables can assemble a write the words alone never show."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The open core refers to nothing in ee/: an AGPL file that reaches into ee/ fails, and so does code in ee/ itself."""
 
 from __future__ import annotations
@@ -6,13 +8,7 @@ from pathlib import Path
 
 import open_core
 import pytest
-
-
-def write(root: Path, name: str, text: str) -> Path:
-    path = root / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
-    return path
+from gitrepo import write_file as write
 
 
 @pytest.mark.parametrize(

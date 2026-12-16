@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The small readings every part shares: an issue's basics, a comment's text, days, who a time off event is for, and
  * the team file's people.

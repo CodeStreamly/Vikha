@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Where a commit runs after the `cd`s before it: a pipe holds a `cd` only when the `cd` is in the pipe itself."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The sandbox exit guard: a command on the sandbox's exclusion list runs only from the repository's root."""
 
 from __future__ import annotations

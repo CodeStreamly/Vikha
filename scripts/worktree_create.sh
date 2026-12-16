@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # Claude Code's WorktreeCreate hook (.claude/settings.json): a new worktree that is ready to work in.
 #
 # Claude Code calls it for the `worker` subagent (`isolation: worktree`), the only way work gets a worktree: the main

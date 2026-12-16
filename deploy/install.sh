@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # Makes a new copy's folder ready, once, from the release's bundle unpacked in it (INSTALL.md):
 #   - .env from .env.example, with this folder's absolute path as VIKHA_FOLDER (the updater sees the folder there);
 #   - secrets/db_password, secrets/db_admin_password and secrets/updater_secret: random, readable only by the

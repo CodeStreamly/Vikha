@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Errors nothing caught: the listeners of the window's `error` and `unhandledrejection` events, each reporting.
  */

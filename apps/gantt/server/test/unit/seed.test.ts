@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The invented workspace development runs on (`apps/gantt/seed/`): its Jira cache, team and payments file are
  * read through the server's own adapters and validators, and make a chart with both projects, every person, and

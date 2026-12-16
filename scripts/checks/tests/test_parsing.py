@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Parsing that fails out loud: the value, or an Unparsed that says why."""
 
 from __future__ import annotations

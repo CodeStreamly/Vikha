@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The docs site's pages build: each page docs.json names exists, is not a file Mintlify skips, and holds no HTML comment."""
 
 from __future__ import annotations

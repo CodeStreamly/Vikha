@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The ESLint formatter of every lint stage: ESLint's own `stylish` report, then one line that counts what was linted.
  *

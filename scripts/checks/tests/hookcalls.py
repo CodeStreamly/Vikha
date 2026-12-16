@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """What the hook tests share: tool calls as Claude Code sends them, and reading a hook's answer."""
 
 from __future__ import annotations

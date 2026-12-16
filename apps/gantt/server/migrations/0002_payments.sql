@@ -1,3 +1,5 @@
+-- SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- Payments: our database is the master of amounts and money received (the PO, 3 Dec 2026). Imported once from
 -- the PM's payments file; afterwards the page records money received, each change with its author and a comment.
 -- Money never goes into git: only this schema does.

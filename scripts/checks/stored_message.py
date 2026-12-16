@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """When the first plain message of a `git commit` is only text git stores (`git_calls.stored_message`).
 
 The commit gate drops the verbs in such a message. It is one only when all hold: `git` heads its simple command, with

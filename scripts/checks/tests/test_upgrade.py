@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """A team's copy moves to another release in one command (VK-40): deploy/upgrade.sh.
 
 The script runs for real, in bash, over a throwaway copy's folder; `docker` and `curl` are stubs on PATH that log

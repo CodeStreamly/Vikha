@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # Lints every shell script git tracks or would add, at shellcheck's strictest setting (stage lint:shell).
 #
 # Shell is the one language here no other gate reads, and the gate itself (scripts/quality.sh) is shell.

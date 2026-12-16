@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Building the plan: what a failing source costs, payments attached from the database, and one build at a time, with
  * a fake for every port.

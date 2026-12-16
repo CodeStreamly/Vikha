@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """What the Claude Code hooks of this repository share: the call they judge, and how they answer it.
 
 A hook reads one tool call as JSON on stdin (`session_id`, `tool_name`, `tool_input`, for PostToolUse also

@@ -46,8 +46,11 @@ ignore = [
     "PLR2004",                      # magic values in comparisons
     "T201",                         # print: the scripts and servers log to stderr on purpose
     "TC001", "TC002", "TC003",      # type-only imports stay ordinary imports (readability over import cost)
-    "CPY001",                       # a licence line in every file comes with #115, for every language at once
 ]
+
+# CPY001: every Python file opens with its SPDX lines (scripts/checks/licence_headers.py holds the other languages).
+[tool.ruff.lint.flake8-copyright]
+notice-rgx = "SPDX-FileCopyrightText: \\d{4}"
 
 # Size limits (.claude/rules/errors.md, Docs/Quality.md "size"): complexity 8, three parameters (more travel as one
 # parameter object), 8 branches, 30 statements. Function and file lengths and nesting depth: scripts/checks/size.py.

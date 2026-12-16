@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """English only: no Cyrillic (Russian, Ukrainian or any other) anywhere in the repository.
 
 Code, comments, docstrings, TSDoc, tests, task files, rules and docs are all written in English. Text the product

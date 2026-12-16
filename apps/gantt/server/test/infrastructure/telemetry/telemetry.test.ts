@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Error reports leave scrubbed: as one JSON line on stderr, and as an OpenTelemetry span when an endpoint is set.
  */

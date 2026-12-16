@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * One Jira item as the chart draws it: hours only for a sub-task, «Blocks» links sorted, date changes by field id or
  * name, Blocked from its last blocking change, and the marks (LOE, invoice, what blocks it) only where they belong.

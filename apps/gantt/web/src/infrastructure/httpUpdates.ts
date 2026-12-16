@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The local server's versions and updates (`GET` and `POST /api/updates`, `apps/gantt/server/src/interface/updates.ts`)
  * as the page's UpdatesSource.

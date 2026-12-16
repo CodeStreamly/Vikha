@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The commit gate across a repository's copies: a call is judged in the copy it runs in, and a push may send a
 tree a green run checked in another copy of the same repository."""
 

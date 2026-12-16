@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Saving a procurement or a referral fee: the change goes to the store, and the kept procurement or the refusal comes back.
  */

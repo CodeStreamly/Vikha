@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """What the tests of the shell scripts share: stub commands on PATH that log every call to `<tmp_path>/calls.log`."""
 
 from __future__ import annotations

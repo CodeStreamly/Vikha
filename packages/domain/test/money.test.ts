@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Money in whole minor units: read exactly from the database's text, rounded from a float as Python rounds, and
  * written back as major units and as text, with no float ever in a stored amount.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The rule `vikha/no-swallowed-error`: a catch clause, a `.catch` handler and a `.then` rejection handler hand the
  * error on.

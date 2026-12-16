@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """What `scripts/quality.sh` prints about a stage: a short count after it, and for a failed one its first error lines.
 
 Each stage's tool writes its own log into `.quality-reports/`; this script reads one and gives back what a person

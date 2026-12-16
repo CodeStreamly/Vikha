@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Every package the catalogs pin has a research record in Docs/Stack.md, so a new dependency waits for its research.
 
 `AGENTS.md` → "A technical decision is researched, then recorded". The catalogs are the only place a version lives

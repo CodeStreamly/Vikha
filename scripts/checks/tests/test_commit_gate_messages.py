@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The commit gate reads a commit message given in a quoted heredoc as text, never as more git calls."""
 
 from __future__ import annotations

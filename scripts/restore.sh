@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # The owner's whole restore after Docker was cleaned (VK-39): starts the local Supabase on its (now empty) volume,
 # gives the app its role, loads the newest dump from VIKHA_BACKUPS into the app's schema, starts the app, and prints
 # which dump it loaded, from when, and the rows of every table.

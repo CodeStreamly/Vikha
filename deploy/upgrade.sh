@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # Moves a team's copy (deploy/compose.yaml) to another released version, in one command (VK-40):
 #   1. pulls ghcr.io/codestreamly/vikha:<version>; a failed pull changes nothing;
 #   2. stops the app and dumps its schema into the copy's backups/ (gantt-<time>-before-<version>.dump);

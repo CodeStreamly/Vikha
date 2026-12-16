@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The real sender and the real waits: a request goes out with its method, headers and body, and the answer is
  * read whole; waits sleep and lines go to stderr.

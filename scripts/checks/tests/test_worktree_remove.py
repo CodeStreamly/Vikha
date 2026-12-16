@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The WorktreeRemove hook removes an agent's worktree only once its branch is merged and nothing in it is unsaved."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The page's version and updates: read what the server runs, offer a reload when it runs a newer version than the
  * page, and follow an update the person started until the page can reload onto the new version.

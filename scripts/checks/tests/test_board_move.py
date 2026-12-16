@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Starting a task: its card on the board moves to In Progress through the board's REST API, then the copy is pulled.
 `gh` is a fake that answers from the recorded board (`fixtures/board_fields.json`, `fixtures/board_items.json`) and
 keeps each PATCH it gets with the body file's text as it was when the call came."""

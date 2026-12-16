@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * GanttApp's version props: nothing before the server answered, the update button only for a copy with an updater
  * and a newer release, and the reload strip only when the server runs a newer version than the page.

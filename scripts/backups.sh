@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # The workspace's database dumps, shared by scripts/restore.sh (the owner's one-command restore) and
 # scripts/checks/restore_check.sh (the stage that proves the newest dump restores). Sourced, never run.
 #

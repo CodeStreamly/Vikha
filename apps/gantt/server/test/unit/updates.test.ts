@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Updates: only a published release newer than the running version is allowed, Settings' status says what is newer,
  * which step runs and why something is unknown, and the updater runs one update at a time and keeps its progress.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The registry's releases: an anonymous pull token, then the tag list page by page as the `Link` header leads, every
  * failure a readable reason; and the list kept an hour, a failure a minute (a fake sender, never the network).

@@ -1,29 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The commit gate: what fingerprint a green run leaves, and which commits and pushes the hook stops."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TypedDict
 
 import commit_gate as gate
 import pytest
 from git_calls import FALLBACK, HERE, Places, unquote
 from gitrepo import new_repo, run_git
+from hookcalls import output_of
 from parsing import Json, deny
-from pydantic import TypeAdapter
-
-
-class Decision(TypedDict):
-    permissionDecision: str
-    permissionDecisionReason: str
-
-
-class Answer(TypedDict):
-    hookSpecificOutput: Decision
-
-
-ANSWER = TypeAdapter(Answer)
 
 
 def payload(command: str, cwd: Path) -> str:
@@ -165,9 +154,9 @@ def test_the_hook_denies_a_commit_without_a_green_run(tmp_path: Path) -> None:
     reason = gate.hook(payload("git commit -m x", repo), repo)
     assert reason is not None
     assert reason.startswith("commit gate (commit)")
-    answer = ANSWER.validate_json(deny(reason))
-    assert answer["hookSpecificOutput"]["permissionDecision"] == "deny"
-    assert answer["hookSpecificOutput"]["permissionDecisionReason"] == reason
+    output = output_of(deny(reason))
+    assert output["permissionDecision"] == "deny"
+    assert output["permissionDecisionReason"] == reason
 
 
 def test_the_hook_lets_a_green_commit_and_ordinary_commands_through(tmp_path: Path) -> None:

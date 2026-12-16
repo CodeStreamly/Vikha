@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The cards of the task board, read through its REST API: each issue's status on the board.
 
 `GET /orgs/{org}/projectsV2/{number}/fields` gives the id of the Status field; `.../items?fields=<id>` gives the cards

@@ -1,3 +1,5 @@
+-- SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- Procurements and referral fees (the design system's «Procurements»; GanttApp onCostSave): kept here, each change with
 -- its author and a comment. A deleted procurement leaves its log (cost_log has no foreign key to costs).
 -- Money never goes into git: only this schema does.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The updater's use case: one update at a time, only to a published release newer than the copy runs, its progress
  * kept for the app to read.

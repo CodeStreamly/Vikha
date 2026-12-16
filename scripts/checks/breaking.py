@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Whether a diff is a breaking change: something a person who hosts Vikha must act on.
 
 A change is breaking when the diff adds a name to an `.env.example` that already existed (a new example file, such

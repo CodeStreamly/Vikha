@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Is the repository ready to be made public? Run it before switching the repository's visibility on GitHub.
 
 It reads every commit git holds (`git log -p --all`) and every file git tracks or would track, and fails on:

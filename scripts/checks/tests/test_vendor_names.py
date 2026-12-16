@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Vendor names and telemetry SDK imports stay in the telemetry adapters (and in the docs that explain the rule)."""
 
 from __future__ import annotations

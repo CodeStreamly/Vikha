@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The documentation site's pages build: what Mintlify would refuse is caught before a push publishes it.
 
 Mintlify reads every page as MDX. Each page `docs.json` names must exist as `<page>.mdx` or `<page>.md`; it must not

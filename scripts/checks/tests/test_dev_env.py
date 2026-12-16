@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Development runs on the invented workspace only (VK-54): scripts/checks/dev_env.py.
 
 A dev `.env` whose folders point outside `apps/gantt/seed/` and `apps/gantt/.workspace/` would load a team's real

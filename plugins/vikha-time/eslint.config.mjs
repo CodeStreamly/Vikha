@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * ESLint for the plugin's hooks module: the page's type-checked TypeScript, its source comment rules, naming rules and size limits.
  *

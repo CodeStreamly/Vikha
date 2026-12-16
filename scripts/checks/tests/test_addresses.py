@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Each running copy of Vikha has one address a person opens (issue #99).
 
 Development (apps/gantt/compose.yaml) answers at https://vikha.local; a team's copy (deploy/compose.yaml) at

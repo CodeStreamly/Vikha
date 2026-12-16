@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The updater as its command starts it: the copy's folder and the shared secret are required, every request without
  * the secret is refused, and the command serves until it is told to stop.

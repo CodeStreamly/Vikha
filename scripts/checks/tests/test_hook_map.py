@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The hooks table is drawn from the hooks: a stale table, a missing script, no docstring or no level fail."""
 
 from __future__ import annotations

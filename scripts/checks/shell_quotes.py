@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The parts of a shell line that Python's `shlex` reads differently from bash, made plain for the command reader.
 
 - `$'...'` (ANSI-C quoting): bash ends it only at a quote no backslash escapes (`$'\\''` is one `'`), where `shlex`

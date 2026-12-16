@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The composition root and its commands: the server starts migrated over a real database, the payments file is
  * imported once, the calendar is chosen by what is set, and the consent is asked by its command.

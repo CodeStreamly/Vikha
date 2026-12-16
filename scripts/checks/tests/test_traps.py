@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Trap tests: the real gates, run on code that breaks a rule, must fail on it.
 
 Each test feeds a violation to the gate exactly as `scripts/quality.sh` runs it (ESLint with the page's

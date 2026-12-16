@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Every package the catalogs pin has a research record in Docs/Stack.md, and every record names a pinned package."""
 
 from __future__ import annotations

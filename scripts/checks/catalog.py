@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Every dependency version lives in one catalog.
 
 Node: pnpm-workspace.yaml `catalog:`; every package.json names its dependencies as `catalog:` (or `workspace:` for a

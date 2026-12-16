@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # Every quality stage of the repository, each run to the end, then one summary. Exit 1 if any stage failed.
 # This is the gate: run it before every push (GitHub Actions checks only the commit messages and makes releases).
 #
@@ -50,6 +52,7 @@ STAGES=(
   "hooks|.|uv run python scripts/checks/hook_map.py"
   "docs-site|.|uv run python scripts/checks/docs_site.py"
   "open-core|.|uv run python scripts/checks/open_core.py"
+  "licence-headers|.|uv run python scripts/checks/licence_headers.py"
   "ruff|.|uv run ruff check apps packages scripts && echo \"\$(uv run ruff check --show-files apps packages scripts | wc -l | tr -d ' ') files checked\""
   "format:python|.|uv run ruff format --check apps packages scripts"
   "format:prettier|.|pnpm run format"

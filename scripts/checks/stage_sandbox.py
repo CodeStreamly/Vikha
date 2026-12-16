@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The Seatbelt profile each stage of `scripts/quality.sh` runs under, so the code a stage checks cannot forge the gate.
 
 A stage runs the working tree's code (its tests, its scripts) outside Claude Code's sandbox, to reach Docker and local

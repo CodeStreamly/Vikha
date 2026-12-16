@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The open core runs without ee/: no AGPL file refers to it, and ee/ holds no code until a build proves it (#127).
 
 Vikha is open core (`.claude/rules/product.md`): the AGPL-3.0 code must build, pass its tests and run with `ee/`
@@ -21,7 +23,10 @@ EE = "ee"
 CODE = frozenset({".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".py", ".json", ".jsonc", ".yaml", ".yml"})
 CODE_TOO = frozenset({".toml", ".sh", ".bash"})
 LOCKS = frozenset({"pnpm-lock.yaml", "package-lock.json", "uv.lock"})
-OWN = frozenset({"scripts/checks/open_core.py", "scripts/checks/tests/test_open_core.py"})  # they name ee/ to find it
+OWN = frozenset(  # the checks that name ee/ to find it: this one, and the licence lines' (ee/ is commercial)
+    f"scripts/checks/{name}"
+    for name in ("open_core.py", "tests/test_open_core.py", "licence_headers.py", "tests/test_licence_headers.py")
+)
 LICENCE_ONLY = frozenset({"ee/LICENSE.md"})
 # A path into ee/: what comes before it is nothing, ./, ../ repeated, / or a variable; before that, no path character.
 PATH = re.compile(r"(?<![\w.@/$-])(\./|(?:\.\./)+|/|\$\{?\w+\}?/)?ee/")

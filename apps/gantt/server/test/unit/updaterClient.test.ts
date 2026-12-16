@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The app's side of the updater: each request carries the secret, a refusal becomes a RefusedError with the
  * updater's reason, and any other answer is an error naming its status (a fake sender, never the network).

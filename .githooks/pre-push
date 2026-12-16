@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # git's pre-push hook: a push sends only commits whose tree a full green run of scripts/quality.sh checked
 # (scripts/checks/push_gate.py). The Claude Code hook reads `git push` in a command's text; this one is git's own, so
 # it also holds for a push started by a script or a program. It runs on the repository's own Python and refuses the

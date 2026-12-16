@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # The app's own role in the local Supabase Postgres (VK-15): `vikha`, a login with no superuser, no CREATEDB, no
 # CREATEROLE and no BYPASSRLS. It may create tables in `public` (our migrations run as it at start) and owns them;
 # Supabase's schemas (auth, storage, ...) stay Supabase's and are not granted to it. Its tables get none of the

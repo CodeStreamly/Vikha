@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Vitest for the server: unit, interface, integration (against PostgreSQL), architecture and smoke tests, in random
  * order.

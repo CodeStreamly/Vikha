@@ -1,4 +1,6 @@
-"""What the tests of the repository checks share: a throwaway git repository."""
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
+"""What the tests of the repository checks share: a throwaway git repository, and files written into a tree."""
 
 from __future__ import annotations
 
@@ -15,6 +17,14 @@ def run_git(repo: Path, *args: str) -> str:
         text=True,
     )
     return done.stdout.strip()
+
+
+def write_file(root: Path, name: str, text: str) -> Path:
+    """Write a file at a path under root, its folders made as needed."""
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
 
 
 def new_repo(where: Path) -> Path:

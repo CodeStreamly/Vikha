@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The page's ErrorReporter: each report is posted, scrubbed, to `POST /api/errors`; a report the server did not take
  * is written as one JSON line instead.

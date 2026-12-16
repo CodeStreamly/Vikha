@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Product versions ordered as SemVer 2.0.0 orders them: by number, not as text, a pre-release before its release,
  * build metadata ignored, and only plain `X.Y.Z` tags counted as releases.

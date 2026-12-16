@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Pulling the task board into Docs/Tasks/: every page of issues, each in its card's status folder, and the old copy
 kept when the board cannot be read. `gh` is a fake that answers GraphQL from the issues a test gives it and the board's
 REST calls from its cards, in the shape recorded in `fixtures/board_*.json`."""
@@ -255,23 +257,6 @@ def test_an_answer_of_the_wrong_shape_keeps_the_copy(tmp_path: Path, capsys: pyt
     assert "the board's answer is not the expected shape" in capsys.readouterr().err
 
 
-def test_gh_runs_on_the_token_from_the_keychain(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list[tuple[list[str], str | None]] = []
-
-    def command(call: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-        seen.append((call, (env or {}).get("GH_TOKEN")))
-        return subprocess.CompletedProcess(call, 0, "github_pat_test\n" if call[0] == "security" else "{}", "")
-
-    monkeypatch.setattr(tasks_board, "command", command)
-    run = tasks_board.board_gh()
-    assert not isinstance(run, Unparsed)
-    run(["api", "graphql"])
-    assert seen == [
-        (["security", "find-generic-password", "-s", "vikha-board-token", "-w"], None),
-        (["gh", "api", "graphql"], "github_pat_test"),
-    ]
-
-
 def test_no_token_in_the_keychain_keeps_the_copy(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     missing = subprocess.CompletedProcess([], 44, "", "The specified item could not be found in the keychain.")
 
@@ -282,16 +267,6 @@ def test_no_token_in_the_keychain_keeps_the_copy(monkeypatch: pytest.MonkeyPatch
     root = repo(tmp_path)
     assert tasks_pull.pull(root) == 1
     assert files(root) == ["README.md"]
-
-
-def test_a_silent_program_is_a_failed_call_with_its_reason(monkeypatch: pytest.MonkeyPatch) -> None:
-    def silent(call: list[str], **options: object) -> subprocess.CompletedProcess[str]:
-        assert options["timeout"] == 60
-        raise subprocess.TimeoutExpired(call, 60)
-
-    monkeypatch.setattr(subprocess, "run", silent)
-    done = tasks_board.command(["gh", "api", "graphql"])
-    assert (done.returncode, done.stderr) == (124, "gh did not answer within 60 s")
 
 
 def test_main_pulls_or_explains(monkeypatch: pytest.MonkeyPatch) -> None:

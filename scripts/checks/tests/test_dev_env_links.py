@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The dev-env stage reads `export` lines, follows links out of the invented workspace (VK-63 point 6), and lets
 a worktree use the main copy's workspace."""
 

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What `node src/main.ts` does: serve the chart, serve a copy's updater, or one of the two commands run once by hand.
  *

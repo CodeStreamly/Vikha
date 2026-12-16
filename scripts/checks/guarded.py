@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The files that hold the gates, and how a path a check names is read as the file it reaches.
 
 A path is judged as the file it reaches: made absolute against the working folder, `..` and symlinks resolved, then

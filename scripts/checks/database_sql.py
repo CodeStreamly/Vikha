@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """What a piece of SQL does to a database: it reads, or it may change something, and a doubt counts as a change.
 
 SQL changes a database when it holds a word that writes, changes the schema or the rights (`insert`, `update`,

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The database guard: no command destroys a database, local or production; reading one passes.
 
 A hand-made change to a production database: `test_database_production.py`.

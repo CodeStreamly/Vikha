@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Versions and updates over HTTP: the app's `/api/updates` (status, start, refusals), and the updater's own routes,
  * which answer nothing without the secret and refuse what is not a published release newer than the copy runs.

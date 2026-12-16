@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """A command that runs outside Claude Code's sandbox runs only from the repository's own root.
 
 `.claude/settings.json` → `sandbox.excludedCommands` lists the exact commands that leave the sandbox:

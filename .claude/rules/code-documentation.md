@@ -15,7 +15,8 @@ Read this before writing any comment in the page (`apps/gantt/web`), its tests, 
 ## The only comment is a TSDoc block
 
 A `/** ... */` block, on the code it explains. No `//`, no plain `/* */`, anywhere: what one would say goes into the
-block above the code, into a better name, or nowhere. Tooling lines pass: a shebang, a `/// <reference>`. Never an
+block above the code, into a better name, or nowhere. Tooling lines pass: a shebang, the SPDX licence lines every
+source file opens with (stage `licence-headers`), a `/// <reference>`. Never an
 `eslint-disable` or any other ESLint directive: a finding is fixed, not silenced. Never `TODO`, `FIXME`, `XXX`,
 `HACK`, `TBD`, `WIP`: known debt is a `@knownIssue` (below).
 

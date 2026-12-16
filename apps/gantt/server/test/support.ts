@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Test data: invented Jira items, team and payments (`test/fixtures/`), validated as the server validates real ones,
  * and the stores the use cases need, in memory.

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """A stage's log becomes a count after the stage and, when it failed, its first error lines."""
 
 from __future__ import annotations

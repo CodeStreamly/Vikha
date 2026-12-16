@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Which database a command reaches: the local development one, or any other, which counts as production.
 
 The local development database is the Postgres of `supabase start` in `apps/gantt` (`supabase/config.jsonc`): host

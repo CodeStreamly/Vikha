@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # Development on the invented workspace (VK-40), in one command: starts the local Supabase, gives the app its role,
 # starts apps/gantt/compose.yaml, then fills the chart from apps/gantt/seed/: its Jira cache into the app's cache
 # volume, its payments file into the database. Acme, Lumen Works, Nadia, Omar and Pat are invented; no company's

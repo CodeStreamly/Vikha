@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The rule `vikha/max-test-lines`: a test holds at most 30 counted lines, any other function of a test file 40, a
  * group of tests any number.

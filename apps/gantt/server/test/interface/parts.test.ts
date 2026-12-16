@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The interface's parts on their own: the page's files, host names, error lines; and the routes when a use case
  * fails in a way nobody expected or a refresh succeeds.

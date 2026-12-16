@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The hooks of `.claude/settings.json` fail closed: without the repository's Python they refuse, never fall back."""
 
 from __future__ import annotations

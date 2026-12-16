@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The rule `vikha/only-tsdoc-comments`: every comment but a TSDoc block or a tooling directive is reported.
  */
@@ -15,6 +17,12 @@ const REPORTED: [string, string, string[]][] = [
   ['a block comment shaped like a reference', '/*/ <reference path="a.ts" /> */\nconst a = 1;\n', ['1:banned']],
   ['four slashes, which are no reference', '//// <reference path="a.ts" />\nconst a = 1;\n', ['1:banned']],
   ['a line comment under a shebang', '#!/usr/bin/env node\n// why\nconst a = 1;\n', ['2:banned']],
+  ['prose that mentions SPDX', 'const a = 1; // see the SPDX-License-Identifier line\n', ['1:banned']],
+  [
+    'an SPDX tag in a plain block comment',
+    '/* SPDX-License-Identifier: AGPL-3.0-only */\nconst a = 1;\n',
+    ['1:banned'],
+  ],
 ];
 
 /** Snippets the rule leaves alone, by what they hold. */
@@ -29,6 +37,16 @@ const ALLOWED: [string, string, string][] = [
   ['a global directive', '/* global window */\nconst a = 1;\n', 'probe.js'],
   ['a bare ESLint directive', '/* eslint-enable */\nconst a = 1;\n', 'probe.ts'],
   ['a triple-slash reference with no space', '///<reference types="node" />\nconst a = 1;\n', 'probe.ts'],
+  [
+    'the SPDX licence lines',
+    '// SPDX-FileCopyrightText: 2026 Acme\n// SPDX-License-Identifier: MIT\nconst a = 1;\n',
+    'probe.ts',
+  ],
+  [
+    'the SPDX lines under a shebang',
+    '#!/usr/bin/env node\n// SPDX-License-Identifier: MIT\nconst a = 1;\n',
+    'probe.js',
+  ],
 ];
 
 for (const [what, code, expected] of REPORTED) {

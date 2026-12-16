@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Runs a hook script so that a guard that crashes never locks the agent out of repairing it.
 
 Every Python hook in `.claude/settings.json` is started through this launcher. The PreToolUse guards run with

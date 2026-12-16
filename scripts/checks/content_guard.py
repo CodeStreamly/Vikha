@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """No `any` and no swallowed error is ever written into our code: refused at the moment of writing, with the reason.
 
 A Claude Code PreToolUse hook on Write, Edit and MultiEdit (`.claude/settings.json`) over `.ts`, `.tsx`, `.mts`,

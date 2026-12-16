@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The jscpd dropout guard: which files a config covers, and a file jscpd leaves out failing the check."""
 
 from __future__ import annotations

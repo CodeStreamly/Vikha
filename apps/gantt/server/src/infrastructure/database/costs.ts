@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The procurements store in the database: procurements and referral fees, the client payments a fee was paid for,
  * and the log, which outlives a deleted procurement so its id is never given twice.

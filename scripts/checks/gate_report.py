@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The run's report: a line per stage as it ends, the stages of one package grouped, a closing line, and
 `.quality-reports/report.json` for agents.
 

@@ -1,3 +1,5 @@
+-- SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+-- SPDX-License-Identifier: AGPL-3.0-only
 -- A monthly fee is due by its contract date, not by a milestone (design system: GanttPayment.epic is null for a
 -- monthly fee). The import of 3 Dec 2026 kept the milestone on the monthly support payments, so every month was
 -- expected on the same day (the milestone + terms). The import no longer does; this corrects the rows it wrote.

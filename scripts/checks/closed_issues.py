@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The issues a pushed range of commits closes, one `<issue> <commit>` a line, for the `commits` workflow to close.
 
 GitHub reads a `Closes #<n>` footer on the default branch (the commit's page says "This commit closes issue #n") yet

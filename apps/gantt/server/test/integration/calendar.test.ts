@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The time off calendar through the Google Calendar API: what is asked, how events become days and hours, who made
  * them, and the one-time consent, over a fake network and a fake browser.

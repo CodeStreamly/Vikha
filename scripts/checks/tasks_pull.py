@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Pull the task board into `Docs/Tasks/`: the one way the local copy of the tasks changes.
 
 The tasks live on GitHub (`tasks_board.py`); this writes each one as `Docs/Tasks/<folder>/<number> <title>.md`, the

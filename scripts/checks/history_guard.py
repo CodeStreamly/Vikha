@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """No command rewrites git history or throws away uncommitted work: refused at the moment it is typed, with the reason.
 
 A Claude Code PreToolUse hook on Bash (`.claude/settings.json`). It refuses a command line holding

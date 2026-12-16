@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * How the server answers what goes wrong: readable 4xx, reported 502 and 500 with the request id, JSON only.
  */

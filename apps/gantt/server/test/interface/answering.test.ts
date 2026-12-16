@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What every answer shares: no caching, the refusals' words, the body read only within its limit, one log line per
  * answer and none for /health.

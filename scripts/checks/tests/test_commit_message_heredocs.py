@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Which here-document of a command the commit-message hook reads as the message (VK-63 point 20)."""
 
 from __future__ import annotations

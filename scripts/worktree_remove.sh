@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # Claude Code's WorktreeRemove hook (.claude/settings.json), the pair of worktree_create.sh: a WorktreeCreate hook
 # replaces Claude Code's own git cleanup, so without this one no agent worktree is ever removed (the hooks docs).
 #

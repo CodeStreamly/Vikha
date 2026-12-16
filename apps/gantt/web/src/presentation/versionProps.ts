@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What GanttApp is given about the copy's version: «About Vikha» and «Updates» in Settings, the update button, and
  * the strip that offers a reload when the server runs a newer version than the page.

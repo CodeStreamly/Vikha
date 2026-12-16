@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Rules of the repository the chart depends on: no client money in git, the design system as published."""
 
 from __future__ import annotations

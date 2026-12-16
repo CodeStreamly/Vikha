@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The `backup` service (VK-39, VK-40): a dump once a day and at a stop, never of an empty schema.
 
 Development (apps/gantt/compose.yaml) and a team's copy (deploy/compose.yaml) run the same script; it is taken from

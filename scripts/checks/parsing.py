@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Parsing that fails out loud, and the one place where untyped data becomes typed.
 
 Each parser returns the value, or an `Unparsed` that says why it is not one: a caller decides what a failure means

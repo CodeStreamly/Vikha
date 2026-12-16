@@ -1,14 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The commit gate: an agent commits or pushes only the tree the last full green quality run checked.
 
 `scripts/quality.sh`, run with no stage filter and every stage green, records the fingerprint of the working tree
-in `.quality-reports/green` (`record`). The fingerprint is the git tree object the working tree would be if every
-change, staged or not, and every untracked file git does not ignore were committed: it is built in a throwaway
-index (`git add -A` over a copy of the real one), so it does not depend on what is staged, nor on HEAD. After a
-commit of everything, the commit's tree is that same object; that is what lets one green run cover both the
-commit and the push. The same tree is added to `quality-green` in the git folder every copy shares (the main
-copy's `.git`, which no hook command writes): a worktree's green run, merged by a fast
-forward, lets the main copy push that very tree. A commit is judged only against its own copy's record: the files
-it takes are that copy's.
+in `.quality-reports/green` (`record`): the git tree object the working tree would be if every change, staged or
+not, and every untracked file git does not ignore were committed, built in a throwaway index (`git add -A` over a
+copy of the real one), so it depends neither on what is staged nor on HEAD. A commit of everything has that same
+tree, so one green run covers the commit and the push. The tree also goes to `quality-green` in the git folder every
+copy shares (the main copy's `.git`, which no hook command writes): a worktree's green run, merged by a fast forward,
+lets the main copy push that very tree. A commit is judged only against its own copy's record.
 
 `.claude/settings.json` runs `hook` before every Bash call of an agent (PreToolUse). Each `git commit` / `git push`
 is judged in the copy it runs in, the main copy or any of its worktrees (`git_calls.py` reads the folders a call

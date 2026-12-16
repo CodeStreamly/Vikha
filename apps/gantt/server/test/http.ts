@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Fake HTTP for the adapters' tests: answers made from JSON or text, and a recorder of the waits retries ask for.
  */

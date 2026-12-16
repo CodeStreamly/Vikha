@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """A release's install bundle is self-contained (VK-49): scripts/bundle.sh, then deploy/install.sh from it.
 
 The bundle is built for real into a temporary folder, unpacked into a new copy's folder and installed there; nothing

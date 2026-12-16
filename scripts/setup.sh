@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # Sets up a fresh checkout, once: the Python and Node dependencies, and git's hooks.
 #
 # git's hooks live in .githooks/ (tracked, so everyone gets the same ones); git reads them only once core.hooksPath

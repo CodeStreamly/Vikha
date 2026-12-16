@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Every tool's own count, green or red, becomes `<found> · <checked>` in the words every stage shares."""
 
 from __future__ import annotations

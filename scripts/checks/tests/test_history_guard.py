@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The history guard: no force push, no rewritten history, no lost uncommitted work."""
 
 from __future__ import annotations

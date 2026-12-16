@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """No invisible or direction-changing Unicode in the repository.
 
 Bidirectional controls can make code read differently from how it runs ("Trojan Source"), and zero-width

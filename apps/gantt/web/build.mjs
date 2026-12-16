@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 // Builds the page into dist/: the host (src/main.ts bundled by esbuild into host.js), the vendored design system
 // (../design-system: its files and its fonts as ds/fonts/), React, the
 // chart library (vendor/echarts.mjs bundled into vendor/echarts.js as window.echarts) and the IBM Plex fonts from

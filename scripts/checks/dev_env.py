@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Development runs on the invented workspace only (VK-54): stage `dev-env`.
 
 `apps/gantt/.env` is the development copy's: its folders (secrets, team, finance, backups) must lie inside

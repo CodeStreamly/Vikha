@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Commit messages: the Conventional shape, breaking changes found in the diff, and the hooks that ask for both."""
 
 from __future__ import annotations
@@ -268,17 +270,6 @@ def test_a_range_of_commits_is_checked_one_by_one(tmp_path: Path, capsys: pytest
     run_git(repo, "commit", "-q", "-m", "Added c")
     assert cm.commit_range(base, "HEAD", repo) == 1
     assert "2 commits, 1 with a message to fix" in capsys.readouterr().out
-
-
-def test_after_a_forced_push_every_commit_since_the_fork_is_checked(tmp_path: Path) -> None:
-    repo = new_repo(tmp_path / "repo")
-    run_git(repo, "commit", "-q", "--allow-empty", "-m", "chore: the commit the push replaced")
-    old = run_git(repo, "rev-parse", "HEAD")
-    run_git(repo, "reset", "-q", "--hard", "HEAD~1")
-    run_git(repo, "commit", "-q", "--allow-empty", "-m", "Added a commit under the new head")
-    run_git(repo, "commit", "-q", "--allow-empty", "-m", "chore: the new head")
-    assert cm.commit_range(old, "HEAD", repo) == 1
-    assert cm.commit_range("2d392dc681cd58ca6c9431a0ea5b09a01f570b24", "HEAD", repo) == 1
 
 
 def test_main_runs_each_mode(

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """Move a task's card on the board: set its Status, through the board's REST API and its own token.
 
 `PATCH /orgs/{org}/projectsV2/{number}/items/{item_id}` takes `{"fields": [{"id": <field id>, "value": <option id>}]}`

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """The content guard: `any` and swallowed errors are refused as they are written into our TypeScript and Python."""
 
 from __future__ import annotations

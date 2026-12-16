@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The page's updates: what the server says is read (its problem reported), a newer server is offered as a reload,
  * and an update started from Settings is followed until the page reloads onto it or it ends without it.

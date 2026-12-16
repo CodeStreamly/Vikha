@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 """A hand-made change to a database that is not the local development one, from the shell or a Supabase MCP tool.
 
 - A PostgreSQL client that reaches production (`database_targets.py`): `pg_restore`, `createdb`, `createuser`,

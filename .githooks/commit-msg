@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
 # git's commit-msg hook: the message must be a Conventional Commit with the task as scope, and a breaking change
 # must say so (scripts/checks/commit_message.py, .claude/rules/versioning.md). `bash scripts/setup.sh` points git's
 # core.hooksPath at this folder. It runs on the repository's own Python and refuses the commit when that is missing:

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The local server: the plan from the cache and the payments, refresh errors, settings, money received, NBU rates,
  * procurements, the page's files only, and foreign hosts refused.
