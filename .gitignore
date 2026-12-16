@@ -1,0 +1,44 @@
+__pycache__/
+.pytest_cache/
+.venv/
+.env
+node_modules/
+apps/gantt/web/dist/
+apps/gantt/data/
+
+# Mutation testing (Stryker, mutmut): reports and working copies
+**/reports/mutation/
+**/.stryker-tmp/
+**/mutants/
+
+# scripts/quality.sh writes each stage's log here
+.quality-reports/
+
+# coverage data (pytest-cov)
+.coverage
+.coverage.*
+apps/gantt/.secrets/
+
+# Claude Code worktrees of background agents (each is its own checkout)
+.claude/worktrees/
+# Saved state of a Claude Code compaction; the hooks keep it in ~/.claude/vikha-compact/, never here
+.compact/
+
+# Files waiting for the owner to delete them by hand; agents move here (a delete git cannot undo asks the owner)
+_to_delete/
+# Third-party material read for a task (transcripts, articles): kept locally, never published.
+Docs/Sources/
+
+# JetBrains IDE settings: personal, and workspace.xml carries a ProjectId that makes every worktree the same project
+.idea/
+
+# The seeded development workspace's secrets and dumps (scripts/seed.sh); a team's copy lives outside the repository
+apps/gantt/.workspace/
+
+# The copy of the task board (scripts/checks/tasks_pull.py): the tasks live on GitHub, so git keeps none of them
+Docs/Tasks/Backlog/
+Docs/Tasks/In Progress/
+Docs/Tasks/Done/
+
+# The local code graph (graphify update .): rebuilt from the code, never committed
+graphify-out/

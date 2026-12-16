@@ -1,0 +1,95 @@
+/**
+ * The HTTP server: Node's own, each request handed to the routes as a web Request, and errors outside any route
+ * reported.
+ *
+ * @remarks
+ * Node's `http` server and Hono's `fetch` meet here in a few lines instead of an adapter package, whose types pull
+ * in the browser's WebSocket names the server has no use for.
+ */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { Readable, type Duplex } from 'node:stream';
+import type { ErrorReporter } from '../application/ports.ts';
+import { makeApp } from './http.ts';
+import type { Services, Site } from './services.ts';
+
+/** The answer to a request the server could not read. */
+const BAD_REQUEST = '{"error":"Bad Request"}';
+
+/** What answers a web Request. */
+type Fetch = (request: Request) => Response | Promise<Response>;
+
+/** The request's URL on the host it names; on localhost when its Host header names none. */
+function urlOf(incoming: IncomingMessage): string {
+  const path = incoming.url ?? '/';
+  const named = `http://${incoming.headers.host ?? ''}${path}`;
+  return URL.canParse(named) ? named : `http://localhost${path}`;
+}
+
+/** The request's headers, as sent. */
+function headersOf(incoming: IncomingMessage): Headers {
+  const headers = new Headers();
+  const raw = incoming.rawHeaders;
+  for (let i = 0; i + 1 < raw.length; i += 2) headers.append(raw[i] ?? '', raw[i + 1] ?? '');
+  return headers;
+}
+
+/** The request as a web Request: its URL, method, headers and, unless it is a GET or HEAD, its body. */
+function webRequest(incoming: IncomingMessage): Request {
+  const method = incoming.method ?? 'GET';
+  const init = { method, headers: headersOf(incoming) };
+  if (method === 'GET' || method === 'HEAD') return new Request(urlOf(incoming), init);
+  return new Request(urlOf(incoming), { ...init, body: Readable.toWeb(incoming), duplex: 'half' });
+}
+
+/** Answer one request with the routes; whatever escapes them closes the connection and is reported. */
+export function listener(
+  fetch: Fetch,
+  reporter: ErrorReporter,
+): (incoming: IncomingMessage, outgoing: ServerResponse) => void {
+  return (incoming, outgoing) => {
+    const answer = async (): Promise<void> => {
+      const response = await fetch(webRequest(incoming));
+      outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+      outgoing.end(Buffer.from(await response.arrayBuffer()));
+    };
+    const client = incoming.socket.remoteAddress ?? '';
+    answer().catch((error: unknown) => {
+      outgoing.destroy();
+      reporter.report(error, { source: 'server', client });
+    });
+  };
+}
+
+/**
+ * What to do with an error outside any route (a request that cannot be read, a connection broken mid-answer).
+ *
+ * @remarks
+ * It is reported; when the connection can still be written, it is answered 400 in JSON and closed.
+ */
+export function clientError(
+  reporter: ErrorReporter,
+): (error: Error, socket: Duplex & { remoteAddress?: string }) => void {
+  return (error, socket) => {
+    reporter.report(error, { source: 'server', client: socket.remoteAddress ?? '' });
+    if (!socket.writable) return;
+    const head = 'HTTP/1.1 400 Bad Request\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store';
+    socket.end(`${head}\r\nContent-Length: ${String(BAD_REQUEST.length)}\r\nConnection: close\r\n\r\n${BAD_REQUEST}`);
+  };
+}
+
+/** A server answering with these routes, listening on the port (0: any free one) of every interface. */
+export function listen(fetch: Fetch, reporter: ErrorReporter, port: number): Promise<Server> {
+  const server = createServer(listener(fetch, reporter));
+  server.on('clientError', clientError(reporter));
+  return new Promise((resolve) => {
+    server.listen(port, '0.0.0.0', () => {
+      resolve(server);
+    });
+  });
+}
+
+/** The server over these services, listening on the port (0: any free one) of every interface. */
+export function serve(services: Services, site: Site, port: number): Promise<Server> {
+  const app = makeApp(services, site);
+  return listen((request) => app.fetch(request), services.reporter, port);
+}

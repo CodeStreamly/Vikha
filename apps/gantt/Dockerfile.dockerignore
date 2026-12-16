@@ -1,0 +1,19 @@
+# Allow-list for the chart's image (BuildKit reads <Dockerfile>.dockerignore before the root .dockerignore).
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!version.txt
+!packages/domain/
+!apps/gantt/
+!deploy/upgrade.sh
+!scripts/backups.sh
+apps/gantt/server/test/
+apps/gantt/data/
+apps/gantt/.env
+apps/gantt/.secrets/
+**/node_modules
+**/dist
+**/coverage
+**/reports
+**/.stryker-tmp

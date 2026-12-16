@@ -1,0 +1,30 @@
+/**
+ * What the HTTP server answers with: the use cases, the settings, the product's version and build, the reporter.
+ */
+import type { CostsService, PaymentsService } from '../application/money.ts';
+import type { ErrorReporter, SettingsStore } from '../application/ports.ts';
+import type { RateService } from '../application/rates.ts';
+import type { PlanService } from '../application/refresh.ts';
+import type { UpdateService } from '../application/updates.ts';
+
+/** The use cases and stores the routes call, the product's version and build, and the reporter of what fails. */
+export interface Services {
+  readonly plan: PlanService;
+  readonly settings: SettingsStore;
+  readonly money: PaymentsService;
+  readonly rates: RateService;
+  readonly costs: CostsService;
+  /** Versions and updates: the newest release, and the update Settings starts. */
+  readonly updates: UpdateService;
+  /** The product's version, from version.txt. */
+  readonly version: string;
+  /** The short commit the server was built from; empty when not built from one. */
+  readonly build: string;
+  readonly reporter: ErrorReporter;
+}
+
+/** The page's folder, and the host names answered besides 127.0.0.1 and localhost. */
+export interface Site {
+  readonly static: string;
+  readonly hosts: ReadonlySet<string>;
+}

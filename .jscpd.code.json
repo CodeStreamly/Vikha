@@ -1,0 +1,23 @@
+{
+  "path": ["apps", "packages", "scripts"],
+  "format": ["python", "typescript", "javascript"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.venv/**",
+    "apps/gantt/design-system/**",
+    "**/tests/**",
+    "**/test/**"
+  ],
+  "gitignore": true,
+  "mode": "weak",
+  "minTokens": 40,
+  "minLines": 5,
+  "ignorePattern": ["(?m)^\\s*(import|from)\\b.*$"],
+  "ignoreIdentifiers": "consistent",
+  "ignoreAnnotations": true,
+  "threshold": 0,
+  "exitCode": 1,
+  "absolute": true,
+  "reporters": ["console"]
+}

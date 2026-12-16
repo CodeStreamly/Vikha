@@ -1,0 +1,156 @@
+/**
+ * The payments store in the database: the planning rates, the payments with their invoices, receipts and log.
+ */
+import { decimal, moneyFromDecimal, type LogEntry, type PaymentAction } from '@vikha/domain';
+import { sql, type Selectable, type Transaction } from 'kysely';
+import { z } from 'zod';
+import type { PaymentsStore } from '../../application/ports.ts';
+import type { Imported } from '../../domain/importing.ts';
+import { REPORTING } from '../../domain/recording.ts';
+import type { StoredFinance, StoredPayment, StoredReceipt } from '../../domain/stored.ts';
+import { minuteOf } from './connection.ts';
+import { moneyColumns, ownedRows, OwnerStore, ownersWithLog, type Db } from './queries.ts';
+import { entryOf, RATES, receiptOf, receiptRow } from './rows.ts';
+import type { Database, InvoicesTable, PaymentsTable, ReceiptsTable } from './schema.ts';
+
+/** The actions of a payment's log. */
+const ACTIONS = ['receipt.add', 'receipt.edit', 'receipt.delete'] as const;
+
+/** When a payment is due. */
+const TRIGGER = z.enum(['before', 'after']);
+
+/** The invoices and the receipts of payments. */
+interface Parts {
+  readonly invoices: Selectable<InvoicesTable>[];
+  readonly receipts: Selectable<ReceiptsTable>[];
+}
+
+/** The invoices and receipts of every payment, or of the one with this id, in order. */
+async function partsOf(db: Db, id: string | null): Promise<Parts> {
+  const invoices = await ownedRows<Selectable<InvoicesTable>>(db, { owner: 'payment', table: 'invoices' }, id);
+  const receipts = await ownedRows<Selectable<ReceiptsTable>>(db, { owner: 'payment', table: 'receipts' }, id);
+  return { invoices, receipts };
+}
+
+/** What names a payment: its id, project, label, title, epic and task. */
+type Heading = Pick<StoredPayment, 'id' | 'project' | 'label' | 'title' | 'epic' | 'task'>;
+
+/** A payment's heading, from a row or a stored payment alike. */
+function headingOf(p: Heading): Heading {
+  return { id: p.id, project: p.project, label: p.label, title: p.title, epic: p.epic, task: p.task };
+}
+
+/** The payments, by the day the contract sets. */
+const PAYMENTS = { owner: 'payment', table: 'payments', order: 'due_by_contract' } as const;
+
+/** Every payment, or the one with this id, with all it holds. */
+async function paymentsOf(db: Db, id: string | null): Promise<StoredPayment[]> {
+  const { invoices, receipts } = await partsOf(db, id);
+  const [payments, log] = await ownersWithLog<Selectable<PaymentsTable>>(db, PAYMENTS, id);
+  return payments.map((p) => ({
+    ...headingOf(p),
+    amount: moneyFromDecimal(p.amount, p.currency),
+    dueByContract: p.due_by_contract,
+    termsDays: p.terms_days,
+    trigger: TRIGGER.parse(p.trigger),
+    invoices: invoices
+      .filter((i) => i.payment_id === p.id)
+      .map((i) => ({ number: i.number, date: i.day, amount: moneyFromDecimal(i.amount, p.currency) })),
+    received: receipts.filter((r) => r.payment_id === p.id).map((r) => receiptOf(r, p.currency)),
+    log: log.filter((e) => e.owner === p.id).map((e) => entryOf(e, ACTIONS)),
+  }));
+}
+
+/** Write a payment's receipts in order. */
+async function insertReceipts(
+  trx: Transaction<Database>,
+  id: string,
+  received: readonly StoredReceipt[],
+): Promise<void> {
+  if (received.length === 0) return;
+  await trx
+    .insertInto('receipts')
+    .values(received.map((r, n) => receiptRow(id, n, r)))
+    .execute();
+}
+
+/** Write a new payment with its invoices and receipts. */
+async function insertPayment(trx: Transaction<Database>, p: StoredPayment): Promise<void> {
+  await trx
+    .insertInto('payments')
+    .values({
+      ...headingOf(p),
+      ...moneyColumns(p.amount),
+      due_by_contract: p.dueByContract,
+      terms_days: p.termsDays,
+      trigger: p.trigger,
+    })
+    .execute();
+  if (p.invoices.length > 0) {
+    const rows = p.invoices.map((i, n) => ({
+      payment_id: p.id,
+      position: n,
+      number: i.number,
+      day: i.date,
+      amount: decimal(i.amount),
+    }));
+    await trx.insertInto('invoices').values(rows).execute();
+  }
+  await insertReceipts(trx, p.id, p.received);
+}
+
+/** The payments store in the database. */
+export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsStore {
+  /** Payments own their invoices, receipts and log. */
+  protected readonly owner = { key: 'payment', noun: 'payment' } as const;
+
+  /** The planning rates and when the payments were imported; null before the import. */
+  async finance(): Promise<StoredFinance | null> {
+    const row = await this.db.selectFrom('finance').selectAll().where('id', '=', 1).executeTakeFirst();
+    if (row === undefined) return null;
+    return {
+      reporting: row.reporting,
+      rates: RATES.parse(row.rates),
+      paidShare: Number(row.paid_share),
+      since: minuteOf(row.since),
+    };
+  }
+
+  /** Every payment, or the one with this id. */
+  protected read(db: Db, id: string | null): Promise<StoredPayment[]> {
+    return paymentsOf(db, id);
+  }
+
+  /** Replace the payment's receipts and log the change, in one transaction. */
+  keepReceipts(id: string, received: readonly StoredReceipt[], entry: LogEntry<PaymentAction>): Promise<StoredPayment> {
+    return this.db.transaction().execute(async (trx) => {
+      const held = await trx.selectFrom('payments').select('id').where('id', '=', id).forUpdate().executeTakeFirst();
+      if (held === undefined) throw new RangeError(`no payment ${id}`);
+      await trx.deleteFrom('receipts').where('payment_id', '=', id).execute();
+      await insertReceipts(trx, id, received);
+      return this.logged(trx, id, entry);
+    });
+  }
+
+  /** Add the payments not held yet and, the first time, the planning rates; returns the ids added. */
+  load(imported: Imported, since: string): Promise<string[]> {
+    return this.db.transaction().execute(async (trx) => {
+      await sql`LOCK TABLE finance, payments IN EXCLUSIVE MODE`.execute(trx);
+      const held = new Set((await trx.selectFrom('payments').select('id').execute()).map((r) => r.id));
+      await trx
+        .insertInto('finance')
+        .values({
+          id: 1,
+          reporting: REPORTING,
+          rates: JSON.stringify(imported.rates),
+          paid_share: imported.paidShare,
+          since,
+        })
+        .onConflict((c) => c.column('id').doNothing())
+        .execute();
+      const added = imported.payments.filter((p) => !held.has(p.id));
+      for (const p of added) await insertPayment(trx, p);
+      return added.map((p) => p.id);
+    });
+  }
+}

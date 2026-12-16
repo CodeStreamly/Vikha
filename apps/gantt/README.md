@@ -1,0 +1,128 @@
+# Vikha — the chart
+
+A Gantt chart over a workspace's Jira project on the PM's Mac: milestones, the work under them, «Blocks» order, each
+person's load, the problems, and the payments. Jira is read only; payments live in the chart's own PostgreSQL (a local Supabase stack), where
+the page records money received (with the NBU rate of the day, an author and a comment).
+
+**Where it runs:** only on the PM's Mac, in OrbStack, at **https://vikha.local**, the one address to open. The app
+answers no other host name: OrbStack's automatic `<service>.vikha-dev.orb.local` names are not addresses of the app
+(`web.vikha-dev.orb.local` is the page builder and serves nothing). `127.0.0.1:63200`, bound to this Mac only, is
+for scripts and checks. It is never deployed: the plan holds the PM's money. A team's own copy has its own address
+(`deploy/README.md`).
+
+## Start it
+
+Development, on the invented workspace (`seed/`: Acme and Lumen Works, Nadia, Omar and Pat; a Jira cache, the team
+file and a payments file), from the repository root:
+
+```
+cp apps/gantt/.env.example apps/gantt/.env   # once: development's .env points at seed/ and .workspace/, no company folder
+bash scripts/seed.sh                         # the steps below, then the seed's Jira cache and payments in
+open https://vikha.local
+```
+
+`scripts/seed.sh` runs only where `.env` is the seeded one (`VIKHA_TEAM=./seed/team`), and does, from `apps/gantt`:
+
+```
+mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password   # once: the database password
+supabase start --workdir .          # once: the database, local Supabase (it comes back with OrbStack)
+bash supabase/app-role.sh           # once per new stack: the app's role `vikha` with that password
+docker compose up -d --build
+docker compose exec gantt node src/main.ts import-payments               # the payments file in
+```
+
+A team's own data never goes through this checkout: its copy runs a released image from `deploy/`
+(`deploy/README.md`).
+
+**The database** is the Postgres of a local Supabase stack run by the Supabase CLI under OrbStack
+(`supabase/config.jsonc`: project `vikha-dev`, Postgres 17, ports in Vikha's block: API 63221, Postgres 63222, Studio
+http://127.0.0.1:63223, mail 63224; storage, edge functions and analytics off). Nothing goes to a cloud project. The
+app and the backup join the stack's Docker network (`supabase_network_vikha-dev`) and connect to `supabase_db_vikha-dev` as
+the role `vikha`: a login with no superuser, CREATEDB, CREATEROLE or BYPASSRLS, which owns our tables in `public`
+and nothing else; Supabase's schemas (auth, storage, ...) stay Supabase's, and our tables get none of the grants
+`anon` and `authenticated` get, so the Data API serves none of them. The schema is our numbered migrations
+(`server/migrations`), applied by the app at start; the CLI's own migrations and seed are off.
+`supabase stop --workdir .` stops the stack and keeps the data. **Never** `supabase db reset` or
+`supabase stop --no-backup`: both destroy the data. Development runs on the invented workspace only; a team's own
+data lives in its install (`deploy/README.md`). Older volumes from before the split (`supabase_db_vikha`, the plain
+PostgreSQL 18 volume `vikha_gantt-db`) stay until the owner removes them.
+
+The first open pulls the whole Jira project (a minute or two); after that each open and each «Refresh» pulls only what changed.
+`docker compose logs -f` shows what was pulled and every payment that could not be placed. Nothing has to stay open:
+the containers read the chart's code from this checkout and pick up changes by themselves (the server restarts under
+`node --watch`, the page rebuilds under esbuild's watch); `up -d --build` again only when a lock file changes.
+
+What it needs, all on this Mac (`compose.yaml` wires it):
+
+| What                                        | Where it comes from                                                                                                                                                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Atlassian account (Jira + Confluence, read) | `$VIKHA_SECRETS/confluence.env`, or `ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` in `apps/gantt/.env`                                                                                                                 |
+| Time off calendar (optional)                | `TIME_OFF_ICS_URL` in `apps/gantt/.env`                                                                                                                                                                            |
+| Payments                                    | the local Supabase's Postgres (`supabase_db_vikha-dev`, schema `public`); imported once from `$VIKHA_FINANCE/payments.json`                                                                                        |
+| Database password                           | `apps/gantt/.secrets/db_password` (ignored by git): the role `vikha`'s, a Docker secret                                                                                                                            |
+| Backups                                     | `$VIKHA_BACKUPS/gantt-<date>.dump` daily and `gantt-<date>-<time>-stop.dump` at every stop (`pg_dump` of `public`), 30 days, in the folder the workspace chose; after a Docker cleaning: `bash scripts/restore.sh` |
+| People and norms                            | `$VIKHA_TEAM/config.toml`; the folder is mounted read-only (a folder, so a `git pull` there does not leave the app pointing at a deleted file)                                                                     |
+
+`.env` is ignored by git; `.env.example` lists its keys.
+
+## How it is built
+
+Clean architecture on both sides; the layers are checked by `pnpm run quality` (dependency-cruiser, fallow). The
+server and the page share the plan's types and the money rules through `packages/domain` (`@vikha/domain`); money
+is integer minor units in code and a decimal only in the database and on the wire.
+
+```
+server/                     the server (TypeScript: Hono on Node 26, Kysely, zod)
+  migrations/               the numbered SQL migrations, applied at start
+  src/domain/               plan.ts, items.ts, team.ts, costs.ts, ...: the plan from the sources, pure (no I/O, no clock)
+  src/application/          ports.ts (what is needed from outside), refresh.ts (the build), money.ts (import, money
+                            received, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold),
+                            updates.ts (the version and the newest release), updating.ts (the updater's run)
+  src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
+                            Kysely), calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
+                            parse.ts (zod schemas of what comes from outside), registry.ts (released tags),
+                            updaterClient.ts (the app's way to the updater), upgradeScript.ts (upgrade.sh)
+  src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set
+  src/interface/            Hono: http.ts (the page, /api/plan, /api/refresh, /health), money.ts (/api/settings,
+                            /api/payments/<id>, /api/costs, /api/rates, /api/errors), updates.ts (/api/updates),
+                            updater.ts (the updater's own server), answering.ts (JSON answers, request ids)
+  src/wiring.ts             the composition root: environment -> adapters -> services -> server
+  src/commands.ts, main.ts  serve, updater, import-payments, authorize-calendar
+../../packages/domain/      @vikha/domain: the plan's shapes, Money and SemVer, shared with the page
+web/src/                    the page (TypeScript)
+  domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
+  application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer)
+  infrastructure/           httpPlanSource.ts, httpUpdates.ts (the server)
+  presentation/ganttPage.ts mounts the design system's GanttApp; draws nothing of its own
+  main.ts                   the composition root
+design-system/              the Vikha design system, a published version, vendored as is (VERSION.json)
+```
+
+Atoms, molecules, organisms, views and tokens are the design system's (`design-system/index.d.ts` lists them). The
+page adds no component of its own: ESLint fails any element created outside `presentation/`, and there only
+GanttApp is mounted.
+
+The look is the design system's and nothing else: a change of the design comes from Design as a new version in its
+own repository, `CodeStreamly/Vikha-design` (a `canvas-…` record in its `project/dialogs/archive`), copied into
+`design-system/` unchanged at a named commit (`.claude/rules/design.md`). Anything the build needs from the design is
+asked as a thread in that repository's `project/dialogs/`.
+
+## Errors, logs and reports
+
+- Every request has an id: the caller's `X-Request-Id` when it is safe (`[A-Za-z0-9._-]`, 8 to 64), else a new one;
+  it comes back in `X-Request-Id`, and is in every log line (one JSON object per line on stderr) and every report.
+- What the caller can fix is a 4xx `{"error": "<readable>"}`; Jira or the NBU failing is a 502 with a readable
+  message; anything else is a 500 `{"error": "Something went wrong on the server", "code": "<request id>"}`. No body
+  holds a stack trace.
+- The unexpected (in a request, in a background job, in the server) goes to the ErrorReporter (`application/ports.ts`),
+  scrubbed of money, secrets and emails (`application/scrub.ts`). The page sends what it catches to `/api/errors`.
+- Reports are JSON lines on stderr; with `VIKHA_TELEMETRY_ENDPOINT` (an OTLP/HTTP traces URL) or the standard
+  `OTEL_EXPORTER_OTLP_ENDPOINT` set, also OpenTelemetry spans (`OTEL_SERVICE_NAME`, vikha by default). Which service
+  receives them is that endpoint alone.
+
+## Tests
+
+`pnpm --filter vikha-server test` (domain, use cases, adapters, the HTTP server; the database tests need
+`TEST_DATABASE_URL` or the local Supabase's Postgres, and make a throwaway `gantt_test_*` database each) and
+`pnpm --filter vikha-web test` (the page) at the root. The quality gates: `Docs/Quality.md`. Test data is invented; the repository holds no client
+money, and `scripts/checks/tests/test_repository.py` fails if a payments file or money records get into git.

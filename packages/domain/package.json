@@ -1,0 +1,29 @@
+{
+  "name": "@vikha/domain",
+  "private": true,
+  "type": "module",
+  "description": "The types and rules the Vikha server and page share: the plan's shapes and Money. No runtime dependency.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --extendedDiagnostics",
+    "lint": "eslint --max-warnings 0 -f ../../apps/gantt/web/lint/countFormatter.ts .",
+    "depcruise": "depcruise --config .dependency-cruiser.cjs src test",
+    "test": "vitest run --coverage",
+    "type-coverage": "type-coverage --strict --at-least 100",
+    "mutation": "stryker run"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/typescript-checker": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "dependency-cruiser": "catalog:",
+    "eslint": "catalog:",
+    "type-coverage": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

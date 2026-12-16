@@ -1,0 +1,86 @@
+# Vikha
+
+**A planning chart for a project manager and the team: milestones, the work under them, each person's load, the
+problems and the money, in one view, over your task tracker or Vikha's own tasks, with an MCP server for AI agents.**
+
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.4.0)](CHANGELOG.md) <!-- x-release-please-version -->
+![Status: early, not yet public](https://img.shields.io/badge/status-early%2C%20not%20yet%20public-orange.svg)
+
+> **Installing Vikha, or asked to by a person? AI agents start at [`deploy/INSTALL.md`](deploy/INSTALL.md)**: every
+> step with its command and expected result, what to ask the person, and how to prove the copy works. People can
+> follow it by hand. To work on Vikha's code instead, read [`AGENTS.md`](AGENTS.md).
+
+## Why Vikha
+
+A project manager keeps the plan in one tool, the team's tasks in another, who is away in a calendar and the money
+in a spreadsheet, and joins them by hand every week. Vikha joins them for you:
+
+- **One chart for the whole portfolio.** Milestones and the work under them on a timeline, in the order the tasks
+  block each other, with what is late or stuck marked where it happens.
+- **People and their load.** Who works on what, how much of each person's week is taken, who is away.
+- **Money beside the plan.** Payments and costs per project, money received with the rate of its day, who recorded
+  it and why.
+- **Over the tracker you already use, or none.** Jira first (read only by default; both ways only when a workspace
+  allows it), more trackers later. A small team can keep its tasks in Vikha itself, or leave a tracker step by step.
+- **Private where it must be.** Access is set per person, per area and per project; the server sends only what a
+  person may see. Personal task spaces stay invisible to everyone else, the workspace owner included.
+- **Built for agents too.** An MCP server over the same use cases as the page, with the same rights and history, so
+  Claude, ChatGPT or Claude Code can read and update the plan on a person's behalf.
+- **Yours to host.** Open source (AGPL-3.0): run it with Docker on your own machine or server, or use the hosted
+  Vikha once it exists.
+
+## Quick start
+
+Vikha runs today as a local server and its page, on PostgreSQL from a local [Supabase](https://supabase.com) stack.
+You need Docker (or OrbStack), the [Supabase CLI](https://supabase.com/docs/guides/cli), Node 26+ with pnpm, and
+[uv](https://docs.astral.sh/uv/).
+
+```sh
+git clone https://github.com/CodeStreamly/Vikha.git && cd Vikha
+bash scripts/setup.sh                 # once: dependencies and the git hooks
+cp apps/gantt/.env.example apps/gantt/.env   # once: development's settings, on the invented workspace
+bash scripts/seed.sh                  # the database, its role, the server and the page; the invented data in
+open https://vikha.local
+```
+
+Development runs only on invented data (Acme, Lumen Works, Nadia, Omar: `apps/gantt/seed/`). A team that uses Vikha
+runs its own copy from a released image, with its own database, secrets and dumps, in a folder of its own:
+[`deploy/README.md`](deploy/README.md). `apps/gantt/README.md` explains every setting, where the data lives and how
+backups work. A first-run wizard that replaces `.env` with settings in the app is on the roadmap (VK-2).
+
+## The stack, in short
+
+TypeScript everywhere: a React page drawn only with the Vikha design system, a Hono server on Node, shared domain
+types, PostgreSQL through Supabase (Auth, row-level security, Realtime, Queues), and an MCP server (protocol
+2026-07-28) inside the same server. It runs on Vercel with Supabase or, self-hosted, in Docker. The decisions and
+their reasons: [`Docs/Stack.md`](Docs/Stack.md). The server, the page and their shared domain are TypeScript
+since VK-16; the cloud, sign-in and MCP are next.
+
+Versions follow SemVer, one version for the server and the page, `0.x` until the code is public; releases and
+[`CHANGELOG.md`](CHANGELOG.md) are made by release-please from Conventional Commit messages
+([`Docs/Stack.md`](Docs/Stack.md) → Versions).
+
+## Roadmap
+
+The tasks, their stages and their state are on the [project board](https://github.com/orgs/CodeStreamly/projects/1);
+the plan in words is [`Docs/Direction.md`](Docs/Direction.md).
+
+## Plugins
+
+[`plugins/vikha-time`](plugins/vikha-time): a Claude Code plugin that records the time a person works with an agent,
+per task (VK-12). It has its own version and changelog.
+
+## Contributing
+
+Contributions are welcome once the repository is public. Read [`CONTRIBUTING.md`](CONTRIBUTING.md): how work is
+picked from the tasks, the quality gate (`bash scripts/quality.sh`, every gate in
+[`Docs/Quality.md`](Docs/Quality.md)), the commit format and the contributor licence agreement. Coding agents start
+with [`AGENTS.md`](AGENTS.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report vulnerabilities
+privately as [`SECURITY.md`](SECURITY.md) says.
+
+## License
+
+[GNU Affero General Public License v3.0](LICENSE). Anyone may run, study and change Vikha; whoever offers a changed
+Vikha as a service to others must publish their changes under the same licence. Copyright CodeStreamly. "Vikha" is
+a name of CodeStreamly; the licence covers the code, not the name.

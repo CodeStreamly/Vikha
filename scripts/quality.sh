@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# Every quality stage of the repository, each run to the end, then one summary. Exit 1 if any stage failed.
+# This is the gate: run it before every push (GitHub Actions checks only the commit messages and makes releases).
+#
+# No fail-fast on purpose: a chain of `&&` stops at the first red stage and hides every stage after it, so the
+# log looks like one problem when there may be five. Each stage's output goes to .quality-reports/<stage>.log; the
+# run's report for agents to .quality-reports/report.json (scripts/checks/gate_report.py).
+#
+#   scripts/quality.sh                  every stage
+#   scripts/quality.sh ruff mypy:gantt    only the named stages
+#   scripts/quality.sh --node           only the stages that need Node alone
+#   scripts/quality.sh --mutation       also the mutation stages (minutes; before a merge)
+#   scripts/quality.sh --list           the stage names
+#
+# A run of every stage (no stage named, no --node) that ends all green records the working tree's fingerprint in
+# .quality-reports/green (scripts/checks/commit_gate.py); the agent's commit gate (.claude/settings.json) lets a
+# `git commit` or `git push` through only for that tree.
+#
+# Each duplicate stage first checks that jscpd will read every file its config covers (scripts/checks/
+# jscpd_files.py): jscpd drops a file it cannot take without a word, and a clean scan would hide it.
+#
+# The semantic duplicate scan needs its embedding model (pnpm exec jscpd --semantic-download, 548 MB, once); it
+# runs only where the model is on this machine.
+#
+# `image` builds the
+# production image and runs it against a throwaway PostgreSQL until /health answers (scripts/checks/image.sh; Docker).
+# `restore` loads the newest dump of VIKHA_BACKUPS into a throwaway PostgreSQL and counts its tables
+# (scripts/checks/restore_check.sh; Docker); it skips, saying why, where no dump folder is set or Docker is down.
+#
+# The server's database tests need a PostgreSQL: TEST_DATABASE_URL if set, else the local Supabase stack's
+# (`supabase start --workdir apps/gantt`). Without either, server:test fails rather than skip them.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOGS="${ROOT}/.quality-reports"
+cd "${ROOT}" || exit 2
+
+# name|folder|command - the folder is relative to the root.
+STAGES=(
+  "catalog|.|uv run python scripts/checks/catalog.py"
+  "dependencies|.|uv run python scripts/checks/dependencies.py"
+  "unicode|.|uv run python scripts/checks/unicode.py"
+  "english|.|uv run python scripts/checks/english.py"
+  "assertions|.|uv run python scripts/checks/assertions.py"
+  "size|.|uv run python scripts/checks/size.py"
+  "swallowed|.|uv run python scripts/checks/swallowed.py"
+  "content|.|uv run python scripts/checks/content_guard.py"
+  "dev-env|.|uv run python scripts/checks/dev_env.py"
+  "vendor-names|.|uv run python scripts/checks/vendor_names.py"
+  "hooks|.|uv run python scripts/checks/hook_map.py"
+  "ruff|.|uv run ruff check apps packages scripts && echo \"\$(uv run ruff check --show-files apps packages scripts | wc -l | tr -d ' ') files checked\""
+  "format:python|.|uv run ruff format --check apps packages scripts"
+  "format:prettier|.|pnpm run format"
+  "lint:shell|.|bash scripts/checks/lint_shell.sh"
+  "plugin|.|claude plugin validate plugins/vikha-time && pnpm exec tsc -p plugins/vikha-time/tsconfig.json && pnpm --filter vikha-web run lint:plugin"
+  "mypy:scripts|.|uv run mypy scripts/checks"
+  "dup:code|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json; files=\$?; pnpm run dup:code && exit \${files}"
+  "dup:similar|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json; files=\$?; pnpm run dup:similar && exit \${files}"
+  "dup:tests|.|uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:tests && exit \${files}"
+  "fallow:dead-code|.|pnpm exec fallow dead-code --fail-on-issues"
+  "fallow:dupes|.|pnpm exec fallow dupes --fail-on-issues"
+  "fallow:architecture|.|pnpm exec fallow architecture"
+  "web:typecheck|apps/gantt/web|pnpm run typecheck"
+  "type-coverage|apps/gantt/web|pnpm run type-coverage"
+  "web:lint|apps/gantt/web|pnpm run lint"
+  "web:depcruise|apps/gantt/web|pnpm run depcruise"
+  "web:test|apps/gantt/web|pnpm test"
+  "web:build|apps/gantt/web|pnpm run build"
+  "domain:typecheck|packages/domain|pnpm run typecheck"
+  "domain:type-coverage|packages/domain|pnpm run type-coverage"
+  "domain:lint|packages/domain|pnpm run lint"
+  "domain:depcruise|packages/domain|pnpm run depcruise"
+  "domain:test|packages/domain|pnpm test"
+  "server:typecheck|apps/gantt/server|pnpm run typecheck"
+  "server:type-coverage|apps/gantt/server|pnpm run type-coverage"
+  "server:lint|apps/gantt/server|pnpm run lint"
+  "server:depcruise|apps/gantt/server|pnpm run depcruise"
+  "server:test|apps/gantt/server|pnpm test"
+  "test:scripts|scripts/checks|COVERAGE_FILE=../../.quality-reports/coverage-scripts uv run pytest -q -p no:cacheprovider"
+  "image|.|bash scripts/checks/image.sh"
+  "restore|.|bash scripts/checks/restore_check.sh"
+)
+SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
+# Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.
+PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"
+MUTATION=(
+  "mutation:domain|packages/domain|pnpm run mutation"
+  "mutation:server|apps/gantt/server|pnpm run mutation"
+  "mutation:web|apps/gantt/web|pnpm run mutation"
+)
+
+if [[ -d "${HOME}/.cache/jscpd/models/nomic-ai--CodeRankEmbed" ]]; then STAGES+=("${SEMANTIC}"); fi
+
+selected=()
+node_only=0
+for arg in "$@"; do
+  case "${arg}" in
+    --node) node_only=1 ;;
+    --mutation) STAGES+=("${MUTATION[@]}") ;;
+    --list) for s in "${STAGES[@]}" "${SEMANTIC}" "${MUTATION[@]}" "${PUBLIC}"; do printf '%s\n' "${s%%|*}"; done; exit 0 ;;
+    public-ready) STAGES+=("${PUBLIC}"); selected+=("${arg}") ;;
+    *) selected+=("${arg}") ;;
+  esac
+done
+
+wanted() {
+  [[ ${#selected[@]} -eq 0 ]] && return 0
+  local s
+  for s in "${selected[@]}"; do [[ "${s}" == "$1" ]] && return 0; done
+  return 1
+}
+
+# The server's database tests run on the local Supabase's Postgres (apps/gantt/supabase), when no other is given and
+# server:test is in this run: each test makes a throwaway database of its own there and drops it.
+if [[ -z "${TEST_DATABASE_URL:-}" ]] && wanted "server:test" && command -v supabase >/dev/null; then
+  supabase_url=$(supabase status --workdir apps/gantt -o env 2>/dev/null | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+  if [[ -n "${supabase_url}" ]]; then export TEST_DATABASE_URL="${supabase_url}"; fi
+fi
+
+mkdir -p "${LOGS}"
+# One run per copy: two runs share the logs and the trap tests' probe files, so a second one waits for the first.
+lock="${LOGS}/.lock"
+if ! mkdir "${lock}" 2> /dev/null; then
+  holder=$(cat "${lock}/pid" 2> /dev/null || true)
+  if [[ -n "${holder}" ]] && kill -0 "${holder}" 2> /dev/null; then
+    printf 'Another run of scripts/quality.sh (pid %s) is checking this copy; waiting for it to end...\n' "${holder}"
+    while kill -0 "${holder}" 2> /dev/null; do sleep 2; done
+  fi
+  rm -rf "${lock}" && mkdir "${lock}"
+fi
+echo "$$" > "${lock}/pid"
+trap 'rm -rf "${lock}"' EXIT
+# What the gate trusts after the stages (the start tree, the report, the record) runs on the base Python under .venv,
+# with no environment, user site or site packages, so nothing a stage writes can change it. Each stage runs under
+# scripts/checks/stage_sandbox.py's Seatbelt profile, which denies writes to the records, git's config and hooks, the gate, the
+# checks and that Python (issue #102). Where there is no sandbox-exec (Linux for now), the stages run as they are
+# and a full run records nothing.
+python=$(realpath "${ROOT}/.venv/bin/python")
+trusted() { "${python}" -E -s -S "$@"; }
+sandbox=()
+if command -v sandbox-exec > /dev/null; then
+  prefix=$(trusted -c 'import os, sys; print(os.path.realpath(sys.base_prefix))') \
+    && git_dir=$(git rev-parse --path-format=absolute --git-common-dir) \
+    && profile=$(trusted scripts/checks/stage_sandbox.py "${ROOT}" "${git_dir}" "${prefix}" "${HOME}") \
+    && sandbox=(sandbox-exec -p "${profile}")
+fi
+# A full run: the tree it checks, taken before the first stage; recorded as green at the end only if unchanged.
+full_run=0
+[[ ${#selected[@]} -eq 0 && ${node_only} -eq 0 ]] && full_run=1
+start_tree=""
+if [[ ${full_run} -eq 1 ]]; then
+  green_file="${LOGS}/green"
+  : > "${green_file}"  # a run that does not end green leaves no green tree behind
+  start_tree=$(trusted scripts/checks/commit_gate.py tree) || start_tree=""
+fi
+# The report (scripts/checks/gate_report.py): a line per stage as it ends, a package's stages grouped, the closing
+# line, and .quality-reports/report.json for agents; an agent's terminal shows only what failed.
+report() { trusted "${ROOT}/scripts/checks/gate_report.py" "$@"; }
+run=()
+for stage in "${STAGES[@]}"; do
+  IFS='|' read -r name folder command <<< "${stage}"
+  wanted "${name}" || continue
+  [[ ${node_only} -eq 1 && "${command}" != pnpm* ]] && continue
+  run+=("${stage}")
+done
+report start
+failed=0
+for i in "${!run[@]}"; do
+  IFS='|' read -r name folder command <<< "${run[${i}]}"
+  following="${run[$((i + 1))]:-}"
+  log="${LOGS}/${name//:/-}.log"
+  start=$(date +%s)
+  (cd "${ROOT}/${folder}" && CI=true ${sandbox[@]+"${sandbox[@]}"} bash -c "${command}") > "${log}" 2>&1
+  code=$?
+  [[ ${code} -ne 0 ]] && failed=$((failed + 1))
+  now=$(date +%s)
+  report stage "${name}" "${code}" "$((now - start))" "${following%%|*}" \
+    || printf '  ! %s: exit %s; the report failed to show it (log: %s)\n' "${name}" "${code}" "${log}"
+done
+# The closing gets what this loop counted, so a stage the report lost cannot read as green.
+[[ ${#run[@]} -gt 0 ]] && report finish "${#run[@]}" "${failed}"
+if [[ ${#selected[@]} -gt 0 && ${#run[@]} -eq 0 ]]; then
+  printf 'No stage matches: %s (scripts/quality.sh --list)\n' "${selected[*]}" >&2
+  exit 2
+fi
+if [[ ${failed} -eq 0 && ${full_run} -eq 1 && -n "${start_tree}" ]]; then
+  if [[ ${#sandbox[@]} -eq 0 ]]; then
+    printf 'Green, but the stages ran with no sandbox (sandbox-exec), so the commit gate records nothing.\n'
+  else
+    trusted scripts/checks/commit_gate.py record "${start_tree}" \
+      && printf 'Green: the commit gate (.claude/settings.json) now lets this tree be committed and pushed.\n'
+  fi
+fi
+[[ ${failed} -eq 0 ]]

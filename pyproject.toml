@@ -1,0 +1,93 @@
+# Vikha's Python: the repository checks and hooks in scripts/checks and nothing else (the app is TypeScript, its
+# gates are in the pnpm workspace). This file holds their tools, versions and settings.
+[project]
+name = "vikha-workspace"
+version = "0"
+requires-python = ">=3.12,<3.13"
+
+[dependency-groups]
+# What the repository checks run with (scripts/quality.sh).
+lint = ["ruff", "mypy", "pydantic", "pytest", "pytest-cov", "pytest-randomly"]
+
+[tool.uv]
+package = false
+# `uv sync` and `uv run` install the checks' tools without being asked.
+default-groups = ["lint"]
+# The catalog: every dependency of the checks above has its exact version here, once (scripts/checks/catalog.py).
+constraint-dependencies = [
+    "mypy==2.4.1",
+    "pydantic==2.14.4",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "pytest-randomly==5.1.0",
+    "ruff==0.17.7",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+# `ruff format` (stage format): Black's style at the line length above; the check fails on any file it would change.
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "lf"
+docstring-code-format = true
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "D",       # docstrings: plain prose in our own shape, not pydocstyle's (TSDoc is for TypeScript only)
+    "COM812",  # trailing commas: conflicts with the formatter
+    "ISC001",  # conflicts with the formatter
+    "RUF001", "RUF002", "RUF003",  # «» and — are our house style in text; Cyrillic is refused by scripts/checks/english.py
+    "TD",                           # the shape of a TODO line; FIX stays on: no TODO, FIXME, XXX or HACK at all
+    "EM101", "EM102", "TRY003",     # exception messages written inline are fine
+    "PLR2004",                      # magic values in comparisons
+    "T201",                         # print: the scripts and servers log to stderr on purpose
+    "TC001", "TC002", "TC003",      # type-only imports stay ordinary imports (readability over import cost)
+    "CPY001",                       # a licence line in every file comes with #115, for every language at once
+]
+
+# Size limits (.claude/rules/errors.md, Docs/Quality.md "size"): complexity 8, three parameters (more travel as one
+# parameter object), 8 branches, 30 statements. Function and file lengths and nesting depth: scripts/checks/size.py.
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pylint]
+max-args = 3
+max-branches = 8
+max-statements = 30
+
+[tool.ruff.lint.per-file-ignores]
+# Repository checks run as scripts (`uv run python scripts/checks/<name>.py`), not imported.
+"scripts/checks/*.py" = ["INP001"]
+"**/tests/**" = ["S101", "INP001", "ANN", "PLR2004", "SLF001", "ARG", "PT011", "PT018", "FBT", "E501", "S603", "S607"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+# No Any, in any form: what comes from outside is validated into declared shapes at the boundary (pydantic).
+disallow_any_explicit = true
+disallow_any_expr = true
+disallow_any_decorated = true
+disallow_any_unimported = true
+plugins = ["pydantic.mypy"]
+
+mypy_path = "scripts/checks:scripts/checks/tests"
+# Checked: the repository checks, tests included (scripts/quality.sh, stage mypy:scripts).
+explicit_package_bases = true
+
+# The boundary: only `parsing` may touch Any. It turns json.loads, tomllib and regular expression groups (typeshed
+# types a match group `str | Any`, `sys.stdin` possibly Any) into `Json` and `str`, and every other check reads
+# them through it.
+[[tool.mypy.overrides]]
+module = ["parsing"]
+disallow_any_expr = false
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true

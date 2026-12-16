@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
+    "CLAUDE_CODE_TASK_LIST_ID": "vikha"
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [
+      "bash scripts/quality.sh",
+      "bash scripts/quality.sh *",
+      ".venv/bin/python scripts/checks/tasks_pull.py",
+      ".venv/bin/python scripts/checks/tasks_pull.py start *",
+      ".venv/bin/python scripts/checks/release_merge.py",
+      "git push origin main",
+      "git fetch origin",
+      "git fetch -q origin",
+      "git pull --ff-only origin main",
+      "gh issue *",
+      "gh pr view *",
+      "gh pr list",
+      "gh pr list *",
+      "gh pr checks *",
+      "gh pr diff *",
+      "gh run list",
+      "gh run list *",
+      "gh run view *",
+      "gh run watch *",
+      "docker compose -f apps/gantt/compose.yaml up -d",
+      "docker compose -f apps/gantt/compose.yaml up -d --build",
+      "docker compose -f apps/gantt/compose.yaml ps",
+      "docker compose -f apps/gantt/compose.yaml logs",
+      "supabase start --workdir apps/gantt",
+      "supabase stop --workdir apps/gantt",
+      "supabase status --workdir apps/gantt"
+    ],
+    "filesystem": {
+      "allowWrite": [
+        "/private/tmp/claude-501",
+        "~/.cache/uv",
+        "~/.npm",
+        "~/Library/Caches/pnpm",
+        "~/Library/pnpm/store",
+        "~/Library/pnpm/package-manager-store",
+        "/private/tmp/pnpm-store-operation-locks-501",
+        "/private/tmp/pnpm-dir-locks-501",
+        "/private/tmp/pnpm-modules-swaps-501"
+      ],
+      "denyWrite": [
+        "./.git/quality-green",
+        "./.quality-reports/green",
+        "./.claude/worktrees/*/.quality-reports/green",
+        "./.githooks",
+        "./.git/config",
+        "./.git/hooks",
+        "./.git/info",
+        "./.git/commondir",
+        "./.git/config.worktree",
+        "./.venv",
+        "./scripts/checks",
+        "./scripts/quality.sh",
+        "./Docs/Tasks/Backlog",
+        "./Docs/Tasks/In Progress",
+        "./Docs/Tasks/Done",
+        "./apps/gantt/compose.yaml",
+        "./apps/gantt/supabase/config.toml"
+      ]
+    },
+    "network": {
+      "deniedDomains": ["github.com", "*.github.com", "*.githubusercontent.com"],
+      "allowedDomains": [
+        "registry.npmjs.org",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "localhost",
+        "127.0.0.1",
+        "vikha.local"
+      ]
+    }
+  },
+  "permissions": {
+    "deny": [
+      "Edit(/.claude/approved-weakenings.json)",
+      "Edit(/Docs/Tasks/Backlog/**)",
+      "Edit(/Docs/Tasks/In Progress/**)",
+      "Edit(/Docs/Tasks/Done/**)"
+    ],
+    "ask": [
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)",
+      "Edit(/.githooks/**)",
+      "Edit(/scripts/quality.sh)",
+      "Edit(/scripts/setup.sh)",
+      "Edit(/scripts/checks/tasks_pull.py)",
+      "Edit(/scripts/checks/release_merge.py)",
+      "Edit(/scripts/checks/tasks_board.py)",
+      "Edit(/scripts/checks/board_cards.py)",
+      "Edit(/scripts/checks/board_move.py)",
+      "Edit(/scripts/checks/parsing.py)",
+      "Edit(/scripts/checks/repo.py)",
+      "Edit(/apps/gantt/web/lint/**)",
+      "Edit(**/eslint.config.*)",
+      "Edit(**/tsconfig*.json)",
+      "Edit(**/tsdoc.json)",
+      "Edit(**/.coveragerc)",
+      "Edit(**/pytest.ini)",
+      "Edit(**/stryker*.json)",
+      "Edit(**/stryker*.config.*)",
+      "Edit(**/vitest.config.*)",
+      "Edit(**/.dependency-cruiser.cjs)",
+      "Edit(/.jscpd*.json)",
+      "Edit(/.fallowrc.json)",
+      "Edit(/.prettierignore)",
+      "Edit(/apps/gantt/compose.yaml)",
+      "Edit(/apps/gantt/supabase/config.toml)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/commit_gate.py\" hook",
+            "timeout": 30,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/history_guard.py\" hook",
+            "timeout": 10,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/sandbox_exit_guard.py\" hook",
+            "timeout": 10,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/database_guard.py\" hook",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*[Ss]upabase.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/database_guard.py\" hook",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/worktree_create.sh\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "WorktreeRemove": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/worktree_remove.sh\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

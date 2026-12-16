@@ -1,0 +1,111 @@
+"""Starting a task: its card on the board moves to In Progress through the board's REST API, then the copy is pulled.
+`gh` is a fake that answers from the recorded board (`fixtures/board_fields.json`, `fixtures/board_items.json`) and
+keeps each PATCH it gets with the body file's text as it was when the call came."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import board_move
+import pytest
+import tasks_board
+import tasks_pull
+from gitrepo import new_repo
+from parsing import Json, Unparsed
+
+FIXTURES = Path(__file__).parent / "fixtures"
+EMPTY = '{"data": {"repository": {"issues": {"pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": []}}}}'
+
+
+@dataclass
+class Board:
+    """A fake `gh` over the recorded board; `refuse` fails the PATCH with that text."""
+
+    fields: str = field(default_factory=lambda: (FIXTURES / "board_fields.json").read_text("utf-8"))
+    items: str = field(default_factory=lambda: (FIXTURES / "board_items.json").read_text("utf-8"))
+    refuse: str = ""
+    patches: list[tuple[str, str]] = field(default_factory=list)
+    bodies: list[Path] = field(default_factory=list)
+
+    def __call__(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+        if "PATCH" in args:
+            body = Path(args[args.index("--input") + 1])
+            self.bodies.append(body)
+            self.patches.append((args[1], body.read_text("utf-8")))
+            return subprocess.CompletedProcess(args, 1 if self.refuse else 0, "{}", self.refuse)
+        if args[-1].endswith("/fields"):
+            return subprocess.CompletedProcess(args, 0, self.fields, "")
+        if "--paginate" in args:
+            return subprocess.CompletedProcess(args, 0, self.items, "")
+        return subprocess.CompletedProcess(args, 0, EMPTY, "")
+
+
+def test_start_moves_the_card_to_in_progress_then_pulls(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    board = Board()
+    assert tasks_pull.start(5, new_repo(tmp_path / "repo"), board) == 0
+    assert board.patches == [
+        ("/orgs/CodeStreamly/projectsV2/1/items/339926489", '{"fields": [{"id": 459363886, "value": "47fc9ee4"}]}')
+    ]
+    assert [body.exists() for body in board.bodies] == [False]
+    assert capsys.readouterr().out.splitlines()[0] == "tasks start: #5 is In Progress"
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (Board(), "the board's issue #6 has no card"),
+        (Board(fields='[{"id": 1, "name": "Status", "options": []}]'), "Status has no choice `In Progress`"),
+        (Board(fields='[{"id": 1, "name": "Title"}]'), "the board has no field `Status`"),
+        (Board(items="[[{}]]"), "the board's cards are not the expected shape"),
+        (Board(refuse="HTTP 403"), "gh api /orgs/CodeStreamly/projectsV2/1/items/339926488 failed: HTTP 403"),
+    ],
+)
+def test_a_card_that_cannot_move_says_why_and_nothing_is_pulled(
+    case: tuple[Board, str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    board, reason = case
+    number = 6 if "#6" in reason else 4
+    assert tasks_pull.start(number, new_repo(tmp_path / "repo"), board) == 1
+    printed = capsys.readouterr()
+    assert (reason in printed.err, printed.err.endswith("; the card did not move\n"), printed.out) == (True, True, "")
+
+
+def test_a_card_of_another_repository_or_archived_is_not_moved() -> None:
+    other: Json = {"number": 5, "repository_url": "https://api.github.com/repos/CodeStreamly/Other"}
+    here: Json = {"number": 5, "repository_url": "https://api.github.com/repos/CodeStreamly/Vikha"}
+    cards: Json = [
+        [
+            {"id": 7, "content": other, "archived_at": None, "fields": []},
+            {"id": 8, "content": here, "archived_at": "2026-12-15T09:00:00Z", "fields": []},
+        ]
+    ]
+    board = Board(items=json.dumps(cards))
+    assert board_move.move(5, "In Progress", board) == Unparsed("the board's issue #5 has no card")
+    assert board.patches == []
+
+
+def test_start_without_a_token_moves_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def command(call: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(call, 44, "", "not found")
+
+    monkeypatch.setattr(tasks_board, "command", command)
+    assert tasks_pull.start(5) == 1
+    assert "no token `vikha-board-token` in the Keychain" in capsys.readouterr().err
+
+
+def test_main_starts_only_a_number(monkeypatch: pytest.MonkeyPatch) -> None:
+    started: list[int] = []
+
+    def start(number: int) -> int:
+        started.append(number)
+        return 0
+
+    monkeypatch.setattr(tasks_pull, "start", start)
+    runs = [["start", "12"], ["start", "12; rm"], ["start"]]
+    assert [tasks_pull.main(run) for run in runs] == [0, 2, 2]
+    assert started == [12]

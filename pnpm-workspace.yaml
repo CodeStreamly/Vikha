@@ -1,0 +1,73 @@
+# The pnpm workspace: the Gantt server and page, the domain they share, and the repository-wide checks at the root.
+packages:
+  - apps/gantt/server
+  - apps/gantt/web
+  - packages/domain
+
+# Every Node dependency has its version here, once; package.json files say `catalog:` (scripts/checks/catalog.py
+# and fallow fail on any other specifier and on an entry nothing uses). `pnpm add` takes a version only from here.
+catalog:
+  "@eslint-community/eslint-plugin-eslint-comments": 4.8.1
+  "@eslint/js": 10.0.1
+  "@fontsource/ibm-plex-mono": 5.3.2
+  "@fontsource/ibm-plex-sans": 5.3.1
+  "@opentelemetry/api": 1.10.0
+  "@opentelemetry/exporter-trace-otlp-http": 0.302.0
+  "@opentelemetry/resources": 3.1.2
+  "@opentelemetry/sdk-trace": 3.1.2
+  "@stryker-mutator/core": 10.1.1
+  "@stryker-mutator/typescript-checker": 10.1.1
+  "@stryker-mutator/vitest-runner": 10.1.1
+  "@types/node": 26.6.12
+  "@types/pg": 8.23.1
+  "@types/react": 19.3.4
+  "@types/react-dom": 19.3.0
+  "@vitest/coverage-v8": 5.1.2
+  "dependency-cruiser": 18.9.1
+  "echarts": 6.1.0
+  "esbuild": 0.28.2
+  "eslint": 10.17.0
+  "eslint-plugin-jsdoc": 65.8.3
+  "eslint-plugin-tsdoc": 0.5.4
+  "fallow": 3.58.0
+  "hono": 5.0.3
+  "jscpd": 5.4.3
+  "kysely": 0.29.9
+  "pg": 8.23.1
+  "prettier": 3.10.3
+  "react": 19.3.1
+  "react-dom": 19.3.1
+  "smol-toml": 1.9.1
+  "type-coverage": 2.31.3
+  "typescript": 6.0.3
+  "typescript-eslint": 8.76.0
+  "vitest": 5.1.2
+  "zod": 4.6.7
+
+# eslint-plugin-tsdoc 0.5.4 pins @typescript-eslint/utils ~8.56, whose peer range stops below TypeScript 6; it gets the
+# catalog's typescript-eslint version instead (keep the two equal), which takes TypeScript 6.0.
+overrides:
+  "eslint-plugin-tsdoc>@typescript-eslint/utils": 8.76.0
+
+# `pnpm add` takes a version only from the catalog; an entry nothing uses is removed on install.
+catalogMode: strict
+catalogPrune: true
+# `pnpm run` never installs on its own: a manifest that drifted from the lock stops the run with the reason.
+verifyDepsBeforeRun: error
+# Exact versions only, as in the catalog.
+savePrefix: ""
+# A package may use only what it declares (the default isolated layout, never hoisted).
+nodeLinker: isolated
+strictPeerDependencies: true
+# pnpm installs only versions published at least a day ago (minimumReleaseAge, its supply-chain default), so a
+# compromised release is caught before it lands. A version younger than that stops the install instead of being added
+# to minimumReleaseAgeExclude on its own, where the cooldown would stop applying to it.
+minimumReleaseAgeStrict: true
+# A Node outside a package's `engines` range stops the install.
+engineStrict: true
+# Install scripts run only where named: esbuild checks its platform binary.
+allowBuilds:
+  esbuild@0.28.2: true
+permissions:
+  fallow:
+    skills: false

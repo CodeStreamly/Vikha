@@ -1,0 +1,74 @@
+# Commit messages (scripts/checks/commit_message.py, .claude/rules/workflow.md): git's commit-msg hook checks them
+# locally, but a local hook can be skipped, so every pushed commit and every pull request's title is checked here
+# too. The check is the standard library only: the runner's own python3 runs it.
+#
+# On release-please's pull request this run waits for a person's approval ("action_required") and ends as failed
+# once the pull request is merged: GitHub holds every run that a pull request made with GITHUB_TOKEN starts
+# (docs.github.com → Triggering a workflow → Triggering a workflow from a workflow), and no `if` stops that, since
+# the hold comes before any job. It is left so: that pull request holds only generated files, and its squash commit
+# is checked by the run on main after the merge. A token of its own for release-please (a PAT or a GitHub App) would
+# let the run start, at the cost of a long-lived write secret; not worth it for generated files.
+name: commits
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  messages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Pull request title
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: python3 scripts/checks/commit_message.py title "${TITLE}"
+      - name: Every new commit
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "${BASE}" ] || [ "${BASE}" = "0000000000000000000000000000000000000000" ]; then
+            echo "No earlier commit to compare with; nothing to check."
+            exit 0
+          fi
+          python3 scripts/checks/commit_message.py range "${BASE}" "${HEAD}"
+
+  # GitHub reads a `Closes #<n>` footer on main yet leaves the issue open here (scripts/checks/closed_issues.py), so
+  # every push to main closes the issues its new commits close, each with a comment naming the commit.
+  close-issues:
+    if: github.event_name == 'push'
+    needs: messages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Close the issues the new commits close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          if [ -z "${BASE}" ] || [ "${BASE}" = "0000000000000000000000000000000000000000" ]; then
+            echo "No earlier commit to compare with; nothing to close."
+            exit 0
+          fi
+          python3 scripts/checks/closed_issues.py "${BASE}" "${HEAD}" | while read -r issue sha; do
+            if [ "$(gh issue view "${issue}" --json state --jq .state)" = "OPEN" ]; then
+              gh issue close "${issue}" --reason completed --comment "Closed by ${sha}."
+            else
+              echo "#${issue} is already closed."
+            fi
+          done

@@ -1,0 +1,160 @@
+/**
+ * HTTP for the adapters: one request shape, `fetch` behind it, and retries for temporary failures.
+ *
+ * @remarks
+ * A short hiccup of Jira or the calendar must not cost a whole refresh, so a request that fails for a temporary
+ * reason is sent again after a wait. A definite answer (401, 403, 400, 404, 500) is not retried: the server has
+ * spoken, waiting only delays the real error.
+ */
+
+/** Seconds before a call to Jira, Confluence or the calendar is given up. */
+export const HTTP_TIMEOUT = 30;
+
+/** Seconds to wait before each repeat; the request is tried 1 + 3 times. */
+export const RETRY_WAITS = [10, 30, 60] as const;
+
+/** Rate limit and gateway hiccups; 500 is a real fault and surfaces at once. */
+const RETRY_STATUS = new Set([429, 502, 503, 504]);
+
+/** The longest wait accepted from a server's Retry-After header, in seconds. */
+export const MAX_RETRY_AFTER = 120;
+
+/** A request. */
+export interface HttpRequest {
+  readonly method: 'GET' | 'POST';
+  readonly url: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly body?: string;
+  /** Seconds before it is given up. */
+  readonly timeout: number;
+}
+
+/** An answer, read whole. */
+export interface HttpAnswer {
+  readonly status: number;
+  /** A header's value, or null. */
+  header(name: string): string | null;
+  readonly text: string;
+}
+
+/** Sends a request: `fetch` in the running server, a fake in tests. */
+export type Send = (request: HttpRequest) => Promise<HttpAnswer>;
+
+/** An answer that is an error, 400 or above. */
+export class HttpStatusError extends Error {
+  override readonly name = 'HttpStatusError';
+  readonly status: number;
+
+  /** The error of this status for this URL. */
+  constructor(status: number, url: string) {
+    super(`HTTP ${String(status)} for ${url}`);
+    this.status = status;
+  }
+}
+
+/** A request sent with `fetch`, its answer read whole. */
+export const fetchSend: Send = async (request) => {
+  const init: RequestInit = {
+    method: request.method,
+    headers: { ...request.headers },
+    signal: AbortSignal.timeout(request.timeout * 1000),
+    ...(request.body === undefined ? {} : { body: request.body }),
+  };
+  const response = await fetch(request.url, init);
+  const text = await response.text();
+  return { status: response.status, header: (name) => response.headers.get(name), text };
+};
+
+/**
+ * The answer's text.
+ *
+ * @throws HttpStatusError when its status is 400 or above.
+ */
+export function body(answer: HttpAnswer, url: string): string {
+  if (answer.status >= 400) throw new HttpStatusError(answer.status, url);
+  return answer.text;
+}
+
+/** How the retries wait and where they say so; replaced in tests. */
+export interface Waiting {
+  sleep(seconds: number): Promise<void>;
+  say(line: string): void;
+}
+
+/** Real waits, said on stderr. */
+export const REAL_WAITING: Waiting = {
+  sleep: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)),
+  say: (line) => process.stderr.write(`${line}\n`),
+};
+
+/** The seconds a Retry-After header asks for, capped; null when absent or not a number of seconds. */
+function retryAfter(answer: HttpAnswer): number | null {
+  const value = (answer.header('Retry-After') ?? '').trim();
+  return /^\d+$/u.test(value) ? Math.min(Number(value), MAX_RETRY_AFTER) : null;
+}
+
+/** Whether a failure to send surely did not reach the server: anything but a timeout. */
+function neverSent(error: unknown): boolean {
+  return !(error instanceof Error && error.name === 'TimeoutError');
+}
+
+/** One try: the answer, or the error sending it threw. */
+type Tried = { readonly answer: HttpAnswer } | { readonly error: unknown };
+
+/** Send once, keeping an error instead of throwing it. */
+async function attempt(send: () => Promise<HttpAnswer>): Promise<Tried> {
+  try {
+    return { answer: await send() };
+  } catch (error: unknown) {
+    return { error };
+  }
+}
+
+/** The seconds to wait before trying again, or null when this try is final. */
+function delayAfter(tried: Tried, wait: number, safe: boolean): number | null {
+  if ('error' in tried) return safe || neverSent(tried.error) ? wait : null;
+  const status = tried.answer.status;
+  if (!RETRY_STATUS.has(status) || (!safe && status !== 429)) return null;
+  return retryAfter(tried.answer) ?? wait;
+}
+
+/** What failed, as the line about the retry names it. */
+function failure(tried: Tried): string {
+  if ('error' in tried) return tried.error instanceof Error ? tried.error.name : 'Error';
+  return `HTTP ${String(tried.answer.status)}`;
+}
+
+/** The answer of a final try, or its error thrown. */
+function lastAnswer(tried: Tried): HttpAnswer {
+  if ('error' in tried) throw tried.error;
+  return tried.answer;
+}
+
+/** Options of the retries. */
+interface Retrying {
+  /** Repeating the request cannot do harm (a read); a post repeats only what surely did not take effect. */
+  readonly safe?: boolean;
+  readonly waiting?: Waiting;
+}
+
+/**
+ * Send the request; on a temporary failure wait and send it again, up to `RETRY_WAITS.length` times.
+ *
+ * @remarks
+ * The last answer or error is returned or thrown as is, so callers keep their own error handling.
+ */
+export async function withRetries(
+  send: () => Promise<HttpAnswer>,
+  what: string,
+  options: Retrying = {},
+): Promise<HttpAnswer> {
+  const { safe: isSafe = true, waiting = REAL_WAITING } = options;
+  for (const wait of RETRY_WAITS) {
+    const tried = await attempt(send);
+    const delay = delayAfter(tried, wait, isSafe);
+    if (delay === null) return lastAnswer(tried);
+    waiting.say(`${what}: ${failure(tried)}, trying again in ${String(delay)}s`);
+    await waiting.sleep(delay);
+  }
+  return send();
+}

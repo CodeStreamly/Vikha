@@ -1,0 +1,45 @@
+{
+  "name": "vikha-web",
+  "private": true,
+  "type": "module",
+  "description": "The Vikha page: the design system's GanttApp (vendored, ../design-system) mounted with the plan from the local server. Clean architecture: domain <- application <- infrastructure | presentation <- main.",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node --watch build.mjs --watch",
+    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-include='lint/**' --test-coverage-lines=99.1 --test-coverage-branches=100 --test-coverage-functions=98.5 'test/**/*.test.ts'",
+    "typecheck": "tsc --noEmit --extendedDiagnostics",
+    "type-coverage": "type-coverage --strict --at-least 100 --ignore-files 'vendor/**' --ignore-files '../design-system/**' && cd ../../../plugins/vikha-time && type-coverage --strict --at-least 100 --ignore-files 'vendor/**'",
+    "lint": "eslint --max-warnings 0 -f ./lint/countFormatter.ts .",
+    "lint:plugin": "cd ../../../plugins/vikha-time && eslint --max-warnings 0 -f ../../apps/gantt/web/lint/countFormatter.ts .",
+    "depcruise": "depcruise --config .dependency-cruiser.cjs src test vendor lint",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run depcruise && pnpm test && pnpm run build",
+    "test:unit": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize 'test/unit/**/*.test.ts'",
+    "test:integration": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize 'test/integration/*.test.ts'",
+    "mutation": "stryker run && stryker run stryker.lint.config.json"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "catalog:",
+    "@fontsource/ibm-plex-sans": "catalog:",
+    "echarts": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "catalog:",
+    "@eslint/js": "catalog:",
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/typescript-checker": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vikha/domain": "workspace:*",
+    "dependency-cruiser": "catalog:",
+    "esbuild": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-jsdoc": "catalog:",
+    "eslint-plugin-tsdoc": "catalog:",
+    "type-coverage": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  }
+}

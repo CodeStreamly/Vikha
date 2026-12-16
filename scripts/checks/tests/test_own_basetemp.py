@@ -1,0 +1,18 @@
+"""Each run of the checks' tests has a base temporary folder of its own.
+
+pytest numbers its runs in one shared folder (`pytest-of-<user>/pytest-<n>`) and deletes all but the last three at the
+start of a run, so two runs at once (the gate and an agent's run) delete each other's `tmp_path` mid-test.
+"""
+
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+
+import pytest
+
+
+def test_the_base_temporary_folder_lies_under_a_root_of_this_run(tmp_path_factory: pytest.TempPathFactory) -> None:
+    root = tmp_path_factory.getbasetemp().parent.parent
+    assert root.name.startswith("vikha-checks-")
+    assert root.resolve() != Path(tempfile.gettempdir()).resolve()

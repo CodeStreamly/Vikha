@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# git's pre-push hook: a push sends only commits whose tree a full green run of scripts/quality.sh checked
+# (scripts/checks/push_gate.py). The Claude Code hook reads `git push` in a command's text; this one is git's own, so
+# it also holds for a push started by a script or a program. It runs on the repository's own Python and refuses the
+# push when that is missing.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+python="${root}/.venv/bin/python"
+if [[ ! -x "${python}" ]]; then
+  echo "pre-push: the repository's Python (.venv) is missing: run bash scripts/setup.sh" >&2
+  exit 1
+fi
+exec "${python}" "${root}/scripts/checks/push_gate.py"

@@ -1,0 +1,28 @@
+name: Feature request
+description: Something Vikha should do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. Work is done from agreed tasks (the issues on the project board); a request becomes a task once the owner
+        agrees with it. Check the project board first: it may be planned already.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How you imagine Vikha could do it.
+    validations:
+      required: true
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else
+      description: Who would use it, how often, what you do instead now.

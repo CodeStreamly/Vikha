@@ -1,0 +1,123 @@
+/**
+ * The interface's parts on their own: the page's files, host names, error lines; and the routes when a use case
+ * fails in a way nobody expected or a refresh succeeds.
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'vitest';
+import { z } from 'zod';
+import { PlanService } from '../../src/application/refresh.ts';
+import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
+import { TomlTeamFile } from '../../src/infrastructure/files.ts';
+import { hostOf } from '../../src/interface/answering.ts';
+import { firstLine, invalid } from '../../src/interface/bodies.ts';
+import { listener } from '../../src/interface/server.ts';
+import { contentType, staticFile } from '../../src/interface/static.ts';
+import { NoCredentials } from '../../src/wiring.ts';
+import { folder, get, KeptReports, running, services } from '../serving.ts';
+import { FIXTURES, loadedPayments } from '../support.ts';
+
+/** A site folder with a page file, a sub-folder, a secret beside it and a link out to that secret. */
+function site(): readonly [string, string] {
+  const root = mkdtempSync(join(tmpdir(), 'vikha-static-'));
+  const page = join(root, 'site');
+  mkdirSync(join(page, 'fonts'), { recursive: true });
+  writeFileSync(join(page, 'a.js'), 'x');
+  writeFileSync(join(root, 'secret.txt'), 'no');
+  symlinkSync(join(root, 'secret.txt'), join(page, 'out.txt'));
+  return [root, page];
+}
+
+test('the page files stay inside their folder', () => {
+  const [root, page] = site();
+  assert.equal(staticFile(page, '/a.js'), join(page, 'a.js').replace(/^\/var\//u, '/private/var/'));
+  assert.deepEqual(
+    ['/../secret.txt', '/', '/fonts', '/out.txt', '/a\0b.js', '/none.js'].map((path) => staticFile(page, path)),
+    [null, null, null, null, null, null],
+  );
+  assert.equal(staticFile(join(root, 'missing'), '/a.js'), null);
+});
+
+test('each kind of page file has its content type', () => {
+  assert.deepEqual(['a.html', 'a.js', 'a.woff2', 'a.bin'].map(contentType), [
+    'text/html; charset=utf-8',
+    'text/javascript; charset=utf-8',
+    'font/woff2',
+    'application/octet-stream',
+  ]);
+});
+
+test('the host a header names', () => {
+  assert.deepEqual(['LOCALHOST:63200', 'https://Vikha.local', 'http://[', ''].map(hostOf), [
+    'localhost',
+    'vikha.local',
+    '',
+    '',
+  ]);
+});
+
+test('an error as one readable line, and what is wrong with a body', () => {
+  const zod = z.object({ a: z.string() }).safeParse({ a: 1 }).error;
+  assert.deepEqual(
+    [firstLine(new Error('\nsecond line')), firstLine(new TypeError('')), firstLine('text'), firstLine(zod)],
+    ['second line', 'TypeError', 'text', '✖ Invalid input: expected string, received number'],
+  );
+  assert.equal(
+    invalid('receipt', new SyntaxError('Unexpected token')),
+    'not a receipt the chart sends: Unexpected token',
+  );
+});
+
+test('a use case that fails unexpectedly is answered 500 on the routes that write', async () => {
+  const [root, reporter] = [folder(), new KeptReports()];
+  const served = await services(root, reporter);
+  const broken = new Error('broken');
+  served.money.save = () => Promise.reject(broken);
+  served.settings.keep = () => Promise.reject(broken);
+  const receipt = JSON.stringify({
+    payment: { received: [] },
+    change: { action: 'receipt.delete', by: 'dev-1', comment: '', summary: 'Removed' },
+  });
+  const statuses = await running(served, root, async (url) => [
+    (await get(`${url}/api/payments/PL-1`, { method: 'POST', body: receipt }))[0],
+    (await get(`${url}/api/settings`, { method: 'PUT', body: '{}' }))[0],
+  ]);
+  assert.deepEqual(statuses, [500, 500]);
+  assert.deepEqual(
+    reporter.reports.map(([error]) => error),
+    [broken, broken],
+  );
+});
+
+test('an answer that cannot be made closes the connection and is reported', async () => {
+  const reporter = new KeptReports();
+  const broken = new Error('broken');
+  const server = createServer(listener(() => Promise.reject(broken), reporter));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+  await assert.rejects(fetch(`http://127.0.0.1:${String(port)}/`));
+  server.close();
+  assert.deepEqual(reporter.reports, [[broken, { source: 'server', client: '127.0.0.1' }]]);
+});
+
+test('a refresh that succeeds answers the new plan', async () => {
+  const root = folder();
+  const cache = new JiraCache(join(root, 'data', 'jira'));
+  cache.writeState({ asOf: '2026-12-03T19:40', updated: {} });
+  const jira = Object.assign(new NoCredentials(cache), { pull: () => Promise.resolve() });
+  const plan = new PlanService({
+    jira,
+    team: new TomlTeamFile(`${FIXTURES}config.toml`),
+    payments: await loadedPayments(),
+    clock: { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' },
+  });
+  const [status, body] = await running({ ...(await services(root, new KeptReports())), plan }, root, (url) =>
+    get(`${url}/api/refresh`, { method: 'POST' }),
+  );
+  assert.equal(status, 200);
+  assert.ok('plan' in body && 'notes' in body);
+});
