@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.2.0...vikha-v0.3.0) (2026-12-16)
+
+
+### Features
+
+* **#66:** names are checked by the linter ([bd84958](https://github.com/CodeStreamly/Vikha/commit/bd84958531cda040b35f14c3e550c230fa29f7a7)), closes [#66](https://github.com/CodeStreamly/Vikha/issues/66)
+* **#67:** a new dependency is refused until its research is recorded ([6e4d41f](https://github.com/CodeStreamly/Vikha/commit/6e4d41fa54781fd25c721481e62f8643f0467f12)), closes [#67](https://github.com/CodeStreamly/Vikha/issues/67)
+* a task starts with its card moved to In Progress ([1b1ebf9](https://github.com/CodeStreamly/Vikha/commit/1b1ebf9505203a1120302d4ff0532675641f2c34)), closes [#52](https://github.com/CodeStreamly/Vikha/issues/52)
+
+
+### Bug Fixes
+
+* **#102:** each gate stage runs in a sandbox that guards the green record ([b9e9ab5](https://github.com/CodeStreamly/Vikha/commit/b9e9ab54d29f792f1e3c809d32fd6f1c1b219865)), closes [#102](https://github.com/CodeStreamly/Vikha/issues/102)
+* a forced push checks every commit since the fork; the task copy's guide moves to the rules ([2cfa49f](https://github.com/CodeStreamly/Vikha/commit/2cfa49fd2f82153cf4c2576876bb7ee608e4800e)), closes [#52](https://github.com/CodeStreamly/Vikha/issues/52)
+* the commit check survives a forced push, and going-public records the one-commit history ([c0b7b5a](https://github.com/CodeStreamly/Vikha/commit/c0b7b5a26534a6c7865cefe4aca46e34af09dd67)), closes [#52](https://github.com/CodeStreamly/Vikha/issues/52)
+
 ## [0.2.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.1.0...vikha-v0.2.0) (2026-12-11)
 
 
