@@ -61,10 +61,29 @@ const charts = {
   logLevel: 'warning',
 };
 await build(charts);
-// index.html must load the chart library before the design system's bundle, which reads window.echarts.
+// React as the globals the design system's bundle and the host read (window.React, window.ReactDOM with the client's
+// createRoot): React 19 ships no UMD build to copy, so it is bundled here like the charts, in its production build.
+const react = {
+  ...charts,
+  stdin: {
+    contents:
+      "import * as React from 'react';\nimport * as ReactDOM from 'react-dom';\nimport * as Client from 'react-dom/client';\n" +
+      'window.React = React;\nwindow.ReactDOM = { ...ReactDOM, ...Client };\n',
+    resolveDir: here,
+    loader: 'js',
+    sourcefile: 'react-global.mjs',
+  },
+  outfile: join(dist, 'vendor', 'react.js'),
+  define: { 'process.env.NODE_ENV': '"production"' },
+};
+await build(react);
+// index.html must load React and the chart library before the design system's bundle, which reads both.
 const page = readFileSync(join(here, 'src', 'index.html'), 'utf8');
-const [chartsAt, bundleAt] = ['src="vendor/echarts.js"', 'src="ds/bundle.js"'].map((tag) => page.indexOf(tag));
-if (chartsAt < 0 || chartsAt > bundleAt) throw new Error('index.html: vendor/echarts.js must load before ds/bundle.js');
+const bundleAt = page.indexOf('src="ds/bundle.js"');
+for (const global of ['src="vendor/react.js"', 'src="vendor/echarts.js"']) {
+  const at = page.indexOf(global);
+  if (at < 0 || at > bundleAt) throw new Error(`index.html: ${global} must load before ds/bundle.js`);
+}
 if (watching) {
   await (await context(host)).watch();
   for (const [from, to] of statics) {
@@ -76,11 +95,6 @@ if (watching) {
 } else {
   await build(host);
 }
-cpSync(join(pkg('react'), 'umd', 'react.production.min.js'), join(dist, 'vendor', 'react.production.min.js'));
-cpSync(
-  join(pkg('react-dom'), 'umd', 'react-dom.production.min.js'),
-  join(dist, 'vendor', 'react-dom.production.min.js'),
-);
 
 // The weights the design system uses (README: Plex Sans 400-700, Plex Mono 400-600), Latin and Cyrillic.
 const fonts = { '@fontsource/ibm-plex-sans': [400, 500, 600, 700], '@fontsource/ibm-plex-mono': [400, 500, 600] };
