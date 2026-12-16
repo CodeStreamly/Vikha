@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import hashlib
 import re
+import subprocess
 
 from parsing import firsts, parse_json
 from repo import ROOT, repository_files
+from tasks_pull import FOLDERS, TASKS
 
 DS = ROOT / "apps/gantt/design-system"
 # keys of the PM's payments file and of money records: none of them may sit in a tracked file
@@ -21,6 +23,18 @@ TEXT = (".json", ".js", ".ts", ".py", ".md", ".toml", ".csv", ".txt")
 def tracked() -> list[str]:
     """The repository's files that exist in the working tree, relative to its root."""
     return [path.relative_to(ROOT).as_posix() for path in repository_files() if path.is_file()]
+
+
+def test_no_copy_of_a_task_is_tracked_in_any_folder_of_the_board() -> None:
+    copies = [f for f in tracked() if f.startswith(f"{TASKS}/")]
+    ignored = subprocess.run(
+        ["git", "check-ignore", "--no-index", *(f"{TASKS}/{name}/0 A task.md" for name in FOLDERS)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.splitlines()
+    assert (copies, len(ignored)) == ([], len(FOLDERS))
 
 
 def test_no_payments_file_is_tracked() -> None:

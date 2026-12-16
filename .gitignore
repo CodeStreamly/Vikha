@@ -36,9 +36,7 @@ Docs/Sources/
 apps/gantt/.workspace/
 
 # The copy of the task board (scripts/checks/tasks_pull.py): the tasks live on GitHub, so git keeps none of them
-Docs/Tasks/Backlog/
-Docs/Tasks/In Progress/
-Docs/Tasks/Done/
+Docs/Tasks/
 
 # The local code graph (graphify update .): rebuilt from the code, never committed
 graphify-out/
