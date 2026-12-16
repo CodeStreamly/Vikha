@@ -21,6 +21,7 @@ STUBS = {
     "pg_isready": "#!/bin/sh\nexit 0\n",
     "psql": '#!/bin/sh\necho psql >> "$STUB_LOG"\necho "$STUB_TABLES"\n',
     "pg_dump": '#!/bin/sh\nfor a in "$@"; do case "$a" in --file=*) echo dump > "${a#--file=}" ;; esac; done\n',
+    "sleep": "#!/bin/sh\nexec /bin/sleep 2\n",  # the service's 10-minute wait ends on its own, leaving nothing behind
 }
 COMPOSE_FILES = ["apps/gantt/compose.yaml", "deploy/compose.yaml"]
 
@@ -63,7 +64,6 @@ def run_then_stop(tmp_path: Path, tables: str, compose: str) -> list[str]:
     time.sleep(0.3)  # past the daily dump, into the wait
     service.send_signal(signal.SIGTERM)
     assert service.wait(timeout=10) == 0
-    os.killpg(service.pid, signal.SIGKILL)  # the background sleep the wait left behind
     return sorted(path.name for path in (tmp_path / "backups").iterdir())
 
 

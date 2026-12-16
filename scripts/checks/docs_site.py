@@ -1,0 +1,78 @@
+"""The documentation site's pages build: what Mintlify would refuse is caught before a push publishes it.
+
+Mintlify reads every page as MDX. Each page `docs.json` names must exist as `<page>.mdx` or `<page>.md`; it must not
+be a README, CONTRIBUTING, LICENSE or CHANGELOG file, which Mintlify never publishes (such a file reaches the site
+through an `.mdx` page that imports it); and neither the page nor a file it imports may hold an HTML comment, a syntax
+error in MDX (Mintlify's docs: comments), outside fenced code. A Markdown comment, `[//]: # 'text'`, reads on GitHub
+and in MDX alike. Run as the quality stage `docs-site`.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+from parsing import Json, Unparsed, firsts, parse_json
+from repo import ROOT, report
+
+CONFIG = "docs.json"
+SKIPPED = frozenset({"README.md", "CONTRIBUTING.md", "LICENSE.md", "CHANGELOG.md"})  # Mintlify's own ignore list
+IMPORT = re.compile(r"^import \w+ from ['\"]/([^'\"]+\.mdx?)['\"];?$", re.MULTILINE)
+NAVIGATION = frozenset({"navigation", "groups", "pages"})  # the keys that hold pages
+FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def pages(node: Json) -> list[str]:
+    """Every page a navigation node names, groups within groups included."""
+    if isinstance(node, str):
+        return [node]
+    if isinstance(node, list):
+        return [page for item in node for page in pages(item)]
+    if isinstance(node, dict):
+        return [page for key, value in node.items() if key in NAVIGATION for page in pages(value)]
+    return []
+
+
+def comments(relative: str, text: str) -> list[str]:
+    """An HTML comment outside fenced code, one finding per line."""
+    found, fenced = [], False
+    for row, line in enumerate(text.splitlines(), 1):
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced and "<!--" in line:
+            found.append(f"{relative}:{row}: an HTML comment, which MDX cannot parse: write [//]: # 'text'")
+    return found
+
+
+def page_problems(page: str, root: Path) -> tuple[list[str], int]:
+    """What is wrong with one page and the files it imports, and how many files it imports."""
+    path = next((root / f"{page}{suffix}" for suffix in (".mdx", ".md") if (root / f"{page}{suffix}").is_file()), None)
+    if path is None:
+        return [f"{CONFIG}: page {page} has no {page}.mdx or {page}.md"], 0
+    if path.name in SKIPPED:
+        return [f"{CONFIG}: page {page} is a file Mintlify never publishes: import it into an .mdx page"], 0
+    text = path.read_text(encoding="utf-8")
+    imported = firsts(IMPORT, text)
+    problems = comments(path.relative_to(root).as_posix(), text)
+    for name in imported:
+        target = root / name
+        problems += comments(name, target.read_text(encoding="utf-8")) if target.is_file() else [f"{name}: missing"]
+    return problems, len(imported)
+
+
+def main(root: Path = ROOT) -> int:
+    """The stage."""
+    config = parse_json((root / CONFIG).read_text(encoding="utf-8"))
+    if isinstance(config, Unparsed):
+        return report([f"{CONFIG}: {config.reason}"], "the docs site's config does not parse")
+    named, problems, imports = pages(config), [], 0
+    for page in named:
+        found, count = page_problems(page, root)
+        problems += found
+        imports += count
+    return report(problems, f"{len(named)} pages and {imports} imported file{'s' * (imports != 1)} build as MDX")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

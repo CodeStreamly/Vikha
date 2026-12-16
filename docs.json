@@ -12,15 +12,15 @@
     "groups": [
       {
         "group": "Start",
-        "pages": ["README"]
+        "pages": ["index"]
       },
       {
         "group": "Install and run",
-        "pages": ["deploy/INSTALL", "deploy/README"]
+        "pages": ["deploy/INSTALL", "deploy/self-hosting"]
       },
       {
         "group": "Contribute",
-        "pages": ["CONTRIBUTING", "CLA"]
+        "pages": ["contributing", "CLA"]
       },
       {
         "group": "How it is built",
