@@ -1,0 +1,162 @@
+/**
+ * The composition root and its commands: the server starts migrated over a real database, the payments file is
+ * imported once, the calendar is chosen by what is set, and the consent is asked by its command.
+ */
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'vitest';
+import { authorizeCalendar, importPayments, main } from '../../src/commands.ts';
+import { GoogleCalendar } from '../../src/infrastructure/calendar/google.ts';
+import { IcsCalendar } from '../../src/infrastructure/calendar/ics.ts';
+import { connect, migrate } from '../../src/infrastructure/database/connection.ts';
+import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
+import { atlassian, NoCredentials, start, timeOffCalendar } from '../../src/wiring.ts';
+import { FakeProcess, folder, KeptReports, servedUntilStopped } from '../serving.ts';
+import { FIXTURES } from '../support.ts';
+import { withDatabase } from './databases.ts';
+
+/** The environment every wiring needs besides the database. */
+function baseEnv(root: string): Record<string, string> {
+  return { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: join(root, 'data'), STATIC_DIR: root, PORT: '0' };
+}
+
+/** The database URL without its password, and the password in a file of its own. */
+function splitSecret(url: string, root: string): readonly [string, string] {
+  const parsed = new URL(url);
+  const secret = join(root, 'db_password');
+  writeFileSync(secret, `${decodeURIComponent(parsed.password)}\n`);
+  parsed.password = '';
+  return [parsed.toString(), secret];
+}
+
+/** The environment of a start with an account, the database's password in a secret file. */
+function fullEnv(url: string, root: string): Record<string, string> {
+  const [bare, secret] = splitSecret(url, root);
+  return {
+    ...baseEnv(root),
+    ATLASSIAN_EMAIL: 'pm@acme.example',
+    ATLASSIAN_API_TOKEN: 'not-a-real-token',
+    ATLASSIAN_SITE: 'https://acme.example/',
+    JIRA_PROJECT: 'AC',
+    PRIORITIES_PAGE_ID: '42',
+    DATABASE_URL: bare,
+    DATABASE_PASSWORD_FILE: secret,
+    VIKHA_BUILD: 'abc1234',
+    ALLOWED_HOSTS: ' Vikha.local ,',
+    VIKHA_UPDATER_URL: 'http://updater:8090',
+    VIKHA_UPDATER_SECRET_FILE: secret,
+  };
+}
+
+test('the server starts migrated, its password read from the secret file, and answers its health', async () => {
+  await withDatabase(async (url) => {
+    const server = await start(fullEnv(url, folder()), new KeptReports());
+    try {
+      const address = server.address();
+      const port = typeof address === 'object' && address !== null ? address.port : 0;
+      const health: unknown = await (await fetch(`http://127.0.0.1:${String(port)}/health`)).json();
+      assert.ok(typeof health === 'object' && health !== null && 'build' in health);
+      assert.equal(health.build, 'abc1234');
+      const db = connect(url);
+      assert.deepEqual(await migrate(db), []);
+      await db.destroy();
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+});
+
+test('the server refuses to start without a database', async () => {
+  await assert.rejects(start(baseEnv(folder()), new KeptReports()), /DATABASE_URL is not set/u);
+});
+
+test('the import command fills the empty database from the payments file', async () => {
+  await withDatabase(async (url) => {
+    const said: string[] = [];
+    const env = { ...baseEnv(folder()), PAYMENTS_FILE: `${FIXTURES}payments.json`, DATABASE_URL: url };
+    assert.equal(await importPayments(env, (line) => said.push(line)), 0);
+    const db = connect(url);
+    const count = (await new DbPayments(db).all()).length;
+    await db.destroy();
+    assert.equal(count, 4);
+    assert.match(said[0] ?? '', /^Imported; \d+ payments on the chart\.$/u);
+  });
+});
+
+test('Jira is mirrored only when the whole account is set', () => {
+  const root = folder();
+  const account = { ATLASSIAN_SITE: 'https://acme.example', JIRA_PROJECT: 'AC', CONFLUENCE_EMAIL: 'pm@acme.example' };
+  const [without, none] = atlassian({ ...account, CACHE_DIR: root }, 'Europe/Kyiv');
+  const [mirrored, page] = atlassian({ ...account, CONFLUENCE_TOKEN: 't', CACHE_DIR: root }, 'Europe/Kyiv');
+  assert.ok(without instanceof NoCredentials && none === null);
+  assert.ok(mirrored instanceof JiraMirror && page === null);
+});
+
+test('the chart reads the calendar API once consent is saved, else the iCal address', () => {
+  const root = folder();
+  const token = join(root, 'token.json');
+  const env = {
+    TIME_OFF_CALENDAR_ID: 'team@group.calendar.google.com',
+    GOOGLE_CALENDAR_TOKEN_FILE: token,
+    TIME_OFF_ICS_URL: 'https://x/a.ics',
+  };
+  assert.ok(timeOffCalendar(env, 'Europe/Kyiv') instanceof IcsCalendar);
+  writeFileSync(token, '{"refresh_token": "r", "client_id": "c", "client_secret": "s", "type": "authorized_user"}');
+  assert.ok(timeOffCalendar(env, 'Europe/Kyiv') instanceof GoogleCalendar);
+  assert.equal(timeOffCalendar({ GOOGLE_CALENDAR_TOKEN_FILE: join(root, 'none') }, 'Europe/Kyiv'), null);
+});
+
+test('the authorize command asks the consent with the files and the port', async () => {
+  const root = folder();
+  const asked: [string, number][] = [];
+  const env = { GOOGLE_OAUTH_CLIENT_FILE: join(root, 'c.json'), GOOGLE_CALENDAR_TOKEN_FILE: join(root, 't.json') };
+  const said: string[] = [];
+  const code = await authorizeCalendar(
+    env,
+    (line) => said.push(line),
+    (client, port) => {
+      asked.push([client, port]);
+      return Promise.resolve('{}');
+    },
+  );
+  assert.deepEqual([code, asked], [0, [[join(root, 'c.json'), 8765]]]);
+  assert.deepEqual(said, [`Saved ${join(root, 't.json')}. Restart the chart: docker compose up -d`]);
+});
+
+test('the run serves until it is told to stop, then ends with 0', async () => {
+  await withDatabase(async (url) => {
+    const { code, logged } = await servedUntilStopped([], { ...baseEnv(folder()), DATABASE_URL: url });
+    assert.equal(code, 0);
+    assert.match(logged, /"message":"Vikha on port \d+"/u);
+  });
+});
+
+test('a run told to stop before it serves closes at once', async () => {
+  await withDatabase(async (url) => {
+    const world = {
+      env: { ...baseEnv(folder()), DATABASE_URL: url },
+      say: () => undefined,
+      stop: AbortSignal.abort(),
+      events: new FakeProcess(),
+    };
+    assert.equal(await main([], world), 0);
+  });
+});
+
+test('the commands are named by the arguments', async () => {
+  const root = folder();
+  const said: string[] = [];
+  const env = { GOOGLE_OAUTH_CLIENT_FILE: join(root, 'c.json'), GOOGLE_CALENDAR_TOKEN_FILE: join(root, 't.json') };
+  const world = {
+    env,
+    say: (line: string) => said.push(line),
+    stop: new AbortController().signal,
+    flow: () => Promise.resolve('{}'),
+  };
+  assert.equal(await main(['authorize-calendar'], world), 0);
+  await assert.rejects(main(['import-payments'], world), /DATABASE_URL is not set/u);
+  assert.equal(said.length, 1);
+});

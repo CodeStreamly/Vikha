@@ -1,0 +1,16 @@
+/**
+ * The entry point: `node src/main.ts` serves the chart until SIGTERM or SIGINT; `import-payments` and
+ * `authorize-calendar` are commands run once.
+ */
+import { main } from './commands.ts';
+
+const stopping = new AbortController();
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    stopping.abort();
+  });
+}
+const say = (line: string): void => {
+  process.stderr.write(`${line}\n`);
+};
+process.exitCode = await main(process.argv.slice(2), { env: process.env, say, stop: stopping.signal });

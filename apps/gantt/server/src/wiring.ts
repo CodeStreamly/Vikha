@@ -1,0 +1,234 @@
+/**
+ * The composition root: reads the environment, builds every adapter and wires them into the services.
+ *
+ * @remarks
+ * The environment, as compose.yaml and README.md give it:
+ *
+ * - `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` (or `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN`): the Atlassian account,
+ *   read only. Without it the chart serves the cache and «Refresh» says why it failed.
+ * - `ATLASSIAN_SITE`: the workspace's Atlassian site, e.g. https://example.atlassian.net; required with the account.
+ * - `JIRA_PROJECT`: the Jira project key the chart reads; required with the account.
+ * - `PRIORITIES_PAGE_ID`: the Confluence page whose table ranks the projects; without it no priorities.
+ * - The team's time off: the Google Calendar API when `TIME_OFF_CALENDAR_ID` is set and `authorize-calendar` has
+ *   saved the PM's consent (`GOOGLE_CALENDAR_TOKEN_FILE`, from the OAuth client in `GOOGLE_OAUTH_CLIENT_FILE`); else
+ *   the secret iCal address `TIME_OFF_ICS_URL`; else only config.toml's `away` counts.
+ * - `TEAM_FILE`: config.toml (people, norms, time zone), /team/config.toml by default.
+ * - `PAYMENTS_FILE`: the PM's payments file (/finance/payments.json), read only by `import-payments`.
+ * - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page. `PORT`: 8080.
+ * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated.
+ * - `VIKHA_BUILD`: the short commit the image was built from, answered at /health with the version (version.txt);
+ *   `VIKHA_BUILT_AT`: when the image was built, shown in Settings.
+ * - `VIKHA_TELEMETRY_ENDPOINT` or the standard `OTEL_EXPORTER_OTLP_*` variables: error reports also go there.
+ * - `DATABASE_URL`: the Gantt's PostgreSQL; required. Migrations run at start. `DATABASE_PASSWORD_FILE`: its
+ *   password, read from this file (a Docker secret) and kept out of the URL.
+ * - `VIKHA_UPDATER_URL` and `VIKHA_UPDATER_SECRET_FILE`: the copy's updater and the secret the two share; without
+ *   them Settings says the copy is updated by command.
+ *
+ * The updater (`updater`, deploy/compose.yaml) reads `VIKHA_FOLDER` (the copy's folder, mounted at the path it has
+ * on the host), `VIKHA_UPDATER_SECRET_FILE`, `VIKHA_UPGRADE_SCRIPT` (/app/deploy/upgrade.sh), `VIKHA_HEALTH_URL`
+ * (the app's /health on the copy's network) and `PORT` (8090).
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import type { Server } from 'node:http';
+import type { Kysely } from 'kysely';
+import { CostsService, PaymentsService, type Books } from './application/money.ts';
+import type { ErrorReporter, JiraItems, Priorities, TimeOffCalendar } from './application/ports.ts';
+import { RateService } from './application/rates.ts';
+import { PlanService } from './application/refresh.ts';
+import { UpdateService } from './application/updates.ts';
+import { UpdateRunner } from './application/updating.ts';
+import { CachedItems, JiraCache } from './infrastructure/atlassian/cache.ts';
+import { ConfluencePriorities } from './infrastructure/atlassian/confluence.ts';
+import { JiraApi, JiraMirror } from './infrastructure/atlassian/jira.ts';
+import { GoogleCalendar } from './infrastructure/calendar/google.ts';
+import { IcsCalendar } from './infrastructure/calendar/ics.ts';
+import { GoogleToken } from './infrastructure/calendar/token.ts';
+import { DbCosts } from './infrastructure/database/costs.ts';
+import { connect, migrate } from './infrastructure/database/connection.ts';
+import { DbPayments } from './infrastructure/database/payments.ts';
+import type { Database } from './infrastructure/database/schema.ts';
+import { DbRates, DbSettings } from './infrastructure/database/stores.ts';
+import { foundUp, JsonPaymentsFile, productVersion, SystemClock, TomlTeamFile } from './infrastructure/files.ts';
+import { fetchSend } from './infrastructure/http.ts';
+import { NbuApi } from './infrastructure/nbu.ts';
+import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
+import { HttpUpdater } from './infrastructure/updaterClient.ts';
+import { EnvFileVersion, ScriptUpgrade } from './infrastructure/upgradeScript.ts';
+import { minuteIn } from './infrastructure/zone.ts';
+import { logLine } from './interface/log.ts';
+import { serve } from './interface/server.ts';
+import type { Services } from './interface/services.ts';
+import { serveUpdater } from './interface/updater.ts';
+
+/** Where a release's notes are on GitHub; the version is appended. */
+const RELEASE_NOTES = 'https://github.com/codestreamly/vikha/releases/tag/vikha-v';
+
+/** The guide to installing and updating a copy by command. */
+const UPDATE_GUIDE = 'https://github.com/codestreamly/vikha/blob/main/deploy/README.md';
+
+/** The environment the server reads. */
+export type Env = Readonly<Record<string, string | undefined>>;
+
+/** version.txt in the nearest folder up that holds one: the repository's root here, /app in the image. */
+export const VERSION_FILE = foundUp('version.txt', import.meta.dirname);
+
+/** The built page, when STATIC_DIR does not say. */
+const PAGE = new URL('../../web/dist/', import.meta.url).pathname;
+
+/** What a missing account says when the chart is refreshed. */
+const NO_ACCOUNT = 'No Atlassian settings: set ATLASSIAN_SITE, JIRA_PROJECT, ATLASSIAN_EMAIL and ATLASSIAN_API_TOKEN';
+
+/** The Jira items without an account: the cache is served, and a pull says what is missing. */
+export class NoCredentials extends CachedItems implements JiraItems {
+  /** Refused: there is no account to pull with. */
+  pull(): Promise<void> {
+    return Promise.reject(new Error(NO_ACCOUNT));
+  }
+}
+
+/** The services, the database they keep to, and the PM's payments file. */
+interface Wired {
+  readonly services: Services;
+  readonly db: Kysely<Database>;
+  readonly paymentsFile: JsonPaymentsFile;
+}
+
+/** The variable's value, or the default when it is unset or empty. */
+function value(env: Env, name: string, otherwise = ''): string {
+  const given = env[name];
+  return given === undefined || given === '' ? otherwise : given;
+}
+
+/** The site, without a slash at its end. */
+function siteOf(env: Env): string {
+  return value(env, 'ATLASSIAN_SITE').replace(/\/+$/u, '');
+}
+
+/** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
+export function atlassian(env: Env, zone: string): readonly [JiraItems, Priorities | null] {
+  const cache = new JiraCache(`${value(env, 'CACHE_DIR', '/data')}/jira`);
+  const email = value(env, 'ATLASSIAN_EMAIL', value(env, 'CONFLUENCE_EMAIL'));
+  const token = value(env, 'ATLASSIAN_API_TOKEN', value(env, 'CONFLUENCE_TOKEN'));
+  const [site, project] = [siteOf(env), value(env, 'JIRA_PROJECT')];
+  if ([email, token, site, project].includes('')) return [new NoCredentials(cache), null];
+  const account = { site, email, token, send: fetchSend };
+  const page = value(env, 'PRIORITIES_PAGE_ID');
+  const minute = (): string => minuteIn(new Date(), zone);
+  return [
+    new JiraMirror(new JiraApi(account, project), cache, minute),
+    page === '' ? null : new ConfluencePriorities(account, page),
+  ];
+}
+
+/** Where the PM's consent to read the calendars is kept. */
+export function tokenFile(env: Env): string {
+  return value(env, 'GOOGLE_CALENDAR_TOKEN_FILE', '/secrets/google-calendar-token.json');
+}
+
+/** The API when the PM has given consent, else the iCal address, else none. */
+export function timeOffCalendar(env: Env, zone: string): TimeOffCalendar | null {
+  const [calendarId, ics, token] = [value(env, 'TIME_OFF_CALENDAR_ID'), value(env, 'TIME_OFF_ICS_URL'), tokenFile(env)];
+  if (calendarId !== '' && existsSync(token)) return new GoogleCalendar(calendarId, new GoogleToken(token), zone);
+  return ics === '' ? null : new IcsCalendar(ics, zone);
+}
+
+/** The database, its password read from the secret's file when one is given, migrated. */
+async function database(env: Env): Promise<Kysely<Database>> {
+  const secret = value(env, 'DATABASE_PASSWORD_FILE');
+  const password = secret === '' ? null : readFileSync(secret, 'utf8').trim();
+  const db = connect(value(env, 'DATABASE_URL'), password);
+  const applied = await migrate(db);
+  logLine('info', `Database migrations applied: ${applied.join(', ') || 'none'}`);
+  return db;
+}
+
+/** The plan's use case over the database and the environment's sources. */
+function planOver(env: Env, db: Kysely<Database>, team: TomlTeamFile): Books {
+  const zone = team.readNow().timezone;
+  const clock = new SystemClock(zone);
+  const [jira, priorities] = atlassian(env, zone);
+  const site = siteOf(env);
+  const payments = new DbPayments(db);
+  const plans = new PlanService({
+    jira,
+    team,
+    payments,
+    clock,
+    priorities,
+    calendar: timeOffCalendar(env, zone),
+    costs: new DbCosts(db),
+    jiraBase: site === '' ? '' : `${site}/browse/`,
+  });
+  return { payments, plans, clock };
+}
+
+/** A secret's file read, trimmed; empty when no file is named. */
+function secretIn(env: Env, name: string): string {
+  const file = value(env, name);
+  return file === '' ? '' : readFileSync(file, 'utf8').trim();
+}
+
+/** Versions and updates: the registry's releases (cached), and the updater when the copy has one. */
+function updatesFor(env: Env, copy: { readonly version: string; readonly build: string }): UpdateService {
+  const url = value(env, 'VIKHA_UPDATER_URL');
+  const updater = url === '' ? null : new HttpUpdater({ url, secret: secretIn(env, 'VIKHA_UPDATER_SECRET_FILE') });
+  const running = { ...copy, builtAt: value(env, 'VIKHA_BUILT_AT'), notesBase: RELEASE_NOTES, guideUrl: UPDATE_GUIDE };
+  return new UpdateService(running, new CachedReleases(new RegistryReleases()), updater);
+}
+
+/**
+ * The updater: the copy's folder (mounted at the path it has on the host), its upgrade script and the shared secret.
+ *
+ * @throws RangeError when the folder or the secret is not given.
+ */
+export async function startUpdater(env: Env, reporter: ErrorReporter): Promise<Server> {
+  const [folder, secret] = [value(env, 'VIKHA_FOLDER'), secretIn(env, 'VIKHA_UPDATER_SECRET_FILE')];
+  if (folder === '' || secret === '') throw new RangeError('the updater needs VIKHA_FOLDER and its secret');
+  const upgrade = new ScriptUpgrade({
+    shell: 'bash',
+    path: value(env, 'VIKHA_UPGRADE_SCRIPT', '/app/deploy/upgrade.sh'),
+    folder,
+    env: {
+      VIKHA_COMPOSE_FILE: `${folder}/compose.yaml`,
+      VIKHA_HEALTH_URL: value(env, 'VIKHA_HEALTH_URL', 'http://gantt:8080/health'),
+    },
+  });
+  const feed = new CachedReleases(new RegistryReleases());
+  const runner = new UpdateRunner({ feed, running: new EnvFileVersion(folder), upgrade, reporter });
+  return serveUpdater({ runner, secret, reporter }, Number(value(env, 'PORT', '8090')));
+}
+
+/** Every adapter and service, over the database (migrated first). */
+export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
+  if (value(env, 'DATABASE_URL') === '') throw new Error('DATABASE_URL is not set');
+  const db = await database(env);
+  const team = new TomlTeamFile(value(env, 'TEAM_FILE', '/team/config.toml'));
+  const books = planOver(env, db, team);
+  const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
+  const services: Services = {
+    plan: books.plans,
+    settings: new DbSettings(db),
+    money: new PaymentsService(books),
+    rates: new RateService(new NbuApi(), new DbRates(db), books.clock),
+    costs: new CostsService(new DbCosts(db), books),
+    updates: updatesFor(env, copy),
+    ...copy,
+    reporter,
+  };
+  return { services, db, paymentsFile: new JsonPaymentsFile(value(env, 'PAYMENTS_FILE', '/finance/payments.json')) };
+}
+
+/** Wire everything and serve on the environment's port; reports go to the reporter; the database closes with it. */
+export async function start(env: Env, reporter: ErrorReporter): Promise<Server> {
+  const hosts = value(env, 'ALLOWED_HOSTS')
+    .split(',')
+    .map((host) => host.trim().toLowerCase())
+    .filter((host) => host !== '');
+  const { services, db } = await wire(env, reporter);
+  const site = { static: value(env, 'STATIC_DIR', PAGE), hosts: new Set(hosts) };
+  const server = await serve(services, site, Number(value(env, 'PORT', '8080')));
+  server.on('close', () => {
+    void db.destroy();
+  });
+  return server;
+}

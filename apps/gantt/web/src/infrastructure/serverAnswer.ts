@@ -1,0 +1,49 @@
+/**
+ * Reading the local server's JSON answers: the answer when it is complete, else a rejection naming the reason.
+ *
+ * @remarks
+ * The reason is the server's `error`, or the HTTP status when it gave none or its body is not JSON. Every HTTP adapter of the page reads its
+ * answers here.
+ */
+
+/** What fetch's response gives this module. */
+export interface Reply {
+  readonly ok: boolean;
+  readonly status: number;
+  json(): Promise<unknown>;
+}
+
+/** The fetch an adapter is given: the methods it uses, the headers, a JSON body when there is one. */
+export type Fetch<M extends string> = (
+  input: string,
+  init: { method: M; headers: Record<string, string>; body?: string },
+) => Promise<Reply>;
+
+/** A JSON request to the local server: the method, the headers and the body as text. */
+export function jsonRequest<M extends string>(
+  method: M,
+  body: unknown,
+): { method: M; headers: Record<string, string>; body: string } {
+  return {
+    method,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+}
+
+function isObject<A>(value: unknown): value is Partial<A> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** The answer, when the request succeeded and `complete` accepts it; otherwise rejects with the reason. */
+export async function answered<A extends { error?: string }>(
+  reply: Reply,
+  complete: (answer: Partial<A>) => answer is A,
+): Promise<A> {
+  const body: unknown = await reply.json().catch((unreadable: unknown) => ({ unreadable }));
+  const answer: Partial<A> = isObject<A>(body) ? body : {};
+  if (!reply.ok || !complete(answer)) {
+    throw new Error(answer.error ?? `HTTP ${String(reply.status)}`);
+  }
+  return answer;
+}

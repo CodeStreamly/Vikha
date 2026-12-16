@@ -1,0 +1,90 @@
+/**
+ * Rows of the database read into the domain's shapes, and the domain's values written as rows.
+ *
+ * @remarks
+ * Every text column that holds one of a few values (an action, a source, a kind) is checked against them here, so
+ * a row the migrations would not allow fails loudly instead of reaching the chart.
+ */
+import { decimal, moneyFromDecimal, type LogEntry, type RateSource } from '@vikha/domain';
+import type { Insertable } from 'kysely';
+import { z } from 'zod';
+import type { StoredReceipt } from '../../domain/stored.ts';
+import { minuteOf } from './connection.ts';
+import type { ReceiptsTable } from './schema.ts';
+
+/** The planning rates as kept. */
+export const RATES = z.record(z.string(), z.number());
+
+/** A rate's source. */
+const SOURCE = z.enum(['nbu', 'manual']);
+
+/** A receipt row. */
+interface ReceiptRow {
+  readonly payment_id: string;
+  readonly day: string;
+  readonly amount: string;
+  readonly invoice: string | null;
+  readonly rate: string | null;
+  readonly rate_source: string | null;
+  readonly rate_asked: boolean;
+}
+
+/** A log row; `owner` is the payment's or the procurement's id. */
+export interface LogRow {
+  readonly owner: string;
+  readonly at: string;
+  readonly by_person: string;
+  readonly action: string;
+  readonly summary: string;
+  readonly comment: string;
+}
+
+/** A rate's source as kept, or none. */
+export function sourceOf(text: string | null): { rateSource?: RateSource } {
+  return text === null ? {} : { rateSource: SOURCE.parse(text) };
+}
+
+/** A receipt as the domain keeps it, in its payment's currency. */
+export function receiptOf(row: ReceiptRow, currency: string): StoredReceipt {
+  const rate = row.rate === null ? (row.rate_asked ? { rate: null } : {}) : { rate: Number(row.rate) };
+  return {
+    date: row.day,
+    amount: moneyFromDecimal(row.amount, currency),
+    ...(row.invoice === null ? {} : { invoice: row.invoice }),
+    ...rate,
+    ...sourceOf(row.rate_source),
+  };
+}
+
+/** A receipt as a row at its position. */
+export function receiptRow(paymentId: string, position: number, receipt: StoredReceipt): Insertable<ReceiptsTable> {
+  return {
+    payment_id: paymentId,
+    position,
+    day: receipt.date,
+    amount: decimal(receipt.amount),
+    invoice: receipt.invoice ?? null,
+    rate: receipt.rate ?? null,
+    rate_source: receipt.rateSource ?? null,
+    rate_asked: receipt.rate === null,
+  };
+}
+
+/** A log entry as the chart reads it, its action one of these. */
+export function entryOf<A extends string>(row: LogRow, actions: readonly [A, ...A[]]): LogEntry<A> {
+  return {
+    at: minuteOf(row.at),
+    by: row.by_person,
+    action: z.enum(actions).parse(row.action),
+    summary: row.summary,
+    comment: row.comment,
+  };
+}
+
+/** The columns every log has. */
+type EntryColumns = Omit<LogRow, 'owner'>;
+
+/** A log entry's columns. */
+export function entryRow<A extends string>(entry: LogEntry<A>): EntryColumns {
+  return { at: entry.at, by_person: entry.by, action: entry.action, summary: entry.summary, comment: entry.comment };
+}

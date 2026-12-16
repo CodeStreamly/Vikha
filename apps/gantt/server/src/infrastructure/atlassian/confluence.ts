@@ -1,0 +1,84 @@
+/**
+ * The Confluence page that ranks the projects: its table, project name to priority.
+ *
+ * @remarks
+ * The first cell of a row is the project; the second starts with its priority (the leading number; a row whose
+ * priority is not set yet is left out).
+ */
+import { z } from 'zod';
+import type { Priorities } from '../../application/ports.ts';
+import { parsed } from '../parse.ts';
+import { readText, type Atlassian } from './site.ts';
+
+/** A page of Confluence's REST API v2, as far as the table is read. */
+const PAGE = z.object({
+  body: z.object({ storage: z.object({ value: z.string().optional() }).optional() }).optional(),
+});
+
+/** The named entities a Confluence page writes; any other is left as written. */
+const ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  mdash: '—',
+  ndash: '–',
+  laquo: '«',
+  raquo: '»',
+  hellip: '…',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+};
+
+/** One entity as its character. */
+function entity(found: string, name: string): string {
+  if (name.startsWith('#x') || name.startsWith('#X')) return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
+  if (name.startsWith('#')) return String.fromCodePoint(Number(name.slice(1)));
+  return ENTITIES[name] ?? found;
+}
+
+/** HTML text with its entities as characters. */
+function unescapeHtml(text: string): string {
+  return text.replaceAll(/&(#\d+|#[xX][\da-fA-F]+|[A-Za-z]+);/gu, entity);
+}
+
+/** The text of a cell: tags dropped, entities read, trimmed. */
+function cellText(html: string): string {
+  return unescapeHtml(html.replaceAll(/<[^>]+>/gu, '')).trim();
+}
+
+/** Rows of the page's table: the first cell is the project, the second starts with its priority. */
+export function parsePriorities(storage: string): Record<string, number> {
+  const found: Record<string, number> = {};
+  for (const row of storage.matchAll(/<tr[^>]*>(.*?)<\/tr>/gsu)) {
+    const cells = [...(row[1] ?? '').matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/gsu)].map((cell) => cellText(cell[1] ?? ''));
+    const [project, priority] = cells;
+    const number = /^\s*(\d+)/u.exec(priority ?? '')?.[1];
+    if (project !== undefined && number !== undefined) found[project] = Number(number);
+  }
+  return found;
+}
+
+/** The page that ranks the projects. */
+export class ConfluencePriorities implements Priorities {
+  readonly #account: Atlassian;
+  readonly #page: string;
+
+  /** The page with this id, read with this account. */
+  constructor(account: Atlassian, page: string) {
+    this.#account = account;
+    this.#page = page;
+  }
+
+  /** Project name to priority, as the page says now. */
+  async read(): Promise<Record<string, number>> {
+    const path = `/wiki/api/v2/pages/${this.#page}`;
+    const read = { path, params: { 'body-format': 'storage' }, what: 'Confluence priorities' };
+    const page = parsed(PAGE, await readText(this.#account, read));
+    return parsePriorities(page.body?.storage?.value ?? '');
+  }
+}

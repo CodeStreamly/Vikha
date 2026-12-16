@@ -1,0 +1,40 @@
+{
+  "name": "vikha-server",
+  "private": true,
+  "type": "module",
+  "description": "The Vikha server: Hono on Node, Kysely over PostgreSQL, zod at every boundary. Clean architecture: domain <- application <- infrastructure | interface <- main.",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit --extendedDiagnostics",
+    "lint": "eslint --max-warnings 0 -f ../web/lint/countFormatter.ts .",
+    "depcruise": "depcruise --config .dependency-cruiser.cjs src test",
+    "test": "vitest run --coverage",
+    "type-coverage": "type-coverage --strict --at-least 100",
+    "mutation": "stryker run"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "catalog:",
+    "@opentelemetry/exporter-trace-otlp-http": "catalog:",
+    "@opentelemetry/resources": "catalog:",
+    "@opentelemetry/sdk-trace": "catalog:",
+    "@vikha/domain": "workspace:*",
+    "hono": "catalog:",
+    "kysely": "catalog:",
+    "pg": "catalog:",
+    "smol-toml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/typescript-checker": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "dependency-cruiser": "catalog:",
+    "eslint": "catalog:",
+    "type-coverage": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

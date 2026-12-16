@@ -1,0 +1,4 @@
+{
+  "note": "Code that was over a size limit when the limits came, with its number then. Empty since the server moved to TypeScript: every file meets the limits. An entry may only come down to the actual number or go; scripts/checks/size.py fails on growth, on a number above the actual, and on an entry that meets the limit.",
+  "entries": {}
+}

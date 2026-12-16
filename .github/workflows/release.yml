@@ -1,0 +1,110 @@
+# Releases by release-please (Docs/Stack.md → Versions): on every push to main it keeps one release pull request up
+# to date from the Conventional Commit messages: the next version of the product (vikha-vX.Y.Z) and of the plugin
+# (vikha-time-vX.Y.Z), their CHANGELOG.md, version.txt, the README's badge and the plugin's manifest. Nothing merges
+# that pull request but the owner; when he does, this workflow tags the release and publishes it on GitHub.
+# A release of the product (the root component, path ".") also publishes its image (VK-40): apps/gantt/Dockerfile
+# built at the tagged commit and pushed as ghcr.io/codestreamly/vikha:<version> and :latest, the image a team's copy
+# runs (deploy/), and :<version>-updater, its updater; the release gets the install bundle vikha-deploy-<version>.tar.gz
+# and notes that start with the commands to install or update. The plugin's releases make no image.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+# Each job asks for what it needs, nothing more.
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  image:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # to push the image to GHCR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      # The short commit /health answers as `build`, as scripts/checks/image.sh builds it.
+      - id: commit
+        run: echo "short=$(git rev-parse --short HEAD)" >> "${GITHUB_OUTPUT}"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: built
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_OUTPUT}"
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/gantt/Dockerfile
+          push: true
+          build-args: |
+            VIKHA_BUILD=${{ steps.commit.outputs.short }}
+            VIKHA_VERSION=${{ needs.release-please.outputs.version }}
+            VIKHA_BUILT_AT=${{ steps.built.outputs.at }}
+          tags: |
+            ghcr.io/codestreamly/vikha:${{ needs.release-please.outputs.version }}
+            ghcr.io/codestreamly/vikha:latest
+      # The copy's updater (deploy/compose.yaml, profile `updater`): the same server with the Docker CLI and the
+      # upgrade script, tagged <version>-updater in the same package, so one visibility switch makes both public.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/gantt/Dockerfile
+          target: updater
+          push: true
+          build-args: |
+            VIKHA_BUILD=${{ steps.commit.outputs.short }}
+            VIKHA_VERSION=${{ needs.release-please.outputs.version }}
+            VIKHA_BUILT_AT=${{ steps.built.outputs.at }}
+          tags: ghcr.io/codestreamly/vikha:${{ needs.release-please.outputs.version }}-updater
+
+  # The install bundle (scripts/bundle.sh) attached to the release, and its notes headed by the two commands that
+  # install or update a copy.
+  bundle:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to attach the bundle and edit the notes
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - run: bash scripts/bundle.sh "${VERSION}" out
+      - run: gh release upload "vikha-v${VERSION}" "out/vikha-deploy-${VERSION}.tar.gz" --clobber
+      - run: |
+          gh release view "vikha-v${VERSION}" --json body --jq .body > out/changelog.md
+          cat "out/notes-head-${VERSION}.md" out/changelog.md > out/notes.md
+          gh release edit "vikha-v${VERSION}" --notes-file out/notes.md

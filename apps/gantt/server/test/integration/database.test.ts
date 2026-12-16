@@ -1,0 +1,212 @@
+/**
+ * The Gantt's database on a real PostgreSQL: the migrations, the settings, the payments and the NBU's rates.
+ */
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { sql } from 'kysely';
+import { test } from 'vitest';
+import { moneyOf } from '@vikha/domain';
+import { connect, migrate, MIGRATIONS, waitFor } from '../../src/infrastructure/database/connection.ts';
+import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { DbRates, DbSettings } from '../../src/infrastructure/database/stores.ts';
+import { importedDoc } from '../support.ts';
+import { withDatabase, withMigrated } from './databases.ts';
+
+/** A folder of migrations written for a test. */
+function folderWith(files: Record<string, string>): string {
+  const folder = mkdtempSync(join(tmpdir(), 'vikha-migrations-'));
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
+  return folder;
+}
+
+test('migrations apply once, in order', async () => {
+  const folder = folderWith({
+    '0002_b.sql': 'CREATE TABLE b (x int);',
+    '0001_a.sql': 'CREATE TABLE a (x int); CREATE TABLE a2 (x int);',
+  });
+  await withDatabase(async (url) => {
+    const db = connect(url);
+    const first = await migrate(db, folder);
+    writeFileSync(join(folder, '0003_c.sql'), 'CREATE TABLE c (x int);');
+    const second = await migrate(db, folder);
+    const third = await migrate(db, folder);
+    await db.destroy();
+    assert.deepEqual([first, second, third], [['0001_a', '0002_b'], ['0003_c'], []]);
+  });
+});
+
+test('a failing migration leaves nothing behind', async () => {
+  const folder = folderWith({
+    '0001_a.sql': 'CREATE TABLE a (x int);',
+    '0002_bad.sql': 'CREATE TABLE b (x nosuchtype);',
+  });
+  await withDatabase(async (url) => {
+    const db = connect(url);
+    await assert.rejects(migrate(db, folder), /nosuchtype/);
+    writeFileSync(join(folder, '0002_bad.sql'), 'CREATE TABLE b (x int);');
+    assert.deepEqual(await migrate(db, folder), ['0001_a', '0002_bad']);
+    await db.destroy();
+  });
+});
+
+test('settings survive a new connection', async () => {
+  await withMigrated(async (db, url) => {
+    const store = new DbSettings(db);
+    assert.equal(await store.read(), null);
+    await store.keep('{"lang": "en", "blockedLimit": 3}');
+    const document =
+      '{"blockedLimit": 5, "hiddenProjects": ["a", "b-2"], "priorities": {"a": 90}, "people": {"dev-1": {"hours": 120, "rate": 25.5}}}';
+    await store.keep(document);
+    const again = connect(url);
+    assert.deepEqual(await new DbSettings(again).read(), JSON.parse(document));
+    await again.destroy();
+  });
+});
+
+test('a bad document keeps nothing', async () => {
+  await withMigrated(async (db) => {
+    const store = new DbSettings(db);
+    await assert.rejects(store.keep('["not", "a", "document"]'), /expected record/);
+    await assert.rejects(store.keep(JSON.stringify({ big: 'x'.repeat(17 * 1024) })), /settings too large/);
+    assert.equal(await store.read(), null);
+  });
+});
+
+test('the schema refuses a second settings row', async () => {
+  await withMigrated(async (db) => {
+    await assert.rejects(sql`INSERT INTO settings (id, value) VALUES (2, '{}')`.execute(db), /settings_id_check/);
+  });
+});
+
+test('payments import once and read back as imported', async () => {
+  const doc = importedDoc();
+  await withMigrated(async (db) => {
+    const store = new DbPayments(db);
+    assert.deepEqual([await store.finance(), await store.all()], [null, []]);
+    const first = await store.load(doc, '2026-12-01T10:00');
+    assert.deepEqual(await store.load(doc, '2026-12-02T10:00'), []);
+    const ids = doc.payments.map((p) => p.id);
+    assert.deepEqual([...first].sort(), [...ids].sort());
+    assert.deepEqual(await store.finance(), {
+      reporting: 'USD',
+      rates: { USD: 1, EUR: 1.2 },
+      paidShare: 0.95,
+      since: '2026-12-01T10:00',
+    });
+    const every = new Map((await store.all()).map((p) => [p.id, p]));
+    assert.deepEqual([...every.keys()].sort(), [...ids].sort());
+    assert.deepEqual(
+      await store.get('PL-1'),
+      doc.payments.find((p) => p.id === 'PL-1'),
+    );
+    assert.equal(await store.get('PL-404'), null);
+    assert.deepEqual(every.get('PL-2')?.received, [{ date: '2026-11-01', amount: moneyOf(508.33, 'EUR'), rate: null }]);
+    assert.deepEqual(every.get('PL-5')?.received, [{ date: '2026-03-20', amount: moneyOf(100, 'USD') }]);
+  });
+});
+
+test('a payment without a date is kept', async () => {
+  const doc = importedDoc();
+  const [base] = doc.payments;
+  assert.ok(base !== undefined);
+  await withMigrated(async (db) => {
+    const store = new DbPayments(db);
+    const undated = { ...base, id: 'PL-9', dueByContract: null };
+    assert.deepEqual(await store.load({ ...doc, payments: [undated] }, '2026-12-01T10:00'), ['PL-9']);
+    assert.equal((await store.get('PL-9'))?.dueByContract, null);
+  });
+});
+
+test('monthly fees imported with a milestone are dated by contract', async () => {
+  const doc = importedDoc();
+  const [base] = doc.payments;
+  assert.ok(base !== undefined);
+  const monthly = { ...base, id: 'PL-005', title: 'Support month 1 of 12: EUR 1', epic: 'AC-2', received: [] };
+  const milestone = { ...base, id: 'PL-004', title: 'Payment 3: stage accepted', epic: 'AC-2', received: [] };
+  await withMigrated(async (db) => {
+    const store = new DbPayments(db);
+    await store.load({ ...doc, payments: [monthly, milestone] }, '2026-12-01T10:00');
+    await sql.raw(readFileSync(join(MIGRATIONS, '0004_monthly_fee_by_contract.sql'), 'utf8')).execute(db);
+    assert.deepEqual([(await store.get('PL-005'))?.epic, (await store.get('PL-004'))?.epic], [null, 'AC-2']);
+  });
+});
+
+test('receipts are replaced and logged in one go', async () => {
+  const entry = {
+    at: '2026-12-03T14:05',
+    by: 'dev-1',
+    action: 'receipt.add',
+    summary: 'Received',
+    comment: 'ok',
+  } as const;
+  await withMigrated(async (db) => {
+    const store = new DbPayments(db);
+    await store.load(importedDoc(), '2026-12-01T10:00');
+    const received = [
+      { date: '2026-12-02', amount: moneyOf(1000, 'EUR'), rate: 1.15, rateSource: 'manual' as const },
+      { date: '2026-12-03', amount: moneyOf(150.5, 'EUR'), invoice: 'A-1', rate: 1.0749, rateSource: 'nbu' as const },
+    ];
+    const saved = await store.keepReceipts('PL-1', received, entry);
+    assert.deepEqual([saved.received, saved.log], [received, [entry]]);
+    await assert.rejects(store.keepReceipts('PL-404', [], { ...entry, action: 'receipt.delete' }), /no payment PL-404/);
+  });
+});
+
+test('NBU rates are kept once', async () => {
+  await withMigrated(async (db) => {
+    const rates = new DbRates(db);
+    assert.equal(await rates.get('2026-12-01', 'EUR'), null);
+    await rates.put('2026-12-01', 'EUR', 48.3);
+    await rates.put('2026-12-01', 'EUR', 99);
+    assert.equal(await rates.get('2026-12-01', 'EUR'), 48.3);
+  });
+});
+
+test('referral rows taken as receivables are removed with their receipts', async () => {
+  const doc = importedDoc();
+  const [first, second] = doc.payments;
+  assert.ok(first !== undefined && second !== undefined);
+  await withMigrated(async (db) => {
+    const store = new DbPayments(db);
+    await store.load(
+      { ...doc, payments: [{ ...first, id: 'PL-045', label: 'Referrals, fees' }, second] },
+      '2026-12-01T10:00',
+    );
+    await sql.raw(readFileSync(join(MIGRATIONS, '0006_referrals_are_not_receivables.sql'), 'utf8')).execute(db);
+    assert.deepEqual([await store.get('PL-045'), (await store.get(second.id))?.id], [null, second.id]);
+  });
+});
+
+test('a database that never answers is given up on after trying once a second', async () => {
+  const db = connect('postgresql://nobody@127.0.0.1:1/none');
+  const started = Date.now();
+  await assert.rejects(waitFor(db, 2));
+  assert.ok(Date.now() - started >= 1000);
+  await db.destroy();
+});
+
+test('a database that answers is waited for no longer', async () => {
+  await withMigrated(async (db) => {
+    await assert.doesNotReject(waitFor(db, 1));
+  });
+});
+
+test('a connection the database drops is said, and the next query opens a new one', async () => {
+  await withDatabase(async (url) => {
+    const lost: Error[] = [];
+    const db = connect(url, null, (error) => lost.push(error));
+    await sql`SELECT 1`.execute(db);
+    const killer = connect(url);
+    const others = sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+      WHERE datname = current_database() AND pid <> pg_backend_pid()`;
+    await others.execute(killer);
+    await killer.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const answered = await sql<{ one: number }>`SELECT 1 AS one`.execute(db);
+    await db.destroy();
+    assert.equal(lost.length, 1);
+    assert.deepEqual(answered.rows, [{ one: 1 }]);
+  });
+});

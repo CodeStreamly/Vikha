@@ -1,0 +1,25 @@
+{
+  "name": "vikha-workspace",
+  "private": true,
+  "description": "Node side of Vikha: the page (apps/gantt/web) and the repository-wide checks (fallow, jscpd, prettier).",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "fallow": "catalog:",
+    "jscpd": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:"
+  },
+  "scripts": {
+    "quality": "bash scripts/quality.sh",
+    "fallow": "fallow dead-code --fail-on-issues && fallow dupes --fail-on-issues && fallow architecture",
+    "dup:code": "jscpd --config .jscpd.code.json",
+    "dup:similar": "jscpd --config .jscpd.code.json --similarity",
+    "dup:tests": "jscpd --config .jscpd.tests.json",
+    "dup:semantic": "jscpd --config .jscpd.code.json --semantic --kind semantic --baseline .jscpd-semantic-code.json --threshold 100 --exit-code 0 --fail-on-new-clones; code=$?; jscpd --config .jscpd.tests.json --semantic --kind semantic --baseline .jscpd-semantic-tests.json --threshold 100 --exit-code 0 --fail-on-new-clones; tests=$?; exit $((code || tests))",
+    "format": "git ls-files -z --cached --others --exclude-standard | xargs -0 prettier --check --ignore-unknown --no-error-on-unmatched-pattern && echo \"$(git ls-files --cached --others --exclude-standard | wc -l | tr -d ' ') files given to prettier, unknown kinds skipped\"",
+    "format:write": "git ls-files -z --cached --others --exclude-standard | xargs -0 prettier --write --ignore-unknown --no-error-on-unmatched-pattern"
+  },
+  "packageManager": "pnpm@12.26.0"
+}

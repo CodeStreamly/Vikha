@@ -1,0 +1,16 @@
+{
+  "path": ["apps/gantt/server/test", "apps/gantt/web/test", "packages/domain/test", "scripts/checks/tests"],
+  "format": ["python", "typescript"],
+  "ignore": ["**/fixtures/**", "**/node_modules/**"],
+  "gitignore": true,
+  "mode": "weak",
+  "minTokens": 40,
+  "minLines": 5,
+  "ignorePattern": ["(?m)^\\s*(import|from)\\b.*$"],
+  "ignoreIdentifiers": "consistent",
+  "ignoreAnnotations": true,
+  "threshold": 0,
+  "exitCode": 1,
+  "absolute": true,
+  "reporters": ["console"]
+}

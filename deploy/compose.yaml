@@ -1,0 +1,179 @@
+# A team's own copy of Vikha: a released image, its own PostgreSQL, its own daily and stop dumps and, when on, the
+# updater behind Settings' update button, all in a folder of the team's. Each release attaches this file to its
+# GitHub release in vikha-deploy-<version>.tar.gz, with upgrade.sh, backups.sh, .env.example and INSTALL.md; the
+# folder is where that bundle was unpacked, and compose runs there (`docker compose up -d`). The guide:
+# deploy/README.md. Relative paths below are read from the folder, which holds besides the bundle:
+#   .env                 VIKHA_VERSION (the image's tag), VIKHA_DOMAIN, VIKHA_PORT, the updater's keys and the
+#                        workspace's settings
+#   secrets/             db_password (the app's role), db_admin_password (the database's superuser), updater_secret
+#                        (shared by the app and the updater); confluence.env and the Google files when used
+#   team/config.toml     the people, norms and time zone
+#   finance/             payments.json, read once by `import-payments`
+#   backups/             the dumps
+# The project is `vikha` (COMPOSE_PROJECT_NAME in .env names a second install on the same machine); development's
+# project is `vikha-dev`, so their containers and volumes (vikha_db, vikha_data) never share a name.
+# Nothing here builds, and no file of a working tree is mounted: the code is the image's.
+# The one address a person opens: https://<VIKHA_DOMAIN> (a `.local` name; vikha-team.local unless .env names
+# another), OrbStack's domain for `gantt` and the app's only ALLOWED_HOSTS name. 127.0.0.1:<VIKHA_PORT> stays for a
+# machine without OrbStack. OrbStack's automatic `<service>.vikha.orb.local` names are not addresses of the app: it
+# refuses any host but VIKHA_DOMAIN, 127.0.0.1 and localhost.
+name: vikha
+
+services:
+  # PostgreSQL 17, the major version development runs (apps/gantt/supabase/config.jsonc), so dumps move both ways.
+  # On its first start (an empty volume) the config `app-role` makes the app's role `vikha`: no superuser, it may
+  # create and own tables in `public` only, as apps/gantt/supabase/app-role.sh makes it in development.
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
+    secrets: [db_password, db_admin_password]
+    volumes:
+      - db:/var/lib/postgresql/data
+    configs:
+      - source: app-role
+        target: /docker-entrypoint-initdb.d/app-role.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--quiet", "--username", "postgres", "--host", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # The dumps, as development's `backup` (apps/gantt/compose.yaml): once a day and at every stop, never of an empty
+  # schema, 30 days kept. The script is the same text (scripts/checks/tests/test_backup_service.py holds them equal).
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    stop_grace_period: 2m
+    environment:
+      PGHOST: db
+      PGUSER: vikha
+      PGDATABASE: postgres
+      PGPASSFILE: /tmp/pgpass
+    secrets: [db_password]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        printf '%s:5432:postgres:vikha:%s\n' "$$PGHOST" "$$(cat /run/secrets/db_password)" > /tmp/pgpass
+        chmod 600 /tmp/pgpass
+        until pg_isready -q; do sleep 2; done
+        dump() {
+          file="/backups/gantt-$$1.dump"
+          if [ "$$(psql -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")" = 0 ]; then
+            echo "backup: public holds no table, $$file not written (a wiped database must not be the newest dump)"
+            return 1
+          fi
+          if pg_dump --format=custom --schema=public --file="$$file.part"; then
+            mv "$$file.part" "$$file" && echo "backup: $$file"
+          else
+            rm -f "$$file.part"
+            echo "backup: pg_dump failed, $$file not written" >&2
+            return 1
+          fi
+        }
+        trap 'dump "$$(date +%Y-%m-%d-%H%M%S)-stop" || true; exit 0' TERM INT
+        last=
+        while true; do
+          # the wall clock decides, read every 10 minutes: a sleeping laptop stops a day-long sleep, not the date
+          day="$$(date +%Y-%m-%d)"
+          # a day is done only once its dump is written: a database still empty or down is tried again
+          if [ "$$day" != "$$last" ] && dump "$$day"; then
+            last="$$day"
+            find /backups -name 'gantt-*.dump' -mtime +30 -exec rm -f {} +
+          fi
+          sleep 600 &
+          wait $$!
+        done
+
+  # The released image: ghcr.io/codestreamly/vikha:<version>, the version in .env; deploy/upgrade.sh moves it.
+  gantt:
+    image: ghcr.io/codestreamly/vikha:${VIKHA_VERSION:?set VIKHA_VERSION in .env, e.g. 0.4.0}
+    restart: unless-stopped
+    env_file:
+      - path: ./secrets/confluence.env
+        required: false
+      - path: .env
+        required: false
+    environment:
+      PAYMENTS_FILE: /finance/payments.json
+      TEAM_FILE: /team/config.toml
+      CACHE_DIR: /data
+      ALLOWED_HOSTS: ${VIKHA_DOMAIN:-vikha-team.local}
+      DATABASE_URL: postgresql://vikha@db:5432/postgres
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
+      # Read only when .env sets VIKHA_UPDATER_URL (the updater is on): the secret the app and the updater share.
+      VIKHA_UPDATER_SECRET_FILE: /secrets/updater_secret
+    secrets: [db_password]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./finance:/finance:ro
+      - ./secrets:/secrets:ro
+      - ./team:/team:ro
+      - data:/data
+    networks: [default, updates]
+    ports:
+      - "127.0.0.1:${VIKHA_PORT:-63300}:8080"
+    labels:
+      - dev.orbstack.domains=${VIKHA_DOMAIN:-vikha-team.local}
+      - dev.orbstack.http-port=8080
+
+  # The updater: the Settings button's «Update to <version>», on only with COMPOSE_PROFILES=updater in .env (the
+  # install guide sets it, with VIKHA_FOLDER and VIKHA_UPDATER_URL). The only service with the Docker socket; it
+  # publishes no port and sits on the internal network `updates` with the app alone (and on `outside`, to read the
+  # registry's tags); every request must carry secrets/updater_secret, which the app reads too. It accepts only a
+  # published release newer than the one .env names and runs the image's upgrade.sh on this folder, which it sees at
+  # the path it has on this machine (VIKHA_FOLDER): compose resolves the folder's paths for this machine's Docker.
+  updater:
+    image: ghcr.io/codestreamly/vikha:${VIKHA_VERSION}-updater
+    profiles: [updater]
+    restart: unless-stopped
+    environment:
+      VIKHA_FOLDER: ${VIKHA_FOLDER:-}
+      VIKHA_UPDATER_SECRET_FILE: ${VIKHA_FOLDER:-}/secrets/updater_secret
+      VIKHA_HEALTH_URL: http://gantt:8080/health
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${VIKHA_FOLDER:-./}:${VIKHA_FOLDER:-/copy}
+    networks: [updates, outside]
+
+volumes:
+  db: {}
+  data: {}
+
+networks:
+  # The app and its database, as compose makes it.
+  default: {}
+  # The app and the updater only; no way out.
+  updates:
+    internal: true
+  # The updater's way to the registry.
+  outside: {}
+
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  db_admin_password:
+    file: ./secrets/db_admin_password
+
+configs:
+  # Run by psql as the superuser, once, on an empty volume; the password is read from the secret inside the
+  # container, never written here or on a command line.
+  app-role:
+    content: |
+      \set ON_ERROR_STOP on
+      \set pw `cat /run/secrets/db_password`
+      CREATE ROLE vikha LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION;
+      SELECT format('ALTER ROLE vikha PASSWORD %L', :'pw') \gexec
+      GRANT CONNECT ON DATABASE postgres TO vikha;
+      GRANT USAGE, CREATE ON SCHEMA public TO vikha;

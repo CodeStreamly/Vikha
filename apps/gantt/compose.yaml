@@ -1,0 +1,196 @@
+# Vikha on this Mac only (OrbStack). The one address a person opens: https://vikha.local (the label on `gantt`, and
+# the app's only ALLOWED_HOSTS name). 127.0.0.1:63200 is for scripts and checks only (scripts/seed.sh waits on it):
+# an unusual block, so it meets no other local project, bound to 127.0.0.1 only, as the plan holds the PM's money and
+# is never reachable from the network. OrbStack's automatic `<service>.vikha-dev.orb.local` names are not addresses
+# of the app: `web.vikha-dev.orb.local` is the page builder and serves nothing, and the app refuses any host but
+# vikha.local, 127.0.0.1 and localhost.
+#   cd apps/gantt && VIKHA_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build
+#       once; again only when pnpm-lock.yaml changes (VIKHA_BUILD: the commit /health answers as `build`)
+# Nothing has to stay open: the app reads its code from this checkout (mounted read-only) and picks up changes by
+# itself. `gantt` runs `node --watch`, which restarts the server when a file it imports changes (the server's
+# TypeScript and the shared domain); a new migration is applied at the next restart. `web` runs esbuild in watch
+# mode and rebuilds the page into the shared `gantt-dist` volume. Both restart with Docker.
+#   docker compose exec gantt node src/main.ts import-payments    once: a payments file into the empty database
+#
+# The workspace: everything workspace-specific comes from .env here (git ignores it), never from the repository.
+# Development's .env is .env.example as it is: the invented workspace of seed/ and the ignored .workspace/ folder,
+# filled by `bash scripts/seed.sh`; a team's own copy runs from deploy/compose.yaml instead. The keys:
+#   - VIKHA_SECRETS: a folder with confluence.env (CONFLUENCE_EMAIL, CONFLUENCE_TOKEN: the Atlassian account, read
+#     only) and, for the time off calendar through the Google Calendar API, google-oauth-client.json and the
+#     consent saved once by   docker compose run --rm --service-ports calendar-auth
+#   - VIKHA_TEAM: the folder holding config.toml (people, norms, timezone). The FOLDER is mounted, not the file:
+#     git replaces a changed file with a new one, and a single-file mount keeps pointing at the old, deleted one
+#   - VIKHA_FINANCE: the folder holding payments.json, read once by `import-payments`; from then on the database
+#     is the master of payments and money received
+#   - VIKHA_BACKUPS: where `backup` writes a pg_dump of the app's schema once a day and at every stop, 30 days kept
+#     (wherever the workspace chooses). After Docker was cleaned (the volumes gone): bash scripts/restore.sh, which
+#     starts the stack on an empty volume and loads the newest dump. Stop this file's services before
+#     `supabase stop`, so the stop dump still finds the database
+#   - ATLASSIAN_SITE, JIRA_PROJECT, PRIORITIES_PAGE_ID, TIME_OFF_CALENDAR_ID (or TIME_OFF_ICS_URL): which Jira,
+#     which project, which page ranks the projects, which calendar holds time off
+# The database: the local Supabase stack (VK-15), started by the Supabase CLI before this file, from the repository
+# root (supabase/config.jsonc here sets its ports and services):
+#       supabase start --workdir apps/gantt
+# The app and the backup join its Docker network and reach Postgres as `supabase_db_vikha-dev:5432`, database
+# `postgres`, as the app's own role `vikha` (no superuser; it owns the tables in `public`). The schema is
+# server/migrations, applied when the app starts; Supabase's own schemas stay Supabase's. The role's
+# password is a file made once on this Mac, then given to the role:
+#       mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password
+#       bash supabase/app-role.sh
+# Before VK-15 the data lived in a plain PostgreSQL 18 service `db` (volume vikha_gantt-db); it was copied over on
+# 8 Dec 2026 and the service left this file; its volume stays until the owner removes it.
+# The project is `vikha-dev`: a team's own install on the same Mac is the project `vikha` (deploy/compose.yaml), so
+# their containers and volumes never share a name.
+name: vikha-dev
+
+services:
+  # pg_dump of the app's schema (`public`) once a day, gantt-<date>.dump, and once more when the service is stopped
+  # (`docker compose stop` or `down`, Docker quitting): on SIGTERM it writes gantt-<date>-<time>-stop.dump before it
+  # ends, so a Docker cleaning loses nothing done since the daily one. The sleep runs in the background under `wait`,
+  # which a signal interrupts at once. The client's major version is the server's (Supabase's Postgres 17,
+  # config.jsonc `major_version`), so its dumps restore with Supabase's own pg_restore (scripts/restore.sh).
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    stop_grace_period: 2m
+    networks: [supabase]
+    environment:
+      PGHOST: supabase_db_vikha-dev
+      PGUSER: vikha
+      PGDATABASE: postgres
+      PGPASSFILE: /tmp/pgpass
+    secrets: [db_password]
+    volumes:
+      - ${VIKHA_BACKUPS:?set VIKHA_BACKUPS in .env}:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        printf '%s:5432:postgres:vikha:%s\n' "$$PGHOST" "$$(cat /run/secrets/db_password)" > /tmp/pgpass
+        chmod 600 /tmp/pgpass
+        until pg_isready -q; do sleep 2; done
+        dump() {
+          file="/backups/gantt-$$1.dump"
+          if [ "$$(psql -Atqc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")" = 0 ]; then
+            echo "backup: public holds no table, $$file not written (a wiped database must not be the newest dump)"
+            return 1
+          fi
+          if pg_dump --format=custom --schema=public --file="$$file.part"; then
+            mv "$$file.part" "$$file" && echo "backup: $$file"
+          else
+            rm -f "$$file.part"
+            echo "backup: pg_dump failed, $$file not written" >&2
+            return 1
+          fi
+        }
+        trap 'dump "$$(date +%Y-%m-%d-%H%M%S)-stop" || true; exit 0' TERM INT
+        last=
+        while true; do
+          # the wall clock decides, read every 10 minutes: a sleeping laptop stops a day-long sleep, not the date
+          day="$$(date +%Y-%m-%d)"
+          # a day is done only once its dump is written: a database still empty or down is tried again
+          if [ "$$day" != "$$last" ] && dump "$$day"; then
+            last="$$day"
+            find /backups -name 'gantt-*.dump' -mtime +30 -exec rm -f {} +
+          fi
+          sleep 600 &
+          wait $$!
+        done
+
+  # The page, built live: esbuild in watch mode over the checkout's web/src and design-system, into `gantt-dist`.
+  web:
+    build:
+      context: ../..
+      dockerfile: apps/gantt/Dockerfile
+      target: web
+    image: vikha-web:local
+    restart: unless-stopped
+    # node --watch restarts the builder itself when build.mjs changes (what it copies, e.g. a new design-system file)
+    working_dir: /repo/apps/gantt/web
+    command: ["node", "--watch", "build.mjs", "--watch"]
+    volumes:
+      - ./web/src:/repo/apps/gantt/web/src:ro
+      - ./web/build.mjs:/repo/apps/gantt/web/build.mjs:ro
+      - ./web/vendor:/repo/apps/gantt/web/vendor:ro
+      - ./design-system:/repo/apps/gantt/design-system:ro
+      - ../../packages/domain/src:/repo/packages/domain/src:ro
+      - gantt-dist:/repo/apps/gantt/web/dist
+
+  gantt:
+    build:
+      context: ../..
+      dockerfile: apps/gantt/Dockerfile
+      args:
+        VIKHA_BUILD: ${VIKHA_BUILD:-}
+        VIKHA_VERSION: ${VIKHA_VERSION:-}
+    image: vikha:local
+    # Live code: the checkout's server, migrations and shared domain are mounted over the image's copies, and
+    # `node --watch` restarts the server when a file it imports changes. Docker stops it with SIGTERM: the server
+    # closes and the process ends.
+    command: ["node", "--watch", "src/main.ts"]
+    restart: unless-stopped
+    env_file:
+      - path: ${VIKHA_SECRETS:?set VIKHA_SECRETS in .env}/confluence.env
+        required: false
+      - path: .env
+        required: false
+    environment:
+      PAYMENTS_FILE: /finance/payments.json
+      TEAM_FILE: /team/config.toml
+      CACHE_DIR: /data
+      ALLOWED_HOSTS: vikha.local
+      DATABASE_URL: postgresql://vikha@supabase_db_vikha-dev:5432/postgres
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
+    secrets: [db_password]
+    networks: [default, supabase]
+    depends_on:
+      web:
+        condition: service_started
+    volumes:
+      - ${VIKHA_FINANCE:?set VIKHA_FINANCE in .env}:/finance:ro
+      - ${VIKHA_SECRETS}:/secrets:ro
+      - ${VIKHA_TEAM:?set VIKHA_TEAM in .env}:/team:ro
+      - gantt-data:/data
+      - ./server/src:/app/apps/gantt/server/src:ro
+      - ./server/migrations:/app/apps/gantt/server/migrations:ro
+      - ../../packages/domain/src:/app/packages/domain/src:ro
+      - gantt-dist:/app/apps/gantt/web/dist:ro
+    ports:
+      - "127.0.0.1:63200:8080"
+    labels:
+      - dev.orbstack.domains=vikha.local
+      - dev.orbstack.http-port=8080
+
+  # Once, and again only if the consent is revoked: the PM's consent to read the time off calendar. Prints an
+  # address; open it in the browser, sign in as your work account, allow; Google comes back to localhost:8765,
+  # which this service publishes, and the token is saved in the desk's me/secrets. Then `docker compose up -d`.
+  calendar-auth:
+    image: vikha:local
+    profiles: [tools]
+    command: ["node", "src/main.ts", "authorize-calendar"]
+    environment:
+      GOOGLE_OAUTH_CLIENT_FILE: /secrets/google-oauth-client.json
+      GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
+      OAUTH_PORT: "8765"
+    volumes:
+      - ${VIKHA_SECRETS}:/secrets
+      - ./server/src:/app/apps/gantt/server/src:ro
+      - ../../packages/domain/src:/app/packages/domain/src:ro
+    ports:
+      - "127.0.0.1:8765:8765"
+
+volumes:
+  gantt-data: {}
+  gantt-dist: {}
+
+networks:
+  default: {}
+  # The local Supabase stack's network, made by `supabase start --workdir apps/gantt` (project_id vikha-dev).
+  supabase:
+    name: supabase_network_vikha-dev
+    external: true
+
+secrets:
+  db_password:
+    file: .secrets/db_password

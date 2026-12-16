@@ -1,0 +1,79 @@
+"""Whether a diff is a breaking change: something a person who hosts Vikha must act on.
+
+A change is breaking when the diff adds a name to an `.env.example` that already existed (a new example file, such
+as one for another way to run Vikha, adds no setting anyone already running it must set), adds a migration line
+that drops, renames or changes the type of something, or removes an HTTP route or an MCP tool (a route string or a
+`registerTool` name that the diff removes and does not add back). `commit_message.py` asks such a change for `!` or
+a `BREAKING CHANGE:` footer. Standard library only, like the commit-msg hook that imports it.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+ENV_NAME = re.compile(r"^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=")
+DESTRUCTIVE = re.compile(r"\bDROP\b|\bRENAME\b|\bALTER\b.*\bTYPE\b", re.IGNORECASE)
+ROUTE = re.compile(r"""["'](/(?:api|mcp|health|v\d+)(?:/[^"'\s]*)?)["']""")
+TOOL = re.compile(r"""(?:registerTool|\.tool)\(\s*["']([\w.-]+)["']""")
+SOURCE = (".py", ".ts", ".tsx", ".mts", ".js", ".mjs")
+
+
+@dataclass
+class FileChange:
+    """The lines one file gains and loses in a diff."""
+
+    added: list[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
+    created: bool = False  # the diff makes the file (`--- /dev/null`)
+
+
+def files_of(diff: str) -> dict[str, FileChange]:
+    """A unified diff (`git diff`), file by file: each file's path in the new tree (the old one when deleted)."""
+    files: dict[str, FileChange] = {}
+    current: FileChange | None = None
+    in_hunk = False
+    old_path = ""
+    for line in diff.splitlines():
+        if line.startswith("diff --git "):
+            current, in_hunk = None, False
+        elif not in_hunk and line.startswith("--- "):
+            old_path = line[4:].removeprefix("a/")
+        elif not in_hunk and line.startswith("+++ "):
+            new_path = line[4:].removeprefix("b/")
+            current = files.setdefault(old_path if new_path == "/dev/null" else new_path, FileChange())
+            current.created = old_path == "/dev/null"
+        elif line.startswith("@@"):
+            in_hunk = True
+        elif current is not None and in_hunk and line.startswith("+"):
+            current.added.append(line[1:])
+        elif current is not None and in_hunk and line.startswith("-"):
+            current.removed.append(line[1:])
+    return files
+
+
+def is_source(path: str) -> bool:
+    """Code that serves routes or tools: not a test."""
+    parts = path.split("/")
+    return path.endswith(SOURCE) and "tests" not in parts and "test" not in parts and ".test." not in path
+
+
+def breaking_reasons(diff: str) -> list[str]:
+    """Why the diff is a change a self-hoster must act on; empty when it is not."""
+    reasons: list[str] = []
+    gone: set[str] = set()
+    back: set[str] = set()
+    for path, change in files_of(diff).items():
+        if path.endswith(".env.example") and not change.created:  # a new example file asks no one to act
+            added = {m.group(1) for line in change.added if (m := ENV_NAME.match(line))}
+            removed = {m.group(1) for line in change.removed if (m := ENV_NAME.match(line))}
+            reasons += [f"{path} adds the setting {name}" for name in sorted(added - removed)]
+        if "/migrations/" in f"/{path}" and path.endswith(".sql"):
+            statements = [line.split("--")[0] for line in change.added]
+            reasons += [f"{path}: `{s.strip()}`" for s in statements if DESTRUCTIVE.search(s)]
+        if is_source(path):
+            for pattern in (ROUTE, TOOL):
+                gone |= {m.group(1) for line in change.removed for m in pattern.finditer(line)}
+                back |= {m.group(1) for line in change.added for m in pattern.finditer(line)}
+    reasons += [f"the route or MCP tool `{name}` is removed" for name in sorted(gone - back)]
+    return reasons

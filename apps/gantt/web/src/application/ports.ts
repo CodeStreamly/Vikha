@@ -1,0 +1,78 @@
+/**
+ * What the page needs from outside: the plan, the settings and money received, from the local server.
+ *
+ * @remarks
+ * Infrastructure implements these ports.
+ */
+import type { GanttCost, GanttPayment, IsoDate } from '@vikha/domain';
+import type {
+  CostChange,
+  GanttSettingsShape,
+  PaymentChange,
+  GanttCost as WindowCost,
+  GanttPayment as WindowPayment,
+} from '../../../design-system/index.d.ts';
+import type { ServerPlan } from '../domain/plan.ts';
+
+/** The plan, built by the server from Jira. */
+export interface PlanSource {
+  /** Pull Jira and build the plan again; rejects when the pull fails. */
+  refresh(): Promise<ServerPlan>;
+  /** The plan as last built, without pulling; rejects when the server cannot be reached. */
+  last(): Promise<ServerPlan>;
+}
+
+/** The settings kept for everyone: all but the viewer's own language and theme (GanttSettings.shared). */
+export type SharedSettings = Omit<GanttSettingsShape, 'lang' | 'theme'>;
+
+/** The shared settings, one set for everyone who opens the chart, kept by the server (its database). */
+export interface SettingsStore {
+  /** The saved settings, or null before anyone saved any; rejects when the server cannot be reached. */
+  read(): Promise<Partial<SharedSettings> | null>;
+  /** Keep these settings for everyone; rejects when the server refused or could not be reached. */
+  save(settings: SharedSettings): Promise<void>;
+}
+
+/** Payments in our database: money received is recorded there, never in Jira. */
+export interface PaymentsStore {
+  /**
+   * Keep the payment's receipts with the change.
+   *
+   * @remarks
+   * Resolves to the saved payment with its log; rejects with the message the form shows.
+   */
+  save(payment: WindowPayment, change: PaymentChange): Promise<GanttPayment>;
+  /**
+   * The NBU's official rate of that day in dollars per unit, or null when the NBU has none.
+   *
+   * @remarks
+   * Rejects when the NBU did not answer.
+   */
+  rate(date: IsoDate, currency: string): Promise<number | null>;
+}
+
+/** Procurements and referral fees in our database, each change with its author and a comment. */
+export interface CostsStore {
+  /**
+   * Add, change or delete the procurement as the change says.
+   *
+   * @remarks
+   * Resolves to the procurement as kept (its id and log); rejects with the message the window shows.
+   */
+  keep(cost: WindowCost, change: CostChange): Promise<GanttCost>;
+}
+
+/** What a report says besides the error: where it happened, as short named texts (no money, no secrets). */
+export type ReportContext = Readonly<Record<string, string>>;
+
+/**
+ * Where an error goes that the page cannot handle where it happened: the local server, which forwards it.
+ *
+ * @remarks
+ * A use case that falls back after a failure hands the failure here first, so nothing is swallowed. The report
+ * leaves the page scrubbed (`report.ts`).
+ */
+export interface ErrorReporter {
+  /** Report an error with what was going on; never throws, so a failing report cannot hide the error. */
+  report(error: unknown, context: ReportContext): void;
+}

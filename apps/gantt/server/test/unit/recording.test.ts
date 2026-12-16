@@ -1,0 +1,96 @@
+/**
+ * Recording money received: a receipt is checked before it is kept, and every kept change is logged with who, when,
+ * what and why.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { moneyOf, type GanttReceipt, type PaymentAction, type PaymentChange } from '@vikha/domain';
+import { logged, record, RefusedError } from '../../src/domain/recording.ts';
+import { receiptShown } from '../../src/domain/stored.ts';
+import { storedPayment } from '../support.ts';
+
+/** The people of the plan. */
+const PEOPLE = new Set(['dev-1', 'pm-1']);
+
+/** A receipt in euros on 3 Dec at the NBU's rate. */
+const EUR_RECEIPT: GanttReceipt = { date: '2026-12-03', amount: 200, rate: 1.07, rateSource: 'nbu' };
+
+/** A change by pm-1 with its comment and summary; any of them may be given. */
+function makeChange(action: PaymentAction = 'receipt.add', over: Partial<PaymentChange> = {}): PaymentChange {
+  return { action, by: 'pm-1', comment: 'bank statement', summary: 'Received 200 € on 3 Dec', ...over };
+}
+
+/** The receipts of the first fixture payment, as the page sends them. */
+function held(): GanttReceipt[] {
+  return storedPayment('PL-1').received.map(receiptShown);
+}
+
+/** Record these receipts on the first fixture payment on 3 Dec. */
+function recordOn(received: GanttReceipt[], change: PaymentChange = makeChange()): ReturnType<typeof record> {
+  return record(storedPayment('PL-1'), received, { change, people: PEOPLE, today: '2026-12-03' });
+}
+
+test('a receipt is kept in day order', () => {
+  assert.deepEqual(
+    recordOn([EUR_RECEIPT, ...held()]).map((r) => r.date),
+    ['2026-12-02', '2026-12-03'],
+  );
+});
+
+test('fixing and removing keep the count the action says', () => {
+  const [first] = held();
+  assert.deepEqual(
+    recordOn([{ ...EUR_RECEIPT, ...first, amount: 900 }], makeChange('receipt.edit'))[0]?.amount,
+    moneyOf(900, 'EUR'),
+  );
+  assert.deepEqual(recordOn([], makeChange('receipt.delete')), []);
+  assert.throws(() => recordOn([], makeChange('receipt.edit')), /receipt.edit does not match the receipts sent/);
+});
+
+test.each([
+  [
+    { date: '2026-12-04', amount: 200, rate: 1.07, rateSource: 'nbu' },
+    '2026-12-04: the day money came cannot be after today',
+  ],
+  [{ date: '2026-12-03', amount: 0, rate: 1.07, rateSource: 'nbu' }, '2026-12-03: the amount must be above zero'],
+  [{ date: '2026-12-03', amount: 1e12, rate: 1.07, rateSource: 'nbu' }, '2026-12-03: the amount must be above zero'],
+  [{ date: '2026-12-03', amount: 200, rate: null }, '2026-12-03: a rate of EUR to USD above zero is needed'],
+  [
+    { date: '2026-12-03', amount: 200, rate: 1e6, rateSource: 'nbu' },
+    '2026-12-03: a rate of EUR to USD above zero is needed',
+  ],
+  [{ date: '2026-12-03', amount: 200, rate: 1.07 }, '2026-12-03: the rate needs its source (nbu or manual)'],
+] satisfies [GanttReceipt, string][])('a receipt that cannot be right is refused: %j', (receipt, reason) => {
+  assert.throws(() => recordOn([receipt, ...held()]), new RefusedError(reason));
+});
+
+test('dollars need no rate', () => {
+  const p = storedPayment('PL-5');
+  const sent = [...p.received.map(receiptShown), { date: '2026-12-01', amount: 50 }];
+  const kept = record(p, sent, { change: makeChange(), people: PEOPLE, today: '2026-12-03' });
+  assert.deepEqual(kept.at(-1), { date: '2026-12-01', amount: moneyOf(50, 'USD') });
+});
+
+test.each([
+  [{ by: 'stranger' }, 'who enters it is not a person of the plan'],
+  [{ comment: '  ' }, 'a comment is required (up to 2000 characters)'],
+  [{ comment: 'x'.repeat(2001) }, 'a comment is required (up to 2000 characters)'],
+  [{ summary: '' }, 'the change needs its summary (up to 500 characters)'],
+  [{ summary: 'x'.repeat(501) }, 'the change needs its summary (up to 500 characters)'],
+] satisfies [Partial<PaymentChange>, string][])('who, why and what are required: %j', (over, reason) => {
+  assert.throws(() => recordOn([EUR_RECEIPT, ...held()], makeChange('receipt.add', over)), new RefusedError(reason));
+});
+
+test('the log entry says who, when, what and why', () => {
+  assert.deepEqual(logged(makeChange('receipt.add', { comment: ' bank statement ' }), '2026-12-03T14:05'), {
+    at: '2026-12-03T14:05',
+    by: 'pm-1',
+    action: 'receipt.add',
+    summary: 'Received 200 € on 3 Dec',
+    comment: 'bank statement',
+  });
+});
+
+test('a refusal is named as such in a report', () => {
+  assert.equal(new RefusedError('no').name, 'RefusedError');
+});
