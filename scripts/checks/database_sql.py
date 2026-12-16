@@ -4,9 +4,10 @@ SQL changes a database when it holds a word that writes, changes the schema or t
 `delete`, `merge`, `alter`, `create`, `drop`, `truncate`, `grant`, `revoke`, `comment on`, `copy`, `select ...
 into`, `vacuum`, `call`, `do`...), calls a function that changes state (`setval`, `nextval`, `set_config`,
 `pg_terminate_backend`, `dblink_exec`, the large-object and the `pg_create_*` / `pg_drop_*` functions), or a psql
-meta-command that runs what the guard cannot read (`\\i`, `\\ir`, `\\include`, `\\gexec`, `\\copy`, `\\!`). The words
-are matched anywhere, also inside a quoted string, so a read that only names `update` in a literal is refused too:
-the guard fails closed. Everything else is a read: `select`, `show`, `explain`, `\\d`, `\\dt`.
+meta-command that runs or writes what the guard cannot read (`\\i`, `\\ir`, `\\include`, `\\gexec`, `\\copy`, `\\!`,
+`\\o`, `\\w`, `\\e`, `\\ef`), or a psql variable (`\\set`, `\\gset`, `:name`), which can assemble a write from
+parts. The words are matched anywhere, also inside a quoted string, so a read that only names `update` in a
+literal is refused too: the guard fails closed. Everything else is a read: `select`, `show`, `explain`, `\\d`, `\\dt`.
 
 @knownIssue A function the project defines itself (`select wipe_all()`), or SQL built at run time and handed to an
 unlisted function, reads as a read: the guard cannot know what a function body does. Hand-made SQL against
@@ -28,9 +29,10 @@ WRITE_CALLS = re.compile(
     r"|dblink_exec|lo_\w+|pg_(?:create|drop)_\w+)\s*\(",
     re.IGNORECASE,
 )
-UNSEEN_META = re.compile(r"\\(?:copy|ir?|include\w*|gexec)\b|\\!")
+UNSEEN_META = re.compile(r"\\(?:copy|ir?|include\w*|gexec|g?set|o|out|w|write|e|edit|ef|ev)\b|\\!")
+VARIABLE = re.compile(r"(?<!:):(?:[A-Za-z_]\w*|'\w+'|\"\w+\")")  # psql interpolation; `::type` is a cast
 
 
 def changes(sql: str) -> bool:
     """Does this SQL (or psql input) change a database, or run something the guard cannot read?"""
-    return any(pattern.search(sql) for pattern in (WRITE_WORDS, WRITE_CALLS, UNSEEN_META))
+    return any(pattern.search(sql) for pattern in (WRITE_WORDS, WRITE_CALLS, UNSEEN_META, VARIABLE))
