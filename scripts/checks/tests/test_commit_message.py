@@ -270,14 +270,15 @@ def test_a_range_of_commits_is_checked_one_by_one(tmp_path: Path, capsys: pytest
     assert "2 commits, 1 with a message to fix" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("before", ["rewritten", "gone"])
-def test_after_a_forced_push_only_the_new_head_is_checked(tmp_path: Path, before: str) -> None:
+def test_after_a_forced_push_every_commit_since_the_fork_is_checked(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
-    old = run_git(repo, "rev-parse", "HEAD") if before == "rewritten" else "2d392dc681cd58ca6c9431a0ea5b09a01f570b24"
-    run_git(repo, "checkout", "-q", "--orphan", "fresh")
-    run_git(repo, "commit", "-q", "--allow-empty", "-m", "Added an early commit before the rules")
-    run_git(repo, "commit", "-q", "--allow-empty", "-m", "chore: first commit")
-    assert cm.commit_range(old, "HEAD", repo) == 0
+    run_git(repo, "commit", "-q", "--allow-empty", "-m", "chore: the commit the push replaced")
+    old = run_git(repo, "rev-parse", "HEAD")
+    run_git(repo, "reset", "-q", "--hard", "HEAD~1")
+    run_git(repo, "commit", "-q", "--allow-empty", "-m", "Added a commit under the new head")
+    run_git(repo, "commit", "-q", "--allow-empty", "-m", "chore: the new head")
+    assert cm.commit_range(old, "HEAD", repo) == 1
+    assert cm.commit_range("2d392dc681cd58ca6c9431a0ea5b09a01f570b24", "HEAD", repo) == 1
 
 
 def test_main_runs_each_mode(

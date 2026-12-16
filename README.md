@@ -59,7 +59,7 @@ Versions follow SemVer, one version for the server and the page, `0.x` until the
 
 ## Roadmap
 
-Drawn from the issues on the project board, through their copy in [`Docs/Tasks/`](Docs/Tasks/README.md), by `scripts/checks/roadmap.py`, and checked on
+Drawn from the issues on the project board, through their copy in `Docs/Tasks/` (`.claude/rules/workflow.md` → Tasks), by `scripts/checks/roadmap.py`, and checked on
 every quality run, so it is always the tasks' own state. The plan in words: [`Docs/Direction.md`](Docs/Direction.md).
 
 <!-- roadmap:start -->

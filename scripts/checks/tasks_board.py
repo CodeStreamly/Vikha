@@ -1,8 +1,8 @@
 """The task board on GitHub, read: every issue of the repository, with what the local copy of the tasks needs.
 
-GitHub is the one source of Vikha's tasks (`Docs/Tasks/README.md`); `tasks_pull.py` writes what this reads into
-`Docs/Tasks/`. `gh api graphql` returns the issues a hundred at a time, page after page to the last, each with its
-type, milestone, labels, epic and the issues that block it (GitHub's GraphQL reference: `Issue.blockedBy`,
+GitHub is the one source of Vikha's tasks (`.claude/rules/workflow.md` → Tasks); `tasks_pull.py` writes what this
+reads into `Docs/Tasks/`. `gh api graphql` returns the issues a hundred at a time, page after page to the last, each
+with its type, milestone, labels, epic and the issues that block it (GitHub's GraphQL reference: `Issue.blockedBy`,
 `Issue.stateReason`). The status of each card comes from the REST API of the project board (`GET
 /orgs/{org}/projectsV2/{number}/fields`, then `.../items?fields=<Status>`): GitHub documents GraphQL for projects only
 for a classic token or an app, while its REST endpoints take a fine-grained one. A card's field value is not described
@@ -128,7 +128,7 @@ def board_gh() -> Runner | Unparsed:
     found = command(["security", "find-generic-password", "-s", KEYCHAIN, "-w"])
     token = found.stdout.strip()
     if found.returncode != 0 or not token:
-        return Unparsed(f"no token `{KEYCHAIN}` in the Keychain (Docs/Tasks/README.md says how to make one)")
+        return Unparsed(f"no token `{KEYCHAIN}` in the Keychain (how to add it: workflow.md → Tasks)")
     env = {**os.environ, "GH_TOKEN": token}
     return lambda args: command(["gh", *args], env)
 
