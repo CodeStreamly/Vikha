@@ -15,7 +15,7 @@ Everything above is for every agent. What only Claude Code adds:
   another clone). Outside it too, only in these exact forms: `git push origin main`, `git fetch origin`,
   `git pull --ff-only origin main`, `gh issue ...`, `gh pr view|list|checks|diff`, `gh run list|view|watch`, `docker compose -f apps/gantt/compose.yaml up -d [--build]`
   (`ps`, `logs`) and `supabase start|stop|status --workdir apps/gantt` (`sandbox.excludedCommands`), and
-  `.venv/bin/python scripts/checks/tasks_pull.py`, the only writer of the task copy in `Docs/Tasks/` (an Edit there is
-  denied).
+  `.venv/bin/python scripts/checks/tasks_pull.py [start <n>]`, the only writer of the task copy in `Docs/Tasks/` (an
+  Edit there is denied) and, with `start`, of a card's move to In Progress.
 - **Rules** in `.claude/rules/` load by the `paths:` in their front matter when you touch matching files; the
   reading list above names the ones to read first.

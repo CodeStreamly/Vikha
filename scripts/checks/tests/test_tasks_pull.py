@@ -43,7 +43,7 @@ def card(number: int, status: str | None, **fields: Json) -> dict[str, Json]:
     """A card on the board as its REST API answers it, not archived, with the Status field only."""
     value: Json = None if status is None else {"id": "x", "name": {"raw": status, "html": status}}
     found: dict[str, Json] = {
-        "content_type": "Issue",
+        "id": 339926000 + number,
         "content": {"number": number, "repository_url": "https://api.github.com/repos/CodeStreamly/Vikha"},
         "archived_at": None,
         "fields": [{"id": STATUS, "name": "Status", "data_type": "single_select", "value": value}],

@@ -8,7 +8,8 @@ have no ETag, and GitHub's reference does not say that a project's `updatedAt` m
 cheaper can tell that the board did not change. A file is written only when its text changed. A failed request
 leaves the copy as it was and says why.
 
-    .venv/bin/python scripts/checks/tasks_pull.py
+    .venv/bin/python scripts/checks/tasks_pull.py             pull the board
+    .venv/bin/python scripts/checks/tasks_pull.py start <n>   move issue <n>'s card to In Progress, then pull
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import tempfile
 from pathlib import Path
 
 import board_cards
+import board_move
 import tasks_board
 from parsing import Unparsed
 from repo import ROOT
@@ -116,11 +118,33 @@ def pull(root: Path = ROOT, run: Runner | None = None) -> int:
     return 0
 
 
+def start(number: int, root: Path = ROOT, run: Runner | None = None) -> int:
+    """Move issue `number`'s card to In Progress, then pull; 1 with the reason when the card did not move."""
+    runner = tasks_board.board_gh() if run is None else run
+    if isinstance(runner, Unparsed):
+        return not_moved(runner)
+    refused = board_move.move(number, "In Progress", runner)
+    if refused is not None:
+        return not_moved(refused)
+    print(f"tasks start: #{number} is In Progress")
+    return pull(root, runner)
+
+
+def not_moved(reason: Unparsed) -> int:
+    """Say why the card did not move; 1."""
+    print(f"tasks start: {reason.reason}; the card did not move", file=sys.stderr)
+    return 1
+
+
 def main(argv: list[str]) -> int:
-    if argv:
-        print(__doc__, file=sys.stderr)
-        return 2
-    return pull()
+    match argv:
+        case []:
+            return pull()
+        case ["start", number] if number.isdigit():
+            return start(int(number))
+        case _:
+            print(__doc__, file=sys.stderr)
+            return 2
 
 
 if __name__ == "__main__":

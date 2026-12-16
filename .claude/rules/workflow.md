@@ -4,7 +4,17 @@
 
 - A task is an issue on the GitHub board (CodeStreamly project 1), created there only (`gh issue create`, or by a
   person on the board); its id is the issue number. Its status is the board's Status column: Todo, In Progress, Done.
-  The agent moves it there and closes it with `gh issue close` after the push.
+  No work starts without one, apart from a small fix to the checks or the docs (a `fix`, `chore` or `docs` commit).
+- A task's way across the board:
+  1. **Start**: `.venv/bin/python scripts/checks/tasks_pull.py start <n>` moves its card to In Progress and pulls
+     the copy; its steps become items of the session's task list (below).
+  2. **Work**: every `feat`, `fix` or `perf` commit says `Refs #<n>`; the last one `Closes #<n>`.
+  3. **Done**: the push to `main` closes the issue (`Closes #<n>`), and the board's automation moves the card to Done.
+     Pull the copy and draw the roadmap again. An issue still open after the push is closed with `gh issue close`.
+  - The board's own automations this relies on (Project 1 → Workflows), kept on: _Item closed_ → Done, _Item added
+    to project_ → Todo, _Auto-add sub-issues to project_; _Pull request linked to issue_ → In Progress and _Pull
+    request merged_ → Done when a pull request is used. A pull request is not needed for a task: one is opened only
+    when the owner wants a review (Done means, below).
 - `Docs/Tasks/` is a read-only copy: `.venv/bin/python scripts/checks/tasks_pull.py` writes it and nothing else does
   (the sandbox and a deny rule in `.claude/settings.json`). Git does not keep it (`.gitignore`): pull before picking a
   task and after changing one on the board, then draw the roadmap again (`uv run python scripts/checks/roadmap.py

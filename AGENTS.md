@@ -30,7 +30,8 @@ breaking). The rules are plain Markdown; the `paths:` in each one's front matter
 
 Work comes from the GitHub board (CodeStreamly project 1): each task is an issue, its id the issue number. Agents read
 the local copy in `Docs/Tasks/` that `.venv/bin/python scripts/checks/tasks_pull.py` pulls (run it before picking a
-task), never edit it, and change a task only on GitHub with `gh issue` (`.claude/rules/workflow.md` → Tasks). The order: first the
+task), never edit it, and change a task only on GitHub with `gh issue`; a task starts with `tasks_pull.py start <n>`
+(its card to In Progress) and ends with a `Closes #<n>` commit pushed to `main` (`.claude/rules/workflow.md` → Tasks). The order: first the
 tasks that guard the work itself (hooks, gates, the rules agents follow), at once; then infrastructure (the stack,
 the server, the page, upgrades); then product tasks. Within a group, take the lowest-numbered task in `Backlog/`
 whose `needs` are all in `Done/`, unless the owner names one. The README's roadmap is drawn from the copy
