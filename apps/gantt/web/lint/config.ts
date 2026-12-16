@@ -11,6 +11,7 @@ import type { Linter } from 'eslint';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 import { configDocs, sourceDocs, testDocs, typeChecked } from './docs.ts';
+import { naming } from './naming.ts';
 import { codeSize, shorterFiles, testSize } from './size.ts';
 
 /** Elements come from the design system, never from the page. */
@@ -53,6 +54,7 @@ export const pageConfig: Linter.Config[] = defineConfig(
     rules: { 'no-console': ['error', { allow: ['error'] }] },
   },
   sourceDocs(['src/**/*.ts', 'lint/**/*.ts']),
+  naming(['**/*.ts']),
   testDocs(['test/**/*.ts']),
   configDocs(['*.mjs']),
   codeSize(['**/*.ts', '**/*.tsx', '**/*.mjs']),
@@ -73,6 +75,7 @@ export function packageConfig(root: string): Linter.Config[] {
     { ignores: ['.stryker-tmp/', 'reports/', 'coverage/', '.dependency-cruiser.cjs'] },
     typeChecked(root),
     sourceDocs(['src/**/*.ts', '*.ts']),
+    naming(['src/**/*.ts', 'test/**/*.ts', '*.ts']),
     testDocs(['test/**/*.ts']),
     configDocs(['*.mjs']),
     codeSize(['src/**/*.ts', '*.ts', '*.mjs']),

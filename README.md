@@ -93,7 +93,7 @@ flowchart LR
     T52["#52 Tasks live in GitHub Issues and Project"]:::done
     T53["#53 The shell guard lets a read of git config through"]:::done
     T54["#54 A new install opens on a demo workspace"]:::next
-    T55["#55 A production database is read-only for agents"]:::next
+    T55["#55 A production database is read-only for agents"]:::done
     T56["#56 The team works in its own copy, development runs on invented data"]:::done
     T57["#57 A message from another agent is not the owner's ask"]:::done
     T58["#58 The question check knows which steps only the owner can take"]:::done
@@ -101,7 +101,7 @@ flowchart LR
     T63["#63 A daily backup survives a sleeping laptop and a re-created network"]:::next
     T64["#64 A fresh install shows its plan without a manual refresh"]:::next
     T65["#65 Hook false refusals queued behind the guard review"]:::done
-    T66["#66 The naming convention is checked by the linter, not only written"]:::next
+    T66["#66 The naming convention is checked by the linter, not only written"]:::doing
     T67["#67 A new dependency is refused until its research is recorded"]:::next
   end
   subgraph M2["2. Money and load"]
@@ -163,6 +163,7 @@ flowchart LR
     T99["#99 One address per install"]:::next
     T100["#100 Change requests - baseline, was and now, client approval"]:::next
     T102["#102 The green record is written by a step the checked code cannot reach"]:::next
+    T105["#105 The core names no outside service - Jira, Fireflies, the AI model and the rest stay in their adapters"]:::next
   end
   T4 --> T5
   T4 --> T6
@@ -239,7 +240,7 @@ Green: done. Amber: in progress. Blue: next, everything it needs is done. Grey: 
 | #52 Tasks live in GitHub Issues and Project                            | done   |
 | #53 The shell guard lets a read of git config through                  | done   |
 | #54 A new install opens on a demo workspace                            | next   |
-| #55 A production database is read-only for agents                      | next   |
+| #55 A production database is read-only for agents                      | done   |
 | #56 The team works in its own copy, development runs on invented data  | done   |
 | #57 A message from another agent is not the owner's ask                | done   |
 | #58 The question check knows which steps only the owner can take       | done   |
@@ -247,7 +248,7 @@ Green: done. Amber: in progress. Blue: next, everything it needs is done. Grey: 
 | #63 A daily backup survives a sleeping laptop and a re-created network | next   |
 | #64 A fresh install shows its plan without a manual refresh            | next   |
 | #65 Hook false refusals queued behind the guard review                 | done   |
-| #66 The naming convention is checked by the linter, not only written   | next   |
+| #66 The naming convention is checked by the linter, not only written   | doing  |
 | #67 A new dependency is refused until its research is recorded         | next   |
 
 ### 2. Money and load
@@ -311,25 +312,26 @@ Green: done. Amber: in progress. Blue: next, everything it needs is done. Grey: 
 
 ### Not placed in a milestone yet
 
-| Task                                                                     | Status |
-| ------------------------------------------------------------------------ | ------ |
-| #69 Take the design system from its own repository                       | done   |
-| #86 Take design system 1797369528-b5f0                                   | next   |
-| #87 Change kinds and the contract                                        | next   |
-| #88 Change request chains and new work                                   | next   |
-| #89 The agent under control                                              | next   |
-| #90 Fireflies meetings copied into Vikha                                 | next   |
-| #91 What if a task slips; the milestones lane                            | next   |
-| #92 Code behind a task                                                   | next   |
-| #93 The agent pack                                                       | next   |
-| #94 The agent proposes                                                   | next   |
-| #95 Automations                                                          | next   |
-| #96 Small additions                                                      | next   |
-| #97 Slack                                                                | next   |
-| #98 Earned value and the charts page                                     | next   |
-| #99 One address per install                                              | next   |
-| #100 Change requests - baseline, was and now, client approval            | next   |
-| #102 The green record is written by a step the checked code cannot reach | next   |
+| Task                                                                                                       | Status |
+| ---------------------------------------------------------------------------------------------------------- | ------ |
+| #69 Take the design system from its own repository                                                         | done   |
+| #86 Take design system 1797369528-b5f0                                                                     | next   |
+| #87 Change kinds and the contract                                                                          | next   |
+| #88 Change request chains and new work                                                                     | next   |
+| #89 The agent under control                                                                                | next   |
+| #90 Fireflies meetings copied into Vikha                                                                   | next   |
+| #91 What if a task slips; the milestones lane                                                              | next   |
+| #92 Code behind a task                                                                                     | next   |
+| #93 The agent pack                                                                                         | next   |
+| #94 The agent proposes                                                                                     | next   |
+| #95 Automations                                                                                            | next   |
+| #96 Small additions                                                                                        | next   |
+| #97 Slack                                                                                                  | next   |
+| #98 Earned value and the charts page                                                                       | next   |
+| #99 One address per install                                                                                | next   |
+| #100 Change requests - baseline, was and now, client approval                                              | next   |
+| #102 The green record is written by a step the checked code cannot reach                                   | next   |
+| #105 The core names no outside service - Jira, Fireflies, the AI model and the rest stay in their adapters | next   |
 
 <!-- roadmap:end -->
 

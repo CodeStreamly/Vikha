@@ -58,13 +58,13 @@ function codeFrom(port: number, state: string): Promise<string> {
     const server = createServer((request, response) => {
       const url = new URL(request.url ?? '/', `http://localhost:${String(port)}`);
       const code = url.searchParams.get('code');
-      const ok = code !== null && url.searchParams.get('state') === state;
-      response.writeHead(ok ? 200 : 400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      const isGranted = code !== null && url.searchParams.get('state') === state;
+      response.writeHead(isGranted ? 200 : 400, { 'Content-Type': 'text/plain; charset=utf-8' });
       response.end(
-        ok ? 'Done: the Gantt can read the time off calendar. You can close this tab.' : 'No consent given.',
+        isGranted ? 'Done: the Gantt can read the time off calendar. You can close this tab.' : 'No consent given.',
       );
       server.close();
-      if (ok) resolve(code);
+      if (isGranted) resolve(code);
       else reject(new Error(`the consent was not given: ${url.searchParams.get('error') ?? 'no code'}`));
     });
     server.listen(port, '0.0.0.0');

@@ -34,7 +34,11 @@ the floors are in `architecture.md` §Tests; this file does not restate them.
   argument reached a fake. A value with a sign or a direction (money in or out, a receipt added or deleted) is
   asserted through the rule that gives it meaning.
 
-## A test for every fix
+## Test first (TDD)
+
+Every new behaviour and every fix starts with its test: write it, run it and see it fail for the reason it names, then
+write the code until it passes, then tidy with the tests green. A test written after the code is proven the same way
+before the change is called done: break the line it guards, see it fail, restore the line (Mutation, below).
 
 A fixed defect leaves a test that fails on the old code (confirmation) and stays as a regression test; a fix to a
 state also tests the way back out of it. The full steps: `workflow.md` → Checking a fix.

@@ -83,8 +83,8 @@ async function log($: Engine, ev: string): Promise<void> {
   const row: Row = { t: new Date().toISOString(), ev, cwd, branch, task: await taskOf($, cwd, branch) };
   const path = await file($);
   await $.process.run(['mkdir', '-p', path.slice(0, path.lastIndexOf('/'))]);
-  const old = await readFile($, path);
-  await $.fs.write(path, old + JSON.stringify(row) + '\n');
+  const before = await readFile($, path);
+  await $.fs.write(path, before + JSON.stringify(row) + '\n');
 }
 
 /** Record an event; a failure goes to the debug log, and the agent's turn goes on. */

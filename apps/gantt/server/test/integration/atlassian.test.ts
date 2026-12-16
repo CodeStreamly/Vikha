@@ -100,12 +100,12 @@ test('worklogs come with an item that has time spent', async () => {
   );
 });
 
-test.each([1, 2])('a cache of the older schema %d is fetched again once', async (old) => {
+test.each([1, 2])('a cache of the older schema %d is fetched again once', async (olderSchema) => {
   const site = new FakeSite(twoItems);
   const cache = new JiraCache(cacheFolder());
   const mirror = mirrorOf(site, cache);
   await mirror.pull();
-  cache.writeState({ ...cache.state(), schema: old });
+  cache.writeState({ ...cache.state(), schema: olderSchema });
   const before = site.asked.length;
   await mirror.pull();
   assert.deepEqual(site.fetched(before).sort(), ['AC-1', 'AC-2']);
@@ -163,8 +163,8 @@ test('the priorities table', () => {
 function paged(request: HttpRequest): HttpAnswer {
   if (request.method === 'POST') {
     const sent: unknown = JSON.parse(request.body ?? '{}');
-    const second = typeof sent === 'object' && sent !== null && 'nextPageToken' in sent;
-    return second
+    const isSecondPage = typeof sent === 'object' && sent !== null && 'nextPageToken' in sent;
+    return isSecondPage
       ? answer({ issues: [{ key: 'AC-2', fields: { updated: 'b' } }], isLast: true })
       : answer({ issues: [{ key: 'AC-1', fields: { updated: 'a' } }], nextPageToken: 'p2' });
   }

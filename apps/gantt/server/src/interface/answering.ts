@@ -65,8 +65,8 @@ export function hostOf(value: string): string {
 /** Whether the request comes from a host the server answers. */
 function allowed(c: Ctx, hosts: ReadonlySet<string>): boolean {
   const origin = c.req.header('Origin');
-  const foreign = c.req.method !== 'GET' && origin !== undefined && !hosts.has(hostOf(origin));
-  return hosts.has(hostOf(c.req.header('Host') ?? '')) && !foreign;
+  const isForeign = c.req.method !== 'GET' && origin !== undefined && !hosts.has(hostOf(origin));
+  return hosts.has(hostOf(c.req.header('Host') ?? '')) && !isForeign;
 }
 
 /** The request's id, the methods answered, the hosts allowed, and one log line per answer (none for /health). */

@@ -45,9 +45,9 @@ function sign(a: number, b: number): number {
 
 /** Two identifiers ordered: numbers by value and before words, words as ASCII text. */
 function identifierOrder(a: string, b: string): number {
-  const [numericA, numericB] = [/^\d+$/u.test(a), /^\d+$/u.test(b)];
-  if (numericA && numericB) return sign(Number(a), Number(b));
-  if (numericA !== numericB) return numericA ? -1 : 1;
+  const [isNumberA, isNumberB] = [/^\d+$/u.test(a), /^\d+$/u.test(b)];
+  if (isNumberA && isNumberB) return sign(Number(a), Number(b));
+  if (isNumberA !== isNumberB) return isNumberA ? -1 : 1;
   return a === b ? 0 : a < b ? -1 : 1;
 }
 

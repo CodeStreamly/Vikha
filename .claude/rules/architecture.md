@@ -13,6 +13,17 @@ This describes today's code, on the stack of `Docs/Stack.md`: TypeScript everywh
 
 Dependencies point inward only. The gates check it on every run; a red gate is fixed, never silenced.
 
+## Connectors
+
+Every outside service (a task tracker, a transcript source, an AI model or client, a calendar, a rates feed, an
+error tracker, any service added later) is an adapter in `infrastructure/<service>/` behind a port in
+`application/ports.ts` named by what it provides (`TaskSource`, `TranscriptSource`, `Assistant`, `ErrorReporter`),
+never by the service. The adapter turns the service's answer into Vikha's types at once; nothing of the service's
+shape (its fields, statuses, ids, paging) passes the port. A new service is a new adapter beside the others, chosen in
+the workspace's settings. `domain/` and `application/` name no service: the stage `vendor-names` refuses the error
+trackers' names (Sentry, Datadog...) outside `infrastructure/telemetry/`; `vikha/layer-names` refuses an
+infrastructure word there, and the other services' names join it with the task that moves Jira out of the core (#105).
+
 ## Server (TypeScript, `apps/gantt/server/src/`)
 
 `main.ts` → `commands.ts` → `wiring.ts` → `interface/` | `infrastructure/` → `application/` → `domain/`

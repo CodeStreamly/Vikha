@@ -47,11 +47,11 @@ function countedLines(sourceCode: SourceCode, fn: EsNode): number {
 
 /** Whether a function body runs a test of its own, which makes its test a group. */
 function runsSubtests(sourceCode: SourceCode, fn: EsNode): boolean {
-  let found = false;
+  let hasTest = false;
   forEachCall(sourceCode, fn, (call) => {
-    found ||= testKind(call) !== 'none';
+    hasTest ||= testKind(call) !== 'none';
   });
-  return found;
+  return hasTest;
 }
 
 /** The limit of a function by what calls it: a test's 30, a group's none (null), any other function's 40. */

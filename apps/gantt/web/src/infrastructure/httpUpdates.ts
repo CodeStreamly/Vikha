@@ -19,8 +19,8 @@ interface Started {
 /** Whether a value is the server's answer: its version, build, build time and problem are all there. */
 function isUpdates(value: unknown): value is ServerUpdates {
   if (typeof value !== 'object' || value === null || !('problem' in value)) return false;
-  const texts = ['current', 'build', 'builtAt'].every((key) => typeof Reflect.get(value, key) === 'string');
-  return texts && (value.problem === null || typeof value.problem === 'string');
+  const hasTexts = ['current', 'build', 'builtAt'].every((key) => typeof Reflect.get(value, key) === 'string');
+  return hasTexts && (value.problem === null || typeof value.problem === 'string');
 }
 
 const hasUpdates = (answer: Partial<Status>): answer is Status => isUpdates(answer.updates);

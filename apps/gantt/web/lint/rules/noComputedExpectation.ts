@@ -51,9 +51,9 @@ function resolved(sourceCode: SourceCode, node: EsNode): EsNode {
 function inputs(sourceCode: SourceCode, actual: EsNode): Set<string> {
   const calls: Call[] = [];
   forEachCall(sourceCode, actual, (call) => calls.push(call));
-  const callsCode = calls.some(({ callee }) => callee.type === 'Identifier' && !FIXTURE.test(callee.name));
+  const hasCodeCall = calls.some(({ callee }) => callee.type === 'Identifier' && !FIXTURE.test(callee.name));
   return new Set(
-    callsCode ? calls.flatMap((call) => call.arguments.map((argument) => sourceCode.getText(argument))) : [],
+    hasCodeCall ? calls.flatMap((call) => call.arguments.map((argument) => sourceCode.getText(argument))) : [],
   );
 }
 
@@ -65,14 +65,14 @@ function pinned(sourceCode: SourceCode, expected: EsNode): boolean {
     .filter((node) => node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression')
     .at(-1);
   if (scope === undefined) return false;
-  let found = false;
+  let isFound = false;
   forEachCall(sourceCode, scope, (call) => {
     const pair = compared(call);
     if (pair?.[0].type === 'Identifier' && pair[0].name === expected.name && pair[1].type === 'Literal') {
-      found = true;
+      isFound = true;
     }
   });
-  return found;
+  return isFound;
 }
 
 /** The rule module. */

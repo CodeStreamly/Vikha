@@ -7,9 +7,9 @@ import { emptyPlan, prepare } from '../../../src/domain/plan.ts';
 import { plan } from '../../fixtures.ts';
 
 void test('prepare indexes items by key and keeps the plan', () => {
-  const data = prepare(plan());
-  assert.deepEqual(Object.keys(data.byKey), ['DEMO-1', 'DEMO-2']);
-  assert.equal(data.asOf, '2026-12-03T19:40');
+  const prepared = prepare(plan());
+  assert.deepEqual(Object.keys(prepared.byKey), ['DEMO-1', 'DEMO-2']);
+  assert.equal(prepared.asOf, '2026-12-03T19:40');
 });
 
 void test('the empty plan has every list GanttApp reads, and nothing in them', () => {

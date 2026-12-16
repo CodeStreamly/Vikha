@@ -125,7 +125,7 @@ function failure(tried: Tried): string {
 }
 
 /** The answer of a final try, or its error thrown. */
-function final(tried: Tried): HttpAnswer {
+function lastAnswer(tried: Tried): HttpAnswer {
   if ('error' in tried) throw tried.error;
   return tried.answer;
 }
@@ -148,11 +148,11 @@ export async function withRetries(
   what: string,
   options: Retrying = {},
 ): Promise<HttpAnswer> {
-  const { safe = true, waiting = REAL_WAITING } = options;
+  const { safe: isSafe = true, waiting = REAL_WAITING } = options;
   for (const wait of RETRY_WAITS) {
     const tried = await attempt(send);
-    const delay = delayAfter(tried, wait, safe);
-    if (delay === null) return final(tried);
+    const delay = delayAfter(tried, wait, isSafe);
+    if (delay === null) return lastAnswer(tried);
     waiting.say(`${what}: ${failure(tried)}, trying again in ${String(delay)}s`);
     await waiting.sleep(delay);
   }

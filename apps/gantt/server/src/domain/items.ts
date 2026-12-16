@@ -161,7 +161,7 @@ export function itemOf(raw: RawItem): GanttItem {
   const found = basics(fields);
   const [name, cat] = status(found);
   const type = own(TYPES, found.typeName) ?? 'task';
-  const subtask = type === 'subtask';
+  const isSubtask = type === 'subtask';
   return marks(
     {
       key: raw.key,
@@ -175,8 +175,8 @@ export function itemOf(raw: RawItem): GanttItem {
       status: name,
       cat,
       assignee: found.assignee,
-      estimate: subtask ? hours(fields.timeoriginalestimate) : null,
-      spent: subtask ? hours(fields.timespent) : null,
+      estimate: isSubtask ? hours(fields.timeoriginalestimate) : null,
+      spent: isSubtask ? hours(fields.timespent) : null,
       blocks: blocks(fields),
       created: day(fields.created),
       closed: cat === 'done' ? day(fields.resolutiondate) : null,

@@ -54,13 +54,13 @@ export function appProps(
 ): GanttAppProps {
   const state = opened === 'loading' ? 'loading' : opened.state;
   const strip = opened === 'loading' ? '' : opened.strip;
-  const data = opened !== 'loading' && opened.plan ? prepare(opened.plan) : emptyPlan(deps.today);
+  const plan = opened !== 'loading' && opened.plan ? prepare(opened.plan) : emptyPlan(deps.today);
   return {
-    data,
+    data: plan,
     dataState: state,
     strip,
-    mirrorAsOf: data.asOf || null,
-    paymentsAsOf: data.paymentsAsOf ?? null,
+    mirrorAsOf: plan.asOf || null,
+    paymentsAsOf: plan.paymentsAsOf ?? null,
     onRefresh: deps.onRefresh,
     onRetry: deps.onRefresh,
     ...(settings === null
