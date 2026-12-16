@@ -39,3 +39,6 @@ apps/gantt/.workspace/
 Docs/Tasks/Backlog/
 Docs/Tasks/In Progress/
 Docs/Tasks/Done/
+
+# The local code graph (graphify update .): rebuilt from the code, never committed
+graphify-out/

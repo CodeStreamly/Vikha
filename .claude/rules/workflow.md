@@ -91,8 +91,12 @@ that makes the reported case work and breaks the one next to it is not a fix.
 
 1. **What it reaches (impact analysis), before the change.** The changed function's callers and the use cases above
    it, the other states of the same thing, the page parts and routes that show it, the data it reads and writes, and
-   the action that undoes it. Ask the code graph (`graphify_callers`, `graphify_impact`) or grep; write the list in
-   the session task list.
+   the action that undoes it. Ask the local code graph (`graphify affected "<name>"` for what a change reaches,
+   `graphify query "<question>"`, `graphify path "<A>" "<B>"`), then grep for what it cannot see (strings, config);
+   write the list in the session task list. The graph lives in `graphify-out/` (git ignores it) and is rebuilt from
+   the code, with no AI and no limit, by `GRAPHIFY_MAX_WORKERS=1 graphify update .` (one process: the sandbox refuses
+   the semaphores a pool needs); rebuild it before asking when the code moved since. Graphify's cloud index of the
+   repository is partial and stale on its free plan: the local graph is the one asked.
 2. **The test first (confirmation).** A test at the lowest level that can see the defect (domain, then application,
    then interface, then the page: `architecture.md` §Tests) fails on the old code, then passes on the fix. It stays as
    the regression test, named for the behaviour, not the bug number.
