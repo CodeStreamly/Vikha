@@ -5,10 +5,8 @@
 The bundle is built for real into a temporary folder, unpacked into a new copy's folder and installed there; nothing
 in the unpacked folder may name this repository's paths. No container, image or network is touched.
 
-The secrets' owners are checked as the chown calls install.sh makes, not by a container reading them: Compose
-bind-mounts a `file:` secret as the host file, with its owner and mode, and ignores the long syntax's uid, gid and
-mode outside Swarm (docker/compose pkg/compose/create.go and secrets.go), so the numeric owner and the mode are what
-decides whether postgres (uid 999) and the app (uid and gid 10001) can read it.
+The secrets stay the person's, made with no root; who reads them inside Docker is the compose service
+`secret-copy`'s work, held by test_copy_secrets.py.
 """
 
 from __future__ import annotations
@@ -75,7 +73,7 @@ def test_a_version_that_is_not_a_release_is_refused(tmp_path: Path) -> None:
 
 
 def installed(tmp_path: Path) -> Path:
-    """The bundle unpacked and installed, `sudo` a stub that logs what it was asked instead of running it."""
+    """The bundle unpacked and installed, `sudo` a stub that logs any call, so a test sees that none was made."""
     folder = bundled(tmp_path)
     stubs = install(tmp_path, {"sudo": SUDO})
     subprocess.run(["bash", "install.sh"], cwd=folder, check=True, capture_output=True, env=os.environ | stubs)
@@ -140,24 +138,10 @@ def test_a_copy_set_up_by_hand_gets_only_what_the_updater_needs(tmp_path: Path) 
     assert [(secrets / n).read_text() for n in ["db_password", "db_admin_password"]] == ["kept-pw", "kept-admin"]
     assert stat.S_IMODE((secrets / "db_password").stat().st_mode) == 0o644
     assert len((secrets / "updater_secret").read_text()) == 44
-    assert stat.S_IMODE((secrets / "updater_secret").stat().st_mode) == 0o400
-    assert logged(tmp_path) == [f"sudo chown 10001:10001 {secrets}/updater_secret"]
+    assert stat.S_IMODE((secrets / "updater_secret").stat().st_mode) == 0o600
+    assert logged(tmp_path) == []
     assert (folder / "team/config.toml").read_text() == "[[people]]\nname = 'Nadia'\n"
     assert run.stdout.splitlines()[-1] == "install: restart the copy to start what was added: docker compose up -d"
-
-
-def test_a_refused_sudo_leaves_no_secret_behind_and_the_next_run_finishes(tmp_path: Path) -> None:
-    folder = hand_copy(tmp_path)
-    refused = install(tmp_path, {"sudo": "#!/bin/sh\nexit 1\n"})
-    run = subprocess.run(
-        ["bash", "install.sh"], cwd=folder, capture_output=True, text=True, check=False, env=os.environ | refused
-    )
-    assert run.returncode == 1
-    assert not (folder / "secrets/updater_secret").exists()
-    stubs = install(tmp_path, {"sudo": SUDO})
-    subprocess.run(["bash", "install.sh"], cwd=folder, capture_output=True, check=True, env=os.environ | stubs)
-    assert logged(tmp_path) == [f"sudo chown 10001:10001 {folder.resolve()}/secrets/updater_secret"]
-    assert (folder / ".env").read_text().count("COMPOSE_PROFILES=") == 1
 
 
 def test_a_setting_the_copy_already_has_is_never_overwritten_or_doubled(tmp_path: Path) -> None:
@@ -181,27 +165,17 @@ def test_install_names_the_one_address_to_open(tmp_path: Path) -> None:
     assert "\n# VIKHA_DOMAIN=vikha-team.local\n" in (folder / ".env").read_text()
 
 
-def test_the_secrets_are_readable_by_no_one_on_the_machine_but_their_owners(tmp_path: Path) -> None:
+def test_the_secrets_belong_to_the_person_and_no_one_else_on_the_machine_reads_them(tmp_path: Path) -> None:
     folder = installed(tmp_path)
     secrets = folder / "secrets"
     modes = {p.name: stat.S_IMODE(p.stat().st_mode) for p in [secrets, *secrets.iterdir()]}
-    assert modes == {"secrets": 0o750, "db_admin_password": 0o400, "db_password": 0o440, "updater_secret": 0o400}
+    assert modes == {"secrets": 0o700, "db_admin_password": 0o600, "db_password": 0o600, "updater_secret": 0o600}
+    assert {p.stat().st_uid for p in [secrets, *secrets.iterdir()]} == {os.getuid()}
 
 
-def test_each_secret_is_given_to_the_container_users_that_read_it(tmp_path: Path) -> None:
-    folder = installed(tmp_path)
-    secrets = folder.resolve() / "secrets"
-    assert logged(tmp_path) == [
-        f"sudo chown 999:999 {secrets}/db_admin_password",
-        f"sudo chown 999:10001 {secrets}/db_password",
-        f"sudo chown 10001:10001 {secrets}/updater_secret",
-        f"sudo chgrp 10001 {secrets}",
-    ]
-
-
-def test_the_app_image_runs_as_the_uid_and_gid_the_secrets_are_given_to() -> None:
-    dockerfile = (ROOT / "apps/gantt/Dockerfile").read_text()
-    assert "groupadd --system --gid 10001 gantt && useradd --system --uid 10001 --gid 10001 gantt" in dockerfile
+def test_install_needs_no_root(tmp_path: Path) -> None:
+    installed(tmp_path)
+    assert logged(tmp_path) == []
 
 
 def test_install_refuses_a_folder_without_a_bundle(tmp_path: Path) -> None:

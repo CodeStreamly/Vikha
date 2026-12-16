@@ -20,6 +20,35 @@
 name: vikha
 
 services:
+  # Hands the folder's secrets to the containers, at every start, before any of them: secrets/ stays the person's
+  # (install.sh writes it 0700, the files 0600, no root on the machine), and this one-shot reads it as root and writes
+  # each secret into the volume `secrets`, owned by the user that reads it: postgres (uid 999 in postgres:17) and the
+  # app (uid and gid 10001, apps/gantt/Dockerfile). The volume lives in Docker, so the owners hold on macOS and Linux
+  # alike; compose's own `secrets:` would bind-mount the host file with the host's owner (its uid, gid and mode are
+  # ignored outside Swarm). The readers mount the volume read only at /run/secrets.
+  secret-copy:
+    image: postgres:17
+    user: "0:0"
+    restart: "no"
+    volumes:
+      - ./secrets:/from:ro
+      - secrets:/to
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        give() {
+          install -m "$$3" -o "$${2%%:*}" -g "$${2##*:}" "/from/$$1" "/to/$$1.part" && mv "/to/$$1.part" "/to/$$1"
+        }
+        give db_admin_password 999:999 0400
+        give db_password 999:10001 0440
+        if [ -f /from/updater_secret ]; then
+          give updater_secret 10001:10001 0400
+        else
+          rm -f /to/updater_secret
+        fi
+        chmod 0755 /to
+
   # PostgreSQL 17, the major version development runs (apps/gantt/supabase/config.jsonc), so dumps move both ways.
   # On its first start (an empty volume) the config `app-role` makes the app's role `vikha`: no superuser, it may
   # create and own tables in `public` only, as apps/gantt/supabase/app-role.sh makes it in development.
@@ -29,9 +58,12 @@ services:
     stop_grace_period: 1m
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
-    secrets: [db_password, db_admin_password]
+    depends_on:
+      secret-copy:
+        condition: service_completed_successfully
     volumes:
       - db:/var/lib/postgresql/data
+      - secrets:/run/secrets:ro
     configs:
       - source: app-role
         target: /docker-entrypoint-initdb.d/app-role.sql
@@ -52,12 +84,14 @@ services:
       PGUSER: vikha
       PGDATABASE: postgres
       PGPASSFILE: /tmp/pgpass
-    secrets: [db_password]
     depends_on:
+      secret-copy:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
     volumes:
       - ./backups:/backups
+      - secrets:/run/secrets:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -111,9 +145,10 @@ services:
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
       # Read only when .env sets VIKHA_UPDATER_URL (the updater is on): the secret the app and the updater share.
-      VIKHA_UPDATER_SECRET_FILE: /secrets/updater_secret
-    secrets: [db_password]
+      VIKHA_UPDATER_SECRET_FILE: /run/secrets/updater_secret
     depends_on:
+      secret-copy:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
     volumes:
@@ -121,6 +156,7 @@ services:
       - ./secrets:/secrets:ro
       - ./team:/team:ro
       - data:/data
+      - secrets:/run/secrets:ro
     networks: [default, updater]
     ports:
       - "127.0.0.1:${VIKHA_PORT:-63300}:8080"
@@ -150,6 +186,7 @@ services:
 volumes:
   db: {}
   data: {}
+  secrets: {}
 
 networks:
   # The app and its database, as compose makes it.
@@ -157,12 +194,6 @@ networks:
   # The app and the updater only, and the updater's way to the registry. Not internal: OrbStack may send the app's
   # domain to the app's address on any of its networks, and an internal one has no route from the machine.
   updater: {}
-
-secrets:
-  db_password:
-    file: ./secrets/db_password
-  db_admin_password:
-    file: ./secrets/db_admin_password
 
 configs:
   # Run by psql as the superuser, once, on an empty volume; the password is read from the secret inside the

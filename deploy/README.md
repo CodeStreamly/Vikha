@@ -43,17 +43,18 @@ curl -fsSL https://github.com/codestreamly/vikha/releases/download/vikha-v0.5.0/
 bash install.sh
 ```
 
-`install.sh` (`deploy/install.sh`) refuses a folder that already has a `.env`. It writes `.env` from `.env.example`
-with the folder's absolute path, the three secrets, and the folders below. The team then fills in `.env`,
+`install.sh` (`deploy/install.sh`) needs no root. In a new folder it writes `.env` from `.env.example` with the
+folder's absolute path, the three secrets, and the folders below; in a copy's folder it only adds what is missing
+(Which kind of copy this is, below). The team then fills in `.env`,
 `team/config.toml` and `secrets/confluence.env`, and runs `docker compose up -d`.
 
-The secrets are readable only by the containers' users that read them, never by the machine's other people. Compose
-mounts a `file:` secret as the host file, with its owner and mode (the long syntax's `uid`, `gid` and `mode` are
-ignored outside Swarm), so `install.sh` gives each file to its reader's numeric id, through `sudo` when it is not
-run as root: `db_admin_password` to postgres (999:999, 0400), `db_password` to postgres and the app's group
-(999:10001, 0440), `updater_secret` to the app (10001:10001, 0400), and `secrets/` to the app's group (0750). A file
-added there later for the app, such as `google-calendar-token.json`, gets the app's group and 0440:
-`sudo chgrp 10001 <file> && chmod 0440 <file>`. `confluence.env` is read by `docker compose` itself and stays yours.
+The secrets are yours (`secrets/` 0700, the files 0600), never readable by the machine's other people, and no step
+needs root, on macOS or Linux. At every start the one-shot service `secret-copy` reads `secrets/` as root inside
+Docker and writes each secret into the volume `secrets`, owned by the container user that reads it:
+`db_admin_password` to postgres (999:999, 0400), `db_password` to postgres and the app's group (999:10001, 0440),
+`updater_secret` to the app (10001:10001, 0400). The services read them at `/run/secrets`. Compose's own `secrets:`
+cannot do this: it mounts the host file with the host's owner and ignores `uid`, `gid` and `mode` outside Swarm.
+`confluence.env` is read by `docker compose` itself.
 
 ## The copy's folder
 

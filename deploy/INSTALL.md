@@ -9,7 +9,7 @@ What you end with: a copy of Vikha running in Docker on this machine, in a folde
 ## Rules for the agent
 
 - **Never type a secret.** The person enters every token and password themselves: the Atlassian API token, the
-  `sudo` password. You tell them which file or prompt and wait. Never print a secret, never put one
+  password of any account. You tell them which file or prompt and wait. Never print a secret, never put one
   in a command line or in a chat message.
 - **Decide alone** what needs no person: the folder, the address, the port, the project name.
 - **Ask the person** for what only they know: their Atlassian site and Jira project, their team.
@@ -41,8 +41,7 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
    `curl -fsSL "https://github.com/codestreamly/vikha/releases/download/vikha-v${VERSION}/vikha-deploy-${VERSION}.tar.gz" | tar -xz`.
    Expected: `compose.yaml`, `install.sh`, `upgrade.sh`, `backups.sh`, `.env.example`, `INSTALL.md` in the folder.
 
-4. **Prepare the folder:** the person runs `bash install.sh` in it (it asks for their password once, for `sudo`:
-   it gives each generated secret to the container user that reads it). Expected: its last line
+4. **Prepare the folder:** run `bash install.sh` in it; it needs no password and no root. Expected: its last line
    `install: ... is ready`, and `.env`, `secrets/`, `team/`, `finance/`, `backups/` exist. It never overwrites a copy.
 
 5. **Name the address** (a second copy on this machine needs its own). In `.env`: `VIKHA_DOMAIN=<name>.local`
@@ -126,7 +125,6 @@ docker compose up -d
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `denied` or `unauthorized` pulling `ghcr.io/codestreamly/vikha` | An old login to ghcr.io is in the way: `docker logout ghcr.io`, then try again.             |
 | `install: this copy has everything` in a folder meant to be new | The folder is a copy already, left as it was: use another folder, or update this one.       |
-| `sudo: a password is required` when you run `install.sh`        | The person runs it (step 4); you cannot type their password.                                |
 | `port is already allocated`                                     | Another copy or program holds `VIKHA_PORT`: pick another port in `.env` (step 5).           |
 | The address does not answer, `/health` on `127.0.0.1` does      | No OrbStack, or `VIKHA_DOMAIN` is not a `.local` name: use `http://127.0.0.1:<VIKHA_PORT>`. |
 | The red bar says «No Atlassian settings»                        | Step 6 or 7 is missing; after fixing, `docker compose up -d` and reload the page.           |
