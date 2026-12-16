@@ -3,8 +3,8 @@
 """Whether a release of the product is breaking: a commit since the release before it is marked so.
 
 A breaking release needs a person's step to upgrade (`.claude/rules/versioning.md`), so a team's copy never installs
-it at night by itself: the release workflow tags its image `<version>-breaking` beside `<version>`, and the copy reads
-that tag in the registry (`apps/gantt/server/src/domain/updates.ts`, `nightTarget`).
+it at night by itself: the release workflow tags the image of a plain release `<version>-night`, last, and a copy
+installs at night only a release with that tag (`apps/gantt/server/src/domain/updates.ts`, `nightTarget`).
 
     python scripts/checks/release_kind.py vikha-v0.7.0    prints `breaking` or `plain`
 

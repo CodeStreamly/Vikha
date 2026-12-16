@@ -96,16 +96,21 @@ jobs:
             VIKHA_VERSION=${{ needs.release-please.outputs.version }}
             VIKHA_BUILT_AT=${{ steps.built.outputs.at }}
           tags: ghcr.io/codestreamly/vikha:${{ needs.release-please.outputs.version }}-updater
-      # A breaking release (a commit since the last one marked `!` or `BREAKING CHANGE:`) gets the tag
-      # <version>-breaking beside <version>: a copy never installs it at night by itself, only by Settings' button.
-      - id: kind
-        env:
+      # Last, once both images are pushed: a release with no commit marked breaking (`!` or `BREAKING CHANGE:` since
+      # the last release, scripts/checks/release_kind.py) gets the tag <version>-night, the only mark that lets a
+      # copy install it at night by itself. Fail closed: a breaking release, or any failure here, leaves no mark, and
+      # that release waits for Settings' button.
+      - env:
           VERSION: ${{ needs.release-please.outputs.version }}
-        run: echo "kind=$(python3 scripts/checks/release_kind.py "vikha-v${VERSION}")" >> "${GITHUB_OUTPUT}"
-      - if: ${{ steps.kind.outputs.kind == 'breaking' }}
-        env:
           IMAGE: ghcr.io/codestreamly/vikha:${{ needs.release-please.outputs.version }}
-        run: docker buildx imagetools create --tag "${IMAGE}-breaking" "${IMAGE}"
+        run: |
+          set -euo pipefail
+          kind="$(python3 scripts/checks/release_kind.py "vikha-v${VERSION}")"
+          case "${kind}" in
+            plain) docker buildx imagetools create --tag "${IMAGE}-night" "${IMAGE}" ;;
+            breaking) echo "vikha-v${VERSION} is breaking: no night tag, the button only" ;;
+            *) echo "release_kind.py said '${kind}'" >&2; exit 1 ;;
+          esac
 
   # The install bundle (scripts/bundle.sh) attached to the release, and its notes headed by the two commands that
   # install or update a copy.

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A copy updates itself at night: which release may go in by itself (never past one marked breaking, never one that
- * just rolled back), when the night is, and the switch in the settings with the environment above it.
+ * A copy updates itself at night: which release may go in by itself (only one the release marked safe for the night,
+ * never past one that is not, never one that just rolled back), when the night is, and the switch in the settings
+ * with the environment above it.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -32,7 +33,7 @@ function nightWith(over: {
 }): { readonly night: NightUpdates; readonly updater: FakeUpdater } {
   const updater = over.updater ?? new FakeUpdater();
   const night = new NightUpdates({
-    feed: new FakeReleases(over.tags ?? ['1.4.0', '1.5.0', '1.6.0']),
+    feed: new FakeReleases(over.tags ?? ['1.4.0', '1.5.0', '1.5.0-night', '1.6.0', '1.6.0-night']),
     updater,
     clock: clockAt(over.minute ?? '2026-12-17T03:10'),
     settings: settingsOf(over.saved ?? null),
@@ -43,22 +44,22 @@ function nightWith(over: {
 }
 
 const TARGETS = [
-  { tags: ['1.4.0', '1.5.0', '1.6.0'], expected: '1.6.0', why: 'the newest release' },
+  { tags: ['1.4.0', '1.5.0', '1.5.0-night', '1.6.0', '1.6.0-night'], expected: '1.6.0', why: 'the newest release' },
   { tags: ['1.4.0'], expected: null, why: 'nothing newer' },
   { tags: ['1.3.0', '1.4.0', 'latest', '1.5.0-updater'], expected: null, why: 'tags that are no release' },
-  { tags: ['1.4.0', '1.5.0', '1.6.0', '1.6.0-breaking'], expected: '1.5.0', why: 'up to a breaking release' },
-  { tags: ['1.5.0', '1.5.0-breaking', '1.6.0'], expected: null, why: 'the next release is breaking' },
-  { tags: ['1.3.0-breaking', '1.4.0', '1.10.0'], expected: '1.10.0', why: 'a breaking release already passed' },
+  { tags: ['1.5.0', '1.5.0-night', '1.6.0'], expected: '1.5.0', why: 'up to a release not marked for the night' },
+  { tags: ['1.5.0', '1.6.0', '1.6.0-night'], expected: null, why: 'the next release is not marked' },
+  { tags: ['1.3.0', '1.4.0', '1.10.0', '1.10.0-night'], expected: '1.10.0', why: 'an unmarked release already passed' },
 ] as const;
 
 for (const { tags, expected, why } of TARGETS) {
-  test(`a release goes in by itself only up to the first breaking one: ${why}`, () => {
+  test(`a release goes in by itself only when it and those before it are marked for the night: ${why}`, () => {
     assert.equal(nightTarget({ running: '1.4.0', published: tags, last: IDLE }), expected);
   });
 }
 
 test('a release that rolled back or failed tonight is not tried again by itself, and nothing starts over a run', () => {
-  const published = ['1.4.0', '1.5.0'];
+  const published = ['1.4.0', '1.5.0', '1.5.0-night'];
   assert.equal(nightTarget({ running: '1.4.0', published, last: progressOf({ state: 'rolledBack' }) }), null);
   assert.equal(nightTarget({ running: '1.4.0', published, last: progressOf({ state: 'failed' }) }), null);
   assert.equal(nightTarget({ running: '1.4.0', published, last: progressOf({ state: 'running' }) }), null);
@@ -107,8 +108,8 @@ test('the environment overrides the setting both ways', async () => {
   assert.equal(await on.night.tick(), '1.6.0');
 });
 
-test('a breaking release waits for the button', async () => {
-  const { night, updater } = nightWith({ tags: ['1.4.0', '1.5.0', '1.5.0-breaking'] });
+test('a release not marked for the night, a breaking one, waits for the button', async () => {
+  const { night, updater } = nightWith({ tags: ['1.4.0', '1.5.0'] });
   assert.equal(await night.tick(), null);
   assert.deepEqual(updater.started, []);
 });

@@ -82,8 +82,14 @@ export function updateRefusal(check: UpdateCheck): string | null {
   return null;
 }
 
-/** The tag beside a release that needs a person's step: `0.7.0-breaking` marks 0.7.0. */
-const BREAKING_TAG = '-breaking';
+/**
+ * The tag beside a release that may go in at night by itself: `0.7.0-night` marks 0.7.0.
+ *
+ * @remarks
+ * Pushed last by the release workflow, and only for a release with no commit marked breaking: a release without it
+ * (a breaking one, or one whose marking failed) waits for a person's button.
+ */
+const NIGHT_TAG = '-night';
 
 /** What tonight's update is chosen from: the version running, the tags published and the updater's last run. */
 interface NightCheck {
@@ -101,15 +107,15 @@ function newerReleases(running: string, published: readonly string[]): string[] 
  * The release a copy may install by itself, or null.
  *
  * @remarks
- * The newest release before the first one marked breaking: a breaking release waits for a person's button. Nothing
+ * The newest release before the first one not marked for the night: that one waits for a person's button. Nothing
  * starts while an update runs, and a release that rolled back or failed is not tried again by itself.
  */
 export function nightTarget(check: NightCheck): string | null {
   const { running, published, last } = check;
   if (last.state === 'running') return null;
   const newer = newerReleases(running, published);
-  const breaking = newer.findIndex((tag) => published.includes(`${tag}${BREAKING_TAG}`));
-  const target = (breaking === -1 ? newer : newer.slice(0, breaking)).at(-1) ?? null;
+  const unmarked = newer.findIndex((tag) => !published.includes(`${tag}${NIGHT_TAG}`));
+  const target = (unmarked === -1 ? newer : newer.slice(0, unmarked)).at(-1) ?? null;
   const isFailed = last.state === 'rolledBack' || last.state === 'failed';
   return isFailed && last.target === target ? null : target;
 }

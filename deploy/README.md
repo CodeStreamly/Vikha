@@ -81,8 +81,8 @@ public tag list, read again every five minutes). With the updater on, «Update t
 
 **At night, by itself.** With the updater on, the copy installs a newer release by itself between 02:00 and 05:00
 in the team's time zone (`team/config.toml`), the same way the button does: the dump first, the old version back if
-the new one does not start. It is on by default. A release marked breaking (its image also tagged
-`<version>-breaking`) never goes in by itself: Settings offers it with the button, and its notes say what to do first.
+the new one does not start. It is on by default. Only a release whose image the release also tagged `<version>-night` goes in by itself; a
+release marked breaking gets no such tag: Settings offers it with the button, and its notes say what to do first.
 A release that went back is not tried again by itself. `VIKHA_AUTO_UPDATE=off` in `.env` stops it, `on` keeps it on
 whatever Settings says.
 
