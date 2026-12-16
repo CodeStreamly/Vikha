@@ -5,14 +5,16 @@
  *
  * @remarks
  * As strict as typescript-eslint gets (strictTypeChecked and stylisticTypeChecked), the comment rules of `docs.ts`,
- * the size limits of `size.ts`, and the page's own rules: it draws nothing of its own (only `presentation/` creates elements, and only the design
- * system's GanttApp), reaches the DOM only in `presentation/` and the network only in `infrastructure/`.
+ * the size limits of `size.ts`, and the page's own rules: it draws nothing of its own (only `presentation/` creates
+ * elements, and only the design system's components, with no style or markup of its own: `drawing.ts`), reaches the
+ * DOM only in `presentation/` and the network only in `infrastructure/`.
  */
 import path from 'node:path';
 import type { Linter } from 'eslint';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 import { configDocs, sourceDocs, testDocs, typeChecked } from './docs.ts';
+import { DESIGN_SYSTEM_ONLY } from './drawing.ts';
 import { naming } from './naming.ts';
 import { codeSize, shorterFiles, testSize } from './size.ts';
 
@@ -45,7 +47,10 @@ export const pageConfig: Linter.Config[] = defineConfig(
       '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
     },
   },
-  { files: ['src/presentation/**/*.ts'], rules: { 'no-restricted-syntax': 'off' } },
+  {
+    files: ['src/presentation/**/*.ts', 'src/presentation/**/*.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...DESIGN_SYSTEM_ONLY] },
+  },
   { files: ['vendor/**/*.mjs', '*.mjs'], extends: [tseslint.configs.disableTypeChecked] },
   {
     files: ['test/**/*.ts'],

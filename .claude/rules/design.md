@@ -8,7 +8,8 @@ paths:
 
 - **The page draws nothing of its own.** Every atom, molecule, organism, view, token, icon and text style comes from
   the design system in `apps/gantt/design-system/` (`index.d.ts` lists the API). `presentation/` only mounts
-  `GanttApp` and passes props and callbacks. ESLint fails an element created anywhere else. No CSS, colours,
+  `GanttApp` and passes props and callbacks. ESLint fails an element created anywhere else, and in `presentation/`
+  an element by its tag, a `style`, a class, inline CSS or raw markup (`apps/gantt/web/lint/drawing.ts`). No CSS, colours,
   spacing or fonts of our own.
 - The design system is made by **Design**, in its own repository `CodeStreamly/Vikha-design` (private); its clone
   on the owner's Mac is `~/Projects/CodeStreamly/Vikha-Design`, a plain copy Dev only reads and pulls. The
