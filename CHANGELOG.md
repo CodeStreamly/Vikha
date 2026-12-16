@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.3.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.2.0...vikha-v0.3.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **VK-49:** install a copy from a release link and update it from settings
+* **VK-49:** nothing is required: a copy keeps running as it is. To get the update button, add COMPOSE_PROFILES=updater, VIKHA_FOLDER=<the copy's absolute path> and VIKHA_UPDATER_URL=http://updater:8090 to its .env and a random secrets/updater_secret (deploy/README.md, The updater).
+
+### Features
+
+* **#52:** the tasks live on the github board and are pulled into a local copy ([76b5763](https://github.com/CodeStreamly/Vikha/commit/76b5763cbb8fa79c1065ad93f21ea0a9d2f2a387)), closes [#52](https://github.com/CodeStreamly/Vikha/issues/52)
+* **VK-1:** take design system 1797030308-4aa2 ([a4c0497](https://github.com/CodeStreamly/Vikha/commit/a4c049743e193296554cf9c0a2cfb6ed4678c023))
+* **VK-1:** take design system 1797067762-7094 ([5d5cbf0](https://github.com/CodeStreamly/Vikha/commit/5d5cbf00387fced8b49f8dcd92d5b84a356ad15f))
+* **VK-1:** take design system 1797067762-7094 ([b2e8814](https://github.com/CodeStreamly/Vikha/commit/b2e88144e7cbd3b00f7128634d3f5496e6add98e))
+* **VK-49:** install a copy from a release link and update it from settings ([c409209](https://github.com/CodeStreamly/Vikha/commit/c40920964a6617a676afd4254c1ca821c7eb627d))
+* **VK-49:** install a copy from a release link and update it from settings ([f81803d](https://github.com/CodeStreamly/Vikha/commit/f81803d2dd0b823c3968549f13c160c14599c49f))
+* **VK-67:** design system 1797353887-c20e from its repository; worktrees reach the main workspace ([893e508](https://github.com/CodeStreamly/Vikha/commit/893e508d51e23406f5d6b55fa8ad0a12f270c484))
+* **VK-67:** design system 1797353887-c20e from the design repository ([324d789](https://github.com/CodeStreamly/Vikha/commit/324d7894d69fccea9b5df84be67cb4fe188bb1c4))
+
+
+### Bug Fixes
+
+* a commit refused after a cd and a semicolon says how to chain it ([853b35a](https://github.com/CodeStreamly/Vikha/commit/853b35a7707a798ef46c8b9cfa0d7a0752266e2c))
+* **hooks:** guard fixes reviewed and recorded; plugin work leaves the project's tasks ([e8ed033](https://github.com/CodeStreamly/Vikha/commit/e8ed03382bc9c294794def73c44f8f42c6c5fd15))
+* shell guard follows env -S and -C; git -C out of the repository is refused ([6fa583b](https://github.com/CodeStreamly/Vikha/commit/6fa583b13997e942c4d3654994c5abd78ac7f738))
+* shell guard follows wrappers past nice and --; VK-49 install by link, update in Settings ([6237c09](https://github.com/CodeStreamly/Vikha/commit/6237c093cb9562f6a6c997f17075b4b8a9f9358f))
+* shell guard models wrapper option values and case openers; a design gap is a [@known](https://github.com/known)Issue ([4e5fe13](https://github.com/CodeStreamly/Vikha/commit/4e5fe13dfd765f08976a2aa1de1339bab879ba52))
+* shell guard reads a wrapper's options past their values ([aa9e787](https://github.com/CodeStreamly/Vikha/commit/aa9e7870170a0a7355eb4819a3f1e8920aa15b5b))
+* shell guard reads case patterns as patterns; sudo -e/-s/-i and sudoedit refused ([7ad94cf](https://github.com/CodeStreamly/Vikha/commit/7ad94cfc8ff0f32ed04e7489d1cfbacaf987028f))
+* shell guard walks the whole wrapper chain; a wrapper option next to a protected file is refused ([67259c5](https://github.com/CodeStreamly/Vikha/commit/67259c5376328c34554e85469f009933cf258436))
+* the task gate names an item held by old metadata; sudo -D/-R refused like env -C ([6819d52](https://github.com/CodeStreamly/Vikha/commit/6819d5234c1b4850c2b4849165c545998d5b3e3a))
+* **VK-1:** invented ticket keys in the page's tests; VK-1 done ([5be4c6c](https://github.com/CodeStreamly/Vikha/commit/5be4c6c1c709820165c9abded878f8ffcdd7f005))
+* **VK-1:** merge the latest design system check; VK-1 done ([7c27562](https://github.com/CodeStreamly/Vikha/commit/7c2756234ee83ef9363d4386b67fa419c21d7610))
+* **VK-1:** the chart no longer freezes: serve the tokens and fonts the design system reads ([9ba7d83](https://github.com/CodeStreamly/Vikha/commit/9ba7d83503cba39a77bca76eac8a9c482d92dd2d))
+* **VK-1:** the chart no longer freezes: serve the tokens and fonts the design system reads ([9a8b676](https://github.com/CodeStreamly/Vikha/commit/9a8b676a3a99cfd9936ae96ffe0a1a9601e1ed6e))
+* **VK-1:** version.json attests tokens.json and the fonts; the design guard lets it ([e6b4cb6](https://github.com/CodeStreamly/Vikha/commit/e6b4cb630ecdf98a4fc2393c734feb48cf5cb2ce))
+* **VK-49:** a copy's secrets are readable only by the containers that read them ([25d6d19](https://github.com/CodeStreamly/Vikha/commit/25d6d191c15e6d8411543cd553bc43e86da15c0b))
+* **VK-49:** the page's container sees the shared domain; VK-54 recorded ([f95a2b5](https://github.com/CodeStreamly/Vikha/commit/f95a2b57435144af73a860f25f279f9a46e626c8))
+* **VK-51:** the commit gates judge a call in its cd folder; VK-55, VK-56 recorded ([c9c2cc3](https://github.com/CodeStreamly/Vikha/commit/c9c2cc3b886b4136a66db6a5108d1261b02158db))
+* **VK-51:** the shell guard closes the security review's findings ([de77e05](https://github.com/CodeStreamly/Vikha/commit/de77e05a8eedd0de3468e5aa06757f86b4f2534e))
+* **VK-51:** the shell guard reads quoting, case, globs and deletes as bash does ([7662089](https://github.com/CodeStreamly/Vikha/commit/7662089aef7ef41fc0a1adfda891c11307a8865d))
+* **VK-56:** the plugin's settings are a guard file; the question check knows owner-only steps ([45ec36b](https://github.com/CodeStreamly/Vikha/commit/45ec36b738f759b7f7938df432c66efbf0deca24))
+* **VK-63:** history guard refuses erasing the git reflog ([68ea54f](https://github.com/CodeStreamly/Vikha/commit/68ea54fec339d5ae3ffd2b019afae5c57f08c807))
+* **VK-63:** hook false refusals fixed and the review holes closed fail closed ([d4ae491](https://github.com/CodeStreamly/Vikha/commit/d4ae4914b8f085c7603ec048ff957b0f91439735))
+* **VK-63:** merge the guard batch; hook tasks live in agent-kit ([b2b2bec](https://github.com/CodeStreamly/Vikha/commit/b2b2becfb6264b98cb74dbf7efac291f6f491b51))
+* **VK-63:** quoted text no longer hides a folder change before a commit ([44fc397](https://github.com/CodeStreamly/Vikha/commit/44fc397ecc15f490f29f6954cfee0c3af4fc67d1))
+* **VK-63:** shell guard closes unread-folder and array holes, weakening changes taken back ([d2e7ca1](https://github.com/CodeStreamly/Vikha/commit/d2e7ca158fd06d24703ac2b5b1f655fd8bf453a2))
+
 ## [0.2.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.1.0...vikha-v0.2.0) (2026-12-11)
 
 
