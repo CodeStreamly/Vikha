@@ -210,7 +210,9 @@ def commit_range(base: str, head: str, repo: Path) -> int:
     failed = 0
     for sha in shas:
         message = git(repo, "log", "-1", "--format=%B", sha)
-        diff = git(repo, "show", "--no-color", "--no-ext-diff", "--format=", "-U0", sha)
+        # A commit with no parent starts the history again (Docs/Going-public.md): only its message is judged.
+        root = not git(repo, "rev-list", "--parents", "-n", "1", sha).split()[1:]
+        diff = "" if root else git(repo, "show", "--no-color", "--no-ext-diff", "--format=", "-U0", sha)
         reason = verdict(message, diff)
         if reason is not None:
             print(f"{sha[:12]}: {reason}", file=sys.stderr)
