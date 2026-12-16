@@ -50,6 +50,7 @@ jobs:
         with:
           ref: ${{ needs.release-please.outputs.sha }}
           persist-credentials: false
+          fetch-depth: 0 # the tags and commits release_kind.py reads
       # The short commit /health answers as `build`, as scripts/checks/image.sh builds it.
       - id: commit
         run: echo "short=$(git rev-parse --short HEAD)" >> "${GITHUB_OUTPUT}"
@@ -95,6 +96,16 @@ jobs:
             VIKHA_VERSION=${{ needs.release-please.outputs.version }}
             VIKHA_BUILT_AT=${{ steps.built.outputs.at }}
           tags: ghcr.io/codestreamly/vikha:${{ needs.release-please.outputs.version }}-updater
+      # A breaking release (a commit since the last one marked `!` or `BREAKING CHANGE:`) gets the tag
+      # <version>-breaking beside <version>: a copy never installs it at night by itself, only by Settings' button.
+      - id: kind
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: echo "kind=$(python3 scripts/checks/release_kind.py "vikha-v${VERSION}")" >> "${GITHUB_OUTPUT}"
+      - if: ${{ steps.kind.outputs.kind == 'breaking' }}
+        env:
+          IMAGE: ghcr.io/codestreamly/vikha:${{ needs.release-please.outputs.version }}
+        run: docker buildx imagetools create --tag "${IMAGE}-breaking" "${IMAGE}"
 
   # The install bundle (scripts/bundle.sh) attached to the release, and its notes headed by the two commands that
   # install or update a copy.

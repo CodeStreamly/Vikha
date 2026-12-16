@@ -101,8 +101,14 @@ export class RegistryReleases implements ReleaseFeed {
   }
 }
 
-/** How long a list is kept: an hour when read, a minute when the registry failed. */
-export const KEPT = { read: 3_600_000, failed: 60_000 } as const;
+/** Where a release's notes are on GitHub; the version is appended. */
+export const RELEASE_NOTES = 'https://github.com/codestreamly/vikha/releases/tag/vikha-v';
+
+/** The guide to installing and updating a copy by command. */
+export const UPDATE_GUIDE = 'https://github.com/codestreamly/vikha/blob/main/deploy/README.md';
+
+/** How long a list is kept: five minutes when read, so a new release reaches Settings soon; a minute after a failure. */
+export const KEPT = { read: 300_000, failed: 60_000 } as const;
 
 /** What was last asked: the list or its failure, and until when it is kept. */
 interface Kept {
@@ -111,7 +117,7 @@ interface Kept {
 }
 
 /**
- * The releases, asked of the registry at most once an hour (once a minute after a failure).
+ * The releases, asked of the registry at most once in five minutes (once a minute after a failure).
  *
  * @remarks
  * Kept on purpose: Settings asks for the status every few seconds while an update runs; the registry is asked only when the

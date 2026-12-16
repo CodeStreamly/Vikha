@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The registry's releases: an anonymous pull token, then the tag list page by page as the `Link` header leads, every
- * failure a readable reason; and the list kept an hour, a failure a minute (a fake sender, never the network).
+ * failure a readable reason; and the list kept five minutes, a failure a minute (a fake sender, never the network).
  *
  * @remarks
  * The answers have the shapes GHCR gave on 12 Dec 2026 for a public image (token, tags with a `Link` to the next
@@ -89,12 +89,12 @@ test('the next page is read from a Link header, and none without one', () => {
   assert.equal(nextPage('</v2/a>; rel="prev"'), null);
 });
 
-test('the list is asked once an hour, and a failure again after a minute', async () => {
+test('the list is asked again after five minutes, so a new release reaches Settings, and a failure after a minute', async () => {
   let now = 1_000_000;
   const feed = new FakeReleases();
   const cached = new CachedReleases(feed, () => now);
   await cached.versions();
-  now += KEPT.read - 1;
+  now += 5 * 60 * 1000 - 1;
   await cached.versions();
   assert.equal(feed.asked, 1);
   now += 1;

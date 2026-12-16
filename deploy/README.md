@@ -76,8 +76,15 @@ folder, then from the new place run `docker compose up -d --force-recreate`. The
 ## Update
 
 **From Settings.** Settings shows the running version, its build and the newest release (read from the registry's
-public tag list, cached for an hour). With the updater on, «Update to X» starts it; the page follows the steps
+public tag list, read again every five minutes). With the updater on, «Update to X» starts it; the page follows the steps
 (backup, download, restart) and reloads onto the new version, or shows that the copy went back to the old one.
+
+**At night, by itself.** With the updater on, the copy installs a newer release by itself between 02:00 and 05:00
+in the team's time zone (`team/config.toml`), the same way the button does: the dump first, the old version back if
+the new one does not start. It is on by default. A release marked breaking (its image also tagged
+`<version>-breaking`) never goes in by itself: Settings offers it with the button, and its notes say what to do first.
+A release that went back is not tried again by itself. `VIKHA_AUTO_UPDATE=off` in `.env` stops it, `on` keeps it on
+whatever Settings says.
 
 **By command**, from the copy's folder, with or without the updater:
 

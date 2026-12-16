@@ -1,0 +1,126 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A copy updates itself at night: which release may go in by itself (never past one marked breaking, never one that
+ * just rolled back), when the night is, and the switch in the settings with the environment above it.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import type { Clock, SettingsStore } from '../../src/application/ports.ts';
+import { NightUpdates } from '../../src/application/nightUpdates.ts';
+import { IDLE, isNight, nightTarget } from '../../src/domain/updates.ts';
+import { FakeReleases, FakeUpdater, progressOf } from '../updating.ts';
+import type { Settings } from '@vikha/domain';
+
+/** A clock stopped at a minute of the team's day. */
+function clockAt(minute: string): Clock {
+  return { today: () => minute.slice(0, 10), minute: () => minute };
+}
+
+/** Settings as saved, or none saved yet. */
+function settingsOf(saved: Settings | null): SettingsStore {
+  return { read: () => Promise.resolve(saved), keep: () => Promise.reject(new Error('not kept here')) };
+}
+
+/** A night job over a copy running 1.4.0 with these tags, at this minute, with these settings and environment. */
+function nightWith(over: {
+  readonly tags?: readonly string[];
+  readonly minute?: string;
+  readonly saved?: Settings | null;
+  readonly forced?: boolean | null;
+  readonly updater?: FakeUpdater;
+}): { readonly night: NightUpdates; readonly updater: FakeUpdater } {
+  const updater = over.updater ?? new FakeUpdater();
+  const night = new NightUpdates({
+    feed: new FakeReleases(over.tags ?? ['1.4.0', '1.5.0', '1.6.0']),
+    updater,
+    clock: clockAt(over.minute ?? '2026-12-17T03:10'),
+    settings: settingsOf(over.saved ?? null),
+    running: '1.4.0',
+    forced: over.forced ?? null,
+  });
+  return { night, updater };
+}
+
+const TARGETS = [
+  { tags: ['1.4.0', '1.5.0', '1.6.0'], expected: '1.6.0', why: 'the newest release' },
+  { tags: ['1.4.0'], expected: null, why: 'nothing newer' },
+  { tags: ['1.3.0', '1.4.0', 'latest', '1.5.0-updater'], expected: null, why: 'tags that are no release' },
+  { tags: ['1.4.0', '1.5.0', '1.6.0', '1.6.0-breaking'], expected: '1.5.0', why: 'up to a breaking release' },
+  { tags: ['1.5.0', '1.5.0-breaking', '1.6.0'], expected: null, why: 'the next release is breaking' },
+  { tags: ['1.3.0-breaking', '1.4.0', '1.10.0'], expected: '1.10.0', why: 'a breaking release already passed' },
+] as const;
+
+for (const { tags, expected, why } of TARGETS) {
+  test(`a release goes in by itself only up to the first breaking one: ${why}`, () => {
+    assert.equal(nightTarget({ running: '1.4.0', published: tags, last: IDLE }), expected);
+  });
+}
+
+test('a release that rolled back or failed tonight is not tried again by itself, and nothing starts over a run', () => {
+  const published = ['1.4.0', '1.5.0'];
+  assert.equal(nightTarget({ running: '1.4.0', published, last: progressOf({ state: 'rolledBack' }) }), null);
+  assert.equal(nightTarget({ running: '1.4.0', published, last: progressOf({ state: 'failed' }) }), null);
+  assert.equal(nightTarget({ running: '1.4.0', published, last: progressOf({ state: 'running' }) }), null);
+  assert.equal(nightTarget({ running: '1.4.0', published, last: progressOf({ state: 'done' }) }), '1.5.0');
+  const olderFailed = progressOf({ state: 'rolledBack', target: '1.4.1' });
+  assert.equal(nightTarget({ running: '1.4.0', published, last: olderFailed }), '1.5.0');
+});
+
+const MINUTES = [
+  ['2026-12-17T01:59', false],
+  ['2026-12-17T02:00', true],
+  ['2026-12-17T04:59', true],
+  ['2026-12-17T05:00', false],
+  ['2026-12-17T14:00', false],
+] as const;
+
+for (const [minute, isNightThen] of MINUTES) {
+  test(`the night is from 02:00 to 05:00 in the team's time zone: ${minute}`, () => {
+    assert.equal(isNight(minute), isNightThen);
+  });
+}
+
+test('at night, with nothing saved, the copy starts the newest release by itself', async () => {
+  const { night, updater } = nightWith({});
+  assert.equal(await night.tick(), '1.6.0');
+  assert.deepEqual(updater.started, ['1.6.0']);
+});
+
+test('in the day nothing starts, and at night it does', async () => {
+  const day = nightWith({ minute: '2026-12-17T11:00' });
+  assert.equal(await day.night.tick(), null);
+  assert.deepEqual(day.updater.started, []);
+});
+
+test('switched off in Settings nothing starts, switched on again it does', async () => {
+  const off = nightWith({ saved: { autoUpdate: false } });
+  assert.equal(await off.night.tick(), null);
+  const on = nightWith({ saved: { autoUpdate: true } });
+  assert.equal(await on.night.tick(), '1.6.0');
+});
+
+test('the environment overrides the setting both ways', async () => {
+  const off = nightWith({ saved: { autoUpdate: true }, forced: false });
+  assert.equal(await off.night.tick(), null);
+  const on = nightWith({ saved: { autoUpdate: false }, forced: true });
+  assert.equal(await on.night.tick(), '1.6.0');
+});
+
+test('a breaking release waits for the button', async () => {
+  const { night, updater } = nightWith({ tags: ['1.4.0', '1.5.0', '1.5.0-breaking'] });
+  assert.equal(await night.tick(), null);
+  assert.deepEqual(updater.started, []);
+});
+
+test('the next night tick does not start the same update again while it runs', async () => {
+  const { night, updater } = nightWith({});
+  await night.tick();
+  assert.equal(await night.tick(), null);
+  assert.deepEqual(updater.started, ['1.6.0']);
+});
+
+test('an updater that cannot be reached rejects the tick with its reason', async () => {
+  const { night } = nightWith({ updater: new FakeUpdater(new Error('updater down')) });
+  await assert.rejects(night.tick(), /updater down/u);
+});

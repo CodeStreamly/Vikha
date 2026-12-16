@@ -49,6 +49,7 @@ function fullEnv(url: string, root: string): Record<string, string> {
     ALLOWED_HOSTS: ' Vikha.local ,',
     VIKHA_UPDATER_URL: 'http://updater:8090',
     VIKHA_UPDATER_SECRET_FILE: secret,
+    VIKHA_AUTO_UPDATE: 'off',
   };
 }
 
@@ -68,6 +69,13 @@ test('the server starts migrated, its password read from the secret file, and an
       server.closeAllConnections();
       server.close();
     }
+  });
+});
+
+test('the server refuses a night-update switch that is neither on nor off', async () => {
+  await withDatabase(async (url) => {
+    const env = { ...fullEnv(url, folder()), VIKHA_AUTO_UPDATE: 'sometimes' };
+    await assert.rejects(start(env, new KeptReports()), /VIKHA_AUTO_UPDATE is on or off, not sometimes/u);
   });
 });
 

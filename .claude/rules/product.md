@@ -32,6 +32,13 @@ Each line is a decision already made. Build towards it; do not re-ask.
   off, money, people, settings), per project, view or edit. Two developers may see different things.
 - **The server sends only what a person may see.** Hiding in the page is never enough.
 
+## A team's own copy
+
+- Installed once; after that it keeps itself up to date. **Automatic updates are on by default** and run at night in
+  the team's time zone, when nobody works; Settings can turn them off and offers «Update to …» at any time. Every
+  update dumps the database first and goes back to the old version if the new one does not start. A release that
+  needs a person's step (a breaking change) is never installed automatically: Settings shows it with the button.
+
 ## Tasks
 
 - Sources are **connectors**: Jira first (read-only by default; «both ways» is a workspace setting), others later.

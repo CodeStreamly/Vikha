@@ -37,6 +37,7 @@ import { CostsService, PaymentsService, type Books } from './application/money.t
 import type { ErrorReporter, TaskSource, Priorities, TimeOffCalendar } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import { PlanService } from './application/refresh.ts';
+import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
 import { UpdateService } from './application/updates.ts';
 import { UpdateRunner } from './application/updating.ts';
 import { CachedItems, JiraCache } from './infrastructure/atlassian/cache.ts';
@@ -53,7 +54,8 @@ import { DbRates, DbSettings } from './infrastructure/database/stores.ts';
 import { foundUp, JsonPaymentsFile, productVersion, SystemClock, TomlTeamFile } from './infrastructure/files.ts';
 import { fetchSend } from './infrastructure/http.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
-import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
+import { repeat } from './infrastructure/repeat.ts';
+import { CachedReleases, RegistryReleases, RELEASE_NOTES, UPDATE_GUIDE } from './infrastructure/registry.ts';
 import { HttpUpdater } from './infrastructure/updaterClient.ts';
 import { EnvFileVersion, ScriptUpgrade } from './infrastructure/upgradeScript.ts';
 import { minuteIn } from './infrastructure/zone.ts';
@@ -61,12 +63,6 @@ import { logLine } from './interface/log.ts';
 import { serve } from './interface/server.ts';
 import type { Services } from './interface/services.ts';
 import { serveUpdater } from './interface/updater.ts';
-
-/** Where a release's notes are on GitHub; the version is appended. */
-const RELEASE_NOTES = 'https://github.com/codestreamly/vikha/releases/tag/vikha-v';
-
-/** The guide to installing and updating a copy by command. */
-const UPDATE_GUIDE = 'https://github.com/codestreamly/vikha/blob/main/deploy/README.md';
 
 /** The environment the server reads. */
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -86,6 +82,13 @@ export class NoCredentials extends CachedItems implements TaskSource {
   pull(): Promise<void> {
     return Promise.reject(new Error(NO_ACCOUNT));
   }
+}
+
+/** A switch's value (`on`, `off`), or null when unset; a RangeError for anything else. */
+function switchOf(given: string): boolean | null {
+  if (given === '') return null;
+  if (given !== 'on' && given !== 'off') throw new RangeError(`VIKHA_AUTO_UPDATE is on or off, not ${given}`);
+  return given === 'on';
 }
 
 /** The services, the database they keep to, and the PM's payments file. */
@@ -170,12 +173,21 @@ function secretIn(env: Env, name: string): string {
   return file === '' ? '' : readFileSync(file, 'utf8').trim();
 }
 
-/** Versions and updates: the registry's releases (cached), and the updater when the copy has one. */
-function updatesFor(env: Env, copy: { readonly version: string; readonly build: string }): UpdateService {
+/** What the night job needs from around it: the team's clock, the settings, and where its failures go. */
+type Around = Pick<Night, 'clock' | 'settings'> & Pick<Services, 'reporter'>;
+
+/** Versions and updates: the releases (cached), and the updater when the copy has one, also run at night. */
+function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: Around): UpdateService {
   const url = value(env, 'VIKHA_UPDATER_URL');
   const updater = url === '' ? null : new HttpUpdater({ url, secret: secretIn(env, 'VIKHA_UPDATER_SECRET_FILE') });
   const running = { ...copy, builtAt: value(env, 'VIKHA_BUILT_AT'), notesBase: RELEASE_NOTES, guideUrl: UPDATE_GUIDE };
-  return new UpdateService(running, new CachedReleases(new RegistryReleases()), updater);
+  const feed = new CachedReleases(new RegistryReleases());
+  if (updater !== null) {
+    const isOnByCopy = switchOf(value(env, 'VIKHA_AUTO_UPDATE'));
+    const job = new NightUpdates({ ...night, feed, updater, running: copy.version, forced: isOnByCopy });
+    repeat(NIGHT_TICK_MS, () => job.tick(), night.reporter);
+  }
+  return new UpdateService(running, feed, updater);
 }
 
 /**
@@ -207,13 +219,14 @@ export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
   const team = new TomlTeamFile(value(env, 'TEAM_FILE', '/team/config.toml'));
   const books = planOver(env, db, team);
   const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
+  const settings = new DbSettings(db);
   const services: Services = {
     plan: books.plans,
-    settings: new DbSettings(db),
+    settings,
     money: new PaymentsService(books),
     rates: new RateService(new NbuApi(), new DbRates(db), books.clock),
     costs: new CostsService(new DbCosts(db), books),
-    updates: updatesFor(env, copy),
+    updates: updatesFor(env, copy, { clock: books.clock, settings, reporter }),
     ...copy,
     reporter,
   };

@@ -28,8 +28,8 @@ window.addEventListener('unhandledrejection', uncaught.unhandledrejection);
 const source = httpPlanSource((input, init) => window.fetch(input, init));
 const settings = httpSettings((input, init) => window.fetch(input, init));
 const payments = httpPayments((input, init) => window.fetch(input, init));
-/** How often an open page asks whether the server runs a newer version: every ten minutes. */
-const VERSION_CHECK_MS = 600_000;
+/** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
+const VERSION_CHECK_MS = 300_000;
 const updatesSource = httpUpdates((input, init) => window.fetch(input, init));
 /** The server's last answer about versions, and the page's own version: the one it was built from. */
 const versions: { updates: ServerUpdates | null; page: string } = { updates: null, page: VIKHA_PAGE_VERSION };

@@ -98,6 +98,9 @@ Tell the person the address, and that Settings → Updates updates the copy.
 In Vikha: Settings → Updates → «Update to …»: it saves a dump of the data, downloads the release and restarts; if
 the new version does not start, it loads the dump back and runs the version it had.
 
+By itself: with the updater, a newer release goes in at night (02:00-05:00 in the team's time zone) the same way,
+unless it is marked breaking; then Settings offers it with the button. `VIKHA_AUTO_UPDATE=off` in `.env` stops it.
+
 By command, in the copy's folder: read the release's notes first (a release marked breaking says what to do by hand
 before), then `bash upgrade.sh <version>`. Expected: its last line `upgrade: the copy runs <version>; open https://...`,
 and `/health` answers that version. If the new version does not start, it says so and runs the old one again.
