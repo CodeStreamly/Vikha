@@ -1,16 +1,18 @@
 # The stack
 
-The owner's and the technical decisions of 8 December 2026, with their reasons. An agent builds towards this and
-does not re-open it; a change of stack is a new decision recorded here, with its date and reason. The server, the
-page and the shared domain run on it since VK-16 (the database since VK-15); `architecture.md` describes the code
-as it is, this file why and what is still to come (the cloud, sign-in, MCP).
+Why each part of the stack was chosen, what was weighed against it, and what is decided but not built yet. What the
+code uses, and at which version, is the code itself (each `package.json`, the catalog in `pnpm-workspace.yaml`, the
+lock file, `pyproject.toml`) and `architecture.md`; this file never lists it again. An agent builds towards these
+decisions and does not re-open them; a change of stack is a new decision recorded here, with its reason and sources.
+
+A decision not built yet has its task on the board (`AGENTS.md`); the board, not this file, says what is done.
 
 ## The decision
 
 | Part                                          | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Language                                      | **TypeScript everywhere**: server, page, MCP, plugin, scripts that ship. Python stays only in the repository's own checks (`scripts/checks`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Page                                          | **React 19 + Vite**, a single-page app behind sign-in. The look comes only from the design system (`design.md`), which is a React bundle. Tabs, filters and the open item live in the address (the design system's `parseGanttRoute` / `ganttRouteHash`); if the page ever owns that state itself, **nuqs** (typed query-string state) is the approved choice (owner, 10 Dec 2026).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Page                                          | **React 19**, a single-page app behind sign-in, bundled by **esbuild** (`web/build.mjs`). The look comes only from the design system (`design.md`), which is a React bundle. Tabs, filters and the open item live in the address (the design system's `parseGanttRoute` / `ganttRouteHash`); if the page ever owns that state itself, **nuqs** (typed query-string state) is the approved choice (owner, 10 Dec 2026).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Server                                        | **Hono on Node 26 LTS**. The same code runs as functions on Vercel and as a long-running server in Docker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Shared code                                   | `packages/domain`: types and rules used by the server, the page and MCP. One definition of every type; the compiler catches drift.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Database                                      | **PostgreSQL through Supabase**: locally the Supabase CLI under OrbStack (VK-15), in the cloud a Supabase project. Queries through **Kysely** (typed SQL, no ORM). The schema is our own numbered SQL migrations.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -39,7 +41,7 @@ as it is, this file why and what is still to come (the cloud, sign-in, MCP).
 ## Why
 
 - **One language.** Types and rules are written once for the server, the page, MCP and the design system's
-  `index.d.ts`; until VK-16 they were mirrored by hand between Python and TypeScript. One set of gates instead of two.
+  `index.d.ts`, never mirrored by hand between two languages. One set of gates instead of two.
   The owner's other product is TypeScript, so its lint rules, test tooling and hooks carry over.
 - **The platforms are TypeScript first.** Supabase's main client is supabase-js, Vercel's main runtime is Node, the
   MCP reference SDK is TypeScript, and OpenAI's and Anthropic's guides build MCP servers with it.
@@ -101,8 +103,7 @@ as it is, this file why and what is still to come (the cloud, sign-in, MCP).
 
 ## Versions
 
-Decided 8 December 2026 (the owner approved; the technical choices are ours). The rule for everyday work:
-`.claude/rules/versioning.md`.
+The rule for everyday work: `.claude/rules/versioning.md`; here, why it is so.
 
 - **One product version** for the server and the page: they are built and shipped together, so two numbers would
   only invite a page and a server that do not match. **SemVer**, `0.x` while the code is private and early; `1.0.0`
@@ -115,8 +116,7 @@ Decided 8 December 2026 (the owner approved; the technical choices are ours). Th
 - **Built in, answered by the server, compared by the page.** The image carries `version.txt` (the Dockerfile copies
   it); the server reads it at start and answers it at `/health` (`version`, and `build`: the short commit the image
   was built from). The page's build embeds its own version; when the server's is newer (a release went out while
-  the page stayed open) the page offers a reload. Showing it in Settings and the reload offer are VK-17, drawn by the
-  design system (asked of the designer).
+  the page stayed open) the page offers a reload, and Settings shows both, drawn by the design system.
 - **Build artefacts** carry the version and the short commit: `0.4.0+<sha>` (SemVer build metadata). The compose
   file tags its images `vikha:local`; the image's label `org.opencontainers.image.version` reads `<version>+<sha>`
   (a Docker tag cannot hold `+`), from the build arguments `VIKHA_VERSION` and `VIKHA_BUILD` (the stage `image`
@@ -155,13 +155,6 @@ Rejected:
 4. Live updates on Supabase Realtime; past its limits, our own sync service (Rust).
 5. Heavy jobs in queues, per workspace, with limits.
 6. Isolation tests: two workspaces, and nothing of one reaches a person of the other through HTTP, MCP or Realtime.
-
-## Order of work
-
-1. VK-15: local Supabase (the Python server keeps working: it is PostgreSQL).
-2. VK-16: the server, page and shared code on the TypeScript stack, money as `Money`, the quality gates moved.
-3. Then the product tasks in their order (VK-1 the design system, VK-2 settings, VK-8 sign-in and access with
-   Google, VK-5 MCP, the rest), each on the new stack.
 
 ## Dependencies (read 2026-12-16)
 
