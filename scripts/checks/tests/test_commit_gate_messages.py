@@ -76,3 +76,28 @@ def test_an_edited_message_heredoc_keeps_the_body_read() -> None:
 def test_a_call_after_the_message_heredoc_still_counts() -> None:
     command = f"cd {CORE} && git commit -F - <<'EOF'\nmsg\nEOF\ngit push"
     assert [verb for verb, _ in gate.actions(command)] == ["commit", "push"]
+
+
+def test_a_script_heredoc_fed_to_python_is_text_not_calls() -> None:
+    command = f"cd {CORE} && python3 -I - <<'EOF'\nprint('git commit -m x')\nEOF"
+    assert gate.actions(command) == []
+
+
+def test_a_script_heredoc_fed_to_the_repository_python_is_text() -> None:
+    command = "../../.venv/bin/python - <<'PY'\nrun(['git', 'push'])\nPY\ngit status"
+    assert gate.actions(command) == []
+
+
+def test_a_script_heredoc_piped_on_to_a_shell_keeps_the_body_read() -> None:
+    command = f"cd {CORE} && python3 - <<'EOF' | sh\ngit commit -m x\nEOF"
+    assert [verb for verb, _ in gate.actions(command)] == ["commit"]
+
+
+def test_an_unquoted_script_heredoc_keeps_the_body_read() -> None:
+    command = f"cd {CORE} && python3 - <<EOF\n$(git push)\nEOF"
+    assert [verb for verb, _ in gate.actions(command)] == ["push"]
+
+
+def test_a_call_after_a_script_heredoc_still_counts() -> None:
+    command = f"cd {CORE} && python3 - <<'EOF'\nprint(1)\nEOF\ngit push"
+    assert [verb for verb, _ in gate.actions(command)] == ["push"]

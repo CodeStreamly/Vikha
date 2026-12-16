@@ -218,32 +218,6 @@ def searched_text_blanked(command: str) -> str:
     return blanked
 
 
-MESSAGE_HEREDOC = re.compile(
-    r"""^\s*(?:(?:cd\s+[\w./~@+-]+|git\s+add(?:\s+[\w./@+:=-]+)*)\s*&&\s*)*git\s+(?:commit|tag)\s(?!(?:[^\n]*\s)?(?:-[A-Za-z]*[ec]|--(?:re)?edit))"""
-    r"""[^'"$`\\#<\n;&|(){}]*"""
-    r"""(?:-F\s*-|--file(?:=|\s+)-)\s*<<(-?)[ \t]*(['"])(\w+)\2[ \t]*$"""
-)
-
-
-def messages_blanked(command: str) -> str:
-    """The command with the body of each quoted heredoc that is the stdin message of `git commit` or `git tag`
-    (`-F -`, `--file=-`) blanked to spaces where it stands: text git stores, never a call. Only on the command's first
-    line, after at most a plain `cd` and `git add` chained with `&&`, with nothing quoted, escaped or expanded and no
-    editor option (`-e`, `-c`, `--edit`, `--reedit-message`): a quote left open above, an alias or function that
-    makes `git` a shell, or another git call before it (`git config core.editor sh`) turns the body into calls. The
-    subcommand stands right after `git`: a global option (`-c core.hooksPath=…`) may set a hook that runs the
-    message."""
-    lines, out, i = command.split("\n"), list[str](), 0
-    while i < len(lines):
-        found = MESSAGE_HEREDOC.match(lines[i]) if not "".join(out).strip() else None
-        out.append(lines[i])
-        i += 1
-        while found and i < len(lines) and (lines[i].lstrip("\t") if group(found, 1) else lines[i]) != group(found, 3):
-            out.append(" " * len(lines[i]))
-            i += 1
-    return "\n".join(out)
-
-
 def unquote(word: str) -> str:
     """A shell word as the shell would pass it (quotes removed); the word itself when it does not parse."""
     parts = shell_words(word)
