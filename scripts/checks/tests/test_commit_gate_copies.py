@@ -49,11 +49,13 @@ def test_a_call_after_a_cd_in_a_subshell_is_judged_in_both_copies(tmp_path: Path
     assert gate.hook(payload(f"(cd {worktree}); git commit -am x", main), main) is None
 
 
-def test_the_main_copy_pushes_a_tree_a_worktree_checked_after_a_fast_forward(tmp_path: Path) -> None:
+def test_only_the_main_copy_pushes_a_tree_a_worktree_checked_after_a_fast_forward(tmp_path: Path) -> None:
     main, worktree = main_and_worktree(tmp_path)
     (worktree / "a.txt").write_text("two\n")
     gate.record(worktree)
     run_git(worktree, "commit", "-qam", "two")
+    assert gate.hook(payload("git push origin main", worktree), main) == ONLY_MAIN  # green, yet a worktree
+    assert gate.hook(payload(f"cd {worktree} && git push origin main", main), main) == ONLY_MAIN
     assert gate.hook(payload("git push origin main", main), main) is not None  # main's HEAD is still the old tree
     run_git(main, "merge", "-q", "--ff-only", "side")
     assert gate.hook(payload("git push origin main", main), main) is None
@@ -70,6 +72,17 @@ def test_the_shared_record_keeps_the_newest_trees_once(tmp_path: Path) -> None:
     gate.record(repo)
     second = gate.worktree_tree(repo)
     assert gate.shared_trees(repo)[1] == [second, first]
+
+
+ONLY_MAIN = "commit gate (push): a push runs only from the main copy, never from a worktree or another clone."
+
+
+def test_a_clone_outside_the_repository_never_pushes(tmp_path: Path) -> None:
+    main = new_repo(tmp_path / "main")
+    gate.record(main)
+    run_git(tmp_path, "clone", "-q", str(main), "clone")
+    assert gate.hook(payload("git push origin main", tmp_path / "clone"), main) == ONLY_MAIN
+    assert gate.hook(payload("git push origin main", main), main) is None
 
 
 def test_another_repository_and_its_worktree_are_not_this_gates(tmp_path: Path) -> None:

@@ -51,7 +51,8 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
 6. A branch is deleted as soon as it is merged, on GitHub too; only
    `main`, release-please's branch and branches with unmerged work stay.
 
-A pull request is reviewed by Claude only when the owner says yes: after `gh pr create` the agent asks him through
+A pull request is reviewed by Claude only when the owner says yes: a pull request is opened
+in the sandbox only by the owner (`! gh pr create ...`); then the agent asks him through
 AskUserQuestion, and on yes he types `/code-review ultra <PR#> --post`; an agent never starts a review
 (what a review reads: `REVIEW.md`).
 

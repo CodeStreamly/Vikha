@@ -14,15 +14,13 @@ it takes are that copy's.
 is judged in the copy it runs in, the main copy or any of its worktrees (`git_calls.py` reads the folders a call
 may run in; another repository is not this gate's). For `git commit`, the working tree must still be the green
 one; for `git push`, HEAD's tree must be (or, after a `git commit` in the same copy earlier in the same command, the
-commit's check stands for it: HEAD has not moved yet). Anything else passes at once, so the hook costs one JSON
-parse on an ordinary command. A partial commit (some changes left out) is not caught: the command's own `git add`
-has not run yet when the hook looks.
+commit's check stands for it: HEAD has not moved yet). A push runs only from the main copy: `git push origin main`
+leaves the sandbox wherever it is typed, and only the main copy's hooks and remote are protected. Anything else
+passes at once. A partial commit (some changes left out) is not caught: its `git add` has not run when the hook looks.
 
     python scripts/checks/commit_gate.py record    after a green full run (scripts/quality.sh does it)
     python scripts/checks/commit_gate.py check     is the working tree the green one? (exit 0 / 1)
     python scripts/checks/commit_gate.py hook      the PreToolUse hook: the tool call as JSON on stdin
-
-Standard library only, Python 3.10 and up: the hook may run on the system's python3 when .venv is missing.
 """
 
 from __future__ import annotations
@@ -195,6 +193,9 @@ UNCHAINED_HINT = (
 )
 
 
+ONLY_MAIN = "commit gate (push): a push runs only from the main copy, never from a worktree or another clone."
+
+
 def unchained(command: str) -> bool:
     """Whether a `git commit` / `git push` of the command follows a cd only through `;` or a newline."""
     return any(places[:1] == (FALLBACK,) for _, places in actions(command))
@@ -213,6 +214,8 @@ def hook(payload: str, root: Path | None = None) -> str | None:
         return None
     committed: set[Path] = set()
     for action, repos in placed(*call, root):
+        if action == "push" and repos != [root.resolve()]:
+            return ONLY_MAIN
         # A push after a commit in the same copy and command sends that commit, whose tree the commit's check judged.
         for repo in [repo for repo in repos if action == "commit" or repo not in committed]:
             if (reason := verdict(repo, action)) is not None:

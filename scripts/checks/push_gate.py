@@ -14,7 +14,7 @@ and the Claude Code hook judges those by their text. The hooks' own code (`scrip
 are closed to sandboxed writes too.
 
 @knownIssue `bash scripts/quality.sh` runs outside the sandbox and runs the working tree's tests and scripts, so a
-test written to append to the green record forges it; only the commit's diff shows it (VK-68).
+test written to append to the green record forges it; only the commit's diff shows it (issue #102).
 
     python scripts/checks/push_gate.py    from .githooks/pre-push, the refs on stdin
 """

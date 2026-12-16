@@ -11,8 +11,9 @@ Everything above is for every agent. What only Claude Code adds:
   cannot write the green records, `.githooks/`, `scripts/quality.sh`, the hooks' code (`scripts/checks/`, whose Edit
   asks the owner), `.venv` or `.git/config`, and cannot reach GitHub. Run
   the gate exactly as `bash scripts/quality.sh` (no `cd`, no pipe): only that form runs outside the sandbox and can
-  record a green run. Outside it too, only in these exact forms: `git push origin main`, `git fetch origin`,
-  `git pull --ff-only origin main`, `gh issue ...`, `gh pr view|list|checks|diff|create`, `gh run list|view|watch`, `docker compose -f apps/gantt/compose.yaml up -d [--build]`
+  record a green run. A push runs only from the main copy (`commit_gate.py` refuses one from a worktree or
+  another clone). Outside it too, only in these exact forms: `git push origin main`, `git fetch origin`,
+  `git pull --ff-only origin main`, `gh issue ...`, `gh pr view|list|checks|diff`, `gh run list|view|watch`, `docker compose -f apps/gantt/compose.yaml up -d [--build]`
   (`ps`, `logs`) and `supabase start|stop|status --workdir apps/gantt` (`sandbox.excludedCommands`).
 - **Rules** in `.claude/rules/` load by the `paths:` in their front matter when you touch matching files; the
   reading list above names the ones to read first.
