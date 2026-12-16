@@ -4,7 +4,7 @@
 problems and the money, in one view, over your task tracker or Vikha's own tasks, with an MCP server for AI agents.**
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.3.0)](CHANGELOG.md) <!-- x-release-please-version -->
+[![Version](https://img.shields.io/badge/version-0.4.0)](CHANGELOG.md) <!-- x-release-please-version -->
 ![Status: early, not yet public](https://img.shields.io/badge/status-early%2C%20not%20yet%20public-orange.svg)
 
 > **Installing Vikha, or asked to by a person? AI agents start at [`deploy/INSTALL.md`](deploy/INSTALL.md)**: every

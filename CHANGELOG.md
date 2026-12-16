@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.3.0...vikha-v0.4.0) (2026-12-16)
+
+
+### Features
+
+* **#117:** install instructions written for an AI agent ([dd5c41e](https://github.com/CodeStreamly/Vikha/commit/dd5c41e4e5433febb717dcaebc08295a73ecf334)), closes [#117](https://github.com/CodeStreamly/Vikha/issues/117)
+
+
+### Bug Fixes
+
+* **#102:** the stage sandbox also guards the settings, the venv link and every copy's record ([db9c382](https://github.com/CodeStreamly/Vikha/commit/db9c3820b36d42aaadbac88f7eb3ec4e9fce4c21)), closes [#102](https://github.com/CodeStreamly/Vikha/issues/102)
+* a task's text is read only after it is started ([cbe0c7a](https://github.com/CodeStreamly/Vikha/commit/cbe0c7aa98b62a3a12f6ab702cfe2adbfacd35a1)), closes [#102](https://github.com/CodeStreamly/Vikha/issues/102)
+
 ## [0.3.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.2.0...vikha-v0.3.0) (2026-12-16)
 
 
