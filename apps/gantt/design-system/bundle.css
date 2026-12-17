@@ -1298,7 +1298,7 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 
 /* ── A view that is a sheet of tables (Procurement, Finance): its totals on top, the tables scroll under them ── */
 .vk-sheet { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--surface); container-type: inline-size; }
-.vk-sheet__scroll { flex: 1; min-height: 0; overflow: auto; }
+.vk-sheet__scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--assist-room, 0px); }
 .vk-sheet__sec + .vk-sheet__sec { margin-top: var(--sp-24); }
 .vk-sheet__sec > .vk-stitle { padding: var(--sp-16) var(--sp-16) var(--sp-8); }
 .vk-sheet__foot { margin: 0; padding: var(--sp-8) var(--sp-16); font-size: var(--fs-12); color: var(--ink-muted); }
@@ -1377,7 +1377,7 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 .vk-board__who:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: var(--focus-offset); }
 .vk-board__crew .vk-select { margin-left: var(--sp-8); }
 .vk-board__found { margin-left: auto; font-size: var(--fs-12); color: var(--ink-muted); }
-.vk-board { position: absolute; inset: 0; overflow: auto; display: grid; grid-template-columns: var(--board-cols); align-content: start; background: var(--bg); }
+.vk-board { position: absolute; inset: 0; overflow: auto; padding-bottom: var(--assist-room, 0px); display: grid; grid-template-columns: var(--board-cols); align-content: start; background: var(--bg); }
 .vk-board__head, .vk-board__row, .vk-board__lane { display: contents; }
 .vk-board__colhead { position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: var(--sp-6); min-height: var(--header-h);
   padding: 0 var(--sp-12); background: var(--surface-sunk); border-bottom: var(--bw) solid var(--line); border-right: var(--bw) solid var(--line);
@@ -2086,7 +2086,11 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-inlinefield > :first-child { flex: 1; min-width: 0; }
 
 /* ── The assistant: the floating button and the panel at the page's right edge (#153) ── */
-.vk-assist-fab { position: fixed; right: var(--sp-24); bottom: calc(var(--header-h) + var(--sp-32)); z-index: var(--z-assist); display: inline-flex; align-items: center;
+/* while the floating button shows, a page's scrolling list ends with room for it (Material 3: a FAB never hides the
+   last items), so whatever lies under the button can be scrolled out from under it */
+.vk-app { --assist-fab-bottom: calc(var(--header-h) + var(--sp-32)); }
+.vk-app:has(.vk-assist-fab) { --assist-room: calc(var(--assist-fab-bottom) + var(--hit-touch) + var(--sp-8)); }
+.vk-assist-fab { position: fixed; right: var(--sp-24); bottom: var(--assist-fab-bottom); z-index: var(--z-assist); display: inline-flex; align-items: center;
   gap: var(--sp-8); height: var(--hit-touch); padding: 0 var(--sp-16); border: 0; border-radius: var(--r-pill); background: var(--ink); color: var(--surface);
   font: inherit; font-size: var(--fs-14); font-weight: var(--fw-medium); box-shadow: var(--shadow-popover); cursor: pointer; }
 .vk-assist-fab:hover { background-image: linear-gradient(var(--state-hover), var(--state-hover)); }
@@ -2097,7 +2101,7 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-log__bar > .vk-search { flex: 0 1 var(--search-w); }
 .vk-log__note { flex: none; padding: var(--sp-8) var(--sp-24) 0; }
 .vk-log__acts { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; }
-.vk-log__list { padding: var(--sp-8) var(--sp-8) var(--sp-24); }
+.vk-log__list { padding: var(--sp-8) var(--sp-8) max(var(--sp-24), var(--assist-room, 0px)); }
 .vk-log__day > .vk-overline { margin: 0; padding: var(--sp-16) var(--sp-16) var(--sp-4); }
 .vk-log__rows, .vk-log__inner { margin: 0; padding: 0; list-style: none; }
 .vk-log__inner { margin-top: var(--sp-4); border-left: var(--bw) solid var(--line); }

@@ -12793,7 +12793,7 @@ function WorkspaceSwitcher({ company, workspaces, current, switching, onSwitch, 
  * list» only opens the space's window).
  *
  * @task VK-69 (CodeStreamly/Vikha#86)
- * @task VK-79 (CodeStreamly/Vikha#96)
+ * @task VK-208 (CodeStreamly/Vikha#208)
  * @task VK-82 (CodeStreamly/Vikha#128)
  * @task VK-192 (CodeStreamly/Vikha#192)
  */
@@ -13265,7 +13265,7 @@ function historyValue(L, data, h) {
  *
  * Used in: ItemDialog's history, ChangesList's «Who».
  *
- * @task VK-72 (CodeStreamly/Vikha#89)
+ * @task VK-187 (CodeStreamly/Vikha#187)
  */
 function AuthorMark({ data, by, agent }) {
   const L = useI18n();
@@ -13359,12 +13359,13 @@ function jiraFoot(L, href) {
  *
  * Used in: GanttApp, opened by clicking a bar, a milestone, a key or a linked item (`item=` its key).
  *
- * @task VK-72 (CodeStreamly/Vikha#89)
  * @task VK-74 (CodeStreamly/Vikha#91)
  * @task VK-75 (CodeStreamly/Vikha#92)
- * @task VK-76 (CodeStreamly/Vikha#93)
  * @task VK-87 (CodeStreamly/Vikha#133)
  * @task VK-89 (CodeStreamly/Vikha#135)
+ * @task VK-187 (CodeStreamly/Vikha#187)
+ * @task VK-194 (CodeStreamly/Vikha#194)
+ * @task VK-200 (CodeStreamly/Vikha#200)
  */
 function ItemDialog({ data, itemKey, warnings, onOpen, onClose, brief, onAcceptance, onChangeRequest, delivery, edit, onNew, time, agentRun, onQuestion }) {
   const L = useI18n();
@@ -13756,7 +13757,7 @@ const DialogLinkContext = React.createContext(null);
  *
  * Used in: SettingsDialog, CostDialog, PaymentDialog, the setup of projects and people (`wide`).
  *
- * @task VK-79 (CodeStreamly/Vikha#96)
+ * @task VK-207 (CodeStreamly/Vikha#207)
  */
 function Dialog({ title, label, nav, value, onNav, onClose, foot, wide, children }) {
   const L = useI18n();
@@ -15082,6 +15083,7 @@ function PaymentEditWindow({ data, payment, edit, onBack, onClose, onSaved }) {
  *
  * @task VK-16 (CodeStreamly/Vikha#18)
  * @task VK-84 (CodeStreamly/Vikha#130)
+ * @task VK-212 (CodeStreamly/Vikha#212)
  */
 function PaymentDialog({ data, payment, warnings, onOpen, onClose, edit, costEdit }) {
   const L = useI18n();
@@ -15359,6 +15361,7 @@ function costDates(L, c) {
  *
  * @task VK-16 (CodeStreamly/Vikha#18)
  * @task VK-22 (CodeStreamly/Vikha#24)
+ * @task VK-212 (CodeStreamly/Vikha#212)
  */
 function CostDialog({ data, costId, onClose, edit, defaults, onSourcing }) {
   const L = useI18n();
@@ -18445,7 +18448,7 @@ Object.assign(NS, { RaciDialog, TeamCharterDialog, AssessmentDialog });
  *
  * Used in: GanttApp, over the «Status reports» view (`item=` the project's id).
  *
- * @task VK-76 (CodeStreamly/Vikha#93)
+ * @task VK-205 (CodeStreamly/Vikha#205)
  */
 function ReportDialog({ data, projectId, onClose, onGo, canGo, edit, onDraft }) {
   const L = useI18n();
@@ -19387,8 +19390,10 @@ Object.assign(NS, { AgentAsk });
  *
  * Used in: GanttApp, over Team → Agents (`item=ag:<id>`).
  *
- * @task VK-72 (CodeStreamly/Vikha#89)
- * @task VK-76 (CodeStreamly/Vikha#93)
+ * @task VK-178 (CodeStreamly/Vikha#178)
+ * @task VK-187 (CodeStreamly/Vikha#187)
+ * @task VK-202 (CodeStreamly/Vikha#202)
+ * @task VK-203 (CodeStreamly/Vikha#203)
  */
 function AgentDialog({ data, agentId, onClose, onItem, onPerson, ai }) {
   const L = useI18n();
@@ -19482,7 +19487,7 @@ Object.assign(NS, { AgentDialog });
  * milestone's «Add a task», a task's «Add a sub-task»).
  *
  * @task VK-77 (CodeStreamly/Vikha#94)
- * @task VK-79 (CodeStreamly/Vikha#96)
+ * @task VK-209 (CodeStreamly/Vikha#209)
  */
 function ItemForm({ data, itemKey, at, edit, onClose, onCancel, onSaved, onOpen, suggest }) {
   const L = useI18n();
@@ -20178,8 +20183,8 @@ const SLACK_ALERTS = ['off', 'important', 'all'];
  *
  * Used in: Connectors.
  *
- * @task VK-80 (CodeStreamly/Vikha#97)
  * @task VK-166 (CodeStreamly/Vikha#166)
+ * @task VK-172 (CodeStreamly/Vikha#172)
  * @task VK-173 (CodeStreamly/Vikha#173)
  * @task VK-174 (CodeStreamly/Vikha#174)
  */
@@ -23404,10 +23409,10 @@ const SOURCE_OFF = ['hide', 'archive', 'copy'];
  *
  * @task VK-73 (CodeStreamly/Vikha#90)
  * @task VK-75 (CodeStreamly/Vikha#92)
- * @task VK-80 (CodeStreamly/Vikha#97)
  * @task VK-165 (CodeStreamly/Vikha#165)
  * @task VK-168 (CodeStreamly/Vikha#168)
  * @task VK-171 (CodeStreamly/Vikha#171)
+ * @task VK-172 (CodeStreamly/Vikha#172)
  * @task VK-172 (CodeStreamly/Vikha#172)
  * @task VK-173 (CodeStreamly/Vikha#173)
  * @task VK-174 (CodeStreamly/Vikha#174)
@@ -23566,8 +23571,8 @@ function Connectors({ ws, onChange, lock, projects, onMove, data, onSlack, onMai
  *
  * Used in: GanttApp (`setup=workspace`), from the workspace switcher's «Workspace settings».
  *
- * @task VK-72 (CodeStreamly/Vikha#89)
  * @task VK-78 (CodeStreamly/Vikha#95)
+ * @task VK-164 (CodeStreamly/Vikha#164)
  */
 function WorkspaceSetupDialog({ setup, onClose, onTestJira, onJiraMeta, meta: known, part: partProp, onPart, edit, backup, access, projects, onMove, moveData, onConnectAi, onSlack, onMailbox, ownApps, usage }) {
   const L = useI18n();
@@ -26113,7 +26118,8 @@ NS.QualityView = QualityView;
  *
  * Used in: GanttApp (`#/team`, `#/team?show=charter`, `#/team?show=agents`, `#/team?show=needs`, `#/team?show=assess`).
  *
- * @task VK-76 (CodeStreamly/Vikha#93)
+ * @task VK-201 (CodeStreamly/Vikha#201)
+ * @task VK-202 (CodeStreamly/Vikha#202)
  */
 function TeamView({ data, show, filters, selectedKey, onOpen, empty }) {
   const L = useI18n();

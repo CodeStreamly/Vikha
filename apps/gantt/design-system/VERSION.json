@@ -1,9 +1,9 @@
 {
   "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files are copied unchanged from the design repository named in source, at the commit written there, from the paths under files.",
-  "source": "https://github.com/CodeStreamly/Vikha-design at commit 77850995299e1dcbfc80f36be786f6a7646ccf56",
+  "source": "https://github.com/CodeStreamly/Vikha-design at commit 13ba3987d299537a07549aa25994d8578710130f",
   "repository": "CodeStreamly/Vikha-design",
-  "commit": "77850995299e1dcbfc80f36be786f6a7646ccf56",
-  "version": "1797513204-8573",
+  "commit": "13ba3987d299537a07549aa25994d8578710130f",
+  "version": "1797517464-16f9",
   "files": {
     "bundle.js": "project/components/bundle.js",
     "bundle.css": "project/components/bundle.css",
@@ -34,8 +34,8 @@
   },
   "update": "Take a newer version only from the design repository, with the change records in its project/dialogs/archive (canvas-...) newer than this version: copy these files unchanged from the clone at the new commit, write the version, the commit and each file's sha256 here, run the tests (they check the files against the sha256 below).",
   "sha256": {
-    "bundle.js": "4dde1527964a5efc154b89255c974e70951e7c2f2ffa8c72bf431179133ece4a",
-    "bundle.css": "d53cde1b53da453e05a2ce234c7ad8cbcea075f433dbd73cefb6aae26957aced",
+    "bundle.js": "4040261ff6325f926588311eadf90216e31326afdba82f48cf30442431d033f4",
+    "bundle.css": "163cb238288e16926b9e093074a53b27636de9b404269d86770217b47b17b625",
     "tokens.css": "243df61ad2560dd2a7b12a7c733a4fa320a5487afa2219e2caa5a84e751660b2",
     "index.d.ts": "98666cde90874c6ae0d6ddf707deda83aad2f37aeffa2365d9e6a34f6ac8d211",
     "fonts/OFL-google-sans.txt": "87df66a27df6c9a3a463f0d13c4852dafba7e315dc7c6b41a351deddd6d71bc3",
@@ -61,7 +61,7 @@
     "fonts/roboto-cyrillic-500-normal.woff2": "0991339551f58fb49d106c4b2a2beaf403823c0cdd0ed99d1a38f1a8b20d1595",
     "fonts/roboto-latin-500-normal.woff2": "5bcc3aa180e7f26f643cd5b2621cd7c2de193d0661d913a94afd3d4881a7a34b"
   },
-  "changeRecord": "Design system 1797513204-8573 at the design repository's commit 7785099 (17 Dec 2026). The records newer than 1797462364-0a85 in project/dialogs/archive: canvas-2026-12-17-assistant-panel (the composer box, ActionMenu trigger and hint; for #153), canvas-2026-12-17-activity-log and canvas-2026-12-17-activity-log-page (ActivityView at #/log, host prop activity, access area log; for #185-#196), canvas-2026-12-17-dev-tasks (rules only), canvas-2026-12-17-badges (Counter is every count and news dot), canvas-2026-12-17-settings-conflict (onSettings may return the save's promise; a rejection with conflict true is GanttApp's own Toast with Reload; the page's second root and its Toast removed, #198) and canvas-2026-12-17-tdd-checks (new atoms Pressable, Disclosure, Checkbox, Slider, FileButton; FilterChip onPick, IconButton href). No rename and no changed prop the page passes: the new windows stay read-only until their tasks pass their handlers. Every record since 1796412702-d9dc was taken before.",
+  "changeRecord": "Design system 1797517464-16f9 at the design repository's commit 13ba398 (17 Dec 2026). The record newer than 1797513204-8573 in project/dialogs/archive: canvas-2026-12-17-assistant-room (while the assistant's floating button shows, the lists that scroll under it end with room for it, --assist-room: the sheets, the task board, the activity log; the parts' @task tags moved off issues closed today). Nothing for the host to build: no renamed or changed prop. Every record since 1796412702-d9dc was taken before.",
   "library": "The chart library, Apache ECharts 6.1.0 as window.echarts (design-system.json libraries), is not copied from the design system's components/lib/echarts.min.js: the page builds it from npm (pnpm catalog), with the same parts, in web/vendor/echarts.mjs.",
   "fonts": "The fonts bundle.css names (fonts/..., served as ds/fonts/), with their SIL OFL 1.1 licences, as published in project/components/fonts/."
 }

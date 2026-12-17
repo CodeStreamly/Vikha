@@ -100,14 +100,25 @@ export async function schedulesIn(url: string): Promise<string[][]> {
   }
 }
 
-/** How many connections other than this check's own the database at this URL still has. */
+/**
+ * How many connections other than this check's own the database at this URL still has, once closing ones are gone.
+ *
+ * @remarks
+ * A client's pool resolves its close when its sockets are closed, but each server process leaves
+ * `pg_stat_activity` a moment later, as it exits. So the count is read again, the server waiting 50 ms between
+ * reads, for up to two seconds; a connection still open after that is one the code under test left open.
+ */
 export async function othersOn(url: string): Promise<number> {
   const db = connect(url);
   try {
-    const { rows } = await sql<{ others: number }>`
-      SELECT count(*)::int AS others FROM pg_stat_activity
-      WHERE datname = current_database() AND pid <> pg_backend_pid()`.execute(db);
-    return rows[0]?.others ?? -1;
+    let others = -1;
+    for (let read = 0; others !== 0 && read < 40; read += 1) {
+      const { rows } = await sql<{ others: number }>`
+        SELECT pg_sleep(${read === 0 ? 0 : 0.05}), count(*)::int AS others FROM pg_stat_activity
+        WHERE datname = current_database() AND pid <> pg_backend_pid()`.execute(db);
+      others = rows[0]?.others ?? -1;
+    }
+    return others;
   } finally {
     await db.destroy();
   }
