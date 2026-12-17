@@ -11,16 +11,14 @@ product of CodeStreamly, open source under AGPL-3.0 (`Docs/Going-public.md`).
 Read, in this order, before any work:
 
 1. `.claude/rules/product.md`: what Vikha is becoming and every decision the owner has made. Do not re-ask them.
-2. `Docs/Stack.md`: the decided stack and why (TypeScript, Hono, Supabase, MCP 2026-07-28), and how versions work.
-   Build towards it; do not re-open it.
-3. `.claude/rules/design.md`: the look comes only from the design system; how to take a new version; how to ask
+2. `.claude/rules/design.md`: the look comes only from the design system; how to take a new version; how to ask
    the designer for what is missing.
-4. `.claude/rules/architecture.md`: clean architecture on both sides, where new code goes, the gates.
-5. `.claude/rules/workflow.md`: tasks, the definition of done, running it, commit messages, what never goes into
+3. `.claude/rules/architecture.md`: clean architecture on both sides, where new code goes, the gates.
+4. `.claude/rules/workflow.md`: tasks, the definition of done, running it, commit messages, what never goes into
    git.
-6. `.claude/rules/code-documentation.md`: before writing any comment in TypeScript: TSDoc only, where a block is
+5. `.claude/rules/code-documentation.md`: before writing any comment in TypeScript: TSDoc only, where a block is
    required, the one-sentence summary, the tags, and the rules for tests.
-7. `README.md` (what Vikha is), `Docs/Quality.md` (every quality gate) and `apps/gantt/README.md`
+6. `README.md` (what Vikha is), `Docs/Quality.md` (every quality gate) and `apps/gantt/README.md`
    (the app).
 
 When touching code, also the rules for it in `.claude/rules/`: `tests.md`, `naming.md`, `types.md`, `errors.md`
@@ -66,10 +64,11 @@ users are, money, the law) and is made only after research done now:
 4. The choice, why it beats the others, what it costs, and a plan by milestones: what holds now and what changes as
    the business grows.
 
-It is recorded in `Docs/Stack.md` (the row in the decision table, the reason, the sources with the date they were
-read) before the first line of code that uses it, and then built towards without re-opening. A package gets its
-record in `Docs/Stack.md` → Dependencies before it enters a catalog: the stage `dependencies` refuses one without it. The owner is told the
-choice in plain words; he is never asked to make it.
+It is recorded once, in the task that brings it (the reason and the sources with the date they were read), before
+the first line of code that uses it, and then built towards without re-opening. What the code uses, and at which
+version, is the code itself: the catalog in `pnpm-workspace.yaml` (an entry held below its latest says why in a
+comment beside it), the lock file, `pyproject.toml`. A decision for later is a task on the board. The owner is told
+the choice in plain words; he is never asked to make it.
 
 **A fact is what was read or run now:** not memory, not a summary, not an earlier message. A service said to be down
 is tried before saying so. A point left unchecked carries its reason on the same point (only the owner can see it,
@@ -98,7 +97,7 @@ action the agent can take once he agrees is asked as approve or not, never as "y
 was taken.
 
 **One source of truth for everything:** each fact lives in one place (the tasks on the board, a version in its
-catalog, a decision in `Docs/Stack.md`, a rule in `.claude/rules/`); everything else links to it and never copies,
+catalog, a decision in its task, a rule in `.claude/rules/`); everything else links to it and never copies,
 redraws or restates it. A copy kept for a tool (the task copy in `Docs/Tasks/`) is not in git and is never edited.
 
 **Rules stay one source:** instructions state the current fact once, with no date or name of who decided it (history

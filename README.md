@@ -59,14 +59,14 @@ backups work. A first-run wizard that replaces `.env` with settings in the app i
 
 TypeScript everywhere: a React page drawn only with the Vikha design system, a Hono server on Node, shared domain
 types, PostgreSQL through Supabase (Auth, row-level security, Realtime, Queues), and an MCP server (protocol
-2026-07-28) inside the same server. It runs on Vercel with Supabase or, self-hosted, in Docker. The decisions and
-their reasons: [`Docs/Stack.md`](Docs/Stack.md). The server, the page and their shared domain are TypeScript
+2026-07-28) inside the same server. It runs on Vercel with Supabase or, self-hosted, in Docker.
+The server, the page and their shared domain are TypeScript
 since VK-16; a copy's MCP server takes agents with the copy's key
 ([`deploy/INSTALL.md`](deploy/INSTALL.md#connect-an-ai-agent)); the cloud and sign-in are next.
 
 Versions follow SemVer, one version for the server and the page, `0.x` until the first team runs its own copy; releases and
 [`CHANGELOG.md`](CHANGELOG.md) are made by release-please from Conventional Commit messages
-([`Docs/Stack.md`](Docs/Stack.md) → Versions).
+([`.claude/rules/versioning.md`](.claude/rules/versioning.md)).
 
 ## Roadmap
 
@@ -77,6 +77,15 @@ the plan in words is [`Docs/Direction.md`](Docs/Direction.md).
 
 [`plugins/vikha-time`](plugins/vikha-time): a Claude Code plugin that records the time a person works with an agent,
 per task (VK-12). It has its own version and changelog.
+
+## Support Vikha
+
+Vikha is free and built in the time its author finds for it. If it saves you hours of spreadsheets and status
+meetings, a coffee helps spend more of those hours on it:
+
+- **USDT TRC20:** `TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3`. Send USDT on the TRC20 (Tron) network only: a coin or
+  a network other than these is lost. Every transfer is public on
+  [Tronscan](https://tronscan.org/address/TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3/transfers).
 
 ## Contributing
 

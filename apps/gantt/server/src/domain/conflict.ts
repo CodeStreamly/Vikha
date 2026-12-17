@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Two people saving the same record (optimistic locking, `Docs/Stack.md` → Concurrent edits).
+ * Two people saving the same record (optimistic locking).
  *
  * @remarks
  * A save carries the version of the record it was opened on. A payment's and a procurement's version is the length

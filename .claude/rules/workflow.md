@@ -155,7 +155,7 @@ that makes the reported case work and breaks the one next to it is not a fix.
   `bash scripts/setup.sh`, so a person's commit is checked too), the agent's PreToolUse hook on `git commit`
   (`.claude/settings.json`), and GitHub Actions on every push and pull request (`.github/workflows/commits.yml`),
   because a local hook can be skipped. The hooks deny with the exact shape to write.
-- release-please turns these messages into the next version and the changelog (`Docs/Stack.md` → Versions).
+- release-please turns these messages into the next version and the changelog (`versioning.md`).
 
 ## Running it
 

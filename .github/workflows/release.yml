@@ -1,4 +1,4 @@
-# Releases by release-please (Docs/Stack.md → Versions): on every push to main it keeps one release pull request up
+# Releases by release-please (.claude/rules/versioning.md): on every push to main it keeps one release pull request up
 # to date from the Conventional Commit messages: the next version of the product (vikha-vX.Y.Z) and of the plugin
 # (vikha-time-vX.Y.Z), their CHANGELOG.md, version.txt, the README's badge and the plugin's manifest. Only
 # scripts/checks/release_merge.py merges that pull request (a squash, .claude/rules/versioning.md); when it does, this

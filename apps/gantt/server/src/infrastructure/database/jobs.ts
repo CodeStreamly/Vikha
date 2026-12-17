@@ -6,7 +6,7 @@
  *
  * @remarks
  * pg-boss keeps its tables in `public` and starts with `migrate: false`: they come from our migration, so a pg-boss
- * release that needs another schema version refuses to start until that migration is written (`Docs/Stack.md` → Why).
+ * release that needs another schema version refuses to start until that migration is written.
  */
 import { PgBoss } from 'pg-boss';
 import { z } from 'zod';

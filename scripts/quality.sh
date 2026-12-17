@@ -43,7 +43,6 @@ cd "${ROOT}" || exit 2
 # name|folder|command - the folder is relative to the root.
 STAGES=(
   "catalog|.|uv run python scripts/checks/catalog.py"
-  "dependencies|.|uv run python scripts/checks/dependencies.py"
   "unicode|.|uv run python scripts/checks/unicode.py"
   "english|.|uv run python scripts/checks/english.py"
   "assertions|.|uv run python scripts/checks/assertions.py"

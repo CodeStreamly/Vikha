@@ -8,7 +8,7 @@ paths:
 
 # Clean architecture, on both sides
 
-This describes today's code, on the stack of `Docs/Stack.md`: TypeScript everywhere, Hono, Kysely, zod, PostgreSQL
+This describes today's code, on its stack: TypeScript everywhere, Hono, Kysely, zod, PostgreSQL
 (the local Supabase's).
 
 Dependencies point inward only. The gates check it on every run; a red gate is fixed, never silenced.
@@ -75,7 +75,7 @@ A surface is what a person or an agent uses Vikha through: the page today, the M
   native apps. A package never imports an app (`apps/*`) and never reads the environment, a key or a flag: they come
   from the app's composition root (`wiring.ts` on the server). Each package carries its own
   `.dependency-cruiser.cjs` that says this for it.
-- **A native app** is built with Expo when it comes (its decision is recorded in `Docs/Stack.md` first). Expo works
+- **A native app** is built with Expo when it comes (its decision researched and recorded in its task first). Expo works
   with pnpm's isolated `node_modules` from SDK 54 on, so the strict settings above stay; `nodeLinker: hoisted` only
   if a React Native library refuses them, with the reason recorded (Expo's monorepo guide, read 2026-12-16).
 
@@ -108,7 +108,8 @@ A surface is what a person or an agent uses Vikha through: the page today, the M
   root; `scripts/checks/catalog.py` fails on anything else. No npm code runs in the page at run time.
 - Exact versions, strict peers, isolated node_modules, strict engines. pnpm installs only versions at least a day old
   (its default cooldown), and a younger one stops the install (`minimumReleaseAgeStrict`) instead of being exempted.
-- Every entry sits at its newest release; one held below says what holds it in `Docs/Stack.md` → Dependencies. A major
+- Every entry sits at its newest release; one held below says what holds it in a comment
+  beside its catalog entry. A major
   moves on its own, as a task on the board.
 
 ## Duplication and dead code

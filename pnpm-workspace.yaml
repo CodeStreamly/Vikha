@@ -29,6 +29,7 @@ catalog:
   "echarts": 6.1.0
   "esbuild": 0.28.2
   "eslint": 10.17.0
+  # held at 65.8.3: 65.8.6 came out 2026-12-17 11:59 UTC, inside pnpm's day of cooldown; take it after that.
   "eslint-plugin-jsdoc": 65.8.3
   "eslint-plugin-tsdoc": 0.5.4
   "fallow": 3.58.0
@@ -42,6 +43,8 @@ catalog:
   "react-dom": 19.3.1
   "smol-toml": 1.9.1
   "type-coverage": 2.31.3
+  # held on the 6 line: TypeScript 7 ships no classic compiler API, and typescript-eslint 8.76.0 peers
+  # `typescript <6.1.0`; moves when typescript-eslint does.
   "typescript": 6.0.3
   "typescript-eslint": 8.76.0
   "vitest": 5.1.2
@@ -51,7 +54,7 @@ catalog:
 # catalog's typescript-eslint version instead (keep the two equal), which takes TypeScript 6.0.
 # Stryker 10.1.1 and type-coverage-core 2.31.3 (their latest) take minimatch only up to 10, and Stryker's
 # typed-rest-client ~2.3.0 pins qs 6.15.1: both carry moderate advisories fixed only in minimatch 11.0.8 and
-# qs 6.16.1 (Docs/Stack.md → Overrides). Remove each once its parent's own range takes a fixed version.
+# qs 6.16.1. Remove each once its parent's own range takes a fixed version.
 overrides:
   "eslint-plugin-tsdoc>@typescript-eslint/utils": 8.76.0
   "@stryker-mutator/core>minimatch": 11.0.13
@@ -72,8 +75,8 @@ strictPeerDependencies: true
 # compromised release is caught before it lands. A version younger than that stops the install instead of being added
 # to minimumReleaseAgeExclude on its own, where the cooldown would stop applying to it.
 minimumReleaseAgeStrict: true
-# fast-check 5.0.1 taken the day it came out, on the owner's word (Docs/Stack.md → Dependencies); remove once it
-# is a day old.
+# fast-check 5.0.1 taken the day it came out, on the owner's word; remove once it
+# is a day old: published 2026-12-17 07:49 UTC, so from 2026-12-18 07:49 UTC.
 minimumReleaseAgeExclude:
   - fast-check@5.0.1
 # A Node outside a package's `engines` range stops the install.

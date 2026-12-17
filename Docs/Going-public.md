@@ -39,7 +39,7 @@ kept for the record.
    `CONTRIBUTING.md`, `CLA.md` (signed through CLA assistant on the first pull request), `SECURITY.md` and `CODE_OF_CONDUCT.md` are in place.
 5. Then: GitHub → Settings → Change visibility → Public. With it, in the repository's settings: secret scanning
    with push protection, private vulnerability reporting, the dependency graph and Dependabot alerts on (Dependabot's
-   own pull requests off: each dependency passes `Docs/Stack.md` first); a fork's pull request runs workflows only
+   own pull requests off: each dependency is researched in its task first); a fork's pull request runs workflows only
    after approval for every outside contributor.
    The image `ghcr.io/codestreamly/vikha` does not follow: a package takes the repository's access, not its
    visibility. It was made public by hand (the organisation's Packages settings allow public packages; the package's

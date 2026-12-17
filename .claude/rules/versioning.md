@@ -16,8 +16,6 @@ paths:
 
 # Versions, releases and breaking changes
 
-The decision and its reasons: `Docs/Stack.md` → Versions.
-
 ## What carries a version
 
 - **One product version** for the server and the page: they ship together. SemVer, `0.x` until the first team runs its own
@@ -78,7 +76,7 @@ short: `version`, `breaking`, `min_from` (the
 oldest version that may upgrade to it at once, or `null`), `stop` (every copy installs it on its way), `summary`,
 `steps` (each `id`, `runs` `sql` or `shell`, `what`, `applies_if`, `do`, `verify`, `undo`), `replace` (the bundle's
 files and the updater), `post_checks` and `rollback`. JSON, not YAML: no YAML parser is in the checks' catalog or on
-a copy's machine (`Docs/Stack.md` → Versions).
+a copy's machine.
 
 - **Never assume the previous version.** A step is chosen by the copy's version (the plan,
   `apps/gantt/server/src/interface/upgradePlan.ts`) and then runs only where its `applies_if` holds on the copy, so a

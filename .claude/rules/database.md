@@ -29,8 +29,7 @@ own runner does. Queries go through Kysely, typed by
   `supabase migration new <snake_what_it_does> --workdir apps/gantt`: it writes the empty
   `<UTC YYYYMMDDHHmmss>_<name>.sql`, and the SQL is written into it. A file is never created or renamed by hand
   (`test/architecture/migrations.test.ts` refuses another shape, a moment that is no real one, two at one second).
-  The SQL is written, not generated: the CLI's diff from a declarative schema is not used yet (`Docs/Stack.md` →
-  Migrations says why and when).
+  The SQL is written, not generated: the CLI's declarative schema (pg-delta) is still alpha.
 - **A migration that has been committed is never edited.** Every change is a new file. The only exception is a
   comment fix before anyone has run it.
 - **The file's header** says what it does, which tables it touches and anything destructive; SQL in lower case.

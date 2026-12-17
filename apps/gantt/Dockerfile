@@ -44,7 +44,7 @@ COPY apps/gantt/server/package.json apps/gantt/server/
 COPY apps/gantt/supabase/migrations apps/gantt/supabase/migrations
 COPY apps/gantt/server/src apps/gantt/server/src
 COPY --from=web /repo/apps/gantt/web/dist apps/gantt/web/dist
-# The product's version, built in: the server answers it at /health (Docs/Stack.md → Versions).
+# The product's version, built in: the server answers it at /health (.claude/rules/versioning.md).
 COPY version.txt ./
 ARG VIKHA_BUILD=""
 ARG VIKHA_VERSION=""

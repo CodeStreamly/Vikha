@@ -53,7 +53,7 @@
       },
       {
         "group": "How it is built",
-        "pages": ["Docs/Direction", "Docs/Stack", "Docs/Quality"]
+        "pages": ["Docs/Direction", "Docs/Quality"]
       }
     ]
   }

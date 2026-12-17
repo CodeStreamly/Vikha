@@ -3,7 +3,7 @@
 The owner's plan of 8 Dec 2026 as prose; the tasks that carry it out, and their state, are on the
 [project board](https://github.com/orgs/CodeStreamly/projects/1).
 
-The stack is decided: `Docs/Stack.md` (TypeScript everywhere, Hono, Supabase, MCP 2026-07-28). VK-15 (local
+The stack is decided: TypeScript everywhere, Hono, Supabase, MCP 2026-07-28. VK-15 (local
 Supabase) and VK-16 (the TypeScript stack) come first.
 
 The repository is public under AGPL-3.0 (`Docs/Going-public.md`): an open-source app that anyone deploys

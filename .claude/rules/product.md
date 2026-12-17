@@ -4,7 +4,6 @@ Each line is a decision already made. Build towards it; do not re-ask.
 
 ## What Vikha is
 
-- The stack: `Docs/Stack.md`.
 - A tool built for a **project manager**; the team works in it too. The chart (portfolio, projects, people, money,
   charts) exists; the task board, spaces, meetings and the rest are coming (`README.md` → Roadmap, drawn from the task board's copy in `Docs/Tasks/`).
 - **A person never works in a terminal.** Everything a person does in Vikha, whatever it is, is done on the page or
@@ -70,8 +69,7 @@ Each line is a decision already made. Build towards it; do not re-ask.
 - Agents work through an **MCP server over the same use cases** as the page (same rules, rights and history), never
   straight in the database. An agent has its own identity and rights; history says «Agent on behalf of <person>».
 - Time tracking from the agent's work: `plugins/vikha-time` (VK-12).
-- The same MCP server is offered as a Claude connector, a ChatGPT plugin and through a Claude Code plugin
-  (`Docs/Stack.md`).
+- The same MCP server is offered as a Claude connector, a ChatGPT plugin and through a Claude Code plugin.
 
 ## Project knowledge
 
