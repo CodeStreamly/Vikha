@@ -137,6 +137,20 @@ function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mo
 /** The element the page mounts into. */
 const PAGE = ['root'];
 
+void test('every drawn state shows where to support the author', () => {
+  const drawn = makeDrawn();
+  const draw = mountPage(makePageDeps(makeHost(PAGE, drawn)));
+  draw('loading', {});
+  draw({ plan: plan(), strip: '', state: 'ready' }, null);
+  assert.deepEqual(
+    drawn.props.map((p) => p.support),
+    [
+      { coin: 'USDT', network: 'TRC20', address: 'TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3' },
+      { coin: 'USDT', network: 'TRC20', address: 'TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3' },
+    ],
+  );
+});
+
 void test('a page without #root is refused before anything is drawn', () => {
   const drawn = makeDrawn();
   assert.throws(() => mountPage(makePageDeps(makeHost([], drawn))), /The page has no #root/u);

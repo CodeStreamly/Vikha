@@ -11,6 +11,7 @@
  * `onCostSave` (application/costs.ts). The author is asked once by the page and kept in this browser: there is no login.
  * A settings save hands its promise back to GanttApp, which says a refusal itself, in the viewer's language.
  */
+import { SUPPORT } from '../domain/support.ts';
 import type { ReactElement } from 'react';
 import type { GanttAppProps, GanttLoadResult, GanttSettingsShape } from '../../../design-system/index.d.ts';
 import type { SharedSettings } from '../application/ports.ts';
@@ -112,7 +113,7 @@ export function mountPage(
   const root = ReactDOM.createRoot(mountPoint(deps.window, 'root'));
   const wired: PropDeps = { ...deps, share: (s) => Vikha.GanttSettings.shared(s) };
   return (opened, settings) => {
-    const props: GanttAppProps = { ...appProps(opened, wired, settings), ...deps.versionProps() };
+    const props: GanttAppProps = { ...appProps(opened, wired, settings), ...deps.versionProps(), support: SUPPORT };
     root.render(React.createElement(Vikha.GanttApp, props));
   };
 }

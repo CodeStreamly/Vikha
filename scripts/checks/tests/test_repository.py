@@ -87,3 +87,19 @@ def test_every_font_the_design_system_names_is_vendored() -> None:
     absent = sorted(name for name in named if not (DS / name).is_file())
     assert len(named) == 18
     assert absent == [], f"fonts bundle.css names that design-system/fonts/ lacks: {absent}"
+
+
+def test_the_readme_names_the_wallet_the_page_shows() -> None:
+    support = (ROOT / "apps/gantt/web/src/domain/support.ts").read_text()
+    address = re.search(r"address: '(T[1-9A-HJ-NP-Za-km-z]{33})'", support)
+    assert address is not None
+    assert [address[1], "coin: 'USDT'" in support, "network: 'TRC20'" in support] == [
+        "TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3",
+        True,
+        True,
+    ]
+    readme = (ROOT / "README.md").read_text()
+    assert [f"**USDT TRC20:** `{address[1]}`" in readme, f"tronscan.org/address/{address[1]}/" in readme] == [
+        True,
+        True,
+    ]

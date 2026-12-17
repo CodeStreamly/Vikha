@@ -579,6 +579,8 @@ p.vk-meta { display: flex; margin: 0; }
   transition: opacity var(--dur-quick) ease-out, visibility 0s linear var(--dur-quick); pointer-events: none; }
 .vk-info__tip.is-open, .vk-tip.is-open { visibility: visible; opacity: 1; transition: opacity var(--dur-quick) ease-out; }
 .vk-tip { position: fixed; white-space: pre-line; }
+/* CopyButton: the button and its «Copied» tip, kept together in the row */
+.vk-copy { display: inline-flex; flex: none; }
 
 /* Toast: a short note at the foot that something went through; the page's inverse, above the legend */
 .vk-toasts { position: fixed; left: 50%; bottom: var(--toast-offset); z-index: var(--z-toast); transform: translateX(-50%); pointer-events: none; }

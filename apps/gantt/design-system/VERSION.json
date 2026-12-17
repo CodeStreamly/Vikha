@@ -1,9 +1,9 @@
 {
   "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files are copied unchanged from the design repository named in source, at the commit written there, from the paths under files.",
-  "source": "https://github.com/CodeStreamly/Vikha-design at commit 79a9848cf9d3874465d947bcbcee54945dbb6644",
+  "source": "https://github.com/CodeStreamly/Vikha-design at commit eec55f9809b18d0f91520fb6e0a11e19c0f7d6d0",
   "repository": "CodeStreamly/Vikha-design",
-  "commit": "79a9848cf9d3874465d947bcbcee54945dbb6644",
-  "version": "1797532019-142c",
+  "commit": "eec55f9809b18d0f91520fb6e0a11e19c0f7d6d0",
+  "version": "1797539511-ad45",
   "files": {
     "bundle.js": "project/components/bundle.js",
     "bundle.css": "project/components/bundle.css",
@@ -34,10 +34,10 @@
   },
   "update": "Take a newer version only from the design repository, with the change records in its project/dialogs/archive (canvas-...) newer than this version: copy these files unchanged from the clone at the new commit, write the version, the commit and each file's sha256 here, run the tests (they check the files against the sha256 below).",
   "sha256": {
-    "bundle.js": "6e6578920f07553b91981c710af2ef8e04e375f0870054632a74da760b4b1937",
-    "bundle.css": "163cb238288e16926b9e093074a53b27636de9b404269d86770217b47b17b625",
+    "bundle.js": "6fc4915340c79de5a4a46091a865c5165631ee73ef8f6e5ddad7a6ce5ad8b495",
+    "bundle.css": "6414180427530aba5106e146d9b87d76e424ca951f9d38b6f02a5bea9fa34d4a",
     "tokens.css": "243df61ad2560dd2a7b12a7c733a4fa320a5487afa2219e2caa5a84e751660b2",
-    "index.d.ts": "5baac197ac764558310fbf0da456ca4be2f3879eb91aca26852b967642fa5f86",
+    "index.d.ts": "7ab8e5bb34142bd19d2c67652b4ba87e2ee5a4965b6bc9acfaa988e21fe42198",
     "fonts/OFL-google-sans.txt": "87df66a27df6c9a3a463f0d13c4852dafba7e315dc7c6b41a351deddd6d71bc3",
     "fonts/OFL-ibm-plex-mono.txt": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f",
     "fonts/OFL-ibm-plex-sans.txt": "d0283623ef57e722fd0eb688a8041589670c608ab780cd3612d06ba6f153d3fd",
@@ -61,7 +61,7 @@
     "fonts/roboto-cyrillic-500-normal.woff2": "0991339551f58fb49d106c4b2a2beaf403823c0cdd0ed99d1a38f1a8b20d1595",
     "fonts/roboto-latin-500-normal.woff2": "5bcc3aa180e7f26f643cd5b2621cd7c2de193d0661d913a94afd3d4881a7a34b"
   },
-  "changeRecord": "Design system 1797532019-142c at the design repository's commit 79a9848 (17 Dec 2026, branch claude/project-thread-bbbxo7). The record newer than 1797522957-ef8d in project/dialogs/archive: canvas-2026-12-17-night-missed (Settings -> Updates says when a night update did not run, from version.night.missed, which the server already sends (#216); «Check for updates» through onUpdateCheck, which the page does not pass yet, so the button stays hidden until #230).",
+  "changeRecord": "Design system 1797539511-ad45 at the design repository's commit eec55f9 (17 Dec 2026, branch claude/project-thread-bbbxo7, pull request #25). The record newer than 1797532019-142c in project/dialogs/archive: canvas-2026-12-17-support-vikha (the atom CopyButton for every copy; SettingsDialog and GanttApp take `support` ({coin, network, address}) and show «Support the author» under «Updates» in «About Vikha»; without it the row stays hidden until #232 passes it).",
   "library": "The chart library, Apache ECharts 6.1.0 as window.echarts (design-system.json libraries), is not copied from the design system's components/lib/echarts.min.js: the page builds it from npm (pnpm catalog), with the same parts, in web/vendor/echarts.mjs.",
   "fonts": "The fonts bundle.css names (fonts/..., served as ds/fonts/), with their SIL OFL 1.1 licences, as published in project/components/fonts/."
 }
