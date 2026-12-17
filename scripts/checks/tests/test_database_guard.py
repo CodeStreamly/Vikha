@@ -14,6 +14,7 @@ import database_guard as guard
 import pytest
 from hookcalls import call, reason_of
 from parsing import Json
+from repo import ROOT
 
 
 @pytest.mark.parametrize(
@@ -21,6 +22,18 @@ from parsing import Json
     [
         "supabase db reset --linked",
         "supabase db reset",
+        "supabase --workdir apps/gantt db reset --linked",
+        "supabase --debug db reset",
+        "supabase db --debug reset --linked",
+        "supabase db --workdir apps/gantt reset --linked",
+        "npx supabase@2 db reset --linked",
+        "/usr/local/bin/supabase db reset --linked",
+        "/usr/bin/docker volume rm vikha_pgdata",
+        "/opt/homebrew/bin/dropdb -h db.acme.example vikha",
+        "supabase db reset --workdir /Users/dana/Other/apps/gantt",
+        "cd apps && supabase db reset --workdir apps/gantt",
+        "SUPABASE_PROJECT_ID=other supabase stop --no-backup --workdir apps/gantt",
+        "export SUPABASE_WORKDIR=../other; supabase db reset --workdir apps/gantt",
         "cd apps/gantt && npx supabase db reset --local",
         "supabase db reset --workdir ../other/apps/api",
         "supabase db reset --workdir apps/gantt --project-id other",
@@ -62,7 +75,10 @@ def test_destroying_a_database_is_refused(command: str) -> None:
     [
         "supabase db reset --workdir apps/gantt",
         "npx supabase db reset --local --workdir=apps/gantt --no-seed",
-        "supabase db reset --workdir /Users/dana/Vikha/apps/gantt --project-id vikha-dev",
+        f"supabase db reset --workdir {ROOT}/apps/gantt --project-id vikha-dev",
+        "supabase --workdir apps/gantt db reset",
+        "SUPABASE_TELEMETRY_DISABLED=1 supabase db reset --workdir apps/gantt",
+        "psql -h 127.0.0.1 -p 63222 -Upostgres -c 'drop table payments'",
         "supabase db reset --db-url postgresql://postgres:postgres@127.0.0.1:63222/postgres",
         "supabase stop --no-backup --workdir apps/gantt",
         "supabase stop --no-backup --all=false --workdir apps/gantt",
@@ -98,6 +114,21 @@ def test_reading_or_copying_passes(command: str) -> None:
         {"tool_name": "Bash", "tool_input": "not a dict"},
     ]
     assert [guard.decide(event) for event in [call("Bash", command=command), *others]] == [None, None, None]
+
+
+def test_a_supabase_setting_already_in_the_environment_makes_a_reset_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SUPABASE_PROJECT_ID", "other")
+    reason = guard.decide(call("Bash", command="supabase db reset --workdir apps/gantt"))
+    assert reason is not None
+    assert "destroys a database" in reason
+
+
+def test_a_relative_folder_is_read_from_where_the_session_stands() -> None:
+    event = call("Bash", command="supabase db reset --workdir apps/gantt")
+    assert [guard.decide({**event, "cwd": str(ROOT / "apps")}) is None, guard.decide({**event, "cwd": str(ROOT)})] == [
+        False,
+        None,
+    ]
 
 
 def test_the_hook_denies_with_the_reason(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

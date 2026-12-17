@@ -113,12 +113,25 @@ def moved_elsewhere(lines: list[list[str]], environ: Mapping[str, str]) -> bool:
     return any(name.startswith("PG") and name not in HARMLESS_ENV | {"PGHOST", "PGPORT"} for name in [*named, *environ])
 
 
+def hides_a_target(word: str, options: dict[str, str]) -> bool:
+    """Could getopt read a connection option in this word that the reader does not: an abbreviated long option
+    (`--hos db`, getopt_long takes any unique prefix) or a cluster of short ones (`-wh db` is `-w -h db`)? A cluster
+    that starts with a letter taking a value (`-Upostgres`) is that value, not more options."""
+    name = word.partition("=")[0]
+    if name.startswith("--"):
+        return name not in options and len(name) > 2 and any(known.startswith(name) for known in options)
+    valued = "UcfvoLTPFR" if options is PSQL_OPTIONS else "U"
+    return word.startswith("-") and len(word) > 2 and word[1] not in valued and bool(set(word[2:]) & set("hpd"))
+
+
 def take_word(reach: Reach, word: str, options: dict[str, str]) -> str:
     """Add what one client argument names; the option whose value is the next word, else empty."""
     name, equals, value = word.partition("=")
     if word in options:
         return options[word]
-    if word.startswith("--") and equals and name in options:
+    if word[:2] not in options and hides_a_target(word, options):
+        reach.unknown = True
+    elif word.startswith("--") and equals and name in options:
         reach.take(options[name], value)
     elif len(word) > 2 and word[:2] in options and not word.startswith("--"):  # `-h127.0.0.1`, `-p63222`
         reach.take(options[word[:2]], word[2:])

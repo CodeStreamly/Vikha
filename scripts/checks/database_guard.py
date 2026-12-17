@@ -5,9 +5,9 @@
 A Claude Code PreToolUse hook on Bash and on the Supabase MCP tools (`mcp__.*[Ss]upabase.*`, `.claude/settings.json`),
 level deny, no ask, not even with the owner's yes. The local development database (127.0.0.1:63222, the stack
 `vikha-dev`) holds only invented data that `bash scripts/seed.sh` loads again, so anything goes there, a reset
-included, once the command names it: `supabase db reset` and `supabase stop --no-backup` with `--workdir` ending in
-apps/gantt (a reset also with `--db-url` to 127.0.0.1:63222), never `--all` or another project's id, since other
-projects' stacks run on the same machine. It refuses
+included, once the command names it: `supabase db reset` and `supabase stop --no-backup` with `--workdir` that is
+this repository's apps/gantt where the command runs (a reset also with `--db-url` to 127.0.0.1:63222), never `--all`,
+another project's id or a `SUPABASE_*` setting, since other projects' stacks run on the same machine. It refuses
 
 - a command that destroys any other database, or one it cannot name: `supabase db reset` or `stop --no-backup`
   that does not name the stack as above;
@@ -33,6 +33,8 @@ from __future__ import annotations
 import os
 import re
 import sys
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from calls import bash_command, denying, main_of
@@ -57,9 +59,37 @@ WHY_PRODUCTION = (
 )
 
 
+HARMLESS_SUPABASE = frozenset({"SUPABASE_TELEMETRY_DISABLED"})
+
+
+@dataclass(frozen=True)
+class Elsewhere:
+    """Settings on the line or in the hook's environment that may send a command to another database (`PG*`) or
+    another Supabase project (`SUPABASE_*`, which the CLI reads for any flag not given)."""
+
+    database: bool
+    stack: bool
+
+
+def elsewhere(found: list[Command], environ: Mapping[str, str]) -> Elsewhere:
+    """What on this line or in this environment may send a database command elsewhere."""
+    lines = [command.words for command in found]
+    named = [word.partition("=")[0] for words in lines for word in words if "=" in word]
+    stack = any(name.startswith("SUPABASE_") and name not in HARMLESS_SUPABASE for name in [*named, *environ])
+    return Elsewhere(database=moved_elsewhere(lines, environ), stack=stack)
+
+
+def place(words: list[str], name: str) -> int | None:
+    """Where the program `name` stands in the words, called by name, by path (`/usr/local/bin/supabase`) or with a
+    version (`npx supabase@2`)."""
+    found = (index for index, word in enumerate(words) if PurePosixPath(word).name.partition("@")[0] == name)
+    return next(found, None)
+
+
 def after(words: list[str], name: str) -> list[str]:
     """The words after the program `name` (`npx supabase db reset` gives `db reset`), or [] when it is absent."""
-    return words[words.index(name) + 1 :] if name in words else []
+    index = place(words, name)
+    return words[index + 1 :] if index is not None else []
 
 
 def docker_wipes(args: list[str]) -> bool:
@@ -94,68 +124,73 @@ def switched_on(args: list[str], name: str) -> bool:
     return any(word == name or (word.startswith(f"{name}=") and word != f"{name}=false") for word in args)
 
 
-def names_the_stack(args: list[str], *, by_url: bool) -> bool:
-    """Does a Supabase CLI command name the local development stack and it alone? Its folder (`--workdir` ending in
-    apps/gantt) or, when `by_url` (a reset, which goes where `--db-url` says), the database itself; never `--all`,
-    never another project's id, never a flag given twice (the CLI takes the last, a reader may take the first). The
-    folder a bare command runs in is not seen, so a bare command names nothing."""
+def names_the_stack(args: list[str], cwd: Path, *, by_url: bool) -> bool:
+    """Does a Supabase CLI command name the local development stack and it alone? Its folder (`--workdir`, read from
+    where the command runs, is this repository's apps/gantt) or, when `by_url` (a reset, which goes where `--db-url`
+    says), the database itself; never `--all`, never another project's id, never a flag given twice (the CLI takes
+    the last, a reader may take the first). The folder a bare command runs in is not seen, so it names nothing."""
     workdirs, projects = values(args, "--workdir"), values(args, "--project-id")
     if len(workdirs) > 1 or len(projects) > 1 or switched_on(args, "--all"):
         return False
-    named = any(PurePosixPath(workdir).parts[-2:] == ("apps", "gantt") for workdir in workdirs)
+    named = any(Path(os.path.normpath(cwd / workdir)) == ROOT / "apps" / "gantt" for workdir in workdirs)
     named = named or (by_url and bool(values(args, "--db-url")))  # names_hosted refuses any URL elsewhere
     return named and projects in ([], [LOCAL_STACK.removeprefix("_")])
 
 
-def supabase_wipes(args: list[str]) -> bool | None:
-    """Does a Supabase CLI command wipe a database other than the local development one; None when it wipes none."""
-    if args[:2] == ["db", "reset"]:
-        return names_hosted(args) or not names_the_stack(args, by_url=True)
-    if args[:1] == ["stop"] and switched_on(args, "--no-backup"):
-        return not names_the_stack(args, by_url=False)
+def supabase_wipes(args: list[str], cwd: Path) -> bool | None:
+    """Does a Supabase CLI command wipe a database other than the local development one; None when it wipes none.
+    The command is found wherever it stands among the words: global flags may come before and inside it (`supabase
+    --debug db reset`, `supabase db --debug reset`)."""
+    if "db" in args and "reset" in args[args.index("db") :]:  # flags may stand between them too
+        return names_hosted(args) or not names_the_stack(args, cwd, by_url=True)
+    if "stop" in args and switched_on(args, "--no-backup"):
+        return not names_the_stack(args, cwd, by_url=False)
     return None
 
 
-def destroys(command: Command, line: str, *, moved: bool) -> bool:
+def destroys(command: Command, line: str, moved: Elsewhere) -> bool:
     """Does this simple command destroy a database other than the local development one?"""
     words = command.words
-    wipes_stack = supabase_wipes(after(words, "supabase"))
+    wipes_stack = supabase_wipes(after(words, "supabase"), command.cwd)
     if wipes_stack is not None:
-        return wipes_stack
+        return wipes_stack or moved.stack
     docker = after(words, "docker")
     if docker_wipes(docker):
         return not local_volumes(docker)
-    if "dropdb" in words:
-        return not reaches_local(words, words.index("dropdb"), moved=moved)
+    dropdb = place(words, "dropdb")
+    if dropdb is not None:
+        return not reaches_local(words, dropdb, moved=moved.database)
     index = program(words)
     wipes = index is not None and bool(DESTRUCTIVE_SQL.search(" ".join([*words, command.fed, line])))
-    return wipes and not reaches_local(words, index or 0, moved=moved)
+    return wipes and not reaches_local(words, index or 0, moved=moved.database)
 
 
-def shell_reason(line: str, root: Path) -> str | None:
+def shell_reason(line: str, cwd: Path) -> str | None:
     """The reason to refuse a command line that destroys a database or changes production by hand, else None."""
-    found = commands(line, root)
-    moved = moved_elsewhere([command.words for command in found], os.environ)
+    found = commands(line, cwd)
+    moved = elsewhere(found, os.environ)
     for index, command in enumerate(found):
         source = found[index - 1] if index and command.before == "|" else None
         shown = f"`{' '.join(command.words)[:120]}`"
-        if destroys(command, line, moved=moved):
+        if destroys(command, line, moved):
             return f"{shown} {WHY}"
-        if shell_changes(command, source, moved=moved):
+        if shell_changes(command, source, moved=moved.database):
             return f"{shown} {WHY_PRODUCTION}"
-        inner = next(filter(None, (shell_reason(text, root) for text in wrapped(command))), None)
+        inner = next(filter(None, (shell_reason(text, command.cwd) for text in wrapped(command))), None)
         if inner is not None:
             return inner
     return None
 
 
 def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
-    """The reason to refuse a Bash or Supabase MCP call that destroys a database or changes production, else None."""
+    """The reason to refuse a Bash or Supabase MCP call that destroys a database or changes production, else None.
+    A command runs where the session stands (the event's `cwd`), the repository's root when the event names none."""
     tool = tool_changes(event)
     if tool is not None:
         return f"`{tool}` {WHY_PRODUCTION}"
     line = bash_command(event)
-    return shell_reason(line, root) if line is not None else None
+    cwd = event.get("cwd")
+    return shell_reason(line, Path(cwd) if isinstance(cwd, str) else root) if line is not None else None
 
 
 main = main_of(denying(decide), __doc__)
