@@ -59,8 +59,10 @@
   runs the gate, commits and pushes them. The worktree then holds uncommitted changes, so Claude Code keeps it
   (`scripts/worktree_remove.sh` removes a worktree only when its branch is merged and nothing in it is uncommitted),
   and the sandbox keeps `.git/worktrees` read-only: the main session removes it with
-  `.venv/bin/python scripts/checks/worktree_done.py <name>`, which removes the worktree and its branch only when every
-  file it changed is in `origin/main` as it is, and otherwise keeps it and names the files not pushed yet.
+  `.venv/bin/python scripts/checks/worktree_done.py <name> <commit>`, which removes the worktree and its branch only when
+  every file it changed is in `origin/main` as it is or was changed by `<commit>`, the pushed commit that brought the
+  work in with the main session's fixes (without it, only files as they are count), and otherwise keeps it and names
+  the files not pushed yet.
 
 ## The session's task list
 

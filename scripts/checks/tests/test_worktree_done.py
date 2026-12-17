@@ -194,3 +194,66 @@ def test_the_command_takes_one_name(monkeypatch: pytest.MonkeyPatch, capsys: pyt
     monkeypatch.setattr("sys.argv", ["worktree_done.py"])
     assert worktree_done.main() == 1
     assert "usage" in capsys.readouterr().err
+
+
+def test_work_pushed_with_the_main_session_s_fixes_is_removed_when_its_commit_is_named(
+    copies: tuple[Path, Path],
+) -> None:
+    root, place = copies
+    write_file(place, "a.txt", "the agent's\n")
+    write_file(place, "src/new.ts", "fresh\n")
+    land(root, {"a.txt": "the agent's, fixed by the gate\n", "src/new.ts": "fresh, formatted\n"})
+    landed = run_git(root, "rev-parse", "HEAD").strip()
+    land(root, {"a.txt": "changed again by the next task\n"})
+    assert worktree_done.remove(root, NAME, landed) == 0
+    assert not place.exists()
+    assert run_git(root, "branch", "--list", f"worktree-{NAME}") == ""
+
+
+def brought_one_of_two(root: Path, place: Path) -> tuple[str, str]:
+    write_file(place, "a.txt", "the agent's\n")
+    write_file(place, "b.txt", "never brought in\n")
+    land(root, {"a.txt": "the agent's, fixed\n"})
+    return run_git(root, "rev-parse", "HEAD").strip(), "not in origin/main yet: b.txt"
+
+
+def committed_not_pushed(root: Path, place: Path) -> tuple[str, str]:
+    write_file(place, "a.txt", "the agent's\n")
+    write_file(root, "a.txt", "the agent's, fixed\n")
+    run_git(root, "commit", "-q", "-am", "committed, not pushed")
+    unpushed = run_git(root, "rev-parse", "HEAD").strip()
+    return unpushed, f"{unpushed} is not in origin/main"
+
+
+def no_commit(_root: Path, place: Path) -> tuple[str, str]:
+    write_file(place, "a.txt", "the agent's\n")
+    return "no-such-commit", "no-such-commit is not a commit"
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [brought_one_of_two, committed_not_pushed, no_commit],
+    ids=["only the files it changed", "not in origin/main", "no commit"],
+)
+def test_a_named_commit_vouches_only_for_what_it_pushed(
+    copies: tuple[Path, Path],
+    setup: Callable[[Path, Path], tuple[str, str]],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root, place = copies
+    landed, said = setup(root, place)
+    assert worktree_done.remove(root, NAME, landed) == 1
+    assert (place / ".git").is_file()
+    assert capsys.readouterr().err == f"worktree done: {said}; kept\n"
+
+
+def test_the_command_takes_the_commit_that_brought_the_work(
+    copies: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, place = copies
+    write_file(place, "a.txt", "the agent's\n")
+    land(root, {"a.txt": "the agent's, fixed\n"})
+    monkeypatch.setattr(worktree_done, "ROOT", root)
+    monkeypatch.setattr("sys.argv", ["worktree_done.py", NAME, run_git(root, "rev-parse", "HEAD").strip()])
+    assert worktree_done.main() == 0
+    assert not place.exists()
