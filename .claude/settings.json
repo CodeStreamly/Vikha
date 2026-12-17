@@ -150,6 +150,23 @@
             "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/database_guard.py\" hook",
             "timeout": 10,
             "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/migration_docs_guard.py\" hook",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/migration_docs_guard.py\" hook",
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       },
@@ -161,6 +178,18 @@
             "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/database_guard.py\" hook",
             "timeout": 10,
             "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__Context7__query-docs",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=\"$CLAUDE_PROJECT_DIR/.venv/bin/python\"; [ -x \"$p\" ] || { echo \"The hooks run on the repository's Python (.venv), which is missing: run bash scripts/setup.sh\" >&2; exit 2; }; exec \"$p\" \"$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py\" \"$CLAUDE_PROJECT_DIR/scripts/checks/migration_docs_guard.py\" record",
+            "timeout": 10
           }
         ]
       }

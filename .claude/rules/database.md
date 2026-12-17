@@ -32,6 +32,11 @@ applied by the app at start, in order, each exactly once (`schema_migrations`,
 - **A migration that has been committed is never edited.** Every change is a new file. The only exception is a
   comment fix before anyone has run it.
 - **The file's header** says what it does, which tables it touches and anything destructive; SQL in lower case.
+- **Context7 first, every time.** A migration and its rollback are written only after Context7 was asked how to do
+  them right for the Supabase and PostgreSQL versions in use (locks, transactions, the rows already there, the way
+  back). `scripts/checks/migration_docs_guard.py` holds it: a write under `supabase/migrations/` or
+  `supabase/rollbacks/`, or a `supabase migration ...` / `supabase db diff|push`, is refused until this agent asked
+  Context7 about migrations or rollbacks within the hour; it gives no facts of its own, since they go stale.
 - **Read the PostgreSQL documentation for every construct** you use (and, once we are on it, Supabase's), not a
   sibling migration or memory. The file's header says why the change exists.
 - **The owner's data is live.** A migration is safe for the rows already there: a new `NOT NULL` column has a

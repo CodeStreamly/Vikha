@@ -140,13 +140,16 @@ and code quality is the stages' job. The table below is drawn by `scripts/checks
 
 [//]: # 'hooks:start'
 
-| Event      | Matcher                | Script                  | Level | What it does                                                                                                         |
-| ---------- | ---------------------- | ----------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- |
-| PreToolUse | `Bash`                 | `commit_gate.py`        | deny  | The commit gate: an agent commits or pushes only the tree the last full green quality run checked.                   |
-| PreToolUse | `Bash`                 | `history_guard.py`      | deny  | No command rewrites git history or throws away uncommitted work: refused at the moment it is typed, with the reason. |
-| PreToolUse | `Bash`                 | `sandbox_exit_guard.py` | deny  | A command that runs outside Claude Code's sandbox runs only from the repository's own root.                          |
-| PreToolUse | `Bash`                 | `database_guard.py`     | deny  | Only the local development database may be wiped or changed by hand; every other one is left alone.                  |
-| PreToolUse | `mcp__.*[Ss]upabase.*` | `database_guard.py`     | deny  | Only the local development database may be wiped or changed by hand; every other one is left alone.                  |
+| Event       | Matcher                      | Script                           | Level | What it does                                                                                                         |
+| ----------- | ---------------------------- | -------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- |
+| PreToolUse  | `Bash`                       | `commit_gate.py`                 | deny  | The commit gate: an agent commits or pushes only the tree the last full green quality run checked.                   |
+| PreToolUse  | `Bash`                       | `history_guard.py`               | deny  | No command rewrites git history or throws away uncommitted work: refused at the moment it is typed, with the reason. |
+| PreToolUse  | `Bash`                       | `sandbox_exit_guard.py`          | deny  | A command that runs outside Claude Code's sandbox runs only from the repository's own root.                          |
+| PreToolUse  | `Bash`                       | `database_guard.py`              | deny  | Only the local development database may be wiped or changed by hand; every other one is left alone.                  |
+| PreToolUse  | `Bash`                       | `migration_docs_guard.py`        | deny  | A migration or its rollback is written only after this agent asked Context7 how, within the hour.                    |
+| PreToolUse  | `Write`, `Edit`, `MultiEdit` | `migration_docs_guard.py`        | deny  | A migration or its rollback is written only after this agent asked Context7 how, within the hour.                    |
+| PreToolUse  | `mcp__.*[Ss]upabase.*`       | `database_guard.py`              | deny  | Only the local development database may be wiped or changed by hand; every other one is left alone.                  |
+| PostToolUse | `mcp__Context7__query-docs`  | `migration_docs_guard.py record` | nudge | A migration or its rollback is written only after this agent asked Context7 how, within the hour.                    |
 
 [//]: # 'hooks:end'
 

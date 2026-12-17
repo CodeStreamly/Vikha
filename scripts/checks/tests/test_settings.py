@@ -61,7 +61,7 @@ def test_the_task_tools_are_on_and_the_list_is_shared_across_sessions() -> None:
 def test_a_guard_that_crashes_or_times_out_blocks_the_call() -> None:
     # onFailure exists for command, http and mcp_tool hooks only (docs: hooks, block the action when a hook fails)
     guards = [hook for event, hook in every_hook() if event == "PreToolUse" and hook["type"] == "command"]
-    assert len(guards) == 5
+    assert len(guards) == 7
     assert all(hook.get("onFailure") == "block" for hook in guards)
 
 
@@ -69,7 +69,7 @@ def test_every_python_hook_runs_through_the_launcher_that_keeps_the_repair_open(
     scripts = [
         str(hook.get("command", "")) for _, hook in every_hook() if "/scripts/checks/" in str(hook.get("command"))
     ]
-    assert len(scripts) == 5
+    assert len(scripts) == 8
     assert all('exec "$p" "$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" "' in command for command in scripts)
 
 
@@ -86,13 +86,13 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
 
 def test_only_the_hooks_for_what_must_never_happen_are_wired() -> None:
     events = sorted({event for event, _ in every_hook()})
-    assert events == ["PreToolUse", "WorktreeCreate", "WorktreeRemove"]
-    assert [hook["type"] for _, hook in every_hook()] == ["command"] * 7
+    assert events == ["PostToolUse", "PreToolUse", "WorktreeCreate", "WorktreeRemove"]
+    assert [hook["type"] for _, hook in every_hook()] == ["command"] * 10
 
 
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 5
+    assert len(commands) == 8
     assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
 
 
@@ -138,7 +138,14 @@ def test_every_hook_script_is_measured_by_coverage() -> None:
     source = next(line for line in config.splitlines() if line.startswith("source = "))
     measured = set(source.removeprefix("source = ").split(", "))
     scripts = {name for c in hook_commands() for name in firsts(re.compile(r"scripts/checks/(\w+)\.py"), c)}
-    assert sorted(scripts) == ["commit_gate", "database_guard", "guard_run", "history_guard", "sandbox_exit_guard"]
+    assert sorted(scripts) == [
+        "commit_gate",
+        "database_guard",
+        "guard_run",
+        "history_guard",
+        "migration_docs_guard",
+        "sandbox_exit_guard",
+    ]
     assert sorted(scripts - measured) == []
 
 

@@ -4,9 +4,10 @@
 
 Everything above is for every agent. What only Claude Code adds:
 
-- **Hooks** are wired in `.claude/settings.json`, four of them: `database_guard.py` (no write to the production
+- **Hooks** are wired in `.claude/settings.json`, five of them: `database_guard.py` (no write to the production
   database, Bash and the Supabase tools), `history_guard.py` (no rewritten git history), `commit_gate.py` (a commit
-  only after a green quality run), and the worktree scripts. Changing the settings asks the owner (`permissions.ask`).
+  only after a green quality run), `migration_docs_guard.py` (a migration or its rollback only after this agent asked
+  Context7 how, within the hour), and the worktree scripts. Changing the settings asks the owner (`permissions.ask`).
 - **Sandbox**: every Bash command runs in Claude Code's sandbox (`.claude/settings.json` → `sandbox`, strict): it
   cannot write the green records, `.githooks/`, `scripts/quality.sh`, the hooks' code (`scripts/checks/`, changed
   with the Edit tool), `.venv` or `.git/config`, and cannot reach GitHub. Run
