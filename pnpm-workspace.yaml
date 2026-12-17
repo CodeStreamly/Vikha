@@ -9,6 +9,7 @@ packages:
 catalog:
   "@eslint-community/eslint-plugin-eslint-comments": 4.8.1
   "@eslint/js": 10.0.1
+  "@fast-check/vitest": 0.6.2
   "@fontsource/ibm-plex-mono": 5.3.2
   "@fontsource/ibm-plex-sans": 5.3.1
   "@modelcontextprotocol/server": 2.5.0
@@ -71,6 +72,10 @@ strictPeerDependencies: true
 # compromised release is caught before it lands. A version younger than that stops the install instead of being added
 # to minimumReleaseAgeExclude on its own, where the cooldown would stop applying to it.
 minimumReleaseAgeStrict: true
+# fast-check 5.0.1 taken the day it came out, on the owner's word (Docs/Stack.md → Dependencies); remove once it
+# is a day old.
+minimumReleaseAgeExclude:
+  - fast-check@5.0.1
 # A Node outside a package's `engines` range stops the install.
 engineStrict: true
 # Install scripts run only where named: esbuild checks its platform binary.

@@ -26,10 +26,19 @@ module.exports = {
     },
     {
       name: 'tests-reach-src-and-the-runner',
-      comment: 'A test imports the domain, vitest and node:assert, nothing else.',
+      comment:
+        'A test imports the domain, vitest, its property-test binding @fast-check/vitest and node:assert, nothing else.',
       severity: 'error',
       from: { path: '^test/' },
-      to: { pathNot: ['^src/', '^test/', 'node_modules/vitest/', '^(node:)?assert/strict$'] },
+      to: {
+        pathNot: [
+          '^src/',
+          '^test/',
+          'node_modules/vitest/',
+          'node_modules/@fast-check/vitest/',
+          '^(node:)?assert/strict$',
+        ],
+      },
     },
   ],
   required: [BASE.tests],
