@@ -29,6 +29,8 @@ LOCAL_PORTS = frozenset({"63222", "63223"})
 DEFAULT_PORT = "5432"
 LOCAL_CONTAINER = "supabase_db_"
 OPTIONS = {"-h": "host", "--host": "host", "-p": "port", "--port": "port", "-d": "dbname", "--dbname": "dbname"}
+# psql's `-v NAME=value` sets a psql variable, not a connection: its value is skipped, never read as a target.
+OPTIONS |= {"-v": "variable", "--set": "variable", "--variable": "variable"}
 URL_PREFIXES = ("postgres://", "postgresql://")
 HOSTED_FLAGS = frozenset({"--remote", "--linked", "--project-ref"})
 PORT = re.compile(r":([^:\]]*)$")  # the text after the last colon of `host:port`, not inside `[::1]`
@@ -79,6 +81,8 @@ class Reach:
 
     def take(self, key: str, value: str) -> None:
         """Add one option's value: a host, a port, or a database name that may be a URL or a connection string."""
+        if key == "variable":
+            return
         if value.startswith(URL_PREFIXES):
             self.take_url(value)
         elif "=" in value:

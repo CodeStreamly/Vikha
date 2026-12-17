@@ -4,19 +4,39 @@
  * The Gantt's own database (the local Supabase's PostgreSQL): the connection and the migrations.
  *
  * @remarks
- * The schema is the numbered SQL files in `migrations/`, applied in order at start under an advisory lock, each
+ * The schema is the SQL files in `apps/gantt/supabase/migrations/` (`<UTC moment>_<name>.sql`, made by the Supabase
+ * CLI), applied in order at start under an advisory lock, each
  * exactly once (`schema_migrations`), in one transaction. The data lives in the Supabase stack's volume, never in git.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { stamp, writeLine } from '../../common/jsonLines.ts';
 import { byText } from '../../domain/days.ts';
 import type { Database } from './schema.ts';
 
-/** The migrations folder next to the server's sources. */
-export const MIGRATIONS = new URL('../../../migrations/', import.meta.url).pathname;
+/**
+ * The nearest `supabase/migrations` folder at or above `start`.
+ *
+ * @remarks
+ * Found by walking up, not by a fixed relative path: the same code then finds it in the repository, in the image
+ * (`/app/apps/gantt`) and in a copy of the server package a tool makes elsewhere (the mutation runner's). The path
+ * it gives ends in a slash.
+ *
+ * @throws Error when no folder up to the file system's root holds `supabase/migrations`.
+ */
+export function migrationsAbove(start: string): string {
+  for (let folder = start; ; folder = dirname(folder)) {
+    const found = join(folder, 'supabase', 'migrations');
+    if (existsSync(found)) return `${found}/`;
+    if (dirname(folder) === folder) throw new Error(`No supabase/migrations folder above ${start}`);
+  }
+}
+
+/** The migrations folder, where `supabase migration new --workdir apps/gantt` writes. */
+export const MIGRATIONS = migrationsAbove(dirname(fileURLToPath(import.meta.url)));
 
 /** The advisory lock key: one migrator at a time. */
 const LOCK = 727_001;

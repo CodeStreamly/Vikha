@@ -43,7 +43,7 @@ reaches the package's own code (the `required` rule `test-runs-product-code`, `t
 - `domain/`: pure rules and types. No I/O, no clock, no environment, no npm package but `@vikha/domain`.
 - `application/`: use cases and `ports.ts` (what is needed from outside, as interfaces). Every action of the page and
   of an agent is a use case here; the HTTP handler and the MCP tool both call it.
-- `infrastructure/`: adapters behind the ports (PostgreSQL through Kysely, with migrations in `server/migrations/`;
+- `infrastructure/`: adapters behind the ports (PostgreSQL through Kysely, with migrations in `supabase/migrations/`;
   Jira, Confluence, the calendars, the NBU, files, telemetry).
 - `interface/`: HTTP (Hono) and MCP (`/mcp`, the official SDK): parse, call a use case, answer. No rules here.
 - `common/`: what infrastructure and interface share without depending on each other (JSON lines on stderr).

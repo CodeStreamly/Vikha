@@ -1,6 +1,6 @@
 ---
 paths:
-  - 'apps/*/server/migrations/**'
+  - 'apps/*/supabase/migrations/**'
   - 'apps/*/server/src/infrastructure/database/**'
   - 'apps/*/server/test/integration/database.test.ts'
 ---
@@ -10,26 +10,36 @@ paths:
 How the schema changes and how a query reaches PostgreSQL. Today it is the Postgres of a local Supabase stack
 (`apps/gantt/supabase`, the Supabase CLI under OrbStack, VK-15): the app connects as its own role `vikha` (no
 superuser; it owns the tables in `public`; `supabase/app-role.sh`), and Supabase's own schemas stay Supabase's. Next
-it moves to Supabase in the cloud (`product.md`); everything here is written to carry over unchanged. Never
-`supabase db reset` or `supabase stop --no-backup` on the owner's stack: both destroy the data.
+it moves to Supabase in the cloud (`product.md`); everything here is written to carry over unchanged. The
+development stack holds only the invented workspace: wiping it (`supabase db reset`, `supabase stop --no-backup`) is
+allowed, and `bash scripts/seed.sh` loads the data again.
 Who may see which rows: `security.md`.
 
 ## Migrations
 
-The schema is the numbered SQL files in `apps/gantt/server/migrations/`, applied in order at start, each exactly
-once (`schema_migrations`, `src/infrastructure/database/connection.ts`). Queries go through Kysely, typed by
+The schema is the SQL files in `apps/gantt/supabase/migrations/`, laid out as the Supabase CLI lays them out and
+applied by the app at start, in order, each exactly once (`schema_migrations`,
+`src/infrastructure/database/connection.ts`): a team's copy has no CLI. Queries go through Kysely, typed by
 `schema.ts`.
 
-- **A migration that has been committed is never edited.** Every change is a new file with the next number:
-  `NNNN_snake_what_it_does.sql`. The only exception is a comment fix before anyone has run it.
+- **The Supabase CLI makes the file, never a hand.** Before a schema change, read the CLI's own guide
+  (`SUPABASE_TELEMETRY_DISABLED=1 supabase skill display migrations`), then
+  `supabase migration new <snake_what_it_does> --workdir apps/gantt`: it writes the empty
+  `<UTC YYYYMMDDHHmmss>_<name>.sql`, and the SQL is written into it. A file is never created or renamed by hand
+  (`test/architecture/migrations.test.ts` refuses another shape, a moment that is no real one, two at one second).
+  The SQL is written, not generated: the CLI's diff from a declarative schema is not used yet (`Docs/Stack.md` →
+  Migrations says why and when).
+- **A migration that has been committed is never edited.** Every change is a new file. The only exception is a
+  comment fix before anyone has run it.
+- **The file's header** says what it does, which tables it touches and anything destructive; SQL in lower case.
 - **Read the PostgreSQL documentation for every construct** you use (and, once we are on it, Supabase's), not a
   sibling migration or memory. The file's header says why the change exists.
 - **The owner's data is live.** A migration is safe for the rows already there: a new `NOT NULL` column has a
   default or a backfill in the same file; a rename keeps the data; nothing is dropped while code still reads it.
 - **Nothing is deleted without a way back** (`workflow.md` §Never). A destructive step (drop, rename, a backfill
   that overwrites) first copies what it removes, and the task records how to restore it. Before such a migration
-  runs on the owner's data, a dump is taken (`backup`). No command wipes a database, the local one included
-  (enforced by `scripts/checks/database_guard.py`).
+  runs on the owner's data, a dump is taken (`backup`). No command wipes a database but the local development
+  one (enforced by `scripts/checks/database_guard.py`).
 - `test/integration/database.test.ts` applies every migration to a throwaway database on the local Supabase's
   Postgres (`scripts/quality.sh` finds it); a new migration adds
   the test that proves its data survives.

@@ -48,7 +48,7 @@ concept has one word everywhere, from the table to the page.
   technology (`database/`, `atlassian/`); boundary parsing in `parse.ts`.
 - `interface/` (server) and `presentation/` (page): a handler is named by its route or tool, never by a rule; an MCP
   tool name is the use case in `snake_case` (`refresh_plan`); a component keeps the design system's name.
-- A migration: `NNNN_snake_what_it_does.sql`, the next number after the highest (`database.md`).
+- A migration: `<UTC YYYYMMDDHHmmss>_snake_what_it_does.sql`, made by `supabase migration new` (`database.md`).
 - A task: an issue titled in plain words; its copy is `<number> <title>.md`, written by `tasks_pull.py` (`workflow.md`).
 
 ## Tests
@@ -72,6 +72,6 @@ A change that touches a bad name renames it, with every importer, test and doc t
 | TypeScript: `data`, `info`, `helper`, `util`, `manager`, `new`, `old`... refused as a whole name                  | the same                                                                                |
 | A TypeScript file in camelCase, a test `<file>.test.ts`                                                           | `vikha/file-name`                                                                       |
 | No technology word and no outside service's name in `domain/` and `application/`; a port never `…Port`            | `vikha/layer-names`                                                                     |
-| A migration `NNNN_snake_case.sql`, numbered with no gap                                                           | `apps/gantt/server/test/architecture/migrations.test.ts`                                |
+| A migration `<UTC YYYYMMDDHHmmss>_snake_case.sql`, a real moment, no two at one second                            | `apps/gantt/server/test/architecture/migrations.test.ts`                                |
 | Python: modules, functions and variables in snake_case, classes in CapWords, constants in UPPER_SNAKE             | ruff's pep8-naming rules (`N`, on through `select = ["ALL"]` in `pyproject.toml`)       |
 | A name says what a thing does; a use case is a verb phrase; an adapter names its technology; one word per concept | review: no check can read intent                                                        |

@@ -4,8 +4,8 @@
 // Never `supabase db reset`: it recreates the database and would drop the owner's data.
 // Ports are in Vikha's own block (632xx) so the stack runs beside other local Supabase projects:
 // API 63221, Postgres 63222, Studio http://127.0.0.1:63223, mail 63224.
-// The schema is ours: the numbered SQL in gantt/infrastructure/migrations, applied by the app at start as its own
-// role (supabase/app-role.sh), so the CLI's migrations and seed are off. Supabase's schemas (auth, storage...) stay
+// The schema is ours: the SQL in supabase/migrations (made by `supabase migration new`), applied by the app at start as
+// its own role (supabase/app-role.sh), so the CLI's apply of migrations and its seed are off. Supabase's schemas (auth, storage...) stay
 // Supabase's. Storage, edge functions and analytics are off until a task needs them.
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",

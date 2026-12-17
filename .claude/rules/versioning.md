@@ -7,7 +7,7 @@ paths:
   - 'version.txt'
   - '**/package.json'
   - 'plugins/**/plugin.json'
-  - 'apps/*/gantt/infrastructure/migrations/**'
+  - 'apps/*/supabase/migrations/**'
   - 'apps/*/.env.example'
   - 'apps/*/compose.yaml'
   - '.github/workflows/**'
@@ -26,7 +26,7 @@ The decision and its reasons: `Docs/Stack.md` → Versions.
   its own tags (`vikha-time-vX.Y.Z`). The product's tags are `vikha-vX.Y.Z`.
 - **A build** (a Docker image) is tagged with the version and the short commit: `0.4.0+<sha>`.
 - **MCP** is versioned by its protocol (`2026-07-28`) plus the server's version; **a public API**, when one exists,
-  by its path (`/v1`); **the database schema** by its last migration's number.
+  by its path (`/v1`); **the database schema** by its last migration's moment.
 
 ## Who changes a version: release-please, nobody else
 
@@ -69,4 +69,4 @@ message without `!` or the footer. Before `1.0.0` a breaking change makes a mino
 
 ## Migrations
 
-Forward only, numbered, one file each. A migration git tracks is never edited or overwritten: a fix is a new migration. Never delete data in one (`workflow.md`).
+Forward only, one file each, made by `supabase migration new` (`database.md`). A migration git tracks is never edited or overwritten: a fix is a new migration. Never delete data in one (`workflow.md`).

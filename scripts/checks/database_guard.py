@@ -1,14 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""No command destroys a database, and no hand-made change reaches one that is not the local development one.
+"""Only the local development database may be wiped or changed by hand; every other one is left alone.
 
 A Claude Code PreToolUse hook on Bash and on the Supabase MCP tools (`mcp__.*[Ss]upabase.*`, `.claude/settings.json`),
-level deny, no ask, not even with the owner's yes. It refuses
+level deny, no ask, not even with the owner's yes. The local development database (127.0.0.1:63222, the stack
+`vikha-dev`) holds only invented data that `bash scripts/seed.sh` loads again, so anything goes there, a reset
+included. It refuses
 
-- a command that destroys a database, local or not: `supabase db reset`, `supabase stop --no-backup`; `docker volume
-  rm` or `prune`, `docker compose down -v` / `--volumes`, `docker system prune --volumes` (the database's volume goes
-  with them); `dropdb`; `psql` sent `DROP DATABASE`, `DROP SCHEMA`, `DROP TABLE` or `TRUNCATE` (in `-c`, a
-  here-document or a pipe into it);
+- a command that destroys any other database, or one it cannot name: `supabase db reset` against a hosted project;
+  `docker volume rm` of a volume outside the stack `vikha-dev`, `docker volume prune`, `docker compose down -v` /
+  `--volumes`, `docker system prune --volumes` (a team's copy's volume may go with them); `dropdb`; `psql` sent
+  `DROP DATABASE`, `DROP SCHEMA`, `DROP TABLE` or `TRUNCATE` (in `-c`, a here-document or a pipe into it);
 - a hand-made change (a write, a migration, a schema change, a delete) to a database that is not the local
   development one (127.0.0.1:63222, `database_targets.py`), from the shell or through a Supabase MCP tool
   (`database_production.py`). An unknown target counts as production. Reads pass: `SELECT`, `\\d`, `list_tables`,
@@ -31,8 +33,8 @@ import sys
 from pathlib import Path
 
 from calls import bash_command, denying, main_of
-from database_production import shell_changes, tool_changes, wrapped
-from database_targets import moved_elsewhere
+from database_production import program, reaches_local, shell_changes, tool_changes, wrapped
+from database_targets import moved_elsewhere, names_hosted
 from parsing import Json
 from repo import ROOT
 from shell_commands import Command, commands
@@ -40,9 +42,10 @@ from shell_commands import Command, commands
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
 DESTRUCTIVE_SQL = re.compile(r"\bdrop\s+(?:database|schema|table)\b|\btruncate\b", re.IGNORECASE)
+LOCAL_STACK = "_vikha-dev"  # the local development stack's Docker volumes: supabase_db_vikha-dev, ...
 WHY = (
-    "destroys a database, and the local one holds the owner's live data: experiment on a pg_dump copy restored into "
-    "a database of its own (.claude/rules/database.md)"
+    "destroys a database that is not the local development one (127.0.0.1:63222, the stack `vikha-dev`), or one the "
+    "guard cannot name: a team's data is never wiped by hand (.claude/rules/database.md)"
 )
 WHY_PRODUCTION = (
     "changes by hand a database that is not the local development one (127.0.0.1:63222), or one the guard cannot "
@@ -66,15 +69,26 @@ def docker_wipes(args: list[str]) -> bool:
     )
 
 
-def destroys(command: Command, line: str) -> bool:
-    """Does this simple command destroy a database?"""
+def local_volumes(args: list[str]) -> bool:
+    """Does `docker volume rm` name only volumes of the local development stack (`supabase_*_vikha-dev`)?"""
+    names = [word for word in args[2:] if not word.startswith("-")]
+    return args[:2] == ["volume", "rm"] and bool(names) and all(name.endswith(LOCAL_STACK) for name in names)
+
+
+def destroys(command: Command, line: str, *, moved: bool) -> bool:
+    """Does this simple command destroy a database other than the local development one?"""
     words = command.words
     supabase = after(words, "supabase")
-    if supabase[:2] == ["db", "reset"] or (supabase[:1] == ["stop"] and "--no-backup" in supabase):
-        return True
-    if "dropdb" in words or ("docker" in words and docker_wipes(after(words, "docker"))):
-        return True
-    return "psql" in words and bool(DESTRUCTIVE_SQL.search(" ".join([*words, command.fed, line])))
+    if supabase[:2] == ["db", "reset"]:
+        return names_hosted(supabase)
+    docker = after(words, "docker")
+    if docker_wipes(docker):
+        return not local_volumes(docker)
+    if "dropdb" in words:
+        return not reaches_local(words, words.index("dropdb"), moved=moved)
+    index = program(words)
+    wipes = index is not None and bool(DESTRUCTIVE_SQL.search(" ".join([*words, command.fed, line])))
+    return wipes and not reaches_local(words, index or 0, moved=moved)
 
 
 def shell_reason(line: str, root: Path) -> str | None:
@@ -84,7 +98,7 @@ def shell_reason(line: str, root: Path) -> str | None:
     for index, command in enumerate(found):
         source = found[index - 1] if index and command.before == "|" else None
         shown = f"`{' '.join(command.words)[:120]}`"
-        if destroys(command, line):
+        if destroys(command, line, moved=moved):
             return f"{shown} {WHY}"
         if shell_changes(command, source, moved=moved):
             return f"{shown} {WHY_PRODUCTION}"

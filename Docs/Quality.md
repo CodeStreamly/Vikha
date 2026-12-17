@@ -105,7 +105,7 @@ it, or "judgement" and how it is checked. A rule's mechanics live in the script 
 | No protected file written by the shell                                                                           | `CLAUDE.md`                        | `permissions.ask` on the guard files                                    |
 | A delete or move git cannot undo asks the owner; `.git` and the repo never go                                    | `workflow.md`                      | judgement; Claude Code's auto mode                                      |
 | Release files and committed migrations are never edited by hand                                                  | `versioning.md`, `database.md`     | judgement, review of the diff                                           |
-| No command wipes a database; nothing is deleted without a way back                                               | `database.md`, `workflow.md`       | `database_guard.py`; the migration rules: judgement, review of the diff |
+| No command wipes a database but the local development one; nothing is deleted without a way back                 | `database.md`, `workflow.md`       | `database_guard.py`; the migration rules: judgement, review of the diff |
 | No hand-made change to a database but the local one, from shell or MCP                                           | `database.md`                      | `database_guard.py` (`database_production.py`, `database_targets.py`)   |
 | A migration, or a Claude Code file, is written only after its docs were read                                     | `AGENTS.md`                        | judgement                                                               |
 | The design system's drop is never patched                                                                        | `design.md`                        | judgement, review of the diff                                           |
@@ -145,8 +145,8 @@ and code quality is the stages' job. The table below is drawn by `scripts/checks
 | PreToolUse | `Bash`                 | `commit_gate.py`        | deny  | The commit gate: an agent commits or pushes only the tree the last full green quality run checked.                   |
 | PreToolUse | `Bash`                 | `history_guard.py`      | deny  | No command rewrites git history or throws away uncommitted work: refused at the moment it is typed, with the reason. |
 | PreToolUse | `Bash`                 | `sandbox_exit_guard.py` | deny  | A command that runs outside Claude Code's sandbox runs only from the repository's own root.                          |
-| PreToolUse | `Bash`                 | `database_guard.py`     | deny  | No command destroys a database, and no hand-made change reaches one that is not the local development one.           |
-| PreToolUse | `mcp__.*[Ss]upabase.*` | `database_guard.py`     | deny  | No command destroys a database, and no hand-made change reaches one that is not the local development one.           |
+| PreToolUse | `Bash`                 | `database_guard.py`     | deny  | Only the local development database may be wiped or changed by hand; every other one is left alone.                  |
+| PreToolUse | `mcp__.*[Ss]upabase.*` | `database_guard.py`     | deny  | Only the local development database may be wiped or changed by hand; every other one is left alone.                  |
 
 [//]: # 'hooks:end'
 

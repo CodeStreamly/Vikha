@@ -129,6 +129,12 @@ def unseen(command: Command, source: Command | None, arguments: Arguments) -> bo
     return not "".join(given).strip() and not NO_SQL & set(arguments.others)
 
 
+def reaches_local(words: list[str], index: int, *, moved: bool) -> bool:
+    """Does the PostgreSQL program at `index` (a client, `dropdb`...) reach the local development database and nothing
+    else? `moved` says a connection setting elsewhere on the line or in the environment may send it elsewhere."""
+    return not moved and client_reach(words[:index], split(words[index + 1 :]).others).is_local()
+
+
 def client_changes(command: Command, source: Command | None, *, moved: bool = False) -> bool:
     """Does a PostgreSQL client change a database that is not the local one? `source` feeds it through a pipe;
     `moved` says a connection setting set earlier on the line or in the environment may send it elsewhere."""
@@ -138,8 +144,7 @@ def client_changes(command: Command, source: Command | None, *, moved: bool = Fa
     words = command.words
     arguments = split(words[index + 1 :])
     fed = source.words[1:] if source is not None else []
-    local = not moved and client_reach(words[:index], arguments.others).is_local()
-    if local:
+    if reaches_local(words, index, moved=moved):
         return bool(JUMPS.search(" ".join([*arguments.sql, command.fed, *fed])))  # a local session that moves on
     if PurePosixPath(words[index]).name in WRITERS:
         return True

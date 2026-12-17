@@ -38,7 +38,7 @@ COPY --from=server /repo/apps/gantt/server/node_modules apps/gantt/server/node_m
 COPY packages/domain/package.json packages/domain/
 COPY packages/domain/src packages/domain/src
 COPY apps/gantt/server/package.json apps/gantt/server/
-COPY apps/gantt/server/migrations apps/gantt/server/migrations
+COPY apps/gantt/supabase/migrations apps/gantt/supabase/migrations
 COPY apps/gantt/server/src apps/gantt/server/src
 COPY --from=web /repo/apps/gantt/web/dist apps/gantt/web/dist
 # The product's version, built in: the server answers it at /health (Docs/Stack.md → Versions).

@@ -54,10 +54,10 @@ app and the backup connect to the port Postgres publishes on the Mac, `host.dock
 stack's Docker network, which `supabase start` re-creates (so they keep working across a stop and start), as the role
 `vikha`: a login with no superuser, CREATEDB, CREATEROLE or BYPASSRLS, which owns our tables in `public`
 and nothing else; Supabase's schemas (auth, storage, ...) stay Supabase's, and our tables get none of the grants
-`anon` and `authenticated` get, so the Data API serves none of them. The schema is our numbered migrations
-(`server/migrations`), applied by the app at start; the CLI's own migrations and seed are off.
-`supabase stop --workdir .` stops the stack and keeps the data. **Never** `supabase db reset` or
-`supabase stop --no-backup`: both destroy the data. Development runs on the invented workspace only; a team's own
+`anon` and `authenticated` get, so the Data API serves none of them. The schema is our migrations
+(`supabase/migrations`, made by `supabase migration new`), applied by the app at start; the CLI's own apply and seed are off.
+`supabase stop --workdir .` stops the stack and keeps the data. `supabase db reset` and
+`supabase stop --no-backup` wipe it; `bash scripts/seed.sh` loads the invented data again. Development runs on the invented workspace only; a team's own
 data lives in its install (`deploy/README.md`). Older volumes from before the split (`supabase_db_vikha`, the plain
 PostgreSQL 18 volume `vikha_gantt-db`) stay until the owner removes them.
 
@@ -87,7 +87,6 @@ is integer minor units in code and a decimal only in the database and on the wir
 
 ```
 server/                     the server (TypeScript: Hono on Node 26, Kysely, zod)
-  migrations/               the numbered SQL migrations, applied at start
   src/domain/               plan.ts, items.ts, team.ts, costs.ts, ...: the plan from the sources, pure (no I/O, no clock)
   src/application/          ports.ts (what is needed from outside), refresh.ts (the build), money.ts (import, money
                             received, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold),

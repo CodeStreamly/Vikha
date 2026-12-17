@@ -26,30 +26,30 @@ function folderWith(files: Record<string, string>): string {
 
 test('migrations apply once, in order', async () => {
   const folder = folderWith({
-    '0002_b.sql': 'CREATE TABLE b (x int);',
-    '0001_a.sql': 'CREATE TABLE a (x int); CREATE TABLE a2 (x int);',
+    '20260102000000_b.sql': 'CREATE TABLE b (x int);',
+    '20260101000000_a.sql': 'CREATE TABLE a (x int); CREATE TABLE a2 (x int);',
   });
   await withDatabase(async (url) => {
     const db = connect(url);
     const first = await migrate(db, folder);
-    writeFileSync(join(folder, '0003_c.sql'), 'CREATE TABLE c (x int);');
+    writeFileSync(join(folder, '20260103000000_c.sql'), 'CREATE TABLE c (x int);');
     const second = await migrate(db, folder);
     const third = await migrate(db, folder);
     await db.destroy();
-    assert.deepEqual([first, second, third], [['0001_a', '0002_b'], ['0003_c'], []]);
+    assert.deepEqual([first, second, third], [['20260101000000_a', '20260102000000_b'], ['20260103000000_c'], []]);
   });
 });
 
 test('a failing migration leaves nothing behind', async () => {
   const folder = folderWith({
-    '0001_a.sql': 'CREATE TABLE a (x int);',
-    '0002_bad.sql': 'CREATE TABLE b (x nosuchtype);',
+    '20260101000000_a.sql': 'CREATE TABLE a (x int);',
+    '20260102000000_bad.sql': 'CREATE TABLE b (x nosuchtype);',
   });
   await withDatabase(async (url) => {
     const db = connect(url);
     await assert.rejects(migrate(db, folder), /nosuchtype/);
-    writeFileSync(join(folder, '0002_bad.sql'), 'CREATE TABLE b (x int);');
-    assert.deepEqual(await migrate(db, folder), ['0001_a', '0002_bad']);
+    writeFileSync(join(folder, '20260102000000_bad.sql'), 'CREATE TABLE b (x int);');
+    assert.deepEqual(await migrate(db, folder), ['20260101000000_a', '20260102000000_bad']);
     await db.destroy();
   });
 });
@@ -170,7 +170,7 @@ test('monthly fees imported with a milestone are dated by contract', async () =>
   await withMigrated(async (db) => {
     const store = new DbPayments(db);
     await store.load({ ...doc, payments: [monthly, milestone] }, '2026-12-01T10:00');
-    await sql.raw(readFileSync(join(MIGRATIONS, '0004_monthly_fee_by_contract.sql'), 'utf8')).execute(db);
+    await sql.raw(readFileSync(join(MIGRATIONS, '20261208143536_monthly_fee_by_contract.sql'), 'utf8')).execute(db);
     assert.deepEqual([(await store.get('PL-005'))?.epic, (await store.get('PL-004'))?.epic], [null, 'AC-2']);
   });
 });
@@ -207,7 +207,9 @@ test('referral rows taken as receivables are removed with their receipts', async
       { ...doc, payments: [{ ...first, id: 'PL-045', label: 'Referrals, fees' }, second] },
       '2026-12-01T10:00',
     );
-    await sql.raw(readFileSync(join(MIGRATIONS, '0006_referrals_are_not_receivables.sql'), 'utf8')).execute(db);
+    await sql
+      .raw(readFileSync(join(MIGRATIONS, '20261208143538_referrals_are_not_receivables.sql'), 'utf8'))
+      .execute(db);
     assert.deepEqual([await store.get('PL-045'), (await store.get(second.id))?.id], [null, second.id]);
   });
 });

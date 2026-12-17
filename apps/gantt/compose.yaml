@@ -34,7 +34,7 @@
 # The app and the backup reach Postgres through the port it publishes on this Mac, `host.docker.internal:63222`
 # (supabase/config.jsonc → db.port), never through its Docker network: `supabase start` re-creates that network, and
 # a container that joined it does not start again until it is re-created. Database `postgres`, as the app's own role `vikha` (no superuser; it owns the tables in `public`). The schema is
-# server/migrations, applied when the app starts; Supabase's own schemas stay Supabase's. The role's
+# supabase/migrations, applied when the app starts; Supabase's own schemas stay Supabase's. The role's
 # password is a file made once on this Mac, then given to the role:
 #       mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password
 #       bash supabase/app-role.sh
@@ -156,7 +156,7 @@ services:
       - ${VIKHA_TEAM:?set VIKHA_TEAM in .env}:/team:ro
       - gantt-data:/data
       - ./server/src:/app/apps/gantt/server/src:ro
-      - ./server/migrations:/app/apps/gantt/server/migrations:ro
+      - ./supabase/migrations:/app/apps/gantt/supabase/migrations:ro
       - ../../packages/domain/src:/app/packages/domain/src:ro
       - gantt-dist:/app/apps/gantt/web/dist:ro
     ports:
