@@ -9,10 +9,10 @@
  * connects to `/mcp` with; `authorize-calendar` asks the PM's
  * consent to read the team's calendars and saves it (compose service `calendar-auth`, which publishes the port).
  */
-import type { Server } from 'node:http';
 import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
 import { authorize, localServerFlow, STANDARD_OUTPUT, type Flow } from './infrastructure/calendar/consent.ts';
 import { fetchSend } from './infrastructure/http.ts';
+import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
 import { issueAgentKey } from './interface/agentKey.ts';
 import { logLine } from './interface/log.ts';
@@ -115,14 +115,19 @@ interface World {
   readonly events?: Hooked;
 }
 
+/** The updater, with nothing to close after it. */
+async function updaterUntilClosed(env: Env, reporter: ErrorReporter): Promise<Serving> {
+  return servingUntilClosed(await startUpdater(env, reporter), [], reporter);
+}
+
 /** What is served: the chart, or the copy's updater. */
-type Starting = (env: Env, reporter: ErrorReporter) => Promise<Server>;
+type Starting = (env: Env, reporter: ErrorReporter) => Promise<Serving>;
 
 /** Serve until stopped: the hooks installed, the server started, its port logged; closed when the signal says so. */
 async function serveUntilStopped(world: World, starting: Starting = start): Promise<number> {
   const reporter = reporterFrom(world.env);
   installHooks(reporter, world.events ?? process);
-  const server = await starting(world.env, reporter);
+  const { server, stopped } = await starting(world.env, reporter);
   const address = server.address();
   const what = starting === start ? 'Vikha' : 'The updater';
   logLine('info', `${what} on port ${typeof address === 'object' && address !== null ? String(address.port) : '?'}`);
@@ -136,6 +141,7 @@ async function serveUntilStopped(world: World, starting: Starting = start): Prom
   if (world.stop.aborted) close();
   else world.stop.addEventListener('abort', close, { once: true });
   await closed;
+  await stopped;
   return 0;
 }
 
@@ -145,6 +151,6 @@ export async function main(argv: readonly string[], world: World): Promise<numbe
   if (command === 'import-payments') return importPayments(world.env, world.say);
   if (command === 'agent-key') return agentKey(world.env, world.say);
   if (command === 'authorize-calendar') return authorizeCalendar(world.env, world.say, world.flow ?? CONSENT);
-  if (command === 'updater') return serveUntilStopped(world, startUpdater);
+  if (command === 'updater') return serveUntilStopped(world, updaterUntilClosed);
   return serveUntilStopped(world);
 }

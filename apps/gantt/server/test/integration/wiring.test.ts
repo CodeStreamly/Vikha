@@ -5,7 +5,7 @@
  * imported once, the calendar is chosen by what is set, and the consent is asked by its command.
  */
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import { test, vi } from 'vitest';
@@ -16,11 +16,13 @@ import { connect, migrate } from '../../src/infrastructure/database/connection.t
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbAgentKeys } from '../../src/infrastructure/database/stores.ts';
 import { hasAgentKey } from '../../src/interface/agentKey.ts';
+import { ConfluencePriorities } from '../../src/infrastructure/atlassian/confluence.ts';
 import { JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
-import { atlassian, NoCredentials, start, timeOffCalendar } from '../../src/wiring.ts';
+import { NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
+import { atlassian, start, timeOffCalendar } from '../../src/wiring.ts';
 import { FakeProcess, folder, KeptReports, servedUntilStopped } from '../serving.ts';
 import { FIXTURES } from '../support.ts';
-import { withDatabase } from './databases.ts';
+import { othersOn, schedulesIn, withDatabase } from './databases.ts';
 
 /** The environment every wiring needs besides the database. */
 function baseEnv(root: string): Record<string, string> {
@@ -70,9 +72,9 @@ function makeCalendarEnv(token: string): Record<string, string> {
   };
 }
 
-test('the server starts migrated, its password read from the secret file, and answers its health', async () => {
+test('the server starts migrated, its password read from the secret file, answers its health and syncs the tracker on schedule', async () => {
   await withDatabase(async (url) => {
-    const server = await start(makeFullEnv(url, folder()), new KeptReports());
+    const { server, stopped } = await start(makeFullEnv(url, folder()), new KeptReports());
     try {
       const address = server.address();
       const port = typeof address === 'object' && address !== null ? address.port : 0;
@@ -81,10 +83,12 @@ test('the server starts migrated, its password read from the secret file, and an
       assert.equal(health.build, 'abc1234');
       const db = connect(url);
       assert.deepEqual(await migrate(db), []);
+      assert.deepEqual(await schedulesIn(url), [['tasks-sync', '*/15 * * * *', 'UTC']]);
       await db.destroy();
     } finally {
       server.closeAllConnections();
       server.close();
+      await stopped;
     }
   });
 });
@@ -150,10 +154,15 @@ test('Jira is mirrored only when the whole account is set', () => {
   const account = makeAccountEnv();
   const [without, none] = atlassian({ ...account, CACHE_DIR: root }, 'Europe/Kyiv');
   const [mirrored, page] = atlassian({ ...account, CONFLUENCE_TOKEN: 't', CACHE_DIR: root }, 'Europe/Kyiv');
+  const [, ranked] = atlassian(
+    { ...account, CONFLUENCE_TOKEN: 't', CACHE_DIR: root, PRIORITIES_PAGE_ID: '42' },
+    'Europe/Kyiv',
+  );
   assert.deepEqual(
     [without instanceof NoCredentials, none, mirrored instanceof JiraMirror, page],
     [true, null, true, null],
   );
+  assert.deepEqual([ranked instanceof ConfluencePriorities, existsSync(join(root, 'jira', 'items'))], [true, true]);
 });
 
 test('the chart reads the calendar API once consent is saved, else the iCal address', () => {
@@ -206,6 +215,7 @@ test('the run serves until it is told to stop, then ends with 0', async () => {
     const { code, logged } = await servedUntilStopped([], { ...baseEnv(folder()), DATABASE_URL: url });
     assert.equal(code, 0);
     assert.match(logged, /"message":"Vikha on port \d+"/u);
+    assert.deepEqual([await schedulesIn(url), await othersOn(url)], [[], 0]);
   });
 });
 

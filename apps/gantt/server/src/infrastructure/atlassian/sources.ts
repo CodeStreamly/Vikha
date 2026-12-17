@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The task source and the priorities built from the tracker's settings the composition root read: Jira mirrored into
+ * the cache when the account is set, else the cache alone.
+ */
+import type { Priorities, TaskSource } from '../../application/ports.ts';
+import { fetchSend } from '../http.ts';
+import { minuteIn } from '../zone.ts';
+import { NoCredentials, type JiraCache } from './cache.ts';
+import { ConfluencePriorities } from './confluence.ts';
+import { JiraApi, JiraMirror } from './jira.ts';
+
+/** The tracker's account and the project it is read for. */
+export interface TrackerAccount {
+  readonly site: string;
+  readonly email: string;
+  readonly token: string;
+  readonly project: string;
+}
+
+/** The cache the tasks are mirrored into, and the page that ranks the projects (empty: none). */
+interface TrackerPlaces {
+  readonly cache: JiraCache;
+  readonly page: string;
+}
+
+/** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
+export function trackerSources(
+  given: TrackerAccount | null,
+  { cache, page }: TrackerPlaces,
+  zone: string,
+): readonly [TaskSource, Priorities | null] {
+  if (given === null) return [new NoCredentials(cache), null];
+  const { project, ...signedIn } = given;
+  const account = { ...signedIn, send: fetchSend };
+  const minute = (): string => minuteIn(new Date(), zone);
+  return [
+    new JiraMirror(new JiraApi(account, project), cache, minute),
+    page === '' ? null : new ConfluencePriorities(account, page),
+  ];
+}

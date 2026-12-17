@@ -9,7 +9,7 @@
  * tests fail, never skip: the quality run must run them.
  */
 import { randomUUID } from 'node:crypto';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import pg from 'pg';
 import { connect, migrate } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -21,9 +21,9 @@ function adminUrl(): string {
   return url;
 }
 
-/** Run one statement as the admin. */
-async function admin(statement: string): Promise<void> {
-  const client = new pg.Client({ connectionString: adminUrl() });
+/** Run one statement as the admin, on the admin's database or on this one. */
+async function admin(statement: string, on = adminUrl()): Promise<void> {
+  const client = new pg.Client({ connectionString: on });
   await client.connect();
   try {
     await client.query(statement);
@@ -50,9 +50,34 @@ export async function withDatabase<T>(body: (url: string) => Promise<T>): Promis
   }
 }
 
-/** Run the body against a new database with every migration applied, over a connection closed afterwards. */
+/**
+ * Run the body over a new database, entered as a role with the app's rights; both are dropped afterwards.
+ *
+ * @remarks
+ * The rights `supabase/app-role.sh` and `deploy/compose.yaml` give the app's role: a login, no superuser, and tables
+ * of its own in `public` only, so a migration that needs more fails here as it would on a running copy. The role goes
+ * after its database, which takes what the role owns with it.
+ */
+async function withAppRole<T>(body: (url: string) => Promise<T>): Promise<T> {
+  const role = `gantt_test_${randomUUID().replaceAll('-', '').slice(0, 12)}_app`;
+  const password = randomUUID();
+  await admin(`CREATE ROLE ${role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD '${password}'`);
+  try {
+    return await withDatabase(async (url) => {
+      const target = new URL(url);
+      await admin(`GRANT CONNECT ON DATABASE ${target.pathname.slice(1)} TO ${role}`);
+      await admin(`GRANT USAGE, CREATE ON SCHEMA public TO ${role}`, url);
+      [target.username, target.password] = [role, password];
+      return body(target.toString());
+    });
+  } finally {
+    await admin(`DROP ROLE ${role}`);
+  }
+}
+
+/** Run the body against a new database with every migration applied by the app's role, over its connection. */
 export function withMigrated<T>(body: (db: Kysely<Database>, url: string) => Promise<T>): Promise<T> {
-  return withDatabase(async (url) => {
+  return withAppRole(async (url) => {
     const db = connect(url);
     try {
       await migrate(db);
@@ -61,4 +86,29 @@ export function withMigrated<T>(body: (db: Kysely<Database>, url: string) => Pro
       await db.destroy();
     }
   });
+}
+
+/** The schedules pg-boss keeps in the database at this URL: name, cron and time zone. */
+export async function schedulesIn(url: string): Promise<string[][]> {
+  const db = connect(url);
+  try {
+    const { rows } = await sql<{ name: string; cron: string; timezone: string }>`
+      SELECT name, cron, timezone FROM schedule ORDER BY name`.execute(db);
+    return rows.map((row) => [row.name, row.cron, row.timezone]);
+  } finally {
+    await db.destroy();
+  }
+}
+
+/** How many connections other than this check's own the database at this URL still has. */
+export async function othersOn(url: string): Promise<number> {
+  const db = connect(url);
+  try {
+    const { rows } = await sql<{ others: number }>`
+      SELECT count(*)::int AS others FROM pg_stat_activity
+      WHERE datname = current_database() AND pid <> pg_backend_pid()`.execute(db);
+    return rows[0]?.others ?? -1;
+  } finally {
+    await db.destroy();
+  }
 }

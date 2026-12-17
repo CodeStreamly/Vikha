@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 
 ENV_NAME = re.compile(r"^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=")
 DESTRUCTIVE = re.compile(r"\bDROP\b|\bRENAME\b|\bALTER\b.*\bTYPE\b", re.IGNORECASE)
+DOLLAR = re.compile(r"\$(?:[A-Za-z_]\w*)?\$")  # PostgreSQL's dollar quote: `$$` or `$tag$`
+DEFINES = re.compile(r"\b(?:FUNCTION|PROCEDURE)\b", re.IGNORECASE)
 ROUTE = re.compile(r"""["'](/(?:api|mcp|health|v\d+)(?:/[^"'\s]*)?)["']""")
 TOOL = re.compile(r"""(?:registerTool|\.tool)\(\s*["']([\w.-]+)["']""")
 SOURCE = (".py", ".ts", ".tsx", ".mts", ".js", ".mjs")
@@ -60,6 +62,24 @@ def is_source(path: str) -> bool:
     return path.endswith(SOURCE) and "tests" not in parts and "test" not in parts and ".test." not in path
 
 
+def executed(sql: str) -> str:
+    """The SQL a migration runs as it applies: the dollar-quoted body of a function or procedure it creates left out.
+
+    A body only defines what a later call may run (pg-boss's `delete_queue` drops a queue's table when Vikha deletes
+    the queue), so a `DROP` there changes nothing a self-hoster has; a `DO $$ ... $$` block runs now and is kept.
+    """
+    kept: list[str] = []
+    at = 0
+    while (opening := DOLLAR.search(sql, at)) is not None:
+        closing = sql.find(opening.group(0), opening.end())
+        end = len(sql) if closing < 0 else closing + len(opening.group(0))
+        before = sql[at : opening.start()]
+        is_body = DEFINES.search(("".join(kept) + before).rsplit(";", 1)[-1]) is not None
+        kept += [before, "" if is_body else sql[opening.start() : end]]
+        at = end
+    return "".join([*kept, sql[at:]])
+
+
 def breaking_reasons(diff: str) -> list[str]:
     """Why the diff is a change a self-hoster must act on; empty when it is not."""
     reasons: list[str] = []
@@ -71,7 +91,7 @@ def breaking_reasons(diff: str) -> list[str]:
             removed = {m.group(1) for line in change.removed if (m := ENV_NAME.match(line))}
             reasons += [f"{path} adds the setting {name}" for name in sorted(added - removed)]
         if "/migrations/" in f"/{path}" and path.endswith(".sql"):
-            statements = [line.split("--")[0] for line in change.added]
+            statements = executed("\n".join(line.split("--")[0] for line in change.added)).splitlines()
             reasons += [f"{path}: `{s.strip()}`" for s in statements if DESTRUCTIVE.search(s)]
         if is_source(path):
             for pattern in (ROUTE, TOOL):

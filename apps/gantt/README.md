@@ -62,6 +62,9 @@ data lives in its install (`deploy/README.md`). Older volumes from before the sp
 PostgreSQL 18 volume `vikha_gantt-db`) stay until the owner removes them.
 
 The first open pulls the whole Jira project (a minute or two); after that each open and each «Refresh» pulls only what changed.
+With the tracker's account set, the server also pulls it every fifteen minutes, as a job in a
+pg-boss queue in the app's own PostgreSQL: a failed pull is tried again up to five times, a minute and then longer
+apart, and one that fails every time is reported.
 `docker compose logs -f` shows what was pulled and every payment that could not be placed. Nothing has to stay open:
 the containers read the chart's code from this checkout and pick up changes by themselves (the server restarts under
 `node --watch`, the page rebuilds under esbuild's watch); `up -d --build` again only when a lock file changes.
@@ -90,9 +93,10 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
   src/domain/               plan.ts, items.ts, team.ts, costs.ts, ...: the plan from the sources, pure (no I/O, no clock)
   src/application/          ports.ts (what is needed from outside), refresh.ts (the build), money.ts (import, money
                             received, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold),
-                            updates.ts (the version and the newest release), updating.ts (the updater's run)
+                            updates.ts (the version and the newest release), updating.ts (the updater's run),
+                            background.ts (the jobs: the tracker's sync on a schedule)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
-                            Kysely), calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
+                            Kysely; jobs.ts, the queues on pg-boss), calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
                             parse.ts (zod schemas of what comes from outside), registry.ts (released tags),
                             updaterClient.ts (the app's way to the updater), upgradeScript.ts (upgrade.sh)
   src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set

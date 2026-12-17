@@ -93,13 +93,27 @@ def targets(ranges: dict[str, list[tuple[int, int]]], new_files: list[str], glob
     return [t for t in spans + whole if covered(t.split(":")[0], globs)]
 
 
-def survivors(result: Report) -> list[str]:
-    """Each mutant no test killed, as `<file>:<line> <mutator> <status>`."""
+def in_scope(file: str, line: int, mutate: list[str]) -> bool:
+    """Whether Stryker's `--mutate` entries take this line: a whole file, or a `file:first-last` range holding it."""
+    for target in mutate:
+        name, _, span = target.partition(":")
+        first, _, last = span.partition("-")
+        if name == file and (not span or int(first) <= line <= int(last)):
+            return True
+    return False
+
+
+def survivors(result: Report, mutate: list[str]) -> list[str]:
+    """Each mutant of this run's lines no test killed, as `<file>:<line> <mutator> <status>`.
+
+    With `--incremental` Stryker keeps every mutant out of the `--mutate` ranges in its report, with the result of an
+    earlier run (its incremental docs, read 2026-12-17): those are not this change's and are left out.
+    """
     return [
         f"{file}:{m['location']['start']['line']} {m['mutatorName']} {m['status']}"
         for file, found in sorted(result["files"].items())
         for m in found["mutants"]
-        if m["status"] in FAILED
+        if m["status"] in FAILED and in_scope(file, m["location"]["start"]["line"], mutate)
     ]
 
 
@@ -133,7 +147,7 @@ def check(config_path: Path) -> list[str]:
     result = Path(config["jsonReporter"]["fileName"])
     if not result.is_file() or result.stat().st_mtime < started:
         return [f"{config_path.name}: Stryker wrote no report at {result}"]
-    return survivors(REPORT.validate_json(result.read_text()))
+    return survivors(REPORT.validate_json(result.read_text()), mutate)
 
 
 def main(args: list[str]) -> int:

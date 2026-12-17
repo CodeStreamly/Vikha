@@ -18,7 +18,7 @@ import { hostOf } from '../../src/interface/answering.ts';
 import { firstLine, invalid } from '../../src/interface/bodies.ts';
 import { listener } from '../../src/interface/server.ts';
 import { contentType, staticFile } from '../../src/interface/static.ts';
-import { NoCredentials } from '../../src/wiring.ts';
+import { NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
 import { folder, get, KeptReports, running, services } from '../serving.ts';
 import { FIXTURES, loadedPayments } from '../support.ts';
 

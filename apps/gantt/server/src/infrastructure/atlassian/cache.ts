@@ -97,3 +97,14 @@ export class CachedItems implements Omit<TaskSource, 'pull'> {
     return Promise.resolve(this.cache.state().asOf ?? '');
   }
 }
+
+/** What a missing account says when the chart is refreshed. */
+const NO_ACCOUNT = 'No Atlassian settings: set ATLASSIAN_SITE, JIRA_PROJECT, ATLASSIAN_EMAIL and ATLASSIAN_API_TOKEN';
+
+/** The Jira items without an account: the cache is served, and a pull says what is missing. */
+export class NoCredentials extends CachedItems implements TaskSource {
+  /** Refused: there is no account to pull with. */
+  pull(): Promise<void> {
+    return Promise.reject(new Error(NO_ACCOUNT));
+  }
+}

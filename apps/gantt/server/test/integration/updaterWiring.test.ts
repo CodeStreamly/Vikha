@@ -55,4 +55,5 @@ test('the updater command serves until it is told to stop, then ends with 0', as
   const { code, logged } = await servedUntilStopped(['updater'], updaterEnv());
   assert.equal(code, 0);
   assert.match(logged, /"message":"The updater on port \d+"/u);
+  assert.doesNotMatch(logged, /"level":"error"/u);
 });

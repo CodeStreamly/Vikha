@@ -23,7 +23,7 @@ import { serve } from '../src/interface/server.ts';
 import type { Services } from '../src/interface/services.ts';
 import { main, type Hooked } from '../src/commands.ts';
 import { LOG } from '../src/interface/log.ts';
-import { NoCredentials } from '../src/wiring.ts';
+import { NoCredentials } from '../src/infrastructure/atlassian/cache.ts';
 import {
   FakeNbu,
   FIXTURES,

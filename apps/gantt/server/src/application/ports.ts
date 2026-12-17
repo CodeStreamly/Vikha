@@ -180,6 +180,24 @@ export interface RunningVersion {
   read(): Promise<string>;
 }
 
+/** A kind of background work, named by what it does. */
+export type JobName = 'tasks-sync';
+
+/**
+ * The queues background work runs on: a job is taken by a worker, retried while it fails, and given up on at last.
+ *
+ * @remarks
+ * How often a job is retried and how long it waits between tries is the queue's own policy.
+ */
+export interface BackgroundJobs {
+  /** Run `run` for every job of `name` taken; a run that throws is tried again later, and `gaveUp` hears the last reason. */
+  work(name: JobName, run: () => Promise<void>, gaveUp: (reason: string) => Promise<void>): Promise<void>;
+  /** Send a job of `name` each time `cron` comes round, in UTC. */
+  every(name: JobName, cron: string): Promise<void>;
+  /** Send no job of `name` by itself any more; one sent by hand still runs. */
+  never(name: JobName): Promise<void>;
+}
+
 /**
  * Where an error nobody expected goes: one report each, scrubbed of money, secrets and emails before it leaves.
  *

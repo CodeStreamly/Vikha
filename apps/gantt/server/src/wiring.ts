@@ -40,9 +40,8 @@ import { PlanService } from './application/refresh.ts';
 import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
 import { UpdateService } from './application/updates.ts';
 import { UpdateRunner } from './application/updating.ts';
-import { CachedItems, JiraCache } from './infrastructure/atlassian/cache.ts';
-import { ConfluencePriorities } from './infrastructure/atlassian/confluence.ts';
-import { JiraApi, JiraMirror } from './infrastructure/atlassian/jira.ts';
+import { JiraCache } from './infrastructure/atlassian/cache.ts';
+import { trackerSources, type TrackerAccount } from './infrastructure/atlassian/sources.ts';
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';
 import { IcsCalendar } from './infrastructure/calendar/ics.ts';
 import { GoogleToken } from './infrastructure/calendar/token.ts';
@@ -52,17 +51,18 @@ import { DbPayments } from './infrastructure/database/payments.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbAgentKeys, DbNightLog, DbRates, DbSettings } from './infrastructure/database/stores.ts';
 import { foundUp, JsonPaymentsFile, productVersion, SystemClock, TomlTeamFile } from './infrastructure/files.ts';
-import { fetchSend } from './infrastructure/http.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
 import { repeat } from './infrastructure/repeat.ts';
 import { CachedReleases, RegistryReleases, RELEASE_NOTES, UPDATE_GUIDE } from './infrastructure/registry.ts';
 import { HttpUpdater } from './infrastructure/updaterClient.ts';
 import { EnvFileVersion, ScriptUpgrade } from './infrastructure/upgradeScript.ts';
-import { minuteIn } from './infrastructure/zone.ts';
 import { logLine } from './interface/log.ts';
 import { serve } from './interface/server.ts';
 import type { Services } from './interface/services.ts';
 import { serveUpdater } from './interface/updater.ts';
+import { startBackground } from './application/background.ts';
+import { PgBossJobs, startQueues } from './infrastructure/database/jobs.ts';
+import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 
 /** The environment the server reads. */
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -72,17 +72,6 @@ export const VERSION_FILE = foundUp('version.txt', import.meta.dirname);
 
 /** The built page, when STATIC_DIR does not say. */
 const PAGE = new URL('../../web/dist/', import.meta.url).pathname;
-
-/** What a missing account says when the chart is refreshed. */
-const NO_ACCOUNT = 'No Atlassian settings: set ATLASSIAN_SITE, JIRA_PROJECT, ATLASSIAN_EMAIL and ATLASSIAN_API_TOKEN';
-
-/** The Jira items without an account: the cache is served, and a pull says what is missing. */
-export class NoCredentials extends CachedItems implements TaskSource {
-  /** Refused: there is no account to pull with. */
-  pull(): Promise<void> {
-    return Promise.reject(new Error(NO_ACCOUNT));
-  }
-}
 
 /** A switch's value (`on`, `off`), or null when unset; a RangeError for anything else. */
 function switchOf(given: string): boolean | null {
@@ -109,20 +98,19 @@ function siteOf(env: Env): string {
   return value(env, 'ATLASSIAN_SITE').replace(/\/+$/u, '');
 }
 
-/** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
-export function atlassian(env: Env, zone: string): readonly [TaskSource, Priorities | null] {
-  const cache = new JiraCache(`${value(env, 'CACHE_DIR', '/data')}/jira`);
+/** The tracker's account and project, or null when any of the four settings is missing. */
+function accountOf(env: Env): TrackerAccount | null {
   const email = value(env, 'ATLASSIAN_EMAIL', value(env, 'CONFLUENCE_EMAIL'));
   const token = value(env, 'ATLASSIAN_API_TOKEN', value(env, 'CONFLUENCE_TOKEN'));
   const [site, project] = [siteOf(env), value(env, 'JIRA_PROJECT')];
-  if ([email, token, site, project].includes('')) return [new NoCredentials(cache), null];
-  const account = { site, email, token, send: fetchSend };
+  return [email, token, site, project].includes('') ? null : { site, email, token, project };
+}
+
+/** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
+export function atlassian(env: Env, zone: string): readonly [TaskSource, Priorities | null] {
+  const cache = new JiraCache(`${value(env, 'CACHE_DIR', '/data')}/jira`);
   const page = value(env, 'PRIORITIES_PAGE_ID');
-  const minute = (): string => minuteIn(new Date(), zone);
-  return [
-    new JiraMirror(new JiraApi(account, project), cache, minute),
-    page === '' ? null : new ConfluencePriorities(account, page),
-  ];
+  return trackerSources(accountOf(env), { cache, page }, zone);
 }
 
 /** Where the PM's consent to read the calendars is kept. */
@@ -137,11 +125,15 @@ export function timeOffCalendar(env: Env, zone: string): TimeOffCalendar | null 
   return ics === '' ? null : new IcsCalendar(ics, zone);
 }
 
+/** The database's password, read from the secret's file when one is given. */
+function passwordOf(env: Env): string | null {
+  const secret = value(env, 'DATABASE_PASSWORD_FILE');
+  return secret === '' ? null : readFileSync(secret, 'utf8').trim();
+}
+
 /** The database, its password read from the secret's file when one is given, migrated. */
 async function database(env: Env): Promise<Kysely<Database>> {
-  const secret = value(env, 'DATABASE_PASSWORD_FILE');
-  const password = secret === '' ? null : readFileSync(secret, 'utf8').trim();
-  const db = connect(value(env, 'DATABASE_URL'), password);
+  const db = connect(value(env, 'DATABASE_URL'), passwordOf(env));
   const applied = await migrate(db);
   logLine('info', `Database migrations applied: ${applied.join(', ') || 'none'}`);
   return db;
@@ -233,17 +225,17 @@ export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
   return { services, db, paymentsFile: new JsonPaymentsFile(value(env, 'PAYMENTS_FILE', '/finance/payments.json')) };
 }
 
-/** Wire everything and serve on the environment's port; reports go to the reporter; the database closes with it. */
-export async function start(env: Env, reporter: ErrorReporter): Promise<Server> {
+/** Wire everything and serve on the environment's port; reports go to the reporter; the queues and database close after it. */
+export async function start(env: Env, reporter: ErrorReporter): Promise<Serving> {
   const hosts = value(env, 'ALLOWED_HOSTS')
     .split(',')
     .map((host) => host.trim().toLowerCase())
     .filter((host) => host !== '');
   const { services, db } = await wire(env, reporter);
+  const boss = await startQueues(value(env, 'DATABASE_URL'), passwordOf(env), reporter);
+  const jobs = new PgBossJobs(boss);
+  await startBackground({ jobs, plans: services.plan, reporter, isTrackerSet: accountOf(env) !== null });
   const site = { static: value(env, 'STATIC_DIR', PAGE), hosts: new Set(hosts) };
   const server = await serve(services, site, Number(value(env, 'PORT', '8080')));
-  server.on('close', () => {
-    void db.destroy();
-  });
-  return server;
+  return servingUntilClosed(server, [() => boss.stop(), () => db.destroy()], reporter);
 }

@@ -77,9 +77,22 @@ def test_a_survivor_and_a_mutant_no_test_runs_are_named_and_killed_ones_are_not(
         ("Timeout", 12, "BlockStatement"),
         ("NoCoverage", 13, "StringLiteral"),
     )
-    assert guard.survivors(result) == [
+    assert guard.survivors(result, ["src/money.ts:3-3", "src/money.ts:11-13"]) == [
         "src/money.ts:11 EqualityOperator Survived",
         "src/money.ts:13 StringLiteral NoCoverage",
+    ]
+
+
+def test_a_survivor_outside_the_mutated_lines_is_an_old_result_and_not_named() -> None:
+    result = make_result(
+        ("Survived", 2, "StringLiteral"), ("Survived", 7, "StringLiteral"), ("NoCoverage", 30, "Block")
+    )
+    assert guard.survivors(result, ["src/money.ts:7-9", "src/fresh.ts"]) == ["src/money.ts:7 StringLiteral Survived"]
+
+
+def test_a_new_file_is_mutated_whole_so_each_of_its_survivors_is_named() -> None:
+    assert guard.survivors(make_result(("Survived", 40, "StringLiteral")), ["src/money.ts"]) == [
+        "src/money.ts:40 StringLiteral Survived"
     ]
 
 
@@ -128,7 +141,9 @@ def run_on_change(
 def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert run_on_change(make_package(tmp_path), monkeypatch, ("Survived", 2, "Arithmetic")) == (
+    package = make_package(tmp_path)
+    kept = ("Survived", 1, "StringLiteral")  # left in the incremental report by an earlier run, out of this change
+    assert run_on_change(package, monkeypatch, ("Survived", 2, "Arithmetic"), kept) == (
         ["src/money.ts:2 Arithmetic Survived"],
         [
             [
