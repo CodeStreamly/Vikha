@@ -1,6 +1,7 @@
 # A team's own copy of Vikha: a released image, its own PostgreSQL, its own daily and stop dumps and, when on, the
 # updater behind Settings' update button, all in a folder of the team's. Each release attaches this file to its
-# GitHub release in vikha-deploy-<version>.tar.gz, with upgrade.sh, backups.sh, .env.example and INSTALL.md; the
+# GitHub release in vikha-deploy-<version>.tar.gz, with upgrade.sh, backups.sh, .env.example, INSTALL.md and
+# upgrade-manifest.json (what upgrade.sh plans from, deploy/upgrades/ joined); the
 # folder is where that bundle was unpacked, and compose runs there (`docker compose up -d`). The guide:
 # deploy/README.md. Relative paths below are read from the folder, which holds besides the bundle:
 #   .env                 VIKHA_VERSION (the image's tag), VIKHA_DOMAIN, VIKHA_PORT, the updater's keys and the

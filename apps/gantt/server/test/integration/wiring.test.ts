@@ -21,6 +21,7 @@ import { JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
 import { NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
 import { atlassian, start, timeOffCalendar } from '../../src/wiring.ts';
 import { FakeProcess, folder, KeptReports, servedUntilStopped } from '../serving.ts';
+import { makeWorld } from '../factories.ts';
 import { FIXTURES } from '../support.ts';
 import { othersOn, schedulesIn, withDatabase } from './databases.ts';
 
@@ -120,11 +121,11 @@ test('the import command fills the empty database from the payments file', async
 test('the agent-key command says a new key once, and only that key opens the copy from then on', async () => {
   await withDatabase(async (url) => {
     const said: string[] = [];
-    const world = {
+    const world = makeWorld({
       env: { ...baseEnv(folder()), DATABASE_URL: url },
       say: (line: string) => said.push(line),
       stop: new AbortController().signal,
-    };
+    });
     assert.equal(await main(['agent-key'], world), 0);
     assert.equal(await main(['agent-key'], world), 0);
     const keys = said.flatMap((line) => /^Agent key: (\S+)$/u.exec(line)?.[1] ?? []);
@@ -221,12 +222,12 @@ test('the run serves until it is told to stop, then ends with 0', async () => {
 
 test('a run told to stop before it serves closes at once', async () => {
   await withDatabase(async (url) => {
-    const world = {
+    const world = makeWorld({
       env: { ...baseEnv(folder()), DATABASE_URL: url },
       say: () => undefined,
       stop: AbortSignal.abort(),
       events: new FakeProcess(),
-    };
+    });
     assert.equal(await main([], world), 0);
   });
 });
@@ -235,12 +236,12 @@ test('the commands are named by the arguments', async () => {
   const root = folder();
   const said: string[] = [];
   const env = { GOOGLE_OAUTH_CLIENT_FILE: join(root, 'c.json'), GOOGLE_CALENDAR_TOKEN_FILE: join(root, 't.json') };
-  const world = {
+  const world = makeWorld({
     env,
     say: (line: string) => said.push(line),
     stop: new AbortController().signal,
     flow: () => Promise.resolve('{}'),
-  };
+  });
   assert.equal(await main(['authorize-calendar'], world), 0);
   await assert.rejects(main(['import-payments'], world), /DATABASE_URL is not set/u);
   assert.equal(said.length, 1);
@@ -261,7 +262,7 @@ test('the authorize command with no flow given asks the consent from the client 
     GOOGLE_OAUTH_CLIENT_FILE: join(root, 'missing.json'),
     GOOGLE_CALENDAR_TOKEN_FILE: join(root, 't.json'),
   };
-  const world = { env, say: () => undefined, stop: new AbortController().signal };
+  const world = makeWorld({ env, say: () => undefined, stop: new AbortController().signal });
   await assert.rejects(
     main(['authorize-calendar'], world),
     /ENOENT: no such file or directory, open '.*missing\.json'/u,

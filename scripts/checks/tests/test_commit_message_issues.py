@@ -28,7 +28,7 @@ HEADER = "feat(VK-50): a feature commit names its board issue"
     ],
 )
 def test_a_commit_that_names_its_issue_or_needs_none_passes(message: str) -> None:
-    assert cm.verdict(message, "") is None
+    assert cm.verdict(message, None) is None  # the message alone: a breaking one's upgrade file is in its diff
 
 
 @pytest.mark.parametrize(

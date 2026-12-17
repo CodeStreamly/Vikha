@@ -28,6 +28,9 @@ case "$*" in
   *pg_dump*) for a in "$@"; do case "$a" in --file=/backups/*) echo dump > "$STUB_BACKUPS/${a#--file=/backups/}" ;;
              esac; done ;;
   *--list*) printf '217; 1259 16390 TABLE public payments vikha\\n' ;;
+  *upgrade-plan*) [ -z "${STUB_SERVER:-}" ] && { cat > /dev/null; exit 0; }
+                  for a in "$@"; do from="${to:-}"; to="$a"; done
+                  cd "$STUB_SERVER" && exec node src/main.ts upgrade-plan "$from" "$to" ;;
 esac
 exit 0
 """
@@ -66,12 +69,13 @@ def test_an_upgrade_dumps_then_starts_the_new_image_and_records_its_version(tmp_
     project = f"|compose --project-directory {folder}"
     assert calls(tmp_path) == [
         f"0.5.0{project} pull gantt",
+        "|run --rm -i --network none ghcr.io/codestreamly/vikha:0.5.0 node src/main.ts upgrade-plan 0.4.0 0.5.0",
         f"{project} up -d --wait db backup",
         f"{project} stop gantt",
-        calls(tmp_path)[3],
+        calls(tmp_path)[4],
         f"0.5.0{project} up -d gantt",
     ]
-    assert calls(tmp_path)[3].startswith(f"{project} exec -T backup pg_dump --format=custom --schema=public --file=")
+    assert calls(tmp_path)[4].startswith(f"{project} exec -T backup pg_dump --format=custom --schema=public --file=")
     assert [path.name.endswith("-before-0.5.0.dump") for path in (folder / "backups").iterdir()] == [True]
     assert (folder / ".env").read_text() == ENV.replace("VIKHA_VERSION=0.4.0", "VIKHA_VERSION=0.5.0")
     assert done.stdout.splitlines()[-1] == "upgrade: the copy runs 0.5.0; open https://vikha-team.local"

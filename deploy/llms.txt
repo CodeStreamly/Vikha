@@ -1,0 +1,25 @@
+# Vikha: installing and upgrading a team's copy
+
+> Vikha is a planning tool for a project manager and the team. These files are for an AI agent (or a person) that
+> installs a copy of Vikha or moves one to another release. Read the copy's version in its folder first
+> (`grep '^VIKHA_VERSION=' .env`); never assume it.
+
+## Install
+
+- [INSTALL.md](https://github.com/codestreamly/vikha/blob/main/deploy/INSTALL.md): install a copy step by step, each
+  step with what to expect; the same file is in every release's bundle.
+- [README.md](https://github.com/codestreamly/vikha/blob/main/deploy/README.md): what a copy is, its folder, the
+  three kinds of copy and how each is updated.
+
+## Upgrade
+
+- [The release's notes](https://github.com/codestreamly/vikha/releases): each opens with an «Upgrade» section, by
+  the version a copy runs: what to install first and the exact steps of every breaking release since.
+- [deploy/upgrades/](https://github.com/codestreamly/vikha/tree/main/deploy/upgrades): one JSON file per breaking
+  release, `<version>.json`: each step with its read-only check (`applies_if`), its command (`do`), its `verify` and
+  its `undo`; the checks after the start; the way back.
+- [upgrade-manifest.json](https://github.com/codestreamly/vikha/releases): attached to every product release
+  (`https://github.com/codestreamly/vikha/releases/download/vikha-v<version>/upgrade-manifest.json`) and in its
+  bundle: every upgrade file of that release joined, `{"releases": [...]}`. `upgrade.sh` reads it.
+- [The rules for upgrade files](https://github.com/codestreamly/vikha/blob/main/.claude/rules/versioning.md):
+  their shape and how a step is written.

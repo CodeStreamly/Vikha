@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { settingsUnchanged, type KeptSettings } from '../src/domain/conflict.ts';
 import { z } from 'zod';
+import { makeWorld } from './factories.ts';
 import { CostsService, PaymentsService, type Books } from '../src/application/money.ts';
 import type { AgentKeys, Clock, ErrorReporter, SettingsStore } from '../src/application/ports.ts';
 import { RateService } from '../src/application/rates.ts';
@@ -222,7 +223,10 @@ export async function servedUntilStopped(
     },
   };
   const stopping = new AbortController();
-  const running = main([...args], { env, say: () => undefined, stop: stopping.signal, events: new FakeProcess() });
+  const running = main(
+    [...args],
+    makeWorld({ env, say: () => undefined, stop: stopping.signal, events: new FakeProcess() }),
+  );
   await Promise.race([serving.promise, running]);
   stopping.abort();
   const code = await running;

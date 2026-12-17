@@ -13,7 +13,7 @@ characters. Merges, reverts and fixups git writes itself pass as they are.
 
 A change is breaking when the diff adds a name to an `.env.example`, adds a migration line that drops, renames or
 changes the type of something, or removes an HTTP route or an MCP tool (a route string or a `registerTool` name that
-the diff removes and does not add back). Such a change needs the `!` or the footer.
+the diff removes and does not add back). Such a change needs the `!` or the footer; any breaking one its upgrade file.
 
     python scripts/checks/commit_message.py hook            Claude Code's PreToolUse hook on `git commit`: the
                                                             message from the command, the diff of the working tree
@@ -32,7 +32,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from breaking import breaking_reasons
+from breaking import UPGRADE_HINT, adds_upgrade_file, breaking_reasons
 from closed_issues import range_shas
 from commit_gate import ROOT, UNCHAINED_HINT, actions_in, bash_call, git, unchained, worktree_tree
 from git_calls import unquoted
@@ -118,11 +118,13 @@ def marked_breaking(message: str) -> bool:
     return bool(match and match.group("bang")) or bool(FOOTER.search("\n".join(lines)))
 
 
-def verdict(message: str, diff: str, *, needs_issue: bool = True) -> str | None:
-    """Everything wrong with the message for this diff, with exactly what to write instead; None when it passes."""
+def verdict(message: str, diff: str | None, *, needs_issue: bool = True) -> str | None:
+    """Everything wrong with the message for this diff (None: no diff to judge), with what to write; None if none."""
     found = problems(message) + (issue_problems(lines_of(message)) if needs_issue else [])
-    reasons = breaking_reasons(diff)
-    if reasons and not marked_breaking(message):
+    reasons, marked = breaking_reasons(diff or ""), marked_breaking(message)
+    if diff is not None and (reasons or marked) and not adds_upgrade_file(diff):
+        found.append(UPGRADE_HINT)
+    if reasons and not marked:
         found.append(
             "this change is breaking (" + "; ".join(reasons) + "): write `<type>(<scope>)!: <subject>` and add a "
             "footer line `BREAKING CHANGE: <what someone who hosts Vikha must do>`"
@@ -209,7 +211,7 @@ def commit_range(base: str, head: str, repo: Path) -> int:
         message = git(repo, "log", "-1", "--format=%B", sha)
         # A commit with no parent starts the history again (Docs/Going-public.md): only its message is judged.
         root = not git(repo, "rev-list", "--parents", "-n", "1", sha).split()[1:]
-        diff = "" if root else git(repo, "show", "--no-color", "--no-ext-diff", "--format=", "-U0", sha)
+        diff = None if root else git(repo, "show", "--no-color", "--no-ext-diff", "--format=", "-U0", sha)
         reason = verdict(message, diff)
         if reason is not None:
             print(f"{sha[:12]}: {reason}", file=sys.stderr)
@@ -237,7 +239,7 @@ def main(argv: list[str]) -> int:
         case ["range", base, head]:
             return commit_range(base, head, Path.cwd())
         case ["title", text]:
-            return fail_on(verdict(text, "", needs_issue=False))
+            return fail_on(verdict(text, None, needs_issue=False))
         case _:
             print(__doc__, file=sys.stderr)
             return 2

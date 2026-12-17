@@ -60,6 +60,10 @@ feat(VK-8)!: sign-in with Google
 BREAKING CHANGE: set SUPABASE_AUTH_GOOGLE_CLIENT_ID before upgrading.
 ```
 
+The same commit adds the steps a copy takes to `deploy/upgrades/<the version it ships in>.json`, each with its check,
+its command, its verify and its undo (`.claude/rules/versioning.md` → Upgrade files); a breaking commit without one is
+refused.
+
 `scripts/checks/commit_message.py` checks all of this in git's `commit-msg` hook (installed by `scripts/setup.sh`)
 and again in GitHub Actions on every push and pull request. Versions, the changelog and releases are made from these
 messages by release-please; never edit a version or `CHANGELOG.md` by hand (`.claude/rules/versioning.md`).

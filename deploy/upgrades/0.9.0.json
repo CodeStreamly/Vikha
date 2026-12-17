@@ -1,0 +1,98 @@
+{
+  "version": "0.9.0",
+  "breaking": true,
+  "min_from": "0.4.1",
+  "stop": false,
+  "summary": "Migrations moved to supabase/migrations under timestamped names. A copy that recorded them under the old names (0001_settings ... 0008_agent_key) must have those rows renamed before 0.9.0 starts, or it runs them again and does not start.",
+  "steps": [
+    {
+      "id": "rename-0001_settings",
+      "runs": "sql",
+      "what": "Rename the recorded migration 0001_settings to 20261208143533_settings.",
+      "applies_if": "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0001_settings')",
+      "do": "UPDATE schema_migrations SET version = '20261208143533_settings' WHERE version = '0001_settings'",
+      "verify": "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0001_settings') AND EXISTS (SELECT 1 FROM schema_migrations WHERE version = '20261208143533_settings')",
+      "undo": "UPDATE schema_migrations SET version = '0001_settings' WHERE version = '20261208143533_settings'"
+    },
+    {
+      "id": "rename-0002_payments",
+      "runs": "sql",
+      "what": "Rename the recorded migration 0002_payments to 20261208143534_payments.",
+      "applies_if": "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0002_payments')",
+      "do": "UPDATE schema_migrations SET version = '20261208143534_payments' WHERE version = '0002_payments'",
+      "verify": "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0002_payments') AND EXISTS (SELECT 1 FROM schema_migrations WHERE version = '20261208143534_payments')",
+      "undo": "UPDATE schema_migrations SET version = '0002_payments' WHERE version = '20261208143534_payments'"
+    },
+    {
+      "id": "rename-0003_payment_without_date",
+      "runs": "sql",
+      "what": "Rename the recorded migration 0003_payment_without_date to 20261208143535_payment_without_date.",
+      "applies_if": "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0003_payment_without_date')",
+      "do": "UPDATE schema_migrations SET version = '20261208143535_payment_without_date' WHERE version = '0003_payment_without_date'",
+      "verify": "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0003_payment_without_date') AND EXISTS (SELECT 1 FROM schema_migrations WHERE version = '20261208143535_payment_without_date')",
+      "undo": "UPDATE schema_migrations SET version = '0003_payment_without_date' WHERE version = '20261208143535_payment_without_date'"
+    },
+    {
+      "id": "rename-0004_monthly_fee_by_contract",
+      "runs": "sql",
+      "what": "Rename the recorded migration 0004_monthly_fee_by_contract to 20261208143536_monthly_fee_by_contract.",
+      "applies_if": "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0004_monthly_fee_by_contract')",
+      "do": "UPDATE schema_migrations SET version = '20261208143536_monthly_fee_by_contract' WHERE version = '0004_monthly_fee_by_contract'",
+      "verify": "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0004_monthly_fee_by_contract') AND EXISTS (SELECT 1 FROM schema_migrations WHERE version = '20261208143536_monthly_fee_by_contract')",
+      "undo": "UPDATE schema_migrations SET version = '0004_monthly_fee_by_contract' WHERE version = '20261208143536_monthly_fee_by_contract'"
+    },
+    {
+      "id": "rename-0005_costs",
+      "runs": "sql",
+      "what": "Rename the recorded migration 0005_costs to 20261208143537_costs.",
+      "applies_if": "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0005_costs')",
+      "do": "UPDATE schema_migrations SET version = '20261208143537_costs' WHERE version = '0005_costs'",
+      "verify": "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0005_costs') AND EXISTS (SELECT 1 FROM schema_migrations WHERE version = '20261208143537_costs')",
+      "undo": "UPDATE schema_migrations SET version = '0005_costs' WHERE version = '20261208143537_costs'"
+    },
+    {
+      "id": "rename-0006_referrals_are_not_receivables",
+      "runs": "sql",
+      "what": "Rename the recorded migration 0006_referrals_are_not_receivables to 20261208143538_referrals_are_not_receivables.",
+      "applies_if": "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0006_referrals_are_not_receivables')",
+      "do": "UPDATE schema_migrations SET version = '20261208143538_referrals_are_not_receivables' WHERE version = '0006_referrals_are_not_receivables'",
+      "verify": "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0006_referrals_are_not_receivables') AND EXISTS (SELECT 1 FROM schema_migrations WHERE version = '20261208143538_referrals_are_not_receivables')",
+      "undo": "UPDATE schema_migrations SET version = '0006_referrals_are_not_receivables' WHERE version = '20261208143538_referrals_are_not_receivables'"
+    },
+    {
+      "id": "rename-0007_night_updates",
+      "runs": "sql",
+      "what": "Rename the recorded migration 0007_night_updates to 20261216202248_night_updates.",
+      "applies_if": "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0007_night_updates')",
+      "do": "UPDATE schema_migrations SET version = '20261216202248_night_updates' WHERE version = '0007_night_updates'",
+      "verify": "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0007_night_updates') AND EXISTS (SELECT 1 FROM schema_migrations WHERE version = '20261216202248_night_updates')",
+      "undo": "UPDATE schema_migrations SET version = '0007_night_updates' WHERE version = '20261216202248_night_updates'"
+    },
+    {
+      "id": "rename-0008_agent_key",
+      "runs": "sql",
+      "what": "Rename the recorded migration 0008_agent_key to 20261217101344_agent_key.",
+      "applies_if": "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0008_agent_key')",
+      "do": "UPDATE schema_migrations SET version = '20261217101344_agent_key' WHERE version = '0008_agent_key'",
+      "verify": "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0008_agent_key') AND EXISTS (SELECT 1 FROM schema_migrations WHERE version = '20261217101344_agent_key')",
+      "undo": "UPDATE schema_migrations SET version = '0008_agent_key' WHERE version = '20261217101344_agent_key'"
+    }
+  ],
+  "replace": {
+    "files": ["compose.yaml", "upgrade.sh", "install.sh", "backups.sh", ".env.example", "INSTALL.md"],
+    "updater": true
+  },
+  "post_checks": [
+    {
+      "id": "no-old-migration-names",
+      "runs": "sql",
+      "what": "Check that no migration is recorded under an old name.",
+      "check": "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version ~ '^000[0-9]_')"
+    }
+  ],
+  "rollback": [
+    "Stop the app: `docker compose stop gantt`.",
+    "Run the `undo` of each step that ran, the last one first.",
+    "Set `VIKHA_VERSION` in `.env` back to the version the copy ran before, then run `docker compose up -d`."
+  ]
+}

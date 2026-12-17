@@ -177,6 +177,19 @@ The rule for everyday work: `.claude/rules/versioning.md`; here, why it is so.
   heals without anyone. The release workflow also attaches the
   install bundle `vikha-deploy-<version>.tar.gz` (`scripts/bundle.sh`). A team's copy is installed from that bundle
   and moves between releases from Settings (the updater) or with `bash upgrade.sh <version>` (`deploy/README.md`).
+- **What a copy does for a breaking release is data, not prose** (#217): `deploy/upgrades/<version>.json`, one file
+  per breaking release, each step with a read-only check, its action, its verify and its undo
+  (`versioning.md` → Upgrade files). The release joins them into `upgrade-manifest.json`; `upgrade.sh` asks the new
+  image for the plan from the copy's own version (`upgrade-plan`, the server's TypeScript, so the copy's machine needs
+  nothing but Docker) and runs only the steps whose check holds; the notes' «Upgrade» section is written from the same
+  files. **JSON, not YAML or TOML**, decided 2026-12-17: the readers are the checks (Python, standard library only,
+  `tomllib` and `json`), the server (TypeScript; zod over `JSON.parse`, `smol-toml` 1.9.1 in its catalog) and a
+  copy's machine (bash and Docker, no parser at all). YAML needs a new package on both sides (none is in either
+  catalog) and its implicit typing (`no` as false, `0.10` as a number) is a trap for version strings; TOML reads in
+  both, but the manifest must be one document joined on a machine with no parser, which JSON files are by
+  concatenation (`{"releases":[` + files + `]}`) and TOML files are not. JSON costs comments and multi-line
+  strings; a step is one action, so neither is needed. Changes only if a step ever needs a multi-line script: then it
+  becomes a file beside the JSON, named by it.
 - **Commit messages are Conventional Commits** with the task as scope (`feat(VK-16): ...`), checked by
   `scripts/checks/commit_message.py`: git's `commit-msg` hook (`scripts/setup.sh`), the agent's PreToolUse hook, and
   GitHub Actions (`.github/workflows/commits.yml`), since a local hook can be skipped.

@@ -15,6 +15,7 @@ import type { IssuedCode } from '../src/domain/access.ts';
 import type { StoredCost, StoredReceipt } from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
 import type { TimeOff } from '../src/domain/timeOff.ts';
+import type { ReleaseUpgrade, UpgradeStep } from '../src/domain/upgrades.ts';
 import type { RawFields, RawHistory } from '../src/infrastructure/atlassian/raw.ts';
 import type { HttpRequest } from '../src/infrastructure/http.ts';
 import type { AgentCost, AgentReceipt } from '../src/interface/agentRecords.ts';
@@ -169,6 +170,18 @@ export function makeAuthorizationAsk(over: Partial<AuthorizationAsk> = {}): Auth
   };
 }
 
+/** A step that renames the invented recorded migration 0001_acme, checked first. */
+export function makeUpgradeStep(over: Partial<UpgradeStep> = {}): UpgradeStep {
+  return {
+    ...{ id: 'rename-acme', runs: 'sql', what: 'Rename the recorded migration 0001_acme.' },
+    appliesIf: "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0001_acme')",
+    action: "UPDATE schema_migrations SET version = '20270101000000_acme' WHERE version = '0001_acme'",
+    verify: "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0001_acme')",
+    undo: "UPDATE schema_migrations SET version = '0001_acme' WHERE version = '20270101000000_acme'",
+    ...over,
+  };
+}
+
 /** The first client exchanging the first code with the verifier that answers its challenge. */
 export function makeTokenAsk(over: Partial<TokenAsk> = {}): TokenAsk {
   return {
@@ -193,4 +206,20 @@ export function makeIssuedCode(over: Partial<IssuedCode> = {}): IssuedCode {
     expiresAt: 1_800_000_300,
     ...over,
   };
+}
+
+/** The breaking release 1.2.0: any older copy may take it at once, no stop, one step, no check after. */
+export function makeReleaseUpgrade(over: Partial<ReleaseUpgrade> = {}): ReleaseUpgrade {
+  return { version: '1.2.0', minFrom: null, isStop: false, steps: [makeUpgradeStep()], postChecks: [], ...over };
+}
+
+/** What a run reads and where it prints, as `main.ts` gives them from the process. */
+interface RunIo {
+  readonly input: () => Promise<string>;
+  readonly print: (text: string) => void;
+}
+
+/** A run's world: the given parts, with an empty input and output that goes nowhere (a test that prints gives its own). */
+export function makeWorld<Parts extends object>(parts: Parts): RunIo & Parts {
+  return { input: () => Promise.resolve(''), print: () => undefined, ...parts };
 }

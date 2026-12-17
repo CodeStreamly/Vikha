@@ -143,7 +143,8 @@ that makes the reported case work and breaks the one next to it is not a fix.
   `build`, `ci`, `chore`, `style`, `revert` (no release).
 - The subject in lower case, no full stop; the first line at most 100 characters; a body after an empty line.
 - A breaking change (a self-hoster must act: a new required setting, a manual or destructive migration, a removed
-  route or MCP tool): `!` before the colon and a footer `BREAKING CHANGE: <what to do>` (`versioning.md`).
+  route or MCP tool): `!` before the colon, a footer `BREAKING CHANGE: <what to do>`, and the steps in its upgrade
+  file `deploy/upgrades/<version>.json` (`versioning.md` → Upgrade files).
 - A `feat`, `fix` or `perf` commit names its issue on the GitHub board in a footer line: `Refs #<n>` while the work
   goes on, `Closes #<n>` on the last commit of the issue (`Fixes #<n>` and `Resolves #<n>` also pass); the
   `commits` workflow closes the issue when that commit reaches `main`. Other types and a pull request's title need none.

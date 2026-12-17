@@ -12,8 +12,11 @@ Each product release (`vikha-vX.Y.Z` on GitHub, `.github/workflows/release.yml`)
 - the image `ghcr.io/codestreamly/vikha:<version>-updater`: the copy's updater (below), the same server with the
   Docker CLI and `upgrade.sh`;
 - the bundle `vikha-deploy-<version>.tar.gz` (`scripts/bundle.sh`): `compose.yaml`, `upgrade.sh`, `install.sh`,
-  `backups.sh`, `.env.example` and `INSTALL.md`, everything a copy's folder needs, with the version written in;
-- notes that start with the two commands to install or update, then the changelog.
+  `backups.sh`, `.env.example`, `INSTALL.md` and `upgrade-manifest.json`, everything a copy's folder needs, with the
+  version written in;
+- `upgrade-manifest.json` on its own: every breaking release's upgrade steps (`deploy/upgrades/`, joined);
+- notes that open with the «Upgrade» section (from the upgrade files: by the version a copy runs, what to install
+  first and which steps apply), then the two commands to install or update, then the changelog.
 
 Only plain `X.Y.Z` tags count as releases; the server compares them by SemVer (`@vikha/domain` → `semver.ts`).
 
@@ -60,7 +63,7 @@ cannot do this: it mounts the host file with the host's owner and ignores `uid`,
 
 | Path               | What                                                                                                   |
 | ------------------ | ------------------------------------------------------------------------------------------------------ |
-| the bundle's files | `compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`                 |
+| the bundle's files | `compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`, the manifest   |
 | `.env`             | the release the copy runs, the updater's three lines, and the workspace's settings (`.env.example`)    |
 | `secrets/`         | `db_password` (the app's role), `db_admin_password` (the superuser), `updater_secret`, the workspace's |
 | `team/config.toml` | the people, their norms and the time zone (`apps/gantt/seed/team/config.toml` shows the shape)         |
@@ -100,13 +103,17 @@ version, Settings → Updates says the night update did not run and offers the b
 bash upgrade.sh 0.5.0
 ```
 
-Read the release's notes first: a release marked breaking says what to do by hand before. `upgrade.sh` pulls the
-image (and the new updater's, when the copy runs the updater) and fetches the release's bundle, then stops the app
-and dumps its schema into `backups/` (`gantt-<time>-before-0.5.0.dump`). It puts the bundle's files into the folder
+Read the «Upgrade» section of the release's notes first: it says, by the version a copy runs, what to install first
+and which steps of the breaking releases since apply. `upgrade.sh` pulls the image (and the new updater's, when the
+copy runs the updater) and fetches the release's bundle, and asks the new image for its plan: the steps of
+`upgrade-manifest.json` (the bundle's; a checkout's `deploy/upgrades/`) from the copy's version on, or the version it
+must install first, which stops it before anything changes (`.claude/rules/versioning.md` → Upgrade files). Then it
+stops the app and dumps its schema into `backups/` (`gantt-<time>-before-0.5.0.dump`), runs each step whose
+read-only check holds on the copy, then its verify, and prints `not needed` for the rest. It puts the bundle's files into the folder
 (`compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`; never `.env`, `secrets/`
 or the data), runs the new `install.sh` for what the copy lacks, starts the new image and waits for `/health` to
-answer `ok` with `0.5.0`. Then it writes `VIKHA_VERSION=0.5.0` into `.env`, and a one-off container moves the
-updater to `0.5.0-updater` a few seconds later. If the new version does not come up, it puts the old files back,
+answer `ok` with `0.5.0`, then runs the release's checks after the start. Then it writes `VIKHA_VERSION=0.5.0` into `.env`, and a one-off container moves the
+updater to `0.5.0-updater` a few seconds later. If a step, the new version or a check fails, it puts the old files back,
 loads that dump back, starts the previous image again and ends with exit code 4; the updater stays as it was. A
 copy run from a checkout takes no bundle: the checkout is its files. It prints `upgrade: step
 download|backup|restart` as it goes; the updater reads those lines.

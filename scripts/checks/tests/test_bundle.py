@@ -20,11 +20,20 @@ from pathlib import Path
 from repo import ROOT
 from shellstubs import calls as logged
 from shellstubs import install
+from upgrade_files import read_manifest, read_upgrade
 
 BUNDLE = ROOT / "scripts/bundle.sh"
 # sudo logs what it was asked: the test is not root and cannot give files to other ids.
 SUDO = '#!/bin/sh\nprintf "sudo %s\\n" "$*" >> "$STUB_LOG"\n'
-FILES = [".env.example", "INSTALL.md", "backups.sh", "compose.yaml", "install.sh", "upgrade.sh"]
+FILES = [
+    ".env.example",
+    "INSTALL.md",
+    "backups.sh",
+    "compose.yaml",
+    "install.sh",
+    "upgrade-manifest.json",
+    "upgrade.sh",
+]
 
 
 def bundled(tmp_path: Path, version: str = "1.5.0") -> Path:
@@ -46,6 +55,13 @@ def test_the_bundle_holds_the_copy_files_flat_with_the_version_written_in(tmp_pa
     # The instructions an agent reads in the repository are the bundle's, word for word: they name no version.
     assert (folder / "INSTALL.md").read_text() == (ROOT / "deploy/INSTALL.md").read_text()
     assert "@VERSION@" not in (folder / "INSTALL.md").read_text()
+
+
+def test_the_bundle_and_the_release_carry_the_upgrade_files_joined_into_one_manifest(tmp_path: Path) -> None:
+    folder = bundled(tmp_path)
+    manifest = (folder / "upgrade-manifest.json").read_text()
+    assert manifest == (tmp_path / "out/upgrade-manifest.json").read_text()
+    assert read_manifest(manifest) == [read_upgrade((ROOT / "deploy/upgrades/0.9.0.json").read_text())]
 
 
 def test_the_bundled_upgrade_reads_backups_beside_it_not_the_repository(tmp_path: Path) -> None:

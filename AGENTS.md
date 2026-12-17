@@ -1,8 +1,8 @@
 # Vikha — start here (for every coding agent)
 
 This file follows the [AGENTS.md](https://agents.md) convention: Codex, Cursor, Claude Code and other coding
-agents read it first. People start with `README.md` and `CONTRIBUTING.md`. An agent asked to install Vikha, not to
-work on it, follows `deploy/INSTALL.md` instead.
+agents read it first. People start with `README.md` and `CONTRIBUTING.md`. An agent asked to install or upgrade
+Vikha, not to work on it, starts at `deploy/llms.txt` instead (`deploy/INSTALL.md`, the upgrade files, the manifest).
 
 Vikha is a planning tool for a project manager and the team: a chart of milestones, the work under them, each
 person's load, problems and payments, over a team's task tracker, with the PM's own tasks beside the team's. A

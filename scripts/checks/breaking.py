@@ -6,7 +6,8 @@ A change is breaking when the diff adds a name to an `.env.example` that already
 as one for another way to run Vikha, adds no setting anyone already running it must set), adds a migration line
 that drops, renames or changes the type of something, or removes an HTTP route or an MCP tool (a route string or a
 `registerTool` name that the diff removes and does not add back). `commit_message.py` asks such a change for `!` or
-a `BREAKING CHANGE:` footer. Standard library only, like the commit-msg hook that imports it.
+a `BREAKING CHANGE:` footer, and any breaking commit for its upgrade file (`adds_upgrade_file`). Standard library
+only, like the commit-msg hook that imports it.
 """
 
 from __future__ import annotations
@@ -22,6 +23,11 @@ DEFINES = re.compile(r"\b(?:FUNCTION|PROCEDURE)\b", re.IGNORECASE)
 ROUTE = re.compile(r"""["'](/(?:api|mcp|health|v\d+)(?:/[^"'\s]*)?)["']""")
 TOOL = re.compile(r"""(?:registerTool|\.tool)\(\s*["']([\w.-]+)["']""")
 SOURCE = (".py", ".ts", ".tsx", ".mts", ".js", ".mjs")
+UPGRADE_FILE = re.compile(r"deploy/upgrades/[^/]+\.json")
+UPGRADE_HINT = (
+    "a breaking change tells a copy what to do: add the steps a copy must take to its upgrade file "
+    "deploy/upgrades/<the version it ships in>.json (.claude/rules/versioning.md → Upgrade files)"
+)
 
 
 @dataclass
@@ -115,3 +121,12 @@ def breaking_reasons(diff: str) -> list[str]:
                 back |= {m.group(1) for line in change.added for m in pattern.finditer(line)}
     reasons += [f"the route or MCP tool `{name}` is removed" for name in sorted(gone - back)]
     return reasons
+
+
+def adds_upgrade_file(diff: str) -> bool:
+    """Whether the diff adds an upgrade file, or lines to one: `deploy/upgrades/<version>.json` (#217).
+
+    A breaking commit brings the steps a copy must take; a second breaking commit for the same release adds its steps
+    to the file the first one made, so lines added to one count as well as a new file.
+    """
+    return any(UPGRADE_FILE.fullmatch(path) and change.added for path, change in files_of(diff).items())

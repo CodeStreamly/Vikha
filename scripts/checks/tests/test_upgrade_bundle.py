@@ -48,11 +48,12 @@ def bundled_copy(tmp_path: Path, env: str = WITH_UPDATER) -> Path:
 
 
 def release_bundle(tmp_path: Path) -> Path:
-    """The new release's bundle: every file says `new`, install.sh logs its run."""
+    """The new release's bundle: every file says `new`, install.sh logs its run, its upgrade manifest is empty."""
     path = tmp_path / "vikha-deploy-0.5.0.tar.gz"
+    texts = {name: INSTALL if name == "install.sh" else f"new {name}\n" for name in BUNDLE_FILES}
     with tarfile.open(path, "w:gz") as bundle:
-        for name in BUNDLE_FILES:
-            text = (INSTALL if name == "install.sh" else f"new {name}\n").encode()
+        for name, text_of in (texts | {"upgrade-manifest.json": '{"releases":[]}'}).items():
+            text = text_of.encode()
             entry = tarfile.TarInfo(name)
             entry.size = len(text)
             entry.mode = 0o755

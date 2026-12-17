@@ -130,7 +130,6 @@ def test_the_verdict_says_exactly_what_to_write() -> None:
     assert "apps/gantt/.env.example adds the setting NEW_KEY" in reason
     assert "`BREAKING CHANGE: <what someone who hosts Vikha must do>`" in reason
     assert f"for example `{cm.EXAMPLE}`" in reason
-    assert cm.verdict("feat(VK-2)!: settings\n\nRefs #52", breaking) is None
     assert cm.verdict(LINKED, "") is None
 
 
@@ -169,11 +168,19 @@ def a_new_setting(repo: Path) -> None:
     (repo / ".env.example").write_text("FIRST=1\nSECOND=2\n")
 
 
+def an_upgrade_file(repo: Path) -> None:
+    """The upgrade file a breaking commit brings (test_commit_message_upgrades.py), staged."""
+    (repo / "deploy/upgrades").mkdir(parents=True)
+    (repo / "deploy/upgrades/0.10.0.json").write_text("{}\n")
+    run_git(repo, "add", "deploy/upgrades")
+
+
 def test_the_hook_judges_a_commit_in_its_repository(tmp_path: Path) -> None:
     repo = new_repo(tmp_path / "repo")
     a_new_setting(repo)
     assert cm.hook(payload(f'git commit -m "{LINKED}"', repo), repo) is not None
     assert cm.hook(payload(f'git commit -m "{GOOD}!"', repo), repo) is not None
+    an_upgrade_file(repo)
     assert cm.hook(payload('git commit -m "feat!: first setting" -m "Refs #52"', repo), repo) is None
     assert cm.hook(payload("git commit", repo), repo) is None
 
@@ -255,6 +262,7 @@ def test_git_commit_msg_hook_reads_the_file_and_the_staged_diff(tmp_path: Path) 
     message.write_text(f"{LINKED}\n")
     assert cm.commit_msg(message, repo) == 1
     message.write_text("feat(VK-2)!: first setting\n\nRefs #52\n")
+    an_upgrade_file(repo)
     assert cm.commit_msg(message, repo) == 0
 
 

@@ -4,8 +4,10 @@
 # scripts/checks/release_merge.py merges that pull request (a squash, .claude/rules/versioning.md); when it does, this
 # workflow tags the release and publishes it on GitHub.
 # A release of the product (the root component, path ".") also publishes its image, the one a team's copy runs
-# (deploy/; built by .github/workflows/image.yml); the release gets the install bundle vikha-deploy-<version>.tar.gz
-# and notes that start with the commands to install or update. The plugin's releases make no image.
+# (deploy/; built by .github/workflows/image.yml); the release gets the install bundle vikha-deploy-<version>.tar.gz,
+# the upgrade manifest upgrade-manifest.json (deploy/upgrades/ joined) and notes that open with an «Upgrade» section
+# written from the upgrade files, never from commit footers (scripts/checks/upgrade_notes.py), then the commands to
+# install or update. The plugin's releases make no image.
 name: release
 
 on:
@@ -49,8 +51,8 @@ jobs:
       version: ${{ needs.release-please.outputs.version }}
       sha: ${{ needs.release-please.outputs.sha }}
 
-  # The install bundle (scripts/bundle.sh) attached to the release, and its notes headed by the two commands that
-  # install or update a copy.
+  # The install bundle and the upgrade manifest (scripts/bundle.sh) attached to the release, the upgrade files checked
+  # first, and its notes headed by the «Upgrade» section and the two commands that install or update a copy.
   bundle:
     needs: release-please
     if: ${{ needs.release-please.outputs.created == 'true' }}
@@ -65,9 +67,11 @@ jobs:
         with:
           ref: ${{ needs.release-please.outputs.sha }}
           persist-credentials: false
+      - run: python3 scripts/checks/upgrade_check.py
       - run: bash scripts/bundle.sh "${VERSION}" out
-      - run: gh release upload "vikha-v${VERSION}" "out/vikha-deploy-${VERSION}.tar.gz" --clobber
+      - run: gh release upload "vikha-v${VERSION}" "out/vikha-deploy-${VERSION}.tar.gz" out/upgrade-manifest.json --clobber
       - run: |
+          python3 scripts/checks/upgrade_notes.py notes out/upgrade-manifest.json "${VERSION}" > out/upgrade.md
           gh release view "vikha-v${VERSION}" --json body --jq .body > out/changelog.md
-          cat "out/notes-head-${VERSION}.md" out/changelog.md > out/notes.md
+          cat out/upgrade.md "out/notes-head-${VERSION}.md" out/changelog.md > out/notes.md
           gh release edit "vikha-v${VERSION}" --notes-file out/notes.md

@@ -23,11 +23,14 @@ import {
   makeMember,
   makeReceipt,
   makeRegistration,
+  makeReleaseUpgrade,
   makeRequest,
   makeStoredFee,
   makeStoredTool,
   makeTimeOff,
   makeTokenAsk,
+  makeUpgradeStep,
+  makeWorld,
 } from '../factories.ts';
 
 test('an email is invented, at Acme', () => {
@@ -210,5 +213,45 @@ test('each access factory makes a fresh object, and an override changes only its
   assert.deepEqual(
     [first === second, first.redirectUris === second.redirectUris, makeTokenAsk({ code: 'secret-9' })],
     [false, false, { ...makeTokenAsk(), code: 'secret-9' }],
+  );
+});
+
+test('an upgrade step renames 0001_acme, checked first, and a release upgrade is 1.2.0 with that one step', () => {
+  const step = makeUpgradeStep({ id: 'other' });
+  assert.deepEqual(
+    [makeUpgradeStep(), step.id, step.what, makeUpgradeStep() === makeUpgradeStep()],
+    [
+      {
+        ...{ id: 'rename-acme', runs: 'sql', what: 'Rename the recorded migration 0001_acme.' },
+        appliesIf: "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0001_acme')",
+        action: "UPDATE schema_migrations SET version = '20270101000000_acme' WHERE version = '0001_acme'",
+        verify: "SELECT NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '0001_acme')",
+        undo: "UPDATE schema_migrations SET version = '0001_acme' WHERE version = '20270101000000_acme'",
+      },
+      'other',
+      'Rename the recorded migration 0001_acme.',
+      false,
+    ],
+  );
+  const release = makeReleaseUpgrade({ isStop: true });
+  assert.deepEqual(
+    [makeReleaseUpgrade(), [release.isStop, release.version], makeReleaseUpgrade() === makeReleaseUpgrade()],
+    [
+      { version: '1.2.0', minFrom: null, isStop: false, steps: [makeUpgradeStep()], postChecks: [] },
+      [true, '1.2.0'],
+      false,
+    ],
+  );
+});
+
+test('the world of a run reads nothing and prints nowhere unless a test gives its own, keeping the parts it is given', async () => {
+  const printed: string[] = [];
+  const world = makeWorld({ env: {} });
+  world.print('plan');
+  const own = makeWorld({ print: (text: string) => printed.push(text) });
+  own.print('plan');
+  assert.deepEqual(
+    [await world.input(), world.env, printed, makeWorld({}) === makeWorld({})],
+    ['', {}, ['plan'], false],
   );
 });

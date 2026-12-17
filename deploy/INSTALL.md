@@ -39,7 +39,8 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
 
 3. **Download and unpack the bundle:**
    `curl -fsSL "https://github.com/codestreamly/vikha/releases/download/vikha-v${VERSION}/vikha-deploy-${VERSION}.tar.gz" | tar -xz`.
-   Expected: `compose.yaml`, `install.sh`, `upgrade.sh`, `backups.sh`, `.env.example`, `INSTALL.md` in the folder.
+   Expected: `compose.yaml`, `install.sh`, `upgrade.sh`, `backups.sh`, `.env.example`, `INSTALL.md` and
+   `upgrade-manifest.json` in the folder.
 
 4. **Prepare the folder:** run `bash install.sh` in it; it needs no password and no root. Expected: its last line
    `install: ... is ready`, and `.env`, `secrets/`, `team/`, `finance/`, `backups/` exist. It never overwrites a copy.
@@ -131,9 +132,13 @@ By itself: with the updater, a newer release goes in at night (02:00-05:00 in th
 unless it is marked breaking; then Settings offers it with the button. `VIKHA_AUTO_UPDATE=off` in `.env` stops it.
 The machine must be awake then (a Mac plugged in, «Prevent automatic sleeping» on: `README.md` → At night, by itself).
 
-By command, in the copy's folder: read the release's notes first (a release marked breaking says what to do by hand
-before), then `bash upgrade.sh <version>`. Expected: its last line `upgrade: the copy runs <version>; open https://...`,
-and `/health` answers that version. If the new version does not start, it says so and runs the old one again.
+By command, in the copy's folder: read the copy's version first, never assume it (`grep '^VIKHA_VERSION=' .env`),
+then the «Upgrade» section of the release's notes for that version: what to install first, and the steps of every
+breaking release since (https://github.com/codestreamly/vikha/blob/main/deploy/llms.txt lists where they are). Then `bash upgrade.sh <version>`.
+Expected: a line `upgrade: plan <n> steps and checks ...`, a line per step (done, or `not needed`), its last line
+`upgrade: the copy runs <version>; open https://...`, and `/health` answers that version. An `upgrade.sh` that prints
+no `upgrade: plan` line is older and does not run the steps: run them by hand first, as the notes say. If a step or
+the new version fails, it says so, loads the dump back and runs the old version again.
 
 A copy whose Settings says «Updated by command» has no updater (`README.md` → Which kind of copy this is says how
 to tell the kinds apart). To give it the button, in its folder: unpack the bundle of the version it runs, as in

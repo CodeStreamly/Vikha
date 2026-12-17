@@ -6,7 +6,8 @@
  * @remarks
  * `updater` serves the copy's updater (deploy/compose.yaml) instead of the chart.
  * `import-payments` fills the empty database from the PM's payments file; `agent-key` issues the key an agent
- * connects to `/mcp` with; `authorize-calendar` asks the PM's
+ * connects to `/mcp` with; `upgrade-plan <from> <to>` answers `deploy/upgrade.sh` the steps a copy takes
+ * (`interface/upgradePlan.ts`); `authorize-calendar` asks the PM's
  * consent to read the team's calendars and saves it (compose service `calendar-auth`, which publishes the port).
  */
 import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
@@ -17,6 +18,7 @@ import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
 import { issueAgentKey } from './interface/agentKey.ts';
 import { logLine } from './interface/log.ts';
 import type { Services } from './interface/services.ts';
+import { upgradePlanCommand } from './interface/upgradePlan.ts';
 import { start, startUpdater, tokenFile, wire, type Env } from './wiring.ts';
 
 /** Where the commands say what they did: stderr; a test may read it instead. */
@@ -113,6 +115,16 @@ interface World {
   readonly flow?: Flow;
   /** Where the hooks of errors nobody caught go; the process when absent. */
   readonly events?: Hooked;
+  /** What a command reads (the upgrade manifest): standard input, from `main.ts`. */
+  readonly input: () => Promise<string>;
+  /** Where a command writes its answer (the upgrade plan): standard output, from `main.ts`. */
+  readonly print: (text: string) => void;
+}
+
+/** `upgrade-plan <from> <to>`: the manifest from the world's input, the plan to its output. */
+async function upgradePlan(args: readonly string[], world: World): Promise<number> {
+  const io = { input: world.input, print: world.print, say: world.say };
+  return upgradePlanCommand(args, io);
 }
 
 /** The updater, with nothing to close after it. */
@@ -148,6 +160,7 @@ async function serveUntilStopped(world: World, starting: Starting = start): Prom
 /** Serve the chart, or run the command the arguments name; the exit code. */
 export async function main(argv: readonly string[], world: World): Promise<number> {
   const command = argv.join(' ');
+  if (argv[0] === 'upgrade-plan') return upgradePlan(argv.slice(1), world);
   if (command === 'import-payments') return importPayments(world.env, world.say);
   if (command === 'agent-key') return agentKey(world.env, world.say);
   if (command === 'authorize-calendar') return authorizeCalendar(world.env, world.say, world.flow ?? CONSENT);

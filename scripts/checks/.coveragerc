@@ -1,7 +1,7 @@
 # Coverage of the repository checks that carry tests (scripts/checks/tests). The floor is 95%, set by the owner,
 # and only goes up from there; a check that gets tests joins `source`.
 [run]
-source = board_cards, board_move, breaking, calls,closed_issues, commit_gate, commit_message, content_guard, database_guard, database_production, database_sql, database_targets, dependencies, design_pull, english, guard_run, guarded, heredocs, history_guard, hook_map, jscpd_files, migration_docs_guard, parsing, push_gate, release_merge, repo, sandbox_exit_guard, shell_commands, size, stage_report, stage_sandbox, swallowed, tasks_board, tasks_pull, vendor_names
+source = board_cards, board_move, breaking, calls, closed_issues, commit_gate, commit_message, content_guard, database_guard, database_production, database_sql, database_targets, dependencies, design_pull, english, guard_run, guarded, heredocs, history_guard, hook_map, jscpd_files, migration_docs_guard, parsing, push_gate, release_merge, repo, sandbox_exit_guard, shell_commands, size, stage_report, stage_sandbox, swallowed, tasks_board, tasks_pull, upgrade_check, upgrade_files, upgrade_notes, vendor_names
 branch = true
 
 [report]

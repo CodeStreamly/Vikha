@@ -6,6 +6,9 @@
 #   <out>/vikha-deploy-<version>.tar.gz   compose.yaml, upgrade.sh, install.sh, backups.sh, .env.example and
 #                                         INSTALL.md, flat, with the version written into .env.example (INSTALL.md
 #                                         names no version: an agent reads it in the repository too, and picks one)
+#                                         and upgrade-manifest.json
+#   <out>/upgrade-manifest.json           every upgrade file of deploy/upgrades/ joined, {"releases": [...]}: what
+#                                         upgrade.sh asks the new image to plan from (.claude/rules/versioning.md)
 #   <out>/notes-head-<version>.md         the two commands that install or update a copy, put before the changelog
 # The bundle is self-contained: nothing in it reads this repository (scripts/checks/tests/test_bundle.py holds it).
 #
@@ -28,9 +31,16 @@ cp "${ROOT}/deploy/compose.yaml" "${ROOT}/deploy/upgrade.sh" "${ROOT}/deploy/ins
 cp "${ROOT}/scripts/backups.sh" "${STAGE}/backups.sh"
 sed "s/@VERSION@/${VERSION}/g" "${ROOT}/deploy/.env.example" > "${STAGE}/.env.example"
 chmod 755 "${STAGE}/upgrade.sh" "${STAGE}/install.sh"
+separator=''
+{
+  printf '{"releases":['
+  for file in "${ROOT}"/deploy/upgrades/*.json; do printf '%s' "${separator}" && cat "${file}" && separator=','; done
+  printf ']}\n'
+} > "${OUT}/upgrade-manifest.json"
+cp "${OUT}/upgrade-manifest.json" "${STAGE}/"
 # COPYFILE_DISABLE keeps macOS's tar from adding its ._ metadata files; GNU tar ignores it.
 COPYFILE_DISABLE=1 tar -czf "${OUT}/vikha-deploy-${VERSION}.tar.gz" -C "${STAGE}" \
-  compose.yaml upgrade.sh install.sh backups.sh .env.example INSTALL.md
+  compose.yaml upgrade.sh install.sh backups.sh .env.example INSTALL.md upgrade-manifest.json
 
 BUNDLE="https://github.com/codestreamly/vikha/releases/download/vikha-v${VERSION}/vikha-deploy-${VERSION}.tar.gz"
 cat > "${OUT}/notes-head-${VERSION}.md" <<NOTES
@@ -47,4 +57,4 @@ bash upgrade.sh ${VERSION}
 \`\`\`
 
 NOTES
-echo "bundle: ${OUT}/vikha-deploy-${VERSION}.tar.gz and ${OUT}/notes-head-${VERSION}.md"
+echo "bundle: ${OUT}/vikha-deploy-${VERSION}.tar.gz, ${OUT}/upgrade-manifest.json and ${OUT}/notes-head-${VERSION}.md"
