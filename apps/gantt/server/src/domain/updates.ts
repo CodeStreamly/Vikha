@@ -4,6 +4,7 @@
  * Which version a copy may be updated to: only a published release newer than the one it runs.
  */
 import { isNewer, isRelease, type NightRun, type NightShown, type UpdateShown, type UpdateStep } from '@vikha/domain';
+import { addDays } from './days.ts';
 
 /** Where an update stands, as the updater reports it. */
 export type UpdateState = 'idle' | 'running' | 'done' | 'rolledBack' | 'failed';
@@ -134,11 +135,64 @@ export function isNight(minute: string): boolean {
   return hour >= NIGHT.from && hour < NIGHT.to;
 }
 
-/** What the night updates are shown from: the copy's own word on them (null: none), its version, the last night run. */
+/** An hour of the night's bounds as a minute's time, `02:00`. */
+function hourMinute(hour: number): string {
+  return `${String(hour).padStart(2, '0')}:00`;
+}
+
+/**
+ * The end of the first whole night that begins at or after a minute of the team's day: `2026-12-18T05:00` for
+ * `2026-12-17T21:40`, and for `2026-12-17T02:00`, `2026-12-17T05:00`.
+ */
+export function firstNightEnd(minute: string): string {
+  const day = minute.slice(0, 10);
+  const isBeforeTonight = minute.slice(11, 16) <= hourMinute(NIGHT.from);
+  return `${isBeforeTonight ? day : addDays(day, 1)}T${hourMinute(NIGHT.to)}`;
+}
+
+/** What a missed night update is judged from: the switch, tonight's choice, when its release came out, and now. */
+interface MissCheck {
+  /** Whether night updates are on. */
+  readonly isOn: boolean;
+  readonly night: NightCheck;
+  /** When the release `nightTarget` picks came out, to the minute in the team's time zone; null when unknown. */
+  readonly released: string | null;
+  /** Now, to the minute in the team's time zone. */
+  readonly now: string;
+}
+
+/**
+ * The release a night update should have brought and did not, or null.
+ *
+ * @remarks
+ * Missed when night updates are on, a release may go in by itself (`nightTarget`: none while an update runs, none
+ * that just rolled back), and it was out over a whole night, 02:00 to 05:00: the night job ticks every ten minutes
+ * all night, so only a machine off or asleep then leaves it out.
+ */
+export function nightMissed(check: MissCheck): string | null {
+  const { isOn, night, released, now } = check;
+  const target = nightTarget(night);
+  if (!isOn || released === null) return null;
+  return firstNightEnd(released) <= now ? target : null;
+}
+
+/** The shared setting that switches night updates; absent means on. */
+export const AUTO_UPDATE = 'autoUpdate';
+
+/** Whether night updates are on: the copy's own word (null: none), else the shared setting `autoUpdate`, else on. */
+export function isNightOn(isOnByCopy: boolean | null, autoUpdate: unknown): boolean {
+  return isOnByCopy ?? autoUpdate !== false;
+}
+
+/**
+ * What the night updates are shown from: the copy's own word on them (null: none), its version, the last night run,
+ * and the release a night update missed (null: none).
+ */
 interface NightFacts {
   readonly isOnByCopy: boolean | null;
   readonly running: string;
   readonly last: NightRun | null;
+  readonly missed: string | null;
 }
 
 /**
@@ -149,7 +203,8 @@ interface NightFacts {
  * afterwards was not the night's.
  */
 export function nightShown(facts: NightFacts): NightShown {
-  const { isOnByCopy, running, last } = facts;
+  const { isOnByCopy, running, last, missed } = facts;
   const lastShown = last?.version === running ? last : null;
-  return isOnByCopy === null ? { locked: false, last: lastShown } : { locked: true, on: isOnByCopy, last: lastShown };
+  const shown = { last: lastShown, missed };
+  return isOnByCopy === null ? { locked: false, ...shown } : { locked: true, on: isOnByCopy, ...shown };
 }

@@ -7,22 +7,10 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { Clock, SettingsStore } from '../../src/application/ports.ts';
 import { NightUpdates } from '../../src/application/nightUpdates.ts';
 import { IDLE, isNight, nightTarget } from '../../src/domain/updates.ts';
-import { FakeReleases, FakeUpdater, KeptNightRuns, progressOf } from '../updating.ts';
+import { clockAt, FakeReleases, FakeUpdater, KeptNightRuns, progressOf, fakeSettings } from '../updating.ts';
 import type { Settings } from '@vikha/domain';
-
-/** A clock stopped at a minute of the team's day. */
-function clockAt(minute: string): Clock {
-  return { today: () => minute.slice(0, 10), minute: () => minute };
-}
-
-/** Settings as saved, or none saved yet. */
-function settingsOf(saved: Settings | null): SettingsStore {
-  const kept = saved === null ? null : { settings: saved, version: 1 };
-  return { read: () => Promise.resolve(kept), keep: () => Promise.reject(new Error('not kept here')) };
-}
 
 /** A night job over a copy running 1.4.0 with these tags, at this minute, with these settings and environment. */
 function makeNight(over: {
@@ -38,7 +26,7 @@ function makeNight(over: {
     feed: new FakeReleases(over.tags ?? ['1.4.0', '1.5.0', '1.5.0-night', '1.6.0', '1.6.0-night']),
     updater,
     clock: clockAt(over.minute ?? '2026-12-17T03:10'),
-    settings: settingsOf(over.saved ?? null),
+    settings: fakeSettings(over.saved ?? null),
     running: '1.4.0',
     isOnByCopy: over.isOnByCopy ?? null,
     log,

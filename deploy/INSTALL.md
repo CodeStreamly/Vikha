@@ -129,6 +129,7 @@ the new version does not start, it loads the dump back and runs the version it h
 
 By itself: with the updater, a newer release goes in at night (02:00-05:00 in the team's time zone) the same way,
 unless it is marked breaking; then Settings offers it with the button. `VIKHA_AUTO_UPDATE=off` in `.env` stops it.
+The machine must be awake then (a Mac plugged in, «Prevent automatic sleeping» on: `README.md` → At night, by itself).
 
 By command, in the copy's folder: read the release's notes first (a release marked breaking says what to do by hand
 before), then `bash upgrade.sh <version>`. Expected: its last line `upgrade: the copy runs <version>; open https://...`,

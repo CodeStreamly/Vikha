@@ -158,6 +158,17 @@ export interface ReleaseFeed {
   versions(): Promise<readonly string[]>;
 }
 
+/** When releases came out. */
+export interface ReleaseTimes {
+  /**
+   * When the release came out, to the minute in the team's time zone (`2026-12-16T21:40`); null when it is not said.
+   *
+   * @remarks
+   * Rejects with a readable reason when it cannot be read.
+   */
+  releasedAt(version: string): Promise<string | null>;
+}
+
 /** The copy's updater service, which alone may replace the running image. */
 export interface Updater {
   /** Start the update to the version; rejects with a RefusedError when the updater refuses it. */

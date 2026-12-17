@@ -39,11 +39,14 @@ export interface NightRun {
  * @remarks
  * `locked`: the copy's own settings (`VIKHA_AUTO_UPDATE`) decide them, `on` their value, and the switch is shown
  * disabled; otherwise the shared setting `autoUpdate` says. `last`: the night update that brought the running version.
+ * `missed`: a release that may go in at night was out over a whole night (02:00 to 05:00 in the team's time zone)
+ * and the copy still runs an older version, so the machine was off or asleep then; null when none was missed.
  */
 export interface NightShown {
   readonly locked?: boolean;
   readonly on?: boolean;
   readonly last?: NightRun | null;
+  readonly missed?: string | null;
 }
 
 /** What Settings shows: the running version and, for a copy a team runs itself, how it updates. */

@@ -6,7 +6,10 @@
  *
  * @remarks
  * The answers have the shapes GHCR gave on 12 Dec 2026 for a public image (token, tags with a `Link` to the next
- * page) and for a private one (401 `UNAUTHORIZED` to the token request), with invented tags.
+ * page) and for a private one (401 `UNAUTHORIZED` to the token request), with invented tags; and on 17 Dec 2026 for a
+ * release's index (two platforms' images, each with an attestation of `os` unknown) and a platform's manifest, with
+ * invented digests. The config blob was answered 307 to storage, which the sandbox could not reach: its `created` is
+ * image-spec's (config.md).
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -114,4 +117,76 @@ test('the list is asked again after five minutes, so a new release reaches Setti
   now += KEPT.failed;
   await assert.rejects(kept.versions(), /down/u);
   assert.equal(failing.asked, 2);
+});
+
+/** A release's index as GHCR answers it: amd64 and arm64, each followed by its attestation. */
+function indexOf(): HttpAnswer {
+  const image = (digest: string, architecture: string) => ({ digest, platform: { architecture, os: 'linux' } });
+  const attestation = (digest: string) => ({ digest, platform: { architecture: 'unknown', os: 'unknown' } });
+  return answer({
+    schemaVersion: 2,
+    mediaType: 'application/vnd.oci.image.index.v1+json',
+    manifests: [
+      attestation('sha256:a0'),
+      image('sha256:a1', 'amd64'),
+      attestation('sha256:a2'),
+      image('sha256:b1', 'arm64'),
+    ],
+  });
+}
+
+/** A platform's image manifest naming its config. */
+function manifestOf(config: string): HttpAnswer {
+  return answer({
+    schemaVersion: 2,
+    config: { mediaType: 'application/vnd.oci.image.config.v1+json', digest: config },
+  });
+}
+
+test("when a release came out is its first platform's image's created time, read index, manifest, then config", async () => {
+  const [send, asked] = sender(
+    answer({ token: 't' }),
+    indexOf(),
+    manifestOf('sha256:c1'),
+    answer({ created: '2026-12-16T19:40:12.5Z', architecture: 'amd64' }),
+  );
+  assert.equal(await new RegistryReleases(IMAGE, send).createdAt('0.8.0'), '2026-12-16T19:40:12.5Z');
+  assert.deepEqual(
+    asked.slice(1).map((request) => [request.url, request.headers?.['Accept']]),
+    [
+      [
+        'https://registry.example/v2/acme/vikha/manifests/0.8.0',
+        'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, ' +
+          'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json',
+      ],
+      [
+        'https://registry.example/v2/acme/vikha/manifests/sha256:a1',
+        'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, ' +
+          'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json',
+      ],
+      ['https://registry.example/v2/acme/vikha/blobs/sha256:c1', 'application/json'],
+    ],
+  );
+});
+
+test('a tag naming one image is read without an index, and an image or config that says no time gives none', async () => {
+  const single = sender(answer({ token: 't' }), manifestOf('sha256:c1'), answer({ created: '2026-12-16T19:40:12Z' }));
+  const silent = sender(answer({ token: 't' }), manifestOf('sha256:c1'), answer({ architecture: 'amd64' }));
+  const attestations = sender(answer({ token: 't' }), answer({ manifests: [{ digest: 'sha256:a0' }] }), answer({}));
+  assert.deepEqual(
+    [
+      await new RegistryReleases(IMAGE, single[0]).createdAt('0.8.0'),
+      await new RegistryReleases(IMAGE, silent[0]).createdAt('0.8.0'),
+      await new RegistryReleases(IMAGE, attestations[0]).createdAt('0.8.0'),
+    ],
+    ['2026-12-16T19:40:12Z', null, null],
+  );
+});
+
+test('a release the registry does not have is said in words', async () => {
+  const [send] = sender(answer({ token: 't' }), answer({ errors: [{ code: 'MANIFEST_UNKNOWN' }] }, 404));
+  await assert.rejects(
+    new RegistryReleases(IMAGE, send).createdAt('9.9.9'),
+    /the registry has no image registry\.example\/acme\/vikha/u,
+  );
 });

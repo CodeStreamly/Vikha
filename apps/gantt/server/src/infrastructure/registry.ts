@@ -10,6 +10,10 @@
  * 401 with `WWW-Authenticate: Bearer realm="https://ghcr.io/token",service="ghcr.io",scope="repository:<name>:pull"`;
  * a token for a public image is given to anyone by `GET <realm>?scope=...&service=...`, answered `{"token": ...}`
  * (the token spec, docs/content/spec/auth/token.md). A private image's token is refused (401 `UNAUTHORIZED`).
+ *
+ * When a release came out is its image's `created` (the OCI image config, image-spec config.md): the tag's manifest
+ * (`GET /v2/<name>/manifests/<tag>`, an image index for a multi-platform release, so a platform's manifest is asked
+ * next), its `config` descriptor, then that blob (`GET /v2/<name>/blobs/<digest>`, which may redirect to storage).
  */
 import { z } from 'zod';
 import type { ReleaseFeed } from '../application/ports.ts';
@@ -29,6 +33,32 @@ const TOKEN = z.object({ token: z.string().min(1) });
 
 /** A page of tags. */
 const TAGS = z.object({ tags: z.array(z.string()).nullable() });
+
+/** The manifests a tag may name: an index (or a manifest list) of platforms' images, or one image. */
+const MANIFEST_TYPES = [
+  'application/vnd.oci.image.index.v1+json',
+  'application/vnd.docker.distribution.manifest.list.v2+json',
+  'application/vnd.oci.image.manifest.v1+json',
+  'application/vnd.docker.distribution.manifest.v2+json',
+].join(', ');
+
+/** An index's entry: one platform's image (an attestation says `os` unknown). */
+const PLATFORM_IMAGE = z.object({ digest: z.string(), platform: z.object({ os: z.string() }).optional() });
+
+/** A manifest: an index's platforms' images, or an image's config. */
+const MANIFEST = z.object({
+  manifests: z.array(PLATFORM_IMAGE).optional(),
+  config: z.object({ digest: z.string() }).optional(),
+});
+
+/** An image's config: when it was created (RFC 3339), when it says. */
+const CONFIG = z.object({ created: z.string().optional() });
+
+/** The first platform's image of an index: an attestation (`os` unknown) or an entry with no platform is none. */
+function firstImage(manifests: z.infer<typeof MANIFEST>['manifests']): string | null {
+  const image = manifests?.find((entry) => entry.platform !== undefined && entry.platform.os !== 'unknown');
+  return image?.digest ?? null;
+}
 
 /** The image whose tags are the releases: the registry's address and the repository's name. */
 interface Image {
@@ -80,6 +110,30 @@ export class RegistryReleases implements ReleaseFeed {
     return tags;
   }
 
+  /**
+   * When the release's image was created (RFC 3339, as the image says it); null when it does not say.
+   *
+   * @remarks
+   * Rejects with a readable reason when the registry cannot be read.
+   */
+  async createdAt(version: string): Promise<string | null> {
+    const token = await this.#token();
+    const top = await this.#manifest(version, token);
+    const digest = firstImage(top.manifests);
+    const image = digest === null ? top : await this.#manifest(digest, token);
+    if (image.config === undefined) return null;
+    const blob = new URL(`/v2/${this.#image.repository}/blobs/${image.config.digest}`, this.#image.registry);
+    const config = await this.#get(blob.toString(), token);
+    return CONFIG.parse(JSON.parse(config.text)).created ?? null;
+  }
+
+  /** The manifest a tag or a digest names. */
+  async #manifest(reference: string, token: string): Promise<z.infer<typeof MANIFEST>> {
+    const url = new URL(`/v2/${this.#image.repository}/manifests/${reference}`, this.#image.registry);
+    const answer = await this.#get(url.toString(), token, MANIFEST_TYPES);
+    return MANIFEST.parse(JSON.parse(answer.text));
+  }
+
   /** An anonymous token to pull (and so list) the image. */
   async #token(): Promise<string> {
     const host = new URL(this.#image.registry).host;
@@ -88,10 +142,10 @@ export class RegistryReleases implements ReleaseFeed {
     return TOKEN.parse(JSON.parse(answer.text)).token;
   }
 
-  /** A GET with the token; rejects with a readable reason when it fails or answers anything but 200. */
-  async #get(url: string, token: string | null): Promise<HttpAnswer> {
+  /** A GET with the token, accepting JSON or these types; rejects with a readable reason when it is not answered 200. */
+  async #get(url: string, token: string | null, accept = 'application/json'): Promise<HttpAnswer> {
     const name = `${new URL(this.#image.registry).host}/${this.#image.repository}`;
-    const headers = { Accept: 'application/json', ...(token === null ? {} : { Authorization: `Bearer ${token}` }) };
+    const headers = { Accept: accept, ...(token === null ? {} : { Authorization: `Bearer ${token}` }) };
     const answer = await this.#send({ method: 'GET', url, headers, timeout: TIMEOUT }).catch((error: unknown) => {
       const reason = error instanceof Error ? error.name : 'Error';
       throw new Error(`the registry of ${name} could not be reached (${reason})`, { cause: error });

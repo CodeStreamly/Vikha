@@ -13,8 +13,19 @@
  */
 import { isNewer, newestRelease, type NightRun, type NightShown, type UpdateShown } from '@vikha/domain';
 import { RefusedError } from '../domain/recording.ts';
-import { IDLE, isByHand, nightShown, shownUpdate, updateRefusal, type UpdateProgress } from '../domain/updates.ts';
-import type { NightLog, ReleaseFeed, Updater } from './ports.ts';
+import {
+  AUTO_UPDATE,
+  IDLE,
+  isByHand,
+  isNightOn,
+  nightMissed,
+  nightShown,
+  nightTarget,
+  shownUpdate,
+  updateRefusal,
+  type UpdateProgress,
+} from '../domain/updates.ts';
+import type { Clock, NightLog, ReleaseFeed, ReleaseTimes, SettingsStore, Updater } from './ports.ts';
 
 /** How this copy is updated: by the button (it has an updater) or by a command run in its folder. */
 type UpdateWay = 'button' | 'command';
@@ -57,11 +68,17 @@ export interface RunningCopy {
   readonly guideUrl: string;
 }
 
-/** A copy's button: its updater, the night updates it started, and the copy's own word on them (null: none). */
+/**
+ * A copy's button: its updater, the night updates it started, the copy's own word on them (null: none), the shared
+ * settings, when releases came out, and the team's clock.
+ */
 export interface ButtonCopy {
   readonly updater: Updater;
   readonly log: NightLog;
   readonly isOnByCopy: boolean | null;
+  readonly settings: SettingsStore;
+  readonly times: ReleaseTimes;
+  readonly clock: Clock;
 }
 
 /** An error's message, for a person to read. */
@@ -93,9 +110,11 @@ export class UpdateService {
   /** The version running, a newer release if there is one, how to update, the night updates and the last update. */
   async status(): Promise<UpdateStatus> {
     const [found, progress, last] = await Promise.all([this.#published(), this.#progress(), this.#lastNight()]);
-    const problems = [found, progress, last].flatMap((read) => ('problem' in read ? [read.problem] : []));
+    const missed = await this.#missed(valueOf(found, null), valueOf(progress, null));
+    const problems = [found, progress, last, missed].flatMap((read) => ('problem' in read ? [read.problem] : []));
     const { version, build, builtAt, notesBase, guideUrl } = this.#copy;
     const isOnByCopy = this.#button?.isOnByCopy ?? null;
+    const facts = { isOnByCopy, running: version, last: valueOf(last, null), missed: valueOf(missed, null) };
     return {
       current: version,
       build,
@@ -105,7 +124,7 @@ export class UpdateService {
       latest: this.#newer(valueOf(found, [])),
       guideUrl,
       update: shownUpdate(valueOf(progress, IDLE)),
-      night: this.#button === null ? null : nightShown({ isOnByCopy, running: version, last: valueOf(last, null) }),
+      night: this.#button === null ? null : nightShown(facts),
       problem: problems.join('; ') || null,
     };
   }
@@ -149,6 +168,25 @@ export class UpdateService {
       return { value: await this.#button.updater.progress() };
     } catch (error: unknown) {
       return { problem: `the updater did not answer: ${reasonOf(error)}` };
+    }
+  }
+
+  /**
+   * The release a night update missed, or why that could not be read; none without a button, or when the releases
+   * or the updater could not be read (nothing is claimed then).
+   */
+  async #missed(published: readonly string[] | null, last: UpdateProgress | null): Promise<Read<string | null>> {
+    if (this.#button === null || published === null || last === null) return { value: null };
+    const { settings, times, clock, isOnByCopy } = this.#button;
+    const night = { running: this.#copy.version, published, last };
+    const target = nightTarget(night);
+    if (target === null) return { value: null };
+    try {
+      const [saved, released] = await Promise.all([settings.read(), times.releasedAt(target)]);
+      const isOn = isNightOn(isOnByCopy, saved?.settings[AUTO_UPDATE]);
+      return { value: nightMissed({ isOn, night, released, now: clock.minute() }) };
+    } catch (error: unknown) {
+      return { problem: `whether the night update ran is unknown: ${reasonOf(error)}` };
     }
   }
 

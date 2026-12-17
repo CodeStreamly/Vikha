@@ -88,6 +88,12 @@ automatically at night»), says a release that needs steps by hand, and after a 
 X, at HH:MM». `VIKHA_AUTO_UPDATE=off` in `.env` stops it, `on` keeps it on: then the switch in Settings is shown
 disabled, «Set in the copy's settings».
 
+The machine must be awake in those hours: a copy that is off or asleep from 02:00 to 05:00 does not update that
+night. On a Mac, keep it plugged in and turn on «Prevent automatic sleeping on power adapter when the display is off»
+(System Settings → Battery → Options; on a desktop Mac, System Settings → Energy); a Mac on battery sleeps through the
+night. When a release that may go in at night has been out over a whole night and the copy still runs an older
+version, Settings → Updates says the night update did not run and offers the button.
+
 **By command**, from the copy's folder, with or without the updater:
 
 ```sh

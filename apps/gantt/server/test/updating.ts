@@ -3,8 +3,18 @@
 /**
  * Fakes for updates: the registry's releases, the updater, the upgrade's steps and the copy's version, in memory.
  */
-import type { NightRun, ServerUpdates } from '@vikha/domain';
-import type { NightLog, ReleaseFeed, RunningVersion, Updater, Upgrade, UpgradeEnd } from '../src/application/ports.ts';
+import type { NightRun, ServerUpdates, Settings } from '@vikha/domain';
+import type {
+  Clock,
+  NightLog,
+  ReleaseFeed,
+  ReleaseTimes,
+  RunningVersion,
+  SettingsStore,
+  Updater,
+  Upgrade,
+  UpgradeEnd,
+} from '../src/application/ports.ts';
 import type { ButtonCopy, RunningCopy } from '../src/application/updates.ts';
 import { IDLE, type UpdateProgress } from '../src/domain/updates.ts';
 
@@ -33,7 +43,7 @@ export function statusOf(over: Partial<ServerUpdates> = {}): ServerUpdates {
     latest: { version: '1.10.0', notesUrl: 'https://example.test/releases/vikha-v1.10.0', manual: false },
     guideUrl: 'https://example.test/guide',
     update: null,
-    night: { locked: false, last: null },
+    night: { locked: false, last: null, missed: null },
     problem: null,
     ...over,
   };
@@ -144,7 +154,55 @@ export class KeptNightRuns implements NightLog {
   }
 }
 
-/** The copy's button: this updater, these night runs, and the copy's own word on night updates (null: none). */
-export function buttonOf(updater: Updater, over: { log?: NightLog; isOnByCopy?: boolean | null } = {}): ButtonCopy {
-  return { updater, log: over.log ?? new KeptNightRuns(), isOnByCopy: over.isOnByCopy ?? null };
+/** A clock stopped at a minute of the team's day. */
+export function clockAt(minute: string): Clock {
+  return { today: () => minute.slice(0, 10), minute: () => minute };
+}
+
+/** Settings as saved, or none saved yet. */
+export function fakeSettings(saved: Settings | null): SettingsStore {
+  const kept = saved === null ? null : { settings: saved, version: 1 };
+  return { read: () => Promise.resolve(kept), keep: () => Promise.reject(new Error('not kept here')) };
+}
+
+/** When releases came out, from a table (a release not in it: not said), or a failure. */
+export class KnownReleaseTimes implements ReleaseTimes {
+  readonly asked: string[] = [];
+  readonly #answer: Readonly<Record<string, string>> | Error;
+
+  /** Releases out at these minutes, or every read failing with this error. */
+  constructor(answer: Readonly<Record<string, string>> | Error = {}) {
+    this.#answer = answer;
+  }
+
+  /** The minute, null when not in the table, or the failure; each version asked kept. */
+  releasedAt(version: string): Promise<string | null> {
+    this.asked.push(version);
+    if (this.#answer instanceof Error) return Promise.reject(this.#answer);
+    return Promise.resolve(this.#answer[version] ?? null);
+  }
+}
+
+/** What a test changes of the button. */
+interface ButtonOver {
+  readonly log?: NightLog;
+  readonly isOnByCopy?: boolean | null;
+  readonly saved?: Settings | null;
+  readonly times?: ReleaseTimes;
+  readonly now?: string;
+}
+
+/**
+ * The copy's button: this updater, these night runs, the copy's own word on night updates (null: none), the shared
+ * settings, when releases came out (none said by default) and now.
+ */
+export function buttonOf(updater: Updater, over: ButtonOver = {}): ButtonCopy {
+  return {
+    updater,
+    log: over.log ?? new KeptNightRuns(),
+    isOnByCopy: over.isOnByCopy ?? null,
+    settings: fakeSettings(over.saved ?? null),
+    times: over.times ?? new KnownReleaseTimes(),
+    clock: clockAt(over.now ?? '2026-12-17T09:00'),
+  };
 }

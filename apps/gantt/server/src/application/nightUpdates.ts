@@ -7,14 +7,11 @@
  * It starts the same update the Settings button starts, through the updater, so the dump before it and the way back
  * after a failed start are the same. A release marked breaking is never started here (`nightTarget`).
  */
-import { isNight, nightTarget } from '../domain/updates.ts';
+import { AUTO_UPDATE, isNight, isNightOn, nightTarget } from '../domain/updates.ts';
 import type { Clock, NightLog, ReleaseFeed, SettingsStore, Updater } from './ports.ts';
 
 /** How often the night job looks whether to update: every ten minutes. */
 export const NIGHT_TICK_MS = 600_000;
-
-/** The setting that switches night updates; absent means on. */
-const AUTO_UPDATE = 'autoUpdate';
 
 /** What the night job works with. */
 export interface Night {
@@ -60,6 +57,6 @@ export class NightUpdates {
   async #isOn(): Promise<boolean> {
     if (this.#with.isOnByCopy !== null) return this.#with.isOnByCopy;
     const saved = await this.#with.settings.read();
-    return saved?.settings[AUTO_UPDATE] !== false;
+    return isNightOn(null, saved?.settings[AUTO_UPDATE]);
   }
 }

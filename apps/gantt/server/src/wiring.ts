@@ -26,9 +26,7 @@
  * - `VIKHA_UPDATER_URL` and `VIKHA_UPDATER_SECRET_FILE`: the copy's updater and the secret the two share; without
  *   them Settings says the copy is updated by command.
  *
- * The updater (`updater`, deploy/compose.yaml) reads `VIKHA_FOLDER` (the copy's folder, mounted at the path it has
- * on the host), `VIKHA_UPDATER_SECRET_FILE`, `VIKHA_UPGRADE_SCRIPT` (/app/deploy/upgrade.sh), `VIKHA_HEALTH_URL`
- * (the app's /health on the copy's network) and `PORT` (8090).
+ * The updater's own variables are described where it is defined, in deploy/compose.yaml (`updater`).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
@@ -58,6 +56,7 @@ import { foundUp, JsonPaymentsFile, productVersion, SystemClock, TomlTeamFile } 
 import { NbuApi } from './infrastructure/nbu.ts';
 import { repeat } from './infrastructure/repeat.ts';
 import { CachedReleases, RegistryReleases, RELEASE_NOTES, UPDATE_GUIDE } from './infrastructure/registry.ts';
+import { KeptReleaseTimes } from './infrastructure/releaseTimes.ts';
 import { HttpUpdater } from './infrastructure/updaterClient.ts';
 import { EnvFileVersion, ScriptUpgrade } from './infrastructure/upgradeScript.ts';
 import { logLine } from './interface/log.ts';
@@ -143,8 +142,8 @@ async function database(env: Env): Promise<Kysely<Database>> {
   return db;
 }
 
-/** The plan's use case over the database and the environment's sources. */
-function planOver(env: Env, db: Kysely<Database>, team: TomlTeamFile): Books {
+/** The plan's use case over the database and the environment's sources, and the team's time zone. */
+function planOver(env: Env, db: Kysely<Database>, team: TomlTeamFile): Books & { readonly zone: string } {
   const zone = team.readNow().timezone;
   const clock = new SystemClock(zone);
   const [tasks, priorities] = atlassian(env, zone);
@@ -160,7 +159,7 @@ function planOver(env: Env, db: Kysely<Database>, team: TomlTeamFile): Books {
     costs: new DbCosts(db),
     taskUrlBase: site === '' ? '' : `${site}/browse/`,
   });
-  return { payments, plans, clock };
+  return { payments, plans, clock, zone };
 }
 
 /** A secret's file read, trimmed; empty when no file is named. */
@@ -169,20 +168,23 @@ function secretIn(env: Env, name: string): string {
   return file === '' ? '' : readFileSync(file, 'utf8').trim();
 }
 
-/** What the night job needs from around it: the team's clock, the settings, and where its failures go. */
-type Around = Pick<Night, 'clock' | 'settings' | 'log'> & Pick<Services, 'reporter'>;
+/** What the night job needs from around it: the team's clock and time zone, the settings, where failures go. */
+type Around = Pick<Night, 'clock' | 'settings' | 'log'> & Pick<Services, 'reporter'> & { readonly zone: string };
 
 /** Versions and updates: the releases (cached), and the updater when the copy has one, also run at night. */
 function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: Around): UpdateService {
   const url = value(env, 'VIKHA_UPDATER_URL');
   const updater = url === '' ? null : new HttpUpdater({ url, secret: secretIn(env, 'VIKHA_UPDATER_SECRET_FILE') });
   const running = { ...copy, builtAt: value(env, 'VIKHA_BUILT_AT'), notesBase: RELEASE_NOTES, guideUrl: UPDATE_GUIDE };
-  const feed = new CachedReleases(new RegistryReleases());
+  const registry = new RegistryReleases();
+  const feed = new CachedReleases(registry);
   if (updater === null) return new UpdateService(running, feed, null);
   const isOnByCopy = switchOf(value(env, 'VIKHA_AUTO_UPDATE'));
   const job = new NightUpdates({ ...night, feed, updater, running: copy.version, isOnByCopy });
   repeat(NIGHT_TICK_MS, () => job.tick(), night.reporter);
-  return new UpdateService(running, feed, { updater, log: night.log, isOnByCopy });
+  const { log, settings, clock } = night;
+  const times = new KeptReleaseTimes(registry, night.zone);
+  return new UpdateService(running, feed, { updater, log, isOnByCopy, settings, times, clock });
 }
 
 /**
@@ -222,7 +224,7 @@ export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
     money: new PaymentsService(books),
     rates: new RateService(new NbuApi(), new DbRates(db), books.clock),
     costs: new CostsService(new DbCosts(db), books),
-    updates: updatesFor(env, copy, { clock: books.clock, settings, log: new DbNightLog(db), reporter }),
+    updates: updatesFor(env, copy, { ...books, settings, log: new DbNightLog(db), reporter }),
     ...copy,
     reporter,
     agentKeys: new DbAgentKeys(db),
