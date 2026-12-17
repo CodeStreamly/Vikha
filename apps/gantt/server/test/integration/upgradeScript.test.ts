@@ -28,13 +28,12 @@ test('the script runs with the version and the folder, and every line it says is
 });
 
 test('exit 4 is a roll back, any other failure is failed', async () => {
-  for (const [code, end] of [
-    [4, 'rolledBack'],
-    [1, 'failed'],
-  ] as const) {
+  const ends: string[] = [];
+  for (const code of [4, 1]) {
     const { path, folder: copy } = script(code);
-    assert.equal(await new ScriptUpgrade({ shell: 'bash', path, folder: copy, env: {} }).run('1.5.0', () => 0), end);
+    ends.push(await new ScriptUpgrade({ shell: 'bash', path, folder: copy, env: {} }).run('1.5.0', () => 0));
   }
+  assert.deepEqual(ends, ['rolledBack', 'failed']);
   assert.deepEqual([endOf(0), endOf(4), endOf(2), endOf(null)], ['done', 'rolledBack', 'failed', 'failed']);
 });
 

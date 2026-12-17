@@ -210,14 +210,18 @@ test('a database that answers is waited for no longer', async () => {
 test('a connection the database drops is said, and the next query opens a new one', async () => {
   await withDatabase(async (url) => {
     const lost: Error[] = [];
-    const db = connect(url, null, (error) => lost.push(error));
+    const dropped = Promise.withResolvers<null>();
+    const db = connect(url, null, (error) => {
+      lost.push(error);
+      dropped.resolve(null);
+    });
     await sql`SELECT 1`.execute(db);
     const killer = connect(url);
     const others = sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity
       WHERE datname = current_database() AND pid <> pg_backend_pid()`;
     await others.execute(killer);
     await killer.destroy();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await dropped.promise;
     const answered = await sql<{ one: number }>`SELECT 1 AS one`.execute(db);
     await db.destroy();
     assert.equal(lost.length, 1);

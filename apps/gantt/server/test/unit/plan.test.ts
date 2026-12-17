@@ -162,8 +162,10 @@ test('the same input gives the same plan', () => {
 });
 
 test('project ids read back from the address', () => {
-  const ids = planOf()[0].projects.map((p) => p.id);
-  assert.ok(ids.length > 0 && ids.every((id) => /^[a-z0-9]+$/u.test(id)));
+  assert.deepEqual(
+    planOf()[0].projects.map((p) => p.id),
+    ['acmewebsite'],
+  );
 });
 
 test('who changed a date is named even outside the team', () => {

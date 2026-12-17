@@ -14,10 +14,10 @@ test('every fixture file is used', () => {
 });
 
 test('the Jira items validate and are of one invented project', () => {
-  const items = rawItems();
-  assert.ok(items.length > 0 && items.every((item) => item.key.startsWith('AC-')));
+  const prefixes = new Set(rawItems().map((item) => item.key.split('-')[0]));
+  assert.deepEqual([...prefixes], ['AC']);
 });
 
 test('the team and the payments validate', () => {
-  assert.ok(team().members.length > 0 && (paymentsDoc().payments?.length ?? 0) > 0);
+  assert.deepEqual([team().members.length > 0, (paymentsDoc().payments?.length ?? 0) > 0], [true, true]);
 });

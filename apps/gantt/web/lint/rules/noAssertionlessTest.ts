@@ -10,43 +10,35 @@
  * `test.skip` and its placeholder sibling are not run and pass too.
  */
 import type { Rule } from 'eslint';
-import { isAssertion, testBody, testKind, type Call } from '../syntax.ts';
+import { problemRule } from '../problemRule.ts';
+import { isAssertion, testBody, testKind } from '../syntax.ts';
+import { walkTests } from '../testWalk.ts';
 
-/** A test whose function is being walked, and what was found in it so far. */
-interface OpenTest {
-  readonly call: Call;
+/** What a test was found to hold so far: an assertion of its own, or a subtest. */
+interface Found {
   asserts: boolean;
   groups: boolean;
 }
 
 /** The rule module. */
-export const noAssertionlessTest: Rule.RuleModule = {
-  meta: {
-    type: 'problem',
-    docs: { description: 'Every test reaches at least one assertion.' },
-    schema: [],
-    messages: {
-      none:
-        'This test asserts nothing, so it can only pass: call assert, t.assert or an assert*/expect* helper, or ' +
-        'mark it test.todo if it is not written yet.',
-    },
+export const noAssertionlessTest: Rule.RuleModule = problemRule(
+  'Every test reaches at least one assertion.',
+  {
+    none:
+      'This test asserts nothing, so it can only pass: call assert, t.assert or an assert*/expect* helper, or ' +
+      'mark it test.todo if it is not written yet.',
   },
-  create(context) {
-    const open: OpenTest[] = [];
-    return {
-      CallExpression(call): void {
-        const inner = open.at(-1);
-        if (inner !== undefined && isAssertion(call)) inner.asserts = true;
-        if (testKind(call) !== 'test' || testBody(call) === null) return;
-        if (inner !== undefined) inner.groups = true;
-        open.push({ call, asserts: false, groups: false });
+  (context) => {
+    return walkTests<Found>({
+      opens: (call) => testKind(call) === 'test' && testBody(call) !== null,
+      fresh: () => ({ asserts: false, groups: false }),
+      meets: (found, call, isSubtest) => {
+        found.asserts ||= isAssertion(call);
+        found.groups ||= isSubtest;
       },
-      'CallExpression:exit'(call: Call): void {
-        const inner = open.at(-1);
-        if (inner?.call !== call) return;
-        open.pop();
-        if (!inner.asserts && !inner.groups) context.report({ node: call.callee, messageId: 'none' });
+      closes: (found, call) => {
+        if (!found.asserts && !found.groups) context.report({ node: call.callee, messageId: 'none' });
       },
-    };
+    });
   },
-};
+);

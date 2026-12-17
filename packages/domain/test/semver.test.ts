@@ -26,11 +26,11 @@ const ORDERED = [
 ] as const;
 
 test('each version of the SemVer precedence list is older than the next one, and the next newer than it', () => {
-  for (let i = 0; i + 1 < ORDERED.length; i += 1) {
-    const [older, newer] = [ORDERED[i] ?? '', ORDERED[i + 1] ?? ''];
-    assert.equal(compareVersions(older, newer), -1, `${older} < ${newer}`);
-    assert.equal(compareVersions(newer, older), 1, `${newer} > ${older}`);
-  }
+  const pairs = ORDERED.slice(1).map((newer, i) => [ORDERED[i] ?? '', newer] as const);
+  assert.deepEqual(
+    pairs.map(([older, newer]) => [compareVersions(older, newer), compareVersions(newer, older)]),
+    pairs.map(() => [-1, 1]),
+  );
 });
 
 test('0.10.0 is newer than 0.9.0, which plain text order gets wrong', () => {

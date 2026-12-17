@@ -85,9 +85,11 @@ test('other sources failing cost only themselves', async () => {
     calendar: { events: down },
   };
   const built = await new PlanService(sources).refresh();
-  assert.ok(built.plan.items.length > 0);
-  assert.ok(built.notes.includes('Priorities not read: down'));
-  assert.ok(built.notes.includes('Time off calendar not read: down'));
+  assert.deepEqual(built.plan.items.map((item) => item.key).sort(), ['AC-1', 'AC-2', 'AC-3', 'AC-4', 'AC-5']);
+  assert.deepEqual(
+    [built.notes.includes('Priorities not read: down'), built.notes.includes('Time off calendar not read: down')],
+    [true, true],
+  );
 });
 
 test('payments are attached as of the import', async () => {

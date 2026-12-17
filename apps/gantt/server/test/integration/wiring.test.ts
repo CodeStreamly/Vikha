@@ -115,8 +115,10 @@ test('Jira is mirrored only when the whole account is set', () => {
   const account = makeAccountEnv();
   const [without, none] = atlassian({ ...account, CACHE_DIR: root }, 'Europe/Kyiv');
   const [mirrored, page] = atlassian({ ...account, CONFLUENCE_TOKEN: 't', CACHE_DIR: root }, 'Europe/Kyiv');
-  assert.ok(without instanceof NoCredentials && none === null);
-  assert.ok(mirrored instanceof JiraMirror && page === null);
+  assert.deepEqual(
+    [without instanceof NoCredentials, none, mirrored instanceof JiraMirror, page],
+    [true, null, true, null],
+  );
 });
 
 test('the chart reads the calendar API once consent is saved, else the iCal address', () => {

@@ -174,16 +174,22 @@ export class FakeProcess extends EventEmitter implements Hooked {
   }
 }
 
-/** Run the command over the environment, stop it once it served for a while, and give its code and its log. */
+/** Run the command over the environment, stop it once it logs the port it serves on, and give its code and its log. */
 export async function servedUntilStopped(
   args: readonly string[],
   env: Readonly<Record<string, string>>,
 ): Promise<{ readonly code: number; readonly logged: string }> {
   const lines: string[] = [];
-  LOG.sink = { write: (text: string) => lines.push(text) };
+  const serving = Promise.withResolvers<null>();
+  LOG.sink = {
+    write: (text: string) => {
+      lines.push(text);
+      if (/ on port \d+"/u.test(text)) serving.resolve(null);
+    },
+  };
   const stopping = new AbortController();
   const running = main([...args], { env, say: () => undefined, stop: stopping.signal, events: new FakeProcess() });
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  await Promise.race([serving.promise, running]);
   stopping.abort();
   const code = await running;
   LOG.sink = process.stderr;

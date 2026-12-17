@@ -24,9 +24,18 @@ void test("the server's refusal is the rejection", async () => {
 });
 
 void test('an answer that is not the versions is an error', async () => {
-  for (const body of [{ updates: null }, { updates: { current: '1.4.0' } }, { updates: { problem: 7 } }, 'x']) {
-    await assert.rejects(httpUpdates(fakeServer(200, body).fetchFn).status(), /HTTP 200/);
-  }
+  const bodies = [{ updates: null }, { updates: { current: '1.4.0' } }, { updates: { problem: 7 } }, 'x'];
+  const refusals = await Promise.all(
+    bodies.map((body) =>
+      httpUpdates(fakeServer(200, body).fetchFn)
+        .status()
+        .then(
+          () => 'read',
+          (error: unknown) => (error instanceof Error && error.message.includes('HTTP 200') ? 'refused' : 'other'),
+        ),
+    ),
+  );
+  assert.deepEqual(refusals, ['refused', 'refused', 'refused', 'refused']);
   const wrongProblem = { updates: { ...serverUpdates(), problem: 7 } };
   await assert.rejects(httpUpdates(fakeServer(200, wrongProblem).fetchFn).status(), /HTTP 200/);
   const noProblem = { updates: { current: '1.4.0', build: 'x', builtAt: '', problem: null } };

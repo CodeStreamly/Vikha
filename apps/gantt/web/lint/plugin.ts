@@ -14,9 +14,14 @@ import { maxTestLines } from './rules/maxTestLines.ts';
 import { noAssertionlessTest } from './rules/noAssertionlessTest.ts';
 import { noCommentInTest } from './rules/noCommentInTest.ts';
 import { noComputedExpectation } from './rules/noComputedExpectation.ts';
+import { noConditionalAssertion } from './rules/noConditionalAssertion.ts';
+import { noDuplicateTitle } from './rules/noDuplicateTitle.ts';
+import { noFixedDelay } from './rules/noFixedDelay.ts';
 import { noInlineTestData } from './rules/noInlineTestData.ts';
+import { noSkippedTest } from './rules/noSkippedTest.ts';
 import { noSwallowedError } from './rules/noSwallowedError.ts';
 import { noTicketKey } from './rules/noTicketKey.ts';
+import { noWeakAssertion } from './rules/noWeakAssertion.ts';
 import { onlyTsdocComments } from './rules/onlyTsdocComments.ts';
 import { testFileHeader } from './rules/testFileHeader.ts';
 
@@ -31,6 +36,11 @@ export const vikha: ESLint.Plugin = {
     'no-assertionless-test': noAssertionlessTest,
     'no-computed-expectation': noComputedExpectation,
     'no-inline-test-data': noInlineTestData,
+    'no-skipped-test': noSkippedTest,
+    'no-conditional-assertion': noConditionalAssertion,
+    'no-duplicate-title': noDuplicateTitle,
+    'no-weak-assertion': noWeakAssertion,
+    'no-fixed-delay': noFixedDelay,
     'no-swallowed-error': noSwallowedError,
     'max-test-lines': maxTestLines,
     'file-name': fileName,

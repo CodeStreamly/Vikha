@@ -28,7 +28,5 @@ void test('clean files end with how many were linted', async () => {
 });
 
 void test('errors and warnings are counted across the files', async () => {
-  assert.ok(
-    (await countFormatter([makeLintResult(1, 2), makeLintResult(3, 0)])).endsWith('2 files linted, 6 problems\n'),
-  );
+  assert.match(await countFormatter([makeLintResult(1, 2), makeLintResult(3, 0)]), /2 files linted, 6 problems\n$/);
 });

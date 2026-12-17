@@ -14,6 +14,7 @@
  * of the code (only methods, or the fixture builders `create*`, `make*`, `build*`, `fake*`); the negated asserts,
  * which can only fail when wrong.
  */
+import { problemRule } from '../problemRule.ts';
 import type { Rule, SourceCode } from 'eslint';
 import { FIXTURE_NAME as FIXTURE, forEachCall, isAssertion, memberName, type Call, type EsNode } from '../syntax.ts';
 
@@ -75,18 +76,14 @@ function pinned(sourceCode: SourceCode, expected: EsNode): boolean {
 }
 
 /** The rule module. */
-export const noComputedExpectation: Rule.RuleModule = {
-  meta: {
-    type: 'problem',
-    docs: { description: 'An expected value is stated, never computed the way the code under test computes it.' },
-    schema: [],
-    messages: {
-      refolded:
-        'The expected value folds `{{input}}` with .{{method}}(), the input the code under test received: the test ' +
-        'compares the code with a copy of itself. State the expected value as a literal.',
-    },
+export const noComputedExpectation: Rule.RuleModule = problemRule(
+  'An expected value is stated, never computed the way the code under test computes it.',
+  {
+    refolded:
+      'The expected value folds `{{input}}` with .{{method}}(), the input the code under test received: the test ' +
+      'compares the code with a copy of itself. State the expected value as a literal.',
   },
-  create(context) {
+  (context) => {
     const { sourceCode } = context;
     return {
       CallExpression(call): void {
@@ -102,4 +99,4 @@ export const noComputedExpectation: Rule.RuleModule = {
       },
     };
   },
-};
+);

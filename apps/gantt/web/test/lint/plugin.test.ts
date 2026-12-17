@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { Linter } from 'eslint';
 import { vikha } from '../../lint/plugin.ts';
 
-void test('the plugin holds the eleven rules under the names the configuration uses', () => {
+void test('the plugin holds the sixteen rules under the names the configuration uses', () => {
   assert.deepEqual(Object.keys(vikha.rules ?? {}).sort(), [
     'file-name',
     'layer-names',
@@ -16,9 +16,14 @@ void test('the plugin holds the eleven rules under the names the configuration u
     'no-assertionless-test',
     'no-comment-in-test',
     'no-computed-expectation',
+    'no-conditional-assertion',
+    'no-duplicate-title',
+    'no-fixed-delay',
     'no-inline-test-data',
+    'no-skipped-test',
     'no-swallowed-error',
     'no-ticket-key',
+    'no-weak-assertion',
     'only-tsdoc-comments',
     'test-file-header',
   ]);
@@ -29,7 +34,24 @@ void test('every rule describes itself in a sentence that ends with a full stop'
     const description = typeof rule === 'function' ? '' : (rule.meta?.docs?.description ?? '');
     return /^[A-Z].*\.$/.test(description);
   });
-  assert.deepEqual(described, [true, true, true, true, true, true, true, true, true, true, true]);
+  assert.deepEqual(described, [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+  ]);
 });
 
 void test('every message of every rule is a sentence that ends with a full stop', () => {
@@ -40,7 +62,7 @@ void test('every message of every rule is a sentence that ends with a full stop'
     messages.filter((message) => !/^(?:[A-Z]|\{\{).*\.$/s.test(message)),
     [],
   );
-  assert.equal(messages.length, 15);
+  assert.equal(messages.length, 21);
 });
 
 void test('every rule refuses an option, since none takes any', () => {
@@ -54,5 +76,5 @@ void test('every rule refuses an option, since none takes any', () => {
       return error instanceof Error;
     }
   });
-  assert.equal(refused.length, 11);
+  assert.equal(refused.length, 16);
 });

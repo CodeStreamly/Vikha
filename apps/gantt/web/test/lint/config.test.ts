@@ -19,7 +19,10 @@ const PAGE = import.meta.dirname.replace(/\/test\/lint$/, '');
 /** The rules that report something in a snippet, each once, sorted. */
 function reported(blocks: Linter.Config[], code: string, file: string): string[] {
   const config: Linter.Config[] = [
-    { languageOptions: { parser: tseslint.parser }, linterOptions: { reportUnusedDisableDirectives: 'off' } },
+    {
+      languageOptions: { parser: tseslint.parser, parserOptions: { tsconfigRootDir: PAGE } },
+      linterOptions: { reportUnusedDisableDirectives: 'off' },
+    },
     ...blocks,
   ];
   const ids = new Linter({ cwd: PAGE }).verify(code, config, `${PAGE}/${file}`).map(({ ruleId }) => ruleId);
@@ -44,6 +47,12 @@ async function rulesFor(file: string, folder = PAGE): Promise<string[]> {
   if (typeof rules !== 'object' || rules === null) return [];
   const entries: [string, unknown][] = Object.entries(rules);
   return entries.filter(([, setting]) => on(setting)).map(([name]) => name);
+}
+
+/** Which of the wanted rules each configuration leaves off: one list per file, read from its package's folder. */
+async function missing(wanted: readonly string[], files: readonly (readonly [string, string])[]): Promise<string[][]> {
+  const perFile = await Promise.all(files.map(([file, folder]) => rulesFor(file, folder)));
+  return perFile.map((rules) => wanted.filter((rule) => !rules.includes(rule)));
 }
 
 /** Source snippets that break the comment rules, and the rules that report them. */
@@ -172,12 +181,8 @@ const HELD = [
 ];
 
 void test('no error is swallowed and the size limits hold in source, lint code and tests alike', async () => {
-  const files = ['src/probe.ts', 'lint/probe.ts', 'test/probe.test.ts'];
-  const perFile = await Promise.all(files.map((file) => rulesFor(file)));
-  assert.deepEqual(
-    perFile.map((rules) => HELD.filter((rule) => !rules.includes(rule))),
-    [[], [], []],
-  );
+  const files = ['src/probe.ts', 'lint/probe.ts', 'test/probe.test.ts'].map((file) => [file, PAGE] as const);
+  assert.deepEqual(await missing(HELD, files), [[], [], []]);
 });
 
 void test('a function is held to 40 lines in source, and in tests a test to 30 by vikha/max-test-lines', async () => {
@@ -201,4 +206,20 @@ void test('a package beside the page gets the same source, test and size rules f
       [true, true],
     ],
   );
+});
+
+/** The rules that keep a test from passing without being able to fail, an un-awaited assertion included. */
+const CAN_FAIL = [
+  'vikha/no-skipped-test',
+  'vikha/no-conditional-assertion',
+  'vikha/no-duplicate-title',
+  'vikha/no-weak-assertion',
+  'vikha/no-fixed-delay',
+  '@typescript-eslint/no-floating-promises',
+];
+
+void test('every test of the page, the server and the shared domain is held to the rules that let it fail', async () => {
+  const folders = [PAGE, PAGE.replace(/web$/u, 'server'), PAGE.replace(/apps\/gantt\/web$/u, 'packages/domain')];
+  const files = folders.map((folder) => ['test/probe.test.ts', folder] as const);
+  assert.deepEqual(await missing(CAN_FAIL, files), [[], [], []]);
 });

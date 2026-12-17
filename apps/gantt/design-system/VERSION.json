@@ -1,9 +1,9 @@
 {
   "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files are copied unchanged from the design repository named in source, at the commit written there, from the paths under files.",
-  "source": "https://github.com/CodeStreamly/Vikha-design at commit b3b47a6542a8761a548f8053d29b4d7b4f838d6f",
+  "source": "https://github.com/CodeStreamly/Vikha-design at commit 7e6870239a4b80c2a0a3df6a557c24797dd42850",
   "repository": "CodeStreamly/Vikha-design",
-  "commit": "b3b47a6542a8761a548f8053d29b4d7b4f838d6f",
-  "version": "1797450694-2cd8",
+  "commit": "7e6870239a4b80c2a0a3df6a557c24797dd42850",
+  "version": "1797462364-0a85",
   "files": {
     "bundle.js": "project/components/bundle.js",
     "bundle.css": "project/components/bundle.css",
@@ -34,10 +34,10 @@
   },
   "update": "Take a newer version only from the design repository, with the change records in its project/dialogs/archive (canvas-...) newer than this version: copy these files unchanged from the clone at the new commit, write the version, the commit and each file's sha256 here, run the tests (they check the files against the sha256 below).",
   "sha256": {
-    "bundle.js": "5f73e394f85fb2813f191967dc58e01f5500d1fd6ef1d728a2432760758c5fb9",
-    "bundle.css": "92c19171a03ea970a15ac15e7c4e1a74d6b3121e19754e332f0921261a9f92db",
-    "tokens.css": "27293c427d013751ae30f40edb0b93ddc063300b008355cefe7ed6cca719200e",
-    "index.d.ts": "e7e22140598efea4658bf1875ba7ce8d5a28a9cbe53c8a6588055dc3d8666b05",
+    "bundle.js": "14c26ea37a267e4d02a6d2e86223a011de6c9fec8afd5ce03463f6ca70d785b5",
+    "bundle.css": "33afaaa54890076d3fa17b52c78f38a4c1dbe81c597830b6b34d0bc4c0d224a3",
+    "tokens.css": "5b920f0c3f31221b666a81ec564e9e223a51e6989c28eaafe1e68f782fefc2ec",
+    "index.d.ts": "726c1a3712fb2177f8814e66e14441fc6d8e1d6b139355db05f0dd8e51aa0b9f",
     "fonts/OFL-google-sans.txt": "87df66a27df6c9a3a463f0d13c4852dafba7e315dc7c6b41a351deddd6d71bc3",
     "fonts/OFL-ibm-plex-mono.txt": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f",
     "fonts/OFL-ibm-plex-sans.txt": "d0283623ef57e722fd0eb688a8041589670c608ab780cd3612d06ba6f153d3fd",
@@ -61,7 +61,7 @@
     "fonts/roboto-cyrillic-500-normal.woff2": "0991339551f58fb49d106c4b2a2beaf403823c0cdd0ed99d1a38f1a8b20d1595",
     "fonts/roboto-latin-500-normal.woff2": "5bcc3aa180e7f26f643cd5b2621cd7c2de193d0661d913a94afd3d4881a7a34b"
   },
-  "changeRecord": "Design system 1797450694-2cd8 at the design repository's commit b3b47a6 (16 Dec 2026). The record newer than 1797443269-863a in project/dialogs/archive: canvas-2026-12-16-night-updates-no-linear (Settings → Updates gains the night switch over the shared setting autoUpdate, VikhaUpdateInfo.night {locked, on, last} and latest.manual, Toggle disabled; the Linear source tile is gone). The page passes version.night and latest.manual (#143). Every record since 1796412702-d9dc was taken before.",
+  "changeRecord": "Design system 1797462364-0a85 at the design repository's commit 7e68702 (16 Dec 2026). The records newer than 1797450694-2cd8 in project/dialogs/archive: canvas-2026-12-16-ai-assistant (AssistantButton, AssistantPanel, AssistantProposal; host props assistant, onConnectAi, mail, onMailbox, onMailConnect, onMailSave, mcp, onMcpSave for #153, #162-#167), canvas-2026-12-16-own-apps (GoogleClientRows, SlackAppRows, SlackMeRows; host props ownApps, slackMe, onSlackSignIn, onSlackMeSave for #168-#175) and canvas-2026-12-16-client-consent (ClientConsent for #167). No rename and no changed prop: the new windows stay read-only until their tasks pass their handlers. Every record since 1796412702-d9dc was taken before.",
   "library": "The chart library, Apache ECharts 6.1.0 as window.echarts (design-system.json libraries), is not copied from the design system's components/lib/echarts.min.js: the page builds it from npm (pnpm catalog), with the same parts, in web/vendor/echarts.mjs.",
   "fonts": "The fonts bundle.css names (fonts/..., served as ds/fonts/), with their SIL OFL 1.1 licences, as published in project/components/fonts/."
 }

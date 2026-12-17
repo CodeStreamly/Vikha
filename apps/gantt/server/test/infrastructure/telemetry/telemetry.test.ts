@@ -56,10 +56,21 @@ test('a value thrown that is not an error has no frames and is named Error', () 
 });
 
 test('the endpoint decides whether spans are sent', async () => {
-  assert.ok(reporterFrom({}) instanceof StderrReporter);
-  assert.ok(reporterFrom({ VIKHA_TELEMETRY_ENDPOINT: '' }) instanceof StderrReporter);
-  assert.ok(reporterFrom({ VIKHA_TELEMETRY_ENDPOINT: 'http://127.0.0.1:4318/v1/traces' }) instanceof Reporters);
-  assert.ok(reporterFrom({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318' }) instanceof Reporters);
+  const reporters = [
+    reporterFrom({}),
+    reporterFrom({ VIKHA_TELEMETRY_ENDPOINT: '' }),
+    reporterFrom({ VIKHA_TELEMETRY_ENDPOINT: 'http://127.0.0.1:4318/v1/traces' }),
+    reporterFrom({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318' }),
+  ];
+  assert.deepEqual(
+    reporters.map((reporter) => [reporter instanceof StderrReporter, reporter instanceof Reporters]),
+    [
+      [true, false],
+      [true, false],
+      [false, true],
+      [false, true],
+    ],
+  );
   await providerFrom({ OTEL_SERVICE_NAME: 'vikha-test' }).shutdown();
   await providerFrom({ VIKHA_TELEMETRY_ENDPOINT: 'http://127.0.0.1:4318/v1/traces' }).shutdown();
 });

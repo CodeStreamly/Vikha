@@ -25,6 +25,11 @@ function svg(option: Option): string {
 }
 
 const weeks = ['w1', 'w2', 'w3'];
+/** For each chart, whether its SVG holds a drawn shape, a path or a rectangle. */
+function drawsShapes(options: Option[]): boolean[] {
+  return options.map((option) => /<path|<rect/.test(svg(option)));
+}
+
 /** What a custom series' renderItem uses of ECharts' api argument. */
 interface CustomApi {
   value(dim: number): number;
@@ -95,13 +100,13 @@ const grid = {
 };
 
 void test('bars, and a heatmap with its colour scale, each draw', () => {
-  const drawn = [
-    svg({
+  const drawn: Option[] = [
+    {
       xAxis: { type: 'category', data: weeks },
       yAxis: { type: 'value' },
       series: [{ type: 'bar', data: [1, 2, 3] }],
-    }),
-    svg({
+    },
+    {
       ...grid,
       visualMap: { min: 0, max: 1, show: false },
       series: [
@@ -113,19 +118,19 @@ void test('bars, and a heatmap with its colour scale, each draw', () => {
           ],
         },
       ],
-    }),
+    },
   ];
-  for (const out of drawn) assert.match(out, /<path|<rect/);
+  assert.deepEqual(drawsShapes(drawn), [true, true]);
 });
 
 void test('a money flow and a custom series each draw', () => {
-  const drawn = [
-    svg({
+  const drawn: Option[] = [
+    {
       series: [
         { type: 'sankey', data: [{ name: 'in' }, { name: 'out' }], links: [{ source: 'in', target: 'out', value: 1 }] },
       ],
-    }),
-    svg({
+    },
+    {
       ...grid,
       series: [
         {
@@ -137,9 +142,9 @@ void test('a money flow and a custom series each draw', () => {
           },
         },
       ],
-    }),
+    },
   ];
-  for (const out of drawn) assert.match(out, /<path|<rect/);
+  assert.deepEqual(drawsShapes(drawn), [true, true]);
 });
 
 /** A line over a shared dataset of two weeks, with a legend, a tooltip, a zoom slider and a band over the period. */

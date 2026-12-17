@@ -48,11 +48,12 @@ const ICS = [
 
 test('an all-day event ends the day before its end, and a cancelled one is dropped', () => {
   const events = timeOffEvents(ICS, 'Europe/Kyiv');
-  assert.ok(events.some((e) => e.summary === 'Vacation — Kim' && e.first === '2026-11-23' && e.last === '2026-11-27'));
-  assert.ok(
-    events.some((e) => e.summary === 'Sick leave — Lee' && e.first === '2026-11-19' && e.last === '2026-11-19'),
-  );
-  assert.ok(!events.some((e) => e.summary.includes('Ray')));
+  assert.deepEqual(events.map((e) => [e.summary, e.first, e.last]).sort(), [
+    ['Dana away', '2026-11-20', '2026-11-20'],
+    ['Sick leave — Lee', '2026-11-19', '2026-11-19'],
+    ['Trip — Dana', '2026-11-21', '2026-11-22'],
+    ['Vacation — Kim', '2026-11-23', '2026-11-27'],
+  ]);
 });
 
 test('a timed event inside one day has its hours and no creator', () => {

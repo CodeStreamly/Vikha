@@ -62,12 +62,19 @@ test('a private image, a missing one and a failing registry each say so in words
     [[answer({ token: 't' }), answer({}, 404)], 'the registry has no image registry.example/acme/vikha'],
     [[answer({ token: 't' }), answer('busy', 503)], 'the registry answered HTTP 503 for registry.example/acme/vikha'],
   ];
-  for (const [answers, reason] of cases) {
-    await assert.rejects(new RegistryReleases(IMAGE, sender(...answers)[0]).versions(), (error: Error) => {
-      assert.ok(error.message.startsWith(reason), error.message);
-      return true;
-    });
+  const said: string[] = [];
+  for (const [answers] of cases) {
+    said.push(
+      await new RegistryReleases(IMAGE, sender(...answers)[0]).versions().then(
+        () => 'read',
+        (error: unknown) => (error instanceof Error ? error.message : 'not an error'),
+      ),
+    );
   }
+  assert.deepEqual(
+    said.map((message, index) => message.startsWith(cases[index]?.[1] ?? '\u0000')),
+    [true, true, true, true],
+  );
 });
 
 test('a registry that cannot be reached is said with what went wrong', async () => {
