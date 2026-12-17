@@ -33,6 +33,7 @@ const DELTA: Readonly<Record<PaymentChange['action'], number>> = {
   'receipt.add': 1,
   'receipt.edit': 0,
   'receipt.delete': -1,
+  'receipt.restore': 1,
 };
 
 /** A change the database must not keep; the message is shown in the form. */
@@ -48,10 +49,16 @@ interface Recording {
   readonly today: string;
 }
 
-/** What is wrong with the author, the comment or the summary of a change; null when nothing is. */
+/**
+ * What is wrong with the author, the comment or the summary of a change; null when nothing is.
+ *
+ * @remarks
+ * A restore (the «Undo» of a delete) asks no reason: its comment may be empty, its summary says what it undid.
+ */
 export function changeProblem<A extends string>(change: Change<A>, people: ReadonlySet<string>): string | null {
   if (!people.has(change.by)) return 'who enters it is not a person of the plan';
-  if (change.comment.trim() === '' || change.comment.length > MAX_COMMENT) {
+  const isReasonAsked = !change.action.endsWith('.restore');
+  if ((isReasonAsked && change.comment.trim() === '') || change.comment.length > MAX_COMMENT) {
     return 'a comment is required (up to 2000 characters)';
   }
   if (change.summary.trim() === '' || change.summary.length > MAX_SUMMARY) {

@@ -5,16 +5,18 @@
  *
  * @remarks
  * Recording keeps the receipts and the log entry in one transaction, then puts the saved payment into the last plan,
- * so the next page load shows it without pulling the tasks again.
+ * so the next page load shows it without pulling the tasks again. A deleted receipt or procurement is kept, so the
+ * «Undo» that follows a delete brings it back (`domain/restoring.ts`).
  */
 import type { CostChange, GanttCost, GanttPayment, GanttReceipt, PaymentChange } from '@vikha/domain';
-import { ConflictError, unchangedSince } from '../domain/conflict.ts';
+import { ConflictError } from '../domain/conflict.ts';
 import { checked, nextId } from '../domain/costs.ts';
 import { imported } from '../domain/importing.ts';
 import { shown } from '../domain/placing.ts';
-import { logged, record, RefusedError } from '../domain/recording.ts';
-import { costKept, costShown } from '../domain/stored.ts';
-import type { Clock, CostsStore, Opened, PaymentsFile, PaymentsStore } from './ports.ts';
+import { changeProblem, logged, record, RefusedError } from '../domain/recording.ts';
+import { COST_STEPS, receiptsUnchanged, removedReceipt, restorable, restoredReceipts } from '../domain/restoring.ts';
+import { costKept, costShown, type StoredPayment, type StoredReceipt } from '../domain/stored.ts';
+import type { Clock, CostsStore, Opened, PaymentStep, PaymentsFile, PaymentsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
 /** No such payment or procurement, or one the plan does not show. */
@@ -70,13 +72,41 @@ export class PaymentsService {
     if (stored === null || due === null || stored.project === null || !projects.has(stored.project)) {
       throw new NotFoundError(id);
     }
-    unchangedSince(stored.log, opened.seen, 'payment');
+    receiptsUnchanged(stored.log, opened.seen, change.action);
     const people = new Set(plan.people.map((p) => p.id));
-    const kept = record(stored, received, { change, people, today: clock.today() });
-    const saved = await payments.keepReceipts(opened, kept, logged(change, clock.minute()));
+    const sent = record(stored, received, { change, people, today: clock.today() });
+    const keeping = await this.#keeping(stored, { opened, received: sent, step: logged(change, clock.minute()) });
+    const saved = await payments.keepReceipts(keeping.opened, keeping.received, keeping.step);
     await plans.reloadPayments();
     return shown(saved, due, new Map(plan.items.map((item) => [item.key, item])));
   }
+
+  /**
+   * What to keep for a change sent on the payment as stored: the version it is kept over, the receipts and the step.
+   *
+   * @remarks
+   * A delete's step keeps the receipt it removed. A restore is sent on the version before the delete, and brings back
+   * the receipt the delete kept, over the version after it.
+   *
+   * @throws RefusedError when a restore has nothing to bring back, or not what was sent.
+   */
+  async #keeping(stored: StoredPayment, sent: Keeping): Promise<Keeping> {
+    const { opened, received, step } = sent;
+    if (step.action === 'receipt.restore') {
+      const removed = (await this.#books.payments.removed(opened.id))[opened.seen] ?? null;
+      const back = restoredReceipts(stored.received, received, removed);
+      return { opened: { id: opened.id, seen: opened.seen + 1 }, received: back, step };
+    }
+    const removed = step.action === 'receipt.delete' ? removedReceipt(stored.received, received) : undefined;
+    return removed === undefined ? sent : { ...sent, step: { ...step, removed } };
+  }
+}
+
+/** What a payment's save keeps: over which version, the receipts, and the step its log gets. */
+interface Keeping {
+  readonly opened: Opened;
+  readonly received: readonly StoredReceipt[];
+  readonly step: PaymentStep;
 }
 
 /** Recording procurements and referral fees. */
@@ -100,6 +130,7 @@ export class CostsService {
    * @throws NotFoundError, RefusedError or ConflictError (its message goes to the window).
    */
   async save(cost: GanttCost, change: CostChange): Promise<GanttCost> {
+    if (change.action === 'cost.restore') return this.#restore(cost, change);
     const { plan } = await this.#books.plans.last();
     const known = {
       people: new Set(plan.people.map((p) => p.id)),
@@ -119,6 +150,28 @@ export class CostsService {
           );
     await this.#books.plans.reloadPayments();
     return saved;
+  }
+
+  /**
+   * Bring back a deleted procurement as it was kept, with its id and its whole log; the one sent names it and carries
+   * the log it had before the delete.
+   *
+   * @throws RefusedError when it was not deleted or was already restored, or the author is not of the plan;
+   * NotFoundError when no procurement had this id; ConflictError when it changed after the delete.
+   */
+  async #restore(cost: GanttCost, change: CostChange): Promise<GanttCost> {
+    const { plans, clock } = this.#books;
+    const problem = changeProblem(change, new Set((await plans.last()).plan.people.map((p) => p.id)));
+    if (problem !== null) throw new RefusedError(problem);
+    const id = cost.id;
+    if (id === null) throw new RefusedError('which procurement: a restore needs its id');
+    const held = (await this.#store.deleted(id)) ?? (await this.#store.get(id));
+    if (held === null) throw new NotFoundError(id);
+    const seen = cost.log.length;
+    restorable(held.log, seen, COST_STEPS);
+    const kept = await this.#store.restore({ id, seen: seen + 1 }, logged(change, clock.minute()));
+    await plans.reloadPayments();
+    return costShown(kept);
   }
 
   /**

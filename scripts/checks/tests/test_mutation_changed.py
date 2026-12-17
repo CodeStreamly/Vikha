@@ -130,9 +130,10 @@ def run_on_change(
     monkeypatch.chdir(package)
     calls: list[list[str]] = []
 
-    def stryker(args: list[str]) -> None:
+    def stryker(args: list[str]) -> int:
         calls.append(args)
         write_file(package, "reports/mutation/mutation.json", json.dumps(make_result(*mutants)))
+        return 0
 
     monkeypatch.setattr(guard, "stryker", stryker)
     return guard.check(Path("stryker.config.json")), calls
@@ -150,6 +151,7 @@ def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
                 "stryker.config.json",
                 "--mutate",
                 "src/money.ts:2-2",
+                "--allowEmpty",
                 "--incremental",
                 "--incrementalFile",
                 "reports/mutation/stryker-changed-stryker.config.json",
@@ -162,7 +164,10 @@ def test_a_command_runner_runs_every_changed_mutant_again_since_it_cannot_tell_w
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     package = make_package(tmp_path, runner="command")
-    assert run_on_change(package, monkeypatch) == ([], [["stryker.config.json", "--mutate", "src/money.ts:2-2"]])
+    assert run_on_change(package, monkeypatch) == (
+        [],
+        [["stryker.config.json", "--mutate", "src/money.ts:2-2", "--allowEmpty"]],
+    )
 
 
 @pytest.mark.parametrize("setting", [("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true")])
@@ -175,16 +180,34 @@ def test_a_person_s_diff_prefixes_do_not_hide_a_changed_line(
     assert (found, [call[2] for call in calls]) == ([], ["src/money.ts:2-2"])
 
 
-def test_a_run_that_writes_no_report_fails_rather_than_passing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_run_that_fails_without_a_report_fails_rather_than_passing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     package = make_package(tmp_path)
     write_file(package, "src/fresh.ts", "export const c = 3;\n")
     monkeypatch.chdir(package)
 
-    def silent(_args: list[str]) -> None:
-        """Stryker that ends without writing its report."""
+    def broken(_args: list[str]) -> int:
+        """Stryker that stops with an error before writing its report."""
+        return 1
 
-    monkeypatch.setattr(guard, "stryker", silent)
+    monkeypatch.setattr(guard, "stryker", broken)
     assert guard.main(["stryker.config.json"]) == 1
     assert guard.check(Path("stryker.config.json")) == [
         "stryker.config.json: Stryker wrote no report at reports/mutation/mutation.json"
     ]
+
+
+def test_a_change_of_types_only_has_no_mutant_and_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    package = make_package(tmp_path)
+    write_file(package, "src/fresh.ts", "export type C = 'a' | 'b';\n")
+    monkeypatch.chdir(package)
+    calls: list[list[str]] = []
+
+    def empty(args: list[str]) -> int:
+        """Stryker that finds no mutant, runs no test and, told --allowEmpty, ends well with no report."""
+        calls.append(args)
+        return 0
+
+    monkeypatch.setattr(guard, "stryker", empty)
+    assert (guard.check(Path("stryker.config.json")), "--allowEmpty" in calls[0]) == ([], True)

@@ -3,20 +3,30 @@
 /**
  * The payments store in the database: the planning rates, the payments with their invoices, receipts and log.
  */
-import { decimal, moneyFromDecimal, type LogEntry, type PaymentAction } from '@vikha/domain';
+import { decimal, moneyFromDecimal } from '@vikha/domain';
 import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
-import type { Opened, PaymentsStore } from '../../application/ports.ts';
+import type { Opened, PaymentStep, PaymentsStore } from '../../application/ports.ts';
 import type { Imported } from '../../domain/importing.ts';
 import { REPORTING } from '../../domain/recording.ts';
 import type { StoredFinance, StoredPayment, StoredReceipt } from '../../domain/stored.ts';
 import { minuteOf } from './connection.ts';
 import { moneyColumns, ownedRows, OwnerStore, ownersWithLog, type Db } from './queries.ts';
-import { entryOf, RATES, receiptOf, receiptRow } from './rows.ts';
+import { entryOf, RATES, receiptColumns, receiptOf, receiptRow } from './rows.ts';
 import type { Database, InvoicesTable, PaymentsTable, ReceiptsTable } from './schema.ts';
 
 /** The actions of a payment's log. */
-const ACTIONS = ['receipt.add', 'receipt.edit', 'receipt.delete'] as const;
+const ACTIONS = ['receipt.add', 'receipt.edit', 'receipt.delete', 'receipt.restore'] as const;
+
+/** A receipt a delete removed, as its log step keeps it: the receipts row's columns but the payment and the place. */
+const REMOVED = z.object({
+  day: z.string(),
+  amount: z.string(),
+  invoice: z.string().nullable(),
+  rate: z.string().nullable(),
+  rate_source: z.string().nullable(),
+  rate_asked: z.boolean(),
+});
 
 /** When a payment is due. */
 const TRIGGER = z.enum(['before', 'after']);
@@ -101,6 +111,12 @@ async function insertPayment(trx: Transaction<Database>, p: StoredPayment): Prom
   await insertReceipts(trx, p.id, p.received);
 }
 
+/** Keep on the payment's last log step, just written under its lock, the receipt that step removed. */
+async function keepRemoved(trx: Transaction<Database>, id: string, removed: StoredReceipt): Promise<void> {
+  await sql`UPDATE payment_log SET removed = ${JSON.stringify(receiptColumns(removed))}::jsonb
+    WHERE id = (SELECT max(id) FROM payment_log WHERE payment_id = ${id})`.execute(trx);
+}
+
 /** The payments store in the database. */
 export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsStore {
   /** Payments own their invoices, receipts and log. */
@@ -124,19 +140,29 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
   }
 
   /** Replace the payment's receipts and log the change, in one transaction, when nobody changed it since it was opened. */
-  keepReceipts(
-    opened: Opened,
-    received: readonly StoredReceipt[],
-    entry: LogEntry<PaymentAction>,
-  ): Promise<StoredPayment> {
+  keepReceipts(opened: Opened, received: readonly StoredReceipt[], step: PaymentStep): Promise<StoredPayment> {
     const { id } = opened;
+    const { removed, ...entry } = step;
     return this.db.transaction().execute(async (trx) => {
       const held = await trx.selectFrom('payments').select('id').where('id', '=', id).forUpdate().executeTakeFirst();
       if (held === undefined) throw new RangeError(`no payment ${id}`);
       await this.unchanged(trx, opened);
       await trx.deleteFrom('receipts').where('payment_id', '=', id).execute();
       await insertReceipts(trx, id, received);
-      return this.logged(trx, id, entry);
+      const kept = await this.logged(trx, id, entry);
+      if (removed !== undefined) await keepRemoved(trx, id, removed);
+      return kept;
+    });
+  }
+
+  /** The receipt each step of the payment's log removed, in the log's order; null on a step that removed none. */
+  async removed(id: string): Promise<(StoredReceipt | null)[]> {
+    const rows = await sql<{ removed: unknown; currency: string }>`SELECT l.removed, p.currency
+      FROM payment_log l JOIN payments p ON p.id = l.payment_id WHERE l.payment_id = ${id}
+      ORDER BY l.at, l.id`.execute(this.db);
+    return rows.rows.map((r) => {
+      if (r.removed === null) return null;
+      return receiptOf({ ...REMOVED.parse(r.removed), payment_id: id }, r.currency);
     });
   }
 

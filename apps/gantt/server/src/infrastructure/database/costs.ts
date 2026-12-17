@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The procurements store in the database: procurements and referral fees, the client payments a fee was paid for,
- * and the log, which outlives a deleted procurement so its id is never given twice.
+ * and the log.
+ *
+ * @remarks
+ * A deleted procurement keeps its row, marked deleted, so «Undo» can bring it back and its id is never given twice;
+ * only the rows not deleted are read as the procurements.
  */
 import { moneyFromDecimal, type CostAction, type LogEntry } from '@vikha/domain';
 import { sql, type Selectable, type Transaction } from 'kysely';
@@ -14,7 +18,7 @@ import { entryOf, sourceOf } from './rows.ts';
 import type { CostPaymentsTable, CostsTable, Database } from './schema.ts';
 
 /** The actions of a procurement's log. */
-const ACTIONS = ['cost.add', 'cost.edit', 'cost.delete'] as const;
+const ACTIONS = ['cost.add', 'cost.edit', 'cost.delete', 'cost.restore'] as const;
 
 /** What a procurement is. */
 const KIND = z.enum(['tool', 'contractor', 'other', 'fee']);
@@ -48,12 +52,18 @@ function costOf(c: Selectable<CostsTable>, payments: string[], log: LogEntry<Cos
 /** The procurements, by the day they start. */
 const COSTS = { owner: 'cost', table: 'costs', order: 'from_day' } as const;
 
+/** The procurements deleted. */
+const DELETED = { ...COSTS, deleted: true } as const;
+
+/** The procurements not deleted. */
+const LIVE = { ...COSTS, deleted: false } as const;
+
 /** The client payments a fee was paid for. */
 const LINKS = { owner: 'cost', table: 'cost_payments' } as const;
 
-/** Every procurement, or the one with this id, with its payments and log. */
-async function costsOf(db: Db, id: string | null): Promise<StoredCost[]> {
-  const [costs, log] = await ownersWithLog<Selectable<CostsTable>>(db, COSTS, id);
+/** Every procurement, or the one with this id, deleted or not as `of` says, with its payments and log. */
+async function costsOf(db: Db, of: typeof LIVE | typeof DELETED, id: string | null): Promise<StoredCost[]> {
+  const [costs, log] = await ownersWithLog<Selectable<CostsTable>>(db, of, id);
   const links = await ownedRows<Selectable<CostPaymentsTable>>(db, LINKS, id);
   return costs.map((c) =>
     costOf(
@@ -65,7 +75,7 @@ async function costsOf(db: Db, id: string | null): Promise<StoredCost[]> {
 }
 
 /** The columns of a procurement but its id. */
-function costColumns(cost: StoredCost): Omit<Selectable<CostsTable>, 'id'> {
+function costColumns(cost: StoredCost): Omit<Selectable<CostsTable>, 'id' | 'deleted'> {
   return {
     kind: cost.kind,
     title: cost.title,
@@ -106,7 +116,12 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
 
   /** Every procurement, or the one with this id. */
   protected read(db: Db, id: string | null): Promise<StoredCost[]> {
-    return costsOf(db, id);
+    return costsOf(db, LIVE, id);
+  }
+
+  /** The procurement as it was deleted, with its log; null when none with this id is deleted. */
+  async deleted(id: string): Promise<StoredCost | null> {
+    return (await costsOf(this.db, DELETED, id))[0] ?? null;
   }
 
   /** Every id ever given, deleted ones included. */
@@ -127,14 +142,30 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
     });
   }
 
-  /** Delete the procurement and log the change, in one transaction, when it is still as opened; returns the whole log. */
+  /** Mark the procurement deleted and log the change, in one transaction, when still as opened; returns the log. */
   async remove(opened: Opened, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
     const { id } = opened;
     await this.db.transaction().execute(async (trx) => {
       await this.unchanged(trx, opened);
-      await trx.deleteFrom('costs').where('id', '=', id).execute();
+      await trx.updateTable('costs').set({ deleted: true }).where('id', '=', id).execute();
       await writeLog(trx, 'cost', [id, entry]);
     });
     return (await logOf(this.db, 'cost', id)).map((e) => entryOf(e, ACTIONS));
+  }
+
+  /** Bring the deleted procurement back and log the change, in one transaction, when its log is still as opened. */
+  restore(opened: Opened, entry: LogEntry<CostAction>): Promise<StoredCost> {
+    const { id } = opened;
+    return this.db.transaction().execute(async (trx) => {
+      await this.unchanged(trx, opened);
+      const back = await trx
+        .updateTable('costs')
+        .set({ deleted: false })
+        .where('id', '=', id)
+        .where('deleted', '=', true)
+        .executeTakeFirst();
+      if (back.numUpdatedRows === 0n) throw new RangeError(`no deleted procurement ${id}`);
+      return this.logged(trx, id, entry);
+    });
   }
 }

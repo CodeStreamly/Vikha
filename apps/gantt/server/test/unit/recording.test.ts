@@ -83,6 +83,15 @@ test.each([
   assert.throws(() => recordOn([EUR_RECEIPT, ...held()], makeChange('receipt.add', over)), new RefusedError(reason));
 });
 
+test('a restore asks no reason, but still its author and summary, and a comment within the limit', () => {
+  const restore = (over: Partial<PaymentChange>): PaymentChange => makeChange('receipt.restore', over);
+  assert.equal(recordOn([EUR_RECEIPT, ...held()], restore({ comment: '' })).length, 2);
+  assert.throws(() => recordOn([EUR_RECEIPT, ...held()], restore({ comment: '', by: 'stranger' })), RefusedError);
+  assert.throws(() => recordOn([EUR_RECEIPT, ...held()], restore({ comment: 'x'.repeat(2001) })), RefusedError);
+  assert.equal(recordOn([EUR_RECEIPT, ...held()], restore({ comment: 'x'.repeat(2000) })).length, 2);
+  assert.throws(() => recordOn(held(), restore({ comment: '' })), /receipt.restore does not match the receipts sent/);
+});
+
 test('the log entry says who, when, what and why', () => {
   assert.deepEqual(logged(makeChange('receipt.add', { comment: ' bank statement ' }), '2026-12-03T14:05'), {
     at: '2026-12-03T14:05',

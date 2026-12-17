@@ -53,6 +53,9 @@ export interface Opened {
   readonly seen: number;
 }
 
+/** A step of a payment's log as it is kept: the entry and, on a receipt.delete, the receipt it removed. */
+export type PaymentStep = LogEntry<PaymentAction> & { readonly removed?: StoredReceipt };
+
 /** Payments in our database: the master of amounts and money received. */
 export interface PaymentsStore {
   /** Planning rates and when the payments were imported; null before the import. */
@@ -66,11 +69,9 @@ export interface PaymentsStore {
    *
    * @throws ConflictError when the payment is no longer at the version the save was opened on.
    */
-  keepReceipts(
-    opened: Opened,
-    received: readonly StoredReceipt[],
-    entry: LogEntry<PaymentAction>,
-  ): Promise<StoredPayment>;
+  keepReceipts(opened: Opened, received: readonly StoredReceipt[], step: PaymentStep): Promise<StoredPayment>;
+  /** The receipt each step of the payment's log removed, in the log's order: null on a step that removed none. */
+  removed(id: string): Promise<(StoredReceipt | null)[]>;
   /** Add the imported payments not held yet (by id) and, the first time, the planning rates; returns the ids added. */
   load(imported: Imported, since: string): Promise<string[]>;
 }
@@ -93,11 +94,20 @@ export interface CostsStore {
    */
   keep(cost: StoredCost, entry: LogEntry<CostAction>, seen: number): Promise<StoredCost>;
   /**
-   * Delete the procurement and add the entry to its log, in one transaction; returns the whole log.
+   * Mark the procurement deleted (it is kept, so it can be restored) and add the entry to its log, in one transaction;
+   * returns the whole log.
    *
    * @throws ConflictError when the procurement is no longer at the version the delete was opened on.
    */
   remove(opened: Opened, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]>;
+  /** The procurement as it was deleted, with its log; null when none with this id is deleted. */
+  deleted(id: string): Promise<StoredCost | null>;
+  /**
+   * Bring the deleted procurement back as it was and add the entry to its log, in one transaction.
+   *
+   * @throws ConflictError when its log is no longer at the version the restore was opened on.
+   */
+  restore(opened: Opened, entry: LogEntry<CostAction>): Promise<StoredCost>;
 }
 
 /** The official exchange rates of the hryvnia. */

@@ -123,9 +123,10 @@ def git(*args: str) -> str:
     return done.stdout
 
 
-def stryker(args: list[str]) -> None:
-    """Run Stryker with these arguments; its verdict is read from its report, not its exit code."""
-    subprocess.run(["pnpm", "exec", "stryker", "run", *args], check=False)  # noqa: S603, S607 - pnpm from PATH
+def stryker(args: list[str]) -> int:
+    """Run Stryker with these arguments and give its exit code; its verdict on mutants is read from its report."""
+    done = subprocess.run(["pnpm", "exec", "stryker", "run", *args], check=False)  # noqa: S603, S607 - pnpm from PATH
+    return done.returncode
 
 
 def check(config_path: Path) -> list[str]:
@@ -138,14 +139,19 @@ def check(config_path: Path) -> list[str]:
     if not mutate:
         print(f"{config_path.name}: no changed line to mutate")
         return []
-    run = [config_path.name, "--mutate", ",".join(mutate)]
+    # --allowEmpty: a change of types only (a union widened) leaves no mutant and so no test to run; Stryker then ends
+    # well and writes no report, which is no failure. Any other run that writes no report fails.
+    run = [config_path.name, "--mutate", ",".join(mutate), "--allowEmpty"]
     if config["testRunner"] != "command":  # the command runner names no tests, so a changed test would go unseen
         incremental = f"reports/mutation/stryker-changed-{config_path.stem}.json"  # beside the reports git ignores
         run += ["--incremental", "--incrementalFile", incremental]
     started = time.time()
-    stryker(run)
+    code = stryker(run)
     result = Path(config["jsonReporter"]["fileName"])
     if not result.is_file() or result.stat().st_mtime < started:
+        if code == 0:
+            print(f"{config_path.name}: no mutant on the changed lines")
+            return []
         return [f"{config_path.name}: Stryker wrote no report at {result}"]
     return survivors(REPORT.validate_json(result.read_text()), mutate)
 

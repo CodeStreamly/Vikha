@@ -33,10 +33,13 @@ const RECEIPT: z.ZodType<GanttReceipt> = z.object({
 const CHANGE = { by: z.string(), comment: z.string(), summary: z.string() };
 
 /** A change to a payment's receipts. */
-const PAYMENT_CHANGE = z.object({ action: z.enum(['receipt.add', 'receipt.edit', 'receipt.delete']), ...CHANGE });
+const PAYMENT_CHANGE = z.object({
+  action: z.enum(['receipt.add', 'receipt.edit', 'receipt.delete', 'receipt.restore']),
+  ...CHANGE,
+});
 
 /** A change to a procurement. */
-const COST_CHANGE = z.object({ action: z.enum(['cost.add', 'cost.edit', 'cost.delete']), ...CHANGE });
+const COST_CHANGE = z.object({ action: z.enum(['cost.add', 'cost.edit', 'cost.delete', 'cost.restore']), ...CHANGE });
 
 /** A payment's save: its receipts and the change. */
 const PAYMENT_SAVE = z.object({

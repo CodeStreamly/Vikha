@@ -161,6 +161,45 @@ test('receipts are replaced and logged in one go', async () => {
   });
 });
 
+test('a deleted receipt is kept on its step and read back for «Undo», which needs no comment', async () => {
+  await withMigrated(async (db) => {
+    const store = new DbPayments(db);
+    await store.load(importedDoc(), '2026-12-01T10:00');
+    const gone = makeInvoicedReceipt();
+    const both = [makeReceipt(), gone];
+    await store.keepReceipts({ id: 'PL-1', seen: 0 }, both, makeLogEntry('receipt.add', { comment: 'ok' }));
+    const deleted = makeLogEntry('receipt.delete', { at: '2026-12-03T14:06', comment: 'twice' });
+    await store.keepReceipts({ id: 'PL-1', seen: 1 }, [makeReceipt()], { ...deleted, removed: gone });
+    const back = await store.keepReceipts(
+      { id: 'PL-1', seen: 2 },
+      both,
+      makeLogEntry('receipt.restore', { at: '2026-12-03T14:07' }),
+    );
+    assert.deepEqual(
+      [back.received, back.log.map((e) => [e.action, e.comment])],
+      [
+        both,
+        [
+          ['receipt.add', 'ok'],
+          ['receipt.delete', 'twice'],
+          ['receipt.restore', ''],
+        ],
+      ],
+    );
+    assert.deepEqual(await store.removed('PL-1'), [null, gone, null]);
+    assert.deepEqual(await store.removed('PL-404'), []);
+  });
+});
+
+test('only a restore may come without a comment', async () => {
+  await withMigrated(async (db) => {
+    await new DbPayments(db).load(importedDoc(), '2026-12-01T10:00');
+    const insert = sql`INSERT INTO payment_log (payment_id, at, by_person, action, summary, comment)
+      VALUES ('PL-1', '2026-12-03T14:05', 'dev-1', 'receipt.add', 's', '')`;
+    await assert.rejects(insert.execute(db), /check constraint/);
+  });
+});
+
 test('NBU rates are kept once', async () => {
   await withMigrated(async (db) => {
     const rates = new DbRates(db);

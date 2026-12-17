@@ -17,8 +17,8 @@ import type { CostsStore } from './ports.ts';
  * The window gives the procurement as the design system types it; the server answers it as the shared domain
  * does. Resolves to the procurement as kept (its id and log); rejects with the server's reason, which the window shows.
  *
- * @knownIssue scope - the window offers an overhead and restoring a deleted procurement, which the server does not keep
- * yet: it refuses them with its reason.
+ * @knownIssue scope - the window offers an overhead, which the server does not keep yet (#24): it refuses it with its
+ * reason.
  */
 export function saveCost(store: CostsStore, cost: WindowCost, change: CostChange): Promise<GanttCost> {
   return store.keep(cost, change);

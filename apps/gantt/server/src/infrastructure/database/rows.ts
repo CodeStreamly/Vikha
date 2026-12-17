@@ -58,15 +58,21 @@ export function receiptOf(row: ReceiptRow, currency: string): StoredReceipt {
   };
 }
 
+/** A receipt's own columns: what a row holds but its payment and its place. */
+type ReceiptColumns = Omit<ReceiptRow, 'payment_id'>;
+
 /** A receipt as a row at its position. */
 export function receiptRow(paymentId: string, position: number, receipt: StoredReceipt): Insertable<ReceiptsTable> {
+  return { payment_id: paymentId, position, ...receiptColumns(receipt) };
+}
+
+/** A receipt's own columns. */
+export function receiptColumns(receipt: StoredReceipt): ReceiptColumns {
   return {
-    payment_id: paymentId,
-    position,
     day: receipt.date,
     amount: decimal(receipt.amount),
     invoice: receipt.invoice ?? null,
-    rate: receipt.rate ?? null,
+    rate: receipt.rate === undefined || receipt.rate === null ? null : String(receipt.rate),
     rate_source: receipt.rateSource ?? null,
     rate_asked: receipt.rate === null,
   };

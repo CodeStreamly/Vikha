@@ -7,10 +7,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { CostAction, CostChange } from '@vikha/domain';
-import { CostsService, NotFoundError, PaymentsService } from '../../src/application/money.ts';
-import type { CostsStore } from '../../src/application/ports.ts';
+import { CostsService, NotFoundError } from '../../src/application/money.ts';
 import { RateService } from '../../src/application/rates.ts';
-import { PlanService, type PlanSources } from '../../src/application/refresh.ts';
+import { PlanService } from '../../src/application/refresh.ts';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
 import {
@@ -22,25 +21,8 @@ import {
   MemoryPayments,
   MemoryRates,
   paymentsDoc,
-  sourcedTasks,
-  team,
 } from '../support.ts';
-
-/** The sources of the fixtures' plan over these payments, and procurements when given. */
-function makePlanSources(payments: MemoryPayments, costs: CostsStore | null = null): PlanSources {
-  const tasks = {
-    pull: () => Promise.resolve(),
-    tasks: () => Promise.resolve(sourcedTasks()),
-    pulledAt: () => Promise.resolve('2026-12-03T19:40'),
-  };
-  return { tasks, team: { read: () => Promise.resolve(team()) }, payments, clock: CLOCK, costs };
-}
-
-/** The payments service and its plans over this store. */
-function paymentsService(store: MemoryPayments): readonly [PaymentsService, PlanService] {
-  const plans = new PlanService(makePlanSources(store));
-  return [new PaymentsService({ payments: store, plans, clock: CLOCK }), plans];
-}
+import { makePlanSources, paymentsService } from '../moneyServices.ts';
 
 /** The costs service, its store and its plans, over the fixtures' payments. */
 async function costsService(): Promise<readonly [CostsService, MemoryCosts, PlanService]> {
@@ -178,6 +160,42 @@ test('a procurement deleted since the window was opened is refused as deleted, n
     money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.edit')),
     new ConflictError('This procurement was deleted since you opened it. Reload the page.'),
   );
+});
+
+test('a deleted procurement is restored with its id and every step of its log, and is in the plan again', async () => {
+  const [money, , plans] = await costsService();
+  const added = await money.save(makeFee(), costChange('cost.add'));
+  const opened = makeFee({ id: 'CO-001', log: added.log });
+  await money.save(opened, costChange('cost.delete'));
+  const back = await money.save(opened, { ...costChange('cost.restore'), comment: '' });
+  assert.deepEqual(
+    [back.id, back.amount, back.payments, back.log.map((e) => e.action)],
+    ['CO-001', 300, ['PL-1'], ['cost.add', 'cost.delete', 'cost.restore']],
+  );
+  assert.deepEqual(
+    (await plans.last()).plan.costs?.map((c) => c.id),
+    ['CO-001'],
+  );
+});
+
+test('a procurement restored twice, never deleted, unknown, unnamed or by a stranger is refused', async () => {
+  const [money] = await costsService();
+  const added = await money.save(makeFee(), costChange('cost.add'));
+  const opened = makeFee({ id: 'CO-001', log: added.log });
+  const restore = costChange('cost.restore');
+  await assert.rejects(
+    money.save(opened, restore),
+    new RefusedError('This procurement was not deleted: there is nothing to restore.'),
+  );
+  await money.save(opened, costChange('cost.delete'));
+  await assert.rejects(
+    money.save(opened, { ...restore, by: 'stranger' }),
+    new RefusedError('who enters it is not a person of the plan'),
+  );
+  await money.save(opened, restore);
+  await assert.rejects(money.save(opened, restore), new RefusedError('This procurement was already restored.'));
+  await assert.rejects(money.save(makeFee({ id: 'CO-404' }), restore), new NotFoundError('CO-404'));
+  await assert.rejects(money.save(makeFee(), restore), new RefusedError('which procurement: a restore needs its id'));
 });
 
 test('a procurement not held cannot be changed, and a bad one says why', async () => {

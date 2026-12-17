@@ -8,8 +8,16 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
-import type { CostAction, GanttCost, LogEntry, PaymentAction } from '@vikha/domain';
-import type { Clock, CostsStore, ExchangeRates, Opened, PaymentsStore, RatesCache } from '../src/application/ports.ts';
+import type { CostAction, GanttCost, LogEntry } from '@vikha/domain';
+import type {
+  Clock,
+  CostsStore,
+  ExchangeRates,
+  Opened,
+  PaymentStep,
+  PaymentsStore,
+  RatesCache,
+} from '../src/application/ports.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import { imported, type Imported } from '../src/domain/importing.ts';
 import { buildPlan, type Sources } from '../src/domain/plan.ts';
@@ -105,6 +113,7 @@ class MemoryStore<Thing> {
 /** Payments in memory. */
 export class MemoryPayments extends MemoryStore<StoredPayment> implements PaymentsStore {
   fin: StoredFinance | null = null;
+  readonly removedBy = new Map<string, (StoredReceipt | null)[]>();
 
   /** The finance settings kept. */
   finance(): Promise<StoredFinance | null> {
@@ -115,14 +124,23 @@ export class MemoryPayments extends MemoryStore<StoredPayment> implements Paymen
   async keepReceipts(
     { id, seen }: Opened,
     received: readonly StoredReceipt[],
-    entry: LogEntry<PaymentAction>,
+    step: PaymentStep,
   ): Promise<StoredPayment> {
     const held = this.stored.get(id);
     if (held === undefined) throw new RangeError(`no payment ${id}`);
     unchangedSince(held.log, seen, 'payment');
+    const { removed, ...entry } = step;
     const next = { ...held, received, log: [...held.log, entry] };
     this.stored.set(id, next);
+    this.removedBy.set(id, [...(this.removedBy.get(id) ?? []), removed ?? null]);
     return next;
+  }
+
+  /** The receipt each step of the payment's log removed; null on a step that removed none. */
+  removed(id: string): Promise<(StoredReceipt | null)[]> {
+    const steps = this.removedBy.get(id) ?? [];
+    const log = this.stored.get(id)?.log ?? [];
+    return Promise.resolve(log.map((_, at) => steps[at] ?? null));
   }
 
   /** The payments not held yet added, and the settings the first time. */
@@ -173,6 +191,7 @@ export class MemoryRates implements RatesCache {
 /** Procurements in memory, each with its log. */
 export class MemoryCosts extends MemoryStore<StoredCost> implements CostsStore {
   readonly logs = new Map<string, LogEntry<CostAction>[]>();
+  readonly gone = new Map<string, StoredCost>();
 
   /** Every id given. */
   ids(): Promise<string[]> {
@@ -188,11 +207,29 @@ export class MemoryCosts extends MemoryStore<StoredCost> implements CostsStore {
     return kept;
   }
 
-  /** Delete a procurement and log the entry, when it is still as opened. */
+  /** Delete a procurement, keeping it aside, and log the entry, when it is still as opened. */
   async remove(opened: Opened, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
     const log = this.#logged(opened, entry);
+    const held = this.stored.get(opened.id);
+    if (held !== undefined) this.gone.set(opened.id, held);
     this.stored.delete(opened.id);
     return log;
+  }
+
+  /** The procurement as deleted, with its log, or null. */
+  deleted(id: string): Promise<StoredCost | null> {
+    const held = this.gone.get(id);
+    return Promise.resolve(held === undefined ? null : { ...held, log: this.logs.get(id) ?? [] });
+  }
+
+  /** Bring a deleted procurement back and log the entry, when its log is still as opened. */
+  async restore(opened: Opened, entry: LogEntry<CostAction>): Promise<StoredCost> {
+    const held = this.gone.get(opened.id);
+    if (held === undefined) throw new RangeError(`no deleted procurement ${opened.id}`);
+    const back = { ...held, log: this.#logged(opened, entry) };
+    this.gone.delete(opened.id);
+    this.stored.set(opened.id, back);
+    return back;
   }
 
   /** The log with the entry added, refused when it grew since the record was opened. */

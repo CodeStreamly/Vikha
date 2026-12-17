@@ -89,6 +89,63 @@ test('a procurement saved on the log it was opened with, after another change, i
   assert.match(ERROR.parse(stale[1]).error, /^This procurement changed since you opened it: 2026-12-03T20:15 dev-1/u);
 });
 
+/** A saved payment's receipts with every field the server answers. */
+const RECEIVED = z.object({ payment: z.object({ received: z.array(z.unknown()) }) });
+
+/** The first payment's one receipt, as the page holds it. */
+const HELD = { date: '2026-12-02', amount: 1000, rate: 1.15, rateSource: 'manual' };
+
+/** A save of the first payment's receipts on version `seen` with this action; a restore carries no comment, as «Undo» sends it. */
+function receipts(received: unknown[], seen: number, action: string): string {
+  const comment = action === 'receipt.restore' ? '' : 'sent twice';
+  return JSON.stringify({ payment: { received }, seen, change: { action, by: 'dev-1', comment, summary: action } });
+}
+
+test('a deleted receipt comes back with «Undo», and a second «Undo» is refused with why', async () => {
+  const answers = await server(async (url) => {
+    const post = (body: string): Promise<[number, Record<string, unknown>]> =>
+      get(`${url}/api/payments/PL-1`, { method: 'POST', body });
+    return [
+      await post(receipts([HELD], 0, 'receipt.restore')),
+      await post(receipts([], 0, 'receipt.delete')),
+      await post(receipts([HELD], 0, 'receipt.restore')),
+      await post(receipts([HELD], 0, 'receipt.restore')),
+      await get(`${url}/api/plan`),
+    ];
+  });
+  assert.deepEqual(
+    answers.map(([status]) => status),
+    [422, 200, 200, 422, 200],
+  );
+  assert.equal(ERROR.parse(answers[0]?.[1]).error, 'This receipt was not deleted: there is nothing to restore.');
+  assert.deepEqual(RECEIVED.parse(answers[2]?.[1]).payment.received, [HELD]);
+  assert.equal(ERROR.parse(answers[3]?.[1]).error, 'This receipt was already restored.');
+  const { plan } = PLAN.parse(answers[4]?.[1]);
+  assert.equal(plan.payments.find((p) => p.id === 'PL-1')?.received.length, 1);
+});
+
+test('a deleted procurement comes back with «Undo» under its id, once', async () => {
+  const answers = await server(async (url) => {
+    const post = (body: string): Promise<[number, Record<string, unknown>]> =>
+      get(`${url}/api/costs`, { method: 'POST', body });
+    const added = await post(FEE);
+    const log = JSON.stringify(z.object({ cost: z.object({ log: z.array(z.unknown()) }) }).parse(added[1]).cost.log);
+    const as = (action: string): string =>
+      FEE.replace('"id":null', '"id":"CO-001"')
+        .replace('"cost.add"', `"${action}"`)
+        .replace('"log":[]', `"log":${log}`);
+    return [await post(as('cost.delete')), await post(as('cost.restore')), await post(as('cost.restore'))];
+  });
+  assert.deepEqual(
+    answers.map(([status]) => status),
+    [200, 200, 422],
+  );
+  const back = z.object({ cost: z.object({ id: z.string(), log: z.array(z.object({ action: z.string() })) }) });
+  const { cost } = back.parse(answers[1]?.[1]);
+  assert.deepEqual([cost.id, cost.log.map((e) => e.action)], ['CO-001', ['cost.add', 'cost.delete', 'cost.restore']]);
+  assert.equal(ERROR.parse(answers[2]?.[1]).error, 'This procurement was already restored.');
+});
+
 test('a receipt that cannot be kept says why', async () => {
   const answers = await server(async (url) => {
     const post = (id: string, body: string): Promise<[number, Record<string, unknown>]> =>

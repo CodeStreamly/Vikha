@@ -53,6 +53,26 @@ test('a fee with its payments and log is kept, changed and removed', async () =>
   });
 });
 
+test('a deleted fee is kept aside with its payments and log, and restored under its id', async () => {
+  await withMigrated(async (db) => {
+    await new DbPayments(db).load(importedDoc(), '2026-12-01T10:00');
+    const store = new DbCosts(db);
+    await store.keep(FEE, ADDED, 0);
+    const deleted = { ...ADDED, action: 'cost.delete', at: '2026-12-04T22:00' } as const;
+    await store.remove({ id: 'CO-001', seen: 1 }, deleted);
+    assert.deepEqual([await store.all(), await store.get('CO-001')], [[], null]);
+    assert.deepEqual(await store.deleted('CO-001'), { ...FEE, log: [ADDED, deleted] });
+    const restored = { ...ADDED, action: 'cost.restore', at: '2026-12-04T22:01', comment: '' } as const;
+    await assert.rejects(store.restore({ id: 'CO-001', seen: 1 }, restored), /changed since you opened it/);
+    assert.deepEqual(await store.restore({ id: 'CO-001', seen: 2 }, restored), {
+      ...FEE,
+      log: [ADDED, deleted, restored],
+    });
+    assert.deepEqual([await store.deleted('CO-001'), (await store.all()).map((c) => c.id)], [null, ['CO-001']]);
+    await assert.rejects(store.restore({ id: 'CO-001', seen: 3 }, restored), /no deleted procurement CO-001/);
+  });
+});
+
 test('the schema refuses a fee paid monthly', async () => {
   await withMigrated(async (db) => {
     const insert = sql`INSERT INTO costs (id, kind, title, amount, currency, billing, from_day)

@@ -44,12 +44,16 @@ interface Owners {
   readonly owner: Owner;
   readonly table: 'payments' | 'costs';
   readonly order: string;
+  /** For a table that keeps deleted rows: whether to read the deleted ones, or the others. */
+  readonly deleted?: boolean;
 }
 
 /** The owners themselves (every one, or the one with this id) in their table's order and then by id, and their log. */
 export async function ownersWithLog<Row>(db: Db, of: Owners, id: string | null): Promise<[Row[], LogRow[]]> {
   const only = id === null ? sql`TRUE` : sql`id = ${id}`;
-  const query = sql<Row>`SELECT * FROM ${sql.table(of.table)} WHERE ${only} ORDER BY ${sql.ref(of.order)}, id`;
+  const kept = of.deleted === undefined ? sql`TRUE` : sql`deleted = ${of.deleted}`;
+  const query = sql<Row>`SELECT * FROM ${sql.table(of.table)} WHERE ${only} AND ${kept}
+    ORDER BY ${sql.ref(of.order)}, id`;
   const rows = (await query.execute(db)).rows;
   return [rows, await logOf(db, of.owner, id)];
 }

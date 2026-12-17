@@ -100,6 +100,8 @@ interface LogColumns {
 /** The changes to the payments. */
 interface PaymentLogTable extends LogColumns {
   payment_id: string;
+  /** On a receipt.delete step, the receipt it removed as JSON; null on every other step. */
+  removed: ColumnType<unknown, string | null | undefined, string | null>;
 }
 
 /** The changes to the procurements, deleted ones included. */
@@ -132,6 +134,8 @@ export interface CostsTable {
   note: string;
   rate: Numeric | null;
   rate_source: string | null;
+  /** Deleted: kept with its id, payments and log so «Undo» can bring it back; never shown. */
+  deleted: Defaulted<boolean>;
 }
 
 /** The client payments a referral fee was paid for, in order. */

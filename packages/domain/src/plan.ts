@@ -101,11 +101,11 @@ export interface GanttReceipt {
   rateSource?: RateSource;
 }
 
-/** What a receipt form records. */
-export type PaymentAction = 'receipt.add' | 'receipt.edit' | 'receipt.delete';
+/** What a receipt form records; `receipt.restore` is the «Undo» of a delete. */
+export type PaymentAction = 'receipt.add' | 'receipt.edit' | 'receipt.delete' | 'receipt.restore';
 
-/** What a procurement window records. */
-export type CostAction = 'cost.add' | 'cost.edit' | 'cost.delete';
+/** What a procurement window records; `cost.restore` is the «Undo» of a delete. */
+export type CostAction = 'cost.add' | 'cost.edit' | 'cost.delete' | 'cost.restore';
 
 /** One kept change to a payment or a procurement: when, who, what, in words, and why. */
 export interface LogEntry<A extends string> {

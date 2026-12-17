@@ -15,8 +15,8 @@ import type { ErrorReporter, PaymentsStore } from './ports.ts';
 /**
  * Keep the receipt; the saved payment (with its log) or the server's reason, which the form shows.
  *
- * @knownIssue scope - the form offers restoring a deleted receipt, which the server does not keep yet: it refuses it
- * with its reason.
+ * @remarks
+ * «Undo» after a delete sends the payment as it was with `receipt.restore`; the server brings back the receipt it kept.
  */
 export function saveReceipt(
   store: PaymentsStore,
