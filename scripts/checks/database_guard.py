@@ -128,13 +128,13 @@ def switched_on(args: list[str], name: str) -> bool:
 
 
 def is_the_stack(workdir: str, cwd: Path | None) -> bool:
-    """Is this folder this repository's apps/gantt, as the system finds it (symbolic links followed)? A relative
-    folder counts only where the command's own folder is known (`cwd`), and a `..` never counts: the system takes it
-    after a link, a reader before."""
+    """Is this folder this repository's apps/gantt, as the system finds it (symbolic links followed)? Only for the
+    first command of a line (`cwd` known): before it nothing has moved the shell or changed a link, so the folder is
+    read now as it will be found then. A `..` never counts: the system takes it after a link, a reader before."""
     path = Path(workdir)
-    if ".." in path.parts or (not path.is_absolute() and cwd is None):
+    if ".." in path.parts or cwd is None:
         return False
-    return (path if cwd is None else cwd / path).resolve() == (ROOT / "apps" / "gantt").resolve()
+    return (cwd / path).resolve() == (ROOT / "apps" / "gantt").resolve()
 
 
 def names_the_stack(args: list[str], cwd: Path | None, *, by_url: bool) -> bool:
@@ -178,18 +178,21 @@ def destroys(command: Command, line: str, moved: Elsewhere) -> bool:
     return wipes and not reaches_local(words, index or 0, moved=moved.database)
 
 
-def shell_reason(line: str, cwd: Path) -> str | None:
-    """The reason to refuse a command line that destroys a database or changes production by hand, else None."""
-    found = commands(line, cwd)
+def shell_reason(line: str, cwd: Path | None) -> str | None:
+    """The reason to refuse a command line that destroys a database or changes production by hand, else None.
+    `cwd` is where the line starts, None when an earlier command may have moved it or changed the files (a line
+    wrapped inside a later command)."""
+    found = commands(line, cwd or ROOT)
     moved = elsewhere(found, os.environ)
     for index, command in enumerate(found):
         source = found[index - 1] if index and command.before == "|" else None
         shown = f"`{' '.join(command.words)[:120]}`"
-        if destroys(command, line, replace(moved, folder=command.cwd if index == 0 else None)):
+        first = command.cwd if index == 0 and cwd is not None else None
+        if destroys(command, line, replace(moved, folder=first)):
             return f"{shown} {WHY}"
         if shell_changes(command, source, moved=moved.database):
             return f"{shown} {WHY_PRODUCTION}"
-        inner = next(filter(None, (shell_reason(text, command.cwd) for text in wrapped(command))), None)
+        inner = next(filter(None, (shell_reason(text, first) for text in wrapped(command))), None)
         if inner is not None:
             return inner
     return None
