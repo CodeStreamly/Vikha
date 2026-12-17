@@ -45,6 +45,9 @@ from repo import ROOT
         "supabase db reset --workdir apps/gantt < <(ln -sfn /tmp/x apps/gantt)",
         "supabase db reset --workdir apps/gantt --debug =(ln -sfn /tmp/x apps/gantt)",
         "supabase db reset --workdir apps/gantt --debug=${X@P}",
+        "supabase db reset --workdir apps/gantt *(e:'ln -sfn /tmp/x apps/gantt':)",
+        "DOCKER_HOST=tcp://db.acme.example:2375 supabase db reset --workdir apps/gantt",
+        "DOCKER_CONTEXT=staging supabase stop --no-backup --workdir apps/gantt",
         "supabase db reset --workdir apps/gantt --debug=$X",
         "SUPABASE_PROJECT_ID=other supabase stop --no-backup --workdir apps/gantt",
         "export SUPABASE_WORKDIR=../other; supabase db reset --workdir apps/gantt",
@@ -132,8 +135,11 @@ def test_reading_or_copying_passes(command: str) -> None:
     assert [guard.decide(event) for event in [call("Bash", command=command), *others]] == [None, None, None]
 
 
-def test_a_supabase_setting_already_in_the_environment_makes_a_reset_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SUPABASE_PROJECT_ID", "other")
+@pytest.mark.parametrize("name", ["SUPABASE_PROJECT_ID", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG"])
+def test_a_setting_already_in_the_environment_that_may_move_the_stack_makes_a_reset_unknown(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setenv(name, "other")
     reason = guard.decide(call("Bash", command="supabase db reset --workdir apps/gantt"))
     assert reason is not None
     assert "destroys a database" in reason

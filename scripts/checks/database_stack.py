@@ -19,7 +19,9 @@ from parsing import parse_json
 from repo import ROOT
 
 LOCAL_STACK = "_vikha-dev"  # the local development stack's Docker volumes: supabase_db_vikha-dev, ...
-SUPABASE_KEY = re.compile(r"^\s*(?:export\s+)?[\"']?supabase_", re.IGNORECASE | re.MULTILINE)  # a line of a .env file
+SUPABASE_KEY = re.compile(  # a line of a .env file setting what may move the stack, after a byte-order mark too
+    r"^[\s\ufeff]*(?:export\s+)?[\"']?(?:supabase_|docker_(?:host|context|config)\b)", re.IGNORECASE | re.MULTILINE
+)
 
 
 def env_files_move_it(stack: Path) -> bool:

@@ -7,8 +7,9 @@ level deny, no ask, not even with the owner's yes. The local development databas
 `vikha-dev`) holds only invented data that `bash scripts/seed.sh` loads again, so anything goes there, a reset
 included, once the command names it: `supabase db reset` and `supabase stop --no-backup` with `--workdir` that is
 this repository's apps/gantt where the command runs, the line's first command (`database_stack.py`; a reset also
-with `--db-url` to 127.0.0.1:63222), never `--all`,
-another project's id or a `SUPABASE_*` setting, since other projects' stacks run on the same machine. It refuses
+with `--db-url` to 127.0.0.1:63222), never `--all`, another project's id, a `SUPABASE_*` setting or one that picks
+another Docker (`DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG`), since other projects' stacks run on the same
+machine. It refuses
 
 - a command that destroys any other database, or one it cannot name: `supabase db reset` or `stop --no-backup`
   that does not name the stack as above;
@@ -48,7 +49,7 @@ from shell_commands import Command, commands
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
-EXPANDS = re.compile(r"[$`]|[<>=]\(")  # anything bash or zsh (`=(...)`) expands before the first command runs
+EXPANDS = re.compile(r"[$`(]")  # what bash or zsh may expand before the first command runs: `$`, `` ` ``, any `(`
 
 DESTRUCTIVE_SQL = re.compile(r"\bdrop\s+(?:database|schema|table)\b|\btruncate\b", re.IGNORECASE)
 WHY = (
@@ -63,6 +64,13 @@ WHY_PRODUCTION = (
 
 
 HARMLESS_SUPABASE = frozenset({"SUPABASE_TELEMETRY_DISABLED"})
+DOCKER_ELSEWHERE = frozenset({"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG"})  # another Docker, another stack
+
+
+def moves_the_stack(name: str) -> bool:
+    """May this setting send the Supabase CLI to another project's stack: a `SUPABASE_*` one it reads for a flag not
+    given, or one that picks another Docker?"""
+    return (name.startswith("SUPABASE_") and name not in HARMLESS_SUPABASE) or name in DOCKER_ELSEWHERE
 
 
 @dataclass(frozen=True)
@@ -81,7 +89,7 @@ def elsewhere(found: list[Command], environ: Mapping[str, str]) -> Elsewhere:
     """What on this line or in this environment may send a database command elsewhere."""
     lines = [command.words for command in found]
     named = [word.partition("=")[0] for words in lines for word in words if "=" in word]
-    stack = any(name.startswith("SUPABASE_") and name not in HARMLESS_SUPABASE for name in [*named, *environ])
+    stack = any(moves_the_stack(name) for name in [*named, *environ])
     return Elsewhere(database=moved_elsewhere(lines, environ), stack=stack)
 
 

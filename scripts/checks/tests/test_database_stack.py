@@ -91,6 +91,8 @@ def test_a_config_read_differently_by_a_reader_and_the_cli_is_refused(
         ("apps/gantt/supabase/.env.local", "export SUPABASE_PROJECT_ID=other-app\n"),
         ("apps/gantt/.env.development", "  supabase_env=production\n"),
         ("apps/gantt/supabase/.env.development.local", '"SUPABASE_DB_PORT"=5432\n'),
+        ("apps/gantt/.env", "\ufeffSUPABASE_PROJECT_ID=other-app\n"),
+        ("apps/gantt/supabase/.env", "DOCKER_HOST=tcp://db.acme.example:2375\n"),
     ],
 )
 def test_an_env_file_the_cli_reads_that_sets_a_supabase_value_is_refused(
