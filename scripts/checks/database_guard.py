@@ -43,6 +43,7 @@ from database_targets import moved_elsewhere, names_hosted
 from parsing import Json
 from repo import ROOT
 from shell_commands import Command, commands
+from shell_quotes import SUBSTITUTION
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
@@ -128,13 +129,15 @@ def switched_on(args: list[str], name: str) -> bool:
 
 
 def is_the_stack(workdir: str, cwd: Path | None) -> bool:
-    """Is this folder this repository's apps/gantt, as the system finds it (symbolic links followed)? Only for the
-    first command of a line (`cwd` known): before it nothing has moved the shell or changed a link, so the folder is
-    read now as it will be found then. A `..` never counts: the system takes it after a link, a reader before."""
+    """Is this folder this repository's apps/gantt, by its path and with no link on the way? Only for the first
+    command of a line with no substitution (`cwd` known): before it nothing has moved the shell or changed the files.
+    A `..` never counts: the system takes it after a link, a reader before."""
     path = Path(workdir)
     if ".." in path.parts or cwd is None:
         return False
-    return (cwd / path).resolve() == (ROOT / "apps" / "gantt").resolve()
+    stack = ROOT / "apps" / "gantt"
+    linked = (ROOT / "apps").is_symlink() or stack.is_symlink()  # a link may be swapped between the check and the run
+    return not linked and Path(os.path.normpath(cwd / path)) == stack
 
 
 def names_the_stack(args: list[str], cwd: Path | None, *, by_url: bool) -> bool:
@@ -187,7 +190,7 @@ def shell_reason(line: str, cwd: Path | None) -> str | None:
     for index, command in enumerate(found):
         source = found[index - 1] if index and command.before == "|" else None
         shown = f"`{' '.join(command.words)[:120]}`"
-        first = command.cwd if index == 0 and cwd is not None else None
+        first = command.cwd if index == 0 and cwd is not None and not SUBSTITUTION.search(line) else None
         if destroys(command, line, replace(moved, folder=first)):
             return f"{shown} {WHY}"
         if shell_changes(command, source, moved=moved.database):

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 import database_guard as guard
 import pytest
@@ -40,6 +41,9 @@ from repo import ROOT
         f"ln -sfn /tmp/x {ROOT}/apps/gantt && supabase db reset --workdir {ROOT}/apps/gantt",
         "builtin cd /tmp && bash -c 'supabase db reset --workdir apps/gantt'",
         "builtin cd /tmp && eval 'supabase db reset --workdir apps/gantt'",
+        "supabase db reset --workdir apps/gantt --debug=$(ln -sfn /tmp/x apps/gantt)",
+        "supabase db reset --workdir apps/gantt --debug=`ln -sfn /tmp/x apps/gantt`",
+        "supabase db reset --workdir apps/gantt < <(ln -sfn /tmp/x apps/gantt)",
         "SUPABASE_PROJECT_ID=other supabase stop --no-backup --workdir apps/gantt",
         "export SUPABASE_WORKDIR=../other; supabase db reset --workdir apps/gantt",
         "cd apps/gantt && npx supabase db reset --local",
@@ -139,6 +143,15 @@ def test_a_relative_folder_is_read_from_where_the_session_stands() -> None:
         False,
         None,
     ]
+
+
+def test_a_folder_reached_through_a_link_names_no_stack(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "apps").mkdir()
+    (tmp_path / "apps" / "gantt").symlink_to(tmp_path / "elsewhere")
+    monkeypatch.setattr(guard, "ROOT", tmp_path)
+    event = call("Bash", command="supabase db reset --workdir apps/gantt")
+    assert guard.decide({**event, "cwd": str(tmp_path)}) is not None
 
 
 def test_the_hook_denies_with_the_reason(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
