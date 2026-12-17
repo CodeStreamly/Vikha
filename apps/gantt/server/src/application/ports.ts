@@ -196,6 +196,8 @@ export interface BackgroundJobs {
   every(name: JobName, cron: string): Promise<void>;
   /** Send no job of `name` by itself any more; one sent by hand still runs. */
   never(name: JobName): Promise<void>;
+  /** Send one job of `name` now. */
+  now(name: JobName): Promise<void>;
 }
 
 /**

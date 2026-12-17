@@ -38,21 +38,21 @@ function waiting<T>(): { promise: Promise<T>; settle: (value: T) => void } {
 }
 
 /** Work the sync with `run`, keep each reason it is given up for, and send it once. */
-async function sentOnce(jobs: PgBossJobs, boss: PgBoss, run: () => Promise<void>): Promise<string[]> {
+async function sentOnce(jobs: PgBossJobs, run: () => Promise<void>): Promise<string[]> {
   const endings: string[] = [];
   await jobs.work('tasks-sync', run, (reason) => {
     endings.push(reason);
     return Promise.resolve();
   });
-  await boss.send('tasks-sync');
+  await jobs.now('tasks-sync');
   return endings;
 }
 
 test('a job that fails is tried again until it goes through, and is not given up on', async () => {
-  await withQueues(async (jobs, boss) => {
+  await withQueues(async (jobs) => {
     let tries = 0;
     const done = waiting<number>();
-    const endings = await sentOnce(jobs, boss, () => {
+    const endings = await sentOnce(jobs, () => {
       tries += 1;
       if (tries < 3) return Promise.reject(new Error(`try ${String(tries)} failed`));
       done.settle(tries);
@@ -63,7 +63,7 @@ test('a job that fails is tried again until it goes through, and is not given up
 });
 
 test('a job that fails on every retry is given up on with the last reason', async () => {
-  await withQueues(async (jobs, boss) => {
+  await withQueues(async (jobs) => {
     const ended = waiting<string>();
     let tries = 0;
     await jobs.work(
@@ -77,7 +77,7 @@ test('a job that fails on every retry is given up on with the last reason', asyn
         return Promise.resolve();
       },
     );
-    await boss.send('tasks-sync');
+    await jobs.now('tasks-sync');
     assert.deepEqual([await ended.promise, tries], ['the tracker did not answer, try 4', 4]);
   });
 });

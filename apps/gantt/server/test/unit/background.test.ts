@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Background work: the tracker's sync is a queued job sent every fifteen minutes; a run that fails
+ * Background work: the tracker's sync is a queued job sent every fifteen minutes, and once at start when the tasks
+ * were never pulled; a run that fails
  * is reported and handed back to the queue to retry, and a job given up on after every retry is reported once more.
  */
 import assert from 'node:assert/strict';
@@ -10,12 +11,19 @@ import { startBackground, type BackgroundDeps } from '../../src/application/back
 import type { BackgroundJobs, JobName } from '../../src/application/ports.ts';
 import { KeptReports } from '../serving.ts';
 
+/** Add the job's name to the list kept for one kind of call. */
+function kept(list: JobName[], name: JobName): Promise<void> {
+  list.push(name);
+  return Promise.resolve();
+}
+
 /** A queue that keeps each worker and schedule it is given, to run them by hand. */
 class HeldJobs implements BackgroundJobs {
   readonly runs = new Map<JobName, () => Promise<void>>();
   readonly endings = new Map<JobName, (reason: string) => Promise<void>>();
   readonly schedules: [JobName, string][] = [];
   readonly dropped: JobName[] = [];
+  readonly sent: JobName[] = [];
 
   /** Keep the worker and what it does when the job is given up on. */
   work(name: JobName, run: () => Promise<void>, gaveUp: (reason: string) => Promise<void>): Promise<void> {
@@ -32,8 +40,12 @@ class HeldJobs implements BackgroundJobs {
 
   /** Keep that the schedule was dropped. */
   never(name: JobName): Promise<void> {
-    this.dropped.push(name);
-    return Promise.resolve();
+    return kept(this.dropped, name);
+  }
+
+  /** Keep that one job was sent now. */
+  now(name: JobName): Promise<void> {
+    return kept(this.sent, name);
   }
 
   /** Run the kept worker of this job once. */
@@ -51,9 +63,10 @@ class HeldJobs implements BackgroundJobs {
   }
 }
 
-/** What background work needs, over held jobs and kept reports. */
-function makeDeps(refresh: () => Promise<unknown>, isTrackerSet: boolean): BackgroundDeps & Held {
-  return { jobs: new HeldJobs(), plans: { refresh }, reporter: new KeptReports(), isTrackerSet };
+/** What background work needs, over held jobs and kept reports; the tasks were last pulled at `pulled` ('' never). */
+function makeDeps(refresh: () => Promise<unknown>, isTrackerSet: boolean, pulled: string): BackgroundDeps & Held {
+  const plans = { refresh, pulledAt: () => Promise.resolve(pulled) };
+  return { jobs: new HeldJobs(), plans, reporter: new KeptReports(), isTrackerSet };
 }
 
 /** The held jobs and the kept reports a test reads back. */
@@ -63,8 +76,12 @@ interface Held {
 }
 
 /** Background work started over held jobs, a plan whose refresh answers as `refresh` says, and a tracker or none. */
-async function started(refresh: () => Promise<unknown>, isTrackerSet = true): Promise<Held> {
-  const deps = makeDeps(refresh, isTrackerSet);
+async function started(
+  refresh: () => Promise<unknown>,
+  isTrackerSet = true,
+  pulled = '2026-12-17T09:00',
+): Promise<Held> {
+  const deps = makeDeps(refresh, isTrackerSet, pulled);
   await startBackground(deps);
   return deps;
 }
@@ -111,4 +128,19 @@ test('a sync given up on after every retry is reported with the last reason', as
       ],
     ],
   );
+});
+
+test('a copy whose tasks were never pulled sends one sync at start, so a fresh install shows its plan', async () => {
+  const { jobs } = await started(() => Promise.resolve(), true, '');
+  assert.deepEqual(jobs.sent, ['tasks-sync']);
+});
+
+test('a copy that pulled its tasks before sends no sync at start and waits for the schedule', async () => {
+  const { jobs } = await started(() => Promise.resolve(), true, '2026-12-17T09:00');
+  assert.deepEqual(jobs.sent, []);
+});
+
+test('without a tracker nothing is sent at start, even when the tasks were never pulled', async () => {
+  const { jobs } = await started(() => Promise.resolve(), false, '');
+  assert.deepEqual(jobs.sent, []);
 });

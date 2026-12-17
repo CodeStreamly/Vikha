@@ -80,6 +80,11 @@ export class PgBossJobs implements BackgroundJobs {
   never(name: JobName): Promise<void> {
     return this.#boss.unschedule(name);
   }
+
+  /** Send one job to the queue now. */
+  async now(name: JobName): Promise<void> {
+    await this.#boss.send(name);
+  }
 }
 
 /**

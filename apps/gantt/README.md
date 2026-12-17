@@ -62,7 +62,8 @@ data lives in its install (`deploy/README.md`). Older volumes from before the sp
 PostgreSQL 18 volume `vikha_gantt-db`) stay until the owner removes them.
 
 The first open pulls the whole Jira project (a minute or two); after that each open and each «Refresh» pulls only what changed.
-With the tracker's account set, the server also pulls it every fifteen minutes, as a job in a
+With the tracker's account set, the server also pulls it every fifteen minutes, and once as it starts when it never has
+(a fresh install shows its plan without a «Refresh»), as a job in a
 pg-boss queue in the app's own PostgreSQL: a failed pull is tried again up to five times, a minute and then longer
 apart, and one that fails every time is reported.
 `docker compose logs -f` shows what was pulled and every payment that could not be placed. Nothing has to stay open:
