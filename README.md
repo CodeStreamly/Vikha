@@ -64,7 +64,7 @@ their reasons: [`Docs/Stack.md`](Docs/Stack.md). The server, the page and their 
 since VK-16; a copy's MCP server takes agents with the copy's key
 ([`deploy/INSTALL.md`](deploy/INSTALL.md#connect-an-ai-agent)); the cloud and sign-in are next.
 
-Versions follow SemVer, one version for the server and the page, `0.x` until the code is public; releases and
+Versions follow SemVer, one version for the server and the page, `0.x` until the first team runs its own copy; releases and
 [`CHANGELOG.md`](CHANGELOG.md) are made by release-please from Conventional Commit messages
 ([`Docs/Stack.md`](Docs/Stack.md) → Versions).
 

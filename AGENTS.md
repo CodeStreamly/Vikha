@@ -6,8 +6,7 @@ work on it, follows `deploy/INSTALL.md` instead.
 
 Vikha is a planning tool for a project manager and the team: a chart of milestones, the work under them, each
 person's load, problems and payments, over a team's task tracker, with the PM's own tasks beside the team's. A
-product of CodeStreamly, in a private repository for now; it is being prepared to open as open source
-(`Docs/Going-public.md`).
+product of CodeStreamly, open source under AGPL-3.0 (`Docs/Going-public.md`).
 
 Read, in this order, before any work:
 

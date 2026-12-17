@@ -80,8 +80,8 @@ Each line is a decision already made. Build towards it; do not re-ask.
 ## Business and licence
 
 - Vikha is meant to earn: paid hosting, paid features for large teams, a commercial licence.
-- Licence when it goes public: **AGPL-3.0**, with a **CLA** from the first outside contribution; «Vikha» to be
-  registered as a trademark before paid hosting. Until then the repository stays private.
+- The repository is public under **AGPL-3.0** (`Docs/Going-public.md`), with a **CLA** from the first outside
+  contribution; «Vikha» to be registered as a trademark before paid hosting.
 - The model is **open core, as Papermark does it**: the core is AGPL-3.0 and anyone may self-host it; the paid
   features for large teams live in an `ee/` folder under CodeStreamly's commercial licence (production use only with
   a subscription); CodeStreamly's hosted Vikha is the paid service. Everything outside `ee/` builds and runs with

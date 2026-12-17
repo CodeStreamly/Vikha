@@ -88,7 +88,7 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
 3. A fix, or a change to existing behaviour, went through «Checking a fix» below, and the report names what it
    reached and what was checked.
 4. Docs follow the code: `README.md`, `Docs/`, `apps/gantt/README.md`, these rules, when what they say changed.
-5. One commit per task, pushed to `origin main` (this repository is the owner's, private). Never force-push, never
+5. One commit per task, pushed to `origin main` (the owner's repository). Never force-push, never
    rewrite history (enforced by `scripts/checks/history_guard.py`).
 6. A branch is deleted as soon as it is merged, on GitHub too; only
    `main`, release-please's branch and branches with unmerged work stay. GitHub deletes a pull request's branch

@@ -6,7 +6,7 @@ The owner's plan of 8 Dec 2026 as prose; the tasks that carry it out, and their 
 The stack is decided: `Docs/Stack.md` (TypeScript everywhere, Hono, Supabase, MCP 2026-07-28). VK-15 (local
 Supabase) and VK-16 (the TypeScript stack) come first.
 
-The repository is private. It is built so that one day it can be opened as an open-source app that anyone deploys
+The repository is public under AGPL-3.0 (`Docs/Going-public.md`): an open-source app that anyone deploys
 for their own team, choosing where its database lives. The order (the owner's decision of 8 Dec 2026):
 
 1. **Workspaces and settings.** `.env` keeps only what the app needs before it can open its database: where the
