@@ -13,6 +13,7 @@
 const BASE = require('../../apps/gantt/web/lint/depcruise.json');
 
 module.exports = {
+  extends: 'dependency-cruiser/configs/recommended-strict',
   forbidden: [
     ...BASE.rules,
     { name: 'no-orphans', severity: 'error', from: { orphan: true, pathNot: '\\.test\\.ts$' }, to: {} },

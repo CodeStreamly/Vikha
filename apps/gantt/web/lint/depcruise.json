@@ -1,24 +1,42 @@
 {
-  "note": "The dependency rules of the repository's TypeScript packages, read by each package's .dependency-cruiser.cjs: the rules no package may lack, the orphans rule of an app, the npm dependency types, the path of the shared domain as a package sees it, how modules resolve, and the server's own rules (its layers; the page keeps its own in its config).",
+  "note": "The dependency rules of the repository's TypeScript packages, read by each package's .dependency-cruiser.cjs: the rules no package may lack on top of dependency-cruiser's recommended-strict preset, the orphans rule of an app, the npm dependency types, the path of the shared domain as a package sees it, how modules resolve, and the server's own rules (its layers; the page keeps its own in its config).",
   "rules": [
-    {
-      "name": "no-circular",
-      "severity": "error",
-      "from": {},
-      "to": { "circular": true }
-    },
-    {
-      "name": "not-to-unresolvable",
-      "severity": "error",
-      "from": {},
-      "to": { "couldNotResolve": true }
-    },
+    { "name": "no-circular", "severity": "error", "from": {}, "to": { "circular": true } },
+    { "name": "not-to-unresolvable", "severity": "error", "from": {}, "to": { "couldNotResolve": true } },
     {
       "name": "no-duplicate-dep-types",
       "comment": "A dependency is named once in package.json.",
       "severity": "error",
       "from": {},
       "to": { "moreThanOneDependencyType": true }
+    },
+    {
+      "name": "not-to-spec",
+      "comment": "No module imports a test file: what a test shares goes into a fixture or a helper.",
+      "severity": "error",
+      "from": {},
+      "to": { "path": "\\.test\\.ts$" }
+    },
+    {
+      "name": "optional-deps-used",
+      "comment": "No optional dependency: what the code imports is always there.",
+      "severity": "error",
+      "from": {},
+      "to": { "dependencyTypes": ["npm-optional"] }
+    },
+    {
+      "name": "peer-deps-used",
+      "comment": "No peer dependency: Vikha is an app, not a plugin; what it imports it names itself.",
+      "severity": "error",
+      "from": {},
+      "to": { "dependencyTypes": ["npm-peer"] }
+    },
+    {
+      "name": "not-to-dev-dep",
+      "comment": "Shipped code imports no tool of the tests or the build (type-only imports aside, which never run).",
+      "severity": "error",
+      "from": { "path": "^src/" },
+      "to": { "dependencyTypes": ["npm-dev"], "dependencyTypesNot": ["type-only"] }
     }
   ],
   "orphans": {
@@ -35,18 +53,14 @@
       "comment": "The domain imports nothing but itself and the shared domain package.",
       "severity": "error",
       "from": { "path": "^src/domain/" },
-      "to": {
-        "pathNot": ["^src/domain/", "^\\.\\./\\.\\./\\.\\./packages/domain/src/"]
-      }
+      "to": { "pathNot": ["^src/domain/", "^\\.\\./\\.\\./\\.\\./packages/domain/src/"] }
     },
     {
       "name": "application-depends-on-domain-only",
       "comment": "The use cases import the domain and the shared domain package.",
       "severity": "error",
       "from": { "path": "^src/application/" },
-      "to": {
-        "pathNot": ["^src/application/", "^src/domain/", "^\\.\\./\\.\\./\\.\\./packages/domain/src/"]
-      }
+      "to": { "pathNot": ["^src/application/", "^src/domain/", "^\\.\\./\\.\\./\\.\\./packages/domain/src/"] }
     },
     {
       "name": "infrastructure-implements-ports",
@@ -84,13 +98,6 @@
       "to": { "dependencyTypes": ["npm-no-pkg", "npm-unknown"] }
     },
     {
-      "name": "src-no-dev-dependencies",
-      "comment": "What ships imports only the dependencies of the image, never a tool of the tests.",
-      "severity": "error",
-      "from": { "path": "^src/" },
-      "to": { "dependencyTypes": ["npm-dev"] }
-    },
-    {
       "name": "not-to-test",
       "comment": "Shipped code never imports a test or a test fixture.",
       "severity": "error",
@@ -113,6 +120,27 @@
         "dependencyTypes": ["npm", "npm-dev", "npm-optional", "npm-peer", "npm-no-pkg", "npm-unknown"],
         "pathNot": "^\\.\\./\\.\\./\\.\\./packages/domain/src/"
       }
+    },
+    {
+      "name": "no-unreached-use-case",
+      "comment": "Every use case is reached from a command or the HTTP server; one nothing reaches is dead.",
+      "severity": "error",
+      "from": { "path": "^src/main\\.ts$" },
+      "to": { "path": "^src/application/", "pathNot": "^src/application/ports\\.ts$", "reachable": false }
+    },
+    {
+      "name": "no-unreached-domain",
+      "comment": "Every domain module is reached from the running server; one nothing reaches is dead.",
+      "severity": "error",
+      "from": { "path": "^src/main\\.ts$" },
+      "to": { "path": "^src/domain/", "reachable": false }
+    },
+    {
+      "name": "no-unreached-adapter",
+      "comment": "Every adapter is wired: one the composition root never reaches is dead.",
+      "severity": "error",
+      "from": { "path": "^src/main\\.ts$" },
+      "to": { "path": "^src/infrastructure/", "reachable": false }
     }
   ],
   "options": {
@@ -123,5 +151,22 @@
       "exportsFields": ["exports"],
       "conditionNames": ["import", "require", "node", "default", "types"]
     }
-  }
+  },
+  "required": [
+    {
+      "name": "adapter-implements-a-port",
+      "comment": "An adapter of infrastructure/ stands behind a port of application/ports.ts, directly or through a module it builds on. The modules named in pathNot are helpers the adapters share (parsing, HTTP, the zone, the database's schema and queries, the calendars' token and spans, the Atlassian answers' shapes), not adapters; a new module is held as an adapter until it is named here.",
+      "module": {
+        "path": "^src/infrastructure/",
+        "pathNot": [
+          "^src/infrastructure/(parse|http|zone|settings)\\.ts$",
+          "^src/infrastructure/database/(schema|rows|queries|connection)\\.ts$",
+          "^src/infrastructure/calendar/(token|spans|consent)\\.ts$",
+          "^src/infrastructure/atlassian/(tasks|site|raw|issues|basics)\\.ts$"
+        ]
+      },
+      "to": { "path": "^src/application/ports\\.ts$", "reachable": true },
+      "severity": "error"
+    }
+  ]
 }

@@ -31,6 +31,7 @@ const rule = (name, comment, [from, to]) => ({ name, comment, severity: 'error',
 const { npm: NPM, shared: SHARED, ...BASE } = require('./lint/depcruise.json');
 
 module.exports = {
+  extends: 'dependency-cruiser/configs/recommended-strict',
   forbidden: [
     ...BASE.rules,
     BASE.orphans,

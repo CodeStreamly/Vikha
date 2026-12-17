@@ -30,6 +30,15 @@ OpenAI...) as a word of a declared name, a member or a parameter, in both apps a
 `main.ts` → `commands.ts` → `wiring.ts` → `interface/` | `infrastructure/` → `application/` → `domain/`
 (dependency-cruiser, fallow; the rules are the `server` list of `web/lint/depcruise.json`).
 
+Every package's `.dependency-cruiser.cjs` extends dependency-cruiser's `recommended-strict` preset (no deprecated
+core module or package, no orphan) and adds the shared `rules` of `web/lint/depcruise.json`: no import of a test
+file (`not-to-spec`), no optional or peer dependency (`optional-deps-used`, `peer-deps-used`), and shipped code
+imports no dev dependency but its types (`not-to-dev-dep`). On the server, reached from `main.ts`, a use case
+(`no-unreached-use-case`), a domain module (`no-unreached-domain`) and an adapter (`no-unreached-adapter`) nothing
+reaches are errors, and every adapter in `infrastructure/` reaches `application/ports.ts` (the `required` rule
+`adapter-implements-a-port`; the helpers the adapters share are named in its `pathNot`). The stages run with
+`-T err-long`, so a failure says why; `server/test/architecture/depcruise.test.ts` plants one violation per rule.
+
 - `domain/`: pure rules and types. No I/O, no clock, no environment, no npm package but `@vikha/domain`.
 - `application/`: use cases and `ports.ts` (what is needed from outside, as interfaces). Every action of the page and
   of an agent is a use case here; the HTTP handler and the MCP tool both call it.

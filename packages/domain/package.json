@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit --extendedDiagnostics",
     "lint": "eslint --max-warnings 0 -f ../../apps/gantt/web/lint/countFormatter.ts .",
-    "depcruise": "depcruise --config .dependency-cruiser.cjs src test",
+    "depcruise": "depcruise -T err-long --config .dependency-cruiser.cjs src test",
     "test": "vitest run --coverage",
     "type-coverage": "type-coverage --strict --at-least 100",
     "mutation": "stryker run"

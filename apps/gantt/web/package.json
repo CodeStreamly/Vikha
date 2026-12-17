@@ -11,7 +11,7 @@
     "type-coverage": "type-coverage --strict --at-least 100 --ignore-files 'vendor/**' --ignore-files '../design-system/**' && cd ../../../plugins/vikha-time && type-coverage --strict --at-least 100 --ignore-files 'vendor/**'",
     "lint": "eslint --max-warnings 0 -f ./lint/countFormatter.ts .",
     "lint:plugin": "cd ../../../plugins/vikha-time && eslint --max-warnings 0 -f ../../apps/gantt/web/lint/countFormatter.ts .",
-    "depcruise": "depcruise --config .dependency-cruiser.cjs src test vendor lint",
+    "depcruise": "depcruise -T err-long --config .dependency-cruiser.cjs src test vendor lint",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run depcruise && pnpm test && pnpm run build",
     "test:unit": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize 'test/unit/**/*.test.ts'",
     "test:integration": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize 'test/integration/*.test.ts'",

@@ -21,6 +21,8 @@
 const BASE = require('../web/lint/depcruise.json');
 
 module.exports = {
+  extends: 'dependency-cruiser/configs/recommended-strict',
   forbidden: [...BASE.rules, BASE.orphans, ...BASE.server],
+  required: BASE.required,
   options: BASE.options,
 };
