@@ -1,0 +1,159 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Letting an outside AI client in: it registers, asks to be allowed, and the person allows or cancels.
+ *
+ * @remarks
+ * OAuth 2.1 with PKCE as MCP 2026-07-28 authorization uses it: a public client (no secret), dynamic registration
+ * (RFC 7591), S256 only, and the copy's MCP entry as the one resource (RFC 8707). Until people sign in, whoever can
+ * open the copy's page may allow a client: the same trust as the copy's agent key.
+ */
+import {
+  AccessRefused,
+  CODE_SECONDS,
+  isChallenge,
+  isRegisteredRedirect,
+  MOST_REDIRECTS,
+  redirectProblem,
+  type AgentClient,
+  type AgentRights,
+} from '../domain/access.ts';
+import type { AgentAccessStore, Moment, Secrets } from './ports.ts';
+
+/** What a client sends to register: its name and the redirect URIs it will use. */
+export interface Registration {
+  readonly name: string;
+  readonly redirectUris: readonly string[];
+}
+
+/** A request's parameters of these names, each as the client sent it or absent. */
+export type Sent<K extends string> = Readonly<Partial<Record<K, string | undefined>>>;
+
+/** An authorization request as the client sent it. */
+export type AuthorizationAsk = Sent<
+  'responseType' | 'clientId' | 'redirectUri' | 'challenge' | 'challengeMethod' | 'state' | 'resource'
+>;
+
+/** A request found sound: the client, where to send the person back, the challenge, the resource and the state. */
+export interface Asked {
+  readonly client: AgentClient;
+  readonly redirectUri: string;
+  readonly challenge: string;
+  readonly resource: string;
+  readonly state: string | null;
+}
+
+/** What the access use cases need: the store, the secrets and now. */
+export interface AccessParts {
+  readonly store: AgentAccessStore;
+  readonly secrets: Secrets;
+  readonly moment: Moment;
+}
+
+/** The name a client is shown by when it gave none. */
+const NAMELESS = 'An MCP client';
+
+/** Where the person goes back to: the redirect URI with these parameters and the client's state. */
+function backTo(asked: Pick<Asked, 'redirectUri' | 'state'>, params: Readonly<Record<string, string>>): string {
+  const url = new URL(asked.redirectUri);
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+  if (asked.state !== null) url.searchParams.set('state', asked.state);
+  return url.href;
+}
+
+/** Whether the resource a client names is this copy's MCP entry; an absent one means it. */
+export function isOurResource(given: string | undefined, resource: string): boolean {
+  return given === undefined || given.replace(/\/$/u, '') === resource.replace(/\/$/u, '');
+}
+
+/** The client and its redirect URI, or a refusal the person sees: neither may be in doubt before a redirect. */
+async function clientOf(store: AgentAccessStore, ask: AuthorizationAsk): Promise<[AgentClient, string]> {
+  const client = ask.clientId === undefined ? null : await store.client(ask.clientId);
+  if (client === null) throw new AccessRefused('invalid_client', 'This client is not registered with the copy');
+  const uri = ask.redirectUri;
+  if (uri === undefined || !isRegisteredRedirect(client.redirectUris, uri)) {
+    throw new AccessRefused('invalid_request', 'The redirect URI is not one the client registered');
+  }
+  return [client, uri];
+}
+
+/** A sound client's request: its S256 challenge, or why it does not hold as an OAuth error code and a description. */
+function challengeOf(ask: AuthorizationAsk, resource: string): string | [string, string] {
+  if (ask.responseType !== 'code') return ['unsupported_response_type', 'Only the code flow is offered'];
+  const { challenge } = ask;
+  if (ask.challengeMethod !== 'S256' || challenge === undefined || !isChallenge(challenge)) {
+    return ['invalid_request', 'A PKCE challenge with the method S256 is required'];
+  }
+  if (!isOurResource(ask.resource, resource)) return ['invalid_target', 'The resource is not this copy’s MCP entry'];
+  return challenge;
+}
+
+/** The registration, the authorization request and the person's answer to it. */
+export class AgentAccess {
+  readonly #parts: AccessParts;
+
+  /** Over this store, these secrets and this clock. */
+  constructor(parts: AccessParts) {
+    this.#parts = parts;
+  }
+
+  /**
+   * Register a client: a new id, its name and its redirect URIs.
+   *
+   * @throws AccessRefused `invalid_redirect_uri` when a redirect URI may not be used, or there are none or too many.
+   */
+  async register(sent: Registration): Promise<AgentClient> {
+    const count = sent.redirectUris.length;
+    if (count === 0 || count > MOST_REDIRECTS) {
+      throw new AccessRefused('invalid_redirect_uri', `Between 1 and ${String(MOST_REDIRECTS)} redirect URIs`);
+    }
+    const problem = sent.redirectUris.map(redirectProblem).find((found) => found !== null);
+    if (problem !== undefined) throw new AccessRefused('invalid_redirect_uri', problem);
+    const name = sent.name.trim() === '' ? NAMELESS : sent.name.trim();
+    const client = { id: this.#parts.secrets.id(), name, redirectUris: [...sent.redirectUris] };
+    await this.#parts.store.addClient(client);
+    return client;
+  }
+
+  /**
+   * Check an authorization request for this resource.
+   *
+   * @throws AccessRefused when it does not hold; once the client and its redirect URI are sound, with the address
+   * that hands the refusal back to the client.
+   */
+  async check(ask: AuthorizationAsk, resource: string): Promise<Asked> {
+    const [client, redirectUri] = await clientOf(this.#parts.store, ask);
+    const state = ask.state ?? null;
+    const challenge = challengeOf(ask, resource);
+    if (typeof challenge !== 'string') {
+      const [code, description] = challenge;
+      throw new AccessRefused(
+        code,
+        description,
+        backTo({ redirectUri, state }, { error: code, error_description: description }),
+      );
+    }
+    return { client, redirectUri, challenge, resource, state };
+  }
+
+  /** The person allowed the client these rights: a one-time code is kept, and the address that hands it over given. */
+  async allow(asked: Asked, rights: AgentRights): Promise<string> {
+    const { secrets, store, moment } = this.#parts;
+    const code = secrets.secret();
+    await store.keepCode({
+      digest: secrets.digest(code),
+      client: asked.client.id,
+      redirectUri: asked.redirectUri,
+      challenge: asked.challenge,
+      resource: asked.resource,
+      rights,
+      expiresAt: moment.seconds() + CODE_SECONDS,
+    });
+    return backTo(asked, { code });
+  }
+}
+
+/** The address that tells the client the person cancelled: the spec's `access_denied`. */
+export function cancelled(asked: Asked): string {
+  return backTo(asked, { error: 'access_denied', error_description: 'The person cancelled' });
+}

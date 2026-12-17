@@ -1,0 +1,212 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The whole sign-in of an MCP client over HTTP: the authorization endpoint shows the consent window or refuses, the
+ * window learns what to show, Allow sends the person back with a code and Cancel with access_denied, the code becomes
+ * tokens once, the access token calls `/mcp`, and a refresh token becomes new tokens once.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { app } from '../agent.ts';
+import { CALLBACK } from '../factories.ts';
+import {
+  allowedOver,
+  authorizeQuery,
+  authorizingApp,
+  CONSENT_HTML,
+  exchangeFields,
+  posted,
+  read,
+  toCopy,
+  tokenRequest,
+  toolsWith,
+} from '../authorizing.ts';
+
+/** The Acme Agent registered. */
+async function registeredApp(): Promise<Awaited<ReturnType<typeof authorizingApp>>> {
+  const made = await authorizingApp();
+  await made.fetch(posted('/mcp/register', { client_name: 'Acme Agent', redirect_uris: [CALLBACK] }));
+  return made;
+}
+
+test('a sound request opens the consent window as HTML, which may never be framed', async () => {
+  const { fetch } = await registeredApp();
+  const answer = await fetch(toCopy(`/mcp/authorize?${authorizeQuery()}`));
+  assert.deepEqual(
+    [
+      answer.status,
+      await answer.text(),
+      answer.headers.get('Content-Type'),
+      answer.headers.get('X-Frame-Options'),
+      answer.headers.get('Content-Security-Policy'),
+    ],
+    [200, CONSENT_HTML, 'text/html; charset=utf-8', 'DENY', "frame-ancestors 'none'"],
+  );
+});
+
+test('a request with an unknown client or redirect URI is answered to the person, never redirected', async () => {
+  const { fetch } = await registeredApp();
+  const answers = [
+    await read(await fetch(toCopy(`/mcp/authorize?${authorizeQuery({ client_id: 'client-9' })}`))),
+    await read(await fetch(toCopy(`/mcp/authorize?${authorizeQuery({ redirect_uri: 'https://evil.example/cb' })}`))),
+  ];
+  assert.deepEqual(answers, [
+    [401, { error: 'invalid_client', error_description: 'This client is not registered with the copy' }],
+    [400, { error: 'invalid_request', error_description: 'The redirect URI is not one the client registered' }],
+  ]);
+});
+
+test.each([
+  [{ code_challenge_method: 'plain' }, 'invalid_request', 'A+PKCE+challenge+with+the+method+S256+is+required'],
+  [
+    { resource: 'https://other.acme.example/mcp' },
+    'invalid_target',
+    'The+resource+is+not+this+copy%E2%80%99s+MCP+entry',
+  ],
+])('a request with %j goes back to the client, empty, with the error and its state', async (over, error, words) => {
+  const { fetch } = await registeredApp();
+  const answer = await fetch(toCopy(`/mcp/authorize?${authorizeQuery(over)}`));
+  assert.deepEqual(
+    [answer.status, answer.headers.get('Location'), answer.headers.get('Content-Type'), await answer.text()],
+    [302, `${CALLBACK}?error=${error}&error_description=${words}&state=state-1`, 'text/plain; charset=utf-8', ''],
+  );
+});
+
+test('a build without the consent page says so', async () => {
+  const fetch = await app();
+  await fetch(posted('/mcp/register', { client_name: 'Acme Agent', redirect_uris: [CALLBACK] }));
+  assert.deepEqual(await read(await fetch(toCopy(`/mcp/authorize?${authorizeQuery()}`))), [
+    404,
+    { error: 'This build holds no consent page' },
+  ]);
+});
+
+test('the window is told the client’s name and the copy as the one workspace', async () => {
+  const { fetch } = await registeredApp();
+  assert.deepEqual(await read(await fetch(toCopy(`/mcp/consent?${authorizeQuery()}`))), [
+    200,
+    { client: { name: 'Acme Agent' }, workspaces: [{ id: 'copy', name: '127.0.0.1' }] },
+  ]);
+});
+
+test('the window asking about an unknown client is refused', async () => {
+  const { fetch } = await registeredApp();
+  assert.deepEqual(await read(await fetch(toCopy(`/mcp/consent?${authorizeQuery({ client_id: 'client-9' })}`))), [
+    401,
+    { error: 'invalid_client', error_description: 'This client is not registered with the copy' },
+  ]);
+});
+
+test('Allow sends the person back with a one-time code and the state', async () => {
+  const { fetch } = await authorizingApp();
+  assert.deepEqual(await read(await allowedOver(fetch, 'read')), [
+    200,
+    { redirect: `${CALLBACK}?code=secret-1&state=state-1` },
+  ]);
+});
+
+test('Cancel sends the person back with access_denied and the state', async () => {
+  const { fetch } = await registeredApp();
+  const answer = await fetch(posted('/mcp/consent', { request: authorizeQuery(), answer: 'cancel' }));
+  assert.deepEqual(await read(answer), [
+    200,
+    { redirect: `${CALLBACK}?error=access_denied&error_description=The+person+cancelled&state=state-1` },
+  ]);
+});
+
+test.each([
+  [
+    { request: authorizeQuery({ response_type: 'token' }), answer: 'allow', rights: 'read' },
+    'Only the code flow is offered',
+    `${CALLBACK}?error=unsupported_response_type&error_description=Only+the+code+flow+is+offered&state=state-1`,
+  ],
+  [
+    { request: authorizeQuery({ client_id: 'client-9' }), answer: 'cancel' },
+    'This client is not registered with the copy',
+    null,
+  ],
+  [{ request: authorizeQuery(), answer: 'allow', rights: 'admin' }, '✖ Invalid input', null],
+])('an answer to an unsound request, %j, is refused with where to go, if anywhere', async (body, error, redirect) => {
+  const { fetch } = await registeredApp();
+  assert.deepEqual(await read(await fetch(posted('/mcp/consent', body))), [400, { error, redirect }]);
+});
+
+test('an answer posted from another site is refused before it is read', async () => {
+  const { fetch, store } = await registeredApp();
+  const request = posted('/mcp/consent', { request: authorizeQuery(), answer: 'allow', rights: 'propose' });
+  request.headers.set('Origin', 'https://evil.example');
+  assert.deepEqual([(await fetch(request)).status, store.codes.size], [403, 0]);
+});
+
+test('the code becomes tokens once, and the access token of a read-and-propose grant lists the tools', async () => {
+  const { fetch } = await authorizingApp();
+  await allowedOver(fetch, 'propose');
+  const tokens = await read(await fetch(tokenRequest(exchangeFields())));
+  const again = await read(await fetch(tokenRequest(exchangeFields())));
+  const listed = await fetch(toolsWith('secret-2'));
+  assert.deepEqual(
+    [tokens, again, listed.status],
+    [
+      [
+        200,
+        {
+          access_token: 'secret-2',
+          token_type: 'Bearer',
+          expires_in: 3600,
+          refresh_token: 'secret-3',
+          scope: 'read propose',
+        },
+      ],
+      [400, { error: 'invalid_grant', error_description: 'The code was used already' }],
+      401,
+    ],
+  );
+});
+
+test('an access token of a read-and-propose grant calls /mcp', async () => {
+  const { fetch } = await authorizingApp();
+  await allowedOver(fetch, 'propose');
+  await fetch(tokenRequest(exchangeFields()));
+  assert.equal((await fetch(toolsWith('secret-2'))).status, 200);
+});
+
+test('a read-only grant is answered 403 insufficient_scope at /mcp until its tools follow its rights', async () => {
+  const { fetch } = await authorizingApp();
+  await allowedOver(fetch, 'read');
+  await fetch(tokenRequest(exchangeFields()));
+  const answer = await fetch(toolsWith('secret-2'));
+  assert.deepEqual(
+    [answer.status, answer.headers.get('WWW-Authenticate')],
+    [
+      403,
+      'Bearer error="insufficient_scope", error_description="Insufficient scope", scope="propose", ' +
+        'resource_metadata="http://127.0.0.1/.well-known/oauth-protected-resource/mcp"',
+    ],
+  );
+});
+
+test('a refresh token becomes new tokens once, and the new access token calls /mcp', async () => {
+  const { fetch } = await authorizingApp();
+  await allowedOver(fetch, 'propose');
+  await fetch(tokenRequest(exchangeFields()));
+  const refresh = { grant_type: 'refresh_token', client_id: 'client-1', refresh_token: 'secret-3' };
+  const next = await read(await fetch(tokenRequest(refresh)));
+  const again = await read(await fetch(tokenRequest(refresh)));
+  assert.deepEqual(
+    [next, again, (await fetch(toolsWith('secret-4'))).status],
+    [
+      [
+        200,
+        {
+          access_token: 'secret-4',
+          token_type: 'Bearer',
+          expires_in: 3600,
+          refresh_token: 'secret-5',
+          scope: 'read propose',
+        },
+      ],
+      [400, { error: 'invalid_grant', error_description: 'The refresh token was used or revoked' }],
+      401,
+    ],
+  );
+});

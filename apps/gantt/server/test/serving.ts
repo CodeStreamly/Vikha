@@ -34,6 +34,7 @@ import {
   type MemoryPayments,
 } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
+import { accessOver } from './access.ts';
 
 /** A reporter that keeps every report, as [error, context]. */
 export class KeptReports implements ErrorReporter {
@@ -112,6 +113,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     build: 'abc1234',
     reporter,
     agentKeys: new MemoryAgentKeys(),
+    ...accessOver(),
   };
 }
 

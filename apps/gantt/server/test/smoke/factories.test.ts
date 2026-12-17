@@ -8,21 +8,26 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
 import { ITEM } from '../../src/infrastructure/parse.ts';
+import { isChallenge, isVerifier, redirectProblem } from '../../src/domain/access.ts';
 import { COST, RECEIPT } from '../../src/interface/agentRecords.ts';
 import {
   makeAgentCost,
   makeAgentReceipt,
+  makeAuthorizationAsk,
   makeChange,
   makeEmail,
   makeFields,
   makeInvoicedReceipt,
+  makeIssuedCode,
   makeLogEntry,
   makeMember,
   makeReceipt,
+  makeRegistration,
   makeRequest,
   makeStoredFee,
   makeStoredTool,
   makeTimeOff,
+  makeTokenAsk,
 } from '../factories.ts';
 
 test('an email is invented, at Acme', () => {
@@ -141,5 +146,69 @@ test('what an agent sends for a procurement is a monthly 30 USD tool for Dev One
       'Hosting',
       false,
     ],
+  );
+});
+
+test('a registration is the Acme Agent with one callback on its own machine, which the domain lets it register', () => {
+  const registration = makeRegistration();
+  assert.deepEqual(
+    [registration, redirectProblem(registration.redirectUris[0] ?? '')],
+    [{ name: 'Acme Agent', redirectUris: ['http://localhost:4100/callback'] }, null],
+  );
+});
+
+test('an authorization ask is the first client asking for a code with an S256 challenge of the PKCE shape', () => {
+  const ask = makeAuthorizationAsk();
+  assert.deepEqual(
+    [ask, isChallenge(ask.challenge ?? '')],
+    [
+      {
+        responseType: 'code',
+        clientId: 'client-1',
+        redirectUri: 'http://localhost:4100/callback',
+        challenge: 'c'.repeat(43),
+        challengeMethod: 'S256',
+        state: 'state-1',
+        resource: 'https://vikha.acme.example/mcp',
+      },
+      true,
+    ],
+  );
+});
+
+test('a token ask exchanges the first code with a verifier of the PKCE shape', () => {
+  const ask = makeTokenAsk();
+  assert.deepEqual(
+    [ask, isVerifier(ask.verifier ?? '')],
+    [
+      {
+        clientId: 'client-1',
+        code: 'secret-1',
+        redirectUri: 'http://localhost:4100/callback',
+        verifier: `${'c'.repeat(43)}-verifier`,
+        resource: 'https://vikha.acme.example/mcp',
+      },
+      true,
+    ],
+  );
+});
+
+test('an issued code is read only, kept as a SHA-256 in hex, for five minutes from the stopped clock', () => {
+  assert.deepEqual(makeIssuedCode(), {
+    digest: 'a'.repeat(64),
+    client: 'client-1',
+    redirectUri: 'http://localhost:4100/callback',
+    challenge: 'c'.repeat(43),
+    resource: 'https://vikha.acme.example/mcp',
+    rights: 'read',
+    expiresAt: 1_800_000_300,
+  });
+});
+
+test('each access factory makes a fresh object, and an override changes only its own field', () => {
+  const [first, second] = [makeRegistration(), makeRegistration()];
+  assert.deepEqual(
+    [first === second, first.redirectUris === second.redirectUris, makeTokenAsk({ code: 'secret-9' })],
+    [false, false, { ...makeTokenAsk(), code: 'secret-9' }],
   );
 });

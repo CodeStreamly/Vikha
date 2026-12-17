@@ -3,10 +3,12 @@
 /**
  * What the HTTP server answers with: the use cases, the settings, the product's version and build, the reporter.
  */
+import type { AgentAccess } from '../application/access.ts';
 import type { CostsService, PaymentsService } from '../application/money.ts';
 import type { AgentKeys, ErrorReporter, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
 import type { PlanService } from '../application/refresh.ts';
+import type { TokenService } from '../application/tokens.ts';
 import type { UpdateService } from '../application/updates.ts';
 
 /** The use cases and stores the routes call, the product's version and build, and the reporter of what fails. */
@@ -25,6 +27,10 @@ export interface Services {
   readonly reporter: ErrorReporter;
   /** The copy's agent key, which `/mcp` asks for. */
   readonly agentKeys: AgentKeys;
+  /** Outside AI clients: registration, the request a person allows or cancels. */
+  readonly access: AgentAccess;
+  /** Outside AI clients' tokens: issued, refreshed, checked. */
+  readonly tokens: TokenService;
 }
 
 /** The page's folder, and the host names answered besides 127.0.0.1 and localhost. */

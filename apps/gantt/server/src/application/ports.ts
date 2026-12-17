@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/**
- * What the chart needs from outside, as interfaces: infrastructure implements them, tests give fakes.
- */
+/** What the chart needs from outside, as interfaces: infrastructure implements them, tests give fakes. */
 import type { CostAction, LogEntry, NightRun, PaymentAction } from '@vikha/domain';
 import type { KeptSettings } from '../domain/conflict.ts';
 import type { Imported } from '../domain/importing.ts';
@@ -13,6 +11,7 @@ import type { Team } from '../domain/team.ts';
 import type { UpdateProgress } from '../domain/updates.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
 
+export type { AgentAccessStore, Moment, Secrets } from './accessPorts.ts';
 /** The chart's copy of the team's task source. */
 export interface TaskSource {
   /** Fetch what changed in the source since the last pull; rejects when it cannot be read. */

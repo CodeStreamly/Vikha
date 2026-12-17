@@ -41,6 +41,10 @@ docker compose exec gantt node src/main.ts agent-key
 claude mcp add --transport http vikha https://vikha.local/mcp --header "Authorization: Bearer <key>"
 ```
 
+The copy is also an OAuth 2.1 authorization server for `/mcp` (dynamic registration, PKCE, rotating refresh tokens,
+`src/interface/oauth.ts` and `consent.ts`), so a client added without the header is sent to the copy's consent window;
+the window's page comes with #220, and until then the key above is the way in.
+
 Until people sign in, a change an agent records names the person of the plan it acts for, as the page's author does,
 and its summary starts `Agent:`.
 
@@ -105,7 +109,8 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             /api/payments/<id>, /api/costs, /api/rates, /api/errors), updates.ts (/api/updates),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
                             mcp.ts (/mcp for agents), agentTools.ts and agentRecords.ts (its tools),
-                            agentKey.ts (the copy's agent key)
+                            agentKey.ts (the copy's agent key), oauth.ts (the sign-in's discovery, registration
+                            and tokens), consent.ts (/mcp/authorize and the consent window's answers)
   src/wiring.ts             the composition root: environment -> adapters -> services -> server
   src/commands.ts, main.ts  serve, updater, import-payments, authorize-calendar, agent-key
 ../../packages/domain/      @vikha/domain: the plan's shapes, Money and SemVer, shared with the page

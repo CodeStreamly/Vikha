@@ -38,7 +38,7 @@ const CALLED_ERROR = z.object({
   isError: z.boolean(),
 });
 
-test('a call without the key, or with another, is refused with a Bearer challenge and names no tool', async () => {
+test('a call without the key, or with another, is refused with a challenge naming the copy’s sign-in, and no tool', async () => {
   const fetch = await app();
   const refused = async (header: string): Promise<[number, string | null, unknown]> => {
     const answer = await fetch(authorized(header));
@@ -50,12 +50,29 @@ test('a call without the key, or with another, is refused with a Bearer challeng
       ['Bearer other', `Bearer ${KEY}${KEY}`, `Basic ${KEY}`, `xBearer ${KEY}`, `Bearer ${KEY} more`].map(refused),
     )),
   ];
+  const why = "An agent connects through the copy's sign-in, or with its key (the command agent-key on the copy)";
   const challenge = [
     401,
-    'Bearer realm="vikha"',
-    { error: 'An agent connects with the copy’s key: run the command agent-key on the copy' },
+    `Bearer error="invalid_token", error_description="${why}", scope="propose", ` +
+      'resource_metadata="http://127.0.0.1/.well-known/oauth-protected-resource/mcp"',
+    { error: 'invalid_token', error_description: why },
   ];
   assert.deepEqual(answers, [401, challenge, challenge, challenge, challenge, challenge]);
+});
+
+test('a call with no Authorization header at all is challenged with the protected-resource metadata', async () => {
+  const answer = await (
+    await app()
+  )(new Request('http://127.0.0.1/mcp', { method: 'POST', body: '{}', headers: { Host: '127.0.0.1' } }));
+  assert.deepEqual(
+    [answer.status, answer.headers.get('WWW-Authenticate'), answer.headers.get('Cache-Control')],
+    [
+      401,
+      'Bearer error="invalid_token", error_description="Missing Authorization header", scope="propose", ' +
+        'resource_metadata="http://127.0.0.1/.well-known/oauth-protected-resource/mcp"',
+      'no-store',
+    ],
+  );
 });
 
 test('a copy that has issued no key refuses every call', async () => {

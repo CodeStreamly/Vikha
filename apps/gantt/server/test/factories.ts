@@ -9,6 +9,9 @@
  * change to an entity is one change here and every test still reads the same data.
  */
 import { moneyOf, type LogEntry } from '@vikha/domain';
+import type { AuthorizationAsk, Registration } from '../src/application/access.ts';
+import type { TokenAsk } from '../src/application/tokens.ts';
+import type { IssuedCode } from '../src/domain/access.ts';
 import type { StoredCost, StoredReceipt } from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
 import type { TimeOff } from '../src/domain/timeOff.ts';
@@ -134,6 +137,60 @@ export function makeAgentCost(over: Partial<AgentCost> = {}): AgentCost {
   return {
     ...{ kind: 'tool', title: 'Design seats', vendor: 'Acme', project: null, amount: 30, currency: 'USD' },
     ...{ billing: 'month', from: '2026-12-01', by: 'dev-1', comment: 'new seat' },
+    ...over,
+  };
+}
+
+/** The address a client of these tests is sent back to: a port on its own machine. */
+export const CALLBACK = 'http://localhost:4100/callback';
+
+/** The copy's MCP entry in these tests. */
+export const RESOURCE = 'https://vikha.acme.example/mcp';
+
+/** A PKCE verifier whose challenge, as the counting secrets make it, is 43 times `c`. */
+export const VERIFIER = `${'c'.repeat(43)}-verifier`;
+
+/** The Acme Agent registering one redirect URI on its own machine. */
+export function makeRegistration(over: Partial<Registration> = {}): Registration {
+  return { name: 'Acme Agent', redirectUris: [CALLBACK], ...over };
+}
+
+/** The first client asking for a code, with an S256 challenge, its state and the copy's MCP entry. */
+export function makeAuthorizationAsk(over: Partial<AuthorizationAsk> = {}): AuthorizationAsk {
+  return {
+    responseType: 'code',
+    clientId: 'client-1',
+    redirectUri: CALLBACK,
+    challenge: 'c'.repeat(43),
+    challengeMethod: 'S256',
+    state: 'state-1',
+    resource: RESOURCE,
+    ...over,
+  };
+}
+
+/** The first client exchanging the first code with the verifier that answers its challenge. */
+export function makeTokenAsk(over: Partial<TokenAsk> = {}): TokenAsk {
+  return {
+    clientId: 'client-1',
+    code: 'secret-1',
+    redirectUri: CALLBACK,
+    verifier: VERIFIER,
+    resource: RESOURCE,
+    ...over,
+  };
+}
+
+/** A read-only code of the first client, kept as a SHA-256, until 15 Jan 2027 plus five minutes. */
+export function makeIssuedCode(over: Partial<IssuedCode> = {}): IssuedCode {
+  return {
+    digest: 'a'.repeat(64),
+    client: 'client-1',
+    redirectUri: CALLBACK,
+    challenge: 'c'.repeat(43),
+    resource: RESOURCE,
+    rights: 'read',
+    expiresAt: 1_800_000_300,
     ...over,
   };
 }
