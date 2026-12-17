@@ -61,8 +61,14 @@ function random(): string {
   return randomBytes(32).toString('base64url');
 }
 
-/** Wait on the port for Google's redirect; its code once the state matches. */
-function codeFrom(port: number, state: string): Promise<string> {
+/**
+ * Wait on the port for Google's redirect; its code once the state matches.
+ *
+ * @remarks
+ * `ready` runs once the port listens, so the address is said only when the redirect can land; a port that cannot open
+ * fails the wait and `ready` never runs.
+ */
+function codeFrom(port: number, state: string, ready: () => void): Promise<string> {
   return new Promise((resolve, reject) => {
     const server = createServer((request, response) => {
       const url = new URL(request.url ?? '/', `http://localhost:${String(port)}`);
@@ -76,7 +82,8 @@ function codeFrom(port: number, state: string): Promise<string> {
       if (isGranted) resolve(code);
       else reject(new Error(`the consent was not given: ${url.searchParams.get('error') ?? 'no code'}`));
     });
-    server.listen(port, '0.0.0.0');
+    server.on('error', reject);
+    server.listen(port, '0.0.0.0', ready);
   });
 }
 
@@ -144,11 +151,11 @@ export async function localServerFlow(clientFile: string, port: number, world: F
   const client = parsed(CLIENT, readFileSync(clientFile, 'utf8')).installed;
   const secrets = { state: random(), verifier: random() };
   const redirect = `http://localhost:${String(port)}/`;
-  const waiting = codeFrom(port, secrets.state);
-  world.say(
-    `Open this address in the browser, signed in as your work account:\n${consentUrl(client, redirect, secrets)}`,
-  );
-  const code = await waiting;
+  const code = await codeFrom(port, secrets.state, () => {
+    world.say(
+      `Open this address in the browser, signed in as your work account:\n${consentUrl(client, redirect, secrets)}`,
+    );
+  });
   return exchanged(client, { code, redirect, verifier: secrets.verifier }, world.send);
 }
 

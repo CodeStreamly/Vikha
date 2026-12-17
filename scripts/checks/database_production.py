@@ -46,6 +46,7 @@ READ_OPTIONS = frozenset(  # the only options a client may take against a databa
     | {"-l", "--list", "-V", "--version", "--help", "-?"}
 )
 NO_SQL = frozenset({"-l", "--list", "-V", "--version", "--help", "-?"})
+SQL_CLUSTER = re.compile(r"-[wXAtxq]+c")  # `-Atc`: flags that take no value, then `-c`, whose value is the next word
 LITERALS = frozenset({"echo", "printf"})
 PREFIXES = frozenset({"sudo", "env", "time", "nice", "nohup", "exec", "command"})  # they run the next word
 READERS = frozenset({"echo", "printf", "which", "whereis", "type", "man", "grep", "rg", "cat", "ls", "head", "tail"})
@@ -86,13 +87,14 @@ def split(args: list[str]) -> Arguments:
     taking = False
     for word in args:
         name, equals, value = word.partition("=")
+        clustered = not taking and SQL_CLUSTER.fullmatch(word) is not None
         if taking:
             sql.append(word)
         elif equals and name in SQL_OPTIONS:
             sql.append(value)
-        else:
+        elif not clustered:
             others.append(word)
-        taking = not taking and word in SQL_OPTIONS
+        taking = not taking and (word in SQL_OPTIONS or clustered)
     from_file = any(word.partition("=")[0] in FILE_OPTIONS for word in others)
     unknown_option = any(word.startswith("-") and word.partition("=")[0] not in READ_OPTIONS for word in others)
     return Arguments(sql=sql, others=others, from_file=from_file, unknown_option=unknown_option)

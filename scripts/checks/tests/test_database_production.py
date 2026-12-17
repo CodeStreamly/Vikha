@@ -103,6 +103,8 @@ from hookcalls import call, reason_of
         "psql -h db.acme.example --var=q=1 -c 'select 1'",
         "psql -h db.acme.example --fil=x.sql",
         "psql -h db.acme.example -qf x.sql",
+        "psql -h db.acme.example -Atc 'update settings set value = 2'",
+        "psql -h db.acme.example -Ahc 'update settings set value = 2'",
     ],
 )
 def test_a_hand_made_change_to_a_production_database_is_refused(command: str) -> None:
@@ -156,6 +158,9 @@ def test_a_hand_made_change_to_a_production_database_is_refused(command: str) ->
         "man createdb",
         "grep -rn psql Docs",
         "psql -h127.0.0.1 -p63222 -c 'update x set y = 1'",
+        "psql -h 127.0.0.1 -p 63222 -U postgres -Atc \"select c.relname from pg_class c where c.relkind = 'r'\"",
+        "psql postgresql://postgres:postgres@127.0.0.1:63222/postgres -tAc 'select 1 where a = b'",
+        "psql -h db.acme.example -Atc 'select count(*) from payments where paid = true'",
         "export PGPASSWORD=postgres; psql -h 127.0.0.1 -p 63222 -c 'update x set y = 1'",
         "bash -c 'psql -h 127.0.0.1 -p 63222 -c \"update x set y = 1\"'",
         "bash -c 'echo hello'",

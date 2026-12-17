@@ -54,6 +54,19 @@ test('a failing migration leaves nothing behind', async () => {
   });
 });
 
+test('every table in public but a queue’s partition has row level security on, and anon and authenticated may touch none', async () => {
+  await withMigrated(async (db) => {
+    const open = await sql<{ name: string }>`
+      select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p')
+        and ((not c.relrowsecurity and not c.relispartition) or exists (
+          select from pg_roles r where r.rolname in ('anon', 'authenticated')
+            and has_table_privilege(r.oid, c.oid, 'select, insert, update, delete')))
+      order by 1`.execute(db);
+    assert.deepEqual(open.rows, []);
+  });
+});
+
 test('the last night update survives a new connection, and a later one replaces it', async () => {
   await withMigrated(async (db, url) => {
     const log = new DbNightLog(db);

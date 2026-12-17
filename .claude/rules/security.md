@@ -38,8 +38,11 @@ for that step.
 
 ## Row-level security (Supabase)
 
-- Every table with workspace data runs `ENABLE ROW LEVEL SECURITY` in the migration that creates it, with a policy
-  per role (`TO authenticated`), using `(SELECT auth.uid())` wrapped so it is evaluated once.
+- Every table in `public` runs `ENABLE ROW LEVEL SECURITY` in the migration that creates it
+  (`server/test/architecture/rowSecurity.test.ts`); `anon` and `authenticated` hold no grant on any of them
+  (`test/integration/database.test.ts`). The app's role owns the tables and is not held by policies.
+- Once people sign in through Supabase, a table with workspace data gets a policy per role (`TO authenticated`),
+  using `(SELECT auth.uid())` wrapped so it is evaluated once.
 - A `SECURITY DEFINER` function sets `search_path = ''`, names every object with its schema, and revokes
   `EXECUTE` from `public, anon`.
 - The `service_role` key bypasses every policy: it lives only on the server, never in the page's bundle or a
