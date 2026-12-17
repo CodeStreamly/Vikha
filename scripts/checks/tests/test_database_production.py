@@ -55,6 +55,8 @@ from hookcalls import call, reason_of
         "psql postgresql://app@db.acme.example/postgres --command='delete from receipts'",
         "psql postgresql://app@db.acme.example:not-a-port/postgres -c 'update x set y = 1'",
         "psql -v ON_ERROR_STOP=1 -h db.acme.example -c 'update x set y = 1'",
+        "pg_restore -h 127.0.0.1 -p 63222 -v -h db.acme.example -d postgres dump.custom",
+        "pg_restore -h 127.0.0.1 -p 63222 --verbose --host db.acme.example -d postgres dump.custom",
         "psql -h 127.0.0.1 -p 63222 -v host=db.acme.example -h db.acme.example -c 'update x set y = 1'",
         "psql 'postgresql://127.0.0.1:63222/postgres?host=db.acme.example' -c 'update x set y = 1'",
         "psql postgresql://127.0.0.1:63222,db.acme.example:5432/postgres -c 'update x set y = 1'",

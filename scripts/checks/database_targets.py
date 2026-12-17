@@ -29,8 +29,10 @@ LOCAL_PORTS = frozenset({"63222", "63223"})
 DEFAULT_PORT = "5432"
 LOCAL_CONTAINER = "supabase_db_"
 OPTIONS = {"-h": "host", "--host": "host", "-p": "port", "--port": "port", "-d": "dbname", "--dbname": "dbname"}
-# psql's `-v NAME=value` sets a psql variable, not a connection: its value is skipped, never read as a target.
-OPTIONS |= {"-v": "variable", "--set": "variable", "--variable": "variable"}
+OPTIONS |= {"--maintenance-db": "dbname"}  # dropdb, createdb: the database they connect to may be a URL elsewhere
+# psql's `-v NAME=value` sets a psql variable, not a connection: its value is skipped, never read as a target. Only
+# psql's: to pg_restore, pg_dump and the others `-v` is `--verbose`, which takes no value.
+PSQL_OPTIONS = OPTIONS | {"-v": "variable", "--set": "variable", "--variable": "variable"}
 URL_PREFIXES = ("postgres://", "postgresql://")
 HOSTED_FLAGS = frozenset({"--remote", "--linked", "--project-ref"})
 PORT = re.compile(r":([^:\]]*)$")  # the text after the last colon of `host:port`, not inside `[::1]`
@@ -111,31 +113,32 @@ def moved_elsewhere(lines: list[list[str]], environ: Mapping[str, str]) -> bool:
     return any(name.startswith("PG") and name not in HARMLESS_ENV | {"PGHOST", "PGPORT"} for name in [*named, *environ])
 
 
-def take_word(reach: Reach, word: str) -> str:
+def take_word(reach: Reach, word: str, options: dict[str, str]) -> str:
     """Add what one client argument names; the option whose value is the next word, else empty."""
     name, equals, value = word.partition("=")
-    if word in OPTIONS:
-        return OPTIONS[word]
-    if word.startswith("--") and equals and name in OPTIONS:
-        reach.take(OPTIONS[name], value)
-    elif len(word) > 2 and word[:2] in OPTIONS and not word.startswith("--"):  # `-h127.0.0.1`, `-p63222`
-        reach.take(OPTIONS[word[:2]], word[2:])
+    if word in options:
+        return options[word]
+    if word.startswith("--") and equals and name in options:
+        reach.take(options[name], value)
+    elif len(word) > 2 and word[:2] in options and not word.startswith("--"):  # `-h127.0.0.1`, `-p63222`
+        reach.take(options[word[:2]], word[2:])
     elif word.startswith(URL_PREFIXES) or (equals and not word.startswith("-")):
         reach.take("dbname", word)
     return ""
 
 
-def client_reach(before: list[str], args: list[str]) -> Reach:
-    """Where a PostgreSQL client goes, from the words before it and its own arguments (SQL text left out)."""
+def client_reach(before: list[str], args: list[str], program: str) -> Reach:
+    """Where a PostgreSQL program goes, from the words before it and its own arguments (SQL text left out)."""
     reach = Reach(unknown=any("$" in word for word in args))
     environment(before, reach)
+    options = PSQL_OPTIONS if program == "psql" else OPTIONS
     pending = ""
     for word in args:
         if pending:
             reach.take(pending, word)
             pending = ""
         else:
-            pending = take_word(reach, word)
+            pending = take_word(reach, word, options)
     if not reach.hosts:
         reach.hosts.append("")  # the default socket
     if not reach.ports:

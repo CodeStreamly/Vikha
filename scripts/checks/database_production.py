@@ -132,7 +132,8 @@ def unseen(command: Command, source: Command | None, arguments: Arguments) -> bo
 def reaches_local(words: list[str], index: int, *, moved: bool) -> bool:
     """Does the PostgreSQL program at `index` (a client, `dropdb`...) reach the local development database and nothing
     else? `moved` says a connection setting elsewhere on the line or in the environment may send it elsewhere."""
-    return not moved and client_reach(words[:index], split(words[index + 1 :]).others).is_local()
+    name = PurePosixPath(words[index]).name
+    return not moved and client_reach(words[:index], split(words[index + 1 :]).others, name).is_local()
 
 
 def client_changes(command: Command, source: Command | None, *, moved: bool = False) -> bool:

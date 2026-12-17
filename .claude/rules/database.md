@@ -11,8 +11,8 @@ How the schema changes and how a query reaches PostgreSQL. Today it is the Postg
 (`apps/gantt/supabase`, the Supabase CLI under OrbStack, VK-15): the app connects as its own role `vikha` (no
 superuser; it owns the tables in `public`; `supabase/app-role.sh`), and Supabase's own schemas stay Supabase's. Next
 it moves to Supabase in the cloud (`product.md`); everything here is written to carry over unchanged. The
-development stack holds only the invented workspace: wiping it (`supabase db reset`, `supabase stop --no-backup`) is
-allowed, and `bash scripts/seed.sh` loads the data again.
+development stack holds only the invented workspace: wiping it (`supabase db reset --workdir apps/gantt`, `supabase stop --no-backup --workdir apps/gantt`; the
+folder is named, so no other project's stack on the machine is touched) is allowed, and `bash scripts/seed.sh` loads the data again.
 Who may see which rows: `security.md`.
 
 ## Migrations

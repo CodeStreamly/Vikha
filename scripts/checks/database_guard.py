@@ -5,9 +5,12 @@
 A Claude Code PreToolUse hook on Bash and on the Supabase MCP tools (`mcp__.*[Ss]upabase.*`, `.claude/settings.json`),
 level deny, no ask, not even with the owner's yes. The local development database (127.0.0.1:63222, the stack
 `vikha-dev`) holds only invented data that `bash scripts/seed.sh` loads again, so anything goes there, a reset
-included. It refuses
+included, once the command names it: `supabase db reset` and `supabase stop --no-backup` with `--workdir` ending in
+apps/gantt (a reset also with `--db-url` to 127.0.0.1:63222), never `--all` or another project's id, since other
+projects' stacks run on the same machine. It refuses
 
-- a command that destroys any other database, or one it cannot name: `supabase db reset` against a hosted project;
+- a command that destroys any other database, or one it cannot name: `supabase db reset` or `stop --no-backup`
+  that does not name the stack as above;
   `docker volume rm` of a volume outside the stack `vikha-dev`, `docker volume prune`, `docker compose down -v` /
   `--volumes`, `docker system prune --volumes` (a team's copy's volume may go with them); `dropdb`; `psql` sent
   `DROP DATABASE`, `DROP SCHEMA`, `DROP TABLE` or `TRUNCATE` (in `-c`, a here-document or a pipe into it);
@@ -30,7 +33,7 @@ from __future__ import annotations
 import os
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from calls import bash_command, denying, main_of
 from database_production import program, reaches_local, shell_changes, tool_changes, wrapped
@@ -75,12 +78,50 @@ def local_volumes(args: list[str]) -> bool:
     return args[:2] == ["volume", "rm"] and bool(names) and all(name.endswith(LOCAL_STACK) for name in names)
 
 
+def values(args: list[str], name: str) -> list[str]:
+    """Every value of `--name value` and `--name=value` in a command's arguments, in order."""
+    found: list[str] = []
+    for index, word in enumerate(args):
+        key, equals, value = word.partition("=")
+        if key == name:
+            found.append(value if equals else (args[index + 1] if index + 1 < len(args) else ""))
+    return found
+
+
+def switched_on(args: list[str], name: str) -> bool:
+    """Is a boolean flag on, written as the CLI's flag parser takes it: `--name`, `--name=true`, anything but
+    `--name=false`?"""
+    return any(word == name or (word.startswith(f"{name}=") and word != f"{name}=false") for word in args)
+
+
+def names_the_stack(args: list[str], *, by_url: bool) -> bool:
+    """Does a Supabase CLI command name the local development stack and it alone? Its folder (`--workdir` ending in
+    apps/gantt) or, when `by_url` (a reset, which goes where `--db-url` says), the database itself; never `--all`,
+    never another project's id, never a flag given twice (the CLI takes the last, a reader may take the first). The
+    folder a bare command runs in is not seen, so a bare command names nothing."""
+    workdirs, projects = values(args, "--workdir"), values(args, "--project-id")
+    if len(workdirs) > 1 or len(projects) > 1 or switched_on(args, "--all"):
+        return False
+    named = any(PurePosixPath(workdir).parts[-2:] == ("apps", "gantt") for workdir in workdirs)
+    named = named or (by_url and bool(values(args, "--db-url")))  # names_hosted refuses any URL elsewhere
+    return named and projects in ([], [LOCAL_STACK.removeprefix("_")])
+
+
+def supabase_wipes(args: list[str]) -> bool | None:
+    """Does a Supabase CLI command wipe a database other than the local development one; None when it wipes none."""
+    if args[:2] == ["db", "reset"]:
+        return names_hosted(args) or not names_the_stack(args, by_url=True)
+    if args[:1] == ["stop"] and switched_on(args, "--no-backup"):
+        return not names_the_stack(args, by_url=False)
+    return None
+
+
 def destroys(command: Command, line: str, *, moved: bool) -> bool:
     """Does this simple command destroy a database other than the local development one?"""
     words = command.words
-    supabase = after(words, "supabase")
-    if supabase[:2] == ["db", "reset"]:
-        return names_hosted(supabase)
+    wipes_stack = supabase_wipes(after(words, "supabase"))
+    if wipes_stack is not None:
+        return wipes_stack
     docker = after(words, "docker")
     if docker_wipes(docker):
         return not local_volumes(docker)

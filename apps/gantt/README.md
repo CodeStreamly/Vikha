@@ -56,8 +56,8 @@ stack's Docker network, which `supabase start` re-creates (so they keep working 
 and nothing else; Supabase's schemas (auth, storage, ...) stay Supabase's, and our tables get none of the grants
 `anon` and `authenticated` get, so the Data API serves none of them. The schema is our migrations
 (`supabase/migrations`, made by `supabase migration new`), applied by the app at start; the CLI's own apply and seed are off.
-`supabase stop --workdir .` stops the stack and keeps the data. `supabase db reset` and
-`supabase stop --no-backup` wipe it; `bash scripts/seed.sh` loads the invented data again. Development runs on the invented workspace only; a team's own
+`supabase stop --workdir .` stops the stack and keeps the data. `supabase db reset --workdir apps/gantt` and
+`supabase stop --no-backup --workdir apps/gantt` (from the repository's root) wipe it; `bash scripts/seed.sh` loads the invented data again. Development runs on the invented workspace only; a team's own
 data lives in its install (`deploy/README.md`). Older volumes from before the split (`supabase_db_vikha`, the plain
 PostgreSQL 18 volume `vikha_gantt-db`) stay until the owner removes them.
 
