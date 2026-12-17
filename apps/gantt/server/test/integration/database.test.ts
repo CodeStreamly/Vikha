@@ -4,8 +4,7 @@
  * The Gantt's database on a real PostgreSQL: the migrations, the payments and the NBU's rates (the settings: `settings.test.ts`).
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import { test } from 'vitest';
@@ -15,14 +14,7 @@ import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbAgentKeys, DbNightLog, DbRates } from '../../src/infrastructure/database/stores.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { withDatabase, withMigrated } from './databases.ts';
-
-/** A folder of migrations written for a test. */
-function folderWith(files: Record<string, string>): string {
-  const folder = mkdtempSync(join(tmpdir(), 'vikha-migrations-'));
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
-  return folder;
-}
+import { folderWith, withDatabase, withMigrated } from './databases.ts';
 
 test('migrations apply once, in order', async () => {
   const folder = folderWith({

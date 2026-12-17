@@ -82,17 +82,36 @@ export function minuteOf(stamp: string): string {
   return stamp.slice(0, 16).replace(' ', 'T');
 }
 
+/**
+ * Refuse a history that holds a version no file in the folder has, before any SQL runs, as Supabase's own runner does.
+ *
+ * @throws Error naming each such version: a migration renamed or removed, or a release older than its database.
+ */
+function refuseLost(done: ReadonlySet<string>, files: readonly string[], folder: string): void {
+  const present = new Set(files.map((name) => name.slice(0, -'.sql'.length)));
+  const lost = [...done].filter((version) => !present.has(version));
+  if (lost.length === 0) return;
+  throw new Error(
+    `The database's migration history has no file for ${lost.join(', ')} in ${folder}: a migration was renamed or ` +
+      'removed, or this release is older than the database. Run the release that has them, or restore the dump ' +
+      'made before the upgrade.',
+  );
+}
+
 /** Apply every migration not applied yet, in name order, in one transaction; returns what was applied. */
 export async function migrate(db: Kysely<Database>, folder: string = MIGRATIONS): Promise<string[]> {
   return db.transaction().execute(async (trx) => {
     await sql`SELECT pg_advisory_xact_lock(${LOCK})`.execute(trx);
     await sql`CREATE TABLE IF NOT EXISTS schema_migrations (
       version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`.execute(trx);
-    const done = new Set((await trx.selectFrom('schema_migrations').select('version').execute()).map((r) => r.version));
+    const done = new Set(
+      (await trx.selectFrom('schema_migrations').select('version').orderBy('version').execute()).map((r) => r.version),
+    );
     const applied: string[] = [];
     const files = readdirSync(folder)
       .filter((name) => name.endsWith('.sql'))
       .sort(byText);
+    refuseLost(done, files, folder);
     for (const name of files) {
       const version = name.slice(0, -'.sql'.length);
       if (done.has(version)) continue;
