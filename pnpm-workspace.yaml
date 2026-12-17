@@ -47,8 +47,14 @@ catalog:
 
 # eslint-plugin-tsdoc 0.5.4 pins @typescript-eslint/utils ~8.56, whose peer range stops below TypeScript 6; it gets the
 # catalog's typescript-eslint version instead (keep the two equal), which takes TypeScript 6.0.
+# Stryker 10.1.1 and type-coverage-core 2.31.3 (their latest) take minimatch only up to 10, and Stryker's
+# typed-rest-client ~2.3.0 pins qs 6.15.1: both carry moderate advisories fixed only in minimatch 11.0.8 and
+# qs 6.16.1 (Docs/Stack.md → Overrides). Remove each once its parent's own range takes a fixed version.
 overrides:
   "eslint-plugin-tsdoc>@typescript-eslint/utils": 8.76.0
+  "@stryker-mutator/core>minimatch": 11.0.13
+  "type-coverage-core>minimatch": 11.0.13
+  "typed-rest-client>qs": 6.17.2
 
 # `pnpm add` takes a version only from the catalog; an entry nothing uses is removed on install.
 catalogMode: strict
