@@ -9,7 +9,7 @@
  * tests fail, never skip: the quality run must run them.
  */
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
@@ -85,16 +85,31 @@ async function withAppRole<T>(body: (url: string) => Promise<T>): Promise<T> {
   }
 }
 
-/** Run the body against a new database with every migration applied by the app's role, over its connection. */
-export function withMigrated<T>(body: (db: Kysely<Database>, url: string) => Promise<T>): Promise<T> {
+/** Run the body against a new, empty database over the app's role's connection, closed afterwards. */
+export function withAppDatabase<T>(body: (db: Kysely<Database>, url: string) => Promise<T>): Promise<T> {
   return withAppRole(async (url) => {
     const db = connect(url);
     try {
-      await migrate(db);
       return await body(db, url);
     } finally {
       await db.destroy();
     }
+  });
+}
+
+/** Run the body against a new database with every migration applied by the app's role, over its connection. */
+export function withMigrated<T>(body: (db: Kysely<Database>, url: string) => Promise<T>): Promise<T> {
+  return withAppDatabase(async (db, url) => {
+    await migrate(db);
+    return body(db, url);
+  });
+}
+
+/** Run the SQL of a file in one transaction over this connection, as the app runs a migration. */
+export async function runFile(db: Kysely<Database>, file: string): Promise<void> {
+  const text = readFileSync(file, 'utf8');
+  await db.transaction().execute(async (trx) => {
+    await sql.raw(text).execute(trx);
   });
 }
 

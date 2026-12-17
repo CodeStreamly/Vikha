@@ -50,6 +50,7 @@ def decide(event: dict[str, Json], store: Path, now: datetime = NOW) -> str | No
         bash("supabase --workdir apps/gantt migration list"),
         bash("cd apps/gantt && npx supabase db diff -f notes"),
         bash("supabase db push --dry-run"),
+        bash("pnpm exec supabase migration list"),
     ],
 )
 def test_a_migration_or_rollback_without_a_question_is_sent_to_context7(tmp_path: Path, event: dict[str, Json]) -> None:
@@ -74,6 +75,9 @@ def test_the_refusal_gives_no_facts_only_the_way_to_context7() -> None:
         bash("supabase start --workdir apps/gantt"),
         bash('echo "supabase migration new x"'),
         bash("ls apps/gantt/supabase/migrations"),
+        bash("git status --short apps/gantt/supabase"),
+        bash("grep -rn migration apps/gantt/supabase"),
+        bash("supabase"),
         call("Bash", command=7),
     ],
 )

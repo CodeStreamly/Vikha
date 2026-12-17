@@ -39,6 +39,15 @@ own runner does. Queries go through Kysely, typed by
   back). `scripts/checks/migration_docs_guard.py` holds it: a write under `supabase/migrations/` or
   `supabase/rollbacks/`, or a `supabase migration ...` / `supabase db diff|push`, is refused until this agent asked
   Context7 about migrations or rollbacks within the hour; it gives no facts of its own, since they go stale.
+- **Every migration has its rollback**: `apps/gantt/supabase/rollbacks/<the same file name>`, written with the Write
+  tool (the CLI makes no rollback), its header saying what it undoes and what is lost. It is the SQL a later forward
+  migration would carry to undo it, never run by the app; an update's way back is the dump (`deploy/upgrade.sh`). A
+  rollback that would lose a row or change what a row means stops with an exception naming it instead; a migration
+  that changed only rows says the dump holds them. `test/architecture/rollbacks.test.ts` pairs the two folders;
+  `test/integration/rollbacks.test.ts` runs every migration, its rollback and the migration again on a throwaway
+  database and compares the schema from `pg_catalog` (columns, constraints, indexes, policies, functions, types, row
+  level security, every privilege, default ones included) after each; `test/integration/rollbackData.test.ts` shows
+  rows surviving and a refusal.
 - **Read the PostgreSQL documentation for every construct** you use (and, once we are on it, Supabase's), not a
   sibling migration or memory. The file's header says why the change exists.
 - **The owner's data is live.** A migration is safe for the rows already there: a new `NOT NULL` column has a

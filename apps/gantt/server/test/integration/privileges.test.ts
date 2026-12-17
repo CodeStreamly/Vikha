@@ -52,7 +52,7 @@ test('a function and a sequence the app makes after the migrations are open to n
       where p.proname = 'later_one' and a.grantee <> p.proowner
       union all
       select coalesce(r.rolname, 'public'), a.privilege_type
-      from pg_class c, aclexplode(coalesce(c.relacl, acldefault('S', c.relowner))) a
+      from pg_class c, aclexplode(coalesce(c.relacl, acldefault('s', c.relowner))) a
         left join pg_roles r on r.oid = a.grantee
       where c.relname = 'later_count' and a.grantee <> c.relowner`.execute(db);
     assert.deepEqual(open.rows, []);

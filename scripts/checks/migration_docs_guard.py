@@ -19,6 +19,7 @@ would go stale, so the hook holds none: its refusal only sends the agent to Cont
 
 from __future__ import annotations
 
+import itertools
 import re
 import sys
 from datetime import UTC, datetime, timedelta
@@ -34,6 +35,7 @@ STORE = ROOT / ".git" / "vikha-context7"  # always there, never tracked; a temp 
 FRESH = timedelta(hours=1)
 GUARDED = ("/apps/gantt/supabase/migrations/", "/apps/gantt/supabase/rollbacks/")
 WRITES = frozenset({"Write", "Edit", "MultiEdit"})
+LAUNCHERS = frozenset({"npx", "pnpx", "bunx", "pnpm", "yarn", "exec", "dlx"})  # words that run the CLI before its name
 QUESTION = "mcp__Context7__query-docs"
 LIBRARY = re.compile(r"supabase|postgres", re.IGNORECASE)
 TOPIC = re.compile(r"migrat|rollback|roll back|revert|\bdown\b", re.IGNORECASE)
@@ -90,10 +92,11 @@ def runs_migration(event: dict[str, Json]) -> bool:
         return False
     for command in commands(line, Path(cwd) if isinstance(cwd, str) else ROOT):
         names = [Path(word).name for word in command.words]
-        if "supabase" not in names:
+        program = next((index for index, name in enumerate(names) if name not in LAUNCHERS), len(names))
+        if names[program : program + 1] != ["supabase"]:
             continue
-        rest = [word for word in names[names.index("supabase") + 1 :] if not word.startswith("-")]
-        pairs = list(zip(rest, [*rest[1:], ""], strict=True))
+        rest = [word for word in names[program + 1 :] if not word.startswith("-")]
+        pairs = list(itertools.pairwise(rest))
         if "migration" in rest or ("db", "diff") in pairs or ("db", "push") in pairs:
             return True
     return False

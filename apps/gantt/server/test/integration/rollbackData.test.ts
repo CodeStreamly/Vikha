@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * What the rollbacks do to rows, on a real PostgreSQL as the app's role: the workspace's settings survive every
+ * rollback down to the one that made their table, and a rollback that would change what a row means stops instead.
+ */
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { sql, type Kysely } from 'kysely';
+import { test } from 'vitest';
+import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
+import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { runFile, withMigrated } from './databases.ts';
+
+/** The rollbacks' folder, beside the migrations'. */
+const ROLLBACKS = join(dirname(MIGRATIONS), 'rollbacks');
+
+/** Run a rollback's SQL in one transaction, as a migration runs. */
+function rollBack(db: Kysely<Database>, file: string): Promise<void> {
+  return runFile(db, join(ROLLBACKS, file));
+}
+
+/** The rollbacks newer than the given migration, the newest first. */
+function newerThan(version: string): string[] {
+  return readdirSync(ROLLBACKS)
+    .filter((name) => name.endsWith('.sql') && name > version)
+    .sort()
+    .reverse();
+}
+
+test('the settings keep their value through every rollback down to the one that made their table', async () => {
+  await withMigrated(async (db) => {
+    await sql`insert into settings (id, value) values (1, ${JSON.stringify({ team: 'Acme' })}::jsonb)`.execute(db);
+    for (const file of newerThan('20261208143533_settings.sql')) await rollBack(db, file);
+    const { rows } = await sql<{ value: unknown }>`select value from settings`.execute(db);
+    assert.deepEqual(rows, [{ value: { team: 'Acme' } }]);
+  });
+}, 120_000);
+
+test('the rollback of kept deleted costs stops while a deleted cost is kept, and changes nothing', async () => {
+  await withMigrated(async (db) => {
+    await sql`insert into costs (id, kind, title, amount, currency, billing, from_day, deleted)
+      values ('CO-001', 'tool', 'Lumen editor', 12, 'USD', 'month', '2026-12-01', true)`.execute(db);
+    for (const file of newerThan('20261217150841_deleted_money_kept.sql')) await rollBack(db, file);
+    await assert.rejects(rollBack(db, '20261217150841_deleted_money_kept.sql'), {
+      message: 'deleted costs are kept; keep this migration while any exists',
+    });
+    const { rows } = await sql<{ id: string; deleted: boolean }>`select id, deleted from costs`.execute(db);
+    assert.deepEqual(rows, [{ id: 'CO-001', deleted: true }]);
+  });
+}, 120_000);
