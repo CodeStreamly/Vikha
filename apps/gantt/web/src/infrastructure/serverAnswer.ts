@@ -8,6 +8,8 @@
  * answers here.
  */
 
+import { ConflictError } from '../application/ports.ts';
+
 /** What fetch's response gives this module. */
 export interface Reply {
   readonly ok: boolean;
@@ -33,19 +35,29 @@ export function jsonRequest<M extends string>(
   };
 }
 
+/** The status of a save over a version no longer kept. */
+const CONFLICT = 409;
+
 function isObject<A>(value: unknown): value is Partial<A> {
   return typeof value === 'object' && value !== null;
 }
 
-/** The answer, when the request succeeded and `complete` accepts it; otherwise rejects with the reason. */
+/**
+ * The answer, when the request succeeded and `complete` accepts it; otherwise rejects with the reason.
+ *
+ * @remarks
+ * A 409 rejects with a {@link ConflictError}: the record changed since the page read it.
+ */
 export async function answered<A extends { error?: string }>(
   reply: Reply,
   complete: (answer: Partial<A>) => answer is A,
 ): Promise<A> {
   const body: unknown = await reply.json().catch((unreadable: unknown) => ({ unreadable }));
   const answer: Partial<A> = isObject<A>(body) ? body : {};
+  const reason = answer.error ?? `HTTP ${String(reply.status)}`;
+  if (reply.status === CONFLICT) throw new ConflictError(reason);
   if (!reply.ok || !complete(answer)) {
-    throw new Error(answer.error ?? `HTTP ${String(reply.status)}`);
+    throw new Error(reason);
   }
   return answer;
 }

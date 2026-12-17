@@ -36,7 +36,7 @@ const hasRate = (answer: Partial<Rate>): answer is Rate => answer.rate !== undef
  * The money endpoints over HTTP, as the stores of payments and of procurements.
  *
  * @remarks
- * `POST /api/payments/<id>` keeps the receipts with the change, `GET /api/rates` gives the NBU rate of a day, and
+ * `POST /api/payments/<id>` keeps the receipts with the change over the log's length the payment was opened with, `GET /api/rates` gives the NBU rate of a day, and
  * `POST /api/costs` keeps a whole procurement with the change.
  */
 export function httpPayments(fetchFn: Fetch<'GET' | 'POST'>): PaymentsStore & CostsStore {
@@ -46,7 +46,7 @@ export function httpPayments(fetchFn: Fetch<'GET' | 'POST'>): PaymentsStore & Co
         await answered(
           await fetchFn(
             `/api/payments/${encodeURIComponent(payment.id)}`,
-            jsonRequest('POST', { payment: { received: payment.received }, change }),
+            jsonRequest('POST', { payment: { received: payment.received }, seen: payment.log?.length ?? 0, change }),
           ),
           hasPayment,
         )

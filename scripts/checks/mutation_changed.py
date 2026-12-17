@@ -6,8 +6,9 @@ The full mutation run takes minutes and runs only with `--mutation`; this one ru
 meets its tests at once. For each Stryker config named, it takes the package's changed lines that the config's
 `mutate` globs cover (`git diff -U0 origin/main`, the working tree against what main has, and the untracked files
 git would add), runs Stryker on those ranges only (`--mutate file:start-end`, incremental, so an unchanged mutant is
-not run twice), and reads the config's JSON report: a mutant that survived, or that no test runs, fails the check,
-named with its file, line and mutator. A change with no line to mutate passes at once.
+not run twice; not with the `command` test runner, which reports no tests, so Stryker could not see a test change and
+would keep an old survivor), and reads the config's JSON report: a mutant that survived, or that no test runs, fails
+the check, named with its file, line and mutator. A change with no line to mutate passes at once.
 
     uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json    (from the package's folder)
 """
@@ -36,6 +37,7 @@ class JsonReporter(TypedDict):
 
 
 class Config(TypedDict):
+    testRunner: str
     mutate: list[str]
     jsonReporter: JsonReporter
 
@@ -122,8 +124,10 @@ def check(config_path: Path) -> list[str]:
     if not mutate:
         print(f"{config_path.name}: no changed line to mutate")
         return []
-    incremental = f"reports/mutation/stryker-changed-{config_path.stem}.json"  # beside the reports git ignores
-    run = [config_path.name, "--mutate", ",".join(mutate), "--incremental", "--incrementalFile", incremental]
+    run = [config_path.name, "--mutate", ",".join(mutate)]
+    if config["testRunner"] != "command":  # the command runner names no tests, so a changed test would go unseen
+        incremental = f"reports/mutation/stryker-changed-{config_path.stem}.json"  # beside the reports git ignores
+        run += ["--incremental", "--incrementalFile", incremental]
     started = time.time()
     stryker(run)
     result = Path(config["jsonReporter"]["fileName"])

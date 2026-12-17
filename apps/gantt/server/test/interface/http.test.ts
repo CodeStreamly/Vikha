@@ -12,6 +12,11 @@ import { ask, ERROR, get, PLAN, server } from '../serving.ts';
 /** The settings the page keeps. */
 const SETTINGS = '{"lang": "en", "theme": "dark", "blockedLimit": 5, "horizonWeeks": 6, "emptyMonths": "hide"}';
 
+/** A settings save: the document and the version it was read at. */
+function settingsSave(document: string, version: number | null): string {
+  return `{"settings": ${document}, "version": ${String(version)}}`;
+}
+
 test('the plan comes from the cache, with the payments', async () => {
   const [status, body] = await server((url) => get(`${url}/api/plan`));
   const { plan } = PLAN.parse(body);
@@ -50,32 +55,56 @@ test('a path with a NUL byte names no file and is a 404', async () => {
   assert.equal(line.split(' ')[1], '404');
 });
 
-test('the settings are kept for every browser', async () => {
+test('the settings are kept for every browser, with a version raised on every save', async () => {
   const [before, saved, after] = await server(async (url) => [
     await get(`${url}/api/settings`),
-    await get(`${url}/api/settings`, { method: 'PUT', body: SETTINGS }),
+    await get(`${url}/api/settings`, { method: 'PUT', body: settingsSave(SETTINGS, null) }),
     await get(`${url}/api/settings`),
   ]);
-  assert.deepEqual(before, [200, { settings: null }]);
-  assert.equal(saved[0], 200);
   const expected: unknown = JSON.parse(SETTINGS);
-  assert.deepEqual(after[1], { settings: expected });
+  assert.deepEqual(before, [200, { settings: null, version: null }]);
+  assert.deepEqual(saved, [200, { settings: expected, version: 1 }]);
+  assert.deepEqual(after[1], { settings: expected, version: 1 });
 });
 
-test('the settings refuse what is not a flat document', async () => {
+test('settings sent over a version no longer kept are refused with what differs, and the kept ones stay', async () => {
+  const [late, current, after] = await server(async (url) => {
+    const put = (body: string): Promise<[number, Record<string, unknown>]> =>
+      get(`${url}/api/settings`, { method: 'PUT', body });
+    await put(settingsSave(SETTINGS, null));
+    return [
+      await put(settingsSave(SETTINGS.replace('"horizonWeeks": 6', '"horizonWeeks": 8'), null)),
+      await put(settingsSave(SETTINGS.replace('"horizonWeeks": 6', '"horizonWeeks": 8'), 1)),
+      await get(`${url}/api/settings`),
+    ];
+  });
+  assert.deepEqual(late, [
+    409,
+    {
+      error:
+        'The settings changed since this page read them; these differ now: horizonWeeks. ' +
+        'Reload the page and set yours again.',
+    },
+  ]);
+  assert.deepEqual([current[0], after[1]['version']], [200, 2]);
+});
+
+test('the settings refuse what is not a flat document with a version', async () => {
   const statuses = await server(async (url) => {
     const put = async (body: string, headers: Record<string, string> = {}): Promise<number> =>
       (await ask(`${url}/api/settings`, { method: 'PUT', body, headers })).status;
     return [
-      await put('[{"lang": "en"}]'),
+      await put(settingsSave('[{"lang": "en"}]', null)),
+      await put(settingsSave('{"lang": "en"}', 0)),
+      await put('{"lang": "en"}'),
       await put('lang=en'),
-      await put('{"lang": "en"}', { 'Content-Type': 'text/plain' }),
-      await put(`{"a": "${'x'.repeat(17000)}"}`),
+      await put(settingsSave('{"lang": "en"}', null), { 'Content-Type': 'text/plain' }),
+      await put(settingsSave(`{"a": "${'x'.repeat(17000)}"}`, null)),
       (await ask(`${url}/api/plan`, { method: 'PUT', body: '{}' })).status,
       (await get(`${url}/api/settings`))[1]['settings'],
     ];
   });
-  assert.deepEqual(statuses, [400, 400, 400, 400, 404, null]);
+  assert.deepEqual(statuses, [400, 400, 400, 400, 400, 400, 404, null]);
 });
 
 test('a foreign host is refused', async () => {

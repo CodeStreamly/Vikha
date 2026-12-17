@@ -5,14 +5,15 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fakeServer, fee as feeCost, makePayment } from '../fixtures.ts';
+import { fakeServer, fee as feeCost, makePayment, makePaymentLogEntry } from '../fixtures.ts';
 import type { CostChange } from '@vikha/domain';
 import type { GanttCost } from '../../../design-system/index.d.ts';
+import { ConflictError } from '../../src/application/ports.ts';
 import { httpPayments } from '../../src/infrastructure/httpPayments.ts';
 
 const payment = makePayment({ id: 'PL 1/x', invoices: [{ number: 'A-1', date: '2026-12-01', amount: 1000 }] });
 
-void test('save posts only the receipts and the change, to the payment by its id', async () => {
+void test('save posts the receipts, the length of the log the payment was opened with, and the change, to the payment by its id', async () => {
   const s = fakeServer(200, { payment: { ...payment, log: [] } });
   const saved = await httpPayments(s.fetchFn).save(payment, {
     action: 'receipt.add',
@@ -23,8 +24,29 @@ void test('save posts only the receipts and the change, to the payment by its id
   assert.deepEqual(saved.log, []);
   assert.deepEqual(s.calls, [
     'POST /api/payments/PL%201%2Fx {"payment":{"received":[{"date":"2026-12-02","amount":200,"rate":1.07,"rateSource":"nbu"}]},' +
-      '"change":{"action":"receipt.add","by":"dev-1","comment":"c","summary":"s"}}',
+      '"seen":0,"change":{"action":"receipt.add","by":"dev-1","comment":"c","summary":"s"}}',
   ]);
+});
+
+void test('a payment opened with two entries in its log is saved as seen at 2', async () => {
+  const s = fakeServer(200, { payment: { ...payment, log: [] } });
+  const log = [makePaymentLogEntry(), makePaymentLogEntry('pm-1')];
+  await httpPayments(s.fetchFn).save(makePayment({ log }), {
+    action: 'receipt.add',
+    by: 'dev-1',
+    comment: 'c',
+    summary: 's',
+  });
+  assert.match(s.calls[0] ?? '', /"seen":2,/u);
+});
+
+void test('a save refused as stale is a ConflictError naming what changed', async () => {
+  const refused = httpPayments(fakeServer(409, { error: 'This payment changed since you opened it' }).fetchFn).save(
+    payment,
+    { action: 'receipt.add', by: 'dev-1', comment: 'c', summary: 's' },
+  );
+  await assert.rejects(refused, (error: unknown) => error instanceof ConflictError);
+  await assert.rejects(refused, /This payment changed since you opened it/u);
 });
 
 void test("a refusal is the server's own words", async () => {

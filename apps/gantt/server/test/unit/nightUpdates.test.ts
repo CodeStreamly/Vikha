@@ -20,7 +20,8 @@ function clockAt(minute: string): Clock {
 
 /** Settings as saved, or none saved yet. */
 function settingsOf(saved: Settings | null): SettingsStore {
-  return { read: () => Promise.resolve(saved), keep: () => Promise.reject(new Error('not kept here')) };
+  const kept = saved === null ? null : { settings: saved, version: 1 };
+  return { read: () => Promise.resolve(kept), keep: () => Promise.reject(new Error('not kept here')) };
 }
 
 /** A night job over a copy running 1.4.0 with these tags, at this minute, with these settings and environment. */

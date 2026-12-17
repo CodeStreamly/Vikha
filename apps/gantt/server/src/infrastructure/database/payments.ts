@@ -6,7 +6,7 @@
 import { decimal, moneyFromDecimal, type LogEntry, type PaymentAction } from '@vikha/domain';
 import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
-import type { PaymentsStore } from '../../application/ports.ts';
+import type { Opened, PaymentsStore } from '../../application/ports.ts';
 import type { Imported } from '../../domain/importing.ts';
 import { REPORTING } from '../../domain/recording.ts';
 import type { StoredFinance, StoredPayment, StoredReceipt } from '../../domain/stored.ts';
@@ -104,7 +104,7 @@ async function insertPayment(trx: Transaction<Database>, p: StoredPayment): Prom
 /** The payments store in the database. */
 export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsStore {
   /** Payments own their invoices, receipts and log. */
-  protected readonly owner = { key: 'payment', noun: 'payment' } as const;
+  protected readonly owner = { key: 'payment', noun: 'payment', actions: ACTIONS } as const;
 
   /** The planning rates and when the payments were imported; null before the import. */
   async finance(): Promise<StoredFinance | null> {
@@ -123,11 +123,17 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
     return paymentsOf(db, id);
   }
 
-  /** Replace the payment's receipts and log the change, in one transaction. */
-  keepReceipts(id: string, received: readonly StoredReceipt[], entry: LogEntry<PaymentAction>): Promise<StoredPayment> {
+  /** Replace the payment's receipts and log the change, in one transaction, when nobody changed it since it was opened. */
+  keepReceipts(
+    opened: Opened,
+    received: readonly StoredReceipt[],
+    entry: LogEntry<PaymentAction>,
+  ): Promise<StoredPayment> {
+    const { id } = opened;
     return this.db.transaction().execute(async (trx) => {
       const held = await trx.selectFrom('payments').select('id').where('id', '=', id).forUpdate().executeTakeFirst();
       if (held === undefined) throw new RangeError(`no payment ${id}`);
+      await this.unchanged(trx, opened);
       await trx.deleteFrom('receipts').where('payment_id', '=', id).execute();
       await insertReceipts(trx, id, received);
       return this.logged(trx, id, entry);

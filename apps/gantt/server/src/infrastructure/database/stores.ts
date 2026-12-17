@@ -3,32 +3,49 @@
 /**
  * The small stores in the database: the shared settings, the last night update and the NBU's rates once fetched.
  */
-import type { NightRun, Settings } from '@vikha/domain';
+import type { NightRun } from '@vikha/domain';
 import { sql } from 'kysely';
 import type { AgentKeys, NightLog, RatesCache, SettingsStore } from '../../application/ports.ts';
+import { settingsUnchanged, type KeptSettings } from '../../domain/conflict.ts';
 import { settingsOf, settingsText } from '../settings.ts';
-import { DbStore } from './queries.ts';
+import { DbStore, type Db } from './queries.ts';
+
+/** The kept settings with their version, read in `db`; null before anyone saved any. */
+async function keptIn(db: Db): Promise<KeptSettings | null> {
+  const { rows } = await sql<{ value: unknown; version: number }>`SELECT value, version FROM settings`.execute(db);
+  const [row] = rows;
+  return row === undefined ? null : { settings: settingsOf(row.value), version: row.version };
+}
 
 /** The shared settings in the database. */
 export class DbSettings extends DbStore implements SettingsStore {
-  /** The settings kept; null before anyone saved any. */
-  async read(): Promise<Settings | null> {
-    const row = await this.db.selectFrom('settings').select('value').where('id', '=', 1).executeTakeFirst();
-    return row === undefined ? null : settingsOf(row.value);
+  /** The settings kept with their version; null before anyone saved any. */
+  read(): Promise<KeptSettings | null> {
+    return keptIn(this.db);
   }
 
-  /** Keep the settings the page sent, validated here; returns them. */
-  async keep(document: string): Promise<Settings> {
+  /**
+   * Keep the settings the page sent, validated here, when the kept ones are still at the version it read; returns
+   * them with their new version.
+   *
+   * @remarks
+   * Two saves take turns on a transaction-level advisory lock, so the second reads the first's version.
+   */
+  async keep(document: string, seen: number | null): Promise<KeptSettings> {
     const settings = settingsText(document);
-    const value = JSON.stringify(settings);
-    await this.db
-      .insertInto('settings')
-      .values({ id: 1, value })
-      .onConflict((c) =>
-        c.column('id').doUpdateSet((eb) => ({ value: eb.ref('excluded.value'), updated_at: sql<string>`now()` })),
-      )
-      .execute();
-    return settings;
+    return await this.db.transaction().execute(async (trx) => {
+      await sql`SELECT pg_advisory_xact_lock(hashtext('settings'))`.execute(trx);
+      const kept = await keptIn(trx);
+      settingsUnchanged(kept, seen, settings);
+      const version = (kept?.version ?? 0) + 1;
+      const value = JSON.stringify(settings);
+      await trx
+        .insertInto('settings')
+        .values({ id: 1, value, version })
+        .onConflict((c) => c.column('id').doUpdateSet({ value, version, updated_at: sql<string>`now()` }))
+        .execute();
+      return { settings, version };
+    });
   }
 }
 

@@ -9,12 +9,14 @@
  * zoom). Settings come from the server (application/settings.ts) and every change goes back to it; money received
  * is recorded through `onPaymentSave` and `getRate` (application/payments.ts), procurements and referral fees through
  * `onCostSave` (application/costs.ts). The author is asked once by the page and kept in this browser: there is no login.
+ * A save the server refused as stale is said by the design system's Toast, mounted into `#notice` beside the chart.
  */
 import type { ReactElement } from 'react';
 import type { GanttAppProps, GanttLoadResult, GanttSettingsShape } from '../../../design-system/index.d.ts';
 import type { SharedSettings } from '../application/ports.ts';
 import type { Opened } from '../application/loadPlan.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
+import type { Notice, ToastProps } from './notice.ts';
 import type { VersionProps } from './versionProps.ts';
 
 /**
@@ -27,10 +29,11 @@ import type { VersionProps } from './versionProps.ts';
  */
 export interface Host {
   readonly document: { getElementById(id: string): object | null };
-  readonly React: { createElement(type: (props: GanttAppProps) => ReactElement, props: GanttAppProps): ReactElement };
+  readonly React: { createElement<P extends object>(type: (props: P) => ReactElement, props: P): ReactElement };
   readonly ReactDOM: { createRoot(host: object): { render(node: ReactElement): void } };
   readonly Vikha: {
     readonly GanttApp: (props: GanttAppProps) => ReactElement;
+    readonly Toast: (props: ToastProps) => ReactElement;
     readonly GanttSettings: { shared(settings: GanttSettingsShape): SharedSettings };
   };
 }
@@ -52,10 +55,14 @@ interface PageDeps {
   readonly onPaymentSave: NonNullable<GanttAppProps['onPaymentSave']>;
   readonly getRate: NonNullable<GanttAppProps['getRate']>;
   readonly onCostSave: NonNullable<GanttAppProps['onCostSave']>;
+  /** The note shown beside the chart at each draw, or null. */
+  readonly notice: () => Notice | null;
+  /** The Toast was closed. */
+  readonly onNoticeDone: () => void;
 }
 
 /** What GanttApp's props are made from: the page's needs without the window, and the design system's share. */
-export type PropDeps = Omit<PageDeps, 'window' | 'versionProps'> & {
+export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'notice' | 'onNoticeDone'> & {
   /** The design system's GanttSettings.shared. */
   readonly share: (settings: GanttSettingsShape) => SharedSettings;
 };
@@ -97,17 +104,25 @@ export function appProps(
   };
 }
 
-/** Mount GanttApp into `#root` and return the function that draws a state of the page. */
+/** The element with this id the page mounts into; refused when the page has none. */
+function mountPoint(window: Host, id: string): object {
+  const host = window.document.getElementById(id);
+  if (host === null) throw new Error(`The page has no #${id}`);
+  return host;
+}
+
+/** Mount GanttApp into `#root` and the Toast into `#notice`, and return the function that draws a state of the page. */
 export function mountPage(
   deps: PageDeps,
 ): (opened: Opened | 'loading', settings: Partial<GanttSettingsShape> | null) => void {
-  const host = deps.window.document.getElementById('root');
-  if (host === null) throw new Error('The page has no #root');
   const { React, ReactDOM, Vikha } = deps.window;
-  const root = ReactDOM.createRoot(host);
+  const [chart, note] = [mountPoint(deps.window, 'root'), mountPoint(deps.window, 'notice')] as const;
+  const root = ReactDOM.createRoot(chart);
+  const notes = ReactDOM.createRoot(note);
   const wired: PropDeps = { ...deps, share: (s) => Vikha.GanttSettings.shared(s) };
   return (opened, settings) => {
     const props: GanttAppProps = { ...appProps(opened, wired, settings), ...deps.versionProps() };
     root.render(React.createElement(Vikha.GanttApp, props));
+    notes.render(React.createElement(Vikha.Toast, { toast: deps.notice(), onDone: deps.onNoticeDone }));
   };
 }

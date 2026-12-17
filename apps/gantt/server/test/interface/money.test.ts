@@ -17,6 +17,7 @@ const RECEIPT = JSON.stringify({
       { date: '2026-12-03', amount: 150, rate: 1.15, rateSource: 'nbu' },
     ],
   },
+  seen: 0,
   change: { action: 'receipt.add', by: 'dev-1', comment: 'bank', summary: 'Received 150 EUR' },
 });
 
@@ -50,6 +51,44 @@ test('money received is kept, logged and in the next plan', async () => {
   assert.equal(plan.payments.find((p) => p.id === 'PL-1')?.received.length, 2);
 });
 
+test('a second receipt saved on the payment as it was before the first is refused with 409 naming the first', async () => {
+  const [first, second] = await server(async (url) => [
+    await get(`${url}/api/payments/PL-1`, { method: 'POST', body: RECEIPT }),
+    await get(`${url}/api/payments/PL-1`, { method: 'POST', body: RECEIPT }),
+  ]);
+  assert.deepEqual(
+    [first[0], second],
+    [
+      200,
+      [
+        409,
+        {
+          error:
+            'This payment changed since you opened it: 2026-12-03T20:15 dev-1 - Received 150 EUR. ' +
+            'Reload the page and enter your change again.',
+        },
+      ],
+    ],
+  );
+});
+
+test('a procurement saved on the log it was opened with, after another change, is refused with 409', async () => {
+  const [added, edited, stale] = await server(async (url) => {
+    const post = (body: string): Promise<[number, Record<string, unknown>]> =>
+      get(`${url}/api/costs`, { method: 'POST', body });
+    const edit = (log: string, amount: number): string =>
+      FEE.replace('"id":null', '"id":"CO-001"')
+        .replace('"cost.add"', '"cost.edit"')
+        .replace('"amount":300', `"amount":${String(amount)}`)
+        .replace('"log":[]', `"log":${log}`);
+    const first = await post(FEE);
+    const log = JSON.stringify(z.object({ cost: z.object({ log: z.array(z.unknown()) }) }).parse(first[1]).cost.log);
+    return [first, await post(edit(log, 350)), await post(edit(log, 400))];
+  });
+  assert.deepEqual([added[0], edited[0], stale[0]], [200, 200, 409]);
+  assert.match(ERROR.parse(stale[1]).error, /^This procurement changed since you opened it: 2026-12-03T20:15 dev-1/u);
+});
+
 test('a receipt that cannot be kept says why', async () => {
   const answers = await server(async (url) => {
     const post = (id: string, body: string): Promise<[number, Record<string, unknown>]> =>
@@ -57,6 +96,7 @@ test('a receipt that cannot be kept says why', async () => {
     return [
       await post('PL-1', RECEIPT.replace('"by":"dev-1"', '"by":"nobody"')),
       await post('PL-1', '{"payment": {"received": "x"}, "change": {}}'),
+      await post('PL-1', RECEIPT.replace('"seen":0', '"seen":-1')),
       await post('PL-404', RECEIPT),
       await post('PL-3', RECEIPT),
       await post('..%2F', RECEIPT),
@@ -64,7 +104,7 @@ test('a receipt that cannot be kept says why', async () => {
   });
   assert.deepEqual(
     answers.map(([status]) => status),
-    [422, 400, 404, 404, 404],
+    [422, 400, 400, 404, 404, 404],
   );
   const [refused, malformed] = answers.map(([, body]) => ERROR.parse(body).error);
   assert.match(refused ?? '', /not a person/u);

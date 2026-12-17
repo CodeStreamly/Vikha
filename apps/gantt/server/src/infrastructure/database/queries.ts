@@ -9,7 +9,9 @@
  */
 import { decimal, type LogEntry, type Money } from '@vikha/domain';
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { entryRow, type LogRow } from './rows.ts';
+import type { Opened } from '../../application/ports.ts';
+import { unchangedSince } from '../../domain/conflict.ts';
+import { entryOf, entryRow, type LogRow } from './rows.ts';
 import type { Database } from './schema.ts';
 
 /** A query over the database or a transaction. */
@@ -89,11 +91,30 @@ export async function writeLog<A extends string>(
 
 /** A store of things each kept with the rows it owns: every one, or one by its id. */
 export abstract class OwnerStore<Thing> extends DbStore {
-  /** Whose rows the store keeps, and the word its errors name one by. */
-  protected abstract readonly owner: { readonly key: Owner; readonly noun: string };
+  /** Whose rows the store keeps, the word its errors name one by, and the actions of its log. */
+  protected abstract readonly owner: {
+    readonly key: Owner;
+    readonly noun: string;
+    readonly actions: readonly [string, ...string[]];
+  };
 
   /** Every one kept (the id null), or the one with this id. */
   protected abstract read(db: Db, id: string | null): Promise<Thing[]>;
+
+  /**
+   * Hold the one being saved until the transaction ends, then refuse the save when its log grew since it was opened.
+   *
+   * @remarks
+   * The lock is PostgreSQL's transaction-level advisory lock on the owner and the id, so it holds a new one too, which
+   * has no row to lock yet; two saves of one record take turns and the second sees the first's entry.
+   *
+   * @throws ConflictError naming what changed since.
+   */
+  protected async unchanged(trx: Transaction<Database>, { id, seen }: Opened): Promise<void> {
+    await sql`SELECT pg_advisory_xact_lock(hashtext(${this.owner.key}), hashtext(${id}))`.execute(trx);
+    const log = (await logOf(trx, this.owner.key, id)).map((e) => entryOf(e, this.owner.actions));
+    unchangedSince(log, seen, this.owner.noun);
+  }
 
   /** Log the change inside the transaction and read the one changed back. */
   protected async logged<A extends string>(trx: Transaction<Database>, id: string, entry: LogEntry<A>): Promise<Thing> {

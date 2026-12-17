@@ -7,7 +7,7 @@
 import { moneyFromDecimal, type CostAction, type LogEntry } from '@vikha/domain';
 import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
-import type { CostsStore } from '../../application/ports.ts';
+import type { CostsStore, Opened } from '../../application/ports.ts';
 import type { StoredCost } from '../../domain/stored.ts';
 import { logOf, moneyColumns, ownedRows, OwnerStore, ownersWithLog, writeLog, type Db } from './queries.ts';
 import { entryOf, sourceOf } from './rows.ts';
@@ -102,7 +102,7 @@ async function upsert(trx: Transaction<Database>, id: string, cost: StoredCost):
 /** The procurements store in the database. */
 export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
   /** Procurements own their client payments and log. */
-  protected readonly owner = { key: 'cost', noun: 'procurement' } as const;
+  protected readonly owner = { key: 'cost', noun: 'procurement', actions: ACTIONS } as const;
 
   /** Every procurement, or the one with this id. */
   protected read(db: Db, id: string | null): Promise<StoredCost[]> {
@@ -117,18 +117,21 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
     return rows.rows.map((r) => r.id);
   }
 
-  /** Insert or replace the procurement and log the change, in one transaction. */
-  keep(cost: StoredCost, entry: LogEntry<CostAction>): Promise<StoredCost> {
+  /** Insert or replace the procurement and log the change, in one transaction, when it is still at version `seen`. */
+  keep(cost: StoredCost, entry: LogEntry<CostAction>, seen: number): Promise<StoredCost> {
     const id = cost.id ?? '';
     return this.db.transaction().execute(async (trx) => {
+      await this.unchanged(trx, { id, seen });
       await upsert(trx, id, cost);
       return this.logged(trx, id, entry);
     });
   }
 
-  /** Delete the procurement and log the change, in one transaction; returns the whole log. */
-  async remove(id: string, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
+  /** Delete the procurement and log the change, in one transaction, when it is still as opened; returns the whole log. */
+  async remove(opened: Opened, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
+    const { id } = opened;
     await this.db.transaction().execute(async (trx) => {
+      await this.unchanged(trx, opened);
       await trx.deleteFrom('costs').where('id', '=', id).execute();
       await writeLog(trx, 'cost', [id, entry]);
     });

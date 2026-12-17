@@ -41,8 +41,14 @@ const COST_CHANGE = z.object({ action: z.enum(['cost.add', 'cost.edit', 'cost.de
 /** A payment's save: its receipts and the change. */
 const PAYMENT_SAVE = z.object({
   payment: z.object({ received: z.array(RECEIPT) }),
+  seen: z.number().int().min(0),
   change: PAYMENT_CHANGE,
 });
+
+/** A settings save: the document and the version the page read (null when there was none). */
+const SETTINGS_SAVE = z
+  .object({ settings: z.record(z.string(), z.unknown()), version: z.number().int().min(1).nullable() })
+  .strict();
 
 /** A procurement as the window sends it. */
 const COST: z.ZodType<GanttCost> = z.object({
@@ -118,10 +124,16 @@ export function updateVersion(text: string): string {
   return read(UPDATE, text).version;
 }
 
-/** The receipts and the change of a payment's save. */
-export function paymentSave(text: string): readonly [GanttReceipt[], PaymentChange] {
+/** The version the payment was opened at (the length of its log then), the receipts and the change of its save. */
+export function paymentSave(text: string): readonly [number, GanttReceipt[], PaymentChange] {
   const sent = read(PAYMENT_SAVE, text);
-  return [sent.payment.received, sent.change];
+  return [sent.seen, sent.payment.received, sent.change];
+}
+
+/** The settings document of a save, as JSON text for the store to validate, and the version the page read. */
+export function settingsSave(text: string): readonly [string, number | null] {
+  const sent = read(SETTINGS_SAVE, text);
+  return [JSON.stringify(sent.settings), sent.version];
 }
 
 /** The procurement and the change of a procurement's save. */

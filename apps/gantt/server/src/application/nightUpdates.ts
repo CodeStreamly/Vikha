@@ -60,6 +60,6 @@ export class NightUpdates {
   async #isOn(): Promise<boolean> {
     if (this.#with.isOnByCopy !== null) return this.#with.isOnByCopy;
     const saved = await this.#with.settings.read();
-    return saved?.[AUTO_UPDATE] !== false;
+    return saved?.settings[AUTO_UPDATE] !== false;
   }
 }

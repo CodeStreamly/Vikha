@@ -12,16 +12,67 @@
  * host keeps what it reports, so mounted with none it would report its defaults over everyone's settings.
  */
 import { orReported } from './fallback.ts';
+import { ConflictError } from './ports.ts';
 import type { ErrorReporter, SettingsStore, SharedSettings } from './ports.ts';
 
+/**
+ * The shared settings this page keeps for everyone: the version it last read or saved, and its saves one after another.
+ *
+ * @remarks
+ * A save goes over the version the last one gave, so the page's own quick changes never refuse each other. A save the
+ * server refuses as stale (someone else saved since) stops every later one: each is shown the refusal instead, until
+ * the page is reloaded with the settings as they are now.
+ */
+export class SettingsKeeper {
+  readonly #store: SettingsStore;
+  readonly #onStale: (refused: ConflictError) => void;
+  #version: number | null = null;
+  #stale: ConflictError | null = null;
+  #saving: Promise<unknown> = Promise.resolve();
+
+  /** A keeper over the store, showing a refusal as stale through `onStale`. */
+  constructor(store: SettingsStore, onStale: (refused: ConflictError) => void) {
+    this.#store = store;
+    this.#onStale = onStale;
+  }
+
+  /** The settings the server keeps (`{}` before anyone saved any), their version remembered for the next save. */
+  async read(): Promise<Partial<SharedSettings>> {
+    const kept = await this.#store.read();
+    this.#version = kept?.version ?? null;
+    return kept?.settings ?? {};
+  }
+
+  /** Keep the shared settings for everyone once the saves before it are done; rejects when the server refused it. */
+  keep(shared: SharedSettings): Promise<void> {
+    const saved = this.#saving.then(() => this.#save(shared));
+    this.#saving = Promise.allSettled([saved]);
+    return saved;
+  }
+
+  async #save(shared: SharedSettings): Promise<void> {
+    if (this.#stale !== null) {
+      this.#onStale(this.#stale);
+      return;
+    }
+    try {
+      this.#version = await this.#store.save(shared, this.#version);
+    } catch (error: unknown) {
+      if (!(error instanceof ConflictError)) throw error;
+      this.#stale = error;
+      this.#onStale(error);
+    }
+  }
+}
+
 /** The settings to open with: the server's (`{}` before anyone saved any), or null when it cannot be reached. */
-export function openSettings(store: SettingsStore, reporter: ErrorReporter): Promise<Partial<SharedSettings> | null> {
-  return orReported(async () => (await store.read()) ?? {}, reporter, { action: 'read the settings' });
+export function openSettings(keeper: SettingsKeeper, reporter: ErrorReporter): Promise<Partial<SharedSettings> | null> {
+  return orReported(() => keeper.read(), reporter, { action: 'read the settings' });
 }
 
 /** The settings and the reporter their failures go to. */
 interface SettingsPorts {
-  readonly store: SettingsStore;
+  readonly keeper: SettingsKeeper;
   readonly reporter: ErrorReporter;
 }
 
@@ -37,12 +88,7 @@ export async function startPage<P>(
   draw: (opened: P | 'loading', saved: Partial<SharedSettings> | null) => void,
 ): Promise<void> {
   const plan = loadPlan();
-  const saved = await openSettings(ports.store, ports.reporter);
+  const saved = await openSettings(ports.keeper, ports.reporter);
   draw('loading', saved);
   draw(await plan, saved);
-}
-
-/** Keep the shared settings for everyone. */
-export function keepSettings(store: SettingsStore, shared: SharedSettings): Promise<void> {
-  return store.save(shared);
 }

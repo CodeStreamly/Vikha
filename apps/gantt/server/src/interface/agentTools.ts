@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { NotFoundError } from '../application/money.ts';
 import { COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
 import { firstLine } from './bodies.ts';
+import { ConflictError } from '../domain/conflict.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { Services } from './services.ts';
 
@@ -39,7 +40,7 @@ async function answered(services: Services, work: () => Promise<unknown>): Promi
   try {
     return shown(await work());
   } catch (error: unknown) {
-    if (error instanceof NotFoundError || error instanceof RefusedError) {
+    if (error instanceof NotFoundError || error instanceof RefusedError || error instanceof ConflictError) {
       return { content: [{ type: 'text', text: error.message }], isError: true };
     }
     services.reporter.report(error, { source: 'mcp' });

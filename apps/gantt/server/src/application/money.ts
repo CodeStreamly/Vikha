@@ -8,12 +8,13 @@
  * so the next page load shows it without pulling the tasks again.
  */
 import type { CostChange, GanttCost, GanttPayment, GanttReceipt, PaymentChange } from '@vikha/domain';
+import { ConflictError, unchangedSince } from '../domain/conflict.ts';
 import { checked, nextId } from '../domain/costs.ts';
 import { imported } from '../domain/importing.ts';
 import { shown } from '../domain/placing.ts';
 import { logged, record, RefusedError } from '../domain/recording.ts';
 import { costKept, costShown } from '../domain/stored.ts';
-import type { Clock, CostsStore, PaymentsFile, PaymentsStore } from './ports.ts';
+import type { Clock, CostsStore, Opened, PaymentsFile, PaymentsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
 /** No such payment or procurement, or one the plan does not show. */
@@ -55,12 +56,13 @@ export class PaymentsService {
   }
 
   /**
-   * Record money received on one payment.
+   * Record money received on one payment, opened at version `opened.seen` (the length of its log then).
    *
-   * @throws NotFoundError or RefusedError (its message goes to the form).
+   * @throws NotFoundError, RefusedError or ConflictError (its message goes to the form).
    */
-  async save(id: string, received: readonly GanttReceipt[], change: PaymentChange): Promise<GanttPayment> {
+  async save(opened: Opened, received: readonly GanttReceipt[], change: PaymentChange): Promise<GanttPayment> {
     const { payments, plans, clock } = this.#books;
+    const { id } = opened;
     const stored = await payments.get(id);
     const { plan } = await plans.last();
     const projects = new Set(plan.projects.map((p) => p.id));
@@ -68,9 +70,10 @@ export class PaymentsService {
     if (stored === null || due === null || stored.project === null || !projects.has(stored.project)) {
       throw new NotFoundError(id);
     }
+    unchangedSince(stored.log, opened.seen, 'payment');
     const people = new Set(plan.people.map((p) => p.id));
     const kept = record(stored, received, { change, people, today: clock.today() });
-    const saved = await payments.keepReceipts(id, kept, logged(change, clock.minute()));
+    const saved = await payments.keepReceipts(opened, kept, logged(change, clock.minute()));
     await plans.reloadPayments();
     return shown(saved, due, new Map(plan.items.map((item) => [item.key, item])));
   }
@@ -91,9 +94,10 @@ export class CostsService {
    * Add, change or delete one procurement; returns it as kept, with its log.
    *
    * @remarks
-   * For a delete, the one removed, its log ending with the delete.
+   * For a delete, the one removed, its log ending with the delete. The log sent with the procurement is the one the
+   * window was opened with: its length is the version the save is made on.
    *
-   * @throws NotFoundError or RefusedError (its message goes to the window).
+   * @throws NotFoundError, RefusedError or ConflictError (its message goes to the window).
    */
   async save(cost: GanttCost, change: CostChange): Promise<GanttCost> {
     const { plan } = await this.#books.plans.last();
@@ -104,13 +108,28 @@ export class CostsService {
     };
     const kept = checked(cost, change, known);
     const held = kept.id;
-    if (held !== null && (await this.#store.get(held)) === null) throw new NotFoundError(held);
+    if (held !== null && (await this.#store.get(held)) === null) await this.#gone(held);
     const entry = logged(change, this.#books.clock.minute());
+    const seen = cost.log.length;
     const saved =
       change.action === 'cost.delete' && held !== null
-        ? { ...kept, log: await this.#store.remove(held, entry) }
-        : costShown(await this.#store.keep(costKept({ ...kept, id: held ?? nextId(await this.#store.ids()) }), entry));
+        ? { ...kept, log: await this.#store.remove({ id: held, seen }, entry) }
+        : costShown(
+            await this.#store.keep(costKept({ ...kept, id: held ?? nextId(await this.#store.ids()) }), entry, seen),
+          );
     await this.#books.plans.reloadPayments();
     return saved;
+  }
+
+  /**
+   * A procurement not kept: deleted since the window was opened when its id was ever given, else unknown.
+   *
+   * @throws ConflictError or NotFoundError, always.
+   */
+  async #gone(id: string): Promise<never> {
+    if ((await this.#store.ids()).includes(id)) {
+      throw new ConflictError('This procurement was deleted since you opened it. Reload the page.');
+    }
+    throw new NotFoundError(id);
   }
 }

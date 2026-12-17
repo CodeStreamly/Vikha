@@ -9,7 +9,7 @@ import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Settings } from '@vikha/domain';
+import { settingsUnchanged, type KeptSettings } from '../src/domain/conflict.ts';
 import { z } from 'zod';
 import { CostsService, PaymentsService, type Books } from '../src/application/money.ts';
 import type { AgentKeys, Clock, ErrorReporter, SettingsStore } from '../src/application/ports.ts';
@@ -68,17 +68,19 @@ export class MemoryAgentKeys implements AgentKeys {
 
 /** The settings in memory; the database's are tested in the database tests. */
 class MemorySettings implements SettingsStore {
-  value: Settings | null = null;
+  kept: KeptSettings | null = null;
 
-  /** What was kept, or null. */
-  read(): Promise<Settings | null> {
-    return Promise.resolve(this.value);
+  /** What was kept with its version, or null. */
+  read(): Promise<KeptSettings | null> {
+    return Promise.resolve(this.kept);
   }
 
-  /** Keep the document. */
-  keep(document: string): Promise<Settings> {
-    this.value = settingsText(document);
-    return Promise.resolve(this.value);
+  /** Keep the document when the kept settings are still at the version it read. */
+  async keep(document: string, seen: number | null): Promise<KeptSettings> {
+    const settings = settingsText(document);
+    settingsUnchanged(this.kept, seen, settings);
+    this.kept = { settings, version: (this.kept?.version ?? 0) + 1 };
+    return this.kept;
   }
 }
 

@@ -6,9 +6,20 @@
 import type { Hono } from 'hono';
 import { isDay } from '../domain/days.ts';
 import { NotFoundError } from '../application/money.ts';
+import { ConflictError } from '../domain/conflict.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { failed, json, withBody, type Ctx, type Bound } from './answering.ts';
-import { costSave, firstLine, invalid, isMalformed, MAX_BODY, MAX_REPORT, pageReport, paymentSave } from './bodies.ts';
+import {
+  costSave,
+  firstLine,
+  invalid,
+  isMalformed,
+  MAX_BODY,
+  MAX_REPORT,
+  pageReport,
+  paymentSave,
+  settingsSave,
+} from './bodies.ts';
 import type { Services } from './services.ts';
 
 /** A currency code. */
@@ -21,7 +32,7 @@ interface Saving {
   readonly missing: string;
 }
 
-/** Answer a save: the saved thing, or the error the page's form shows (400 malformed, 422 refused, 404). */
+/** Answer a save: the saved thing, or the error the page's form shows (400 malformed, 422 refused, 404, 409 stale). */
 async function saved(c: Ctx, saving: Saving, save: (text: string) => Promise<unknown>): Promise<Response> {
   return withBody(c, MAX_BODY, (text) => savedAnswer(c, saving, () => save(text)));
 }
@@ -33,6 +44,7 @@ async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>)
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: invalid(saving.what, error) });
     if (error instanceof RefusedError) return json(c, 422, { error: error.message });
+    if (error instanceof ConflictError) return json(c, 409, { error: error.message });
     if (error instanceof NotFoundError)
       return json(c, 404, { error: `no ${saving.missing} ${error.message} on the chart` });
     throw error;
@@ -40,7 +52,8 @@ async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>)
 }
 
 /**
- * The work's answer with 200, or 400 with the reason when `refused` names one for the error; any other error goes on.
+ * The work's answer with 200; 409 with the message when it was sent over a version no longer kept; 400 with the
+ * reason when `refused` names one for the error; any other error goes on.
  */
 async function refusing(
   c: Ctx,
@@ -50,6 +63,7 @@ async function refusing(
   try {
     return json(c, 200, await work());
   } catch (error: unknown) {
+    if (error instanceof ConflictError) return json(c, 409, { error: error.message });
     const reason = refused(error);
     if (reason === null) throw error;
     return json(c, 400, { error: reason });
@@ -78,13 +92,19 @@ async function rate(c: Ctx, services: Services): Promise<Response> {
   }
 }
 
-/** The settings, kept for everyone. */
+/** The settings, kept for everyone over the version the page read; answered with their new version. */
 function keepSettings(c: Ctx, services: Services): Promise<Response> {
   const refused = (error: unknown): string | null =>
     isMalformed(error) || error instanceof RangeError ? firstLine(error) : null;
   return withBody(c, MAX_BODY, (text) =>
-    refusing(c, async () => ({ settings: await services.settings.keep(text) }), refused),
+    refusing(c, async () => ({ ...(await services.settings.keep(...settingsSave(text))) }), refused),
   );
+}
+
+/** The settings kept and their version; both null before anyone saved any. */
+async function keptSettings(c: Ctx, services: Services): Promise<Response> {
+  const kept = await services.settings.read();
+  return json(c, 200, { settings: kept?.settings ?? null, version: kept?.version ?? null });
 }
 
 /** An error the page caught, reported. */
@@ -102,12 +122,15 @@ function reported(c: Ctx, services: Services, text: string): Response {
 
 /** The routes that write, and the rates. */
 export function moneyRoutes(app: Hono<Bound>, services: Services): void {
-  app.get('/api/settings', async (c) => json(c, 200, { settings: await services.settings.read() }));
+  app.get('/api/settings', (c) => keptSettings(c, services));
   app.put('/api/settings', (c) => keepSettings(c, services));
   app.get('/api/rates', (c) => rate(c, services));
   app.post('/api/payments/:id{[A-Za-z0-9._-]{1,64}}', (c) => {
     const saving = { name: 'payment', what: 'receipt', missing: 'payment' } as const;
-    return saved(c, saving, (text) => services.money.save(c.req.param('id'), ...paymentSave(text)));
+    return saved(c, saving, (text) => {
+      const [seen, received, change] = paymentSave(text);
+      return services.money.save({ id: c.req.param('id'), seen }, received, change);
+    });
   });
   app.post('/api/costs', (c) => {
     const saving = { name: 'cost', what: 'procurement', missing: 'procurement' } as const;

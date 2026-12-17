@@ -67,7 +67,8 @@ export async function recordReceipt(services: Services, sent: AgentReceipt): Pro
   const receipt = await receiptOf(services, sent, payment.currency);
   const summary = `${BY_AGENT}received ${String(sent.amount)} ${payment.currency} on ${sent.date}`;
   const change = { action: 'receipt.add' as const, by: sent.by, comment: sent.comment, summary };
-  return { payment: await services.money.save(sent.payment, [...payment.received, receipt], change) };
+  const opened = { id: sent.payment, seen: payment.log?.length ?? 0 };
+  return { payment: await services.money.save(opened, [...payment.received, receipt], change) };
 }
 
 /** Record a new procurement. */

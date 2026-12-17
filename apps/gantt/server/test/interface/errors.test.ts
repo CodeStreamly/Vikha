@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
-import type { Settings } from '@vikha/domain';
+import type { KeptSettings } from '../../src/domain/conflict.ts';
 import type { SettingsStore } from '../../src/application/ports.ts';
 import { StderrReporter } from '../../src/infrastructure/telemetry/stderr.ts';
 import { PageError } from '../../src/interface/bodies.ts';
@@ -22,12 +22,12 @@ const REPORT = JSON.stringify({
 /** Settings whose database is gone. */
 class BrokenSettings implements SettingsStore {
   /** Fails. */
-  read(): Promise<Settings | null> {
+  read(): Promise<KeptSettings | null> {
     return Promise.reject(new Error('the settings table is gone'));
   }
 
   /** Fails. */
-  keep(document: string): Promise<Settings> {
+  keep(document: string): Promise<KeptSettings> {
     return Promise.reject(new Error(document));
   }
 }

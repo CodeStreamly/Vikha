@@ -3,7 +3,8 @@
 /**
  * What the chart needs from outside, as interfaces: infrastructure implements them, tests give fakes.
  */
-import type { CostAction, LogEntry, NightRun, PaymentAction, Settings } from '@vikha/domain';
+import type { CostAction, LogEntry, NightRun, PaymentAction } from '@vikha/domain';
+import type { KeptSettings } from '../domain/conflict.ts';
 import type { Imported } from '../domain/importing.ts';
 import type { RawPaymentsDoc } from '../domain/raw.ts';
 import type { StoredCost, StoredFinance, StoredPayment, StoredReceipt } from '../domain/stored.ts';
@@ -46,6 +47,12 @@ export interface PaymentsFile {
   read(): Promise<RawPaymentsDoc | null>;
 }
 
+/** The record a save was opened on: its id and its version then (the length of its log). */
+export interface Opened {
+  readonly id: string;
+  readonly seen: number;
+}
+
 /** Payments in our database: the master of amounts and money received. */
 export interface PaymentsStore {
   /** Planning rates and when the payments were imported; null before the import. */
@@ -54,8 +61,16 @@ export interface PaymentsStore {
   all(): Promise<StoredPayment[]>;
   /** One payment, or null. */
   get(id: string): Promise<StoredPayment | null>;
-  /** Replace the payment's receipts and add the entry to its log, in one transaction. */
-  keepReceipts(id: string, received: readonly StoredReceipt[], entry: LogEntry<PaymentAction>): Promise<StoredPayment>;
+  /**
+   * Replace the payment's receipts and add the entry to its log, in one transaction.
+   *
+   * @throws ConflictError when the payment is no longer at the version the save was opened on.
+   */
+  keepReceipts(
+    opened: Opened,
+    received: readonly StoredReceipt[],
+    entry: LogEntry<PaymentAction>,
+  ): Promise<StoredPayment>;
   /** Add the imported payments not held yet (by id) and, the first time, the planning rates; returns the ids added. */
   load(imported: Imported, since: string): Promise<string[]>;
 }
@@ -68,10 +83,21 @@ export interface CostsStore {
   get(id: string): Promise<StoredCost | null>;
   /** Every id ever given, deleted ones included, so an id is never given twice. */
   ids(): Promise<string[]>;
-  /** Insert or replace the procurement (its id set) and add the entry to its log, in one transaction. */
-  keep(cost: StoredCost, entry: LogEntry<CostAction>): Promise<StoredCost>;
-  /** Delete the procurement and add the entry to its log, in one transaction; returns the whole log. */
-  remove(id: string, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]>;
+  /**
+   * Insert or replace the procurement (its id set) and add the entry to its log, in one transaction.
+   *
+   * @remarks
+   * `seen` is the version the save was opened on: the length of the procurement's log, 0 for a new one.
+   *
+   * @throws ConflictError when the procurement is no longer at that version.
+   */
+  keep(cost: StoredCost, entry: LogEntry<CostAction>, seen: number): Promise<StoredCost>;
+  /**
+   * Delete the procurement and add the entry to its log, in one transaction; returns the whole log.
+   *
+   * @throws ConflictError when the procurement is no longer at the version the delete was opened on.
+   */
+  remove(opened: Opened, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]>;
 }
 
 /** The official exchange rates of the hryvnia. */
@@ -98,10 +124,15 @@ export interface Clock {
 
 /** The shared settings, one set for everyone. */
 export interface SettingsStore {
-  /** The saved settings; null before anyone saved any. */
-  read(): Promise<Settings | null>;
-  /** Keep the settings document the page sent, as JSON text; rejects when it is not one or is too large. */
-  keep(document: string): Promise<Settings>;
+  /** The saved settings with their version; null before anyone saved any. */
+  read(): Promise<KeptSettings | null>;
+  /**
+   * Keep the settings document the page sent, as JSON text, over the version it read (`seen`, null when it read none).
+   *
+   * @throws RangeError or a parse error when it is not one or is too large; ConflictError when the kept settings are
+   * at another version.
+   */
+  keep(document: string, seen: number | null): Promise<KeptSettings>;
 }
 
 /** The copy's agent key, kept as its SHA-256 only, so the key itself is never stored. */

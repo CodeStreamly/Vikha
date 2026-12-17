@@ -28,14 +28,18 @@ test('a fee with its payments and log is kept, changed and removed', async () =>
   await withMigrated(async (db) => {
     await new DbPayments(db).load(importedDoc(), '2026-12-01T10:00');
     const store = new DbCosts(db);
-    assert.deepEqual(await store.keep(FEE, ADDED), { ...FEE, log: [ADDED] });
-    assert.deepEqual(await store.keep(TOOL, ADDED), { ...TOOL, log: [ADDED] });
+    assert.deepEqual(await store.keep(FEE, ADDED, 0), { ...FEE, log: [ADDED] });
+    assert.deepEqual(await store.keep(TOOL, ADDED, 0), { ...TOOL, log: [ADDED] });
     const edited = await store.keep(
       { ...FEE, payments: ['PL-5'], amount: moneyOf(350, 'EUR') },
       { ...ADDED, action: 'cost.edit' },
+      1,
     );
     assert.deepEqual([edited.payments, edited.amount, edited.log.length], [['PL-5'], moneyOf(350, 'EUR'), 2]);
-    const log = await store.remove('CO-002', { ...ADDED, action: 'cost.delete', at: '2026-12-04T22:00' });
+    const log = await store.remove(
+      { id: 'CO-002', seen: 1 },
+      { ...ADDED, action: 'cost.delete', at: '2026-12-04T22:00' },
+    );
     assert.deepEqual(
       log.map((e) => e.action),
       ['cost.add', 'cost.delete'],

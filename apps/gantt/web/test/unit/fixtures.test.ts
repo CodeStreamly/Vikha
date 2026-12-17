@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fee, makeEmail, makePayment, makeShared } from '../fixtures.ts';
+import { fee, makeEmail, makePayment, makePaymentLogEntry, makeShared } from '../fixtures.ts';
 
 void test('an email is invented, at Acme', () => {
   assert.deepEqual([makeEmail(), makeEmail('pm')], ['dana@acme.example', 'pm@acme.example']);
@@ -19,6 +19,17 @@ void test('a payment is 1,000 EUR for the launch of acme, 200 EUR of it received
     ['PL-1', 'acme', 1000, 'EUR', '2026-12-28', []],
   );
   assert.deepEqual(payment.received, [{ date: '2026-12-02', amount: 200, rate: 1.07, rateSource: 'nbu' }]);
+});
+
+void test('a payment log entry is dev-1 receiving money at 10:00 on 3 Dec 2026, or the person named', () => {
+  assert.deepEqual(makePaymentLogEntry(), {
+    at: '2026-12-03T10:00',
+    by: 'dev-1',
+    action: 'receipt.add',
+    summary: 'Received',
+    comment: 'bank',
+  });
+  assert.equal(makePaymentLogEntry('pm-1').by, 'pm-1');
 });
 
 void test('a fee is a new referral fee of 300 USD paid once for one payment', () => {
@@ -39,6 +50,7 @@ void test('the shared settings hold the design system defaults the tests start f
 
 void test('each call is a fresh object, so a test that changes one leaves the next untouched', () => {
   assert.notEqual(makePayment().received, makePayment().received);
+  assert.notEqual(makePaymentLogEntry(), makePaymentLogEntry());
   assert.notEqual(makeShared().boardFolded, makeShared().boardFolded);
   assert.notEqual(fee().payments, fee().payments);
 });

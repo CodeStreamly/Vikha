@@ -27,13 +27,29 @@ export interface PlanSource {
 /** The settings kept for everyone: all but the viewer's own language and theme (GanttSettings.shared). */
 export type SharedSettings = Omit<GanttSettingsShape, 'lang' | 'theme'>;
 
+/** The shared settings as the server keeps them, with their version: each save raises it by one. */
+export interface KeptSettings {
+  readonly settings: Partial<SharedSettings>;
+  readonly version: number;
+}
+
 /** The shared settings, one set for everyone who opens the chart, kept by the server (its database). */
 export interface SettingsStore {
-  /** The saved settings, or null before anyone saved any; rejects when the server cannot be reached. */
-  read(): Promise<Partial<SharedSettings> | null>;
-  /** Keep these settings for everyone; rejects when the server refused or could not be reached. */
-  save(settings: SharedSettings): Promise<void>;
+  /** The saved settings with their version, or null before anyone saved any; rejects when the server cannot be reached. */
+  read(): Promise<KeptSettings | null>;
+  /**
+   * Keep these settings for everyone over the version this page has (null before anyone saved any); resolves to the
+   * new version.
+   *
+   * @remarks
+   * Rejects with a {@link ConflictError} when someone saved since that version, else when the server refused or could
+   * not be reached.
+   */
+  save(settings: SharedSettings, version: number | null): Promise<number>;
 }
+
+/** A save the server refused because the record changed since this page read it: the message says what changed. */
+export class ConflictError extends Error {}
 
 /** Payments in our database: money received is recorded there, never in the task source. */
 export interface PaymentsStore {

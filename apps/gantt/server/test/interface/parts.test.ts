@@ -81,11 +81,12 @@ test('a use case that fails unexpectedly is answered 500 on the routes that writ
   served.settings.keep = () => Promise.reject(broken);
   const receipt = JSON.stringify({
     payment: { received: [] },
+    seen: 0,
     change: { action: 'receipt.delete', by: 'dev-1', comment: '', summary: 'Removed' },
   });
   const statuses = await running(served, root, async (url) => [
     (await get(`${url}/api/payments/PL-1`, { method: 'POST', body: receipt }))[0],
-    (await get(`${url}/api/settings`, { method: 'PUT', body: '{}' }))[0],
+    (await get(`${url}/api/settings`, { method: 'PUT', body: '{"settings": {}, "version": null}' }))[0],
   ]);
   assert.deepEqual(statuses, [500, 500]);
   assert.deepEqual(

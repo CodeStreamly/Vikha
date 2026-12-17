@@ -83,11 +83,15 @@ def test_a_survivor_and_a_mutant_no_test_runs_are_named_and_killed_ones_are_not(
     ]
 
 
-def make_package(tmp_path: Path) -> Path:
-    """A package on main with src/money.ts and a Stryker config, cloned so `origin/main` exists."""
+def make_package(tmp_path: Path, runner: str = "vitest") -> Path:
+    """A package on main with src/money.ts and a Stryker config for `runner`, cloned so `origin/main` exists."""
     origin = new_repo(tmp_path / "origin")
     write_file(origin, "src/money.ts", "export const a = 1;\n")
-    config = {"mutate": ["src/**/*.ts"], "jsonReporter": {"fileName": "reports/mutation/mutation.json"}}
+    config = {
+        "testRunner": runner,
+        "mutate": ["src/**/*.ts"],
+        "jsonReporter": {"fileName": "reports/mutation/mutation.json"},
+    }
     write_file(origin, "stryker.config.json", json.dumps(config))
     run_git(origin, "add", "--all")
     run_git(origin, "commit", "-q", "-m", "package")
@@ -137,6 +141,13 @@ def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
             ]
         ],
     )
+
+
+def test_a_command_runner_runs_every_changed_mutant_again_since_it_cannot_tell_which_tests_changed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = make_package(tmp_path, runner="command")
+    assert run_on_change(package, monkeypatch) == ([], [["stryker.config.json", "--mutate", "src/money.ts:2-2"]])
 
 
 @pytest.mark.parametrize("setting", [("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true")])

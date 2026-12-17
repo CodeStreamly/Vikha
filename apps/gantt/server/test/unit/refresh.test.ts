@@ -109,7 +109,7 @@ test('a saved receipt reaches the last plan without a pull, and the notes are no
   const service = new PlanService(planSources(source, store));
   await service.last();
   const entry = makeLogEntry('receipt.delete', { at: '2026-12-03T20:10', summary: 'Removed', comment: 'no' });
-  await store.keepReceipts('PL-5', [], entry);
+  await store.keepReceipts({ id: 'PL-5', seen: 0 }, [], entry);
   await service.reloadPayments();
   const { plan, notes } = await service.last();
   assert.deepEqual([source.pulls, plan.paymentsAsOf], [0, '2026-12-03T20:10']);

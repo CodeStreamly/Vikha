@@ -3,7 +3,7 @@
 /**
  * The page's test data and fakes, all invented: no client data.
  */
-import type { GanttCost, GanttPayment } from '../../design-system/index.d.ts';
+import type { GanttCost, GanttPayment, PaymentLogEntry } from '../../design-system/index.d.ts';
 import type { ErrorReporter, ReportContext, PlanSource, SharedSettings } from '../src/application/ports.ts';
 import type { ServerPlan } from '../src/domain/plan.ts';
 import type { ServerUpdates } from '@vikha/domain';
@@ -169,6 +169,11 @@ export function fee(over: Partial<GanttCost> = {}): GanttCost {
 /** An invented email at Acme: `dana@acme.example` by default. */
 export function makeEmail(name = 'dana'): string {
   return `${name}@acme.example`;
+}
+
+/** An entry of a payment's log: `by` (dev-1 unless named) received money at 10:00 on 3 Dec 2026. */
+export function makePaymentLogEntry(by = 'dev-1'): PaymentLogEntry {
+  return { at: '2026-12-03T10:00', by, action: 'receipt.add', summary: 'Received', comment: 'bank' };
 }
 
 /** A payment of 1,000 EUR for the launch of project acme, due by contract on 28 Dec 2026, 200 EUR of it received. */

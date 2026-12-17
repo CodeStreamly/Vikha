@@ -12,7 +12,8 @@ import { makeApp } from '../../src/interface/http.ts';
 import { ask, folder, get, KeptReports, server, services } from '../serving.ts';
 
 /** The settings the page keeps. */
-const SETTINGS = '{"lang": "en", "theme": "dark", "blockedLimit": 5, "horizonWeeks": 6, "emptyMonths": "hide"}';
+const SETTINGS =
+  '{"settings": {"lang": "en", "theme": "dark", "blockedLimit": 5, "horizonWeeks": 6, "emptyMonths": "hide"}, "version": null}';
 
 /** What the server says when a body is missing, not JSON or too large. */
 const NO_BODY = { error: 'a JSON body of at most 64 KB is expected' };

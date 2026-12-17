@@ -11,6 +11,7 @@ import { CostsService, NotFoundError, PaymentsService } from '../../src/applicat
 import type { CostsStore } from '../../src/application/ports.ts';
 import { RateService } from '../../src/application/rates.ts';
 import { PlanService, type PlanSources } from '../../src/application/refresh.ts';
+import { ConflictError } from '../../src/domain/conflict.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
 import {
   CLOCK,
@@ -77,15 +78,34 @@ test('the import needs the file', async () => {
 test('a save logs the change and returns the payment as drawn', async () => {
   const [money] = paymentsService(await loadedPayments());
   const change = { action: 'receipt.delete', by: 'dev-1', comment: 'duplicate', summary: 'Removed 100 $' } as const;
-  const saved = await money.save('PL-5', [], change);
+  const saved = await money.save({ id: 'PL-5', seen: 0 }, [], change);
   assert.deepEqual([saved.received, saved.epic], [[], null]);
   assert.deepEqual(saved.log, [{ at: '2026-12-03T14:05', ...change }]);
+});
+
+test('a second save of a payment opened before the first is refused naming it, and the first is kept', async () => {
+  const store = await loadedPayments();
+  const [money] = paymentsService(store);
+  const change = { action: 'receipt.delete', by: 'dev-1', comment: 'duplicate', summary: 'Removed 100 $' } as const;
+  await money.save({ id: 'PL-5', seen: 0 }, [], change);
+  const late = { ...change, by: 'pm-1', summary: 'Removed 50 $' };
+  await assert.rejects(
+    money.save({ id: 'PL-5', seen: 0 }, [], late),
+    new ConflictError(
+      'This payment changed since you opened it: 2026-12-03T14:05 dev-1 - Removed 100 $. ' +
+        'Reload the page and enter your change again.',
+    ),
+  );
+  assert.deepEqual(
+    (await store.get('PL-5'))?.log.map((e) => e.summary),
+    ['Removed 100 $'],
+  );
 });
 
 test.each(['PL-404', 'PL-3'])('only payments on the chart can be saved: %s', async (id) => {
   const [money] = paymentsService(await loadedPayments());
   const change = { action: 'receipt.delete', by: 'dev-1', comment: 'c', summary: 's' } as const;
-  await assert.rejects(money.save(id, [], change), new NotFoundError(id));
+  await assert.rejects(money.save({ id, seen: 0 }, [], change), new NotFoundError(id));
 });
 
 test('a rate is asked of the NBU once', async () => {
@@ -126,16 +146,38 @@ test('a fee is added with an id and its log, and shown in the next plan', async 
 
 test('an edit keeps the log, and a delete removes it from the plan but not its id', async () => {
   const [money, store, plans] = await costsService();
-  await money.save(makeFee(), costChange('cost.add'));
-  const edited = await money.save(makeFee({ id: 'CO-001', amount: 350 }), costChange('cost.edit'));
+  const added = await money.save(makeFee(), costChange('cost.add'));
+  const edited = await money.save(makeFee({ id: 'CO-001', amount: 350, log: added.log }), costChange('cost.edit'));
   assert.deepEqual([edited.amount, edited.log.map((e) => e.action)], [350, ['cost.add', 'cost.edit']]);
-  const gone = await money.save(makeFee({ id: 'CO-001' }), costChange('cost.delete'));
+  const gone = await money.save(makeFee({ id: 'CO-001', log: edited.log }), costChange('cost.delete'));
   assert.deepEqual(
     gone.log.map((e) => e.action),
     ['cost.add', 'cost.edit', 'cost.delete'],
   );
   assert.deepEqual([(await plans.last()).plan.costs, await store.ids()], [[], ['CO-001']]);
   assert.equal((await money.save(makeFee(), costChange('cost.add'))).id, 'CO-002');
+});
+
+test('a procurement edited or deleted from the log it was opened with, after another change, is refused', async () => {
+  const [money] = await costsService();
+  const added = await money.save(makeFee(), costChange('cost.add'));
+  await money.save(makeFee({ id: 'CO-001', amount: 350, log: added.log }), costChange('cost.edit'));
+  const refusal = new ConflictError(
+    'This procurement changed since you opened it: 2026-12-03T14:05 dev-1 - cost.edit. ' +
+      'Reload the page and enter your change again.',
+  );
+  await assert.rejects(money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.edit')), refusal);
+  await assert.rejects(money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.delete')), refusal);
+});
+
+test('a procurement deleted since the window was opened is refused as deleted, not as unknown', async () => {
+  const [money] = await costsService();
+  const added = await money.save(makeFee(), costChange('cost.add'));
+  await money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.delete'));
+  await assert.rejects(
+    money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.edit')),
+    new ConflictError('This procurement was deleted since you opened it. Reload the page.'),
+  );
 });
 
 test('a procurement not held cannot be changed, and a bad one says why', async () => {

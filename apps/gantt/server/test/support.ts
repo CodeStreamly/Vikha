@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import type { CostAction, GanttCost, LogEntry, PaymentAction } from '@vikha/domain';
-import type { Clock, CostsStore, ExchangeRates, PaymentsStore, RatesCache } from '../src/application/ports.ts';
+import type { Clock, CostsStore, ExchangeRates, Opened, PaymentsStore, RatesCache } from '../src/application/ports.ts';
+import { unchangedSince } from '../src/domain/conflict.ts';
 import { imported, type Imported } from '../src/domain/importing.ts';
 import { buildPlan, type Sources } from '../src/domain/plan.ts';
 import type { RawPaymentsDoc } from '../src/domain/raw.ts';
@@ -110,13 +111,18 @@ export class MemoryPayments extends MemoryStore<StoredPayment> implements Paymen
     return Promise.resolve(this.fin);
   }
 
-  /** The receipts replaced and the entry logged. */
-  keepReceipts(id: string, received: readonly StoredReceipt[], entry: LogEntry<PaymentAction>): Promise<StoredPayment> {
+  /** The receipts replaced and the entry logged, when nobody changed the payment since it was opened. */
+  async keepReceipts(
+    { id, seen }: Opened,
+    received: readonly StoredReceipt[],
+    entry: LogEntry<PaymentAction>,
+  ): Promise<StoredPayment> {
     const held = this.stored.get(id);
-    if (held === undefined) return Promise.reject(new RangeError(`no payment ${id}`));
+    if (held === undefined) throw new RangeError(`no payment ${id}`);
+    unchangedSince(held.log, seen, 'payment');
     const next = { ...held, received, log: [...held.log, entry] };
     this.stored.set(id, next);
-    return Promise.resolve(next);
+    return next;
   }
 
   /** The payments not held yet added, and the settings the first time. */
@@ -173,22 +179,29 @@ export class MemoryCosts extends MemoryStore<StoredCost> implements CostsStore {
     return Promise.resolve([...this.logs.keys()]);
   }
 
-  /** Keep a procurement and log the entry. */
-  keep(cost: StoredCost, entry: LogEntry<CostAction>): Promise<StoredCost> {
+  /** Keep a procurement and log the entry, when it is still at version `seen`. */
+  async keep(cost: StoredCost, entry: LogEntry<CostAction>, seen: number): Promise<StoredCost> {
     const id = cost.id ?? '';
-    const log = [...(this.logs.get(id) ?? []), entry];
-    this.logs.set(id, log);
+    const log = this.#logged({ id, seen }, entry);
     const kept = { ...cost, log };
     this.stored.set(id, kept);
-    return Promise.resolve(kept);
+    return kept;
   }
 
-  /** Delete a procurement and log the entry. */
-  remove(id: string, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
-    this.stored.delete(id);
-    const log = [...(this.logs.get(id) ?? []), entry];
+  /** Delete a procurement and log the entry, when it is still as opened. */
+  async remove(opened: Opened, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
+    const log = this.#logged(opened, entry);
+    this.stored.delete(opened.id);
+    return log;
+  }
+
+  /** The log with the entry added, refused when it grew since the record was opened. */
+  #logged({ id, seen }: Opened, entry: LogEntry<CostAction>): LogEntry<CostAction>[] {
+    const before = this.logs.get(id) ?? [];
+    unchangedSince(before, seen, 'procurement');
+    const log = [...before, entry];
     this.logs.set(id, log);
-    return Promise.resolve(log);
+    return log;
   }
 }
 

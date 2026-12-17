@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Gantt's database on a real PostgreSQL: the migrations, the settings, the payments and the NBU's rates.
+ * The Gantt's database on a real PostgreSQL: the migrations, the payments and the NBU's rates (the settings: `settings.test.ts`).
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
 import { connect, migrate, MIGRATIONS, waitFor } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { DbAgentKeys, DbNightLog, DbRates, DbSettings } from '../../src/infrastructure/database/stores.ts';
+import { DbAgentKeys, DbNightLog, DbRates } from '../../src/infrastructure/database/stores.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
 import { withDatabase, withMigrated } from './databases.ts';
@@ -51,35 +51,6 @@ test('a failing migration leaves nothing behind', async () => {
     writeFileSync(join(folder, '20260102000000_bad.sql'), 'CREATE TABLE b (x int);');
     assert.deepEqual(await migrate(db, folder), ['20260101000000_a', '20260102000000_bad']);
     await db.destroy();
-  });
-});
-
-test('settings survive a new connection', async () => {
-  await withMigrated(async (db, url) => {
-    const store = new DbSettings(db);
-    assert.equal(await store.read(), null);
-    await store.keep('{"lang": "en", "blockedLimit": 3}');
-    const document =
-      '{"blockedLimit": 5, "hiddenProjects": ["a", "b-2"], "priorities": {"a": 90}, "people": {"dev-1": {"hours": 120, "rate": 25.5}}}';
-    await store.keep(document);
-    const again = connect(url);
-    assert.deepEqual(await new DbSettings(again).read(), JSON.parse(document));
-    await again.destroy();
-  });
-});
-
-test('a bad document keeps nothing', async () => {
-  await withMigrated(async (db) => {
-    const store = new DbSettings(db);
-    await assert.rejects(store.keep('["not", "a", "document"]'), /expected record/);
-    await assert.rejects(store.keep(JSON.stringify({ big: 'x'.repeat(17 * 1024) })), /settings too large/);
-    assert.equal(await store.read(), null);
-  });
-});
-
-test('the schema refuses a second settings row', async () => {
-  await withMigrated(async (db) => {
-    await assert.rejects(sql`INSERT INTO settings (id, value) VALUES (2, '{}')`.execute(db), /settings_id_check/);
   });
 });
 
@@ -181,9 +152,12 @@ test('receipts are replaced and logged in one go', async () => {
     const store = new DbPayments(db);
     await store.load(importedDoc(), '2026-12-01T10:00');
     const received = [makeReceipt(), makeInvoicedReceipt()];
-    const saved = await store.keepReceipts('PL-1', received, entry);
+    const saved = await store.keepReceipts({ id: 'PL-1', seen: 0 }, received, entry);
     assert.deepEqual([saved.received, saved.log], [received, [entry]]);
-    await assert.rejects(store.keepReceipts('PL-404', [], { ...entry, action: 'receipt.delete' }), /no payment PL-404/);
+    await assert.rejects(
+      store.keepReceipts({ id: 'PL-404', seen: 0 }, [], { ...entry, action: 'receipt.delete' }),
+      /no payment PL-404/,
+    );
   });
 });
 

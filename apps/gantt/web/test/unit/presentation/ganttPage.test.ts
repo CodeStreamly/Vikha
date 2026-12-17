@@ -8,6 +8,8 @@ import { test } from 'node:test';
 import type { ReactElement } from 'react';
 import type { GanttAppProps, GanttSettingsShape } from '../../../../design-system/index.d.ts';
 import { appProps, mountPage } from '../../../src/presentation/ganttPage.ts';
+import { staleNotice } from '../../../src/presentation/notice.ts';
+import type { Notice, ToastProps } from '../../../src/presentation/notice.ts';
 import type { Host, PropDeps } from '../../../src/presentation/ganttPage.ts';
 import { versionProps } from '../../../src/presentation/versionProps.ts';
 import { plan, makeShared } from '../../fixtures.ts';
@@ -71,20 +73,30 @@ void test('a server that cannot be reached: GanttApp keeps the settings itself, 
   assert.equal(p.onSettings, undefined);
 });
 
-/** What a page drew: every root it made, and the props of every GanttApp it drew. */
+/** What a page drew: every root it made, the props of every GanttApp and every Toast it drew. */
 interface Drawn {
   readonly roots: object[];
   readonly props: GanttAppProps[];
+  readonly toasts: ToastProps[];
 }
 
-/** A window for the page: `#root` when `hasRoot`, and what it draws written to `drawn`. */
-function makeHost(hasRoot: boolean, drawn: Drawn): Host {
+/** Nothing drawn yet. */
+function makeDrawn(): Drawn {
+  return { roots: [], props: [], toasts: [] };
+}
+
+/** A window for the page with the elements named in `ids`, what it draws written to `drawn`. */
+function makeHost(ids: readonly string[], drawn: Drawn): Host {
   const ganttApp = (props: GanttAppProps): ReactElement => {
     drawn.props.push(props);
     return { type: 'GanttApp', props, key: null };
   };
+  const toast = (props: ToastProps): ReactElement => {
+    drawn.toasts.push(props);
+    return { type: 'Toast', props, key: null };
+  };
   return {
-    document: { getElementById: (id) => (hasRoot && id === 'root' ? { id } : null) },
+    document: { getElementById: (id) => (ids.includes(id) ? { id } : null) },
     React: { createElement: (type, props) => type(props) },
     ReactDOM: {
       createRoot: (host) => {
@@ -92,7 +104,11 @@ function makeHost(hasRoot: boolean, drawn: Drawn): Host {
         return { render: () => undefined };
       },
     },
-    Vikha: { GanttApp: ganttApp, GanttSettings: { shared: ({ lang: _lang, theme: _theme, ...shared }) => shared } },
+    Vikha: {
+      GanttApp: ganttApp,
+      Toast: toast,
+      GanttSettings: { shared: ({ lang: _lang, theme: _theme, ...shared }) => shared },
+    },
   };
 }
 
@@ -101,22 +117,65 @@ const version = versionProps(null, '0.8.0', () => undefined);
 
 /** The page's dependencies with a window, each settings change it hears written to `heard`. */
 function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mountPage>[0] {
-  return { ...deps, onSettings: (s) => heard.push(s), window, versionProps: () => version };
+  return {
+    ...deps,
+    onSettings: (s) => heard.push(s),
+    window,
+    versionProps: () => version,
+    notice: () => null,
+    onNoticeDone: () => undefined,
+  };
 }
 
-void test('a page without #root is refused before anything is drawn', () => {
-  const drawn: Drawn = { roots: [], props: [] };
-  assert.throws(() => mountPage(makePageDeps(makeHost(false, drawn))), /The page has no #root/u);
-  assert.deepEqual(drawn, { roots: [], props: [] });
+/** Both elements the page mounts into. */
+const PAGE = ['root', 'notice'];
+
+void test('a page without #root or #notice is refused before anything is drawn', () => {
+  const drawn = makeDrawn();
+  assert.throws(() => mountPage(makePageDeps(makeHost(['notice'], drawn))), /The page has no #root/u);
+  assert.throws(() => mountPage(makePageDeps(makeHost(['root'], drawn))), /The page has no #notice/u);
+  assert.deepEqual(drawn, makeDrawn());
+});
+
+void test('the Toast is drawn into #notice with each state: none, then the note, closed through onNoticeDone', () => {
+  const drawn = makeDrawn();
+  const shown: { note: Notice | null } = { note: null };
+  const draw = mountPage({
+    ...makePageDeps(makeHost(PAGE, drawn)),
+    notice: () => shown.note,
+    onNoticeDone: () => {
+      shown.note = null;
+    },
+  });
+  draw('loading', {});
+  shown.note = staleNotice(1, 'The settings changed since this page read them', () => undefined);
+  draw('loading', {});
+  drawn.toasts[1]?.onDone();
+  draw('loading', {});
+  assert.deepEqual(drawn.roots, [{ id: 'root' }, { id: 'notice' }]);
+  assert.deepEqual(
+    drawn.toasts.map((p) => p.toast?.text ?? null),
+    [null, 'The settings changed since this page read them', null],
+  );
+});
+
+void test('a stale save is a failure note that stays, with Reload doing the reload it is given', () => {
+  const reloads: string[] = [];
+  const note = staleNotice(2, 'This payment changed', () => reloads.push('reloaded'));
+  note.action?.run();
+  assert.deepEqual(
+    [note.id, note.text, note.kind, note.action?.label, reloads],
+    [2, 'This payment changed', 'failed', 'Reload', ['reloaded']],
+  );
 });
 
 void test('GanttApp is mounted once into #root and drawn again with each state, the version beside the plan', () => {
-  const drawn: Drawn = { roots: [], props: [] };
+  const drawn = makeDrawn();
   const heard: unknown[] = [];
-  const draw = mountPage(makePageDeps(makeHost(true, drawn), heard));
+  const draw = mountPage(makePageDeps(makeHost(PAGE, drawn), heard));
   draw('loading', {});
   draw({ plan: plan(), strip: '', state: 'ready' }, null);
-  assert.deepEqual(drawn.roots, [{ id: 'root' }]);
+  assert.deepEqual(drawn.roots, [{ id: 'root' }, { id: 'notice' }]);
   assert.deepEqual(
     drawn.props.map((p) => [p.dataState, p.version === version.version]),
     [

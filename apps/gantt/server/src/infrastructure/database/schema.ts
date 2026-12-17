@@ -23,6 +23,7 @@ type Defaulted<T> = ColumnType<T, T | undefined, T>;
 interface SettingsTable {
   id: number;
   value: Json;
+  version: Defaulted<number>;
   updated_at: Defaulted<string>;
 }
 
