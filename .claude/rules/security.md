@@ -31,8 +31,10 @@ for that step.
 ## Sessions (Supabase Auth)
 
 - **The session lives in `HttpOnly; Secure; SameSite=Lax` cookies** set by the server; the page never holds a token.
-- **Only the team gets in.** A session is kept only for an account whose provider-verified email is in the copy's
-  team; anyone else's is ended at once (`application/signIn.ts`), and the guard re-checks it on every request.
+- **Only the team gets in.** A session is kept only for an account signed in through a way the copy offers whose
+  verified email is in the copy's team; anyone else's is ended at once (`application/signIn.ts`), and the guard
+  re-checks it on every request, on the path as the router matches it (`c.req.path`). Password sign-up is off in the
+  Auth configuration (`supabase/config.jsonc` → `auth.email.enabled`).
 - **The person comes from a verified token, never from input.** On the server, the token is checked with the Auth
   server (`getUser`), not only decoded; a token that is merely present proves nothing.
 - Sessions are revoked server side (sign out everywhere), never by a token table of our own.

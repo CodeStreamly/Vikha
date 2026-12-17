@@ -12,7 +12,7 @@
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { Carried, SignInService } from '../application/signIn.ts';
 import type { Session } from '../application/signInPorts.ts';
-import { json, pathOf, type Bound, type Ctx } from './answering.ts';
+import { json, type Bound, type Ctx } from './answering.ts';
 import type { Services } from './services.ts';
 
 /** How long a session's cookies are kept, in seconds: thirty days; the sign-in server decides how long it lives. */
@@ -79,7 +79,12 @@ function originOf(c: Ctx): string {
   return `${hostname === '127.0.0.1' || hostname === 'localhost' ? 'http' : 'https'}://${host}`;
 }
 
-/** Does this path need a session: every `/api` route but the one that says who is signed in, and the consent? */
+/**
+ * Does this path need a session: every `/api` route but the one that says who is signed in, and the consent?
+ *
+ * @remarks
+ * It is asked of the path as the router matches it (`c.req.path`, decoded), so an escaped letter opens nothing.
+ */
 function isClosed(path: string): boolean {
   return (path.startsWith('/api/') && path !== '/api/session') || path === '/mcp/consent';
 }
@@ -87,7 +92,7 @@ function isClosed(path: string): boolean {
 /** The session every closed route needs: 401 without it; a renewed one goes back in the answer's cookies. */
 function sessionGuard(signIn: SignInService): MiddlewareHandler<Bound> {
   return async (c, next) => {
-    if (!isClosed(pathOf(c))) return next();
+    if (!isClosed(c.req.path)) return next();
     const known = await signIn.who(carried(c));
     if (known === null) return json(c, 401, { error: SIGN_IN_FIRST });
     await next();

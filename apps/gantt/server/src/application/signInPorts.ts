@@ -22,6 +22,8 @@ export interface SignedIn {
   readonly emailVerified: boolean;
   /** The company domain the account belongs to (a hosted account); null for a personal one. */
   readonly domain: string | null;
+  /** The ways the person has signed in through, as the server names them (`google`, or `email` for a password). */
+  readonly ways: readonly string[];
 }
 
 /** What came of a sign-in: a session, or the reason there is none. */

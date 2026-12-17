@@ -46,6 +46,7 @@ const USER = z.object({
   identities: z
     .array(
       z.object({
+        provider: z.string().optional(),
         identity_data: z.object({ custom_claims: z.object({ hd: z.string().optional() }).optional() }).optional(),
       }),
     )
@@ -62,6 +63,7 @@ function personOf(user: z.infer<typeof USER>): SignedIn {
     picture: given.picture ?? given.avatar_url ?? null,
     emailVerified: (user.email_confirmed_at ?? '') !== '',
     domain: domainOf(user),
+    ways: (user.identities ?? []).flatMap((identity) => identity.provider ?? []),
   };
 }
 

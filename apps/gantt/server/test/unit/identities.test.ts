@@ -84,7 +84,7 @@ test('an access token names its person by the full name the provider gave, else 
   );
 });
 
-test('an access token names the photo, the confirmed email and the domain the provider gave', async () => {
+test('an access token names the photo, the confirmed email, the domain and the way the provider gave', async () => {
   const user = makeAuthUser(makeGoogleAccount());
   const person = await new SupabaseIdentities(makeAuth(), sender(answer(user))[0]).person('access-1');
   assert.deepEqual(person, {
@@ -94,6 +94,7 @@ test('an access token names the photo, the confirmed email and the domain the pr
     picture: 'https://photos.acme.example/dana.png',
     emailVerified: true,
     domain: 'acme.example',
+    ways: ['google'],
   });
 });
 
@@ -188,14 +189,17 @@ test('an answer that is not JSON where a person or a session was due is an error
   );
 });
 
-test('the domain is the first one any identity names', async () => {
+test('the domain is the first one any identity names, and an identity naming no way adds none', async () => {
   const user = makeAuthUser(
     makeGoogleAccount({
-      identities: [{ identity_data: {} }, { identity_data: { custom_claims: { hd: 'acme.example' } } }],
+      identities: [
+        { identity_data: {} },
+        { provider: 'google', identity_data: { custom_claims: { hd: 'acme.example' } } },
+      ],
     }),
   );
   const person = await new SupabaseIdentities(makeAuth(), sender(answer(user))[0]).person('access-1');
-  assert.equal(person?.domain, 'acme.example');
+  assert.deepEqual([person?.domain, person?.ways], ['acme.example', ['google']]);
 });
 
 test('the ways offered are the ones it was set up with', () => {

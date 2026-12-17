@@ -85,7 +85,7 @@ export class SignInService {
     if (person !== null && (await this.#admits(person))) return exchanged;
     await this.#identities.end(exchanged.session.access);
     const who = person?.email ?? 'This account';
-    return { ok: false, reason: `${who} is not on this copy's team; ask its owner to add you` };
+    return { ok: false, reason: `${who} may not sign in to this copy; ask its owner to add you` };
   }
 
   /** The team member a request comes from, its access token renewed when refused; null when nobody or a stranger. */
@@ -104,9 +104,17 @@ export class SignInService {
     return again === null ? null : { person: again, renewed };
   }
 
-  /** Is this person on the copy's team, by an email the provider vouches for? */
+  /**
+   * Is this person on the copy's team, signed in through a way the copy offers, by an email it vouches for?
+   *
+   * @remarks
+   * The way matters: an account made at the sign-in server with a password and someone else's address is not that
+   * person, whatever its email says.
+   */
   async #admits(person: SignedIn): Promise<boolean> {
-    return person.emailVerified && memberByEmail(await this.#team.read(), person.email) !== null;
+    const offered = this.#identities.ways();
+    if (!person.emailVerified || !person.ways.some((way) => offered.includes(way))) return false;
+    return memberByEmail(await this.#team.read(), person.email) !== null;
   }
 
   /** End the session at the server; a request without one has nothing to end. */

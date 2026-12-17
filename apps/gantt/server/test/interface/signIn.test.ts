@@ -265,3 +265,12 @@ test('the way in and the way out are never cached', async () => {
   });
   assert.deepEqual([started.headers['cache-control'], out.headers['cache-control']], ['no-store', 'no-store']);
 });
+
+test('a closed route written with escaped letters is closed too', async () => {
+  const answers = await signingIn(new MemoryIdentities(), async (url) => [
+    (await ask(`${url}/%61pi/plan`)).status,
+    (await ask(`${url}/api/%70lan`)).status,
+    (await ask(`${url}/%6Dcp/consent`, { method: 'POST', body: '{}' })).status,
+  ]);
+  assert.deepEqual(answers, [401, 401, 401]);
+});

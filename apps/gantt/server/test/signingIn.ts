@@ -14,7 +14,7 @@ import type { Exchanged, Session, SignedIn } from '../src/application/signInPort
 export function makeSignedIn(overrides: Partial<SignedIn> = {}): SignedIn {
   return {
     ...{ id: 'person-1', email: 'dana@acme.example', name: 'Dana', picture: null, emailVerified: true },
-    ...{ domain: null },
+    ...{ domain: null, ways: ['google'] },
     ...overrides,
   };
 }

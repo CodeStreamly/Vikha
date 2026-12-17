@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
-import type { SignedIn } from '../../src/application/signInPorts.ts';
+import type { Exchanged, SignedIn } from '../../src/application/signInPorts.ts';
 import { TomlTeamFile } from '../../src/infrastructure/files.ts';
 import { CountingSecrets } from '../access.ts';
 import { MemoryIdentities, makeSignedIn, makeStrangerEmail } from '../signingIn.ts';
@@ -24,6 +24,12 @@ class NamelessIdentities extends MemoryIdentities {
 /** Sign-in over the fixtures' team, where Dana's address is dev-1's. */
 const service = (identities = new MemoryIdentities()) =>
   new SignInService(identities, new CountingSecrets(), new TomlTeamFile(`${FIXTURES}config.toml`));
+
+/** Sign in with `code-1` at this server: what the copy answered, and the sessions it ended. */
+async function finishedAt(identities: MemoryIdentities): Promise<readonly [Exchanged, readonly string[]]> {
+  const finished = await service(identities).finish('code-1', 'secret-1');
+  return [finished, identities.ended];
+}
 
 test("a verified email finds the person in the team, and the account's name and photo go with it", async () => {
   const viewer = await service().viewer(
@@ -42,21 +48,15 @@ test('an email the provider does not vouch for finds nobody in the team', async 
 });
 
 test("an account whose email is not on the copy's team is refused at the door and its session is ended", async () => {
-  const identities = new MemoryIdentities(makeSignedIn({ email: makeStrangerEmail() }));
-  const finished = await service(identities).finish('code-1', 'secret-1');
-  assert.deepEqual(
-    [finished, identities.ended],
-    [
-      { ok: false, reason: "omar@elsewhere.example is not on this copy's team; ask its owner to add you" },
-      ['access-1'],
-    ],
-  );
+  assert.deepEqual(await finishedAt(new MemoryIdentities(makeSignedIn({ email: makeStrangerEmail() }))), [
+    { ok: false, reason: 'omar@elsewhere.example may not sign in to this copy; ask its owner to add you' },
+    ['access-1'],
+  ]);
 });
 
 test('an account the provider does not vouch for is refused even with a team email', async () => {
-  const identities = new MemoryIdentities(makeSignedIn({ emailVerified: false }));
-  const finished = await service(identities).finish('code-1', 'secret-1');
-  assert.deepEqual([finished.ok, identities.ended], [false, ['access-1']]);
+  const [finished, ended] = await finishedAt(new MemoryIdentities(makeSignedIn({ emailVerified: false })));
+  assert.deepEqual([finished.ok, ended], [false, ['access-1']]);
 });
 
 test('a team member signs in, and a session of someone off the team opens nothing', async () => {
@@ -67,10 +67,20 @@ test('a team member signs in, and a session of someone off the team opens nothin
 });
 
 test('an account the provider cannot name after the exchange is refused without a name and its session is ended', async () => {
-  const identities = new NamelessIdentities();
-  const finished = await service(identities).finish('code-1', 'secret-1');
-  assert.deepEqual(
-    [finished, identities.ended],
-    [{ ok: false, reason: "This account is not on this copy's team; ask its owner to add you" }, ['access-1']],
-  );
+  assert.deepEqual(await finishedAt(new NamelessIdentities()), [
+    { ok: false, reason: 'This account may not sign in to this copy; ask its owner to add you' },
+    ['access-1'],
+  ]);
+});
+
+test("an account made with a password and a team member's email is not that member", async () => {
+  assert.deepEqual(await finishedAt(new MemoryIdentities(makeSignedIn({ ways: ['email'] }))), [
+    { ok: false, reason: 'dana@acme.example may not sign in to this copy; ask its owner to add you' },
+    ['access-1'],
+  ]);
+});
+
+test('an account that also has a password gets in through the offered way it signed in with', async () => {
+  const [finished, ended] = await finishedAt(new MemoryIdentities(makeSignedIn({ ways: ['email', 'google'] })));
+  assert.deepEqual([finished.ok, ended], [true, []]);
 });
