@@ -2,12 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
 # Moves a team's copy (deploy/compose.yaml) to another released version, in one command (VK-40):
-#   1. pulls ghcr.io/codestreamly/vikha:<version>; a failed pull changes nothing;
+#   1. pulls ghcr.io/codestreamly/vikha:<version> (and <version>-updater for a copy with the updater) and, for a copy
+#      run from its folder's own files, fetches the release's bundle; a failed pull or fetch changes nothing;
 #   2. stops the app and dumps its schema into the copy's backups/ (gantt-<time>-before-<version>.dump);
-#   3. starts the new image (its migrations run at start) and waits for /health to answer `ok` with that version;
-#   4. on success writes VIKHA_VERSION=<version> into the folder's .env; on a failure stops the new image, loads the
-#      dump back into an emptied `public` (scripts/backups.sh, as scripts/restore.sh loads one) and starts the
-#      previous image again, which .env still names, and ends with 4.
+#   3. puts the bundle's files into the folder (compose.yaml, upgrade.sh, install.sh, backups.sh, .env.example,
+#      INSTALL.md; never .env, secrets/ or the data) and runs its install.sh for what the copy lacks, then starts the
+#      new image (its migrations run at start) and waits for /health to answer `ok` with that version;
+#   4. on success writes VIKHA_VERSION=<version> into the folder's .env and has a one-off container recreate the
+#      updater on <version>-updater (the updater cannot do it itself: stopping it would stop this script); on a
+#      failure puts the old files back, stops the new image, loads the dump back into an emptied `public`
+#      (scripts/backups.sh, as scripts/restore.sh loads one) and starts the previous image again, which .env still
+#      names, and ends with 4.
 # Each of the three stages is announced by a line `upgrade: step download|backup|restart`, which the copy's updater
 # (the Settings button) shows. Any other failure ends with another code, before the copy was changed.
 # Read the release's notes before: a breaking release says what to do by hand first (Docs/Stack.md → Versions).
@@ -15,7 +20,8 @@
 #   bash upgrade.sh <version> [<the copy's folder>, the current one by default]     from the release's bundle
 #   bash <vikha>/deploy/upgrade.sh <version> [<folder>]                             from a checkout
 # VIKHA_COMPOSE_FILE names the compose file (the one beside this script by default); VIKHA_HEALTH_URL where /health
-# answers (this machine's VIKHA_PORT by default).
+# answers (this machine's VIKHA_PORT by default); VIKHA_BUNDLE_URL where the release's bundle is (its GitHub release).
+# A copy run from a checkout (its compose file outside the folder) takes no bundle: the checkout is its files.
 set -euo pipefail
 
 DEPLOY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,6 +46,11 @@ COMPOSE_FILE="${VIKHA_COMPOSE_FILE:-${DEPLOY}/compose.yaml}"
 HEALTH_URL="${VIKHA_HEALTH_URL:-}"
 # The exit code after the copy went back to the previous version (the updater reads it as «rolled back»).
 ROLLED_BACK=4
+# The release's bundle (scripts/bundle.sh) and the files of it a copy's folder holds.
+BUNDLE_URL="${VIKHA_BUNDLE_URL:-https://github.com/codestreamly/vikha/releases/download/vikha-v${VERSION}/vikha-deploy-${VERSION}.tar.gz}"
+BUNDLE_FILES=(compose.yaml upgrade.sh install.sh backups.sh .env.example INSTALL.md)
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/vikha-upgrade.XXXXXX")"
+trap 'rm -rf "${STAGE}"' EXIT
 
 # docker compose over the copy: its folder is the project directory.
 compose() {
@@ -70,6 +81,50 @@ healthy() {
   done
   echo "upgrade: /health did not answer ok with version $1 in ${WAIT_SECONDS}s; it last said: ${answer:-nothing}" >&2
   return 1
+}
+
+# The release's bundle fetched and unpacked into the stage's new/; nothing in the folder is touched.
+fetch_bundle() {
+  local name
+  mkdir -p "${STAGE}/new" "${STAGE}/old"
+  if ! curl --silent --fail --location --max-time 300 --output "${STAGE}/bundle.tar.gz" "${BUNDLE_URL}" ||
+    ! tar -xzf "${STAGE}/bundle.tar.gz" -C "${STAGE}/new"; then
+    echo "upgrade: could not fetch the release's bundle ${BUNDLE_URL}; nothing was changed" >&2
+    return 1
+  fi
+  for name in "${BUNDLE_FILES[@]}"; do
+    if [[ ! -f "${STAGE}/new/${name}" ]]; then
+      echo "upgrade: the release's bundle lacks ${name}; nothing was changed" >&2
+      return 1
+    fi
+  done
+}
+
+# The bundle's files from one folder put into the copy's, each by a rename: a running upgrade.sh keeps its own copy.
+put_files() {
+  local name
+  for name in "${BUNDLE_FILES[@]}"; do
+    [[ -f "$1/${name}" ]] || continue
+    cp -p "$1/${name}" "${FOLDER}/.${name}.upgrade"
+    mv "${FOLDER}/.${name}.upgrade" "${FOLDER}/${name}"
+  done
+}
+
+# The folder's files kept in the stage's old/, the new ones put in, and the new install.sh run on the folder.
+take_bundle() {
+  local name
+  for name in "${BUNDLE_FILES[@]}"; do
+    [[ -f "${FOLDER}/${name}" ]] && cp -p "${FOLDER}/${name}" "${STAGE}/old/${name}"
+  done
+  put_files "${STAGE}/new"
+  bash "${FOLDER}/install.sh" "${FOLDER}"
+}
+
+# The updater recreated on the version .env now names, from a one-off container of the new updater's image.
+recreate_updater() {
+  compose run --detach --rm --no-deps --entrypoint sh updater -c \
+    "sleep 5; docker compose --project-directory ${FOLDER} --file ${COMPOSE_FILE} up -d --no-deps updater" > /dev/null
+  echo "upgrade: the updater moves to ${VERSION}-updater in a few seconds"
 }
 
 # The app's schema dumped into backups/ by the copy's backup service; prints the dump's path on this machine.
@@ -123,10 +178,17 @@ if [[ "${PREVIOUS}" == "${VERSION}" ]]; then
   echo "upgrade: the copy already runs ${VERSION}"
   exit 0
 fi
+# shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
+PROFILES="$(env_value COMPOSE_PROFILES)"
+SERVICES=(gantt)
+[[ ",${PROFILES}," == *,updater,* ]] && SERVICES+=(updater)
+IS_BUNDLED=false
+[[ "${COMPOSE_FILE}" == "${FOLDER}/compose.yaml" ]] && IS_BUNDLED=true
 
 echo "upgrade: ${PREVIOUS} -> ${VERSION}; the release's notes: ${RELEASES}${VERSION}"
 step download
-VIKHA_VERSION="${VERSION}" compose pull gantt
+VIKHA_VERSION="${VERSION}" compose pull "${SERVICES[@]}"
+if [[ "${IS_BUNDLED}" == true ]]; then fetch_bundle; fi
 step backup
 compose up -d --wait db backup
 compose stop gantt
@@ -134,12 +196,15 @@ compose stop gantt
 dump="$(take_dump)"
 echo "upgrade: dumped the app's schema to ${dump}"
 step restart
+if [[ "${IS_BUNDLED}" == true ]]; then take_bundle; fi
 # shellcheck disable=SC2310 # a failure here is the branch taken: it leads to the way back
 if VIKHA_VERSION="${VERSION}" compose up -d gantt && healthy "${VERSION}"; then
   record_version
+  if [[ "${SERVICES[*]}" == *updater* ]]; then recreate_updater; fi
   echo "upgrade: the copy runs ${VERSION}; open https://${DOMAIN}"
   exit 0
 fi
+if [[ "${IS_BUNDLED}" == true ]]; then put_files "${STAGE}/old"; fi
 roll_back "${dump}"
 echo "upgrade: ${VERSION} did not start; the copy runs ${PREVIOUS} again, on the data of ${dump##*/}" >&2
 exit "${ROLLED_BACK}"

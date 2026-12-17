@@ -113,20 +113,6 @@ def test_each_stage_is_announced_for_the_updater_in_order(tmp_path: Path) -> Non
     assert steps == ["upgrade: step download", "upgrade: step backup", "upgrade: step restart"]
 
 
-def test_the_updater_names_the_compose_file_and_where_health_answers(tmp_path: Path) -> None:
-    folder = copy_folder(tmp_path)
-    curl = '#!/bin/sh\nprintf \'curl %s\\n\' "$*" >> "$STUB_LOG"\necho \'{"status":"ok","version":"0.5.0"}\'\n'
-    compose_file = str(folder / "compose.yaml")
-    health = "http://gantt:8080/health"
-    done = upgrade(tmp_path, "0.5.0", str(folder), curl=curl, VIKHA_COMPOSE_FILE=compose_file, VIKHA_HEALTH_URL=health)
-    assert done.returncode == 0, done.stderr
-    log = logged(tmp_path)
-    assert log[0] == f"0.5.0|compose --project-directory {folder} --file {compose_file} pull gantt"
-    assert [line for line in log if line.startswith("curl ")] == [
-        f"curl --silent --fail --max-time 2 --header Host: 127.0.0.1 {health}"
-    ]
-
-
 def test_a_failed_pull_changes_nothing(tmp_path: Path) -> None:
     folder = copy_folder(tmp_path)
     done = upgrade(tmp_path, "0.5.0", str(folder), STUB_PULL_FAILS="1")

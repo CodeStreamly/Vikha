@@ -7,6 +7,10 @@ Each line is a decision already made. Build towards it; do not re-ask.
 - The stack: `Docs/Stack.md`.
 - A tool built for a **project manager**; the team works in it too. The chart (portfolio, projects, people, money,
   charts) exists; the task board, spaces, meetings and the rest are coming (`README.md` → Roadmap, drawn from the task board's copy in `Docs/Tasks/`).
+- **A person never works in a terminal.** Everything a person does in Vikha, whatever it is, is done on the page or
+  through an AI agent over MCP. A command line is a fallback for an agent or an administrator, never the way a
+  person is told to do something. A feature that would need a person to run a command is built with its page or MCP
+  way instead, done properly.
 - **No company's names, people, clients or data in anything git tracks.** A company is a **workspace**. Test and
   mock data are invented (Acme, Lumen Works, Nadia, Omar...). `scripts/quality.sh public-ready` checks it.
 - Vikha is its own product: it never reads another tool's or project's config. Its people come from its own team

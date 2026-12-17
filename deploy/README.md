@@ -95,10 +95,15 @@ bash upgrade.sh 0.5.0
 ```
 
 Read the release's notes first: a release marked breaking says what to do by hand before. `upgrade.sh` pulls the
-image, stops the app, dumps its schema into `backups/` (`gantt-<time>-before-0.5.0.dump`), starts the new image and
-waits for `/health` to answer `ok` with `0.5.0`; then it writes `VIKHA_VERSION=0.5.0` into `.env`. If the new
-version does not come up, it loads that dump back, starts the previous image again and ends with exit code 4. It
-prints `upgrade: step download|backup|restart` as it goes; the updater reads those lines.
+image (and the new updater's, when the copy runs the updater) and fetches the release's bundle, then stops the app
+and dumps its schema into `backups/` (`gantt-<time>-before-0.5.0.dump`). It puts the bundle's files into the folder
+(`compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`; never `.env`, `secrets/`
+or the data), runs the new `install.sh` for what the copy lacks, starts the new image and waits for `/health` to
+answer `ok` with `0.5.0`. Then it writes `VIKHA_VERSION=0.5.0` into `.env`, and a one-off container moves the
+updater to `0.5.0-updater` a few seconds later. If the new version does not come up, it puts the old files back,
+loads that dump back, starts the previous image again and ends with exit code 4; the updater stays as it was. A
+copy run from a checkout takes no bundle: the checkout is its files. It prints `upgrade: step
+download|backup|restart` as it goes; the updater reads those lines.
 
 ### Which kind of copy this is
 
