@@ -6,7 +6,7 @@ problems and the money, in one view, over your task tracker or Vikha's own tasks
 [//]: # 'x-release-please-start-version'
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.8.0)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.9.0)](CHANGELOG.md)
 ![Status: early](https://img.shields.io/badge/status-early-orange.svg)
 [![Docs](https://img.shields.io/badge/docs-docs.vikha.codestreamly.com-c8102e.svg)](https://docs.vikha.codestreamly.com)
 [![Downloads](https://img.shields.io/github/downloads/CodeStreamly/Vikha/total.svg)](https://github.com/CodeStreamly/Vikha/releases)
