@@ -1,0 +1,119 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A sign-in server in memory for the sign-in tests, and the cookies a browser keeps between requests.
+ *
+ * @remarks
+ * Dana of Acme signs in: the code `code-1` proven with the verifier `secret-1` (the counting secrets' first) gives
+ * the session `access-1` / `refresh-1`; `refresh-1` renews it to `access-2` / `refresh-2`.
+ */
+import type { Identities } from '../src/application/ports.ts';
+import type { Exchanged, Session, SignedIn } from '../src/application/signInPorts.ts';
+
+/** The person the fake server knows. */
+export function makeSignedIn(overrides: Partial<SignedIn> = {}): SignedIn {
+  return {
+    ...{ id: 'person-1', email: 'dana@acme.example', name: 'Dana', picture: null, emailVerified: true },
+    ...{ domain: null },
+    ...overrides,
+  };
+}
+
+/** A person as Supabase Auth answers `GET /user` for them: Dana, with the full name her provider gave. */
+export function makeAuthUser(overrides: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  return { id: 'person-1', email: 'dana@acme.example', user_metadata: { full_name: 'Dana Reyes' }, ...overrides };
+}
+
+/**
+ * A Google account as Supabase Auth answers `GET /user` for it: Dana's name and photo, the moment Auth confirmed her
+ * email, and the identity Google gave, with her company's domain.
+ */
+export function makeGoogleAccount(overrides: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  return {
+    email_confirmed_at: '2026-12-17T10:00:00Z',
+    user_metadata: { full_name: 'Dana Reyes', picture: 'https://photos.acme.example/dana.png' },
+    identities: [{ provider: 'google', identity_data: { custom_claims: { hd: 'acme.example' } } }],
+    ...overrides,
+  };
+}
+
+/** The first session Dana gets. */
+function makeSession(overrides: Partial<Session> = {}): Session {
+  return { access: 'access-1', refresh: 'refresh-1', ...overrides };
+}
+
+/** A sign-in server in memory: Dana's code, her live access tokens, the refresh tokens it renews, the sessions ended. */
+export class MemoryIdentities implements Identities {
+  /** The live access tokens and whose they are. */
+  readonly live = new Map<string, SignedIn>();
+  /** The refresh tokens it still renews, and the session each gives. */
+  readonly renewals = new Map<string, Session>([
+    ['refresh-1', makeSession({ access: 'access-2', refresh: 'refresh-2' })],
+  ]);
+  /** The access tokens whose sessions were ended. */
+  readonly ended: string[] = [];
+  /** The account that signs in with `code-1`. */
+  readonly #account: SignedIn;
+
+  /** The server with this account behind its code (Dana's by default). */
+  constructor(account: SignedIn = makeSignedIn()) {
+    this.#account = account;
+  }
+
+  /** One way of signing in: the account provider the server is set up with. */
+  ways(): readonly string[] {
+    return ['google'];
+  }
+
+  /** Its authorize address for the way, carrying where to come back and the challenge. */
+  startUrl(way: string, back: string, challenge: string): string {
+    return `https://signin.acme.example/authorize?with=${way}&back=${encodeURIComponent(back)}&challenge=${challenge}`;
+  }
+
+  /** Dana's session for `code-1` proven with `secret-1`; any other is refused. */
+  exchange(code: string, verifier: string): Promise<Exchanged> {
+    if (code !== 'code-1' || verifier !== 'secret-1')
+      return Promise.resolve({ ok: false, reason: 'The code is not valid' });
+    this.live.set('access-1', this.#account);
+    return Promise.resolve({ ok: true, session: makeSession() });
+  }
+
+  /** Whose live access token this is. */
+  person(access: string): Promise<SignedIn | null> {
+    return Promise.resolve(this.live.get(access) ?? null);
+  }
+
+  /** The session the refresh token gives, once. */
+  renew(refresh: string): Promise<Session | null> {
+    const renewed = this.renewals.get(refresh) ?? null;
+    this.renewals.delete(refresh);
+    if (renewed !== null) this.live.set(renewed.access, this.#account);
+    return Promise.resolve(renewed);
+  }
+
+  /** End the session: its access token stops working and nothing renews it. */
+  end(access: string): Promise<void> {
+    this.ended.push(access);
+    this.live.delete(access);
+    this.renewals.clear();
+    return Promise.resolve();
+  }
+}
+
+/** The `name=value` pairs a Set-Cookie header (the client joins several with commas) sets, in order. */
+export function cookiesSet(header: string | undefined): string[] {
+  return (header ?? '').split(/,\s*(?=vikha_)/u).filter((cookie) => cookie !== '');
+}
+
+/** The Cookie header a browser sends after these Set-Cookie lines: each live cookie's name and value. */
+export function cookieHeader(set: readonly string[]): string {
+  return set
+    .filter((cookie) => !cookie.includes('Max-Age=0'))
+    .map((cookie) => cookie.split(';')[0] ?? '')
+    .join('; ');
+}
+
+/** An address on nobody's team. */
+export function makeStrangerEmail(): string {
+  return 'omar@elsewhere.example';
+}

@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { startUpdater } from '../../src/wiring.ts';
+import { startUpdater, updaterSetup } from '../../src/commands.ts';
 import { folder, KeptReports, servedUntilStopped } from '../serving.ts';
 
 /** A copy's folder with its `.env` and the updater's secret, and the updater's environment over it. */
@@ -56,4 +56,24 @@ test('the updater command serves until it is told to stop, then ends with 0', as
   assert.equal(code, 0);
   assert.match(logged, /"message":"The updater on port \d+"/u);
   assert.doesNotMatch(logged, /"level":"error"/u);
+});
+
+test("the updater runs the image's upgrade script over the copy and asks the app's health, on port 8090", () => {
+  assert.deepEqual(updaterSetup({}, '/srv/acme'), {
+    script: {
+      shell: 'bash',
+      path: '/app/deploy/upgrade.sh',
+      folder: '/srv/acme',
+      env: { VIKHA_COMPOSE_FILE: '/srv/acme/compose.yaml', VIKHA_HEALTH_URL: 'http://gantt:8080/health' },
+    },
+    port: 8090,
+  });
+});
+
+test('the upgrade script, the health address and the port can each be set', () => {
+  const { script, port } = updaterSetup(
+    { VIKHA_UPGRADE_SCRIPT: '/opt/up.sh', VIKHA_HEALTH_URL: 'http://app:9000/health', PORT: '9100' },
+    '/srv/acme',
+  );
+  assert.deepEqual([script.path, script.env['VIKHA_HEALTH_URL'], port], ['/opt/up.sh', 'http://app:9000/health', 9100]);
 });

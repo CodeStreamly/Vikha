@@ -12,6 +12,7 @@ import type { UpdateProgress } from '../domain/updates.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
 
 export type { AgentAccessStore, Moment, Secrets } from './accessPorts.ts';
+export type { Identities } from './signInPorts.ts';
 /** The chart's copy of the team's task source. */
 export interface TaskSource {
   /** Fetch what changed in the source since the last pull; rejects when it cannot be read. */

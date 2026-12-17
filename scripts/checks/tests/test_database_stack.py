@@ -103,6 +103,27 @@ def test_an_env_file_the_cli_reads_that_sets_a_supabase_value_is_refused(
     assert reset_in(monkeypatch, tmp_path) is not None
 
 
+def test_a_refusal_for_an_env_file_names_the_file_the_value_and_the_way_out(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    make_stack(tmp_path)
+    (tmp_path / "apps" / "gantt" / "supabase" / ".env.local").write_text("SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET=x\n")
+    reason = reset_in(monkeypatch, tmp_path) or ""
+    assert reason.split("(.claude/rules/database.md)")[1] == (
+        "; apps/gantt/supabase/.env.local sets SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: the Supabase CLI reads it and "
+        "may go to another stack, so a value of Vikha's own takes a VIKHA_ name and supabase/config.jsonc reads it "
+        "with env(VIKHA_...)"
+    )
+
+
+def test_a_refusal_for_a_linked_env_file_names_the_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    make_stack(tmp_path)
+    (tmp_path / "elsewhere.env").write_text("VIKHA_PORT=63200\n")
+    (tmp_path / "apps" / "gantt" / ".env").symlink_to(tmp_path / "elsewhere.env")
+    reason = reset_in(monkeypatch, tmp_path) or ""
+    assert reason.split("(.claude/rules/database.md)")[1].split(":")[0] == "; apps/gantt/.env is a link or not a file"
+
+
 def test_an_env_file_without_supabase_values_leaves_the_stack_named(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

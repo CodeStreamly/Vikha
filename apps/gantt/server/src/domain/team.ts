@@ -59,6 +59,12 @@ export function byId(team: Team): ReadonlyMap<string, Member> {
   return new Map(team.members.map((member) => [member.id, member]));
 }
 
+/** The id of the member whose work account is this email, its case ignored; null when nobody's is. */
+export function memberByEmail(team: Team, email: string): string | null {
+  const wanted = email.toLowerCase();
+  return wanted === '' ? null : (team.members.find((member) => member.email === wanted)?.id ?? null);
+}
+
 /**
  * The people of config.toml, already validated.
  *

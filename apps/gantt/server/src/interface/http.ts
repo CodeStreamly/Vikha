@@ -20,6 +20,7 @@ import { mcpRoutes } from './mcp.ts';
 import { moneyRoutes } from './money.ts';
 import { oauthRoutes } from './oauth.ts';
 import type { Services, Site } from './services.ts';
+import { signInRoutes } from './signIn.ts';
 import { contentType, staticFile } from './static.ts';
 import { updateRoutes } from './updates.ts';
 
@@ -64,11 +65,10 @@ function staticRoutes(app: Hono<Bound>, site: Site): void {
 export function makeApp(services: Services, site: Site): Hono<Bound> {
   const app = new Hono<Bound>();
   app.use(answering(new Set(['127.0.0.1', 'localhost', ...site.hosts])));
-  planRoutes(app, services);
-  moneyRoutes(app, services);
-  updateRoutes(app, services);
-  connectionRoutes(app, services);
-  oauthRoutes(app, services);
+  const routes = [signInRoutes, planRoutes, moneyRoutes, updateRoutes, connectionRoutes, oauthRoutes];
+  routes.forEach((add) => {
+    add(app, services);
+  });
   consentRoutes(app, services, site);
   mcpRoutes(app, services);
   staticRoutes(app, site);

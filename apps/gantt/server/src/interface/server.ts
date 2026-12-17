@@ -36,6 +36,11 @@ function headersOf(incoming: IncomingMessage): Headers {
   return headers;
 }
 
+/** The answer's headers for Node: each Set-Cookie kept as its own line, which a plain object would fold into one. */
+function headersFor(headers: Headers): Record<string, string | string[]> {
+  return { ...Object.fromEntries(headers), 'set-cookie': headers.getSetCookie() };
+}
+
 /** The request as a web Request: its URL, method, headers and, unless it is a GET or HEAD, its body. */
 function webRequest(incoming: IncomingMessage): Request {
   const method = incoming.method ?? 'GET';
@@ -57,7 +62,7 @@ export function listener(
   return (incoming, outgoing) => {
     const answer = async (): Promise<void> => {
       const response = await fetch(webRequest(incoming));
-      outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+      outgoing.writeHead(response.status, headersFor(response.headers));
       const { body }: { readonly body: ReadableStream<Uint8Array> | null } = response;
       if (body === null) outgoing.end();
       else await pipeline(Readable.fromWeb(body), outgoing);

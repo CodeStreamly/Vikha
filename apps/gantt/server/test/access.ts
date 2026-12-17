@@ -27,7 +27,7 @@ import {
 } from '../src/domain/access.ts';
 
 /** Secrets that count up: `client-1`, `secret-1`, and digests anyone can read. */
-class CountingSecrets implements Secrets {
+export class CountingSecrets implements Secrets {
   #ids = 0;
   #secrets = 0;
 

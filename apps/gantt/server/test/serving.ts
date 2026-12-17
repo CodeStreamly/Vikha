@@ -115,15 +115,26 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     reporter,
     agentKeys: new MemoryAgentKeys(),
     ...accessOver(),
+    signIn: null,
   };
 }
 
-/** Run the body with the server over these services and a page folder holding index.html, on a free port. */
-export async function running<T>(served: Services, root: string, body: (url: string) => Promise<T>): Promise<T> {
+/**
+ * Run the body with the server over these services and a page folder holding index.html, on a free port.
+ *
+ * @remarks
+ * The server answers 127.0.0.1, localhost and the `hosts` given.
+ */
+export async function running<T>(
+  served: Services,
+  root: string,
+  body: (url: string) => Promise<T>,
+  hosts: ReadonlySet<string> = new Set(),
+): Promise<T> {
   const page = join(root, 'static');
   mkdirSync(page, { recursive: true });
   writeFileSync(join(page, 'index.html'), '<p>page</p>');
-  const server = await serve(served, { static: page, hosts: new Set() }, 0);
+  const server = await serve(served, { static: page, hosts }, 0);
   try {
     const address: AddressInfo | string | null = server.address();
     return await body(`http://127.0.0.1:${String(typeof address === 'object' && address !== null ? address.port : 0)}`);

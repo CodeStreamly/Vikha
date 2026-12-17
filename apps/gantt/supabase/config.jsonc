@@ -195,11 +195,11 @@
     "enabled": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
-    "site_url": "http://127.0.0.1:3000",
+    "site_url": "https://vikha.local",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["https://127.0.0.1:3000"],
+    "additional_redirect_urls": ["https://vikha.local/auth/back"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -388,19 +388,17 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
-      "apple": {
-        "enabled": false,
-        "client_id": "",
-        // DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
-        "secret": "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)",
-        // Overrides the default auth callback URL derived from auth.external_url.
+      // Sign-in with Google (#236). The secret is never in git: apps/gantt/supabase/.env.local (git ignores it)
+      // sets VIKHA_GOOGLE_SIGN_IN_SECRET; a SUPABASE_* name there would stop the database guard naming this stack.
+      // Google sends its answer to Auth's own callback (http://127.0.0.1:63221/auth/v1/callback, registered in the
+      // client); the nonce check stays on, since it is for the id_token flow and this one redirects.
+      "google": {
+        "enabled": true,
+        "client_id": "924349248575-1u18dtspdeq9l4mqvv5t97mgbfjl4b47.apps.googleusercontent.com",
+        "secret": "env(VIKHA_GOOGLE_SIGN_IN_SECRET)",
         "redirect_uri": "",
-        // Overrides the default auth provider URL. Used to support self-hosted gitlab, single-tenant Azure,
-        // or any other third-party OIDC providers.
         "url": "",
-        // If enabled, the nonce check will be skipped. Required for local sign in with Google auth.
         "skip_nonce_check": false,
-        // If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
         "email_optional": false
       }
     },

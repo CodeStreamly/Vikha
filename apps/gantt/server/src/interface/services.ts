@@ -10,6 +10,7 @@ import type { RateService } from '../application/rates.ts';
 import type { PlanService } from '../application/refresh.ts';
 import type { TokenService } from '../application/tokens.ts';
 import type { Connections } from '../application/connections.ts';
+import type { SignInService } from '../application/signIn.ts';
 import type { UpdateService } from '../application/updates.ts';
 
 /** The use cases and stores the routes call, the product's version and build, and the reporter of what fails. */
@@ -34,6 +35,8 @@ export interface Services {
   readonly tokens: TokenService;
   /** The connected AI clients: listed, given other rights, disconnected. */
   readonly connections: Connections;
+  /** Signing people in and out; null when the copy has no sign-in set up and is served on its own host names only. */
+  readonly signIn: SignInService | null;
 }
 
 /** The page's folder, and the host names answered besides 127.0.0.1 and localhost. */

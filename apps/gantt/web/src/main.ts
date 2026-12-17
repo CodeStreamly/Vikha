@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The composition root: the server as the source of the plan, settings, payments and procurements, wired to the page.
+ * The composition root: the session first, then the server as the source of the plan, settings, payments and procurements, wired to the page.
  *
  * @remarks
  * Bundled into `dist/host.js`.
@@ -19,6 +19,9 @@ import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
+import { mountSignIn } from './presentation/signIn.ts';
+import { mustSignIn, readSession, signOut, type PageSession } from './application/session.ts';
+import { httpSession } from './infrastructure/httpSession.ts';
 import { uncaughtListeners } from './presentation/uncaught.ts';
 
 const reporter = serverReporter((input, init) => window.fetch(input, init), consoleLine);
@@ -35,7 +38,9 @@ const updatesSource = httpUpdates((input, init) => window.fetch(input, init));
 /** The server's last answer about versions, and the page's own version: the one it was built from. */
 const versions: { updates: ServerUpdates | null; page: PageBuild } = { updates: null, page: VIKHA_PAGE };
 /** The page as last drawn, so a new answer about versions draws it again. */
-let last: Parameters<typeof draw> = ['loading', null];
+let last: Parameters<ReturnType<typeof mountPage>> = ['loading', null];
+/** Draw the page again as last drawn; nothing until the plan is open. */
+let redraw = (): void => undefined;
 const following: Following = {
   source: updatesSource,
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -44,37 +49,59 @@ const following: Following = {
   },
   draw: (updates) => {
     versions.updates = updates;
-    draw(...last);
+    redraw();
   },
   reporter,
 };
-const onUpdate = (): void => {
-  if (versions.updates !== null) void startUpdate(following, versions.updates);
-};
-const draw = mountPage({
-  window,
-  versionProps: () => versionProps(versions.updates, versions.page, onUpdate),
-  today: new Date().toISOString().slice(0, 10),
-  onRefresh: () => refresh(source),
-  /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
-  onSettings: (reported) => keepSettings({ keeper, reporter }, reported),
-  onPaymentSave: (payment, change) => saveReceipt(payments, payment, change),
-  getRate: officialRate(payments, reporter),
-  onCostSave: (cost, change) => saveCost(payments, cost, change),
-});
-void startPage(
-  { keeper, reporter },
-  () => open(source, reporter),
-  (...state) => {
-    last = state;
-    draw(...state);
-  },
-);
-/** Read the server's versions again and draw them. */
-const readVersions = (): Promise<void> =>
-  readUpdates(updatesSource, reporter).then((updates) => {
-    versions.updates = updates ?? versions.updates;
-    draw(...last);
+const sessions = httpSession((input, init) => window.fetch(input, init));
+
+/** Sign out, then reload onto the sign-in screen. */
+const signOutHere = (): void => {
+  void signOut(sessions, reporter, () => {
+    window.location.reload();
   });
-void readVersions();
-setInterval(() => void readVersions(), VERSION_CHECK_MS);
+};
+
+/** Open the plan for this session: the person signed in, or nobody in a copy with no sign-in. */
+function openPlan(session: PageSession): void {
+  const onUpdate = (): void => {
+    if (versions.updates !== null) void startUpdate(following, versions.updates);
+  };
+  const draw = mountPage({
+    signedIn:
+      session.person === null ? null : { ...session.person, place: window.location.host, onSignOut: signOutHere },
+    window,
+    versionProps: () => versionProps(versions.updates, versions.page, onUpdate),
+    today: new Date().toISOString().slice(0, 10),
+    onRefresh: () => refresh(source),
+    /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
+    onSettings: (reported) => keepSettings({ keeper, reporter }, reported),
+    onPaymentSave: (payment, change) => saveReceipt(payments, payment, change),
+    getRate: officialRate(payments, reporter),
+    onCostSave: (cost, change) => saveCost(payments, cost, change),
+  });
+  redraw = () => {
+    draw(...last);
+  };
+  void startPage(
+    { keeper, reporter },
+    () => open(source, reporter),
+    (...state) => {
+      last = state;
+      draw(...state);
+    },
+  );
+  /** Read the server's versions again and draw them. */
+  const readVersions = (): Promise<void> =>
+    readUpdates(updatesSource, reporter).then((updates) => {
+      versions.updates = updates ?? versions.updates;
+      redraw();
+    });
+  void readVersions();
+  setInterval(() => void readVersions(), VERSION_CHECK_MS);
+}
+
+void readSession(sessions, reporter).then((session) => {
+  if (mustSignIn(session)) mountSignIn(window);
+  else openPlan(session);
+});

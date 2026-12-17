@@ -1,0 +1,69 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Sessions over HTTP: the session read from `GET /api/session` whether somebody is signed in (200) or not (401), any
+ * other answer refused, and signing out through `POST /api/sign-out`.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { httpSession } from '../../src/infrastructure/httpSession.ts';
+import { fakeServer } from '../fixtures.ts';
+import { makeSignedInPerson } from '../signingIn.ts';
+
+void test('a person signed in is read with the ways, from GET /api/session', async () => {
+  const s = fakeServer(200, { person: makeSignedInPerson(), ways: ['google'] });
+  assert.deepEqual(await httpSession(s.fetchFn).read(), { person: makeSignedInPerson(), ways: ['google'] });
+  assert.deepEqual(s.calls, ['GET /api/session']);
+});
+
+void test('a person the team does not list is read with no member', async () => {
+  const person = makeSignedInPerson({ member: null });
+  assert.deepEqual(await httpSession(fakeServer(200, { person, ways: ['google'] }).fetchFn).read(), {
+    person,
+    ways: ['google'],
+  });
+});
+
+void test('nobody signed in (401) is a session with no person, the ways still listed', async () => {
+  const s = fakeServer(401, { error: 'Sign in first', ways: ['google'] });
+  assert.deepEqual(await httpSession(s.fetchFn).read(), { person: null, ways: ['google'] });
+});
+
+void test('any other answer is refused with its status', async () => {
+  const answers: [number, unknown][] = [
+    [500, { error: 'boom', ways: [] }],
+    [200, { ways: ['google'] }],
+    [200, { person: { name: 'Dana', email: 7, member: null }, ways: [] }],
+    [200, { person: { name: 'Dana', email: 'x', member: 3 }, ways: [] }],
+    [401, { error: 'Sign in first', ways: [7] }],
+    [401, 'not json'],
+  ];
+  const refusals = await Promise.all(
+    answers.map(([status, body]) =>
+      httpSession(fakeServer(status, body).fetchFn)
+        .read()
+        .then(
+          () => 'read',
+          (error: unknown) => (error instanceof Error ? error.message : 'other'),
+        ),
+    ),
+  );
+  assert.deepEqual(refusals, [
+    'The session could not be read: HTTP 500',
+    'The session could not be read: HTTP 200',
+    'The session could not be read: HTTP 200',
+    'The session could not be read: HTTP 200',
+    'The session could not be read: HTTP 401',
+    'The session could not be read: HTTP 401',
+  ]);
+});
+
+void test('signing out is POST /api/sign-out, done when the server answers 204', async () => {
+  const s = fakeServer(204, null);
+  await httpSession(s.fetchFn).signOut();
+  assert.deepEqual(s.calls, ['POST /api/sign-out']);
+});
+
+void test('a sign-out the server refuses rejects with its status', async () => {
+  await assert.rejects(httpSession(fakeServer(500, { error: 'x' }).fetchFn).signOut(), /Signing out failed: HTTP 500/);
+});

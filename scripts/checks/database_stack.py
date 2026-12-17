@@ -15,24 +15,44 @@ import re
 from pathlib import Path
 
 from database_targets import names_hosted
-from parsing import parse_json
+from parsing import firsts, parse_json
 from repo import ROOT
 
 LOCAL_STACK = "_vikha-dev"  # the local development stack's Docker volumes: supabase_db_vikha-dev, ...
 SUPABASE_KEY = re.compile(  # a line of a .env file setting what may move the stack, after a byte-order mark too
-    r"^[\s\ufeff]*(?:export\s+)?[\"']?(?:supabase_|docker_(?:host|context|config)\b)", re.IGNORECASE | re.MULTILINE
+    r"^[\s\ufeff]*(?:export\s+)?[\"']?((?:supabase_|docker_(?:host|context|config)\b)\w*)", re.IGNORECASE | re.MULTILINE
+)
+WAY_OUT = (
+    "the Supabase CLI reads it and may go to another stack, so a value of Vikha's own takes a VIKHA_ name and "
+    "supabase/config.jsonc reads it with env(VIKHA_...)"
 )
 
 
+def env_files_moving_it(stack: Path) -> list[str]:
+    """What in the env files the CLI reads (`.env`, `.env.local`, `.env.<env>`, `.env.<env>.local`, in the stack's
+    folder and its supabase folder) may change where it goes: a file that is a link or not a file, and each
+    `SUPABASE_*` value one sets, the project id and `SUPABASE_ENV` (which picks the files) among them."""
+    found = sorted(file for folder in (stack, stack / "supabase") for file in folder.glob(".env*"))
+    moving: list[str] = []
+    for file in found:
+        shown = file.relative_to(ROOT).as_posix() if file.is_relative_to(ROOT) else file.name
+        if file.is_symlink() or not file.is_file():
+            moving.append(f"{shown} is a link or not a file")
+        else:
+            moving += [f"{shown} sets {name}" for name in firsts(SUPABASE_KEY, file.read_text(errors="replace"))]
+    return moving
+
+
 def env_files_move_it(stack: Path) -> bool:
-    """Could the env files the CLI reads (`.env`, `.env.local`, `.env.<env>`, `.env.<env>.local`, in the stack's folder
-    and its supabase folder) change where it goes? Yes when one is a link or sets any `SUPABASE_*` value, the project
-    id and `SUPABASE_ENV` (which picks the files) among them."""
-    found = [file for folder in (stack, stack / "supabase") for file in folder.glob(".env*")]
-    return any(
-        file.is_symlink() or not file.is_file() or SUPABASE_KEY.search(file.read_text(errors="replace"))
-        for file in found
-    )
+    """Could the env files the CLI reads change where it goes (`env_files_moving_it`)?"""
+    return bool(env_files_moving_it(stack))
+
+
+def env_hint() -> str:
+    """What a refusal adds when the local stack's env files are why it is not named: each file and value, and the way
+    out; empty when they are not."""
+    moving = env_files_moving_it(ROOT / "apps" / "gantt")
+    return f"; {', '.join(moving)}: {WAY_OUT}" if moving else ""
 
 
 def values(args: list[str], name: str) -> list[str]:

@@ -19,7 +19,43 @@ import { issueAgentKey } from './interface/agentKey.ts';
 import { logLine } from './interface/log.ts';
 import type { Services } from './interface/services.ts';
 import { upgradePlanCommand } from './interface/upgradePlan.ts';
-import { start, startUpdater, tokenFile, wire, type Env } from './wiring.ts';
+import type { Server } from 'node:http';
+import { UpdateRunner } from './application/updating.ts';
+import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
+import { EnvFileVersion, ScriptUpgrade, type Script } from './infrastructure/upgradeScript.ts';
+import { serveUpdater } from './interface/updater.ts';
+import { secretIn, start, tokenFile, value, wire, type Env } from './wiring.ts';
+
+/** The upgrade script the updater runs over the copy's folder, and the port it listens on; each may be set. */
+export function updaterSetup(env: Env, folder: string): { readonly script: Script; readonly port: number } {
+  return {
+    script: {
+      shell: 'bash',
+      path: value(env, 'VIKHA_UPGRADE_SCRIPT', '/app/deploy/upgrade.sh'),
+      folder,
+      env: {
+        VIKHA_COMPOSE_FILE: `${folder}/compose.yaml`,
+        VIKHA_HEALTH_URL: value(env, 'VIKHA_HEALTH_URL', 'http://gantt:8080/health'),
+      },
+    },
+    port: Number(value(env, 'PORT', '8090')),
+  };
+}
+
+/**
+ * The updater: the copy's folder (mounted at the path it has on the host), its upgrade script and the shared secret.
+ *
+ * @throws RangeError when the folder or the secret is not given.
+ */
+export async function startUpdater(env: Env, reporter: ErrorReporter): Promise<Server> {
+  const [folder, secret] = [value(env, 'VIKHA_FOLDER'), secretIn(env, 'VIKHA_UPDATER_SECRET_FILE')];
+  if (folder === '' || secret === '') throw new RangeError('the updater needs VIKHA_FOLDER and its secret');
+  const { script, port } = updaterSetup(env, folder);
+  const upgrade = new ScriptUpgrade(script);
+  const feed = new CachedReleases(new RegistryReleases());
+  const runner = new UpdateRunner({ feed, running: new EnvFileVersion(folder), upgrade, reporter });
+  return serveUpdater({ runner, secret, reporter }, port);
+}
 
 /** Where the commands say what they did: stderr; a test may read it instead. */
 type Say = (line: string) => void;

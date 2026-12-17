@@ -41,7 +41,7 @@ from pathlib import Path, PurePosixPath
 
 from calls import bash_command, denying, main_of
 from database_production import program, reaches_local, shell_changes, tool_changes, wrapped
-from database_stack import LOCAL_STACK, supabase_wipes
+from database_stack import LOCAL_STACK, env_hint, supabase_wipes
 from database_targets import moved_elsewhere
 from parsing import Json
 from repo import ROOT
@@ -150,7 +150,7 @@ def shell_reason(line: str, cwd: Path | None) -> str | None:
         shown = f"`{' '.join(command.words)[:120]}`"
         first = command.cwd if index == 0 and cwd is not None and not EXPANDS.search(line) else None
         if destroys(command, line, replace(moved, folder=first)):
-            return f"{shown} {WHY}"
+            return f"{shown} {WHY}{env_hint()}"
         if shell_changes(command, source, moved=moved.database):
             return f"{shown} {WHY_PRODUCTION}"
         inner = next(filter(None, (shell_reason(text, first) for text in wrapped(command))), None)

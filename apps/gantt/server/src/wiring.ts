@@ -23,22 +23,25 @@
  * - `VIKHA_TELEMETRY_ENDPOINT` or the standard `OTEL_EXPORTER_OTLP_*` variables: error reports also go there.
  * - `DATABASE_URL`: the Gantt's PostgreSQL; required. Migrations run at start. `DATABASE_PASSWORD_FILE`: its
  *   password, read from this file (a Docker secret) and kept out of the URL.
+ * - `VIKHA_SIGN_IN_URL`: the sign-in server's Auth API as the browser reaches it (Supabase Auth, e.g.
+ *   http://127.0.0.1:63221/auth/v1); without it nobody signs in and the copy answers only its own host names.
+ *   `VIKHA_SIGN_IN_SERVER_URL`: the same API as this server reaches it, when that differs (from a container);
+ *   `VIKHA_SIGN_IN_KEY`: its public key; `VIKHA_SIGN_IN_WAYS`: the providers the page offers, comma-separated, as the
+ *   sign-in server names them (google).
  * - `VIKHA_UPDATER_URL` and `VIKHA_UPDATER_SECRET_FILE`: the copy's updater and the secret the two share; without
  *   them Settings says the copy is updated by command.
  *
  * The updater's own variables are described where it is defined, in deploy/compose.yaml (`updater`).
  */
 import { existsSync, readFileSync } from 'node:fs';
-import type { Server } from 'node:http';
 import type { Kysely } from 'kysely';
 import { CostsService, PaymentsService, type Books } from './application/money.ts';
-import type { ErrorReporter, TaskSource, Priorities, TimeOffCalendar } from './application/ports.ts';
+import type { ErrorReporter, TaskSource, Priorities, TeamFile, TimeOffCalendar } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import { PlanService } from './application/refresh.ts';
 import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
 import { agentAccessOver } from './application/connections.ts';
 import { UpdateService } from './application/updates.ts';
-import { UpdateRunner } from './application/updating.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
 import { trackerSources, type TrackerAccount } from './infrastructure/atlassian/sources.ts';
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';
@@ -51,17 +54,17 @@ import type { Database } from './infrastructure/database/schema.ts';
 import { DbAgentAccess } from './infrastructure/database/access.ts';
 import { DbAgentKeys, DbNightLog, DbRates, DbSettings } from './infrastructure/database/stores.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
+import { SignInService } from './application/signIn.ts';
+import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
 import { foundUp, JsonPaymentsFile, productVersion, SystemClock, TomlTeamFile } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
 import { repeat } from './infrastructure/repeat.ts';
 import { CachedReleases, RegistryReleases, RELEASE_NOTES, UPDATE_GUIDE } from './infrastructure/registry.ts';
 import { KeptReleaseTimes } from './infrastructure/releaseTimes.ts';
 import { HttpUpdater } from './infrastructure/updaterClient.ts';
-import { EnvFileVersion, ScriptUpgrade } from './infrastructure/upgradeScript.ts';
 import { logLine } from './interface/log.ts';
 import { serve } from './interface/server.ts';
 import type { Services } from './interface/services.ts';
-import { serveUpdater } from './interface/updater.ts';
 import { startBackground } from './application/background.ts';
 import { PgBossJobs, startQueues } from './infrastructure/database/jobs.ts';
 import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
@@ -90,7 +93,7 @@ interface Wired {
 }
 
 /** The variable's value, or the default when it is unset or empty. */
-function value(env: Env, name: string, otherwise = ''): string {
+export function value(env: Env, name: string, otherwise = ''): string {
   const given = env[name];
   return given === undefined || given === '' ? otherwise : given;
 }
@@ -162,7 +165,7 @@ function planOver(env: Env, db: Kysely<Database>, team: TomlTeamFile): Books & {
 }
 
 /** A secret's file read, trimmed; empty when no file is named. */
-function secretIn(env: Env, name: string): string {
+export function secretIn(env: Env, name: string): string {
   const file = value(env, name);
   return file === '' ? '' : readFileSync(file, 'utf8').trim();
 }
@@ -186,26 +189,21 @@ function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: 
   return new UpdateService(running, feed, { updater, log, isOnByCopy, settings, times, clock });
 }
 
-/**
- * The updater: the copy's folder (mounted at the path it has on the host), its upgrade script and the shared secret.
- *
- * @throws RangeError when the folder or the secret is not given.
- */
-export async function startUpdater(env: Env, reporter: ErrorReporter): Promise<Server> {
-  const [folder, secret] = [value(env, 'VIKHA_FOLDER'), secretIn(env, 'VIKHA_UPDATER_SECRET_FILE')];
-  if (folder === '' || secret === '') throw new RangeError('the updater needs VIKHA_FOLDER and its secret');
-  const upgrade = new ScriptUpgrade({
-    shell: 'bash',
-    path: value(env, 'VIKHA_UPGRADE_SCRIPT', '/app/deploy/upgrade.sh'),
-    folder,
-    env: {
-      VIKHA_COMPOSE_FILE: `${folder}/compose.yaml`,
-      VIKHA_HEALTH_URL: value(env, 'VIKHA_HEALTH_URL', 'http://gantt:8080/health'),
-    },
-  });
-  const feed = new CachedReleases(new RegistryReleases());
-  const runner = new UpdateRunner({ feed, running: new EnvFileVersion(folder), upgrade, reporter });
-  return serveUpdater({ runner, secret, reporter }, Number(value(env, 'PORT', '8090')));
+/** Where the sign-in server is, by the environment; null when it names none. */
+export function signInAuth(env: Env): SupabaseAuth | null {
+  const browser = value(env, 'VIKHA_SIGN_IN_URL');
+  if (browser === '') return null;
+  const ways = value(env, 'VIKHA_SIGN_IN_WAYS')
+    .split(',')
+    .map((way) => way.trim());
+  const server = value(env, 'VIKHA_SIGN_IN_SERVER_URL', browser);
+  return { browser, server, key: value(env, 'VIKHA_SIGN_IN_KEY'), ways: ways.filter((way) => way !== '') };
+}
+
+/** Sign-in over the sign-in server the environment names; null, and the copy served on its own host names only, without one. */
+export function signInFor(env: Env, team: TeamFile): SignInService | null {
+  const auth = signInAuth(env);
+  return auth === null ? null : new SignInService(new SupabaseIdentities(auth), new NodeSecrets(), team);
 }
 
 /** Every adapter and service, over the database (migrated first). */
@@ -228,6 +226,7 @@ export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
     reporter,
     agentKeys: new DbAgentKeys(db),
     ...agentAccessOver(access),
+    signIn: signInFor(env, team),
   };
   return { services, db, paymentsFile: new JsonPaymentsFile(value(env, 'PAYMENTS_FILE', '/finance/payments.json')) };
 }

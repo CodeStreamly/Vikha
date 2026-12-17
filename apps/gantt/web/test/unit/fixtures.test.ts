@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fee, makeEmail, makePayment, makePaymentLogEntry, makeShared } from '../fixtures.ts';
+import { makeSignedInPerson } from '../signingIn.ts';
 
 void test('an email is invented, at Acme', () => {
   assert.deepEqual([makeEmail(), makeEmail('pm')], ['dana@acme.example', 'pm@acme.example']);
@@ -58,4 +59,14 @@ void test('each call is a fresh object, so a test that changes one leaves the ne
 void test('an override changes only its own field', () => {
   const payment = makePayment({ id: 'PL 1/x' });
   assert.deepEqual([payment.id, payment.project, payment.amount], ['PL 1/x', 'acme', 1000]);
+});
+
+void test('a person signed in is Dana, dev-1 in the team, and an override changes only its field', () => {
+  assert.deepEqual(makeSignedInPerson(), { name: 'Dana Reyes', email: 'dana@acme.example', member: 'dev-1' });
+  assert.deepEqual(makeSignedInPerson({ member: null }), {
+    name: 'Dana Reyes',
+    email: 'dana@acme.example',
+    member: null,
+  });
+  assert.notEqual(makeSignedInPerson(), makeSignedInPerson());
 });

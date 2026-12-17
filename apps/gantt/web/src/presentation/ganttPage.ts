@@ -8,12 +8,19 @@
  * GanttApp is mounted once and given each new plan as its `data` (it keeps the route, the open panel, filters and
  * zoom). Settings come from the server (application/settings.ts) and every change goes back to it; money received
  * is recorded through `onPaymentSave` and `getRate` (application/payments.ts), procurements and referral fees through
- * `onCostSave` (application/costs.ts). The author is asked once by the page and kept in this browser: there is no login.
+ * `onCostSave` (application/costs.ts). The author is the person signed in, found in the team by the server; in a
+ * copy with no sign-in, or for a person the team does not list, GanttApp asks once and keeps the answer in this browser.
  * A settings save hands its promise back to GanttApp, which says a refusal itself, in the viewer's language.
  */
 import { SUPPORT } from '../domain/support.ts';
 import type { ReactElement } from 'react';
-import type { GanttAppProps, GanttLoadResult, GanttSettingsShape } from '../../../design-system/index.d.ts';
+import type {
+  GanttAppProps,
+  GanttLoadResult,
+  GanttSettingsShape,
+  SignInProps,
+} from '../../../design-system/index.d.ts';
+import { whoProps, type SignedInHere } from './signedIn.ts';
 import type { SharedSettings } from '../application/ports.ts';
 import type { Opened } from '../application/loadPlan.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
@@ -33,6 +40,7 @@ export interface Host {
   readonly ReactDOM: { createRoot(host: object): { render(node: ReactElement): void } };
   readonly Vikha: {
     readonly GanttApp: (props: GanttAppProps) => ReactElement;
+    readonly SignIn: (props: SignInProps) => ReactElement;
     readonly GanttSettings: { shared(settings: GanttSettingsShape): SharedSettings };
   };
 }
@@ -55,10 +63,12 @@ interface PageDeps {
   readonly onPaymentSave: NonNullable<GanttAppProps['onPaymentSave']>;
   readonly getRate: NonNullable<GanttAppProps['getRate']>;
   readonly onCostSave: NonNullable<GanttAppProps['onCostSave']>;
+  /** The person signed in here; null in a copy with no sign-in, where GanttApp asks once in this browser who enters. */
+  readonly signedIn: SignedInHere | null;
 }
 
 /** What GanttApp's props are made from: the page's needs without the window, and the design system's share. */
-export type PropDeps = Omit<PageDeps, 'window' | 'versionProps'> & {
+export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'signedIn'> & {
   /** The design system's GanttSettings.shared. */
   readonly share: (settings: GanttSettingsShape) => SharedSettings;
 };
@@ -113,7 +123,12 @@ export function mountPage(
   const root = ReactDOM.createRoot(mountPoint(deps.window, 'root'));
   const wired: PropDeps = { ...deps, share: (s) => Vikha.GanttSettings.shared(s) };
   return (opened, settings) => {
-    const props: GanttAppProps = { ...appProps(opened, wired, settings), ...deps.versionProps(), support: SUPPORT };
+    const props: GanttAppProps = {
+      ...appProps(opened, wired, settings),
+      ...deps.versionProps(),
+      ...whoProps(deps.signedIn),
+      support: SUPPORT,
+    };
     root.render(React.createElement(Vikha.GanttApp, props));
   };
 }

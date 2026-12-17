@@ -1,0 +1,60 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Who uses the page: the person signed in, or the ways to sign in when nobody is, and signing out.
+ *
+ * @remarks
+ * A copy with no sign-in offers no ways: the page opens on the plan as it always did, and the person picks themself
+ * in Settings. Once signed in, the server names the person and who they are in the team, so nobody picks themself.
+ */
+import { orReported } from './fallback.ts';
+import type { ErrorReporter } from './ports.ts';
+
+/** The person signed in: their name, email and their id in the team (null when the team has nobody with that email). */
+export interface SignedInPerson {
+  readonly name: string;
+  readonly email: string;
+  readonly member: string | null;
+}
+
+/** The session as the server tells it: the person signed in or null, and the ways this copy signs in by. */
+export interface PageSession {
+  readonly person: SignedInPerson | null;
+  readonly ways: readonly string[];
+}
+
+/** The server's sessions (`/api/session`, `/api/sign-out`). */
+export interface SessionSource {
+  /** The session; rejects when the server cannot be reached or answers something else. */
+  read(): Promise<PageSession>;
+  /** End the session; rejects when the server refuses. */
+  signOut(): Promise<void>;
+}
+
+/** No sign-in: what the page goes on with when the session cannot be read. */
+const NO_SIGN_IN: PageSession = { person: null, ways: [] };
+
+/**
+ * The session, or no sign-in once a failure to read it is reported.
+ *
+ * @remarks
+ * The plan's own request then says what is wrong with the server; the page never hangs on the sign-in screen.
+ */
+export async function readSession(source: SessionSource, reporter: ErrorReporter): Promise<PageSession> {
+  return (await orReported(() => source.read(), reporter, { action: 'read the session' })) ?? NO_SIGN_IN;
+}
+
+/** Whether the page shows the sign-in instead of the plan: nobody is signed in and the copy signs in somehow. */
+export function mustSignIn(session: PageSession): boolean {
+  return session.person === null && session.ways.length > 0;
+}
+
+/** Sign out, then reload, so the page asks to sign in again; a refusal is reported and the page stays. */
+export async function signOut(source: SessionSource, reporter: ErrorReporter, reload: () => void): Promise<void> {
+  try {
+    await source.signOut();
+    reload();
+  } catch (error: unknown) {
+    reporter.report(error, { action: 'sign out' });
+  }
+}

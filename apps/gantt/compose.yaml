@@ -150,6 +150,13 @@ services:
       DATABASE_URL: postgresql://vikha@host.docker.internal:63222/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
+      # Sign-in through the local Supabase stack's Auth (supabase/config.jsonc → auth): the browser goes to it on this
+      # Mac, the server reaches it from the container; the key is the stack's publishable key, the same public value
+      # every local stack of the CLI answers in `supabase status`.
+      VIKHA_SIGN_IN_URL: http://127.0.0.1:63221/auth/v1
+      VIKHA_SIGN_IN_SERVER_URL: http://host.docker.internal:63221/auth/v1
+      VIKHA_SIGN_IN_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+      VIKHA_SIGN_IN_WAYS: google
     secrets: [db_password]
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:

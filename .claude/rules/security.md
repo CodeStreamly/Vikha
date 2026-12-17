@@ -13,22 +13,26 @@ paths:
 
 Who may call what and see which rows. Today Vikha runs on the owner's Mac only: development at `vikha.local`, a team's copy at its `VIKHA_DOMAIN`,
 each the only host name its app answers besides `127.0.0.1` and `localhost` (`ALLOWED_HOSTS`). The
-decided path: a local Supabase stack (VK-15), sign-in through Supabase Auth with Google (VK-8), then the internet on
+decided path: a local Supabase stack, sign-in through its Auth (Google first, any other way later, named only in the
+adapter and the configuration), then the internet on
 Vercel plus Supabase at codestreamly.com/vikha, with the owner as the first and only user (`product.md`). The rules below hold now, so nothing has to be redone
 for that step.
 
 ## Every endpoint
 
-| Every endpoint                  | Do                                                                                                                                                    | Never                                                           |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| knows who calls                 | resolve the person from a verified session; none means 401. Until sign-in exists, only `127.0.0.1` and the allowed hosts are served (`ALLOWED_HOSTS`) | trust the page, a header the browser sets, or an id in the body |
-| validates input at the boundary | parse the body, query and path with a zod schema (`interface/bodies.ts`), a size limit                                                                | read a field and cast it                                        |
-| scopes by workspace             | the workspace and the person's rights are in the query's `WHERE` (and behind it, row-level security once on Supabase)                                 | read or write a row by its id alone                             |
-| answers                         | only the fields the person may see: money, rates and closed fields only with that right (`product.md`)                                                | send a whole row and let the page hide parts                    |
-| writes                          | through a use case that records who, when and why                                                                                                     | a write from the interface layer                                |
+| Every endpoint                  | Do                                                                                                                                                                             | Never                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| knows who calls                 | resolve the person from a verified session; none means 401 (`interface/signIn.ts`). A copy with no sign-in set serves only `127.0.0.1` and the allowed hosts (`ALLOWED_HOSTS`) | trust the page, a header the browser sets, or an id in the body |
+| validates input at the boundary | parse the body, query and path with a zod schema (`interface/bodies.ts`), a size limit                                                                                         | read a field and cast it                                        |
+| scopes by workspace             | the workspace and the person's rights are in the query's `WHERE` (and behind it, row-level security once on Supabase)                                                          | read or write a row by its id alone                             |
+| answers                         | only the fields the person may see: money, rates and closed fields only with that right (`product.md`)                                                                         | send a whole row and let the page hide parts                    |
+| writes                          | through a use case that records who, when and why                                                                                                                              | a write from the interface layer                                |
 
-## Sessions (Supabase Auth with Google, VK-8)
+## Sessions (Supabase Auth)
 
+- **The session lives in `HttpOnly; Secure; SameSite=Lax` cookies** set by the server; the page never holds a token.
+- **Only the team gets in.** A session is kept only for an account whose provider-verified email is in the copy's
+  team; anyone else's is ended at once (`application/signIn.ts`), and the guard re-checks it on every request.
 - **The person comes from a verified token, never from input.** On the server, the token is checked with the Auth
   server (`getUser`), not only decoded; a token that is merely present proves nothing.
 - Sessions are revoked server side (sign out everywhere), never by a token table of our own.

@@ -25,7 +25,7 @@ export function endOf(code: number | null): UpgradeEnd {
 }
 
 /** Where the script is, the copy's folder it moves, and what it is told besides (the compose file, /health). */
-interface Script {
+export interface Script {
   /** The program that runs it: `bash`. */
   readonly shell: string;
   readonly path: string;

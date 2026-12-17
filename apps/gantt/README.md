@@ -31,6 +31,19 @@ docker compose up -d --build
 docker compose exec gantt node src/main.ts import-payments               # the payments file in
 ```
 
+**Signing in.** The page opens on the sign-in screen and shows nothing else until somebody signs in. «Sign in with
+Google» goes through the local Supabase stack's Auth (`supabase/config.jsonc` → `auth.external.google`; the client's
+secret is `VIKHA_GOOGLE_SIGN_IN_SECRET` in `supabase/.env.local`, which git ignores). The server keeps the session in
+`HttpOnly` cookies, asks Auth who the person is on every request (so «Sign out» holds at once), takes everything the account gives (the
+full name, the photo, whether the email is verified, a company account's domain), and matches the person to the team
+by an email the provider has verified. Only the team gets in: an account whose verified email is not in the team file
+is sent back to the sign-in screen with the reason, its session ended at once, and a session of someone taken off the
+team opens nothing. Development signs in with CodeStreamly's test account, **info@codestreamly.com**, which is Pat,
+the seed's PM (`seed/team/config.toml`): «You» in Settings is Pat, and every change is recorded as Pat's. The
+server's settings for it are `VIKHA_SIGN_IN_URL` (Auth as the browser reaches it), `VIKHA_SIGN_IN_SERVER_URL` (as the
+server reaches it, if different), `VIKHA_SIGN_IN_KEY` (Auth's publishable key) and `VIKHA_SIGN_IN_WAYS` (`google`), set
+in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy has no sign-in and opens on the plan.
+
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`: MCP over stateless Streamable HTTP,
 with tools over the same use cases as the page (read the plan, the payments, the procurements, a rate and the
 updates; refresh the plan, record money received or a procurement, start an update). It connects with the copy's key,
