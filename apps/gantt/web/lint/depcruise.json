@@ -152,6 +152,16 @@
       "conditionNames": ["import", "require", "node", "default", "types"]
     }
   },
+  "tests": {
+    "name": "test-runs-product-code",
+    "comment": "Every test file reaches the package's own code (src/, and on the page lint/ and vendor/), directly or through its helpers: a test that only checks itself, a copy or its own helpers proves nothing about Vikha. Held apart, each for a reason: test/architecture/ checks the configs and migrations, which no import reaches; the page's test/lint/naming.test.ts runs the page's eslint.config.mjs, which ESLint loads by path.",
+    "module": {
+      "path": "\\.test\\.ts$",
+      "pathNot": ["^test/architecture/", "^test/lint/naming\\.test\\.ts$"]
+    },
+    "to": { "path": "^(src|lint|vendor)/", "reachable": true },
+    "severity": "error"
+  },
   "required": [
     {
       "name": "adapter-implements-a-port",

@@ -31,8 +31,8 @@ function partsIn(moment: Date, zone: string): Parts {
     minute: 'numeric',
     second: 'numeric',
   });
-  const found = new Map(format.formatToParts(moment).map((part) => [part.type, Number(part.value)]));
-  const read = (name: Intl.DateTimeFormatPartTypes): number => found.get(name) ?? 0;
+  const found = new Map(format.formatToParts(moment).map((part) => [part.type, part.value]));
+  const read = (name: Intl.DateTimeFormatPartTypes): number => Number(found.get(name));
   return {
     year: read('year'),
     month: read('month'),

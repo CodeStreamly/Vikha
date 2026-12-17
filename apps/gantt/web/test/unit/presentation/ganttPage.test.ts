@@ -5,9 +5,11 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { GanttSettingsShape } from '../../../../design-system/index.d.ts';
-import { appProps } from '../../../src/presentation/ganttPage.ts';
-import type { PropDeps } from '../../../src/presentation/ganttPage.ts';
+import type { ReactElement } from 'react';
+import type { GanttAppProps, GanttSettingsShape } from '../../../../design-system/index.d.ts';
+import { appProps, mountPage } from '../../../src/presentation/ganttPage.ts';
+import type { Host, PropDeps } from '../../../src/presentation/ganttPage.ts';
+import { versionProps } from '../../../src/presentation/versionProps.ts';
 import { plan, makeShared } from '../../fixtures.ts';
 
 const unused = () => Promise.reject(new Error('unused'));
@@ -67,4 +69,61 @@ void test('a server that cannot be reached: GanttApp keeps the settings itself, 
   const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, null);
   assert.equal(p.settings, undefined);
   assert.equal(p.onSettings, undefined);
+});
+
+/** What a page drew: every root it made, and the props of every GanttApp it drew. */
+interface Drawn {
+  readonly roots: object[];
+  readonly props: GanttAppProps[];
+}
+
+/** A window for the page: `#root` when `hasRoot`, and what it draws written to `drawn`. */
+function makeHost(hasRoot: boolean, drawn: Drawn): Host {
+  const ganttApp = (props: GanttAppProps): ReactElement => {
+    drawn.props.push(props);
+    return { type: 'GanttApp', props, key: null };
+  };
+  return {
+    document: { getElementById: (id) => (hasRoot && id === 'root' ? { id } : null) },
+    React: { createElement: (type, props) => type(props) },
+    ReactDOM: {
+      createRoot: (host) => {
+        drawn.roots.push(host);
+        return { render: () => undefined };
+      },
+    },
+    Vikha: { GanttApp: ganttApp, GanttSettings: { shared: ({ lang: _lang, theme: _theme, ...shared }) => shared } },
+  };
+}
+
+/** The version the page shows: 0.8.0 from the server and the page, nothing to offer. */
+const version = versionProps(null, '0.8.0', () => undefined);
+
+/** The page's dependencies with a window, each settings change it hears written to `heard`. */
+function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mountPage>[0] {
+  return { ...deps, onSettings: (s) => heard.push(s), window, versionProps: () => version };
+}
+
+void test('a page without #root is refused before anything is drawn', () => {
+  const drawn: Drawn = { roots: [], props: [] };
+  assert.throws(() => mountPage(makePageDeps(makeHost(false, drawn))), /The page has no #root/u);
+  assert.deepEqual(drawn, { roots: [], props: [] });
+});
+
+void test('GanttApp is mounted once into #root and drawn again with each state, the version beside the plan', () => {
+  const drawn: Drawn = { roots: [], props: [] };
+  const heard: unknown[] = [];
+  const draw = mountPage(makePageDeps(makeHost(true, drawn), heard));
+  draw('loading', {});
+  draw({ plan: plan(), strip: '', state: 'ready' }, null);
+  assert.deepEqual(drawn.roots, [{ id: 'root' }]);
+  assert.deepEqual(
+    drawn.props.map((p) => [p.dataState, p.version === version.version]),
+    [
+      ['loading', true],
+      ['ready', true],
+    ],
+  );
+  drawn.props[0]?.onSettings?.({ lang: 'en', theme: 'dark', dark: true, ...makeShared({ hiddenPeople: ['bot'] }) });
+  assert.deepEqual(heard, [{ ...makeShared({ hiddenPeople: ['bot'] }), dark: true }]);
 });

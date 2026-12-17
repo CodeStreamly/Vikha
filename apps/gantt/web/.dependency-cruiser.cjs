@@ -180,5 +180,6 @@ module.exports = {
       to: { dependencyTypes: NPM, dependencyTypesNot: ['type-only'] },
     },
   ],
+  required: [BASE.tests],
   options: BASE.options,
 };

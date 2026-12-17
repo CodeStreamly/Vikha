@@ -1,0 +1,142 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Mutate only what a change touches: every line it adds or edits since `origin/main`, and every new file.
+
+The full mutation run takes minutes and runs only with `--mutation`; this one runs on every gate, so a change to logic
+meets its tests at once. For each Stryker config named, it takes the package's changed lines that the config's
+`mutate` globs cover (`git diff -U0 origin/main`, the working tree against what main has, and the untracked files
+git would add), runs Stryker on those ranges only (`--mutate file:start-end`, incremental, so an unchanged mutant is
+not run twice), and reads the config's JSON report: a mutant that survived, or that no test runs, fails the check,
+named with its file, line and mutator. A change with no line to mutate passes at once.
+
+    uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json    (from the package's folder)
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import TypedDict
+
+from jscpd_files import glob_regex
+from parsing import groups
+from pydantic import TypeAdapter
+from repo import report
+
+BASE = "origin/main"
+FAILED = frozenset({"Survived", "NoCoverage"})
+HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
+
+
+class JsonReporter(TypedDict):
+    fileName: str
+
+
+class Config(TypedDict):
+    mutate: list[str]
+    jsonReporter: JsonReporter
+
+
+class Position(TypedDict):
+    line: int
+
+
+class Location(TypedDict):
+    start: Position
+
+
+class Mutant(TypedDict):
+    status: str
+    mutatorName: str
+    location: Location
+
+
+class FileResult(TypedDict):
+    mutants: list[Mutant]
+
+
+class Report(TypedDict):
+    files: dict[str, FileResult]
+
+
+CONFIG = TypeAdapter(Config)
+REPORT = TypeAdapter(Report)
+
+
+def changed_ranges(diff: str) -> dict[str, list[tuple[int, int]]]:
+    """The lines each file gains or edits in a `git diff -U0`, as first and last line; a hunk that only removes none."""
+    out: dict[str, list[tuple[int, int]]] = {}
+    for part in diff.split("\ndiff --git "):
+        name = re.search(r"^\+\+\+ b/(.+)$", part, re.MULTILINE)
+        if name is None:
+            continue
+        spans = [(int(hunk[0]), int(hunk[1] or "1")) for hunk in groups(HUNK, part)]
+        out[name.group(1)] = [(start, start + count - 1) for start, count in spans if count > 0]
+    return {file: ranges for file, ranges in out.items() if ranges}
+
+
+def covered(path: str, globs: list[str]) -> bool:
+    """Whether a config's `mutate` globs take a file: some glob matches it and no `!` glob leaves it out."""
+    taken = any(glob_regex(g).match(path) for g in globs if not g.startswith("!"))
+    return taken and not any(glob_regex(g[1:]).match(path) for g in globs if g.startswith("!"))
+
+
+def targets(ranges: dict[str, list[tuple[int, int]]], new_files: list[str], globs: list[str]) -> list[str]:
+    """Stryker's `--mutate` entries: each changed range of a covered file, and each covered new file whole."""
+    spans = [f"{file}:{first}-{last}" for file, pairs in sorted(ranges.items()) for first, last in pairs]
+    whole = [file for file in sorted(new_files) if file not in ranges]
+    return [t for t in spans + whole if covered(t.split(":")[0], globs)]
+
+
+def survivors(result: Report) -> list[str]:
+    """Each mutant no test killed, as `<file>:<line> <mutator> <status>`."""
+    return [
+        f"{file}:{m['location']['start']['line']} {m['mutatorName']} {m['status']}"
+        for file, found in sorted(result["files"].items())
+        for m in found["mutants"]
+        if m["status"] in FAILED
+    ]
+
+
+def git(*args: str) -> str:
+    """Git's output for these arguments, run in the package's folder."""
+    done = subprocess.run(["git", *args], capture_output=True, check=True, text=True)  # noqa: S603, S607 - git from PATH
+    return done.stdout
+
+
+def stryker(args: list[str]) -> None:
+    """Run Stryker with these arguments; its verdict is read from its report, not its exit code."""
+    subprocess.run(["pnpm", "exec", "stryker", "run", *args], check=False)  # noqa: S603, S607 - pnpm from PATH
+
+
+def check(config_path: Path) -> list[str]:
+    """What fails a change's lines under one Stryker config: a mutant that survives or no test runs, or no report."""
+    config = CONFIG.validate_json(config_path.read_text())
+    # --default-prefix: a person's diff.noprefix or diff.mnemonicPrefix would hide every `+++ b/` name otherwise
+    ranges = changed_ranges(git("diff", "-U0", "--no-color", "--default-prefix", "--relative", BASE, "--", "."))
+    new_files = [f for f in git("ls-files", "--others", "--exclude-standard", "--", ".").splitlines() if f]
+    mutate = targets(ranges, new_files, config["mutate"])
+    if not mutate:
+        print(f"{config_path.name}: no changed line to mutate")
+        return []
+    incremental = f"reports/mutation/stryker-changed-{config_path.stem}.json"  # beside the reports git ignores
+    run = [config_path.name, "--mutate", ",".join(mutate), "--incremental", "--incrementalFile", incremental]
+    started = time.time()
+    stryker(run)
+    result = Path(config["jsonReporter"]["fileName"])
+    if not result.is_file() or result.stat().st_mtime < started:
+        return [f"{config_path.name}: Stryker wrote no report at {result}"]
+    return survivors(REPORT.validate_json(result.read_text()))
+
+
+def main(args: list[str]) -> int:
+    """Check each Stryker config named on the command line; exit 1 when a mutant survives on a changed line."""
+    found = [line for name in args for line in check(Path(name))]
+    return report(found, f"mutation on changed lines: {len(found)} failed (survived, run by no test, or no report)")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

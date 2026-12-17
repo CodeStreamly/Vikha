@@ -11,7 +11,10 @@
 #   scripts/quality.sh                  every stage
 #   scripts/quality.sh ruff mypy:gantt    only the named stages
 #   scripts/quality.sh --node           only the stages that need Node alone
-#   scripts/quality.sh --mutation       also the mutation stages (minutes; before a merge)
+#   scripts/quality.sh --mutation       also the full mutation stages (minutes; before a merge)
+#
+# The `*:mutation-changed` stages run on every gate: Stryker on the lines the change adds or edits since origin/main
+# only (scripts/checks/mutation_changed.py); a mutant that survives there fails them.
 #   scripts/quality.sh --list           the stage names
 #
 # A run of every stage (no stage named, no --node) that ends all green records the working tree's fingerprint in
@@ -70,17 +73,20 @@ STAGES=(
   "web:lint|apps/gantt/web|pnpm run lint"
   "web:depcruise|apps/gantt/web|pnpm run depcruise"
   "web:test|apps/gantt/web|pnpm test"
+  "web:mutation-changed|apps/gantt/web|uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json stryker.lint.config.json"
   "web:build|apps/gantt/web|pnpm run build"
   "domain:typecheck|packages/domain|pnpm run typecheck"
   "domain:type-coverage|packages/domain|pnpm run type-coverage"
   "domain:lint|packages/domain|pnpm run lint"
   "domain:depcruise|packages/domain|pnpm run depcruise"
   "domain:test|packages/domain|pnpm test"
+  "domain:mutation-changed|packages/domain|uv run python ../../scripts/checks/mutation_changed.py stryker.config.json"
   "server:typecheck|apps/gantt/server|pnpm run typecheck"
   "server:type-coverage|apps/gantt/server|pnpm run type-coverage"
   "server:lint|apps/gantt/server|pnpm run lint"
   "server:depcruise|apps/gantt/server|pnpm run depcruise"
   "server:test|apps/gantt/server|pnpm test"
+  "server:mutation-changed|apps/gantt/server|uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json"
   "test:scripts|scripts/checks|COVERAGE_FILE=../../.quality-reports/coverage-scripts uv run pytest -q -p no:cacheprovider"
   "image|.|bash scripts/checks/image.sh"
   "restore|.|bash scripts/checks/restore_check.sh"

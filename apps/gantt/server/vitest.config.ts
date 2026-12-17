@@ -5,14 +5,44 @@
  * order.
  *
  * @remarks
- * Coverage of `src/` is checked on every run. The floors are the measured coverage and only go up: when tests raise
- * it, raise the floor in the same change. Lines, statements and functions started at the Python server's floor,
- * 98.4, and are now what the tests measure. Branches have a floor of their own: V8 counts every `??`, `?.` and default
- * value as a branch, which coverage.py never did, so the Python number does not carry over. The entry point
- * (`src/main.ts`, a few lines that hand the process to `commands.ts`) is proven by the stage `image` (the image
- * starts and answers /health), not counted here.
+ * Coverage of `src/` is checked on every run, per file and in total (`.claude/rules/tests.md` → Coverage): every file
+ * at the floors of `web/lint/coverage.json` (90 % of its lines, statements, functions and branches; every file of `src/domain/` at 100 %), since the
+ * domain is pure and a rule there has no excuse to go unrun. V8 counts every `??`, `?.` and default value as a branch.
+ * The entry point (`src/main.ts`, a few lines that hand the process to `commands.ts`) is proven by the stage `image`
+ * (the image starts and answers /health), not counted here.
  */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { z } from 'zod';
+
+/** The repository's root, as git names it: the same for this package and for a copy of it inside the repository. */
+const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+  cwd: import.meta.dirname,
+  encoding: 'utf8',
+}).trim();
+
+/**
+ * The floors every package is held to, read from `apps/gantt/web/lint/coverage.json` under the repository's root.
+ *
+ * @remarks
+ * Found from the root, not by a relative import, so a copy of the server (Stryker's sandbox) reads the same file.
+ */
+const floors = z
+  .object({ file: z.number(), domain: z.number() })
+  .parse(JSON.parse(readFileSync(join(ROOT, 'apps/gantt/web/lint/coverage.json'), 'utf8')));
+
+/** The four metrics Vitest measures, each at a floor. */
+interface Floors {
+  lines: number;
+  statements: number;
+  functions: number;
+  branches: number;
+}
+
+/** Every metric at one floor. */
+const at = (floor: number): Floors => ({ lines: floor, statements: floor, functions: floor, branches: floor });
 
 export default defineConfig({
   test: {
@@ -24,7 +54,11 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       exclude: ['src/main.ts'],
       reporter: ['text-summary'],
-      thresholds: { lines: 99.6, statements: 98.9, functions: 98.5, branches: 89.3 },
+      thresholds: {
+        ...at(floors.file),
+        perFile: at(floors.file),
+        'src/domain/**': { ...at(floors.domain), perFile: true },
+      },
     },
   },
 });

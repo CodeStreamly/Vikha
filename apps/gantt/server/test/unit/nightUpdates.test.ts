@@ -52,6 +52,7 @@ const TARGETS = [
   { tags: ['1.5.0', '1.5.0-night', '1.6.0'], expected: '1.5.0', why: 'up to a release not marked for the night' },
   { tags: ['1.5.0', '1.6.0', '1.6.0-night'], expected: null, why: 'the next release is not marked' },
   { tags: ['1.3.0', '1.4.0', '1.10.0', '1.10.0-night'], expected: '1.10.0', why: 'an unmarked release already passed' },
+  { tags: ['1.6.0', '1.5.0', '1.5.0-night', '1.4.0'], expected: '1.5.0', why: 'the registry lists the newest first' },
 ] as const;
 
 for (const { tags, expected, why } of TARGETS) {

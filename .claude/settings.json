@@ -104,6 +104,7 @@
       "Edit(/scripts/checks/parsing.py)",
       "Edit(/scripts/checks/repo.py)",
       "Edit(/apps/gantt/web/lint/**)",
+      "Edit(/apps/gantt/server/test/architecture/**)",
       "Edit(**/eslint.config.*)",
       "Edit(**/tsconfig*.json)",
       "Edit(**/tsdoc.json)",

@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import { MAX_BODY } from '../../src/interface/bodies.ts';
 import { LOG } from '../../src/interface/log.ts';
-import { ask, get, server } from '../serving.ts';
+import { makeApp } from '../../src/interface/http.ts';
+import { ask, folder, get, KeptReports, server, services } from '../serving.ts';
 
 /** The settings the page keeps. */
 const SETTINGS = '{"lang": "en", "theme": "dark", "blockedLimit": 5, "horizonWeeks": 6, "emptyMonths": "hide"}';
@@ -76,4 +77,57 @@ test('each answer is logged once with its status and size, the health never', as
       status: '200',
     },
   );
+});
+
+/** The status and JSON body the routes give this request, asked of the app directly, with no port. */
+async function answered(path: string, init: RequestInit = {}): Promise<[number, unknown]> {
+  const root = folder();
+  const app = makeApp(await services(root, new KeptReports()), { static: root, hosts: new Set() });
+  const answer = await app.fetch(new Request(`http://127.0.0.1${path}`, init));
+  return [answer.status, await answer.json()];
+}
+
+test('a request that names no host is refused', async () => {
+  assert.deepEqual(await answered('/api/settings'), [403, { error: 'This server answers only on this machine' }]);
+});
+
+test('a body without a length, with a length that is no number, or without a type is not read', async () => {
+  const put = (headers: Record<string, string>): Promise<[number, unknown]> =>
+    answered('/api/settings', { method: 'PUT', body: SETTINGS, headers: { Host: '127.0.0.1', ...headers } });
+  const length = String(SETTINGS.length);
+  assert.deepEqual(
+    [
+      await put({ 'Content-Type': 'application/json' }),
+      await put({ 'Content-Type': 'application/json', 'Content-Length': `x${length}` }),
+      await put({ 'Content-Length': length }),
+    ],
+    [
+      [400, NO_BODY],
+      [400, NO_BODY],
+      [400, NO_BODY],
+    ],
+  );
+});
+
+test('a failure that is no Error is reported, logged as an Error and answered with the request id', async () => {
+  const [root, reporter, lines] = [folder(), new KeptReports(), new Array<string>()];
+  const served = await services(root, reporter);
+  served.plan.refresh = () => {
+    const failing = Promise.withResolvers<never>();
+    failing.reject('jira is down');
+    return failing.promise;
+  };
+  LOG.sink = { write: (text: string) => lines.push(text) };
+  const app = makeApp(served, { static: root, hosts: new Set() });
+  const headers = { Host: '127.0.0.1', 'X-Request-Id': 'req-00000042' };
+  const answer = await app.fetch(new Request('http://127.0.0.1/api/refresh', { method: 'POST', headers }));
+  assert.deepEqual(
+    [answer.status, await answer.json(), reporter.reports],
+    [
+      502,
+      { error: 'The refresh failed: jira is down', code: 'req-00000042' },
+      [['jira is down', { request_id: 'req-00000042', method: 'POST', path: '/api/refresh' }]],
+    ],
+  );
+  assert.match(lines[0] ?? '', /"message":"Error answered 502"/u);
 });

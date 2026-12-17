@@ -32,5 +32,6 @@ module.exports = {
       to: { pathNot: ['^src/', '^test/', 'node_modules/vitest/', '^(node:)?assert/strict$'] },
     },
   ],
+  required: [BASE.tests],
   options: BASE.options,
 };

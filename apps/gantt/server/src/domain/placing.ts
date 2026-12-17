@@ -60,12 +60,6 @@ function unplacedOf(p: StoredPayment, reason: UnplacedPayment['reason']): Unplac
   };
 }
 
-/** Why a payment cannot be drawn: no project of the plan, or no date; null when it can. */
-function whyUnplaced(p: StoredPayment, projects: ReadonlySet<string>): UnplacedPayment['reason'] | null {
-  if (p.project === null || !projects.has(p.project)) return 'noProject';
-  return p.dueByContract === null ? 'noDate' : null;
-}
-
 /** The database's payments on the plan; what cannot be placed is listed, never guessed. */
 export function place(stored: readonly StoredPayment[], finance: StoredFinance, plan: GanttPlan): Attached {
   const byKey = new Map(plan.items.map((item) => [item.key, item]));
@@ -82,11 +76,11 @@ export function place(stored: readonly StoredPayment[], finance: StoredFinance, 
       continue;
     }
     const due = p.dueByContract;
-    const reason = whyUnplaced(p, projects);
-    if (reason !== null || due === null) {
-      const why = reason === 'noProject' ? `no project of the plan for «${p.label}»` : 'no date';
+    const isOnPlan = p.project !== null && projects.has(p.project);
+    if (!isOnPlan || due === null) {
+      const why = isOnPlan ? 'no date' : `no project of the plan for «${p.label}»`;
       got.gaps.push(`${p.id}: ${why}; listed as not on the chart`);
-      got.unplaced.push(unplacedOf(p, reason ?? 'noDate'));
+      got.unplaced.push(unplacedOf(p, isOnPlan ? 'noDate' : 'noProject'));
       continue;
     }
     const missing = [p.epic, p.task].filter((key): key is string => key !== null && key !== '' && !byKey.has(key));

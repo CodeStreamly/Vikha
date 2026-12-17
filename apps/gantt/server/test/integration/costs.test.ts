@@ -1,14 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Procurements and referral fees on a real PostgreSQL: kept, changed and removed with their log and payments.
+ * Procurements and referral fees on a real PostgreSQL: kept, changed and removed with their log and payments; a log
+ * entry for a procurement that is not there is refused and leaves nothing.
  */
 import assert from 'node:assert/strict';
 import { sql } from 'kysely';
 import { test } from 'vitest';
-import { moneyOf, type CostAction } from '@vikha/domain';
+import { moneyOf, type CostAction, type LogEntry } from '@vikha/domain';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { logOf } from '../../src/infrastructure/database/queries.ts';
 import { makeLogEntry, makeStoredFee, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
 import { withMigrated } from './databases.ts';
@@ -52,5 +54,20 @@ test('the schema refuses a fee paid monthly', async () => {
     const insert = sql`INSERT INTO costs (id, kind, title, amount, currency, billing, from_day)
       VALUES ('CO-001', 'fee', 'x', 1, 'USD', 'month', '2026-01-01')`;
     await assert.rejects(insert.execute(db), /check constraint/);
+  });
+});
+
+/** The procurements store, also able to log a change of a procurement it never kept. */
+class LoggingCosts extends DbCosts {
+  /** Log the change of this id alone, in one transaction, and read the procurement back. */
+  logAlone(id: string, entry: LogEntry<CostAction>): Promise<unknown> {
+    return this.db.transaction().execute((trx) => this.logged(trx, id, entry));
+  }
+}
+
+test('a change logged for a procurement that is not there is refused and leaves no log', async () => {
+  await withMigrated(async (db) => {
+    await assert.rejects(new LoggingCosts(db).logAlone('CO-404', ADDED), /no procurement CO-404/);
+    assert.deepEqual(await logOf(db, 'cost', 'CO-404'), []);
   });
 });

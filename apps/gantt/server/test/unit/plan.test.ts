@@ -6,13 +6,14 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { GanttItem, GanttPlan } from '@vikha/domain';
-import { buildPlan, type Sources } from '../../src/domain/plan.ts';
+import type { DateChange, GanttItem, GanttPlan } from '@vikha/domain';
+import { buildPlan, slug, type Sources } from '../../src/domain/plan.ts';
+import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { RawItem } from '../../src/infrastructure/atlassian/raw.ts';
 import { taskOf } from '../../src/infrastructure/atlassian/tasks.ts';
 import type { TimeOff } from '../../src/domain/timeOff.ts';
 import { makeChange, makeEmail, makeTimeOff } from '../factories.ts';
-import { rawItems, sources } from '../support.ts';
+import { rawItems, sourcedTasks, sources } from '../support.ts';
 
 /** The plan of these sources and its items by key. */
 function planOf(src: Sources = sources()): readonly [GanttPlan, Map<string, GanttItem>] {
@@ -43,6 +44,18 @@ function withHistories(
   return rawItems().map((raw) =>
     raw.key === key ? { ...raw, changelog: { histories: [...(raw.changelog?.histories ?? []), ...histories] } } : raw,
   );
+}
+
+/** The first fixture task as a plain task of no history, re-keyed, with these fields and its own project. */
+function makeTasks(key: string, item: Partial<GanttItem> = {}, project: string | null = 'Lumen'): SourcedTask[] {
+  const [first] = sourcedTasks();
+  const plain: Partial<GanttItem> = { key, type: 'task', parent: null, history: [], created: null };
+  return first === undefined ? [] : [{ ...first, project, item: { ...first.item, ...plain, ...item } }];
+}
+
+/** A change of the due day that carries no day of its own. */
+function makeUndatedChange(): DateChange {
+  return { field: 'due', from: null, to: null, by: null, at: null };
 }
 
 test('the top level carries the day, the pull, the history start and the site', () => {
@@ -218,4 +231,49 @@ test('an app account is not a person', () => {
   );
   const ids = planOf(over(items))[0].people.map((p) => p.id);
   assert.deepEqual([ids.includes('bot-1'), ids.includes('guest-1')], [false, true]);
+});
+
+test('a name with no letter or digit has the id none', () => {
+  assert.deepEqual(['Acme — Website', '— —', ''].map(slug), ['acmewebsite', 'none', 'none']);
+});
+
+test('an item whose parent is missing keeps its own project, and a loop of parents ends', () => {
+  const tasks = [
+    ...makeTasks('X-1', { parent: 'X-404' }),
+    ...makeTasks('X-2', { parent: 'X-3' }),
+    ...makeTasks('X-3', { parent: 'X-2' }, null),
+    ...makeTasks('X-4', { parent: 'X-404' }, null),
+  ];
+  assert.deepEqual(
+    buildPlan(sources({ tasks })).items.map((item) => [item.key, item.project, item.epic]),
+    [
+      ['X-1', 'lumen', null],
+      ['X-2', 'lumen', null],
+      ['X-3', 'lumen', null],
+    ],
+  );
+});
+
+test('keys order by the number after the dash, a key without one first', () => {
+  const tasks = ['X-10', 'X-9', 'X-a', 'X'].flatMap((key) => makeTasks(key));
+  assert.deepEqual(
+    buildPlan(sources({ tasks })).items.map((item) => item.key),
+    ['X-a', 'X', 'X-9', 'X-10'],
+  );
+});
+
+test('with no dated change and no creation day the history starts today', () => {
+  const tasks = [...makeTasks('X-1'), ...makeTasks('X-2', { history: [makeUndatedChange()] })];
+  assert.equal(buildPlan(sources({ tasks })).historyStart, '2026-12-03');
+});
+
+test('a project named like a member of every object has no priority unless one is given', () => {
+  const tasks = [...makeTasks('X-1', {}, 'constructor'), ...makeTasks('X-2')];
+  assert.deepEqual(
+    buildPlan(sources({ tasks, priorities: { Lumen: 3 } })).projects.map((p) => [p.name, p.priority]),
+    [
+      ['Lumen', 3],
+      ['constructor', 0],
+    ],
+  );
 });

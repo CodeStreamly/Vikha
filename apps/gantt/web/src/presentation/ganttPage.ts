@@ -17,9 +17,27 @@ import type { Opened } from '../application/loadPlan.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
 import type { VersionProps } from './versionProps.ts';
 
+/**
+ * The part of the window the page mounts into: `#root`, React, ReactDOM and the design system.
+ *
+ * @remarks
+ * The bundle's types declare GanttApp as a method, yet React only calls it as a plain function, so `this` plays no
+ * part: typing it here as a function component says so to the type checker. The browser's window is one; `#root` is
+ * any element ReactDOM takes, which only it reads.
+ */
+export interface Host {
+  readonly document: { getElementById(id: string): object | null };
+  readonly React: { createElement(type: (props: GanttAppProps) => ReactElement, props: GanttAppProps): ReactElement };
+  readonly ReactDOM: { createRoot(host: object): { render(node: ReactElement): void } };
+  readonly Vikha: {
+    readonly GanttApp: (props: GanttAppProps) => ReactElement;
+    readonly GanttSettings: { shared(settings: GanttSettingsShape): SharedSettings };
+  };
+}
+
 /** What the page needs from the composition root: the window it lives in, today, and the use cases it calls. */
 interface PageDeps {
-  readonly window: Window;
+  readonly window: Host;
   /** The version, the update button and the reload offer, as they stand at each draw. */
   readonly versionProps: () => VersionProps;
   readonly today: string;
@@ -79,25 +97,17 @@ export function appProps(
   };
 }
 
-/**
- * Mount GanttApp into #root and return the function that draws a state of the page.
- *
- * @remarks
- * The bundle's types declare GanttApp as a method, yet React only calls it as a plain function, so `this` plays no
- * part: reading it through `components`, typed as a function component, says so to the type checker.
- */
+/** Mount GanttApp into `#root` and return the function that draws a state of the page. */
 export function mountPage(
   deps: PageDeps,
 ): (opened: Opened | 'loading', settings: Partial<GanttSettingsShape> | null) => void {
   const host = deps.window.document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
   const { React, ReactDOM, Vikha } = deps.window;
-  const components: { readonly GanttApp: (props: GanttAppProps) => ReactElement } = Vikha;
-  const { GanttApp } = components;
   const root = ReactDOM.createRoot(host);
   const wired: PropDeps = { ...deps, share: (s) => Vikha.GanttSettings.shared(s) };
   return (opened, settings) => {
     const props: GanttAppProps = { ...appProps(opened, wired, settings), ...deps.versionProps() };
-    root.render(React.createElement(GanttApp, props));
+    root.render(React.createElement(Vikha.GanttApp, props));
   };
 }

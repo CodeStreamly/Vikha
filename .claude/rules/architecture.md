@@ -36,7 +36,8 @@ file (`not-to-spec`), no optional or peer dependency (`optional-deps-used`, `pee
 imports no dev dependency but its types (`not-to-dev-dep`). On the server, reached from `main.ts`, a use case
 (`no-unreached-use-case`), a domain module (`no-unreached-domain`) and an adapter (`no-unreached-adapter`) nothing
 reaches are errors, and every adapter in `infrastructure/` reaches `application/ports.ts` (the `required` rule
-`adapter-implements-a-port`; the helpers the adapters share are named in its `pathNot`). The stages run with
+`adapter-implements-a-port`; the helpers the adapters share are named in its `pathNot`). In every package each test file
+reaches the package's own code (the `required` rule `test-runs-product-code`, `tests.md` → Strict, and true). The stages run with
 `-T err-long`, so a failure says why; `server/test/architecture/depcruise.test.ts` plants one violation per rule.
 
 - `domain/`: pure rules and types. No I/O, no clock, no environment, no npm package but `@vikha/domain`.
@@ -122,7 +123,9 @@ A surface is what a person or an agent uses Vikha through: the page today, the M
 - Tiers: the server's `test/unit` (pure, fakes for every port), `test/interface` (the HTTP server over fakes),
   `test/integration` (adapters against fakes or a throwaway `gantt_test_*` database on the local Supabase's
   PostgreSQL), `test/architecture`, `test/smoke`; the page: `test/unit`, `test/integration`.
-- Every test asserts. Coverage and mutation floors are in the config and only go up.
+- Every test asserts. Every file at least 90 % covered, every domain file 100 % (`apps/gantt/web/lint/coverage.json`,
+  `tests.md` → Coverage); a change's own lines are mutated on every gate, the full mutation floors are in each
+  `stryker.config.json` and only go up.
 - Tests run in a random order (Vitest `sequence.shuffle`, `node --test --test-randomize`, pytest-randomly for the
   checks): none may depend on another's leftovers. A failure names its seed; repeat it with `--sequence.seed=<n>` /
   `--test-random-seed=<n>` / `--randomly-seed=<n>`.

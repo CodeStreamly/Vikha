@@ -227,3 +227,12 @@ test('a refused consent fails the flow', async () => {
   assert.equal(browser.status, 400);
   await failed;
 });
+
+test('a code that comes back with another state fails the flow as no code', async () => {
+  const [client, port] = await flowSetup();
+  const flow = localServerFlow(client, port, { send: () => Promise.resolve(answer({})), say: () => undefined });
+  const failed = assert.rejects(flow, /the consent was not given: no code/);
+  const browser = await fetch(`http://localhost:${String(port)}/?code=k&state=forged`);
+  assert.deepEqual([browser.status, await browser.text()], [400, 'No consent given.']);
+  await failed;
+});

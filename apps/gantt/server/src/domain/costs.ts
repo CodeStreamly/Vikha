@@ -6,7 +6,7 @@
  * @remarks
  * The author is a person of the plan; the comment (up to 2000 characters) and the summary (up to 500) are given. A new
  * one comes with no id, an edit or a delete with the id of the one it changes. A title; an amount from 0 below a
- * trillion; a currency code; a billing the design system knows; days as YYYY-MM-DD, the last not before the first;
+ * trillion; a currency code; days as YYYY-MM-DD, the last not before the first;
  * seats a whole number from 1, or none; the project and the owner, when given, are of the plan; a note up to 2000
  * characters. A fee is paid once and names client payments our database holds; only a fee names payments. In another
  * currency than the reporting one, a rate given is above zero and has its source.
@@ -14,12 +14,6 @@
 import type { CostChange, GanttCost } from '@vikha/domain';
 import { isDay } from './days.ts';
 import { changeProblem, MAX_AMOUNT, REPORTING, RefusedError } from './recording.ts';
-
-/** The kinds of procurement. */
-const KINDS = new Set(['tool', 'contractor', 'other', 'fee']);
-
-/** The billings the chart knows. */
-const BILLING = new Set(['month', 'year', 'once']);
 
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
@@ -79,11 +73,10 @@ function rateOf(cost: GanttCost): string | null {
   return null;
 }
 
-/** What is wrong with the amount, the currency, the kind and the billing; null when nothing is. */
+/** What is wrong with the amount and the currency; null when nothing is. */
 function moneyOf(cost: GanttCost): string | null {
   if (!(cost.amount >= 0 && cost.amount < MAX_AMOUNT)) return 'the amount is 0 or more';
   if (!CURRENCY.test(cost.currency)) return 'a currency code is needed (USD, EUR, USDT)';
-  if (!BILLING.has(cost.billing) || !KINDS.has(cost.kind)) return 'a kind and a billing the chart knows are needed';
   return rateOf(cost);
 }
 

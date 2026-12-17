@@ -1,0 +1,164 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Mutation on changed lines: which lines a change touches, which a config mutates, and a survivor failing the check."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import mutation_changed as guard
+import pytest
+from gitrepo import new_repo, run_git, write_file
+
+DIFF = """diff --git a/src/money.ts b/src/money.ts
+index 1..2 100644
+--- a/src/money.ts
++++ b/src/money.ts
+@@ -3 +3 @@ export const a = 1;
+-old
++new
+@@ -10,0 +11,3 @@ x
++one
++two
++three
+@@ -20,2 +23,0 @@ y
+-gone
+-gone
+diff --git a/src/removed.ts b/src/removed.ts
+--- a/src/removed.ts
++++ /dev/null
+@@ -1,2 +0,0 @@
+-a
+-b
+diff --git a/src/only.ts b/src/only.ts
+--- a/src/only.ts
++++ b/src/only.ts
+@@ -4,2 +3,0 @@
+-a
+-b
+"""
+
+
+def test_a_diff_gives_the_lines_each_file_gains_or_edits_and_nothing_for_removals() -> None:
+    assert guard.changed_ranges(DIFF) == {"src/money.ts": [(3, 3), (11, 13)]}
+
+
+@pytest.mark.parametrize(
+    ("path", "taken"),
+    [("src/money.ts", True), ("src/a/b.ts", True), ("src/main.ts", False), ("test/money.test.ts", False)],
+)
+def test_a_config_takes_the_files_its_globs_match_but_not_those_it_leaves_out(path: str, taken: bool) -> None:
+    assert guard.covered(path, ["src/**/*.ts", "!src/main.ts"]) is taken
+
+
+def test_the_targets_are_the_changed_ranges_and_the_new_files_a_config_covers() -> None:
+    ranges = {"src/money.ts": [(3, 3), (11, 13)], "src/main.ts": [(1, 2)], "README.md": [(1, 1)]}
+    assert guard.targets(ranges, ["src/fresh.ts", "test/fresh.test.ts"], ["src/**/*.ts", "!src/main.ts"]) == [
+        "src/money.ts:3-3",
+        "src/money.ts:11-13",
+        "src/fresh.ts",
+    ]
+
+
+def make_result(*mutants: tuple[str, int, str]) -> guard.Report:
+    """A Stryker report of src/money.ts with these mutants: status, line and mutator."""
+    found: list[guard.Mutant] = [
+        {"status": status, "mutatorName": mutator, "location": {"start": {"line": line}}}
+        for status, line, mutator in mutants
+    ]
+    return {"files": {"src/money.ts": {"mutants": found}}}
+
+
+def test_a_survivor_and_a_mutant_no_test_runs_are_named_and_killed_ones_are_not() -> None:
+    result = make_result(
+        ("Killed", 3, "ArithmeticOperator"),
+        ("Survived", 11, "EqualityOperator"),
+        ("Timeout", 12, "BlockStatement"),
+        ("NoCoverage", 13, "StringLiteral"),
+    )
+    assert guard.survivors(result) == [
+        "src/money.ts:11 EqualityOperator Survived",
+        "src/money.ts:13 StringLiteral NoCoverage",
+    ]
+
+
+def make_package(tmp_path: Path) -> Path:
+    """A package on main with src/money.ts and a Stryker config, cloned so `origin/main` exists."""
+    origin = new_repo(tmp_path / "origin")
+    write_file(origin, "src/money.ts", "export const a = 1;\n")
+    config = {"mutate": ["src/**/*.ts"], "jsonReporter": {"fileName": "reports/mutation/mutation.json"}}
+    write_file(origin, "stryker.config.json", json.dumps(config))
+    run_git(origin, "add", "--all")
+    run_git(origin, "commit", "-q", "-m", "package")
+    run_git(tmp_path, "clone", "-q", str(origin), "copy")
+    return tmp_path / "copy"
+
+
+def test_a_change_with_nothing_to_mutate_passes_without_running_stryker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = make_package(tmp_path)
+    monkeypatch.chdir(package)
+    calls: list[list[str]] = []
+    monkeypatch.setattr(guard, "stryker", calls.append)
+    assert (guard.main(["stryker.config.json"]), calls) == (0, [])
+
+
+def run_on_change(
+    package: Path, monkeypatch: pytest.MonkeyPatch, *mutants: tuple[str, int, str]
+) -> tuple[list[str], list[list[str]]]:
+    """What the check finds when src/money.ts gains a second line and Stryker reports these mutants, and its calls."""
+    write_file(package, "src/money.ts", "export const a = 1;\nexport const b = a + 1;\n")
+    monkeypatch.chdir(package)
+    calls: list[list[str]] = []
+
+    def stryker(args: list[str]) -> None:
+        calls.append(args)
+        write_file(package, "reports/mutation/mutation.json", json.dumps(make_result(*mutants)))
+
+    monkeypatch.setattr(guard, "stryker", stryker)
+    return guard.check(Path("stryker.config.json")), calls
+
+
+def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert run_on_change(make_package(tmp_path), monkeypatch, ("Survived", 2, "Arithmetic")) == (
+        ["src/money.ts:2 Arithmetic Survived"],
+        [
+            [
+                "stryker.config.json",
+                "--mutate",
+                "src/money.ts:2-2",
+                "--incremental",
+                "--incrementalFile",
+                "reports/mutation/stryker-changed-stryker.config.json",
+            ]
+        ],
+    )
+
+
+@pytest.mark.parametrize("setting", [("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true")])
+def test_a_person_s_diff_prefixes_do_not_hide_a_changed_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, setting: tuple[str, str]
+) -> None:
+    package = make_package(tmp_path)
+    run_git(package, "config", *setting)
+    found, calls = run_on_change(package, monkeypatch)
+    assert (found, [call[2] for call in calls]) == ([], ["src/money.ts:2-2"])
+
+
+def test_a_run_that_writes_no_report_fails_rather_than_passing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    package = make_package(tmp_path)
+    write_file(package, "src/fresh.ts", "export const c = 3;\n")
+    monkeypatch.chdir(package)
+
+    def silent(_args: list[str]) -> None:
+        """Stryker that ends without writing its report."""
+
+    monkeypatch.setattr(guard, "stryker", silent)
+    assert guard.main(["stryker.config.json"]) == 1
+    assert guard.check(Path("stryker.config.json")) == [
+        "stryker.config.json: Stryker wrote no report at reports/mutation/mutation.json"
+    ]

@@ -42,6 +42,7 @@ GUARDS = (
     "scripts/checks/pytest.ini",
     "scripts/checks/.coveragerc",
     "apps/gantt/web/lint/**",
+    "apps/gantt/server/test/architecture/**",
     "**/eslint.config.*",
     "**/tsconfig*.json",
     "**/tsdoc.json",

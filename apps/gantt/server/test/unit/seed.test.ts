@@ -14,9 +14,10 @@ import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
 import { taskOf } from '../../src/infrastructure/atlassian/tasks.ts';
 import { TomlTeamFile } from '../../src/infrastructure/files.ts';
 import { parsed, PAYMENTS } from '../../src/infrastructure/parse.ts';
+import { REPOSITORY } from '../support.ts';
 
 /** The seed folder. */
-const SEED = new URL('../../../seed/', import.meta.url).pathname;
+const SEED = new URL('apps/gantt/seed/', REPOSITORY).pathname;
 
 /** The seed's plan on 11 Dec 2026, built as the server builds it from the cache and the team file. */
 function buildSeedPlan(): ReturnType<typeof buildPlan> {

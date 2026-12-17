@@ -101,3 +101,21 @@ test('the calendar is read from its address', async () => {
   const calendar = new IcsCalendar('https://x/a.ics', 'Europe/Kyiv', () => Promise.resolve(answer(ICS)));
   assert.equal((await calendar.events()).length, 4);
 });
+
+test('an event without a summary, a parameter without a value, a new line escaped and ends of the other kind', () => {
+  const text = [
+    'BEGIN:VEVENT',
+    'DTSTART;X-FLAG;VALUE=DATE:20261207',
+    'DTEND:20261208T120000Z',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'SUMMARY:Away\\nall day',
+    'DTSTART:20261209T080000Z',
+    'DTEND;VALUE=DATE:20261210',
+    'END:VEVENT',
+  ].join('\r\n');
+  assert.deepEqual(timeOffEvents(text, 'Europe/Kyiv'), [
+    { summary: '', creator: '', first: '2026-12-07', last: '2026-12-07', hours: null },
+    { summary: 'Away\nall day', creator: '', first: '2026-12-09', last: '2026-12-09', hours: 0 },
+  ]);
+});

@@ -127,3 +127,51 @@ test('a task in progress has no hours, no closing day and none of the marks', ()
     [null, null, null, undefined, undefined],
   );
 });
+
+test('an item Jira sent without fields is a task To Do with nothing set', () => {
+  const item = itemOf({ key: 'AC-5' });
+  assert.deepEqual(
+    [item.type, item.title, item.status, item.cat, item.start, item.due, item.blocks, item.labels, item.history],
+    ['task', '', 'To Do', 'todo', null, null, [], [], []],
+  );
+});
+
+test('a status of a category the chart does not know is To Do', () => {
+  const item = itemOf({
+    key: 'AC-6',
+    fields: makeFields({ status: { name: 'Parked', statusCategory: { key: 'odd' } } }),
+  });
+  assert.deepEqual([item.status, item.cat], ['To Do', 'todo']);
+});
+
+test('a sub-task without an estimate has no hours, and a date change without an author has no one behind it', () => {
+  const item = itemOf({
+    key: 'AC-7',
+    fields: makeFields({ issuetype: { name: 'Sub-task' } }),
+    changelog: {
+      histories: [
+        { items: [{ fieldId: 'duedate', from: null, to: '2026-03-20', toString: null }] },
+        { created: '2026-03-02T09:00:00.000+0200' },
+        {
+          items: [
+            { fieldId: 'priority', field: 'Priority', toString: 'High' },
+            { fieldId: 'labels', toString: null },
+          ],
+        },
+      ],
+    },
+  });
+  assert.deepEqual(
+    [item.estimate, item.spent, item.history],
+    [null, null, [{ field: 'due', from: null, to: '2026-03-20', by: null, at: null }]],
+  );
+});
+
+test('a Blocked item keeps its day blocked past a history entry of no changes, and has no note without comments', () => {
+  const item = itemOf({
+    key: 'AC-8',
+    fields: makeFields({ status: { name: 'Blocked', statusCategory: { key: 'indeterminate' } } }),
+    changelog: { histories: [{ created: '2026-03-02T09:00:00.000+0200' }, moved('2026-03-01', 'Blocked')] },
+  });
+  assert.deepEqual([item.blockedSince, item.blockedNote], ['2026-03-01', undefined]);
+});

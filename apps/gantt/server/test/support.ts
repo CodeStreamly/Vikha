@@ -4,7 +4,9 @@
  * Test data: invented Jira items, team and payments (`test/fixtures/`), validated as the server validates real ones,
  * and the stores the use cases need, in memory.
  */
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import type { CostAction, GanttCost, LogEntry, PaymentAction } from '@vikha/domain';
 import type { Clock, CostsStore, ExchangeRates, PaymentsStore, RatesCache } from '../src/application/ports.ts';
@@ -18,6 +20,17 @@ import type { RawItem } from '../src/infrastructure/atlassian/raw.ts';
 import { taskOf } from '../src/infrastructure/atlassian/tasks.ts';
 import { TomlTeamFile } from '../src/infrastructure/files.ts';
 import { ITEM, parsed, PAYMENTS } from '../src/infrastructure/parse.ts';
+
+/**
+ * The repository's root, as git names it, for a test that reads a file outside the server (the seed, the page).
+ *
+ * @remarks
+ * Not a relative path: Stryker runs the tests in a copy of the server inside the repository, from which a relative
+ * path leads nowhere, while git names the same root for both.
+ */
+export const REPOSITORY = pathToFileURL(
+  `${execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: import.meta.dirname, encoding: 'utf8' }).trim()}/`,
+);
 
 /** The folder of the fixtures. */
 export const FIXTURES = new URL('fixtures/', import.meta.url).pathname;

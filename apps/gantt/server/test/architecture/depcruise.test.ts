@@ -88,5 +88,6 @@ test('each dependency rule refuses the violation planted for it, and an unreache
     'not-to-test src/interface/answers.ts',
     'optional-deps-used src/interface/answers.ts',
     'peer-deps-used src/interface/answers.ts',
+    'test-runs-product-code test/shared.test.ts',
   ]);
 });

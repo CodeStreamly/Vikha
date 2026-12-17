@@ -26,7 +26,7 @@ function short(name: string): string {
     .filter((word) => word !== '');
   const initials = words
     .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? '')
+    .flatMap((word) => Array.from(word).slice(0, 1))
     .join('');
   return filled(initials.toUpperCase()) ?? '?';
 }
@@ -56,10 +56,10 @@ export function people(team: Team, tasks: readonly SourcedTask[]): GanttPerson[]
 /** Who an event belongs to: the people its title names, else whoever created it. */
 function owners(
   event: TimeOff,
-  names: ReadonlyMap<string, readonly string[]>,
-  creators: ReadonlyMap<string, string>,
-): string[] {
-  const named = [...names].filter(([, all]) => isFor(event, all)).map(([id]) => id);
+  names: ReadonlyMap<string, readonly [GanttPerson, readonly string[]]>,
+  creators: ReadonlyMap<string, GanttPerson>,
+): GanttPerson[] {
+  const named = [...names.values()].filter(([, all]) => isFor(event, all)).map(([person]) => person);
   const creator = creators.get(event.creator.toLowerCase());
   return named.length === 0 && creator !== undefined ? [creator] : named;
 }
@@ -70,19 +70,23 @@ function calendarTimeOff(team: Team, everyone: readonly GanttPerson[], events: r
   const names = new Map(
     everyone.map((p) => {
       const member = members.get(p.id);
-      return [p.id, member ? namesOf(member) : [p.name]];
+      return [p.id, [p, member ? namesOf(member) : [p.name]] as const];
     }),
   );
-  const norms = new Map(everyone.map((p) => [p.id, p.norm]));
-  const creators = new Map(team.members.filter((m) => m.email !== '' && norms.has(m.id)).map((m) => [m.email, m.id]));
+  const shown = new Map(everyone.map((p) => [p.id, p]));
+  const creators = new Map(
+    team.members.flatMap((m) => {
+      const person = shown.get(m.id);
+      return m.email !== '' && person !== undefined ? [[m.email, person] as const] : [];
+    }),
+  );
   return events.flatMap((event) =>
     owners(event, names, creators).map((person) => ({
-      person,
+      person: person.id,
       from: event.first,
       to: event.last,
       note: event.summary.trim(),
-      hours:
-        event.hours === null ? null : roundHalfEven(Math.min(event.hours, (norms.get(person) ?? 0) / WORKING_DAYS), 2),
+      hours: event.hours === null ? null : roundHalfEven(Math.min(event.hours, person.norm / WORKING_DAYS), 2),
     })),
   );
 }

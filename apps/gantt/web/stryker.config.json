@@ -3,7 +3,7 @@
   "packageManager": "npm",
   "testRunner": "command",
   "commandRunner": {
-    "command": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'test/{unit,integration,vendor}/**/*.test.ts'"
+    "command": "node --test 'test/{unit,integration,vendor}/**/*.test.ts'"
   },
   "plugins": ["@stryker-mutator/typescript-checker"],
   "checkers": ["typescript"],

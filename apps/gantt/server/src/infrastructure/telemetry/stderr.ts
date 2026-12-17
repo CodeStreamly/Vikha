@@ -31,7 +31,7 @@ export function frames(error: unknown): string[] {
   const found = stack.split('\n').map((line) => FRAME.exec(line)?.groups);
   return found
     .filter((groups) => groups !== undefined)
-    .map((groups) => scrub(`${groups['file'] ?? ''}:${groups['line'] ?? ''} in ${groups['name'] ?? '<module>'}`))
+    .map(({ file, line, name }) => scrub(`${String(file)}:${String(line)} in ${name ?? '<module>'}`))
     .reverse();
 }
 

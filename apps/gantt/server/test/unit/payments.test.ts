@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
 import type { Imported } from '../../src/domain/importing.ts';
-import { place, type Attached } from '../../src/domain/placing.ts';
+import { place, shown, type Attached } from '../../src/domain/placing.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
 import type { RawPayment, RawPaymentsDoc } from '../../src/domain/raw.ts';
 import type { StoredPayment } from '../../src/domain/stored.ts';
@@ -124,6 +124,7 @@ test('a payment with no date at all is kept and listed apart', () => {
       ['PL-5', 'noDate'],
     ],
   );
+  assert.ok(attached.gaps.includes('PL-5: no date; listed as not on the chart'));
 });
 
 test('a payment with no date by contract takes its first invoice day', () => {
@@ -178,4 +179,22 @@ test('a payment names its invoice task under the key invoice_task or the older j
     (key) => parsed(PAYMENTS, JSON.stringify({ payments: [{ id: 'p-1', [key]: 'AC-9' }] })).payments?.[0]?.invoice_task,
   );
   assert.deepEqual(tasks, ['AC-9', 'AC-9']);
+});
+
+test('a payment drawn without a project names none, and drops the tasks the chart lacks', () => {
+  const lost = { ...storedPayment('PL-3'), epic: 'AC-404', task: 'AC-405' };
+  assert.deepEqual(shown(lost, '2026-01-01', new Map()), {
+    id: 'PL-3',
+    project: '',
+    title: 'Lost',
+    epic: null,
+    task: null,
+    amount: 1,
+    currency: 'USD',
+    dueByContract: '2026-01-01',
+    termsDays: 0,
+    trigger: 'after',
+    invoices: [],
+    received: [],
+  });
 });

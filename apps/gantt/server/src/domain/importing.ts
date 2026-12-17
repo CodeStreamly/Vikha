@@ -79,8 +79,12 @@ function receiptDay(id: string, invoice: RawInvoice, gaps: string[]): string | n
 }
 
 /** The amount in the contract currency, that day's rate, and whether a rate applies at all. */
-function received(currency: string, invoice: RawInvoice, planning: number): readonly [number, number | null, boolean] {
-  const usd = invoice.received_usd ?? 0;
+function received(
+  currency: string,
+  invoice: RawInvoice & { readonly received_usd: number },
+  planning: number,
+): readonly [number, number | null, boolean] {
+  const usd = invoice.received_usd;
   const amount = nonZero(invoice.amount);
   const amountUsd = nonZero(invoice.amount_usd);
   if (invoice.currency === currency && amount !== null && amountUsd !== null) {
@@ -94,9 +98,11 @@ function received(currency: string, invoice: RawInvoice, planning: number): read
 /** The money received on a payment, by day. */
 function receipts(p: RawPayment, currency: string, book: Imported): StoredReceipt[] {
   const out = (p.invoices ?? []).flatMap((invoice): StoredReceipt[] => {
-    const date = nonZero(invoice.received_usd) === null ? null : receiptDay(p.id, invoice, book.gaps);
+    const usd = nonZero(invoice.received_usd);
+    if (usd === null) return [];
+    const date = receiptDay(p.id, invoice, book.gaps);
     if (date === null) return [];
-    const [amount, rate, hasRate] = received(currency, invoice, book.rates[currency] ?? 1);
+    const [amount, rate, hasRate] = received(currency, { ...invoice, received_usd: usd }, book.rates[currency] ?? 1);
     const base = { date, amount: moneyOf(amount, currency) };
     if (!hasRate) return [base];
     return [rate === null ? { ...base, rate: null } : { ...base, rate: roundHalfEven(rate, 6), rateSource: 'manual' }];

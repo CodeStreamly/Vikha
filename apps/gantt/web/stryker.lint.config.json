@@ -3,12 +3,12 @@
   "packageManager": "npm",
   "testRunner": "command",
   "commandRunner": {
-    "command": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'test/lint/*.test.ts'"
+    "command": "node --test 'test/lint/*.test.ts'"
   },
   "plugins": ["@stryker-mutator/typescript-checker"],
   "checkers": ["typescript"],
   "tsconfigFile": "tsconfig.json",
-  "mutate": ["lint/**/*.ts", "!lint/config.ts", "!lint/docs.ts", "!lint/plugin.ts"],
+  "mutate": ["lint/**/*.ts", "!lint/config.ts", "!lint/docs.ts", "!lint/plugin.ts", "!lint/coverageCheck.ts"],
   "ignoreStatic": true,
   "reporters": ["clear-text", "progress", "json"],
   "jsonReporter": {

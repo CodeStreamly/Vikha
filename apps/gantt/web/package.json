@@ -6,15 +6,15 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node --watch build.mjs --watch",
-    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-include='lint/**' --test-coverage-lines=99.1 --test-coverage-branches=100 --test-coverage-functions=98.5 'test/**/*.test.ts'",
+    "test": "mkdir -p reports/coverage && node --test --test-randomize --experimental-test-coverage --test-coverage-include-all --test-coverage-include='src/**' --test-coverage-include='lint/**' --test-coverage-exclude='src/main.ts' --test-coverage-exclude='src/application/ports.ts' --test-coverage-exclude='lint/coverageCheck.ts' --test-coverage-exclude='**/*.d.ts' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=reports/coverage/lcov.info 'test/**/*.test.ts'; tests=$?; node lint/coverageCheck.ts && exit $tests",
     "typecheck": "tsc --noEmit --extendedDiagnostics",
     "type-coverage": "type-coverage --strict --at-least 100 --ignore-files 'vendor/**' --ignore-files '../design-system/**' && cd ../../../plugins/vikha-time && type-coverage --strict --at-least 100 --ignore-files 'vendor/**'",
     "lint": "eslint --max-warnings 0 -f ./lint/countFormatter.ts .",
     "lint:plugin": "cd ../../../plugins/vikha-time && eslint --max-warnings 0 -f ../../apps/gantt/web/lint/countFormatter.ts .",
     "depcruise": "depcruise -T err-long --config .dependency-cruiser.cjs src test vendor lint",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run depcruise && pnpm test && pnpm run build",
-    "test:unit": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize 'test/unit/**/*.test.ts'",
-    "test:integration": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-randomize 'test/integration/*.test.ts'",
+    "test:unit": "node --test --test-randomize 'test/unit/**/*.test.ts'",
+    "test:integration": "node --test --test-randomize 'test/integration/*.test.ts'",
     "mutation": "stryker run && stryker run stryker.lint.config.json"
   },
   "dependencies": {

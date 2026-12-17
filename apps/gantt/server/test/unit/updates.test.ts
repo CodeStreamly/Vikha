@@ -215,6 +215,20 @@ test('a release that did not start ends rolled back, and steps that could not ru
   assert.deepEqual(reporter.reports[0]?.[1], { source: 'updater', target: '1.5.0' });
 });
 
+test('steps that fail with something other than an error end failed, and say what they were given', async () => {
+  const why: unknown = 'disk full';
+  const thrown: Upgrade = {
+    run: () => {
+      throw why;
+    },
+  };
+  const { runner: run, reporter } = runner(thrown);
+  await run.request('1.5.0');
+  await run.done;
+  assert.deepEqual(run.progress(), progressOf({ state: 'failed', lines: ['the update could not run: disk full'] }));
+  assert.deepEqual(reporter.reports, [['disk full', { source: 'updater', target: '1.5.0' }]]);
+});
+
 test('a registry that cannot be read fails the request, and another may follow', async () => {
   const { runner: run } = runner(new FakeUpgrade(), new FakeReleases(new Error('the registry could not be reached')));
   await assert.rejects(run.request('1.5.0'), /the registry could not be reached/u);

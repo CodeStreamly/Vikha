@@ -4,10 +4,13 @@
  * An error nobody caught still reaches the reporter: outside any route, in the server, and in the process.
  */
 import assert from 'node:assert/strict';
+import { IncomingMessage, ServerResponse } from 'node:http';
+import { Socket } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { test } from 'vitest';
 import { installHooks } from '../../src/commands.ts';
-import { clientError } from '../../src/interface/server.ts';
+import type { ErrorReporter } from '../../src/application/ports.ts';
+import { clientError, listener } from '../../src/interface/server.ts';
 import { ask, FakeProcess, KeptReports, server } from '../serving.ts';
 
 test('an exception nobody caught is reported, then printed, and the process ends with 1', () => {
@@ -18,6 +21,13 @@ test('an exception nobody caught is reported, then printed, and the process ends
   assert.deepEqual(reporter.reports, [[error, { source: 'main' }]]);
   assert.match(events.written.join(''), /Error: nobody caught this/u);
   assert.deepEqual(events.codes, [1]);
+});
+
+test('an exception with no stack is printed as its name and message', () => {
+  const [reporter, events] = [new KeptReports(), new FakeProcess()];
+  installHooks(reporter, events);
+  events.emit('uncaughtException', Object.assign(new Error('no trace'), { stack: undefined }));
+  assert.deepEqual([events.written, events.codes], [['Error: no trace\n'], [1]]);
 });
 
 test('a promise rejected with no handler is reported as one', () => {
@@ -50,4 +60,22 @@ test('a request the server cannot read is answered 400 in JSON', async () => {
     ask(`${url}/api/settings`, { method: 'PUT', body: '{}', headers: { 'Content-Length': 'x1' } }),
   );
   assert.equal(answer.status, 400);
+});
+
+test('a request naming no method, path or host is read as a GET of / on localhost, its failure reported', async () => {
+  const incoming = Object.assign(new IncomingMessage(new Socket()), { url: undefined, method: undefined });
+  const [seen, error] = [new Array<string>(), new Error('the routes broke')];
+  const reported = Promise.withResolvers<[unknown, Readonly<Record<string, string>>]>();
+  const reporter: ErrorReporter = {
+    report: (failure, context) => {
+      reported.resolve([failure, context]);
+    },
+  };
+  const fetch = (request: Request): Promise<Response> => {
+    seen.push(`${request.method} ${request.url}`);
+    return Promise.reject(error);
+  };
+  listener(fetch, reporter)(incoming, new ServerResponse(incoming));
+  assert.deepEqual(await reported.promise, [error, { source: 'server', client: '' }]);
+  assert.deepEqual(seen, ['GET http://localhost/']);
 });

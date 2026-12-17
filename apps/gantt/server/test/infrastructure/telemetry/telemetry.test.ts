@@ -96,3 +96,20 @@ test('a report is a span with a scrubbed exception event', () => {
   assert.ok(!String(event['exception.stacktrace']).includes('dana@acme.example'));
   assert.equal(plain?.events[0]?.attributes?.['exception.stacktrace'], '');
 });
+
+test('an error whose stack is gone has no frames on stderr and an empty stack trace in its span', () => {
+  const error = new TypeError('lost');
+  delete error.stack;
+  const exporter = new InMemorySpanExporter();
+  const provider = new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter })] });
+  new OtelReporter(provider).report(error, {});
+  const event = exporter.getFinishedSpans()[0]?.events[0]?.attributes ?? {};
+  assert.deepEqual(frames(error), []);
+  assert.deepEqual([event['exception.type'], event['exception.stacktrace']], ['TypeError', '']);
+});
+
+test('a frame with no function name is read as the module itself', () => {
+  const error = new Error('top level');
+  error.stack = 'Error: top level\n    at /srv/vikha/src/main.ts:3:7';
+  assert.deepEqual(frames(error), ['/srv/vikha/src/main.ts:3 in <module>']);
+});

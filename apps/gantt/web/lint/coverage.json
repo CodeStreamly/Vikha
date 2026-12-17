@@ -1,0 +1,5 @@
+{
+  "note": "The coverage floors of every TypeScript package, read by the server's and the shared domain's vitest.config.ts and by the page's coverage check: every file at least `file` per cent of its lines, statements, functions and branches, every file of a `domain/` folder at `domain`. The owner's decision (.claude/rules/tests.md → Coverage); apps/gantt/server/test/architecture/coverage.test.ts pins both numbers and that each package reads them from here.",
+  "file": 90,
+  "domain": 100
+}

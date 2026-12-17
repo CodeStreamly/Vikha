@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { addDays, byKeys, day, isDay } from '../../src/domain/days.ts';
+import { addDays, byKeys, byText, day, isDay } from '../../src/domain/days.ts';
 import { adfText, basics } from '../../src/infrastructure/atlassian/basics.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import { dayRange, isFor } from '../../src/domain/timeOff.ts';
@@ -68,6 +68,15 @@ test('rows are ordered by their keys in turn', () => {
     ['a', 2],
     ['b', 1],
   ]);
+});
+
+test('texts order by code point, and a text is level with itself', () => {
+  assert.deepEqual([byText('a', 'b'), byText('b', 'a'), byText('a', 'a'), byText('Z', 'a')], [-1, 1, 0, -1]);
+});
+
+test('a row with a key the other lacks comes after it, and rows with the same keys are level', () => {
+  const order = byKeys((row: readonly string[]) => row);
+  assert.deepEqual([order(['a', 'b'], ['a']), order(['a', 'b'], ['a', 'b'])], [1, 0]);
 });
 
 test('the text of a comment keeps its lines and drops empty parts', () => {
@@ -133,4 +142,9 @@ test('a team file says little and the rest takes its defaults', () => {
     members: [{ id: 'z', name: 'Zed', weekHours: 40, aliases: [], email: '', away: [] }],
   });
   assert.throws(() => teamFrom({ person: [{ name: 'Zed', account: 'z', away: ['soon'] }] }), /Zed/);
+});
+
+test('a team file with no people is an empty team in the default time zone', () => {
+  assert.deepEqual(teamFrom({}), { timezone: 'Europe/Kyiv', members: [] });
+  assert.deepEqual(teamFrom({ timezone: 'Europe/Warsaw', person: [] }), { timezone: 'Europe/Warsaw', members: [] });
 });

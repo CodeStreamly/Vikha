@@ -99,7 +99,8 @@ function projects(
   items: readonly GanttItem[],
   priorities: Sources['priorities'],
 ): GanttProject[] {
-  const rank = (name: string): number => (Object.hasOwn(priorities, name) ? (priorities[name] ?? 0) : 0);
+  const ranks = new Map(Object.entries(priorities));
+  const rank = (name: string): number => ranks.get(name) ?? 0;
   return [...names].sort(byKeys(([, name]) => [-rank(name), name])).map(([id, name]) => ({
     id,
     name,

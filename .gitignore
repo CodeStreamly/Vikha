@@ -8,6 +8,7 @@ apps/gantt/data/
 
 # Mutation testing (Stryker, mutmut): reports and working copies
 **/reports/mutation/
+**/reports/coverage/
 **/.stryker-tmp/
 **/mutants/
 
