@@ -5,7 +5,7 @@
  * them, and the one-time consent, over a fake network and a fake browser.
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -167,6 +167,14 @@ test('authorize saves the token for the owner only', async () => {
   await authorize(files, 8765, (client, port) => (asked.push([client, port]), Promise.resolve(SAVED)));
   assert.deepEqual([asked, readFileSync(files.token, 'utf8')], [[[files.client, 8765]], SAVED]);
   assert.equal(statSync(files.token).mode & 0o777, 0o600);
+});
+
+test('authorize prints the token and writes no file when the token is to go to standard output', async () => {
+  const dir = folder();
+  const printed: string[] = [];
+  const files = { client: join(dir, 'client.json'), token: '-', print: (text: string) => printed.push(text) };
+  await authorize(files, 8765, () => Promise.resolve(SAVED));
+  assert.deepEqual([printed, existsSync('-'), readdirSync(dir)], [[`${SAVED}\n`], false, []]);
 });
 
 /** A port free now. */

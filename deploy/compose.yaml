@@ -40,13 +40,16 @@ services:
         give() {
           install -m "$$3" -o "$${2%%:*}" -g "$${2##*:}" "/from/$$1" "/to/$$1.part" && mv "/to/$$1.part" "/to/$$1"
         }
+        # the app's own files, each only when the folder holds it: the updater's secret, the Google OAuth client and
+        # the calendar token (both only for the time off calendar)
+        for_app() {
+          if [ -f "/from/$$1" ]; then give "$$1" 10001:10001 0400; else rm -f "/to/$$1"; fi
+        }
         give db_admin_password 999:999 0400
         give db_password 999:10001 0440
-        if [ -f /from/updater_secret ]; then
-          give updater_secret 10001:10001 0400
-        else
-          rm -f /to/updater_secret
-        fi
+        for_app updater_secret
+        for_app google-oauth-client.json
+        for_app google-calendar-token.json
         chmod 0755 /to
 
   # PostgreSQL 17, the major version development runs (apps/gantt/supabase/config.jsonc), so dumps move both ways.
@@ -143,7 +146,7 @@ services:
       ALLOWED_HOSTS: ${VIKHA_DOMAIN:-vikha-team.local}
       DATABASE_URL: postgresql://vikha@db:5432/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
-      GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
+      GOOGLE_CALENDAR_TOKEN_FILE: /run/secrets/google-calendar-token.json
       # Read only when .env sets VIKHA_UPDATER_URL (the updater is on): the secret the app and the updater share.
       VIKHA_UPDATER_SECRET_FILE: /run/secrets/updater_secret
     depends_on:
@@ -153,7 +156,6 @@ services:
         condition: service_healthy
     volumes:
       - ./finance:/finance:ro
-      - ./secrets:/secrets:ro
       - ./team:/team:ro
       - data:/data
       - secrets:/run/secrets:ro
@@ -163,6 +165,27 @@ services:
     labels:
       - dev.orbstack.domains=${VIKHA_DOMAIN:-vikha-team.local}
       - dev.orbstack.http-port=8080
+
+  # The time off calendar's consent, once (deploy/README.md): `docker compose run --rm -T --service-ports
+  # calendar-auth`, with the OAuth client in secrets/google-oauth-client.json. The address to open goes to stderr and
+  # the token to stdout, which the person keeps as secrets/google-calendar-token.json: the container writes nothing
+  # into the folder, whose files belong to the person on Linux too.
+  calendar-auth:
+    image: ghcr.io/codestreamly/vikha:${VIKHA_VERSION:?set VIKHA_VERSION in .env, e.g. 0.4.0}
+    profiles: [tools]
+    restart: "no"
+    command: ["node", "src/main.ts", "authorize-calendar"]
+    environment:
+      GOOGLE_OAUTH_CLIENT_FILE: /run/secrets/google-oauth-client.json
+      GOOGLE_CALENDAR_TOKEN_FILE: "-"
+      OAUTH_PORT: "8765"
+    depends_on:
+      secret-copy:
+        condition: service_completed_successfully
+    volumes:
+      - secrets:/run/secrets:ro
+    ports:
+      - "127.0.0.1:8765:8765"
 
   # The updater: the Settings button's «Update to <version>», on only with COMPOSE_PROFILES=updater in .env (the
   # install guide sets it, with VIKHA_FOLDER and VIKHA_UPDATER_URL). The only service with the Docker socket; it

@@ -183,6 +183,24 @@ test('the authorize command asks the consent with the files and the port', async
   assert.deepEqual(said, [`Saved ${join(root, 't.json')}. Restart the chart: docker compose up -d`]);
 });
 
+test('the authorize command prints the token on standard output and says where to keep it', async () => {
+  const root = folder();
+  const env = { GOOGLE_OAUTH_CLIENT_FILE: join(root, 'c.json'), GOOGLE_CALENDAR_TOKEN_FILE: '-' };
+  const said: string[] = [];
+  const printed = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  const code = await authorizeCalendar(
+    env,
+    (line) => said.push(line),
+    () => Promise.resolve('{}'),
+  );
+  const calls = [...printed.mock.calls];
+  printed.mockRestore();
+  assert.deepEqual(
+    [code, said, calls],
+    [0, ['Printed the token: keep it as secrets/google-calendar-token.json, then docker compose up -d'], [['{}\n']]],
+  );
+});
+
 test('the run serves until it is told to stop, then ends with 0', async () => {
   await withDatabase(async (url) => {
     const { code, logged } = await servedUntilStopped([], { ...baseEnv(folder()), DATABASE_URL: url });

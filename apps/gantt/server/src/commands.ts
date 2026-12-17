@@ -11,7 +11,7 @@
  */
 import type { Server } from 'node:http';
 import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
-import { authorize, localServerFlow, type Flow } from './infrastructure/calendar/consent.ts';
+import { authorize, localServerFlow, STANDARD_OUTPUT, type Flow } from './infrastructure/calendar/consent.ts';
 import { fetchSend } from './infrastructure/http.ts';
 import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
 import { issueAgentKey } from './interface/agentKey.ts';
@@ -65,8 +65,13 @@ async function agentKey(env: Env, say: Say): Promise<number> {
 /** `authorize-calendar`: the PM's consent to read the calendars, once. */
 export async function authorizeCalendar(env: Env, say: Say, flow: Flow = CONSENT): Promise<number> {
   const client = env['GOOGLE_OAUTH_CLIENT_FILE'] ?? '/secrets/google-oauth-client.json';
-  await authorize({ client, token: tokenFile(env) }, Number(env['OAUTH_PORT'] ?? '8765'), flow);
-  say(`Saved ${tokenFile(env)}. Restart the chart: docker compose up -d`);
+  const token = tokenFile(env);
+  await authorize({ client, token }, Number(env['OAUTH_PORT'] ?? '8765'), flow);
+  say(
+    token === STANDARD_OUTPUT
+      ? 'Printed the token: keep it as secrets/google-calendar-token.json, then docker compose up -d'
+      : `Saved ${token}. Restart the chart: docker compose up -d`,
+  );
   return 0;
 }
 

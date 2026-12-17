@@ -37,10 +37,17 @@ const CLIENT = z.object({ installed: INSTALLED });
 /** What the token endpoint answers for a code. */
 const GRANT = z.object({ access_token: z.string(), refresh_token: z.string() });
 
-/** The OAuth client the consent is asked with, and where the token it gives is saved. */
+/** Where a token sent to standard output goes: a copy's container has no folder of the person's to write into. */
+export const STANDARD_OUTPUT = '-';
+
+/**
+ * The OAuth client the consent is asked with, and where the token it gives is saved: a file, or
+ * {@link STANDARD_OUTPUT}, where it is handed to `print` (the process's standard output unless a test reads it).
+ */
 interface OAuthFiles {
   readonly client: string;
   readonly token: string;
+  readonly print?: ((text: string) => unknown) | undefined;
 }
 
 /** What the flow needs from outside: the sender, and where the address to open is said. */
@@ -148,9 +155,16 @@ export async function localServerFlow(clientFile: string, port: number, world: F
 /** The flow that gives the consent's JSON for a client file and a port. */
 export type Flow = (clientFile: string, port: number) => Promise<string>;
 
-/** Ask the consent once and save the token readable by the owner only, before the secret goes in. */
+/**
+ * Ask the consent once and save the token readable by the owner only, before the secret goes in; or print it, for
+ * the person to keep in the copy's folder.
+ */
 export async function authorize(files: OAuthFiles, port: number, flow: Flow): Promise<void> {
   const consent = await flow(files.client, port);
+  if (files.token === STANDARD_OUTPUT) {
+    (files.print ?? ((text: string) => process.stdout.write(text)))(`${consent}\n`);
+    return;
+  }
   writeFileSync(files.token, '', { mode: 0o600 });
   chmodSync(files.token, 0o600);
   writeFileSync(files.token, consent);

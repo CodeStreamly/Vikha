@@ -19,7 +19,8 @@ from parsing import firsts
 from repo import ROOT
 
 COPY = ROOT / "deploy/compose.yaml"
-READERS = ["db", "backup", "gantt"]
+READERS = ["db", "backup", "gantt", "calendar-auth"]
+GOOGLE = ["google-oauth-client.json", "google-calendar-token.json"]
 
 
 def written() -> str:
@@ -41,7 +42,29 @@ def test_no_secret_is_a_bind_mounted_host_file() -> None:
 
 def test_each_secret_is_given_to_the_users_that_read_it() -> None:
     gives = firsts(re.compile(r"^\s+give (\S+ \S+ \S+)$", re.MULTILINE), service("secret-copy"))
-    assert gives == ["db_admin_password 999:999 0400", "db_password 999:10001 0440", "updater_secret 10001:10001 0400"]
+    assert gives == ["db_admin_password 999:999 0400", "db_password 999:10001 0440"]
+
+
+def test_the_app_s_own_files_are_given_to_it_when_present_and_taken_away_when_not() -> None:
+    copier = service("secret-copy")
+    owned = firsts(re.compile(r"^\s+for_app (\S+)$", re.MULTILINE), copier)
+    assert owned == ["updater_secret", *GOOGLE]
+    assert 'then give "$$1" 10001:10001 0400; else rm -f "/to/$$1"; fi' in copier
+
+
+def test_the_app_reads_the_google_files_from_the_volume_and_the_folder_is_not_mounted() -> None:
+    app = service("gantt")
+    assert "GOOGLE_CALENDAR_TOKEN_FILE: /run/secrets/google-calendar-token.json\n" in app
+    assert "./secrets:/secrets" not in written()
+
+
+def test_the_consent_prints_its_token_for_the_person_to_keep_in_the_folder() -> None:
+    auth = service("calendar-auth")
+    assert 'GOOGLE_CALENDAR_TOKEN_FILE: "-"\n' in auth
+    assert "GOOGLE_OAUTH_CLIENT_FILE: /run/secrets/google-oauth-client.json\n" in auth
+    assert 'command: ["node", "src/main.ts", "authorize-calendar"]\n' in auth
+    assert "profiles: [tools]\n" in auth
+    assert '- "127.0.0.1:8765:8765"\n' in auth
 
 
 def test_the_copy_runs_as_root_and_reads_the_folder_read_only() -> None:
@@ -58,8 +81,10 @@ def test_a_reader_starts_after_the_copy_and_mounts_the_secrets_read_only(name: s
     assert "secret-copy:\n        condition: service_completed_successfully\n" in reader
 
 
-def test_every_secret_path_is_the_volume_s() -> None:
-    paths = set(firsts(re.compile(r"(/run/\w+)/(?:db_password|db_admin_password|updater_secret)"), written()))
+@pytest.mark.parametrize("name", READERS)
+def test_every_secret_path_a_container_reads_is_the_volume_s(name: str) -> None:
+    names = r"db_password|db_admin_password|updater_secret|google-oauth-client\.json|google-calendar-token\.json"
+    paths = set(firsts(re.compile(rf"(/[\w/]+)/(?:{names})"), service(name)))
     assert paths == {"/run/secrets"}
 
 
