@@ -37,3 +37,51 @@ def migration(*added: str) -> str:
 )
 def test_a_drop_counts_only_where_the_migration_runs_it(added: list[str], expected: list[str]) -> None:
     assert breaking.breaking_reasons(migration(*added)) == expected
+
+
+@pytest.mark.parametrize(
+    ("added", "expected"),
+    [
+        (
+            [
+                "alter table log drop constraint log_action_check;",
+                "alter table log add constraint log_action_check",
+                "  check (a in ('x', 'y'));",
+            ],
+            [],
+        ),
+        (
+            [
+                "ALTER TABLE log DROP CONSTRAINT log_action_check;",
+                "ALTER TABLE log ADD CONSTRAINT log_action_check CHECK (a <> '');",
+            ],
+            [],
+        ),
+        (
+            ["alter table log drop constraint log_action_check;"],
+            ["db/migrations/0007_x.sql: `alter table log drop constraint log_action_check;`"],
+        ),
+        (
+            [
+                "alter table log drop constraint log_action_check;",
+                "alter table other add constraint log_action_check check (a <> '');",
+            ],
+            ["db/migrations/0007_x.sql: `alter table log drop constraint log_action_check;`"],
+        ),
+        (
+            ["alter table log drop constraint log_a;", "alter table log add constraint log_b check (a <> '');"],
+            ["db/migrations/0007_x.sql: `alter table log drop constraint log_a;`"],
+        ),
+        (
+            [
+                "alter table log drop constraint log_a, drop column c;",
+                "alter table log add constraint log_a check (a <> '');",
+            ],
+            ["db/migrations/0007_x.sql: `alter table log drop constraint log_a, drop column c;`"],
+        ),
+    ],
+)
+def test_a_constraint_put_back_under_its_name_in_the_same_migration_is_no_break(
+    added: list[str], expected: list[str]
+) -> None:
+    assert breaking.breaking_reasons(migration(*added)) == expected

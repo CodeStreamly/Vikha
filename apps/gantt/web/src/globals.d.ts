@@ -10,8 +10,11 @@ import type * as ReactNamespace from 'react';
 import type * as ReactDOMClient from 'react-dom/client';
 
 declare global {
-  /** The product's version this page was built from (`version.txt`), put in by the build (`build.mjs` → `define`). */
-  const VIKHA_PAGE_VERSION: string;
+  /**
+   * The page as it was built, put in by the build (`build.mjs` → `define`): the product's version (`version.txt`),
+   * and the commit and moment of the image's build (`VIKHA_BUILD`, `VIKHA_BUILT_AT`), empty outside an image.
+   */
+  const VIKHA_PAGE: { readonly version: string; readonly build: string; readonly builtAt: string };
 
   interface Window {
     React: typeof ReactNamespace;

@@ -6,24 +6,40 @@
  */
 import { availableOver } from '../application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
-import type { GanttAppProps } from '../../../design-system/index.d.ts';
+import type { GanttAppProps, VikhaVersion } from '../../../design-system/index.d.ts';
 import { shownVersion } from '../application/version.ts';
+
+/** The page as it was built: the product's version, the commit and the moment, empty when the build was not stamped. */
+export interface PageBuild {
+  readonly version: string;
+  readonly build: string;
+  readonly builtAt: string;
+}
 
 /** GanttApp's props of the version, each given: null where there is nothing to show or do. */
 export type VersionProps = Required<Pick<GanttAppProps, 'version' | 'onUpdate' | 'available'>>;
 
 /**
- * The version props for the server's answer (null before it is read), the page's own version and the button.
+ * The version props for the server's answer (null before it is read), the page as it was built and the button.
  *
  * @remarks
  * `version.current` is the page's own version, the one GanttApp shows in «About Vikha» and compares `available`
- * with: a server upgraded under an open page runs a newer one, and the strip offers the reload onto it.
+ * with: a server upgraded under an open page runs a newer one, and the strip offers the reload onto it. The build
+ * and date beside it are the page's too, so «About Vikha» never puts one version's number beside another's commit;
+ * a page built without a stamp (development) shows the server's.
  */
-export function versionProps(updates: ServerUpdates | null, page: string, onUpdate: () => void): VersionProps {
+export function versionProps(updates: ServerUpdates | null, page: PageBuild, onUpdate: () => void): VersionProps {
   if (updates === null) return { version: null, onUpdate: null, available: null };
   return {
-    version: { ...shownVersion(updates), current: page === '' ? updates.current : page },
+    version: { ...shownVersion(updates), ...ownStamp(page, updates.current) },
     onUpdate: updates.by === 'button' && updates.latest !== null && updates.latest !== undefined ? onUpdate : null,
-    available: page === '' ? null : availableOver(page, updates),
+    available: availableOver(page.version, updates),
   };
+}
+
+/** What of «About Vikha» the page tells itself: its version, and its build and date when it differs and has them. */
+function ownStamp(page: PageBuild, server: string): Partial<VikhaVersion> {
+  if (page.version === '') return {};
+  const isOwnBuild = page.build !== '' && page.version !== server;
+  return isOwnBuild ? { current: page.version, build: page.build, builtAt: page.builtAt } : { current: page.version };
 }

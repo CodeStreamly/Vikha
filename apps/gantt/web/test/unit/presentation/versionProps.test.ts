@@ -6,40 +6,74 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { versionProps } from '../../../src/presentation/versionProps.ts';
+import { versionProps, type PageBuild } from '../../../src/presentation/versionProps.ts';
 import { serverUpdates } from '../../fixtures.ts';
 
 const onUpdate = (): void => undefined;
 
+/** The page as a build without its own stamp (a development build) gives it: only the version. */
+function built(version: string): PageBuild {
+  return { version, build: '', builtAt: '' };
+}
+
 void test('before the server answered, GanttApp is given no version, no button and no strip', () => {
-  assert.deepEqual(versionProps(null, '1.4.0', onUpdate), { version: null, onUpdate: null, available: null });
+  assert.deepEqual(versionProps(null, built('1.4.0'), onUpdate), { version: null, onUpdate: null, available: null });
 });
 
 void test('a copy with an updater and a newer release gets the button; the page on the same version, no strip', () => {
-  const props = versionProps(serverUpdates(), '1.4.0', onUpdate);
+  const props = versionProps(serverUpdates(), built('1.4.0'), onUpdate);
   assert.equal(props.onUpdate, onUpdate);
   assert.equal(props.version?.latest?.version, '1.5.0');
   assert.equal(props.available, null);
 });
 
 void test('a server upgraded under an open page: Settings names the page version, the strip the newer server one', () => {
-  const props = versionProps(serverUpdates({ current: '0.10.0', notesUrl: null }), '0.9.0', onUpdate);
+  const props = versionProps(serverUpdates({ current: '0.10.0', notesUrl: null }), built('0.9.0'), onUpdate);
   assert.equal(props.version?.current, '0.9.0');
   assert.deepEqual(props.available, { version: '0.10.0', notesUrl: null });
 });
 
 void test('no button for a copy updated by command or with nothing newer', () => {
-  assert.equal(versionProps(serverUpdates({ by: 'command' }), '1.4.0', onUpdate).onUpdate, null);
-  assert.equal(versionProps(serverUpdates({ latest: null }), '1.4.0', onUpdate).onUpdate, null);
+  assert.equal(versionProps(serverUpdates({ by: 'command' }), built('1.4.0'), onUpdate).onUpdate, null);
+  assert.equal(versionProps(serverUpdates({ latest: null }), built('1.4.0'), onUpdate).onUpdate, null);
   const { latest: _latest, ...silent } = serverUpdates();
-  assert.equal(versionProps(silent, '1.4.0', onUpdate).onUpdate, null);
+  assert.equal(versionProps(silent, built('1.4.0'), onUpdate).onUpdate, null);
 });
 
 void test('a server running a newer version than the page offers the reload; an unknown page version does not', () => {
   const newer = serverUpdates({ current: '1.5.0', notesUrl: 'https://example.test/notes/1.5.0' });
-  assert.deepEqual(versionProps(newer, '1.4.0', onUpdate).available, {
+  assert.deepEqual(versionProps(newer, built('1.4.0'), onUpdate).available, {
     version: '1.5.0',
     notesUrl: 'https://example.test/notes/1.5.0',
   });
-  assert.equal(versionProps(newer, '', onUpdate).available, null);
+  assert.equal(versionProps(newer, built(''), onUpdate).available, null);
+});
+
+void test('«About Vikha» names the build and date of the page itself while the server runs a newer version', () => {
+  const server = serverUpdates({ current: '0.9.0', build: 'b242f15', builtAt: '2026-12-17T14:22:06Z' });
+  const page = { version: '0.7.0', build: '0047e95', builtAt: '2026-12-16T09:10:00Z' };
+  const { current, build, builtAt } = versionProps(server, page, onUpdate).version ?? {};
+  assert.deepEqual([current, build, builtAt], ['0.7.0', '0047e95', '2026-12-16T09:10:00Z']);
+});
+
+void test('the build and date of the server stand when the page has no version, no stamp, or the same version', () => {
+  const server = serverUpdates({ current: '0.9.0', build: 'b242f15', builtAt: '2026-12-17T14:22:06Z' });
+  const shown = (page: PageBuild): [string, string, string] => {
+    const { current = '', build = '', builtAt = '' } = versionProps(server, page, onUpdate).version ?? {};
+    return [current, build, builtAt];
+  };
+  assert.deepEqual(
+    [
+      shown(built('')),
+      shown(built('0.7.0')),
+      shown({ version: '0.9.0', build: '1a2b3c4', builtAt: '2026-12-16T09:10:00Z' }),
+      shown({ version: '', build: '1a2b3c4', builtAt: '2026-12-16T09:10:00Z' }),
+    ],
+    [
+      ['0.9.0', 'b242f15', '2026-12-17T14:22:06Z'],
+      ['0.7.0', 'b242f15', '2026-12-17T14:22:06Z'],
+      ['0.9.0', 'b242f15', '2026-12-17T14:22:06Z'],
+      ['0.9.0', 'b242f15', '2026-12-17T14:22:06Z'],
+    ],
+  );
 });

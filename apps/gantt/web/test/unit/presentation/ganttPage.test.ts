@@ -119,7 +119,7 @@ function makeHost(ids: readonly string[], drawn: Drawn): Host {
 }
 
 /** The version the page shows: 0.8.0 from the server and the page, nothing to offer. */
-const version = versionProps(null, '0.8.0', () => undefined);
+const version = versionProps(null, { version: '0.8.0', build: '', builtAt: '' }, () => undefined);
 
 /** The page's dependencies with a window, each settings change it hears written to `heard`. */
 function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mountPage>[0] {

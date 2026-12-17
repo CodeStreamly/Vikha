@@ -13,7 +13,7 @@ import { keepSettings, SettingsKeeper, startPage } from './application/settings.
 import { readUpdates, startUpdate, type Following } from './application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
 import { httpUpdates } from './infrastructure/httpUpdates.ts';
-import { versionProps } from './presentation/versionProps.ts';
+import { versionProps, type PageBuild } from './presentation/versionProps.ts';
 import { httpPayments } from './infrastructure/httpPayments.ts';
 import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
@@ -33,7 +33,7 @@ const keeper = new SettingsKeeper(settings);
 const VERSION_CHECK_MS = 300_000;
 const updatesSource = httpUpdates((input, init) => window.fetch(input, init));
 /** The server's last answer about versions, and the page's own version: the one it was built from. */
-const versions: { updates: ServerUpdates | null; page: string } = { updates: null, page: VIKHA_PAGE_VERSION };
+const versions: { updates: ServerUpdates | null; page: PageBuild } = { updates: null, page: VIKHA_PAGE };
 /** The page as last drawn, so a new answer about versions draws it again. */
 let last: Parameters<typeof draw> = ['loading', null];
 const following: Following = {

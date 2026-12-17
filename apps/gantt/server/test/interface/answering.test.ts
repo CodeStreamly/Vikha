@@ -5,6 +5,8 @@
  * answer and none for /health.
  */
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 import { MAX_BODY } from '../../src/interface/bodies.ts';
 import { LOG } from '../../src/interface/log.ts';
@@ -131,4 +133,22 @@ test('a failure that is no Error is reported, logged as an Error and answered wi
     ],
   );
   assert.match(lines[0] ?? '', /"message":"Error answered 502"/u);
+});
+
+test('the page and its code are never kept by the browser, so a reload after an upgrade runs the new version', async () => {
+  const root = folder();
+  writeFileSync(join(root, 'index.html'), '<!doctype html>');
+  writeFileSync(join(root, 'host.js'), 'void 0;');
+  const app = makeApp(await services(root, new KeptReports()), { static: root, hosts: new Set() });
+  const cached = async (path: string): Promise<[number, string | null]> => {
+    const answer = await app.fetch(new Request(`http://127.0.0.1${path}`, { headers: { Host: '127.0.0.1' } }));
+    return [answer.status, answer.headers.get('Cache-Control')];
+  };
+  assert.deepEqual(
+    [await cached('/'), await cached('/host.js')],
+    [
+      [200, 'no-store'],
+      [200, 'no-store'],
+    ],
+  );
 });

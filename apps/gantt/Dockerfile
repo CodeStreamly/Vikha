@@ -21,9 +21,12 @@ RUN pnpm install --frozen-lockfile --filter vikha-web...
 COPY packages/domain/src packages/domain/src
 COPY apps/gantt/web apps/gantt/web
 COPY apps/gantt/design-system apps/gantt/design-system
-# The page carries the version it was built from, to tell an open page that the server now runs a newer one.
+# The page carries the version, commit and moment it was built from: an open page tells the server's newer version
+# from its own, and «About Vikha» names the page's own build.
 COPY version.txt ./
-RUN pnpm --filter vikha-web run build
+ARG VIKHA_BUILD=""
+ARG VIKHA_BUILT_AT=""
+RUN VIKHA_BUILD="${VIKHA_BUILD}" VIKHA_BUILT_AT="${VIKHA_BUILT_AT}" pnpm --filter vikha-web run build
 
 # 3. The server's run-time packages only, no test or lint tool.
 FROM deps AS server

@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 
 ENV_NAME = re.compile(r"^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=")
 DESTRUCTIVE = re.compile(r"\bDROP\b|\bRENAME\b|\bALTER\b.*\bTYPE\b", re.IGNORECASE)
+DROPS_CONSTRAINT = re.compile(r"alter\s+table\s+([\w.]+)\s+drop\s+constraint\s+(\w+)\s*;", re.IGNORECASE)
 DOLLAR = re.compile(r"\$(?:[A-Za-z_]\w*)?\$")  # PostgreSQL's dollar quote: `$$` or `$tag$`
 DEFINES = re.compile(r"\b(?:FUNCTION|PROCEDURE)\b", re.IGNORECASE)
 ROUTE = re.compile(r"""["'](/(?:api|mcp|health|v\d+)(?:/[^"'\s]*)?)["']""")
@@ -80,6 +81,19 @@ def executed(sql: str) -> str:
     return "".join([*kept, sql[at:]])
 
 
+def put_back(statement: str, sql: str) -> bool:
+    """Whether the statement only drops a constraint that the same migration adds again under its name and table.
+
+    A check widened to allow a new value is dropped and added again in one file: nothing a self-hoster has is lost
+    and nobody acts. A statement that drops anything more, or a constraint not added back on its table, stays breaking.
+    """
+    dropped = DROPS_CONSTRAINT.fullmatch(statement.strip())
+    if dropped is None:
+        return False
+    table, name = (re.escape(part) for part in dropped.groups())
+    return re.search(rf"\balter\s+table\s+{table}\s+add\s+constraint\s+{name}\b", sql, re.IGNORECASE) is not None
+
+
 def breaking_reasons(diff: str) -> list[str]:
     """Why the diff is a change a self-hoster must act on; empty when it is not."""
     reasons: list[str] = []
@@ -91,8 +105,10 @@ def breaking_reasons(diff: str) -> list[str]:
             removed = {m.group(1) for line in change.removed if (m := ENV_NAME.match(line))}
             reasons += [f"{path} adds the setting {name}" for name in sorted(added - removed)]
         if "/migrations/" in f"/{path}" and path.endswith(".sql"):
-            statements = executed("\n".join(line.split("--")[0] for line in change.added)).splitlines()
-            reasons += [f"{path}: `{s.strip()}`" for s in statements if DESTRUCTIVE.search(s)]
+            sql = executed("\n".join(line.split("--")[0] for line in change.added))
+            reasons += [
+                f"{path}: `{s.strip()}`" for s in sql.splitlines() if DESTRUCTIVE.search(s) and not put_back(s, sql)
+            ]
         if is_source(path):
             for pattern in (ROUTE, TOOL):
                 gone |= {m.group(1) for line in change.removed for m in pattern.finditer(line)}

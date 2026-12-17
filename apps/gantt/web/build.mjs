@@ -35,12 +35,19 @@ const statics = [
   ...['bundle.js', 'bundle.css', 'tokens.css'].map((f) => [join(ds, f), join(dist, 'ds', f)]),
 ];
 for (const [from, to] of statics) cpSync(from, to);
-// The product's version (version.txt at the root, release-please's), built into the page as VIKHA_PAGE_VERSION: an
-// open page compares it with the version the server answers and offers a reload when the server runs a newer one.
+// The page as built, VIKHA_PAGE: the product's version (version.txt at the root, release-please's), which an open
+// page compares with the version the server answers to offer a reload onto a newer one; and the image's commit and
+// build moment (the Dockerfile's VIKHA_BUILD and VIKHA_BUILT_AT), so «About Vikha» names the page's own build.
 const productVersion = readFileSync(join(here, '..', '..', '..', 'version.txt'), 'utf8').trim();
 const host = {
   entryPoints: [join(here, 'src', 'main.ts')],
-  define: { VIKHA_PAGE_VERSION: JSON.stringify(productVersion) },
+  define: {
+    VIKHA_PAGE: JSON.stringify({
+      version: productVersion,
+      build: process.env.VIKHA_BUILD ?? '',
+      builtAt: process.env.VIKHA_BUILT_AT ?? '',
+    }),
+  },
   outfile: join(dist, 'host.js'),
   bundle: true,
   format: 'iife',
