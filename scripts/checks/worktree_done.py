@@ -10,10 +10,11 @@ worktree's name only (its folder is always `.claude/worktrees/<name>`), fetches 
 its branch only when every file it changed since it left origin/main (in its commits, uncommitted, or new and not
 ignored) has the same content in origin/main, and every file it deleted is gone there too. The main session often
 changes a worker's patch before its commit (a red gate, another task's change) and later commits change the same
-files, so the commit that brought the work may be named: a file origin/main does not hold as it is then counts as
-landed when that commit, which origin/main must hold, changed it. Anything else keeps the worktree and names the
-files not in origin/main yet. A locked worktree is kept: an agent may still be working in it. Ignored
-files (installed packages, caches) are no reason to keep one: `bash scripts/setup.sh` makes them again.
+files, so the commits that brought the work may be named: a file origin/main does not hold as it is then counts as
+landed when one of them changed it or wrote its content (a file renamed on the way). Each must be a plain commit in
+origin/main made after the worktree left it, so an old or unrelated commit vouches for nothing. Anything else keeps
+the worktree and names the files not in origin/main yet. A locked worktree is kept: an agent may still be working in
+it. Ignored files (installed packages, caches) are no reason to keep one: `bash scripts/setup.sh` makes them again.
 
 The worktree's folder is the sandboxed agent's to write, so nothing in it chooses what runs here: its `.git` file is
 never read (the worktree's git folder is the one under the main copy's `.git/worktrees` that points back at it, and
@@ -21,7 +22,7 @@ the common folder is set to the main copy's `.git`), and git only lists trees, t
 files' content is hashed here, as git hashes a blob, so no filter, textconv or external diff of the worktree's
 `.gitattributes` ever runs.
 
-    .venv/bin/python scripts/checks/worktree_done.py <name> [<commit that brought its work>]
+    .venv/bin/python scripts/checks/worktree_done.py <name> [<commit that brought its work>...]
 """
 
 from __future__ import annotations
@@ -110,41 +111,64 @@ def on_disk(work: Path, path: str, object_format: str) -> tuple[str, str] | None
     return mode, digest.hexdigest()
 
 
-def vouched(root: Path, landed: str | None) -> set[str]:
-    """The paths the commit that brought the work changed; it must be in origin/main. None vouches for nothing."""
-    if landed is None:
-        return set()
+def is_ancestor(root: Path, older: str, newer: str) -> bool:
+    """Whether `older` (a full commit id) is `newer` or one of its ancestors: their best common ancestor is `older`."""
+    shared = git(root, "merge-base", "--all", older, newer).decode().split()
+    return older in shared
+
+
+def vouched(root: Path, landed: tuple[str, ...], base: str) -> tuple[set[str], set[str]]:
+    """The paths the commits that brought the work changed, and the blobs they wrote (a file renamed on the way). Each
+    must be one plain commit (no merge) in origin/main made after the worktree left it (`base`), so an old or
+    unrelated commit vouches for nothing."""
+    paths: set[str] = set()
+    blobs: set[str] = set()
+    for commit in landed:
+        changed, written = brought_by(root, commit, base)
+        paths |= changed
+        blobs |= written
+    return paths, blobs
+
+
+def brought_by(root: Path, landed: str, base: str) -> tuple[set[str], set[str]]:
+    """The paths one commit that brought the work changed and the blobs it wrote; raises GitError if it may not."""
     try:
         sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{landed}^{{commit}}").decode().strip()
     except GitError as error:
         raise GitError(f"{landed} is not a commit") from error
-    try:
-        git(root, "merge-base", "--is-ancestor", sha, TARGET)
-    except GitError as error:
-        raise GitError(f"{landed} is not in {TARGET}") from error
-    names = git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--root", sha).decode()
-    return {name for name in names.split("\0") if name}
+    if not is_ancestor(root, sha, TARGET):
+        raise GitError(f"{landed} is not in {TARGET}")
+    if is_ancestor(root, sha, base):
+        raise GitError(f"{landed} is older than the worktree")
+    if len(git(root, "rev-list", "--parents", "-n", "1", sha).split()) > 2:
+        raise GitError(f"{landed} is a merge")
+    fields = git(root, "diff-tree", "--no-commit-id", "--no-renames", "-r", "-z", sha).decode().split("\0")
+    paths = set(fields[1::2])  # -z: ":<modes> <old> <new> <status>" and the path, one field each
+    blobs = {meta.split(" ")[3] for meta in fields[0::2] if meta}
+    return paths - {""}, blobs
 
 
-def not_landed(root: Path, place: tuple[Path, Path], landed: str | None = None) -> list[str]:
+def not_landed(root: Path, place: tuple[Path, Path], landed: tuple[str, ...] = ()) -> list[str]:
     """Every path the worktree changed since it left origin/main that origin/main does not hold as it is, and that
-    the commit `landed` (which brought the work, with the main session's fixes) did not change."""
+    no commit in `landed` (which brought the work, with the main session's fixes) changed or wrote as it is."""
     object_format = git(root, "rev-parse", "--show-object-format").decode().strip()
     base = git(root, "merge-base", "HEAD", TARGET, place=place).decode().strip()
     before, after = tree(root, base, place), tree(root, TARGET)
-    brought = vouched(root, landed)
+    brought, written = vouched(root, landed, base)
     names = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", place=place).decode()
     missing = []
     for path in sorted(set(before) | {name for name in names.split("\0") if name}):
         if before.get(path, ("", ""))[0] == GITLINK:
             continue
         now = on_disk(place[1], path, object_format)
-        if now not in (before.get(path), after.get(path)) and path not in brought:
+        if now in (before.get(path), after.get(path)) or path in brought:
+            continue
+        if now is None or now[1] not in written:
             missing.append(path)
     return missing
 
 
-def check(root: Path, name: str, landed: str | None = None) -> tuple[Path, str]:
+def check(root: Path, name: str, landed: tuple[str, ...] = ()) -> tuple[Path, str]:
     """The worktree's folder and branch once it may be removed; raises GitError saying why it may not."""
     place = root / WORKTREES / name
     found = listed(root, place) if NAME.fullmatch(name) else None
@@ -162,7 +186,7 @@ def check(root: Path, name: str, landed: str | None = None) -> tuple[Path, str]:
     return place, branch
 
 
-def remove(root: Path, name: str, landed: str | None = None) -> int:
+def remove(root: Path, name: str, *landed: str) -> int:
     """Remove the worktree `name` and its branch when its changes are all in origin/main; exit 1, saying why, if not."""
     try:
         place, branch = check(root, name, landed)
@@ -178,12 +202,10 @@ def remove(root: Path, name: str, landed: str | None = None) -> int:
 
 def main() -> int:
     match sys.argv[1:]:
-        case [name]:
-            return remove(ROOT, name)
-        case [name, landed]:
-            return remove(ROOT, name, landed)
+        case [name, *landed]:
+            return remove(ROOT, name, *landed)
         case _:
-            print("usage: .venv/bin/python scripts/checks/worktree_done.py <name> [<commit>]", file=sys.stderr)
+            print("usage: .venv/bin/python scripts/checks/worktree_done.py <name> [<commit>...]", file=sys.stderr)
             return 1
 
 
