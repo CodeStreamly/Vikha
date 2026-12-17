@@ -34,7 +34,7 @@ import os
 import re
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
 from calls import bash_command, denying, main_of
@@ -65,10 +65,13 @@ HARMLESS_SUPABASE = frozenset({"SUPABASE_TELEMETRY_DISABLED"})
 @dataclass(frozen=True)
 class Elsewhere:
     """Settings on the line or in the hook's environment that may send a command to another database (`PG*`) or
-    another Supabase project (`SUPABASE_*`, which the CLI reads for any flag not given)."""
+    another Supabase project (`SUPABASE_*`, which the CLI reads for any flag not given), and the folder a command's
+    relative path is read from: known only for the line's first command, since any before it may move the shell
+    (`builtin cd`, `pushd`, a function) in ways a reader does not follow."""
 
     database: bool
     stack: bool
+    folder: Path | None = None
 
 
 def elsewhere(found: list[Command], environ: Mapping[str, str]) -> Elsewhere:
@@ -124,20 +127,30 @@ def switched_on(args: list[str], name: str) -> bool:
     return any(word == name or (word.startswith(f"{name}=") and word != f"{name}=false") for word in args)
 
 
-def names_the_stack(args: list[str], cwd: Path, *, by_url: bool) -> bool:
-    """Does a Supabase CLI command name the local development stack and it alone? Its folder (`--workdir`, read from
-    where the command runs, is this repository's apps/gantt) or, when `by_url` (a reset, which goes where `--db-url`
+def is_the_stack(workdir: str, cwd: Path | None) -> bool:
+    """Is this folder this repository's apps/gantt, as the system finds it (symbolic links followed)? A relative
+    folder counts only where the command's own folder is known (`cwd`), and a `..` never counts: the system takes it
+    after a link, a reader before."""
+    path = Path(workdir)
+    if ".." in path.parts or (not path.is_absolute() and cwd is None):
+        return False
+    return (path if cwd is None else cwd / path).resolve() == (ROOT / "apps" / "gantt").resolve()
+
+
+def names_the_stack(args: list[str], cwd: Path | None, *, by_url: bool) -> bool:
+    """Does a Supabase CLI command name the local development stack and it alone? Its folder (`--workdir`, this
+    repository's apps/gantt, a relative one read from `cwd`) or, when `by_url` (a reset, which goes where `--db-url`
     says), the database itself; never `--all`, never another project's id, never a flag given twice (the CLI takes
     the last, a reader may take the first). The folder a bare command runs in is not seen, so it names nothing."""
     workdirs, projects = values(args, "--workdir"), values(args, "--project-id")
     if len(workdirs) > 1 or len(projects) > 1 or switched_on(args, "--all"):
         return False
-    named = any(Path(os.path.normpath(cwd / workdir)) == ROOT / "apps" / "gantt" for workdir in workdirs)
+    named = any(is_the_stack(workdir, cwd) for workdir in workdirs)
     named = named or (by_url and bool(values(args, "--db-url")))  # names_hosted refuses any URL elsewhere
     return named and projects in ([], [LOCAL_STACK.removeprefix("_")])
 
 
-def supabase_wipes(args: list[str], cwd: Path) -> bool | None:
+def supabase_wipes(args: list[str], cwd: Path | None) -> bool | None:
     """Does a Supabase CLI command wipe a database other than the local development one; None when it wipes none.
     The command is found wherever it stands among the words: global flags may come before and inside it (`supabase
     --debug db reset`, `supabase db --debug reset`)."""
@@ -151,7 +164,7 @@ def supabase_wipes(args: list[str], cwd: Path) -> bool | None:
 def destroys(command: Command, line: str, moved: Elsewhere) -> bool:
     """Does this simple command destroy a database other than the local development one?"""
     words = command.words
-    wipes_stack = supabase_wipes(after(words, "supabase"), command.cwd)
+    wipes_stack = supabase_wipes(after(words, "supabase"), moved.folder)
     if wipes_stack is not None:
         return wipes_stack or moved.stack
     docker = after(words, "docker")
@@ -172,7 +185,7 @@ def shell_reason(line: str, cwd: Path) -> str | None:
     for index, command in enumerate(found):
         source = found[index - 1] if index and command.before == "|" else None
         shown = f"`{' '.join(command.words)[:120]}`"
-        if destroys(command, line, moved):
+        if destroys(command, line, replace(moved, folder=command.cwd if index == 0 else None)):
             return f"{shown} {WHY}"
         if shell_changes(command, source, moved=moved.database):
             return f"{shown} {WHY_PRODUCTION}"
