@@ -4,12 +4,14 @@
 
 The local stack is named by its folder: `--workdir` that is this repository's apps/gantt, reached with no link and
 whose `supabase/config.jsonc` sets the project `vikha-dev`, read as the CLI reads it (JSONC: comments and trailing
-commas allowed). A reset may name it by `--db-url` instead, which `database_targets.py` holds to 127.0.0.1:63222.
+commas allowed), with no `.env*` file the CLI reads there that is a link or sets a `SUPABASE_*` value. A reset
+may name it by `--db-url` instead, which `database_targets.py` holds to 127.0.0.1:63222.
 """
 
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from database_targets import names_hosted
@@ -17,6 +19,18 @@ from parsing import parse_json
 from repo import ROOT
 
 LOCAL_STACK = "_vikha-dev"  # the local development stack's Docker volumes: supabase_db_vikha-dev, ...
+SUPABASE_KEY = re.compile(r"^\s*(?:export\s+)?[\"']?supabase_", re.IGNORECASE | re.MULTILINE)  # a line of a .env file
+
+
+def env_files_move_it(stack: Path) -> bool:
+    """Could the env files the CLI reads (`.env`, `.env.local`, `.env.<env>`, `.env.<env>.local`, in the stack's folder
+    and its supabase folder) change where it goes? Yes when one is a link or sets any `SUPABASE_*` value, the project
+    id and `SUPABASE_ENV` (which picks the files) among them."""
+    found = [file for folder in (stack, stack / "supabase") for file in folder.glob(".env*")]
+    return any(
+        file.is_symlink() or not file.is_file() or SUPABASE_KEY.search(file.read_text(errors="replace"))
+        for file in found
+    )
 
 
 def values(args: list[str], name: str) -> list[str]:
@@ -97,6 +111,8 @@ def is_the_stack(workdir: str, cwd: Path | None) -> bool:
     config = stack / "supabase" / "config.jsonc"
     on_the_way = [ROOT / "apps", stack, config.parent, config]  # a link there may be swapped after the check
     if any(part.is_symlink() for part in on_the_way) or (config.parent / "config.toml").exists():
+        return False
+    if env_files_move_it(stack):
         return False
     return Path(os.path.normpath(cwd / path)) == stack and project_of(config) == LOCAL_STACK.removeprefix("_")
 

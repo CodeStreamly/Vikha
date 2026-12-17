@@ -48,7 +48,7 @@ from shell_commands import Command, commands
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
-EXPANDS = re.compile(r"[$`]|[<>]\(")  # anything bash expands before the first command runs
+EXPANDS = re.compile(r"[$`]|[<>=]\(")  # anything bash or zsh (`=(...)`) expands before the first command runs
 
 DESTRUCTIVE_SQL = re.compile(r"\bdrop\s+(?:database|schema|table)\b|\btruncate\b", re.IGNORECASE)
 WHY = (
