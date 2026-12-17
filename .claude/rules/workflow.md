@@ -87,6 +87,7 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
    anything after the run, run it again. Commit everything the run checked (the gate cannot see a partial commit).
 3. A fix, or a change to existing behaviour, went through «Checking a fix» below, and the report names what it
    reached and what was checked.
+   The report ends with «Noticed along the way» (`AGENTS.md` → A defect found is handled in the same answer).
 4. Docs follow the code: `README.md`, `Docs/`, `apps/gantt/README.md`, these rules, when what they say changed.
 5. One commit per task, pushed to `origin main` (the owner's repository). Never force-push, never
    rewrite history (enforced by `scripts/checks/history_guard.py`).
