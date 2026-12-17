@@ -23,7 +23,7 @@ export interface Bound {
 export type Ctx = Context<Bound, string>;
 
 /** The methods the server answers; any other is 501. */
-const METHODS = new Set(['GET', 'POST', 'PUT']);
+const METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE']);
 
 /** The request's raw path, not decoded, without its query. */
 export function pathOf(c: Ctx): string {

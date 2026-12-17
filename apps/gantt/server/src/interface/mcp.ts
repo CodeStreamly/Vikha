@@ -9,8 +9,8 @@
  * stateless way), answered as one JSON body or, when the exchange needs it, an event stream. The SDK's bearer check
  * (`verifyBearerToken`) runs the copy's verifier and answers a refusal as MCP authorization says: 401 with a Bearer
  * challenge naming the protected-resource metadata, so a client finds the copy's sign-in by itself, and no tool runs.
- * Until a client's tools follow its rights (#222), `/mcp` asks for the scope `propose`: a client allowed to read only
- * is answered 403 `insufficient_scope`.
+ * Any token that works is let in; the tools then follow its scopes ({@link agentServer}): a client allowed to read only
+ * is refused every tool that records.
  */
 import {
   bearerAuthChallengeResponse,
@@ -29,9 +29,6 @@ import { agentServer } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { resourceOf } from './oauth.ts';
 import type { Services } from './services.ts';
-
-/** The scopes `/mcp` asks for until a client's tools follow its rights. */
-const REQUIRED = ['propose'];
 
 /** The client the copy's key stands for. */
 const KEY_CLIENT = 'agent-key';
@@ -75,28 +72,32 @@ async function caller(c: Ctx, services: Services): Promise<AuthInfo | Response> 
     const verifier = verifierFor(services, resource);
     return await verifyBearerToken(header ?? null, {
       verifier,
-      requiredScopes: REQUIRED,
       expectedResource: resource,
       resourceMetadataUrl,
     });
   } catch (error: unknown) {
     if (!(error instanceof OAuthError)) throw error;
-    const answer = bearerAuthChallengeResponse(error, { requiredScopes: REQUIRED, resourceMetadataUrl });
+    const answer = bearerAuthChallengeResponse(error, { resourceMetadataUrl });
     answer.headers.set('Cache-Control', 'no-store');
     answer.headers.set('X-Request-Id', c.get('requestId'));
     return answer;
   }
 }
 
+/** Whether the caller may record changes: its token carries the scope `propose`. */
+function mayPropose(authInfo: AuthInfo | undefined): boolean {
+  return authInfo?.scopes.includes('propose') === true;
+}
+
 /** `/mcp`, for an agent holding the copy's key or a token of a grant. */
 export function mcpRoutes(app: Hono<Bound>, services: Services): void {
-  const handler = createMcpHandler(() => agentServer(services), {
+  const handler = createMcpHandler(({ authInfo }) => agentServer(services, mayPropose(authInfo)), {
     onerror: (error) => {
       services.reporter.report(error, { source: 'mcp' });
     },
   });
   app.all('/mcp', async (c) => {
     const refusal = await caller(c, services);
-    return refusal instanceof Response ? refusal : handler.fetch(c.req.raw);
+    return refusal instanceof Response ? refusal : handler.fetch(c.req.raw, { authInfo: refusal });
   });
 }

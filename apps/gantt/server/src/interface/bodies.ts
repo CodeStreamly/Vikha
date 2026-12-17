@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { CostChange, GanttCost, GanttReceipt, PaymentChange } from '@vikha/domain';
 import { z } from 'zod';
+import type { AgentRights } from '../domain/access.ts';
 import { scrub } from '../application/scrub.ts';
 
 /** The most a body of a save may take. */
@@ -117,6 +118,14 @@ export function pageReport(text: string, requestId: string): PageReport | string
 /** The request id the caller sent, when it is a safe one; else a new one. */
 export function requestId(sent: string | undefined): string {
   return sent !== undefined && REQUEST_ID.test(sent) ? sent : randomUUID().replaceAll('-', '');
+}
+
+/** A change of a connected client's rights. */
+const RIGHTS_CHANGE = z.object({ rights: z.enum(['read', 'propose']) }).strict();
+
+/** The rights a connected client is given. */
+export function rightsChange(text: string): AgentRights {
+  return read(RIGHTS_CHANGE, text).rights;
 }
 
 /** An update asked for: the version to move to. */

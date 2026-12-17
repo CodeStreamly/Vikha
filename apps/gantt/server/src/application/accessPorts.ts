@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What letting outside AI clients in needs from outside: the store, secrets and now; `ports.ts` hands them on. */
-import type { AgentClient, Grant, IssuedCode, IssuedToken, KeptCode, KeptToken } from '../domain/access.ts';
+import type { AgentClient, Connection, Grant, IssuedCode, IssuedToken, KeptCode, KeptToken } from '../domain/access.ts';
 
 /** The outside AI clients the copy let in: clients, grants, one-time codes and tokens (codes and tokens as digests). */
 export interface AgentAccessStore {
@@ -19,8 +19,14 @@ export interface AgentAccessStore {
   token(digest: string): Promise<KeptToken | null>;
   /** Revoke the refresh token and keep the new ones of its grant at once; false, keeping nothing, if it was revoked. */
   rotate(refresh: string, tokens: readonly IssuedToken[]): Promise<boolean>;
-  /** Revoke the grant with every token of it. */
-  revokeGrant(id: string): Promise<void>;
+  /** Revoke the grant with every token of it; false when no grant of this id was live. */
+  revokeGrant(id: string): Promise<boolean>;
+  /** Every live grant with its client's name, the oldest first. */
+  connections(): Promise<Connection[]>;
+  /** Give the live grant these rights; false when no grant of this id is live. */
+  setRights(id: string, rights: Connection['rights']): Promise<boolean>;
+  /** A token of the grant called the MCP entry at this moment. */
+  used(id: string, at: number): Promise<void>;
 }
 
 /** Unguessable values and their one-way digests. */

@@ -105,7 +105,7 @@ test('what the caller can fix is a readable 4xx in JSON', async () => {
   const [missing, unknown, method, tooLong, empty] = await server(async (url) => [
     await get(`${url}/nothing.js`),
     await get(`${url}/api/nothing`, { method: 'POST', body: '{}' }),
-    await ask(`${url}/api/plan`, { method: 'DELETE' }),
+    await ask(`${url}/api/plan`, { method: 'PATCH' }),
     await ask(`${url}/api/settings`, { method: 'PUT', body: '{}', headers: { 'Content-Length': '0' } }),
     await get(`${url}/api/costs`, { method: 'POST' }),
   ]);

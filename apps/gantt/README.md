@@ -43,7 +43,10 @@ claude mcp add --transport http vikha https://vikha.local/mcp --header "Authoriz
 
 The copy is also an OAuth 2.1 authorization server for `/mcp` (dynamic registration, PKCE, rotating refresh tokens,
 `src/interface/oauth.ts` and `consent.ts`), so a client added without the header is sent to the copy's consent window;
-the window's page comes with #220, and until then the key above is the way in.
+the window's page comes with #220, and until then the key above is the way in. A client allowed to read only sees
+every tool and is refused each one that records; the key may do everything. `/api/connections` lists the connected
+clients (when connected, last used, rights), changes their rights and disconnects one (`connections.ts`): a change
+holds from the client's next call, with the tokens it already has.
 
 Until people sign in, a change an agent records names the person of the plan it acts for, as the page's author does,
 and its summary starts `Agent:`.
@@ -107,6 +110,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
   src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set
   src/interface/            Hono: http.ts (the page, /api/plan, /api/refresh, /health), money.ts (/api/settings,
                             /api/payments/<id>, /api/costs, /api/rates, /api/errors), updates.ts (/api/updates),
+                            connections.ts (/api/connections, the connected AI clients),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
                             mcp.ts (/mcp for agents), agentTools.ts and agentRecords.ts (its tools),
                             agentKey.ts (the copy's agent key), oauth.ts (the sign-in's discovery, registration

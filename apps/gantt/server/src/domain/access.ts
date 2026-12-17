@@ -41,6 +41,18 @@ export interface Grant {
   readonly rights: AgentRights;
   /** The MCP entry the client's tokens are for (RFC 8707), `https://<copy>/mcp`. */
   readonly resource: string;
+  /** When the person allowed it. */
+  readonly connectedAt: number;
+}
+
+/** A client the copy is connected to, as Settings lists it: by its grant, with its name and rights. */
+export interface Connection {
+  readonly grant: string;
+  readonly name: string;
+  readonly connectedAt: number;
+  /** When a token of it last called the MCP entry; null until one does. */
+  readonly lastUsedAt: number | null;
+  readonly rights: AgentRights;
 }
 
 /** A one-time code as kept: its digest, what it was issued for, and the PKCE challenge it must answer. */

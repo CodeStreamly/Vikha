@@ -10,7 +10,15 @@
  */
 import { sql, type RawBuilder } from 'kysely';
 import type { AgentAccessStore } from '../../application/ports.ts';
-import type { AgentClient, Grant, IssuedCode, IssuedToken, KeptCode, KeptToken } from '../../domain/access.ts';
+import type {
+  AgentClient,
+  Connection,
+  Grant,
+  IssuedCode,
+  IssuedToken,
+  KeptCode,
+  KeptToken,
+} from '../../domain/access.ts';
 import { DbStore, type Db } from './queries.ts';
 
 /** Keep the tokens of a grant in `db`, in one statement. */
@@ -23,6 +31,11 @@ async function keepTokens(db: Db, tokens: readonly IssuedToken[]): Promise<void>
 async function onlyRow<R>(query: RawBuilder<R>, db: Db): Promise<R | null> {
   const { rows } = await query.execute(db);
   return rows[0] ?? null;
+}
+
+/** Whether the text is a UUID, the form every id in these tables has. */
+function isUuid(text: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(text);
 }
 
 /** A code's row as read. */
@@ -46,6 +59,16 @@ interface TokenRow {
   readonly client: string;
   readonly rights: 'read' | 'propose';
   readonly resource: string;
+  readonly connected_at: number;
+}
+
+/** A live grant's row as Settings lists it. */
+interface ConnectionRow {
+  readonly grant: string;
+  readonly name: string;
+  readonly connected_at: number;
+  readonly last_used_at: number | null;
+  readonly rights: 'read' | 'propose';
 }
 
 /** The clients, grants, codes and tokens in the database. */
@@ -61,7 +84,7 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
 
   /** The client with this id; null when none, or when the id is no UUID. */
   async client(id: string): Promise<AgentClient | null> {
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(id)) return null;
+    if (!isUuid(id)) return null;
     const row = await this.db
       .selectFrom('agent_clients')
       .select(['id', 'name', 'redirect_uris'])
@@ -94,8 +117,9 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
   /** Start the grant and keep its tokens unless the code was redeemed already: false then, nothing kept. */
   async redeem(code: string, grant: Grant, tokens: readonly IssuedToken[]): Promise<boolean> {
     return this.db.transaction().execute(async (trx) => {
-      await sql`INSERT INTO agent_grants (id, agent_client_id, rights, resource)
-        VALUES (${grant.id}::uuid, ${grant.client}::uuid, ${grant.rights}, ${grant.resource})`.execute(trx);
+      await sql`INSERT INTO agent_grants (id, agent_client_id, rights, resource, created_at)
+        VALUES (${grant.id}::uuid, ${grant.client}::uuid, ${grant.rights}, ${grant.resource},
+          to_timestamp(${grant.connectedAt}))`.execute(trx);
       const taken = await sql`UPDATE agent_codes SET agent_grant_id = ${grant.id}::uuid, updated_at = now()
         WHERE digest = ${code} AND agent_grant_id IS NULL`.execute(trx);
       if (taken.numAffectedRows !== 1n) {
@@ -112,13 +136,15 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
     const row = await onlyRow(
       sql<TokenRow>`SELECT t.kind, extract(epoch FROM t.expires_at)::float8 AS expires_at,
         (t.revoked_at IS NOT NULL OR g.revoked_at IS NOT NULL) AS is_revoked, g.id::text AS grant_id,
-        g.agent_client_id::text AS client, g.rights, g.resource
+        g.agent_client_id::text AS client, g.rights, g.resource,
+        extract(epoch FROM g.created_at)::float8 AS connected_at
       FROM agent_tokens t JOIN agent_grants g ON g.id = t.agent_grant_id
       WHERE t.digest = ${digest}`,
       this.db,
     );
     if (row === null) return null;
-    const grant = { id: row.grant_id, client: row.client, rights: row.rights, resource: row.resource };
+    const { grant_id: id, client, rights, resource, connected_at: connectedAt } = row;
+    const grant = { id, client, rights, resource, connectedAt };
     return { kind: row.kind, expiresAt: row.expires_at, isRevoked: row.is_revoked, grant };
   }
 
@@ -133,9 +159,42 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
     });
   }
 
-  /** Revoke the grant with every token of it. */
-  async revokeGrant(id: string): Promise<void> {
-    await sql`UPDATE agent_grants SET revoked_at = now(), updated_at = now()
+  /** Revoke the live grant with every token of it; false when none of this id is live. */
+  async revokeGrant(id: string): Promise<boolean> {
+    return this.#changeLive(id, sql`revoked_at = now()`);
+  }
+
+  /** Every live grant with its client's name, the first started first. */
+  async connections(): Promise<Connection[]> {
+    const { rows } = await sql<ConnectionRow>`SELECT g.id::text AS grant, c.name,
+        extract(epoch FROM g.created_at)::float8 AS connected_at,
+        extract(epoch FROM g.last_used_at)::float8 AS last_used_at, g.rights
+      FROM agent_grants g JOIN agent_clients c ON c.id = g.agent_client_id
+      WHERE g.revoked_at IS NULL ORDER BY g.created_at, g.id`.execute(this.db);
+    return rows.map((row) => ({
+      grant: row.grant,
+      name: row.name,
+      connectedAt: row.connected_at,
+      lastUsedAt: row.last_used_at,
+      rights: row.rights,
+    }));
+  }
+
+  /** Give the live grant these rights; false when none of this id is live. */
+  async setRights(id: string, rights: Connection['rights']): Promise<boolean> {
+    return this.#changeLive(id, sql`rights = ${rights}`);
+  }
+
+  /** A token of the grant called at this moment. */
+  async used(id: string, at: number): Promise<void> {
+    await sql`UPDATE agent_grants SET last_used_at = to_timestamp(${at}) WHERE id = ${id}::uuid`.execute(this.db);
+  }
+
+  /** Set this on the live grant of this id; false when there is none, or the id is no UUID. */
+  async #changeLive(id: string, set: RawBuilder<unknown>): Promise<boolean> {
+    if (!isUuid(id)) return false;
+    const changed = await sql`UPDATE agent_grants SET ${set}, updated_at = now()
       WHERE id = ${id}::uuid AND revoked_at IS NULL`.execute(this.db);
+    return changed.numAffectedRows === 1n;
   }
 }

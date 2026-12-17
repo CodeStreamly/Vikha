@@ -59,6 +59,7 @@ interface AgentGrantsTable {
   created_at: Defaulted<string>;
   updated_at: Defaulted<string | null>;
   revoked_at: Defaulted<string | null>;
+  last_used_at: Defaulted<string | null>;
 }
 
 /** A one-time code, as its SHA-256; it starts its grant once. */

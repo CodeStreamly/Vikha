@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { AgentRights } from '../../src/domain/access.ts';
 import { makeAccess, refusalOf } from '../access.ts';
-import { makeAuthorizationAsk, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
+import { makeAuthorizationAsk, makeGrant, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
 
 /** The use cases after the Acme Agent registered and the person allowed it these rights: the code is `secret-1`. */
 async function allowed(rights: AgentRights = 'read'): Promise<ReturnType<typeof makeAccess>> {
@@ -50,7 +50,12 @@ test('the grant and its tokens are kept as digests, the access token for an hour
   assert.deepEqual(
     [[...store.grants.values()], [...store.tokens.values()]],
     [
-      [{ id: 'client-2', client: 'client-1', rights: 'read', resource: RESOURCE, isRevoked: false }],
+      [
+        {
+          ...{ id: 'client-2', client: 'client-1', rights: 'read', resource: RESOURCE },
+          ...{ connectedAt: 1_800_000_000, isRevoked: false, lastUsedAt: null },
+        },
+      ],
       [
         { digest: 'sha:secret-2', grant: 'client-2', kind: 'access', expiresAt: 1_800_003_600, isRevoked: false },
         { digest: 'sha:secret-3', grant: 'client-2', kind: 'refresh', expiresAt: 1_802_592_000, isRevoked: false },
@@ -193,7 +198,7 @@ test('a racing refresh that rotated the token first leaves this one refused and 
 test('an access token works for its resource until its hour is over; a refresh token, another resource or none do not', async () => {
   const { tokens, moment } = await allowed('propose');
   await tokens.exchange(makeTokenAsk());
-  const grant = { id: 'client-2', client: 'client-1', rights: 'propose', resource: RESOURCE };
+  const grant = makeGrant({ rights: 'propose' });
   const found = [
     await tokens.verify('secret-2', `${RESOURCE}/`),
     await tokens.verify('secret-3', RESOURCE),

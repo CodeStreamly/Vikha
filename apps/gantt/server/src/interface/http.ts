@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { Hono } from 'hono';
 import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
 import { firstLine } from './bodies.ts';
+import { connectionRoutes } from './connections.ts';
 import { consentRoutes } from './consent.ts';
 import { mcpRoutes } from './mcp.ts';
 import { moneyRoutes } from './money.ts';
@@ -66,6 +67,7 @@ export function makeApp(services: Services, site: Site): Hono<Bound> {
   planRoutes(app, services);
   moneyRoutes(app, services);
   updateRoutes(app, services);
+  connectionRoutes(app, services);
   oauthRoutes(app, services);
   consentRoutes(app, services, site);
   mcpRoutes(app, services);

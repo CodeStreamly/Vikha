@@ -19,6 +19,7 @@ import { StoppedMoment } from '../access.ts';
 import {
   CALLBACK,
   makeAuthorizationAsk,
+  makeGrant,
   makeIssuedCode,
   makeRegistration,
   makeTokenAsk,
@@ -123,7 +124,7 @@ test('a code redeemed a second time keeps nothing: neither its grant nor its tok
     const { client } = await issued(db);
     const secrets = new NodeSecrets();
     await store.keepCode(makeIssuedCode({ client }));
-    const grant = (id: string): Grant => ({ id, client, rights: 'read', resource: RESOURCE });
+    const grant = (id: string): Grant => makeGrant({ id, client, connectedAt: 1 });
     const token = (digest: string, id: string): IssuedToken => ({ digest, grant: id, kind: 'access', expiresAt: 1 });
     const [first, second] = [secrets.id(), secrets.id()];
     const redeemed = [
@@ -161,6 +162,33 @@ test('a refresh token turns once and an access token never; a refused turn keeps
       [
         [false, true, false],
         [undefined, false, undefined],
+      ],
+    );
+  });
+});
+
+test('a connected client is listed, used, given other rights and disconnected; a revoked or unknown grant changes nothing', async () => {
+  await withMigrated(async (db) => {
+    const { tokens, store, code, client } = await issued(db);
+    const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
+    const grant = (await tokens.verify(given.access, RESOURCE))?.grant.id ?? '';
+    const listed = await store.connections();
+    const changed = [await store.setRights(grant, 'read'), await store.setRights('client-9', 'read')];
+    const rights = (await tokens.verify(given.access, RESOURCE))?.grant.rights;
+    const revoked = [
+      await store.revokeGrant(grant),
+      await store.revokeGrant(grant),
+      await store.setRights(grant, 'propose'),
+    ];
+    assert.deepEqual(
+      [listed, changed, rights, revoked, await store.connections(), await tokens.verify(given.access, RESOURCE)],
+      [
+        [{ grant, name: 'Acme Agent', connectedAt: 1_800_000_000, lastUsedAt: 1_800_000_000, rights: 'propose' }],
+        [true, false],
+        'read',
+        [true, false, false],
+        [],
+        null,
       ],
     );
   });

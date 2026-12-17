@@ -154,7 +154,8 @@ export class TokenService {
   async exchange(ask: TokenAsk): Promise<Tokens> {
     const [digest, code] = await this.#usableCode(ask);
     const { store, secrets } = this.#parts;
-    const grant = { id: secrets.id(), client: code.client, rights: code.rights, resource: code.resource };
+    const { client, rights, resource } = code;
+    const grant = { id: secrets.id(), client, rights, resource, connectedAt: this.#parts.moment.seconds() };
     return this.#handOut(
       grant,
       async (kept) => store.redeem(digest, grant, kept),
@@ -183,14 +184,18 @@ export class TokenService {
     );
   }
 
-  /** The grant of an access token that works for this resource now; null for any other token. */
+  /** The grant of an access token that works for this resource now, noted as used now; null for any other token. */
   async verify(token: string, resource: string): Promise<Verified | null> {
-    const kept = await this.#parts.store.token(this.#parts.secrets.digest(token));
+    const { store, secrets, moment } = this.#parts;
+    const kept = await store.token(secrets.digest(token));
+    const now = moment.seconds();
     const isGood =
       kept?.kind === 'access' &&
       !kept.isRevoked &&
-      kept.expiresAt > this.#parts.moment.seconds() &&
+      kept.expiresAt > now &&
       isOurResource(kept.grant.resource, resource);
-    return isGood ? { grant: kept.grant, expiresAt: kept.expiresAt } : null;
+    if (!isGood) return null;
+    await store.used(kept.grant.id, now);
+    return { grant: kept.grant, expiresAt: kept.expiresAt };
   }
 }

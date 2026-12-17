@@ -26,11 +26,11 @@ afterEach(() => {
 
 test('a refusal says why and nothing is cached', async () => {
   const [method, host, read] = await server(async (url) => [
-    await ask(`${url}/api/plan`, { method: 'DELETE' }),
+    await ask(`${url}/api/plan`, { method: 'PATCH' }),
     await ask(`${url}/api/plan`, { headers: { Host: 'attacker.example' } }),
     await ask(`${url}/api/settings`, { headers: { Origin: 'https://attacker.example' } }),
   ]);
-  assert.deepEqual(JSON.parse(method.body), { error: "Unsupported method ('DELETE')" });
+  assert.deepEqual(JSON.parse(method.body), { error: "Unsupported method ('PATCH')" });
   assert.deepEqual(JSON.parse(host.body), { error: 'This server answers only on this machine' });
   assert.equal(read.status, 200);
   assert.deepEqual(

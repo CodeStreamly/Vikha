@@ -35,13 +35,18 @@ function shown(value: unknown): Answer {
   return { content: [{ type: 'text', text: JSON.stringify(value) }] };
 }
 
+/** A tool error with this readable message. */
+function refusal(message: string): Answer {
+  return { content: [{ type: 'text', text: message }], isError: true };
+}
+
 /** Run the use case; a refusal the page would show is a tool error with its message, the rest is reported. */
 async function answered(services: Services, work: () => Promise<unknown>): Promise<Answer> {
   try {
     return shown(await work());
   } catch (error: unknown) {
     if (error instanceof NotFoundError || error instanceof RefusedError || error instanceof ConflictError) {
-      return { content: [{ type: 'text', text: error.message }], isError: true };
+      return refusal(error.message);
     }
     services.reporter.report(error, { source: 'mcp' });
     return { content: [{ type: 'text', text: 'Something went wrong on the server' }], isError: true };
@@ -72,16 +77,23 @@ interface ToolSpec<S extends z.ZodObject> {
   readonly run: (services: Services, sent: z.infer<S>) => Promise<unknown>;
 }
 
-/** Puts one tool on a server, over the services. */
-type Registering = (server: McpServer, services: Services) => void;
+/** Puts one tool on a server, over the services, for a caller who may or may not record changes. */
+type Registering = (server: McpServer, services: Services, mayPropose: boolean) => void;
+
+/** What a client allowed to read only is told when it calls a tool that records. */
+const READ_ONLY =
+  'This client may only read: the person who connected it can let it propose changes in Settings → Connections';
 
 /** The tool, ready to be put on a server. */
 function tool<S extends z.ZodObject>(spec: ToolSpec<S>): Registering {
-  return (server, services) => {
+  return (server, services, mayPropose) => {
     const { name, title, description, hints, input, run } = spec;
     const schema: z.ZodObject = input;
     const config = { title, description, inputSchema: schema, annotations: hints };
-    server.registerTool(name, config, (sent) => answered(services, () => run(services, input.parse(sent))));
+    const isRefused = !mayPropose && !hints.readOnlyHint;
+    server.registerTool(name, config, async (sent) =>
+      isRefused ? refusal(READ_ONLY) : answered(services, () => run(services, input.parse(sent))),
+    );
   };
 }
 
@@ -179,9 +191,14 @@ const TOOLS: readonly Registering[] = [
   }),
 ];
 
-/** A fresh MCP server over the services, with every tool; one per request. */
-export function agentServer(services: Services): McpServer {
+/**
+ * A fresh MCP server over the services, with every tool; one per request.
+ *
+ * @remarks
+ * A caller that may not propose changes sees every tool, and each one that records answers why it is refused.
+ */
+export function agentServer(services: Services, mayPropose: boolean): McpServer {
   const server = new McpServer({ name: 'vikha', version: services.version }, { instructions: INSTRUCTIONS });
-  for (const register of TOOLS) register(server, services);
+  for (const register of TOOLS) register(server, services, mayPropose);
   return server;
 }

@@ -11,6 +11,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
 import { makeApp } from '../src/interface/http.ts';
 import { makeAccess, type MemoryAccess } from './access.ts';
 import type { Fetch } from './agent.ts';
@@ -30,7 +31,10 @@ export async function authorizingApp(
   const root = folder();
   writeFileSync(join(root, 'consent.html'), CONSENT_HTML);
   const made = makeAccess(over.store);
-  const served = { ...(await services(root, new KeptReports())), access: made.access, tokens: made.tokens };
+  const served = {
+    ...(await services(root, new KeptReports())),
+    ...{ access: made.access, tokens: made.tokens, connections: made.connections },
+  };
   const routes = makeApp(served, { static: root, hosts: new Set(over.hosts) });
   return { ...made, fetch: async (request) => routes.fetch(request) };
 }
@@ -98,7 +102,17 @@ export async function allowedOver(fetch: Fetch, rights: 'read' | 'propose'): Pro
 
 /** A `tools/list` call to `/mcp` with this access token. */
 export function toolsWith(token: string): Request {
-  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  return mcpWith(token, 'tools/list', {});
+}
+
+/** A `tools/call` of this tool with these arguments to `/mcp`, with this access token. */
+export function callWith(token: string, name: string, args: Readonly<Record<string, unknown>> = {}): Request {
+  return mcpWith(token, 'tools/call', { name, arguments: args });
+}
+
+/** A JSON-RPC call of this method with these parameters to `/mcp`, with this access token. */
+function mcpWith(token: string, method: string, params: Readonly<Record<string, unknown>>): Request {
+  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method, params });
   return toCopy('/mcp', {
     method: 'POST',
     body,
@@ -109,6 +123,21 @@ export function toolsWith(token: string): Request {
       Authorization: `Bearer ${token}`,
     },
   });
+}
+
+/** The status and the JSON-RPC message of an MCP answer, sent as JSON or as its one event. */
+export async function readCall(answer: Response): Promise<[number, unknown]> {
+  const body = await answer.text();
+  const sent = body.startsWith('{') ? body : (/^data: (.+)$/mu.exec(body)?.[1] ?? '');
+  return [answer.status, JSON.parse(sent)];
+}
+
+/** A JSON-RPC answer to a tool's call, as far as these tests read it. */
+const CALL_ANSWER = z.object({ result: z.object({ isError: z.boolean().optional() }) });
+
+/** Whether a tool's call was answered as an error: true, or undefined when it ran. */
+export function isErrorOf(answer: unknown): boolean | undefined {
+  return CALL_ANSWER.parse(answer).result.isError;
 }
 
 /** The status and the JSON body of an answer. */

@@ -9,12 +9,16 @@
  * challenge of a verifier is its first 43 characters, so a test writes out every value it expects.
  */
 import assert from 'node:assert/strict';
-import { AgentAccess, type AccessParts } from '../src/application/access.ts';
+import type { AgentAccess } from '../src/application/access.ts';
+import type { AccessParts } from '../src/application/access.ts';
+import { agentAccessOver, type Connections } from '../src/application/connections.ts';
 import type { AgentAccessStore, Moment, Secrets } from '../src/application/ports.ts';
-import { TokenService } from '../src/application/tokens.ts';
+import type { TokenService } from '../src/application/tokens.ts';
 import {
   AccessRefused,
   type AgentClient,
+  type AgentRights,
+  type Connection,
   type Grant,
   type IssuedCode,
   type IssuedToken,
@@ -70,11 +74,14 @@ interface MemoryToken extends IssuedToken {
   isRevoked: boolean;
 }
 
+/** A grant in memory: as started, whether it was revoked and when it was last used. */
+type MemoryGrant = Grant & { isRevoked: boolean; lastUsedAt: number | null };
+
 /** The clients, codes, grants and tokens in memory, each change all at once as the database's transactions are. */
 export class MemoryAccess implements AgentAccessStore {
   readonly clients = new Map<string, AgentClient>();
   readonly codes = new Map<string, IssuedCode & { grant: string | null }>();
-  readonly grants = new Map<string, Grant & { isRevoked: boolean }>();
+  readonly grants = new Map<string, MemoryGrant>();
   readonly tokens = new Map<string, MemoryToken>();
 
   /** Keep the client. */
@@ -106,7 +113,7 @@ export class MemoryAccess implements AgentAccessStore {
     const kept = this.codes.get(code);
     if (kept?.grant !== null) return Promise.resolve(false);
     this.codes.set(code, { ...kept, grant: grant.id });
-    this.grants.set(grant.id, { ...grant, isRevoked: false });
+    this.grants.set(grant.id, { ...grant, isRevoked: false, lastUsedAt: null });
     return this.#keep(tokens);
   }
 
@@ -115,9 +122,15 @@ export class MemoryAccess implements AgentAccessStore {
     const kept = this.tokens.get(digest);
     const grant = kept === undefined ? undefined : this.grants.get(kept.grant);
     if (kept === undefined || grant === undefined) return Promise.resolve(null);
-    const { isRevoked, ...rest } = grant;
-    const isEitherRevoked = kept.isRevoked || isRevoked;
-    return Promise.resolve({ kind: kept.kind, expiresAt: kept.expiresAt, isRevoked: isEitherRevoked, grant: rest });
+    const { id, client, rights, resource, connectedAt } = grant;
+    const isEitherRevoked = kept.isRevoked || grant.isRevoked;
+    const kind = kept.kind;
+    return Promise.resolve({
+      kind,
+      expiresAt: kept.expiresAt,
+      isRevoked: isEitherRevoked,
+      grant: { id, client, rights, resource, connectedAt },
+    });
   }
 
   /** Revoke the refresh token and keep the new ones unless it was revoked. */
@@ -134,11 +147,43 @@ export class MemoryAccess implements AgentAccessStore {
     return Promise.resolve(true);
   }
 
-  /** Revoke the grant. */
-  revokeGrant(id: string): Promise<void> {
+  /** Revoke the grant; false when it was not live. */
+  revokeGrant(id: string): Promise<boolean> {
+    return this.#live(id, (grant) => ({ ...grant, isRevoked: true }));
+  }
+
+  /** Every live grant with its client's name, in the order they started. */
+  connections(): Promise<Connection[]> {
+    const live = [...this.grants.values()].filter((grant) => !grant.isRevoked);
+    return Promise.resolve(
+      live.map((grant) => ({
+        grant: grant.id,
+        name: this.clients.get(grant.client)?.name ?? '',
+        connectedAt: grant.connectedAt,
+        lastUsedAt: grant.lastUsedAt,
+        rights: grant.rights,
+      })),
+    );
+  }
+
+  /** Give the live grant these rights; false when it is not live. */
+  setRights(id: string, rights: AgentRights): Promise<boolean> {
+    return this.#live(id, (grant) => ({ ...grant, rights }));
+  }
+
+  /** The grant was used at this moment. */
+  used(id: string, at: number): Promise<void> {
     const grant = this.grants.get(id);
-    if (grant !== undefined) this.grants.set(id, { ...grant, isRevoked: true });
+    if (grant !== undefined) this.grants.set(id, { ...grant, lastUsedAt: at });
     return Promise.resolve();
+  }
+
+  /** Change the live grant of this id; false when there is none. */
+  #live(id: string, change: (grant: MemoryGrant) => MemoryGrant): Promise<boolean> {
+    const grant = this.grants.get(id);
+    if (grant === undefined || grant.isRevoked) return Promise.resolve(false);
+    this.grants.set(id, change(grant));
+    return Promise.resolve(true);
   }
 }
 
@@ -165,19 +210,24 @@ export async function refusalOf(promise: Promise<unknown>): Promise<AccessRefuse
 }
 
 /** The access services the HTTP tests serve: over an empty store, counting secrets and a stopped clock. */
-export function accessOver(): { readonly access: AgentAccess; readonly tokens: TokenService } {
-  const { access, tokens } = makeAccess();
-  return { access, tokens };
+export function accessOver(): {
+  readonly access: AgentAccess;
+  readonly tokens: TokenService;
+  readonly connections: Connections;
+} {
+  const { access, tokens, connections } = makeAccess();
+  return { access, tokens, connections };
 }
 
 /** The access use cases over this store (an empty one by default), counting secrets and a stopped clock, with each part to look into. */
 export function makeAccess(store: MemoryAccess = new MemoryAccess()): {
   readonly access: AgentAccess;
   readonly tokens: TokenService;
+  readonly connections: Connections;
   readonly store: MemoryAccess;
   readonly moment: StoppedMoment;
 } {
   const moment = new StoppedMoment();
   const parts: AccessParts = { store, secrets: new CountingSecrets(), moment };
-  return { access: new AgentAccess(parts), tokens: new TokenService(parts), store, moment };
+  return { ...agentAccessOver(parts), store, moment };
 }

@@ -31,13 +31,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { Kysely } from 'kysely';
-import { AgentAccess } from './application/access.ts';
 import { CostsService, PaymentsService, type Books } from './application/money.ts';
 import type { ErrorReporter, TaskSource, Priorities, TimeOffCalendar } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import { PlanService } from './application/refresh.ts';
 import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
-import { TokenService } from './application/tokens.ts';
+import { agentAccessOver } from './application/connections.ts';
 import { UpdateService } from './application/updates.ts';
 import { UpdateRunner } from './application/updating.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
@@ -228,8 +227,7 @@ export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
     ...copy,
     reporter,
     agentKeys: new DbAgentKeys(db),
-    access: new AgentAccess(access),
-    tokens: new TokenService(access),
+    ...agentAccessOver(access),
   };
   return { services, db, paymentsFile: new JsonPaymentsFile(value(env, 'PAYMENTS_FILE', '/finance/payments.json')) };
 }

@@ -11,16 +11,23 @@ import { app } from '../agent.ts';
 import { CALLBACK } from '../factories.ts';
 import {
   allowedOver,
+  callWith,
   authorizeQuery,
   authorizingApp,
   CONSENT_HTML,
   exchangeFields,
+  isErrorOf,
   posted,
   read,
+  readCall,
   toCopy,
   tokenRequest,
   toolsWith,
 } from '../authorizing.ts';
+
+/** What a read-only client is told when it calls a tool that records. */
+const READ_ONLY =
+  'This client may only read: the person who connected it can let it propose changes in Settings → Connections';
 
 /** The Acme Agent registered. */
 async function registeredApp(): Promise<Awaited<ReturnType<typeof authorizingApp>>> {
@@ -170,17 +177,18 @@ test('an access token of a read-and-propose grant calls /mcp', async () => {
   assert.equal((await fetch(toolsWith('secret-2'))).status, 200);
 });
 
-test('a read-only grant is answered 403 insufficient_scope at /mcp until its tools follow its rights', async () => {
+test('a read-only grant reads through /mcp and is refused every tool that records', async () => {
   const { fetch } = await authorizingApp();
   await allowedOver(fetch, 'read');
   await fetch(tokenRequest(exchangeFields()));
-  const answer = await fetch(toolsWith('secret-2'));
+  const plan = await readCall(await fetch(callWith('secret-2', 'read_plan')));
+  const record = await readCall(await fetch(callWith('secret-2', 'refresh_plan')));
   assert.deepEqual(
-    [answer.status, answer.headers.get('WWW-Authenticate')],
+    [plan[0], isErrorOf(plan[1]), record],
     [
-      403,
-      'Bearer error="insufficient_scope", error_description="Insufficient scope", scope="propose", ' +
-        'resource_metadata="http://127.0.0.1/.well-known/oauth-protected-resource/mcp"',
+      200,
+      undefined,
+      [200, { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: READ_ONLY }], isError: true } }],
     ],
   );
 });

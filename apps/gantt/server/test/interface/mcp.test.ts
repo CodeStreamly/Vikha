@@ -53,7 +53,7 @@ test('a call without the key, or with another, is refused with a challenge namin
   const why = "An agent connects through the copy's sign-in, or with its key (the command agent-key on the copy)";
   const challenge = [
     401,
-    `Bearer error="invalid_token", error_description="${why}", scope="propose", ` +
+    `Bearer error="invalid_token", error_description="${why}", ` +
       'resource_metadata="http://127.0.0.1/.well-known/oauth-protected-resource/mcp"',
     { error: 'invalid_token', error_description: why },
   ];
@@ -68,7 +68,7 @@ test('a call with no Authorization header at all is challenged with the protecte
     [answer.status, answer.headers.get('WWW-Authenticate'), answer.headers.get('Cache-Control')],
     [
       401,
-      'Bearer error="invalid_token", error_description="Missing Authorization header", scope="propose", ' +
+      'Bearer error="invalid_token", error_description="Missing Authorization header", ' +
         'resource_metadata="http://127.0.0.1/.well-known/oauth-protected-resource/mcp"',
       'no-store',
     ],
