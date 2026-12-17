@@ -5,7 +5,7 @@
  */
 import type { NightRun, Settings } from '@vikha/domain';
 import { sql } from 'kysely';
-import type { NightLog, RatesCache, SettingsStore } from '../../application/ports.ts';
+import type { AgentKeys, NightLog, RatesCache, SettingsStore } from '../../application/ports.ts';
 import { settingsOf, settingsText } from '../settings.ts';
 import { DbStore } from './queries.ts';
 
@@ -53,6 +53,21 @@ export class DbNightLog extends DbStore implements NightLog {
         c.column('id').doUpdateSet({ version: run.version, started_at: run.at, updated_at: sql`now()` }),
       )
       .execute();
+  }
+}
+
+/** The agent key's SHA-256 in the database: one row, replaced by the next key's. */
+export class DbAgentKeys extends DbStore implements AgentKeys {
+  /** The kept one; null before any key was issued. */
+  async digest(): Promise<string | null> {
+    const { rows } = await sql<{ digest: string }>`SELECT digest FROM agent_key`.execute(this.db);
+    return rows[0]?.digest ?? null;
+  }
+
+  /** Keep the new key's in place of the last. */
+  async keep(digest: string): Promise<void> {
+    await sql`INSERT INTO agent_key (id, digest) VALUES (1, ${digest})
+      ON CONFLICT (id) DO UPDATE SET digest = EXCLUDED.digest, updated_at = now()`.execute(this.db);
   }
 }
 

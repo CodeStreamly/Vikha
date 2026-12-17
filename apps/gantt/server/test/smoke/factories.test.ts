@@ -8,7 +8,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
 import { ITEM } from '../../src/infrastructure/parse.ts';
+import { COST, RECEIPT } from '../../src/interface/agentRecords.ts';
 import {
+  makeAgentCost,
+  makeAgentReceipt,
   makeChange,
   makeEmail,
   makeFields,
@@ -111,5 +114,32 @@ test('an override changes only its own field', () => {
   assert.deepEqual(
     [half.hours, half.summary, half.first, half.last],
     [2, 'Vacation — Danka', '2026-12-02', '2026-12-02'],
+  );
+});
+
+test('what an agent sends for a receipt is 100 on PL-1 for Dev One, and passes the tool’s schema', () => {
+  const sent = makeAgentReceipt({ rate: 1.1 });
+  assert.deepEqual(
+    [makeAgentReceipt(), RECEIPT.parse(sent), makeAgentReceipt() === makeAgentReceipt()],
+    [
+      { payment: 'PL-1', date: '2026-12-02', amount: 100, by: 'dev-1', comment: 'from the bank statement' },
+      { payment: 'PL-1', date: '2026-12-02', amount: 100, rate: 1.1, by: 'dev-1', comment: 'from the bank statement' },
+      false,
+    ],
+  );
+});
+
+test('what an agent sends for a procurement is a monthly 30 USD tool for Dev One, and passes the tool’s schema', () => {
+  const sent = makeAgentCost({ title: 'Hosting' });
+  assert.deepEqual(
+    [makeAgentCost(), COST.parse(sent).title, makeAgentCost() === makeAgentCost()],
+    [
+      {
+        ...{ kind: 'tool', title: 'Design seats', vendor: 'Acme', project: null, amount: 30, currency: 'USD' },
+        ...{ billing: 'month', from: '2026-12-01', by: 'dev-1', comment: 'new seat' },
+      },
+      'Hosting',
+      false,
+    ],
   );
 });

@@ -1,0 +1,108 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Calling the agent's entry at `/mcp` as an MCP client does, over the app and the fixtures, without a socket.
+ *
+ * @remarks
+ * The key `k3y` is the one the copy keeps (as its SHA-256 only) unless a test gives another.
+ */
+import { z } from 'zod';
+import { keyDigest } from '../src/interface/agentKey.ts';
+import { makeApp } from '../src/interface/http.ts';
+import type { Services } from '../src/interface/services.ts';
+import { folder, KeptReports, MemoryAgentKeys, services } from './serving.ts';
+import type { MemoryPayments } from './support.ts';
+
+/** The key the copy keeps in these tests. */
+export const KEY = 'k3y';
+
+/** A JSON-RPC answer with a result. */
+const RESULT = z.object({ result: z.record(z.string(), z.unknown()) });
+
+/** A tool as `tools/list` names it. */
+export const TOOLS = z.object({
+  tools: z.array(
+    z.object({
+      name: z.string(),
+      title: z.string(),
+      annotations: z.object({
+        readOnlyHint: z.boolean(),
+        destructiveHint: z.boolean(),
+        idempotentHint: z.boolean(),
+        openWorldHint: z.boolean(),
+      }),
+    }),
+  ),
+});
+
+/** A tool's answer: its text. */
+export const CALLED = z.object({ content: z.array(z.object({ type: z.literal('text'), text: z.string() })) });
+
+/** What answers a web Request, as the server hands each one to the routes. */
+export type Fetch = (request: Request) => Promise<Response>;
+
+/** The app over the fixtures, the copy keeping this digest as its agent key (`k3y`'s unless given), with these services swapped in and these payments kept. */
+export async function app(
+  digest: string | null = keyDigest(KEY),
+  swapped: Partial<Services> = {},
+  payments?: MemoryPayments,
+): Promise<Fetch> {
+  const base = await services(folder(), new KeptReports(), payments);
+  const served: Services = { ...base, agentKeys: new MemoryAgentKeys(digest), ...swapped };
+  const routes = makeApp(served, { static: folder(), hosts: new Set() });
+  return async (request) => routes.fetch(request);
+}
+
+/** One JSON-RPC call to `/mcp` with this key (none when null): the status and the body. */
+export async function call(
+  fetch: Fetch,
+  key: string | null,
+  method: string,
+  params: object = {},
+): Promise<[number, string]> {
+  const auth = key === null ? {} : { Authorization: `Bearer ${key}` };
+  const answer = await fetch(
+    new Request('http://127.0.0.1/mcp', {
+      method: 'POST',
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      headers: {
+        Host: '127.0.0.1',
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'MCP-Protocol-Version': '2025-06-18',
+        ...auth,
+      },
+    }),
+  );
+  return [answer.status, await answer.text()];
+}
+
+/** A `tools/list` call to `/mcp` with this Authorization header as it stands, and this body (the call's unless given). */
+export function authorized(
+  header: string,
+  body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+): Request {
+  return new Request('http://127.0.0.1/mcp', {
+    method: 'POST',
+    body,
+    headers: {
+      Host: '127.0.0.1',
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: header,
+    },
+  });
+}
+
+/** The result of a call made with the copy's key, from its JSON or its one event. */
+export async function result(url: Fetch, method: string, params: object = {}): Promise<Record<string, unknown>> {
+  const [, body] = await call(url, KEY, method, params);
+  const sent = body.startsWith('{') ? body : (/^data: (.+)$/mu.exec(body)?.[1] ?? '');
+  return RESULT.parse(JSON.parse(sent)).result;
+}
+
+/** A tool's text answer, called with the copy's key. */
+export async function tool(url: Fetch, name: string, args: object = {}): Promise<string> {
+  const called = CALLED.parse(await result(url, 'tools/call', { name, arguments: args }));
+  return called.content.map((part) => part.text).join('');
+}

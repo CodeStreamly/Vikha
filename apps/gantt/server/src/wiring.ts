@@ -50,7 +50,7 @@ import { DbCosts } from './infrastructure/database/costs.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import { DbPayments } from './infrastructure/database/payments.ts';
 import type { Database } from './infrastructure/database/schema.ts';
-import { DbNightLog, DbRates, DbSettings } from './infrastructure/database/stores.ts';
+import { DbAgentKeys, DbNightLog, DbRates, DbSettings } from './infrastructure/database/stores.ts';
 import { foundUp, JsonPaymentsFile, productVersion, SystemClock, TomlTeamFile } from './infrastructure/files.ts';
 import { fetchSend } from './infrastructure/http.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
@@ -228,6 +228,7 @@ export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
     updates: updatesFor(env, copy, { clock: books.clock, settings, log: new DbNightLog(db), reporter }),
     ...copy,
     reporter,
+    agentKeys: new DbAgentKeys(db),
   };
   return { services, db, paymentsFile: new JsonPaymentsFile(value(env, 'PAYMENTS_FILE', '/finance/payments.json')) };
 }

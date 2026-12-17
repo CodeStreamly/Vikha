@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { Hono } from 'hono';
 import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
 import { firstLine } from './bodies.ts';
+import { mcpRoutes } from './mcp.ts';
 import { moneyRoutes } from './money.ts';
 import type { Services, Site } from './services.ts';
 import { contentType, staticFile } from './static.ts';
@@ -63,6 +64,7 @@ export function makeApp(services: Services, site: Site): Hono<Bound> {
   planRoutes(app, services);
   moneyRoutes(app, services);
   updateRoutes(app, services);
+  mcpRoutes(app, services);
   staticRoutes(app, site);
   app.notFound((c: Ctx) => json(c, 404, { error: 'Not Found' }));
   app.onError((error, c: Ctx) => failed(c, services, { error, status: 500, message: UNEXPECTED }));

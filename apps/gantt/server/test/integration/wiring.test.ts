@@ -7,12 +7,15 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sql } from 'kysely';
 import { test, vi } from 'vitest';
 import { authorizeCalendar, importPayments, main } from '../../src/commands.ts';
 import { GoogleCalendar } from '../../src/infrastructure/calendar/google.ts';
 import { IcsCalendar } from '../../src/infrastructure/calendar/ics.ts';
 import { connect, migrate } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { DbAgentKeys } from '../../src/infrastructure/database/stores.ts';
+import { hasAgentKey } from '../../src/interface/agentKey.ts';
 import { JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
 import { atlassian, NoCredentials, start, timeOffCalendar } from '../../src/wiring.ts';
 import { FakeProcess, folder, KeptReports, servedUntilStopped } from '../serving.ts';
@@ -107,6 +110,38 @@ test('the import command fills the empty database from the payments file', async
     await db.destroy();
     assert.equal(count, 4);
     assert.match(said[0] ?? '', /^Imported; \d+ payments on the chart\.$/u);
+  });
+});
+
+test('the agent-key command says a new key once, and only that key opens the copy from then on', async () => {
+  await withDatabase(async (url) => {
+    const said: string[] = [];
+    const world = {
+      env: { ...baseEnv(folder()), DATABASE_URL: url },
+      say: (line: string) => said.push(line),
+      stop: new AbortController().signal,
+    };
+    assert.equal(await main(['agent-key'], world), 0);
+    assert.equal(await main(['agent-key'], world), 0);
+    const keys = said.flatMap((line) => /^Agent key: (\S+)$/u.exec(line)?.[1] ?? []);
+    const db = connect(url);
+    const { rows } = await sql<{ others: number }>`
+      SELECT count(*)::int AS others FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()
+    `.execute(db);
+    const opens = [
+      await hasAgentKey(`Bearer ${keys[0] ?? ''}`, new DbAgentKeys(db)),
+      await hasAgentKey(`Bearer ${keys[1] ?? ''}`, new DbAgentKeys(db)),
+    ];
+    await db.destroy();
+    const told = 'Shown once: connect an agent to /mcp with the header Authorization: Bearer <key>.';
+    assert.deepEqual(
+      [said.filter((line) => !line.startsWith('Agent key: ')), keys.map((key) => /^[A-Za-z0-9_-]{43}$/u.test(key))],
+      [
+        [told, told],
+        [true, true],
+      ],
+    );
+    assert.deepEqual([opens, rows], [[false, true], [{ others: 0 }]]);
   });
 });
 

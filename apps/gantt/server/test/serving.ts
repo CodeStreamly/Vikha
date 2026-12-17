@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import type { Settings } from '@vikha/domain';
 import { z } from 'zod';
 import { CostsService, PaymentsService, type Books } from '../src/application/money.ts';
-import type { Clock, ErrorReporter, SettingsStore } from '../src/application/ports.ts';
+import type { AgentKeys, Clock, ErrorReporter, SettingsStore } from '../src/application/ports.ts';
 import { RateService } from '../src/application/rates.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import { UpdateService } from '../src/application/updates.ts';
@@ -24,7 +24,15 @@ import type { Services } from '../src/interface/services.ts';
 import { main, type Hooked } from '../src/commands.ts';
 import { LOG } from '../src/interface/log.ts';
 import { NoCredentials } from '../src/wiring.ts';
-import { FakeNbu, FIXTURES, loadedPayments, MemoryCosts, MemoryRates, rawItems } from './support.ts';
+import {
+  FakeNbu,
+  FIXTURES,
+  loadedPayments,
+  MemoryCosts,
+  MemoryRates,
+  rawItems,
+  type MemoryPayments,
+} from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
 
 /** A reporter that keeps every report, as [error, context]. */
@@ -34,6 +42,27 @@ export class KeptReports implements ErrorReporter {
   /** Keep the report. */
   report(error: unknown, context: Readonly<Record<string, string>>): void {
     this.reports.push([error, context]);
+  }
+}
+
+/** The agent key's SHA-256 in memory; none issued unless given. */
+export class MemoryAgentKeys implements AgentKeys {
+  kept: string | null;
+
+  /** Keep this digest, or none. */
+  constructor(kept: string | null = null) {
+    this.kept = kept;
+  }
+
+  /** The kept digest. */
+  digest(): Promise<string | null> {
+    return Promise.resolve(this.kept);
+  }
+
+  /** Keep the new digest. */
+  keep(digest: string): Promise<void> {
+    this.kept = digest;
+    return Promise.resolve();
   }
 }
 
@@ -61,12 +90,12 @@ export function folder(): string {
   return mkdtempSync(join(tmpdir(), 'vikha-http-'));
 }
 
-/** The use cases over the fixtures: Jira from a cache, no credentials, payments and costs in memory. */
-export async function services(root: string, reporter: ErrorReporter): Promise<Services> {
+/** The use cases over the fixtures: Jira from a cache, no credentials, payments (the fixtures' unless given) and costs in memory. */
+export async function services(root: string, reporter: ErrorReporter, kept?: MemoryPayments): Promise<Services> {
   const cache = new JiraCache(join(root, 'data', 'jira'));
   for (const raw of rawItems()) cache.save(raw);
   cache.writeState({ asOf: '2026-12-03T19:40', updated: {} });
-  const [payments, costs] = [await loadedPayments(), new MemoryCosts()];
+  const [payments, costs] = [kept ?? (await loadedPayments()), new MemoryCosts()];
   const team = new TomlTeamFile(`${FIXTURES}config.toml`);
   const plans = new PlanService({ tasks: new NoCredentials(cache), team, payments, clock: CLOCK, costs });
   const books: Books = { payments, plans, clock: CLOCK };
@@ -80,6 +109,7 @@ export async function services(root: string, reporter: ErrorReporter): Promise<S
     version: '1.4.0',
     build: 'abc1234',
     reporter,
+    agentKeys: new MemoryAgentKeys(),
   };
 }
 

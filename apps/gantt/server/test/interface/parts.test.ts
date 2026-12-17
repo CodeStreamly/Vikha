@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, get as httpGet } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -104,6 +104,50 @@ test('an answer that cannot be made closes the connection and is reported', asyn
   await assert.rejects(fetch(`http://127.0.0.1:${String(port)}/`));
   server.close();
   assert.deepEqual(reporter.reports, [[broken, { source: 'server', client: '127.0.0.1' }]]);
+});
+
+test('an answer still being written reaches the client part by part, as an event stream does', async () => {
+  const body = new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      controller.enqueue(new TextEncoder().encode('event: first\n\n'));
+    },
+  });
+  const server = createServer(listener(() => Promise.resolve(new Response(body)), new KeptReports()));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+  const first = await new Promise<string>((resolve, reject) => {
+    const asked = httpGet(`http://127.0.0.1:${String(port)}/`, (answer) => {
+      answer.once('data', (chunk: Buffer) => {
+        resolve(chunk.toString());
+        asked.destroy();
+      });
+    });
+    asked.once('error', reject);
+  });
+  server.closeAllConnections();
+  server.close();
+  assert.equal(first, 'event: first\n\n');
+});
+
+test('an answer with no body ends at once, with its status', async () => {
+  const empty = (): Promise<Response> => Promise.resolve(new Response(null, { status: 204 }));
+  const server = createServer(listener(empty, new KeptReports()));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+  const answered = await new Promise<[number | undefined, string]>((resolve, reject) => {
+    const asked = httpGet(`http://127.0.0.1:${String(port)}/`, (answer) => {
+      const parts: Buffer[] = [];
+      answer.on('data', (chunk: Buffer) => parts.push(chunk));
+      answer.once('end', () => {
+        resolve([answer.statusCode, Buffer.concat(parts).toString()]);
+      });
+    });
+    asked.once('error', reject);
+  });
+  server.close();
+  assert.deepEqual(answered, [204, '']);
 });
 
 test('a refresh that succeeds answers the new plan', async () => {

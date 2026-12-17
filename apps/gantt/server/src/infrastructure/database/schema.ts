@@ -34,6 +34,13 @@ interface NightUpdatesTable {
   updated_at: Defaulted<string>;
 }
 
+/** The agent key's SHA-256, one row. */
+interface AgentKeyTable {
+  id: number;
+  digest: string;
+  updated_at: Defaulted<string>;
+}
+
 /** The planning rates and when the payments were imported, one row. */
 interface FinanceTable {
   id: number;
@@ -159,6 +166,7 @@ interface CostTables {
 export interface Database extends PaymentTables, CostTables {
   settings: SettingsTable;
   night_updates: NightUpdatesTable;
+  agent_key: AgentKeyTable;
   nbu_rates: NbuRatesTable;
   schema_migrations: SchemaMigrationsTable;
 }

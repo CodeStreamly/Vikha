@@ -61,7 +61,8 @@ TypeScript everywhere: a React page drawn only with the Vikha design system, a H
 types, PostgreSQL through Supabase (Auth, row-level security, Realtime, Queues), and an MCP server (protocol
 2026-07-28) inside the same server. It runs on Vercel with Supabase or, self-hosted, in Docker. The decisions and
 their reasons: [`Docs/Stack.md`](Docs/Stack.md). The server, the page and their shared domain are TypeScript
-since VK-16; the cloud, sign-in and MCP are next.
+since VK-16; a copy's MCP server takes agents with the copy's key
+([`deploy/INSTALL.md`](deploy/INSTALL.md#connect-an-ai-agent)); the cloud and sign-in are next.
 
 Versions follow SemVer, one version for the server and the page, `0.x` until the code is public; releases and
 [`CHANGELOG.md`](CHANGELOG.md) are made by release-please from Conventional Commit messages

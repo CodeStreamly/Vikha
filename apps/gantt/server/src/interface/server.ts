@@ -10,6 +10,7 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { Readable, type Duplex } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import type { ErrorReporter } from '../application/ports.ts';
 import { makeApp } from './http.ts';
 import type { Services, Site } from './services.ts';
@@ -43,7 +44,12 @@ function webRequest(incoming: IncomingMessage): Request {
   return new Request(urlOf(incoming), { ...init, body: Readable.toWeb(incoming), duplex: 'half' });
 }
 
-/** Answer one request with the routes; whatever escapes them closes the connection and is reported. */
+/**
+ * Answer one request with the routes; whatever escapes them closes the connection and is reported.
+ *
+ * @remarks
+ * The answer is written as it is made, so an event stream (MCP's) reaches the client before it ends.
+ */
 export function listener(
   fetch: Fetch,
   reporter: ErrorReporter,
@@ -52,7 +58,9 @@ export function listener(
     const answer = async (): Promise<void> => {
       const response = await fetch(webRequest(incoming));
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
-      outgoing.end(Buffer.from(await response.arrayBuffer()));
+      const { body }: { readonly body: ReadableStream<Uint8Array> | null } = response;
+      if (body === null) outgoing.end();
+      else await pipeline(Readable.fromWeb(body), outgoing);
     };
     const client = incoming.socket.remoteAddress ?? '';
     answer().catch((error: unknown) => {

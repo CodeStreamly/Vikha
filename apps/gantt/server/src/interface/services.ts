@@ -4,7 +4,7 @@
  * What the HTTP server answers with: the use cases, the settings, the product's version and build, the reporter.
  */
 import type { CostsService, PaymentsService } from '../application/money.ts';
-import type { ErrorReporter, SettingsStore } from '../application/ports.ts';
+import type { AgentKeys, ErrorReporter, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
 import type { PlanService } from '../application/refresh.ts';
 import type { UpdateService } from '../application/updates.ts';
@@ -23,6 +23,8 @@ export interface Services {
   /** The short commit the server was built from; empty when not built from one. */
   readonly build: string;
   readonly reporter: ErrorReporter;
+  /** The copy's agent key, which `/mcp` asks for. */
+  readonly agentKeys: AgentKeys;
 }
 
 /** The page's folder, and the host names answered besides 127.0.0.1 and localhost. */

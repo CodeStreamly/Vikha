@@ -31,6 +31,19 @@ docker compose up -d --build
 docker compose exec gantt node src/main.ts import-payments               # the payments file in
 ```
 
+**An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`: MCP over stateless Streamable HTTP,
+with tools over the same use cases as the page (read the plan, the payments, the procurements, a rate and the
+updates; refresh the plan, record money received or a procurement, start an update). It connects with the copy's key,
+which the command `agent-key` issues and says once (a new one replaces the last):
+
+```
+docker compose exec gantt node src/main.ts agent-key
+claude mcp add --transport http vikha https://vikha.local/mcp --header "Authorization: Bearer <key>"
+```
+
+Until people sign in, a change an agent records names the person of the plan it acts for, as the page's author does,
+and its summary starts `Agent:`.
+
 A team's own data never goes through this checkout: its copy runs a released image from `deploy/`
 (`deploy/README.md`).
 
@@ -86,9 +99,11 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
   src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set
   src/interface/            Hono: http.ts (the page, /api/plan, /api/refresh, /health), money.ts (/api/settings,
                             /api/payments/<id>, /api/costs, /api/rates, /api/errors), updates.ts (/api/updates),
-                            updater.ts (the updater's own server), answering.ts (JSON answers, request ids)
+                            updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
+                            mcp.ts (/mcp for agents), agentTools.ts and agentRecords.ts (its tools),
+                            agentKey.ts (the copy's agent key)
   src/wiring.ts             the composition root: environment -> adapters -> services -> server
-  src/commands.ts, main.ts  serve, updater, import-payments, authorize-calendar
+  src/commands.ts, main.ts  serve, updater, import-payments, authorize-calendar, agent-key
 ../../packages/domain/      @vikha/domain: the plan's shapes, Money and SemVer, shared with the page
 web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)

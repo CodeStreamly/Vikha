@@ -12,7 +12,7 @@ import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
 import { connect, migrate, MIGRATIONS, waitFor } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { DbNightLog, DbRates, DbSettings } from '../../src/infrastructure/database/stores.ts';
+import { DbAgentKeys, DbNightLog, DbRates, DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
 import { withDatabase, withMigrated } from './databases.ts';
@@ -92,6 +92,25 @@ test('the last night update survives a new connection, and a later one replaces 
     const again = connect(url);
     assert.deepEqual(await new DbNightLog(again).last(), { version: '1.6.0', at: '2026-12-18T02:00' });
     await again.destroy();
+  });
+});
+
+test('the agent key’s digest survives a new connection, and the next one replaces it', async () => {
+  await withMigrated(async (db, url) => {
+    const keys = new DbAgentKeys(db);
+    const before = await keys.digest();
+    await keys.keep('a'.repeat(64));
+    await keys.keep('b'.repeat(64));
+    const again = connect(url);
+    const after = await new DbAgentKeys(again).digest();
+    await again.destroy();
+    assert.deepEqual([before, after], [null, 'b'.repeat(64)]);
+  });
+});
+
+test('the schema refuses an agent key kept as anything but a SHA-256 in hex', async () => {
+  await withMigrated(async (db) => {
+    await assert.rejects(new DbAgentKeys(db).keep('k3y'), /agent_key_digest_check/);
   });
 });
 

@@ -5,7 +5,8 @@
  *
  * @remarks
  * `updater` serves the copy's updater (deploy/compose.yaml) instead of the chart.
- * `import-payments` fills the empty database from the PM's payments file; `authorize-calendar` asks the PM's
+ * `import-payments` fills the empty database from the PM's payments file; `agent-key` issues the key an agent
+ * connects to `/mcp` with; `authorize-calendar` asks the PM's
  * consent to read the team's calendars and saves it (compose service `calendar-auth`, which publishes the port).
  */
 import type { Server } from 'node:http';
@@ -13,6 +14,7 @@ import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
 import { authorize, localServerFlow, type Flow } from './infrastructure/calendar/consent.ts';
 import { fetchSend } from './infrastructure/http.ts';
 import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
+import { issueAgentKey } from './interface/agentKey.ts';
 import { logLine } from './interface/log.ts';
 import type { Services } from './interface/services.ts';
 import { start, startUpdater, tokenFile, wire, type Env } from './wiring.ts';
@@ -42,6 +44,18 @@ export async function importPayments(env: Env, say: Say): Promise<number> {
   const { services, paymentsFile, db } = await wire(env, reporterFrom(env));
   try {
     await importInto(services, paymentsFile, say);
+    return 0;
+  } finally {
+    await db.destroy();
+  }
+}
+
+/** `agent-key`: a new key for agents, said once; the last key stops working. */
+async function agentKey(env: Env, say: Say): Promise<number> {
+  const { services, db } = await wire(env, reporterFrom(env));
+  try {
+    say(`Agent key: ${await issueAgentKey(services.agentKeys)}`);
+    say('Shown once: connect an agent to /mcp with the header Authorization: Bearer <key>.');
     return 0;
   } finally {
     await db.destroy();
@@ -124,6 +138,7 @@ async function serveUntilStopped(world: World, starting: Starting = start): Prom
 export async function main(argv: readonly string[], world: World): Promise<number> {
   const command = argv.join(' ');
   if (command === 'import-payments') return importPayments(world.env, world.say);
+  if (command === 'agent-key') return agentKey(world.env, world.say);
   if (command === 'authorize-calendar') return authorizeCalendar(world.env, world.say, world.flow ?? CONSENT);
   if (command === 'updater') return serveUntilStopped(world, startUpdater);
   return serveUntilStopped(world);

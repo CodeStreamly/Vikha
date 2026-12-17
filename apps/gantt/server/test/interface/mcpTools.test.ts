@@ -1,0 +1,162 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The agent's tools at work: what an agent records the page shows, by `Agent`, and what the page would refuse comes
+ * back as a tool error with the page's message.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { z } from 'zod';
+import { app, CALLED, result, tool, type Fetch } from '../agent.ts';
+import { makeAgentCost, makeAgentReceipt } from '../factories.ts';
+import { KeptReports } from '../serving.ts';
+import { MemoryPayments } from '../support.ts';
+
+/** The payments as `read_payments` and the page's plan give them: id, receipts and their log. */
+const PAYMENTS = z.object({
+  payments: z.array(
+    z.object({
+      id: z.string(),
+      received: z.array(z.unknown()),
+      log: z.array(z.unknown()).optional(),
+    }),
+  ),
+});
+
+/** The procurements as `read_costs` gives them. */
+const COSTS = z.object({
+  costs: z.array(
+    z.object({ title: z.string(), note: z.string(), log: z.array(z.object({ by: z.string(), summary: z.string() })) }),
+  ),
+});
+
+/** The page's plan, read as the page reads it, narrowed to its payments. */
+async function pagePayments(fetch: Fetch): Promise<z.infer<typeof PAYMENTS>['payments']> {
+  const answer = await fetch(new Request('http://127.0.0.1/api/plan', { headers: { Host: '127.0.0.1' } }));
+  return PAYMENTS.parse(z.object({ plan: z.unknown() }).parse(await answer.json()).plan).payments;
+}
+
+test('a receipt an agent records is on the page at the NBU rate, logged for its person as the agent’s', async () => {
+  const fetch = await app();
+  await tool(fetch, 'record_receipt', makeAgentReceipt());
+  const shown = (await pagePayments(fetch)).find((p) => p.id === 'PL-1');
+  assert.deepEqual(
+    [shown?.received.at(-1), shown?.log?.at(-1)],
+    [
+      { date: '2026-12-02', amount: 100, rate: 1.15, rateSource: 'nbu' },
+      {
+        at: '2026-12-03T20:15',
+        by: 'dev-1',
+        action: 'receipt.add',
+        summary: 'Agent: received 100 EUR on 2026-12-02',
+        comment: 'from the bank statement',
+      },
+    ],
+  );
+});
+
+test('a receipt in dollars is kept as sent, with its invoice and no rate', async () => {
+  const fetch = await app();
+  await tool(fetch, 'record_receipt', makeAgentReceipt({ payment: 'PL-5', invoice: 'INV-7' }));
+  const shown = (await pagePayments(fetch)).find((p) => p.id === 'PL-5');
+  assert.deepEqual(shown?.received.at(-1), { date: '2026-12-02', amount: 100, invoice: 'INV-7' });
+});
+
+test('before any payment is imported, a receipt names a payment that is not there', async () => {
+  const fetch = await app(undefined, {}, new MemoryPayments());
+  const called = CALLED.extend({ isError: z.boolean() }).parse(
+    await result(fetch, 'tools/call', { name: 'record_receipt', arguments: makeAgentReceipt() }),
+  );
+  assert.deepEqual([called.isError, called.content], [true, [{ type: 'text', text: 'PL-1' }]]);
+});
+
+test('a rate the agent gives is kept as a manual one', async () => {
+  const fetch = await app();
+  await tool(fetch, 'record_receipt', makeAgentReceipt({ rate: 1.1 }));
+  const shown = (await pagePayments(fetch)).find((p) => p.id === 'PL-1');
+  assert.deepEqual(shown?.received.at(-1), { date: '2026-12-02', amount: 100, rate: 1.1, rateSource: 'manual' });
+});
+
+test('what the page would refuse comes back as a tool error with its message, and nothing is kept', async () => {
+  const fetch = await app();
+  const errors = CALLED.extend({ isError: z.boolean() });
+  const refusal = async (name: string, args: object): Promise<[boolean, string | undefined]> => {
+    const called = errors.parse(await result(fetch, 'tools/call', { name, arguments: args }));
+    return [called.isError, called.content[0]?.text];
+  };
+  const answers = [
+    await refusal('record_receipt', makeAgentReceipt({ payment: 'NOPE-1' })),
+    await refusal('record_receipt', makeAgentReceipt({ by: 'nobody' })),
+  ];
+  const kept = (await pagePayments(fetch)).find((p) => p.id === 'PL-1')?.received.length;
+  assert.deepEqual(
+    [answers, kept],
+    [
+      [
+        [true, 'NOPE-1'],
+        [true, 'who enters it is not a person of the plan'],
+      ],
+      1,
+    ],
+  );
+});
+
+test('a procurement an agent records is read back, logged for its person as the agent’s', async () => {
+  const fetch = await app();
+  await tool(fetch, 'record_cost', makeAgentCost());
+  const costs = COSTS.parse(JSON.parse(await tool(fetch, 'read_costs'))).costs;
+  assert.deepEqual(
+    costs.map((c) => [c.title, c.note, c.log.map((l) => [l.by, l.summary])]),
+    [['Design seats', '', [['dev-1', 'Agent: added Design seats']]]],
+  );
+});
+
+test('the rate and the version an agent reads are the ones the page reads', async () => {
+  const fetch = await app();
+  const rate: unknown = JSON.parse(await tool(fetch, 'read_rate', { date: '2026-12-01', currency: 'EUR' }));
+  const updates = z.object({ current: z.string() }).parse(JSON.parse(await tool(fetch, 'read_updates')));
+  const page = await fetch(
+    new Request('http://127.0.0.1/api/rates?date=2026-12-01&currency=EUR', { headers: { Host: '127.0.0.1' } }),
+  );
+  assert.deepEqual([rate, updates.current], [await page.json(), '1.4.0']);
+});
+
+test('the payments an agent reads are the page’s, with those the chart could not place', async () => {
+  const fetch = await app();
+  const read = z
+    .object({ payments: PAYMENTS.shape.payments, unplaced: z.array(z.object({ id: z.string() })) })
+    .parse(JSON.parse(await tool(fetch, 'read_payments')));
+  assert.deepEqual([read.payments, read.unplaced.map((p) => p.id)], [await pagePayments(fetch), ['PL-3']]);
+});
+
+test('before any payment is imported, an agent reads no payments and no procurements', async () => {
+  const fetch = await app(undefined, {}, new MemoryPayments());
+  const read: unknown[] = [JSON.parse(await tool(fetch, 'read_payments')), JSON.parse(await tool(fetch, 'read_costs'))];
+  assert.deepEqual(read, [{ payments: [], unplaced: [] }, { costs: [] }]);
+});
+
+test('an update is refused on a copy updated by command, as Settings refuses it', async () => {
+  const called = CALLED.extend({ isError: z.boolean() }).parse(
+    await result(await app(), 'tools/call', { name: 'start_update', arguments: { version: '1.5.0' } }),
+  );
+  assert.deepEqual(
+    [called.isError, called.content],
+    [true, [{ type: 'text', text: 'this copy is updated by command, in its folder: bash upgrade.sh 1.5.0' }]],
+  );
+});
+
+test('a refresh the tracker cannot answer says why, as the page’s Refresh does, and is reported', async () => {
+  const reporter = new KeptReports();
+  const fetch = await app(undefined, { reporter });
+  const called = CALLED.extend({ isError: z.boolean() }).parse(
+    await result(fetch, 'tools/call', { name: 'refresh_plan', arguments: {} }),
+  );
+  const page = await fetch(
+    new Request('http://127.0.0.1/api/refresh', { method: 'POST', headers: { Host: '127.0.0.1' } }),
+  );
+  const told = z.object({ error: z.string() }).parse(await page.json()).error;
+  assert.deepEqual(
+    [called.isError, called.content[0]?.text, reporter.reports.length, reporter.reports[0]?.[1]],
+    [true, told, 2, { source: 'mcp' }],
+  );
+});

@@ -91,7 +91,36 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
     `docker compose exec gantt node src/main.ts import-payments`. Expected: it exits 0; it fills an empty database
     only, once.
 
-Tell the person the address, and that Settings → Updates updates the copy.
+Tell the person the address, that Settings → Updates updates the copy, and that an AI agent connects as
+[Connect an AI agent](#connect-an-ai-agent) says.
+
+## Connect an AI agent
+
+Once the copy runs, an AI agent (Claude Code, or any MCP client that can send a header) can read the plan and record
+money received or a procurement through `https://<VIKHA_DOMAIN>/mcp`, under the same rules as the page. It
+connects with the copy's key. The key is a secret: the person runs both commands below in their own terminal; the
+agent tells them the commands and never sees, prints or types the key.
+
+1. **The key** (the person, in the copy's folder): `docker compose exec gantt node src/main.ts agent-key`.
+   Expected: a line `Agent key: <43 letters, digits, - and _>`. It is shown once; running the command again makes a
+   new key and the old one stops working.
+
+2. **Connect Claude Code** (the person, anywhere):
+
+   ```sh
+   claude mcp add --scope user --transport http vikha https://<VIKHA_DOMAIN>/mcp --header "Authorization: Bearer <the key>"
+   ```
+
+   Without OrbStack the address is `http://127.0.0.1:<VIKHA_PORT>/mcp`. Expected: `claude mcp list` shows `vikha`
+   connected. A certificate error there means this machine does not trust OrbStack's local certificate: use the
+   `127.0.0.1` address instead.
+
+3. **Check it works:** in a new Claude Code session, ask it to read the plan in Vikha. Expected: it calls `read_plan`
+   and names the team's projects. A `401` means the key is missing or not the last one issued: repeat step 1 and
+   `claude mcp remove vikha`, then step 2.
+
+Until people sign in to Vikha, an agent records a change on behalf of a person of the plan, the way the page asks
+who enters it; the history shows that change's summary starting `Agent:`.
 
 ## Update
 

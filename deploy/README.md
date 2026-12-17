@@ -133,6 +133,11 @@ release newer than the running one. It runs the image's own `upgrade.sh` against
 the same absolute path (`VIKHA_FOLDER`), so the Docker daemon resolves the copy's bind mounts the same way. Without
 the three updater lines in `.env` the copy has no updater, and Settings says to update by command.
 
+## Connect an agent
+
+An AI agent works in the copy at `https://<VIKHA_DOMAIN>/mcp` with the copy's key: the steps are in
+[`INSTALL.md` → Connect an AI agent](INSTALL.md#connect-an-ai-agent).
+
 ## Restore it after the volumes were lost
 
 The newest dump of `backups/` loads into the copy's empty database as the app's role, in one transaction, the way

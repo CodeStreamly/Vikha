@@ -14,6 +14,7 @@ import type { Team } from '../src/domain/team.ts';
 import type { TimeOff } from '../src/domain/timeOff.ts';
 import type { RawFields, RawHistory } from '../src/infrastructure/atlassian/raw.ts';
 import type { HttpRequest } from '../src/infrastructure/http.ts';
+import type { AgentCost, AgentReceipt } from '../src/interface/agentRecords.ts';
 
 /** A person of the team. */
 type Member = Team['members'][number];
@@ -121,4 +122,18 @@ export function makeFields(over: Partial<RawFields> = {}): RawFields {
 /** A GET of `url` with no headers, given up after five seconds. */
 export function makeRequest(url: string, over: Partial<HttpRequest> = {}): HttpRequest {
   return { method: 'GET', url, headers: {}, timeout: 5, ...over };
+}
+
+/** What an agent sends to record 100 EUR received on the fixtures' first payment on 2 Dec 2026, for Dev One. */
+export function makeAgentReceipt(over: Partial<AgentReceipt> = {}): AgentReceipt {
+  return { payment: 'PL-1', date: '2026-12-02', amount: 100, by: 'dev-1', comment: 'from the bank statement', ...over };
+}
+
+/** What an agent sends to record a monthly 30 USD tool from 1 Dec 2026, on Dev One's behalf. */
+export function makeAgentCost(over: Partial<AgentCost> = {}): AgentCost {
+  return {
+    ...{ kind: 'tool', title: 'Design seats', vendor: 'Acme', project: null, amount: 30, currency: 'USD' },
+    ...{ billing: 'month', from: '2026-12-01', by: 'dev-1', comment: 'new seat' },
+    ...over,
+  };
 }
