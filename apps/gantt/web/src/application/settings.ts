@@ -15,35 +15,51 @@ import { orReported } from './fallback.ts';
 import { ConflictError } from './ports.ts';
 import type { ErrorReporter, SettingsStore, SharedSettings } from './ports.ts';
 
+/** The settings as text with every object's keys in order, so two copies that differ only in key order read alike. */
+function canonical(settings: Partial<SharedSettings>): string {
+  return JSON.stringify(settings, (_key, value: unknown) =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+      : value,
+  );
+}
+
 /**
  * The shared settings this page keeps for everyone: the version it last read or saved, and its saves one after another.
  *
  * @remarks
  * A save goes over the version the last one gave, so the page's own quick changes never refuse each other. A save the
- * server refuses as stale (someone else saved since) stops every later one: each is shown the refusal instead, until
- * the page is reloaded with the settings as they are now.
+ * server refuses as stale (someone else saved since) stops every later one: each rejects with that refusal instead,
+ * until the page is reloaded with the settings as they are now. GanttApp reports the shared part again when only the
+ * viewer's own settings moved: settings equal to the ones the server last kept, or to the ones it refused as stale,
+ * send nothing and resolve, so a theme change neither saves nor raises the conflict again.
  */
 export class SettingsKeeper {
   readonly #store: SettingsStore;
-  readonly #onStale: (refused: ConflictError) => void;
   #version: number | null = null;
+  #settled = canonical({});
   #stale: ConflictError | null = null;
   #saving: Promise<unknown> = Promise.resolve();
 
-  /** A keeper over the store, showing a refusal as stale through `onStale`. */
-  constructor(store: SettingsStore, onStale: (refused: ConflictError) => void) {
+  /** A keeper over the store. */
+  constructor(store: SettingsStore) {
     this.#store = store;
-    this.#onStale = onStale;
   }
 
   /** The settings the server keeps (`{}` before anyone saved any), their version remembered for the next save. */
   async read(): Promise<Partial<SharedSettings>> {
     const kept = await this.#store.read();
     this.#version = kept?.version ?? null;
+    this.#settled = canonical(kept?.settings ?? {});
     return kept?.settings ?? {};
   }
 
-  /** Keep the shared settings for everyone once the saves before it are done; rejects when the server refused it. */
+  /**
+   * Keep the shared settings for everyone once the saves before it are done.
+   *
+   * @remarks
+   * Rejects when the server refused it, with a {@link ConflictError} once a save was refused as stale.
+   */
   keep(shared: SharedSettings): Promise<void> {
     const saved = this.#saving.then(() => this.#save(shared));
     this.#saving = Promise.allSettled([saved]);
@@ -51,16 +67,18 @@ export class SettingsKeeper {
   }
 
   async #save(shared: SharedSettings): Promise<void> {
-    if (this.#stale !== null) {
-      this.#onStale(this.#stale);
-      return;
-    }
+    const asked = canonical(shared);
+    if (asked === this.#settled) return;
+    if (this.#stale !== null) throw this.#stale;
     try {
       this.#version = await this.#store.save(shared, this.#version);
+      this.#settled = asked;
     } catch (error: unknown) {
-      if (!(error instanceof ConflictError)) throw error;
-      this.#stale = error;
-      this.#onStale(error);
+      if (error instanceof ConflictError) {
+        this.#stale = error;
+        this.#settled = asked;
+      }
+      throw error;
     }
   }
 }
@@ -74,6 +92,22 @@ export function openSettings(keeper: SettingsKeeper, reporter: ErrorReporter): P
 interface SettingsPorts {
   readonly keeper: SettingsKeeper;
   readonly reporter: ErrorReporter;
+}
+
+/**
+ * Keep a change GanttApp reported; the promise goes back to GanttApp, which says a refusal in the viewer's language.
+ *
+ * @remarks
+ * A failure is reported, unless it is a save refused as stale: that is someone else's save, not a fault of the page.
+ * It rejects either way, so GanttApp offers «Reload» for a conflict and «Try again» for anything else.
+ */
+export async function keepSettings(ports: SettingsPorts, shared: SharedSettings): Promise<void> {
+  try {
+    await ports.keeper.keep(shared);
+  } catch (error: unknown) {
+    if (!(error instanceof ConflictError)) ports.reporter.report(error, { action: 'save the settings' });
+    throw error;
+  }
 }
 
 /**

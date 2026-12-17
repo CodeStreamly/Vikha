@@ -9,7 +9,7 @@
 import { saveCost } from './application/costs.ts';
 import { open, refresh } from './application/loadPlan.ts';
 import { officialRate, saveReceipt } from './application/payments.ts';
-import { SettingsKeeper, startPage } from './application/settings.ts';
+import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
 import { readUpdates, startUpdate, type Following } from './application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
 import { httpUpdates } from './infrastructure/httpUpdates.ts';
@@ -19,7 +19,6 @@ import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
-import { staleNotice, type Notice } from './presentation/notice.ts';
 import { uncaughtListeners } from './presentation/uncaught.ts';
 
 const reporter = serverReporter((input, init) => window.fetch(input, init), consoleLine);
@@ -29,15 +28,7 @@ window.addEventListener('unhandledrejection', uncaught.unhandledrejection);
 const source = httpPlanSource((input, init) => window.fetch(input, init));
 const settings = httpSettings((input, init) => window.fetch(input, init));
 const payments = httpPayments((input, init) => window.fetch(input, init));
-/** The note shown beside the chart, and how many were shown, so each new one is told from the last. */
-const notes: { shown: Notice | null; count: number } = { shown: null, count: 0 };
-const keeper = new SettingsKeeper(settings, (refused) => {
-  notes.count += 1;
-  notes.shown = staleNotice(notes.count, refused.message, () => {
-    window.location.reload();
-  });
-  draw(...last);
-});
+const keeper = new SettingsKeeper(settings);
 /** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
 const VERSION_CHECK_MS = 300_000;
 const updatesSource = httpUpdates((input, init) => window.fetch(input, init));
@@ -65,21 +56,11 @@ const draw = mountPage({
   versionProps: () => versionProps(versions.updates, versions.page, onUpdate),
   today: new Date().toISOString().slice(0, 10),
   onRefresh: () => refresh(source),
-  /**
-   * A change the server refused rejects into `unhandledrejection`, which goes to the reporter.
-   *
-   * @remarks
-   * The page keeps the change in its own state either way; one refused as stale is shown in the Toast instead.
-   */
-  onSettings: (reported) => void keeper.keep(reported),
+  /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
+  onSettings: (reported) => keepSettings({ keeper, reporter }, reported),
   onPaymentSave: (payment, change) => saveReceipt(payments, payment, change),
   getRate: officialRate(payments, reporter),
   onCostSave: (cost, change) => saveCost(payments, cost, change),
-  notice: () => notes.shown,
-  onNoticeDone: () => {
-    notes.shown = null;
-    draw(...last);
-  },
 });
 void startPage(
   { keeper, reporter },

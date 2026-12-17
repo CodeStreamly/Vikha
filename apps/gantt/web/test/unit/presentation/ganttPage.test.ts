@@ -8,8 +8,6 @@ import { test } from 'node:test';
 import type { ReactElement } from 'react';
 import type { GanttAppProps, GanttSettingsShape } from '../../../../design-system/index.d.ts';
 import { appProps, mountPage } from '../../../src/presentation/ganttPage.ts';
-import { staleNotice } from '../../../src/presentation/notice.ts';
-import type { Notice, ToastProps } from '../../../src/presentation/notice.ts';
 import type { Host, PropDeps } from '../../../src/presentation/ganttPage.ts';
 import { versionProps } from '../../../src/presentation/versionProps.ts';
 import { plan, makeShared } from '../../fixtures.ts';
@@ -23,6 +21,7 @@ function makeDeps(): PropDeps {
     onRefresh: unused,
     onSettings: (s) => {
       kept.push(s);
+      return Promise.resolve();
     },
     onPaymentSave: unused,
     onCostSave: unused,
@@ -53,7 +52,7 @@ void test('money received is recorded through the host: onPaymentSave and getRat
   assert.equal(p.onCostSave, deps.onCostSave);
 });
 
-void test('the saved settings go in, and a change goes back through onSettings as its shared part only', () => {
+void test("the saved settings go in, and a change goes back as its shared part only, without the viewer's dark", async () => {
   const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, { lang: 'en', theme: 'dark' });
   assert.deepEqual(p.settings, { lang: 'en', theme: 'dark' });
   const all: GanttSettingsShape = {
@@ -61,10 +60,23 @@ void test('the saved settings go in, and a change goes back through onSettings a
     theme: 'dark',
     ...makeShared({ hiddenPeople: ['bot'], priorities: { acme: 100 }, people: { 'dev-1': { hours: 120 } } }),
   };
-  p.onSettings?.({ ...all, dark: true });
+  await p.onSettings?.({ ...all, dark: true });
   const { lang: _l, theme: _t, ...sharedPart } = all;
-  assert.deepEqual(kept, [{ ...sharedPart, dark: true }]);
+  assert.deepEqual(kept, [sharedPart]);
   assert.deepEqual(appProps('loading', deps, {}).settings, {});
+});
+
+void test("the save's promise goes back to GanttApp, so it says a refusal: a conflict stays a conflict", async () => {
+  const conflict = Object.assign(new Error('The settings changed since this page read them'), { conflict: true });
+  const p = appProps(
+    { plan: plan(), strip: '', state: 'ready' },
+    { ...deps, onSettings: () => Promise.reject(conflict) },
+    {},
+  );
+  await assert.rejects(
+    Promise.resolve(p.onSettings?.({ lang: 'en', theme: 'light', dark: false, ...makeShared({}) })),
+    conflict,
+  );
 });
 
 void test('a server that cannot be reached: GanttApp keeps the settings itself, nothing goes to the server', () => {
@@ -73,16 +85,15 @@ void test('a server that cannot be reached: GanttApp keeps the settings itself, 
   assert.equal(p.onSettings, undefined);
 });
 
-/** What a page drew: every root it made, the props of every GanttApp and every Toast it drew. */
+/** What a page drew: every root it made and the props of every GanttApp it drew. */
 interface Drawn {
   readonly roots: object[];
   readonly props: GanttAppProps[];
-  readonly toasts: ToastProps[];
 }
 
 /** Nothing drawn yet. */
 function makeDrawn(): Drawn {
-  return { roots: [], props: [], toasts: [] };
+  return { roots: [], props: [] };
 }
 
 /** A window for the page with the elements named in `ids`, what it draws written to `drawn`. */
@@ -90,10 +101,6 @@ function makeHost(ids: readonly string[], drawn: Drawn): Host {
   const ganttApp = (props: GanttAppProps): ReactElement => {
     drawn.props.push(props);
     return { type: 'GanttApp', props, key: null };
-  };
-  const toast = (props: ToastProps): ReactElement => {
-    drawn.toasts.push(props);
-    return { type: 'Toast', props, key: null };
   };
   return {
     document: { getElementById: (id) => (ids.includes(id) ? { id } : null) },
@@ -106,7 +113,6 @@ function makeHost(ids: readonly string[], drawn: Drawn): Host {
     },
     Vikha: {
       GanttApp: ganttApp,
-      Toast: toast,
       GanttSettings: { shared: ({ lang: _lang, theme: _theme, ...shared }) => shared },
     },
   };
@@ -119,63 +125,31 @@ const version = versionProps(null, '0.8.0', () => undefined);
 function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mountPage>[0] {
   return {
     ...deps,
-    onSettings: (s) => heard.push(s),
+    onSettings: (s) => {
+      heard.push(s);
+      return Promise.resolve();
+    },
     window,
     versionProps: () => version,
-    notice: () => null,
-    onNoticeDone: () => undefined,
   };
 }
 
-/** Both elements the page mounts into. */
-const PAGE = ['root', 'notice'];
+/** The element the page mounts into. */
+const PAGE = ['root'];
 
-void test('a page without #root or #notice is refused before anything is drawn', () => {
+void test('a page without #root is refused before anything is drawn', () => {
   const drawn = makeDrawn();
-  assert.throws(() => mountPage(makePageDeps(makeHost(['notice'], drawn))), /The page has no #root/u);
-  assert.throws(() => mountPage(makePageDeps(makeHost(['root'], drawn))), /The page has no #notice/u);
+  assert.throws(() => mountPage(makePageDeps(makeHost([], drawn))), /The page has no #root/u);
   assert.deepEqual(drawn, makeDrawn());
 });
 
-void test('the Toast is drawn into #notice with each state: none, then the note, closed through onNoticeDone', () => {
-  const drawn = makeDrawn();
-  const shown: { note: Notice | null } = { note: null };
-  const draw = mountPage({
-    ...makePageDeps(makeHost(PAGE, drawn)),
-    notice: () => shown.note,
-    onNoticeDone: () => {
-      shown.note = null;
-    },
-  });
-  draw('loading', {});
-  shown.note = staleNotice(1, 'The settings changed since this page read them', () => undefined);
-  draw('loading', {});
-  drawn.toasts[1]?.onDone();
-  draw('loading', {});
-  assert.deepEqual(drawn.roots, [{ id: 'root' }, { id: 'notice' }]);
-  assert.deepEqual(
-    drawn.toasts.map((p) => p.toast?.text ?? null),
-    [null, 'The settings changed since this page read them', null],
-  );
-});
-
-void test('a stale save is a failure note that stays, with Reload doing the reload it is given', () => {
-  const reloads: string[] = [];
-  const note = staleNotice(2, 'This payment changed', () => reloads.push('reloaded'));
-  note.action?.run();
-  assert.deepEqual(
-    [note.id, note.text, note.kind, note.action?.label, reloads],
-    [2, 'This payment changed', 'failed', 'Reload', ['reloaded']],
-  );
-});
-
-void test('GanttApp is mounted once into #root and drawn again with each state, the version beside the plan', () => {
+void test('GanttApp is mounted once into #root and drawn again with each state, the version beside the plan', async () => {
   const drawn = makeDrawn();
   const heard: unknown[] = [];
   const draw = mountPage(makePageDeps(makeHost(PAGE, drawn), heard));
   draw('loading', {});
   draw({ plan: plan(), strip: '', state: 'ready' }, null);
-  assert.deepEqual(drawn.roots, [{ id: 'root' }, { id: 'notice' }]);
+  assert.deepEqual(drawn.roots, [{ id: 'root' }]);
   assert.deepEqual(
     drawn.props.map((p) => [p.dataState, p.version === version.version]),
     [
@@ -183,6 +157,11 @@ void test('GanttApp is mounted once into #root and drawn again with each state, 
       ['ready', true],
     ],
   );
-  drawn.props[0]?.onSettings?.({ lang: 'en', theme: 'dark', dark: true, ...makeShared({ hiddenPeople: ['bot'] }) });
-  assert.deepEqual(heard, [{ ...makeShared({ hiddenPeople: ['bot'] }), dark: true }]);
+  await drawn.props[0]?.onSettings?.({
+    lang: 'en',
+    theme: 'dark',
+    dark: true,
+    ...makeShared({ hiddenPeople: ['bot'] }),
+  });
+  assert.deepEqual(heard, [makeShared({ hiddenPeople: ['bot'] })]);
 });

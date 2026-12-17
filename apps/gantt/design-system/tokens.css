@@ -114,6 +114,7 @@
   --info: var(--blue-700);
   --info-soft: var(--blue-100);
   --good-soft: var(--green-100);
+  --good-ink: var(--green-700);
   --warning-soft: var(--amber-100);
   --shadow-popover: 0 8px 24px rgba(28,26,24,0.14), 0 1px 2px rgba(28,26,24,0.08);
   --shadow-control: 0 1px 2px rgba(28,26,24,0.08);
@@ -178,6 +179,7 @@
   --info: var(--blue-300);
   --info-soft: var(--blue-900);
   --good-soft: var(--green-900);
+  --good-ink: var(--green-400);
   --warning-soft: var(--amber-900);
   --shadow-popover: 0 8px 24px rgba(0,0,0,0.55), 0 1px 2px rgba(0,0,0,0.4);
   --shadow-control: 0 1px 2px rgba(0,0,0,0.4);

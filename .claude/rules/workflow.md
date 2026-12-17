@@ -52,12 +52,15 @@
   `bash scripts/setup.sh` there. A name is never reused before its branch is merged: Claude Code overwrites the
   branch `worktree-<name>` without checking. The main session gives each worker its board issue number in the
   brief; the tie between the work and the issue is the commit footer (every feat, fix or perf commit says
-  `Refs #<n>`, the last one `Closes #<n>`; Commit messages, below). In its worktree an agent commits on its own branch through the gate and never
-  pushes, merges or touches another branch; the app runs from the main copy only. The main session merges a
-  branch after its green run, then removes the worktree with
-  `git worktree remove .claude/worktrees/<name>` (no `--force`; the branch stays). Claude Code's own removal runs
-  `scripts/worktree_remove.sh`, which removes a worktree only when its branch is merged and nothing in it is
-  uncommitted.
+  `Refs #<n>`, the last one `Closes #<n>`; Commit messages, below). In its worktree an agent changes files and
+  checks them with the stages' own commands, and never commits, pushes, merges or touches another branch: the gate
+  runs only in the main copy (`scripts/checks/sandbox_exit_guard.py`), and so does the app. The main session brings
+  the worktree's changes into the main copy (`git -C .claude/worktrees/<name> diff HEAD --binary`, then `git apply`),
+  runs the gate, commits and pushes them. The worktree then holds uncommitted changes, so Claude Code keeps it
+  (`scripts/worktree_remove.sh` removes a worktree only when its branch is merged and nothing in it is uncommitted),
+  and the sandbox keeps `.git/worktrees` read-only: the main session removes it with
+  `.venv/bin/python scripts/checks/worktree_done.py <name>`, which removes the worktree and its branch only when every
+  file it changed is in `origin/main` as it is, and otherwise keeps it and names the files not pushed yet.
 
 ## The session's task list
 

@@ -48,8 +48,15 @@ export interface SettingsStore {
   save(settings: SharedSettings, version: number | null): Promise<number>;
 }
 
-/** A save the server refused because the record changed since this page read it: the message says what changed. */
-export class ConflictError extends Error {}
+/**
+ * A save the server refused because the record changed since this page read it: the message says what changed.
+ *
+ * @remarks
+ * `conflict` is what GanttApp reads on a rejected settings save to say so in the viewer's language, with «Reload».
+ */
+export class ConflictError extends Error {
+  readonly conflict = true;
+}
 
 /** Payments in our database: money received is recorded there, never in the task source. */
 export interface PaymentsStore {

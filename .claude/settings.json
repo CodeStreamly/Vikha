@@ -16,6 +16,7 @@
       ".venv/bin/python scripts/checks/tasks_pull.py pause *",
       ".venv/bin/python scripts/checks/release_merge.py",
       ".venv/bin/python scripts/checks/design_pull.py",
+      ".venv/bin/python scripts/checks/worktree_done.py *",
       "git push origin main",
       "git fetch origin",
       "git fetch -q origin",

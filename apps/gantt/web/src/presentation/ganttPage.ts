@@ -9,14 +9,13 @@
  * zoom). Settings come from the server (application/settings.ts) and every change goes back to it; money received
  * is recorded through `onPaymentSave` and `getRate` (application/payments.ts), procurements and referral fees through
  * `onCostSave` (application/costs.ts). The author is asked once by the page and kept in this browser: there is no login.
- * A save the server refused as stale is said by the design system's Toast, mounted into `#notice` beside the chart.
+ * A settings save hands its promise back to GanttApp, which says a refusal itself, in the viewer's language.
  */
 import type { ReactElement } from 'react';
 import type { GanttAppProps, GanttLoadResult, GanttSettingsShape } from '../../../design-system/index.d.ts';
 import type { SharedSettings } from '../application/ports.ts';
 import type { Opened } from '../application/loadPlan.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
-import type { Notice, ToastProps } from './notice.ts';
 import type { VersionProps } from './versionProps.ts';
 
 /**
@@ -33,7 +32,6 @@ export interface Host {
   readonly ReactDOM: { createRoot(host: object): { render(node: ReactElement): void } };
   readonly Vikha: {
     readonly GanttApp: (props: GanttAppProps) => ReactElement;
-    readonly Toast: (props: ToastProps) => ReactElement;
     readonly GanttSettings: { shared(settings: GanttSettingsShape): SharedSettings };
   };
 }
@@ -49,20 +47,17 @@ interface PageDeps {
    * Hears every settings change, as the shared part the host keeps.
    *
    * @remarks
-   * That is GanttSettings.shared: no language, theme or `dark`, which stay this browser's.
+   * That is GanttSettings.shared without GanttApp's `dark`: none of the viewer's own (language, theme and the dark it
+   * gives, widths), which stay this browser's. The save's promise goes back to GanttApp: a rejection whose `conflict` is true it says with «Reload», any other with «Try again».
    */
-  readonly onSettings: (settings: SharedSettings) => void;
+  readonly onSettings: (settings: SharedSettings) => Promise<void>;
   readonly onPaymentSave: NonNullable<GanttAppProps['onPaymentSave']>;
   readonly getRate: NonNullable<GanttAppProps['getRate']>;
   readonly onCostSave: NonNullable<GanttAppProps['onCostSave']>;
-  /** The note shown beside the chart at each draw, or null. */
-  readonly notice: () => Notice | null;
-  /** The Toast was closed. */
-  readonly onNoticeDone: () => void;
 }
 
 /** What GanttApp's props are made from: the page's needs without the window, and the design system's share. */
-export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'notice' | 'onNoticeDone'> & {
+export type PropDeps = Omit<PageDeps, 'window' | 'versionProps'> & {
   /** The design system's GanttSettings.shared. */
   readonly share: (settings: GanttSettingsShape) => SharedSettings;
 };
@@ -94,9 +89,7 @@ export function appProps(
       ? {}
       : {
           settings,
-          onSettings: (reported) => {
-            deps.onSettings(deps.share(reported));
-          },
+          onSettings: ({ dark: _dark, ...reported }) => deps.onSettings(deps.share(reported)),
         }),
     onPaymentSave: deps.onPaymentSave,
     getRate: deps.getRate,
@@ -111,18 +104,15 @@ function mountPoint(window: Host, id: string): object {
   return host;
 }
 
-/** Mount GanttApp into `#root` and the Toast into `#notice`, and return the function that draws a state of the page. */
+/** Mount GanttApp into `#root`, and return the function that draws a state of the page. */
 export function mountPage(
   deps: PageDeps,
 ): (opened: Opened | 'loading', settings: Partial<GanttSettingsShape> | null) => void {
   const { React, ReactDOM, Vikha } = deps.window;
-  const [chart, note] = [mountPoint(deps.window, 'root'), mountPoint(deps.window, 'notice')] as const;
-  const root = ReactDOM.createRoot(chart);
-  const notes = ReactDOM.createRoot(note);
+  const root = ReactDOM.createRoot(mountPoint(deps.window, 'root'));
   const wired: PropDeps = { ...deps, share: (s) => Vikha.GanttSettings.shared(s) };
   return (opened, settings) => {
     const props: GanttAppProps = { ...appProps(opened, wired, settings), ...deps.versionProps() };
     root.render(React.createElement(Vikha.GanttApp, props));
-    notes.render(React.createElement(Vikha.Toast, { toast: deps.notice(), onDone: deps.onNoticeDone }));
   };
 }

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The shared settings: the page opens with the server's copy, draws only once it is in, and keeps every change there
- * over the version it read, one save after another; a save refused as stale stops the saves and says why.
+ * over the version it read, one save after another; a save refused as stale stops the saves and rejects as a conflict.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ConflictError } from '../../../src/application/ports.ts';
 import type { KeptSettings, SettingsStore, SharedSettings } from '../../../src/application/ports.ts';
-import { openSettings, SettingsKeeper, startPage } from '../../../src/application/settings.ts';
+import { keepSettings, openSettings, SettingsKeeper, startPage } from '../../../src/application/settings.ts';
 import { reporter, makeShared } from '../../fixtures.ts';
 
 const kept: SharedSettings = makeShared({
@@ -51,9 +51,14 @@ function storeAt2(sent: (number | null)[], answer: (save: number) => Promise<num
   ).s;
 }
 
-/** A keeper over the store, each refusal it shows written to `shown`. */
-function keeperOf(s: SettingsStore, shown: string[] = []): SettingsKeeper {
-  return new SettingsKeeper(s, (refused) => shown.push(refused.message));
+/** A keeper over the store. */
+function keeperOf(s: SettingsStore): SettingsKeeper {
+  return new SettingsKeeper(s);
+}
+
+/** A store at version 2 that refuses every save as stale, each version it was sent over written to `sent`. */
+function staleAt2(sent: (number | null)[]): SettingsStore {
+  return storeAt2(sent, () => Promise.reject(new ConflictError('The settings changed since this page read them')));
 }
 
 void test("open with the server's settings", async () => {
@@ -104,10 +109,11 @@ void test('each change is kept over the version read, then over the one the last
   const st = store(() => Promise.resolve({ settings: kept, version: 4 }));
   const keeper = keeperOf(st.s);
   await keeper.read();
+  const first = makeShared({ blockedLimit: 6 });
   const later = makeShared({ blockedLimit: 7 });
-  await Promise.all([keeper.keep(kept), keeper.keep(later)]);
+  await Promise.all([keeper.keep(first), keeper.keep(later)]);
   assert.deepEqual(st.saved, [
-    [kept, 4],
+    [first, 4],
     [later, 5],
   ]);
 });
@@ -126,23 +132,80 @@ void test('a change the server refuses rejects, never passes silently, and the n
     storeAt2(sent, (save) => (save === 1 ? Promise.reject(new Error('HTTP 400')) : Promise.resolve(3))),
   );
   await keeper.read();
-  await assert.rejects(keeper.keep(kept), /HTTP 400/u);
-  await keeper.keep(kept);
+  const changed = makeShared({ blockedLimit: 6 });
+  await assert.rejects(keeper.keep(changed), /HTTP 400/u);
+  await keeper.keep(changed);
   assert.deepEqual(sent, [2, 2]);
 });
 
-void test('a save refused as stale is shown, and every later change is shown the refusal instead of being sent', async () => {
+void test('a save refused as stale rejects as a conflict, and every later change rejects so without being sent', async () => {
   const sent: (number | null)[] = [];
-  const shown: string[] = [];
-  const refused = (): Promise<number> =>
-    Promise.reject(new ConflictError('The settings changed since this page read them'));
-  const keeper = keeperOf(storeAt2(sent, refused), shown);
+  const keeper = keeperOf(staleAt2(sent));
   await keeper.read();
-  await keeper.keep(kept);
-  await keeper.keep(makeShared({ blockedLimit: 9 }));
+  const conflict = { conflict: true, message: 'The settings changed since this page read them' };
+  await assert.rejects(keeper.keep(makeShared({ blockedLimit: 6 })), conflict);
+  await assert.rejects(keeper.keep(makeShared({ blockedLimit: 9 })), conflict);
   assert.deepEqual(sent, [2]);
-  assert.deepEqual(shown, [
-    'The settings changed since this page read them',
-    'The settings changed since this page read them',
-  ]);
+});
+
+void test('a change GanttApp reports goes to the keeper, a failure is reported and still rejects for GanttApp', async () => {
+  const sent: (number | null)[] = [];
+  const reported = reporter();
+  const keeper = keeperOf(
+    storeAt2(sent, (save) => (save === 1 ? Promise.resolve(3) : Promise.reject(new Error('HTTP 500')))),
+  );
+  await keeper.read();
+  await keepSettings({ keeper, reporter: reported }, makeShared({ blockedLimit: 6 }));
+  await assert.rejects(keepSettings({ keeper, reporter: reported }, makeShared({ blockedLimit: 7 })), /HTTP 500/u);
+  assert.deepEqual(sent, [2, 3]);
+  assert.deepEqual(reported.reports, [['HTTP 500', { action: 'save the settings' }]]);
+});
+
+void test('a save refused as stale is no fault of the page: it rejects for GanttApp and is not reported', async () => {
+  const reported = reporter();
+  const keeper = keeperOf(staleAt2([]));
+  await keeper.read();
+  await assert.rejects(keepSettings({ keeper, reporter: reported }, makeShared({ blockedLimit: 6 })), {
+    conflict: true,
+  });
+  assert.deepEqual(reported.reports, []);
+});
+
+void test('a change that leaves the shared settings as they are is not sent', async () => {
+  const st = store(() => Promise.resolve({ settings: kept, version: 4 }));
+  const keeper = keeperOf(st.s);
+  await keeper.read();
+  const later = makeShared({ blockedLimit: 7 });
+  await keeper.keep({ ...kept });
+  await keeper.keep(later);
+  await keeper.keep({ ...later });
+  assert.deepEqual(st.saved, [[later, 4]]);
+});
+
+void test("after a save refused as stale, a change of the viewer's own settings alone asks nothing", async () => {
+  const sent: (number | null)[] = [];
+  const keeper = keeperOf(staleAt2(sent));
+  await keeper.read();
+  const refused = makeShared({ blockedLimit: 9 });
+  await assert.rejects(keeper.keep(refused), { conflict: true });
+  await keeper.keep({ ...refused });
+  await assert.rejects(keeper.keep(makeShared({ blockedLimit: 10 })), { conflict: true });
+  assert.deepEqual(sent, [2]);
+});
+
+void test('the same settings with their keys in another order are not sent', async () => {
+  const st = store(() => Promise.resolve({ settings: makeShared({ priorities: { acme: 40, beta: 60 } }), version: 4 }));
+  const keeper = keeperOf(st.s);
+  await keeper.read();
+  await keeper.keep(makeShared({ priorities: { beta: 60, acme: 40 } }));
+  assert.deepEqual(st.saved, []);
+});
+
+void test('a list in another order is a change and is sent', async () => {
+  const st = store(() => Promise.resolve({ settings: makeShared({ peopleOrder: ['dev-1', 'dev-2'] }), version: 4 }));
+  const keeper = keeperOf(st.s);
+  await keeper.read();
+  const reordered = makeShared({ peopleOrder: ['dev-2', 'dev-1'] });
+  await keeper.keep(reordered);
+  assert.deepEqual(st.saved, [[reordered, 4]]);
 });

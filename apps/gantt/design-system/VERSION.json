@@ -1,9 +1,9 @@
 {
   "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files are copied unchanged from the design repository named in source, at the commit written there, from the paths under files.",
-  "source": "https://github.com/CodeStreamly/Vikha-design at commit 7e6870239a4b80c2a0a3df6a557c24797dd42850",
+  "source": "https://github.com/CodeStreamly/Vikha-design at commit 77850995299e1dcbfc80f36be786f6a7646ccf56",
   "repository": "CodeStreamly/Vikha-design",
-  "commit": "7e6870239a4b80c2a0a3df6a557c24797dd42850",
-  "version": "1797462364-0a85",
+  "commit": "77850995299e1dcbfc80f36be786f6a7646ccf56",
+  "version": "1797513204-8573",
   "files": {
     "bundle.js": "project/components/bundle.js",
     "bundle.css": "project/components/bundle.css",
@@ -34,10 +34,10 @@
   },
   "update": "Take a newer version only from the design repository, with the change records in its project/dialogs/archive (canvas-...) newer than this version: copy these files unchanged from the clone at the new commit, write the version, the commit and each file's sha256 here, run the tests (they check the files against the sha256 below).",
   "sha256": {
-    "bundle.js": "14c26ea37a267e4d02a6d2e86223a011de6c9fec8afd5ce03463f6ca70d785b5",
-    "bundle.css": "33afaaa54890076d3fa17b52c78f38a4c1dbe81c597830b6b34d0bc4c0d224a3",
-    "tokens.css": "5b920f0c3f31221b666a81ec564e9e223a51e6989c28eaafe1e68f782fefc2ec",
-    "index.d.ts": "726c1a3712fb2177f8814e66e14441fc6d8e1d6b139355db05f0dd8e51aa0b9f",
+    "bundle.js": "4dde1527964a5efc154b89255c974e70951e7c2f2ffa8c72bf431179133ece4a",
+    "bundle.css": "d53cde1b53da453e05a2ce234c7ad8cbcea075f433dbd73cefb6aae26957aced",
+    "tokens.css": "243df61ad2560dd2a7b12a7c733a4fa320a5487afa2219e2caa5a84e751660b2",
+    "index.d.ts": "98666cde90874c6ae0d6ddf707deda83aad2f37aeffa2365d9e6a34f6ac8d211",
     "fonts/OFL-google-sans.txt": "87df66a27df6c9a3a463f0d13c4852dafba7e315dc7c6b41a351deddd6d71bc3",
     "fonts/OFL-ibm-plex-mono.txt": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f",
     "fonts/OFL-ibm-plex-sans.txt": "d0283623ef57e722fd0eb688a8041589670c608ab780cd3612d06ba6f153d3fd",
@@ -61,7 +61,7 @@
     "fonts/roboto-cyrillic-500-normal.woff2": "0991339551f58fb49d106c4b2a2beaf403823c0cdd0ed99d1a38f1a8b20d1595",
     "fonts/roboto-latin-500-normal.woff2": "5bcc3aa180e7f26f643cd5b2621cd7c2de193d0661d913a94afd3d4881a7a34b"
   },
-  "changeRecord": "Design system 1797462364-0a85 at the design repository's commit 7e68702 (16 Dec 2026). The records newer than 1797450694-2cd8 in project/dialogs/archive: canvas-2026-12-16-ai-assistant (AssistantButton, AssistantPanel, AssistantProposal; host props assistant, onConnectAi, mail, onMailbox, onMailConnect, onMailSave, mcp, onMcpSave for #153, #162-#167), canvas-2026-12-16-own-apps (GoogleClientRows, SlackAppRows, SlackMeRows; host props ownApps, slackMe, onSlackSignIn, onSlackMeSave for #168-#175) and canvas-2026-12-16-client-consent (ClientConsent for #167). No rename and no changed prop: the new windows stay read-only until their tasks pass their handlers. Every record since 1796412702-d9dc was taken before.",
+  "changeRecord": "Design system 1797513204-8573 at the design repository's commit 7785099 (17 Dec 2026). The records newer than 1797462364-0a85 in project/dialogs/archive: canvas-2026-12-17-assistant-panel (the composer box, ActionMenu trigger and hint; for #153), canvas-2026-12-17-activity-log and canvas-2026-12-17-activity-log-page (ActivityView at #/log, host prop activity, access area log; for #185-#196), canvas-2026-12-17-dev-tasks (rules only), canvas-2026-12-17-badges (Counter is every count and news dot), canvas-2026-12-17-settings-conflict (onSettings may return the save's promise; a rejection with conflict true is GanttApp's own Toast with Reload; the page's second root and its Toast removed, #198) and canvas-2026-12-17-tdd-checks (new atoms Pressable, Disclosure, Checkbox, Slider, FileButton; FilterChip onPick, IconButton href). No rename and no changed prop the page passes: the new windows stay read-only until their tasks pass their handlers. Every record since 1796412702-d9dc was taken before.",
   "library": "The chart library, Apache ECharts 6.1.0 as window.echarts (design-system.json libraries), is not copied from the design system's components/lib/echarts.min.js: the page builds it from npm (pnpm catalog), with the same parts, in web/vendor/echarts.mjs.",
   "fonts": "The fonts bundle.css names (fonts/..., served as ds/fonts/), with their SIL OFL 1.1 licences, as published in project/components/fonts/."
 }

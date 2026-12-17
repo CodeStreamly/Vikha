@@ -20,7 +20,9 @@ Everything above is for every agent. What only Claude Code adds:
   Edit there is denied) and, with `start` or `pause`, of a card's move; and
   `.venv/bin/python scripts/checks/release_merge.py`, which merges release-please's pull request and no other
   (`.claude/rules/versioning.md`); and `.venv/bin/python scripts/checks/design_pull.py`, which brings the designer's
-  clone up to its origin (`.claude/rules/design.md`; a `git -C` call always stays in the sandbox).
+  clone up to its origin (`.claude/rules/design.md`; a `git -C` call always stays in the sandbox); and
+  `.venv/bin/python scripts/checks/worktree_done.py <name>`, which removes an agent's worktree and its branch only
+  when everything it changed is in `origin/main` (`.claude/rules/workflow.md` → Tasks).
 - **pnpm in the sandbox** installs only when it is told where its store is: with no `storeDir` it probes the folders
   above the project, the sandbox refuses the write, and pnpm falls back to a store inside `node_modules` and tries to
   recreate it. Each machine sets its own store in `.claude/settings.local.json` → `env`:

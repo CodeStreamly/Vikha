@@ -12,6 +12,7 @@
     "packages/domain/eslint.config.mjs"
   ],
   "ignorePatterns": ["apps/gantt/web/src/index.html", "apps/gantt/design-system/**", "plugins/**", "**/*.mdx"],
+  "usedClassMembers": [{ "extends": "Error", "members": ["conflict"] }],
   "duplicates": {
     "mode": "semantic",
     "near": true,
