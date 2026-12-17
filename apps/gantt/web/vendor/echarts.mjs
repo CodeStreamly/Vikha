@@ -1,7 +1,7 @@
 /**
  * The page's chart library: Apache ECharts (Apache-2.0; zrender BSD-3, tslib 0BSD), only the parts the design system
- * may draw with. build.mjs bundles this file into dist/vendor/echarts.js as the global `window.echarts`, loaded by
- * index.html before the design system's bundle, like React. src/ never imports it.
+ * may draw with. builder/build.mjs bundles this file into dist/vendor/echarts.js as the global `window.echarts`,
+ * loaded by index.html before the design system's bundle, like React. src/ never imports it.
  *
  * @remarks
  * The list is agreed with design in the thread project/dialogs/ask-2026-12-04-charts-on-echarts.json: SVG first

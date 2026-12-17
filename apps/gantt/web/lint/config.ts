@@ -35,7 +35,7 @@ const PAGE = path.dirname(import.meta.dirname);
 
 /** The configuration, every block in the order ESLint applies it. */
 export const pageConfig: Linter.Config[] = defineConfig(
-  { ignores: ['dist/', 'build.mjs', '.dependency-cruiser.cjs', '.stryker-tmp/', 'reports/'] },
+  { ignores: ['dist/', 'builder/', '.dependency-cruiser.cjs', '.stryker-tmp/', 'reports/'] },
   typeChecked(PAGE),
   {
     rules: {

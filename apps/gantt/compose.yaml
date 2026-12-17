@@ -107,15 +107,20 @@ services:
       target: web
     image: vikha-web:local
     restart: unless-stopped
-    # node --watch restarts the builder itself when build.mjs changes (what it copies, e.g. a new design-system file)
+    # node --watch restarts the builder itself when builder/build.mjs changes (what it copies, e.g. a new design-system
+    # file). The script lives in web/builder/ and that FOLDER is mounted, not the file: git and most editors replace a
+    # changed file with a new one, and a single-file mount keeps pointing at the old, deleted one, so the builder
+    # would go on running the old script. Only folders are mounted here; node_modules stays the image's.
     working_dir: /repo/apps/gantt/web
-    command: ["node", "--watch", "build.mjs", "--watch"]
+    command: ["node", "--watch", "builder/build.mjs", "--watch"]
     volumes:
       - ./web/src:/repo/apps/gantt/web/src:ro
-      - ./web/build.mjs:/repo/apps/gantt/web/build.mjs:ro
+      - ./web/builder:/repo/apps/gantt/web/builder:ro
       - ./web/vendor:/repo/apps/gantt/web/vendor:ro
       - ./design-system:/repo/apps/gantt/design-system:ro
       - ../../packages/domain/src:/repo/packages/domain/src:ro
+      # The one file mounted alone: a new version.txt comes only with a release, and the server answers the version
+      # built into its image, so the page reads it again only when `docker compose up -d --build` re-creates both.
       - ../../version.txt:/repo/version.txt:ro
       - gantt-dist:/repo/apps/gantt/web/dist
 

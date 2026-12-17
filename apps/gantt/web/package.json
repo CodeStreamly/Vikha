@@ -4,8 +4,8 @@
   "type": "module",
   "description": "The Vikha page: the design system's GanttApp (vendored, ../design-system) mounted with the plan from the local server. Clean architecture: domain <- application <- infrastructure | presentation <- main.",
   "scripts": {
-    "build": "node build.mjs",
-    "watch": "node --watch build.mjs --watch",
+    "build": "node builder/build.mjs",
+    "watch": "node --watch builder/build.mjs --watch",
     "test": "mkdir -p reports/coverage && node --test --test-randomize --experimental-test-coverage --test-coverage-include-all --test-coverage-include='src/**' --test-coverage-include='lint/**' --test-coverage-exclude='src/main.ts' --test-coverage-exclude='src/application/ports.ts' --test-coverage-exclude='lint/coverageCheck.ts' --test-coverage-exclude='**/*.d.ts' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=reports/coverage/lcov.info 'test/**/*.test.ts'; tests=$?; node lint/coverageCheck.ts && exit $tests",
     "typecheck": "tsc --noEmit --extendedDiagnostics",
     "type-coverage": "type-coverage --strict --at-least 100 --ignore-files 'vendor/**' --ignore-files '../design-system/**' && cd ../../../plugins/vikha-time && type-coverage --strict --at-least 100 --ignore-files 'vendor/**'",

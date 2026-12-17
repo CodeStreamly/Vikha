@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
   "entry": [
     "apps/gantt/web/test/**/*.test.ts",
-    "apps/gantt/web/build.mjs",
+    "apps/gantt/web/builder/build.mjs",
     "apps/gantt/web/eslint.config.mjs",
     "apps/gantt/server/test/**/*.test.ts",
     "apps/gantt/server/vitest.config.ts",
@@ -201,7 +201,7 @@
     "coverage": {
       "requireAllFiles": true,
       "allowUnmatched": [
-        "apps/gantt/web/build.mjs",
+        "apps/gantt/web/builder/build.mjs",
         "apps/gantt/web/eslint.config.mjs",
         "apps/gantt/web/.dependency-cruiser.cjs",
         "apps/gantt/web/src/index.html",

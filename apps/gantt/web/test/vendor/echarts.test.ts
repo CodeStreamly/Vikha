@@ -4,9 +4,9 @@
  * The page's chart library draws every chart kind and component the design system may use.
  *
  * @remarks
- * The library is `vendor/echarts.mjs`, the tree-shaken Apache ECharts that `build.mjs` ships as `window.echarts`. Each
- * part is drawn here once, server-side to SVG, so a part dropped from the list fails a test instead of a chart on the
- * page.
+ * The library is `vendor/echarts.mjs`, the tree-shaken Apache ECharts that `builder/build.mjs` ships as
+ * `window.echarts`. Each part is drawn here once, server-side to SVG, so a part dropped from the list fails a test
+ * instead of a chart on the page.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

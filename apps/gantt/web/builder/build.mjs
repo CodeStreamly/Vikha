@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 // Builds the page into dist/: the host (src/main.ts bundled by esbuild into host.js), the vendored design system
-// (../design-system: its files and its fonts as ds/fonts/), React, the
-// chart library (vendor/echarts.mjs bundled into vendor/echarts.js as window.echarts) and the IBM Plex fonts from
-// node_modules. Nothing is fetched at run time; the server
-// serves dist/ as is.
+// (../design-system: its files and its fonts as ds/fonts/), React, the chart library (vendor/echarts.mjs bundled into
+// vendor/echarts.js as window.echarts) and the IBM Plex fonts from node_modules. Nothing is fetched at run time; the
+// server serves dist/ as is. Every path here is the web package's (apps/gantt/web), one folder above this script.
 // `--watch` (compose.yaml's `web` service) keeps running: esbuild rebuilds host.js on every change to src/, and the
 // design system's files and index.html are copied again when they change (polled: bind mounts from the Mac do not
 // always pass file events into the container).
@@ -14,7 +13,8 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = dirname(fileURLToPath(import.meta.url));
+// The web package's folder: this script lives in web/builder/, a folder of its own so compose.yaml can mount it whole.
+const here = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const dist = join(here, 'dist');
 const ds = join(here, '..', 'design-system');

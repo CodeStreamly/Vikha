@@ -11,8 +11,9 @@ import type * as ReactDOMClient from 'react-dom/client';
 
 declare global {
   /**
-   * The page as it was built, put in by the build (`build.mjs` → `define`): the product's version (`version.txt`),
-   * and the commit and moment of the image's build (`VIKHA_BUILD`, `VIKHA_BUILT_AT`), empty outside an image.
+   * The page as it was built, put in by the build (`builder/build.mjs` → `define`): the product's version
+   * (`version.txt`), and the commit and moment of the image's build (`VIKHA_BUILD`, `VIKHA_BUILT_AT`), empty outside
+   * an image.
    */
   const VIKHA_PAGE: { readonly version: string; readonly build: string; readonly builtAt: string };
 
