@@ -170,7 +170,7 @@
         "path": "^src/infrastructure/",
         "pathNot": [
           "^src/infrastructure/(parse|http|zone|settings|sealing)\\.ts$",
-          "^src/infrastructure/database/(schema|rows|queries|connection)\\.ts$",
+          "^src/infrastructure/database/(schema|agentTables|rows|queries|connection)\\.ts$",
           "^src/infrastructure/calendar/(token|spans|consent)\\.ts$",
           "^src/infrastructure/atlassian/(tasks|site|raw|issues|basics|shape)\\.ts$"
         ]

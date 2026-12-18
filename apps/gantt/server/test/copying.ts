@@ -9,7 +9,8 @@
  * seeded and nothing before. Pinned by `test/smoke/copyFactories.test.ts`.
  */
 import { CostsService, PaymentsService } from '../src/application/money.ts';
-import type { TaskSource, WorkspaceFiles, Workspaces } from '../src/application/ports.ts';
+import type { WorkspaceMember } from '@vikha/domain';
+import type { MemberChange, MembersStore, TaskSource, WorkspaceFiles, Workspaces } from '../src/application/ports.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import { CopyWorkspace, type Parts } from '../src/application/workspace.ts';
 import type { Newcomer } from '../src/domain/demo.ts';
@@ -170,4 +171,22 @@ export async function openCopy(store = new MemoryWorkspaces()): Promise<MemoryCo
 /** The copy holding a kept workspace with the fixtures' team, which no one owns yet. */
 export function openKeptCopy(over: Partial<WorkspaceDraft> = {}): Promise<MemoryCopy> {
   return openCopy(new MemoryWorkspaces(makeKeptWorkspace(over)));
+}
+
+/** The members kept in memory, per workspace, with every change in order. */
+export class MemoryMembers implements MembersStore {
+  readonly changes: (MemberChange & { readonly workspace: string })[] = [];
+
+  /** The workspace's last change per email. */
+  kept(workspace: string): Promise<WorkspaceMember[]> {
+    const last = new Map<string, WorkspaceMember>();
+    for (const change of this.changes) if (change.workspace === workspace) last.set(change.member.email, change.member);
+    return Promise.resolve([...last.values()]);
+  }
+
+  /** Keep the change. */
+  keep(workspace: string, change: MemberChange): Promise<void> {
+    this.changes.push({ workspace, ...change });
+    return Promise.resolve();
+  }
 }

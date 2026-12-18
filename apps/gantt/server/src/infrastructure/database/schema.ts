@@ -8,7 +8,9 @@
  * `YYYY-MM-DD` and a timestamp as `YYYY-MM-DD HH:MM:SS` text (`connect` sets those parsers), so no value passes
  * through a JavaScript Date and its time zone. jsonb comes parsed and is validated where it is read.
  */
+import type { AccessRole } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
+import type { AgentTables } from './agentTables.ts';
 
 /** A numeric column: text read, a decimal text or a number written. */
 type Numeric = ColumnType<string, string | number, string | number>;
@@ -37,66 +39,31 @@ interface WorkspacesTable {
   updated_at: string | null;
 }
 
+/** One person in one workspace whose role or rights were set, who was invited or who left. */
+interface WorkspaceMembersTable {
+  id: Generated<string>;
+  workspace_id: string;
+  email: string;
+  person: string | null;
+  /** Never `owner`: the database refuses it, since the workspace's settings name the owner. */
+  role: AccessRole;
+  access: Json;
+  state: Defaulted<'invited' | 'active' | 'left'>;
+  invited_at: string | null;
+  joined_at: string | null;
+  left_at: string | null;
+  changed_by: string | null;
+  change_note: Defaulted<string>;
+  created_at: Defaulted<string>;
+  updated_at: string | null;
+}
+
 /** The last update the copy started by itself at night, one row. */
 interface NightUpdatesTable {
   id: number;
   version: string;
   started_at: string;
   updated_at: Defaulted<string>;
-}
-
-/** The agent key's SHA-256, one row. */
-interface AgentKeyTable {
-  id: number;
-  digest: string;
-  updated_at: Defaulted<string>;
-}
-
-/** An outside AI client that registered itself (#221). */
-interface AgentClientsTable {
-  id: string;
-  name: string;
-  redirect_uris: string[];
-  created_at: Defaulted<string>;
-}
-
-/** What a person allowed a client: its rights on the MCP entry, until revoked. */
-interface AgentGrantsTable {
-  id: string;
-  agent_client_id: string;
-  rights: 'read' | 'propose';
-  resource: string;
-  created_at: Defaulted<string>;
-  updated_at: Defaulted<string | null>;
-  revoked_at: Defaulted<string | null>;
-  last_used_at: Defaulted<string | null>;
-}
-
-/** A one-time code, as its SHA-256; it starts its grant once. */
-interface AgentCodesTable {
-  id: Generated<string>;
-  digest: string;
-  agent_client_id: string;
-  redirect_uri: string;
-  challenge: string;
-  resource: string;
-  rights: 'read' | 'propose';
-  expires_at: string;
-  agent_grant_id: Defaulted<string | null>;
-  created_at: Defaulted<string>;
-  updated_at: Defaulted<string | null>;
-}
-
-/** An access or a refresh token of a grant, as its SHA-256. */
-interface AgentTokensTable {
-  id: Generated<string>;
-  digest: string;
-  agent_grant_id: string;
-  kind: 'access' | 'refresh';
-  expires_at: string;
-  created_at: Defaulted<string>;
-  updated_at: Defaulted<string | null>;
-  revoked_at: Defaulted<string | null>;
 }
 
 /** The planning rates and when the payments were imported, one row. */
@@ -230,19 +197,11 @@ interface CostTables {
   cost_log: CostLogTable;
 }
 
-/** The agents' tables: the copy's key, the clients, their grants, codes and tokens. */
-interface AgentTables {
-  agent_key: AgentKeyTable;
-  agent_clients: AgentClientsTable;
-  agent_grants: AgentGrantsTable;
-  agent_codes: AgentCodesTable;
-  agent_tokens: AgentTokensTable;
-}
-
 /** Every table: the workspace and the copy's mark, the shared settings, the rates, the updates, money and agents. */
 export interface Database extends PaymentTables, CostTables, AgentTables {
   settings: SettingsTable;
   workspaces: WorkspacesTable;
+  workspace_members: WorkspaceMembersTable;
   copy_marks: CopyMarksTable;
   night_updates: NightUpdatesTable;
   nbu_rates: NbuRatesTable;

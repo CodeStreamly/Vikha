@@ -21,6 +21,9 @@ import { mcpRoutes } from './mcp.ts';
 import { moneyRoutes } from './money.ts';
 import { oauthRoutes } from './oauth.ts';
 import type { Services, Site } from './services.ts';
+import { memberRoutes } from './members.ts';
+import { accessIn, rightsRoutes } from './rights.ts';
+import { planSeen } from '../domain/seen.ts';
 import { signInRoutes } from './signIn.ts';
 import { contentType, staticFile } from './static.ts';
 import { updateRoutes } from './updates.ts';
@@ -42,12 +45,12 @@ function planRoutes(app: Hono<Bound>, services: Services): void {
   });
   app.get('/api/plan', async (c) => {
     const built = await services.plan.last();
-    return json(c, 200, { plan: built.plan, notes: built.notes });
+    return json(c, 200, { plan: planSeen(built.plan, accessIn(c, services)), notes: built.notes });
   });
   app.post('/api/refresh', async (c) => {
     try {
       const built = await services.plan.refresh();
-      return json(c, 200, { plan: built.plan, notes: built.notes });
+      return json(c, 200, { plan: planSeen(built.plan, accessIn(c, services)), notes: built.notes });
     } catch (error: unknown) {
       if (error instanceof NotConnectedError) return json(c, 409, { error: error.message, reason: 'not-connected' });
       return failed(c, services, { error, status: 502, message: `The refresh failed: ${firstLine(error)}` });
@@ -68,7 +71,17 @@ function staticRoutes(app: Hono<Bound>, site: Site): void {
 export function makeApp(services: Services, site: Site): Hono<Bound> {
   const app = new Hono<Bound>();
   app.use(answering(new Set(['127.0.0.1', 'localhost', ...site.hosts])));
-  const routes = [signInRoutes, workspaceRoutes, planRoutes, moneyRoutes, updateRoutes, connectionRoutes, oauthRoutes];
+  const routes = [
+    signInRoutes,
+    rightsRoutes,
+    workspaceRoutes,
+    memberRoutes,
+    planRoutes,
+    moneyRoutes,
+    updateRoutes,
+    connectionRoutes,
+    oauthRoutes,
+  ];
   routes.forEach((add) => {
     add(app, services);
   });

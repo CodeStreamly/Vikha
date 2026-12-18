@@ -1,0 +1,41 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * «Team and access» over HTTP: `GET /api/members` lists everyone in the workspace with their role, rights and state;
+ * `PUT /api/members` with `{"member": {...}, "note": "why"}` sets one person's and answers the list after it.
+ *
+ * @remarks
+ * Only where sign-in is set up: without it nobody signs in, so nobody has access of their own. The rights guard lets
+ * a person see the list with the people area and change it with its edit (`rights.ts`); the use case holds the rules
+ * again (`domain/members.ts`). Answers: 200, 400 a malformed body, 403 not allowed, 422 no workspace.
+ */
+import type { Hono } from 'hono';
+import { NotAllowedError } from '../domain/members.ts';
+import { json, withBody, type Bound, type Ctx } from './answering.ts';
+import { memberSave } from './bodies.ts';
+import { answeredOrRefused } from './refusals.ts';
+import type { Services } from './services.ts';
+import { signedInPerson } from './signIn.ts';
+
+/** The largest body taken: 64 KB, a person with every project named. */
+const LIMIT = 64 * 1024;
+
+/** Everyone in the workspace, as the page draws them. */
+async function listed(c: Ctx, services: Services): Promise<Response> {
+  return json(c, 200, { members: await services.team.members() });
+}
+
+/** `GET /api/members` and `PUT /api/members`, where sign-in is set up. */
+export function memberRoutes(app: Hono<Bound>, services: Services): void {
+  if (services.signIn === null) return;
+  app.get('/api/members', (c) => listed(c, services));
+  app.put('/api/members', (c) =>
+    withBody(c, LIMIT, (text) =>
+      answeredOrRefused(c, NotAllowedError, async () => {
+        const [member, note] = memberSave(text);
+        await services.team.change(signedInPerson(c).email, member, note);
+        return listed(c, services);
+      }),
+    ),
+  );
+}

@@ -8,3 +8,20 @@ export type * from './plan.ts';
 export { Serial } from './serial.ts';
 export { compareVersions, isNewer, isRelease, isVersion, newestRelease } from './semver.ts';
 export type * from './updates.ts';
+export {
+  ACCESS_AREAS,
+  accessOf,
+  canDo,
+  reachesNoFurther,
+  ROLE_TEMPLATES,
+  seesProject,
+  workspaceMember,
+  type Access,
+  type AccessArea,
+  type AccessLevel,
+  type AccessRole,
+  type MemberAccess,
+  type MemberState,
+  type ProjectsSeen,
+  type WorkspaceMember,
+} from './access.ts';

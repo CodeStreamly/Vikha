@@ -36,7 +36,8 @@ import {
 } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver } from './access.ts';
-import { openKeptCopy } from './copying.ts';
+import { MemoryMembers, openKeptCopy } from './copying.ts';
+import { TeamAccess } from '../src/application/teamAccess.ts';
 
 /** A reporter that keeps every report, as [error, context]. */
 export class KeptReports implements ErrorReporter {
@@ -104,6 +105,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const team = new TomlTeamFile(`${FIXTURES}config.toml`);
   const plans = new PlanService({ tasks: new NoCredentials(cache), team, payments, clock: CLOCK, costs });
   const books: Books = { payments, plans, clock: CLOCK };
+  const { copy: workspace } = await openKeptCopy();
   return {
     plan: plans,
     settings: new MemorySettings(),
@@ -117,7 +119,8 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     agentKeys: new MemoryAgentKeys(),
     ...accessOver(),
     signIn: null,
-    workspace: (await openKeptCopy()).copy,
+    workspace,
+    team: new TeamAccess(workspace, new MemoryMembers()),
   };
 }
 

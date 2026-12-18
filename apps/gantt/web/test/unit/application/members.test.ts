@@ -1,0 +1,127 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * «Team and access» on the page: the server's members as GanttApp shows them (by their place on the team), and a
+ * change GanttApp reports sent as the person's access by their email, with why.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { WorkspaceMember as ServerMember } from '@vikha/domain';
+import { MembersKeeper, openMembers } from '../../../src/application/members.ts';
+import type { MembersStore } from '../../../src/application/ports.ts';
+import { reporter } from '../../fixtures.ts';
+
+/** A server member: Dana on the team as `dev-1`, a member, unless told otherwise. */
+function makeServerMember(over: Partial<ServerMember> = {}): ServerMember {
+  return { email: 'dana@acme.example', person: 'dev-1', role: 'member', access: {}, state: 'active', ...over };
+}
+
+/** A store over these members that keeps every save and answers the list after it. */
+function fakeMembers(kept: ServerMember[], fails = false): MembersStore & { saved: [ServerMember, string][] } {
+  const saved: [ServerMember, string][] = [];
+  return {
+    saved,
+    list: () => (fails ? Promise.reject(new Error('offline')) : Promise.resolve(kept)),
+    save: (member, note) => {
+      saved.push([member, note]);
+      return Promise.resolve(kept.map((one) => (one.email === member.email ? member : one)));
+    },
+  };
+}
+
+void test('members are shown by their place on the team; one off the team is not shown', async () => {
+  const store = fakeMembers([
+    makeServerMember({ email: 'nadia@acme.example', person: 'pm-1', role: 'owner' }),
+    makeServerMember(),
+    makeServerMember({ email: 'omar@acme.example', person: null, state: 'invited' }),
+  ]);
+  assert.deepEqual(await new MembersKeeper(store).read(), [
+    { person: 'pm-1', role: 'owner', access: {}, state: 'active' },
+    { person: 'dev-1', role: 'member', access: {}, state: 'active' },
+  ]);
+});
+
+void test('a change is sent as the person’s access by their email, with its summary as why, and the kept one returned', async () => {
+  const store = fakeMembers([makeServerMember()]);
+  const keeper = new MembersKeeper(store);
+  await keeper.read();
+  const saved = await keeper.save(
+    { person: 'dev-1', role: 'finance', access: { areas: { money: 'view' } }, state: 'active' },
+    { action: 'member.edit', comment: '', summary: 'Dana: role — Finance' },
+  );
+  assert.deepEqual(
+    [store.saved, saved],
+    [
+      [[makeServerMember({ role: 'finance', access: { areas: { money: 'view' } } }), 'Dana: role — Finance']],
+      { person: 'dev-1', role: 'finance', access: { areas: { money: 'view' } }, state: 'active' },
+    ],
+  );
+});
+
+void test('a comment, when given, is the why; a person the server did not list is refused', async () => {
+  const store = fakeMembers([makeServerMember()]);
+  const keeper = new MembersKeeper(store);
+  await keeper.read();
+  await keeper.save(
+    { person: 'dev-1', role: 'member', state: 'left' },
+    { action: 'member.delete', comment: 'moved on', summary: 'Dana removed' },
+  );
+  await assert.rejects(
+    keeper.save(
+      { person: 'dev-9', role: 'member', state: 'active' },
+      { action: 'member.edit', comment: '', summary: '' },
+    ),
+    { message: 'dev-9 is not in the workspace’s list' },
+  );
+  assert.deepEqual(store.saved, [[makeServerMember({ state: 'left' }), 'moved on']]);
+});
+
+void test('a list the server cannot give is reported, and no «Team and access» is offered', async () => {
+  const kept = reporter();
+  assert.equal(await openMembers(new MembersKeeper(fakeMembers([], true)), kept), null);
+  assert.deepEqual(kept.reports, [['offline', { action: 'read the workspace’s members' }]]);
+});
+
+void test('a person the server no longer lists after the save is refused, not shown as kept', async () => {
+  const store: MembersStore = {
+    list: () => Promise.resolve([makeServerMember()]),
+    save: () => Promise.resolve([]),
+  };
+  const keeper = new MembersKeeper(store);
+  await keeper.read();
+  await assert.rejects(
+    keeper.save(
+      { person: 'dev-1', role: 'finance', state: 'active' },
+      { action: 'member.edit', comment: '', summary: '' },
+    ),
+    { message: 'The server no longer lists dev-1' },
+  );
+});
+
+void test('the save answers the person as the server kept them, found among the others by their email', async () => {
+  const nadia = makeServerMember({ email: 'nadia@acme.example', person: 'pm-1', role: 'owner' });
+  const store: MembersStore = {
+    list: () => Promise.resolve([nadia, makeServerMember()]),
+    save: () => Promise.resolve([nadia, makeServerMember({ role: 'client', access: { projects: ['site'] } })]),
+  };
+  const keeper = new MembersKeeper(store);
+  const shownAtFirst = await keeper.read();
+  const saved = await keeper.save(
+    { person: 'dev-1', role: 'client', access: { projects: 'all' }, state: 'active' },
+    { action: 'member.edit', comment: '', summary: '' },
+  );
+  assert.deepEqual(
+    [shownAtFirst[1], saved],
+    [
+      { person: 'dev-1', role: 'member', access: {}, state: 'active' },
+      { person: 'dev-1', role: 'client', access: { projects: ['site'] }, state: 'active' },
+    ],
+  );
+});
+
+void test('a member who sees every project is shown seeing all of them', async () => {
+  const store = fakeMembers([makeServerMember({ access: { projects: 'all' } })]);
+  assert.deepEqual(await new MembersKeeper(store).read(), [
+    { person: 'dev-1', role: 'member', access: { projects: 'all' }, state: 'active' },
+  ]);
+});

@@ -8,8 +8,11 @@
  */
 import { saveCost } from './application/costs.ts';
 import { ConnectionsKeeper, drawnAfter, openConnections } from './application/connections.ts';
-import type { GanttAppProps, McpState } from '../../design-system/index.d.ts';
+import type { GanttAppProps, McpState, MemberChange, WorkspaceMember } from '../../design-system/index.d.ts';
 import { httpConnections } from './infrastructure/httpConnections.ts';
+import { httpMembers } from './infrastructure/httpMembers.ts';
+import { MembersKeeper, openMembers } from './application/members.ts';
+import type { TeamState } from './presentation/members.ts';
 import { connectionProps } from './presentation/connections.ts';
 import { open, refresh } from './application/loadPlan.ts';
 import { officialRate, saveReceipt } from './application/payments.ts';
@@ -34,6 +37,7 @@ const source = httpPlanSource((input, init) => window.fetch(input, init));
 const settings = httpSettings((input, init) => window.fetch(input, init));
 const payments = httpPayments((input, init) => window.fetch(input, init));
 const keeper = new SettingsKeeper(settings);
+const team = new MembersKeeper(httpMembers((input, init) => window.fetch(input, init)));
 const connections = new ConnectionsKeeper(
   httpConnections((input, init) => window.fetch(input, init)),
   `${window.location.origin}/mcp`,
@@ -87,9 +91,32 @@ function openClients(): { opened: Promise<void>; props: () => Pick<GanttAppProps
   return { opened, props: () => connectionProps(mcp, onMcpSave) };
 }
 
+/**
+ * «Team and access» for this page: the members as last read or saved, and when the first read is done.
+ *
+ * @remarks
+ * A copy with no sign-in has nobody of its own, so it reads none and the workspace is its owner's alone.
+ */
+function openTeam(session: PageSession): { opened: Promise<void>; state: () => TeamState } {
+  let members: WorkspaceMember[] | null = null;
+  const onMemberSave = (member: WorkspaceMember, change: MemberChange): Promise<WorkspaceMember> =>
+    team.save(member, change).then(async (saved) => {
+      members = await team.read();
+      return saved;
+    });
+  const opened =
+    session.person === null
+      ? Promise.resolve()
+      : openMembers(team, reporter).then((read) => {
+          members = read;
+        });
+  return { opened, state: () => ({ members, onMemberSave }) };
+}
+
 /** Open the plan for this session: the person signed in, or nobody in a copy with no sign-in. */
 function openPlan(session: PageSession): void {
   const clients = openClients();
+  const people = openTeam(session);
   const onUpdate = (): void => {
     if (versions.updates !== null) void startUpdate(following, versions.updates);
   };
@@ -100,6 +127,7 @@ function openPlan(session: PageSession): void {
     versionProps: () =>
       versionProps(versions.updates, versions.page, { onUpdate, onCheck: () => checkUpdates(following) }),
     connections: clients.props,
+    team: people.state,
     today: new Date().toISOString().slice(0, 10),
     onRefresh: () => refresh(source),
     /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
@@ -114,7 +142,7 @@ function openPlan(session: PageSession): void {
   void startPage(
     { keeper, reporter },
     () => open(source, reporter),
-    drawnAfter(clients.opened, (...state: Parameters<typeof draw>) => {
+    drawnAfter(Promise.all([clients.opened, people.opened]), (...state: Parameters<typeof draw>) => {
       last = state;
       draw(...state);
     }),

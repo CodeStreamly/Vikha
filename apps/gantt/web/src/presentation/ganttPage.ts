@@ -20,6 +20,7 @@ import type {
   GanttSettingsShape,
   SignInProps,
 } from '../../../design-system/index.d.ts';
+import { withMembers, type TeamState } from './members.ts';
 import { whoProps, type SignedInHere } from './signedIn.ts';
 import type { SharedSettings } from '../application/ports.ts';
 import type { Opened } from '../application/loadPlan.ts';
@@ -52,6 +53,8 @@ interface PageDeps {
   readonly versionProps: () => VersionProps;
   /** Settings → Connections, as it stands at each draw (presentation/connections.ts). */
   readonly connections: () => Pick<GanttAppProps, 'mcp' | 'onMcpSave'>;
+  /** «Team and access», as it stands at each draw (presentation/members.ts). */
+  readonly team: () => TeamState;
   readonly today: string;
   readonly onRefresh: () => Promise<GanttLoadResult>;
   /**
@@ -70,7 +73,7 @@ interface PageDeps {
 }
 
 /** What GanttApp's props are made from: the page's needs without the window, and the design system's share. */
-export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'connections' | 'signedIn'> & {
+export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'connections' | 'team' | 'signedIn'> & {
   /** The design system's GanttSettings.shared. */
   readonly share: (settings: GanttSettingsShape) => SharedSettings;
 };
@@ -132,6 +135,6 @@ export function mountPage(
       ...whoProps(deps.signedIn),
       support: SUPPORT,
     };
-    root.render(React.createElement(Vikha.GanttApp, props));
+    root.render(React.createElement(Vikha.GanttApp, withMembers(props, deps.team())));
   };
 }

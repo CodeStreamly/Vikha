@@ -60,6 +60,7 @@ const WORKSPACE_TABLES = [
   'agent_grants',
   'agent_clients',
   'agent_key',
+  'workspace_members',
   'workspaces',
 ] as const satisfies readonly (keyof Database)[];
 

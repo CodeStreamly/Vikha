@@ -10,13 +10,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { SignInService } from '../../src/application/signIn.ts';
 import { makeApp } from '../../src/interface/http.ts';
-import { CountingSecrets } from '../access.ts';
 import { makeEmail } from '../factories.ts';
-import { openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
+import { openCopy, type MemoryCopy } from '../copying.ts';
 import { folder, KeptReports, services } from '../serving.ts';
-import { cookiesSet, makeOwnerSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import type { MemoryIdentities } from '../signingIn.ts';
+import { makeSignedInApp } from '../signedIn.ts';
+import { cookiesSet, makeOwnerSession } from '../signingIn.ts';
 
 /** The copy owned by this email (Dana's by default), the sign-in server and the app: Dana signed in with `access-1`. */
 async function deleting(owner = makeEmail()): Promise<{
@@ -25,18 +25,7 @@ async function deleting(owner = makeEmail()): Promise<{
   /** Send this body to the path (the delete by default) with this access token; an empty body is a GET. */
   readonly send: (access: string, body: string, path?: string) => Promise<Response>;
 }> {
-  const [memory, identities] = [await openKeptCopy(), new MemoryIdentities()];
-  identities.live.set('access-1', makeSignedIn());
-  await memory.copy.enter(owner);
-  const root = folder();
-  const signIn = new SignInService(identities, new CountingSecrets(), memory.copy);
-  const routes = makeApp(
-    { ...(await services(root, new KeptReports())), workspace: memory.copy, signIn },
-    {
-      static: root,
-      hosts: new Set(),
-    },
-  );
+  const { memory, identities, app: routes } = await makeSignedInApp(owner);
   const send = async (access: string, body: string, path = '/api/workspace/delete'): Promise<Response> =>
     routes.fetch(
       new Request(`http://127.0.0.1${path}`, {

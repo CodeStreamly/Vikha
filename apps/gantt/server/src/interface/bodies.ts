@@ -4,7 +4,14 @@
  * What the page sends in a request body, validated strictly at the boundary.
  */
 import { randomUUID } from 'node:crypto';
-import type { CostChange, GanttCost, GanttReceipt, PaymentChange } from '@vikha/domain';
+import {
+  ACCESS_AREAS,
+  type CostChange,
+  type GanttCost,
+  type GanttReceipt,
+  type PaymentChange,
+  type WorkspaceMember,
+} from '@vikha/domain';
 import { z } from 'zod';
 import type { AgentRights } from '../domain/access.ts';
 import { scrub } from '../application/scrub.ts';
@@ -126,6 +133,33 @@ const RIGHTS_CHANGE = z.object({ rights: z.enum(['read', 'propose']) }).strict()
 /** The rights a connected client is given. */
 export function rightsChange(text: string): AgentRights {
   return read(RIGHTS_CHANGE, text).rights;
+}
+
+/** A person's access as the page sends it: their role, the areas and projects changed by hand, their state. */
+const MEMBER_SAVE = z
+  .object({
+    member: z
+      .object({
+        email: z.email().max(320),
+        person: z.string().min(1).max(200).nullable(),
+        role: z.enum(['owner', 'manager', 'member', 'finance', 'client']),
+        access: z
+          .object({
+            areas: z.partialRecord(z.enum(ACCESS_AREAS), z.enum(['none', 'view', 'edit'])).optional(),
+            projects: z.union([z.literal('all'), z.array(z.string().min(1).max(200)).max(500)]).optional(),
+          })
+          .strict(),
+        state: z.enum(['invited', 'active', 'left']),
+      })
+      .strict(),
+    note: z.string().max(2000).default(''),
+  })
+  .strict();
+
+/** The member's access as set, and why. */
+export function memberSave(text: string): readonly [WorkspaceMember, string] {
+  const sent = read(MEMBER_SAVE, text);
+  return [sent.member, sent.note];
 }
 
 /** An update asked for: the version to move to. */

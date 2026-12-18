@@ -9,13 +9,8 @@
  * refused whole.
  */
 import type { ClientRights, Connection, ConnectionsStore } from '../application/ports.ts';
-import { answered, fieldOf, jsonRequest, readRequest } from './serverAnswer.ts';
+import { fieldOf, jsonRequest, listedIn, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
-
-interface Answer {
-  clients: Connection[];
-  error?: string;
-}
 
 /** The client a value holds, when every field is there with its type. */
 function connectionOf(value: unknown): Connection | null {
@@ -27,17 +22,8 @@ function connectionOf(value: unknown): Connection | null {
   return rights === 'read' || rights === 'propose' ? { id, name, connectedAt, lastUsedAt, rights } : null;
 }
 
-/** Whether the answer lists clients the page can read, each of them. */
-function hasClients(answer: Partial<Answer>): answer is Answer {
-  const listed: unknown = answer.clients;
-  if (!Array.isArray(listed)) return false;
-  const all: readonly unknown[] = listed;
-  return all.every((client) => connectionOf(client) !== null);
-}
-
 /** The clients of a reply, each with only the fields the page reads; rejects with the server's reason, or the status when the answer is not one. */
-const clientsOf = async (reply: Reply): Promise<readonly Connection[]> =>
-  (await answered(reply, hasClients)).clients.flatMap((client) => connectionOf(client) ?? []);
+const clientsOf = async (reply: Reply): Promise<readonly Connection[]> => listedIn(reply, 'clients', connectionOf);
 
 /** The path of one connected client. */
 const pathOf = (id: string): string => `/api/connections/${encodeURIComponent(id)}`;

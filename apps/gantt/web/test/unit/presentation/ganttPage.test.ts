@@ -139,6 +139,7 @@ function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mo
     window,
     versionProps: () => version,
     connections: () => ({}),
+    team: () => ({ members: null, onMemberSave: () => Promise.reject(new Error('unused')) }),
     signedIn: null,
   };
 }
@@ -157,6 +158,21 @@ void test('every drawn state shows where to support the author', () => {
       { coin: 'USDT', network: 'TRC20', address: 'TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3' },
       { coin: 'USDT', network: 'TRC20', address: 'TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3' },
     ],
+  );
+});
+
+void test('a draw carries the members the host has at that draw', () => {
+  const drawn = makeDrawn();
+  const states = [null, [{ person: 'dev-1', role: 'finance' as const, state: 'active' as const }]];
+  const draw = mountPage({
+    ...makePageDeps(makeHost(PAGE, drawn)),
+    team: () => ({ members: states.shift() ?? null, onMemberSave: () => Promise.reject(new Error('unused')) }),
+  });
+  draw({ plan: plan(), strip: '', state: 'ready' }, null);
+  draw({ plan: plan(), strip: '', state: 'ready' }, null);
+  assert.deepEqual(
+    drawn.props.map((p) => p.data?.members),
+    [undefined, [{ person: 'dev-1', role: 'finance', state: 'active' }]],
   );
 });
 

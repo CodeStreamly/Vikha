@@ -12,10 +12,9 @@
  */
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { RefusedError } from '../domain/recording.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
-import { json, withBody, type Bound, type Ctx } from './answering.ts';
-import { firstLine, isMalformed } from './bodies.ts';
+import { withBody, type Bound } from './answering.ts';
+import { answeredOrRefused } from './refusals.ts';
 import type { Services } from './services.ts';
 import { signedInPerson, signedOut } from './signIn.ts';
 
@@ -25,30 +24,17 @@ const LIMIT = 1024;
 /** What a delete sends: the workspace's name, as the confirmation. */
 const DELETE = z.object({ name: z.string().min(1).max(200) }).strict();
 
-/** The answer to a delete refused: why, with the status its kind takes. */
-function refusal(c: Ctx, error: unknown): Response | null {
-  if (isMalformed(error)) return json(c, 400, { error: firstLine(error) });
-  if (error instanceof NotOwnerError) return json(c, 403, { error: error.message });
-  if (error instanceof RefusedError) return json(c, 422, { error: error.message });
-  return null;
-}
-
 /** `POST /api/workspace/delete`, where sign-in is set up. */
 export function workspaceRoutes(app: Hono<Bound>, services: Services): void {
   const { signIn, workspace } = services;
   if (signIn === null) return;
   app.post('/api/workspace/delete', (c) =>
-    withBody(c, LIMIT, async (text) => {
-      const person = signedInPerson(c);
-      try {
+    withBody(c, LIMIT, (text) =>
+      answeredOrRefused(c, NotOwnerError, async () => {
         const { name } = DELETE.parse(JSON.parse(text));
-        await workspace.remove({ by: { email: person.email }, name });
-      } catch (error: unknown) {
-        const refused = refusal(c, error);
-        if (refused === null) throw error;
-        return refused;
-      }
-      return signedOut(c, signIn);
-    }),
+        await workspace.remove({ by: { email: signedInPerson(c).email }, name });
+        return signedOut(c, signIn);
+      }),
+    ),
   );
 }

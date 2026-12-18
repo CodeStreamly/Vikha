@@ -9,15 +9,16 @@
  * it sends one), else it gets 403: a page on another site cannot reach the server through a DNS name it points at
  * 127.0.0.1 (DNS rebinding) nor make the browser write here (cross-site requests).
  */
+import type { Access } from '@vikha/domain';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { Services } from './services.ts';
 import { requestId } from './bodies.ts';
 import { logLine } from './log.ts';
 
-/** What the routes keep about a request: its id, and the person its session names once the guard checked it. */
+/** What the routes keep about a request: its id, the person its session names once the guard checked it, their access. */
 export interface Bound {
-  Variables: { requestId: string; signedIn?: SignedIn; renewed?: Session | null };
+  Variables: { requestId: string; signedIn?: SignedIn; renewed?: Session | null; access?: Access };
 }
 
 /** A request's context as the routes see it: its path is any route's. */

@@ -11,6 +11,7 @@ import type { PlanService } from '../application/refresh.ts';
 import type { TokenService } from '../application/tokens.ts';
 import type { Connections } from '../application/connections.ts';
 import type { SignInService } from '../application/signIn.ts';
+import type { TeamAccess } from '../application/teamAccess.ts';
 import type { UpdateService } from '../application/updates.ts';
 import type { CopyWorkspace } from '../application/workspace.ts';
 
@@ -38,6 +39,8 @@ export interface Services {
   readonly connections: Connections;
   /** Signing people in and out; null when the copy has no sign-in set up and is served on its own host names only. */
   readonly signIn: SignInService | null;
+  /** Who each person is in the workspace, and the changes to their access. */
+  readonly team: TeamAccess;
   /** The copy's workspace: whether it holds one, and its delete. */
   readonly workspace: CopyWorkspace;
 }

@@ -46,6 +46,7 @@ import type { Kysely } from 'kysely';
 import type { ErrorReporter } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import type { Door } from './application/signInPorts.ts';
+import { TeamAccess } from './application/teamAccess.ts';
 import { CopyWorkspace, following } from './application/workspace.ts';
 import { partsFor, tasksFolder } from './parts.ts';
 import { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
@@ -55,6 +56,7 @@ import { UpdateService } from './application/updates.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbAgentAccess } from './infrastructure/database/access.ts';
+import { DbMembers } from './infrastructure/database/members.ts';
 import { DbAgentKeys, DbNightLog, DbRates, DbSettings } from './infrastructure/database/stores.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
 import { SignInService } from './application/signIn.ts';
@@ -198,6 +200,7 @@ function servicesOver(env: Env, db: Kysely<Database>, around: Pick<Services, 're
     agentKeys: new DbAgentKeys(db),
     ...agentAccessOver(access),
     signIn: signInFor(env, workspace),
+    team: new TeamAccess(workspace, new DbMembers(db)),
     workspace,
   };
 }

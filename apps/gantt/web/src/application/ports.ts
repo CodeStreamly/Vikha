@@ -6,7 +6,7 @@
  * @remarks
  * Infrastructure implements these ports.
  */
-import type { GanttCost, GanttPayment, IsoDate } from '@vikha/domain';
+import type { GanttCost, GanttPayment, IsoDate, WorkspaceMember } from '@vikha/domain';
 import type {
   CostChange,
   GanttSettingsShape,
@@ -163,4 +163,12 @@ export class RequestRefusedError extends Error {
     super(message);
     this.back = back;
   }
+}
+
+/** The workspace's members as the server keeps them: by email, with their place on the team when they have one. */
+export interface MembersStore {
+  /** Everyone in the workspace; rejects when the server cannot be reached or refuses. */
+  list(): Promise<readonly WorkspaceMember[]>;
+  /** Keep this person's role, rights and state, saying why; resolves with everyone after it, rejects as `list`. */
+  save(member: WorkspaceMember, note: string): Promise<readonly WorkspaceMember[]>;
 }

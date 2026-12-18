@@ -77,3 +77,31 @@ export async function answered<A extends { error?: string }>(
   }
   return answer;
 }
+
+/** An answer that lists items, with the server's reason when it refused. */
+interface Listing {
+  error?: string;
+}
+
+/** The values a body lists under the key, or null when there is no list there. */
+function listUnder(body: unknown, key: string): readonly unknown[] | null {
+  const listed = fieldOf(body, key);
+  return Array.isArray(listed) ? listed : null;
+}
+
+/**
+ * The items a reply lists under the key, each as `read` takes it.
+ *
+ * @throws An Error with the server's reason, or the status, when the reply fails or lists an item `read` cannot take.
+ */
+export async function listedIn<T>(reply: Reply, key: string, read: (value: unknown) => T | null): Promise<T[]> {
+  let items: T[] = [];
+  const isReadable = (answer: Partial<Listing>): answer is Listing => {
+    const listed = listUnder(answer, key);
+    if (listed === null) return false;
+    items = listed.flatMap((value) => read(value) ?? []);
+    return items.length === listed.length;
+  };
+  await answered(reply, isReadable);
+  return items;
+}
