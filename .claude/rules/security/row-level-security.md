@@ -9,7 +9,7 @@ paths:
   - 'apps/*/.env.example'
 ---
 
-# Security: row-level security
+# Every table runs row-level security from the migration that creates it
 
 - Every table in `public` runs `ENABLE ROW LEVEL SECURITY` in the migration that creates it
   (`server/test/architecture/rowSecurity.test.ts`); `anon` and `authenticated` hold no grant on any of them

@@ -8,7 +8,7 @@ paths:
   - '**/test_*.py'
 ---
 
-# Tests: coverage
+# Every file is covered to its floor
 
 Every file at least **90 %** of its lines, statements, functions and branches; every file of a `domain/` folder (the
 server's, the page's, `packages/domain`) at **100 %**, since pure rules have no reason to go unrun. The total of a
@@ -24,4 +24,4 @@ the test that pins them asks the owner first.
 The numbers follow what is written about code an agent writes: 85-90 % for it against 70-80 % for
 code people write, 95-98 % where money and rights live, and 90 % per file in the MCP servers' own repository; every
 source adds that coverage written by the same agent as the code is easy to inflate, which is why a changed line is
-also mutated (below) and why a test that cannot fail is refused (above).
+also mutated (`tests/mutation.md`) and why a test that cannot fail is refused (`tests/every-assertion-can-fail.md`).

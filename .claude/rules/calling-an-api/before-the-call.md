@@ -6,7 +6,7 @@ paths:
   - 'Docs/Tasks/**'
 ---
 
-# Calling an API: what to settle before writing the call
+# Settle what an endpoint returns, costs and refuses before writing the call
 
 1. **What the endpoint can and cannot return.** A list that omits a field means one more call per item: a cost, not
    a detail.

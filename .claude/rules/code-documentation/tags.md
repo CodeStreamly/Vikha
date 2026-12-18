@@ -6,17 +6,17 @@ paths:
   - 'apps/gantt/web/tsdoc.json'
 ---
 
-# TSDoc: tags
+# A TSDoc block uses only the allowed tags
 
 Allowed, and nothing else (`tsdoc.json`, `jsdoc/check-tag-names`): `@remarks`, `@throws The {@link X} when ...`,
 `@see`, `{@link X}`, and ours:
 
-| Tag           | Header                                  | Marks                                                       |
-| ------------- | --------------------------------------- | ----------------------------------------------------------- |
-| `@knownIssue` | `@knownIssue <category> - <summary>`    | working code with a deferred defect (no key: see above)     |
-| `@invariant`  | `@invariant <rule>`                     | a rule that always holds and the types cannot express       |
-| `@security`   | `@security <who can reach it> - <what>` | a guard: a secret, an access check                          |
-| `@perf`       | `@perf <why>`                           | a deliberate choice for speed that must not be "simplified" |
+| Tag           | Header                                  | Marks                                                                        |
+| ------------- | --------------------------------------- | ---------------------------------------------------------------------------- |
+| `@knownIssue` | `@knownIssue <category> - <summary>`    | working code with a deferred defect (no tracker key: `what-a-block-says.md`) |
+| `@invariant`  | `@invariant <rule>`                     | a rule that always holds and the types cannot express                        |
+| `@security`   | `@security <who can reach it> - <what>` | a guard: a secret, an access check                                           |
+| `@perf`       | `@perf <why>`                           | a deliberate choice for speed that must not be "simplified"                  |
 
 **A page part built before the designer drew it** is a `@knownIssue` of category `design`, on the TSDoc block of
 the component or function that carries the provisional choice, never a separate tag (`@todo`, `@needsDesign`):

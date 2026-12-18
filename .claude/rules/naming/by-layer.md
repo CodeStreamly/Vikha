@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Naming: by layer
+# Each layer names things in its own words
 
 - `domain/`: a type is a noun (`Milestone`, `Money`); a rule is a function named by what it answers (`isLate`,
   `dueDate`, `placeItems`). No technology words.

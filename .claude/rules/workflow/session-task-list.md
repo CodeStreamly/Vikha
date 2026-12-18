@@ -1,4 +1,4 @@
-# The session's task list
+# Every ask of the owner becomes items in the session's task list
 
 The owner follows the agent's work in Claude Code's task list (Ctrl+T); the task files (`workflow/task-copy.md`) are the project's
 work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TASK_LIST_ID=vikha` in

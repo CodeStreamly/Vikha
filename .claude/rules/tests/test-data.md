@@ -8,7 +8,7 @@ paths:
   - '**/test_*.py'
 ---
 
-# Tests: test data
+# Test data comes from fixtures, so one change updates one place
 
 **Change an entity, update one fixture, every test still works.**
 

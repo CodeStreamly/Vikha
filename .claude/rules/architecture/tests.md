@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Architecture: tests
+# Tests run in tiers, in random order, above their coverage floors
 
 - Tiers: the server's `test/unit` (pure, fakes for every port), `test/interface` (the HTTP server over fakes),
   `test/integration` (adapters against fakes or a throwaway `gantt_test_*` database on the local Supabase's

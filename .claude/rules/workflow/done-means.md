@@ -1,4 +1,4 @@
-# Done means
+# Done means seen in the app, the gate green and one commit per task
 
 1. The task's «Done when» holds, seen in the running app where it shows on the page. An agent working in
    the background checks the page with Playwright (its own browser, no one watching); an agent working with the owner

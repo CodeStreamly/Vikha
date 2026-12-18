@@ -8,7 +8,7 @@ paths:
   - 'pyproject.toml'
 ---
 
-# Types: rules the types enforce only if written this way
+# Make the wrong state unrepresentable
 
 - **Make the wrong state unrepresentable.** A closed set is a `Literal` union or an enum, not a `str`; a record with
   two shapes is a tagged union, not one type with optional fields.

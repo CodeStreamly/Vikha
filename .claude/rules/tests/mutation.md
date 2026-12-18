@@ -8,7 +8,7 @@ paths:
   - '**/test_*.py'
 ---
 
-# Tests: mutation
+# A test that guards a line fails when that line is broken
 
 - A test that claims to guard a behaviour is proven once by hand: break the line it names, run it, see it fail,
   restore the line (copy the file first and write the copy back; never `git checkout` a file with other changes).

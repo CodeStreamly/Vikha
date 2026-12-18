@@ -6,7 +6,7 @@ paths:
   - 'Docs/Tasks/**'
 ---
 
-# Calling an API: then
+# An API answer is recorded once, validated always and never leaves infrastructure raw
 
 - Call it once with real credentials, and record the response, with names and numbers replaced by invented ones,
   in `tests/fixtures/` as the contract the adapter's tests run against.

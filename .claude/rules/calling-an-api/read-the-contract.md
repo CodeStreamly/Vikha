@@ -6,7 +6,7 @@ paths:
   - 'Docs/Tasks/**'
 ---
 
-# Calling an API: read the contract, never recall it
+# An API is called from its contract, never from memory
 
 Vikha calls Jira and Confluence (Atlassian), Google Calendar and the NBU exchange rates, and the page calls our own
 server. **A contract you call is read from its source before you design against it.** An invented field, parameter

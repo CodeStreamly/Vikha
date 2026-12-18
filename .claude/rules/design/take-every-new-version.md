@@ -4,7 +4,7 @@ paths:
   - 'apps/*/design-system/**'
 ---
 
-# Design: take every new version
+# Every new design version is taken whole, as soon as it is published
 
 The design runs ahead of the product: a version holds screens no task has built yet. Take the latest version as
 soon as it is published, whole; do only what keeps today's page working (renames, changed props). A new window

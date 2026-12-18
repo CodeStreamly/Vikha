@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Architecture: connectors
+# Every outside service is a connector behind a port the core names in its own words
 
 Every outside service (a task tracker, a transcript source, an AI model or client, a calendar, a rates feed, an
 error tracker, any service added later) is an adapter in `infrastructure/<service>/` behind a port in

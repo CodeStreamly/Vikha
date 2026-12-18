@@ -1,4 +1,4 @@
-# The gate
+# Every stage of the gate is green before a commit
 
 `bash scripts/quality.sh` before every commit; every stage green. Commit messages are Conventional
 Commits with the task's issue as scope (`feat(#52): ...`); a `feat`, `fix` or `perf` commit names its board issue in a

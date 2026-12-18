@@ -6,7 +6,7 @@ paths:
   - 'apps/gantt/web/tsdoc.json'
 ---
 
-# TSDoc: shape: one sentence, then `@remarks`
+# A TSDoc block is one sentence, then @remarks
 
 The summary (everything before the first tag) is one sentence: a `.`, `!` or `?` followed by a capital ends it, and
 so does a blank line (`e.g.`, `i.e.`, `vs.`, `etc.` and code spans do not). Everything longer goes under `@remarks`,

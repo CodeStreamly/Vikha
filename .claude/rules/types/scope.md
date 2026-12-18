@@ -8,7 +8,7 @@ paths:
   - 'pyproject.toml'
 ---
 
-# Types
+# The type checkers run strict, with no Any
 
 What the type checkers (mypy strict with no `Any`; TypeScript strict with `noUncheckedIndexedAccess` and
 `exactOptionalPropertyTypes`) do not catch by themselves. Comments: `code-documentation/`.

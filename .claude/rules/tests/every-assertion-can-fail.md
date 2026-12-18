@@ -8,7 +8,7 @@ paths:
   - '**/test_*.py'
 ---
 
-# Tests: every assertion can fail
+# Every assertion states an exact value and can fail
 
 - Assert the exact value the input and the rule give: `assert x == 42`, `assert.equal(x, 42)`,
   `assert.deepEqual(plan, expected)`, `pytest.raises(ValueError, match="...")`, `assert.throws(fn, /message/)`.

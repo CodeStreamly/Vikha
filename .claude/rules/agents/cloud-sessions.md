@@ -1,4 +1,4 @@
-# Cloud sessions
+# A cloud session works on its own branch and hands its work over as a pull request
 
 A session in Claude Code's cloud (claude.ai/code, a project thread, a routine) runs on Linux, without the owner's Mac,
 its Keychain or its sandbox, so `bash scripts/quality.sh` cannot record a green run there and the commit gate cannot

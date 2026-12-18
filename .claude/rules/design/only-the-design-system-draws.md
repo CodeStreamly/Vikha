@@ -4,7 +4,7 @@ paths:
   - 'apps/*/design-system/**'
 ---
 
-# Design: only the design system draws
+# Only the design system draws; the page only mounts it
 
 - **The page draws nothing of its own.** Every atom, molecule, organism, view, token, icon and text style comes from
   the design system in `apps/gantt/design-system/` (`index.d.ts` lists the API). `presentation/` only mounts

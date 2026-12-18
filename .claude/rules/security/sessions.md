@@ -9,7 +9,7 @@ paths:
   - 'apps/*/.env.example'
 ---
 
-# Security: sessions
+# The session lives in HttpOnly cookies the page never reads
 
 - **The session lives in `HttpOnly; Secure; SameSite=Lax` cookies** set by the server; the page never holds a token.
 - **Only the team gets in.** A session is kept only for an account signed in through a way the copy offers whose

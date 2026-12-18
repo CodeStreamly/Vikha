@@ -1,4 +1,4 @@
-# Tasks: one board issue each
+# Every task is one issue on the GitHub board
 
 - A task is an issue on the GitHub board (CodeStreamly project 1), created there only (`gh issue create`, or by a
   person on the board); its id is the issue number. Its status is the board's Status column: Todo,

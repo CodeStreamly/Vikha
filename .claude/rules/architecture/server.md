@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Architecture: server
+# The server is layered from main.ts inward to the domain
 
 `main.ts` → `commands.ts` → `wiring.ts` → `interface/` | `infrastructure/` → `application/` → `domain/`
 (dependency-cruiser, fallow; the rules are the `server` list of `web/lint/depcruise.json`).

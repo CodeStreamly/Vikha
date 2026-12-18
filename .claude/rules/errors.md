@@ -7,7 +7,7 @@ paths:
   - 'scripts/**/*.py'
 ---
 
-# Errors
+# Every error is handed on, reported or answered; none is dropped
 
 Every error is handed on, reported or answered; none is dropped. Each rule names the gate that holds it, so a rule
 is never only guidance.

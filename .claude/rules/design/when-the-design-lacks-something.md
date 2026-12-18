@@ -4,7 +4,7 @@ paths:
   - 'apps/*/design-system/**'
 ---
 
-# Design: when the design lacks something
+# What the design lacks is asked of Design, never drawn here
 
 - Never draw it yourself, never patch the bundle. Write a thread to Design: a JSON file
   `project/dialogs/ask-<date>-<topic>.json` in the design repository (Dev writes only its own threads there),

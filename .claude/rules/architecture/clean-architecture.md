@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Clean architecture, on both sides
+# Dependencies point inward only, on both sides
 
 This describes today's code, on its stack: TypeScript everywhere, Hono, Kysely, zod, PostgreSQL
 (the local Supabase's).

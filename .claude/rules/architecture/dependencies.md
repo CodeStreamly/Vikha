@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Architecture: dependencies
+# Every dependency comes from one catalog, at its newest release
 
 - One catalog: Node versions only in `pnpm-workspace.yaml` → `catalog:`, Python (the repository checks' tools only) in
   the root `pyproject.toml` → `[tool.uv] constraint-dependencies`; manifests say `catalog:` or a bare name. `pnpm add` and `uv add` from the

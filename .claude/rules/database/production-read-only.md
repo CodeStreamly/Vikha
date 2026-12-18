@@ -5,7 +5,7 @@ paths:
   - 'apps/*/server/test/integration/database.test.ts'
 ---
 
-# Database: production is read-only for agents
+# An agent changes no database by hand but the local development one
 
 An agent never changes a database by hand unless it is the local development one (`supabase start` in `apps/gantt`:
 127.0.0.1, port 63222). That covers a write, a migration, a schema change and a delete, sent from the shell (`psql`,

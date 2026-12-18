@@ -1,4 +1,4 @@
-# Talking to the owner
+# The owner is asked business questions only, in his language
 
 In the language of his last message, whatever it is; plain words, short. He is asked business questions only; every technical
 decision is yours (the database, dependencies, hosting, the code, the gates, the hooks), and never a question to

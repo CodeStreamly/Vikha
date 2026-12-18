@@ -1,4 +1,4 @@
-# Check technical facts in Context7
+# Technical facts come from Context7, not memory
 
 Before using a library, framework, tool or platform (its API,
 options, defaults, versions, limits), ask Context7 (`resolve-library-id`, then `query-docs`), not memory. In any

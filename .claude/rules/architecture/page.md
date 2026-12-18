@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Architecture: page
+# The page keeps the same layers as the server
 
 `main.ts` → `presentation/` | `infrastructure/` → `application/` → `domain/` (dependency-cruiser, fallow).
 

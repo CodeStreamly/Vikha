@@ -5,7 +5,7 @@ paths:
   - 'apps/*/server/test/integration/database.test.ts'
 ---
 
-# Database: queries
+# No query in a loop, and every parameter bound
 
 - **No query in a loop.** Read a set with one query (`= ANY(%s)`, a join), write with one `executemany` or one
   statement.

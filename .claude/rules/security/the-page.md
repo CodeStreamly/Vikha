@@ -9,7 +9,7 @@ paths:
   - 'apps/*/.env.example'
 ---
 
-# Security: the page
+# The page reaches the network only from infrastructure and trusts no answer
 
 - The network only in `infrastructure/`; answers arrive as `unknown` and are narrowed.
 - No `innerHTML` and no string-built markup: everything is drawn by the design system.

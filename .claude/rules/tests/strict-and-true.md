@@ -8,7 +8,7 @@ paths:
   - '**/test_*.py'
 ---
 
-# Tests: strict, and true
+# Every check measures the code as it really runs
 
 Every rule here is held as strictly as a check can hold it, and every check measures the code as it really runs.
 Strictness that the real code cannot meet honestly is not strictness: it breeds tests that pretend.
@@ -25,7 +25,7 @@ Strictness that the real code cannot meet honestly is not strictness: it breeds 
   built itself proves nothing and passes over any bug. dependency-cruiser's `required` rule `test-runs-product-code`
   (`web/lint/depcruise.json` → `tests`, every package) fails a test file that reaches none of that code; the files it
   holds apart are named there with the reason. A type-only import counts as reaching it, so the rule is the floor and
-  the mutation stages (below) are the proof: a mutant on a changed line that no test kills fails the gate.
+  the mutation stages (`tests/mutation.md`) are the proof: a mutant on a changed line that no test kills fails the gate.
 - **A run reaches the end and reports everything.** No test runner stops at the first failure (no `bail`, no `-x`,
   no `&&` between a test run and the check after it); the gate runs every stage whatever failed before
   (`scripts/quality.sh`) and its summary and `.quality-reports/report.json` name every red stage, so one bug never

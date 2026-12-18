@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Naming: tests
+# A test is named as a sentence of what happens
 
 - A Python test file: `test_<module>.py`; a test: `test_<what_happens>` written as a sentence
   (`test_a_receipt_after_the_due_date_is_late`).

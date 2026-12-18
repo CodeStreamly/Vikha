@@ -1,4 +1,4 @@
-# One source of truth for everything
+# Each fact lives in one place; everything else links to it
 
 Each fact lives in one place (the tasks on the board, a version in its
 catalog, a decision in its task, a rule in `.claude/rules/`); everything else links to it and never copies,

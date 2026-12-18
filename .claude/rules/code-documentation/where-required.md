@@ -6,7 +6,7 @@ paths:
   - 'apps/gantt/web/tsdoc.json'
 ---
 
-# TSDoc: where a block is required
+# Every export carries a TSDoc block
 
 Every export: a function, a class, an interface, a type, an enum, an exported `const` (an arrow function included).
 A method, an unexported helper or a local gets a block only when it has a rule to state. A file opens with a block

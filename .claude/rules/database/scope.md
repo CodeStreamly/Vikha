@@ -5,7 +5,7 @@ paths:
   - 'apps/*/server/test/integration/database.test.ts'
 ---
 
-# Database
+# The schema changes only through migrations, and queries go through Kysely
 
 How the schema changes and how a query reaches PostgreSQL. Today it is the Postgres of a local Supabase stack
 (`apps/gantt/supabase`, the Supabase CLI under OrbStack, VK-15): the app connects as its own role `vikha` (no

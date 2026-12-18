@@ -6,7 +6,7 @@ paths:
   - 'apps/gantt/web/tsdoc.json'
 ---
 
-# TSDoc: what a block says
+# A TSDoc block says what the code is today and what its types cannot say
 
 The code as it is today, what its types cannot say, in English. No history ("previously", "now", "since the
 change", a date, who asked for it): that belongs to git and the task. No tracker key (`VK-12`, `AB-123`) in any

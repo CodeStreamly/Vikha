@@ -14,7 +14,7 @@ paths:
   - 'deploy/**'
 ---
 
-# Versioning: upgrade files
+# A breaking release carries its upgrade file
 
 What a copy must do for a breaking release is written once, for agents and for `deploy/upgrade.sh`, in
 `deploy/upgrades/<the version it ships in>.json`; the footer only names it. The shape is

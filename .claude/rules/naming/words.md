@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Naming: words
+# A name never says new, old, helper or util
 
 - A name says what a thing is or does. `new`, `old`, `legacy`, `v2`, `temp`, `final`, `helper`, `util`, `manager`,
   `data`, `info` are not names; as a role they are fine (`next_run`, `temp_dir`).

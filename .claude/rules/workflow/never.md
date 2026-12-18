@@ -1,4 +1,4 @@
-# Never
+# Never: secrets, real names, deleted data or Jira writes
 
 - Secrets, tokens, money records, payments files or database dumps in git.
 - A company's, client's or person's real name in code, tests, docs or commit messages.

@@ -1,4 +1,4 @@
-# Writing rules
+# One rule per file, short, with no history in it
 
 - One file, one rule. A rule lives in its own Markdown file in a folder of `.claude/rules/` named for its area
   (`workflow/`, `tests/`, ...); Claude Code reads the folders recursively. A rule for some files only carries their

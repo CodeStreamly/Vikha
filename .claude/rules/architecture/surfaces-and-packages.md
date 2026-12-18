@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Architecture: surfaces and packages
+# Code a second surface needs moves to a package in the same change
 
 A surface is what a person or an agent uses Vikha through: the page today, the MCP server next, later a native app
 (iPhone, Android, Mac) or another web app, each in its own folder under `apps/`.
@@ -18,7 +18,7 @@ A surface is what a person or an agent uses Vikha through: the page today, the M
   imports it; a surface never redefines a plan, a person or `Money` locally.
 - **Where code goes.** Code one surface needs stays in that app. Code a second surface needs moves to a package
   under `packages/` in the same change, and both import it; a copy between workspaces fails the duplication stages
-  (below).
+  (`architecture/duplication-and-dead-code.md`).
 - **What a package may import.** A package of pure TypeScript (`@vikha/domain`) is open to every surface and the
   server. A package that needs the browser's DOM serves only web surfaces; one that needs React Native serves only
   native apps. A package never imports an app (`apps/*`) and never reads the environment, a key or a flag: they come

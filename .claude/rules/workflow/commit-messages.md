@@ -1,4 +1,4 @@
-# Commit messages
+# Commit messages follow Conventional Commits with the task as scope
 
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), in English, the task as scope:
 

@@ -6,7 +6,7 @@ paths:
   - 'apps/gantt/web/tsdoc.json'
 ---
 
-# TSDoc: tests
+# A test file has one header block and no other comment
 
 - **One header block per file**, before the first import, saying what the file pins down. No other comment before
   the first statement.

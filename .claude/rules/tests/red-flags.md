@@ -8,7 +8,7 @@ paths:
   - '**/test_*.py'
 ---
 
-# Tests: red flags
+# A test that shows a red flag is rewritten
 
 | Smell                                                          | Means                             |
 | -------------------------------------------------------------- | --------------------------------- |

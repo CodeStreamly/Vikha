@@ -5,7 +5,7 @@ paths:
   - 'apps/*/server/test/integration/database.test.ts'
 ---
 
-# Database: naming
+# Database names are snake_case with no reserved words
 
 - `snake_case`, lowercase SQL keywords in new files, no reserved words.
 - Tables are plural (`payments`, `receipts`); columns are singular; a foreign key is the singular table plus `_id`.

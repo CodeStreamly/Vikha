@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Architecture: duplication and dead code
+# No duplicated or dead code passes the gate
 
 - jscpd (exact, renamed, similar, semantic; code and tests), fallow (dead code, unused exports and dependencies,
   near clones, layers). Zero allowed. Shared code goes to `packages/` when two apps need it.

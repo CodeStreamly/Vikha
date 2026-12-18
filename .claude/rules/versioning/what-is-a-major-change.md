@@ -14,7 +14,7 @@ paths:
   - 'deploy/**'
 ---
 
-# Versioning: what is a major change
+# A change is breaking when a self-hoster must act by hand
 
 A change is breaking when **someone who hosts Vikha must do something by hand** to upgrade:
 
@@ -33,4 +33,4 @@ BREAKING CHANGE: set SUPABASE_AUTH_GOOGLE_CLIENT_ID before upgrading.
 
 `scripts/checks/commit_message.py` finds the first two kinds and the removed routes in the diff and refuses a
 message without `!` or the footer, and refuses any breaking commit (found or marked) whose diff adds no upgrade file
-(below). Before `1.0.0` a breaking change makes a minor release (release-please's `bump-minor-pre-major`).
+(`versioning/upgrade-files.md`). Before `1.0.0` a breaking change makes a minor release (release-please's `bump-minor-pre-major`).

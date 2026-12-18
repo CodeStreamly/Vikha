@@ -1,4 +1,4 @@
-# Parallel work
+# One task, one agent, one copy of the repository
 
 - One task, one agent, one copy of the repository: a worktree on the Mac, a cloud session in the cloud. Two agents
   never share a working copy.

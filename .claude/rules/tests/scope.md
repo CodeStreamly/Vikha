@@ -8,7 +8,7 @@ paths:
   - '**/test_*.py'
 ---
 
-# Tests
+# A test is strict, true and trustworthy
 
 How a test is written, where it lives and what makes it trustworthy. Comments and doc blocks in tests:
 `code-documentation/`. Names of test files, fixtures and doubles: `naming/tests.md`. The tiers, random order and

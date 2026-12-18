@@ -5,7 +5,7 @@ paths:
   - 'apps/*/server/test/integration/database.test.ts'
 ---
 
-# Database: table shape
+# Every table has a uuid key, timestamps and its workspace
 
 - Primary key: `id uuid PRIMARY KEY DEFAULT gen_random_uuid()` for new tables (Supabase keys users by `uuid`).
   Existing text keys stay until a task moves them.

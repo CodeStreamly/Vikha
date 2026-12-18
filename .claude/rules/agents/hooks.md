@@ -1,4 +1,4 @@
-# Hooks are few
+# Only a rule that must never be broken is a hook
 
 Only a rule that must never be broken is a hook or a deny rule (Claude Code docs: Best practices →
 Enforce the rules that can't have exceptions): a write to the production database, rewriting git history, a commit

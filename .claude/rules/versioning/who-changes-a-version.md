@@ -14,7 +14,7 @@ paths:
   - 'deploy/**'
 ---
 
-# Versioning: who changes a version: release-please, nobody else
+# Only release-please changes a version or the changelog
 
 - `CHANGELOG.md` (both), `.release-please-manifest.json`, `version.txt` and every `version` field of a
   `package.json` or `plugin.json` are written only by release-please, from the commit messages. Never edit them by

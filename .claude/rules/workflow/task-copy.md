@@ -1,4 +1,4 @@
-# Tasks: the read-only copy in Docs/Tasks
+# Docs/Tasks is a read-only copy of the board
 
 - `Docs/Tasks/` is a read-only copy: `.venv/bin/python scripts/checks/tasks_pull.py` writes it and nothing else does
   (the sandbox and a deny rule in `.claude/settings.json`). Git does not keep it (`.gitignore`): pull before picking a

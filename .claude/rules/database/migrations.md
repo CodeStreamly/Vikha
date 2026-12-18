@@ -5,7 +5,7 @@ paths:
   - 'apps/*/server/test/integration/database.test.ts'
 ---
 
-# Database: migrations
+# A migration is made by the CLI, never edited, and has its rollback
 
 The schema is the SQL files in `apps/gantt/supabase/migrations/`, laid out as the Supabase CLI lays them out and
 applied by the app at start, in order, each exactly once (`schema_migrations`,

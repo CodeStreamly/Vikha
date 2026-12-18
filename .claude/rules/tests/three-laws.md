@@ -8,7 +8,7 @@ paths:
   - '**/test_*.py'
 ---
 
-# Tests: three laws
+# A test follows the architecture, tests behaviour and stays independent
 
 1. **A test follows the architecture.** A test that is hard to write means the code is in the wrong layer; move the
    code, do not bend the test.

@@ -14,7 +14,7 @@ paths:
   - 'deploy/**'
 ---
 
-# Versioning: what carries a version
+# One product version for the server and the page, in SemVer
 
 - **One product version** for the server and the page: they ship together. SemVer, `0.x` until the first team runs its own
   copy, `1.0.0` then. It lives in `version.txt` at the root (and the README's badge); the server reads it when it starts

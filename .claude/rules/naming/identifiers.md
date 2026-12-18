@@ -6,7 +6,7 @@ paths:
   - 'scripts/**'
 ---
 
-# Naming: identifiers
+# Identifiers follow each language's case
 
 | What             | Python                                                             | TypeScript                                              |
 | ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------- |

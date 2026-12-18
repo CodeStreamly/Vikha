@@ -9,7 +9,7 @@ paths:
   - 'apps/*/.env.example'
 ---
 
-# Security: secrets
+# Secrets never reach git, logs, errors or the page
 
 - Secrets live outside the repository (`apps/gantt/.env` points at them) and never in git, logs, error messages,
   test fixtures or a task file. `.env.example` lists names only.
