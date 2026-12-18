@@ -13,7 +13,16 @@ import type { TimeOff } from '../domain/timeOff.ts';
 
 export type { AgentAccessStore, Moment, Secrets } from './accessPorts.ts';
 export type { Identities } from './signInPorts.ts';
-export type { MemberChange, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
+export type {
+  DemoContent,
+  DemoCost,
+  DemoMember,
+  DemoReceipt,
+  MemberChange,
+  MembersStore,
+  WorkspaceFiles,
+  Workspaces,
+} from './workspacePorts.ts';
 /** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */
 export class NotConnectedError extends Error {}
 

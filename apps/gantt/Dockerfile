@@ -43,8 +43,6 @@ COPY packages/domain/src packages/domain/src
 COPY apps/gantt/server/package.json apps/gantt/server/
 COPY apps/gantt/supabase/migrations apps/gantt/supabase/migrations
 COPY apps/gantt/server/src apps/gantt/server/src
-# The invented seed the first person into an empty copy gets as a demo workspace (#54; the server reads ../../seed).
-COPY apps/gantt/seed apps/gantt/seed
 COPY --from=web /repo/apps/gantt/web/dist apps/gantt/web/dist
 # The product's version, built in: the server answers it at /health (.claude/rules/versioning.md).
 COPY version.txt ./

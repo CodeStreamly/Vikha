@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What keeping the copy's workspace needs from outside: the database's workspaces and the files beside them; `ports.ts` hands them on. */
-import type { WorkspaceMember } from '@vikha/domain';
+import type { AccessRole, GanttCost, GanttReceipt, WorkspaceMember } from '@vikha/domain';
 import type { RawPaymentsDoc } from '../domain/raw.ts';
 import type { TeamToml } from '../domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
@@ -22,16 +22,41 @@ export interface Workspaces {
   wipe(): Promise<void>;
 }
 
-/** The files a workspace keeps outside the database: the invented seed a demo is filled from, and its task copy. */
+/** The files a workspace keeps outside the database: its task copy. */
 export interface WorkspaceFiles {
-  /** The seed's team. */
-  seedTeam(): Promise<TeamToml>;
-  /** The seed's payments file, validated. */
-  seedPayments(): Promise<RawPaymentsDoc>;
-  /** Put the seed's tasks into the workspace's task copy, as a last pull would have left them. */
-  seedTasks(): Promise<void>;
   /** Remove the workspace's task copy. */
   dropTasks(): Promise<void>;
+}
+
+/** A procurement of the demo, its project named by name (the plan gives its id). */
+export type DemoCost = Omit<GanttCost, 'id' | 'log'>;
+
+/** Money received on one of the demo's payments, by the payment's id. */
+export type DemoReceipt = GanttReceipt & { readonly payment: string };
+
+/** A member of the demo besides its owner: their email, id on the team, role and the projects they see by name. */
+export interface DemoMember {
+  readonly email: string;
+  readonly person: string;
+  readonly role: AccessRole;
+  /** The projects they see by name; null: every one. */
+  readonly projects: readonly string[] | null;
+}
+
+/** The invented studio a demo is filled with, dated from the day it is made (`YYYY-MM-DD`). */
+export interface DemoContent {
+  /** The id of the PM's seat: the newcomer takes it, and the demo's changes are theirs. */
+  readonly seat: string;
+  /** The team. */
+  team(made: string): TeamToml;
+  /** The clients' payments, as the PM's payments file holds them. */
+  payments(made: string): RawPaymentsDoc;
+  /** What the studio pays for. */
+  costs(made: string): DemoCost[];
+  /** Money received on its payments besides what their invoices say was paid. */
+  receipts(made: string): DemoReceipt[];
+  /** Who sees what besides the owner. */
+  members(): readonly DemoMember[];
 }
 
 /** A member's role, rights or state as set, with who set them (their email) and why. */

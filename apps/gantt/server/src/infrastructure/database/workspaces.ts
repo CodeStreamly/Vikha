@@ -39,6 +39,7 @@ const SETTINGS = z.object({
   team: TEAM.optional(),
   origin: z.enum(['environment', 'demo']).optional(),
   owner: z.string().optional(),
+  madeOn: z.string().optional(),
 });
 
 /**

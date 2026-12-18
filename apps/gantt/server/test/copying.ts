@@ -1,22 +1,32 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The copy's workspace over stores in memory: its workspaces and mark, the seed and task copy, and parts built over
- * the fixtures' tasks and payments, so the use cases run as the server runs them.
+ * The copy's workspace over stores in memory: its workspaces and mark, its task copy, the studio a demo is filled
+ * with, and parts built over the fixtures' tasks and payments, so the use cases run as the server runs them.
  *
  * @remarks
- * The seed here is the fixtures' (Dana and Pat of Acme, their payments); the task copy holds the fixtures' items once
- * seeded and nothing before. Pinned by `test/smoke/copyFactories.test.ts`.
+ * The studio here is the fixtures' (Dana and Pat of Acme, their payments, one tool, Dana and Lee as members); a demo's tasks
+ * are the fixtures' items, an environment's workspace has none. Pinned by `test/smoke/copyFactories.test.ts`.
  */
 import { CostsService, PaymentsService } from '../src/application/money.ts';
 import type { WorkspaceMember } from '@vikha/domain';
-import type { MemberChange, MembersStore, TaskSource, WorkspaceFiles, Workspaces } from '../src/application/ports.ts';
+import type {
+  DemoContent,
+  DemoCost,
+  DemoReceipt,
+  DemoMember,
+  MemberChange,
+  MembersStore,
+  TaskSource,
+  WorkspaceFiles,
+  Workspaces,
+} from '../src/application/ports.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import { CopyWorkspace, type Parts } from '../src/application/workspace.ts';
 import type { Newcomer } from '../src/domain/demo.ts';
 import type { RawPaymentsDoc } from '../src/domain/raw.ts';
 import { teamFrom, type TeamToml } from '../src/domain/team.ts';
-import type { Workspace, WorkspaceDraft } from '../src/domain/workspace.ts';
+import { originOf, type Workspace, type WorkspaceDraft } from '../src/domain/workspace.ts';
 import { CLOCK, MemoryCosts, MemoryPayments, paymentsDoc, sourcedTasks, teamFile } from './support.ts';
 import { makeWorkspaceDraft, makeWorkspaceSettings } from './workspaces.ts';
 
@@ -100,72 +110,121 @@ class MemoryWorkspaces implements Workspaces {
   }
 }
 
-/** The seed (the fixtures') and a task copy in memory: seeded or not. */
+/** A task copy in memory: how many times it was dropped. */
 class MemoryFolders implements WorkspaceFiles {
-  hasTasks = false;
-  /** What copying the seed's tasks fails with, when it fails. */
-  failure: Error | null = null;
-
-  /** The fixtures' team. */
-  seedTeam(): Promise<TeamToml> {
-    return Promise.resolve(makeSeedTeam());
-  }
-
-  /** The fixtures' payments. */
-  seedPayments(): Promise<RawPaymentsDoc> {
-    return Promise.resolve(paymentsDoc());
-  }
-
-  /** The task copy holds the seed's tasks, unless copying them fails. */
-  seedTasks(): Promise<void> {
-    if (this.failure !== null) return Promise.reject(this.failure);
-    this.hasTasks = true;
-    return Promise.resolve();
-  }
+  drops = 0;
 
   /** The task copy is gone. */
   dropTasks(): Promise<void> {
-    this.hasTasks = false;
+    this.drops += 1;
     return Promise.resolve();
   }
 }
 
-/** The fixtures' tasks while the folders hold them, else none; never pulled from anywhere. */
-function tasksIn(folders: MemoryFolders): TaskSource {
+/** The studio a demo is filled with: the fixtures' team with Pat's seat, their payments, one tool, two members. */
+class MemoryStudio implements DemoContent {
+  readonly seat = 'pm-1';
+  /** The days it was asked for. */
+  readonly days: string[] = [];
+  /** What reading its payments fails with, when it fails. */
+  failure: Error | null = null;
+
+  /** The fixtures' team. */
+  team(made: string): TeamToml {
+    this.days.push(made);
+    return makeSeedTeam();
+  }
+
+  /** The fixtures' payments, unless reading them fails. */
+  payments(): RawPaymentsDoc {
+    if (this.failure !== null) throw this.failure;
+    return paymentsDoc();
+  }
+
+  /** A design tool from the day the demo was made, its project named by name. */
+  costs(made: string): DemoCost[] {
+    return [makeDemoCost({ from: made })];
+  }
+
+  /** Forty of the fixtures' hundred-dollar payment, received on the day the demo was made. */
+  receipts(made: string): DemoReceipt[] {
+    return [{ payment: 'PL-5', date: made, amount: 40, rate: 1, rateSource: 'manual' }];
+  }
+
+  /** Dana, a manager over everything; Lee, a member who sees the website and a project the plan does not have. */
+  members(): readonly DemoMember[] {
+    return [
+      { email: 'dana@acme.example', person: 'dev-1', role: 'manager', projects: null },
+      { email: 'lee@acme.example', person: 'dev-2', role: 'member', projects: ['Acme — Website', 'Nowhere'] },
+    ];
+  }
+}
+
+/** A tool the studio pays for monthly, for the fixtures' project «Acme — Website» (by name), owned by Pat. */
+function makeDemoCost(over: Partial<DemoCost> = {}): DemoCost {
+  const money = { amount: 15, currency: 'USD', billing: 'month' as const };
   return {
-    pull: () => Promise.reject(new Error('No tracker account')),
-    tasks: () => Promise.resolve(folders.hasTasks ? sourcedTasks() : []),
-    pulledAt: () => Promise.resolve(folders.hasTasks ? '2026-12-03T19:40' : ''),
+    kind: 'tool',
+    title: 'Design tool',
+    vendor: 'Canvasly',
+    project: 'Acme — Website',
+    ...money,
+    from: '2026-12-03',
+    to: null,
+    seats: 2,
+    owner: 'pm-1',
+    note: '',
+    ...over,
   };
 }
 
-/** A copy over memory: its store, folders, payments, the lines it logged, and the copy itself. */
+/** A demo's tasks: the fixtures', read now; an environment's workspace: none, and no tracker to pull. */
+function tasksOf(workspace: Workspace | null): TaskSource {
+  const isDemo = workspace !== null && originOf(workspace.settings) === 'demo';
+  return {
+    pull: () => (isDemo ? Promise.resolve() : Promise.reject(new Error('No tracker account'))),
+    tasks: () => Promise.resolve(isDemo ? sourcedTasks() : []),
+    pulledAt: () => Promise.resolve(isDemo ? '2026-12-03T19:40' : ''),
+  };
+}
+
+/** A copy over memory: its store, folders, studio, members, payments, procurements, the lines it logged, the copy. */
 export interface MemoryCopy {
   readonly copy: CopyWorkspace;
   readonly store: MemoryWorkspaces;
   readonly folders: MemoryFolders;
+  readonly studio: MemoryStudio;
+  readonly members: MemoryMembers;
   readonly payments: MemoryPayments;
+  readonly costs: MemoryCosts;
   readonly said: string[];
 }
 
 /** The copy opened over memory, holding the store's workspace (none by default). */
 export async function openCopy(store = new MemoryWorkspaces()): Promise<MemoryCopy> {
-  const [folders, payments] = [new MemoryFolders(), new MemoryPayments()];
+  const [folders, payments, costs, studio, members] = [
+    new MemoryFolders(),
+    new MemoryPayments(),
+    new MemoryCosts(),
+    new MemoryStudio(),
+    new MemoryMembers(),
+  ];
   const said: string[] = [];
   const partsOf = (workspace: Workspace | null): Promise<Parts> => {
     const team = { read: () => Promise.resolve(teamFrom(workspace?.settings.team ?? {})) };
     const zone = workspace === null ? 'UTC' : teamFrom(workspace.settings.team ?? {}).timezone;
-    const clock = { today: () => `today in ${zone}`, minute: () => `now in ${zone}` };
-    const plans = new PlanService({ tasks: tasksIn(folders), team, payments, clock: CLOCK });
+    const clock = { today: () => (zone === 'UTC' ? '2026-12-03' : '2026-12-04'), minute: () => `now in ${zone}` };
+    const plans = new PlanService({ tasks: tasksOf(workspace), team, payments, costs, clock: CLOCK });
     const books = { payments, plans, clock: CLOCK };
-    const [money, costs] = [new PaymentsService(books), new CostsService(new MemoryCosts(), books)];
-    return Promise.resolve({ plans, money, costs, team, isTrackerSet: false, zone, clock });
+    const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books) };
+    return Promise.resolve({ plans, ...parts, team, isTrackerSet: false, zone, clock });
   };
   const say = (line: string): void => {
     said.push(line);
   };
-  const copy = await CopyWorkspace.open({ store, files: folders, partsOf, say }, await store.first());
-  return { copy, store, folders, payments, said };
+  const deps = { store, files: folders, demo: studio, members, partsOf, say };
+  const copy = await CopyWorkspace.open(deps, await store.first());
+  return { copy, store, folders, studio, members, payments, costs, said };
 }
 
 /** The copy holding a kept workspace with the fixtures' team, which no one owns yet. */

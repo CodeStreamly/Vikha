@@ -1,0 +1,151 @@
+{
+  "timezone": "Europe/Lisbon",
+  "seat": "acct-pm",
+  "columns": {
+    "people": "id, name, email, weekly hours, time off",
+    "payments": "id, client, project, what, amount, currency, due, milestone [epic, terms days, invoice task], invoice [number, sent, paid [usd, day]]",
+    "receipts": "payment, day, amount, rate to USD",
+    "costs": "kind, title, vendor, project, amount in USD, billing, from, to, seats, owner, note, payments",
+    "members": "email, person, role, projects"
+  },
+  "people": [
+    ["acct-pm", "Pat Morgan", "pat@studio.example", null, []],
+    ["acct-nadia", "Nadia Karim", "nadia@studio.example", 40, [[12, 16]]],
+    ["acct-omar", "Omar Haddad", "omar@studio.example", 32, [[-20, -18]]],
+    ["acct-lee", "Lee Park", "lee@studio.example", 40, [[28, 39]]],
+    ["acct-sofia", "Sofia Reyes", "sofia@studio.example", 40, [[3, 3]]],
+    ["acct-theo", "Theo Lambert", "theo@studio.example", 24, []]
+  ],
+  "rates": {
+    "USD": 1,
+    "EUR": 1.08,
+    "GBP": 1.27
+  },
+  "paidShare": 0.95,
+  "payments": [
+    ["PAY-1", "Acme", "Acme — Website", "Advance", 4000, "EUR", -45, null, ["INV-101", -45, [4320, -40]]],
+    [
+      "PAY-2",
+      "Acme",
+      "Acme — Website",
+      "Design approved",
+      3000,
+      "EUR",
+      -6,
+      ["DEMO-1", 14, null],
+      ["INV-102", -20, null]
+    ],
+    ["PAY-3", "Acme", "Acme — Website", "Launch", 6000, "EUR", 34, ["DEMO-5", 14, "DEMO-17"], null],
+    [
+      "PAY-4",
+      "Lumen Works",
+      "Lumen Works — Mobile app",
+      "Advance",
+      5000,
+      "USD",
+      -20,
+      null,
+      ["INV-103", -20, [5000, -15]]
+    ],
+    [
+      "PAY-5",
+      "Lumen Works",
+      "Lumen Works — Mobile app",
+      "Beta delivered",
+      9000,
+      "USD",
+      65,
+      ["DEMO-20", 30, "DEMO-28"],
+      null
+    ],
+    [
+      "PAY-6",
+      "Northwind",
+      "Northwind — Data platform",
+      "Pipeline delivered",
+      7500,
+      "GBP",
+      45,
+      ["DEMO-40", 30, "DEMO-46"],
+      null
+    ],
+    [
+      "PAY-7",
+      "Northwind",
+      "Northwind — Data platform",
+      "Advance",
+      3000,
+      "GBP",
+      -60,
+      null,
+      ["INV-100", -60, [3810, -52]]
+    ],
+    ["PAY-8", "Lumen Works", "Lumen Works — Mobile app", "Store release", 6000, "USD", 90, ["DEMO-29", 30, null], null]
+  ],
+  "receipts": [["PAY-2", -3, 1500, 1.08]],
+  "costs": [
+    ["tool", "Design tool", "Canvasly", null, 15, "month", -90, null, 2, "acct-lee", "", []],
+    ["tool", "Website hosting", "Cloudnest", "Acme — Website", 40, "month", -30, null, null, "acct-theo", "", []],
+    ["tool", "Code hosting", "Repohub", null, 240, "year", -120, null, 6, "acct-theo", "", []],
+    [
+      "tool",
+      "Stock photos",
+      "Picturely",
+      "Acme — Website",
+      29,
+      "month",
+      -70,
+      -10,
+      null,
+      "acct-lee",
+      "Cancelled after the style guide was done.",
+      []
+    ],
+    [
+      "contractor",
+      "Illustrations for the app",
+      "Mira Studio",
+      "Lumen Works — Mobile app",
+      1200,
+      "once",
+      -10,
+      null,
+      null,
+      "acct-pm",
+      "Twelve screens, two rounds.",
+      []
+    ],
+    [
+      "contractor",
+      "Data audit",
+      "Ledgerline",
+      "Northwind — Data platform",
+      2000,
+      "once",
+      8,
+      null,
+      null,
+      "acct-pm",
+      "Checks the old report's totals.",
+      []
+    ],
+    [
+      "fee",
+      "Referral of Northwind",
+      "Brightpath Partners",
+      "Northwind — Data platform",
+      750,
+      "once",
+      -55,
+      null,
+      null,
+      "acct-pm",
+      "",
+      ["PAY-6"]
+    ]
+  ],
+  "members": [
+    ["nadia@studio.example", "acct-nadia", "manager", null],
+    ["omar@studio.example", "acct-omar", "member", ["Lumen Works — Mobile app", "Northwind — Data platform"]]
+  ]
+}

@@ -15,9 +15,10 @@ import { CostsService, PaymentsService } from './application/money.ts';
 import type { Priorities, TaskSource, TimeOffCalendar } from './application/ports.ts';
 import { PlanService } from './application/refresh.ts';
 import type { Parts } from './application/workspace.ts';
-import type { Workspace } from './domain/workspace.ts';
+import { originOf, type Workspace } from './domain/workspace.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
 import { USUAL_SHAPE } from './infrastructure/atlassian/shape.ts';
+import { DemoTracker } from './infrastructure/demo/tracker.ts';
 import { trackerSources } from './infrastructure/atlassian/sources.ts';
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';
 import { IcsCalendar } from './infrastructure/calendar/ics.ts';
@@ -57,6 +58,17 @@ export function browseBase(site: string): string {
   return site === '' ? '' : `${site}/browse/`;
 }
 
+/**
+ * Where the workspace's tasks and priorities come from: a demo's invented tracker, dated from the day it was made;
+ * else Jira over the environment's account, or its task copy alone.
+ */
+function taskSources(env: Env, workspace: Workspace | null, zone: string): readonly [TaskSource, Priorities | null] {
+  const clock = new SystemClock(zone);
+  if (workspace === null || originOf(workspace.settings) !== 'demo') return atlassian(env, zone, shapeFor(workspace));
+  const tracker = new DemoTracker(workspace.settings.madeOn ?? clock.today(), () => clock.minute());
+  return [tracker, tracker];
+}
+
 /** The copy's environment, its database and its workspaces' store: what every workspace's parts are built over. */
 interface Ground {
   readonly env: Env;
@@ -70,7 +82,7 @@ export async function partsFor({ env: given, db, store }: Ground, workspace: Wor
   const team = teamFor(env, { store, workspace }, db);
   const zone = (await team.read()).timezone;
   const clock = new SystemClock(zone);
-  const [tasks, priorities] = atlassian(env, zone, shapeFor(workspace));
+  const [tasks, priorities] = taskSources(env, workspace, zone);
   const site = siteOf(env);
   const payments = new DbPayments(db);
   const plans = new PlanService({
@@ -86,5 +98,6 @@ export async function partsFor({ env: given, db, store }: Ground, workspace: Wor
   const books = { payments, plans, clock };
   const money = new PaymentsService(books);
   const costs = new CostsService(new DbCosts(db), books);
-  return { plans, money, costs, team, isTrackerSet: accountOf(env) !== null, zone, clock };
+  const isTrackerSet = accountOf(env) !== null || tasks instanceof DemoTracker;
+  return { plans, money, costs, team, isTrackerSet, zone, clock };
 }

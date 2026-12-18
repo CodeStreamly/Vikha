@@ -57,6 +57,8 @@ export interface WorkspaceSettings {
   readonly origin?: WorkspaceOrigin | undefined;
   /** Its owner's email, lower case; absent until its first member signs in. */
   readonly owner?: string | undefined;
+  /** The day a demo was made, its invented work dated from it; absent in any other workspace. */
+  readonly madeOn?: string | undefined;
 }
 
 /** The tokens a workspace holds; an empty one is not set. */

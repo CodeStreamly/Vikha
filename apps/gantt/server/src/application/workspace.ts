@@ -6,11 +6,13 @@
  *
  * @remarks
  * A copy holds one workspace or none. With none (a new install, or after a delete) nobody is on its team, and the
- * first person who signs in by a way the copy offers gets the demo workspace, filled from the invented seed, as its
- * owner. A delete removes the workspace and all its data for good and leaves the copy empty; nothing makes a
+ * first person who signs in by a way the copy offers gets the demo workspace, the invented studio filled in through
+ * the use cases (`demo.ts`), as its owner. A delete removes the workspace and all its data for good and leaves the copy empty; nothing makes a
  * workspace again but the next such sign-in. One change at a time: two first sign-ins make one demo.
  */
 import { demoDraft, type Newcomer } from '../domain/demo.ts';
+import { fillDemo } from './demo.ts';
+import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { deletable, roleIn, type Deleter, type Workspace, type WorkspaceRole } from '../domain/workspace.ts';
@@ -18,7 +20,7 @@ import type { CostsService, PaymentsService } from './money.ts';
 import type { Clock, TeamSource } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { Door } from './signInPorts.ts';
-import type { WorkspaceFiles, Workspaces } from './workspacePorts.ts';
+import type { DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 import { Serial } from '@vikha/domain';
 
 /** What follows the workspace: its plan, money and team, whether its tracker can be pulled, its time zone and clock. */
@@ -32,10 +34,15 @@ export interface Parts {
   readonly clock: Clock;
 }
 
-/** What the copy's workspace is kept with: the store, the files beside it, how its parts are made, where it logs. */
+/**
+ * What the copy's workspace is kept with: the store, the files beside it, the studio a demo is filled with, its
+ * members, how its parts are made, where it logs.
+ */
 interface CopyDeps {
   readonly store: Workspaces;
   readonly files: WorkspaceFiles;
+  readonly demo: DemoContent;
+  readonly members: MembersStore;
   /** The parts over this workspace, or over none. */
   readonly partsOf: (workspace: Workspace | null) => Promise<Parts>;
   /** One line to the server's log. */
@@ -122,20 +129,21 @@ export class CopyWorkspace implements Door {
    * The newcomer into an empty copy gets the demo workspace as its owner: false when the copy holds one already.
    *
    * @remarks
-   * The demo's tasks go into its task copy before its parts are made, and its payments are imported after, placed
-   * against its plan.
+   * Made today, in the PM's seat of the invented studio; its parts are made over it, then its payments, procurements
+   * and members put in through their use cases, placed against its plan.
    */
   welcome(newcomer: Newcomer): Promise<boolean> {
     return this.#line.run(async () => {
       if (this.#workspace !== null) return false;
-      const { store, files } = this.#deps;
-      const kept = await store.keepFirst(demoDraft(await files.seedTeam(), newcomer));
+      const { store, demo } = this.#deps;
+      const made = this.#parts.clock.today();
+      const kept = await store.keepFirst(demoDraft(demo.team(made), newcomer, { made, seat: demo.seat }));
       if (kept === null) {
         await this.#become(await store.first());
         return false;
       }
       try {
-        await this.#filled(kept);
+        await this.#filled(kept, { made, owner: newcomer.email });
       } catch (error) {
         await this.#undone().catch((undoing: unknown) => {
           throw new AggregateError([error, undoing], 'The demo failed and could not be undone');
@@ -146,12 +154,11 @@ export class CopyWorkspace implements Door {
     });
   }
 
-  /** The kept demo filled from the seed: its tasks, then held, then its payments. */
-  async #filled(kept: Workspace): Promise<void> {
-    const { files } = this.#deps;
-    await files.seedTasks();
+  /** The kept demo held, then filled through the use cases as its owner. */
+  async #filled(kept: Workspace, by: { readonly made: string; readonly owner: string }): Promise<void> {
+    const { demo, members } = this.#deps;
     await this.#become(kept);
-    await this.parts().money.importFile({ read: () => files.seedPayments() });
+    await fillDemo({ parts: this.parts(), content: demo, team: new TeamAccess(this, members), ...by });
   }
 
   /** Everything a half-made demo left wiped, so the copy is empty again. */

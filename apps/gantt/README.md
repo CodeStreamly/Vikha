@@ -46,9 +46,11 @@ in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy has no sign-in and opens o
 
 **The demo workspace and deleting a workspace.** A copy with no workspace (a new install whose `.env` names no
 tracker and no team file, or one whose workspace was deleted) lets in the first person who signs in by a way it
-offers with an email the provider has verified. That person becomes the owner of a new workspace «Demo», filled from
-`seed/` (`VIKHA_SEED_DIR`): its team with them in it (matched by email, so the test account comes in as Pat), its
-Jira cache and its payments; it reads no tracker, team file or calendar. From then on only the owner and the team
+offers with an email the provider has verified. That person becomes the owner of a new workspace «Demo»: an invented
+studio (`server/src/infrastructure/demo/`) with three clients' projects, six people and the PM's seat taken by the
+newcomer, dated from the day it is made. Its tasks come from an invented tracker («Refresh» works); its payments, money received,
+procurements and members' access are put in through the same use cases the page and an agent call, each logged. It
+reads no tracker, team file or calendar. From then on only the owner and the team
 get in. A copy whose workspace came from `.env` and the team file has no owner until the first member signs in, who
 becomes it. The owner deletes the workspace for good, with every setting, payment, procurement, agent connection and
 the task cache, by naming it: `POST /api/workspace/delete` with `{"name": "Demo"}` (the session ends with it), or the

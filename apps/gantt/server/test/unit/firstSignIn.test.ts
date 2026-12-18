@@ -25,19 +25,14 @@ async function signedInto(memory: MemoryCopy, account = makePatAccount()): Promi
   return [finished.ok, memory.store.kept?.name ?? null];
 }
 
-test('the first person into an empty copy gets in and is the owner of its new demo', async () => {
+test("the first person into an empty copy gets in, owns its new demo and sits in its PM's seat", async () => {
   const memory = await openCopy();
   const service = new SignInService(new MemoryIdentities(makePatAccount()), new CountingSecrets(), memory.copy);
   const isEmptyBefore = service.isEmpty();
   const finished = await service.finish('code-1', 'secret-1');
   assert.deepEqual(
     [isEmptyBefore, finished.ok, service.isEmpty(), await service.viewer(makePatAccount())],
-    [
-      true,
-      true,
-      false,
-      { name: 'Pat Lee', email: 'pat@acme.example', picture: null, member: 'person-7', role: 'owner' },
-    ],
+    [true, true, false, { name: 'Pat Lee', email: 'pat@acme.example', picture: null, member: 'pm-1', role: 'owner' }],
   );
 });
 

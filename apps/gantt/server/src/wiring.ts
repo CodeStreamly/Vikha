@@ -8,8 +8,8 @@
  * priorities page, the time off calendar) are moved into the first workspace on the first start and read from it
  * after that; a value set here still wins (`environment.ts`). Its tokens are sealed with the copy's key, made on the
  * first start at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default) and never put in the database. A copy whose
- * environment and team file give nothing starts empty: the first person to sign in gets a demo workspace filled from
- * the seed, and none of these settings apply to it. A copy whose workspace was deleted stays empty after a restart.
+ * environment and team file give nothing starts empty: the first person to sign in gets a demo workspace, an invented
+ * studio, and none of these settings apply to it. A copy whose workspace was deleted stays empty after a restart.
  *
  * - `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` (or `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN`): the Atlassian account,
  *   read only. Without it the chart serves the cache and «Refresh» says why it failed.
@@ -23,7 +23,6 @@
  *   the first start, read from there after that.
  * - `PAYMENTS_FILE`: the PM's payments file (/finance/payments.json), read only by `import-payments`.
  * - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page. `PORT`: 8080.
- * - `VIKHA_SEED_DIR`: the invented seed a demo workspace is filled from (apps/gantt/seed, in the image too).
  * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated.
  * - `VIKHA_BUILD`: the short commit the image was built from, answered at /health with the version (version.txt);
  *   `VIKHA_BUILT_AT`: when the image was built, shown in Settings.
@@ -50,6 +49,7 @@ import { TeamAccess } from './application/teamAccess.ts';
 import { CopyWorkspace, following } from './application/workspace.ts';
 import { partsFor, tasksFolder } from './parts.ts';
 import { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
+import { STUDIO } from './infrastructure/demo/content.ts';
 import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
 import { agentAccessOver } from './application/connections.ts';
 import { UpdateService } from './application/updates.ts';
@@ -79,9 +79,6 @@ export const VERSION_FILE = foundUp('version.txt', import.meta.dirname);
 
 /** The built page, when STATIC_DIR does not say. */
 const PAGE = new URL('../../web/dist/', import.meta.url).pathname;
-
-/** The invented seed a demo workspace is filled from, when VIKHA_SEED_DIR does not say: apps/gantt/seed. */
-const SEED = new URL('../../seed/', import.meta.url).pathname;
 
 /** A switch's value (`on`, `off`), or null when unset; a RangeError for anything else. */
 function switchOf(given: string): boolean | null {
@@ -156,15 +153,22 @@ export function signInFor(env: Env, door: Door): SignInService | null {
   return auth === null ? null : new SignInService(new SupabaseIdentities(auth), new NodeSecrets(), door);
 }
 
-/** The copy's workspace over its database, the seed (`VIKHA_SEED_DIR`, the image's by default) and its task copy. */
+/** The copy's workspace over its database, its task copy and the invented studio a demo is filled with. */
 async function copyOver(given: Env, db: Kysely<Database>): Promise<CopyWorkspace> {
   const { store, workspace } = await settle(given, db);
-  const files = new WorkspaceFolders(value(given, 'VIKHA_SEED_DIR', SEED), tasksFolder(given));
+  const files = new WorkspaceFolders(tasksFolder(given));
   const say = (line: string): void => {
     logLine('info', line);
   };
   return CopyWorkspace.open(
-    { store, files, partsOf: (held) => partsFor({ env: given, db, store }, held), say },
+    {
+      store,
+      files,
+      demo: STUDIO,
+      members: new DbMembers(db),
+      partsOf: (held) => partsFor({ env: given, db, store }, held),
+      say,
+    },
     workspace,
   );
 }

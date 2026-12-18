@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The copy's workspace: an empty copy welcomes its first person with a demo filled from the seed, which they own;
+ * The copy's workspace: an empty copy welcomes its first person with a demo, the invented studio filled in through
+ * the use cases, which they own;
  * the first member into a workspace with no owner becomes it; the owner deletes it by name, which empties the copy;
  * the plan follows each change without a restart.
  */
@@ -35,16 +36,77 @@ test('the first person into an empty copy gets the demo: named Demo, their own, 
   );
 });
 
-test("the demo's team is the seed's with the newcomer in it", async () => {
-  const { copy } = await openCopy();
+test("the demo's team is the studio's, made today, with the newcomer in the PM's seat", async () => {
+  const { copy, studio, store } = await openCopy();
   await copy.welcome(makeNewcomer());
   assert.deepEqual(
-    (await copy.team()).members.map((member) => [member.id, member.email]),
+    [(await copy.team()).members.map((member) => [member.id, member.email]), studio.days, store.kept?.settings.madeOn],
     [
-      ['dev-1', 'dana@acme.example'],
-      ['pm-1', ''],
-      ['person-7', 'pat@acme.example'],
+      [
+        ['dev-1', 'dana@acme.example'],
+        ['pm-1', 'pat@acme.example'],
+      ],
+      ['2026-12-03'],
+      '2026-12-03',
     ],
+  );
+});
+
+test("the demo's procurements go in through their use case: an id, the plan's project, the PM's change, logged", async () => {
+  const { copy } = await openCopy();
+  await copy.welcome(makeNewcomer());
+  const [cost] = (await copy.parts().plans.last()).plan.costs ?? [];
+  assert.deepEqual(
+    [cost?.id, cost?.project, cost?.from, cost?.log.map((entry) => [entry.by, entry.action, entry.comment])],
+    ['CO-001', 'acmewebsite', '2026-12-03', [['pm-1', 'cost.add', 'Set up with the demo']]],
+  );
+});
+
+test("the demo's money received goes in through the receipts' use case, by the PM, logged with why", async () => {
+  const { copy } = await openCopy();
+  await copy.welcome(makeNewcomer());
+  const payment = (await copy.parts().plans.last()).plan.payments?.find((one) => one.id === 'PL-5');
+  assert.deepEqual(
+    [
+      payment?.received.map(({ date, amount }) => [date, amount]),
+      (payment?.log ?? []).map((entry) => [entry.by, entry.action, entry.comment]),
+    ],
+    [
+      [
+        ['2026-03-20', 100],
+        ['2026-12-03', 40],
+      ],
+      [['pm-1', 'receipt.add', 'Set up with the demo']],
+    ],
+  );
+});
+
+test("the demo's members get their access from its owner, saying why, their projects by the plan's ids", async () => {
+  const { copy, members } = await openCopy();
+  await copy.welcome(makeNewcomer());
+  const seen = members.changes.map(({ workspace, member, by, note }) => [
+    workspace,
+    member.email,
+    member.role,
+    by,
+    note,
+  ]);
+  assert.deepEqual(seen, [
+    ['workspace-2', 'dana@acme.example', 'manager', 'pat@acme.example', 'Set up with the demo'],
+    ['workspace-2', 'lee@acme.example', 'member', 'pat@acme.example', 'Set up with the demo'],
+  ]);
+  assert.deepEqual(
+    members.changes.map((change) => change.member.access),
+    [{}, { projects: ['acmewebsite'] }],
+  );
+});
+
+test("the owner's access changes are under their email as the team keeps it, in lower case", async () => {
+  const { copy, members } = await openCopy();
+  await copy.welcome(makeNewcomer({ email: 'Pat@Acme.example' }));
+  assert.deepEqual(
+    members.changes.map((change) => change.by),
+    ['pat@acme.example', 'pat@acme.example'],
   );
 });
 
@@ -104,8 +166,8 @@ test('its owner deletes the workspace by name: its data and tasks go, the copy i
   await copy.remove({ by: { email: makeEmail('pat') }, name: 'Demo' });
   const { plan } = await copy.parts().plans.last();
   assert.deepEqual(
-    [copy.isEmpty(), store.wipes, store.isMarked, folders.hasTasks, plan.items.length, (await copy.team()).members],
-    [true, 1, true, false, 0, []],
+    [copy.isEmpty(), store.wipes, store.isMarked, folders.drops, plan.items.length, (await copy.team()).members],
+    [true, 1, true, 1, 0, []],
   );
   assert.deepEqual(said, ['Workspace workspace-2 deleted by its owner']);
 });
@@ -165,37 +227,35 @@ test("the clock and zone the copy lends follow the workspace held: none in UTC, 
   await copy.remove({ by: 'copy key', name: 'Demo' });
   seen.push([held.zone(), clock.today(), clock.minute()]);
   assert.deepEqual(seen, [
-    ['UTC', 'today in UTC', 'now in UTC'],
-    ['Europe/Kyiv', 'today in Europe/Kyiv', 'now in Europe/Kyiv'],
-    ['UTC', 'today in UTC', 'now in UTC'],
+    ['UTC', '2026-12-03', 'now in UTC'],
+    ['Europe/Kyiv', '2026-12-04', 'now in Europe/Kyiv'],
+    ['UTC', '2026-12-03', 'now in UTC'],
   ]);
 });
 
-test("the plan refreshed and the last pull are the held workspace's: none pulled, then the demo seeded, no tracker", async () => {
+test("the plan refreshed and the last pull are the held workspace's: none, then the demo's tracker, which refreshes", async () => {
   const { copy } = await openCopy();
   const held = following(copy);
   const before = await held.pulledAt();
-  await copy.welcome(makeNewcomer());
   await assert.rejects(held.refresh(), { message: 'No tracker account' });
+  await copy.welcome(makeNewcomer());
+  await held.refresh();
   assert.deepEqual([before, await held.pulledAt()], ['', '2026-12-03T19:40']);
 });
 
 test('a demo that fails half-made is undone: the copy stays empty, and the next sign-in makes it whole', async () => {
-  const { copy, store, folders } = await openCopy();
-  folders.failure = new Error('EACCES, Permission denied');
+  const { copy, store, studio } = await openCopy();
+  studio.failure = new Error('EACCES, Permission denied');
   await assert.rejects(copy.welcome(makeNewcomer()), { message: 'EACCES, Permission denied' });
-  const after = [copy.held(), await store.first(), folders.hasTasks];
-  folders.failure = null;
+  const after = [copy.held(), await store.first(), (await copy.parts().plans.last()).plan.items.length];
+  studio.failure = null;
   const isWelcomed = await copy.welcome(makeNewcomer());
-  assert.deepEqual(
-    [...after, isWelcomed, copy.held()?.name, folders.hasTasks],
-    [null, null, false, true, 'Demo', true],
-  );
+  assert.deepEqual([...after, isWelcomed, copy.held()?.name], [null, null, 0, true, 'Demo']);
 });
 
 test('a demo that fails and then fails to be undone reports both failures, the first one first', async () => {
-  const { copy, store, folders } = await openCopy();
-  [folders.failure, store.wipeFailure] = [new Error('EACCES, Permission denied'), new Error('The database is gone')];
+  const { copy, store, studio } = await openCopy();
+  [studio.failure, store.wipeFailure] = [new Error('EACCES, Permission denied'), new Error('The database is gone')];
   const failure = await copy.welcome(makeNewcomer()).then(
     () => null,
     (error: unknown) => error,

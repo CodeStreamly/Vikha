@@ -92,6 +92,9 @@ work, this list is the session's. It is shared across sessions (`CLAUDE_CODE_TAS
    reached and what was checked.
    The report ends with «Noticed along the way» (`AGENTS.md` → A defect found is handled in the same answer).
 4. Docs follow the code: `README.md`, `Docs/`, `apps/gantt/README.md`, these rules, when what they say changed.
+   A task that brings something a person keeps in Vikha (a new table, a new screen's records) also adds it to the
+   demo studio (`server/src/infrastructure/demo/`), put in through its own use case at the demo's first start, so
+   every screen of a new copy is filled.
 5. One commit per task, pushed to `origin main` (the owner's repository). Never force-push, never
    rewrite history (enforced by `scripts/checks/history_guard.py`).
 6. A branch is deleted as soon as it is merged, on GitHub too; only

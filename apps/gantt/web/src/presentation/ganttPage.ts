@@ -84,6 +84,9 @@ export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'connections' 
  * @remarks
  * `settings` is null when the server could not be reached: GanttApp then keeps them in this browser and nothing it
  * reports goes to the server.
+ *
+ * @knownIssue design - GanttApp names the task source «Jira» beside Refresh whatever the workspace's source is (the
+ * demo's invented tracker too), and has no prop for the name, project/dialogs/ask-2026-12-18-refresh-source-name.json
  */
 export function appProps(
   opened: Opened | 'loading',
