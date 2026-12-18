@@ -1,3 +1,10 @@
+---
+paths:
+  - 'Docs/Tasks/**'
+  - 'scripts/checks/tasks_*.py'
+  - 'scripts/checks/board_*.py'
+---
+
 # Docs/Tasks is a read-only copy of the board
 
 - `Docs/Tasks/` is a read-only copy: `.venv/bin/python scripts/checks/tasks_pull.py` writes it and nothing else does

@@ -26,7 +26,8 @@ ErrorReporter, HTTP errors, request ids), `database/`, `security/`, `calling-an-
 releases, the changelog, what makes a change breaking).
 
 Procedures of several steps are skills in `.claude/skills/`: `check-a-fix` (every fix), `run-vikha` (start the app),
-`take-design-version` (bring in a new design system).
+`take-design-version` (bring in a new design system),
+`move-a-task` (the board), `bring-in-a-worktree` (parallel work on the Mac), `make-a-technical-decision`.
 
 Work comes from the GitHub board (CodeStreamly project 1): each task is an issue, its id the issue number
 (`.claude/rules/workflow/tasks.md`).
