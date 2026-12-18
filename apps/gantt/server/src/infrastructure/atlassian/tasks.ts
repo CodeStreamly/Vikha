@@ -11,7 +11,8 @@ import { day } from '../../domain/days.ts';
 import type { LoggedTime, SourcedTask, TaskPerson } from '../../domain/tasks.ts';
 import { filled } from '../../domain/values.ts';
 import { itemOf } from './issues.ts';
-import type { RawItem, RawUser } from './raw.ts';
+import { optionIn, type RawItem, type RawUser } from './raw.ts';
+import { USUAL_SHAPE, type TrackerShape } from './shape.ts';
 
 /** Jira's accountType of a person; «app» is a bot, «customer» a service-desk customer. */
 const HUMAN = 'atlassian';
@@ -38,11 +39,11 @@ function loggedOf(raw: RawItem): LoggedTime[] {
   }));
 }
 
-/** The task a Jira item is. */
-export function taskOf(raw: RawItem): SourcedTask {
+/** The task a Jira item is, on a site of this shape. */
+export function taskOf(raw: RawItem, shape: TrackerShape = USUAL_SHAPE): SourcedTask {
   return {
-    item: itemOf(raw),
-    project: raw.fields?.customfield_10044?.value ?? null,
+    item: itemOf(raw, shape),
+    project: optionIn(raw.fields?.[shape.fields.project]),
     people: peopleOf(raw),
     logged: loggedOf(raw),
   };

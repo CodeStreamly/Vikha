@@ -14,15 +14,20 @@ import { byText } from '../../domain/days.ts';
 import type { SourcedTask } from '../../domain/tasks.ts';
 import { ITEM, parsed } from '../parse.ts';
 import type { RawItem } from './raw.ts';
+import { USUAL_SHAPE, type TrackerShape } from './shape.ts';
 import { taskOf } from './tasks.ts';
 
-/** What the last pull left: when, each item's «updated» stamp, how much it fetched and removed, the cache schema. */
+/**
+ * What the last pull left: when, each item's «updated» stamp, how much it fetched and removed, the cache schema and
+ * the fields it asked for (a change of either fetches every item again).
+ */
 const STATE = z.object({
   asOf: z.string().optional(),
   updated: z.record(z.string(), z.string()).optional(),
   fetched: z.number().int().optional(),
   removed: z.number().int().optional(),
   schema: z.number().int().optional(),
+  fields: z.string().optional(),
 });
 
 /** The state of the cache. */
@@ -81,15 +86,17 @@ export class JiraCache {
 /** What the chart reads from the cache on disk, whether or not it can pull from Jira. */
 export class CachedItems implements Omit<TaskSource, 'pull'> {
   protected readonly cache: JiraCache;
+  readonly #shape: TrackerShape;
 
-  /** The items of this cache. */
-  constructor(cache: JiraCache) {
+  /** The items of this cache, from a site of this shape. */
+  constructor(cache: JiraCache, shape: TrackerShape = USUAL_SHAPE) {
     this.cache = cache;
+    this.#shape = shape;
   }
 
   /** The cached items, as tasks. */
   tasks(): Promise<SourcedTask[]> {
-    return Promise.resolve(this.cache.items().map(taskOf));
+    return Promise.resolve(this.cache.items().map((raw) => taskOf(raw, this.#shape)));
   }
 
   /** When the cache was last pulled, `2026-12-03T19:40`; empty before the first pull. */
@@ -99,7 +106,7 @@ export class CachedItems implements Omit<TaskSource, 'pull'> {
 }
 
 /** What a missing account says when the chart is refreshed. */
-const NO_ACCOUNT = 'No Atlassian settings: set ATLASSIAN_SITE, JIRA_PROJECT, ATLASSIAN_EMAIL and ATLASSIAN_API_TOKEN';
+const NO_ACCOUNT = 'No tracker account: set its site, project, email and token in the workspace settings';
 
 /** The Jira items without an account: the cache is served, and a pull says what is missing. */
 export class NoCredentials extends CachedItems implements TaskSource {

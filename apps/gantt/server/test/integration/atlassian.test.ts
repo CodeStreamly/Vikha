@@ -11,6 +11,7 @@ import { test } from 'vitest';
 import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
 import { ConfluencePriorities, parsePriorities } from '../../src/infrastructure/atlassian/confluence.ts';
 import { JiraApi, JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
+import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { headersOf, type Atlassian } from '../../src/infrastructure/atlassian/site.ts';
 import type { HttpAnswer, HttpRequest } from '../../src/infrastructure/http.ts';
 import { makeEmail } from '../factories.ts';
@@ -78,6 +79,19 @@ function logged(request: HttpRequest): HttpAnswer {
   });
 }
 
+/** The fields every site is asked for, before the two the site's shape names. */
+const USUAL_FIELDS =
+  'summary,issuetype,status,parent,duedate,assignee,labels,issuelinks,created,resolutiondate,timeoriginalestimate,timespent,comment,updated';
+
+/** A site of two items, pulled once into a new cache. */
+async function pulledOnce(): Promise<{ site: FakeSite; cache: JiraCache; mirror: JiraMirror }> {
+  const site = new FakeSite(twoItems);
+  const cache = new JiraCache(cacheFolder());
+  const mirror = mirrorOf(site, cache);
+  await mirror.pull();
+  return { site, cache, mirror };
+}
+
 /** A new cache folder. */
 function cacheFolder(): string {
   return mkdtempSync(join(tmpdir(), 'vikha-cache-'));
@@ -104,10 +118,7 @@ test('worklogs come with an item that has time spent', async () => {
 });
 
 test.each([1, 2])('a cache of the older schema %d is fetched again once', async (olderSchema) => {
-  const site = new FakeSite(twoItems);
-  const cache = new JiraCache(cacheFolder());
-  const mirror = mirrorOf(site, cache);
-  await mirror.pull();
+  const { site, cache, mirror } = await pulledOnce();
   cache.writeState({ ...cache.state(), schema: olderSchema });
   const before = site.asked.length;
   await mirror.pull();
@@ -115,6 +126,46 @@ test.each([1, 2])('a cache of the older schema %d is fetched again once', async 
   const again = site.asked.length;
   await mirror.pull();
   assert.deepEqual(site.fetched(again), []);
+});
+
+test('a mirror of a site shaped another way fetches every item again once, asking for its own fields', async () => {
+  const site = new FakeSite(twoItems);
+  const cache = new JiraCache(cacheFolder());
+  await mirrorOf(site, cache).pull();
+  const shape = { ...USUAL_SHAPE, fields: { project: 'customfield_20001', start: 'customfield_20002' } };
+  const reshaped = new JiraMirror(new JiraApi(site.fakeAccount(), 'AC', shape), cache, () => '2026-12-03T19:41');
+  const before = site.asked.length;
+  await reshaped.pull();
+  const asked = site.asked
+    .slice(before)
+    .filter((r) => r.method === 'GET')
+    .map((r) => [new URL(r.url).searchParams.get('fields'), new URL(r.url).searchParams.get('expand')]);
+  const again = site.asked.length;
+  await reshaped.pull();
+  const own = `${USUAL_FIELDS},customfield_20001,customfield_20002`;
+  assert.deepEqual(
+    [site.fetched(before).sort(), asked, site.fetched(again)],
+    [
+      ['AC-1', 'AC-2'],
+      [
+        [own, 'changelog'],
+        [own, 'changelog'],
+      ],
+      [],
+    ],
+  );
+});
+
+test('a cache kept with the fields the site is asked for now is not fetched again; one kept without them is', async () => {
+  const { site, cache, mirror } = await pulledOnce();
+  cache.writeState({ ...cache.state(), fields: `${USUAL_FIELDS},customfield_10044,customfield_10015` });
+  const same = site.asked.length;
+  await mirror.pull();
+  const fetchedSame = site.fetched(same);
+  cache.writeState({ ...cache.state(), fields: undefined });
+  const unnamed = site.asked.length;
+  await mirror.pull();
+  assert.deepEqual([fetchedSame, site.fetched(unnamed).sort()], [[], ['AC-1', 'AC-2']]);
 });
 
 test("the cache keeps a user's account type", () => {

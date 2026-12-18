@@ -5,7 +5,7 @@
  * with the sign-in server and renewed when its access token has expired.
  */
 import { memberByEmail } from '../domain/team.ts';
-import type { Identities, Secrets, TeamFile } from './ports.ts';
+import type { Identities, Secrets, TeamSource } from './ports.ts';
 import type { Exchanged, Session, SignedIn } from './signInPorts.ts';
 
 /** A sign-in begun: where the browser goes, and the verifier kept until its answer comes back. */
@@ -38,10 +38,10 @@ interface Viewer {
 export class SignInService {
   readonly #identities: Identities;
   readonly #secrets: Secrets;
-  readonly #team: TeamFile;
+  readonly #team: TeamSource;
 
   /** Sign-in over this server, its PKCE verifiers from these secrets, the people found in this team. */
-  constructor(identities: Identities, secrets: Secrets, team: TeamFile) {
+  constructor(identities: Identities, secrets: Secrets, team: TeamSource) {
     this.#identities = identities;
     this.#secrets = secrets;
     this.#team = team;

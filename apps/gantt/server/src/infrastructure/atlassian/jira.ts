@@ -12,7 +12,8 @@ import type { TaskSource } from '../../application/ports.ts';
 import { nonZero } from '../../domain/values.ts';
 import { CHANGELOG_PAGE, ITEM, parsed, SEARCH_PAGE, WORKLOG_PAGE } from '../parse.ts';
 import { CachedItems, type JiraCache } from './cache.ts';
-import { JIRA_FIELDS } from './issues.ts';
+import { trackerFields } from './issues.ts';
+import { USUAL_SHAPE, type TrackerShape } from './shape.ts';
 import type { RawHistory, RawItem, RawWorklog } from './raw.ts';
 import { readText, type Atlassian } from './site.ts';
 
@@ -64,11 +65,14 @@ async function everyPage<Row>(read: (startAt: number) => Promise<Page<Row>>): Pr
 export class JiraApi {
   readonly #account: Atlassian;
   readonly #project: string;
+  /** The site's fields and status names. */
+  readonly shape: TrackerShape;
 
-  /** The project with this key, read with this account. */
-  constructor(account: Atlassian, project: string) {
+  /** The project with this key, read with this account, on a site of this shape. */
+  constructor(account: Atlassian, project: string, shape: TrackerShape = USUAL_SHAPE) {
     this.#account = account;
     this.#project = project;
+    this.shape = shape;
   }
 
   /** Key to «updated» stamp, for every item of the project. */
@@ -97,7 +101,7 @@ export class JiraApi {
 
   /** The item with the fields the chart reads, its whole change history and its worklogs. */
   async item(key: string): Promise<RawItem> {
-    const params = { fields: JIRA_FIELDS.join(','), expand: 'changelog' };
+    const params = { fields: trackerFields(this.shape).join(','), expand: 'changelog' };
     const raw = parsed(ITEM, await readText(this.#account, { path: `/rest/api/3/issue/${key}`, params }));
     const fields = raw.fields ?? {};
     return {
@@ -147,7 +151,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
 
   /** The mirror of this API in this cache; `minute` is now in the team's time zone. */
   constructor(api: JiraApi, cache: JiraCache, minute: () => string) {
-    super(cache);
+    super(cache, api.shape);
     this.#api = api;
     this.#minute = minute;
   }
@@ -156,7 +160,8 @@ export class JiraMirror extends CachedItems implements TaskSource {
   async pull(): Promise<void> {
     const index = await this.#api.index();
     const state = this.cache.state();
-    const known = state.schema === CACHE_SCHEMA ? (state.updated ?? {}) : {};
+    const fields = trackerFields(this.#api.shape).join(',');
+    const known = state.schema === CACHE_SCHEMA && state.fields === fields ? (state.updated ?? {}) : {};
     const changed = [...index].filter(([key, stamp]) => known[key] !== stamp).map(([key]) => key);
     await eachOf(changed, WORKERS, async (key) => {
       this.cache.save(await this.#api.item(key));
@@ -169,6 +174,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
       fetched: changed.length,
       removed: removed.length,
       schema: CACHE_SCHEMA,
+      fields,
     });
     process.stderr.write(
       `Jira pulled: ${String(index.size)} items, ${String(changed.length)} fetched, ${String(removed.length)} removed\n`,

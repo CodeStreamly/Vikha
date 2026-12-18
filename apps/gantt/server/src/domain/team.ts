@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The team: config.toml (TEAM_FILE) is the one list of people, norms and aliases.
+ * The team: the workspace keeps the one list of people, norms and aliases, in the shape of the team file.
  *
  * @remarks
- * The chart reads the file, never writes it. `[[person]]` `account` is the person's id (their account in the task
+ * The team file (config.toml, `TEAM_FILE`) is moved into the workspace on the first start. `[[person]]` `account` is the person's id (their account in the task
  * source); `name` and `aliases` are the names shown and the names a time off title may use; `email` is their work calendar account (a
  * time off event naming nobody belongs to whoever created it); `week_hours` (40 by default) is the weekly norm;
  * `away` adds days off; `timezone` is where «today» is counted.

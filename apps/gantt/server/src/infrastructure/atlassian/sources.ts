@@ -10,6 +10,7 @@ import { minuteIn } from '../zone.ts';
 import { NoCredentials, type JiraCache } from './cache.ts';
 import { ConfluencePriorities } from './confluence.ts';
 import { JiraApi, JiraMirror } from './jira.ts';
+import type { TrackerShape } from './shape.ts';
 
 /** The tracker's account and the project it is read for. */
 export interface TrackerAccount {
@@ -19,24 +20,25 @@ export interface TrackerAccount {
   readonly project: string;
 }
 
-/** The cache the tasks are mirrored into, and the page that ranks the projects (empty: none). */
+/** The cache the tasks are mirrored into, the page that ranks the projects (empty: none), the site's shape. */
 interface TrackerPlaces {
   readonly cache: JiraCache;
   readonly page: string;
+  readonly shape: TrackerShape;
 }
 
 /** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
 export function trackerSources(
   given: TrackerAccount | null,
-  { cache, page }: TrackerPlaces,
+  { cache, page, shape }: TrackerPlaces,
   zone: string,
 ): readonly [TaskSource, Priorities | null] {
-  if (given === null) return [new NoCredentials(cache), null];
+  if (given === null) return [new NoCredentials(cache, shape), null];
   const { project, ...signedIn } = given;
   const account = { ...signedIn, send: fetchSend };
   const minute = (): string => minuteIn(new Date(), zone);
   return [
-    new JiraMirror(new JiraApi(account, project), cache, minute),
+    new JiraMirror(new JiraApi(account, project, shape), cache, minute),
     page === '' ? null : new ConfluencePriorities(account, page),
   ];
 }

@@ -24,7 +24,8 @@ import { UpdateRunner } from './application/updating.ts';
 import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
 import { EnvFileVersion, ScriptUpgrade, type Script } from './infrastructure/upgradeScript.ts';
 import { serveUpdater } from './interface/updater.ts';
-import { secretIn, start, tokenFile, value, wire, type Env } from './wiring.ts';
+import { value, type Env } from './environment.ts';
+import { secretIn, start, tokenFile, wire } from './wiring.ts';
 
 /** The upgrade script the updater runs over the copy's folder, and the port it listens on; each may be set. */
 export function updaterSetup(env: Env, folder: string): { readonly script: Script; readonly port: number } {

@@ -28,7 +28,7 @@ function itemOf(key: string): GanttItem | undefined {
 
 /** The fixtures' sources with these Jira items as their tasks. */
 function over(items: readonly RawItem[]): Sources {
-  return sources({ tasks: items.map(taskOf) });
+  return sources({ tasks: items.map((raw) => taskOf(raw)) });
 }
 
 /** The time off the calendar alone gives, for these events. */

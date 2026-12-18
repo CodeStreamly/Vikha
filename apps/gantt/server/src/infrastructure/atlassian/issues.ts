@@ -5,10 +5,10 @@
  *
  * @remarks
  * Jira conventions the chart depends on: a milestone is an Epic, and the «<Project> — LOE» epic is a lane with no
- * dates; start and due are customfield_10015 and duedate; hours are a sub-task's own (estimate and time spent); the
- * «Blocks» link orders work finish-to-start; Blocked counts from the day the status became Blocked and the newest
- * comment says why; a Task labelled `invoice` is a payment, not work. Our review steps (Ready For QA, In Testing) are
- * the chart's «In Review».
+ * dates; start is the field the site's shape names and due is duedate; hours are a sub-task's own (estimate and time
+ * spent); the «Blocks» link orders work finish-to-start; Blocked counts from the day the status became Blocked and the
+ * newest comment says why; a Task labelled `invoice` is a payment, not work. The status names are read through the
+ * site's shape (`shape.ts`), and one it does not name by its category.
  */
 import {
   roundHalfEven,
@@ -20,22 +20,15 @@ import {
 } from '@vikha/domain';
 import { byText, day } from '../../domain/days.ts';
 import { adfText, basics, type Basics } from './basics.ts';
-import type { RawFields, RawHistory, RawItem } from './raw.ts';
+import { textIn, type RawFields, type RawHistory, type RawItem } from './raw.ts';
+import { USUAL_SHAPE, type TrackerShape } from './shape.ts';
 
-/** The field «Project». */
-const F_PROJECT = 'customfield_10044';
-
-/** The field «Start date». */
-const F_START = 'customfield_10015';
-
-/** Every field the chart asks Jira for. */
-export const JIRA_FIELDS: readonly string[] = [
+/** The standard fields the chart asks Jira for, besides the shape's own. */
+const STANDARD_FIELDS: readonly string[] = [
   'summary',
   'issuetype',
   'status',
   'parent',
-  F_PROJECT,
-  F_START,
   'duedate',
   'assignee',
   'labels',
@@ -48,6 +41,11 @@ export const JIRA_FIELDS: readonly string[] = [
   'updated',
 ];
 
+/** Every field the chart asks Jira for on a site of this shape. */
+export function trackerFields(shape: TrackerShape): string[] {
+  return [...STANDARD_FIELDS, shape.fields.project, shape.fields.start];
+}
+
 /** Jira's issue types as the chart's. */
 const TYPES: Readonly<Record<string, ItemType>> = {
   Epic: 'epic',
@@ -58,31 +56,16 @@ const TYPES: Readonly<Record<string, ItemType>> = {
   Subtask: 'subtask',
 };
 
-/** Jira's status names as the chart's. */
-const STATUSES: Readonly<Record<string, TaskStatus>> = {
-  'To Do': 'To Do',
-  'In Progress': 'In Progress',
-  'Ready For QA': 'In Review',
-  'In Testing': 'In Review',
-  'In Review': 'In Review',
-  Blocked: 'Blocked',
-  Done: 'Done',
-  Canceled: 'Canceled',
-  Cancelled: 'Canceled',
-};
-
 /** A status the chart does not know, named by its category. */
 const CATEGORY_STATUS: Readonly<Record<string, TaskStatus>> = { indeterminate: 'In Progress', done: 'Done' };
 
 /** Jira's status categories as the chart's. */
 const CATEGORIES: Readonly<Record<string, StatusCat>> = { new: 'todo', indeterminate: 'progress', done: 'done' };
 
-/** The history fields that are the chart's dates, by field id or name. */
-const DATE_FIELDS: Readonly<Record<string, 'start' | 'due'>> = {
-  duedate: 'due',
-  [F_START]: 'start',
-  'Start date': 'start',
-};
+/** The history fields that are the chart's dates, by field id or name, on a site whose start date is this field. */
+function dateFields(start: string): Readonly<Record<string, 'start' | 'due'>> {
+  return { duedate: 'due', [start]: 'start', 'Start date': 'start' };
+}
 
 /** The end of an LOE epic's title. */
 const LOE_MARK = /\s[—-]\s*LOE\s*$/u;
@@ -103,10 +86,11 @@ function own<T>(table: Readonly<Record<string, T>>, key: string | undefined): T 
 }
 
 /** Every change of the start or due date, oldest first. */
-function history(raw: RawItem): DateChange[] {
+function history(raw: RawItem, start: string): DateChange[] {
+  const dates = dateFields(start);
   return histories(raw).flatMap((entry) =>
     (entry.items ?? []).flatMap((change): DateChange[] => {
-      const field = own(DATE_FIELDS, change.fieldId ?? '') ?? own(DATE_FIELDS, change.field ?? '');
+      const field = own(dates, change.fieldId) ?? own(dates, change.field);
       if (field === undefined) return [];
       const by = entry.author?.accountId ?? null;
       return [{ field, from: day(change.from), to: day(change.to), by, at: day(entry.created) }];
@@ -133,9 +117,9 @@ function blocks(fields: RawFields): string[] {
 }
 
 /** The chart's status and category. */
-function status(found: Basics): readonly [TaskStatus, StatusCat] {
+function status(found: Basics, statuses: Readonly<Record<string, TaskStatus>>): readonly [TaskStatus, StatusCat] {
   const category = found.category === '' ? 'new' : found.category;
-  const name = own(STATUSES, found.statusName) ?? own(CATEGORY_STATUS, category) ?? 'To Do';
+  const name = own(statuses, found.statusName) ?? own(CATEGORY_STATUS, category) ?? 'To Do';
   return [name, own(CATEGORIES, category) ?? 'todo'];
 }
 
@@ -158,10 +142,10 @@ function marks(item: GanttItem, raw: RawItem): GanttItem {
 }
 
 /** The item as the chart draws it; its project and epic are placed later, from the parent chain. */
-export function itemOf(raw: RawItem): GanttItem {
+export function itemOf(raw: RawItem, shape: TrackerShape = USUAL_SHAPE): GanttItem {
   const fields = raw.fields ?? {};
   const found = basics(fields);
-  const [name, cat] = status(found);
+  const [name, cat] = status(found, shape.statuses);
   const type = own(TYPES, found.typeName) ?? 'task';
   const isSubtask = type === 'subtask';
   return marks(
@@ -172,7 +156,7 @@ export function itemOf(raw: RawItem): GanttItem {
       project: null,
       parent: found.parent,
       epic: null,
-      start: day(fields.customfield_10015),
+      start: day(textIn(fields[shape.fields.start])),
       due: found.due,
       status: name,
       cat,
@@ -182,7 +166,7 @@ export function itemOf(raw: RawItem): GanttItem {
       blocks: blocks(fields),
       created: day(fields.created),
       closed: cat === 'done' ? day(fields.resolutiondate) : null,
-      history: history(raw),
+      history: history(raw, shape.fields.start),
       labels: [...(fields.labels ?? [])].sort(byText),
     },
     raw,

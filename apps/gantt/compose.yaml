@@ -27,7 +27,9 @@
 #     starts the stack on an empty volume and loads the newest dump. Stop this file's services before
 #     `supabase stop`, so the stop dump still finds the database
 #   - ATLASSIAN_SITE, JIRA_PROJECT, PRIORITIES_PAGE_ID, TIME_OFF_CALENDAR_ID (or TIME_OFF_ICS_URL): which Jira,
-#     which project, which page ranks the projects, which calendar holds time off
+#     which project, which page ranks the projects, which calendar holds time off. The first start moves them, the
+#     account and the team into the workspace in the database (tokens sealed with /data/workspace.key); a value
+#     still set here wins
 # The database: the local Supabase stack (VK-15), started by the Supabase CLI before this file, from the repository
 # root (supabase/config.jsonc here sets its ports and services):
 #       supabase start --workdir apps/gantt

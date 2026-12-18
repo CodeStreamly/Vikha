@@ -27,6 +27,16 @@ interface SettingsTable {
   updated_at: Defaulted<string>;
 }
 
+/** The workspaces: their settings, and their tokens sealed with the copy's key. */
+interface WorkspacesTable {
+  id: Generated<string>;
+  name: string;
+  settings: Json;
+  secrets: string | null;
+  created_at: Defaulted<string>;
+  updated_at: string | null;
+}
+
 /** The last update the copy started by itself at night, one row. */
 interface NightUpdatesTable {
   id: number;
@@ -217,6 +227,7 @@ interface CostTables {
 /** Every table: the shared settings, the NBU's rates, the night updates, the migrations, payments, procurements. */
 export interface Database extends PaymentTables, CostTables {
   settings: SettingsTable;
+  workspaces: WorkspacesTable;
   night_updates: NightUpdatesTable;
   agent_key: AgentKeyTable;
   agent_clients: AgentClientsTable;

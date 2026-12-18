@@ -31,40 +31,40 @@ const maybe = z.string().nullable().optional();
 const whole = z.number().int().nullable().optional();
 
 /** The issue fields the chart reads. */
-const FIELDS = z.object({
-  summary: z.string().optional(),
-  issuetype: z.object({ name: z.string() }).optional(),
-  status: z
-    .object({ name: z.string().optional(), statusCategory: z.object({ key: z.string() }).optional() })
-    .optional(),
-  assignee: USER.nullable().optional(),
-  updated: z.string().optional(),
-  duedate: maybe,
-  parent: z.object({ key: z.string() }).nullable().optional(),
-  issuelinks: z
-    .array(
-      z.object({
-        type: z.object({ name: z.string().optional() }).optional(),
-        inwardIssue: z.object({ key: z.string() }).optional(),
-        outwardIssue: z.object({ key: z.string() }).optional(),
-      }),
-    )
-    .optional(),
-  comment: z
-    .object({
-      comments: z
-        .array(z.object({ created: z.string().optional(), body: z.union([ADF, z.string()]).optional() }))
-        .optional(),
-    })
-    .optional(),
-  customfield_10044: z.object({ value: z.string().optional() }).nullable().optional(),
-  customfield_10015: maybe,
-  labels: z.array(z.string()).optional(),
-  created: z.string().optional(),
-  resolutiondate: maybe,
-  timeoriginalestimate: whole,
-  timespent: whole,
-});
+const FIELDS = z
+  .object({
+    summary: z.string().optional(),
+    issuetype: z.object({ name: z.string() }).optional(),
+    status: z
+      .object({ name: z.string().optional(), statusCategory: z.object({ key: z.string() }).optional() })
+      .optional(),
+    assignee: USER.nullable().optional(),
+    updated: z.string().optional(),
+    duedate: maybe,
+    parent: z.object({ key: z.string() }).nullable().optional(),
+    issuelinks: z
+      .array(
+        z.object({
+          type: z.object({ name: z.string().optional() }).optional(),
+          inwardIssue: z.object({ key: z.string() }).optional(),
+          outwardIssue: z.object({ key: z.string() }).optional(),
+        }),
+      )
+      .optional(),
+    comment: z
+      .object({
+        comments: z
+          .array(z.object({ created: z.string().optional(), body: z.union([ADF, z.string()]).optional() }))
+          .optional(),
+      })
+      .optional(),
+    labels: z.array(z.string()).optional(),
+    created: z.string().optional(),
+    resolutiondate: maybe,
+    timeoriginalestimate: whole,
+    timespent: whole,
+  })
+  .catchall(z.unknown());
 
 /**
  * A change with its `toString` read as its own key only.

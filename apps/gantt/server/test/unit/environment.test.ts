@@ -1,0 +1,101 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The copy's environment and its workspace: the first workspace is drafted from the environment's values, and the
+ * kept workspace fills what the environment leaves unset, a value set there winning.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { DEFAULT_PLACES, draftOf, envWith, siteOf } from '../../src/environment.ts';
+import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
+import { makeEmail } from '../factories.ts';
+import { makeWorkspaceDraft, makeWorkspaceEnv } from '../workspaces.ts';
+
+test("the first workspace takes today's tracker, account, priorities page and calendar from the environment", () => {
+  const { settings, ...draft } = draftOf(makeWorkspaceEnv());
+  const { fields, statuses, ...tracker } = settings.tracker;
+  assert.deepEqual(
+    [{ ...draft, settings: { ...settings, tracker } }, fields, statuses?.['Ready For QA']],
+    [
+      makeWorkspaceDraft({ name: 'Workspace' }),
+      { project: 'customfield_10044', start: 'customfield_10015' },
+      'In Review',
+    ],
+  );
+});
+
+test('the account named the older way and the secret calendar address are taken too', () => {
+  const env = {
+    CONFLUENCE_EMAIL: makeEmail('pm'),
+    CONFLUENCE_TOKEN: 'token-2',
+    TIME_OFF_ICS_URL: 'https://cal.example/x.ics',
+  };
+  const { settings, secrets } = draftOf(env);
+  assert.deepEqual(
+    [settings.tracker.email, secrets],
+    ['pm@acme.example', { trackerToken: 'token-2', timeOffAddress: 'https://cal.example/x.ics' }],
+  );
+});
+
+test('an environment that sets nothing drafts a workspace that connects to nothing', () => {
+  assert.deepEqual(draftOf({}), {
+    name: 'Workspace',
+    settings: {
+      tracker: { site: '', project: '', email: '', prioritiesPage: '', ...USUAL_SHAPE },
+      timeOff: { calendarId: '' },
+    },
+    secrets: { trackerToken: '', timeOffAddress: '' },
+  });
+});
+
+test('the kept workspace fills every value the environment leaves unset or empty', () => {
+  const env = envWith({ JIRA_PROJECT: '', PORT: '8080' }, { id: 'w-1', ...makeWorkspaceDraft() });
+  assert.deepEqual(env, {
+    PORT: '8080',
+    ATLASSIAN_SITE: 'https://acme.example',
+    JIRA_PROJECT: 'ACME',
+    ATLASSIAN_EMAIL: 'pm@acme.example',
+    ATLASSIAN_API_TOKEN: 'token-1',
+    PRIORITIES_PAGE_ID: '42',
+    TIME_OFF_CALENDAR_ID: 'time-off@acme.example',
+    TIME_OFF_ICS_URL: '',
+  });
+});
+
+test('a value the environment sets wins over the kept one, the older names included', () => {
+  const given = { JIRA_PROJECT: 'LUMEN', CONFLUENCE_EMAIL: makeEmail('ops'), CONFLUENCE_TOKEN: 'token-9' };
+  const env = envWith(given, { id: 'w-1', ...makeWorkspaceDraft() });
+  assert.deepEqual(
+    [env['JIRA_PROJECT'], env['ATLASSIAN_EMAIL'], env['ATLASSIAN_API_TOKEN']],
+    ['LUMEN', 'ops@acme.example', 'token-9'],
+  );
+});
+
+test('a site, a priorities page and a calendar the environment sets win over the kept ones', () => {
+  const given = {
+    ATLASSIAN_SITE: 'https://lumen.example',
+    PRIORITIES_PAGE_ID: '7',
+    TIME_OFF_CALENDAR_ID: 'lumen-off',
+    TIME_OFF_ICS_URL: 'https://cal.example/lumen.ics',
+  };
+  const env = envWith(given, { id: 'w-1', ...makeWorkspaceDraft() });
+  assert.deepEqual(
+    [env['ATLASSIAN_SITE'], env['PRIORITIES_PAGE_ID'], env['TIME_OFF_CALENDAR_ID'], env['TIME_OFF_ICS_URL']],
+    ['https://lumen.example', '7', 'lumen-off', 'https://cal.example/lumen.ics'],
+  );
+});
+
+test('the tracker site loses every slash at its end', () => {
+  assert.deepEqual(
+    [siteOf({ ATLASSIAN_SITE: 'https://acme.example//' }), siteOf({ ATLASSIAN_SITE: 'https://acme.example/x' })],
+    ['https://acme.example', 'https://acme.example/x'],
+  );
+});
+
+test("the copy's files are in the image's mounts unless the environment names other places", () => {
+  assert.deepEqual(DEFAULT_PLACES, {
+    data: '/data',
+    team: '/team/config.toml',
+    payments: '/finance/payments.json',
+  });
+});

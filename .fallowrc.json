@@ -81,7 +81,8 @@
         "patterns": [
           "apps/gantt/server/src/main.ts",
           "apps/gantt/server/src/commands.ts",
-          "apps/gantt/server/src/wiring.ts"
+          "apps/gantt/server/src/wiring.ts",
+          "apps/gantt/server/src/environment.ts"
         ]
       },
       {

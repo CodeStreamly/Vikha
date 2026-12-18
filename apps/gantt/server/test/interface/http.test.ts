@@ -29,7 +29,10 @@ test('the plan comes from the cache, with the payments', async () => {
 test('a refresh without credentials says why', async () => {
   const [status, body] = await server((url) => get(`${url}/api/refresh`, { method: 'POST' }));
   assert.equal(status, 502);
-  assert.match(ERROR.parse(body).error, /ATLASSIAN_EMAIL/u);
+  assert.match(
+    ERROR.parse(body).error,
+    /^The refresh failed: No tracker account: set its site, project, email and token in the workspace settings$/u,
+  );
 });
 
 test('the page and the health with the version and the build', async () => {

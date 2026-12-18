@@ -52,7 +52,7 @@ export function rawItems(): RawItem[] {
 
 /** The invented Jira items as the task source gives them. */
 export function sourcedTasks(): SourcedTask[] {
-  return rawItems().map(taskOf);
+  return rawItems().map((raw) => taskOf(raw));
 }
 
 /** The invented team. */

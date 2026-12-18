@@ -165,14 +165,14 @@
   "required": [
     {
       "name": "adapter-implements-a-port",
-      "comment": "An adapter of infrastructure/ stands behind a port of application/ports.ts, directly or through a module it builds on. The modules named in pathNot are helpers the adapters share (parsing, HTTP, the zone, the database's schema and queries, the calendars' token and spans, the Atlassian answers' shapes), not adapters; a new module is held as an adapter until it is named here.",
+      "comment": "An adapter of infrastructure/ stands behind a port of application/ports.ts, directly or through a module it builds on. The modules named in pathNot are helpers the adapters share (parsing, HTTP, the zone, the database's schema and queries, the calendars' token and spans, the Atlassian answers' shapes and a site's shape, the key that seals a workspace's tokens), not adapters; a new module is held as an adapter until it is named here.",
       "module": {
         "path": "^src/infrastructure/",
         "pathNot": [
-          "^src/infrastructure/(parse|http|zone|settings)\\.ts$",
+          "^src/infrastructure/(parse|http|zone|settings|sealing)\\.ts$",
           "^src/infrastructure/database/(schema|rows|queries|connection)\\.ts$",
           "^src/infrastructure/calendar/(token|spans|consent)\\.ts$",
-          "^src/infrastructure/atlassian/(tasks|site|raw|issues|basics)\\.ts$"
+          "^src/infrastructure/atlassian/(tasks|site|raw|issues|basics|shape)\\.ts$"
         ]
       },
       "to": { "path": "^src/application/ports\\.ts$", "reachable": true },

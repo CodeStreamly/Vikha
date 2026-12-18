@@ -8,11 +8,6 @@
  * not read are dropped there. An optional key may also arrive as `undefined`, as a validator writes it.
  */
 
-/** A value of a select field, such as «Project». */
-interface RawOption {
-  value?: string | undefined;
-}
-
 /** A Jira user: a person (`accountType` «atlassian») or an app account. */
 export interface RawUser {
   accountId?: string | undefined;
@@ -51,13 +46,24 @@ export interface RawFields {
   parent?: { key: string } | null | undefined;
   issuelinks?: RawLink[] | undefined;
   comment?: { comments?: RawComment[] | undefined } | undefined;
-  customfield_10044?: RawOption | null | undefined;
-  customfield_10015?: string | null | undefined;
   labels?: string[] | undefined;
   created?: string | undefined;
   resolutiondate?: string | null | undefined;
   timeoriginalestimate?: number | null | undefined;
   timespent?: number | null | undefined;
+  /** A field of the site's own (`customfield_…`), read through `textIn` or `optionIn`. */
+  [field: string]: unknown;
+}
+
+/** A field's value when it is a text, else null. */
+export function textIn(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+/** The chosen value of a single-choice field, else null. */
+export function optionIn(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null || !('value' in value)) return null;
+  return textIn(value.value);
 }
 
 /** One field change in an item's history. */

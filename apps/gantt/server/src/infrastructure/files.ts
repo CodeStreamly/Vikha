@@ -11,9 +11,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse as parseToml } from 'smol-toml';
-import type { Clock, PaymentsFile, TeamFile } from '../application/ports.ts';
+import type { Clock, PaymentsFile, TeamSource } from '../application/ports.ts';
 import type { RawPaymentsDoc } from '../domain/raw.ts';
-import { teamFrom, type Team } from '../domain/team.ts';
+import { teamFrom, type Team, type TeamToml } from '../domain/team.ts';
 import { parsed, PAYMENTS, TEAM } from './parse.ts';
 import { dayIn, minuteIn } from './zone.ts';
 
@@ -45,7 +45,7 @@ export function foundUp(name: string, from: string): string {
 }
 
 /** The team file, config.toml. */
-export class TomlTeamFile implements TeamFile {
+export class TomlTeamFile implements TeamSource {
   readonly #path: string;
 
   /** The file at this path; nothing is read yet. */
@@ -60,7 +60,17 @@ export class TomlTeamFile implements TeamFile {
 
   /** The same, at once: the composition root needs the time zone before anything runs. */
   readNow(): Team {
-    return teamFrom(TEAM.parse(parseToml(readFileSync(this.#path, 'utf8'))));
+    return teamFrom(this.document());
+  }
+
+  /** The file as it is written, validated; null when there is no file. */
+  documentOrNull(): TeamToml | null {
+    return existsSync(this.#path) ? this.document() : null;
+  }
+
+  /** The file as it is written, validated. */
+  document(): TeamToml {
+    return TEAM.parse(parseToml(readFileSync(this.#path, 'utf8')));
   }
 }
 

@@ -4,7 +4,11 @@
  * The composition root: reads the environment, builds every adapter and wires them into the services.
  *
  * @remarks
- * The environment, as compose.yaml and README.md give it:
+ * The environment, as compose.yaml and README.md give it. The workspace's settings below (the tracker, its account and
+ * priorities page, the time off calendar) are moved into the first workspace on the first start and read from it
+ * after that; a value set here still wins (`environment.ts`). Its tokens are sealed with the copy's key, made on the
+ * first start at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default) and never put in the database.
+ *
  *
  * - `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` (or `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN`): the Atlassian account,
  *   read only. Without it the chart serves the cache and «Refresh» says why it failed.
@@ -14,7 +18,8 @@
  * - The team's time off: the Google Calendar API when `TIME_OFF_CALENDAR_ID` is set and `authorize-calendar` has
  *   saved the PM's consent (`GOOGLE_CALENDAR_TOKEN_FILE`, from the OAuth client in `GOOGLE_OAUTH_CLIENT_FILE`); else
  *   the secret iCal address `TIME_OFF_ICS_URL`; else only config.toml's `away` counts.
- * - `TEAM_FILE`: config.toml (people, norms, time zone), /team/config.toml by default.
+ * - `TEAM_FILE`: config.toml (people, norms, time zone), /team/config.toml by default; moved into the workspace on
+ *   the first start, read from there after that.
  * - `PAYMENTS_FILE`: the PM's payments file (/finance/payments.json), read only by `import-payments`.
  * - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page. `PORT`: 8080.
  * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated.
@@ -34,16 +39,18 @@
  * The updater's own variables are described where it is defined, in deploy/compose.yaml (`updater`).
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { accountOf, DEFAULT_PLACES, settle, siteOf, value, type Env, type Settled } from './environment.ts';
 import type { Kysely } from 'kysely';
 import { CostsService, PaymentsService, type Books } from './application/money.ts';
-import type { ErrorReporter, TaskSource, Priorities, TeamFile, TimeOffCalendar } from './application/ports.ts';
+import type { ErrorReporter, TaskSource, Priorities, TeamSource, TimeOffCalendar } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import { PlanService } from './application/refresh.ts';
 import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
 import { agentAccessOver } from './application/connections.ts';
 import { UpdateService } from './application/updates.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
-import { trackerSources, type TrackerAccount } from './infrastructure/atlassian/sources.ts';
+import { USUAL_SHAPE } from './infrastructure/atlassian/shape.ts';
+import { trackerSources } from './infrastructure/atlassian/sources.ts';
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';
 import { IcsCalendar } from './infrastructure/calendar/ics.ts';
 import { GoogleToken } from './infrastructure/calendar/token.ts';
@@ -56,7 +63,7 @@ import { DbAgentKeys, DbNightLog, DbRates, DbSettings } from './infrastructure/d
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
 import { SignInService } from './application/signIn.ts';
 import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
-import { foundUp, JsonPaymentsFile, productVersion, SystemClock, TomlTeamFile } from './infrastructure/files.ts';
+import { foundUp, JsonPaymentsFile, productVersion, SystemClock } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
 import { repeat } from './infrastructure/repeat.ts';
 import { CachedReleases, RegistryReleases, RELEASE_NOTES, UPDATE_GUIDE } from './infrastructure/registry.ts';
@@ -68,9 +75,6 @@ import type { Services } from './interface/services.ts';
 import { startBackground } from './application/background.ts';
 import { PgBossJobs, startQueues } from './infrastructure/database/jobs.ts';
 import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
-
-/** The environment the server reads. */
-export type Env = Readonly<Record<string, string | undefined>>;
 
 /** version.txt in the nearest folder up that holds one: the repository's root here, /app in the image. */
 export const VERSION_FILE = foundUp('version.txt', import.meta.dirname);
@@ -90,32 +94,15 @@ interface Wired {
   readonly services: Services;
   readonly db: Kysely<Database>;
   readonly paymentsFile: JsonPaymentsFile;
-}
-
-/** The variable's value, or the default when it is unset or empty. */
-export function value(env: Env, name: string, otherwise = ''): string {
-  const given = env[name];
-  return given === undefined || given === '' ? otherwise : given;
-}
-
-/** The site, without a slash at its end. */
-function siteOf(env: Env): string {
-  return value(env, 'ATLASSIAN_SITE').replace(/\/+$/u, '');
-}
-
-/** The tracker's account and project, or null when any of the four settings is missing. */
-function accountOf(env: Env): TrackerAccount | null {
-  const email = value(env, 'ATLASSIAN_EMAIL', value(env, 'CONFLUENCE_EMAIL'));
-  const token = value(env, 'ATLASSIAN_API_TOKEN', value(env, 'CONFLUENCE_TOKEN'));
-  const [site, project] = [siteOf(env), value(env, 'JIRA_PROJECT')];
-  return [email, token, site, project].includes('') ? null : { site, email, token, project };
+  /** The environment with the workspace's settings where it leaves them unset. */
+  readonly env: Env;
 }
 
 /** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
-export function atlassian(env: Env, zone: string): readonly [TaskSource, Priorities | null] {
-  const cache = new JiraCache(`${value(env, 'CACHE_DIR', '/data')}/jira`);
+export function atlassian(env: Env, zone: string, shape = USUAL_SHAPE): readonly [TaskSource, Priorities | null] {
+  const cache = new JiraCache(`${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/jira`);
   const page = value(env, 'PRIORITIES_PAGE_ID');
-  return trackerSources(accountOf(env), { cache, page }, zone);
+  return trackerSources(accountOf(env), { cache, page, shape }, zone);
 }
 
 /** Where the PM's consent to read the calendars is kept. */
@@ -145,10 +132,9 @@ async function database(env: Env): Promise<Kysely<Database>> {
 }
 
 /** The plan's use case over the database and the environment's sources, and the team's time zone. */
-function planOver(env: Env, db: Kysely<Database>, team: TomlTeamFile): Books & { readonly zone: string } {
-  const zone = team.readNow().timezone;
+function planOver({ env, shape, team, zone }: Settled, db: Kysely<Database>): Books & { readonly zone: string } {
   const clock = new SystemClock(zone);
-  const [tasks, priorities] = atlassian(env, zone);
+  const [tasks, priorities] = atlassian(env, zone, shape);
   const site = siteOf(env);
   const payments = new DbPayments(db);
   const plans = new PlanService({
@@ -201,17 +187,19 @@ export function signInAuth(env: Env): SupabaseAuth | null {
 }
 
 /** Sign-in over the sign-in server the environment names; null, and the copy served on its own host names only, without one. */
-export function signInFor(env: Env, team: TeamFile): SignInService | null {
+export function signInFor(env: Env, team: TeamSource): SignInService | null {
   const auth = signInAuth(env);
   return auth === null ? null : new SignInService(new SupabaseIdentities(auth), new NodeSecrets(), team);
 }
 
 /** Every adapter and service, over the database (migrated first). */
-export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
-  if (value(env, 'DATABASE_URL') === '') throw new Error('DATABASE_URL is not set');
-  const db = await database(env);
-  const team = new TomlTeamFile(value(env, 'TEAM_FILE', '/team/config.toml'));
-  const books = planOver(env, db, team);
+export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> {
+  if (value(given, 'DATABASE_URL') === '') throw new Error('DATABASE_URL is not set');
+  const db = await database(given);
+  const settled = await settle(given, db);
+  const { env } = settled;
+  const { team } = settled;
+  const books = planOver(settled, db);
   const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
   const settings = new DbSettings(db);
   const access = { store: new DbAgentAccess(db), secrets: new NodeSecrets(), moment: new SystemMoment() };
@@ -228,7 +216,12 @@ export async function wire(env: Env, reporter: ErrorReporter): Promise<Wired> {
     ...agentAccessOver(access),
     signIn: signInFor(env, team),
   };
-  return { services, db, paymentsFile: new JsonPaymentsFile(value(env, 'PAYMENTS_FILE', '/finance/payments.json')) };
+  return {
+    services,
+    db,
+    env,
+    paymentsFile: new JsonPaymentsFile(value(env, 'PAYMENTS_FILE', DEFAULT_PLACES.payments)),
+  };
 }
 
 /** Wire everything and serve on the environment's port; reports go to the reporter; the queues and database close after it. */
@@ -237,10 +230,11 @@ export async function start(env: Env, reporter: ErrorReporter): Promise<Serving>
     .split(',')
     .map((host) => host.trim().toLowerCase())
     .filter((host) => host !== '');
-  const { services, db } = await wire(env, reporter);
+  const wired = await wire(env, reporter);
+  const { services, db } = wired;
   const boss = await startQueues(value(env, 'DATABASE_URL'), passwordOf(env), reporter);
   const jobs = new PgBossJobs(boss);
-  await startBackground({ jobs, plans: services.plan, reporter, isTrackerSet: accountOf(env) !== null });
+  await startBackground({ jobs, plans: services.plan, reporter, isTrackerSet: accountOf(wired.env) !== null });
   const site = { static: value(env, 'STATIC_DIR', PAGE), hosts: new Set(hosts) };
   const server = await serve(services, site, Number(value(env, 'PORT', '8080')));
   return servingUntilClosed(server, [() => boss.stop(), () => db.destroy()], reporter);

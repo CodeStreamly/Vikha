@@ -14,7 +14,7 @@ import { place } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
 import { costShown } from '../domain/stored.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
-import type { Clock, CostsStore, PaymentsStore, Priorities, TaskSource, TeamFile, TimeOffCalendar } from './ports.ts';
+import type { Clock, CostsStore, PaymentsStore, Priorities, TaskSource, TeamSource, TimeOffCalendar } from './ports.ts';
 
 /** A plan, and what could not be read or placed while building it. */
 interface Built {
@@ -25,7 +25,7 @@ interface Built {
 /** Where the plan comes from: the tasks, the team, our database, the clock, and the sources it can do without. */
 export interface PlanSources {
   readonly tasks: TaskSource;
-  readonly team: TeamFile;
+  readonly team: TeamSource;
   readonly payments: PaymentsStore;
   readonly clock: Clock;
   readonly priorities?: Priorities | null;

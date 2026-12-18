@@ -23,7 +23,7 @@ const SEED = new URL('apps/gantt/seed/', REPOSITORY).pathname;
 function buildSeedPlan(): ReturnType<typeof buildPlan> {
   const cache = new JiraCache(`${SEED}jira`);
   return buildPlan({
-    tasks: cache.items().map(taskOf),
+    tasks: cache.items().map((raw) => taskOf(raw)),
     team: new TomlTeamFile(`${SEED}team/config.toml`).readNow(),
     timeOff: [],
     priorities: {},

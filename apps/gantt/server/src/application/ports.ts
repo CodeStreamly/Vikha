@@ -10,6 +10,8 @@ import type { SourcedTask } from '../domain/tasks.ts';
 import type { Team } from '../domain/team.ts';
 import type { UpdateProgress } from '../domain/updates.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
+import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
+import type { TeamToml } from '../domain/team.ts';
 
 export type { AgentAccessStore, Moment, Secrets } from './accessPorts.ts';
 export type { Identities } from './signInPorts.ts';
@@ -35,9 +37,17 @@ export interface TimeOffCalendar {
   events(): Promise<TimeOff[]>;
 }
 
-/** The team file. */
-export interface TeamFile {
-  /** The team as the file says now. */
+/** The copy's workspaces. */
+export interface Workspaces {
+  /** The first workspace; when there is none yet, the draft is kept as the first and returned. */
+  firstOr(draft: WorkspaceDraft): Promise<Workspace>;
+  /** Keep this team in the workspace, in place of the one it holds. */
+  keepTeam(id: string, team: TeamToml): Promise<void>;
+}
+
+/** Where the team is kept: its people, their norms and the time zone. */
+export interface TeamSource {
+  /** The team as it is kept now. */
   read(): Promise<Team>;
 }
 

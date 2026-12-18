@@ -93,7 +93,7 @@ test('a failing refresh or NBU is a reported 502', async () => {
     await get(`${url}/api/rates?date=2025-12-01&currency=EUR`),
   ]);
   assert.deepEqual([refresh[0], nbu[0]], [502, 502]);
-  assert.match(ERROR.parse(refresh[1]).error, /^The refresh failed: No Atlassian settings/u);
+  assert.match(ERROR.parse(refresh[1]).error, /^The refresh failed: No tracker account/u);
   assert.equal(ERROR.parse(nbu[1]).error, 'the NBU did not answer: TypeError');
   assert.deepEqual(
     reporter.reports.map(([error]) => (error instanceof Error ? error.name : '')),
