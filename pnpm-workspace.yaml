@@ -29,8 +29,7 @@ catalog:
   "echarts": 6.1.0
   "esbuild": 0.28.2
   "eslint": 10.17.0
-  # held at 65.8.3: 65.8.6 came out 2026-12-17 11:59 UTC, inside pnpm's day of cooldown; take it after that.
-  "eslint-plugin-jsdoc": 65.8.3
+  "eslint-plugin-jsdoc": 65.8.6
   "eslint-plugin-tsdoc": 0.5.4
   "fallow": 3.58.0
   "hono": 5.0.3
@@ -75,10 +74,6 @@ strictPeerDependencies: true
 # compromised release is caught before it lands. A version younger than that stops the install instead of being added
 # to minimumReleaseAgeExclude on its own, where the cooldown would stop applying to it.
 minimumReleaseAgeStrict: true
-# fast-check 5.0.1 taken the day it came out, on the owner's word; remove once it
-# is a day old: published 2026-12-17 07:49 UTC, so from 2026-12-18 07:49 UTC.
-minimumReleaseAgeExclude:
-  - fast-check@5.0.1
 # A Node outside a package's `engines` range stops the install.
 engineStrict: true
 # Install scripts run only where named: esbuild checks its platform binary.
