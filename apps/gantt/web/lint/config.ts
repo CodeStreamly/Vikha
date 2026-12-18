@@ -45,6 +45,7 @@ export const pageConfig: Linter.Config[] = defineConfig(
         { name: 'fetch', message: 'The network is reached only in infrastructure/ (main.ts passes fetch in).' },
       ],
       '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+      'no-alert': 'error',
     },
   },
   {

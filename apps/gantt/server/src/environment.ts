@@ -9,7 +9,7 @@
  * (`wiring.ts` lists them), so a copy upgrades without retyping anything and a value set there still wins.
  */
 import type { TeamSource } from './application/ports.ts';
-import { teamFrom } from './domain/team.ts';
+import { teamFrom, type Team, type TeamToml } from './domain/team.ts';
 import type { Workspace, WorkspaceDraft } from './domain/workspace.ts';
 import type { Kysely } from 'kysely';
 import { shapeOf, USUAL_SHAPE, type TrackerShape } from './infrastructure/atlassian/shape.ts';
@@ -103,31 +103,69 @@ function teamFileOf(env: Env): TomlTeamFile {
   return new TomlTeamFile(value(env, 'TEAM_FILE', DEFAULT_PLACES.team));
 }
 
+/** How a team is kept in the workspace, and the team the workspace holds now, as JSON. */
+interface TeamKeeping {
+  readonly keep: (team: TeamToml) => Promise<void>;
+  readonly last: string;
+}
+
+/**
+ * The team file while it is there, kept in the workspace each time it reads differently; the workspace's copy once
+ * it is gone.
+ *
+ * @remarks
+ * The file wins as an environment value does: a person taken out of it is out at once, and stays out after the file
+ * is removed.
+ */
+class FileFirstTeam implements TeamSource {
+  readonly #file: TomlTeamFile;
+  readonly #kept: TeamSource;
+  readonly #keep: (team: TeamToml) => Promise<void>;
+  #last: string;
+
+  /** This file over this workspace's copy: how a team is kept there, and the team it holds now (as JSON). */
+  constructor(file: TomlTeamFile, kept: TeamSource, keeping: TeamKeeping) {
+    this.#file = file;
+    this.#kept = kept;
+    this.#keep = keeping.keep;
+    this.#last = keeping.last;
+  }
+
+  /** The team as the file says it, else as the workspace keeps it. */
+  async read(): Promise<Team> {
+    const document = this.#file.documentOrNull();
+    if (document === null) return await this.#kept.read();
+    const text = JSON.stringify(document);
+    if (text !== this.#last) {
+      await this.#keep(document);
+      this.#last = text;
+    }
+    return teamFrom(document);
+  }
+}
+
 /**
  * The environment with the first workspace's settings, its tracker's shape and its team, each kept from the
  * environment and the team file on the first start.
  *
  * @remarks
  * The tokens are sealed with the copy's key at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default), made on the
- * first start. A workspace kept before its team moved in takes the team file on the next start that finds one.
+ * first start. The team file, while there, is the team and is kept in the workspace whenever it changes.
  */
 export async function settle(env: Env, db: Kysely<Database>): Promise<Settled> {
   const sealer = new Sealer(
     keyAt(value(env, 'VIKHA_KEY_FILE', `${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/workspace.key`)),
   );
   const store = new DbWorkspaces(db, sealer);
-  const file = teamFileOf(env).documentOrNull();
+  const teamFile = teamFileOf(env);
+  const file = teamFile.documentOrNull();
   const workspace = await store.firstOr({
     ...draftOf(env),
     settings: { ...draftOf(env).settings, team: file ?? undefined },
   });
-  const kept = workspace.settings.team ?? file;
-  if (workspace.settings.team === undefined && file !== null) await store.keepTeam(workspace.id, file);
-  const shape = shapeOf(workspace.settings.tracker);
-  return {
-    env: envWith(env, workspace),
-    shape,
-    team: new DbTeam(db, workspace.id),
-    zone: teamFrom(kept ?? {}).timezone,
-  };
+  const keep = (team: TeamToml): Promise<void> => store.keepTeam(workspace.id, team);
+  const last = JSON.stringify(workspace.settings.team ?? null);
+  const team = new FileFirstTeam(teamFile, new DbTeam(db, workspace.id), { keep, last });
+  const zone = (await team.read()).timezone;
+  return { env: envWith(env, workspace), shape: shapeOf(workspace.settings.tracker), team, zone };
 }

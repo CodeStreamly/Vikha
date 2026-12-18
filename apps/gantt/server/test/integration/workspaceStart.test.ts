@@ -5,8 +5,9 @@
  * makes the copy's key; a later start with none of them in the environment still has them, and one it sets wins.
  */
 import assert from 'node:assert/strict';
-import { statSync, writeFileSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sql } from 'kysely';
 import { test } from 'vitest';
 import { settle } from '../../src/environment.ts';
 import { wire } from '../../src/wiring.ts';
@@ -81,17 +82,35 @@ test('the key is made where VIKHA_KEY_FILE names it', async () => {
   });
 });
 
-test('a team file changed after the move does not replace the team the workspace keeps', async () => {
+test('a team file changed after the move is the team read at once: a person taken out of it is out', async () => {
   await withMigrated(async (db) => {
     const root = folder();
-    const changed = join(root, 'changed.toml');
-    writeFileSync(changed, 'timezone = "America/New_York"\n');
-    await settle({ TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root }, db);
-    const later = await settle({ TEAM_FILE: changed, CACHE_DIR: root }, db);
-    const team = await later.team.read();
+    const team = join(root, 'team.toml');
+    writeFileSync(team, readFileSync(`${FIXTURES}config.toml`, 'utf8'));
+    const settled = await settle({ TEAM_FILE: team, CACHE_DIR: root }, db);
+    const before = await settled.team.read();
+    writeFileSync(team, 'timezone = "America/New_York"\n');
+    const after = await settled.team.read();
+    const restarted = await settle({ TEAM_FILE: join(root, 'gone.toml'), CACHE_DIR: root }, db);
     assert.deepEqual(
-      [later.zone, team.timezone, team.members.map((member) => member.id)],
-      ['Europe/Kyiv', 'Europe/Kyiv', ['dev-1', 'pm-1']],
+      [before.members.length, after.members.length, after.timezone, (await restarted.team.read()).members.length],
+      [2, 0, 'America/New_York', 0],
     );
+  });
+});
+
+test('a team file read again unchanged, on this start or the next, is not written again', async () => {
+  await withMigrated(async (db) => {
+    const root = folder();
+    const env = { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root };
+    const stamp = async (): Promise<string> =>
+      (await sql<{ at: string }>`SELECT updated_at::text AS at FROM workspaces`.execute(db)).rows
+        .map((r) => r.at)
+        .join();
+    const first = await settle(env, db);
+    const moved = await stamp();
+    await first.team.read();
+    await (await settle(env, db)).team.read();
+    assert.equal(await stamp(), moved);
   });
 });

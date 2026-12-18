@@ -223,3 +223,8 @@ void test('every test of the page, the server and the shared domain is held to t
   const files = folders.map((folder) => ['test/probe.test.ts', folder] as const);
   assert.deepEqual(await missing(CAN_FAIL, files), [[], [], []]);
 });
+
+void test("the page's source asks nothing through the browser's own dialogs: a question is the design system's", async () => {
+  const rules = await rulesFor('src/presentation/probe.ts');
+  assert.deepEqual([rules.includes('no-alert')], [true]);
+});

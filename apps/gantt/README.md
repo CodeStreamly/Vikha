@@ -99,7 +99,7 @@ What it needs, all on this Mac (`compose.yaml` wires it):
 | Payments                                    | the local Supabase's Postgres (`supabase_db_vikha-dev`, schema `public`); imported once from `$VIKHA_FINANCE/payments.json`                                                                                        |
 | Database password                           | `apps/gantt/.secrets/db_password` (ignored by git): the role `vikha`'s, a Docker secret                                                                                                                            |
 | Backups                                     | `$VIKHA_BACKUPS/gantt-<date>.dump` daily and `gantt-<date>-<time>-stop.dump` at every stop (`pg_dump` of `public`), 30 days, in the folder the workspace chose; after a Docker cleaning: `bash scripts/restore.sh` |
-| People and norms                            | the workspace in the database, moved there from `$VIKHA_TEAM/config.toml` on the first start (the folder is mounted read-only)                                                                                     |
+| People and norms                            | `$VIKHA_TEAM/config.toml` while it is there (read-only mount), kept in the workspace whenever it changes; the workspace's copy once the file is gone                                                               |
 | The workspace's settings and tokens         | the workspace in the database, moved there from `.env` and the account on the first start; tokens sealed with `/data/workspace.key`; a value still set in `.env` wins                                              |
 
 `.env` is ignored by git; `.env.example` lists its keys.
