@@ -5,7 +5,7 @@
  *
  * @remarks
  * The blocks come from the page's lint folder (`apps/gantt/web/lint/`), so every TypeScript package of the repository
- * holds the same rules; what they hold and why is `.claude/rules/code-documentation.md`. The server writes to stderr
+ * holds the same rules; what they hold and why is `.claude/rules/code-documentation/`. The server writes to stderr
  * only through its log and its error reporter (`interface/log.ts`, `infrastructure/telemetry/`).
  */
 import { packageConfig } from '../web/lint/config.ts';

@@ -66,7 +66,7 @@ since VK-16; a copy's MCP server takes agents with the copy's key
 
 Versions follow SemVer, one version for the server and the page, `0.x` until the first team runs its own copy; releases and
 [`CHANGELOG.md`](CHANGELOG.md) are made by release-please from Conventional Commit messages
-([`.claude/rules/versioning.md`](.claude/rules/versioning.md)).
+([`.claude/rules/versioning/`](.claude/rules/versioning/)).
 
 ## Roadmap
 

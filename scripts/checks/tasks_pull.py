@@ -49,7 +49,7 @@ def file_name(task: Task) -> str:
 def text(task: Task) -> str:
     """The task file: its fields as front matter, then the title and the issue's body. A task not started yet carries
     no body, only how to start it: what a task asks is read once its card is In Progress, so no work begins on a task
-    the board still shows as waiting (the fields are enough to pick one: workflow.md → Tasks)."""
+    the board still shows as waiting (the fields are enough to pick one: workflow/tasks.md)."""
     fields = [
         f"number: {task.number}",
         f"milestone: {task.milestone}" if task.milestone else "milestone: none",

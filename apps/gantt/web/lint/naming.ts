@@ -4,7 +4,7 @@
  * The naming rules every TypeScript package shares, held by typescript-eslint's `naming-convention`.
  *
  * @remarks
- * What `.claude/rules/naming.md` says about identifiers: types in PascalCase and an interface never `I…`; values in
+ * What `.claude/rules/naming/` says about identifiers: types in PascalCase and an interface never `I…`; values in
  * camelCase, a true constant in UPPER_CASE; a boolean read as a statement (`is`, `has`, `can`, `should`, `did`, `will`);
  * and a word that is no name (`data`, `helper`, `manager`...) refused as a whole name, allowed as a part (`tempDir`).
  * Property names are left as they come: a wire format, a database column or a header is not ours to rename. Our own

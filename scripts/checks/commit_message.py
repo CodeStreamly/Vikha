@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Commit messages: Conventional Commits with the task as scope, and `!` on a change a self-hoster must act on.
 
-The shape (`.claude/rules/workflow.md`, `.claude/rules/versioning.md`), its parts each after an empty line:
+The shape (`.claude/rules/workflow/`, `.claude/rules/versioning/`), its parts each after an empty line:
 `<type>(<scope>)!: <subject>`, the body, then the footers `Refs #<n>` and
 `BREAKING CHANGE: <what someone who hosts Vikha must do>`.
 
@@ -135,7 +135,7 @@ def verdict(message: str, diff: str | None, *, needs_issue: bool = True) -> str 
         "commit message: "
         + "; ".join(found)
         + f". Write `<type>(<scope>): <subject>`, for example `{EXAMPLE}` (types: {', '.join(TYPES)}; the scope is "
-        "the task's issue). See .claude/rules/versioning.md."
+        "the task's issue). See .claude/rules/versioning/."
     )
 
 

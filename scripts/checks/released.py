@@ -5,7 +5,7 @@ commits include the one whose footer closes it (`Closes #<n>`, `Fixes`, `Resolve
 issue no commit closes (closed by hand, or by a commit from before the footers), the first release made after it was
 closed.
 
-A release carries everything on `main` up to its tag (`.claude/rules/versioning.md`), so the tags, oldest first, cut
+A release carries everything on `main` up to its tag (`.claude/rules/versioning/`), so the tags, oldest first, cut
 the history into what each release brought. A tag reaches the local repository with `git fetch origin`.
 """
 

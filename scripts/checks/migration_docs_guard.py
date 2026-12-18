@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """A migration or its rollback is written only after this agent asked Context7 how, within the hour.
 
-The owner's rule (`AGENTS.md` → Check technical facts in Context7): a migration and its rollback are written only
+The owner's rule (`.claude/rules/agents/context7.md`): a migration and its rollback are written only
 after Context7 was asked how to do them right for the PostgreSQL and Supabase versions in use. Facts written here
 would go stale, so the hook holds none: its refusal only sends the agent to Context7.
 

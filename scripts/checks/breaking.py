@@ -26,7 +26,7 @@ SOURCE = (".py", ".ts", ".tsx", ".mts", ".js", ".mjs")
 UPGRADE_FILE = re.compile(r"deploy/upgrades/[^/]+\.json")
 UPGRADE_HINT = (
     "a breaking change tells a copy what to do: add the steps a copy must take to its upgrade file "
-    "deploy/upgrades/<the version it ships in>.json (.claude/rules/versioning.md → Upgrade files)"
+    "deploy/upgrades/<the version it ships in>.json (.claude/rules/versioning/upgrade-files.md)"
 )
 
 

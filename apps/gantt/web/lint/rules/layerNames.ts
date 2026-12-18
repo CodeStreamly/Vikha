@@ -4,10 +4,10 @@
  * The rule `vikha/layer-names`: the inner layers name no technology, and a port is named by what it provides.
  *
  * @remarks
- * `.claude/rules/naming.md` → By layer. In `domain/` and `application/` (the server's and the page's) and in the
+ * `.claude/rules/naming/by-layer.md`. In `domain/` and `application/` (the server's and the page's) and in the
  * shared domain (`packages/domain/src/`), no declared name carries an infrastructure word: Postgres, Kysely, Hono,
  * Http, Supabase, Sql. Nor does a declared name, a field, a parameter or a class property name an outside service
- * Vikha has a connector for (`architecture.md` → Connectors): the core speaks Vikha's words, the adapter the
+ * Vikha has a connector for (`architecture/connectors.md`): the core speaks Vikha's words, the adapter the
  * service's. In `application/ports.ts` a port is never `…Port` (an `I…` prefix is refused by `naming-convention`).
  */
 import type { Rule } from 'eslint';
@@ -93,11 +93,11 @@ export const layerNames: Rule.RuleModule = {
     messages: {
       service:
         "{{name}} names an outside service in the core: domain/ and application/ speak Vikha's words, the " +
-        "connector in infrastructure/ speaks the service's (.claude/rules/architecture.md → Connectors).",
+        "connector in infrastructure/ speaks the service's (.claude/rules/architecture/connectors.md).",
       technology:
         '{{name}} names a technology in an inner layer: domain/ and application/ say what a thing is, the adapter in ' +
-        'infrastructure/ says how (.claude/rules/naming.md → By layer).',
-      port: '{{name}} is a port: name it by what it provides, without `Port` (.claude/rules/naming.md → By layer).',
+        'infrastructure/ says how (.claude/rules/naming/by-layer.md).',
+      port: '{{name}} is a port: name it by what it provides, without `Port` (.claude/rules/naming/by-layer.md).',
     },
   },
   create(context) {

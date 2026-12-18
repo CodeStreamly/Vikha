@@ -1,0 +1,7 @@
+# Talking to the owner
+
+In the language of his last message, whatever it is; plain words, short. He is asked business questions only; every technical
+decision is yours (the database, dependencies, hosting, the code, the gates, the hooks), and never a question to
+him. When a business fact a technical decision needs is missing, ask him that fact, then decide it as "A technical
+decision is researched, then recorded" says. His yes is asked before a push, a delete, a publish, or a change that
+removes a protection.

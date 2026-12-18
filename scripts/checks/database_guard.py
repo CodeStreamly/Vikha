@@ -23,7 +23,7 @@ machine. It refuses
 
 Experiments run on a `pg_dump` copy restored into a database of their own on the local stack; production data
 changes only through a script or a use case committed in the repository, its `--dry-run` run first, then run as
-written (`.claude/rules/database.md`). Such a script is run by its path, which the guard does not look into. The
+written (`.claude/rules/database/`). Such a script is run by its path, which the guard does not look into. The
 line is split into simple commands (`shell_commands.py`), so `cd x && ...` and quoting
 do not hide one.
 
@@ -54,12 +54,12 @@ EXPANDS = re.compile(r"[$`(]")  # what bash or zsh may expand before the first c
 DESTRUCTIVE_SQL = re.compile(r"\bdrop\s+(?:database|schema|table)\b|\btruncate\b", re.IGNORECASE)
 WHY = (
     "destroys a database that is not the local development one (127.0.0.1:63222, the stack `vikha-dev`), or one the "
-    "guard cannot name: a team's data is never wiped by hand (.claude/rules/database.md)"
+    "guard cannot name: a team's data is never wiped by hand (.claude/rules/database/)"
 )
 WHY_PRODUCTION = (
     "changes by hand a database that is not the local development one (127.0.0.1:63222), or one the guard cannot "
     "name: production data changes only through a script or use case committed in the repository, its --dry-run run "
-    "first, never by hand, not even with the owner's yes (.claude/rules/database.md)"
+    "first, never by hand, not even with the owner's yes (.claude/rules/database/)"
 )
 
 

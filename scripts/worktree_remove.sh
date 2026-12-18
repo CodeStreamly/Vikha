@@ -7,7 +7,7 @@
 # It removes a worktree under .claude/worktrees/ only when its branch is merged into main and nothing in it is
 # uncommitted, with `git worktree remove` (no --force: git itself refuses a worktree that holds work); the branch
 # stays. Otherwise it keeps the worktree, says why on stderr and exits 0: the main session merges the branch, then
-# removes the worktree the same way (.claude/rules/workflow.md).
+# removes the worktree the same way (.claude/rules/workflow/).
 #
 #   echo '{"worktree_path": "/abs/.claude/worktrees/vk-38"}' | bash scripts/worktree_remove.sh
 set -euo pipefail

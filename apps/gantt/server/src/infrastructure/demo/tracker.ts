@@ -7,7 +7,7 @@
  * @remarks
  * A connector like any other behind `TaskSource` and `Priorities`; its pull reads nothing, so «Refresh» works in the
  * demo. A person is named by their id, so the chart shows the team's own names (`domain/people.ts`). The tasks are
- * `tasks.json` beside it, every name invented (`product.md`), its days counted from the day the demo was made.
+ * `tasks.json` beside it, every name invented (`product/`), its days counted from the day the demo was made.
  */
 import { readFileSync } from 'node:fs';
 import type { DateChange, GanttItem, StatusCat, TaskStatus } from '@vikha/domain';

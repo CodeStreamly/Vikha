@@ -10,7 +10,7 @@ The body is sent as a file (`gh api --input`), so the ids reach GitHub exactly a
 id made of digits into a number.
 
 A text field (Release) takes its text as the value; one PATCH sets several fields at once. A closed issue's card is
-moved by `board_closed.py` on each pull (`.claude/rules/workflow.md` → Tasks).
+moved by `board_closed.py` on each pull (`.claude/rules/workflow/tasks.md`).
 """
 
 from __future__ import annotations

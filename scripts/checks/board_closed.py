@@ -5,7 +5,7 @@ Cancelled when it was closed as not planned or as a duplicate (the board's defau
 
 The `commits` workflow closes an issue with the repository's own token (`closed_issues.py`), and the board's
 automation _Item closed_ does not answer a close made that way, so the card would stay where it was. Each pull settles
-the cards instead (`.claude/rules/workflow.md` → Tasks); a closed issue with no card stays off the board.
+the cards instead (`.claude/rules/workflow/tasks.md`); a closed issue with no card stays off the board.
 """
 
 from __future__ import annotations

@@ -1,0 +1,20 @@
+---
+paths:
+  - 'apps/*/server/test/**'
+  - 'apps/*/web/test/**'
+  - 'packages/*/test/**'
+  - 'scripts/checks/tests/**'
+  - '**/*.test.ts'
+  - '**/test_*.py'
+---
+
+# Tests: mutation
+
+- A test that claims to guard a behaviour is proven once by hand: break the line it names, run it, see it fail,
+  restore the line (copy the file first and write the copy back; never `git checkout` a file with other changes).
+- **Every gate mutates the lines a change touches** (`*:mutation-changed`, `scripts/checks/mutation_changed.py`):
+  Stryker on what the change adds or edits since `origin/main` and on every new file, incremental where the test
+  runner names its tests (Vitest; the page's `command` runner runs every changed mutant again, since Stryker cannot see
+  a changed test there); one surviving mutant, or one no test runs, fails the stage, named with its file and line.
+- The full mutation stages (`bash scripts/quality.sh --mutation`) run when a task changes logic: rules, money, dates,
+  rights. A surviving mutant is a missing test, or an equivalent mutant recorded with its reason.

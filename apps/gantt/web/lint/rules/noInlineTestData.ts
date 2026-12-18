@@ -7,7 +7,7 @@
  * In a `*.test.ts` file, an object literal of five or more fields (spreads not counted) and a string holding an email
  * or a UUID are reported, unless they sit inside a factory (a function named `make*`, `create*`, `build*` or `fake*`),
  * in what a test passes to a factory (the fields it overrides), or inside an assertion's call, where an expected value
- * is written out (`.claude/rules/tests.md`). Of two nested objects only the outer one is reported. A change to an
+ * is written out (`.claude/rules/tests/`). Of two nested objects only the outer one is reported. A change to an
  * entity then touches one factory, not every test that copied its shape; the fixture modules themselves (`support.ts`,
  * `fixtures.ts`) are no test files and are not held.
  */

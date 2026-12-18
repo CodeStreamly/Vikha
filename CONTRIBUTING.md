@@ -14,7 +14,7 @@ Running the app itself: [`README.md`](README.md) → Quick start and [`apps/gant
 
 ## Picking work
 
-Work comes from the issues on the project board (CodeStreamly project 1); `Docs/Tasks/` (`.claude/rules/workflow.md` → Tasks)
+Work comes from the issues on the project board (CodeStreamly project 1); `Docs/Tasks/` (`.claude/rules/workflow/tasks.md`)
 holds a read-only copy of it that git does not keep. Take the lowest-numbered issue in `Backlog/` whose
 `needs` are all in `Done/`, unless one is agreed with you. A task is cut only from an agreed product decision or a
 design record: if what you want to build has no issue, open a feature request first. A task changes only on GitHub;
@@ -25,7 +25,7 @@ the copy is pulled again with `.venv/bin/python scripts/checks/tasks_pull.py`.
 - **English only**, everywhere: code, comments, tests and their data, docs, task files, commit messages. The quality
   stage `english` fails on any Cyrillic.
 - **Comments in TypeScript are TSDoc only**, by the rules in
-  [`.claude/rules/code-documentation.md`](.claude/rules/code-documentation.md); the rest of `.claude/rules/` is how
+  [`.claude/rules/code-documentation/`](.claude/rules/code-documentation/); the rest of `.claude/rules/` is how
   the code is built (architecture, tests, naming, types, database, security, versions).
 - **The quality gate is green** before every commit: `bash scripts/quality.sh`, every stage (each one and how to run it
   alone: [`Docs/Quality.md`](Docs/Quality.md)). A gate is never weakened to make a change pass: a floor only goes up,
@@ -61,12 +61,12 @@ BREAKING CHANGE: set SUPABASE_AUTH_GOOGLE_CLIENT_ID before upgrading.
 ```
 
 The same commit adds the steps a copy takes to `deploy/upgrades/<the version it ships in>.json`, each with its check,
-its command, its verify and its undo (`.claude/rules/versioning.md` → Upgrade files); a breaking commit without one is
+its command, its verify and its undo (`.claude/rules/versioning/upgrade-files.md`); a breaking commit without one is
 refused.
 
 `scripts/checks/commit_message.py` checks all of this in git's `commit-msg` hook (installed by `scripts/setup.sh`)
 and again in GitHub Actions on every push and pull request. Versions, the changelog and releases are made from these
-messages by release-please; never edit a version or `CHANGELOG.md` by hand (`.claude/rules/versioning.md`).
+messages by release-please; never edit a version or `CHANGELOG.md` by hand (`.claude/rules/versioning/`).
 
 ## Pull requests
 

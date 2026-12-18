@@ -5,7 +5,7 @@
  * sees what, dated from the day the demo was made.
  *
  * @remarks
- * The studio is `studio.json` beside it, every name invented (`product.md`), its days counted from the day the demo
+ * The studio is `studio.json` beside it, every name invented (`product/`), its days counted from the day the demo
  * was made; the PM's seat is the newcomer's. The use case puts each part in through the same use cases the page and
  * an agent call (`application/demo.ts`).
  */

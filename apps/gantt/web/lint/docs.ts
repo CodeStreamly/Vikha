@@ -6,7 +6,7 @@
  * @remarks
  * Each block is a function of the files it covers, so the page (`config.ts`) and the plugin
  * (`plugins/vikha-time/eslint.config.mjs`) apply the same rules to their own folders. What the comment rules hold and
- * why is `.claude/rules/code-documentation.md`; the two change together.
+ * why is `.claude/rules/code-documentation/`; the two change together.
  */
 import comments from '@eslint-community/eslint-plugin-eslint-comments';
 import js from '@eslint/js';
@@ -65,7 +65,7 @@ const COMMENT_RULES: Linter.RulesRecord = {
     {
       mainDescription: {
         match: ONE_SENTENCE,
-        message: 'The summary is one sentence: move the rest under @remarks (.claude/rules/code-documentation.md).',
+        message: 'The summary is one sentence: move the rest under @remarks (.claude/rules/code-documentation/).',
       },
       contexts: ['any'],
     },

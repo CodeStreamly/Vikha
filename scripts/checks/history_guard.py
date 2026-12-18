@@ -5,12 +5,12 @@
 A Claude Code PreToolUse hook on Bash (`.claude/settings.json`). It refuses a command line holding
 
 - a force push: `git push --force`, `-f` (alone or in a cluster), `--force-with-lease`, `--force-if-includes`,
-  `--mirror`, or a refspec that starts with `+` (`.claude/rules/workflow.md`: never force-push);
+  `--mirror`, or a refspec that starts with `+` (`.claude/rules/workflow/`: never force-push);
 - a history rewrite: `git commit --amend`, `git rebase` (only `--abort` and `--quit` pass), `git filter-branch`,
-  `git filter-repo`, `git replace`, `git reset --hard` (workflow.md: never rewrite history), `git reflog expire` and
+  `git filter-repo`, `git replace`, `git reset --hard` (workflow/: never rewrite history), `git reflog expire` and
   `git reflog delete` (a commit HEAD was moved away from stays in a reflog, which keeps it reachable);
 - `git checkout ... -- <path>` or `git restore <path>` (not only `--staged`) over a file with changes git has not
-  committed: they are lost (`.claude/rules/tests.md`: copy the file first and write the copy back).
+  committed: they are lost (`.claude/rules/tests/`: copy the file first and write the copy back).
 
 A command that destroys a database is `database_guard.py`'s.
 
@@ -93,7 +93,7 @@ def git_reason(words: list[str], cwd: Path) -> str | None:
     """Why one git command rewrites history or destroys uncommitted work, or None."""
     sub, args = subcommand(words)
     if sub == "push" and forced(args):
-        return "a force push rewrites the remote's history; never force-push (.claude/rules/workflow.md)"
+        return "a force push rewrites the remote's history; never force-push (.claude/rules/workflow/)"
     rebase = sub == "rebase" and not {"--abort", "--quit"} & set(args)
     dropped = (sub == "reflog" and args[:1] in (["expire"], ["delete"])) or (sub == "reset" and "--hard" in args)
     if rebase or sub in REWRITES or (sub == "commit" and "--amend" in args) or dropped:
@@ -102,7 +102,7 @@ def git_reason(words: list[str], cwd: Path) -> str | None:
     if paths and changed(paths, cwd):
         return (
             f"`git {sub}` would overwrite uncommitted changes in {' '.join(paths)}; copy the file first and write "
-            "the copy back (.claude/rules/tests.md)"
+            "the copy back (.claude/rules/tests/)"
         )
     return None
 
