@@ -1,3 +1,11 @@
+---
+paths:
+  - '.claude/**'
+  - 'AGENTS.md'
+  - 'CLAUDE.md'
+  - 'Docs/Quality.md'
+---
+
 # One rule per file, short, with no history in it
 
 - One file, one rule, its heading the rule itself in one line. A rule lives in its own Markdown file in a folder of `.claude/rules/` named for its area

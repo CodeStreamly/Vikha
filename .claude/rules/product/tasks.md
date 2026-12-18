@@ -1,3 +1,14 @@
+---
+paths:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'ee/**'
+  - 'deploy/**'
+  - 'Docs/**'
+  - 'README.md'
+---
+
 # Product decision: tasks
 
 - Sources are **connectors**: Jira first (read-only by default; «both ways» is a workspace setting), others later.

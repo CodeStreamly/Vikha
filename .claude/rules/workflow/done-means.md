@@ -4,8 +4,9 @@
    background, the owner's Chrome (`mcp__claude-in-chrome__*`) when working with him.
 2. `bash scripts/quality.sh` is green on exactly what is committed (`agents/gate.md`); change anything after the run,
    run it again.
-3. A fix, or a change to existing behaviour, went through the skill `check-a-fix`; the report ends with «Noticed along
-   the way» (`agents/defects.md`).
+3. A fix, or a change to existing behaviour, is checked with what it touches (the reported case, the way back, the
+   neighbours, the edges, a test that fails on the defect): the skill `check-a-fix`; the report ends with «Noticed
+   along the way» (`agents/defects.md`).
 4. Docs follow the code (`README.md`, `Docs/`, `apps/gantt/README.md`, these rules). Something a person keeps in
    Vikha (a new table, a new screen's records) is also added to the demo studio
    (`server/src/infrastructure/demo/`), through its own use case.
