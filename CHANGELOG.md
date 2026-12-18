@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.10.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.9.0...vikha-v0.10.0) (2026-12-18)
+
+
+### Features
+
+* **#212:** a deleted receipt or procurement comes back with undo ([0a79688](https://github.com/CodeStreamly/Vikha/commit/0a79688d576e3d2b707552b685abf2cac54683c0)), closes [#212](https://github.com/CodeStreamly/Vikha/issues/212)
+* **#216:** the server says when a night update did not run ([7c13dc4](https://github.com/CodeStreamly/Vikha/commit/7c13dc4e5a8f3c964117da3674dc248bf5bc5a97)), closes [#216](https://github.com/CodeStreamly/Vikha/issues/216)
+* **#217:** every breaking release says what a copy must do, in a file an agent reads ([9dfd93c](https://github.com/CodeStreamly/Vikha/commit/9dfd93c63306df34b3d240afd9982721492ca8a1)), closes [#217](https://github.com/CodeStreamly/Vikha/issues/217)
+* **#220:** ai clients connect from settings in one step, through the copy's consent window ([0dbd098](https://github.com/CodeStreamly/Vikha/commit/0dbd0982896213b07aca39ef01c54de115b9a1c6)), closes [#220](https://github.com/CodeStreamly/Vikha/issues/220)
+* **#221:** an mcp client signs in with oauth instead of the copy's key ([c814fc1](https://github.com/CodeStreamly/Vikha/commit/c814fc15121b5ae679f3df10cd700716f2b50a9f)), closes [#221](https://github.com/CodeStreamly/Vikha/issues/221)
+* **#222:** mcp clients work with their own rights, and the copy lists, changes and disconnects them ([7cc06e4](https://github.com/CodeStreamly/Vikha/commit/7cc06e4cd8ace3539dd55c1285097d7edc490858)), closes [#222](https://github.com/CodeStreamly/Vikha/issues/222)
+* **#227:** a migration or rollback is written only after context7 was asked ([71f576b](https://github.com/CodeStreamly/Vikha/commit/71f576b465afc000f40af1aeee921bbd770dad9f)), closes [#227](https://github.com/CodeStreamly/Vikha/issues/227)
+* **#230:** «check for updates» asks the releases now and offers a newer one ([2a37769](https://github.com/CodeStreamly/Vikha/commit/2a37769705c069168d1d7ea431d8d642b54532f2)), closes [#230](https://github.com/CodeStreamly/Vikha/issues/230)
+* **#232:** about vikha shows where to support the author, copied with one press ([4cda3f6](https://github.com/CodeStreamly/Vikha/commit/4cda3f6d264197ccd69e13946d3866cdad57b364)), closes [#232](https://github.com/CodeStreamly/Vikha/issues/232)
+* **#236:** sign in with google, only the team gets in, the page opens once signed in ([bcf7e31](https://github.com/CodeStreamly/Vikha/commit/bcf7e3129298bde7475fc21ccc5d8b551c2679c7)), closes [#236](https://github.com/CodeStreamly/Vikha/issues/236)
+* **#54:** a new copy opens on a demo for its first person, and its owner can delete the workspace ([dc95f2d](https://github.com/CodeStreamly/Vikha/commit/dc95f2dedc3eace973df3b8b380c7e5511353e07)), closes [#54](https://github.com/CodeStreamly/Vikha/issues/54)
+* **#5:** a workspace's settings, tracker shape and team live in the database, tokens sealed ([08cda52](https://github.com/CodeStreamly/Vikha/commit/08cda52f5496282053553f81865ed2aa192f6b37)), closes [#5](https://github.com/CodeStreamly/Vikha/issues/5)
+* **#64:** a fresh install pulls its tasks as it starts ([f334774](https://github.com/CodeStreamly/Vikha/commit/f33477402b6184b958e243be1cf514089873f883)), closes [#64](https://github.com/CodeStreamly/Vikha/issues/64)
+
+
+### Bug Fixes
+
+* **#215:** an upgrade brings the release's bundle and the updater along, not the app alone ([70cf84c](https://github.com/CodeStreamly/Vikha/commit/70cf84ca23fc2c2339a6209702ed72254180935f)), closes [#215](https://github.com/CodeStreamly/Vikha/issues/215)
+* **#218:** about vikha names the page's own build, and the page's files are pinned uncached ([c189f61](https://github.com/CodeStreamly/Vikha/commit/c189f61fe20c060a1c3d257b501204b083684036)), closes [#218](https://github.com/CodeStreamly/Vikha/issues/218)
+* **#224:** the dev page builder sees a changed build script ([913aa22](https://github.com/CodeStreamly/Vikha/commit/913aa2283d48c22b2e210966bef43fee1f166a1e)), closes [#224](https://github.com/CodeStreamly/Vikha/issues/224)
+* **#225:** every table in public has row level security on, and anon and authenticated hold no grant ([c781045](https://github.com/CodeStreamly/Vikha/commit/c7810456347eb8c62e83f44bdc896bac8a1d4eb7)), closes [#225](https://github.com/CodeStreamly/Vikha/issues/225)
+* **#225:** no function or sequence in public is open to every role, anon or authenticated ([af2fecc](https://github.com/CodeStreamly/Vikha/commit/af2feccccc11d827a43c778d9d76d3315e3fde4f)), closes [#225](https://github.com/CodeStreamly/Vikha/issues/225)
+* **#226:** start stops on a migration in the history that has no file ([9f54cb4](https://github.com/CodeStreamly/Vikha/commit/9f54cb40a9518d7306fc18a23681d3ffaad1bb4d)), closes [#226](https://github.com/CodeStreamly/Vikha/issues/226)
+* **#228:** every migration has a rollback, tested down and up again on a throwaway database ([05a5f9a](https://github.com/CodeStreamly/Vikha/commit/05a5f9ac6d5e8a64c4c89733f36f25345fe02e9e)), closes [#228](https://github.com/CodeStreamly/Vikha/issues/228)
+* **#229:** an agent's worktree is removed once the commit that brought its work is pushed ([39a1a17](https://github.com/CodeStreamly/Vikha/commit/39a1a17a9608f6113cd5261ffd6a2076ee0855e9)), closes [#229](https://github.com/CodeStreamly/Vikha/issues/229)
+* **#229:** only commits made after the worktree vouch for its work, and several may be named ([2eb823c](https://github.com/CodeStreamly/Vikha/commit/2eb823c8cc68aa6676f0516fa30c0cf469569be8)), closes [#229](https://github.com/CodeStreamly/Vikha/issues/229)
+* **#236:** closed routes are matched as the router sees them, and only an offered way signs in ([1f40452](https://github.com/CodeStreamly/Vikha/commit/1f40452cc7940b882a3c7a2dd5c2c5d40180540b)), closes [#236](https://github.com/CodeStreamly/Vikha/issues/236)
+* **#243:** a workspace with no tracker opens its plan without the refresh-failed strip ([e6954c9](https://github.com/CodeStreamly/Vikha/commit/e6954c9f0824d44117e24723e572eba55b588f72)), closes [#243](https://github.com/CodeStreamly/Vikha/issues/243)
+* **#54:** a workspace's owner is kept only where it has none, so two first sign-ins make one owner ([4b65d7e](https://github.com/CodeStreamly/Vikha/commit/4b65d7e587133dae2de03daa88592cd113bdfb5c)), closes [#54](https://github.com/CodeStreamly/Vikha/issues/54)
+* **#5:** the team file is the team while it is there; the page asks nothing through browser dialogs ([fa4cc43](https://github.com/CodeStreamly/Vikha/commit/fa4cc43c7892f7aad0b7a5a02d072e8b0d704eab)), closes [#5](https://github.com/CodeStreamly/Vikha/issues/5)
+
 ## [0.9.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.8.0...vikha-v0.9.0) (2026-12-17)
 
 
