@@ -213,6 +213,8 @@ ol, ul { padding: 0; list-style: none; }
   --opacity-faint: 0.45; --opacity-muted: 0.55; --opacity-soft: 0.75;
   /* small capitals over a group: a little air between the letters */
   --track-caps: 0.04em;
+  /* large headlines (t-display, t-headline): a little tighter, as large type reads looser */
+  --track-display: -0.02em;
   /* the danger hatch: days past a parent's end (the bar, the legend) */
   --hatch-danger: repeating-linear-gradient(135deg, var(--danger) 0 var(--bw-strong), transparent var(--bw-strong) var(--sp-4));
 }
@@ -412,12 +414,26 @@ ol, ul { padding: 0; list-style: none; }
 .vk-counter--over.vk-counter--dot { top: var(--sp-2); right: var(--sp-2); }
 
 /* ── Avatar ── */
+/* AppMark: the Vikha cube; the tile and the violet never change with the theme, the one-colour mark takes the text's */
+.vk-mark { display: block; flex: none; }
+.vk-mark--s { width: var(--mark-s); height: var(--mark-s); }
+.vk-mark--m { width: var(--mark-m); height: var(--mark-m); }
+.vk-mark--l { width: var(--mark-l); height: var(--mark-l); }
+.vk-mark__tile { fill: var(--mark-ground); }
+.vk-mark__line { stroke: var(--mark-line); }
+.vk-mark--mono .vk-mark__line { stroke: currentColor; }
+.vk-mark__v1 { stop-color: var(--mark-violet-1); }
+.vk-mark__v2 { stop-color: var(--mark-violet-2); }
+.vk-mark__v3 { stop-color: var(--mark-violet-3); }
 .vk-avatar {
   display: inline-grid; place-items: center; flex: none; border-radius: 50%;
   background: var(--surface-sunk); color: var(--ink-muted); border: var(--bw) solid var(--line); font-weight: var(--fw-semibold);
 }
 .vk-avatar--s { width: var(--chip-h); height: var(--chip-h); font-size: var(--fs-11); }
 .vk-avatar--m { width: var(--icon-box); height: var(--icon-box); font-size: var(--fs-11); }
+/* the account's photo fills the circle, cut to it; the initials stay underneath for a photo that does not load */
+.vk-avatar.has-picture { overflow: hidden; }
+.vk-avatar__img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* ── Skel ── */
 .vk-skel { display: block; border-radius: var(--r-bar); background: var(--surface-sunk); position: relative; overflow: hidden; }
@@ -1657,6 +1673,8 @@ body.vk-is-carrying, body.vk-is-carrying * { cursor: grabbing; user-select: none
 /* the body scrolls; what is in it keeps its own height (a long list is never squeezed into a scroll of its own) */
 .vk-dialog--single .vk-dialog__body > * { flex: none; }
 .vk-editform { display: flex; flex-direction: column; gap: var(--sp-24); }
+/* a second group outside a window's form (an act with its own form, e.g. deleting the workspace) keeps the rhythm */
+.vk-editform + .vk-editform { margin-top: var(--sp-24); }
 /* a record's title with its state after it: «Quill — stage 2  ● Partly paid» */
 .vk-dialog__titleline { display: inline-flex; align-items: center; flex-wrap: wrap; column-gap: var(--sp-12); row-gap: var(--sp-2); }
 .vk-dialog__state { display: inline-flex; align-items: center; font-size: var(--fs-13); }
@@ -1985,6 +2003,34 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-consent__btns { display: flex; flex-direction: column; gap: var(--sp-8); }
 .vk-consent__btns .vk-btn { justify-content: center; }
 .vk-consent__end { display: flex; flex-direction: column; align-items: center; gap: var(--sp-8); padding: var(--sp-16) 0; color: var(--accent); }
+/* the sign-in card's own fields (NameEntry, EmailCode, WorkspaceDelete): the name above, the input, the error under */
+.vk-cardfield { display: flex; flex-direction: column; gap: var(--sp-4); }
+.vk-cardfield__label { font-weight: var(--fw-semibold); font-size: var(--fs-13); line-height: var(--lh-18); color: var(--ink); }
+.vk-cardfield__hint { color: var(--ink-muted); font-size: var(--fs-12); line-height: var(--lh-18); }
+.vk-entry { display: flex; flex-direction: column; gap: var(--sp-12); }
+.vk-entry > .vk-btn { justify-content: center; }
+.vk-entry__more { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-8); }
+.vk-signin__card > .vk-btn { justify-content: center; }
+/* «or» between the name and the buttons: a rule on each side (HIG: one clear choice of ways) */
+.vk-signin__or { display: flex; align-items: center; gap: var(--sp-12); color: var(--ink-muted); font-size: var(--fs-12); line-height: var(--lh-18); }
+.vk-signin__or::before, .vk-signin__or::after { content: ""; flex: 1; border-top: var(--bw) solid var(--line); }
+.vk-signin__notice--accent { background: var(--accent-soft); color: var(--ink); }
+.vk-signin__notice--accent .vk-icon { color: var(--accent); }
+/* WorkspaceDelete: asked once, in words; the danger colour only on its act */
+.vk-wsdel { display: flex; flex-direction: column; gap: var(--sp-12); }
+.vk-wsdel__lead { margin: 0; color: var(--ink); font-size: var(--fs-13); line-height: var(--lh-18); }
+.vk-wsdel:not(.is-bare) .vk-wsdel__lead { text-align: center; }
+.vk-wsdel__lines { margin: 0; padding: var(--sp-12); list-style: none; display: flex; flex-direction: column; gap: var(--sp-8); border-radius: var(--r-control);
+  background: var(--surface-sunk); color: var(--ink-muted); font-size: var(--fs-12); line-height: var(--lh-18); }
+.vk-wsdel__lines li { display: flex; align-items: flex-start; gap: var(--sp-8); }
+.vk-wsdel__lines .vk-icon { flex: none; margin-top: var(--sp-2); }
+.vk-wsdel__btns { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--sp-8); }
+.vk-wsdel--done { align-items: center; text-align: center; color: var(--accent); padding: var(--sp-16) 0; }
+.vk-wsdel__title { margin: 0; font: var(--fw-bold) var(--fs-15)/var(--lh-22) var(--font-sans); color: var(--ink); }
+.vk-wsdel--done .vk-wsdel__lead { color: var(--ink-muted); }
+.vk-wsdel__inline { display: block; }
+/* Settings → «You»: the signed-in account, its photo beside the name and e-mail */
+.vk-settings__me { display: inline-flex; align-items: center; gap: var(--sp-8); vertical-align: middle; }
 /* a connector's address and other machine words: the mono face, wrapped anywhere */
 .vk-mono { min-width: 0; font: var(--fs-12)/var(--lh-18) var(--font-mono); color: var(--ink); overflow-wrap: anywhere; }
 
@@ -2188,6 +2234,121 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-assist__form .vk-select, .vk-assist__form .vk-select__btn { width: 100%; }
 .vk-assist__form .vk-seg { display: flex; width: 100%; }
 .vk-assist__form .vk-seg__opt { flex: 1; }
+
+/* src/web/landing.css */
+
+.vk-landing { min-height: 100vh; background: var(--bg); color: var(--ink); font: var(--fw-regular) var(--fs-14)/var(--lh-20) var(--font-sans); }
+.vk-landing__main { display: flex; flex-direction: column; }
+
+/* the bar: the mark, the sections, the tools; it stays on top while the page scrolls */
+.vk-lbar { position: sticky; top: 0; z-index: var(--z-head); background: var(--bg); border-bottom: var(--bw) solid var(--line); }
+.vk-lbar__in { display: flex; align-items: center; gap: var(--sp-24); width: min(100%, var(--landing-w)); min-height: var(--header-h); margin: 0 auto; padding: var(--sp-8) var(--sp-24); }
+.vk-lbar__brand { justify-content: flex-start; flex: none; }
+.vk-lbar__nav { display: flex; gap: var(--sp-16); flex: 1; }
+.vk-lbar__tools { display: flex; align-items: center; gap: var(--sp-8); flex: none; margin-left: auto; }
+
+/* the first screen: centred words, then the window under them */
+.vk-lhero { display: flex; flex-direction: column; align-items: center; gap: var(--sp-48); padding: var(--sp-64) var(--sp-24) var(--sp-48); }
+.vk-lhero__text { display: flex; flex-direction: column; align-items: center; gap: var(--sp-16); max-width: var(--landing-text); text-align: center; }
+.vk-lhero__eyebrow { margin: 0; font: var(--fw-medium) var(--fs-13)/var(--lh-18) var(--font-sans); color: var(--accent); }
+.vk-lhero__title { margin: 0; font: var(--fw-semibold) var(--fs-48)/var(--lh-56) var(--font-sans); letter-spacing: var(--track-display); color: var(--ink); text-wrap: balance; }
+.vk-lhero__line { display: block; }
+.vk-lhero__lead { margin: 0; font: var(--fw-regular) var(--fs-20)/var(--lh-28) var(--font-sans); color: var(--ink-muted); text-wrap: pretty; }
+.vk-lhero__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-12); padding-top: var(--sp-8); }
+.vk-lhero__note { margin: 0; font: var(--fw-regular) var(--fs-12)/var(--lh-16) var(--font-sans); color: var(--ink-muted); }
+.vk-lhero__window { display: flex; flex-direction: column; gap: var(--sp-32); width: min(100%, var(--landing-w)); outline: none; scroll-margin-top: calc(var(--header-h) + var(--sp-16)); }
+
+/* the live window: a quiet frame, a bar, the app inside a transformed box (what it pins stays inside) */
+.vk-pwin { display: flex; flex-direction: column; gap: var(--sp-12); margin: 0; }
+.vk-pwin__frame { display: flex; flex-direction: column; overflow: hidden; border: var(--bw) solid var(--line-strong); border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--shadow-popover); }
+.vk-pwin__bar { display: flex; align-items: center; gap: var(--sp-12); min-height: var(--control-h); padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--sp-16); border-bottom: var(--bw) solid var(--line); background: var(--surface-sunk); }
+.vk-pwin__dots { display: flex; gap: var(--sp-6); flex: none; }
+.vk-pwin__dots i { display: block; width: var(--dot); height: var(--dot); border-radius: var(--r-pill); background: var(--line-strong); }
+.vk-pwin__addr { display: inline-flex; align-items: center; gap: var(--sp-4); flex: 1; justify-content: center; min-width: 0; font: var(--fw-regular) var(--fs-12)/var(--lh-16) var(--font-mono); color: var(--ink-muted); }
+.vk-pwin__addr > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vk-pwin__body { position: relative; height: var(--landing-window-h); overflow-x: auto; overflow-y: hidden; transform: translateZ(0); }
+.vk-pwin__note { font: var(--fw-regular) var(--fs-12)/var(--lh-16) var(--font-sans); color: var(--ink-muted); text-align: center; }
+
+/* the facts under the window */
+.vk-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-24); margin: 0; padding: 0; list-style: none; }
+.vk-facts__item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--sp-12); row-gap: var(--sp-2); align-items: start; }
+.vk-facts__icon { grid-row: span 2; display: grid; place-items: center; width: var(--icon-box); height: var(--icon-box); border-radius: var(--r-control); background: var(--surface-sunk); color: var(--accent); }
+.vk-facts__title { font: var(--fw-semibold) var(--fs-14)/var(--lh-20) var(--font-sans); color: var(--ink); }
+.vk-facts__text { font: var(--fw-regular) var(--fs-13)/var(--lh-18) var(--font-sans); color: var(--ink-muted); }
+
+/* a section: its headline, its lead, then what it holds; sunk sections part from their neighbours by the ground */
+.vk-lsec { padding: var(--sp-96) var(--sp-24); outline: none; scroll-margin-top: var(--header-h); }
+.vk-lsec--sunk { background: var(--surface-sunk); }
+.vk-lsec__in { display: flex; flex-direction: column; gap: var(--sp-16); width: min(100%, var(--landing-w)); margin: 0 auto; }
+.vk-lsec__title { margin: 0; font: var(--fw-semibold) var(--fs-32)/var(--lh-40) var(--font-sans); letter-spacing: var(--track-display); color: var(--ink); }
+.vk-lsec__lead { max-width: var(--landing-text); margin: 0 0 var(--sp-16); font: var(--fw-regular) var(--fs-15)/var(--lh-22) var(--font-sans); color: var(--ink-muted); }
+
+/* features: icon, a few words, one sentence, «Show» */
+.vk-fgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-32) var(--sp-24); margin: 0; padding: 0; list-style: none; }
+.vk-fgrid__item { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-8); }
+.vk-fgrid__icon { display: grid; place-items: center; width: var(--icon-box); height: var(--icon-box); border-radius: var(--r-control); background: var(--surface); color: var(--accent); border: var(--bw) solid var(--line); }
+.vk-fgrid__title { margin: var(--sp-4) 0 0; font: var(--fw-semibold) var(--fs-15)/var(--lh-22) var(--font-sans); color: var(--ink); }
+.vk-fgrid__text { margin: 0; font: var(--fw-regular) var(--fs-14)/var(--lh-20) var(--font-sans); color: var(--ink-muted); }
+.vk-fgrid__act { margin-left: calc(var(--sp-8) * -1); }
+
+/* questions */
+.vk-lfaq { max-width: var(--landing-text); margin: 0; padding: 0; list-style: none; border-top: var(--bw) solid var(--line); }
+.vk-lfaq__item { border-bottom: var(--bw) solid var(--line); padding: var(--sp-8) 0; }
+.vk-lfaq__q { margin: 0; font: var(--fw-medium) var(--fs-15)/var(--lh-22) var(--font-sans); }
+.vk-lfaq__q .vk-more { width: 100%; }
+.vk-lfaq__q .vk-more__label { font: inherit; color: var(--ink); }
+.vk-lfaq__a { margin: 0; padding: var(--sp-4) 0 var(--sp-12) var(--sp-24); font: var(--fw-regular) var(--fs-14)/var(--lh-20) var(--font-sans); color: var(--ink-muted); }
+
+/* install steps */
+.vk-lsteps { display: flex; flex-direction: column; gap: var(--sp-24); }
+.vk-lsteps__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-24); margin: 0; padding: 0; list-style: none; }
+.vk-lsteps__item { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-8); min-width: 0; padding: var(--sp-24); border: var(--bw) solid var(--line); border-radius: var(--r-panel); background: var(--surface); }
+.vk-lsteps__n { display: grid; place-items: center; width: var(--landing-step); height: var(--landing-step); border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink); font: var(--fw-semibold) var(--fs-14)/var(--lh-20) var(--font-sans); }
+.vk-lsteps__title { margin: var(--sp-4) 0 0; font: var(--fw-semibold) var(--fs-15)/var(--lh-22) var(--font-sans); color: var(--ink); }
+.vk-lsteps__text { margin: 0; font: var(--fw-regular) var(--fs-14)/var(--lh-20) var(--font-sans); color: var(--ink-muted); }
+.vk-lsteps__copy { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-8); width: 100%; margin-top: var(--sp-4); }
+.vk-lsteps__code { display: block; width: 100%; padding: var(--sp-8) var(--sp-12); border-radius: var(--r-control); background: var(--surface-sunk); font: var(--fw-regular) var(--fs-12)/var(--lh-16) var(--font-mono); color: var(--ink); overflow-wrap: anywhere; }
+.vk-lsteps__more { margin: 0; }
+
+/* the foot */
+.vk-lfoot { border-top: var(--bw) solid var(--line); }
+.vk-lfoot__in { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-16) var(--sp-24); width: min(100%, var(--landing-w)); margin: 0 auto; padding: var(--sp-32) var(--sp-24); }
+.vk-lfoot__note { margin: 0; font: var(--fw-regular) var(--fs-13)/var(--lh-18) var(--font-sans); color: var(--ink-muted); }
+.vk-lfoot__nav { display: flex; flex-wrap: wrap; gap: var(--sp-16); margin-left: auto; }
+
+/* a narrow screen: two columns, the sections' links stay */
+@media (max-width: 1179px) {
+  .vk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vk-fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* below bp-dialog: the bar loses the sections' links, the steps go one under the other */
+@media (max-width: 719px) {
+  .vk-lbar__nav { display: none; }
+  .vk-lsteps__list { grid-template-columns: minmax(0, 1fr); }
+  .vk-lsec { padding: var(--sp-64) var(--sp-16); }
+}
+/* a phone: smaller headlines, one column, the window shows the phone view */
+@media (max-width: 599px) {
+  .vk-lbar__in { gap: var(--sp-8); padding: var(--sp-8) var(--sp-16); }
+  .vk-lhero { gap: var(--sp-32); padding: var(--sp-48) var(--sp-16) var(--sp-32); }
+  .vk-lhero__title { font-size: var(--fs-32); line-height: var(--lh-40); }
+  .vk-lhero__line { display: inline; }
+  .vk-lhero__line + .vk-lhero__line::before { content: " "; }
+  .vk-lhero__lead { font-size: var(--fs-15); line-height: var(--lh-22); }
+  .vk-lsec { padding: var(--sp-48) var(--sp-16); }
+  .vk-lsec__title { font-size: var(--fs-24); line-height: var(--lh-32); }
+  .vk-pwin__body { height: var(--landing-window-h-phone); }
+  .vk-facts, .vk-fgrid { grid-template-columns: minmax(0, 1fr); }
+  .vk-fgrid__act { display: none; }
+  .vk-lfoot__nav { margin-left: 0; }
+}
+
+/* LinkPreview: a link's preview image; the mark's own black and violet in both themes */
+.vk-lprev { display: flex; align-items: center; gap: var(--sp-48); box-sizing: border-box; width: var(--preview-w); height: var(--preview-h); padding: 0 var(--sp-96); background: var(--mark-ground); color: var(--mark-line); font-family: var(--font-sans); }
+.vk-lprev__cube { width: var(--preview-cube); height: var(--preview-cube); flex: none; }
+.vk-lprev__text { display: flex; flex-direction: column; gap: var(--sp-16); min-width: 0; }
+.vk-lprev__name { margin: 0; font-size: var(--fs-112); line-height: var(--lh-120); font-weight: var(--fw-semibold); letter-spacing: var(--track-display); }
+.vk-lprev__line { margin: 0; text-wrap: balance; font-size: var(--fs-36); line-height: var(--lh-48); font-weight: var(--fw-regular); color: var(--mark-violet-line); }
 
 /* src/gallery/card.css */
 .gx { display: grid; grid-template-columns: 1fr 1fr; gap: 0; min-height: 100%; font-family: var(--font-sans); }

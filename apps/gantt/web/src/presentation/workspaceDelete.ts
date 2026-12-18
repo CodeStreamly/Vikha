@@ -32,7 +32,7 @@ interface DeleteDeps {
  *
  * @knownIssue design - the workspace's delete is DecideForm with words of the page's own (a multi-line field for a
  * one-line name, no workspace named before the person types it, the copy's start shown after), not a window the
- * designer drew, project/dialogs/ask-2026-12-18-workspace-delete.json
+ * designer drew; the design's answer (WorkspaceDeletePage) is built by #266
  * @knownIssue sign-in - a person who signs in from here lands on the copy's start, not back on this page: the
  * sign-in always returns to `/`
  */

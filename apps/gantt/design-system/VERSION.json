@@ -1,9 +1,9 @@
 {
   "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files are copied unchanged from the design repository named in source, at the commit written there, from the paths under files.",
-  "source": "https://github.com/CodeStreamly/Vikha-design at commit eec55f9809b18d0f91520fb6e0a11e19c0f7d6d0",
+  "source": "https://github.com/CodeStreamly/Vikha-design at commit df8f9f2b737ce00a0a935ad9097a0db807809927",
   "repository": "CodeStreamly/Vikha-design",
-  "commit": "eec55f9809b18d0f91520fb6e0a11e19c0f7d6d0",
-  "version": "1797539511-ad45",
+  "commit": "df8f9f2b737ce00a0a935ad9097a0db807809927",
+  "version": "1797622431-1ac3",
   "files": {
     "bundle.js": "project/components/bundle.js",
     "bundle.css": "project/components/bundle.css",
@@ -34,10 +34,10 @@
   },
   "update": "Take a newer version only from the design repository, with the change records in its project/dialogs/archive (canvas-...) newer than this version: copy these files unchanged from the clone at the new commit, write the version, the commit and each file's sha256 here, run the tests (they check the files against the sha256 below).",
   "sha256": {
-    "bundle.js": "6fc4915340c79de5a4a46091a865c5165631ee73ef8f6e5ddad7a6ce5ad8b495",
-    "bundle.css": "6414180427530aba5106e146d9b87d76e424ca951f9d38b6f02a5bea9fa34d4a",
-    "tokens.css": "243df61ad2560dd2a7b12a7c733a4fa320a5487afa2219e2caa5a84e751660b2",
-    "index.d.ts": "7ab8e5bb34142bd19d2c67652b4ba87e2ee5a4965b6bc9acfaa988e21fe42198",
+    "bundle.js": "3c7cd224fb9f6494c95859f3ae4672851bb1e283aa4b82d9c42e5b07d0b1af81",
+    "bundle.css": "70d2ef93f6326527482ead0095765177c2f4304b58ff4e5efdde59af1a2ef30b",
+    "tokens.css": "a12cdb2a0366e9d82d193bc6bc8709b555ed0dc91fb4ab7611f2d730365b9c43",
+    "index.d.ts": "861e6bc5429bca212a10b62dfa52c5c62ffcd4b50fa1395c3ef071fa3aff0fae",
     "fonts/OFL-google-sans.txt": "87df66a27df6c9a3a463f0d13c4852dafba7e315dc7c6b41a351deddd6d71bc3",
     "fonts/OFL-ibm-plex-mono.txt": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f",
     "fonts/OFL-ibm-plex-sans.txt": "d0283623ef57e722fd0eb688a8041589670c608ab780cd3612d06ba6f153d3fd",

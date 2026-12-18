@@ -9,7 +9,7 @@
  * place on the team (invited, not on it yet) is not shown.
  *
  * @knownIssue design - GanttApp's WorkspaceMember names a person of the team only, so someone invited before they are
- * on the team is not listed, project/dialogs/ask-2026-12-18-members-by-email.json
+ * on the team is not listed; the design's answer (WorkspaceMember `email`, `person` null) is built by #267
  */
 import type { WorkspaceMember as ServerMember } from '@vikha/domain';
 import type { MemberAccess, MemberChange, WorkspaceMember } from '../../../design-system/index.d.ts';
@@ -30,6 +30,18 @@ function shown(member: ServerMember): WorkspaceMember | null {
   return { person: member.person, role: member.role, access: accessShown(member.access), state: member.state };
 }
 
+/**
+ * The team person a change names and the server's record of them; a member with no place on the team is never
+ * listed, so one is refused by their address, never matched to another off the team.
+ */
+function keptOf(kept: readonly ServerMember[], member: WorkspaceMember): [string, ServerMember] {
+  const { person } = member;
+  const before = kept.find((one) => one.person === person);
+  if (person === null || before === undefined)
+    throw new Error(`${person ?? member.email ?? 'A member'} is not in the workspace’s list`);
+  return [person, before];
+}
+
 /** The workspace's members, read and changed, the last list the server gave remembered. */
 export class MembersKeeper {
   readonly #store: MembersStore;
@@ -48,13 +60,12 @@ export class MembersKeeper {
 
   /** Send the member's access as GanttApp changed it, its comment (else its summary) as why; resolves with the one kept, rejects when the server no longer lists them. */
   async save(member: WorkspaceMember, change: MemberChange): Promise<WorkspaceMember> {
-    const before = this.#kept.find((one) => one.person === member.person);
-    if (before === undefined) throw new Error(`${member.person} is not in the workspace’s list`);
+    const [person, before] = keptOf(this.#kept, member);
     const sent: ServerMember = { ...before, role: member.role, access: member.access ?? {}, state: member.state };
     this.#kept = await this.#store.save(sent, change.comment === '' ? change.summary : change.comment);
     const after = this.#kept.find((one) => one.email === sent.email);
-    if (after === undefined) throw new Error(`The server no longer lists ${member.person}`);
-    return { person: member.person, role: after.role, access: accessShown(after.access), state: after.state };
+    if (after === undefined) throw new Error(`The server no longer lists ${person}`);
+    return { person, role: after.role, access: accessShown(after.access), state: after.state };
   }
 }
 

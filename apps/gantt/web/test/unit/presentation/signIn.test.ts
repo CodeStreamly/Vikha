@@ -58,7 +58,7 @@ const makeSeen = (): Seen => ({ props: [], went: [], rewritten: [], drawn: [] })
 void test('the button starts its way at the server', async () => {
   const seen = makeSeen();
   mountSignIn(makeWindow('', seen));
-  await seen.props[0]?.onGoogle();
+  await seen.props[0]?.onGoogle?.();
   assert.deepEqual(
     [seen.went, seen.props[0]?.error, seen.rewritten, seen.drawn.length],
     [['/auth/start/google'], null, [], 1],

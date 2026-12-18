@@ -22,7 +22,7 @@ import { Serial } from '@vikha/domain';
  * the name itself is always shown as the client's account.
  *
  * @knownIssue design - McpClient has no kind for a client that is none of Claude, ChatGPT and Claude Code, so any
- * other client is shown as an agent in code, project/dialogs/ask-2026-12-18-mcp-clients.json
+ * other client is shown as an agent in code; the design's answer (`client: 'other'` with its `name`) is built by #269
  */
 export function clientKind(name: string): McpClient['client'] {
   if (/chatgpt|openai/iu.test(name)) return 'chatgpt';
@@ -98,7 +98,7 @@ export function openConnections(keeper: ConnectionsKeeper, reporter: ErrorReport
  * `opened` never rejects (a failure is already reported, as {@link openConnections} does).
  *
  * @knownIssue design - GanttApp reads `mcp` only when it mounts, so the first draw waits for the clients and a client
- * connected while the page is open shows after a reload, project/dialogs/ask-2026-12-18-mcp-clients.json
+ * connected while the page is open shows after a reload; GanttApp now follows a later `mcp`, which #269 takes up
  */
 export function drawnAfter<A extends unknown[]>(
   opened: Promise<unknown>,

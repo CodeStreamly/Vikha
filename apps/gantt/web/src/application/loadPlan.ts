@@ -44,7 +44,8 @@ function stateOf(plan: ServerPlan): DataState {
  * workspace with no task source connected is no failure: its last plan is shown with no strip, and nothing is reported.
  *
  * @knownIssue design - with no task source connected Refresh still gets GanttApp's «Couldn't refresh» strip, since
- * the design system has no state of its own for it yet, project/dialogs/ask-2026-12-18-no-tracker.json
+ * the page does not answer `{notConnected: true}` yet; the design's answer (StatusStrip `noTracker`, GanttNotConnected)
+ * is built by #268
  */
 export async function open(source: PlanSource, reporter: ErrorReporter): Promise<Opened> {
   const pulled = await source.refresh().then(

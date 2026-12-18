@@ -31,7 +31,7 @@ function takeRefusal(address: Address): string | null {
 /**
  * SignIn's props: its button sent to the start of its way, and the reason the last sign-in failed.
  *
- * @knownIssue design - SignIn draws only the Google button; another way the server offers needs its button from the designer first, project/dialogs/ask-2026-12-17-sign-in-ways.json
+ * @knownIssue design - only the Google way is passed; the design's answer (SignIn `ways`) is built by #264
  */
 function signInProps(refusal: string | null, go: (url: string) => void): SignInProps {
   return {

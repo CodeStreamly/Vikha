@@ -57,6 +57,12 @@
   --google-red: #EA4335;
   --google-yellow: #FBBC05;
   --google-green: #34A853;
+  --mark-ground: #000000;
+  --mark-line: #ffffff;
+  --mark-violet-1: #6a4bd8;
+  --mark-violet-2: #3a2690;
+  --mark-violet-3: #140c3a;
+  --mark-violet-line: #c9bdf5;
 }
 :root, [data-theme="light"] {
   --bg: var(--stone-50);
@@ -197,6 +203,9 @@
   --sp-24: 24px;
   --sp-32: 32px;
   --sp-6: 6px;
+  --sp-48: 48px;
+  --sp-64: 64px;
+  --sp-96: 96px;
   --r-bar: 4px;
   --r-control: 6px;
   --r-panel: 12px;
@@ -214,6 +223,11 @@
   --lh-22: 22px;
   --lh-24: 24px;
   --lh-28: 28px;
+  --lh-32: 32px;
+  --lh-40: 40px;
+  --lh-56: 56px;
+  --lh-120: 120px;
+  --lh-48: 48px;
   --bp-min: 960px;
   --bp-narrow: 1180px;
   --bp-compare: 1300px;
@@ -311,6 +325,9 @@
   --icon-l: 16px;
   --icon-xl: 18px;
   --icon-xxl: 24px;
+  --mark-s: 16px;
+  --mark-m: 28px;
+  --mark-l: 48px;
   --list-min-h: 96px;
   --tree-indent: 18px;
   --chart-label-room: 48px;
@@ -372,12 +389,25 @@
   --gallery-w-panel: 440px;
   --gallery-w-page: 1240px;
   --assist-w: 400px;
+  --landing-w: 1200px;
+  --landing-text: 680px;
+  --landing-window-h: 680px;
+  --landing-window-h-phone: 560px;
+  --landing-step: 32px;
+  --preview-w: 1200px;
+  --preview-h: 630px;
+  --preview-cube: 460px;
   --fs-11: 11px;
   --fs-12: 12px;
   --fs-13: 13px;
   --fs-14: 14px;
   --fs-15: 15px;
   --fs-20: 20px;
+  --fs-24: 24px;
+  --fs-32: 32px;
+  --fs-48: 48px;
+  --fs-112: 112px;
+  --fs-36: 36px;
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
@@ -398,6 +428,9 @@
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
+.t-display { font-family: var(--font-sans); font-size: 48px; line-height: 56px; font-weight: var(--fw-semibold); }
+.t-headline { font-family: var(--font-sans); font-size: 32px; line-height: 40px; font-weight: var(--fw-semibold); }
+.t-lead { font-family: var(--font-sans); font-size: 20px; line-height: 28px; font-weight: var(--fw-regular); }
 .t-title { font-family: var(--font-sans); font-size: 20px; line-height: 28px; font-weight: var(--fw-semibold); }
 .t-heading { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: var(--fw-semibold); }
 .t-body { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: var(--fw-regular); }

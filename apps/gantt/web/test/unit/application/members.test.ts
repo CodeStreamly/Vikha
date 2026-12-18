@@ -125,3 +125,24 @@ void test('a member who sees every project is shown seeing all of them', async (
     { person: 'dev-1', role: 'member', access: { projects: 'all' }, state: 'active' },
   ]);
 });
+
+void test('a member with no place on the team is refused by their email, never matched to another one off the team', async () => {
+  const store = fakeMembers([makeServerMember({ email: 'omar@acme.example', person: null, state: 'invited' })]);
+  const keeper = new MembersKeeper(store);
+  await keeper.read();
+  await assert.rejects(
+    keeper.save(
+      { person: null, email: 'lina@acme.example', role: 'member', state: 'invited' },
+      { action: 'member.edit', comment: '', summary: '' },
+    ),
+    { message: 'lina@acme.example is not in the workspace’s list' },
+  );
+  await assert.rejects(
+    keeper.save(
+      { person: null, role: 'member', state: 'invited' },
+      { action: 'member.edit', comment: '', summary: '' },
+    ),
+    { message: 'A member is not in the workspace’s list' },
+  );
+  assert.deepEqual(store.saved, []);
+});

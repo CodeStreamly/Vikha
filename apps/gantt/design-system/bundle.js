@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Vikha","components":[{"name":"AccessCell"},{"name":"Avatar"},{"name":"Button"},{"name":"Checkbox"},{"name":"CopyButton"},{"name":"Counter"},{"name":"DateField"},{"name":"DepthButton"},{"name":"Disclosure"},{"name":"FieldError"},{"name":"FileButton"},{"name":"FilterChip"},{"name":"GoogleButton"},{"name":"Icon"},{"name":"IconButton"},{"name":"InfoTip"},{"name":"InlineLink"},{"name":"Lead"},{"name":"Meta"},{"name":"MultiSelect"},{"name":"Num"},{"name":"NumberInput"},{"name":"PhaseProgress"},{"name":"Pressable"},{"name":"SearchField"},{"name":"SectionTitle"},{"name":"Skel"},{"name":"Slider"},{"name":"Splitter"},{"name":"StatusPill"},{"name":"Tag"},{"name":"TextInput"},{"name":"Toggle"},{"name":"ToneText"},{"name":"WorkspaceMark"},{"name":"ActionMenu"},{"name":"AssistantButton"},{"name":"AssistantProposal"},{"name":"AuthorMark"},{"name":"BackupRows"},{"name":"BarChart"},{"name":"ChangeLog"},{"name":"ChartCard"},{"name":"ChartSkeleton"},{"name":"Checklist"},{"name":"DependencyLayer"},{"name":"Figures"},{"name":"GanttBar"},{"name":"HeatChart"},{"name":"ListRow"},{"name":"LoadStrip"},{"name":"Milestone"},{"name":"MonthTable"},{"name":"MoreGroup"},{"name":"NonWorkingDays"},{"name":"PaymentMarker"},{"name":"Pref"},{"name":"ProposalCard"},{"name":"ScoreMatrix"},{"name":"Segmented"},{"name":"Select"},{"name":"StateView"},{"name":"StatusStrip"},{"name":"Stepper"},{"name":"SummaryBar"},{"name":"TaskCard"},{"name":"TemplateTile"},{"name":"TimeScale"},{"name":"Toast"},{"name":"TodayLine"},{"name":"TrendChart"},{"name":"WarningList"},{"name":"WorkspaceSwitcher"},{"name":"AcceptanceDialog"},{"name":"ActivityView"},{"name":"AgentDialog"},{"name":"AppSidebar"},{"name":"AssessmentDialog"},{"name":"AssistantPanel"},{"name":"AuditDialog"},{"name":"BaselineDialog"},{"name":"BriefDialog"},{"name":"CalendarDialog"},{"name":"ChangeRequestDialog"},{"name":"ChangesList"},{"name":"CharterDialog"},{"name":"ClientConsent"},{"name":"CommDialog"},{"name":"CompareBar"},{"name":"Connectors"},{"name":"CostDialog"},{"name":"DataTable"},{"name":"DeliveryGroups"},{"name":"Dialog"},{"name":"EvmCard"},{"name":"FeeRuleDialog"},{"name":"FilterBar"},{"name":"FirstLoad"},{"name":"GanttGrid"},{"name":"IssueDialog"},{"name":"ItemDialog"},{"name":"ItemForm"},{"name":"Legend"},{"name":"LessonDialog"},{"name":"LineDialog"},{"name":"MeetingDialog"},{"name":"PayDialog"},{"name":"PaymentDialog"},{"name":"PeopleSetupDialog"},{"name":"PersonDialog"},{"name":"PlanDialog"},{"name":"ProblemsDialog"},{"name":"ProjectDialog"},{"name":"ProjectFinanceDialog"},{"name":"ProjectsSetupDialog"},{"name":"RaciDialog"},{"name":"ReportDialog"},{"name":"RequirementDialog"},{"name":"RiskDialog"},{"name":"ScopeDialog"},{"name":"SettingsDialog"},{"name":"SetupSection"},{"name":"SetupWizard"},{"name":"SignIn"},{"name":"SourcingDialog"},{"name":"SpaceDialog"},{"name":"StaffingDialog"},{"name":"StakeholderDialog"},{"name":"TaskDialog"},{"name":"TeamAccess"},{"name":"TeamCharterDialog"},{"name":"UnplacedDialog"},{"name":"WbsDialog"},{"name":"WhatIf"},{"name":"WorkspaceSetupDialog"},{"name":"AcceptanceView"},{"name":"ChangeRequestsView"},{"name":"ChangesView"},{"name":"CharterView"},{"name":"ChartsView"},{"name":"ClientsView"},{"name":"CommsView"},{"name":"CostsView"},{"name":"FeesView"},{"name":"FinanceView"},{"name":"GanttApp"},{"name":"IssuesView"},{"name":"MeetingsView"},{"name":"OtherCostsView"},{"name":"PaymentsView"},{"name":"PayView"},{"name":"PeopleView"},{"name":"PhoneView"},{"name":"PortfolioView"},{"name":"ProjectView"},{"name":"QualityView"},{"name":"ReportsView"},{"name":"RequirementsView"},{"name":"RisksView"},{"name":"ScopeView"},{"name":"SourcingView"},{"name":"StaffingView"},{"name":"TasksView"},{"name":"TeamView"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Vikha","components":[{"name":"AccessCell"},{"name":"AppMark"},{"name":"Avatar"},{"name":"Button"},{"name":"Checkbox"},{"name":"CopyButton"},{"name":"Counter"},{"name":"DateField"},{"name":"DepthButton"},{"name":"Disclosure"},{"name":"FieldError"},{"name":"FileButton"},{"name":"FilterChip"},{"name":"GoogleButton"},{"name":"Icon"},{"name":"IconButton"},{"name":"InfoTip"},{"name":"InlineLink"},{"name":"Lead"},{"name":"Meta"},{"name":"MultiSelect"},{"name":"Num"},{"name":"NumberInput"},{"name":"PhaseProgress"},{"name":"Pressable"},{"name":"SearchField"},{"name":"SectionTitle"},{"name":"Skel"},{"name":"Slider"},{"name":"Splitter"},{"name":"StatusPill"},{"name":"Tag"},{"name":"TextInput"},{"name":"Toggle"},{"name":"ToneText"},{"name":"WorkspaceMark"},{"name":"ActionMenu"},{"name":"AssistantButton"},{"name":"AssistantProposal"},{"name":"AuthorMark"},{"name":"BackupRows"},{"name":"BarChart"},{"name":"ChangeLog"},{"name":"ChartCard"},{"name":"ChartSkeleton"},{"name":"Checklist"},{"name":"DependencyLayer"},{"name":"FactsRow"},{"name":"FeatureGrid"},{"name":"Figures"},{"name":"GanttBar"},{"name":"HeatChart"},{"name":"InstallSteps"},{"name":"LandingFaq"},{"name":"ListRow"},{"name":"LoadStrip"},{"name":"Milestone"},{"name":"MonthTable"},{"name":"MoreGroup"},{"name":"NonWorkingDays"},{"name":"PaymentMarker"},{"name":"Pref"},{"name":"ProposalCard"},{"name":"ScoreMatrix"},{"name":"Segmented"},{"name":"Select"},{"name":"StateView"},{"name":"StatusStrip"},{"name":"Stepper"},{"name":"SummaryBar"},{"name":"TaskCard"},{"name":"TemplateTile"},{"name":"TimeScale"},{"name":"Toast"},{"name":"TodayLine"},{"name":"TrendChart"},{"name":"WarningList"},{"name":"WorkspaceSwitcher"},{"name":"AcceptanceDialog"},{"name":"ActivityView"},{"name":"AgentDialog"},{"name":"AppSidebar"},{"name":"AssessmentDialog"},{"name":"AssistantPanel"},{"name":"AuditDialog"},{"name":"BaselineDialog"},{"name":"BriefDialog"},{"name":"CalendarDialog"},{"name":"ChangeRequestDialog"},{"name":"ChangesList"},{"name":"CharterDialog"},{"name":"ClientConsent"},{"name":"CommDialog"},{"name":"CompareBar"},{"name":"Connectors"},{"name":"CostDialog"},{"name":"DataTable"},{"name":"DeliveryGroups"},{"name":"Dialog"},{"name":"EvmCard"},{"name":"FeeRuleDialog"},{"name":"FilterBar"},{"name":"FirstLoad"},{"name":"GanttGrid"},{"name":"IssueDialog"},{"name":"ItemDialog"},{"name":"ItemForm"},{"name":"LandingHero"},{"name":"Legend"},{"name":"LessonDialog"},{"name":"LineDialog"},{"name":"LinkPreview"},{"name":"MeetingDialog"},{"name":"PayDialog"},{"name":"PaymentDialog"},{"name":"PeopleSetupDialog"},{"name":"PersonDialog"},{"name":"PlanDialog"},{"name":"ProblemsDialog"},{"name":"ProductWindow"},{"name":"ProjectDialog"},{"name":"ProjectFinanceDialog"},{"name":"ProjectsSetupDialog"},{"name":"RaciDialog"},{"name":"ReportDialog"},{"name":"RequirementDialog"},{"name":"RiskDialog"},{"name":"ScopeDialog"},{"name":"SettingsDialog"},{"name":"SetupSection"},{"name":"SetupWizard"},{"name":"SignIn"},{"name":"SourcingDialog"},{"name":"SpaceDialog"},{"name":"StaffingDialog"},{"name":"StakeholderDialog"},{"name":"TaskDialog"},{"name":"TeamAccess"},{"name":"TeamCharterDialog"},{"name":"UnplacedDialog"},{"name":"WbsDialog"},{"name":"WhatIf"},{"name":"WorkspaceDelete"},{"name":"WorkspaceDeletePage"},{"name":"WorkspaceSetupDialog"},{"name":"AcceptanceView"},{"name":"ChangeRequestsView"},{"name":"ChangesView"},{"name":"CharterView"},{"name":"ChartsView"},{"name":"ClientsView"},{"name":"CommsView"},{"name":"CostsView"},{"name":"FeesView"},{"name":"FinanceView"},{"name":"GanttApp"},{"name":"IssuesView"},{"name":"LandingPage"},{"name":"MeetingsView"},{"name":"OtherCostsView"},{"name":"PaymentsView"},{"name":"PayView"},{"name":"PeopleView"},{"name":"PhoneView"},{"name":"PortfolioView"},{"name":"ProjectView"},{"name":"QualityView"},{"name":"ReportsView"},{"name":"RequirementsView"},{"name":"RisksView"},{"name":"ScopeView"},{"name":"SourcingView"},{"name":"StaffingView"},{"name":"TasksView"},{"name":"TeamView"}]} */
 /* Vikha - the design system in one file. Compiled from project/src (sections marked `// src/<path>`). */
 (function () {
 'use strict';
@@ -158,9 +158,14 @@ NS.GanttDates = GanttDates;
 const GanttI18n = (function () {
   const S = {
     ru: {
+      'mcp.failed': 'Не сохранено: {why}',
+      'strip.noTracker': 'Трекер не подключён: план собран из задач самого пространства.', 'strip.connect': 'Подключить трекер',
+      'access.notTeam': 'ещё не в команде',
+      'landing.nav': 'Разделы страницы', 'landing.nav.features': 'Возможности', 'landing.nav.data': 'Ваши данные', 'landing.nav.faq': 'Вопросы', 'landing.nav.install': 'Установка', 'landing.github': 'GitHub', 'landing.theme': 'Тема', 'landing.themeDark': 'Тёмная тема', 'landing.themeLight': 'Светлая тема', 'landing.eyebrow': 'Открытый код · AGPL-3.0', 'landing.title': 'План, люди и деньги —\nна одной шкале.', 'landing.lead': 'Vikha — планировщик для проект-менеджера, соло-разработчика и небольшой команды: вехи и работа под ними, загрузка каждого, проблемы и платежи. Поверх вашего трекера или со своими задачами, с MCP-сервером для ИИ-агентов.', 'landing.tryDemo': 'Открыть демо', 'landing.install': 'Поставить свою копию', 'landing.heroNote': 'Бесплатно, код открыт. Ранняя версия: что уже есть, а что ещё в работе, видно на доске задач.', 'landing.window': 'Живое окно Vikha с демо-данными', 'landing.windowAddr': 'ваш-сервер/vikha', 'landing.windowOpen': 'Открыть демо на весь экран', 'landing.windowNote': 'Это не картинка: щёлкайте, всё работает. Компания, люди и проекты выдуманы.', 'landing.fact.open': 'Открытый код', 'landing.fact.openText': 'AGPL-3.0: читайте, ставьте, меняйте.', 'landing.fact.server': 'Ваш сервер', 'landing.fact.serverText': 'Одна копия в Docker, в своей папке.', 'landing.fact.agents': 'Для агентов', 'landing.fact.agentsText': 'MCP-сервер с теми же правами, что у людей.', 'landing.fact.themes': 'Светлая и тёмная', 'landing.fact.themesText': 'Обе темы; доступность по WCAG 2.2 AA.', 'landing.features': 'Что в Vikha', 'landing.featuresLead': 'Каждый раздел — часть того же окна выше. Нажмите «Показать», и окно откроет его.', 'landing.show': 'Показать', 'landing.showIn': 'Показать «{name}» в окне', 'landing.f.portfolio': 'Все проекты на одной шкале', 'landing.f.portfolioText': 'Вехи и работа под ними; что опаздывает или застряло, отмечено там, где это случилось.', 'landing.f.project': 'План проекта', 'landing.f.projectText': 'Задачи в том порядке, в каком они блокируют друг друга, и сравнение с базовым планом.', 'landing.f.people': 'Загрузка людей', 'landing.f.peopleText': 'Кто над чем работает, сколько недели уже занято, кто в отпуске.', 'landing.f.money': 'Деньги рядом с планом', 'landing.f.moneyText': 'Платежи и расходы по проектам: курс своего дня, кто внёс и почему.', 'landing.f.tasks': 'Задачи — в трекере или в Vikha', 'landing.f.tasksText': 'Jira только на чтение, пока вы не разрешите иначе. Или задачи прямо в Vikha, или и то и другое.', 'landing.f.agents': 'ИИ-агенты по MCP', 'landing.f.agentsText': 'Claude, ChatGPT или Claude Code читают и меняют план от имени человека, с его правами, и это видно в истории.', 'landing.data': 'Ваши данные — у вас', 'landing.dataLead': 'Vikha ставится на ваш компьютер или сервер. Мы не видим ни ваших проектов, ни ваших людей.', 'landing.d.server': 'Своя копия', 'landing.d.serverText': 'Своя база, свои ключи, свои резервные копии — в папке на вашей машине.', 'landing.d.access': 'Доступ по людям', 'landing.d.accessText': 'Права по разделам и проектам; сервер отдаёт только то, что человеку можно видеть.', 'landing.d.spaces': 'Личные пространства', 'landing.d.spacesText': 'Свои задачи, которых не видит никто другой — даже владелец.', 'landing.d.tracker': 'Трекер не трогаем', 'landing.d.trackerText': 'Vikha только читает Jira, пока пространство не разрешит писать.', 'landing.faq': 'Честные ответы', 'landing.q.free': 'Это бесплатно?', 'landing.a.free': 'Да. Код открыт под AGPL-3.0: ставьте у себя сколько угодно копий. Платного хостинга сейчас нет.', 'landing.q.ready': 'Можно ли уже работать?', 'landing.a.ready': 'Версия ранняя (0.x): основное работает, но между версиями возможны изменения, которые попросят шаг от вас. Что готово и что в работе, видно на доске задач.', 'landing.q.who': 'Для кого это?', 'landing.a.who': 'Для проект-менеджера, соло-разработчика и небольшой команды. Большой компании с десятками команд Vikha пока будет мала.', 'landing.q.jira': 'Нужна ли Jira?', 'landing.a.jira': 'Нет. Задачи можно вести прямо в Vikha. Jira — первый подключаемый трекер; другие появятся позже.', 'landing.q.phone': 'А с телефона?', 'landing.a.phone': 'На телефоне — ваши задачи. График, деньги и настройки — на экране побольше.', 'landing.q.agent': 'Что может ИИ-агент?', 'landing.a.agent': 'То же, что человек, от чьего имени он работает, и не больше: через MCP-сервер, с теми же правилами и историей. Ключ модели — ваш.', 'landing.installTitle': 'Своя копия за три шага', 'landing.installLead': 'Устанавливает ваш ИИ-агент по готовой инструкции; её можно пройти и руками.', 'landing.s1': 'Машина с Docker', 'landing.s1Text': 'Ваш компьютер или сервер: OrbStack, Docker Desktop или Docker Engine.', 'landing.s2': 'Попросите агента', 'landing.s2Text': 'Claude Code, Codex или Cursor поставит Vikha по инструкции и спросит только то, что знаете вы.', 'landing.s2Prompt': 'Установи Vikha по инструкции: {url}', 'landing.s2Copy': 'Скопировать просьбу', 'landing.s3': 'Откройте свой адрес', 'landing.s3Text': 'Внутри — демо-пространство с выдуманными данными; своё создаёте рядом.', 'landing.guide': 'Инструкция по установке', 'landing.foot': 'Vikha — проект CodeStreamly с открытым кодом.', 'landing.footNav': 'Ссылки', 'landing.docs': 'Документация', 'landing.board': 'Доска задач', 'landing.changes': 'Что нового', 'landing.licence': 'Лицензия AGPL-3.0',
+      'signin.or': 'или', 'signin.leadLocal': 'Эта копия работает на вашем компьютере: войдите по имени и почте.', 'signin.leadCode': 'Войдите по коду, который придёт на вашу рабочую почту.', 'signin.name': 'Ваше имя', 'signin.email': 'Почта', 'signin.enter': 'Войти', 'signin.entering': 'Входим…', 'signin.err.name': 'Напишите имя.', 'signin.err.email': 'Нужен адрес почты, например name@example.com.', 'signin.byCode': 'Войти по коду из письма', 'signin.sendCode': 'Прислать код', 'signin.code': 'Код из письма', 'signin.codeSent': 'Код отправлен на {email} — введите его здесь.', 'signin.codeGo': 'Войти', 'signin.sendAgain': 'Прислать ещё раз', 'signin.otherEmail': 'Другой адрес', 'signin.err.code': 'Введите код из письма.', 'signin.empty': 'Здесь пока никого нет: кто войдёт первым, станет владельцем и начнёт с демо-пространства — с придуманными проектами и людьми, чтобы осмотреться.', 'settings.youAccount': 'Аккаунт, которым вы вошли', 'settings.youNotTeam': 'Вас ещё нет в команде: владелец добавит вас в «Команде и доступе» — тогда изменения будут подписаны вашим именем.', 'wsdel.title': 'Удалить пространство навсегда', 'wsdel.lead': '«{name}» и всё в нём исчезнет навсегда. Вернуть ничего нельзя.', 'wsdel.leadAny': 'Пространство и всё в нём исчезнет навсегда. Вернуть ничего нельзя.', 'wsdel.lost': 'Все проекты, копии задач, оплаты, закупки, участники и настройки.', 'wsdel.after': 'Потом вы выйдете, и копия станет пустой: кто войдёт следующим, начнёт с нового демо.', 'wsdel.name': 'Название пространства', 'wsdel.nameHint': 'Введите «{name}», чтобы подтвердить', 'wsdel.err.name': 'Название не совпадает с «{name}».', 'wsdel.go': 'Удалить навсегда', 'wsdel.going': 'Удаляем…', 'wsdel.failed': 'Не удалено: {why}', 'wsdel.done': 'Пространство удалено', 'wsdel.doneLead': 'Вы вышли. Кто войдёт следующим, начнёт с нового демо.', 'wsdel.cancelled': 'Ничего не удалено', 'wsdel.cancelledLead': 'Пространство осталось как было. Эту страницу можно закрыть.', 'wsdel.notOwner': 'Удалить пространство может только владелец', 'wsdel.notOwnerLead': 'В «{name}» вы — {role}. Попросите владельца.', 'wsdel.open': 'Удалить пространство…', 'wsdel.row': 'Удалить пространство', 'wsdel.rowHint': 'Всё в нём исчезнет навсегда. Может только владелец.', 'wsdel.as': 'Вы вошли как {name} · {email}',
       'consent.someClient': 'AI-клиент', 'consent.title': '{client} просит работать в Vikha от вашего имени', 'consent.as': 'Вы вошли как {name} · {email}', 'consent.ws': 'Пространство', 'consent.wsHint': 'Клиент работает только в этом пространстве; для другого подключите его ещё раз', 'consent.rights': 'Что он может', 'consent.rightsHint.read': 'Читает задачи, план, загрузку и встречи — то, что видите вы. Ничего не меняет', 'consent.rightsHint.propose': 'Ещё и предлагает изменения: задачи, сроки, заметки. Каждое ждёт вашего «да» в Vikha', 'consent.sees': 'Видит только то, что видите вы: без ваших прав — ни денег, ни чужих проектов', 'consent.waits': 'Каждое изменение, которое он предложит, ждёт вашего «да» в Vikha', 'consent.noChange': 'Ничего не меняет и не предлагает', 'consent.history': 'В истории — «Агент от имени {who}»', 'consent.disconnect': 'Отключить можно в любой момент: Настройки → Подключения', 'consent.failed': 'Не подключилось: {why}', 'consent.allow': 'Разрешить', 'consent.allowing': 'Подключаю…', 'consent.allowed': 'Готово: вернитесь в {client}', 'consent.allowedLead': 'Права: {rights} · {ws}. Изменить или отключить — в Настройках → Подключения', 'consent.cancelled': 'Не подключено', 'consent.cancelledLead': '{client} не получил доступа. Это окно можно закрыть', 'consent.off': 'Внешние клиенты выключены', 'consent.offLead': 'Владелец пространства выключил подключение AI-клиентов. Спросите его, если оно вам нужно',
       'about.updates': 'Обновления', 'about.upToDate': 'Установлена последняя версия', 'about.available': 'Доступна версия {version}', 'about.update': 'Обновить до {version}', 'about.notesOf': 'Что нового в {version}', 'about.updating': 'Обновляем до {version}', 'about.updatingHint': 'Когда закончится, страница перезагрузится сама', 'about.step.backup': 'Сохраняем копию данных', 'about.step.download': 'Загружаем {version}', 'about.step.restart': 'Перезапускаем', 'about.stepOf': 'Шаг {n} из {total}: {step}', 'about.done': 'Обновлено до {version}', 'about.doneHint': 'Было {from}', 'about.failed': 'Не получилось — вернулась версия {version}', 'about.failedHint': 'Данные не пострадали', 'about.retry': 'Попробовать снова', 'about.byCommand': 'Обновляется командой', 'about.byCommandHint': 'Эта копия установлена без службы обновлений', 'about.guide': 'Как обновить',
-      'brand.product': 'Vikha', 'ws.noName': 'Компания', 'ws.menu': 'Пространства', 'ws.add': 'Новое пространство', 'ws.signIn': 'Войти', 'ws.expired': 'Вход истёк', 'ws.new': 'есть новое', 'ws.switching': 'Открывается «{name}»',
+      'brand.product': 'Vikha', 'brand.previewLine': 'План проект-менеджера: вехи, люди, загрузка и деньги.', 'ws.noName': 'Компания', 'ws.menu': 'Пространства', 'ws.add': 'Новое пространство', 'ws.signIn': 'Войти', 'ws.expired': 'Вход истёк', 'ws.new': 'есть новое', 'ws.switching': 'Открывается «{name}»',
       'view.label': 'Вид', 'view.portfolio': 'Портфель', 'view.project': 'Диаграмма Ганта', 'view.people': 'Люди', 'view.changes': 'Изменения', 'view.payments': 'Оплаты',
       'form.optional': 'необязательно', 'form.pickDate': 'Выберите дату', 'form.prevMonth': 'Предыдущий месяц', 'form.nextMonth': 'Следующий месяц', 'form.today': 'Сегодня',
       'form.comment': 'Комментарий', 'form.commentHint': 'Зачем изменение — останется в истории.', 'form.author': 'Кто вносит', 'form.authorPick': 'Выберите себя',
@@ -292,9 +297,14 @@ const GanttI18n = (function () {
       'view.log': 'Журнал действий', 'log.tag.error': 'Ошибка', 'log.tag.warn': 'Предупреждение', 'log.name': 'Журнал действий', 'log.open': 'Открыть журнал', 'log.close': 'Закрыть журнал', 'log.navTip': 'Кто что сделал: люди, агенты, система, ошибки', 'log.q.mine': 'Мои действия', 'log.q.agents': 'Агенты от моего имени', 'log.q.errors': 'Ошибки', 'log.period': 'Период', 'log.p.today': 'Сегодня', 'log.p.7': '7 дней', 'log.p.30': '30 дней', 'log.p.90': '90 дней', 'log.p.all': 'Всё время', 'log.who': 'Кто', 'log.whoAll': 'Все', 'log.who.agent': 'Агенты', 'log.who.system': 'Система и подключения', 'log.kind': 'Вид', 'log.kindAll': 'Все виды', 'log.k.data': 'Изменения данных', 'log.k.agent': 'Агенты и ИИ', 'log.k.access': 'Вход и доступ', 'log.k.settings': 'Настройки и подключения', 'log.k.sync': 'Синхронизация и импорт', 'log.k.system': 'Система', 'log.k.error': 'Ошибки', 'log.project': 'Проект', 'log.projectAll': 'Все проекты', 'log.level': 'Уровень', 'log.l.all': 'Все', 'log.l.warn': 'Предупреждения и ошибки', 'log.l.error': 'Только ошибки', 'log.search': 'Поиск по объекту, полю, коду', 'log.filters': 'Фильтры', 'log.reset': 'Сбросить фильтры', 'log.emptyFiltered': 'Под эти фильтры ничего не подходит', 'log.emptyHint': 'Сбросьте фильтры или возьмите период больше.', 'log.none': 'Записей пока нет', 'log.noneHint': 'Здесь появится всё, что сделаете вы и агенты от вашего имени.', 'log.onlyMine': 'Вы видите свои действия, действия агентов от вашего имени и свои ошибки.', 'log.onBehalf': 'от имени {name}', 'log.system': 'Система', 'log.confirmed': 'Подтвердил {name} · {time}', 'log.chat': 'Чат «{title}»', 'log.tool': 'Инструмент {tool}', 'log.code': 'Код запроса', 'log.copy': 'Скопировать код', 'log.copied': 'Код скопирован', 'log.openObj': 'Открыть', 'log.undo': 'Отменить', 'log.undoing': 'Отменяем…', 'log.undone': 'Отменено: вернулось как было', 'log.undoFailed': 'Не отменилось: {why}', 'log.related': 'Связанные · {n}', 'log.relatedHide': 'Скрыть связанные', 'log.a.changed': 'изменил', 'log.a.moved': 'перенёс', 'log.a.proposed': 'предложил изменить', 'log.a.rejected': 'предложение отклонено', 'log.a.saveFailed': 'не сохранилось', 'log.a.synced': 'синхронизация', 'log.a.signedIn': 'вошёл', 'log.a.signInFailed': 'неудачный вход', 'log.a.keyReplaced': 'ключ заменён', 'log.a.rights': 'изменил права', 'log.a.updated': 'обновление установлено', 'log.a.backedUp': 'резервная копия', 'log.a.imported': 'импорт', 'log.a.read': 'прочитал', 'log.a.added': 'добавил', 'log.f.due': 'Срок', 'log.f.start': 'Начало', 'log.f.status': 'Статус', 'log.f.estimate': 'Оценка', 'log.f.assignee': 'Исполнитель', 'log.f.amount': 'Сумма', 'log.f.money': 'Деньги', 'log.f.version': 'Версия', 'log.f.jiraSync': 'Запись в Jira', 'log.v.read': 'только чтение', 'log.v.both': 'в обе стороны', 'log.r.synced': 'пришло {items}, изменилось {changed}', 'log.r.imported': 'строк {items}, отличий {changed}', 'log.r.read': 'прочитано записей: {items}', 'log.why.timeout': 'сервер не ответил за 30 секунд', 'log.closedValue': 'значения видят те, у кого есть право на деньги', 'log.security': 'Важно для безопасности', 'log.export': 'Выгрузить в CSV', 'log.exported': 'Выгружено: {n}', 'log.exportFailed': 'Не выгрузилось: {why}', 'log.today': 'Сегодня', 'log.yesterday': 'Вчера', 'log.space': 'Личное пространство', 'access.area.log': 'Журнал', 'access.areaHint.log': '«Только своё» — свои действия, действия агентов от своего имени и свои ошибки. «Всё по своим проектам» — все записи проектов, которые человек видит', 'access.level.log.none': 'Только своё', 'access.level.log.view': 'Всё по своим проектам', 'setup.logKeep': 'Хранить журнал', 'setup.logKeepHint': 'Записи старше удаляются ночью; само удаление остаётся в журнале одной строкой', 'log.keep.90': '90 дней', 'log.keep.365': '1 год', 'log.keep.1095': '3 года', 'log.keep.forever': 'Всегда',
     },
     uk: {
+      'mcp.failed': 'Не збережено: {why}',
+      'strip.noTracker': 'Трекер не підключено: план зібрано із задач самого простору.', 'strip.connect': 'Підключити трекер',
+      'access.notTeam': 'ще не в команді',
+      'landing.nav': 'Розділи сторінки', 'landing.nav.features': 'Можливості', 'landing.nav.data': 'Ваші дані', 'landing.nav.faq': 'Питання', 'landing.nav.install': 'Встановлення', 'landing.github': 'GitHub', 'landing.theme': 'Тема', 'landing.themeDark': 'Темна тема', 'landing.themeLight': 'Світла тема', 'landing.eyebrow': 'Відкритий код · AGPL-3.0', 'landing.title': 'План, люди й гроші —\nна одній шкалі.', 'landing.lead': 'Vikha — планувальник для проєкт-менеджера, соло-розробника й невеликої команди: віхи та робота під ними, завантаження кожного, проблеми й платежі. Поверх вашого трекера або з власними задачами, з MCP-сервером для ШІ-агентів.', 'landing.tryDemo': 'Відкрити демо', 'landing.install': 'Поставити свою копію', 'landing.heroNote': 'Безкоштовно, код відкритий. Рання версія: що вже є, а що ще в роботі, видно на дошці задач.', 'landing.window': 'Живе вікно Vikha з демо-даними', 'landing.windowAddr': 'ваш-сервер/vikha', 'landing.windowOpen': 'Відкрити демо на весь екран', 'landing.windowNote': 'Це не картинка: клацайте, усе працює. Компанія, люди й проєкти вигадані.', 'landing.fact.open': 'Відкритий код', 'landing.fact.openText': 'AGPL-3.0: читайте, ставте, змінюйте.', 'landing.fact.server': 'Ваш сервер', 'landing.fact.serverText': 'Одна копія в Docker, у своїй теці.', 'landing.fact.agents': 'Для агентів', 'landing.fact.agentsText': 'MCP-сервер з тими самими правами, що в людей.', 'landing.fact.themes': 'Світла й темна', 'landing.fact.themesText': 'Обидві теми; доступність за WCAG 2.2 AA.', 'landing.features': 'Що у Vikha', 'landing.featuresLead': 'Кожен розділ — частина того самого вікна вище. Натисніть «Показати», і вікно відкриє його.', 'landing.show': 'Показати', 'landing.showIn': 'Показати «{name}» у вікні', 'landing.f.portfolio': 'Усі проєкти на одній шкалі', 'landing.f.portfolioText': 'Віхи та робота під ними; що запізнюється чи застрягло, позначено там, де це сталося.', 'landing.f.project': 'План проєкту', 'landing.f.projectText': 'Задачі в тому порядку, в якому вони блокують одна одну, і порівняння з базовим планом.', 'landing.f.people': 'Завантаження людей', 'landing.f.peopleText': 'Хто над чим працює, скільки тижня вже зайнято, хто у відпустці.', 'landing.f.money': 'Гроші поруч із планом', 'landing.f.moneyText': 'Платежі й витрати за проєктами: курс свого дня, хто вніс і чому.', 'landing.f.tasks': 'Задачі — у трекері або у Vikha', 'landing.f.tasksText': 'Jira лише на читання, доки ви не дозволите інакше. Або задачі просто у Vikha, або і те, і те.', 'landing.f.agents': 'ШІ-агенти через MCP', 'landing.f.agentsText': 'Claude, ChatGPT або Claude Code читають і змінюють план від імені людини, з її правами, і це видно в історії.', 'landing.data': 'Ваші дані — у вас', 'landing.dataLead': 'Vikha ставиться на ваш комп’ютер або сервер. Ми не бачимо ні ваших проєктів, ні ваших людей.', 'landing.d.server': 'Своя копія', 'landing.d.serverText': 'Своя база, свої ключі, свої резервні копії — у теці на вашій машині.', 'landing.d.access': 'Доступ за людьми', 'landing.d.accessText': 'Права за розділами та проєктами; сервер віддає лише те, що людині можна бачити.', 'landing.d.spaces': 'Особисті простори', 'landing.d.spacesText': 'Свої задачі, яких не бачить ніхто інший — навіть власник.', 'landing.d.tracker': 'Трекер не чіпаємо', 'landing.d.trackerText': 'Vikha лише читає Jira, доки простір не дозволить писати.', 'landing.faq': 'Чесні відповіді', 'landing.q.free': 'Це безкоштовно?', 'landing.a.free': 'Так. Код відкритий під AGPL-3.0: ставте у себе скільки завгодно копій. Платного хостингу зараз немає.', 'landing.q.ready': 'Чи можна вже працювати?', 'landing.a.ready': 'Версія рання (0.x): основне працює, але між версіями можливі зміни, які попросять крок від вас. Що готово й що в роботі, видно на дошці задач.', 'landing.q.who': 'Для кого це?', 'landing.a.who': 'Для проєкт-менеджера, соло-розробника й невеликої команди. Великій компанії з десятками команд Vikha поки буде замала.', 'landing.q.jira': 'Чи потрібна Jira?', 'landing.a.jira': 'Ні. Задачі можна вести просто у Vikha. Jira — перший трекер, який можна підключити; інші з’являться пізніше.', 'landing.q.phone': 'А з телефона?', 'landing.a.phone': 'На телефоні — ваші задачі. Графік, гроші й налаштування — на екрані більшому.', 'landing.q.agent': 'Що може ШІ-агент?', 'landing.a.agent': 'Те саме, що людина, від чийого імені він працює, і не більше: через MCP-сервер, з тими самими правилами й історією. Ключ моделі — ваш.', 'landing.installTitle': 'Своя копія за три кроки', 'landing.installLead': 'Встановлює ваш ШІ-агент за готовою інструкцією; її можна пройти й руками.', 'landing.s1': 'Машина з Docker', 'landing.s1Text': 'Ваш комп’ютер або сервер: OrbStack, Docker Desktop або Docker Engine.', 'landing.s2': 'Попросіть агента', 'landing.s2Text': 'Claude Code, Codex або Cursor поставить Vikha за інструкцією й спитає лише те, що знаєте ви.', 'landing.s2Prompt': 'Встанови Vikha за інструкцією: {url}', 'landing.s2Copy': 'Скопіювати прохання', 'landing.s3': 'Відкрийте свою адресу', 'landing.s3Text': 'Усередині — демо-простір із вигаданими даними; своє створюєте поруч.', 'landing.guide': 'Інструкція зі встановлення', 'landing.foot': 'Vikha — проєкт CodeStreamly з відкритим кодом.', 'landing.footNav': 'Посилання', 'landing.docs': 'Документація', 'landing.board': 'Дошка задач', 'landing.changes': 'Що нового', 'landing.licence': 'Ліцензія AGPL-3.0',
+      'signin.or': 'або', 'signin.leadLocal': 'Ця копія працює на вашому комп’ютері: увійдіть за ім’ям і поштою.', 'signin.leadCode': 'Увійдіть за кодом, який прийде на вашу робочу пошту.', 'signin.name': 'Ваше ім’я', 'signin.email': 'Пошта', 'signin.enter': 'Увійти', 'signin.entering': 'Входимо…', 'signin.err.name': 'Напишіть ім’я.', 'signin.err.email': 'Потрібна адреса пошти, наприклад name@example.com.', 'signin.byCode': 'Увійти за кодом із листа', 'signin.sendCode': 'Надіслати код', 'signin.code': 'Код із листа', 'signin.codeSent': 'Код надіслано на {email} — введіть його тут.', 'signin.codeGo': 'Увійти', 'signin.sendAgain': 'Надіслати ще раз', 'signin.otherEmail': 'Інша адреса', 'signin.err.code': 'Введіть код із листа.', 'signin.empty': 'Тут поки нікого немає: хто ввійде першим, стане власником і почне з демо-простору — з вигаданими проєктами та людьми, щоб роззирнутися.', 'settings.youAccount': 'Обліковий запис, яким ви ввійшли', 'settings.youNotTeam': 'Вас ще немає в команді: власник додасть вас у «Команді й доступі» — тоді зміни будуть підписані вашим ім’ям.', 'wsdel.title': 'Видалити простір назавжди', 'wsdel.lead': '«{name}» і все в ньому зникне назавжди. Повернути нічого не можна.', 'wsdel.leadAny': 'Простір і все в ньому зникне назавжди. Повернути нічого не можна.', 'wsdel.lost': 'Усі проєкти, копії задач, оплати, закупівлі, учасники та налаштування.', 'wsdel.after': 'Потім ви вийдете, і копія стане порожньою: хто ввійде наступним, почне з нового демо.', 'wsdel.name': 'Назва простору', 'wsdel.nameHint': 'Введіть «{name}», щоб підтвердити', 'wsdel.err.name': 'Назва не збігається з «{name}».', 'wsdel.go': 'Видалити назавжди', 'wsdel.going': 'Видаляємо…', 'wsdel.failed': 'Не видалено: {why}', 'wsdel.done': 'Простір видалено', 'wsdel.doneLead': 'Ви вийшли. Хто ввійде наступним, почне з нового демо.', 'wsdel.cancelled': 'Нічого не видалено', 'wsdel.cancelledLead': 'Простір лишився як був. Цю сторінку можна закрити.', 'wsdel.notOwner': 'Видалити простір може лише власник', 'wsdel.notOwnerLead': 'У «{name}» ви — {role}. Попросіть власника.', 'wsdel.open': 'Видалити простір…', 'wsdel.row': 'Видалити простір', 'wsdel.rowHint': 'Усе в ньому зникне назавжди. Може лише власник.', 'wsdel.as': 'Ви ввійшли як {name} · {email}',
       'consent.someClient': 'AI-клієнт', 'consent.title': '{client} просить працювати у Vikha від вашого імені', 'consent.as': 'Ви увійшли як {name} · {email}', 'consent.ws': 'Простір', 'consent.wsHint': 'Клієнт працює лише в цьому просторі; для іншого підключіть його ще раз', 'consent.rights': 'Що він може', 'consent.rightsHint.read': 'Читає задачі, план, завантаження й зустрічі — те, що бачите ви. Нічого не змінює', 'consent.rightsHint.propose': 'Ще й пропонує зміни: задачі, строки, нотатки. Кожна чекає вашого «так» у Vikha', 'consent.sees': 'Бачить лише те, що бачите ви: без ваших прав — ні грошей, ні чужих проєктів', 'consent.waits': 'Кожна зміна, яку він запропонує, чекає вашого «так» у Vikha', 'consent.noChange': 'Нічого не змінює й не пропонує', 'consent.history': 'В історії — «Агент від імені {who}»', 'consent.disconnect': 'Відключити можна будь-коли: Налаштування → Підключення', 'consent.failed': 'Не підключилося: {why}', 'consent.allow': 'Дозволити', 'consent.allowing': 'Підключаю…', 'consent.allowed': 'Готово: поверніться в {client}', 'consent.allowedLead': 'Права: {rights} · {ws}. Змінити чи відключити — в Налаштуваннях → Підключення', 'consent.cancelled': 'Не підключено', 'consent.cancelledLead': '{client} не отримав доступу. Це вікно можна закрити', 'consent.off': 'Зовнішні клієнти вимкнені', 'consent.offLead': 'Власник простору вимкнув підключення AI-клієнтів. Спитайте його, якщо воно вам потрібне',
       'about.updates': 'Оновлення', 'about.upToDate': 'Встановлено останню версію', 'about.available': 'Доступна версія {version}', 'about.update': 'Оновити до {version}', 'about.notesOf': 'Що нового в {version}', 'about.updating': 'Оновлюємо до {version}', 'about.updatingHint': 'Коли завершиться, сторінка перезавантажиться сама', 'about.step.backup': 'Зберігаємо копію даних', 'about.step.download': 'Завантажуємо {version}', 'about.step.restart': 'Перезапускаємо', 'about.stepOf': 'Крок {n} з {total}: {step}', 'about.done': 'Оновлено до {version}', 'about.doneHint': 'Було {from}', 'about.failed': 'Не вдалося — повернулася версія {version}', 'about.failedHint': 'Дані не постраждали', 'about.retry': 'Спробувати знову', 'about.byCommand': 'Оновлюється командою', 'about.byCommandHint': 'Цю копію встановлено без служби оновлень', 'about.guide': 'Як оновити',
-      'brand.product': 'Vikha', 'ws.noName': 'Компанія', 'ws.menu': 'Простори', 'ws.add': 'Новий простір', 'ws.signIn': 'Увійти', 'ws.expired': 'Вхід закінчився', 'ws.new': 'є нове',
+      'brand.product': 'Vikha', 'brand.previewLine': 'План проєкт-менеджера: віхи, люди, завантаження й гроші.', 'ws.noName': 'Компанія', 'ws.menu': 'Простори', 'ws.add': 'Новий простір', 'ws.signIn': 'Увійти', 'ws.expired': 'Вхід закінчився', 'ws.new': 'є нове',
       'ws.switching': 'Відкривається «{name}»', 'view.label': 'Вигляд', 'view.portfolio': 'Портфель', 'view.project': 'Діаграма Ганта', 'view.people': 'Люди', 'view.changes': 'Зміни',
       'view.payments': 'Оплати', 'form.optional': 'необов’язково', 'form.pickDate': 'Оберіть дату', 'form.prevMonth': 'Попередній місяць', 'form.nextMonth': 'Наступний місяць',
       'form.today': 'Сьогодні', 'form.comment': 'Коментар', 'form.commentHint': 'Навіщо зміна — залишиться в історії.', 'form.author': 'Хто вносить', 'form.authorPick': 'Оберіть себе',
@@ -551,9 +561,14 @@ const GanttI18n = (function () {
       'view.log': 'Журнал дій', 'log.tag.error': 'Помилка', 'log.tag.warn': 'Попередження', 'log.name': 'Журнал дій', 'log.open': 'Відкрити журнал', 'log.close': 'Закрити журнал', 'log.navTip': 'Хто що зробив: люди, агенти, система, помилки', 'log.q.mine': 'Мої дії', 'log.q.agents': 'Агенти від мого імені', 'log.q.errors': 'Помилки', 'log.period': 'Період', 'log.p.today': 'Сьогодні', 'log.p.7': '7 днів', 'log.p.30': '30 днів', 'log.p.90': '90 днів', 'log.p.all': 'Увесь час', 'log.who': 'Хто', 'log.whoAll': 'Усі', 'log.who.agent': 'Агенти', 'log.who.system': 'Система й підключення', 'log.kind': 'Вид', 'log.kindAll': 'Усі види', 'log.k.data': 'Зміни даних', 'log.k.agent': 'Агенти й ШІ', 'log.k.access': 'Вхід і доступ', 'log.k.settings': 'Налаштування й підключення', 'log.k.sync': 'Синхронізація й імпорт', 'log.k.system': 'Система', 'log.k.error': 'Помилки', 'log.project': 'Проєкт', 'log.projectAll': 'Усі проєкти', 'log.level': 'Рівень', 'log.l.all': 'Усі', 'log.l.warn': 'Попередження й помилки', 'log.l.error': 'Лише помилки', 'log.search': 'Пошук за об’єктом, полем, кодом', 'log.filters': 'Фільтри', 'log.reset': 'Скинути фільтри', 'log.emptyFiltered': 'Під ці фільтри нічого не підходить', 'log.emptyHint': 'Скиньте фільтри або візьміть більший період.', 'log.none': 'Записів поки немає', 'log.noneHint': 'Тут з’явиться все, що зробите ви та агенти від вашого імені.', 'log.onlyMine': 'Ви бачите свої дії, дії агентів від вашого імені та свої помилки.', 'log.onBehalf': 'від імені {name}', 'log.system': 'Система', 'log.confirmed': 'Підтвердив {name} · {time}', 'log.chat': 'Чат «{title}»', 'log.tool': 'Інструмент {tool}', 'log.code': 'Код запиту', 'log.copy': 'Скопіювати код', 'log.copied': 'Код скопійовано', 'log.openObj': 'Відкрити', 'log.undo': 'Скасувати', 'log.undoing': 'Скасовуємо…', 'log.undone': 'Скасовано: повернулося як було', 'log.undoFailed': 'Не скасувалося: {why}', 'log.related': 'Пов’язані · {n}', 'log.relatedHide': 'Сховати пов’язані', 'log.a.changed': 'змінив', 'log.a.moved': 'переніс', 'log.a.proposed': 'запропонував змінити', 'log.a.rejected': 'пропозицію відхилено', 'log.a.saveFailed': 'не збереглося', 'log.a.synced': 'синхронізація', 'log.a.signedIn': 'увійшов', 'log.a.signInFailed': 'невдалий вхід', 'log.a.keyReplaced': 'ключ замінено', 'log.a.rights': 'змінив права', 'log.a.updated': 'оновлення встановлено', 'log.a.backedUp': 'резервна копія', 'log.a.imported': 'імпорт', 'log.a.read': 'прочитав', 'log.a.added': 'додав', 'log.f.due': 'Строк', 'log.f.start': 'Початок', 'log.f.status': 'Статус', 'log.f.estimate': 'Оцінка', 'log.f.assignee': 'Виконавець', 'log.f.amount': 'Сума', 'log.f.money': 'Гроші', 'log.f.version': 'Версія', 'log.f.jiraSync': 'Запис у Jira', 'log.v.read': 'лише читання', 'log.v.both': 'в обидва боки', 'log.r.synced': 'надійшло {items}, змінилося {changed}', 'log.r.imported': 'рядків {items}, відмінностей {changed}', 'log.r.read': 'прочитано записів: {items}', 'log.why.timeout': 'сервер не відповів за 30 секунд', 'log.closedValue': 'значення бачать ті, хто має право на гроші', 'log.security': 'Важливо для безпеки', 'log.export': 'Вивантажити в CSV', 'log.exported': 'Вивантажено: {n}', 'log.exportFailed': 'Не вивантажилося: {why}', 'log.today': 'Сьогодні', 'log.yesterday': 'Учора', 'log.space': 'Особистий простір', 'access.area.log': 'Журнал', 'access.areaHint.log': '«Лише своє» — свої дії, дії агентів від свого імені та свої помилки. «Усе за своїми проєктами» — усі записи проєктів, які людина бачить', 'access.level.log.none': 'Лише своє', 'access.level.log.view': 'Усе за своїми проєктами', 'setup.logKeep': 'Зберігати журнал', 'setup.logKeepHint': 'Старші записи видаляються вночі; саме видалення лишається в журналі одним рядком', 'log.keep.90': '90 днів', 'log.keep.365': '1 рік', 'log.keep.1095': '3 роки', 'log.keep.forever': 'Завжди',
     },
     en: {
+      'mcp.failed': 'Not saved: {why}',
+      'strip.noTracker': 'No tracker is connected: the plan comes from the workspace’s own tasks.', 'strip.connect': 'Connect a tracker',
+      'access.notTeam': 'not on the team yet',
+      'landing.nav': 'The page’s sections', 'landing.nav.features': 'Features', 'landing.nav.data': 'Your data', 'landing.nav.faq': 'Questions', 'landing.nav.install': 'Install', 'landing.github': 'GitHub', 'landing.theme': 'Theme', 'landing.themeDark': 'Dark theme', 'landing.themeLight': 'Light theme', 'landing.eyebrow': 'Open source · AGPL-3.0', 'landing.title': 'The plan, the people and the money,\non one timeline.', 'landing.lead': 'Vikha is a planner for a project manager, a solo developer and a small team: milestones and the work under them, each person’s load, problems and payments. Over your tracker or with its own tasks, with an MCP server for AI agents.', 'landing.tryDemo': 'Open the demo', 'landing.install': 'Install your own copy', 'landing.heroNote': 'Free, with open code. An early version: what is there and what is still in work is on the task board.', 'landing.window': 'A live Vikha window with demo data', 'landing.windowAddr': 'your-server/vikha', 'landing.windowOpen': 'Open the demo full screen', 'landing.windowNote': 'Not a picture: click around, it all works. The company, people and projects are invented.', 'landing.fact.open': 'Open source', 'landing.fact.openText': 'AGPL-3.0: read it, run it, change it.', 'landing.fact.server': 'Your server', 'landing.fact.serverText': 'One copy in Docker, in a folder of its own.', 'landing.fact.agents': 'For agents', 'landing.fact.agentsText': 'An MCP server with the same rights as people.', 'landing.fact.themes': 'Light and dark', 'landing.fact.themesText': 'Both themes; accessible to WCAG 2.2 AA.', 'landing.features': 'What is in Vikha', 'landing.featuresLead': 'Each part is the same window above. Press “Show” and the window opens it.', 'landing.show': 'Show', 'landing.showIn': 'Show “{name}” in the window', 'landing.f.portfolio': 'Every project on one timeline', 'landing.f.portfolioText': 'Milestones and the work under them; what is late or stuck is marked where it happens.', 'landing.f.project': 'A project’s plan', 'landing.f.projectText': 'Tasks in the order they block each other, compared with the baseline.', 'landing.f.people': 'People’s load', 'landing.f.peopleText': 'Who works on what, how much of each week is taken, who is away.', 'landing.f.money': 'Money beside the plan', 'landing.f.moneyText': 'Payments and costs per project: the rate of their day, who recorded them and why.', 'landing.f.tasks': 'Tasks in your tracker or in Vikha', 'landing.f.tasksText': 'Jira read only until you allow more. Or tasks right in Vikha, or both.', 'landing.f.agents': 'AI agents over MCP', 'landing.f.agentsText': 'Claude, ChatGPT or Claude Code read and change the plan on a person’s behalf, with their rights, and the history shows it.', 'landing.data': 'Your data stays yours', 'landing.dataLead': 'Vikha runs on your computer or server. We see neither your projects nor your people.', 'landing.d.server': 'A copy of your own', 'landing.d.serverText': 'Its own database, keys and backups, in a folder on your machine.', 'landing.d.access': 'Access per person', 'landing.d.accessText': 'Rights per area and project; the server sends only what a person may see.', 'landing.d.spaces': 'Private spaces', 'landing.d.spacesText': 'Your own tasks that nobody else sees, the owner included.', 'landing.d.tracker': 'Your tracker stays as it is', 'landing.d.trackerText': 'Vikha only reads Jira until the workspace allows writing.', 'landing.faq': 'Straight answers', 'landing.q.free': 'Is it free?', 'landing.a.free': 'Yes. The code is open under AGPL-3.0: run as many copies as you like. There is no paid hosting today.', 'landing.q.ready': 'Can I use it now?', 'landing.a.ready': 'It is early (0.x): the core works, but a version may need a step from you. What is done and what is in work is on the task board.', 'landing.q.who': 'Who is it for?', 'landing.a.who': 'For a project manager, a solo developer and a small team. A large company with dozens of teams will find it small for now.', 'landing.q.jira': 'Do I need Jira?', 'landing.a.jira': 'No. Tasks can live in Vikha itself. Jira is the first tracker to connect; others come later.', 'landing.q.phone': 'And on a phone?', 'landing.a.phone': 'A phone shows your own tasks. The chart, money and settings need a bigger screen.', 'landing.q.agent': 'What can an AI agent do?', 'landing.a.agent': 'What the person it works for may do, and no more: over the MCP server, with the same rules and history. The model’s key is yours.', 'landing.installTitle': 'Your own copy in three steps', 'landing.installLead': 'Your AI agent installs it from a ready guide; you can follow it by hand too.', 'landing.s1': 'A machine with Docker', 'landing.s1Text': 'Your computer or a server: OrbStack, Docker Desktop or Docker Engine.', 'landing.s2': 'Ask your agent', 'landing.s2Text': 'Claude Code, Codex or Cursor installs Vikha from the guide and asks only what you know.', 'landing.s2Prompt': 'Install Vikha by this guide: {url}', 'landing.s2Copy': 'Copy the ask', 'landing.s3': 'Open your address', 'landing.s3Text': 'A demo workspace with invented data is inside; you make your own beside it.', 'landing.guide': 'The install guide', 'landing.foot': 'Vikha is an open-source project by CodeStreamly.', 'landing.footNav': 'Links', 'landing.docs': 'Docs', 'landing.board': 'Task board', 'landing.changes': 'What is new', 'landing.licence': 'Licence AGPL-3.0',
+      'signin.or': 'or', 'signin.leadLocal': 'This copy runs on your own computer: enter by your name and e-mail.', 'signin.leadCode': 'Sign in with a code sent to your work e-mail.', 'signin.name': 'Your name', 'signin.email': 'E-mail', 'signin.enter': 'Enter', 'signin.entering': 'Entering…', 'signin.err.name': 'Write your name.', 'signin.err.email': 'An e-mail address is needed, like name@example.com.', 'signin.byCode': 'Sign in with a code by e-mail', 'signin.sendCode': 'Send the code', 'signin.code': 'The code from the e-mail', 'signin.codeSent': 'A code went to {email}: type it here.', 'signin.codeGo': 'Sign in', 'signin.sendAgain': 'Send again', 'signin.otherEmail': 'Another address', 'signin.err.code': 'Type the code from the e-mail.', 'signin.empty': 'Nobody is here yet: whoever signs in first becomes the owner and starts on a demo workspace, with invented projects and people to look around.', 'settings.youAccount': 'The account you signed in with', 'settings.youNotTeam': 'Not on the team yet: the owner adds you in «Team and access», then your changes carry your name.', 'wsdel.title': 'Delete the workspace for good', 'wsdel.lead': '“{name}” and everything in it go for good. Nothing brings it back.', 'wsdel.leadAny': 'The workspace and everything in it go for good. Nothing brings it back.', 'wsdel.lost': 'Every project, task copy, payment, procurement, member and setting.', 'wsdel.after': 'Then you are signed out and the copy is empty: the next person in starts on a fresh demo.', 'wsdel.name': 'The workspace’s name', 'wsdel.nameHint': 'Type “{name}” to confirm', 'wsdel.err.name': 'The name does not match “{name}”.', 'wsdel.go': 'Delete for good', 'wsdel.going': 'Deleting…', 'wsdel.failed': 'Not deleted: {why}', 'wsdel.done': 'The workspace is deleted', 'wsdel.doneLead': 'You are signed out. The next person in starts on a fresh demo.', 'wsdel.cancelled': 'Nothing was deleted', 'wsdel.cancelledLead': 'The workspace stays as it was. You can close this page.', 'wsdel.notOwner': 'Only the owner deletes the workspace', 'wsdel.notOwnerLead': 'In “{name}” you are {role}. Ask its owner.', 'wsdel.open': 'Delete the workspace…', 'wsdel.row': 'Delete the workspace', 'wsdel.rowHint': 'Everything in it goes for good. Only the owner can.', 'wsdel.as': 'Signed in as {name} · {email}',
       'consent.someClient': 'An AI client', 'consent.title': '{client} asks to work in Vikha as you', 'consent.as': 'Signed in as {name} · {email}', 'consent.ws': 'Workspace', 'consent.wsHint': 'The client works in this workspace only; connect it again for another', 'consent.rights': 'What it may do', 'consent.rightsHint.read': 'Reads tasks, the plan, load and meetings - what you see. Changes nothing', 'consent.rightsHint.propose': 'Also proposes changes: tasks, dates, notes. Each waits for your yes in Vikha', 'consent.sees': 'Sees only what you see: without your rights, no money and no one else’s projects', 'consent.waits': 'Each change it proposes waits for your yes in Vikha', 'consent.noChange': 'Changes and proposes nothing', 'consent.history': 'History says «Agent on behalf of {who}»', 'consent.disconnect': 'Disconnect it any time: Settings → Connections', 'consent.failed': 'Not connected: {why}', 'consent.allow': 'Allow', 'consent.allowing': 'Connecting…', 'consent.allowed': 'Done: go back to {client}', 'consent.allowedLead': 'Rights: {rights} · {ws}. Change or disconnect them in Settings → Connections', 'consent.cancelled': 'Not connected', 'consent.cancelledLead': '{client} got no access. You can close this window', 'consent.off': 'Outside clients are off', 'consent.offLead': 'The workspace owner turned off connecting AI clients. Ask them if you need it',
       'about.updates': 'Updates', 'about.upToDate': 'This is the latest version', 'about.available': '{version} is available', 'about.update': 'Update to {version}', 'about.notesOf': 'What’s new in {version}', 'about.updating': 'Updating to {version}', 'about.updatingHint': 'The page reloads by itself when it is done', 'about.step.backup': 'Saving a copy of the data', 'about.step.download': 'Downloading {version}', 'about.step.restart': 'Restarting', 'about.stepOf': 'Step {n} of {total}: {step}', 'about.done': 'Updated to {version}', 'about.doneHint': 'From {from}', 'about.failed': 'It did not work; {version} is back', 'about.failedHint': 'No data was lost', 'about.retry': 'Try again', 'about.byCommand': 'Updated by command', 'about.byCommandHint': 'This copy was installed without the update service', 'about.guide': 'How to update',
-      'brand.product': 'Vikha', 'ws.noName': 'Company', 'ws.menu': 'Workspaces', 'ws.add': 'New workspace', 'ws.signIn': 'Sign in', 'ws.expired': 'Signed out', 'ws.new': 'something new', 'ws.switching': 'Opening {name}',
+      'brand.product': 'Vikha', 'brand.previewLine': 'A project manager’s plan: milestones, people, load and money.', 'ws.noName': 'Company', 'ws.menu': 'Workspaces', 'ws.add': 'New workspace', 'ws.signIn': 'Sign in', 'ws.expired': 'Signed out', 'ws.new': 'something new', 'ws.switching': 'Opening {name}',
       'view.label': 'View', 'view.portfolio': 'Portfolio', 'view.project': 'Gantt chart', 'view.people': 'People', 'view.changes': 'Changes', 'view.payments': 'Payments',
       'form.optional': 'optional', 'form.pickDate': 'Pick a date', 'form.prevMonth': 'Previous month', 'form.nextMonth': 'Next month', 'form.today': 'Today',
       'form.comment': 'Comment', 'form.commentHint': 'Why the change: it stays in the history.', 'form.author': 'Who is entering', 'form.authorPick': 'Choose yourself',
@@ -1971,6 +1986,9 @@ const GanttData = (function () {
     { person: 'u8', role: 'member', state: 'left', joined: '2025-01-13', left: '2026-11-28' },
     // the client's sponsor signs in (a stakeholder, not a team member): she decides acceptances, changes and charters
     { person: 'SH-1', role: 'client', access: { projects: ['p1', 'p7'] }, state: 'active', joined: '2026-12-01' },
+    // kept by the address they sign in with, not on the team yet: a contractor invited by e-mail, a client's reviewer who signed in
+    { person: null, email: 'sam.reyes@contractor.example', role: 'member', access: { projects: ['p2'] }, state: 'invited', invited: '2026-12-15' },
+    { person: null, email: 'nadia@cantora.example', role: 'client', access: { projects: ['p1'] }, state: 'active', joined: '2026-12-16' },
   ];
   // the manager's own tasks (kept in our database, not Jira): to do, to ask, to follow up
   const t = (id, o) => Object.assign({ id, owner: 'u9', project: null, status: 'todo', due: null, kind: 'do', priority: 'normal', checkOn: null, pings: 0, sentOn: null,
@@ -6453,6 +6471,12 @@ const GanttAccess = (function () {
     return { areas: Object.assign({}, r.areas), projects: Array.isArray(r.projects) ? r.projects.slice() : r.projects };
   }
 
+  /**
+   * A member's key in the list: the team person's id, else their sign-in e-mail (one who is not on the team yet: invited
+   * by an address, or a client who signs in), so a row and a save find the same record.
+   */
+  function key(m) { return m ? m.person || 'email:' + String(m.email || '').toLowerCase() : ''; }
+
   /** A person's member record in the list, or null (no list - a workspace of one: its owner). */
   function of(members, person) {
     if (!members) return { person, role: 'owner', access: template('owner'), state: 'active' };
@@ -6556,7 +6580,7 @@ const GanttAccess = (function () {
     return out;
   }
 
-  return { AREAS, AREA_LEVELS, LEVELS, ROLES, GIVEN, VIEW_AREA, CLIENT_VIEWS, template, of, effective, level, can, sees, opens, apply };
+  return { AREAS, AREA_LEVELS, LEVELS, ROLES, GIVEN, VIEW_AREA, CLIENT_VIEWS, template, key, of, effective, level, can, sees, opens, apply };
 })();
 
 Object.assign(NS, { GanttAccess });
@@ -9947,22 +9971,61 @@ function Counter({ value, tone, dot, over, label }) {
 }
 
 /**
- * A person as their initials in a circle; the full name is the tooltip and the reader's label.
+ * The Vikha mark: the cube outlined in white with violet inside, on its black tile; or, in one colour, the outline
+ * alone.
  *
  * @remarks
- * Props: `person` (`{name, short}`), `size` - `s` (20px, in rows) or `m` (28px, default), `decorative` - inside a
+ * Props: `size` - `s` (mark-s, a tab's size), `m` (mark-m, default: beside the product's name), `l` (mark-l);
+ * `tone` - `color` (default: the tile, the white outline, the violet fill) or `mono` (the outline alone in the current
+ * text colour, no tile and no fill: for places that take one colour - a printed page, a system tray, a watermark);
+ * `label` - the reader's name for it when it stands alone (a link home); without one it is decorative, because the
+ * product's name stands beside it.
+ *
+ * The outline is vector at every size. The owner's picture, with the network of points inside the cube, is used only
+ * where an icon is 128 px or larger (the install icons, the link preview); below that the network reads as a blur,
+ * so the mark fills the cube with plain violet.
+ *
+ * Used in: the product page's bar and foot, the setup's first screen, the MCP sign-in, the sign-in page.
+ *
+ * @task VK-273 (CodeStreamly/Vikha#273)
+ */
+function AppMark({ size, tone, label }) {
+  const id = 'vk-mark-' + React.useId().replace(/:/g, '');
+  const mono = tone === 'mono';
+  const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };
+  return (
+    React.createElement('svg', { className: 'vk-mark vk-mark--' + (size || 'm') + (mono ? ' vk-mark--mono' : ''), viewBox: mono ? '66 70 880 880' : '0 0 1024 1024', focusable: "false", ...a11y,}
+      , mono ? null : React.createElement('defs', null, React.createElement('radialGradient', { id: id, cx: "45%", cy: "35%", r: "70%",}, React.createElement('stop', { offset: "0", className: "vk-mark__v1",} ), React.createElement('stop', { offset: "0.6", className: "vk-mark__v2",} ), React.createElement('stop', { offset: "1", className: "vk-mark__v3",} )))
+      , mono ? null : React.createElement('rect', { className: "vk-mark__tile", width: "1024", height: "1024", rx: "228",} )
+      , mono ? null : React.createElement('polygon', { points: "501.4,122.2 827.1,328.6 827.1,696.7 501.4,903.1 185.6,696.7 185.6,323.0"     , fill: 'url(#' + id + ')',} )
+      , React.createElement('polyline', { className: "vk-mark__line", points: "501.4,111.0 827.1,328.6 501.4,535.0 185.6,323.0"   , fill: "none", strokeWidth: "64", strokeLinejoin: "miter",} )
+      , React.createElement('polyline', { className: "vk-mark__line", points: "185.6,696.7 501.4,908.7 819.3,696.7"  , fill: "none", strokeWidth: "64", strokeLinejoin: "miter",} )
+    )
+  );
+}
+
+/**
+ * A person as their photo, else their initials, in a circle; the full name is the tooltip and the reader's label.
+ *
+ * @remarks
+ * Props: `person` (`{name, short, picture}` - `picture` the address of their account's photo; a photo that does not
+ * load falls back to the initials), `size` - `s` (20px, in rows) or `m` (28px, default), `decorative` - inside a
  * control whose own name already says who (a person's filter button, the menu's «You · Settings»): hidden from
  * readers and with no tooltip of its own, so the initials do not compete with the control's name (WCAG 2.5.3 Label
- * in Name).
+ * in Name). The photo is decorative (empty `alt`): the name is said once, by the circle or by the control around it.
  *
  * Used in: Row labels in the Project view (the assignee, where no name stands beside it), the side menu's «You», the
- * task board's person filter.
+ * task board's person filter, the workspace menu's «Sign out».
  */
 function Avatar({ person, size, decorative }) {
   const L = useI18n();
-  if (decorative) return React.createElement('span', { className: 'vk-avatar vk-avatar--' + (size || 'm') + (person ? '' : ' is-none'), 'aria-hidden': "true",}, person ? person.short : '–');
-  if (!person) return React.createElement('span', { className: 'vk-avatar vk-avatar--' + (size || 'm') + ' is-none', 'data-tip': L.t('item.noAssignee'), 'aria-label': L.t('item.noAssignee'),}, "–");
-  return React.createElement('span', { className: 'vk-avatar vk-avatar--' + (size || 'm'), 'data-tip': person.name, 'aria-label': person.name,}, person.short);
+  const [broken, setBroken] = React.useState(null);
+  const pic = person && person.picture && broken !== person.picture ? person.picture : null;
+  const face = pic ? React.createElement('img', { className: "vk-avatar__img", src: pic, alt: "", referrerPolicy: "no-referrer", onError: () => setBroken(pic),} ) : person ? person.short : '–';
+  const cls = 'vk-avatar vk-avatar--' + (size || 'm') + (person ? '' : ' is-none') + (pic ? ' has-picture' : '');
+  if (decorative) return React.createElement('span', { className: cls, 'aria-hidden': "true",}, face);
+  if (!person) return React.createElement('span', { className: cls, 'data-tip': L.t('item.noAssignee'), 'aria-label': L.t('item.noAssignee'),}, "–");
+  return React.createElement('span', { className: cls, 'data-tip': person.name, 'aria-label': person.name,}, face);
 }
 
 /**
@@ -10157,7 +10220,7 @@ function ActionMenu({ label, items, onPick, defaultOpen, trigger }) {
   );
 }
 
-Object.assign(NS, { tokenPx, tokenMs, tokenRaw, Layer, usePlaced, SectionTitle, Pressable, Disclosure, Checkbox, Slider, FileButton, Button, IconButton, ActionMenu, DepthButton, Splitter, Segmented, Select, MultiSelect, Toggle, SearchField, FilterChip, Stepper, StatusPill, Tag, ToneText, Num, Meta, InlineLink, Counter, Avatar, Skel, STATUS_CAT, InfoTip, CopyButton, TipLayer });
+Object.assign(NS, { tokenPx, tokenMs, tokenRaw, Layer, usePlaced, SectionTitle, Pressable, Disclosure, Checkbox, Slider, FileButton, Button, IconButton, ActionMenu, DepthButton, Splitter, Segmented, Select, MultiSelect, Toggle, SearchField, FilterChip, Stepper, StatusPill, Tag, ToneText, Num, Meta, InlineLink, Counter, Avatar, AppMark, Skel, STATUS_CAT, InfoTip, CopyButton, TipLayer });
 
 // src/components/kitFields.jsx
 /**
@@ -10662,7 +10725,7 @@ function StateView({ kind, title, body, actionLabel, onAction }) {
  * The one line under the header that says the chart shows older data than it tried to read.
  *
  * @remarks
- * Props: `kind` - `refreshFailed`, `offline`, `update` or `archive`; `asOf` - the time of the Jira data still shown («14:30»); `payAsOf` - the payments database's, when there is one.
+ * Props: `kind` - `refreshFailed`, `offline`, `update`, `archive` or `noTracker`; `asOf` - the time of the Jira data still shown («14:30»); `payAsOf` - the payments database's, when there is one.
  * The data strips carry no button: «Refresh» in the header is the retry. Nothing is shown when `kind` is empty.
  *
  * `update` - a newer Vikha is running on the server than this open page (the tab kept open for
@@ -10676,6 +10739,10 @@ function StateView({ kind, title, body, actionLabel, onAction }) {
  * only, and the strip says so, with `actionLabel` / `onAction` («Sources», for the one who may change them). Quiet, in the
  * muted ink, for as long as Jira stays off.
  *
+ * `noTracker` - «Refresh» found no tracker connected (the demo, a new workspace): a state, not a failure. Quiet, in the
+ * muted ink, it says the plan comes from the workspace's own tasks, with `actionLabel` / `onAction` («Connect a
+ * tracker», for the one who may). A real failed pull stays `refreshFailed`, in the danger ink.
+ *
  * `stale` - the Jira data is older than the workspace's limit (Settings `staleHours`): the sync has stopped and
  * every figure may be wrong. `since` - the mirror's last pull (`'2026-12-01T14:30'`, on the viewer's clock), `hours` - how
  * old it is, `reason` - the host's words for the last failed sync, when it has them. The loudest of the strips, in the
@@ -10687,6 +10754,7 @@ function StateView({ kind, title, body, actionLabel, onAction }) {
  *
  * @task VK-82 (CodeStreamly/Vikha#128)
  * @task VK-218 (CodeStreamly/Vikha#218)
+ * @task VK-268 (CodeStreamly/Vikha#268)
  */
 function StatusStrip({ kind, asOf, payAsOf, actionLabel, onAction, version, current, notesUrl, onDismiss, since, hours, reason }) {
   const L = useI18n();
@@ -10707,6 +10775,12 @@ function StatusStrip({ kind, asOf, payAsOf, actionLabel, onAction, version, curr
         , notesUrl ? React.createElement(Button, { kind: "ghost", href: notesUrl,}, L.t('about.notes')) : null
         , onAction ? React.createElement(Button, { kind: "ghost", onClick: onAction,}, L.t('strip.reload')) : null
         , onDismiss ? React.createElement(IconButton, { icon: "close", label: L.t('strip.later'), onClick: onDismiss,} ) : null));
+  }
+  if (kind === 'noTracker') {
+    return (
+      React.createElement('div', { className: "vk-strip vk-strip--quiet" , role: "status",}, React.createElement(Icon, { name: "plug", size: "m",} )
+        , React.createElement('span', null, L.t('strip.noTracker'))
+        , onAction ? React.createElement(Button, { kind: "ghost", onClick: onAction,}, actionLabel) : null));
   }
   if (kind === 'archive') {
     return (
@@ -12623,6 +12697,14 @@ function WorkspaceMark({ company, size }) {
 /** The shortcut that opens the n-th workspace: ⌃n on a Mac, Alt+Shift+n elsewhere (the browser keeps ⌘n and Ctrl+n). */
 const WS_KEY = { mac: typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '') };
 
+/** The signed-in account as Avatar's person: its name, initials from the name (else the e-mail) and its photo. */
+function accountPerson(account) {
+  if (!account) return null;
+  const words = String(account.name || account.email || '?').trim().split(/\s+/);
+  const short = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2)).toUpperCase();
+  return { name: account.name || account.email, short, picture: account.picture || null };
+}
+
 /**
  * The workspace switcher at the side menu's top: the current company's mark and name; a click opens the list of every
  * workspace the viewer is in, to move to another.
@@ -12632,7 +12714,8 @@ const WS_KEY = { mac: typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test
  * they made, or the role they were invited with), said after the address; `group` - the workspaces of one company and its
  * subsidiaries share it; `attention` - something new there; `expired` - its sign-in ran out), `current` (an id),
  * `switching` (the id being opened, or null), `onSwitch(id)`, `onAdd()` («Add a workspace»), `onSignIn(id)`
- * (a workspace whose sign-in expired), `onSignOut()` («Sign out», last), `onSettings()` («Workspace settings»: the current workspace's setup), `folded` (the side menu is the rail: only the mark shows), `defaultOpen` (a card
+ * (a workspace whose sign-in expired), `onSignOut()` («Sign out», last; with `account` - `{name, email, picture}`, who is
+ * signed in - it shows their photo and the e-mail under it, so the person sees whom they sign out), `onSettings()` («Workspace settings»: the current workspace's setup), `folded` (the side menu is the rail: only the mark shows), `defaultOpen` (a card
  * or a test shows the list open).
  *
  * The pattern of Slack's switcher and Apple's account menus, marked up as the WAI-ARIA menu button: the head is a
@@ -12650,7 +12733,7 @@ const WS_KEY = { mac: typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test
  *
  * @task VK-8 (CodeStreamly/Vikha#11)
  */
-function WorkspaceSwitcher({ company, workspaces, current, switching, onSwitch, onAdd, onSignIn, onSignOut, onSettings, folded, defaultOpen }) {
+function WorkspaceSwitcher({ company, workspaces, current, switching, onSwitch, onAdd, onSignIn, onSignOut, onSettings, folded, defaultOpen, account }) {
   const L = useI18n();
   const [open, setOpen] = React.useState(!!defaultOpen);
   const btnRef = React.useRef(null);
@@ -12770,8 +12853,9 @@ function WorkspaceSwitcher({ company, workspaces, current, switching, onSwitch, 
           , onSignOut ? React.createElement(React.Fragment, null
             , React.createElement('div', { className: "vk-wsmenu__sep", role: "separator",} )
             , React.createElement(Pressable, { role: "menuitem", tabIndex: -1, className: "vk-wsmenu__item vk-wsmenu__item--add" , onClick: () => { close(true); onSignOut(); },}
-              , React.createElement('span', { className: "vk-wsmenu__plus",}, React.createElement(Icon, { name: "logOut", size: "l",} ))
-              , React.createElement('span', { className: "vk-wsmenu__name",}, L.t('ws.signOut'))
+              , React.createElement('span', { className: "vk-wsmenu__plus",}, account ? React.createElement(Avatar, { person: accountPerson(account), size: "m", decorative: true,} ) : React.createElement(Icon, { name: "logOut", size: "l",} ))
+              , account ? React.createElement('span', { className: "vk-wsmenu__text",}, React.createElement('span', { className: "vk-wsmenu__name",}, L.t('ws.signOut')), React.createElement('span', { className: "vk-wsmenu__sub",}, account.email))
+                : React.createElement('span', { className: "vk-wsmenu__name",}, L.t('ws.signOut'))
             )
           ) : null
         ))) : null
@@ -12798,7 +12882,9 @@ function WorkspaceSwitcher({ company, workspaces, current, switching, onSwitch, 
  *   `stale`: then the line under «Refresh» is in the danger ink; `payAsOf` - the time the local
  *   payments database was last read or saved («14:32»); Refresh reads both. `refreshing`, `onRefresh()`
  * - `you` - who enters changes here (a person `{name, short}`): their name with «Settings» under it; null (not chosen
- *   yet) - the row says «Settings» alone, with the gear; `settingsOpen`, `onSettings()` - the row opens Settings
+ *   yet) - the row says «Settings» alone, with the gear; `account` (`{name, email, picture}`, who is signed in): the row
+ *   shows the account's photo (else its initials) and name, also before the team lists them; the workspace menu's
+ *   «Sign out» names its e-mail; `settingsOpen`, `onSettings()` - the row opens Settings
  *   (language, theme, who you are, the rules)
  * - `rail`, `onRail(rail)` - folded to its icons (the viewer's own setting, kept in this browser; open by default). Folded,
  *   the head holds «Open the menu» in the same corner as «Fold the menu» when open, and the company's mark becomes the
@@ -12850,7 +12936,7 @@ function WorkspaceSwitcher({ company, workspaces, current, switching, onSwitch, 
  * @task VK-82 (CodeStreamly/Vikha#128)
  * @task VK-192 (CodeStreamly/Vikha#192)
  */
-function AppSidebar({ timer, onTimer, navFolded, onNavFold, navShow, navBadge, news, company, view, views, soon, onView, spaces, space, onSpace, onMine, onAddSpace, onWorkspaceSettings, problems, problemsOpen, onProblems, logOpen, onLog, asOf, stale, payAsOf, refreshing, onRefresh, you, settingsOpen, onSettings, rail, onRail, width, onWidth, workspaces, workspace, switching, onWorkspace, onAddWorkspace, onSignIn, onSignOut }) {
+function AppSidebar({ timer, onTimer, navFolded, onNavFold, navShow, navBadge, news, company, view, views, soon, onView, spaces, space, onSpace, onMine, onAddSpace, onWorkspaceSettings, problems, problemsOpen, onProblems, logOpen, onLog, asOf, stale, payAsOf, refreshing, onRefresh, you, settingsOpen, onSettings, rail, onRail, width, onWidth, workspaces, workspace, switching, onWorkspace, onAddWorkspace, onSignIn, onSignOut, account }) {
   const L = useI18n();
   // open or folded only by the person (Apple HIG, Sidebars: people show and hide it); it never closes on its own
   const folded = !!rail;
@@ -12884,7 +12970,7 @@ function AppSidebar({ timer, onTimer, navFolded, onNavFold, navShow, navBadge, n
   // the workspace: its switcher, or the company's mark and name alone
   const mark = workspaces && onWorkspace ? (
       React.createElement(WorkspaceSwitcher, { company: company, workspaces: workspaces, current: workspace, switching: switching, onSwitch: onWorkspace,
-        onAdd: onAddWorkspace, onSignIn: onSignIn, onSignOut: onSignOut, onSettings: onWorkspaceSettings, folded: folded,} )
+        onAdd: onAddWorkspace, onSignIn: onSignIn, onSignOut: onSignOut, onSettings: onWorkspaceSettings, folded: folded, account: account,} )
     ) : (
       React.createElement('div', { className: "vk-ws", 'data-tip': folded ? (company && company.name) || L.t('ws.noName') : undefined,}
         , React.createElement(WorkspaceMark, { company: company,} )
@@ -12972,11 +13058,11 @@ function AppSidebar({ timer, onTimer, navFolded, onNavFold, navShow, navBadge, n
             , React.createElement('span', { className: "vk-side__icon vk-side__spin" ,}, React.createElement(Icon, { name: "refresh", size: "xl",} ))
             , React.createElement('span', { className: "vk-side__text",}, React.createElement('span', { className: "vk-side__label",}, L.t('header.refresh'))
               , sideTimes ? React.createElement('span', { className: 'vk-side__sub' + (stale ? ' is-stale' : ''),}, React.createElement('span', { className: "vk-vh",}, ' · '), sideTimes) : null)) : null
-          , you ? (
+          , you || account ? (
             React.createElement(Pressable, { className: "vk-side__item vk-side__item--two vk-side__me"  , 'aria-pressed': !!settingsOpen, 'data-tip': tip(L.t('settings.title')),
               onClick: done(onSettings),}
-              , React.createElement('span', { className: "vk-side__icon",}, React.createElement(Avatar, { person: you, size: "m", decorative: true,} ))
-              , React.createElement('span', { className: "vk-side__text",}, React.createElement('span', { className: "vk-side__label",}, you.name)
+              , React.createElement('span', { className: "vk-side__icon",}, React.createElement(Avatar, { person: account ? Object.assign(accountPerson(account), you ? { short: you.short } : {}) : you, size: "m", decorative: true,} ))
+              , React.createElement('span', { className: "vk-side__text",}, React.createElement('span', { className: "vk-side__label",}, account ? account.name || (you || {}).name || account.email : you.name)
                 , React.createElement('span', { className: "vk-side__sub",}, React.createElement('span', { className: "vk-vh",}, ' · '), L.t('settings.title')))
               , React.createElement('span', { className: "vk-side__end",}, React.createElement(Icon, { name: "gear", size: "l",} )))
           ) : (
@@ -14371,7 +14457,9 @@ const VIKHA_AUTHOR_URL = 'https://www.linkedin.com/in/evgen-chugunov/';
  * `fireflies` (the host's `{value, onConnect, onSave, allowed}` for FirefliesRows), `mcp` (`{value, onSave, allowed}` for ClientRows: Vikha in the viewer's own Claude or ChatGPT, #167, first), `mail` (`{value, onConnect, onSave, sub}` for MailRows: the viewer's own mailboxes, #165), `slackMe` (`{value, onSignIn, onSave, sub}` for SlackMeRows: the viewer's own Slack sign-ins, #175), `claude` (the same shape for ClaudeRows;
  * both absent - no «Connections»),
  * `onTab(tab)`, `who` (the host's `{people, author, onAuthor}`: «You» - who enters changes here, picked once and kept in
- * this browser; without `onAuthor` the host knows, and the name is written, not asked), `rules` (false - a person who may
+ * this browser; without `onAuthor` the host knows, and the name is written, not asked), `account`
+ * (`{name, email, picture}`, who is signed in: «You» shows their photo, name and e-mail; one the team does not list yet (no `who.author`)
+ * is told the owner adds them in «Team and access», and «Who enters» still asks), `rules` (false - a person who may
  * not change the workspace's settings, GanttAccess: only «App», the viewer's own), `tzAuto` (the zone used when the viewer
  * chose none - their card's, else the workspace's: «App» then offers «Time zone», settings `tz`), `version` (`{current, build, builtAt, notesUrl}` - «About Vikha» at the foot of «App», for everyone: «0.4.0 · build 6f33b15 · 8 Dec 2026», a
  * «beta» mark while the version is 0.x, «What's new» when the host gives the notes' address); for a person who may change
@@ -14410,7 +14498,7 @@ const VIKHA_AUTHOR_URL = 'https://www.linkedin.com/in/evgen-chugunov/';
  * @task VK-230 (CodeStreamly/Vikha#230)
  * @task VK-232 (CodeStreamly/Vikha#232)
  */
-function SettingsDialog({ settings, onSettings, onClose, tab, onTab, who, rules, tzAuto, version, onUpdate, onUpdateCheck, ready, support, fireflies, claude, mail, slackMe, mcp }) {
+function SettingsDialog({ settings, onSettings, onClose, tab, onTab, who, account, rules, tzAuto, version, onUpdate, onUpdateCheck, ready, support, fireflies, claude, mail, slackMe, mcp }) {
   const L = useI18n();
   const S = NS.GanttSettings;
   const cur = tab === 'rules' && rules !== false ? 'rules' : tab === 'menu' ? 'menu' : tab === 'connections' && (fireflies || claude || mail || mcp) ? 'connections' : 'app';
@@ -14446,8 +14534,10 @@ function SettingsDialog({ settings, onSettings, onClose, tab, onTab, who, rules,
     , fireflies ? React.createElement(NS.FirefliesRows, { ff: fireflies.value, onConnect: fireflies.onConnect, onSave: fireflies.onSave, allowed: fireflies.allowed,} ) : null) : cur === 'app' ? (
     React.createElement(React.Fragment, null
     , React.createElement(PrefGroup, null
-      , who ? (who.onAuthor
-        ? React.createElement(Pref, { name: L.t('settings.you'), hint: L.t('settings.youHint'), field: true,}, (a) => React.createElement('div', { id: a.id, tabIndex: -1,}, React.createElement(Select, { label: L.t('settings.you'), value: who.author || '', onChange: (x) => who.onAuthor(x || null),
+      , account ? React.createElement(ReadRow, { name: L.t('settings.you'), hint: who && !who.author ? L.t('settings.youNotTeam') : L.t('settings.youAccount'),}
+        , React.createElement('span', { className: "vk-settings__me",}, React.createElement(Avatar, { person: accountPerson(account), size: "s", decorative: true,} ), account.name ? account.name + ' · ' : '', account.email)) : null
+      , who && !(account && !who.onAuthor) ? (who.onAuthor
+        ? React.createElement(Pref, { name: L.t(account ? 'form.author' : 'settings.you'), hint: L.t('settings.youHint'), field: true,}, (a) => React.createElement('div', { id: a.id, tabIndex: -1,}, React.createElement(Select, { label: L.t(account ? 'form.author' : 'settings.you'), value: who.author || '', onChange: (x) => who.onAuthor(x || null),
           options: [{ value: '', label: L.t('form.authorPick') }].concat(who.people.map((p) => ({ value: p.id, label: p.name }))),} )))
         : React.createElement(ReadRow, { name: L.t('settings.you'),}, me ? me.name : who.author)) : null
       , React.createElement(Pref, { name: L.t('settings.lang'),}, pick('lang', NS.GanttI18n.LANGS.map((v) => ({ value: v, label: NS.GanttI18n.LANG_NAMES[v] }))))
@@ -20603,24 +20693,32 @@ const MCP_RIGHTS = ['read', 'propose'];
  * Claude Code - and its steps: where in that client the connector is added; signing in happens in Vikha's own window,
  * where the person picks the rights); each connected client: its name and account, «connected · last used», a
  * Segmented of two («Read only», «Read and propose»; a proposal still waits for the person's yes in Vikha), «Disconnect».
+ * A client of another kind (`other`: Cursor, a team's own agent) is named by the name it registered with alone. A change
+ * the server refuses keeps the row as it was and says why under it, until the next change goes through.
  * The client sees only what the person may see; history says «Agent on behalf of <person>». Nothing of the person's
  * subscription passes through Vikha: their mail and Slack come through the client's own connectors.
  *
  * Guidelines: MCP 2026-07-28 authorization (OAuth 2.1, a client per sign-in, revocable), HIG and M3 (an account list
  * with per-row sign-out), Segmented for two choices, Select for three.
  *
- * States: not allowed, no client yet, one or several, copied, read only, read and propose.
+ * States: not allowed, no client yet, one or several, copied, read only, read and propose, refused.
  *
  * Used in: SettingsDialog («Connections»).
  *
  * @task VK-167 (CodeStreamly/Vikha#167)
+ * @task VK-269 (CodeStreamly/Vikha#269)
  */
 function ClientRows({ mcp, onSave, allowed }) {
   const L = useI18n();
   const [how, setHow] = React.useState('claude');
+  // the row whose last change the server refused, and its reason: said under that row until the next change goes through
+  const [failed, setFailed] = React.useState(null);
   const v = mcp || {};
   const list = v.clients || [];
-  const save = (clients) => onSave(Object.assign({}, v, { clients }));
+  const save = (id, clients) => Promise.resolve().then(() => onSave(Object.assign({}, v, { clients })))
+    .then(() => setFailed(null), (e) => setFailed({ id, why: (e && (e.message || e.error)) || L.t('toast.noAnswer') }));
+  // a known client by its kind; any other by the name it registered with, alone
+  const nameOf = (c) => (c.client === 'other' ? c.name || L.t('mcp.client.other') : L.t('mcp.client.' + c.client));
   const when = (at) => L.fmtDate(at.slice(0, 10), { short: true }) + ', ' + at.slice(11, 16);
   if (allowed === false) return React.createElement(PrefGroup, { title: L.t('mcp.g'),}, React.createElement(ReadRow, { name: L.t('mcp.name'),}, L.t('mcp.off')));
   return (
@@ -20630,10 +20728,11 @@ function ClientRows({ mcp, onSave, allowed }) {
       , React.createElement(Pref, { name: L.t('mcp.how'), hint: L.t('mcp.how.' + how), field: true,}
         , () => React.createElement(Select, { label: L.t('mcp.how'), hideLabel: true, value: how, onChange: setHow, options: MCP_CLIENTS.map((x) => ({ value: x, label: L.t('mcp.client.' + x) })),} ))
       , list.length ? list.map((c) => (
-        React.createElement(Pref, { key: c.id, name: L.t('mcp.client.' + c.client) + ' · ' + c.account, hint: L.t('mcp.since', { at: when(c.at) }) + ' · ' + (c.last ? L.t('mcp.last', { at: when(c.last) }) : L.t('mcp.never')), field: true,}
-          , () => React.createElement('span', { className: "vk-assist__acts",}, React.createElement(Segmented, { label: L.t('mcp.rights'), value: c.rights, onChange: (r) => save(list.map((x) => (x.id === c.id ? Object.assign({}, x, { rights: r }) : x))),
+        React.createElement(Pref, { key: c.id, name: nameOf(c) + ' · ' + c.account, hint: L.t('mcp.since', { at: when(c.at) }) + ' · ' + (c.last ? L.t('mcp.last', { at: when(c.last) }) : L.t('mcp.never')),
+          error: failed && failed.id === c.id ? L.t('mcp.failed', { why: failed.why }) : null, field: true,}
+          , () => React.createElement('span', { className: "vk-assist__acts",}, React.createElement(Segmented, { label: L.t('mcp.rights'), value: c.rights, onChange: (r) => save(c.id, list.map((x) => (x.id === c.id ? Object.assign({}, x, { rights: r }) : x))),
             options: MCP_RIGHTS.map((r) => ({ value: r, label: L.t('mcp.rights.' + r) })),} )
-            , React.createElement(Button, { kind: "ghost", compact: true, onClick: () => save(list.filter((x) => x.id !== c.id)),}, L.t('setup.ai.disconnect'))))))
+            , React.createElement(Button, { kind: "ghost", compact: true, onClick: () => save(c.id, list.filter((x) => x.id !== c.id)),}, L.t('setup.ai.disconnect'))))))
         : React.createElement(ReadRow, { name: L.t('mcp.clients'), hint: L.t('mcp.rightsHint'),}, L.t('mcp.none'))
     ));
 }
@@ -20708,7 +20807,7 @@ function ClientConsent({ client, person, workspaces, workspace, rights, onAllow,
       , React.createElement('main', { className: "vk-signin__main",}
         , React.createElement('div', { className: "vk-signin",}
           , React.createElement('div', { className: "vk-signin__card vk-consent" , 'aria-busy': now === 'busy',}
-            , React.createElement('div', { className: "vk-signin__brand",}, React.createElement('span', { className: "vk-signin__logo", 'aria-hidden': "true",}, "V"), React.createElement('span', null, L.t('brand.product')))
+            , React.createElement('div', { className: "vk-signin__brand",}, React.createElement(AppMark, null ), React.createElement('span', null, L.t('brand.product')))
             , body
           )
         )
@@ -22606,7 +22705,8 @@ function AccessCell({ level, label }) {
  *
  * - «Invite»: a name and an e-mail, both optional, and a role (GanttAccess.GIVEN, each with what it gives); «Make a
  *   link» - the link to copy and send in any messenger, so no mail server is needed; the person appears as invited.
- * - «Who sees what»: one row a person - their name, role and state (invited on a day, «you»), a cell per area
+ * - «Who sees what»: one row a person - their name, role and state (invited on a day, «you»; one kept only by the
+ *   address they sign in with shows that address for the name and «not on the team yet»), a cell per area
  *   (AccessCell) and their projects. A row opens in place (a disclosure, WAI-ARIA APG) to change that person: the role
  *   (a template: it sets every area at once), then each area as a Select «None · View · Edit», then the projects (a Segmented: two choices) -
  *   all, or chosen ones. Money says what it carries: without it no rates, budgets or P&L either. The owner's row
@@ -22621,6 +22721,7 @@ function AccessCell({ level, label }) {
  * Used in: WorkspaceSetupDialog («Team and access»).
  *
  * @task VK-8 (CodeStreamly/Vikha#11)
+ * @task VK-267 (CodeStreamly/Vikha#267)
  */
 function TeamAccess({ data, viewer, edit }) {
   const L = useI18n();
@@ -22635,6 +22736,9 @@ function TeamAccess({ data, viewer, edit }) {
   // a team member, or a client who signs in (a stakeholder: their name and initials)
   const person = (id) => (data.people || []).find((p) => p.id === id) || (() => { const s = NS.GanttStakeholders && NS.GanttStakeholders.byId(data, id);
     return s ? { id, name: s.name, short: s.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() } : { id, name: id, short: '?' }; })();
+  // a member: their person, or - not on the team yet - their sign-in e-mail standing for the name
+  const who = (m) => (m.person ? person(m.person) : { id: m.email, name: m.email, short: String(m.email || '?').slice(0, 1).toUpperCase() });
+  const keyOf = AX.key;
   const roleName = (r) => L.t('access.role.' + r);
   const day = (d) => L.fmtDate(d, { short: true });
   const okMail = !inv.email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inv.email.trim());
@@ -22644,7 +22748,7 @@ function TeamAccess({ data, viewer, edit }) {
     run(edit.onInvite({ name: inv.name.trim(), email: inv.email.trim(), role: inv.role })).then((m) => { setLink(m && m.link ? m.link : null); setInv({ name: '', email: '', role: inv.role }); }, () => {});
   };
   // a change of one person: saved at once (GanttApp's save gives the Toast and «Undo»)
-  const change = (m, patch, what) => edit && run(edit.onSave(Object.assign({}, m, patch), { action: 'member.edit', comment: '', summary: L.t('log.member.edit', { name: person(m.person).name, what }) })).catch(() => {});
+  const change = (m, patch, what) => edit && run(edit.onSave(Object.assign({}, m, patch), { action: 'member.edit', comment: '', summary: L.t('log.member.edit', { name: who(m).name, what }) })).catch(() => {});
   const setArea = (m, area, lvl) => {
     const eff = AX.effective(m);
     change(m, { access: { areas: Object.assign({}, eff.areas, { [area]: lvl }), projects: eff.projects } }, L.t('access.area.' + area) + ' — ' + L.t('access.level.' + lvl));
@@ -22655,32 +22759,33 @@ function TeamAccess({ data, viewer, edit }) {
   };
   const setRole = (m, role) => change(m, { role, access: undefined }, L.t('access.col.role') + ' — ' + roleName(role));
   const remove = (m) => edit && run(edit.onSave(Object.assign({}, m, { state: 'left', left: data.today }),
-    { action: 'member.delete', comment: '', summary: L.t(m.state === 'invited' ? 'log.member.revoke' : 'log.member.remove', { name: person(m.person).name }) })).catch(() => {});
+    { action: 'member.delete', comment: '', summary: L.t(m.state === 'invited' ? 'log.member.revoke' : 'log.member.remove', { name: who(m).name }) })).catch(() => {});
   const back = (m) => edit && run(edit.onSave(Object.assign({}, m, { state: 'active', left: null }),
-    { action: 'member.restore', comment: '', summary: L.t('log.member.restore', { name: person(m.person).name }) })).catch(() => {});
+    { action: 'member.restore', comment: '', summary: L.t('log.member.restore', { name: who(m).name }) })).catch(() => {});
   const handover = () => { if (!edit || !to) return; run(edit.onHandover(to)).then(() => { setConfirming(false); setTo(''); }, () => {}); };
 
   const here = members.filter((m) => m.state !== 'left');
   const gone = members.filter((m) => m.state === 'left');
-  const me = members.find((m) => m.person === viewer) || null;
+  const me = members.find((m) => m.person && m.person === viewer) || null;
   const owner = me && me.role === 'owner';
   const projectsOf = (m) => { const p = AX.effective(m).projects; return m.role === 'owner' || p === 'all' ? L.t('access.projects.allWord') : L.plural(p.length, 'n.projects'); };
 
   const row = (m) => {
-    const p = person(m.person);
-    const isOpen = open === m.person && edit && m.role !== 'owner' && m.state !== 'left';
+    const p = who(m), k = keyOf(m);
+    const isOpen = open === k && edit && m.role !== 'owner' && m.state !== 'left';
     const eff = AX.effective(m);
-    const panelId = 'vk-access-' + m.person;
+    const panelId = 'vk-access-' + k.replace(/[^a-zA-Z0-9-]/g, '-');
     return (
-      React.createElement('div', { key: m.person, className: 'vk-access__row' + (isOpen ? ' is-open' : '') + (m.state === 'left' ? ' is-left' : ''), role: "rowgroup",}
+      React.createElement('div', { key: k, className: 'vk-access__row' + (isOpen ? ' is-open' : '') + (m.state === 'left' ? ' is-left' : ''), role: "rowgroup",}
         , React.createElement('div', { className: "vk-access__line", role: "row",}
           , React.createElement('span', { className: "vk-access__who", role: "rowheader",}
             , React.createElement(Avatar, { person: p, size: "m",} )
             , React.createElement('span', { className: "vk-access__id",}
-              , React.createElement('span', { className: "vk-access__name",}, p.name, m.person === viewer ? React.createElement(Meta, null, '\u00a0· ' + L.t('access.you')) : null)
+              , React.createElement('span', { className: "vk-access__name",}, p.name, m.person && m.person === viewer ? React.createElement(Meta, null, '\u00a0· ' + L.t('access.you')) : null)
               , React.createElement('span', { className: "vk-access__role",}, m.role === 'owner' ? React.createElement(Icon, { name: "crown", size: "s",} ) : null
                 , React.createElement('span', null, roleName(m.role) + (m.state === 'left' ? ' · ' + L.t('access.left', { date: day(m.left) }) : ''))
-                , m.state === 'invited' ? React.createElement(Tag, { tone: "info",}, L.t('access.invited', { date: day(m.invited) })) : null)
+                , m.state === 'invited' ? React.createElement(Tag, { tone: "info",}, L.t('access.invited', { date: day(m.invited) })) : null
+                , !m.person ? React.createElement(Tag, { tone: "neutral",}, L.t('access.notTeam')) : null)
             )
           )
           , AX.AREAS.map((a) => React.createElement(AccessCell, { key: a, level: m.state === 'left' ? 'none' : AX.level(m, a), label: L.t('access.area.' + a),} ))
@@ -22688,7 +22793,7 @@ function TeamAccess({ data, viewer, edit }) {
           , React.createElement('span', { className: "vk-access__act", role: "cell",}
             , m.state === 'left' ? (edit ? React.createElement(Button, { kind: "ghost", onClick: () => back(m),}, L.t('access.restore')) : null)
               : edit && m.role !== 'owner' ? React.createElement(Button, { kind: "ghost", icon: isOpen ? 'chevronDown' : 'chevronRight', expanded: !!isOpen, title: L.t('access.expand', { name: p.name }),
-                onClick: () => setOpen(isOpen ? null : m.person),}, L.t('access.change')) : null
+                onClick: () => setOpen(isOpen ? null : k),}, L.t('access.change')) : null
           )
         )
         , isOpen ? (
@@ -22757,7 +22862,7 @@ function TeamAccess({ data, viewer, edit }) {
         React.createElement(PrefGroup, { title: L.t('access.owner'),}
           , React.createElement(Pref, { name: L.t('access.handoverTo'), hint: L.t('access.handoverHint'), field: true,}
             , () => React.createElement(Select, { label: L.t('access.handoverTo'), hideLabel: true, value: to, onChange: (v) => { setTo(v || ''); setConfirming(false); },
-              options: [{ value: '', label: L.t('access.handoverPick') }].concat(here.filter((m) => m.role !== 'owner' && m.state === 'active').map((m) => ({ value: m.person, label: person(m.person).name }))),} ))
+              options: [{ value: '', label: L.t('access.handoverPick') }].concat(here.filter((m) => m.person && m.role !== 'owner' && m.state === 'active').map((m) => ({ value: m.person, label: who(m).name }))),} ))
           , to && !confirming ? React.createElement('div', { className: "vk-pref vk-setup__test" ,}, React.createElement(Button, { kind: "danger-ghost", icon: "crown", onClick: () => setConfirming(true),}, L.t('access.handoverBtn'))) : null
           , to && confirming ? (
             React.createElement('div', { className: "vk-pref vk-access__confirm" , role: "alertdialog", 'aria-label': L.t('access.handoverYes'),}
@@ -22773,6 +22878,619 @@ function TeamAccess({ data, viewer, edit }) {
 }
 
 Object.assign(NS, { TeamAccess, AccessCell, AREA_ICON });
+
+// src/shell/entryKit.jsx
+/**
+ * Coming into a copy and leaving it for good: the ways of signing in that are more than a button (a name on one's own
+ * machine, a code by e-mail), and deleting a workspace - in its settings and on its own page.
+ * @module
+ */
+
+/** The ways a copy may offer to sign in, in the order the page draws them: a name first (one's own machine), then the buttons. */
+const SIGNIN_WAYS = ['name', 'google', 'email'];
+
+/** Whether a typed address looks like an e-mail address (a name, an at sign, a domain with a dot). */
+const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
+
+/** The reason a refused promise gives, else «the server did not answer» in the page's language. */
+const whyOf = (L, x) => (x && (x.message || x.error)) || L.t('toast.noAnswer');
+
+// @nocard - a field of the sign-in card, shown in SignIn's and WorkspaceDelete's cards
+/**
+ * One labelled field of a narrow card: its name above, the input, the error under it.
+ *
+ * @remarks
+ * Props: `label`, `hint` (a line under the name), `error`, `children(a11y)` - draws the control with
+ * `{id, describedBy, invalid}`, so the name is its label for readers (as Pref does in a window's two columns).
+ *
+ * Used in: NameEntry, EmailCode, WorkspaceDelete.
+ */
+function CardField({ label, hint, error, children }) {
+  const id = useFieldId('cf');
+  const a11y = { id, describedBy: error ? id + '-err' : hint ? id + '-hint' : undefined, invalid: !!error };
+  return (
+    React.createElement('div', { className: 'vk-cardfield' + (error ? ' is-invalid' : ''),}
+      , React.createElement('label', { className: "vk-cardfield__label", htmlFor: id,}, label)
+      , hint ? React.createElement('span', { className: "vk-cardfield__hint", id: id + '-hint',}, hint) : null
+      , children(a11y)
+      , error ? React.createElement(FieldError, { id: id + '-err',}, error) : null
+    )
+  );
+}
+
+// @nocard - the name way inside SignIn's card (see its card's «On one's own machine»)
+/**
+ * Entering a copy that runs on the person's own machine: their name and e-mail, then «Enter».
+ *
+ * @remarks
+ * Props: `onEnter({name, email})` (a promise; a rejection is the server's refusal, shown under the fields), `first`
+ * (the field to focus on open). Both fields are required; the e-mail must look like one. The browser may fill them
+ * (`autocomplete` name and email).
+ *
+ * States: empty, invalid (once a field was left with something typed, or on «Enter»), entering (busy), refused.
+ *
+ * Used in: SignIn, when the copy offers the `name` way.
+ *
+ * @task VK-238 (CodeStreamly/Vikha#238)
+ * @task VK-263 (CodeStreamly/Vikha#263)
+ */
+function NameEntry({ onEnter, first }) {
+  const L = useI18n();
+  const [v, setV] = React.useState({ name: '', email: '' });
+  const [left, setLeft] = React.useState({});
+  const [st, setSt] = React.useState({ busy: false, why: null, tried: false });
+  const errs = { name: v.name.trim() ? null : L.t('signin.err.name'), email: isEmail(v.email) ? null : L.t('signin.err.email') };
+  const show = (k) => ((st.tried || left[k]) ? errs[k] : null);
+  const form = React.useRef(null);
+  const go = (e) => {
+    e.preventDefault();
+    if (st.busy) return;
+    if (errs.name || errs.email) {
+      setSt({ busy: false, why: null, tried: true });
+      setTimeout(() => { const el = form.current && form.current.querySelector('[aria-invalid="true"]'); if (el) el.focus(); }, 0);
+      return;
+    }
+    setSt({ busy: true, why: null, tried: true });
+    Promise.resolve().then(() => onEnter({ name: v.name.trim(), email: v.email.trim() })).then(() => setSt({ busy: false, why: null, tried: false }), (x) => setSt({ busy: false, why: whyOf(L, x), tried: true }));
+  };
+  const put = (k) => (x) => setV((o) => Object.assign({}, o, { [k]: x }));
+  // a field left empty says nothing until «Enter»: an error that appeared on the way to the button would move it from
+  // under the pointer and swallow the click
+  const leave = (k) => () => { if (v[k].trim()) setLeft((o) => Object.assign({}, o, { [k]: true })); };
+  return (
+    React.createElement('form', { className: "vk-entry", ref: form, noValidate: true, onSubmit: go, 'aria-busy': st.busy || undefined,}
+      , React.createElement(CardField, { label: L.t('signin.name'), error: show('name'),}
+        , (a) => React.createElement(TextInput, { ...a, value: v.name, onChange: put('name'), onBlur: leave('name'), readOnly: st.busy, autoFocus: first, autoComplete: "name",} )
+      )
+      , React.createElement(CardField, { label: L.t('signin.email'), error: show('email'),}
+        , (a) => React.createElement(TextInput, { ...a, kind: "email", value: v.email, onChange: put('email'), onBlur: leave('email'), readOnly: st.busy, autoComplete: "email",} )
+      )
+      , st.why ? React.createElement(FieldError, null, st.why) : null
+      , React.createElement(Button, { kind: "primary", submit: true, busy: st.busy,}, L.t(st.busy ? 'signin.entering' : 'signin.enter'))
+    )
+  );
+}
+
+// @nocard - the e-mail way inside SignIn's card (see its card's «A code by e-mail»)
+/**
+ * Signing in with a one-time code sent by e-mail: the address, «Send the code», then the code and «Sign in».
+ *
+ * @remarks
+ * Props: `onSend(email)` (a promise: the server sends the code; a rejection says why, under the address), 
+ * `onCode(email, code)` (a promise: the server checks it and signs the person in; a rejection - a wrong or spent code - under the code).
+ * Closed it is one quiet button, «Sign in with a code by e-mail», beside the others; pressed, it opens in place (no
+ * second window). After the code went: the line says where, the code field takes the focus (`autocomplete`
+ * one-time-code), «Send again» and «Another address» stay at hand.
+ *
+ * Guidelines: HIG «Sign in» (the fewest steps, the system's own autofill for codes), WCAG 2.2 3.3.8 (no puzzle to sign
+ * in: the code may be pasted or filled), APG disclosure for the button that opens it.
+ *
+ * States: closed, the address, sending, sent (the code), checking, refused address, wrong code.
+ *
+ * Used in: SignIn, when the copy offers the `email` way.
+ *
+ * @task VK-264 (CodeStreamly/Vikha#264)
+ */
+function EmailCode({ onSend, onCode }) {
+  const L = useI18n();
+  const [open, setOpen] = React.useState(false);
+  const [email, setEmail] = React.useState('');
+  const [code, setCode] = React.useState('');
+  const [st, setSt] = React.useState({ at: 'address', busy: false, why: null, tried: false });
+  if (!open) return React.createElement(Button, { kind: "secondary", icon: "mail", expanded: false, onClick: () => setOpen(true),}, L.t('signin.byCode'));
+  const sent = st.at === 'code';
+  const bad = sent ? (code.trim() ? null : L.t('signin.err.code')) : isEmail(email) ? null : L.t('signin.err.email');
+  const run = (call, next) => {
+    setSt((o) => Object.assign({}, o, { busy: true, why: null, tried: true }));
+    Promise.resolve().then(call).then(() => setSt({ at: next, busy: false, why: null, tried: false }), (x) => setSt((o) => Object.assign({}, o, { busy: false, why: whyOf(L, x) })));
+  };
+  const go = (e) => {
+    e.preventDefault();
+    if (st.busy) return;
+    if (bad) { setSt((o) => Object.assign({}, o, { tried: true })); return; }
+    if (sent) run(() => onCode(email.trim(), code.trim()), 'code');
+    else run(() => onSend(email.trim()), 'code');
+  };
+  const err = st.why || (st.tried ? bad : null);
+  return (
+    React.createElement('form', { className: "vk-entry vk-entry--code" , noValidate: true, onSubmit: go, 'aria-busy': st.busy || undefined,}
+      , sent ? (
+        React.createElement(React.Fragment, null
+          , React.createElement('p', { className: "vk-signin__lead", role: "status",}, L.t('signin.codeSent', { email: email.trim() }))
+          , React.createElement(CardField, { label: L.t('signin.code'), error: err,}
+            , (a) => React.createElement(TextInput, { ...a, value: code, onChange: setCode, readOnly: st.busy, autoFocus: true, autoComplete: "one-time-code",} )
+          )
+          , React.createElement(Button, { kind: "primary", submit: true, busy: st.busy,}, L.t('signin.codeGo'))
+          , React.createElement('span', { className: "vk-entry__more",}
+            , React.createElement(Button, { kind: "ghost", onClick: st.busy ? undefined : () => run(() => onSend(email.trim()), 'code'),}, L.t('signin.sendAgain'))
+            , React.createElement(Button, { kind: "ghost", onClick: st.busy ? undefined : () => { setCode(''); setSt({ at: 'address', busy: false, why: null, tried: false }); },}, L.t('signin.otherEmail'))
+          )
+        )) : (
+        React.createElement(React.Fragment, null
+          , React.createElement(CardField, { label: L.t('signin.email'), error: err,}
+            , (a) => React.createElement(TextInput, { ...a, kind: "email", value: email, onChange: setEmail, readOnly: st.busy, autoFocus: true, autoComplete: "email",} )
+          )
+          , React.createElement(Button, { kind: "primary", submit: true, busy: st.busy,}, L.t('signin.sendCode'))
+        ))
+    )
+  );
+}
+
+/**
+ * Deleting a workspace for good, asked once: what goes, its name typed to confirm, «Delete for good» and «Cancel».
+ *
+ * @remarks
+ * Props: `workspace` (`{id, name}`; the name may come later - until then the lead says «the workspace»), `onDelete(workspace)`
+ * (a promise: `{ok: true}`, or `{ok: false, error}` / a rejection with the server's refusal, shown under the name while
+ * nothing else changes), `onCancel()`, `bare` (inside a window's group: no title of its own, the window's part names it).
+ *
+ * Asked once, and asked in words (GitHub's and Google Workspace's pattern for an act nothing brings back; HIG «Alerts»:
+ * the destructive button says what it does and never sits as the default; M3: the error colour only on that act): the
+ * lead names the workspace and lists what goes - every project, task copy, payment, procurement, member and setting -
+ * and what happens after (signed out, the copy empty, the next person in starts on a fresh demo); «Delete for good»
+ * answers only once the typed name matches, compared without the case and the spaces at the ends; until then pressing
+ * it says why under the field. While it runs, the button is busy and the field reads only. On `{ok: true}` it says the
+ * workspace is deleted (the host then takes the person to the sign-in page).
+ *
+ * States: asking, the name not matching, deleting, refused, deleted.
+ *
+ * Used in: WorkspaceSetupDialog («Data and backups», the owner only), WorkspaceDeletePage.
+ *
+ * @task VK-266 (CodeStreamly/Vikha#266)
+ */
+function WorkspaceDelete({ workspace, onDelete, onCancel, bare }) {
+  const L = useI18n();
+  const ws = workspace || {};
+  const [typed, setTyped] = React.useState('');
+  const [st, setSt] = React.useState({ at: 'ask', why: null, tried: false });
+  const norm = (s) => String(s || '').trim().toLowerCase();
+  const match = !!ws.name && norm(typed) === norm(ws.name);
+  const busy = st.at === 'busy';
+  const go = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (busy) return;
+    if (!match) { setSt({ at: 'ask', why: null, tried: true }); return; }
+    setSt({ at: 'busy', why: null, tried: true });
+    Promise.resolve().then(() => onDelete(ws)).then((r) => {
+      if (r && r.ok === false) setSt({ at: 'ask', why: r.error || L.t('toast.noAnswer'), tried: true });
+      else setSt({ at: 'done', why: null, tried: true });
+    }, (x) => setSt({ at: 'ask', why: whyOf(L, x), tried: true }));
+  };
+  if (st.at === 'done') {
+    return (
+      React.createElement('div', { className: "vk-wsdel vk-wsdel--done" , role: "status",}
+        , React.createElement(Icon, { name: "check", size: "l",} )
+        , React.createElement('p', { className: "vk-wsdel__title",}, L.t('wsdel.done'))
+        , React.createElement('p', { className: "vk-wsdel__lead",}, L.t('wsdel.doneLead'))
+      ));
+  }
+  const err = st.why ? L.t('wsdel.failed', { why: st.why }) : st.tried && !match ? L.t('wsdel.err.name', { name: ws.name || '' }) : null;
+  return (
+    React.createElement('form', { className: 'vk-wsdel' + (bare ? ' is-bare' : ''), noValidate: true, onSubmit: go, 'aria-busy': busy || undefined,}
+      , bare ? null : React.createElement('h1', { className: "vk-signin__title",}, L.t('wsdel.title'))
+      , React.createElement('p', { className: "vk-wsdel__lead",}, ws.name ? L.t('wsdel.lead', { name: ws.name }) : L.t('wsdel.leadAny'))
+      , React.createElement('ul', { className: "vk-wsdel__lines",}
+        , React.createElement('li', null, React.createElement(Icon, { name: "trash", size: "s",} ), React.createElement('span', null, L.t('wsdel.lost')))
+        , React.createElement('li', null, React.createElement(Icon, { name: "logOut", size: "s",} ), React.createElement('span', null, L.t('wsdel.after')))
+      )
+      , React.createElement(CardField, { label: L.t('wsdel.name'), hint: ws.name ? L.t('wsdel.nameHint', { name: ws.name }) : null, error: err,}
+        , (a) => React.createElement(TextInput, { ...a, value: typed, onChange: setTyped, readOnly: busy || !ws.name, autoComplete: "off",} )
+      )
+      , React.createElement('span', { className: "vk-wsdel__btns",}
+        , React.createElement(Button, { kind: "ghost", onClick: busy ? undefined : onCancel,}, L.t('form.cancel'))
+        , React.createElement(Button, { kind: "danger", icon: "trash", submit: true, busy: busy,}, L.t(busy ? 'wsdel.going' : 'wsdel.go'))
+      )
+    )
+  );
+}
+
+// @nocard - the last group of WorkspaceSetupDialog's «Data and backups» (see its card)
+/**
+ * «Delete the workspace» in the workspace settings: one quiet danger button that opens WorkspaceDelete in place.
+ *
+ * @remarks
+ * The row names the workspace; its hint says what the act does and who may.
+ * Props: `workspace` (`{id, name}`), `onDelete(workspace)` (as WorkspaceDelete's). The host passes it to the owner only.
+ * The ask opens inside the same window, under the button's row (a state of the window, never a window over it); «Cancel»
+ * closes it and the focus returns to the button.
+ *
+ * States: closed, asking (WorkspaceDelete's states).
+ *
+ * Used in: WorkspaceSetupDialog («Data and backups»).
+ *
+ * @task VK-266 (CodeStreamly/Vikha#266)
+ */
+function WorkspaceDeleteRows({ workspace, onDelete }) {
+  const L = useI18n();
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+  const close = () => { setOpen(false); setTimeout(() => { const b = ref.current && ref.current.querySelector('.vk-btn'); if (b) b.focus(); }, 0); };
+  return (
+    React.createElement('div', { className: "vk-editform",}, React.createElement(PrefGroup, { title: L.t('wsdel.row'),}
+      , React.createElement('div', { className: "vk-pref vk-wsdel__row" , ref: ref,}
+        , React.createElement('div', { className: "vk-pref__text",}, React.createElement('span', { className: "vk-pref__name",}, (workspace && workspace.name) || L.t('wsdel.row')), React.createElement('span', { className: "vk-pref__hint",}, L.t('wsdel.rowHint')))
+        , React.createElement('div', { className: "vk-pref__ctl",}, open ? null : React.createElement(Button, { kind: "danger-ghost", icon: "trash", expanded: false, onClick: () => setOpen(true),}, L.t('wsdel.open')))
+      )
+      , open ? React.createElement('div', { className: "vk-pref vk-wsdel__inline" ,}, React.createElement(WorkspaceDelete, { workspace: workspace, onDelete: onDelete, onCancel: close, bare: true,} )) : null
+    ))
+  );
+}
+
+/**
+ * Vikha's own page for deleting a workspace (`/workspace/delete`): an agent opens it or gives its link; the owner,
+ * signed in, deletes the workspace there.
+ *
+ * @remarks
+ * Props: `workspace` (`{id, name}`, may come later), `person` (`{name, email}` - who is signed in), `role` (theirs in the
+ * workspace, GanttAccess), `onDelete(workspace)` (as WorkspaceDelete's), `onCancel()` (the host may close the tab or
+ * go back to the chart; the page then says nothing was deleted).
+ *
+ * The card of the sign-in page, one column, no chart around it (as ClientConsent): the mark, who is signed in, then
+ * WorkspaceDelete. A person who is not the owner is told only the owner deletes a workspace, and whom to ask. An agent
+ * never deletes a workspace itself (MCP: a destructive act is the person's, on the server's own page).
+ *
+ * States: asking, the name not matching, deleting, refused, deleted, cancelled, not the owner.
+ *
+ * Used in: the host's page `/workspace/delete` (`#/delete` in the prototype).
+ *
+ * @task VK-266 (CodeStreamly/Vikha#266)
+ */
+function WorkspaceDeletePage({ workspace, person, role, onDelete, onCancel }) {
+  const L = useI18n();
+  const [at, setAt] = React.useState('ask');
+  const now = role && role !== 'owner' ? 'notOwner' : at;
+  const end = (icon, title, lead) => (
+    React.createElement('div', { className: "vk-consent__end", role: "status",}, React.createElement(Icon, { name: icon, size: "l",} ), React.createElement('h1', { className: "vk-signin__title",}, title), React.createElement('p', { className: "vk-signin__lead",}, lead)));
+  const ws = workspace || {};
+  return (
+    React.createElement('div', { className: "vk-signin-page vk-signin-page--one" ,}
+      , React.createElement('main', { className: "vk-signin__main",}
+        , React.createElement('div', { className: "vk-signin",}
+          , React.createElement('div', { className: "vk-signin__card",}
+            , React.createElement('div', { className: "vk-signin__brand",}, React.createElement('span', { className: "vk-signin__logo", 'aria-hidden': "true",}, "V"), React.createElement('span', null, L.t('brand.product')))
+            , now === 'notOwner' ? end('lock', L.t('wsdel.notOwner'), L.t('wsdel.notOwnerLead', { name: ws.name || '', role: L.t('access.role.' + role) }))
+              : now === 'cancelled' ? end('close', L.t('wsdel.cancelled'), L.t('wsdel.cancelledLead'))
+                : React.createElement(React.Fragment, null
+                  , person ? React.createElement('p', { className: "vk-signin__lead",}, L.t('wsdel.as', { name: person.name, email: person.email })) : null
+                  , React.createElement(WorkspaceDelete, { workspace: workspace, onDelete: onDelete, onCancel: () => { setAt('cancelled'); if (onCancel) onCancel(); },} )
+                )
+          )
+        )
+      )
+    )
+  );
+}
+
+Object.assign(NS, { SIGNIN_WAYS, CardField, NameEntry, EmailCode, WorkspaceDelete, WorkspaceDeleteRows, WorkspaceDeletePage });
+
+// src/shell/landingKit.jsx
+/**
+ * The product page's parts: its bar, the first screen, the frame of a live Vikha window, the facts under it, a section
+ * with its features, the questions, the install steps and the foot. The page draws nothing of its own: it is these
+ * parts and the app's own screens inside the window.
+ * @module
+ */
+
+/** The languages the product page is offered in: English and Ukrainian, nothing else. */
+const LANDING_LANGS = ['en', 'uk'];
+
+/** Scrolls the page to one of its sections by the section's id, smoothly unless the reader asked for less motion. */
+function scrollToSection(id) {
+  const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
+  if (!el) return;
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  // the section takes the focus for keyboard and screen reader users, without a second jump
+  el.focus({ preventScroll: true });
+}
+
+// @nocard - the product page's top bar, seen in LandingPage's card
+/**
+ * The product page's top bar: the product's mark, the page's sections, the language, the theme and the code's home.
+ *
+ * @remarks
+ * Props: `links` (`[{id, label}]`: the sections it jumps to, by their id), `lang` with `onLang(lang)` and `langs` (the
+ * languages it offers, LANDING_LANGS by default), `dark` with
+ * `onTheme(dark)`, `repoUrl` (the code's home, opened in a new tab). The sections hide below bp-dialog: a phone reads
+ * the page top to bottom.
+ *
+ * Used in: LandingPage.
+ *
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ */
+function LandingBar({ links, lang, langs, onLang, dark, onTheme, repoUrl }) {
+  const L = useI18n();
+  return (
+    React.createElement('header', { className: "vk-lbar",}
+      , React.createElement('div', { className: "vk-lbar__in",}
+        , React.createElement('span', { className: "vk-signin__brand vk-lbar__brand" ,}, React.createElement(AppMark, null ), React.createElement('span', null, L.t('brand.product')))
+        , React.createElement('nav', { className: "vk-lbar__nav", 'aria-label': L.t('landing.nav'),}
+          , (links || []).map((l) => React.createElement(InlineLink, { key: l.id, onClick: () => scrollToSection(l.id),}, l.label))
+        )
+        , React.createElement('span', { className: "vk-lbar__tools",}
+          , onLang ? React.createElement('span', { className: "vk-signin__lang",}, React.createElement(Icon, { name: "globe", size: "s",} ), React.createElement(Select, { label: L.t('settings.lang'), hideLabel: true, value: lang || L.lang, onChange: onLang,
+            options: (langs || LANDING_LANGS).map((v) => ({ value: v, label: NS.GanttI18n.LANG_NAMES[v] })),} )) : null
+          , onTheme ? React.createElement(IconButton, { icon: dark ? 'sun' : 'moon', label: dark ? L.t('landing.themeLight') : L.t('landing.themeDark'), onClick: () => onTheme(!dark),} ) : null
+          , repoUrl ? React.createElement(Button, { kind: "secondary", icon: "gitBranch", href: repoUrl,}, L.t('landing.github')) : null
+        )
+      )
+    )
+  );
+}
+
+/**
+ * The product page's first screen: a small line above, a headline of two lines, one sentence of what Vikha is, two
+ * acts and a quiet note under them.
+ *
+ * @remarks
+ * Props: `eyebrow`, `title` (a line break in it is where the second line starts on a wide screen), `lead`, `primary`
+ * and `secondary` (`{label, icon, onClick}`: the main act and the other one), `note`, `children` (what stands under
+ * it: the live window). One per page; its headline is the page's only `h1`.
+ *
+ * States: wide (the headline on two lines), phone (smaller headline, the acts one under the other).
+ *
+ * Used in: LandingPage.
+ *
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ */
+function LandingHero({ eyebrow, title, lead, primary, secondary, note, children }) {
+  const lines = String(title || '').split('\n');
+  return (
+    React.createElement('section', { className: "vk-lhero", 'aria-labelledby': "vk-lhero-title",}
+      , React.createElement('div', { className: "vk-lhero__text",}
+        , eyebrow ? React.createElement('p', { className: "vk-lhero__eyebrow",}, eyebrow) : null
+        , React.createElement('h1', { className: "vk-lhero__title", id: "vk-lhero-title",}, lines.map((x, i) => React.createElement('span', { key: i, className: "vk-lhero__line",}, x)))
+        , lead ? React.createElement('p', { className: "vk-lhero__lead",}, lead) : null
+        , React.createElement('div', { className: "vk-lhero__acts",}
+          , primary ? React.createElement(Button, { kind: "primary", icon: primary.icon, onClick: primary.onClick,}, primary.label) : null
+          , secondary ? React.createElement(Button, { kind: "secondary", icon: secondary.icon, onClick: secondary.onClick,}, secondary.label) : null
+        )
+        , note ? React.createElement('p', { className: "vk-lhero__note",}, note) : null
+      )
+      , children
+    )
+  );
+}
+
+/**
+ * A live Vikha window on a page: a quiet frame with a bar (window dots, the copy's address, «open full screen») around
+ * the app itself, not a picture of it.
+ *
+ * @remarks
+ * Props: `label` (the window's name for readers), `address` (the copy's address shown in the bar), `onOpen` (opens the
+ * whole app; the bar's button), `note` (a line under the frame), `children` (the live view: GanttApp with the demo
+ * data). The body is a transformed box, so what the app pins to the window - its dialogs, menus, the assistant's
+ * button - stays inside the frame (usePlaced measures it). It is tall enough for the chart with its side menu; below
+ * bp-min it scrolls sideways, below bp-phone the app shows its phone view.
+ *
+ * States: wide, narrow (scrolls sideways), phone.
+ *
+ * Used in: LandingPage.
+ *
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ */
+function ProductWindow({ label, address, onOpen, note, children }) {
+  const L = useI18n();
+  return (
+    React.createElement('figure', { className: "vk-pwin", 'aria-label': label,}
+      , React.createElement('div', { className: "vk-pwin__frame",}
+        , React.createElement('div', { className: "vk-pwin__bar",}
+          , React.createElement('span', { className: "vk-pwin__dots", 'aria-hidden': "true",}, React.createElement('i', null ), React.createElement('i', null ), React.createElement('i', null ))
+          , address ? React.createElement('span', { className: "vk-pwin__addr",}, React.createElement(Icon, { name: "lock", size: "s",} ), React.createElement('span', null, address)) : null
+          , onOpen ? React.createElement(IconButton, { icon: "expand", label: L.t('landing.windowOpen'), onClick: onOpen,} ) : null
+        )
+        , React.createElement('div', { className: "vk-pwin__body",}, children)
+      )
+      , note ? React.createElement('figcaption', { className: "vk-pwin__note",}, note) : null
+    )
+  );
+}
+
+/**
+ * A row of short facts under the live window: an icon, a word or two, one plain line each.
+ *
+ * @remarks
+ * Props: `facts` (`[{icon, title, text}]`, three or four). Only what is true today: no number that is not measured.
+ * Four in a row on a wide screen, two on a narrow one, one under the other on a phone.
+ *
+ * Used in: LandingPage.
+ *
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ */
+function FactsRow({ facts }) {
+  return (
+    React.createElement('ul', { className: "vk-facts",}
+      , (facts || []).map((f) => (
+        React.createElement('li', { key: f.title, className: "vk-facts__item",}
+          , React.createElement('span', { className: "vk-facts__icon", 'aria-hidden': "true",}, React.createElement(Icon, { name: f.icon, size: "m",} ))
+          , React.createElement('span', { className: "vk-facts__title",}, f.title)
+          , React.createElement('span', { className: "vk-facts__text",}, f.text)
+        )))
+    )
+  );
+}
+
+// @nocard - a product page section's frame, seen in LandingPage's card
+/**
+ * One section of the product page: its headline, a line under it, then what it holds.
+ *
+ * @remarks
+ * Props: `id` (the bar jumps here; the section takes the focus when it does), `title`, `lead`, `tone` (`sunk`: the
+ * page's quieter ground, so neighbouring sections part without a line), `children`.
+ *
+ * Used in: LandingPage.
+ *
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ */
+function LandingSection({ id, title, lead, tone, children }) {
+  return (
+    React.createElement('section', { className: 'vk-lsec' + (tone === 'sunk' ? ' vk-lsec--sunk' : ''), id: id, tabIndex: -1, 'aria-labelledby': id + '-title',}
+      , React.createElement('div', { className: "vk-lsec__in",}
+        , React.createElement('h2', { className: "vk-lsec__title", id: id + '-title',}, title)
+        , lead ? React.createElement('p', { className: "vk-lsec__lead",}, lead) : null
+        , children
+      )
+    )
+  );
+}
+
+/**
+ * Features as short rows: an icon, a few words in bold, one sentence that says what it does, and «Show», which opens
+ * it in the live window.
+ *
+ * @remarks
+ * Props: `items` (`[{id, icon, title, text, view}]`; `view` - the app's view «Show» opens, none for a feature with no
+ * screen of its own), `onShow(view)`. Three columns on a wide screen, two on a narrow one, one on a phone. A phone
+ * hides «Show»: the app there is the phone view, the viewer's own tasks, whatever view is asked.
+ *
+ * Used in: LandingPage («What is in Vikha», «Your data stays yours» without «Show»).
+ *
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ */
+function FeatureGrid({ items, onShow }) {
+  const L = useI18n();
+  return (
+    React.createElement('ul', { className: "vk-fgrid",}
+      , (items || []).map((f) => (
+        React.createElement('li', { key: f.id, className: "vk-fgrid__item",}
+          , React.createElement('span', { className: "vk-fgrid__icon", 'aria-hidden': "true",}, React.createElement(Icon, { name: f.icon, size: "m",} ))
+          , React.createElement('h3', { className: "vk-fgrid__title",}, f.title)
+          , React.createElement('p', { className: "vk-fgrid__text",}, f.text)
+          , f.view && onShow ? React.createElement('span', { className: "vk-fgrid__act",}, React.createElement(Button, { kind: "ghost", icon: "arrowUp", title: L.t('landing.showIn', { name: f.title }), onClick: () => onShow(f.view),}, L.t('landing.show'))) : null
+        )))
+    )
+  );
+}
+
+/**
+ * Questions and their answers, each folded under its question (the WAI-ARIA APG disclosure).
+ *
+ * @remarks
+ * Props: `items` (`[{id, q, a}]`), `open` (the ids open at first). Any number may be open at once.
+ *
+ * States: folded, open.
+ *
+ * Used in: LandingPage.
+ *
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ */
+function LandingFaq({ items, open }) {
+  const [shown, setShown] = React.useState(() => new Set(open || []));
+  const flip = (id) => setShown((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  return (
+    React.createElement('ul', { className: "vk-lfaq",}
+      , (items || []).map((x) => (
+        React.createElement('li', { key: x.id, className: "vk-lfaq__item",}
+          , React.createElement('h3', { className: "vk-lfaq__q",}, React.createElement(Disclosure, { label: x.q, open: shown.has(x.id), onToggle: () => flip(x.id), controls: 'vk-lfaq-' + x.id,} ))
+          , shown.has(x.id) ? React.createElement('p', { className: "vk-lfaq__a", id: 'vk-lfaq-' + x.id,}, x.a) : null
+        )))
+    )
+  );
+}
+
+/**
+ * Installing one's own copy in a few numbered steps, each with its words and, where it helps, a thing to copy.
+ *
+ * @remarks
+ * Props: `steps` (`[{title, text, copy: {text, label}}]`), `link` (`{label, href}`: the full guide, under the steps).
+ * Side by side on a wide screen, one under the other below bp-dialog.
+ *
+ * Used in: LandingPage.
+ *
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ */
+function InstallSteps({ steps, link }) {
+  return (
+    React.createElement('div', { className: "vk-lsteps",}
+      , React.createElement('ol', { className: "vk-lsteps__list",}
+        , (steps || []).map((s, i) => (
+          React.createElement('li', { key: s.title, className: "vk-lsteps__item",}
+            , React.createElement('span', { className: "vk-lsteps__n", 'aria-hidden': "true",}, i + 1)
+            , React.createElement('h3', { className: "vk-lsteps__title",}, s.title)
+            , React.createElement('p', { className: "vk-lsteps__text",}, s.text)
+            , s.copy ? React.createElement('span', { className: "vk-lsteps__copy",}, React.createElement('code', { className: "vk-lsteps__code",}, s.copy.text), React.createElement(CopyButton, { text: s.copy.text, label: s.copy.label, kind: "secondary",} )) : null
+          )))
+      )
+      , link ? React.createElement('p', { className: "vk-lsteps__more",}, React.createElement(InlineLink, { href: link.href, external: true,}, link.label)) : null
+    )
+  );
+}
+
+// @nocard - the product page's foot, seen in LandingPage's card
+/**
+ * The product page's foot: who makes Vikha, its links, the language again.
+ *
+ * @remarks
+ * Props: `note` (one line: whose project it is), `links` (`[{label, href}]`, each opens in a new tab), `children`
+ * (anything after the links: the language).
+ *
+ * Used in: LandingPage.
+ *
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ */
+function LandingFoot({ note, links, children }) {
+  const L = useI18n();
+  return (
+    React.createElement('footer', { className: "vk-lfoot",}
+      , React.createElement('div', { className: "vk-lfoot__in",}
+        , React.createElement('span', { className: "vk-signin__brand vk-lbar__brand" ,}, React.createElement(AppMark, null ), React.createElement('span', null, L.t('brand.product')))
+        , note ? React.createElement('p', { className: "vk-lfoot__note",}, note) : null
+        , React.createElement('nav', { className: "vk-lfoot__nav", 'aria-label': L.t('landing.footNav'),}
+          , (links || []).map((l) => React.createElement(InlineLink, { key: l.href, href: l.href, external: true,}, l.label))
+        )
+        , children
+      )
+    )
+  );
+}
+
+/**
+ * A link's preview image, 1200 by 630: the cube's picture on black, the product's name and one line beside it.
+ *
+ * @remarks
+ * Props: `picture` (the address of the owner's cube picture, the network of points inside it), `title` (the product's
+ * name), `line` (one sentence of what it is, in the page's language). Drawn in the design's own type, IBM Plex Sans; a
+ * tool takes it as an image for each language (`tools/brand.js` writes `brand/preview-<lang>.png`), so the image a
+ * shared link shows and the page it leads to speak the same words. The black and the violet are the mark's own: they
+ * do not follow the theme.
+ *
+ * Used in: the link previews (Open Graph, the X card) of the product page and the chart page.
+ *
+ * @task VK-273 (CodeStreamly/Vikha#273)
+ */
+function LinkPreview({ picture, title, line }) {
+  return (
+    React.createElement('div', { className: "vk-lprev",}
+      , picture ? React.createElement('img', { className: "vk-lprev__cube", src: picture, alt: "",} ) : React.createElement(AppMark, { size: "l",} )
+      , React.createElement('div', { className: "vk-lprev__text",}
+        , React.createElement('p', { className: "vk-lprev__name",}, title)
+        , line ? React.createElement('p', { className: "vk-lprev__line",}, line) : null
+      )
+    )
+  );
+}
+
+Object.assign(NS, { LANDING_LANGS, LandingBar, LandingHero, ProductWindow, FactsRow, LandingSection, FeatureGrid, LandingFaq, InstallSteps, LandingFoot, LinkPreview });
 
 // src/shell/setupKit.jsx
 /**
@@ -22994,7 +23712,7 @@ function SetupSection({ part, ws, onChange, meta, test, onTest, lock, errors, on
         )
       ));
   }
-  if (part === 'data') return React.createElement(BackupRows, { backup: backup, ws: ws, put: put, lock: lock,} );
+  if (part === 'data') return backup ? React.createElement(BackupRows, { backup: backup, ws: ws, put: put, lock: lock,} ) : null;
   if (part === 'ai') return React.createElement(AiRows, { ws: ws, put: put, lock: lock, onConnectAi: onConnectAi, usage: usage,} );
   if (part === 'automations') return React.createElement(AutomationRows, { ws: ws, put: put, lock: lock, plan: moveData || null, aiOn: !!(ws.ai && ws.ai.on && ws.ai.account),} );
   // extras
@@ -23346,26 +24064,37 @@ function GoogleButton({ label, onClick, busy }) {
 }
 
 /**
- * Signing in to Vikha: with a Google account only; then, for a person in several workspaces, which one to open.
+ * Signing in to Vikha: a button for each way the copy offers; then, for a person in several workspaces, which one to open.
  *
  * @remarks
- * Sign-in is Google only (Auth.js v5, its Google provider), and the page meets the law and Google's
- * rules. Props: `onGoogle()` (the host calls `signIn("google")`), `error` (the `error` Auth.js forwards to its custom
- * page: `AccessDenied` - the `signIn` callback refused an account invited by none; `Configuration`; else `Default`),
- * `invite` (`{workspace: {name, logo}, role, by, email}`), `legal` (`{operator, privacyUrl, termsUrl, cookiesUrl, imprintUrl, supportEmail}` - who runs Vikha and its documents; privacy and terms are required), `lang` with
- * `onLang(lang)` (the page's language, before anyone is known: the host takes `?lang=` from the address - an invitation
- * link carries the inviter's - else the browser's last choice, else `Accept-Language`), `workspaces` with `onPick(id)` and `onNew()`.
+ * Props: `ways` (the ways the copy offers, each `{id, ...}`: `google` with `onStart()` - the host sends the browser to
+ * Google; `email` with `onSend(email)` and `onCode(email, code)` - EmailCode; `name` with `onEnter({name, email})` -
+ * NameEntry, offered only on a copy that runs on the person's own machine; a new way is one more entry, drawn in
+ * SIGNIN_WAYS' order), `onGoogle()` (the same as a lone `google` way), `error` (why the last sign-in failed: the
+ * server's sentence in plain words, shown as it came, above the ways; `AccessDenied` - an account invited by none - is
+ * said in the page's words), `emptyCopy` (the copy has no workspace yet: a line says whoever signs in first becomes its
+ * owner and starts on a demo workspace), `invite` (`{workspace: {name, logo}, role, by, email}`), `legal`
+ * (`{operator, privacyUrl, termsUrl, cookiesUrl, imprintUrl, supportEmail}` - who runs Vikha and its documents; privacy and terms are
+ * required where Google is offered), `lang` with `onLang(lang)` (the page's language, before anyone is known: the host
+ * takes `?lang=` from the address - an invitation link carries the inviter's - else the browser's last choice, else
+ * `Accept-Language`), `workspaces` with `onPick(id)` and `onNew()`.
+ *
+ * The ways, top to bottom: the name and e-mail with «Enter» (one's own machine: one person, the owner; nobody is
+ * invited); «or» between it and the buttons; the GoogleButton; «Sign in with a code by e-mail», which opens in place. A
+ * copy on the internet has no `name` way: Google, and the code where it is set up. Apple's button joins the list by
+ * Apple's own branding when that way comes.
  *
  * What the law and Google ask of a sign-in page, and how it is met:
  * - GDPR Art. 13 (information at the time of collection), as a layered notice (EDPB/WP29 transparency guidelines): by
  *   the button, in plain words, who receives the data (`operator`), what (name, e-mail address, profile photo from
  *   Google), why (to sign you in and show who you are in the workspace) and where the rest is - the Privacy Policy. The
  *   lawful basis is the contract (Art. 6(1)(b)), so no consent box: nothing to tick, nothing pre-ticked.
- * - Terms: the clickwrap line right above the button - continuing accepts the Terms and acknowledges the Privacy
- *   Policy, both links in the line.
+ * - Terms: the clickwrap line right above the buttons - continuing accepts the Terms and acknowledges the Privacy
+ *   Policy, both links in the line (shown when `legal` names them).
  * - Google (OAuth brand verification and the API Services User Data Policy): the privacy policy and terms linked from
  *   the page on Vikha's own domain, an in-product notice of the Google data used and that Vikha never sees the Google
- *   password nor posts to Google, a user support address; the GoogleButton by Google's branding.
+ *   password nor posts to Google (shown with the Google way only), a user support address; the GoogleButton by
+ *   Google's branding.
  * - Cookies (ePrivacy Art. 5(3); WP29 04/2012, CNIL): only a session cookie that keeps you signed in - strictly
  *   necessary, so no consent banner; the foot says so and links the Cookie notice.
  * - The foot: Privacy · Terms · Cookies · Legal notice (an imprint where the law asks for one, e.g. Germany's DDG § 5) ·
@@ -23374,19 +24103,27 @@ function GoogleButton({ label, onClick, busy }) {
  * The page (beautiful, and quiet): on a wide screen two halves - on the left Vikha on the accent: its mark, one line of
  * what it is and three things it gives (the plan, the money, the people), drawn bars of a little plan behind; on the
  * right the card - the mark, «Sign in to Vikha» (or the invitation: who invited you where and as whom, which account to
- * choose), the GoogleButton, the notice; the legal foot under it. Narrow - the card alone.
+ * choose), the ways, the notice; the legal foot under it. Narrow - the card alone.
  *
- * States: start, going to Google (busy), refused (AccessDenied), failed (Configuration, Default), picking a workspace.
+ * States: start (Google only), on one's own machine (the name, and Google beside it when set up), a code by e-mail, an
+ * empty copy, going to Google (busy), refused (the server's reason), picking a workspace.
  *
- * Used in: the host's sign-in page (Auth.js `pages.signIn` and `pages.error`; `#/signin` in the prototype).
+ * Used in: the host's sign-in page (`#/signin` in the prototype; `?ways=name,google`, `?empty=1`).
  *
  * @task VK-8 (CodeStreamly/Vikha#11)
+ * @task VK-264 (CodeStreamly/Vikha#264)
+ * @task VK-238 (CodeStreamly/Vikha#238)
+ * @task VK-266 (CodeStreamly/Vikha#266)
  */
-function SignIn({ invite, onGoogle, error, legal, lang, onLang, workspaces, onPick, onNew }) {
+function SignIn({ invite, ways, onGoogle, error, emptyCopy, legal, lang, onLang, workspaces, onPick, onNew }) {
   const L = useI18n();
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => { if (error) setBusy(false); }, [error]);
-  const go = () => { setBusy(true); Promise.resolve().then(onGoogle).catch(() => setBusy(false)); };
+  const list = (ways && ways.length ? ways : onGoogle ? [{ id: 'google', onStart: onGoogle }] : [])
+    .filter((w) => SIGNIN_WAYS.indexOf(w.id) >= 0).sort((a, b) => SIGNIN_WAYS.indexOf(a.id) - SIGNIN_WAYS.indexOf(b.id));
+  const way = (id) => list.find((w) => w.id === id) || null;
+  const byName = way('name'), google = way('google'), mail = way('email');
+  const go = () => { setBusy(true); Promise.resolve().then(google.onStart).catch(() => setBusy(false)); };
   const lg = legal || {};
   const link = (href, text) => (href ? React.createElement(InlineLink, { href: href, external: true,}, text) : text);
   const own = (workspaces || []).filter((w) => w.role === 'owner');
@@ -23397,7 +24134,8 @@ function SignIn({ invite, onGoogle, error, legal, lang, onLang, workspaces, onPi
       , React.createElement('span', { className: "vk-signin__wsname",}, w.name, React.createElement(Meta, null, L.t('access.role.' + (w.role || 'member'))))
       , React.createElement(Icon, { name: "chevronRight", size: "m",} )
     ));
-  const why = error ? L.t('signin.err.' + (['AccessDenied', 'Configuration'].indexOf(error) >= 0 ? error : 'Default'), { email: invite && invite.email ? invite.email : '' }) : null;
+  // a known code in the page's words; anything else is the server's own sentence, shown as it came
+  const why = !error ? null : ['AccessDenied', 'Configuration', 'Default'].indexOf(error) >= 0 ? L.t('signin.err.' + error, { email: invite && invite.email ? invite.email : '' }) : error;
   // a sentence with two links in it, in the page's language: «… the {terms} … the {privacy}.»
   const terms = () => {
     const parts = L.t('signin.terms').split(/(\{terms\}|\{privacy\})/);
@@ -23411,7 +24149,7 @@ function SignIn({ invite, onGoogle, error, legal, lang, onLang, workspaces, onPi
           , [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => React.createElement('span', { key: i, className: 'vk-signin__bar vk-signin__bar--' + i,} ))
         )
         , React.createElement('div', { className: "vk-signin__pitch",}
-          , React.createElement('div', { className: "vk-signin__brand is-inverse" ,}, React.createElement('span', { className: "vk-signin__logo", 'aria-hidden': "true",}, "V"), React.createElement('span', null, L.t('brand.product')))
+          , React.createElement('div', { className: "vk-signin__brand is-inverse" ,}, React.createElement(AppMark, null ), React.createElement('span', null, L.t('brand.product')))
           , React.createElement('p', { className: "vk-signin__claim",}, L.t('signin.claim'))
           , React.createElement('ul', { className: "vk-signin__points",}
             , [['gantt', 'plan'], ['coins', 'money'], ['people', 'people']].map(([icon, k]) => (
@@ -23429,7 +24167,7 @@ function SignIn({ invite, onGoogle, error, legal, lang, onLang, workspaces, onPi
               , onNew ? React.createElement(Button, { kind: "ghost", icon: "plus", onClick: onNew,}, L.t('signin.new')) : null
             )) : (
             React.createElement('div', { className: "vk-signin__card",}
-              , React.createElement('div', { className: "vk-signin__brand",}, React.createElement('span', { className: "vk-signin__logo", 'aria-hidden': "true",}, "V"), React.createElement('span', null, L.t('brand.product')))
+              , React.createElement('div', { className: "vk-signin__brand",}, React.createElement(AppMark, null ), React.createElement('span', null, L.t('brand.product')))
               , invite ? (
                 React.createElement('div', { className: "vk-signin__invite",}
                   , React.createElement(WorkspaceMark, { company: invite.workspace,} )
@@ -23437,15 +24175,20 @@ function SignIn({ invite, onGoogle, error, legal, lang, onLang, workspaces, onPi
                 )) : null
               , React.createElement('div', { className: "vk-signin__head",}
                 , React.createElement('h1', { className: "vk-signin__title",}, L.t(invite ? 'signin.titleInvite' : 'signin.title'))
-                , React.createElement('p', { className: "vk-signin__lead",}, invite && invite.email ? L.t('signin.leadInvite', { email: invite.email }) : L.t('signin.lead'))
+                , React.createElement('p', { className: "vk-signin__lead",}, invite && invite.email ? L.t('signin.leadInvite', { email: invite.email }) : L.t(byName ? 'signin.leadLocal' : google ? 'signin.lead' : 'signin.leadCode'))
               )
+              , emptyCopy ? React.createElement('div', { className: "vk-signin__notice vk-signin__notice--accent" ,}, React.createElement(Icon, { name: "sparkles", size: "s",} ), React.createElement('p', null, L.t('signin.empty'))) : null
               , why ? React.createElement(FieldError, { banner: true,}, why) : null
-              , React.createElement('p', { className: "vk-signin__terms",}, terms())
-              , React.createElement(GoogleButton, { onClick: go, busy: busy,} )
-              , React.createElement('div', { className: "vk-signin__notice",}
-                , React.createElement(Icon, { name: "lock", size: "s",} )
-                , React.createElement('p', null, L.t('signin.notice', { operator: lg.operator || L.t('brand.product') }), " " , link(lg.privacyUrl, L.t('signin.more')))
-              )
+              , byName ? React.createElement(NameEntry, { onEnter: byName.onEnter, first: true,} ) : null
+              , byName && (google || mail) ? React.createElement('div', { className: "vk-signin__or", role: "separator", 'aria-label': L.t('signin.or'),}, React.createElement('span', { 'aria-hidden': "true",}, L.t('signin.or'))) : null
+              , (google || mail) && lg.termsUrl ? React.createElement('p', { className: "vk-signin__terms",}, terms()) : null
+              , google ? React.createElement(GoogleButton, { onClick: go, busy: busy,} ) : null
+              , mail ? React.createElement(EmailCode, { onSend: mail.onSend, onCode: mail.onCode,} ) : null
+              , google ? (
+                React.createElement('div', { className: "vk-signin__notice",}
+                  , React.createElement(Icon, { name: "lock", size: "s",} )
+                  , React.createElement('p', null, L.t('signin.notice', { operator: lg.operator || L.t('brand.product') }), " " , link(lg.privacyUrl, L.t('signin.more')))
+                )) : null
             ))
         )
         , React.createElement('footer', { className: "vk-signin__foot",}
@@ -23657,7 +24400,8 @@ function Connectors({ ws, onChange, lock, projects, onMove, data, onSlack, onMai
  * Vikha and their accounts); saved at once, so its foot is only «Close» while nothing else changed), `projects` with
  * `onMove(projectIds)` (the «Sources» part: Jira's tasks of chosen projects moved into Vikha - Connectors),
  * `onConnectAi(key)` (the «AI and agents» part: the host checks and keeps the workspace's API key - AiRows),
- * `usage` (the agents' runs this month, shown there).
+ * `usage` (the agents' runs this month, shown there), `workspace` (`{id, name}`) with `onDelete(workspace)` (the owner's
+ * «Delete the workspace», last in «Data and backups»: WorkspaceDeleteRows; the host passes it to the owner only).
  *
  * The Settings pattern (Dialog with its parts on the left): Workspace, Task source, Jira, Fields, Statuses, Team,
  * Calendar and priorities, AI and agents, Data and backups - the wizard's steps, the same rows (SetupSection). A part that still lacks something
@@ -23672,8 +24416,9 @@ function Connectors({ ws, onChange, lock, projects, onMove, data, onSlack, onMai
  *
  * @task VK-78 (CodeStreamly/Vikha#95)
  * @task VK-164 (CodeStreamly/Vikha#164)
+ * @task VK-266 (CodeStreamly/Vikha#266)
  */
-function WorkspaceSetupDialog({ setup, onClose, onTestJira, onJiraMeta, meta: known, part: partProp, onPart, edit, backup, access, projects, onMove, moveData, onConnectAi, onSlack, onMailbox, ownApps, usage }) {
+function WorkspaceSetupDialog({ setup, onClose, onTestJira, onJiraMeta, meta: known, part: partProp, onPart, edit, backup, access, projects, onMove, moveData, onConnectAi, onSlack, onMailbox, ownApps, usage, workspace, onDelete }) {
   const L = useI18n();
   const S = NS.GanttSetup;
   const [ws, setWs] = React.useState(() => Object.assign(S.blank(), setup || {}, { jira: Object.assign(S.blank().jira, (setup || {}).jira, { token: '' }) }));
@@ -23682,7 +24427,7 @@ function WorkspaceSetupDialog({ setup, onClose, onTestJira, onJiraMeta, meta: kn
   const [own, setOwn] = React.useState('workspace');
   const { test, meta, run } = useSetupMeta(ws, onTestJira, onJiraMeta, known || null);
   // in the settings «Team» is the people's accounts (Jira, calendar, sign-in); «Team and access» follows it
-  const steps = S.steps(ws.source).reduce((a, x) => a.concat(x === 'team' && access ? ['team', 'access'] : [x]), []).concat(['ai', 'automations'], backup ? ['data'] : []);
+  const steps = S.steps(ws.source).reduce((a, x) => a.concat(x === 'team' && access ? ['team', 'access'] : [x]), []).concat(['ai', 'automations'], backup || onDelete ? ['data'] : []);
   const part = steps.indexOf(partProp || own) >= 0 ? partProp || own : 'workspace';
   const setPart = onPart || setOwn;
   const author = edit ? edit.author : null;
@@ -23713,6 +24458,8 @@ function WorkspaceSetupDialog({ setup, onClose, onTestJira, onJiraMeta, meta: kn
           errors: { name: form.err('name') }, onLeave: (k) => form.leave(k)(),} )
         , edit && part !== 'data' && part !== 'access' ? React.createElement(ChangeGroup, { form: form, edit: edit, optional: true,} ) : null
       )
+      /* outside the settings' form: its own form asks once, and Enter there never saves the settings */
+      , part === 'data' && onDelete ? React.createElement(WorkspaceDeleteRows, { workspace: workspace || { id: null, name: ws.name }, onDelete: onDelete,} ) : null
     )
   );
 }
@@ -28090,6 +28837,10 @@ function ganttRouteHash(r) {
  * - `workspaces`, `workspace`, `switching`, `onWorkspace(id)`, `onAddWorkspace()`, `onSignIn(id)`, `onSignOut()` - the workspaces the
  *   viewer is in, for the switcher at the side menu's top (WorkspaceSwitcher); signing in and opening a workspace are
  *   the host's: it sets `switching` while one opens, then hands the new workspace's `company` and `data`
+ * - `account` - who is signed in (`{name, email, picture}`: their account's name, e-mail and photo, #265): the side
+ *   menu's «You», the workspace menu's «Sign out» and Settings → «You» show it; `onWorkspaceDelete(workspace)` - the
+ *   owner's «Delete the workspace» in the workspace settings («Data and backups», #266): a promise of `{ok: true}` or
+ *   `{ok: false, error}`; the host reloads into the sign-in page after it. Shown to the owner only (their member's role)
  * - `dataState` - `ready`, `loading`, `empty` (the mirror holds no items), `error` (it could not be read)
  * - `strip` - `''`, `refreshFailed` or `offline`: the line that says older data is shown
  * - `refreshFails` - the next Refresh fails (for review)
@@ -28111,10 +28862,14 @@ function ganttRouteHash(r) {
  *   first, HTTP 409), the page's Toast says so in the viewer's language with «Reload» (`onReload()`, else the page
  *   reloads itself); rejected otherwise, «Not saved: <message>» with «Try again». Nothing to hold: return nothing
  * - `useHash` - keep the route in the address, so Back and a shared link reopen the same view (default true)
+ * - `startView` - the view it opens on when `useHash` is false (a live window on the product page; `portfolio` when
+ *   left out or unknown)
  * - `onRefresh()` - «Refresh» with real data: returns a promise of `{data, mirrorAsOf?, paymentsAsOf?}`. While it is
  *   pending the button spins and the chart stays; resolved, the page draws the new plan and its times (the route,
  *   the open panel, filters and zoom kept; an open item the new plan lacks closes); rejected, the older plan stays and
- *   the strip says the refresh failed. Without it, Refresh only re-reads the times (`mirrorAsOf`, the prototype)
+ *   the strip says the refresh failed. Resolved (or rejected) with `notConnected: true`: no tracker is connected - a
+ *   calm line, the plan kept, «Connect a tracker» for the one who sets the workspace up (#268). Without it, Refresh only
+ *   re-reads the times (`mirrorAsOf`, the prototype)
  * - `onRetry()` - the error state's «Try again», same contract: loading while pending, the plan on resolve,
  *   the error state again on reject
  * - `onPaymentSave(payment, change)` - recording money received (without it the page only reads payments): the
@@ -28198,7 +28953,7 @@ function ganttRouteHash(r) {
  *   promise of `{team, channels}`; Slack then hears the sent status reports, the problems and the agent's questions.
  * - `mcp` - Vikha in the viewer's own AI client (#167: `{url, clients: [{id, client, account, at, last, rights}]}`), with
  *   `onMcpSave(next)` (a promise: rights changed, a client disconnected): Settings → «Connections», first; off when the
- *   workspace's `ai.clients` is false.
+ *   workspace's `ai.clients` is false. Followed when it changes: it may come after the first draw (#269).
  * - `onMailbox(address)` - a shared mailbox of a project connected (#165) in Google's own window, from the workspace
  *   settings' «Sources»: a promise of `{address}`; `mail` - the viewer's own mailboxes (`{boxes: [{address, at}]}`), with
  *   `onMailConnect()` (Google's own sign-in: a promise of `{address}`) and `onMailSave(next)` (a promise): Settings →
@@ -28323,9 +29078,12 @@ function ganttRouteHash(r) {
  * @task VK-223 (CodeStreamly/Vikha#223)
  * @task VK-230 (CodeStreamly/Vikha#230)
  * @task VK-232 (CodeStreamly/Vikha#232)
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ * @task VK-268 (CodeStreamly/Vikha#268)
+ * @task VK-269 (CodeStreamly/Vikha#269)
  */
 function GanttApp({ data, dataState, strip, refreshFails, now, syncError, mirrorAsOf, paymentsAsOf, settings: initial, onSettings, useHash, onRefresh, onRetry, onRateSave, onBudgetSave, onBaselineSave,
-  onPaymentSave, onCostSave, onTaskSave, onJiraStatus, onItemSave, onTimerSave, onWorklogSave, onPersonSave, seeMoney, personNotes, onNoteSave, onSpaceSave, onProjectSave, onPaymentsFile, onPaymentsImport, viewer, workspaceSetup, onWorkspaceSave, onTestJira, onJiraMeta, jiraMeta, backupAt, onBackup, onMeetingSave, onPropose, onMemberSave, onInvite, onMoveFromJira, onStakeholderSave, onRiskSave, onIssueSave, onAcceptanceSave, onCharterSave, onLessonSave, onStaffingSave, onSourcingSave, onDeliverySave, onScopeSave, onReportSave, onChangeSave, onRequirementSave, onAuditSave, onRaciSave, onTeamCharterSave, onAssessmentSave, onFeeRuleSave, onBonusSave, onPayrollSave, onShareSave, onPlanSave, onCommSave, onCommSent, onCalendarSave, onCalendarSync, onCalendarConnect, onConnectAi, assistant, activity, onSlack, onMailbox, mail, onMailConnect, onMailSave, ownApps, slackMe, onSlackSignIn, onSlackMeSave, mcp, onMcpSave, fireflies, onFirefliesConnect, onFirefliesSave, onAgentRun, onAgentStop, onDraftNote, onSuggest, onDraftProject, onCreateProject, onExport, version, onUpdate, onUpdateCheck, support, available, onReload, getRate, author: hostAuthor, company: hostCompany, workspaces, workspace, switching, onWorkspace, onAddWorkspace, onSignIn, onSignOut }) {
+  onPaymentSave, onCostSave, onTaskSave, onJiraStatus, onItemSave, onTimerSave, onWorklogSave, onPersonSave, seeMoney, personNotes, onNoteSave, onSpaceSave, onProjectSave, onPaymentsFile, onPaymentsImport, viewer, workspaceSetup, onWorkspaceSave, onTestJira, onJiraMeta, jiraMeta, backupAt, onBackup, onMeetingSave, onPropose, onMemberSave, onInvite, onMoveFromJira, onStakeholderSave, onRiskSave, onIssueSave, onAcceptanceSave, onCharterSave, onLessonSave, onStaffingSave, onSourcingSave, onDeliverySave, onScopeSave, onReportSave, onChangeSave, onRequirementSave, onAuditSave, onRaciSave, onTeamCharterSave, onAssessmentSave, onFeeRuleSave, onBonusSave, onPayrollSave, onShareSave, onPlanSave, onCommSave, onCommSent, onCalendarSave, onCalendarSync, onCalendarConnect, onConnectAi, assistant, activity, onSlack, onMailbox, mail, onMailConnect, onMailSave, ownApps, slackMe, onSlackSignIn, onSlackMeSave, mcp, onMcpSave, fireflies, onFirefliesConnect, onFirefliesSave, onAgentRun, onAgentStop, onDraftNote, onSuggest, onDraftProject, onCreateProject, onExport, version, onUpdate, onUpdateCheck, support, available, onReload, getRate, author: hostAuthor, company: hostCompany, workspaces, workspace, switching, onWorkspace, onAddWorkspace, onSignIn, onSignOut, account, onWorkspaceDelete, startView }) {
   // the plan drawn: what the host's onRefresh / onRetry last returned (or a saved payment changed), else the data prop, else the sample
   const [loaded, setLoaded] = React.useState(null);
   const full = loaded || data || NS.GanttData;
@@ -28334,7 +29092,8 @@ function GanttApp({ data, dataState, strip, refreshFails, now, syncError, mirror
   // who enters payments: the host's answer, else this browser's
   const [author, setAuthorState] = React.useState(() => hostAuthor || readAuthor());
   const hashOn = useHash !== false;
-  const [route, setRoute] = React.useState(() => (hashOn ? parseGanttRoute(window.location.hash) : GANTT_DEFAULT_ROUTE));
+  const [route, setRoute] = React.useState(() => (hashOn ? parseGanttRoute(window.location.hash)
+    : Object.assign(JSON.parse(JSON.stringify(GANTT_DEFAULT_ROUTE)), GANTT_VIEWS.includes(startView) ? { view: startView } : {})));
   // the viewer's own settings (language, theme) always from this browser; the shared rest from the host, if it keeps them
   const [settings, setSettingsState] = React.useState(() => (initial
     ? NS.GanttSettings.clamp(Object.assign({}, initial, NS.GanttSettings.personal(NS.GanttSettings.load()))) : NS.GanttSettings.load()));
@@ -28563,8 +29322,9 @@ function GanttApp({ data, dataState, strip, refreshFails, now, syncError, mirror
     if (onRefresh) {
       // the host reads Jira and the payments again; the older plan stays until the new one arrives, and stays if it fails
       Promise.resolve().then(onRefresh)
-        .then((res) => { takeResult(res); setOwnStrip(''); note(L.t('toast.refreshed')); })
-        .catch(() => setOwnStrip('refreshFailed'))
+        // no tracker connected is a state, not a failure: a calm line with the way to connect one, the plan kept
+        .then((res) => { if (res && res.notConnected) { setOwnStrip('noTracker'); return; } takeResult(res); setOwnStrip(''); note(L.t('toast.refreshed')); })
+        .catch((err) => setOwnStrip(err && err.notConnected ? 'noTracker' : 'refreshFailed'))
         .then(() => setRefreshing(false));
       return;
     }
@@ -28768,8 +29528,9 @@ function GanttApp({ data, dataState, strip, refreshFails, now, syncError, mirror
   // «Team and access» (the owner's): each change saved at once; a removal can be undone (the member as they were); an
   // invitation makes a person and a link; the hand-over makes another the owner and the viewer a manager
   const memberSave = onMemberSave && may('settings', 'edit') && member.role === 'owner' ? saveVia(onMemberSave, (next, saved) => {
-    withList('members', (list) => (list.some((x) => x.person === saved.person) ? list.map((x) => (x.person === saved.person ? saved : x)) : list.concat([saved])));
-  }, (next) => (fullRef.current.members || []).find((x) => x.person === next.person) || null) : null;
+    const k = NS.GanttAccess.key(saved);
+    withList('members', (list) => (list.some((x) => NS.GanttAccess.key(x) === k) ? list.map((x) => (NS.GanttAccess.key(x) === k ? saved : x)) : list.concat([saved])));
+  }, (next) => (fullRef.current.members || []).find((x) => NS.GanttAccess.key(x) === NS.GanttAccess.key(next)) || null) : null;
   const teamEdit = memberSave ? {
     onSave: memberSave,
     onInvite: onInvite ? (f) => Promise.resolve().then(() => onInvite(f, { by: writer.author })).then((r) => {
@@ -28894,8 +29655,11 @@ function GanttApp({ data, dataState, strip, refreshFails, now, syncError, mirror
   const slackMeEdit = slackMe && onSlackMeSave ? { value: slackMeHere, onSignIn: onSlackSignIn, onSave: (next) => Promise.resolve(onSlackMeSave(next)).then(() => setSlackMeHere(next)),
     sub: asst.mine && asst.mine.account ? { mail: !!asst.mine.mail } : null } : null;
   // #167: Vikha in the viewer's own Claude or ChatGPT - the connector's address and the clients signed in
+  // the clients may come after the first draw (the host does not hold the chart for them) and change while Settings is
+  // open (a client connected): the prop is followed
   const [mcpHere, setMcpHere] = React.useState(mcp || null);
-  const mcpEdit = mcp && onMcpSave ? { value: mcpHere, onSave: (next) => Promise.resolve(onMcpSave(next)).then(() => setMcpHere(next)),
+  React.useEffect(() => { if (mcp) setMcpHere(mcp); }, [mcp]);
+  const mcpEdit = mcp && onMcpSave ? { value: mcpHere || mcp, onSave: (next) => Promise.resolve(onMcpSave(next)).then(() => setMcpHere(next)),
     allowed: !(aiSetup && aiSetup.clients === false) } : null;
   // ⌘J (Ctrl+J) opens and closes the assistant from anywhere; closed from the panel, focus goes back to its button
   const asBack = React.useRef(false);
@@ -29221,7 +29985,7 @@ function GanttApp({ data, dataState, strip, refreshFails, now, syncError, mirror
           onSettings: () => nav({ settings: 'app', item: null }),} )
         , route.item && state === 'ready' && own ? React.createElement(TaskDialog, { data: plan, taskId: route.item, onClose: () => nav({ item: null }), edit: taskEdit, defaults: { space: personal ? personal.id : null }, spaces: plan.spaces,} ) : null
         , route.item && state === 'ready' && !own && plan.byKey[route.item] ? React.createElement(ItemDialog, { data: plan, itemKey: route.item, warnings: allWarnings, onOpen: open, onClose: () => nav({ item: null }), onChangeRequest: crGo, brief: true,} ) : null
-        , route.settings ? React.createElement(SettingsDialog, { settings: settings, onSettings: setSettings, who: writer, rules: false, tzAuto: myCard.tz || wsTz, version: version || null, ready: ready, tab: "app", onTab: () => {}, onClose: () => nav({ settings: false }),} ) : null
+        , route.settings ? React.createElement(SettingsDialog, { settings: settings, onSettings: setSettings, who: writer, account: account || null, rules: false, tzAuto: myCard.tz || wsTz, version: version || null, ready: ready, tab: "app", onTab: () => {}, onClose: () => nav({ settings: false }),} ) : null
       )
       ));
   }
@@ -29235,7 +29999,7 @@ function GanttApp({ data, dataState, strip, refreshFails, now, syncError, mirror
       , React.createElement(Toast, { toast: toast, onDone: () => setToast(null),} )
       , React.createElement(AppSidebar, { timer: myTimer ? { key: myTimer.key, title: (plan.byKey[myTimer.key] || {}).title || '', startedAt: myTimer.startedAt } : null, onTimer: myTimer ? () => nav({ item: myTimer.key, problems: false, settings: false }) : null,
         company: company, workspaces: workspaces, workspace: workspace, switching: switching, onWorkspace: onWorkspace,
-        onAddWorkspace: onAddWorkspace, onSignIn: onSignIn, onSignOut: onSignOut, view: view, views: views, onView: onView,
+        onAddWorkspace: onAddWorkspace, onSignIn: onSignIn, onSignOut: onSignOut, account: account || null, view: view, views: views, onView: onView,
         onWorkspaceSettings: setupHere && may('settings') ? () => nav({ setup: 'workspace', item: null, problems: false, settings: false, unplaced: false }) : null,
         spaces: boards, space: view === 'tasks' ? (mineOn ? 'mine' : openSpace ? openSpace.id : null) : null, onSpace: onSpace, onMine: client ? null : () => onSpace('mine'), onAddSpace: spaceEdit ? () => nav({ item: 'space:new', problems: false, settings: false, unplaced: false }) : null, problems: state === 'ready' ? warnings.length : 0, problemsOpen: !!route.problems,
         onProblems: client ? null : () => nav({ problems: !route.problems, item: null, unplaced: false, settings: false }), asOf: NS.GanttSetup.jiraOff(setupHere) ? null : stale ? L.fmtDate(stale.since.slice(0, 10), { short: true }) : hm(asOf), stale: !!stale, payAsOf: hm(shown), soon: NAV_SOON.filter((v) => may(NAV_SOON_AREA[v])), refreshing: refreshing, onRefresh: client ? null : refresh,
@@ -29315,7 +30079,9 @@ function GanttApp({ data, dataState, strip, refreshFails, now, syncError, mirror
         : !(strip || ownStrip) && scoped.jiraReadOnly ? (
           React.createElement(StatusStrip, { kind: "archive", actionLabel: L.t('setup.step.sources'),
             onAction: setupOn ? () => nav({ setup: 'workspace:source', item: null, problems: false, settings: false, unplaced: false }) : null,} ))
-        : React.createElement(StatusStrip, { kind: strip || ownStrip || '', asOf: hm(asOf), payAsOf: hm(shown),} )
+        : React.createElement(StatusStrip, { kind: strip || ownStrip || '', asOf: hm(asOf), payAsOf: hm(shown),
+          actionLabel: ownStrip === 'noTracker' && !strip ? L.t('strip.connect') : null,
+          onAction: ownStrip === 'noTracker' && !strip && setupOn ? () => nav({ setup: 'workspace:source', item: null, problems: false, settings: false, unplaced: false }) : null,} )
       , React.createElement('main', { className: "vk-main",}
         , React.createElement(GanttLayoutContext.Provider, { value: { weekends: settings.weekends, logged: loggedWeekends, labelW: settings.labelW, onLabelW: (w) => setSettings(Object.assign({}, settings, { labelW: w })),
           summary: settings.summary, colW: settings.colW, onColW: (k, w) => setSettings(Object.assign({}, settings, { colW: Object.assign({}, settings.colW, { [k]: w == null ? undefined : w }) })) },}, body)
@@ -29413,11 +30179,12 @@ function GanttApp({ data, dataState, strip, refreshFails, now, syncError, mirror
           only: route.problems === true ? null : route.problems, onAll: () => nav({ problems: true }),} ) : null
         , route.baseline && baselineEdit && state === 'ready' ? React.createElement(BaselineDialog, { data: plan, edit: baselineEdit, onClose: () => nav({ baseline: false }),
           onSaved: (b) => nav({ baseline: false, compare: b.at.slice(0, 10) }),} ) : null
-        , route.settings ? React.createElement(SettingsDialog, { settings: settings, onSettings: setSettings, who: writer, rules: setupOn, tzAuto: myCard.tz || wsTz, version: version || null, onUpdate: onUpdate || null, onUpdateCheck: onUpdateCheck || null, support: support || null, ready: ready, fireflies: ffEdit, claude: claudeEdit, mail: mailEdit, slackMe: slackMeEdit, mcp: mcpEdit, tab: route.settings, onTab: (t) => nav({ settings: t }, true), onClose: () => nav({ settings: false }),} ) : null
+        , route.settings ? React.createElement(SettingsDialog, { settings: settings, onSettings: setSettings, who: writer, account: account || null, rules: setupOn, tzAuto: myCard.tz || wsTz, version: version || null, onUpdate: onUpdate || null, onUpdateCheck: onUpdateCheck || null, support: support || null, ready: ready, fireflies: ffEdit, claude: claudeEdit, mail: mailEdit, slackMe: slackMeEdit, mcp: mcpEdit, tab: route.settings, onTab: (t) => nav({ settings: t }, true), onClose: () => nav({ settings: false }),} ) : null
         /* the lists' setup: one window each; a person's pay is edited in the people's own rows */
         , route.setup === 'projects' && state === 'ready' && setupOn ? React.createElement(ProjectsSetupDialog, { settings: settings, onSettings: setSettings, data: scoped, onClose: () => nav({ setup: false }),} ) : null
         , /^workspace/.test(route.setup || '') && setupHere ? React.createElement(WorkspaceSetupDialog, { setup: setupHere, onClose: () => nav({ setup: false }), edit: workspaceEdit,
           onTestJira: onTestJira, onJiraMeta: onJiraMeta, onConnectAi: onConnectAi, onSlack: onSlack, onMailbox: onMailbox, ownApps: ownApps || null, usage: agentUsage, meta: jiraMeta, backup: backup, projects: plan.projects, onMove: moveFromJira, moveData: plan,
+          workspace: { id: workspace || null, name: (company && company.name) || setupHere.name }, onDelete: onWorkspaceDelete && member.role === 'owner' ? onWorkspaceDelete : null,
           access: full.members ? { data: Object.assign({}, scoped, { members: full.members, people: full.people, projects: full.projects }), viewer: me, edit: teamEdit } : null, part: route.setup.split(':')[1] || 'workspace', onPart: (x) => nav({ setup: 'workspace:' + x }, true),} ) : null
         , route.setup === 'people' && state === 'ready' && setupOn ? React.createElement(PeopleSetupDialog, { settings: settings, onSettings: setSettings, data: scoped,
           onClose: () => nav({ setup: false }), edit: rateEdit,} ) : null
@@ -29465,6 +30232,99 @@ function useGanttDark(theme) {
 }
 
 Object.assign(NS, { GanttApp, parseGanttRoute, ganttRouteHash, GANTT_DEFAULT_ROUTE });
+
+// src/screens/LandingPage.jsx
+/**
+ * Vikha's product page: what it is, a live window of the app with the demo data, what is in it, where the data stays,
+ * straight answers and the install. Built only from the product page's parts and the app's own screens.
+ * @module
+ */
+
+/** The features the page names, each with the app's view «Show» opens in the live window (none: no screen of its own). */
+const LANDING_FEATURES = [
+  { id: 'portfolio', icon: 'layers', view: 'portfolio' },
+  { id: 'project', icon: 'gantt', view: 'project' },
+  { id: 'people', icon: 'people', view: 'people' },
+  { id: 'money', icon: 'coins', view: 'payments' },
+  { id: 'tasks', icon: 'list', view: 'tasks' },
+  { id: 'agents', icon: 'bot', view: null },
+];
+/** What the page says about where the data stays. */
+const LANDING_DATA = [{ id: 'server', icon: 'monitor' }, { id: 'access', icon: 'lock' }, { id: 'spaces', icon: 'eyeOff' }, { id: 'tracker', icon: 'link' }];
+/** The questions, in the order a newcomer asks them. */
+const LANDING_FAQ = ['free', 'ready', 'who', 'jira', 'phone', 'agent'];
+
+/**
+ * The product page, top to bottom: the bar, the first screen with the live window and its facts, the features, the
+ * data, the questions, the install, the foot.
+ *
+ * @remarks
+ * Props:
+ * - `renderView(view)` - draws the live app for the window, opened on that view (`portfolio` at first; «Show» on a
+ *   feature changes it and brings the window into sight). The host passes GanttApp with the demo studio's data.
+ * - `onDemo` - opens the whole demo (the first screen's main act and the window's «open full screen»).
+ * - `lang` with `onLang(lang)`, `dark` with `onTheme(dark)` - the page's language and theme; the window follows them.
+ *   The page is offered only in LANDING_LANGS (English, Ukrainian): the host opens it in one of them (English when the
+ *   visitor's own language is another), and the page never lists which languages Vikha has.
+ * - `links` - `{repo, guide, docs, board, changes, licence}`: the addresses the page links to (each opens in a new tab;
+ *   one left out is not drawn). The copy is the page's words (`landing.*`).
+ *
+ * Says only what is true today: free and open, an early version, no paid hosting; no measured number it does not have.
+ *
+ * States: wide, narrow, phone; light, dark; en, uk.
+ *
+ * @task VK-258 (CodeStreamly/Vikha#258)
+ */
+function LandingPage({ renderView, onDemo, lang, onLang, dark, onTheme, links }) {
+  const L = useI18n();
+  const ln = links || {};
+  const [view, setView] = React.useState('portfolio');
+  const show = (v) => { setView(v); scrollToSection('vk-lwindow'); };
+  const sections = [{ id: 'features', label: L.t('landing.nav.features') }, { id: 'data', label: L.t('landing.nav.data') },
+    { id: 'faq', label: L.t('landing.nav.faq') }, { id: 'install', label: L.t('landing.nav.install') }];
+  const facts = [{ icon: 'gitBranch', k: 'open' }, { icon: 'monitor', k: 'server' }, { icon: 'bot', k: 'agents' }, { icon: 'sun', k: 'themes' }]
+    .map((f) => ({ icon: f.icon, title: L.t('landing.fact.' + f.k), text: L.t('landing.fact.' + f.k + 'Text') }));
+  const features = LANDING_FEATURES.map((f) => ({ id: f.id, icon: f.icon, view: f.view, title: L.t('landing.f.' + f.id), text: L.t('landing.f.' + f.id + 'Text') }));
+  const data = LANDING_DATA.map((f) => ({ id: f.id, icon: f.icon, title: L.t('landing.d.' + f.id), text: L.t('landing.d.' + f.id + 'Text') }));
+  const faq = LANDING_FAQ.map((k) => ({ id: k, q: L.t('landing.q.' + k), a: L.t('landing.a.' + k) }));
+  const steps = [{ title: L.t('landing.s1'), text: L.t('landing.s1Text') },
+    { title: L.t('landing.s2'), text: L.t('landing.s2Text'), copy: ln.guide ? { text: L.t('landing.s2Prompt', { url: ln.guide }), label: L.t('landing.s2Copy') } : null },
+    { title: L.t('landing.s3'), text: L.t('landing.s3Text') }];
+  const foot = [['repo', 'landing.github'], ['docs', 'landing.docs'], ['board', 'landing.board'], ['changes', 'landing.changes'], ['licence', 'landing.licence']]
+    .filter((x) => ln[x[0]]).map((x) => ({ href: ln[x[0]], label: L.t(x[1]) }));
+  return (
+    React.createElement('div', { className: "vk-landing", lang: lang || L.lang,}
+      , React.createElement(LandingBar, { links: sections, lang: lang, onLang: onLang, dark: dark, onTheme: onTheme, repoUrl: ln.repo,} )
+      , React.createElement('main', { className: "vk-landing__main",}
+        , React.createElement(LandingHero, { eyebrow: L.t('landing.eyebrow'), title: L.t('landing.title'), lead: L.t('landing.lead'), note: L.t('landing.heroNote'),
+          primary: onDemo ? { label: L.t('landing.tryDemo'), icon: 'play', onClick: onDemo } : null,
+          secondary: { label: L.t('landing.install'), icon: 'download', onClick: () => scrollToSection('install') },}
+          , React.createElement('div', { className: "vk-lhero__window", id: "vk-lwindow", tabIndex: -1,}
+            , React.createElement(ProductWindow, { label: L.t('landing.window'), address: L.t('landing.windowAddr'), onOpen: onDemo, note: L.t('landing.windowNote'),}
+              , renderView ? React.createElement(React.Fragment, { key: view + (dark ? ':d' : ':l') + (lang || ''),}, renderView(view)) : null
+            )
+            , React.createElement(FactsRow, { facts: facts,} )
+          )
+        )
+        , React.createElement(LandingSection, { id: "features", title: L.t('landing.features'), lead: L.t('landing.featuresLead'),}
+          , React.createElement(FeatureGrid, { items: features, onShow: renderView ? show : null,} )
+        )
+        , React.createElement(LandingSection, { id: "data", tone: "sunk", title: L.t('landing.data'), lead: L.t('landing.dataLead'),}
+          , React.createElement(FeatureGrid, { items: data,} )
+        )
+        , React.createElement(LandingSection, { id: "faq", title: L.t('landing.faq'),}
+          , React.createElement(LandingFaq, { items: faq, open: ['free'],} )
+        )
+        , React.createElement(LandingSection, { id: "install", tone: "sunk", title: L.t('landing.installTitle'), lead: L.t('landing.installLead'),}
+          , React.createElement(InstallSteps, { steps: steps, link: ln.guide ? { label: L.t('landing.guide'), href: ln.guide } : null,} )
+        )
+      )
+      , React.createElement(LandingFoot, { note: L.t('landing.foot'), links: foot,} )
+    )
+  );
+}
+
+Object.assign(NS, { LandingPage });
 
 window.Vikha = NS;
 })();
