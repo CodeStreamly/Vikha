@@ -26,9 +26,12 @@ import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
-import { mountSignIn } from './presentation/signIn.ts';
+import { mountSignIn, startOf } from './presentation/signIn.ts';
 import { mustSignIn, readSession, signOut, type PageSession } from './application/session.ts';
 import { httpSession } from './infrastructure/httpSession.ts';
+import { httpWho } from './infrastructure/httpWho.ts';
+import { enterAs, mustSayWho, signInWays, signsIn } from './application/who.ts';
+import { mountWho } from './presentation/who.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
 
 const reporter = serverReporter((input, init) => window.fetch(input, init), consoleLine);
@@ -65,7 +68,7 @@ const following: Following = {
 };
 const sessions = httpSession((input, init) => window.fetch(input, init));
 
-/** Sign out, then reload onto the sign-in screen. */
+/** Sign out (where nobody signs in, forget who entered), then reload onto the sign-in screen or the first visit. */
 const signOutHere = (): void => {
   void signOut(sessions, reporter, () => {
     window.location.reload();
@@ -95,7 +98,7 @@ function openClients(): { opened: Promise<void>; props: () => Pick<GanttAppProps
  * «Team and access» for this page: the members as last read or saved, and when the first read is done.
  *
  * @remarks
- * A copy with no sign-in has nobody of its own, so it reads none and the workspace is its owner's alone.
+ * A copy with no sign-in has no access of anyone's own (whoever enters on its machine is its owner), so it reads none.
  */
 function openTeam(session: PageSession): { opened: Promise<void>; state: () => TeamState } {
   let members: WorkspaceMember[] | null = null;
@@ -105,7 +108,7 @@ function openTeam(session: PageSession): { opened: Promise<void>; state: () => T
       return saved;
     });
   const opened =
-    session.person === null
+    session.person === null || !signsIn(session)
       ? Promise.resolve()
       : openMembers(team, reporter).then((read) => {
           members = read;
@@ -113,7 +116,7 @@ function openTeam(session: PageSession): { opened: Promise<void>; state: () => T
   return { opened, state: () => ({ members, onMemberSave }) };
 }
 
-/** Open the plan for this session: the person signed in, or nobody in a copy with no sign-in. */
+/** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
 function openPlan(session: PageSession): void {
   const clients = openClients();
   const people = openTeam(session);
@@ -157,7 +160,26 @@ function openPlan(session: PageSession): void {
   setInterval(() => void readVersions(), VERSION_CHECK_MS);
 }
 
+/**
+ * The first visit to a copy on its own machine: the person types a name, or signs in with Google when it is set up,
+ * then the page opens again on the chart.
+ */
+function sayWho(session: PageSession): void {
+  const who = httpWho((input, init) => window.fetch(input, init));
+  mountWho(window, {
+    enter: (name) => enterAs(who, reporter, name),
+    entered: () => {
+      window.location.reload();
+    },
+    ways: signInWays(session),
+    start: (way) => {
+      window.location.assign(startOf(way));
+    },
+  });
+}
+
 void readSession(sessions, reporter).then((session) => {
-  if (mustSignIn(session)) mountSignIn(window);
+  if (mustSayWho(session)) sayWho(session);
+  else if (mustSignIn(session)) mountSignIn(window);
   else openPlan(session);
 });

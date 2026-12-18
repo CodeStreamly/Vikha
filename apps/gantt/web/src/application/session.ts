@@ -4,8 +4,8 @@
  * Who uses the page: the person signed in, or the ways to sign in when nobody is, and signing out.
  *
  * @remarks
- * A copy with no sign-in offers no ways: the page opens on the plan as it always did, and the person picks themself
- * in Settings. Once signed in, the server names the person and who they are in the team, so nobody picks themself.
+ * On its own machine a copy also offers the way `name`: on the first visit the person types a name (`who.ts`), and
+ * the server names them from then on, as it names a person signed in.
  */
 import { orReported } from './fallback.ts';
 import type { ErrorReporter } from './ports.ts';

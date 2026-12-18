@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The page where the owner deletes the workspace, at `/workspace/delete`: sent unframed from the page's folder where
- * sign-in is set up, said missing when the build holds none, and not there at all on a copy without sign-in.
+ * The page where the owner deletes the workspace, at `/workspace/delete`: sent unframed from the page's folder, with
+ * sign-in set up or not, and said missing when the build holds none.
  */
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -54,7 +54,7 @@ test('a build without the delete page says so', async () => {
   );
 });
 
-test('a copy without sign-in has no delete page', async () => {
+test('a copy without sign-in serves the same delete page, for its owner entered by name', async () => {
   const answer = await opened({ isSignInSet: false, hasPage: true });
-  assert.deepEqual([answer.status, await answer.json()], [404, { error: 'Not Found' }]);
+  assert.deepEqual([answer.status, await answer.text()], [200, PAGE]);
 });

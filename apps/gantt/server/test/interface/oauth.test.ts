@@ -59,17 +59,17 @@ test('the authorization server offers the code flow with S256, refresh, registra
 });
 
 test('a copy on its own domain, behind its proxy, is its issuer and its resource over HTTPS', async () => {
-  const { fetch } = await authorizingApp({ hosts: ['vikha.acme.example'] });
+  const { fetch } = await authorizingApp({ hosts: ['vikha.acme.test'] });
   const answer = await fetch(
-    new Request('http://vikha.acme.example/.well-known/oauth-protected-resource/mcp', {
-      headers: { Host: 'vikha.acme.example' },
+    new Request('http://vikha.acme.test/.well-known/oauth-protected-resource/mcp', {
+      headers: { Host: 'vikha.acme.test' },
     }),
   );
   assert.deepEqual(await read(answer), [
     200,
     {
-      resource: 'https://vikha.acme.example/mcp',
-      authorization_servers: ['https://vikha.acme.example'],
+      resource: 'https://vikha.acme.test/mcp',
+      authorization_servers: ['https://vikha.acme.test'],
       scopes_supported: ['read', 'propose'],
       resource_name: 'Vikha',
     },

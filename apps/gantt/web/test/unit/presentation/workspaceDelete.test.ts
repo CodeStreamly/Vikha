@@ -7,8 +7,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mountDelete, type DeleteHost } from '../../../src/presentation/workspaceDelete.ts';
-import { DELETE_WORDS } from '../../../src/presentation/workspaceDeleteWords.ts';
-import { keptProps, LIGHT_RU, makeSeen, mountedWith, type Look, type Seen as MountSeen } from '../../mounting.ts';
+import { DELETE_WORDS } from '../../../src/presentation/pageWords.ts';
+import {
+  keptProps,
+  LIGHT_RU,
+  makeSeen,
+  mountedWith,
+  type Look,
+  type Seen as MountSeen,
+  LOOKS,
+} from '../../mounting.ts';
 
 /** What the page did: DecideForm's props, and what its use cases were given. */
 type Seen = MountSeen<Parameters<DeleteHost['Vikha']['DecideForm']>[0]>;
@@ -86,14 +94,6 @@ const WORDS: Record<'en' | 'ru' | 'uk', readonly [string, string, string, string
     '\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438 \u043d\u0430\u0437\u0430\u0432\u0436\u0434\u0438',
   ],
 };
-
-/** Each language with a theme the page is drawn in, and the theme that comes out. */
-const LOOKS: readonly [Look, string][] = [
-  [{ lang: 'en', theme: 'dark', isSystemDark: false }, 'dark'],
-  [{ lang: 'ru', theme: 'system', isSystemDark: true }, 'dark'],
-  [{ lang: 'uk', theme: 'system', isSystemDark: false }, 'light'],
-  [{ lang: 'en', theme: 'light', isSystemDark: true }, 'light'],
-];
 
 for (const [look, theme] of LOOKS) {
   void test(`the page speaks ${look.lang} in the ${theme} theme when the viewer's settings say ${look.theme}`, async () => {

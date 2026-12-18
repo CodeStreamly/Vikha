@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { RequestRefusedError, type WorkspaceServer } from '../../../src/application/ports.ts';
 import type { PageSession, SessionSource } from '../../../src/application/session.ts';
 import { deleteWorkspace, openDelete } from '../../../src/application/workspaceDelete.ts';
+import { fakeNamedCall } from '../../calls.ts';
 import { reporter } from '../../fixtures.ts';
 import { makeSignedInPerson } from '../../signingIn.ts';
 
@@ -22,14 +23,8 @@ function fakeSession(session: PageSession | Error): SessionSource {
 
 /** A workspace server that deletes, or refuses or fails with this error; the names it was given. */
 function fakeWorkspace(failure: Error | null = null): WorkspaceServer & { readonly names: string[] } {
-  const names: string[] = [];
-  return {
-    names,
-    remove: (name) => {
-      names.push(name);
-      return failure === null ? Promise.resolve() : Promise.reject(failure);
-    },
-  };
+  const { names, call } = fakeNamedCall(failure);
+  return { names, remove: call };
 }
 
 void test('a person signed in gets the form and goes nowhere', async () => {

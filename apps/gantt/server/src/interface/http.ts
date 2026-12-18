@@ -28,6 +28,7 @@ import { signInRoutes } from './signIn.ts';
 import { contentType, staticFile } from './static.ts';
 import { updateRoutes } from './updates.ts';
 import { workspaceRoutes } from './workspace.ts';
+import { localCopy } from './hosts.ts';
 
 /** The answer to what nobody expected. */
 const UNEXPECTED = 'Something went wrong on the server';
@@ -70,7 +71,9 @@ function staticRoutes(app: Hono<Bound>, site: Site): void {
 /** The server's routes over these services and this site. */
 export function makeApp(services: Services, site: Site): Hono<Bound> {
   const app = new Hono<Bound>();
-  app.use(answering(new Set(['127.0.0.1', 'localhost', ...site.hosts])));
+  const hosts = new Set(['127.0.0.1', 'localhost', ...site.hosts]);
+  app.use(answering(hosts));
+  app.use(localCopy(hosts));
   const routes = [
     signInRoutes,
     rightsRoutes,

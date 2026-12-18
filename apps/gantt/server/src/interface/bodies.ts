@@ -37,7 +37,13 @@ const RECEIPT: z.ZodType<GanttReceipt> = z.object({
   rateSource: SOURCE.exactOptional(),
 });
 
-/** Who, why and what: the fields every change has besides its action. */
+/**
+ * Who, why and what: the fields every change has besides its action.
+ *
+ * @knownIssue security - `by` is taken from the body as the page sends it, also where a session or the entering
+ * cookie names the person, so a signed-in member can record a change as someone else; the server should set it from
+ * the person it knows
+ */
 const CHANGE = { by: z.string(), comment: z.string(), summary: z.string() };
 
 /** A change to a payment's receipts. */
@@ -160,6 +166,17 @@ const MEMBER_SAVE = z
 export function memberSave(text: string): readonly [WorkspaceMember, string] {
   const sent = read(MEMBER_SAVE, text);
   return [sent.member, sent.note];
+}
+
+/** Who enters a copy on its own machine: the name they type, trimmed. */
+const WHO = z
+  .object({ name: z.string().trim().min(1).max(200) })
+  .strict()
+  .transform((sent) => sent.name);
+
+/** The name typed to enter a copy on its own machine, trimmed. */
+export function whoEnters(text: string): string {
+  return read(WHO, text);
 }
 
 /** An update asked for: the version to move to. */

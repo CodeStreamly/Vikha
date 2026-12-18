@@ -8,8 +8,9 @@
  * GanttApp is mounted once and given each new plan as its `data` (it keeps the route, the open panel, filters and
  * zoom). Settings come from the server (application/settings.ts) and every change goes back to it; money received
  * is recorded through `onPaymentSave` and `getRate` (application/payments.ts), procurements and referral fees through
- * `onCostSave` (application/costs.ts). The author is the person signed in, found in the team by the server; in a
- * copy with no sign-in, or for a person the team does not list, GanttApp asks once and keeps the answer in this browser.
+ * `onCostSave` (application/costs.ts). The author is the person signed in, or entered by name on the copy's own
+ * machine, found in the team by the server; for a person the team does not list, GanttApp asks once and keeps the
+ * answer in this browser.
  * A settings save hands its promise back to GanttApp, which says a refusal itself, in the viewer's language.
  */
 import { SUPPORT } from '../domain/support.ts';
@@ -68,7 +69,7 @@ interface PageDeps {
   readonly onPaymentSave: NonNullable<GanttAppProps['onPaymentSave']>;
   readonly getRate: NonNullable<GanttAppProps['getRate']>;
   readonly onCostSave: NonNullable<GanttAppProps['onCostSave']>;
-  /** The person signed in here; null in a copy with no sign-in, where GanttApp asks once in this browser who enters. */
+  /** The person signed in, or entered by name on the copy's own machine; null when the server names nobody. */
   readonly signedIn: SignedInHere | null;
 }
 

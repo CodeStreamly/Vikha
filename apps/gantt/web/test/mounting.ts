@@ -17,6 +17,14 @@ export interface Look extends Pick<GanttSettingsShape, 'lang' | 'theme'> {
 /** Russian, the light theme. */
 export const LIGHT_RU: Look = { lang: 'ru', theme: 'light', isSystemDark: false };
 
+/** Each language with a theme the viewer keeps, and the theme a page is drawn in. */
+export const LOOKS: readonly [Look, string][] = [
+  [{ lang: 'en', theme: 'dark', isSystemDark: false }, 'dark'],
+  [{ lang: 'ru', theme: 'system', isSystemDark: true }, 'dark'],
+  [{ lang: 'uk', theme: 'system', isSystemDark: false }, 'light'],
+  [{ lang: 'en', theme: 'light', isSystemDark: true }, 'light'],
+];
+
 /** What a page did: the props its component got, what its use cases were given, and what it drew and set. */
 export interface Seen<P> {
   readonly props: P[];

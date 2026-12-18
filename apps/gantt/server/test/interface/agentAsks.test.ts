@@ -72,7 +72,7 @@ const CANNOT_ASK =
 
 /** What the agent reads once the delete page was offered or given. */
 const GIVEN =
-  "Nothing was deleted here. The owner deletes the workspace, signed in, on the copy's page by typing its name: " +
+  "Nothing was deleted here. The owner deletes the workspace on the copy's page by typing its name: " +
   'http://127.0.0.1/workspace/delete';
 
 test('an update starts once the person says yes in the form the client shows', async () => {
@@ -188,19 +188,12 @@ for (const [kind, modes] of [
   });
 }
 
-test('on a copy without sign-in the agent is told the delete needs it, and nothing is deleted', async () => {
+test('a copy without sign-in opens the same delete page for its owner entered by name, and nothing is deleted', async () => {
   const [asking, memory] = await deleting({ url: {} }, { action: 'accept' }, false);
-  const answered = await called(asking, 'delete_workspace');
+  const answered = await heard(asking, 'delete_workspace');
   assert.deepEqual(
-    [answered, asking.asked, memory.copy.isEmpty()],
-    [
-      [
-        "Nothing was deleted: the workspace is deleted by its owner, signed in, and this copy's sign-in is not set up.",
-        false,
-      ],
-      [],
-      false,
-    ],
+    [asking.asked.length, answered, memory.copy.isEmpty()],
+    [1, [GIVEN, false, [noted('delete_workspace', 'the page was offered')]], false],
   );
 });
 

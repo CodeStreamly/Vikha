@@ -37,7 +37,10 @@ async function receive({ parts, content, made }: DemoFilling): Promise<void> {
   }
 }
 
-/** The demo's payments, money received, procurements and members, each through its use case. */
+/**
+ * The demo's payments, money received, procurements and members, each through its use case; a member the studio
+ * names with the owner's email is left out, since the owner is already in.
+ */
 export async function fillDemo(filling: DemoFilling): Promise<void> {
   const { parts, content, team, owner, made } = filling;
   await parts.money.importFile({ read: () => Promise.resolve(content.payments(made)) });
@@ -50,7 +53,8 @@ export async function fillDemo(filling: DemoFilling): Promise<void> {
     const project = cost.project === null ? null : idOf(cost.project);
     await parts.costs.save({ ...cost, id: null, project, log: [] }, change);
   }
-  for (const { email, person, role, projects } of content.members()) {
+  const others = content.members().filter((member) => member.email.toLowerCase() !== owner.toLowerCase());
+  for (const { email, person, role, projects } of others) {
     const access = projects === null ? {} : { projects: projects.flatMap((name) => idOf(name) ?? []) };
     await team.change(owner, workspaceMember({ email, person, role, access }), SET_UP);
   }

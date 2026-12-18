@@ -48,13 +48,13 @@ async function afterExpiry(path: string): Promise<readonly [number, string[]]> {
   });
 }
 
-test('a copy without sign-in says so and keeps its routes open', async () => {
+test('a copy without sign-in asks who enters, by name, and keeps its routes open', async () => {
   const root = folder();
   const served = { ...(await services(root, new KeptReports())), signIn: null };
   const [session, plan] = await running(served, root, (url) =>
     Promise.all([get(`${url}/api/session`), get(`${url}/api/plan`)]),
   );
-  assert.deepEqual([session, plan[0]], [[200, { ways: [], empty: false }], 200]);
+  assert.deepEqual([session, plan[0]], [[401, { error: 'Enter first', ways: ['name'], empty: false }], 200]);
 });
 
 test('without a session every api route answers 401 and the page itself still loads', async () => {
@@ -155,6 +155,7 @@ test('signing out ends the session at the server, clears the cookies, and the ol
       [
         'vikha_access=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
         'vikha_refresh=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+        'vikha_who=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
       ],
       ['access-1'],
       401,
@@ -172,14 +173,14 @@ test('an expired access token is renewed with the refresh token, and the new pai
   ]);
 });
 
-test('a copy without sign-in has no sign-in routes', async () => {
+test('a copy without sign-in has no way to sign in, and signing out there only forgets who entered', async () => {
   const root = folder();
   const served = { ...(await services(root, new KeptReports())), signIn: null };
   const statuses = await running(served, root, async (url) => [
     (await get(`${url}/auth/start/google`))[0],
     (await ask(`${url}/api/sign-out`, { method: 'POST' })).status,
   ]);
-  assert.deepEqual(statuses, [404, 404]);
+  assert.deepEqual(statuses, [404, 204]);
 });
 
 test('a way of signing in the copy does not offer is not found', async () => {
@@ -189,7 +190,7 @@ test('a way of signing in the copy does not offer is not found', async () => {
 
 test('without a session the copy names the ways it can be signed in to', async () => {
   const session = await signingIn(new MemoryIdentities(), (url) => get(`${url}/api/session`));
-  assert.deepEqual(session, [401, { error: 'Sign in first', ways: ['google'], empty: false }]);
+  assert.deepEqual(session, [401, { error: 'Sign in first', ways: ['google', 'name'], empty: false }]);
 });
 
 test('the sign-in comes back over https to a named host, and over plain http to this machine', async () => {

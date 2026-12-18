@@ -118,8 +118,15 @@ export function makeStrangerEmail(): string {
   return 'omar@elsewhere.example';
 }
 
-/** The session answer for Dana (dev-1) signed in as the workspace's owner, Google offered, the copy not empty. */
+/** The person a session names: Dana, dev-1 on the team, the workspace's owner, no photo; `over` changes some of it. */
+export function makePersonNamed(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  return { name: 'Dana', email: 'dana@acme.example', picture: null, member: 'dev-1', role: 'owner', ...over };
+}
+
+/**
+ * The session answer for Dana (dev-1) signed in as the workspace's owner, on the copy's own machine (Google and the name
+ * offered), the copy not empty.
+ */
 export function makeOwnerSession(): [number, unknown] {
-  const person = { name: 'Dana', email: 'dana@acme.example', picture: null, member: 'dev-1', role: 'owner' };
-  return [200, { person, ways: ['google'], empty: false }];
+  return [200, { person: makePersonNamed(), ways: ['google', 'name'], empty: false }];
 }

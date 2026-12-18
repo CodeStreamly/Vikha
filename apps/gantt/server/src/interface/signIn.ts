@@ -6,28 +6,24 @@
  *
  * @remarks
  * A copy without sign-in set up (`Services.signIn` null) has none of these routes and keeps its `/api` open, served
- * only on its own host names. A refused or cancelled sign-in goes back to the page as `/?signIn=<reason>`, which the
+ * only on its own machine's host names, where a person enters it by name (`who.ts`); on its own machine a copy with
+ * sign-in offers that way too. A refused or cancelled sign-in goes back to the page as `/?signIn=<reason>`, which the
  * page shows on its sign-in screen. The tokens never reach the page, a log line or an error report.
  */
 import type { Hono, MiddlewareHandler } from 'hono';
+import type { EntryService } from '../application/entry.ts';
 import type { Carried, SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
+import { bare, cookie, cookieOf, KEPT } from './cookies.ts';
 import type { Services } from './services.ts';
-
-/** How long a session's cookies are kept, in seconds: thirty days; the sign-in server decides how long it lives. */
-const KEPT = 30 * 24 * 60 * 60;
+import { FORGOTTEN, namedPerson, namedSignedIn, waysHere, whoRoutes } from './who.ts';
 
 /** How long a begun sign-in waits for its answer, in seconds. */
 const WAITS = 10 * 60;
 
 /** The answer to a request without a session. */
 const SIGN_IN_FIRST = 'Sign in first';
-
-/** A Set-Cookie line: closed to the page's scripts, sent only over https and on top-level navigation. */
-function cookie(name: string, value: string, scope: { readonly path: string; readonly seconds: number }): string {
-  return `${name}=${value}; Path=${scope.path}; Max-Age=${String(scope.seconds)}; HttpOnly; Secure; SameSite=Lax`;
-}
 
 /** The Set-Cookie lines that keep a session. */
 function kept(session: Session): string[] {
@@ -46,34 +42,9 @@ const DROPPED = [
 /** The Set-Cookie line that drops a begun sign-in's verifier. */
 const NO_VERIFIER = cookie('vikha_verifier', '', { path: '/auth', seconds: 0 });
 
-/** The value of the request's cookie of this name; undefined when it sends none. */
-function cookieOf(c: Ctx, name: string): string | undefined {
-  const pair = c.req
-    .header('Cookie')
-    ?.split(';')
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`));
-  return pair?.slice(name.length + 1);
-}
-
 /** What the request carries of a session. */
 function carried(c: Ctx): Carried {
   return { access: cookieOf(c, 'vikha_access'), refresh: cookieOf(c, 'vikha_refresh') };
-}
-
-/** What a bodiless answer carries: its status, the cookies it sets, where it sends the browser (if anywhere). */
-interface Bare {
-  readonly status: 204 | 302;
-  readonly cookies: readonly string[];
-  readonly location?: string;
-}
-
-/** An answer with no body and no caching. */
-function bare(c: Ctx, { status, cookies, location }: Bare): Response {
-  const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Request-Id': c.get('requestId') });
-  if (location !== undefined) headers.set('Location', location);
-  for (const line of cookies) headers.append('Set-Cookie', line);
-  return new Response(null, { status, headers });
 }
 
 /** An answer sending the browser elsewhere, with these cookies set. */
@@ -96,6 +67,7 @@ function originOf(c: Ctx): string {
  * Does this path need a session: every `/api` route but the one that says who is signed in, and the consent?
  *
  * @remarks
+ * Entering by name (`/api/who`) is added before this guard, so it never meets it.
  * It is asked of the path as the router matches it (`c.req.path`, decoded), so an escaped letter opens nothing.
  */
 function isClosed(path: string): boolean {
@@ -103,17 +75,26 @@ function isClosed(path: string): boolean {
 }
 
 /** The session every closed route needs: 401 without it; a renewed one goes back in the answer's cookies. */
-function sessionGuard(signIn: SignInService): MiddlewareHandler<Bound> {
+function sessionGuard(signIn: SignInService, entry: EntryService): MiddlewareHandler<Bound> {
   return async (c, next) => {
     if (!isClosed(c.req.path)) return next();
     const known = await signIn.who(carried(c));
-    if (known === null) return json(c, 401, { error: SIGN_IN_FIRST });
+    if (known === null) return namedOnly(c, entry, next);
     c.set('signedIn', known.person);
     c.set('renewed', known.renewed);
     await next();
     const renewed = c.get('renewed') ?? null;
     if (renewed !== null) for (const line of kept(renewed)) c.res.headers.append('Set-Cookie', line);
   };
+}
+
+/** The person entered by name on a local copy let through, as the signed-in are; 401 when nobody entered either. */
+async function namedOnly(c: Ctx, entry: EntryService, next: () => Promise<void>): Promise<Response | undefined> {
+  const named = await namedSignedIn(c, entry);
+  if (named === null) return json(c, 401, { error: SIGN_IN_FIRST });
+  c.set('signedIn', named);
+  await next();
+  return undefined;
 }
 
 /** The start and the answer of a sign-in. */
@@ -146,7 +127,7 @@ export function signedInPerson(c: Ctx): SignedIn {
 }
 
 /**
- * End the request's session and answer 204 with its cookies dropped.
+ * End the request's session and answer 204 with its cookies dropped, and who entered by name forgotten.
  *
  * @remarks
  * A session the guard renewed on the way in is the one ended, and its new cookies are not sent: the access token the
@@ -156,15 +137,21 @@ export async function signedOut(c: Ctx, signIn: SignInService): Promise<Response
   const renewed = c.get('renewed') ?? null;
   c.set('renewed', null);
   await signIn.end(renewed ?? carried(c));
-  return bare(c, { status: 204, cookies: DROPPED });
+  return bare(c, { status: 204, cookies: [...DROPPED, FORGOTTEN] });
+}
+
+/** The session of the person entered by name, with the ways and the copy's state; 401 when nobody entered. */
+async function namedSession(c: Ctx, entry: EntryService, about: Record<string, unknown>): Promise<Response> {
+  const person = await namedPerson(c, entry);
+  return person === null ? json(c, 401, { error: SIGN_IN_FIRST, ...about }) : json(c, 200, { person, ...about });
 }
 
 /** Who is signed in and whether the copy is empty (its first person in makes its workspace), and the way out. */
-function sessionRoutes(app: Hono<Bound>, signIn: SignInService): void {
+function sessionRoutes(app: Hono<Bound>, signIn: SignInService, entry: EntryService): void {
   app.get('/api/session', async (c) => {
     const known = await signIn.who(carried(c));
-    const [ways, isEmpty] = [signIn.ways(), signIn.isEmpty()];
-    if (known === null) return json(c, 401, { error: SIGN_IN_FIRST, ways, empty: isEmpty });
+    const [ways, isEmpty] = [waysHere(c, signIn.ways()), signIn.isEmpty()];
+    if (known === null) return namedSession(c, entry, { ways, empty: isEmpty });
     const answer = json(c, 200, { person: await signIn.viewer(known.person), ways, empty: isEmpty });
     if (known.renewed !== null) for (const line of kept(known.renewed)) answer.headers.append('Set-Cookie', line);
     return answer;
@@ -172,14 +159,12 @@ function sessionRoutes(app: Hono<Bound>, signIn: SignInService): void {
   app.post('/api/sign-out', async (c) => signedOut(c, signIn));
 }
 
-/** Sign-in's routes and guard when it is set up; else `/api/session` says no way of signing in is offered. */
+/** Entering by name on the copy's own machine (`who.ts`), and sign-in's routes and guard when it is set up. */
 export function signInRoutes(app: Hono<Bound>, services: Services): void {
-  const { signIn } = services;
-  if (signIn === null) {
-    app.get('/api/session', (c) => json(c, 200, { ways: [], empty: services.workspace.isEmpty() }));
-    return;
-  }
-  app.use(sessionGuard(signIn));
+  const { signIn, entry } = services;
+  whoRoutes(app, services);
+  if (signIn === null) return;
+  app.use(sessionGuard(signIn, entry));
   startAndBack(app, signIn);
-  sessionRoutes(app, signIn);
+  sessionRoutes(app, signIn, entry);
 }

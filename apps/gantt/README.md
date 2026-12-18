@@ -42,7 +42,21 @@ team opens nothing. Development signs in with CodeStreamly's test account, **inf
 the seed's PM (`seed/team/config.toml`): «You» in Settings is Pat, and every change is recorded as Pat's. The
 server's settings for it are `VIKHA_SIGN_IN_URL` (Auth as the browser reaches it), `VIKHA_SIGN_IN_SERVER_URL` (as the
 server reaches it, if different), `VIKHA_SIGN_IN_KEY` (Auth's publishable key) and `VIKHA_SIGN_IN_WAYS` (`google`), set
-in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy has no sign-in and opens on the plan.
+in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy has no sign-in and is entered by name.
+
+**Entering a copy on its own machine.** On a local copy, one whose every host name (`ALLOWED_HOSTS`) is local
+(`localhost`, `127.0.0.1`, `[::1]`, names under `.local`, `.localhost` and `.test`), the first visit asks only for a name: the person types it and is in, as the copy's one person
+and its owner; there is no password and nobody is invited, the machine is the lock. With Google sign-in set up the same
+screen offers Google beside the name. In an empty copy the person gets a fresh demo as its owner, as the first Google
+sign-in does; a workspace nobody owns becomes theirs; one that has an owner is entered as that owner (an invented
+local address, `owner@vikha.localhost`, stands for the person where the workspace names no owner). The server keeps the
+name in an `HttpOnly` cookie (`server/src/interface/who.ts`: `POST /api/who`; `GET /api/session` names the person;
+`POST /api/sign-out`, «Sign out» in the workspace switcher, forgets them and the first visit asks again). A copy that
+answers any public name has no entering by name, whatever host a request names (the Host header is the sender's to
+write): `/api/who` answers 404 and the session lists only Google's way, and a copy
+without Google sign-in answers there nothing but a refusal (its `/health` apart): a copy on the internet signs in with
+Google only (`server/src/interface/hosts.ts`). The screen is composed from the design system's parts until the designer
+draws one.
 
 **The demo workspace and deleting a workspace.** A copy with no workspace (a new install whose `.env` names no
 tracker and no team file, or one whose workspace was deleted) lets in the first person who signs in by a way it
@@ -54,12 +68,13 @@ reads no tracker, team file or calendar. From then on only the owner and the tea
 get in. A copy whose workspace came from `.env` and the team file has no owner until the first member signs in, who
 becomes it. The owner deletes the workspace for good, with every setting, payment, procurement, agent connection and
 the task cache, by typing its name on the page `/workspace/delete` (`web/src/workspaceDeleteMain.ts` mounts the design
-system's DecideForm), which posts `POST /api/workspace/delete` with `{"name": "Demo"}` (the session ends with it). It
+system's DecideForm), which posts `POST /api/workspace/delete` with `{"name": "Demo"}` (the session ends with it, or on a
+copy without sign-in the name entered is forgotten). It
 is the only way: an agent never deletes the workspace. The copy is then empty and stays empty after a restart or an
 upgrade, until the next person signs in and gets a fresh demo. Nothing in the chart links to the page yet (the design
 system has no control for it); the agent's `delete_workspace` gives or opens it. The page, like the consent window, is
 drawn in the viewer's own language and theme, as kept in this browser (`presentation/viewersLook.ts`); its own words,
-in English, Russian and Ukrainian, are in `presentation/workspaceDeleteWords.ts` until the design system holds them.
+in English, Russian and Ukrainian, are in `presentation/pageWords.ts` until the design system holds them.
 The development copy still runs on the seed through `.env.example` and `scripts/seed.sh` as above; to try the demo
 instead, point `VIKHA_TEAM` at an empty folder and leave the tracker settings out of `.env`, on a fresh database.
 

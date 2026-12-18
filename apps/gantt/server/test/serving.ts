@@ -38,6 +38,7 @@ import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver } from './access.ts';
 import { MemoryMembers, openKeptCopy } from './copying.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
+import { EntryService } from '../src/application/entry.ts';
 
 /** A reporter that keeps every report, as [error, context]. */
 export class KeptReports implements ErrorReporter {
@@ -121,6 +122,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     signIn: null,
     workspace,
     team: new TeamAccess(workspace, new MemoryMembers()),
+    entry: new EntryService(workspace),
   };
 }
 

@@ -18,7 +18,13 @@ import { logLine } from './log.ts';
 
 /** What the routes keep about a request: its id, the person its session names once the guard checked it, their access. */
 export interface Bound {
-  Variables: { requestId: string; signedIn?: SignedIn; renewed?: Session | null; access?: Access };
+  Variables: {
+    requestId: string;
+    isLocalCopy?: boolean;
+    signedIn?: SignedIn;
+    renewed?: Session | null;
+    access?: Access;
+  };
 }
 
 /** A request's context as the routes see it: its path is any route's. */

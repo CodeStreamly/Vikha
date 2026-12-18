@@ -51,7 +51,7 @@ test('its owner, naming it, deletes the workspace: 204, the session ended and it
   const answer = await send('access-1', JSON.stringify({ name: 'Acme' }));
   assert.deepEqual(
     [answer.status, cookiesSet(answer.headers.get('set-cookie') ?? undefined).length, identities.ended],
-    [204, 2, ['access-1']],
+    [204, 3, ['access-1']],
   );
   assert.deepEqual([memory.copy.isEmpty(), memory.store.wipes], [true, 1]);
 });
@@ -116,6 +116,7 @@ test('with an expired access token the renewed session is the one ended, and no 
       [
         'vikha_access=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
         'vikha_refresh=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+        'vikha_who=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
       ],
       ['access-2'],
       ['access-1'],
@@ -128,7 +129,7 @@ test('signing out with an expired access token ends the renewed session and drop
   const answer = await send('access-0', '{}', '/api/sign-out');
   assert.deepEqual(
     [answer.status, cookiesSet(answer.headers.get('set-cookie') ?? undefined).length, identities.ended],
-    [204, 2, ['access-2']],
+    [204, 3, ['access-2']],
   );
 });
 
@@ -139,7 +140,7 @@ test('the session names the owner as owner before the delete, and after it says 
   const after = await read(await send('access-1', '', '/api/session'));
   assert.deepEqual(
     [before, after],
-    [makeOwnerSession(), [401, { error: 'Sign in first', ways: ['google'], empty: true }]],
+    [makeOwnerSession(), [401, { error: 'Sign in first', ways: ['google', 'name'], empty: true }]],
   );
 });
 
@@ -153,7 +154,7 @@ test('a copy without sign-in and without a workspace says it is empty', async ()
     },
   );
   const answer = await routes.fetch(new Request('http://127.0.0.1/api/session', { headers: { Host: '127.0.0.1' } }));
-  assert.deepEqual(await read(answer), [200, { ways: [], empty: true }]);
+  assert.deepEqual(await read(answer), [401, { error: 'Enter first', ways: ['name'], empty: true }]);
 });
 
 test('a delete the database fails is answered 500 with its request id, and the session is kept', async () => {

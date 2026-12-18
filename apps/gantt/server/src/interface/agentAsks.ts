@@ -112,26 +112,21 @@ function deletePage(caller: Caller): URL {
 }
 
 /** What the agent is told: the workspace is deleted on that page and nothing was deleted here. */
-function deleteTold(caller: Caller, services: Services): Answer {
-  if (services.signIn === null) {
-    return told(
-      "Nothing was deleted: the workspace is deleted by its owner, signed in, and this copy's sign-in is not set up.",
-    );
-  }
+function deleteTold(caller: Caller): Answer {
   return told(
-    "Nothing was deleted here. The owner deletes the workspace, signed in, on the copy's page by typing its name: " +
+    "Nothing was deleted here. The owner deletes the workspace on the copy's page by typing its name: " +
       deletePage(caller).href,
   );
 }
 
 /** Open the delete page in the person's browser when the client can, else give its link. */
-function remove(services: Services, caller: Caller, ctx: ServerContext): Answer | InputRequiredResult {
+function remove(caller: Caller, ctx: ServerContext): Answer | InputRequiredResult {
   const { inputResponses, envelope } = ctx.mcpReq;
   const isAsked = inputResponse(inputResponses, CONFIRM).kind !== 'missing';
-  const canOpen = services.signIn !== null && askingOf(envelope).isUrl;
+  const canOpen = askingOf(envelope).isUrl;
   if (isAsked || !canOpen) {
     heard('delete_workspace', isAsked ? 'the page was offered' : 'the link was given');
-    return deleteTold(caller, services);
+    return deleteTold(caller);
   }
   const message = "Delete the workspace for good? Its owner confirms it on the copy's page by typing its name.";
   return inputRequired({
@@ -157,7 +152,7 @@ function startUpdate(server: McpServer, services: Services, caller: Caller): voi
 }
 
 /** `delete_workspace`: for the owner only, and it deletes nothing itself. */
-function deleteWorkspace(server: McpServer, services: Services, caller: Caller): void {
+function deleteWorkspace(server: McpServer, _services: Services, caller: Caller): void {
   const hints = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
   const refused = refusedFor({ hints, isOwnersOnly: true }, caller);
   const config = {
@@ -170,7 +165,7 @@ function deleteWorkspace(server: McpServer, services: Services, caller: Caller):
     annotations: hints,
   };
   server.registerTool('delete_workspace', config, (_sent, ctx) =>
-    refused === null ? remove(services, caller, ctx) : refusal(refused),
+    refused === null ? remove(caller, ctx) : refusal(refused),
   );
 }
 

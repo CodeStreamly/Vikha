@@ -7,7 +7,7 @@
 import type { ReactElement } from 'react';
 import type { Host } from './ganttPage.ts';
 import { inViewersLook, type LookHost } from './viewersLook.ts';
-import { DELETE_WORDS } from './workspaceDeleteWords.ts';
+import { DELETE_WORDS } from './pageWords.ts';
 
 /** What DecideForm takes. */
 type DecideFormProps = Parameters<Window['Vikha']['DecideForm']>[0];

@@ -46,6 +46,7 @@ import type { ErrorReporter } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import type { Door } from './application/signInPorts.ts';
 import { TeamAccess } from './application/teamAccess.ts';
+import { EntryService } from './application/entry.ts';
 import { CopyWorkspace, following } from './application/workspace.ts';
 import { partsFor, tasksFolder } from './parts.ts';
 import { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
@@ -205,6 +206,7 @@ function servicesOver(env: Env, db: Kysely<Database>, around: Pick<Services, 're
     ...agentAccessOver(access),
     signIn: signInFor(env, workspace),
     team: new TeamAccess(workspace, new DbMembers(db)),
+    entry: new EntryService(workspace),
     workspace,
   };
 }

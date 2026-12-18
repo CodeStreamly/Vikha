@@ -19,7 +19,7 @@ import { deletable, roleIn, type Deleter, type Workspace, type WorkspaceRole } f
 import type { CostsService, PaymentsService } from './money.ts';
 import type { Clock, TeamSource } from './ports.ts';
 import type { PlanService } from './refresh.ts';
-import type { Door } from './signInPorts.ts';
+import type { EntryDoor } from './entry.ts';
 import type { DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 import { Serial } from '@vikha/domain';
 
@@ -53,7 +53,7 @@ interface CopyDeps {
 type Watcher = (parts: Parts) => Promise<void>;
 
 /** The copy's workspace, its parts, and what changes it. */
-export class CopyWorkspace implements Door {
+export class CopyWorkspace implements EntryDoor {
   readonly #deps: CopyDeps;
   readonly #watchers: Watcher[] = [];
   #workspace: Workspace | null;

@@ -101,6 +101,15 @@ test("the demo's members get their access from its owner, saying why, their proj
   );
 });
 
+test("a newcomer whose email is one of the studio's members owns the demo, and that member is left out", async () => {
+  const { copy, members } = await openCopy();
+  const isMade = await copy.welcome(makeNewcomer({ email: 'Lee@Acme.example' }));
+  assert.deepEqual(
+    [isMade, copy.roleOf('lee@acme.example'), members.changes.map((change) => change.member.email)],
+    [true, 'owner', ['dana@acme.example']],
+  );
+});
+
 test("the owner's access changes are under their email as the team keeps it, in lower case", async () => {
   const { copy, members } = await openCopy();
   await copy.welcome(makeNewcomer({ email: 'Pat@Acme.example' }));

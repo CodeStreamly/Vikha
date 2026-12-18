@@ -9,7 +9,7 @@
  * owner) or 422 (another name, no workspace) and `{error}`, which is a {@link RequestRefusedError} with its reason.
  */
 import { RequestRefusedError, type WorkspaceServer } from '../application/ports.ts';
-import { fieldOf, jsonRequest, type Fetch, type Reply } from './serverAnswer.ts';
+import { fieldOf, postName, type Fetch, type Reply } from './serverAnswer.ts';
 
 /** The answer once the workspace is deleted. */
 const DELETED = 204;
@@ -34,7 +34,7 @@ async function failureOf(reply: Reply): Promise<Error> {
 export function httpWorkspace(fetchFn: Fetch<'POST'>): WorkspaceServer {
   return {
     remove: async (name: string) => {
-      const reply = await fetchFn('/api/workspace/delete', jsonRequest('POST', { name }));
+      const reply = await postName(fetchFn, '/api/workspace/delete', name);
       if (reply.status !== DELETED) throw await failureOf(reply);
     },
   };
