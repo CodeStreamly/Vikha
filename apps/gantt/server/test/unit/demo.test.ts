@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The demo workspace for the first person into an empty copy: the seed's team with them in it, as its owner,
- * connected to nothing.
+ * connected to nothing; whether it is behind today; its team's time off moved on with the studio's.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { DEMO_NAME, demoDraft, demoTeam } from '../../src/domain/demo.ts';
+import { behindDay, DEMO_NAME, demoDraft, demoTeam, withTimeOff } from '../../src/domain/demo.ts';
 import { makeNewcomer, makeSeedTeam } from '../copying.ts';
-import { makeTeamToml } from '../workspaces.ts';
+import { makeTeamToml, makeWorkspaceSettings } from '../workspaces.ts';
 
 test("a newcomer whose email is a seed person's, whatever its case, is that person: the team is the seed's", () => {
   const seed = makeSeedTeam();
@@ -47,8 +47,61 @@ test('the demo is named Demo, owned by the newcomer, made as a demo on its day, 
       origin: 'demo',
       owner: 'pat@acme.example',
       madeOn: '2026-12-18',
+      caughtUpTo: '2026-12-18',
     },
     secrets: { trackerToken: '', timeOffAddress: '' },
   });
   assert.equal(DEMO_NAME, 'Demo');
+});
+
+test('only a demo caught up to a day before today is behind, and by that day', () => {
+  const demo = makeWorkspaceSettings({ origin: 'demo', caughtUpTo: '2026-12-18' });
+  const cases = [
+    behindDay(demo, '2026-12-19'),
+    behindDay(demo, '2027-06-30'),
+    behindDay(demo, '2026-12-18'),
+    behindDay(demo, '2026-12-17'),
+    behindDay(makeWorkspaceSettings({ origin: 'demo' }), '2026-12-19'),
+    behindDay(makeWorkspaceSettings({ origin: 'environment', caughtUpTo: '2026-12-18' }), '2026-12-19'),
+    behindDay(makeWorkspaceSettings({ caughtUpTo: '2026-12-18' }), '2026-12-19'),
+    behindDay(undefined, '2026-12-19'),
+  ];
+  assert.deepEqual(cases, ['2026-12-18', '2026-12-18', null, null, null, null, null, null]);
+});
+
+test("the team's time off moves on with the studio's, person by person; the newcomer in the seat keeps their name", () => {
+  const held = {
+    timezone: 'Europe/Lisbon',
+    person: [
+      { name: 'Pat Lee', account: 'pm-1', email: makeNewcomer().email, away: ['2026-12-21..2026-12-24'] },
+      { name: 'Dana', account: 'dev-1', away: ['2026-12-21..2026-12-24'] },
+      { name: 'Omar', account: 'dev-9' },
+    ],
+  };
+  const studio = makeTeamToml({
+    person: [
+      { name: 'Pat Morgan', account: 'pm-1', away: ['2026-12-21..2026-12-24', '2027-04-05..2027-04-09'] },
+      { name: 'Dana', account: 'dev-1', away: [] },
+    ],
+  });
+  assert.deepEqual(withTimeOff(held, studio).person, [
+    {
+      name: 'Pat Lee',
+      account: 'pm-1',
+      email: 'pat@acme.example',
+      away: ['2026-12-21..2026-12-24', '2027-04-05..2027-04-09'],
+    },
+    { name: 'Dana', account: 'dev-1', away: [] },
+    { name: 'Omar', account: 'dev-9', away: undefined },
+  ]);
+});
+
+test('a team with nobody in it stays with nobody, and a studio with nobody takes no time off away', () => {
+  assert.deepEqual(
+    [withTimeOff({ timezone: 'UTC' }, makeTeamToml()), withTimeOff(makeTeamToml(), { timezone: 'UTC' }).person],
+    [
+      { timezone: 'UTC', person: [] },
+      [{ name: 'Dana', account: 'dev-1', week_hours: 30, aliases: [], away: undefined }],
+    ],
+  );
 });

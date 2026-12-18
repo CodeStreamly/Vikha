@@ -15,25 +15,16 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { AccessRefused, AGENT_RIGHTS } from '../domain/access.ts';
 import type { TokenAsk } from '../application/tokens.ts';
-import { json, withBody, type Bound, type Ctx } from './answering.ts';
+import { json, siteOrigin, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
 import type { Services } from './services.ts';
 
 /** The largest registration or token request taken: 16 KB. */
 const LIMIT = 16 * 1024;
 
-/** The host names a copy is reached on over plain HTTP: this machine only. */
-const LOCAL = new Set(['127.0.0.1', 'localhost']);
-
-/** The copy's address as the request reached it: `https://vikha.acme.example`, `http://127.0.0.1:63200`. */
-function originOf(c: Ctx): string {
-  const { host, hostname } = new URL(c.req.url);
-  return `${LOCAL.has(hostname) ? 'http' : 'https'}://${host}`;
-}
-
 /** The copy's MCP entry, the one resource its tokens are for. */
 export function resourceOf(c: Ctx): URL {
-  return new URL('/mcp', originOf(c));
+  return new URL('/mcp', siteOrigin(c));
 }
 
 /** The authorization server's metadata (RFC 8414) at this origin. */
@@ -54,7 +45,7 @@ function serverMetadata(origin: string): OAuthMetadata {
 /** The protected resource's metadata (RFC 9728) for the request's origin. */
 function resourceMetadata(c: Ctx): unknown {
   return buildOAuthProtectedResourceMetadata({
-    oauthMetadata: serverMetadata(originOf(c)),
+    oauthMetadata: serverMetadata(siteOrigin(c)),
     resourceServerUrl: resourceOf(c),
     scopesSupported: [...AGENT_RIGHTS],
     resourceName: 'Vikha',
@@ -153,7 +144,7 @@ async function formOf(c: Ctx): Promise<URLSearchParams | null> {
 export function oauthRoutes(app: Hono<Bound>, services: Services): void {
   app.get('/.well-known/oauth-protected-resource', (c) => json(c, 200, resourceMetadata(c)));
   app.get('/.well-known/oauth-protected-resource/mcp', (c) => json(c, 200, resourceMetadata(c)));
-  app.get('/.well-known/oauth-authorization-server', (c) => json(c, 200, serverMetadata(originOf(c))));
+  app.get('/.well-known/oauth-authorization-server', (c) => json(c, 200, serverMetadata(siteOrigin(c))));
   app.post('/mcp/register', (c) => withBody(c, LIMIT, (text) => register(c, services, text)));
   app.post('/mcp/token', async (c) => {
     const form = await formOf(c);

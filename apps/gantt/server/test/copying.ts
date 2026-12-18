@@ -5,16 +5,20 @@
  * with, and parts built over the fixtures' tasks and payments, so the use cases run as the server runs them.
  *
  * @remarks
- * The studio here is the fixtures' (Dana and Pat of Acme, their payments, one tool, Dana and Lee as members); a demo's tasks
- * are the fixtures' items, an environment's workspace has none. Pinned by `test/smoke/copyFactories.test.ts`.
+ * The studio here is the fixtures' (Dana and Pat of Acme, their payments, one tool, Dana and Lee as members), with
+ * one more receipt and one more procurement on 2027-01-04 for a demo caught up past it; a demo's tasks are the
+ * fixtures' items, an environment's workspace has none. A demo's today is the copy's `calendar.demo`, 2026-12-04
+ * unless a test moves it. Pinned by `test/smoke/copyFactories.test.ts`.
  */
 import { CostsService, PaymentsService } from '../src/application/money.ts';
 import type { WorkspaceMember } from '@vikha/domain';
 import type {
   DemoContent,
   DemoCost,
+  DemoEvents,
   DemoReceipt,
   DemoMember,
+  DemoSpan,
   MemberChange,
   MembersStore,
   TaskSource,
@@ -24,10 +28,9 @@ import type {
 import { PlanService } from '../src/application/refresh.ts';
 import { CopyWorkspace, type Parts } from '../src/application/workspace.ts';
 import type { Newcomer } from '../src/domain/demo.ts';
-import type { RawPaymentsDoc } from '../src/domain/raw.ts';
 import { teamFrom, type TeamToml } from '../src/domain/team.ts';
 import { originOf, type Workspace, type WorkspaceDraft } from '../src/domain/workspace.ts';
-import { CLOCK, MemoryCosts, MemoryPayments, paymentsDoc, sourcedTasks, teamFile } from './support.ts';
+import { MemoryCosts, MemoryPayments, paymentsDoc, sourcedTasks, teamFile } from './support.ts';
 import { makeWorkspaceDraft, makeWorkspaceSettings } from './workspaces.ts';
 
 /** The fixtures' team as its file is written: Dana (dev-1, with her email) and Pat (pm-1, with none). */
@@ -87,6 +90,11 @@ class MemoryWorkspaces implements Workspaces {
     return this.#change(id, { team });
   }
 
+  /** The day the demo was caught up to kept. */
+  keepCaughtUp(id: string, day: string): Promise<void> {
+    return this.#change(id, { caughtUpTo: day });
+  }
+
   /** The owner kept in lower case, unless the workspace has one. */
   async keepOwner(id: string, email: string): Promise<boolean> {
     if (this.kept?.settings.owner !== undefined) return false;
@@ -121,41 +129,77 @@ class MemoryFolders implements WorkspaceFiles {
   }
 }
 
-/** The studio a demo is filled with: the fixtures' team with Pat's seat, their payments, one tool, two members. */
+/** Whether the day falls in the span. */
+function isIn(span: DemoSpan, day: string): boolean {
+  return (span.after === null || day > span.after) && day <= span.upTo;
+}
+
+/** The studio a demo is filled with: the fixtures' team with Pat's seat, their payments, two tools, two members. */
 class MemoryStudio implements DemoContent {
   readonly seat = 'pm-1';
-  /** The days it was asked for. */
+  /** The days its team was asked for. */
   readonly days: string[] = [];
-  /** What reading its payments fails with, when it fails. */
+  /** The spans its events were asked for. */
+  readonly spans: DemoSpan[] = [];
+  /** What reading its events fails with, when it fails. */
   failure: Error | null = null;
+  /** A payment, which the plan may not show, that five more are received on 2027-01-10, after the rest. */
+  strayPayment: string | null = null;
+  /** The owner of one more procurement from 2027-01-10, put in after the rest, when there is one. */
+  strayOwner: string | null = null;
+  /** A second amount received on the hundred-dollar payment on 2027-01-04, beside the thirty, when there is one. */
+  secondPart: number | null = null;
+  /** The day Lee starts to see the website, when it is not from the start. */
+  websiteFrom: string | null = null;
 
   /** The fixtures' team. */
-  team(made: string): TeamToml {
-    this.days.push(made);
+  team(day: string): TeamToml {
+    this.days.push(day);
     return makeSeedTeam();
   }
 
-  /** The fixtures' payments, unless reading them fails. */
-  payments(): RawPaymentsDoc {
+  /**
+   * What the span adds, unless reading it fails: the fixtures' payments to a demo being made; forty of the hundred-dollar
+   * payment on 2026-12-03 and thirty on 2027-01-04 (and the second part, when set), then the stray receipts; a design
+   * tool and the studio's code hosting from 2026-12-03, and the website's hosting from 2027-01-04.
+   */
+  events(span: DemoSpan): DemoEvents {
     if (this.failure !== null) throw this.failure;
-    return paymentsDoc();
+    this.spans.push(span);
+    const receipts: DemoReceipt[] = [
+      { payment: 'PL-5', date: '2026-12-03', amount: 40, rate: 1, rateSource: 'manual' },
+      { payment: 'PL-5', date: '2027-01-04', amount: 30, rate: 1, rateSource: 'manual' },
+      ...(this.secondPart === null
+        ? []
+        : [{ payment: 'PL-5', date: '2027-01-04', amount: this.secondPart, rate: 1, rateSource: 'manual' as const }]),
+      ...(this.strayPayment === null
+        ? []
+        : [{ payment: this.strayPayment, date: '2027-01-10', amount: 5, rate: 1, rateSource: 'manual' as const }]),
+    ];
+    const costs = [
+      makeDemoCost(),
+      makeDemoCost({ title: 'Code hosting', vendor: 'Repohub', project: null }),
+      makeDemoCost({ title: 'Website hosting', vendor: 'Cloudnest', from: '2027-01-04' }),
+      ...(this.strayOwner === null
+        ? []
+        : [makeDemoCost({ title: 'Fonts', owner: this.strayOwner, from: '2027-01-10' })]),
+    ];
+    return {
+      payments: span.after === null ? paymentsDoc() : { payments: [] },
+      receipts: receipts.filter((one) => isIn(span, one.date)),
+      costs: costs.filter((one) => isIn(span, one.from)),
+    };
   }
 
-  /** A design tool from the day the demo was made, its project named by name. */
-  costs(made: string): DemoCost[] {
-    return [makeDemoCost({ from: made })];
-  }
-
-  /** Forty of the fixtures' hundred-dollar payment, received on the day the demo was made. */
-  receipts(made: string): DemoReceipt[] {
-    return [{ payment: 'PL-5', date: made, amount: 40, rate: 1, rateSource: 'manual' }];
-  }
-
-  /** Dana, a manager over everything; Lee, a member who sees the website and a project the plan does not have. */
-  members(): readonly DemoMember[] {
+  /**
+   * Dana, a manager over everything; Lee, a member who sees a project the plan does not have and the website, from
+   * `websiteFrom` when it is set, with an archive the plan does not have either.
+   */
+  members(day: string): readonly DemoMember[] {
+    const website = this.websiteFrom === null || day >= this.websiteFrom ? ['Acme — Website', 'Acme — Archive'] : [];
     return [
       { email: 'dana@acme.example', person: 'dev-1', role: 'manager', projects: null },
-      { email: 'lee@acme.example', person: 'dev-2', role: 'member', projects: ['Acme — Website', 'Nowhere'] },
+      { email: 'lee@acme.example', person: 'dev-2', role: 'member', projects: [...website, 'Nowhere'] },
     ];
   }
 }
@@ -191,6 +235,8 @@ function tasksOf(workspace: Workspace | null): TaskSource {
 /** A copy over memory: its store, folders, studio, members, payments, procurements, the lines it logged, the copy. */
 export interface MemoryCopy {
   readonly copy: CopyWorkspace;
+  /** The demo's today, which a test may move. */
+  readonly calendar: { demo: string };
   readonly store: MemoryWorkspaces;
   readonly folders: MemoryFolders;
   readonly studio: MemoryStudio;
@@ -210,12 +256,13 @@ export async function openCopy(store = new MemoryWorkspaces()): Promise<MemoryCo
     new MemoryMembers(),
   ];
   const said: string[] = [];
+  const calendar = { demo: '2026-12-04' };
   const partsOf = (workspace: Workspace | null): Promise<Parts> => {
     const team = { read: () => Promise.resolve(teamFrom(workspace?.settings.team ?? {})) };
     const zone = workspace === null ? 'UTC' : teamFrom(workspace.settings.team ?? {}).timezone;
-    const clock = { today: () => (zone === 'UTC' ? '2026-12-03' : '2026-12-04'), minute: () => `now in ${zone}` };
-    const plans = new PlanService({ tasks: tasksOf(workspace), team, payments, costs, clock: CLOCK });
-    const books = { payments, plans, clock: CLOCK };
+    const clock = { today: () => (zone === 'UTC' ? '2026-12-03' : calendar.demo), minute: () => `now in ${zone}` };
+    const plans = new PlanService({ tasks: tasksOf(workspace), team, payments, costs, clock });
+    const books = { payments, plans, clock };
     const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books) };
     return Promise.resolve({ plans, ...parts, team, isTrackerSet: false, zone, clock });
   };
@@ -224,7 +271,7 @@ export async function openCopy(store = new MemoryWorkspaces()): Promise<MemoryCo
   };
   const deps = { store, files: folders, demo: studio, members, partsOf, say };
   const copy = await CopyWorkspace.open(deps, await store.first());
-  return { copy, store, folders, studio, members, payments, costs, said };
+  return { copy, calendar, store, folders, studio, members, payments, costs, said };
 }
 
 /** The copy holding a kept workspace with the fixtures' team, which no one owns yet. */

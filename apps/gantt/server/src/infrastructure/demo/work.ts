@@ -1,0 +1,136 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The demo studio's work as its tracker shows it on a day: every project that starts within six months of it, each
+ * task done, under way or to do by that day, and the hours logged on the working days before it.
+ *
+ * @remarks
+ * The week before someone's time off they hand their work over on the project under way, a week and a half of work
+ * in one week, so the load shows the rush before a holiday. Hours are spread evenly over a task's working days,
+ * skipping the person's time off.
+ */
+import type { GanttItem, StatusCat, TaskStatus } from '@vikha/domain';
+import { addDays } from '../../domain/days.ts';
+import type { LoggedTime, SourcedTask } from '../../domain/tasks.ts';
+import { ahead, workingDays } from './calendar.ts';
+import { timeOffUntil, type DemoAway } from './people.ts';
+import { HAND_OVER_FROM, projectsUntil, type DemoProject, type DemoTask } from './projects.ts';
+import { studioFile } from './sources.ts';
+
+/** How many weeks of work the week before a holiday holds: half a week more than the person's norm. */
+const RUSH = 1.5;
+
+/** Seconds in an hour. */
+const HOUR = 3600;
+
+/** A status's category. */
+const CATEGORY: Readonly<Record<TaskStatus, StatusCat>> = {
+  'To Do': 'todo',
+  'In Progress': 'progress',
+  'In Review': 'progress',
+  Blocked: 'progress',
+  Done: 'done',
+  Canceled: 'done',
+};
+
+/** A task's status on the day: done once its last day has passed, under way from its first. */
+function statusOn(task: Pick<DemoTask, 'start' | 'due'>, today: string): TaskStatus {
+  if (task.due < today) return 'Done';
+  return task.start <= today ? 'In Progress' : 'To Do';
+}
+
+/**
+ * The project under way when a person's time off is a week away: the last one started by then, which a new project a
+ * month or two after the last, each lasting four months or more, keeps under way.
+ */
+function projectBefore(projects: readonly DemoProject[], away: DemoAway): DemoProject | undefined {
+  const day = addDays(away.from, -7);
+  return projects.findLast((project) => project.start <= day);
+}
+
+/** The hand-over tasks before each time off, by the project they fall in; none for the PM's seat. */
+function handOvers(projects: readonly DemoProject[], aways: readonly DemoAway[]): Map<number, DemoTask[]> {
+  const out = new Map<number, DemoTask[]>();
+  for (const away of aways) {
+    const week = away.weekHours;
+    if (week === null) continue;
+    const project = projectBefore(projects, away);
+    if (project === undefined) continue;
+    const held = out.get(project.number) ?? [];
+    const key = `DEMO-${String(project.number * 100 + HAND_OVER_FROM + held.length + 1)}`;
+    const days = { start: addDays(away.from, -7), due: addDays(away.from, -3) };
+    const base = { key, title: 'Hand-over before time off', assignee: away.person, ...days };
+    const rush = Math.round(week * RUSH);
+    out.set(project.number, [...held, { ...base, estimate: rush, hours: rush, isInvoice: false }]);
+  }
+  return out;
+}
+
+/** The hours a task takes, spread over its working days away from time off, logged on those before today. */
+function logged(task: DemoTask, aways: readonly DemoAway[], today: string): LoggedTime[] {
+  const own = aways.filter((away) => away.person === task.assignee);
+  const days = workingDays(task.start, task.due).filter((day) => !own.some((a) => a.from <= day && day <= a.to));
+  const each = Math.floor((task.hours * HOUR) / days.length);
+  const rest = task.hours * HOUR - each * days.length;
+  return days
+    .filter((day) => day < today)
+    .map((date, index) => ({ person: task.assignee, date, seconds: index === 0 ? each + rest : each }));
+}
+
+/** The item a task or an epic is drawn as. */
+function itemOf(
+  shape: Pick<GanttItem, 'key' | 'type' | 'title' | 'parent' | 'assignee' | 'estimate'>,
+  days: {
+    readonly start: string;
+    readonly due: string;
+    readonly status: TaskStatus;
+  },
+): GanttItem {
+  const isDone = CATEGORY[days.status] === 'done';
+  const base = { ...shape, project: null, epic: null, start: days.start, due: days.due, status: days.status };
+  const more = { blocks: [], created: addDays(days.start, -7), closed: isDone ? days.due : null, history: [] };
+  return { ...base, cat: CATEGORY[days.status], spent: null, ...more, labels: [] };
+}
+
+/** A task of the project as the tracker answers it on the day. */
+function taskOn(
+  task: DemoTask,
+  parent: string | null,
+  on: { readonly today: string; readonly aways: readonly DemoAway[] },
+): SourcedTask {
+  const time = logged(task, on.aways, on.today);
+  const shape = { key: task.key, type: 'task' as const, title: task.title, parent, assignee: task.assignee };
+  const item = itemOf({ ...shape, estimate: task.estimate }, { ...task, status: statusOn(task, on.today) });
+  const spent = Math.round(time.reduce((sum, one) => sum + one.seconds, 0) / 360) / 10;
+  const marks = task.isInvoice ? { invoice: true, labels: ['invoice'] } : {};
+  const people = [{ id: task.assignee, name: task.assignee }];
+  return { item: { ...item, spent, ...marks }, project: null, people, logged: time };
+}
+
+/** A project's epics and tasks as the tracker answers them on the day, its hand-overs under no epic. */
+function projectOn(project: DemoProject, more: readonly DemoTask[], on: Parameters<typeof taskOn>[2]): SourcedTask[] {
+  const seat = studioFile().seat;
+  const epics = project.milestones.flatMap((milestone) => {
+    const shape = { key: milestone.key, type: 'epic' as const, title: milestone.title, parent: null, assignee: seat };
+    const item = itemOf({ ...shape, estimate: null }, { ...milestone, status: statusOn(milestone, on.today) });
+    const epic = { item, project: project.name, people: [], logged: [] };
+    return [epic, ...milestone.tasks.map((task) => taskOn(task, milestone.key, on))];
+  });
+  const handed = more.map((task) => ({ ...taskOn(task, null, on), project: project.name }));
+  return [...epics, ...handed];
+}
+
+/** Every task of the studio as its tracker answers on this day, up to six months ahead. */
+export function workOn(today: string): SourcedTask[] {
+  const until = ahead(today);
+  const projects = projectsUntil(until);
+  const aways = timeOffUntil(until);
+  const handed = handOvers(projects, aways);
+  return projects.flatMap((project) => projectOn(project, handed.get(project.number) ?? [], { today, aways }));
+}
+
+/** The projects shown on the day, ranked: the latest started first, ten points down by two, none below one. */
+export function ranksOn(today: string): Record<string, number> {
+  const projects = projectsUntil(ahead(today)).filter((project) => project.end >= today);
+  return Object.fromEntries(projects.toReversed().map((project, index) => [project.name, Math.max(10 - 2 * index, 1)]));
+}

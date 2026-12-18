@@ -72,6 +72,15 @@ export function hostOf(value: string): string {
   return URL.canParse(url) ? new URL(url).hostname.toLowerCase() : '';
 }
 
+/** The host names a copy is reached on over plain HTTP: this machine only. */
+const PLAIN = new Set(['127.0.0.1', 'localhost']);
+
+/** The copy's address as the request reached it: `https://vikha.acme.example`, `http://127.0.0.1:63200`. */
+export function siteOrigin(c: Ctx): string {
+  const { host, hostname } = new URL(c.req.url);
+  return `${PLAIN.has(hostname) ? 'http' : 'https'}://${host}`;
+}
+
 /** Whether the request comes from a host the server answers. */
 function allowed(c: Ctx, hosts: ReadonlySet<string>): boolean {
   const origin = c.req.header('Origin');

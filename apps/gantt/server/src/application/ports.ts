@@ -16,8 +16,10 @@ export type { Identities } from './signInPorts.ts';
 export type {
   DemoContent,
   DemoCost,
+  DemoEvents,
   DemoMember,
   DemoReceipt,
+  DemoSpan,
   MemberChange,
   MembersStore,
   WorkspaceFiles,

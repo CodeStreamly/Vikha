@@ -1,111 +1,133 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The demo's invented tracker: the studio's tasks dated from the day the demo was made (here Friday 2026-12-18), the
- * hours logged on its subtasks' working days, its marks, and its projects ranked.
+ * The demo's invented tracker: the studio's one timeline from 1 January 2026, laid out for the day it is read on.
+ *
+ * @remarks
+ * It reaches six months ahead, its tasks done, under way or to do by that day, hours logged only before it, and the
+ * rush before each holiday. The days are fixed (Friday 2026-12-18, and a year on); the names are Faker's, so the tests assert the
+ * rules, never a name.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { demoTasks, DemoTracker, studioTasks } from '../../src/infrastructure/demo/tracker.ts';
+import { addDays } from '../../src/domain/days.ts';
+import { addMonths, monthStart, STUDIO_START } from '../../src/infrastructure/demo/calendar.ts';
+import { timeOffUntil } from '../../src/infrastructure/demo/people.ts';
+import { DemoTracker } from '../../src/infrastructure/demo/tracker.ts';
+import { workOn } from '../../src/infrastructure/demo/work.ts';
 
-const MADE = '2026-12-18';
+const TODAY = '2026-12-18';
+const A_YEAR_ON = '2027-12-17';
 
-/** The task with this key, made on MADE. */
-function taskOf(key: string): ReturnType<typeof demoTasks>[number] | undefined {
-  return demoTasks(MADE).find((task) => task.item.key === key);
+/** The months from January 2026 up to the one the day falls in, as `YYYY-MM`. */
+function monthsTo(day: string): string[] {
+  const months: string[] = [];
+  for (let month = 0; monthStart(month) <= day; month += 1) months.push(monthStart(month).slice(0, 7));
+  return months;
 }
 
-test('a task is dated from the day the demo was made, and its moved due day is in its history', () => {
-  const item = taskOf('DEMO-9')?.item;
+test('every month from January 2026 to a day a year on holds work under way and hours logged', () => {
+  const work = workOn(A_YEAR_ON);
+  const busy = new Set(work.flatMap((task) => task.logged.map((time) => time.date?.slice(0, 7))));
+  const open = (month: string): boolean =>
+    work.some((task) => (task.item.start ?? '') <= `${month}-31` && (task.item.due ?? '') >= `${month}-01`);
+  const idle = monthsTo(A_YEAR_ON).filter((month) => !busy.has(month) || !open(month));
+  assert.deepEqual([idle, monthsTo(A_YEAR_ON).length], [[], 24]);
+});
+
+test('the work reaches six months ahead: a project starts in the last two months before it, none after it', () => {
+  const starts = workOn(TODAY)
+    .filter((task) => task.item.type === 'epic' && task.item.key.endsWith('01'))
+    .map((task) => task.item.start ?? '')
+    .toSorted();
+  const last = starts.at(-1) ?? '';
+  assert.deepEqual([last > addMonths(TODAY, 4), last <= addMonths(TODAY, 6), starts[0]], [true, true, '2026-01-12']);
+});
+
+test('no hour is logged on or after today, and every task is done, under way or to do by its days', () => {
+  const work = workOn(TODAY);
+  const late = work.flatMap((task) => task.logged.filter((time) => (time.date ?? '') >= TODAY));
+  const wrong = work.filter(({ item }) => {
+    const due = item.due ?? '';
+    const start = item.start ?? '';
+    if (due < TODAY) return item.status !== 'Done' || item.closed !== due;
+    return item.status !== (start <= TODAY ? 'In Progress' : 'To Do') || item.closed !== null;
+  });
+  assert.deepEqual([late, wrong.map(({ item }) => item.key)], [[], []]);
+});
+
+test('a later day keeps the earlier timeline: the same tasks on the same days, the same hours before the earlier day', () => {
+  const before = workOn(TODAY);
+  const after = new Map(workOn(A_YEAR_ON).map((task) => [task.item.key, task]));
+  const changed = before.filter(({ item, logged }) => {
+    const later = after.get(item.key);
+    const then = later?.logged.filter((time) => (time.date ?? '') < TODAY);
+    const same = [item.title, item.start, item.due, item.assignee, item.estimate, logged];
+    return (
+      JSON.stringify([
+        later?.item.title,
+        later?.item.start,
+        later?.item.due,
+        later?.item.assignee,
+        later?.item.estimate,
+        then,
+      ]) !== JSON.stringify(same)
+    );
+  });
+  assert.deepEqual([changed.map(({ item }) => item.key), after.size > before.length], [[], true]);
+});
+
+test('the same day always gives the same work', () => {
+  assert.deepEqual(workOn(TODAY), workOn(TODAY));
+});
+
+test('the week before each time off its person hands work over: half a week more than their norm, in that week', () => {
+  const work = workOn(TODAY);
+  const handOvers = work.filter((task) => task.item.title === 'Hand-over before time off').map(({ item }) => item);
+  const aways = timeOffUntil(addMonths(TODAY, 6));
+  const misplaced = handOvers.filter(
+    (item) =>
+      !aways.some(
+        (away) =>
+          away.person === item.assignee && addDays(away.from, -7) === item.start && addDays(away.from, -3) === item.due,
+      ),
+  );
+  const rush = [...new Set(handOvers.map((item) => `${item.assignee ?? ''} ${String(item.estimate)}`))].toSorted();
   assert.deepEqual(
-    [item?.start, item?.due, item?.status, item?.cat, item?.created, item?.closed, item?.history],
-    [
-      '2026-12-08',
-      '2026-12-24',
-      'In Progress',
-      'progress',
-      '2026-12-01',
-      null,
-      [{ field: 'due', from: '2026-12-20', to: '2026-12-24', by: 'acct-pm', at: '2026-12-16' }],
-    ],
+    [misplaced, rush],
+    [[], ['acct-lee 60', 'acct-nadia 60', 'acct-omar 48', 'acct-sofia 60', 'acct-theo 36']],
   );
 });
 
-test("a subtask's spent hours are logged evenly on its working days, the weekend skipped", () => {
-  const logged = taskOf('DEMO-8')?.logged;
-  const days = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15'];
-  assert.deepEqual(
-    logged,
-    days.map((date) => ({ person: 'acct-nadia', date, seconds: 7200 })),
+test("an invoice task is the PM seat's, marked so, on its milestone's last day, under that milestone", () => {
+  const work = workOn(TODAY);
+  const epics = new Map(work.filter((task) => task.item.type === 'epic').map((task) => [task.item.key, task.item]));
+  const invoices = work.filter((task) => task.item.invoice === true);
+  const wrong = invoices.filter(
+    ({ item }) =>
+      item.assignee !== 'acct-pm' || item.labels.join() !== 'invoice' || epics.get(item.parent ?? '')?.due !== item.due,
   );
+  assert.deepEqual([wrong, invoices.length > epics.size / 2], [[], true]);
 });
 
-test('hours that do not split evenly put the rest on the first day, and only days before the demo are logged', () => {
-  const logged = taskOf('DEMO-44')?.logged ?? [];
-  assert.deepEqual(
-    [logged.length, logged[0]?.date, logged[0]?.seconds, logged[1]?.seconds, logged.at(-1)?.date],
-    [19, '2026-11-23', 3420, 3410, '2026-12-17'],
-  );
+test('every task key is unique and every task hangs on an epic of its project or names its project', () => {
+  const work = workOn(A_YEAR_ON);
+  const keys = new Set(work.map((task) => task.item.key));
+  const homeless = work.filter((task) => task.project === null && !keys.has(task.item.parent ?? ''));
+  assert.deepEqual([keys.size, homeless], [work.length, []]);
 });
 
-test('a subtask nobody worked on yet, and a task with no estimate, log nothing', () => {
-  assert.deepEqual([taskOf('DEMO-11')?.logged, taskOf('DEMO-6')?.logged], [[], []]);
+test('the studio started on 1 January 2026, and its first project on the first Monday after', () => {
+  const first = workOn(TODAY).find((task) => task.item.type === 'epic');
+  assert.deepEqual([STUDIO_START, first?.item.start, first?.item.key], ['2026-01-01', '2026-01-12', 'DEMO-101']);
 });
 
-test('a done task closed on its due day; a blocked one says since when and why, and what it blocks', () => {
-  const [done, blocked] = [taskOf('DEMO-6')?.item, taskOf('DEMO-14')?.item];
-  assert.deepEqual(
-    [done?.closed, done?.cat, blocked?.blockedSince, blocked?.blockedNote, blocked?.blocks],
-    [
-      '2026-12-15',
-      'done',
-      '2026-12-17',
-      "Waiting for the keys of Acme's payment provider; asked their IT on Monday.",
-      ['DEMO-16'],
-    ],
-  );
-});
-
-test('an invoice task is marked, a level-of-effort epic too, and a subtask carries its estimate and hours', () => {
-  const [invoice, support, subtask] = [taskOf('DEMO-17'), taskOf('DEMO-32'), taskOf('DEMO-13')];
-  assert.deepEqual(
-    [
-      invoice?.item.labels,
-      invoice?.item.invoice,
-      support?.item.loe,
-      subtask?.item.estimate,
-      subtask?.item.spent,
-      subtask?.project,
-    ],
-    [['invoice'], true, true, 24, 22, null],
-  );
-});
-
-test('an epic that is not level of effort, a task that sends no invoice, and a task with no links carry no marks', () => {
-  const [epic, task, story] = [taskOf('DEMO-29')?.item, taskOf('DEMO-16')?.item, taskOf('DEMO-2')?.item];
-  assert.deepEqual(
-    [epic?.loe, task?.invoice, story?.blocks, story?.labels, story?.blockedSince],
-    [undefined, undefined, [], [], undefined],
-  );
-});
-
-test('a task names its assignee by id, so the team gives the name; an unassigned one names nobody', () => {
-  assert.deepEqual(taskOf('DEMO-2')?.people, [{ id: 'acct-lee', name: 'acct-lee' }]);
-});
-
-test("every task has a unique key, every subtask's parent is a task, and every other task names its project", () => {
-  const rows = studioTasks().tasks;
-  const keys = rows.map((row) => row.key);
-  const orphans = rows.filter((row) => row.parent !== null && !keys.includes(row.parent));
-  const homeless = rows.filter((row) => row.type !== 'subtask' && row.project === null);
-  assert.deepEqual([new Set(keys).size, keys.length, orphans, homeless], [62, 62, [], []]);
-});
-
-test('the tracker pulls nothing, answers the tasks, says it was read now and ranks the website first', async () => {
-  const tracker = new DemoTracker(MADE, () => '2026-12-20T09:30');
+test("the tracker pulls nothing, answers the day's work, says it was read now and ranks the latest project first", async () => {
+  const tracker = new DemoTracker({ today: () => TODAY, minute: () => '2026-12-18T09:30' });
   await tracker.pull();
+  const ranks = Object.values(await tracker.read());
   assert.deepEqual(
-    [(await tracker.tasks()).length, await tracker.pulledAt(), await tracker.read()],
-    [62, '2026-12-20T09:30', { 'Acme — Website': 10, 'Lumen Works — Mobile app': 8, 'Northwind — Data platform': 6 }],
+    [await tracker.tasks(), await tracker.pulledAt(), ranks.slice(0, 3), ranks.at(-1)],
+    [workOn(TODAY), '2026-12-18T09:30', [10, 8, 6], 1],
   );
 });

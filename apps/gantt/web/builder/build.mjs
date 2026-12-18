@@ -3,7 +3,8 @@
 // Builds the page into dist/: the host (src/main.ts bundled by esbuild into host.js), the consent window an AI client
 // opens (src/consent.html with src/consentMain.ts bundled into consent.js), the page where the owner deletes the
 // workspace (src/workspaceDelete.html with src/workspaceDeleteMain.ts bundled into workspaceDelete.js), the vendored design system
-// (../design-system: its files and its fonts as ds/fonts/), React, the chart library (vendor/echarts.mjs bundled into
+// (../design-system: its files and its fonts as ds/fonts/), the app's icons and manifest (src/icons/,
+// src/manifest.webmanifest), React, the chart library (vendor/echarts.mjs bundled into
 // vendor/echarts.js as window.echarts) and the IBM Plex fonts from node_modules. Nothing is fetched at run time; the
 // server serves dist/ as is. Every path here is the web package's (apps/gantt/web), one folder above this script.
 // `--watch` (compose.yaml's `web` service) keeps running: esbuild rebuilds host.js on every change to src/, and the
@@ -36,8 +37,12 @@ const statics = [
   [join(here, 'src', 'index.html'), join(dist, 'index.html')],
   [join(here, 'src', 'consent.html'), join(dist, 'consent.html')],
   [join(here, 'src', 'workspaceDelete.html'), join(dist, 'workspaceDelete.html')],
+  [join(here, 'src', 'manifest.webmanifest'), join(dist, 'manifest.webmanifest')],
   ...['bundle.js', 'bundle.css', 'tokens.css'].map((f) => [join(ds, f), join(dist, 'ds', f)]),
 ];
+// The app's icons and its link preview image, under icons/; favicon.ico also at the root, where browsers look first.
+cpSync(join(here, 'src', 'icons'), join(dist, 'icons'), { recursive: true });
+cpSync(join(here, 'src', 'icons', 'favicon.ico'), join(dist, 'favicon.ico'));
 for (const [from, to] of statics) cpSync(from, to);
 // The page as built, VIKHA_PAGE: the product's version (version.txt at the root, release-please's), which an open
 // page compares with the version the server answers to offer a reload onto a newer one; and the image's commit and

@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The copy's workspace as the running server holds it: its plan, money and team, made again whenever the workspace
- * changes; the demo made for the first person into an empty copy; the owner kept; the workspace deleted.
+ * changes; the demo made for the first person into an empty copy, and caught up each later day it is read on; the
+ * owner kept; the workspace deleted.
  *
  * @remarks
- * A copy holds one workspace or none. With none (a new install, or after a delete) nobody is on its team, and the
- * first person who signs in by a way the copy offers gets the demo workspace, the invented studio filled in through
- * the use cases (`demo.ts`), as its owner. A delete removes the workspace and all its data for good and leaves the copy empty; nothing makes a
- * workspace again but the next such sign-in. One change at a time: two first sign-ins make one demo.
+ * A copy holds one workspace or none. With none (a new install, or after a delete) the first person who signs in by a
+ * way the copy offers gets the demo, the invented studio put in through the use cases (`demo.ts`), as its owner. A
+ * delete removes the workspace and all its data for good. One change at a time: two first sign-ins make one demo.
  */
-import { demoDraft, type Newcomer } from '../domain/demo.ts';
-import { fillDemo } from './demo.ts';
+import { behindDay, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
+import { catchUpDemo, fillDemo } from './demo.ts';
 import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -59,17 +59,63 @@ export class CopyWorkspace implements EntryDoor {
   #workspace: Workspace | null;
   #parts: Parts;
   readonly #line = new Serial();
+  /** How many runs are putting a demo in now: the plan read meanwhile is not caught up again. */
+  #catchings = 0;
 
-  /** Over these dependencies, holding this workspace and its parts. */
+  /** Over these dependencies, holding this workspace and its parts, their plan catching a demo up before each read. */
   private constructor(deps: CopyDeps, workspace: Workspace | null, parts: Parts) {
     this.#deps = deps;
     this.#workspace = workspace;
     this.#parts = parts;
+    parts.plans.openWith(() => this.caughtUp());
   }
 
   /** The copy holding this workspace (none: null), its parts made. */
   static async open(deps: CopyDeps, workspace: Workspace | null): Promise<CopyWorkspace> {
     return new CopyWorkspace(deps, workspace, await deps.partsOf(workspace));
+  }
+
+  /**
+   * A demo read on a later day than it was caught up to gets the studio's days between, through the use cases, and
+   * its plan laid out again for today; any other workspace, and a demo caught up or being put in, stays as it is.
+   */
+  async caughtUp(): Promise<void> {
+    const upTo = this.#parts.clock.today();
+    if (this.#catchings > 0 || this.#behind(upTo) === null) return;
+    await this.#catching(() => this.#line.run(() => this.#caughtUpTo(upTo)));
+  }
+
+  /** Run this while a demo is put in, so the plan it reads is not caught up again meanwhile, nor in an outer run. */
+  async #catching(run: () => Promise<void>): Promise<void> {
+    this.#catchings += 1;
+    try {
+      await run();
+    } finally {
+      this.#catchings -= 1;
+    }
+  }
+
+  /** The demo held and the day it was caught up to, when it is behind the day; null for any other workspace. */
+  #behind(upTo: string): { readonly workspace: Workspace; readonly after: string } | null {
+    const workspace = this.#workspace;
+    if (workspace === null) return null;
+    const after = behindDay(workspace.settings, upTo);
+    return after === null ? null : { workspace, after };
+  }
+
+  /** The held demo, if still behind (the line may have deleted it), caught up: its books, time off, the day kept. */
+  async #caughtUpTo(upTo: string): Promise<void> {
+    const behind = this.#behind(upTo);
+    if (behind === null) return;
+    const { workspace, after } = behind;
+    const { store, demo } = this.#deps;
+    const admitting = { team: new TeamAccess(this, this.#deps.members), owner: workspace.settings.owner };
+    await catchUpDemo({ parts: this.#parts, content: demo, span: { after, upTo } }, admitting);
+    const team = withTimeOff(workspace.settings.team ?? {}, demo.team(upTo));
+    await store.keepTeam(workspace.id, team);
+    await store.keepCaughtUp(workspace.id, upTo);
+    this.#workspace = { ...workspace, settings: { ...workspace.settings, team, caughtUpTo: upTo } };
+    await this.#parts.plans.refresh();
   }
 
   /** The parts of the workspace held now. */
@@ -154,11 +200,17 @@ export class CopyWorkspace implements EntryDoor {
     });
   }
 
-  /** The kept demo held, then filled through the use cases as its owner. */
+  /**
+   * The kept demo held, then filled through the use cases as its owner; a plan read meanwhile, by a watcher too, waits
+   * on no catch-up.
+   */
   async #filled(kept: Workspace, by: { readonly made: string; readonly owner: string }): Promise<void> {
     const { demo, members } = this.#deps;
-    await this.#become(kept);
-    await fillDemo({ parts: this.parts(), content: demo, team: new TeamAccess(this, members), ...by });
+    const team = new TeamAccess(this, members);
+    await this.#catching(async () => {
+      await this.#become(kept);
+      await fillDemo({ parts: this.parts(), content: demo, team, ...by });
+    });
   }
 
   /** Everything a half-made demo left wiped, so the copy is empty again. */
@@ -187,23 +239,8 @@ export class CopyWorkspace implements EntryDoor {
   async #become(workspace: Workspace | null): Promise<void> {
     this.#workspace = workspace;
     const parts = await this.#deps.partsOf(workspace);
+    parts.plans.openWith(() => this.caughtUp());
     this.#parts = parts;
     for (const watcher of this.#watchers) await watcher(parts);
   }
-}
-
-/** What runs on a schedule reads through: the plan's refresh and last pull, and the time zone, of the workspace held. */
-interface Following {
-  readonly refresh: () => Promise<unknown>;
-  readonly pulledAt: () => Promise<string>;
-  readonly zone: () => string;
-}
-
-/** The plan and zone of whichever workspace the copy holds at each call, so a change reaches the schedules at once. */
-export function following(copy: CopyWorkspace): Following {
-  return {
-    refresh: () => copy.parts().plans.refresh(),
-    pulledAt: () => copy.parts().plans.pulledAt(),
-    zone: () => copy.parts().zone,
-  };
 }

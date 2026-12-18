@@ -25,6 +25,7 @@ import { memberRoutes } from './members.ts';
 import { accessIn, rightsRoutes } from './rights.ts';
 import { planSeen } from '../domain/seen.ts';
 import { signInRoutes } from './signIn.ts';
+import { pageText } from './pages.ts';
 import { contentType, staticFile } from './static.ts';
 import { updateRoutes } from './updates.ts';
 import { workspaceRoutes } from './workspace.ts';
@@ -64,7 +65,9 @@ function staticRoutes(app: Hono<Bound>, site: Site): void {
   app.get('*', (c) => {
     const target = staticFile(site.static, pathOf(c));
     if (target === null) return json(c, 404, { error: 'Not Found' });
-    return sent(c, 200, { body: readFileSync(target), type: contentType(target) });
+    const type = contentType(target);
+    const body = type.startsWith('text/html') ? pageText(c, target) : readFileSync(target);
+    return sent(c, 200, { body, type });
   });
 }
 

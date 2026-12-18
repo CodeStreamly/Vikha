@@ -49,14 +49,24 @@ export class PlanService {
   #priorities: Record<string, number> = {};
   #last: Built | null = null;
   readonly #line = new Serial();
+  #opening: () => Promise<void> = () => Promise.resolve();
 
   /** A service over these sources; nothing is read yet. */
   constructor(sources: PlanSources) {
     this.#src = sources;
   }
 
+  /**
+   * Run this before each read of the plan, outside the one build at a time: a demo caught up to today
+   * (`workspace.ts`).
+   */
+  openWith(opening: () => Promise<void>): void {
+    this.#opening = opening;
+  }
+
   /** The plan as last built, with the database's payments as they are now; built from the cache the first time. */
-  last(): Promise<Built> {
+  async last(): Promise<Built> {
+    await this.#opening();
     return this.#line.run(async () => {
       this.#last = this.#last === null ? await this.#build(false) : await this.#repaid(this.#last);
       return this.#last;
@@ -64,7 +74,8 @@ export class PlanService {
   }
 
   /** Pull the task source and build again. */
-  refresh(): Promise<Built> {
+  async refresh(): Promise<Built> {
+    await this.#opening();
     return this.#line.run(async () => {
       this.#last = await this.#build(true);
       return this.#last;

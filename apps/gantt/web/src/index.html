@@ -4,6 +4,28 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Vikha</title>
+    <!-- The app's icon: the tab's (favicon.ico, the SVG), the phone's home screen, and installing the page as an app. -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="description" content="A project manager's plan: milestones, people, load and money." />
+    <!-- The link preview (Open Graph, read by Facebook, Telegram, LinkedIn, Slack; the X card): the server writes the
+     copy's own address for %VIKHA_ORIGIN%, since these services take the image only by its full address. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Vikha" />
+    <meta property="og:title" content="Vikha" />
+    <meta property="og:description" content="A project manager's plan: milestones, people, load and money." />
+    <meta property="og:url" content="%VIKHA_ORIGIN%/" />
+    <meta property="og:image" content="%VIKHA_ORIGIN%/icons/preview.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Vikha: a cube outlined in white with a network of points inside" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Vikha" />
+    <meta name="twitter:description" content="A project manager's plan: milestones, people, load and money." />
+    <meta name="twitter:image" content="%VIKHA_ORIGIN%/icons/preview.png" />
     <!-- Fonts, React and the design system are served from this machine: the page loads nothing from the internet. -->
     <link rel="stylesheet" href="vendor/fonts.css" />
     <link rel="stylesheet" href="ds/tokens.css" />

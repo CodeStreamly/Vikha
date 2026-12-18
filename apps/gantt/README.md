@@ -61,10 +61,19 @@ draws one.
 **The demo workspace and deleting a workspace.** A copy with no workspace (a new install whose `.env` names no
 tracker and no team file, or one whose workspace was deleted) lets in the first person who signs in by a way it
 offers with an email the provider has verified. That person becomes the owner of a new workspace «Demo»: an invented
-studio (`server/src/infrastructure/demo/`) with three clients' projects, six people and the PM's seat taken by the
-newcomer, dated from the day it is made. Its tasks come from an invented tracker («Refresh» works); its payments, money received,
-procurements and members' access are put in through the same use cases the page and an agent call, each logged. It
-reads no tracker, team file or calendar. From then on only the owner and the team
+studio (`server/src/infrastructure/demo/`), six people with the PM's seat taken by the newcomer, that started on
+1 January 2026: its whole life to today and six months ahead. A new project starts every month or two for an invented
+client (names from Faker, seeded per month), its milestones and tasks from the pools in `pools.json`, with hours
+logged on working days, an advance and a payment per milestone (some paid late, some in two parts), the studio's tools,
+each project's contractor and subscriptions, one referral fee, and everyone's time off with the rush the week before
+it. The studio is one fixed timeline: the same day always tells the same story, and a later day only adds to it. Its
+tasks come from an invented tracker that lays the timeline out for the day it is read on («Refresh» works); its
+payments, money received, procurements and members' access are put in through the same use cases the page and an
+agent call, each logged. The demo keeps the day it was caught up to; read on a later day, it gains the payments that
+became known, the money received and the procurements booked since, and a member who sees chosen projects gets those
+that started meanwhile beside the ones the owner left them, through those use cases; nothing in it is changed or
+deleted. A team's own workspace is never caught up. It reads no tracker, team file or calendar. From then
+on only the owner and the team
 get in. A copy whose workspace came from `.env` and the team file has no owner until the first member signs in, who
 becomes it. The owner deletes the workspace for good, with every setting, payment, procurement, agent connection and
 the task cache, by typing its name on the page `/workspace/delete` (`web/src/workspaceDeleteMain.ts` mounts the design
@@ -190,6 +199,8 @@ web/src/                    the page (TypeScript)
   index.html, main.ts       the page and its composition root
   consent.html, consentMain.ts  the consent window /mcp/authorize serves, and its composition root
   workspaceDelete.html, workspaceDeleteMain.ts  the workspace's delete /workspace/delete serves, and its root
+  icons/, manifest.webmanifest  the app's icon (favicon, home screen, install) and its link preview image; the server
+                            writes the copy's own address into each page where it says %VIKHA_ORIGIN%
 design-system/              the Vikha design system, a published version, vendored as is (VERSION.json)
 ```
 
