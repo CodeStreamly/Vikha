@@ -47,6 +47,11 @@ own runner does. Queries go through Kysely, typed by
   database and compares the schema from `pg_catalog` (columns, constraints, indexes, policies, functions, types, row
   level security, every privilege, default ones included) after each; `test/integration/rollbackData.test.ts` shows
   rows surviving and a refusal.
+- **A migration still being written** may change after the running app applied it, and the development database
+  keeps the old shape. `.venv/bin/python scripts/checks/dev_migration_undo.py <version>` runs its rollback and takes
+  it out of `schema_migrations` in one transaction, as the app's role. It works only on the development stack, where
+  `apps/gantt/.env` is the seeded one. The app applies the migration again at its next start (a change to a server
+  file restarts it).
 - **Read the PostgreSQL documentation for every construct** you use (and, once we are on it, Supabase's), not a
   sibling migration or memory. The file's header says why the change exists.
 - **The owner's data is live.** A migration is safe for the rows already there: a new `NOT NULL` column has a
