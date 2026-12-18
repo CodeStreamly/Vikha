@@ -5,7 +5,8 @@
  * workspace's settings window shows them.
  *
  * @remarks
- * No token is in it: the tracker's only as whether one is set, the calendar's secret address not at all.
+ * No token is in it: the tracker's only as whether one is set, the calendar's secret address not at all. A save
+ * from the window sends a {@link WorkspaceChange} (`PUT /api/workspace`).
  */
 import type { TaskStatus } from './plan.ts';
 
@@ -31,6 +32,37 @@ export interface WorkspaceTracker {
   readonly statuses: Readonly<Record<string, TaskStatus>> | null;
 }
 
+/** The workspace's AI as its settings keep it: whether it is on, the model and effort, what every agent reads first. */
+export interface WorkspaceAi {
+  readonly on: boolean;
+  readonly provider: 'anthropic';
+  readonly model?: 'fable' | 'opus' | 'sonnet' | 'haiku';
+  readonly effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  /** What every agent reads before it works. */
+  readonly guide?: string;
+  /** Whether tasks are proposed from meetings. */
+  readonly meetings?: boolean;
+  /** Who sees an agent's sessions: the project's team, or only who started it. */
+  readonly sessions?: 'team' | 'own';
+}
+
+/** One of the workspace's automations: when it runs, for which project, what it does and where it says it. */
+export interface WorkspaceAutomation {
+  readonly id: string | null;
+  readonly template: string | null;
+  readonly on: boolean;
+  readonly trigger: 'weekly' | 'daily' | 'problem';
+  /** The problem rule it answers; null for any. */
+  readonly kind: string | null;
+  /** The project it is for; null: every project. */
+  readonly project: string | null;
+  readonly action: 'draftReport' | 'digest' | 'remind' | 'task';
+  readonly channel: 'inapp' | 'mail' | 'slack';
+}
+
+/** A setting the copy's environment (or its team file) sets for a workspace drafted from it: it wins over the kept one. */
+export type FixedPart = 'site' | 'project' | 'email' | 'token' | 'prioritiesPage' | 'calendar' | 'timezone';
+
 /** The workspace's settings as the copy runs on them. */
 export interface WorkspaceView {
   readonly name: string;
@@ -40,4 +72,57 @@ export interface WorkspaceView {
   /** The time zone the team's days are counted in. */
   readonly timezone: string;
   readonly team: readonly WorkspacePerson[];
+  /** The AI's settings; null until they are first saved. */
+  readonly ai: WorkspaceAi | null;
+  readonly automations: readonly WorkspaceAutomation[];
+  /** The settings the copy's environment sets, shown with its values: changed there, never here. */
+  readonly fixed: readonly FixedPart[];
+}
+
+/** The tracker as a save sets it: what the view shows, without whether a token is set. */
+export type TrackerChange = Omit<WorkspaceTracker, 'tokenSet'>;
+
+/** A save of the workspace's settings: every part the server keeps, as the window left it. */
+export interface WorkspaceChange {
+  readonly name: string;
+  readonly tracker: TrackerChange;
+  /** A new token for the tracker's account; null keeps the one set. */
+  readonly token: string | null;
+  readonly calendar: string;
+  readonly timezone: string;
+  readonly ai: WorkspaceAi | null;
+  readonly automations: readonly WorkspaceAutomation[];
+}
+
+/** Why a save was made: the person's comment (may be empty) and what it changed, in words. */
+export interface WorkspaceWhy {
+  readonly comment: string;
+  readonly summary: string;
+}
+
+/** The parts the copy's environment may set, in the window's order. */
+export const FIXED_PARTS: readonly FixedPart[] = [
+  'site',
+  'project',
+  'email',
+  'token',
+  'prioritiesPage',
+  'calendar',
+  'timezone',
+];
+
+/** Each part the environment may set, as a change asks for it. */
+const ASKED: Readonly<Record<FixedPart, (change: WorkspaceChange) => string | null>> = {
+  site: (change) => change.tracker.site,
+  project: (change) => change.tracker.project,
+  email: (change) => change.tracker.email,
+  token: (change) => change.token,
+  prioritiesPage: (change) => change.tracker.prioritiesPage,
+  calendar: (change) => change.calendar,
+  timezone: (change) => change.timezone,
+};
+
+/** The value a change asks for a part the environment may set; null: it leaves the part as set (a token not typed). */
+export function askedOf(change: WorkspaceChange, part: FixedPart): string | null {
+  return ASKED[part](change);
 }

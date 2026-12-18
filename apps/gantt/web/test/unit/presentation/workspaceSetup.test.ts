@@ -6,21 +6,25 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { WorkspaceWhy } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../../design-system/index.d.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
 import { workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
 
-void test('the setup goes to GanttApp with the save that keeps it, the saved setup handed back', async () => {
-  const saved: WorkspaceSetup[] = [];
+void test('the setup goes to GanttApp with the save that keeps it, with why and not who, the saved setup handed back', async () => {
+  const saved: [WorkspaceSetup, WorkspaceWhy][] = [];
   const shown = setupOf(makeWorkspaceView(), null);
-  const props = workspaceSetupProps(shown, (next) => {
-    saved.push(next);
+  const props = workspaceSetupProps(shown, (next, why) => {
+    saved.push([next, why]);
     return Promise.resolve({ ...next, currency: 'EUR' });
   });
-  const change = { action: 'workspace.edit' as const, comment: '', summary: 'Currency: EUR' };
+  const change = { action: 'workspace.edit' as const, by: 'dev-1', comment: 'Euros now', summary: 'Currency: EUR' };
   const after = await props.onWorkspaceSave?.(shown, change);
-  assert.deepEqual([props.workspaceSetup?.name, saved, after?.currency], ['Acme', [shown], 'EUR']);
+  assert.deepEqual(
+    [props.workspaceSetup?.name, saved, after?.currency],
+    ['Acme', [[shown, { comment: 'Euros now', summary: 'Currency: EUR' }]], 'EUR'],
+  );
 });
 
 void test('no setup leaves GanttApp without the workspace’s settings, so its menu has no entry', () => {

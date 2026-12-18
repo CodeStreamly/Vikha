@@ -8,7 +8,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { draftOf } from '../../src/environment.ts';
 import {
+  makeAutomation,
+  makeFixed,
   makeKey,
+  makeWorkspaceChange,
   makeTeamToml,
   makeWorkspaceDraft,
   makeWorkspaceEnv,
@@ -58,5 +61,28 @@ test("Acme's team is Dana in Kyiv's time, and an override changes only its field
   assert.deepEqual(
     [makeTeamToml().timezone, makeTeamToml().person?.[0]?.account, makeTeamToml({ timezone: 'UTC' })],
     ['Europe/Kyiv', 'dev-1', { ...makeTeamToml(), timezone: 'UTC' }],
+  );
+});
+
+test('a save moves the workspace to Lumen Works in Warsaw, fresh on every call, an override changing only its field', () => {
+  const change = makeWorkspaceChange();
+  assert.deepEqual(
+    [change.name, change.tracker.site, change.token, change.timezone, change === makeWorkspaceChange()],
+    ['Lumen Works', 'https://lumen.example', null, 'Europe/Warsaw', false],
+  );
+  assert.deepEqual(makeWorkspaceChange({ token: 'token-2' }), { ...makeWorkspaceChange(), token: 'token-2' });
+});
+
+test('an automation is a weekly report for every project, and an override changes only its field', () => {
+  assert.deepEqual(
+    [makeAutomation().trigger, makeAutomation().project, makeAutomation({ on: false })],
+    ['weekly', null, { ...makeAutomation(), on: false }],
+  );
+});
+
+test('the fixed environment sets every part as Lumen Works runs, and an override changes only its own', () => {
+  assert.deepEqual(
+    [Object.keys(makeFixed()).length, makeFixed().timezone, makeFixed({ project: 'ACME' })],
+    [7, 'Europe/Warsaw', { ...makeFixed(), project: 'ACME' }],
   );
 });

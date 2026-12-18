@@ -58,6 +58,17 @@ interface WorkspaceMembersTable {
   updated_at: string | null;
 }
 
+/** One change to a workspace's settings: who made it, what it changed and why; never changed after. */
+interface WorkspaceLogTable {
+  id: Generated<string>;
+  workspace_id: string;
+  by_person: string;
+  action: 'workspace.edit';
+  summary: string;
+  comment: Defaulted<string>;
+  created_at: Defaulted<string>;
+}
+
 /** The last update the copy started by itself at night, one row. */
 interface NightUpdatesTable {
   id: number;
@@ -202,6 +213,7 @@ export interface Database extends PaymentTables, CostTables, AgentTables {
   settings: SettingsTable;
   workspaces: WorkspacesTable;
   workspace_members: WorkspaceMembersTable;
+  workspace_log: WorkspaceLogTable;
   copy_marks: CopyMarksTable;
   night_updates: NightUpdatesTable;
   nbu_rates: NbuRatesTable;

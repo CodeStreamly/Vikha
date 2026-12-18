@@ -13,21 +13,28 @@ type Forbidding = abstract new (...args: never[]) => Error;
  *
  * @throws The error itself when it is no refusal, for the catch-all to report as a 500.
  */
-async function answeredOrRefused(c: Ctx, forbidding: Forbidding, change: () => Promise<Response>): Promise<Response> {
+async function answeredOrRefused(
+  c: Ctx,
+  forbidding: Forbidding | null,
+  change: () => Promise<Response>,
+): Promise<Response> {
   try {
     return await change();
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: firstLine(error) });
-    if (error instanceof forbidding) return json(c, 403, { error: error.message });
+    if (forbidding !== null && error instanceof forbidding) return json(c, 403, { error: error.message });
     if (error instanceof RefusedError) return json(c, 422, { error: error.message });
     throw error;
   }
 }
 
-/** What a change by a JSON body takes: the largest body, and the error class that says the person may not make it. */
+/**
+ * What a change by a JSON body takes: the largest body, and the error class that says the person may not make it
+ * (null where the rights guard alone decides that).
+ */
 interface Taking {
   readonly limit: number;
-  readonly forbidding: Forbidding;
+  readonly forbidding: Forbidding | null;
 }
 
 /** The change the request's JSON body asks for, answered as {@link answeredOrRefused} does; 400 when there is no body. */

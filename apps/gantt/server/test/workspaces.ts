@@ -6,7 +6,9 @@
  * @remarks
  * Pinned by `test/smoke/workspaceFactories.test.ts`.
  */
+import type { WorkspaceAutomation, WorkspaceChange } from '@vikha/domain';
 import type { TeamToml } from '../src/domain/team.ts';
+import type { Fixed } from '../src/domain/workspaceChange.ts';
 import type { WorkspaceDraft, WorkspaceSecrets, WorkspaceSettings } from '../src/domain/workspace.ts';
 
 /** What Acme's workspace connects to: its tracker at acme.example, its time off calendar. */
@@ -50,4 +52,31 @@ export function makeTeamToml(over: Partial<TeamToml> = {}): TeamToml {
 /** A 32-byte key, every byte the one given. */
 export function makeKey(byte = 7): Buffer {
   return Buffer.alloc(32, byte);
+}
+
+/** A save that moves Acme's settings to Lumen Works: its tracker, calendar and Warsaw's time; no token, AI or automation. */
+export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
+  const tracker = { site: 'https://lumen.example', email: 'pm@lumen.example', project: 'LUMEN', prioritiesPage: '7' };
+  return {
+    name: 'Lumen Works',
+    tracker: { ...tracker, fields: null, statuses: null },
+    token: null,
+    calendar: 'time-off@lumen.example',
+    timezone: 'Europe/Warsaw',
+    ai: null,
+    automations: [],
+    ...over,
+  };
+}
+
+/** A weekly status report drafted for every project, shown in the app. */
+export function makeAutomation(over: Partial<WorkspaceAutomation> = {}): WorkspaceAutomation {
+  const what = { trigger: 'weekly', action: 'draftReport', channel: 'inapp' } as const;
+  return { id: 'auto-1', template: 'weeklyReport', on: true, ...what, kind: null, project: null, ...over };
+}
+
+/** An environment that sets every part, each as Lumen Works runs on it: its tracker, account, token, calendar and Warsaw. */
+export function makeFixed(over: Fixed = {}): Fixed {
+  const tracker = { site: 'https://lumen.example', project: 'LUMEN', email: 'pm@lumen.example', token: 'token-9' };
+  return { ...tracker, prioritiesPage: '7', calendar: 'time-off@lumen.example', timezone: 'Europe/Warsaw', ...over };
 }

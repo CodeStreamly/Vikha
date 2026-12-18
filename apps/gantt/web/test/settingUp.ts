@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The page's test data for the workspace's settings window, invented: Acme's workspace as the server answers it. */
-import type { WorkspaceView } from '@vikha/domain';
+import type { WorkspaceChange, WorkspaceView } from '@vikha/domain';
 import type { GanttAutomation } from '../../design-system/index.d.ts';
 import type { KeptSetup } from '../src/application/setupParts.ts';
 
 /**
  * Acme's workspace as the copy runs on it: its tracker at acme.example with a token set, a calendar, Kyiv's time and
- * Dana on the team; `over` changes some of it.
+ * Dana on the team, no AI or automation saved, nothing set by the environment; `over` changes some of it.
  */
 export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceView {
   return {
@@ -24,6 +24,9 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     calendar: 'time-off@acme.example',
     timezone: 'Europe/Kyiv',
     team: [{ id: 'dev-1', name: 'Dana', email: 'dana@acme.example' }],
+    ai: null,
+    automations: [],
+    fixed: [],
     ...over,
   };
 }
@@ -46,4 +49,12 @@ export function makeAutomation(over: Partial<GanttAutomation> = {}): GanttAutoma
     channel: 'inapp',
     ...over,
   };
+}
+
+/** A save that renames Acme's workspace to Lumen Works and moves it to Warsaw's time, the rest as it runs. */
+export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
+  const { site, email, project, prioritiesPage, fields, statuses } = makeWorkspaceView().tracker;
+  const tracker = { site, email, project, prioritiesPage, fields, statuses };
+  const kept = { calendar: 'time-off@acme.example', ai: null, automations: [] };
+  return { name: 'Lumen Works', tracker, token: null, timezone: 'Europe/Warsaw', ...kept, ...over };
 }

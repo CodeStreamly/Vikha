@@ -8,7 +8,7 @@
  * Its settings and tokens are kept in the database, the tokens encrypted; a value the copy's environment sets wins
  * over the kept one in a workspace drafted from the environment, and in no other.
  */
-import type { TaskStatus } from '@vikha/domain';
+import type { TaskStatus, WorkspaceAi, WorkspaceAutomation } from '@vikha/domain';
 import { RefusedError } from './recording.ts';
 import type { TeamToml } from './team.ts';
 
@@ -61,6 +61,10 @@ export interface WorkspaceSettings {
   readonly madeOn?: string | undefined;
   /** The last day a demo was caught up to, its studio's days up to it put in; absent in any other workspace. */
   readonly caughtUpTo?: string | undefined;
+  /** The AI's settings; absent until they are first saved. */
+  readonly ai?: WorkspaceAi | undefined;
+  /** The automations; absent until they are first saved. */
+  readonly automations?: readonly WorkspaceAutomation[] | undefined;
 }
 
 /** The tokens a workspace holds; an empty one is not set. */

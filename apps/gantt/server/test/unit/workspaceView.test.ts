@@ -6,7 +6,7 @@ import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { workspaceView } from '../../src/application/workspaceView.ts';
 import { openCopy, openKeptCopy } from '../copying.ts';
-import { makeWorkspaceDraft, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
+import { makeFixed, makeWorkspaceDraft, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 
 test('an empty copy has no workspace to show', async () => {
   assert.equal(await workspaceView((await openCopy()).copy, ROLE_TEMPLATES.owner), null);
@@ -28,4 +28,27 @@ test('a tracker with its own fields and statuses and no token shows them, and th
     [view?.tracker.fields, view?.tracker.statuses, view?.tracker.tokenSet, view?.timezone],
     [{ project: 'customfield_1', start: 'customfield_2' }, { Doing: 'In Progress' }, false, 'Europe/Kyiv'],
   );
+});
+
+test('what the environment sets is shown as the copy runs on it and named fixed, in the window’s order', async () => {
+  const draft = makeWorkspaceDraft({ secrets: makeWorkspaceSecrets({ trackerToken: '' }) });
+  const view = await workspaceView((await openKeptCopy(draft, makeFixed())).copy, ROLE_TEMPLATES.owner);
+  const { site, email, project, prioritiesPage, tokenSet: isTokenSet } = view?.tracker ?? {};
+  assert.deepEqual(
+    [site, email, project, prioritiesPage, isTokenSet, view?.calendar, view?.fixed],
+    [
+      'https://lumen.example',
+      'pm@lumen.example',
+      'LUMEN',
+      '7',
+      true,
+      'time-off@lumen.example',
+      ['site', 'project', 'email', 'token', 'prioritiesPage', 'calendar', 'timezone'],
+    ],
+  );
+});
+
+test('a workspace whose AI and automations were never saved shows none, and nothing fixed', async () => {
+  const view = await workspaceView((await openKeptCopy()).copy, ROLE_TEMPLATES.owner);
+  assert.deepEqual([view?.ai, view?.automations, view?.fixed], [null, [], []]);
 });

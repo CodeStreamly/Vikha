@@ -9,9 +9,11 @@
  * (`wiring.ts` lists them), so a copy upgrades without retyping anything and a value set there still wins, in a
  * workspace drafted from it and in no other: a demo workspace never reads a connector or the team file.
  */
+import type { FixedPart } from '@vikha/domain';
 import type { TeamSource } from './application/ports.ts';
 import { teamFrom, type Team, type TeamToml } from './domain/team.ts';
 import { givesAnything, originOf, type Workspace, type WorkspaceDraft } from './domain/workspace.ts';
+import type { Fixed } from './domain/workspaceChange.ts';
 import type { Kysely } from 'kysely';
 import { shapeOf, USUAL_SHAPE, type TrackerShape } from './infrastructure/atlassian/shape.ts';
 import type { Database } from './infrastructure/database/schema.ts';
@@ -122,6 +124,27 @@ export function shapeFor(workspace: Workspace | null): TrackerShape {
 /** The team file the environment names (`TEAM_FILE`, /team/config.toml by default). */
 function teamFileOf(env: Env): TomlTeamFile {
   return new TomlTeamFile(value(env, 'TEAM_FILE', DEFAULT_PLACES.team));
+}
+
+/** The workspace's settings the environment may set, each with how it is read from it. */
+const FIXING: readonly (readonly [FixedPart, (env: Env) => string])[] = [
+  ['site', siteOf],
+  ['project', (env) => value(env, 'JIRA_PROJECT')],
+  ['email', (env) => emailIn(env)],
+  ['token', (env) => tokenIn(env)],
+  ['prioritiesPage', (env) => value(env, 'PRIORITIES_PAGE_ID')],
+  ['calendar', (env) => value(env, 'TIME_OFF_CALENDAR_ID')],
+];
+
+/**
+ * What the copy's environment sets for a workspace drafted from it, by part, with the value it runs on: each name it
+ * sets, and the time zone while the team file is there; nothing for any other workspace.
+ */
+export function fixedBy(env: Env, workspace: Workspace | null): Fixed {
+  if (workspace === null || originOf(workspace.settings) !== 'environment') return {};
+  const set = FIXING.map(([part, read]) => [part, read(env)] as const).filter(([, given]) => given !== '');
+  const file = teamFileOf(env).documentOrNull();
+  return Object.fromEntries(file === null ? set : [...set, ['timezone', teamFrom(file).timezone]]);
 }
 
 /** How a team is kept in the workspace, and the team the workspace holds now, as JSON. */

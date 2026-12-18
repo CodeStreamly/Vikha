@@ -3,6 +3,7 @@
 /** The app with sign-in set up over a copy in memory, Dana signed in with `access-1`, for the interface tests. */
 import { SignInService } from '../src/application/signIn.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
+import type { Fixed } from '../src/domain/workspaceChange.ts';
 import { makeApp } from '../src/interface/http.ts';
 import { CountingSecrets } from './access.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
@@ -16,9 +17,16 @@ interface SignedInApp {
   readonly app: ReturnType<typeof makeApp>;
 }
 
-/** The app over a copy owned by this email, its members as kept, Dana signed in with `access-1`. */
-export async function makeSignedInApp(owner: string, members = new MemoryMembers()): Promise<SignedInApp> {
-  const [memory, identities] = [await openKeptCopy(), new MemoryIdentities()];
+/**
+ * The app over a copy owned by this email, its members as kept, its environment setting these, Dana signed in with
+ * `access-1`.
+ */
+export async function makeSignedInApp(
+  owner: string,
+  members = new MemoryMembers(),
+  fixed: Fixed = {},
+): Promise<SignedInApp> {
+  const [memory, identities] = [await openKeptCopy({}, fixed), new MemoryIdentities()];
   identities.live.set('access-1', makeSignedIn());
   await memory.copy.enter(owner);
   const root = folder();
@@ -34,9 +42,9 @@ export async function makeSignedInApp(owner: string, members = new MemoryMembers
 /** Send a request as Dana: a GET without a body, else this method with the body. */
 export type Send = (path: string, method?: string, body?: string) => Promise<readonly [number, unknown]>;
 
-/** The app over a copy owned by this email, its members as kept, and Dana signed in with `access-1`. */
-export async function asDana(owner: string, members = new MemoryMembers()): Promise<Send> {
-  const { app } = await makeSignedInApp(owner, members);
+/** The app over a copy owned by this email, its members as kept, its environment setting these, Dana signed in. */
+export async function asDana(owner: string, members = new MemoryMembers(), fixed: Fixed = {}): Promise<Send> {
+  const { app } = await makeSignedInApp(owner, members, fixed);
   return async (path, method = 'GET', body = '') => {
     const headers = {
       ...{ Host: '127.0.0.1', 'Content-Type': 'application/json', 'Content-Length': String(body.length) },

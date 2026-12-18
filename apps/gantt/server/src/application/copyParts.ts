@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/** What the copy's workspace is made of and kept with: the parts over it, and what keeps it (`workspace.ts`). */
+import type { Fixed } from '../domain/workspaceChange.ts';
+import type { Workspace } from '../domain/workspace.ts';
+import type { CostsService, PaymentsService } from './money.ts';
+import type { Clock, TeamSource } from './ports.ts';
+import type { PlanService } from './refresh.ts';
+import type { DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
+
+/**
+ * What follows the workspace: its plan, money and team, whether its tracker can be pulled, its time zone and clock,
+ * and the settings the copy's environment sets for it.
+ */
+export interface Parts {
+  readonly plans: PlanService;
+  readonly money: PaymentsService;
+  readonly costs: CostsService;
+  readonly team: TeamSource;
+  readonly isTrackerSet: boolean;
+  readonly zone: string;
+  readonly clock: Clock;
+  readonly fixed: Fixed;
+}
+
+/**
+ * What the copy's workspace is kept with: the store, the files beside it, the studio a demo is filled with, its
+ * members, how its parts are made, where it logs.
+ */
+export interface CopyDeps {
+  readonly store: Workspaces;
+  readonly files: WorkspaceFiles;
+  readonly demo: DemoContent;
+  readonly members: MembersStore;
+  /** The parts over this workspace, or over none. */
+  readonly partsOf: (workspace: Workspace | null) => Promise<Parts>;
+  /** One line to the server's log. */
+  readonly say: (line: string) => void;
+}
+
+/** What hears the parts made again. */
+export type Watcher = (parts: Parts) => Promise<void>;

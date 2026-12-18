@@ -1,23 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The workspace's settings window: opened with the copy's real values, and a save of the parts the page keeps.
+ * The workspace's settings window: opened with the copy's real values, and a save that keeps every part it can.
  *
  * @remarks
  * GanttApp shows the window from the workspace's menu and `setup=workspace:<part>` once it has the setup, and hides
- * saving from one who may not edit the settings; the server refuses that save anyway (`PUT /api/settings` takes the
- * settings' edit right). The rules of what is kept: `setupParts.ts`.
+ * saving from one who may not edit the settings; the server refuses that save anyway (`PUT /api/workspace` and
+ * `PUT /api/settings` take the settings' edit right). The server's parts go to it, logged with who and why; the
+ * page's own to the shared settings. The rules of what is kept: `setupParts.ts`, `setupChange.ts`.
  */
-import type { WorkspaceView } from '@vikha/domain';
+import type { WorkspaceView, WorkspaceWhy } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { canonical } from '../domain/canonical.ts';
-import { keptOf, setupOf, unkeptParts } from './setupParts.ts';
+import { changeOf } from './setupChange.ts';
+import { fixedTouched, keptOf, setupOf, unkeptParts } from './setupParts.ts';
 import { orReported } from './fallback.ts';
-import { ConflictError, type ErrorReporter, type WorkspaceViews } from './ports.ts';
+import { ConflictError, RequestRefusedError, type ErrorReporter, type WorkspaceViews } from './ports.ts';
 import { reportedUnless } from './reporting.ts';
 import type { SettingsKeeper } from './settings.ts';
 
-/** A save that changes a part of the settings the page does not keep yet: said to the person, not a fault. */
+/** A save that changes a part of the settings Vikha does not keep here: said to the person, not a fault. */
 class NotKeptError extends Error {
   /** The error's name, as reports show it. */
   override readonly name = 'NotKeptError';
@@ -57,33 +59,47 @@ export class WorkspaceSetupKeeper {
     return this.#view === null ? null : this.#setupOver(this.#view);
   }
 
-  /** The setup over the copy's values, the same object while the kept part stays as it is. */
+  /** The setup over the copy's values, the same object while they and the kept part stay as they are. */
   #setupOver(view: WorkspaceView): WorkspaceSetup {
     const kept = this.#ports.settings.workspace();
-    const key = canonical(kept);
+    const key = canonical([view, kept]);
     if (this.#shown?.key !== key) this.#shown = { key, setup: setupOf(view, kept) };
     return this.#shown.setup;
   }
 
   /**
-   * Keep the parts of the saved setup the page keeps; resolves with the setup as shown after it.
+   * Keep the saved setup: the server's parts on the server, logged with why, the page's own in the shared settings;
+   * resolves with the setup as shown after it.
    *
    * @remarks
-   * Rejects with a {@link NotKeptError} naming the parts when the save changes one the page does not keep, before
-   * anything is sent; else as the shared settings' save does, a failure other than a stale save reported.
+   * Rejects with a {@link NotKeptError} naming the parts, before anything is sent, when the save changes one Vikha does
+   * not keep here or one the copy's environment sets. The server's parts are sent only when one changed. A refusal of
+   * the server's, or a stale save of the shared settings, is the person's to read; any other failure is reported.
    */
-  async save(next: WorkspaceSetup): Promise<WorkspaceSetup> {
+  async save(next: WorkspaceSetup, why: WorkspaceWhy): Promise<WorkspaceSetup> {
     const view = this.#view;
     if (view === null) throw new NotKeptError('The workspace’s settings were not read; reload the page');
-    const unkept = unkeptParts(next, view);
-    if (unkept.length > 0) {
-      throw new NotKeptError(`Vikha does not keep a change to these settings here yet: ${unkept.join(', ')}`);
-    }
+    const change = changeOf(next, view);
+    refuseUnkept(unkeptParts(next, view), 'Vikha does not keep a change to these settings here');
+    refuseUnkept(fixedTouched(change, view), 'The copy’s environment sets these settings; change them there');
     const { settings, reporter } = this.#ports;
-    const failure = { kind: ConflictError, action: 'save the workspace’s settings' };
-    await reportedUnless(reporter, failure, () => settings.keepWorkspace(keptOf(next)));
-    return this.#setupOver(view);
+    let after = view;
+    if (canonical(change) !== canonical(changeOf(setupOf(view, null), view))) {
+      const refusal = { kind: RequestRefusedError, action: 'save the workspace’s settings' };
+      await reportedUnless(reporter, refusal, async () => {
+        after = await this.#views.save(change, why);
+        this.#view = after;
+      });
+    }
+    const conflict = { kind: ConflictError, action: 'save the workspace’s settings' };
+    await reportedUnless(reporter, conflict, () => settings.keepWorkspace(keptOf(next)));
+    return this.#setupOver(after);
   }
+}
+
+/** Refuse the save with the parts named, when there is any. */
+function refuseUnkept(parts: readonly string[], why: string): void {
+  if (parts.length > 0) throw new NotKeptError(`${why}: ${parts.join(', ')}`);
 }
 
 /** Read the workspace's settings for the window; a failure is reported and leaves no window. */

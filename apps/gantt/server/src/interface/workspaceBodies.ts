@@ -1,0 +1,77 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A save of the workspace's settings as the window sends it (`PUT /api/workspace`), validated strictly at the
+ * boundary: `{"workspace": WorkspaceChange, "why": {"comment", "summary"}}`.
+ */
+import type { WorkspaceChange, WorkspaceWhy } from '@vikha/domain';
+import { z } from 'zod';
+import { AI, AUTOMATIONS, TRACKER_FIELDS, TRACKER_STATUSES } from '../common/workspaceSettings.ts';
+
+/** A setting's text: at most 500 characters, its spaces around trimmed. */
+const TEXT = z.string().trim().max(500);
+
+/** A time zone the copy can count days in, by its IANA name; the clock's own refusal when it is none. */
+const ZONE = z
+  .string()
+  .min(1)
+  .max(100)
+  .superRefine((zone, context) => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: zone }).format(0);
+    } catch (error: unknown) {
+      context.addIssue({ code: 'custom', message: String(error) });
+    }
+  });
+
+/** Whether a tracker's address is a plain web address: http or https, no login, query or fragment in it. */
+function isPlainSite(site: string): boolean {
+  const url = URL.parse(site);
+  return (
+    url !== null &&
+    ['http:', 'https:'].includes(url.protocol) &&
+    url.username + url.password + url.search + url.hash === ''
+  );
+}
+
+/** A tracker's address: none yet, or a plain web address, its trailing slashes dropped. */
+const SITE = TEXT.refine((site) => site === '' || isPlainSite(site), 'a plain web address').transform((site) =>
+  site.replace(/\/+$/u, ''),
+);
+
+/** The settings a save sets. */
+const CHANGE: z.ZodType<WorkspaceChange> = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    tracker: z
+      .object({
+        site: SITE,
+        email: TEXT,
+        project: TEXT,
+        prioritiesPage: TEXT,
+        fields: TRACKER_FIELDS.strict().nullable(),
+        statuses: TRACKER_STATUSES.nullable(),
+      })
+      .strict(),
+    token: z.string().trim().min(1).max(2000).nullable(),
+    calendar: TEXT,
+    timezone: ZONE,
+    ai: AI.nullable(),
+    automations: AUTOMATIONS,
+  })
+  .strict();
+
+/** A save: the settings, and why. */
+const SAVE = z
+  .object({
+    workspace: CHANGE,
+    why: z.object({ comment: z.string().trim().max(2000), summary: z.string().trim().min(1).max(2000) }).strict(),
+  })
+  .strict();
+
+/** The settings a save sets, and why it was made; zod's error or a SyntaxError when the body is not one. */
+export function workspaceSave(text: string): readonly [WorkspaceChange, WorkspaceWhy] {
+  const value: unknown = JSON.parse(text);
+  const sent = SAVE.parse(value);
+  return [sent.workspace, sent.why];
+}

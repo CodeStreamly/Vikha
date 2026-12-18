@@ -23,14 +23,16 @@ import type {
   MembersStore,
   TaskSource,
   WorkspaceFiles,
-  Workspaces,
 } from '../src/application/ports.ts';
 import { PlanService } from '../src/application/refresh.ts';
-import { CopyWorkspace, type Parts } from '../src/application/workspace.ts';
+import type { Parts } from '../src/application/copyParts.ts';
+import { CopyWorkspace } from '../src/application/workspace.ts';
 import type { Newcomer } from '../src/domain/demo.ts';
 import { teamFrom, type TeamToml } from '../src/domain/team.ts';
 import { originOf, type Workspace, type WorkspaceDraft } from '../src/domain/workspace.ts';
+import type { Fixed } from '../src/domain/workspaceChange.ts';
 import { MemoryCosts, MemoryPayments, paymentsDoc, sourcedTasks, teamFile } from './support.ts';
+import { MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { makeWorkspaceDraft, makeWorkspaceSettings } from './workspaces.ts';
 
 /** The fixtures' team as its file is written: Dana (dev-1, with her email) and Pat (pm-1, with none). */
@@ -50,72 +52,6 @@ export function makeKeptWorkspace(over: Partial<WorkspaceDraft> = {}): Workspace
     ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ team: makeSeedTeam() }) }),
     ...over,
   };
-}
-
-/** The copy's workspaces in memory, and its mark. */
-class MemoryWorkspaces implements Workspaces {
-  kept: Workspace | null;
-  isMarked: boolean;
-  /** How many times it was wiped. */
-  wipes = 0;
-  /** What wiping fails with, when it fails. */
-  wipeFailure: Error | null = null;
-
-  /** Holding this workspace (none by default), marked when it holds one. */
-  constructor(kept: Workspace | null = null) {
-    this.kept = kept;
-    this.isMarked = kept !== null;
-  }
-
-  /** The workspace held. */
-  first(): Promise<Workspace | null> {
-    return Promise.resolve(this.kept);
-  }
-
-  /** Whether the copy is marked. */
-  hadOne(): Promise<boolean> {
-    return Promise.resolve(this.isMarked);
-  }
-
-  /** The draft kept, with the next id, unless one is held. */
-  keepFirst(draft: WorkspaceDraft): Promise<Workspace | null> {
-    if (this.kept !== null) return Promise.resolve(null);
-    this.kept = { id: 'workspace-2', ...draft };
-    this.isMarked = true;
-    return Promise.resolve(this.kept);
-  }
-
-  /** The team kept in place of the one held. */
-  keepTeam(id: string, team: TeamToml): Promise<void> {
-    return this.#change(id, { team });
-  }
-
-  /** The day the demo was caught up to kept. */
-  keepCaughtUp(id: string, day: string): Promise<void> {
-    return this.#change(id, { caughtUpTo: day });
-  }
-
-  /** The owner kept in lower case, unless the workspace has one. */
-  async keepOwner(id: string, email: string): Promise<boolean> {
-    if (this.kept?.settings.owner !== undefined) return false;
-    await this.#change(id, { owner: email.toLowerCase() });
-    return true;
-  }
-
-  /** Nothing held any more; the mark stays. */
-  wipe(): Promise<void> {
-    if (this.wipeFailure !== null) return Promise.reject(this.wipeFailure);
-    this.kept = null;
-    this.wipes += 1;
-    return Promise.resolve();
-  }
-
-  /** The held workspace's settings changed, when it has this id. */
-  #change(id: string, settings: Partial<Workspace['settings']>): Promise<void> {
-    if (this.kept?.id !== id) return Promise.reject(new RangeError(`no workspace ${id}`));
-    this.kept = { ...this.kept, settings: { ...this.kept.settings, ...settings } };
-    return Promise.resolve();
-  }
 }
 
 /** A task copy in memory: how many times it was dropped. */
@@ -246,8 +182,8 @@ export interface MemoryCopy {
   readonly said: string[];
 }
 
-/** The copy opened over memory, holding the store's workspace (none by default). */
-export async function openCopy(store = new MemoryWorkspaces()): Promise<MemoryCopy> {
+/** The copy opened over memory, holding the store's workspace (none by default), its environment setting these. */
+export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}): Promise<MemoryCopy> {
   const [folders, payments, costs, studio, members] = [
     new MemoryFolders(),
     new MemoryPayments(),
@@ -264,7 +200,15 @@ export async function openCopy(store = new MemoryWorkspaces()): Promise<MemoryCo
     const plans = new PlanService({ tasks: tasksOf(workspace), team, payments, costs, clock });
     const books = { payments, plans, clock };
     const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books) };
-    return Promise.resolve({ plans, ...parts, team, isTrackerSet: false, zone, clock });
+    return Promise.resolve({
+      plans,
+      ...parts,
+      team,
+      isTrackerSet: false,
+      zone,
+      clock,
+      fixed: workspace === null ? {} : fixed,
+    });
   };
   const say = (line: string): void => {
     said.push(line);
@@ -274,9 +218,9 @@ export async function openCopy(store = new MemoryWorkspaces()): Promise<MemoryCo
   return { copy, calendar, store, folders, studio, members, payments, costs, said };
 }
 
-/** The copy holding a kept workspace with the fixtures' team, which no one owns yet. */
-export function openKeptCopy(over: Partial<WorkspaceDraft> = {}): Promise<MemoryCopy> {
-  return openCopy(new MemoryWorkspaces(makeKeptWorkspace(over)));
+/** The copy holding a kept workspace with the fixtures' team, which no one owns yet, its environment setting these. */
+export function openKeptCopy(over: Partial<WorkspaceDraft> = {}, fixed: Fixed = {}): Promise<MemoryCopy> {
+  return openCopy(new MemoryWorkspaces(makeKeptWorkspace(over)), fixed);
 }
 
 /** The members kept in memory, per workspace, with every change in order. */

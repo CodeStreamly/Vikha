@@ -1,0 +1,107 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A save of the workspace's settings from its window: the name, the tracker and its token, the calendar, the time
+ * zone, the AI and the automations, made into the workspace kept next.
+ *
+ * @remarks
+ * In a workspace drafted from the copy's environment, a value the environment (or its team file, for the time zone)
+ * sets wins over the kept one (`environment.ts`), so a save that changes it is refused, naming it, and the kept value
+ * stays as it was. A token left empty keeps the one set, and only for the same tracker address and account. The AI's settings are kept, but it is not turned on here:
+ * that takes the workspace's own key, checked and kept, which the server has no way to do yet. The team's people, the
+ * source and the other connectors are not changed here.
+ *
+ * @knownIssue scope - nothing runs the automations or the AI yet: their settings are kept and shown, and take effect
+ * once the parts that run them exist.
+ */
+import { askedOf, FIXED_PARTS, type FixedPart, type WorkspaceChange } from '@vikha/domain';
+import { RefusedError } from './recording.ts';
+import type { TrackerSettings, Workspace, WorkspaceSettings } from './workspace.ts';
+
+/** What the copy's environment sets for the workspace held, by part: the value it runs on. */
+export type Fixed = Readonly<Partial<Record<FixedPart, string>>>;
+
+/** The parts the change asks to set otherwise than the environment sets them. */
+export function touchedFixed(change: WorkspaceChange, fixed: Fixed): FixedPart[] {
+  return FIXED_PARTS.filter((part) => {
+    const asked = askedOf(change, part);
+    return fixed[part] !== undefined && asked !== null && asked !== fixed[part];
+  });
+}
+
+/** The asked value, or the kept one where the environment sets the part. */
+type Chosen = (part: FixedPart, asked: string, kept: string) => string;
+
+/** The tracker as the change sets it, its fields and statuses the tracker's usual ones when it names none. */
+function trackerOf(change: WorkspaceChange, kept: TrackerSettings, chosen: Chosen): TrackerSettings {
+  const { tracker } = change;
+  return {
+    site: chosen('site', tracker.site, kept.site),
+    project: chosen('project', tracker.project, kept.project),
+    email: chosen('email', tracker.email, kept.email),
+    prioritiesPage: chosen('prioritiesPage', tracker.prioritiesPage, kept.prioritiesPage),
+    ...(tracker.fields === null ? {} : { fields: tracker.fields }),
+    ...(tracker.statuses === null ? {} : { statuses: tracker.statuses }),
+  };
+}
+
+/** The settings as the change sets them; the rest (the team's people, the owner, where it came from) as kept. */
+function settingsOf(change: WorkspaceChange, kept: WorkspaceSettings, fixed: Fixed): WorkspaceSettings {
+  const chosen: Chosen = (part, asked, held) => (fixed[part] === undefined ? asked : held);
+  const team = fixed.timezone === undefined ? { ...kept.team, timezone: change.timezone } : kept.team;
+  return {
+    ...kept,
+    tracker: trackerOf(change, kept.tracker, chosen),
+    timeOff: { calendarId: chosen('calendar', change.calendar, kept.timeOff.calendarId) },
+    team,
+    ...(change.ai === null ? {} : { ai: change.ai }),
+    automations: change.automations,
+  };
+}
+
+/** Whether the change turns the AI on in a workspace where it is off. */
+function turnsAiOn(held: Workspace, change: WorkspaceChange): boolean {
+  return change.ai?.on === true && held.settings.ai?.on !== true;
+}
+
+/**
+ * Whether the change sends a token already set to another tracker: a new address or account with no token typed for
+ * it, or with the copy's environment's token, which goes only where the environment sends it.
+ */
+function movesTheToken(held: Workspace, change: WorkspaceChange, fixed: Fixed): boolean {
+  const runsOn = (part: 'site' | 'email', value: string): string => fixed[part] ?? value;
+  const { site, email } = held.settings.tracker;
+  const isMoved =
+    runsOn('site', change.tracker.site) !== runsOn('site', site) ||
+    runsOn('email', change.tracker.email) !== runsOn('email', email);
+  const isReused = fixed.token !== undefined || (change.token === null && held.secrets.trackerToken !== '');
+  return isMoved && isReused;
+}
+
+/**
+ * The workspace as the change makes it.
+ *
+ * @throws RefusedError naming the parts when the change sets one otherwise than the copy's environment does, and
+ * when it turns the AI on, and when it would send the token set to another tracker.
+ */
+export function changedWorkspace(held: Workspace, change: WorkspaceChange, fixed: Fixed): Workspace {
+  const touched = touchedFixed(change, fixed);
+  if (touched.length > 0) {
+    throw new RefusedError(`The copy's environment sets these settings; change them there: ${touched.join(', ')}`);
+  }
+  if (turnsAiOn(held, change)) {
+    throw new RefusedError("The AI is turned on with the workspace's own key, which Vikha does not keep yet");
+  }
+  if (movesTheToken(held, change, fixed)) {
+    throw new RefusedError(
+      'A new tracker address or account takes its token typed again; the token set goes to no other place',
+    );
+  }
+  const token = change.token === null || fixed.token !== undefined ? held.secrets.trackerToken : change.token;
+  return {
+    ...held,
+    name: change.name,
+    settings: settingsOf(change, held.settings, fixed),
+    secrets: { ...held.secrets, trackerToken: token },
+  };
+}

@@ -25,4 +25,5 @@ export {
   type ProjectsSeen,
   type WorkspaceMember,
 } from './access.ts';
+export { askedOf, FIXED_PARTS } from './workspace.ts';
 export type * from './workspace.ts';

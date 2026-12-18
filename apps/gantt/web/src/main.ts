@@ -134,7 +134,7 @@ const onUpdate = (): void => {
 /** The workspace's settings window for this page, and when its first read is done. */
 function openSetup(): { opened: Promise<void>; props: () => ReturnType<typeof workspaceSetupProps> } {
   const opened = openWorkspaceSetup(setups, reporter);
-  return { opened, props: () => workspaceSetupProps(setups.shown(), (next) => setups.save(next)) };
+  return { opened, props: () => workspaceSetupProps(setups.shown(), (next, why) => setups.save(next, why)) };
 }
 
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */

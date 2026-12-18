@@ -22,6 +22,15 @@ export interface Workspaces {
   keepOwner(id: string, email: string): Promise<boolean>;
   /** Delete the workspace and every row of its data for good, in one transaction; the copy's mark stays. */
   wipe(): Promise<void>;
+  /** Keep the workspace's name, settings and tokens as they are in it, and the entry in its history, in one transaction. */
+  keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void>;
+}
+
+/** A change to the workspace's settings as its history keeps it: who made it (their email), why, and what it changed. */
+export interface WorkspaceEntry {
+  readonly by: string;
+  readonly comment: string;
+  readonly summary: string;
 }
 
 /** The files a workspace keeps outside the database: its task copy. */

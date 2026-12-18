@@ -75,7 +75,13 @@ that started meanwhile beside the ones the owner left them, through those use ca
 deleted. A team's own workspace is never caught up. It reads no tracker, team file or calendar. From then
 on only the owner and the team
 get in. A copy whose workspace came from `.env` and the team file has no owner until the first member signs in, who
-becomes it. The owner deletes the workspace for good, with every setting, payment, procurement, agent connection and
+becomes it. A person with the settings' edit right changes in the workspace's settings window its name, the
+tracker (site, account, project, priorities page, fields, statuses, a token typed or left as set, kept sealed and
+never sent back), the calendar, the time zone, the AI's settings and the automations: the page sends
+`PUT /api/workspace` with the change and why, the server keeps it with who made it in `workspace_log` and the copy
+runs on it at once (the next refresh reads the new tracker, the chart the new time zone). What the copy's `.env` or
+team file sets is shown as it runs and refused when a save sets it otherwise; the window says to change it there.
+The owner deletes the workspace for good, with every setting, payment, procurement, agent connection and
 the task cache, by typing its name on the page `/workspace/delete` (`web/src/workspaceDeleteMain.ts` mounts the design
 system's DecideForm), which posts `POST /api/workspace/delete` with `{"name": "Demo"}` (the session ends with it, or on a
 copy without sign-in the name entered is forgotten). It
@@ -192,7 +198,9 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             those a person confirms last), agentAnswers.ts (what they share),
                             agentKey.ts (the copy's agent key), oauth.ts (the sign-in's discovery, registration
                             and tokens), consent.ts (/mcp/authorize and the consent window's answers), workspace.ts
-                            (/api/workspace, the settings the copy runs on; /workspace/delete and its post), pages.ts (the page's windows at their own address)
+                            (/api/workspace, the settings the copy runs on, read and saved with why;
+                            /workspace/delete and its post), workspaceBodies.ts (a save's body), pages.ts (the page's
+                            windows at their own address)
   src/wiring.ts             the composition root: environment -> adapters -> services -> server
   src/commands.ts, main.ts  serve, updater, import-payments, authorize-calendar, agent-key
 ../../packages/domain/      @vikha/domain: the plan's shapes, Money and SemVer, shared with the page
@@ -200,10 +208,11 @@ web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
   application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
-                            workspaceDelete.ts (the workspace's delete), workspaceSetup.ts and setupParts.ts (the
-                            workspace's settings window: the copy's values, the parts the page keeps)
+                            workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
+                            setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
+                            server, the parts the page keeps)
   infrastructure/           httpPlanSource.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpWorkspace.ts,
-                            httpWorkspaceView.ts (the server)
+                            httpWorkspaceView.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts DecideForm; viewersLook.ts draws those two in the viewer's language and theme;
                             nothing of their own

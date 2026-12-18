@@ -5,25 +5,16 @@
  * and the copy's mark, kept once it has had a workspace and never deleted with one.
  */
 import { sql, type Kysely } from 'kysely';
-import type { TaskStatus } from '@vikha/domain';
 import { z } from 'zod';
 import type { Workspaces } from '../../application/ports.ts';
+import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
+import { AI, AUTOMATIONS, TRACKER_STATUSES } from '../../common/workspaceSettings.ts';
 import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { TEAM } from '../parse.ts';
 import type { Sealer } from '../sealing.ts';
 import { DbStore, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
-
-/** Every status the chart knows. */
-const TASK_STATUSES = [
-  'To Do',
-  'In Progress',
-  'In Review',
-  'Blocked',
-  'Done',
-  'Canceled',
-] as const satisfies readonly TaskStatus[];
 
 /** A workspace's settings as kept. */
 const SETTINGS = z.object({
@@ -33,7 +24,7 @@ const SETTINGS = z.object({
     email: z.string(),
     prioritiesPage: z.string(),
     fields: z.object({ project: z.string(), start: z.string() }).optional(),
-    statuses: z.record(z.string(), z.enum(TASK_STATUSES)).optional(),
+    statuses: TRACKER_STATUSES.optional(),
   }),
   timeOff: z.object({ calendarId: z.string() }),
   team: TEAM.optional(),
@@ -41,6 +32,8 @@ const SETTINGS = z.object({
   owner: z.string().optional(),
   madeOn: z.iso.date().optional(),
   caughtUpTo: z.iso.date().optional(),
+  ai: AI.optional(),
+  automations: AUTOMATIONS.optional(),
 });
 
 /**
@@ -48,6 +41,7 @@ const SETTINGS = z.object({
  * tables (the migrations, the NBU's rates, the night updates, the queue's, the copy's mark) are not among them.
  */
 const WORKSPACE_TABLES = [
+  'workspace_log',
   'cost_log',
   'cost_payments',
   'costs',
@@ -171,14 +165,34 @@ export class DbWorkspaces extends DbStore implements Workspaces {
       .executeTakeFirstOrThrow();
   }
 
+  /** Keep the workspace's name, settings and sealed tokens as they are in it, and the entry in its history. */
+  async keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void> {
+    const { id, name, settings, secrets } = workspace;
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable('workspaces')
+        .set({ name, settings: JSON.stringify(settings), secrets: this.#sealed(secrets), updated_at: sql`now()` })
+        .where('id', '=', id)
+        .executeTakeFirstOrThrow();
+      const { by, comment, summary } = entry;
+      await trx
+        .insertInto('workspace_log')
+        .values({ workspace_id: id, by_person: by, action: 'workspace.edit', summary, comment })
+        .execute();
+    });
+  }
+
+  /** The tokens sealed with the copy's key; null when none is set. */
+  #sealed(secrets: WorkspaceSecrets): string | null {
+    const isNone = [secrets.trackerToken, secrets.timeOffAddress].every((secret) => secret === '');
+    return isNone ? null : this.#sealer.seal(JSON.stringify(secrets));
+  }
+
   /** Keep the draft; it is the workspace with its new id. */
   async #keep(db: Db, draft: WorkspaceDraft): Promise<Workspace> {
-    const sealed = [draft.secrets.trackerToken, draft.secrets.timeOffAddress].every((secret) => secret === '')
-      ? null
-      : this.#sealer.seal(JSON.stringify(draft.secrets));
     const { id } = await db
       .insertInto('workspaces')
-      .values({ name: draft.name, settings: JSON.stringify(draft.settings), secrets: sealed })
+      .values({ name: draft.name, settings: JSON.stringify(draft.settings), secrets: this.#sealed(draft.secrets) })
       .returning('id')
       .executeTakeFirstOrThrow();
     return { id, ...draft };

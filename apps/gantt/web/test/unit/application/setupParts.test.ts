@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace's settings window: the copy's real values with the parts the page keeps over them, what a save keeps,
- * and which changed parts are not kept yet.
+ * which changed parts are not kept, and which the copy's environment sets.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keptOf, keptSetupOf, setupOf, unkeptParts } from '../../../src/application/setupParts.ts';
+import { changeOf } from '../../../src/application/setupChange.ts';
+import { fixedTouched, keptOf, keptSetupOf, setupOf, unkeptParts } from '../../../src/application/setupParts.ts';
 import { makeAutomation, makeKeptSetup, makeWorkspaceView } from '../../settingUp.ts';
 
 void test('the window shows the copy’s real values, its own parts at their defaults until someone keeps them', () => {
@@ -29,7 +30,14 @@ void test('the window shows the copy’s real values, its own parts at their def
     holidays: 'none',
     github: { on: false, repos: [] },
     ai: { on: false, provider: 'anthropic' },
+    automations: [],
   });
+});
+
+void test('the AI and the automations the copy keeps are shown as kept', () => {
+  const ai = { on: false, provider: 'anthropic' as const, model: 'haiku' as const };
+  const shown = setupOf(makeWorkspaceView({ ai, automations: [makeAutomation()] }), null);
+  assert.deepEqual([shown.ai, shown.automations], [ai, [makeAutomation()]]);
 });
 
 void test('a tracker with no project, its usual fields and statuses shows none of them', () => {
@@ -63,16 +71,36 @@ void test('the window’s save, an empty token dropped and the default AI added,
   assert.deepEqual(unkeptParts(saved, makeWorkspaceView()), []);
 });
 
-void test('a change to what the copy runs on, a typed token, the AI or an automation is named as not kept', () => {
+void test('a change to the name, the tracker, its token, the time zone and the automations is kept', () => {
   const shown = setupOf(makeWorkspaceView(), null);
-  const renamed = { ...shown, name: 'Lumen', jira: { ...shown.jira, token: 'typed' }, tz: 'Europe/Warsaw' };
+  const jira = { ...shown.jira, site: 'https://lumen.example', token: 'typed', tokenSet: true };
+  const next = { ...shown, name: 'Lumen', jira, tz: 'Europe/Warsaw', automations: [makeAutomation()] };
+  assert.deepEqual(
+    unkeptParts({ ...next, fields: { project: 'customfield_1', start: 'customfield_2' } }, makeWorkspaceView()),
+    [],
+  );
+});
+
+void test('the team, the AI turned on, a status in the backlog and a due field are named as not kept, in order', () => {
+  const shown = setupOf(makeWorkspaceView(), null);
   const next = {
-    ...renamed,
+    ...shown,
     team: [],
     ai: { on: true, provider: 'anthropic' as const },
-    automations: [makeAutomation()],
+    statuses: { Ideas: 'backlog' as const },
+    fields: { project: 'customfield_1', start: 'customfield_2', due: 'duedate' },
   };
-  assert.deepEqual(unkeptParts(next, makeWorkspaceView()), ['name', 'jira', 'team', 'tz', 'ai', 'automations']);
+  assert.deepEqual(unkeptParts(next, makeWorkspaceView()), ['fields', 'statuses', 'team', 'ai']);
+});
+
+void test('a part the environment sets is touched only when the save sets it otherwise than it runs', () => {
+  const view = makeWorkspaceView({ fixed: ['site', 'token', 'timezone'] });
+  const asIs = changeOf(setupOf(view, null), view);
+  const moved = { ...asIs, tracker: { ...asIs.tracker, site: 'https://lumen.example' }, token: 'token-2' };
+  assert.deepEqual(
+    [fixedTouched(asIs, view), fixedTouched(moved, view), fixedTouched(moved, makeWorkspaceView())],
+    [[], ['site', 'token'], []],
+  );
 });
 
 void test('the kept part read back from the shared settings takes only what it knows', () => {

@@ -1,0 +1,94 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A save from the workspace's settings window in the server's words: the tracker, its token, fields and statuses,
+ * the AI and the automations; and the settings the copy runs on once the server keeps it.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { changeOf, viewAfter } from '../../../src/application/setupChange.ts';
+import { setupOf } from '../../../src/application/setupParts.ts';
+import { makeEmail } from '../../fixtures.ts';
+import { makeAutomation, makeWorkspaceChange, makeWorkspaceView } from '../../settingUp.ts';
+
+void test('the window’s setup as it opened asks for the settings as they run, its usual fields and statuses as none', () => {
+  const view = makeWorkspaceView();
+  const change = changeOf({ ...setupOf(view, null), name: 'Lumen Works', tz: 'Europe/Warsaw' }, view);
+  assert.deepEqual(change, makeWorkspaceChange({ ai: { on: false, provider: 'anthropic' } }));
+});
+
+void test('a typed token is sent, an empty one is not, and a project left empty is sent as none', () => {
+  const view = makeWorkspaceView();
+  const shown = setupOf(view, null);
+  const [typed, empty] = [
+    changeOf({ ...shown, jira: { ...shown.jira, token: 'token-2', project: null } }, view),
+    changeOf({ ...shown, jira: { ...shown.jira, token: '' } }, view),
+  ];
+  assert.deepEqual([typed.token, typed.tracker.project, empty.token], ['token-2', '', null]);
+});
+
+void test('a status keeps its own name while its column stays, takes the column’s otherwise, and has none in the backlog', () => {
+  const tracker = {
+    ...makeWorkspaceView().tracker,
+    statuses: { Review: 'In Review' as const, Doing: 'In Progress' as const },
+  };
+  const view = makeWorkspaceView({ tracker });
+  const statuses = {
+    Review: 'progress' as const,
+    Doing: 'done' as const,
+    Ideas: 'backlog' as const,
+    New: 'todo' as const,
+  };
+  assert.deepEqual(changeOf({ ...setupOf(view, null), statuses }, view).tracker.statuses, {
+    Review: 'In Review',
+    Doing: 'Done',
+    New: 'To Do',
+  });
+});
+
+void test('the fields are sent when both the server reads are chosen, else as they run', () => {
+  const view = makeWorkspaceView();
+  const shown = setupOf(view, null);
+  const [both, one] = [
+    changeOf({ ...shown, fields: { project: 'customfield_1', start: 'customfield_2', due: 'duedate' } }, view),
+    changeOf({ ...shown, fields: { project: 'customfield_1', start: null } }, view),
+  ];
+  assert.deepEqual(
+    [both.tracker.fields, one.tracker.fields],
+    [{ project: 'customfield_1', start: 'customfield_2' }, null],
+  );
+});
+
+void test('the AI is sent without the account found by its key, and stays off where it is off', () => {
+  const account = { email: makeEmail('pm'), plan: 'team' };
+  const ai = { on: true, provider: 'anthropic' as const, account, model: 'opus' as const };
+  const [off, on] = [makeWorkspaceView(), makeWorkspaceView({ ai: { on: true, provider: 'anthropic' } })];
+  assert.deepEqual(
+    [changeOf({ ...setupOf(off, null), ai }, off).ai, changeOf({ ...setupOf(on, null), ai }, on).ai],
+    [
+      { on: false, provider: 'anthropic', model: 'opus' },
+      { on: true, provider: 'anthropic', model: 'opus' },
+    ],
+  );
+});
+
+void test('the automations are sent as the window lists them, none when it lists none', () => {
+  const view = makeWorkspaceView();
+  const { automations: _none, ...shown } = setupOf(view, null);
+  assert.deepEqual(
+    [changeOf({ ...shown, automations: [makeAutomation()] }, view).automations, changeOf(shown, view).automations],
+    [[makeAutomation()], []],
+  );
+});
+
+void test('once kept, the copy runs on the change, a token typed making one set', () => {
+  const view = makeWorkspaceView({ tracker: { ...makeWorkspaceView().tracker, tokenSet: false } });
+  const [typed, left] = [
+    viewAfter(view, makeWorkspaceChange({ token: 'token-2', automations: [makeAutomation()] })),
+    viewAfter(view, makeWorkspaceChange()),
+  ];
+  assert.deepEqual(
+    [typed.name, typed.timezone, typed.tracker.tokenSet, typed.automations, left.tracker.tokenSet, left.team],
+    ['Lumen Works', 'Europe/Warsaw', true, [makeAutomation()], false, view.team],
+  );
+});

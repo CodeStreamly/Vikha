@@ -10,11 +10,21 @@
  */
 import { existsSync } from 'node:fs';
 import type { Kysely } from 'kysely';
-import { accountOf, DEFAULT_PLACES, envFor, shapeFor, siteOf, teamFor, value, type Env } from './environment.ts';
+import {
+  accountOf,
+  DEFAULT_PLACES,
+  envFor,
+  fixedBy,
+  shapeFor,
+  siteOf,
+  teamFor,
+  value,
+  type Env,
+} from './environment.ts';
 import { CostsService, PaymentsService } from './application/money.ts';
 import type { Priorities, TaskSource, TimeOffCalendar } from './application/ports.ts';
 import { PlanService } from './application/refresh.ts';
-import type { Parts } from './application/workspace.ts';
+import type { Parts } from './application/copyParts.ts';
 import { originOf, type Workspace } from './domain/workspace.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
 import { USUAL_SHAPE } from './infrastructure/atlassian/shape.ts';
@@ -99,5 +109,5 @@ export async function partsFor({ env: given, db, store }: Ground, workspace: Wor
   const money = new PaymentsService(books);
   const costs = new CostsService(new DbCosts(db), books);
   const isTrackerSet = accountOf(env) !== null || tasks instanceof DemoTracker;
-  return { plans, money, costs, team, isTrackerSet, zone, clock };
+  return { plans, money, costs, team, isTrackerSet, zone, clock, fixed: fixedBy(given, workspace) };
 }

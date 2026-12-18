@@ -18,7 +18,7 @@ import {
   type WorkspaceMember,
 } from '@vikha/domain';
 import type { MembersStore } from '../application/ports.ts';
-import { fieldOf, jsonRequest, listedIn, readRequest } from './serverAnswer.ts';
+import { fieldOf, jsonRequest, listedIn, oneOf, readRequest } from './serverAnswer.ts';
 import type { Fetch } from './serverAnswer.ts';
 
 /** The roles the page knows. */
@@ -29,11 +29,6 @@ const STATES: readonly MemberState[] = ['invited', 'active', 'left'];
 
 /** The levels the page knows. */
 const LEVELS: readonly AccessLevel[] = ['none', 'view', 'edit'];
-
-/** The one of these a value is, when it is one. */
-function oneOf<T extends string>(known: readonly T[], value: unknown): T | null {
-  return known.find((one) => one === value) ?? null;
-}
 
 /** The areas changed by hand a value holds, when each is a known area at a known level. */
 function areasOf(value: unknown): MemberAccess['areas'] | null {

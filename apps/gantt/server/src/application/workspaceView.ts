@@ -1,45 +1,55 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The workspace's settings as the copy runs on them, for its settings window: its name, tracker, calendar, time zone
- * and team.
+ * The workspace's settings as the copy runs on them, for its settings window: its name, tracker, calendar, time zone,
+ * team, AI and automations.
  *
  * @remarks
  * The tokens never leave: the tracker's token only as whether one is set, the calendar's secret address not at all.
- * The team goes only to one who may see the people.
- *
- * @knownIssue scope - a workspace drafted from the copy's environment runs on the environment's values where they
- * differ from the kept ones (`environment.ts` → envFor); this view shows the kept ones.
+ * The team goes only to one who may see the people. Where the copy's environment sets a value (a workspace drafted from
+ * it), the view shows the environment's value, the one the copy runs on, and names the part as fixed.
  */
-import type { Access, WorkspaceView } from '@vikha/domain';
+import { FIXED_PARTS, type Access, type WorkspaceView } from '@vikha/domain';
 import type { Team } from '../domain/team.ts';
 import type { Workspace } from '../domain/workspace.ts';
+import type { Fixed } from '../domain/workspaceChange.ts';
 
-/** What the view reads of the copy: the workspace held now and the team it runs on. */
+/** What the view reads of the copy: the workspace held now, the team it runs on, what its environment sets. */
 interface HeldCopy {
   held(): Workspace | null;
   team(): Promise<Team>;
+  parts(): { readonly fixed: Fixed };
+}
+
+/** The tracker as the copy runs on it: the environment's value where it sets one. */
+function trackerOf(workspace: Workspace, fixed: Fixed): WorkspaceView['tracker'] {
+  const { tracker } = workspace.settings;
+  return {
+    site: fixed.site ?? tracker.site,
+    email: fixed.email ?? tracker.email,
+    project: fixed.project ?? tracker.project,
+    prioritiesPage: fixed.prioritiesPage ?? tracker.prioritiesPage,
+    tokenSet: fixed.token !== undefined || workspace.secrets.trackerToken !== '',
+    fields: tracker.fields ?? null,
+    statuses: tracker.statuses ?? null,
+  };
 }
 
 /** The workspace's settings as the copy runs on them, as this access may see them; null in an empty copy. */
 export async function workspaceView(copy: HeldCopy, access: Access): Promise<WorkspaceView | null> {
   const workspace = copy.held();
   if (workspace === null) return null;
-  const { tracker, timeOff } = workspace.settings;
+  const { fixed } = copy.parts();
+  const { timeOff, ai, automations } = workspace.settings;
   const team = await copy.team();
   return {
     name: workspace.name,
-    tracker: {
-      site: tracker.site,
-      email: tracker.email,
-      project: tracker.project,
-      prioritiesPage: tracker.prioritiesPage,
-      tokenSet: workspace.secrets.trackerToken !== '',
-      fields: tracker.fields ?? null,
-      statuses: tracker.statuses ?? null,
-    },
-    calendar: timeOff.calendarId,
+    tracker: trackerOf(workspace, fixed),
+    calendar: fixed.calendar ?? timeOff.calendarId,
     timezone: team.timezone,
     team: access.areas.people === 'none' ? [] : team.members.map(({ id, name, email }) => ({ id, name, email })),
+    ai: ai ?? null,
+    automations: automations ?? [],
+    fixed: FIXED_PARTS.filter((part) => fixed[part] !== undefined),
   };
 }

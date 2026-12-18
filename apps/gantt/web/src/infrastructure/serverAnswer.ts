@@ -44,6 +44,19 @@ export function jsonRequest<M extends string>(
 export const fieldOf = (value: unknown, key: string): unknown =>
   typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 
+/** The one of these a value is; null when it is none. */
+export function oneOf<T extends string>(known: readonly T[], value: unknown): T | null {
+  return known.find((one) => one === value) ?? null;
+}
+
+/** Every item a value lists, each as `read` takes it; null when it is no list or one item is not taken. */
+export function everyOf<T>(value: unknown, read: (item: unknown) => T | null): T[] | null {
+  if (!Array.isArray(value)) return null;
+  const listed: readonly unknown[] = value;
+  const items = listed.flatMap((item) => read(item) ?? []);
+  return items.length === listed.length ? items : null;
+}
+
 /** The status of a save over a version no longer kept. */
 const CONFLICT = 409;
 

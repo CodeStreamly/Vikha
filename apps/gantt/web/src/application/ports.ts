@@ -6,7 +6,15 @@
  * @remarks
  * Infrastructure implements these ports.
  */
-import type { GanttCost, GanttPayment, IsoDate, WorkspaceMember, WorkspaceView } from '@vikha/domain';
+import type {
+  GanttCost,
+  GanttPayment,
+  IsoDate,
+  WorkspaceChange,
+  WorkspaceMember,
+  WorkspaceView,
+  WorkspaceWhy,
+} from '@vikha/domain';
 import type {
   CostChange,
   GanttSettingsShape,
@@ -198,4 +206,12 @@ export interface WorkspaceViews {
    * Rejects when the server cannot be reached or answers what the page cannot read.
    */
   read(): Promise<WorkspaceView | null>;
+  /**
+   * Keep the change, logged with why; resolves with the settings the copy runs on after it.
+   *
+   * @remarks
+   * Rejects with a {@link RequestRefusedError} carrying the server's reason when it refuses the change (a setting the
+   * copy's environment sets, one the person may not edit), else with an Error.
+   */
+  save(change: WorkspaceChange, why: WorkspaceWhy): Promise<WorkspaceView>;
 }

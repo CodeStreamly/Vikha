@@ -1,17 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The local server's workspace settings (`GET /api/workspace`, `apps/gantt/server/src/interface/workspace.ts`) as the
- * page's WorkspaceViews.
+ * The local server's workspace settings (`GET` and `PUT /api/workspace`, `apps/gantt/server/src/interface/workspace.ts`)
+ * as the page's WorkspaceViews.
  *
  * @remarks
- * The answer is `{"workspace": {...}}`, null in an empty copy; a 403 (the person may not see the settings) reads as
- * none too, so the page shows no entry. An answer holding a workspace the page cannot read is refused whole.
+ * The answer is `{"workspace": {...}}`, null in an empty copy; to a read, a 403 (the person may not see the settings)
+ * reads as none too, so the page shows no entry. A save the server refuses (400, 401, 403, 422 with `{error}`) is a
+ * {@link RequestRefusedError} with its reason. An answer holding a workspace the page cannot read is refused whole.
  */
-import type { TaskStatus, WorkspacePerson, WorkspaceTracker, WorkspaceView } from '@vikha/domain';
-import type { WorkspaceViews } from '../application/ports.ts';
-import { answered, fieldOf, readRequest } from './serverAnswer.ts';
-import type { Fetch } from './serverAnswer.ts';
+import type { TaskStatus, WorkspaceChange, WorkspacePerson, WorkspaceTracker, WorkspaceView } from '@vikha/domain';
+import { RequestRefusedError, type WorkspaceViews } from '../application/ports.ts';
+import { answered, everyOf, fieldOf, jsonRequest, readRequest } from './serverAnswer.ts';
+import type { Fetch, Reply } from './serverAnswer.ts';
+import { aiOf, automationsOf, fixedOf } from './workspaceAnswer.ts';
 
 /** The answer of one who may not see the settings. */
 const NOT_YOURS = 403;
@@ -62,19 +64,27 @@ function personOf(value: unknown): WorkspacePerson | null {
 
 /** The team a value lists, when every person in it is one. */
 function teamOf(value: unknown): WorkspacePerson[] | null {
-  if (!Array.isArray(value)) return null;
-  const listed: readonly unknown[] = value;
-  const team = listed.flatMap((person) => personOf(person) ?? []);
-  return team.length === listed.length ? team : null;
+  return everyOf(value, personOf);
+}
+
+/** The AI, the automations and the settings the environment sets a value holds; undefined when one is not. */
+function extrasOf(value: unknown): Pick<WorkspaceView, 'ai' | 'automations' | 'fixed'> | undefined {
+  const [ai, automations] = [aiOf(fieldOf(value, 'ai')), automationsOf(fieldOf(value, 'automations'))];
+  const fixed = fixedOf(fieldOf(value, 'fixed'));
+  return ai === undefined || automations === null || fixed === null ? undefined : { ai, automations, fixed };
 }
 
 /** The workspace a value holds, null for none; undefined when it is not one. */
 function viewOf(value: unknown): WorkspaceView | null | undefined {
   if (value === null) return null;
   const [name, calendar, timezone] = [textOf(value, 'name'), textOf(value, 'calendar'), textOf(value, 'timezone')];
-  const [tracker, team] = [trackerOf(fieldOf(value, 'tracker')), teamOf(fieldOf(value, 'team'))];
-  if (name === null || calendar === null || timezone === null || tracker === null || team === null) return undefined;
-  return { name, tracker, calendar, timezone, team };
+  const [tracker, team, extras] = [
+    trackerOf(fieldOf(value, 'tracker')),
+    teamOf(fieldOf(value, 'team')),
+    extrasOf(value),
+  ];
+  if (name === null || calendar === null || timezone === null || tracker === null) return undefined;
+  return team === null || extras === undefined ? undefined : { name, tracker, calendar, timezone, team, ...extras };
 }
 
 /** The server's answer: the workspace, or its reason for refusing. */
@@ -83,19 +93,37 @@ interface WorkspaceAnswer {
   workspace?: unknown;
 }
 
-/** GET reads the workspace's settings. */
-export function httpWorkspaceView(fetchFn: Fetch<'GET'>): WorkspaceViews {
+/** The statuses the server refuses a save with, saying why. */
+const REFUSED = new Set([400, 401, 403, 422]);
+
+/** The workspace a reply holds, null for none; rejects when the reply fails or holds none the page can read. */
+async function viewIn(reply: Reply): Promise<WorkspaceView | null> {
+  let view: WorkspaceView | null | undefined;
+  const isReadable = (answer: WorkspaceAnswer): answer is WorkspaceAnswer => {
+    view = viewOf(answer.workspace);
+    return view !== undefined;
+  };
+  await answered(reply, isReadable);
+  return view ?? null;
+}
+
+/** The workspace a save's reply holds; a refusal with its reason when the server refused it. */
+async function savedIn(reply: Reply): Promise<WorkspaceView> {
+  const view = await viewIn(reply).catch((failure: unknown) => {
+    throw REFUSED.has(reply.status) && failure instanceof Error ? new RequestRefusedError(failure.message) : failure;
+  });
+  if (view === null) throw new Error('The server kept no workspace');
+  return view;
+}
+
+/** GET reads the workspace's settings, PUT keeps a change to them. */
+export function httpWorkspaceView(fetchFn: Fetch<'GET' | 'PUT'>): WorkspaceViews {
   return {
     read: async () => {
       const reply = await fetchFn('/api/workspace', readRequest('GET'));
-      if (reply.status === NOT_YOURS) return null;
-      let view: WorkspaceView | null | undefined;
-      const isReadable = (answer: WorkspaceAnswer): answer is WorkspaceAnswer => {
-        view = viewOf(answer.workspace);
-        return view !== undefined;
-      };
-      await answered(reply, isReadable);
-      return view ?? null;
+      return reply.status === NOT_YOURS ? null : viewIn(reply);
     },
+    save: async (workspace: WorkspaceChange, why) =>
+      savedIn(await fetchFn('/api/workspace', jsonRequest('PUT', { workspace, why }))),
   };
 }

@@ -1,18 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The workspace's settings window: opened with the copy's real values and the page's own parts, a save kept in the
- * shared settings beside GanttApp's, and a change the page does not keep refused before anything is sent.
+ * The workspace's settings window: opened with the copy's real values and the page's own parts; a save sends the
+ * server's parts to it with why, only when one changed, keeps the page's own beside GanttApp's settings, and refuses
+ * before anything is sent a change Vikha does not keep or one the copy's environment sets.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { WorkspaceView } from '@vikha/domain';
+import type { WorkspaceChange, WorkspaceView, WorkspaceWhy } from '@vikha/domain';
 import type { KeptSettings, SettingsDocument, SettingsStore, WorkspaceViews } from '../../../src/application/ports.ts';
-import { ConflictError } from '../../../src/application/ports.ts';
+import { ConflictError, RequestRefusedError } from '../../../src/application/ports.ts';
 import { SettingsKeeper } from '../../../src/application/settings.ts';
 import { openWorkspaceSetup, WorkspaceSetupKeeper } from '../../../src/application/workspaceSetup.ts';
 import { makeShared, reporter } from '../../fixtures.ts';
-import { makeWorkspaceView } from '../../settingUp.ts';
+import { makeWorkspaceChange, makeWorkspaceView } from '../../settingUp.ts';
 
 /** A store at version 4 holding these settings, each save kept with the version it was sent over. */
 function storeAt4(settings: Partial<SettingsDocument> | null, refusal: Error | null = null) {
@@ -28,20 +29,41 @@ function storeAt4(settings: Partial<SettingsDocument> | null, refusal: Error | n
   return { s, saved };
 }
 
-/** The server's workspace: this view, or a read that fails. */
-function views(view: WorkspaceView | null | Error): WorkspaceViews {
-  return { read: () => (view instanceof Error ? Promise.reject(view) : Promise.resolve(view)) };
+/** What the server was asked to keep, each change with why. */
+type Sent = [WorkspaceChange, WorkspaceWhy][];
+
+/** The server's workspace: this view, or a read that fails; a save answers `after`, or fails with it. */
+function views(view: WorkspaceView | null | Error, sent: Sent, after: WorkspaceView | Error): WorkspaceViews {
+  return {
+    read: () => (view instanceof Error ? Promise.reject(view) : Promise.resolve(view)),
+    save: (change, why) => {
+      sent.push([change, why]);
+      return after instanceof Error ? Promise.reject(after) : Promise.resolve(after);
+    },
+  };
 }
 
-/** A setup keeper over this view and these settings, both read, and what the settings store was asked to save. */
-async function opened(view: WorkspaceView | null, settings: Partial<SettingsDocument> | null, refusal?: Error) {
-  const st = storeAt4(settings, refusal ?? null);
+/** Why a save was made, as the window says it. */
+const WHY: WorkspaceWhy = { comment: 'Moved', summary: 'Name: Acme → Lumen Works' };
+
+/** How the stores answer a save: the settings store fails with `settings`, the server answers `server`. */
+interface Answers {
+  readonly settings?: Error;
+  readonly server?: WorkspaceView | Error;
+}
+
+/** A setup keeper over this view and these settings, both read, and what the settings store and the server were asked to keep. */
+async function opened(view: WorkspaceView | null, settings: Partial<SettingsDocument> | null, answers: Answers = {}) {
+  const st = storeAt4(settings, answers.settings ?? null);
   const settingsKeeper = new SettingsKeeper(st.s);
   await settingsKeeper.read();
   const reported = reporter();
-  const keeper = new WorkspaceSetupKeeper(views(view), { settings: settingsKeeper, reporter: reported });
+  const sent: Sent = [];
+  const server = views(view, sent, answers.server ?? makeWorkspaceView({ name: 'Lumen Works' }));
+  const keeper = new WorkspaceSetupKeeper(server, { settings: settingsKeeper, reporter: reported });
   await openWorkspaceSetup(keeper, reported);
-  return { keeper, settingsKeeper, saved: st.saved, reported };
+  const asked = { saved: st.saved, sent };
+  return { keeper, settingsKeeper, reported, ...asked };
 }
 
 void test('the shared settings open without the workspace’s part, which the window shows over the copy’s values', async () => {
@@ -62,12 +84,19 @@ void test('the window is drawn with the same setup until it changes, so an open 
   assert.equal(keeper.shown(), keeper.shown());
 });
 
-void test('a save keeps the page’s parts beside the shared settings, and shows them after it', async () => {
-  const { keeper, saved } = await opened(makeWorkspaceView(), makeShared());
+void test('a save of the page’s parts alone keeps them beside the shared settings and sends the server nothing', async () => {
+  const { keeper, saved, sent } = await opened(makeWorkspaceView(), makeShared());
   const next = { ...shownBy(keeper), currency: 'EUR' };
-  const after = await keeper.save(next);
+  const after = await keeper.save(next, WHY);
   assert.deepEqual(saved, [[{ ...makeShared(), workspace: { currency: 'EUR', holidays: 'none' } }, 4]]);
-  assert.deepEqual([after.currency, keeper.shown()?.currency], ['EUR', 'EUR']);
+  assert.deepEqual([after.currency, keeper.shown()?.currency, sent], ['EUR', 'EUR', []]);
+});
+
+void test('a save of what the copy runs on is sent with why, and the window shows what the server answers', async () => {
+  const { keeper, sent, saved } = await opened(makeWorkspaceView(), makeShared());
+  const after = await keeper.save({ ...shownBy(keeper), name: 'Lumen Works', tz: 'Europe/Warsaw' }, WHY);
+  assert.deepEqual(sent, [[makeWorkspaceChange({ ai: { on: false, provider: 'anthropic' } }), WHY]]);
+  assert.deepEqual([after.name, keeper.shown()?.name, saved.length], ['Lumen Works', 'Lumen Works', 1]);
 });
 
 void test('a later change of GanttApp’s settings keeps the workspace’s part it carries', async () => {
@@ -79,29 +108,52 @@ void test('a later change of GanttApp’s settings keeps the workspace’s part 
   assert.deepEqual(saved, [[{ ...makeShared({ blockedLimit: 9 }), workspace: { holidays: 'PL' } }, 4]]);
 });
 
-void test('a change to what the copy runs on is refused, naming the parts, and nothing is sent or reported', async () => {
-  const { keeper, saved, reported } = await opened(makeWorkspaceView(), makeShared());
-  const next = { ...shownBy(keeper), name: 'Lumen', tz: 'Europe/Warsaw' };
-  await assert.rejects(keeper.save(next), {
+void test('a change Vikha does not keep is refused, naming the parts, and nothing is sent or reported', async () => {
+  const { keeper, saved, reported, sent } = await opened(makeWorkspaceView(), makeShared());
+  const next = { ...shownBy(keeper), name: 'Lumen', team: [], statuses: { Ideas: 'backlog' as const } };
+  await assert.rejects(keeper.save(next, WHY), {
     name: 'NotKeptError',
-    message: 'Vikha does not keep a change to these settings here yet: name, tz',
+    message: 'Vikha does not keep a change to these settings here: statuses, team',
   });
-  assert.deepEqual([saved, reported.reports], [[], []]);
+  assert.deepEqual([saved, reported.reports, sent], [[], [], []]);
 });
 
-void test('turning the AI on alone is refused too: it needs the workspace’s key, which the window does not keep', async () => {
+void test('turning the AI on alone is refused too: it needs the workspace’s key, which Vikha does not keep', async () => {
   const { keeper, saved } = await opened(makeWorkspaceView(), makeShared());
   const next = { ...shownBy(keeper), ai: { on: true, provider: 'anthropic' as const } };
-  await assert.rejects(keeper.save(next), { message: 'Vikha does not keep a change to these settings here yet: ai' });
+  await assert.rejects(keeper.save(next, WHY), { message: 'Vikha does not keep a change to these settings here: ai' });
   assert.deepEqual(saved, []);
 });
 
-void test('a save the server refuses rejects and is reported; one refused as stale rejects and is not', async () => {
-  const failing = await opened(makeWorkspaceView(), makeShared(), new Error('HTTP 500'));
-  const stale = await opened(makeWorkspaceView(), makeShared(), new ConflictError('The settings changed'));
+void test('a change to what the copy’s environment sets is refused, naming it, and nothing is sent', async () => {
+  const { keeper, sent, saved } = await opened(makeWorkspaceView({ fixed: ['timezone'] }), makeShared());
+  await assert.rejects(keeper.save({ ...shownBy(keeper), tz: 'Europe/Warsaw' }, WHY), {
+    name: 'NotKeptError',
+    message: 'The copy’s environment sets these settings; change them there: timezone',
+  });
+  assert.deepEqual([sent, saved], [[], []]);
+});
+
+void test('a save the server refuses rejects with its reason and is not reported; another failure is', async () => {
+  const refused = await opened(makeWorkspaceView(), makeShared(), { server: new RequestRefusedError('Not yours') });
+  const failing = await opened(makeWorkspaceView(), makeShared(), { server: new Error('HTTP 502') });
+  const next = (keeper: WorkspaceSetupKeeper) => ({ ...shownBy(keeper), name: 'Lumen Works' });
+  await assert.rejects(refused.keeper.save(next(refused.keeper), WHY), { message: 'Not yours' });
+  await assert.rejects(failing.keeper.save(next(failing.keeper), WHY), { message: 'HTTP 502' });
+  assert.deepEqual(
+    [refused.reported.reports, failing.reported.reports, refused.saved, refused.keeper.shown()?.name],
+    [[], [['HTTP 502', { action: 'save the workspace’s settings' }]], [], 'Acme'],
+  );
+});
+
+void test('a settings save that fails rejects and is reported; one refused as stale rejects and is not', async () => {
+  const failing = await opened(makeWorkspaceView(), makeShared(), { settings: new Error('HTTP 500') });
+  const stale = await opened(makeWorkspaceView(), makeShared(), {
+    settings: new ConflictError('The settings changed'),
+  });
   const next = (keeper: WorkspaceSetupKeeper) => ({ ...shownBy(keeper), currency: 'EUR' });
-  await assert.rejects(failing.keeper.save(next(failing.keeper)), /HTTP 500/u);
-  await assert.rejects(stale.keeper.save(next(stale.keeper)), { conflict: true });
+  await assert.rejects(failing.keeper.save(next(failing.keeper), WHY), /HTTP 500/u);
+  await assert.rejects(stale.keeper.save(next(stale.keeper), WHY), { conflict: true });
   assert.deepEqual(
     [failing.reported.reports, stale.reported.reports],
     [[['HTTP 500', { action: 'save the workspace’s settings' }]], []],
@@ -111,12 +163,12 @@ void test('a save the server refuses rejects and is reported; one refused as sta
 void test('no workspace, or a person who may not see its settings: no window, and a save is refused', async () => {
   const { keeper } = await opened(null, makeShared());
   assert.equal(keeper.shown(), null);
-  await assert.rejects(keeper.save(setupOfNothing()), /The workspace’s settings were not read/u);
+  await assert.rejects(keeper.save(setupOfNothing(), WHY), /The workspace’s settings were not read/u);
 });
 
 void test('a read that fails is reported and leaves no window', async () => {
   const reported = reporter();
-  const keeper = new WorkspaceSetupKeeper(views(new Error('HTTP 502')), {
+  const keeper = new WorkspaceSetupKeeper(views(new Error('HTTP 502'), [], makeWorkspaceView()), {
     settings: new SettingsKeeper(storeAt4(null).s),
     reporter: reported,
   });

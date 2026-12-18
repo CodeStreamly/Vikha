@@ -4,39 +4,27 @@
  * The workspace's settings window: the copy's real values, with the parts the page keeps itself over them.
  *
  * @remarks
- * The server runs on the name, the tracker, its fields and statuses, the team, the calendar, the priorities page and
- * the time zone; the window shows them as they are. The page keeps for everyone, in the shared settings, the parts the
- * server does not run on: the currency, the holidays' country, how long the log keeps, whether people may connect a
- * transcript source. Any other change is not kept yet, and a save that makes one is refused with the parts named,
- * rather than shown as saved and lost.
+ * The server keeps and runs on the name, the tracker, its fields and statuses, the calendar, the priorities page, the
+ * time zone, the AI's settings and the automations (`setupChange.ts`); the window shows them as they are, and a part
+ * the copy's environment sets as the environment sets it, refused when a save sets it otherwise. The page keeps for
+ * everyone, in the shared settings, the parts the server does not run on: the currency, the holidays' country, how
+ * long the log keeps, whether people may connect a transcript source. Any other change is not kept, and a save that
+ * makes one is refused with the parts named, rather than shown as saved and lost.
  *
- * @knownIssue scope - the name, the tracker, its fields and statuses, the team, the calendar, the time zone, the AI,
- * the automations and the other connectors are shown and not saved from the window until each has its own task.
+ * @knownIssue scope - the team's people and their accounts, the task source, the code connector, the other
+ * connectors, the AI turned on with its key, a status in the backlog or waiting column and the due and estimate
+ * fields are shown and not saved from the window: the server has no way to keep them yet.
  */
-import type { TaskStatus, WorkspaceView } from '@vikha/domain';
-import type { GanttTask, WorkspaceSetup } from '../../../design-system/index.d.ts';
+import { askedOf, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
+import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { canonical } from '../domain/canonical.ts';
+import { changeOf, columnsOf, viewAfter } from './setupChange.ts';
 
 /** The parts of the setup the page keeps itself, in the shared settings. */
 export type KeptSetup = Partial<Pick<WorkspaceSetup, 'currency' | 'holidays' | 'logKeep' | 'fireflies'>>;
 
 /** How long the log may keep its entries. */
 const LOG_KEEPS: readonly NonNullable<WorkspaceSetup['logKeep']>[] = ['90', '365', '1095', 'forever'];
-
-/** The board's column each of the chart's statuses is shown in. */
-const COLUMNS: Readonly<Record<TaskStatus, GanttTask['status']>> = {
-  'To Do': 'todo',
-  'In Progress': 'progress',
-  'In Review': 'progress',
-  Blocked: 'blocked',
-  Done: 'done',
-  Canceled: 'canceled',
-};
-
-/** The tracker's statuses as the board's columns; none when the tracker's usual ones are read. */
-function columnsOf(statuses: WorkspaceView['tracker']['statuses']): WorkspaceSetup['statuses'] {
-  return Object.fromEntries(Object.entries(statuses ?? {}).map(([name, status]) => [name, COLUMNS[status]]));
-}
 
 /** The setup the window shows: the copy's real values, the page's own parts kept over their defaults. */
 export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceSetup {
@@ -59,7 +47,8 @@ export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceS
     currency: 'USD',
     holidays: 'none',
     github: { on: false, repos: [] },
-    ai: { on: false, provider: 'anthropic' },
+    ai: view.ai ?? { on: false, provider: 'anthropic' },
+    automations: [...view.automations],
     ...kept,
   };
 }
@@ -74,18 +63,32 @@ export function keptOf(next: WorkspaceSetup): KeptSetup {
   };
 }
 
-/** The setup's parts as text, compared one by one: the tracker without a token left empty. */
+/** The setup's parts as text, compared one by one: the tracker without its token, which is never shown back. */
 function comparable(setup: WorkspaceSetup): Record<string, string> {
-  const { token, ...jira } = setup.jira;
-  const shown = { ...setup, jira: [undefined, ''].includes(token) ? jira : setup.jira };
-  return Object.fromEntries(Object.entries(shown).map(([part, value]) => [part, canonical(value)]));
+  const { token: _token, ...jira } = setup.jira;
+  return Object.fromEntries(Object.entries({ ...setup, jira }).map(([part, value]) => [part, canonical(value)]));
 }
 
-/** The parts of a saved setup whose change the page does not keep, in the window's order; none when it keeps all. */
+/**
+ * The parts of a saved setup whose change Vikha does not keep, in the window's order; none when it keeps all.
+ *
+ * @remarks
+ * What is kept is what the window would show after the save: the server's parts as it takes them, the page's own.
+ */
 export function unkeptParts(next: WorkspaceSetup, view: WorkspaceView): string[] {
-  const [asked, kept] = [comparable(next), comparable(setupOf(view, keptOf(next)))];
+  const after = setupOf(viewAfter(view, changeOf(next, view)), keptOf(next));
+  const [asked, kept] = [comparable(next), comparable(after)];
   const parts = [...new Set([...Object.keys(kept), ...Object.keys(asked)])];
   return parts.filter((part) => asked[part] !== kept[part]);
+}
+
+/** The parts the copy's environment sets that the change asks to set otherwise, in the window's order. */
+export function fixedTouched(change: WorkspaceChange, view: WorkspaceView): FixedPart[] {
+  const running = changeOf(setupOf(view, null), view);
+  return view.fixed.filter((part) => {
+    const asked = askedOf(change, part);
+    return asked !== null && asked !== askedOf(running, part);
+  });
 }
 
 /** A field of a value read back from the shared settings, or undefined when the value is no object. */

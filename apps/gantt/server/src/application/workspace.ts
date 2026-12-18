@@ -8,7 +8,8 @@
  * @remarks
  * A copy holds one workspace or none. With none (a new install, or after a delete) the first person who signs in by a
  * way the copy offers gets the demo, the invented studio put in through the use cases (`demo.ts`), as its owner. A
- * delete removes the workspace and all its data for good. One change at a time: two first sign-ins make one demo.
+ * delete removes the workspace and all its data for good. A save of its settings is kept with who made it and why,
+ * and its parts are made again over it. One change at a time: two first sign-ins make one demo.
  */
 import { behindDay, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
 import { catchUpDemo, fillDemo } from './demo.ts';
@@ -16,41 +17,12 @@ import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { deletable, roleIn, type Deleter, type Workspace, type WorkspaceRole } from '../domain/workspace.ts';
-import type { CostsService, PaymentsService } from './money.ts';
-import type { Clock, TeamSource } from './ports.ts';
-import type { PlanService } from './refresh.ts';
+import { changedWorkspace } from '../domain/workspaceChange.ts';
+import type { Clock } from './ports.ts';
+import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
-import type { DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
-import { Serial } from '@vikha/domain';
-
-/** What follows the workspace: its plan, money and team, whether its tracker can be pulled, its time zone and clock. */
-export interface Parts {
-  readonly plans: PlanService;
-  readonly money: PaymentsService;
-  readonly costs: CostsService;
-  readonly team: TeamSource;
-  readonly isTrackerSet: boolean;
-  readonly zone: string;
-  readonly clock: Clock;
-}
-
-/**
- * What the copy's workspace is kept with: the store, the files beside it, the studio a demo is filled with, its
- * members, how its parts are made, where it logs.
- */
-interface CopyDeps {
-  readonly store: Workspaces;
-  readonly files: WorkspaceFiles;
-  readonly demo: DemoContent;
-  readonly members: MembersStore;
-  /** The parts over this workspace, or over none. */
-  readonly partsOf: (workspace: Workspace | null) => Promise<Parts>;
-  /** One line to the server's log. */
-  readonly say: (line: string) => void;
-}
-
-/** What hears the parts made again. */
-type Watcher = (parts: Parts) => Promise<void>;
+import type { WorkspaceEntry } from './workspacePorts.ts';
+import { Serial, type WorkspaceChange } from '@vikha/domain';
 
 /** The copy's workspace, its parts, and what changes it. */
 export class CopyWorkspace implements EntryDoor {
@@ -232,6 +204,21 @@ export class CopyWorkspace implements EntryDoor {
       deletable(workspace, asked);
       await this.#undone();
       this.#deps.say(`Workspace ${workspace.id} deleted by its owner`);
+    });
+  }
+
+  /**
+   * Keep the workspace's settings as the change sets them, logged with who and why, and hold it: its parts made again.
+   *
+   * @throws RefusedError when there is no workspace, or the change sets what the copy's environment sets.
+   */
+  change(change: WorkspaceChange, entry: WorkspaceEntry): Promise<void> {
+    return this.#line.run(async () => {
+      const held = this.#workspace;
+      if (held === null) throw new RefusedError('This copy holds no workspace');
+      const next = changedWorkspace(held, change, this.#parts.fixed);
+      await this.#deps.store.keepChange(next, entry);
+      await this.#become(next);
     });
   }
 

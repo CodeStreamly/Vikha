@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { fee, makeEmail, makePayment, makePaymentLogEntry, makeShared } from '../fixtures.ts';
 import { makeSignedInPerson } from '../signingIn.ts';
 import { makeConnection, makeConsentAsk } from '../connecting.ts';
-import { makeAutomation, makeKeptSetup, makeWorkspaceView } from '../settingUp.ts';
+import { makeAutomation, makeKeptSetup, makeWorkspaceChange, makeWorkspaceView } from '../settingUp.ts';
 
 void test('an email is invented, at Acme', () => {
   assert.deepEqual([makeEmail(), makeEmail('pm')], ['dana@acme.example', 'pm@acme.example']);
@@ -127,6 +127,16 @@ void test('a workspace is Acme on its tracker with a token set, Kyiv’s time, D
     ['Lumen Works', 'pm@acme.example'],
   );
   assert.notEqual(makeWorkspaceView().team, makeWorkspaceView().team);
+  assert.deepEqual([view.ai, view.automations, view.fixed], [null, [], []]);
+});
+
+void test('a save renames Acme to Lumen Works in Warsaw’s time, its tracker as it runs; an override changes its field', () => {
+  const change = makeWorkspaceChange();
+  assert.deepEqual(
+    [change.name, change.timezone, change.token, change.tracker.site, change.tracker.prioritiesPage],
+    ['Lumen Works', 'Europe/Warsaw', null, 'https://acme.example', '42'],
+  );
+  assert.deepEqual(makeWorkspaceChange({ token: 'token-2' }), { ...makeWorkspaceChange(), token: 'token-2' });
 });
 
 void test('the kept setup is euros, Poland, a year of log and Fireflies on; an automation a daily digest in the app', () => {

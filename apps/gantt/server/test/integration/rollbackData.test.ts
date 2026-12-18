@@ -11,6 +11,7 @@ import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { makeEmail } from '../factories.ts';
 import { runFile, withMigrated } from './databases.ts';
 
 /** The rollbacks' folder, beside the migrations'. */
@@ -79,5 +80,19 @@ test('a copy upgraded with no workspace is not marked, so its first start may st
     await runFile(db, join(MIGRATIONS, '20261218092408_copy_marks.sql'));
     const { rows } = await sql<{ id: number }>`select id from copy_marks`.execute(db);
     assert.deepEqual(rows, []);
+  });
+}, 120_000);
+
+test('the rollback of the settings’ history stops while a change is kept in it, and the change stays', async () => {
+  await withMigrated(async (db) => {
+    await sql`with kept as (insert into workspaces (name) values ('Acme') returning id)
+      insert into workspace_log (workspace_id, by_person, action, summary)
+      select id, ${makeEmail('nadia')}, 'workspace.edit', 'Name: Acme' from kept`.execute(db);
+    for (const file of newerThan('20261218214634_workspace_log.sql')) await rollBack(db, file);
+    await assert.rejects(rollBack(db, '20261218214634_workspace_log.sql'), {
+      message: 'workspace_log holds 1 row(s); the history of the settings would be lost',
+    });
+    const { rows } = await sql<{ summary: string }>`select summary from workspace_log`.execute(db);
+    assert.deepEqual(rows, [{ summary: 'Name: Acme' }]);
   });
 }, 120_000);
