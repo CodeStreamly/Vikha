@@ -77,6 +77,13 @@ Not stages: they judge a commit or an edit as it happens. Each is a tested scrip
 
 ## On GitHub
 
+The gate runs on GitHub Actions too, on Linux, on every pull request and every push to `main`
+(`.github/workflows/quality.yml`): every stage `scripts/quality.sh --list` names, the server's database tests on a
+throwaway PostgreSQL 17, and `image` in a job of its own. Left out, each for its reason in the workflow: `restore`
+(no team's dumps), `dup:semantic` (its model), the full `mutation:*` runs and `public-ready`. Linux has no Seatbelt,
+so the stages run unsandboxed there and the run records no green tree: the local run stays what a commit needs; CI
+is the same check where the owner's Mac is not, such as a pull request from a cloud agent.
+
 The repository is public, so GitHub's own security scanning runs on it at no cost. It is set in the repository's
 Settings → Advanced Security, not in a file, so nothing here can switch it off. An alert there is read like a red
 stage: fixed, or dismissed with its reason written in the dismissal.
