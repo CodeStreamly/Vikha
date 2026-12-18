@@ -33,7 +33,7 @@ export const onlyTsdocComments = commentRule(
     messages: {
       banned:
         'Only TSDoc blocks (/** ... */) are allowed: write it as the TSDoc block of the code it explains, or drop ' +
-        'it (.claude/rules/code-documentation.md).',
+        'it (.claude/rules/code-documentation/).',
     },
   },
   (comment) => (isTsdoc(comment) || isDirective(comment) ? null : { messageId: 'banned' }),

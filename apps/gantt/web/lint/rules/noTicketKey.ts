@@ -21,7 +21,7 @@ export const noTicketKey = commentRule(
     messages: {
       key:
         '{{key}} is a tracker key: say what the code does instead; the history belongs to git and the task ' +
-        '(.claude/rules/code-documentation.md).',
+        '(.claude/rules/code-documentation/).',
     },
   },
   (comment) => {

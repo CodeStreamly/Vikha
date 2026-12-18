@@ -111,7 +111,7 @@ def test_a_hand_made_change_to_a_production_database_is_refused(command: str) ->
     reason = guard.decide(call("Bash", command=command))
     assert reason is not None
     assert "not the local development one" in reason
-    assert ".claude/rules/database.md" in reason
+    assert ".claude/rules/database/" in reason
 
 
 @pytest.mark.parametrize(
@@ -227,4 +227,4 @@ def test_the_hook_denies_a_supabase_tool_with_the_rule(
     assert guard.main(["database_guard.py", "hook"]) == 0
     reason = reason_of(capsys.readouterr().out)
     assert reason.startswith("`mcp__supabase__apply_migration` changes by hand a database that is not the local")
-    assert reason.endswith("(.claude/rules/database.md)")
+    assert reason.endswith("(.claude/rules/database/)")

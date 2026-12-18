@@ -210,7 +210,7 @@ the design system's components are mounted (GanttApp, SignIn, ClientConsent).
 
 The look is the design system's and nothing else: a change of the design comes from Design as a new version in its
 own repository, `CodeStreamly/Vikha-design` (a `canvas-…` record in its `project/dialogs/archive`), copied into
-`design-system/` unchanged at a named commit (`.claude/rules/design.md`). Anything the build needs from the design is
+`design-system/` unchanged at a named commit (`.claude/rules/design/`). Anything the build needs from the design is
 asked as a thread in that repository's `project/dialogs/`.
 
 ## Errors, logs and reports

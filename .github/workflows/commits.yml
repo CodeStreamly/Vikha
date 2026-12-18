@@ -1,4 +1,4 @@
-# Commit messages (scripts/checks/commit_message.py, .claude/rules/workflow.md): git's commit-msg hook checks them
+# Commit messages (scripts/checks/commit_message.py, .claude/rules/workflow/): git's commit-msg hook checks them
 # locally, but a local hook can be skipped, so every pushed commit and every pull request's title is checked here
 # too. The check is the standard library only: the runner's own python3 runs it.
 #

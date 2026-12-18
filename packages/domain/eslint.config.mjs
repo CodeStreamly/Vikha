@@ -5,7 +5,7 @@
  *
  * @remarks
  * The blocks come from the page's lint folder (`apps/gantt/web/lint/`), so every TypeScript package of the repository
- * holds the same rules; what they hold and why is `.claude/rules/code-documentation.md`.
+ * holds the same rules; what they hold and why is `.claude/rules/code-documentation/`.
  */
 import { packageConfig } from '../../apps/gantt/web/lint/config.ts';
 

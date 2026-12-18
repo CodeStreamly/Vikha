@@ -19,7 +19,7 @@ export const noCommentInTest: Rule.RuleModule = {
     messages: {
       comment:
         'No comment inside a test: say it in the test name, or in the file header when every test shares it ' +
-        '(.claude/rules/code-documentation.md).',
+        '(.claude/rules/code-documentation/).',
     },
   },
   create(context) {

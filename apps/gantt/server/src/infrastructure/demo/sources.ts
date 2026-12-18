@@ -5,7 +5,7 @@
  * project it takes on, each with its milestones, tasks, contractor and subscriptions), read and checked once.
  *
  * @remarks
- * Every name in them is invented (`product.md`); the clients and vendors a project meets are Faker's
+ * Every name in them is invented (`product/`); the clients and vendors a project meets are Faker's
  * (`random.ts`). Rows are tuples, so the files stay short and free of repeated keys.
  */
 import { readFileSync } from 'node:fs';

@@ -71,9 +71,9 @@ PY_RULES: tuple[tuple[str, re.Pattern[str], bool], ...] = (
 )
 WHY = {
     "typescript": "Type it (`unknown`, then narrow) and hand an error on: throw it, report it, or return it in a "
-    "failure (.claude/rules/types.md, .claude/rules/errors.md).",
+    "failure (.claude/rules/types/, .claude/rules/errors.md).",
     "python": "Type it (`object`, then validate at the boundary) and hand an error on: raise it, report it, or "
-    "return it in a failure (.claude/rules/types.md, .claude/rules/errors.md).",
+    "return it in a failure (.claude/rules/types/, .claude/rules/errors.md).",
 }
 
 
@@ -138,7 +138,7 @@ def file_findings(path: Path, relative: str) -> list[str]:
     text = text_of(path) if lang is not None else None
     if lang is None or text is None:
         return []
-    rules = ".claude/rules/types.md, .claude/rules/errors.md"
+    rules = ".claude/rules/types/, .claude/rules/errors.md"
     return [f"{relative}:{line}: {what} is not allowed ({rules})" for line, what in found_lines(text, lang)]
 
 

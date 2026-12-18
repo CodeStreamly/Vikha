@@ -107,7 +107,7 @@ Read the «Upgrade» section of the release's notes first: it says, by the versi
 and which steps of the breaking releases since apply. `upgrade.sh` pulls the image (and the new updater's, when the
 copy runs the updater) and fetches the release's bundle, and asks the new image for its plan: the steps of
 `upgrade-manifest.json` (the bundle's; a checkout's `deploy/upgrades/`) from the copy's version on, or the version it
-must install first, which stops it before anything changes (`.claude/rules/versioning.md` → Upgrade files). Then it
+must install first, which stops it before anything changes (`.claude/rules/versioning/upgrade-files.md`). Then it
 stops the app and dumps its schema into `backups/` (`gantt-<time>-before-0.5.0.dump`), runs each step whose
 read-only check holds on the copy, then its verify, and prints `not needed` for the rest. It puts the bundle's files into the folder
 (`compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`; never `.env`, `secrets/`

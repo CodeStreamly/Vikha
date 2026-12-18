@@ -5,7 +5,7 @@
  * order.
  *
  * @remarks
- * Coverage of `src/` is checked on every run, per file and in total (`.claude/rules/tests.md` → Coverage): every file
+ * Coverage of `src/` is checked on every run, per file and in total (`.claude/rules/tests/coverage.md`): every file
  * at the floors of `web/lint/coverage.json` (90 % of its lines, statements, functions and branches; every file of `src/domain/` at 100 %), since the
  * domain is pure and a rule there has no excuse to go unrun. V8 counts every `??`, `?.` and default value as a branch.
  * The entry point (`src/main.ts`, a few lines that hand the process to `commands.ts`) is proven by the stage `image`

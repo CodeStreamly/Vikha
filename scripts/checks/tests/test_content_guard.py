@@ -106,8 +106,8 @@ def test_the_stage_finds_every_construct_already_in_a_file(
         '"""# type: ignore in a string is prose."""\nx = f()  # type: ignore[misc]\nfrom typing import Any\n'
     )
     assert guard.file_findings(old, "scripts/old.py") == [
-        "scripts/old.py:2: `# type: ignore` is not allowed (.claude/rules/types.md, .claude/rules/errors.md)",
-        "scripts/old.py:3: `Any` is not allowed (.claude/rules/types.md, .claude/rules/errors.md)",
+        "scripts/old.py:2: `# type: ignore` is not allowed (.claude/rules/types/, .claude/rules/errors.md)",
+        "scripts/old.py:3: `Any` is not allowed (.claude/rules/types/, .claude/rules/errors.md)",
     ]
     assert guard.main(["content_guard.py", "scripts/old.py"]) == 1
     assert guard.file_findings(old, "docs/old.py") == []

@@ -20,15 +20,16 @@ Everything above is for every agent. What only Claude Code adds:
   `.venv/bin/python scripts/checks/tasks_pull.py [start|pause <n>]`, the only writer of the task copy in `Docs/Tasks/` (an
   Edit there is denied) and, with `start` or `pause`, of a card's move; and
   `.venv/bin/python scripts/checks/release_merge.py`, which merges release-please's pull request and no other
-  (`.claude/rules/versioning.md`); and `.venv/bin/python scripts/checks/design_pull.py`, which brings the designer's
-  clone up to its origin (`.claude/rules/design.md`; a `git -C` call always stays in the sandbox); and
+  (`.claude/rules/versioning/`); and `.venv/bin/python scripts/checks/design_pull.py`, which brings the designer's
+  clone up to its origin (`.claude/rules/design/`; a `git -C` call always stays in the sandbox); and
   `.venv/bin/python scripts/checks/worktree_done.py <name> [<commit>...]`, which removes an agent's worktree and its branch only
-  when everything it changed is in `origin/main` (`.claude/rules/workflow.md` → Tasks); and
+  when everything it changed is in `origin/main` (`.claude/rules/agents/parallel-work.md`); and
   `.venv/bin/python scripts/checks/dev_migration_undo.py <version>`, which undoes a migration in the local
-  development database only (`.claude/rules/database.md` → Every migration has its rollback).
+  development database only (`.claude/rules/database/migrations.md`).
 - **pnpm in the sandbox** installs only when it is told where its store is: with no `storeDir` it probes the folders
   above the project, the sandbox refuses the write, and pnpm falls back to a store inside `node_modules` and tries to
   recreate it. Each machine sets its own store in `.claude/settings.local.json` → `env`:
   `"pnpm_config_store_dir": "<home>/Library/pnpm/store"` (macOS; `~/.local/share/pnpm/store` on Linux).
-- **Rules** in `.claude/rules/` load by the `paths:` in their front matter when you touch matching files; the
-  reading list above names the ones to read first.
+- **Rules** in `.claude/rules/` are read recursively, one rule per file; a rule with `paths:` in its front matter
+  loads only when matching files are touched. **Skills** in `.claude/skills/` load when their description fits the
+  work. How a rule is written: `.claude/rules/agents/writing-rules.md`.

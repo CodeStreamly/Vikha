@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Whether a release of the product is breaking: a commit since the release before it is marked so.
 
-A breaking release needs a person's step to upgrade (`.claude/rules/versioning.md`), so a team's copy never installs
+A breaking release needs a person's step to upgrade (`.claude/rules/versioning/`), so a team's copy never installs
 it at night by itself: the release workflow tags the image of a plain release `<version>-night`, last, and a copy
 installs at night only a release with that tag (`apps/gantt/server/src/domain/updates.ts`, `nightTarget`).
 

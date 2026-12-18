@@ -5,7 +5,7 @@
  *
  * @remarks
  * Every file at least 90 % of its lines, statements, functions and branches, every file of a domain at 100 %
- * (`.claude/rules/tests.md` → Coverage). Lowering a floor means changing `apps/gantt/web/lint/coverage.json` and
+ * (`.claude/rules/tests/coverage.md`). Lowering a floor means changing `apps/gantt/web/lint/coverage.json` and
  * this test, in plain sight; a package that stops reading the file, or checks only its total, fails here.
  */
 import assert from 'node:assert/strict';

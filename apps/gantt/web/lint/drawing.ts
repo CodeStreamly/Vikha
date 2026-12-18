@@ -4,7 +4,7 @@
  * What `presentation/` may not do: draw an element, a style or markup of its own.
  *
  * @remarks
- * `presentation/` mounts the design system's components and passes them props (`.claude/rules/design.md`). It may
+ * `presentation/` mounts the design system's components and passes them props (`.claude/rules/design/`). It may
  * reach the DOM to find the root it mounts into, but every element is a design-system component handed to
  * `createElement` by name, and no style, class, inline CSS or raw markup is set from the page. The selectors feed
  * `no-restricted-syntax` in the `presentation/` block of `config.ts`.
@@ -12,7 +12,7 @@
 
 /** The message every selector shares, naming where the look comes from. */
 const MESSAGE =
-  'presentation/ only mounts design-system components: no element, style, class or markup of its own (.claude/rules/design.md).';
+  'presentation/ only mounts design-system components: no element, style, class or markup of its own (.claude/rules/design/).';
 
 /** An element the page would make itself, a style it would set, or markup it would write. */
 const SELECTORS = [

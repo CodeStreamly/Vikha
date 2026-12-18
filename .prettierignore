@@ -17,7 +17,7 @@
 !*.yml
 !*/
 
-# Vendored: the design system, taken as it is from the designer and sha-checked (.claude/rules/design.md).
+# Vendored: the design system, taken as it is from the designer and sha-checked (.claude/rules/design/).
 apps/gantt/design-system/
 
 # Generated: jscpd rewrites its semantic baselines on --update-baseline; the lock file belongs to pnpm.
@@ -28,7 +28,7 @@ pnpm-lock.yaml
 # Vendored: the Claude Code plugin API types, copied unchanged (the file says how to refresh it).
 plugins/vikha-time/vendor/
 
-# Generated: release-please writes the changelogs and the versions manifest (.claude/rules/versioning.md).
+# Generated: release-please writes the changelogs and the versions manifest (.claude/rules/versioning/).
 CHANGELOG.md
 **/CHANGELOG.md
 .release-please-manifest.json

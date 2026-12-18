@@ -8,7 +8,7 @@
 #                                         names no version: an agent reads it in the repository too, and picks one)
 #                                         and upgrade-manifest.json
 #   <out>/upgrade-manifest.json           every upgrade file of deploy/upgrades/ joined, {"releases": [...]}: what
-#                                         upgrade.sh asks the new image to plan from (.claude/rules/versioning.md)
+#                                         upgrade.sh asks the new image to plan from (.claude/rules/versioning/)
 #   <out>/notes-head-<version>.md         the two commands that install or update a copy, put before the changelog
 # The bundle is self-contained: nothing in it reads this repository (scripts/checks/tests/test_bundle.py holds it).
 #

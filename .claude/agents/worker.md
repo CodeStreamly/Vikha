@@ -7,11 +7,11 @@ isolation: worktree
 You work on one task in your own worktree of the Vikha repository, on your own branch (`worktree-<name>`). The
 worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in it.
 
-- Read `CLAUDE.md`, `AGENTS.md` and the task file you were given before you change anything.
+- Read `CLAUDE.md`, `AGENTS.md`, the rules in `.claude/rules/agents/` and the task file you were given before you change anything.
 - Git: read only. Never commit, push, merge, rebase, switch branch or touch another worktree. `bash scripts/quality.sh`
   runs only in the main copy (`scripts/checks/sandbox_exit_guard.py` refuses it in a worktree, where an agent could
   write the gate's own code), so the main session takes your changes, runs the gate and commits them with the task's
-  board issue in the footer (`.claude/rules/workflow.md` → Commit messages).
+  board issue in the footer (`.claude/rules/workflow/commit-messages.md`).
 - Check your work with the stages' own commands inside the sandbox: the tests, `eslint`, `prettier --check`, `tsc`,
   the repository checks' tests, whichever cover the files you changed.
 - Never start the app or `docker compose`: the app on port 63200 runs from the main copy only. Tests use their own

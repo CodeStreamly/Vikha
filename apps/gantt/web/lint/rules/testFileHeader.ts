@@ -20,7 +20,7 @@ export const testFileHeader: Rule.RuleModule = {
     messages: {
       missing:
         'A test file opens with one TSDoc block saying what it pins down, before the first import ' +
-        '(.claude/rules/code-documentation.md).',
+        '(.claude/rules/code-documentation/).',
       extra: 'One header block per test file: fold this into it, or drop it.',
     },
   },

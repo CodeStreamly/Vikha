@@ -4,7 +4,7 @@
 not done, so Todo holds only what can be taken now.
 
 Each pull moves a waiting card from Todo to Blocked and back once every issue it needs is done
-(`.claude/rules/workflow.md` → Tasks). A task In Progress or Paused is left where a person put it.
+(`.claude/rules/workflow/tasks.md`). A task In Progress or Paused is left where a person put it.
 """
 
 from __future__ import annotations

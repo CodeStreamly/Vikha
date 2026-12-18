@@ -1,7 +1,7 @@
-# Releases by release-please (.claude/rules/versioning.md): on every push to main it keeps one release pull request up
+# Releases by release-please (.claude/rules/versioning/): on every push to main it keeps one release pull request up
 # to date from the Conventional Commit messages: the next version of the product (vikha-vX.Y.Z) and of the plugin
 # (vikha-time-vX.Y.Z), their CHANGELOG.md, version.txt, the README's badge and the plugin's manifest. Only
-# scripts/checks/release_merge.py merges that pull request (a squash, .claude/rules/versioning.md); when it does, this
+# scripts/checks/release_merge.py merges that pull request (a squash, .claude/rules/versioning/); when it does, this
 # workflow tags the release and publishes it on GitHub.
 # A release of the product (the root component, path ".") also publishes its image, the one a team's copy runs
 # (deploy/; built by .github/workflows/image.yml); the release gets the install bundle vikha-deploy-<version>.tar.gz,

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The open core runs without ee/: no AGPL file refers to it, and ee/ holds no code until a build proves it (#127).
 
-Vikha is open core (`.claude/rules/product.md`): the AGPL-3.0 code must build, pass its tests and run with `ee/`
+Vikha is open core (`.claude/rules/product/`): the AGPL-3.0 code must build, pass its tests and run with `ee/`
 deleted. What would break with it gone is a reference to it, so every code and configuration file outside `ee/` is
 read for one: an import or a path that lands in the root's `ee/` (`../../ee/x`, `./ee/x`, `ee/x`, `$ROOT/ee/x`),
 the package `@vikha/ee`, a Python `import ee` / `from ee`. Prose (Markdown) may name the folder; lock files are

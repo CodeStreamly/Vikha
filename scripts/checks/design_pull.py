@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Bring the designer's clone up to its origin, so a new design system version is taken from git (design.md).
+"""Bring the designer's clone up to its origin, so a new design system version is taken from git (design/).
 
 The clone is `~/Projects/CodeStreamly/Vikha-Design`, fixed here: this script runs outside Claude Code's sandbox (a
 `git -C` call always stays in it, and the sandbox cannot reach GitHub), by its exact command
@@ -44,7 +44,7 @@ KEPT = ("HOME", "PATH", "USER", "LANG", "LC_ALL", "TMPDIR", "SSH_AUTH_SOCK")
 
 
 def clone_path() -> Path:
-    """Where the designer's clone is: the folder design.md names, in the home folder of whoever runs this."""
+    """Where the designer's clone is: the folder `design/only-the-design-system-draws.md` names, in the home folder."""
     return Path.home() / "Projects/CodeStreamly/Vikha-Design"
 
 

@@ -5,7 +5,7 @@
  *
  * @remarks
  * What each rule holds is in its module; which files each applies to is in `docs.ts`, and why, in
- * `.claude/rules/code-documentation.md`.
+ * `.claude/rules/code-documentation/`.
  */
 import type { ESLint } from 'eslint';
 import { fileName } from './rules/fileName.ts';
