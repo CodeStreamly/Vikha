@@ -23,7 +23,7 @@ Everything above is for every agent. What only Claude Code adds:
   (`.claude/rules/versioning/`); and `.venv/bin/python scripts/checks/design_pull.py`, which brings the designer's
   clone up to its origin (`.claude/rules/design/`; a `git -C` call always stays in the sandbox); and
   `.venv/bin/python scripts/checks/worktree_done.py <name> [<commit>...]`, which removes an agent's worktree and its branch only
-  when everything it changed is in `origin/main` (`.claude/rules/agents/parallel-work.md`); and
+  when everything it changed is in `origin/main` (the skill `bring-in-a-worktree`); and
   `.venv/bin/python scripts/checks/dev_migration_undo.py <version>`, which undoes a migration in the local
   development database only (`.claude/rules/database/migrations.md`).
 - **pnpm in the sandbox** installs only when it is told where its store is: with no `storeDir` it probes the folders
