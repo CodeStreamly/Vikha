@@ -1,3 +1,14 @@
+---
+paths:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'ee/**'
+  - 'deploy/**'
+  - 'Docs/**'
+  - 'README.md'
+---
+
 # Product decision: project knowledge
 
 - Vikha builds **its own** knowledge per project: decisions, open questions, risks, agreements, people and contacts,

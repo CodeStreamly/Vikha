@@ -1,3 +1,14 @@
+---
+paths:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'ee/**'
+  - 'deploy/**'
+  - 'Docs/**'
+  - 'README.md'
+---
+
 # Product decision: a team's own copy
 
 - Installed once; after that it keeps itself up to date. **Automatic updates are on by default** and run at night in

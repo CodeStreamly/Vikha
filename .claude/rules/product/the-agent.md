@@ -1,3 +1,14 @@
+---
+paths:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'ee/**'
+  - 'deploy/**'
+  - 'Docs/**'
+  - 'README.md'
+---
+
 # Product decision: the agent
 
 - Agents work through an **MCP server over the same use cases** as the page (same rules, rights and history), never
