@@ -1,6 +1,6 @@
 # One rule per file, short, with no history in it
 
-- One file, one rule. A rule lives in its own Markdown file in a folder of `.claude/rules/` named for its area
+- One file, one rule, its heading the rule itself in one line. A rule lives in its own Markdown file in a folder of `.claude/rules/` named for its area
   (`workflow/`, `tests/`, ...); Claude Code reads the folders recursively. A rule for some files only carries their
   `paths:` in its front matter, so it loads only when those files are touched.
 - Short: what to do and why, not a wall of text. A procedure of several steps (taking a design version, checking a
