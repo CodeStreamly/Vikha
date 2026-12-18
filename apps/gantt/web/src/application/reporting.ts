@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A use case's work whose failure is reported, unless it is the kind the person is told about.
+ */
+import type { ErrorReporter } from './ports.ts';
+
+/** What a failure is when it is expected: its error class, and the action a report of any other names. */
+interface Expected {
+  readonly kind: abstract new (...args: never[]) => Error;
+  readonly action: string;
+}
+
+/**
+ * Do the work; a failure is reported unless it is the expected kind, and rejects either way.
+ *
+ * @remarks
+ * The expected kind is the server's answer to the person (a refusal, a stale save), shown where they are, and no
+ * fault of the page.
+ */
+export async function reportedUnless(
+  reporter: ErrorReporter,
+  expected: Expected,
+  work: () => Promise<unknown>,
+): Promise<void> {
+  try {
+    await work();
+  } catch (error: unknown) {
+    if (!(error instanceof expected.kind)) reporter.report(error, { action: expected.action });
+    throw error;
+  }
+}

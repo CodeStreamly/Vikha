@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** A change's refusals as answers: a malformed body 400, a person not allowed 403, a refused change 422. */
 import { RefusedError } from '../domain/recording.ts';
-import { json, type Ctx } from './answering.ts';
+import { json, withBody, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
 
 /** An error class whose instances say the person may not make the change. */
@@ -13,11 +13,7 @@ type Forbidding = abstract new (...args: never[]) => Error;
  *
  * @throws The error itself when it is no refusal, for the catch-all to report as a 500.
  */
-export async function answeredOrRefused(
-  c: Ctx,
-  forbidding: Forbidding,
-  change: () => Promise<Response>,
-): Promise<Response> {
+async function answeredOrRefused(c: Ctx, forbidding: Forbidding, change: () => Promise<Response>): Promise<Response> {
   try {
     return await change();
   } catch (error: unknown) {
@@ -26,4 +22,15 @@ export async function answeredOrRefused(
     if (error instanceof RefusedError) return json(c, 422, { error: error.message });
     throw error;
   }
+}
+
+/** What a change by a JSON body takes: the largest body, and the error class that says the person may not make it. */
+interface Taking {
+  readonly limit: number;
+  readonly forbidding: Forbidding;
+}
+
+/** The change the request's JSON body asks for, answered as {@link answeredOrRefused} does; 400 when there is no body. */
+export function bodyAnswered(c: Ctx, taking: Taking, change: (text: string) => Promise<Response>): Promise<Response> {
+  return withBody(c, taking.limit, (text) => answeredOrRefused(c, taking.forbidding, () => change(text)));
 }

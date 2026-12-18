@@ -13,10 +13,13 @@ import type { ClientConsentProps } from '../../../design-system/index.d.ts';
 import type { ConsentOpened } from '../application/consent.ts';
 import type { ClientRights } from '../application/ports.ts';
 import type { Host } from './ganttPage.ts';
+import { inViewersLook, type LookHost } from './viewersLook.ts';
 
-/** The part of the window the consent window mounts into and reads: `#root`, React, the design system, the address. */
-export interface ConsentHost extends Pick<Host, 'document' | 'React' | 'ReactDOM'> {
-  readonly Vikha: { readonly ClientConsent: (props: ClientConsentProps) => ReactElement };
+/** The part of the window the consent window mounts into and reads: `#root`, the viewer's look, the design system, the address. */
+export interface ConsentHost extends LookHost {
+  readonly document: LookHost['document'] & Host['document'];
+  readonly ReactDOM: Host['ReactDOM'];
+  readonly Vikha: LookHost['Vikha'] & { readonly ClientConsent: (props: ClientConsentProps) => ReactElement };
   readonly location: { readonly search: string };
 }
 
@@ -28,7 +31,10 @@ interface ConsentDeps {
   readonly cancel: (request: string) => Promise<void>;
 }
 
-/** Mount ClientConsent into `#root` once the server said what to show; refused before asking when there is no `#root`. */
+/**
+ * Mount ClientConsent into `#root`, in the viewer's language and theme, once the server said what to show; refused
+ * before asking when there is no `#root`.
+ */
 export async function mountConsent(deps: ConsentDeps): Promise<void> {
   const { React, ReactDOM, Vikha, location } = deps.window;
   const host = deps.window.document.getElementById('root');
@@ -42,5 +48,5 @@ export async function mountConsent(deps: ConsentDeps): Promise<void> {
       void deps.cancel(request);
     },
   };
-  root.render(React.createElement(Vikha.ClientConsent, props));
+  root.render(inViewersLook(deps.window, () => React.createElement(Vikha.ClientConsent, props)));
 }

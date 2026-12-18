@@ -165,6 +165,18 @@ export class RequestRefusedError extends Error {
   }
 }
 
+/** The copy's workspace as the server keeps it: its owner deletes it there. */
+export interface WorkspaceServer {
+  /**
+   * Delete the workspace, named as the confirmation, for good; the session ends with it.
+   *
+   * @remarks
+   * Rejects with a {@link RequestRefusedError} holding the server's reason when it refuses (another name, not the
+   * owner, signed out), with an Error otherwise.
+   */
+  remove(name: string): Promise<void>;
+}
+
 /** The workspace's members as the server keeps them: by email, with their place on the team when they have one. */
 export interface MembersStore {
   /** Everyone in the workspace; rejects when the server cannot be reached or refuses. */

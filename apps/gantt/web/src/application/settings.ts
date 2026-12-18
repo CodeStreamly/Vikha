@@ -12,9 +12,13 @@
  * host keeps what it reports, so mounted with none it would report its defaults over everyone's settings.
  */
 import { orReported } from './fallback.ts';
+import { reportedUnless } from './reporting.ts';
 import { ConflictError } from './ports.ts';
 import type { ErrorReporter, SettingsStore, SharedSettings } from './ports.ts';
 import { Serial } from '@vikha/domain';
+
+/** A save refused as stale is someone else's save, told to the person; any other failure is reported. */
+const STALE = { kind: ConflictError, action: 'save the settings' };
 
 /** The settings as text with every object's keys in order, so two copies that differ only in key order read alike. */
 function canonical(settings: Partial<SharedSettings>): string {
@@ -101,12 +105,7 @@ interface SettingsPorts {
  * It rejects either way, so GanttApp offers «Reload» for a conflict and «Try again» for anything else.
  */
 export async function keepSettings(ports: SettingsPorts, shared: SharedSettings): Promise<void> {
-  try {
-    await ports.keeper.keep(shared);
-  } catch (error: unknown) {
-    if (!(error instanceof ConflictError)) ports.reporter.report(error, { action: 'save the settings' });
-    throw error;
-  }
+  await reportedUnless(ports.reporter, STALE, () => ports.keeper.keep(shared));
 }
 
 /**

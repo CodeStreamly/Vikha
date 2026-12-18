@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { app, CALLED, result, tool, type Fetch } from '../agent.ts';
+import { askingClient, called } from '../asking.ts';
 import { makeAgentCost, makeAgentReceipt } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { MemoryPayments } from '../support.ts';
@@ -135,14 +136,12 @@ test('before any payment is imported, an agent reads no payments and no procurem
   assert.deepEqual(read, [{ payments: [], unplaced: [] }, { costs: [] }]);
 });
 
-test('an update is refused on a copy updated by command, as Settings refuses it', async () => {
-  const called = CALLED.extend({ isError: z.boolean() }).parse(
-    await result(await app(), 'tools/call', { name: 'start_update', arguments: { version: '1.5.0' } }),
-  );
-  assert.deepEqual(
-    [called.isError, called.content],
-    [true, [{ type: 'text', text: 'this copy is updated by command, in its folder: bash upgrade.sh 1.5.0' }]],
-  );
+test('an update the person confirms is still refused on a copy updated by command, as Settings refuses it', async () => {
+  const asking = await askingClient(await app(), { form: {} }, { action: 'accept', content: { confirm: true } });
+  assert.deepEqual(await called(asking, 'start_update', { version: '1.5.0' }), [
+    'this copy is updated by command, in its folder: bash upgrade.sh 1.5.0',
+    true,
+  ]);
 });
 
 test('a refresh with no tracker connected says why, as the page’s Refresh does, and reports nothing', async () => {

@@ -11,6 +11,7 @@ import { StderrReporter } from '../../src/infrastructure/telemetry/stderr.ts';
 import { PageError } from '../../src/interface/bodies.ts';
 import { LOG } from '../../src/interface/log.ts';
 import { makeEmail } from '../factories.ts';
+import { logged } from '../logging.ts';
 import { ask, ERROR, folder, get, KeptReports, running, server, services } from '../serving.ts';
 
 /** A report as the page sends it. */
@@ -30,18 +31,6 @@ class BrokenSettings implements SettingsStore {
   keep(document: string): Promise<KeptSettings> {
     return Promise.reject(new Error(document));
   }
-}
-
-/** The log lines written while the body runs. */
-async function logged<T>(body: () => Promise<T>): Promise<[T, Record<string, unknown>[]]> {
-  const lines: string[] = [];
-  LOG.sink = { write: (text: string) => lines.push(text) };
-  const result = await body();
-  const parsed = lines.map((line): unknown => JSON.parse(line));
-  return [
-    result,
-    parsed.map((line) => (typeof line === 'object' && line !== null ? Object.fromEntries(Object.entries(line)) : {})),
-  ];
 }
 
 /** Send the page's report and keep what the reporter got. */

@@ -4,6 +4,7 @@
     "apps/gantt/web/test/**/*.test.ts",
     "apps/gantt/web/builder/build.mjs",
     "apps/gantt/web/src/consentMain.ts",
+    "apps/gantt/web/src/workspaceDeleteMain.ts",
     "apps/gantt/web/eslint.config.mjs",
     "apps/gantt/server/test/**/*.test.ts",
     "apps/gantt/server/vitest.config.ts",
@@ -15,6 +16,7 @@
   "ignorePatterns": [
     "apps/gantt/web/src/index.html",
     "apps/gantt/web/src/consent.html",
+    "apps/gantt/web/src/workspaceDelete.html",
     "apps/gantt/design-system/**",
     "plugins/**",
     "**/*.mdx"
@@ -41,7 +43,11 @@
     "zones": [
       {
         "name": "main",
-        "patterns": ["apps/gantt/web/src/main.ts", "apps/gantt/web/src/consentMain.ts"]
+        "patterns": [
+          "apps/gantt/web/src/main.ts",
+          "apps/gantt/web/src/consentMain.ts",
+          "apps/gantt/web/src/workspaceDeleteMain.ts"
+        ]
       },
       {
         "name": "presentation",
@@ -215,6 +221,7 @@
         "apps/gantt/web/.dependency-cruiser.cjs",
         "apps/gantt/web/src/index.html",
         "apps/gantt/web/src/consent.html",
+        "apps/gantt/web/src/workspaceDelete.html",
         "apps/gantt/server/eslint.config.mjs",
         "apps/gantt/server/vitest.config.ts",
         "apps/gantt/server/.dependency-cruiser.cjs",

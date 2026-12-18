@@ -9,29 +9,17 @@ import { test } from 'node:test';
 import type { ClientConsentProps } from '../../../../design-system/index.d.ts';
 import type { ConsentOpened } from '../../../src/application/consent.ts';
 import { mountConsent, type ConsentHost } from '../../../src/presentation/consent.ts';
+import { keptProps, LIGHT_RU, makeSeen, mountedWith, type Look, type Seen as MountSeen } from '../../mounting.ts';
 
 const REQUEST = '?response_type=code&client_id=client-1&state=state-1';
 
 /** What the window did: ClientConsent's props, and what its use cases were given. */
-interface Seen {
-  readonly props: ClientConsentProps[];
-  readonly asked: string[];
-}
+type Seen = MountSeen<ClientConsentProps>;
 
-/** A window at the consent window's address, with `#root` when `hasRoot`, what it does written to `seen`. */
-function makeWindow(seen: Seen, hasRoot = true): ConsentHost {
-  return {
-    document: { getElementById: (id) => (hasRoot && id === 'root' ? { id } : null) },
-    React: { createElement: (type, props) => type(props) },
-    ReactDOM: { createRoot: () => ({ render: () => undefined }) },
-    Vikha: {
-      ClientConsent: (props) => {
-        seen.props.push(props);
-        return { type: 'ClientConsent', props, key: null };
-      },
-    },
-    location: { search: REQUEST },
-  };
+/** A window at the consent window's address in the viewer's look, `#root` when `hasRoot`, what it does written to `seen`. */
+function makeWindow(seen: Seen, hasRoot = true, look: Look = LIGHT_RU): ConsentHost {
+  const host = mountedWith(seen, { ClientConsent: keptProps('ClientConsent', seen.props) }, { look, hasRoot });
+  return { ...host, location: { search: REQUEST } };
 }
 
 /** The consent window's dependencies over `window`, each request its use cases are given written to `seen`. */
@@ -53,9 +41,6 @@ function makeDeps(window: ConsentHost, seen: Seen, opened: ConsentOpened): Param
   };
 }
 
-/** Nothing seen yet. */
-const makeSeen = (): Seen => ({ props: [], asked: [] });
-
 /** The Acme Agent asking to work in the copy at vikha.local. */
 const ACME: ConsentOpened = {
   client: { kind: 'other', name: 'Acme Agent' },
@@ -63,7 +48,7 @@ const ACME: ConsentOpened = {
 };
 
 void test('the window shows what the server says about the request in its address', async () => {
-  const seen = makeSeen();
+  const seen: Seen = makeSeen();
   await mountConsent(makeDeps(makeWindow(seen), seen, ACME));
   assert.deepEqual(
     [seen.asked, seen.props[0]?.client, seen.props[0]?.workspaces],
@@ -72,14 +57,14 @@ void test('the window shows what the server says about the request in its addres
 });
 
 void test('Allow hands the same request and the rights chosen on', async () => {
-  const seen = makeSeen();
+  const seen: Seen = makeSeen();
   await mountConsent(makeDeps(makeWindow(seen), seen, ACME));
   await seen.props[0]?.onAllow({ workspace: 'copy', rights: 'propose' });
   assert.deepEqual(seen.asked, [`open ${REQUEST}`, `allow propose ${REQUEST}`]);
 });
 
 void test('Cancel hands the same request on', async () => {
-  const seen = makeSeen();
+  const seen: Seen = makeSeen();
   await mountConsent(makeDeps(makeWindow(seen), seen, ACME));
   seen.props[0]?.onCancel?.();
   await Promise.resolve();
@@ -87,7 +72,7 @@ void test('Cancel hands the same request on', async () => {
 });
 
 void test('a request the server refused shows as failed with its reason', async () => {
-  const seen = makeSeen();
+  const seen: Seen = makeSeen();
   const refused: ConsentOpened = { client: null, workspaces: [], state: 'failed', why: 'Unknown client' };
   await mountConsent(makeDeps(makeWindow(seen), seen, refused));
   assert.deepEqual(
@@ -97,7 +82,16 @@ void test('a request the server refused shows as failed with its reason', async 
 });
 
 void test('a page without #root is refused before the server is asked', async () => {
-  const seen = makeSeen();
+  const seen: Seen = makeSeen();
   await assert.rejects(mountConsent(makeDeps(makeWindow(seen, false), seen, ACME)), /The page has no #root/u);
   assert.deepEqual(seen.asked, []);
+});
+
+void test("the window is drawn in the viewer's language and theme, the design system's words in it", async () => {
+  const seen: Seen = makeSeen();
+  await mountConsent(makeDeps(makeWindow(seen, true, { lang: 'uk', theme: 'dark', isSystemDark: false }), seen, ACME));
+  assert.deepEqual(
+    [seen.attributes, seen.provided.map((props) => ('value' in props ? props.value : null)), seen.rendered.length],
+    [['lang=uk', 'data-theme=dark'], [{ lang: 'uk' }], 1],
+  );
 });

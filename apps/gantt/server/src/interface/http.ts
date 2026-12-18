@@ -74,7 +74,6 @@ export function makeApp(services: Services, site: Site): Hono<Bound> {
   const routes = [
     signInRoutes,
     rightsRoutes,
-    workspaceRoutes,
     memberRoutes,
     planRoutes,
     moneyRoutes,
@@ -86,6 +85,7 @@ export function makeApp(services: Services, site: Site): Hono<Bound> {
     add(app, services);
   });
   consentRoutes(app, services, site);
+  workspaceRoutes(app, services, site);
   mcpRoutes(app, services);
   staticRoutes(app, site);
   app.notFound((c: Ctx) => json(c, 404, { error: 'Not Found' }));

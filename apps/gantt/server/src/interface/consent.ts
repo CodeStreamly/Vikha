@@ -11,7 +11,6 @@
  * The answer is a JSON post from the copy's own page: a page on another site cannot send it (the Origin check and
  * the preflight its content type needs, which the server never grants).
  */
-import { readFileSync } from 'node:fs';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { cancelled, type Asked, type AuthorizationAsk } from '../application/access.ts';
@@ -20,10 +19,10 @@ import { json, sent, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
 import { fieldsOf, refused, resourceOf } from './oauth.ts';
 import type { Services, Site } from './services.ts';
-import { staticFile } from './static.ts';
+import { ownPage } from './pages.ts';
 
 /** The page that holds the consent window, in the page's folder. */
-const CONSENT_PAGE = '/consent.html';
+const CONSENT_PAGE = { path: '/consent.html', what: 'consent page' };
 
 /** The largest answer taken: 8 KB. */
 const LIMIT = 8 * 1024;
@@ -62,16 +61,6 @@ async function checked(c: Ctx, services: Services, query: string): Promise<Asked
   }
 }
 
-/** The consent page, never framed; 404 when the build holds none. */
-function consentPage(c: Ctx, site: Site): Response {
-  const page = staticFile(site.static, CONSENT_PAGE);
-  if (page === null) return json(c, 404, { error: 'This build holds no consent page' });
-  const answer = sent(c, 200, { body: readFileSync(page), type: 'text/html; charset=utf-8' });
-  answer.headers.set('X-Frame-Options', 'DENY');
-  answer.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
-  return answer;
-}
-
 /** A refusal at the authorization endpoint: back to the client when it may go there, else told to the person. */
 function refusedAtAuthorize(c: Ctx, refusal: AccessRefused): Response {
   if (refusal.back === null) return refused(c, refusal.code, refusal.message);
@@ -104,7 +93,7 @@ async function answered(c: Ctx, services: Services, text: string): Promise<Respo
 export function consentRoutes(app: Hono<Bound>, services: Services, site: Site): void {
   app.get('/mcp/authorize', async (c) => {
     const asked = await checked(c, services, queryOf(c));
-    return asked instanceof AccessRefused ? refusedAtAuthorize(c, asked) : consentPage(c, site);
+    return asked instanceof AccessRefused ? refusedAtAuthorize(c, asked) : ownPage(c, site, CONSENT_PAGE);
   });
   app.get('/mcp/consent', async (c) => {
     const asked = await checked(c, services, queryOf(c));

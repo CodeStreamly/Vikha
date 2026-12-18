@@ -25,7 +25,8 @@ import {
 import type { Hono } from 'hono';
 import { scopeOf, type AgentRights } from '../domain/access.ts';
 import { hasAgentKey } from './agentKey.ts';
-import { agentServer, type Caller } from './agentTools.ts';
+import type { Caller } from './agentAnswers.ts';
+import { agentServer } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { resourceOf } from './oauth.ts';
 import type { Services } from './services.ts';
@@ -84,25 +85,28 @@ async function caller(c: Ctx, services: Services): Promise<AuthInfo | Response> 
   }
 }
 
-/** Whether the caller may record changes: its token carries the scope `propose`. */
-function mayPropose(authInfo: AuthInfo | undefined): boolean {
-  return authInfo?.scopes.includes('propose') === true;
+/** Who calls: their rights, whether they hold the copy's own key (which only its owner can issue), and the entry they reached. */
+function callerOf(authInfo: AuthInfo, entry: URL): Caller {
+  return { mayPropose: authInfo.scopes.includes('propose'), isOwner: authInfo.clientId === KEY_CLIENT, entry };
 }
 
-/** Who calls: their rights, and whether they hold the copy's own key, which only its owner can issue. */
-function callerOf(authInfo: AuthInfo | undefined): Caller {
-  return { mayPropose: mayPropose(authInfo), isOwner: authInfo?.clientId === KEY_CLIENT };
-}
-
-/** `/mcp`, for an agent holding the copy's key or a token of a grant. */
+/**
+ * `/mcp`, for an agent holding the copy's key or a token of a grant.
+ *
+ * @remarks
+ * A handler is made for each request, around the caller the route verified, so the tools read who calls from it and
+ * never from the SDK's optional `authInfo`; a handler holds nothing between requests (stateless, no notification bus
+ * in use).
+ */
 export function mcpRoutes(app: Hono<Bound>, services: Services): void {
-  const handler = createMcpHandler(({ authInfo }) => agentServer(services, callerOf(authInfo)), {
-    onerror: (error) => {
-      services.reporter.report(error, { source: 'mcp' });
-    },
-  });
+  const onerror = (error: Error): void => {
+    services.reporter.report(error, { source: 'mcp' });
+  };
   app.all('/mcp', async (c) => {
-    const refusal = await caller(c, services);
-    return refusal instanceof Response ? refusal : handler.fetch(c.req.raw, { authInfo: refusal });
+    const verified = await caller(c, services);
+    if (verified instanceof Response) return verified;
+    const agent = callerOf(verified, resourceOf(c));
+    const handler = createMcpHandler(() => agentServer(services, agent), { onerror });
+    return handler.fetch(c.req.raw);
   });
 }

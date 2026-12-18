@@ -1,0 +1,53 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A page of its own (the consent window, the workspace's delete) in the viewer's language and theme, as GanttApp draws
+ * the main page.
+ *
+ * @remarks
+ * Both are the viewer's own settings, kept in this browser (`GanttSettings.load`). The page's root element takes the
+ * language and the theme (`lang`, `data-theme`: the tokens switch on it), and the design system's parts read the
+ * language from its context: outside one they speak Russian. A theme set to follow the system is read once, when the
+ * page is drawn.
+ */
+import type { ReactElement } from 'react';
+import type { GanttSettingsShape, Lang } from '../../../design-system/index.d.ts';
+
+/** The query that says the system is dark. */
+const DARK = '(prefers-color-scheme: dark)';
+
+/** The part of the window that holds the viewer's look: the root element, the system's theme, the settings and words. */
+export interface LookHost {
+  readonly document: { readonly documentElement: { setAttribute(name: string, value: string): void } };
+  matchMedia(query: string): { readonly matches: boolean };
+  readonly React: { createElement(type: unknown, props: object): ReactElement };
+  readonly Vikha: {
+    readonly GanttSettings: { load(): Pick<GanttSettingsShape, 'lang' | 'theme'> };
+    readonly GanttI18n: { make(lang: Lang): object };
+    readonly GanttI18nContext: unknown;
+  };
+}
+
+/** Whether the value is a React context, which holds its Provider. */
+function isContext(value: unknown): value is { readonly Provider: unknown } {
+  return typeof value === 'object' && value !== null && 'Provider' in value;
+}
+
+/**
+ * The page drawn for the viewer's language, under the design system's words in it, the root element in their theme.
+ *
+ * @throws Error when the design system holds no language context.
+ */
+export function inViewersLook(window: LookHost, draw: (lang: Lang) => ReactElement): ReactElement {
+  const { lang, theme } = window.Vikha.GanttSettings.load();
+  const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia(DARK).matches);
+  const root = window.document.documentElement;
+  root.setAttribute('lang', lang);
+  root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  const context = window.Vikha.GanttI18nContext;
+  if (!isContext(context)) throw new Error('The design system has no GanttI18nContext');
+  return window.React.createElement(context.Provider, {
+    value: window.Vikha.GanttI18n.make(lang),
+    children: draw(lang),
+  });
+}

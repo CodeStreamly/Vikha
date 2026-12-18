@@ -8,7 +8,7 @@
   "plugins": ["@stryker-mutator/typescript-checker"],
   "checkers": ["typescript"],
   "tsconfigFile": "tsconfig.json",
-  "mutate": ["src/**/*.ts", "!src/main.ts", "!src/consentMain.ts", "!src/globals.d.ts"],
+  "mutate": ["src/**/*.ts", "!src/main.ts", "!src/consentMain.ts", "!src/workspaceDeleteMain.ts", "!src/globals.d.ts"],
   "ignoreStatic": true,
   "reporters": ["clear-text", "progress", "json"],
   "jsonReporter": {

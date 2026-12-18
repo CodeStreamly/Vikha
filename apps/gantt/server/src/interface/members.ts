@@ -11,9 +11,9 @@
  */
 import type { Hono } from 'hono';
 import { NotAllowedError } from '../domain/members.ts';
-import { json, withBody, type Bound, type Ctx } from './answering.ts';
+import { json, type Bound, type Ctx } from './answering.ts';
 import { memberSave } from './bodies.ts';
-import { answeredOrRefused } from './refusals.ts';
+import { bodyAnswered } from './refusals.ts';
 import type { Services } from './services.ts';
 import { signedInPerson } from './signIn.ts';
 
@@ -30,12 +30,10 @@ export function memberRoutes(app: Hono<Bound>, services: Services): void {
   if (services.signIn === null) return;
   app.get('/api/members', (c) => listed(c, services));
   app.put('/api/members', (c) =>
-    withBody(c, LIMIT, (text) =>
-      answeredOrRefused(c, NotAllowedError, async () => {
-        const [member, note] = memberSave(text);
-        await services.team.change(signedInPerson(c).email, member, note);
-        return listed(c, services);
-      }),
-    ),
+    bodyAnswered(c, { limit: LIMIT, forbidding: NotAllowedError }, async (text) => {
+      const [member, note] = memberSave(text);
+      await services.team.change(signedInPerson(c).email, member, note);
+      return listed(c, services);
+    }),
   );
 }

@@ -53,16 +53,25 @@ procurements and members' access are put in through the same use cases the page 
 reads no tracker, team file or calendar. From then on only the owner and the team
 get in. A copy whose workspace came from `.env` and the team file has no owner until the first member signs in, who
 becomes it. The owner deletes the workspace for good, with every setting, payment, procurement, agent connection and
-the task cache, by naming it: `POST /api/workspace/delete` with `{"name": "Demo"}` (the session ends with it), or the
-MCP tool `delete_workspace` with the copy's key. The copy is then empty and stays empty after a restart or an upgrade,
-until the next person signs in and gets a fresh demo. The page has no control for it yet (the design system has none).
+the task cache, by typing its name on the page `/workspace/delete` (`web/src/workspaceDeleteMain.ts` mounts the design
+system's DecideForm), which posts `POST /api/workspace/delete` with `{"name": "Demo"}` (the session ends with it). It
+is the only way: an agent never deletes the workspace. The copy is then empty and stays empty after a restart or an
+upgrade, until the next person signs in and gets a fresh demo. Nothing in the chart links to the page yet (the design
+system has no control for it); the agent's `delete_workspace` gives or opens it. The page, like the consent window, is
+drawn in the viewer's own language and theme, as kept in this browser (`presentation/viewersLook.ts`); its own words,
+in English, Russian and Ukrainian, are in `presentation/workspaceDeleteWords.ts` until the design system holds them.
 The development copy still runs on the seed through `.env.example` and `scripts/seed.sh` as above; to try the demo
 instead, point `VIKHA_TEAM` at an empty folder and leave the tracker settings out of `.env`, on a fresh database.
 
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`: MCP over stateless Streamable HTTP,
 with tools over the same use cases as the page (read the plan, the payments, the procurements, a rate and the
-updates; refresh the plan, record money received or a procurement, start an update; with the copy's own key, delete
-the workspace). It connects in one step: the client is added with the address
+updates; refresh the plan, record money received or a procurement). Two tools wait on a person, never on the agent
+alone (`src/interface/agentAsks.ts`): `start_update` asks the person in the client's own form (MCP elicitation) and
+starts the update only on their yes; `delete_workspace`, with the copy's own key, deletes nothing and opens the page
+`/workspace/delete` in the person's browser when the client can (elicitation's url mode), else gives its link. A
+client that declares no elicitation, which includes every client of the 2025 protocol (the copy serves it one request
+at a time), is told to use Settings or the page, and nothing runs. Each question and its answer is a line in the
+server's log. It connects in one step: the client is added with the address
 alone and the person allows it in the copy's consent window (below). A client that cannot sign in with OAuth uses the
 copy's key instead, which the command `agent-key` issues and says once (a new one replaces the last):
 
@@ -145,20 +154,27 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             /api/payments/<id>, /api/costs, /api/rates, /api/errors), updates.ts (/api/updates),
                             connections.ts (/api/connections, the connected AI clients),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
-                            mcp.ts (/mcp for agents), agentTools.ts and agentRecords.ts (its tools),
+                            mcp.ts (/mcp for agents), agentTools.ts, agentRecords.ts and agentAsks.ts (its tools,
+                            those a person confirms last), agentAnswers.ts (what they share),
                             agentKey.ts (the copy's agent key), oauth.ts (the sign-in's discovery, registration
-                            and tokens), consent.ts (/mcp/authorize and the consent window's answers)
+                            and tokens), consent.ts (/mcp/authorize and the consent window's answers), workspace.ts
+                            (/workspace/delete and its post), pages.ts (the page's windows at their own address)
   src/wiring.ts             the composition root: environment -> adapters -> services -> server
   src/commands.ts, main.ts  serve, updater, import-payments, authorize-calendar, agent-key
 ../../packages/domain/      @vikha/domain: the plan's shapes, Money and SemVer, shared with the page
 web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
   application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer),
-                            connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel)
-  infrastructure/           httpPlanSource.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts (the server)
-  presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; nothing of their own
+                            connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
+                            workspaceDelete.ts (the workspace's delete)
+  infrastructure/           httpPlanSource.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpWorkspace.ts
+                            (the server)
+  presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
+                            mounts DecideForm; viewersLook.ts draws those two in the viewer's language and theme;
+                            nothing of their own
   index.html, main.ts       the page and its composition root
   consent.html, consentMain.ts  the consent window /mcp/authorize serves, and its composition root
+  workspaceDelete.html, workspaceDeleteMain.ts  the workspace's delete /workspace/delete serves, and its root
 design-system/              the Vikha design system, a published version, vendored as is (VERSION.json)
 ```
 

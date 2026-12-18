@@ -1,0 +1,62 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * An MCP client of the copy, the SDK's own, speaking MCP 2026-07-28 over the app without a socket: it declares how it
+ * asks its person (or not at all), answers every question one way, and keeps the questions it was asked.
+ *
+ * @remarks
+ * It calls with the copy's key (`k3y`), so it is the copy's owner; the copy is reached as `http://127.0.0.1`.
+ */
+import {
+  Client,
+  StreamableHTTPClientTransport,
+  type ClientCapabilities,
+  type ElicitRequest,
+  type ElicitResult,
+} from '@modelcontextprotocol/client';
+import { z } from 'zod';
+import { CALLED, KEY, type Fetch } from './agent.ts';
+
+/** How the client says it asks its person: the elicitation modes it declares, or null for no elicitation at all. */
+export type Modes = NonNullable<ClientCapabilities['elicitation']> | null;
+
+/** A client that asks its person this way and hears this answer, and the questions it was asked. */
+export interface AskingClient {
+  readonly client: Client;
+  readonly asked: ElicitRequest['params'][];
+}
+
+/** A client of the app at `/mcp` declaring these modes, its person giving this answer to every question. */
+export async function askingClient(fetch: Fetch, modes: Modes, answer: ElicitResult): Promise<AskingClient> {
+  const capabilities: ClientCapabilities = modes === null ? {} : { elicitation: modes };
+  const client = new Client(
+    { name: 'Lumen Works agent', version: '1.0.0' },
+    { capabilities, versionNegotiation: { mode: { pin: '2026-07-28' } } },
+  );
+  const asked: ElicitRequest['params'][] = [];
+  if (modes !== null) {
+    client.setRequestHandler('elicitation/create', (request) => {
+      asked.push(request.params);
+      return answer;
+    });
+  }
+  const transport = new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), {
+    fetch: (url, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set('Host', '127.0.0.1');
+      headers.set('Authorization', `Bearer ${KEY}`);
+      return fetch(new Request(url, { ...init, headers }));
+    },
+  });
+  await client.connect(transport);
+  return { client, asked };
+}
+
+/** A tool's answer as the client read it: its text, and whether it is an error. */
+const READ = CALLED.extend({ isError: z.boolean().optional() });
+
+/** Call the tool with these arguments: its text, and whether the answer is an error. */
+export async function called(asking: AskingClient, name: string, args: object = {}): Promise<[string, boolean]> {
+  const read = READ.parse(await asking.client.callTool({ name, arguments: { ...args } }));
+  return [read.content.map((part) => part.text).join(''), read.isError === true];
+}

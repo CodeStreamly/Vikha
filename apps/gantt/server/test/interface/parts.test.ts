@@ -5,7 +5,7 @@
  * fails in a way nobody expected or a refresh succeeds.
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, get as httpGet } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,7 +35,7 @@ function site(): readonly [string, string] {
 
 test('the page files stay inside their folder', () => {
   const [root, page] = site();
-  assert.equal(staticFile(page, '/a.js'), join(page, 'a.js').replace(/^\/var\//u, '/private/var/'));
+  assert.equal(staticFile(page, '/a.js'), join(realpathSync(page), 'a.js'));
   assert.deepEqual(
     ['/../secret.txt', '/', '/fonts', '/out.txt', '/a\0b.js', '/none.js'].map((path) => staticFile(page, path)),
     [null, null, null, null, null, null],

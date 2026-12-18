@@ -1,0 +1,38 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The workspace's delete page's composition root: the copy's session and workspace endpoints wired to the design
+ * system's DecideForm.
+ *
+ * @remarks
+ * Bundled into `dist/workspaceDelete.js`, loaded by `workspaceDelete.html`, which the server sends for
+ * `/workspace/delete`.
+ */
+import { deleteWorkspace, openDelete, START } from './application/workspaceDelete.ts';
+import { httpSession } from './infrastructure/httpSession.ts';
+import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
+import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
+import { listenUncaught } from './presentation/uncaught.ts';
+import { mountDelete } from './presentation/workspaceDelete.ts';
+
+const reporter = serverReporter((input, init) => window.fetch(input, init), consoleLine);
+listenUncaught(window, reporter);
+const ports = {
+  session: httpSession((input, init) => window.fetch(input, init)),
+  workspace: httpWorkspace((input, init) => window.fetch(input, init)),
+  reporter,
+  go: (url: string) => {
+    window.location.assign(url);
+  },
+};
+
+void mountDelete({
+  window,
+  open: () => openDelete(ports),
+  remove: (name) => deleteWorkspace(ports, name),
+  leave: () => {
+    ports.go(START);
+  },
+}).catch((error: unknown) => {
+  reporter.report(error, { action: "open the workspace's delete" });
+});
