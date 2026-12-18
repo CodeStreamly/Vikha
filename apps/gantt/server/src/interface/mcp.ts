@@ -24,6 +24,7 @@ import {
 } from '@modelcontextprotocol/server';
 import type { Hono } from 'hono';
 import { scopeOf, type AgentRights } from '../domain/access.ts';
+import { planEventsExtension } from './agentEvents.ts';
 import { hasAgentKey } from './agentKey.ts';
 import type { Caller } from './agentAnswers.ts';
 import { agentServer } from './agentTools.ts';
@@ -96,17 +97,20 @@ function callerOf(authInfo: AuthInfo, entry: URL): Caller {
  * @remarks
  * A handler is made for each request, around the caller the route verified, so the tools read who calls from it and
  * never from the SDK's optional `authInfo`; a handler holds nothing between requests (stateless, no notification bus
- * in use).
+ * in use). The plan's events are one extension for the whole process ({@link planEventsExtension}): it keeps the poll
+ * leases and push streams between requests, and keys each subscription by the verified client, handed to it as
+ * `authInfo`.
  */
 export function mcpRoutes(app: Hono<Bound>, services: Services): void {
   const onerror = (error: Error): void => {
     services.reporter.report(error, { source: 'mcp' });
   };
+  const events = planEventsExtension(services, onerror);
   app.all('/mcp', async (c) => {
     const verified = await caller(c, services);
     if (verified instanceof Response) return verified;
     const agent = callerOf(verified, resourceOf(c));
-    const handler = createMcpHandler(() => agentServer(services, agent), { onerror });
-    return handler.fetch(c.req.raw);
+    const handler = createMcpHandler(() => agentServer(services, agent, [events]), { onerror });
+    return handler.fetch(c.req.raw, { authInfo: verified });
   });
 }

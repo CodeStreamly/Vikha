@@ -95,7 +95,17 @@ starts the update only on their yes; `delete_workspace`, with the copy's own key
 `/workspace/delete` in the person's browser when the client can (elicitation's url mode), else gives its link. A
 client that declares no elicitation, which includes every client of the 2025 protocol (the copy serves it one request
 at a time), is told to use Settings or the page, and nothing runs. Each question and its answer is a line in the
-server's log. It connects in one step: the client is added with the address
+server's log.
+
+An agent on MCP 2026-07-28 can also follow the plan instead of reading it again and again: the copy offers MCP's
+Events extension (`src/interface/agentEvents.ts`, experimental in the SDK), by poll and by push (no webhook). The
+events are `milestone.moved` (a milestone's due day moved, from and to, by whom), `milestone.late` (a milestone not
+done passed its due day), `payment.received` (money recorded on a payment, on the page or by an agent),
+`payment.due` (a payment reached its day by contract with money still owed) and `procurement.added`. Each is told
+once, from the cursor the agent keeps, and read from what the plan already holds (the tasks' history, the payments'
+and procurements' logs), so nothing new is stored and a restart loses nothing; one that comes to light more than a
+week after its day (a tracker pulled late) is not told. The events follow the plan as the person may see it: no
+payment or procurement event without the money right. It connects in one step: the client is added with the address
 alone and the person allows it in the copy's consent window (below). A client that cannot sign in with OAuth uses the
 copy's key instead, which the command `agent-key` issues and says once (a new one replaces the last):
 

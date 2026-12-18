@@ -7,6 +7,7 @@ import type { AgentAccess } from '../application/access.ts';
 import type { CostsService, PaymentsService } from '../application/money.ts';
 import type { AgentKeys, ErrorReporter, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
+import type { PlanEventsService } from '../application/planEvents.ts';
 import type { PlanService } from '../application/refresh.ts';
 import type { TokenService } from '../application/tokens.ts';
 import type { Connections } from '../application/connections.ts';
@@ -19,6 +20,8 @@ import type { CopyWorkspace } from '../application/workspace.ts';
 /** The use cases and stores the routes call, the product's version and build, and the reporter of what fails. */
 export interface Services {
   readonly plan: PlanService;
+  /** What happened in the plan since a follower's mark: the agents' events. */
+  readonly planEvents: PlanEventsService;
   readonly settings: SettingsStore;
   readonly money: PaymentsService;
   readonly rates: RateService;

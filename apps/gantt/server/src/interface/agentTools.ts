@@ -10,7 +10,7 @@
  * error with its readable message ({@link answered}). The tools that cannot be undone, or change the running copy,
  * ask a person first ({@link ASKS}).
  */
-import { McpServer } from '@modelcontextprotocol/server';
+import { McpServer, type ServerExtension } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { NotConnectedError } from '../application/ports.ts';
 import { answered, refusal, refusedFor, type Caller, type Hints, type Registering } from './agentAnswers.ts';
@@ -146,14 +146,19 @@ const TOOLS: readonly Registering[] = [
 ];
 
 /**
- * A fresh MCP server over the services, with every tool; one per request.
+ * A fresh MCP server over the services, with every tool and these extensions (the plan's events); one per request.
  *
  * @remarks
  * A caller that may not propose changes sees every tool, and each one that records answers why it is refused; so
  * does a caller other than the owner at a tool only the owner may run.
  */
-export function agentServer(services: Services, caller: Caller): McpServer {
-  const server = new McpServer({ name: 'vikha', version: services.version }, { instructions: INSTRUCTIONS });
+export function agentServer(
+  services: Services,
+  caller: Caller,
+  extensions: readonly ServerExtension[] = [],
+): McpServer {
+  const named = { name: 'vikha', version: services.version };
+  const server = new McpServer(named, { instructions: INSTRUCTIONS, extensions });
   for (const register of TOOLS) register(server, services, caller);
   return server;
 }

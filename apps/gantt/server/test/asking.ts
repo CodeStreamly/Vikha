@@ -40,7 +40,13 @@ export async function askingClient(fetch: Fetch, modes: Modes, answer: ElicitRes
       return answer;
     });
   }
-  const transport = new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), {
+  await client.connect(keyedTransport(fetch));
+  return { client, asked };
+}
+
+/** The way to the app at `/mcp` as `http://127.0.0.1`, every request holding the copy's key. */
+export function keyedTransport(fetch: Fetch): StreamableHTTPClientTransport {
+  return new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), {
     fetch: (url, init) => {
       const headers = new Headers(init?.headers);
       headers.set('Host', '127.0.0.1');
@@ -48,8 +54,6 @@ export async function askingClient(fetch: Fetch, modes: Modes, answer: ElicitRes
       return fetch(new Request(url, { ...init, headers }));
     },
   });
-  await client.connect(transport);
-  return { client, asked };
 }
 
 /** A tool's answer as the client read it: its text, and whether it is an error. */

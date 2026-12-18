@@ -13,7 +13,8 @@ catalog:
   "@fast-check/vitest": 0.6.2
   "@fontsource/ibm-plex-mono": 5.3.2
   "@fontsource/ibm-plex-sans": 5.3.1
-  # the SDK's two halves move together.
+  # the SDK's two halves move together. Its Events extension is experimental (its API may change in a minor
+  # release): each update is checked against apps/gantt/server/src/interface/agentEvents.ts and its tests.
   "@modelcontextprotocol/client": 2.6.0
   "@modelcontextprotocol/server": 2.6.0
   "@opentelemetry/api": 1.10.0

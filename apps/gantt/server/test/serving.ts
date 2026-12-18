@@ -15,6 +15,7 @@ import { makeWorld } from './factories.ts';
 import { CostsService, PaymentsService, type Books } from '../src/application/money.ts';
 import type { AgentKeys, Clock, ErrorReporter, SettingsStore } from '../src/application/ports.ts';
 import { RateService } from '../src/application/rates.ts';
+import { PlanEventsService } from '../src/application/planEvents.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import { UpdateService } from '../src/application/updates.ts';
 import { JiraCache } from '../src/infrastructure/atlassian/cache.ts';
@@ -109,6 +110,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const { copy: workspace } = await openKeptCopy();
   return {
     plan: plans,
+    planEvents: new PlanEventsService({ plans, clock: CLOCK }),
     settings: new MemorySettings(),
     money: new PaymentsService(books),
     rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),

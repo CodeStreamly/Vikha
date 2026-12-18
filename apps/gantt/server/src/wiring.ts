@@ -43,6 +43,7 @@ import { readFileSync } from 'node:fs';
 import { DEFAULT_PLACES, envFor, settle, value, type Env } from './environment.ts';
 import type { Kysely } from 'kysely';
 import type { ErrorReporter } from './application/ports.ts';
+import { planEventsOver } from './application/planEvents.ts';
 import { RateService } from './application/rates.ts';
 import type { Door } from './application/signInPorts.ts';
 import { TeamAccess } from './application/teamAccess.ts';
@@ -192,6 +193,7 @@ function servicesOver(env: Env, db: Kysely<Database>, around: Pick<Services, 're
     get plan() {
       return workspace.parts().plans;
     },
+    planEvents: planEventsOver(workspace),
     get money() {
       return workspace.parts().money;
     },

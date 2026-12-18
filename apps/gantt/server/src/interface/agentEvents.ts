@@ -1,0 +1,132 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The plan's events over MCP (its Events extension): an agent subscribes to a kind of change and is told of
+ * each one once, by poll or by push, instead of reading the plan again and again.
+ *
+ * @remarks
+ * Every kind is a `check` event: the SDK asks the use case what happened since the subscription's cursor, which is
+ * the follower's mark ({@link EventsMark}) in base64url, so a cursor survives a restart and nothing is stored. One
+ * extension serves the whole process: poll leases and push streams live in it while each request gets a fresh server.
+ * Push runs inside the request that opened the stream. A webhook is not offered: it would make the copy call an
+ * address a client names. A cursor the copy did not give starts the follower from now, told as a gap (`truncated`).
+ * A subscription is keyed by the client the route verified; one that arrives without it is refused.
+ * The SDK marks the extension experimental: its API may change in a minor release.
+ */
+import {
+  EventsError,
+  EventsExtension,
+  type CheckContext,
+  type EventContext,
+  type EventResult,
+} from '@modelcontextprotocol/server/ext/events';
+import { ROLE_TEMPLATES, type Access } from '@vikha/domain';
+import { z } from 'zod';
+import type { EventsMark } from '../domain/eventsMark.ts';
+import type { PlanEventName } from '../domain/planEvents.ts';
+import type { Services } from './services.ts';
+
+/**
+ * The access an agent follows the plan with: the whole workspace, as `read_plan` reads it.
+ *
+ * @knownIssue An AI client's grant does not record who allowed it (`interface/rights.ts`), so its events are those
+ * of the whole workspace; once a grant carries its person's access, that access goes here and narrows them.
+ */
+const AGENT_ACCESS: Access = ROLE_TEMPLATES.owner;
+
+/** A mark as a cursor carries it. */
+const MARK = z.object({ day: z.iso.date(), heard: z.array(z.string()) });
+
+/** A text or nothing. */
+const TEXT = z.string().nullable();
+
+/** What a milestone's event tells. */
+const MILESTONE = { milestone: z.string(), title: z.string(), project: TEXT };
+
+/** What a payment's event tells. */
+const PAYMENT = { payment: z.string(), title: z.string(), project: z.string(), currency: z.string() };
+
+/** Each kind of event: what it tells an agent, and what it carries. */
+const EVENTS: readonly { name: PlanEventName; description: string; payload: z.ZodObject }[] = [
+  {
+    name: 'milestone.moved',
+    description: 'A milestone’s due day moved: from and to, by whom, as its task’s history records it.',
+    payload: z.object({ ...MILESTONE, from: TEXT, to: TEXT, by: TEXT }),
+  },
+  {
+    name: 'milestone.late',
+    description: 'A milestone not done passed its due day; told on the first day it is late.',
+    payload: z.object({ ...MILESTONE, due: z.iso.date() }),
+  },
+  {
+    name: 'payment.received',
+    description: 'Money was recorded as received on a payment, on the page or by an agent. Needs the money right.',
+    payload: z.object({ ...PAYMENT, summary: z.string(), comment: z.string(), by: z.string() }),
+  },
+  {
+    name: 'payment.due',
+    description: 'A payment reached its day by contract with money still owed on it. Needs the money right.',
+    payload: z.object({ ...PAYMENT, due: z.iso.date(), amount: z.number(), owed: z.number() }),
+  },
+  {
+    name: 'procurement.added',
+    description: 'A procurement (a tool, a contractor, a fee) was added. Needs the money right.',
+    payload: z.object({
+      ...{ procurement: TEXT, kind: z.string(), title: z.string(), vendor: z.string(), project: TEXT },
+      ...{ amount: z.number(), currency: z.string(), billing: z.string() },
+      ...{ summary: z.string(), comment: z.string(), by: z.string() },
+    }),
+  },
+];
+
+/** The mark a cursor carries (its day, then each id heard, a line each); none when this copy did not give it. */
+function markIn(cursor: string): EventsMark | undefined {
+  const [day, ...heard] = Buffer.from(cursor, 'base64url').toString('utf8').split('\n');
+  return MARK.safeParse({ day, heard }).data;
+}
+
+/** The cursor that carries a mark. */
+function cursorOf(mark: EventsMark): string {
+  return Buffer.from([mark.day, ...mark.heard].join('\n'), 'utf8').toString('base64url');
+}
+
+/** Only a client the route verified follows the plan: a subscription that reaches here without one is refused. */
+function verifiedOnly(ctx: EventContext): void {
+  if (ctx.principal === null) throw new EventsError('forbidden', 'The plan’s events are followed by a verified client');
+}
+
+/** What happened of this kind since the cursor, as the SDK hands it on. */
+async function checked(
+  services: Services,
+  name: PlanEventName,
+  at: [CheckContext, string | null],
+): Promise<EventResult> {
+  const [ctx, cursor] = at;
+  const read = cursor === null ? null : markIn(cursor);
+  const ask = { access: AGENT_ACCESS, most: ctx.maxEvents };
+  const page = await services.planEvents.since(name, read ?? null, ask);
+  return {
+    events: page.events.map((event) => ({ eventId: event.id, timestamp: event.at, data: { ...event.data } })),
+    cursor: cursorOf(page.mark),
+    hasMore: page.hasMore,
+    truncated: read === undefined,
+  };
+}
+
+/**
+ * The plan's events, offered to every server of the process: by poll and by push, each subscription keyed by the
+ * client that holds it; what the SDK cannot answer with (an event it drops) goes to `onerror`.
+ */
+export function planEventsExtension(services: Services, onerror: (error: Error) => void): EventsExtension {
+  const events = new EventsExtension({ getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null, onerror });
+  for (const { name, description, payload } of EVENTS) {
+    events.registerEvent(name, {
+      description,
+      inputSchema: z.object({}),
+      payloadSchema: payload,
+      onSubscribe: verifiedOnly,
+      check: (ctx, _args, cursor) => checked(services, name, [ctx, cursor]),
+    });
+  }
+  return events;
+}
