@@ -161,6 +161,8 @@ export interface AgentKeys {
 export interface ReleaseFeed {
   /** Every tag published; rejects with a readable reason when the registry cannot be read. */
   versions(): Promise<readonly string[]>;
+  /** The same, asked of the registry now past anything kept; rejects as `versions` does. */
+  checkNow(): Promise<readonly string[]>;
 }
 
 /** When releases came out. */

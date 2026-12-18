@@ -190,3 +190,16 @@ test('a release the registry does not have is said in words', async () => {
     /the registry has no image registry\.example\/acme\/vikha/u,
   );
 });
+
+test('a check asks the releases past the kept answer, and what it read is kept for the reads after it', async () => {
+  let now = 0;
+  const feed = new FakeReleases();
+  const cached = new CachedReleases(feed, () => now);
+  await cached.versions();
+  const checked = await cached.checkNow();
+  now += 1;
+  await cached.versions();
+  const failing = new CachedReleases(new FakeReleases(new Error('down')), () => now);
+  await assert.rejects(failing.checkNow(), /down/u);
+  assert.deepEqual([checked.length, feed.asked, feed.checked], [7, 1, 1]);
+});

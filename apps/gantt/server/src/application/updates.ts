@@ -107,6 +107,20 @@ export class UpdateService {
     this.#button = button;
   }
 
+  /**
+   * Ask the releases now, past what is kept, then answer the status they give.
+   *
+   * @throws Error with the reason, for a person to read, when the releases could not be read.
+   */
+  async check(): Promise<UpdateStatus> {
+    try {
+      await this.#feed.checkNow();
+    } catch (error: unknown) {
+      throw new Error(`the releases could not be read: ${reasonOf(error)}`, { cause: error });
+    }
+    return this.status();
+  }
+
   /** The version running, a newer release if there is one, how to update, the night updates and the last update. */
   async status(): Promise<UpdateStatus> {
     const [found, progress, last] = await Promise.all([this.#published(), this.#progress(), this.#lastNight()]);

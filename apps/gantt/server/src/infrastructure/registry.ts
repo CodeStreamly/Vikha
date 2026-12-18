@@ -110,6 +110,11 @@ export class RegistryReleases implements ReleaseFeed {
     return tags;
   }
 
+  /** The registry holds nothing back: asked now is asked as ever. */
+  checkNow(): Promise<readonly string[]> {
+    return this.versions();
+  }
+
   /**
    * When the release's image was created (RFC 3339, as the image says it); null when it does not say.
    *
@@ -190,9 +195,17 @@ export class CachedReleases implements ReleaseFeed {
 
   /** The kept list or failure while it is fresh, else the feed asked again. */
   versions(): Promise<readonly string[]> {
+    if (this.#kept !== null && this.#now() < this.#kept.until) return this.#kept.answer;
+    return this.#keep(this.#feed.versions());
+  }
+
+  /** The feed asked now, past the kept answer, which this one replaces. */
+  checkNow(): Promise<readonly string[]> {
+    return this.#keep(this.#feed.checkNow());
+  }
+
+  #keep(answer: Promise<readonly string[]>): Promise<readonly string[]> {
     const now = this.#now();
-    if (this.#kept !== null && now < this.#kept.until) return this.#kept.answer;
-    const answer = this.#feed.versions();
     this.#kept = { answer, until: now + KEPT.failed };
     void answer.then(
       () => {

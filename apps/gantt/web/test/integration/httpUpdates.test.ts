@@ -41,3 +41,13 @@ void test('an answer that is not the versions is an error', async () => {
   const noProblem = { updates: { current: '1.4.0', build: 'x', builtAt: '', problem: null } };
   assert.equal((await httpUpdates(fakeServer(200, noProblem).fetchFn).status()).problem, null);
 });
+
+void test('a check is POST /api/updates/check, answering the status read now; its failure is the rejection', async () => {
+  const s = fakeServer(200, { updates: serverUpdates() });
+  const checked = await httpUpdates(s.fetchFn).check();
+  await assert.rejects(
+    httpUpdates(fakeServer(502, { error: 'The check for updates failed: connect ETIMEDOUT' }).fetchFn).check(),
+    /The check for updates failed: connect ETIMEDOUT/u,
+  );
+  assert.deepEqual([s.calls, checked.current], [['POST /api/updates/check'], '1.4.0']);
+});

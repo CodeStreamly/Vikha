@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   availableOver,
+  checkUpdates,
   followUpdate,
   MAX_POLLS,
   POLL_MS,
@@ -23,6 +24,11 @@ import { reporter, serverUpdates } from '../../fixtures.ts';
 function source(answers: (ServerUpdates | Error)[], start: Error | null = null) {
   const started: string[] = [];
   const s: UpdatesSource = {
+    check: () => {
+      const now = answers[answers.length - 1];
+      if (now === undefined) return Promise.reject(new Error('no answer'));
+      return now instanceof Error ? Promise.reject(now) : Promise.resolve(now);
+    },
     status: () => {
       const next = answers.length > 1 ? answers.shift() : answers[0];
       if (next === undefined) return Promise.reject(new Error('no answer'));
@@ -144,4 +150,12 @@ void test('an update that runs on and on is given up with a reason of its own', 
   assert.deepEqual(kept.reports, [
     ['the update to 1.5.0 did not end', { action: 'follow the update', target: '1.5.0' }],
   ]);
+});
+
+void test('a check draws what the server read now, and a failed one rejects with its reason and draws nothing', async () => {
+  const found = makeFollowing(source([serverUpdates({ current: '1.4.0' })]).s);
+  await checkUpdates(found.f);
+  const failed = makeFollowing(source([new Error('The check for updates failed: connect ETIMEDOUT')]).s);
+  await assert.rejects(checkUpdates(failed.f), /The check for updates failed: connect ETIMEDOUT/u);
+  assert.deepEqual([found.events, failed.events], [['draw 1.4.0 null'], []]);
 });

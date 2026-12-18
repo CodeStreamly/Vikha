@@ -21,6 +21,8 @@ export interface UpdatesSource {
   status(): Promise<ServerUpdates>;
   /** Start the update to the version; rejects with the server's reason when it refuses or fails. */
   start(version: string): Promise<void>;
+  /** Have the server ask the releases now; rejects with its reason when they could not be read. */
+  check(): Promise<ServerUpdates>;
 }
 
 /** Milliseconds between two looks at an update that runs. */
@@ -45,6 +47,16 @@ export async function readUpdates(source: UpdatesSource, reporter: ErrorReporter
   if (updates !== null && updates.problem !== null)
     reporter.report(new Error(updates.problem), { action: 'read the updates' });
   return updates;
+}
+
+/**
+ * «Check for updates»: the server asks the releases now, and the page is drawn with what it found.
+ *
+ * @remarks
+ * Rejects with the reason when the releases could not be read, so Settings says it; the server already reported it.
+ */
+export async function checkUpdates(following: Pick<Following, 'source' | 'draw'>): Promise<void> {
+  following.draw(await following.source.check());
 }
 
 /** The release the strip offers a reload onto: what the server runs, when it is newer than the page; else null. */

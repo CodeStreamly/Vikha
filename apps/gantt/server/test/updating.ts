@@ -55,6 +55,7 @@ export const PUBLISHED = ['1.3.0', '1.4.0', '1.5.0', '1.10.0', 'latest', '1.10.0
 /** Releases from a list, or a failure. */
 export class FakeReleases implements ReleaseFeed {
   asked = 0;
+  checked = 0;
   readonly #answer: readonly string[] | Error;
 
   /** A registry publishing these tags, or failing with this error. */
@@ -65,6 +66,16 @@ export class FakeReleases implements ReleaseFeed {
   /** The tags, or the failure; each call counted. */
   versions(): Promise<readonly string[]> {
     this.asked += 1;
+    return this.#given();
+  }
+
+  /** The same, asked of the registry now; each such call counted apart. */
+  checkNow(): Promise<readonly string[]> {
+    this.checked += 1;
+    return this.#given();
+  }
+
+  #given(): Promise<readonly string[]> {
     return this.#answer instanceof Error ? Promise.reject(this.#answer) : Promise.resolve(this.#answer);
   }
 }

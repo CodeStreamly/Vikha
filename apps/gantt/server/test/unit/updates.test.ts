@@ -248,3 +248,21 @@ test('only the last lines of a long run are kept', async () => {
   const lines = run.progress().lines;
   assert.deepEqual([lines.length, lines[0], lines.at(-1)], [200, 'line 5', 'line 204']);
 });
+
+test('a check asks the releases now: a newer one is offered, none newer offers nothing, a failure says why', async () => {
+  const found = new FakeReleases();
+  const none = new FakeReleases(['1.3.0', '1.4.0']);
+  const statuses = [
+    await new UpdateService(RUNNING, found, buttonOf(new FakeUpdater())).check(),
+    await new UpdateService(RUNNING, none, null).check(),
+  ];
+  assert.deepEqual(
+    [statuses.map((status) => status.latest?.version ?? null), found.checked, none.checked],
+    [['1.10.0', null], 1, 1],
+  );
+  const timedOut = new Error('connect ETIMEDOUT');
+  await assert.rejects(new UpdateService(RUNNING, new FakeReleases(timedOut), null).check(), {
+    message: 'the releases could not be read: connect ETIMEDOUT',
+    cause: timedOut,
+  });
+});

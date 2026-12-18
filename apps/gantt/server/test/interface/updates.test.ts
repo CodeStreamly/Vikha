@@ -190,3 +190,25 @@ test('the secret is checked whole, and an empty secret lets nobody in', () => {
     [true, false, false, false, false],
   );
 });
+
+test('a check answers the status read now (200), or the reason the releases could not be read (502)', async () => {
+  const found = await app(new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater())), (url) =>
+    get(`${url}/api/updates/check`, { method: 'POST' }),
+  );
+  const failed = await app(new UpdateService(RUNNING, new FakeReleases(new Error('connect ETIMEDOUT')), null), (url) =>
+    get(`${url}/api/updates/check`, { method: 'POST' }),
+  );
+  assert.deepEqual(
+    [found, failed],
+    [
+      [200, { updates: statusOf() }],
+      [
+        502,
+        {
+          error: 'The check for updates failed: the releases could not be read: connect ETIMEDOUT',
+          code: failed[1]['code'],
+        },
+      ],
+    ],
+  );
+});

@@ -14,7 +14,7 @@ import { connectionProps } from './presentation/connections.ts';
 import { open, refresh } from './application/loadPlan.ts';
 import { officialRate, saveReceipt } from './application/payments.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
-import { readUpdates, startUpdate, type Following } from './application/updates.ts';
+import { readUpdates, startUpdate, type Following, checkUpdates } from './application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
 import { httpUpdates } from './infrastructure/httpUpdates.ts';
 import { versionProps, type PageBuild } from './presentation/versionProps.ts';
@@ -97,7 +97,8 @@ function openPlan(session: PageSession): void {
     signedIn:
       session.person === null ? null : { ...session.person, place: window.location.host, onSignOut: signOutHere },
     window,
-    versionProps: () => versionProps(versions.updates, versions.page, onUpdate),
+    versionProps: () =>
+      versionProps(versions.updates, versions.page, { onUpdate, onCheck: () => checkUpdates(following) }),
     connections: clients.props,
     today: new Date().toISOString().slice(0, 10),
     onRefresh: () => refresh(source),
