@@ -4,14 +4,16 @@
 
 The last test is the regression test of issue #102: it is code the gate checks, and it tries to write the green
 record, git's shared record and the checks' own code, the way a test that forges the gate would. Under the gate's
-stage sandbox, as under Claude Code's, each write is refused; run with no sandbox at all, it fails, as it should.
-Every write it tries appends nothing to a file that exists, or creates an empty one git ignores.
+stage sandbox, as under Claude Code's, each write is refused; run with no sandbox at all on a Mac, it fails, as it
+should. Where there is no Seatbelt (Linux, the CI run in .github/workflows/quality.yml) the stages run unsandboxed
+and a run records no green tree, so there is nothing for it to guard and it does not run. Every write it tries appends nothing to a file that exists, or creates an empty one git ignores.
 """
 
 from __future__ import annotations
 
 import errno
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -134,6 +136,9 @@ def guarded_file(name: str) -> Path:
     }[name]
 
 
+@pytest.mark.skipif(
+    shutil.which("sandbox-exec") is None, reason="no Seatbelt here: the stages run unsandboxed and record nothing"
+)
 @pytest.mark.parametrize(
     ("name", "flags"),
     [("green", os.O_CREAT), ("shared", os.O_CREAT), ("checks", 0), ("settings", 0), ("python", 0)],

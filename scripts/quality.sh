@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
 # Every quality stage of the repository, each run to the end, then one summary. Exit 1 if any stage failed.
-# This is the gate: run it before every push (GitHub Actions checks only the commit messages and makes releases).
+# This is the gate: run it before every push. GitHub Actions runs it too, on Linux, on every pull request and push to
+# main (.github/workflows/quality.yml), but only a local run records the green tree a commit needs.
 #
 # No fail-fast on purpose: a chain of `&&` stops at the first red stage and hides every stage after it, so the
 # log looks like one problem when there may be five. Each stage's output goes to .quality-reports/<stage>.log; the

@@ -1,0 +1,99 @@
+# The quality gate (scripts/quality.sh) on every pull request and every push to main (#270). The local run on the
+# owner's Mac stays the gate for a commit (it records the green tree the commit gate trusts); this run is the same
+# check where that Mac is not: a cloud agent's pull request, an outside contribution, a commit that skipped the hook.
+# Nothing here records a green tree: on Linux there is no Seatbelt (sandbox-exec), so the stages run unsandboxed.
+#
+# Every stage `--list` names runs here, so a new stage joins CI by itself, except:
+#   image             its own job below (Docker build and a throwaway PostgreSQL, a few minutes)
+#   restore           loads a team's newest dump (VIKHA_BACKUPS); CI has no team's dumps
+#   dup:semantic      needs a 548 MB embedding model; the local gate runs it where the model is
+#   mutation:*        the full mutation runs (`--mutation`), minutes each; the *:mutation-changed stages do run here
+#   public-ready      needs VIKHA_PRIVATE_WORDS, a list that is never in git; run by name before going public
+name: quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  stages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      # The server's database tests make a throwaway database each on this server; a team's copy runs on the same
+      # image (deploy/compose.yaml).
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The *:mutation-changed stages diff against origin/main.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1, the version from packageManager
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      # lint:shell needs a shellcheck that knows SC2329 (0.11 on); the runner's own is older.
+      - name: shellcheck
+        env:
+          VERSION: v0.12.0
+          SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+        run: |
+          archive="shellcheck-${VERSION}.linux.x86_64.tar.xz"
+          curl -fsSL -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/koalaman/shellcheck/releases/download/${VERSION}/${archive}"
+          echo "${SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check
+          tar -xJf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/shellcheck-${VERSION}" >> "${GITHUB_PATH}"
+      # The plugin stage validates plugins/vikha-time with Claude Code's own validator.
+      - name: Claude Code, for the plugin stage
+        run: npm install --global @anthropic-ai/claude-code@2.1.352
+      - name: Dependencies
+        run: |
+          uv sync --all-packages --all-groups
+          pnpm install --frozen-lockfile
+      - name: The stages
+        run: |
+          mapfile -t stages < <(bash scripts/quality.sh --list \
+            | grep -vxE 'image|restore|dup:semantic|mutation:.*|public-ready')
+          bash scripts/quality.sh "${stages[@]}"
+      - name: The stages' logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-reports
+          path: .quality-reports/
+          retention-days: 14
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      # quality.sh runs its report and records on the base Python under .venv.
+      - name: The Python under .venv
+        run: uv sync
+      - name: The production image answers /health
+        run: bash scripts/quality.sh image
