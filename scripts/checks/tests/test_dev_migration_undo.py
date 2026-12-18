@@ -43,11 +43,14 @@ def test_the_rollback_and_the_history_line_run_in_one_call_as_the_apps_role(
 ) -> None:
     fake = FakeDocker()
     assert dev_migration_undo.undo(make_copy(tmp_path), VERSION, fake) == 0
-    sql = f"drop table if exists public.things;\nDELETE FROM public.schema_migrations WHERE version = '{VERSION}';"
+    sql = (
+        f"-- dev_migration_undo {VERSION}\n"
+        f"drop table if exists public.things;\nDELETE FROM public.schema_migrations WHERE version = '{VERSION}';"
+    )
     assert fake.calls == [
         (
             [
-                "docker", "exec", "-e", "PGPASSWORD", "supabase_db_vikha-dev",
+                "docker", "exec", "-u", "postgres", "-e", "PGPASSWORD", "supabase_db_vikha-dev",
                 "psql", "-X", "-q", "-h", "127.0.0.1", "-U", "vikha", "-d", "postgres", "-v", "ON_ERROR_STOP=1",
                 "-c", sql,
             ],
@@ -74,6 +77,14 @@ def test_a_wrong_version_a_team_copy_or_no_rollback_is_refused_before_docker_run
     assert dev_migration_undo.undo(make_copy(tmp_path, team, rollback), version, fake) == 1
     assert fake.calls == []
     assert said.format(root=tmp_path) in capsys.readouterr().err
+
+
+def test_a_rollback_that_starts_with_a_psql_command_still_reaches_the_server_as_sql(tmp_path: Path) -> None:
+    """psql runs a `-c` string that starts with a backslash as its own command (`\\!` runs a program): it never may."""
+    fake = FakeDocker()
+    assert dev_migration_undo.undo(make_copy(tmp_path, rollback="\\! touch /tmp/owned\n"), VERSION, fake) == 0
+    sent = fake.calls[0][0][-1]
+    assert sent.splitlines()[:2] == [f"-- dev_migration_undo {VERSION}", "\\! touch /tmp/owned;"]
 
 
 def test_a_rollback_that_is_a_link_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

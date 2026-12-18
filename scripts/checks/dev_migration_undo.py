@@ -13,8 +13,10 @@ start.
 Only the development stack is touched: the container `supabase_db_vikha-dev`, and only where `apps/gantt/.env` is the
 seeded development one (`VIKHA_TEAM=./seed/team`, as `scripts/seed.sh` checks). The SQL runs as `vikha` with its
 password (`apps/gantt/.secrets/db_password`, passed in the environment, never on a command line). The rollback file is
-the agent's to write, so it gets no more than the app itself has: psql takes it with `-c`, where a backslash command
-is not run, and over TCP as `vikha`, never as a superuser.
+the agent's to write, so it gets no more than the app itself has: psql takes it with `-c` behind a comment line, so
+the string never starts with a backslash and psql sends it whole to the server, where a backslash command is no
+command (psql's documentation, `-c`); psql runs as the container's unprivileged `postgres` user and connects over TCP
+as `vikha`, never as a superuser.
 
     .venv/bin/python scripts/checks/dev_migration_undo.py <version>      e.g. 20261218125027_workspace_members
 """
@@ -73,7 +75,8 @@ def statement(root: Path, version: str) -> str:
         message = f"apps/gantt/.env has VIKHA_TEAM={team}, not {SEEDED_TEAM}: this is not the development copy"
         raise RefusedError(message)
     undo = plain_text(gantt / f"supabase/rollbacks/{version}.sql", "the rollback")
-    return f"{undo.rstrip().rstrip(';')};\nDELETE FROM public.schema_migrations WHERE version = '{version}';"
+    head = f"-- dev_migration_undo {version}\n"  # psql runs a -c string that starts with a backslash as its own command
+    return f"{head}{undo.rstrip().rstrip(';')};\nDELETE FROM public.schema_migrations WHERE version = '{version}';"
 
 
 def undo(root: Path, version: str, run: Run = docker) -> int:
@@ -84,7 +87,7 @@ def undo(root: Path, version: str, run: Run = docker) -> int:
     except RefusedError as refused:
         print(f"migration undo: {refused}", file=sys.stderr)
         return 1
-    call = ["docker", "exec", "-e", "PGPASSWORD", CONTAINER]
+    call = ["docker", "exec", "-u", "postgres", "-e", "PGPASSWORD", CONTAINER]
     call += ["psql", "-X", "-q", "-h", "127.0.0.1", "-U", "vikha", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql]
     done, said = run(call, password)
     if not done:
