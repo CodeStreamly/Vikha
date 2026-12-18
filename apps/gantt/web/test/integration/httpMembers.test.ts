@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorkspaceMember } from '@vikha/domain';
 import { httpMembers } from '../../src/infrastructure/httpMembers.ts';
+import { outcomesOf } from '../calls.ts';
 import { fakeServer } from '../fixtures.ts';
 
 /** Dana as the server sends her: on the team as `dev-1`, finance seeing only the site. */
@@ -38,16 +39,7 @@ void test('one off the team, a field the page does not read left out; a member i
     [{ ...makeServerMember(), email: 7 }],
     'none',
   ];
-  const refusals = await Promise.all(
-    broken.map((members) =>
-      httpMembers(fakeServer(200, { members }).fetchFn)
-        .list()
-        .then(
-          () => 'read',
-          (error: unknown) => (error instanceof Error ? error.message : 'odd'),
-        ),
-    ),
-  );
+  const refusals = await outcomesOf(broken, (members) => httpMembers(fakeServer(200, { members }).fetchFn).list());
   assert.deepEqual(refusals, Array<string>(9).fill('HTTP 200'));
 });
 

@@ -54,6 +54,8 @@ interface PageDeps {
   readonly versionProps: () => VersionProps;
   /** Settings → Connections, as it stands at each draw (presentation/connections.ts). */
   readonly connections: () => Pick<GanttAppProps, 'mcp' | 'onMcpSave'>;
+  /** The workspace's settings window, as it stands at each draw (presentation/workspaceSetup.ts). */
+  readonly workspace: () => Pick<GanttAppProps, 'workspaceSetup' | 'onWorkspaceSave'>;
   /** «Team and access», as it stands at each draw (presentation/members.ts). */
   readonly team: () => TeamState;
   readonly today: string;
@@ -74,7 +76,7 @@ interface PageDeps {
 }
 
 /** What GanttApp's props are made from: the page's needs without the window, and the design system's share. */
-export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'connections' | 'team' | 'signedIn'> & {
+export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'connections' | 'workspace' | 'team' | 'signedIn'> & {
   /** The design system's GanttSettings.shared. */
   readonly share: (settings: GanttSettingsShape) => SharedSettings;
 };
@@ -136,6 +138,7 @@ export function mountPage(
       ...appProps(opened, wired, settings),
       ...deps.versionProps(),
       ...deps.connections(),
+      ...deps.workspace(),
       ...whoProps(deps.signedIn),
       support: SUPPORT,
     };

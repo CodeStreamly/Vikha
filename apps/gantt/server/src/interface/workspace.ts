@@ -6,6 +6,9 @@
  * where the owner does it, typing the name.
  *
  * @remarks
+ * `GET /api/workspace` gives the workspace's settings as the copy runs on them, under `workspace` (null in an empty
+ * copy), to one who may view the settings (`rights.ts`); the tokens never.
+ *
  * The owner is the person the session names, or on a copy without sign-in the one entered by name on its own machine.
  * An agent never deletes the workspace: MCP's `delete_workspace` opens or gives this page. Answers: 204 deleted, 400 a
  * malformed body, 401 nobody signed in or entered, 403 not the owner, 422 the name is another or there is no
@@ -15,6 +18,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { NotOwnerError } from '../domain/workspace.ts';
 import type { SignInService } from '../application/signIn.ts';
+import { workspaceView } from '../application/workspaceView.ts';
 import type { SignedIn } from '../application/signInPorts.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { bare } from './cookies.ts';
@@ -43,9 +47,10 @@ async function leaving(c: Ctx, signIn: SignInService | null): Promise<Response> 
   return signIn === null ? bare(c, { status: 204, cookies: [FORGOTTEN] }) : signedOut(c, signIn);
 }
 
-/** `GET /workspace/delete` and `POST /api/workspace/delete`. */
+/** `GET /api/workspace`, `GET /workspace/delete` and `POST /api/workspace/delete`. */
 export function workspaceRoutes(app: Hono<Bound>, services: Services, site: Site): void {
   app.get('/workspace/delete', (c) => ownPage(c, site, DELETE_PAGE));
+  app.get('/api/workspace', async (c) => json(c, 200, { workspace: await workspaceView(services.workspace) }));
   app.post('/api/workspace/delete', (c) =>
     bodyAnswered(c, { limit: LIMIT, forbidding: NotOwnerError }, async (text) => {
       const person = await asking(c, services);

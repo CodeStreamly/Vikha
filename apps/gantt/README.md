@@ -182,7 +182,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             those a person confirms last), agentAnswers.ts (what they share),
                             agentKey.ts (the copy's agent key), oauth.ts (the sign-in's discovery, registration
                             and tokens), consent.ts (/mcp/authorize and the consent window's answers), workspace.ts
-                            (/workspace/delete and its post), pages.ts (the page's windows at their own address)
+                            (/api/workspace, the settings the copy runs on; /workspace/delete and its post), pages.ts (the page's windows at their own address)
   src/wiring.ts             the composition root: environment -> adapters -> services -> server
   src/commands.ts, main.ts  serve, updater, import-payments, authorize-calendar, agent-key
 ../../packages/domain/      @vikha/domain: the plan's shapes, Money and SemVer, shared with the page
@@ -190,9 +190,10 @@ web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
   application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
-                            workspaceDelete.ts (the workspace's delete)
-  infrastructure/           httpPlanSource.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpWorkspace.ts
-                            (the server)
+                            workspaceDelete.ts (the workspace's delete), workspaceSetup.ts and setupParts.ts (the
+                            workspace's settings window: the copy's values, the parts the page keeps)
+  infrastructure/           httpPlanSource.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpWorkspace.ts,
+                            httpWorkspaceView.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts DecideForm; viewersLook.ts draws those two in the viewer's language and theme;
                             nothing of their own

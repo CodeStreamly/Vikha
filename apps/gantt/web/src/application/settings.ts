@@ -14,20 +14,13 @@
 import { orReported } from './fallback.ts';
 import { reportedUnless } from './reporting.ts';
 import { ConflictError } from './ports.ts';
-import type { ErrorReporter, SettingsStore, SharedSettings } from './ports.ts';
+import type { ErrorReporter, SettingsDocument, SettingsStore, SharedSettings } from './ports.ts';
 import { Serial } from '@vikha/domain';
+import { canonical } from '../domain/canonical.ts';
+import { keptSetupOf, type KeptSetup } from './setupParts.ts';
 
 /** A save refused as stale is someone else's save, told to the person; any other failure is reported. */
 const STALE = { kind: ConflictError, action: 'save the settings' };
-
-/** The settings as text with every object's keys in order, so two copies that differ only in key order read alike. */
-function canonical(settings: Partial<SharedSettings>): string {
-  return JSON.stringify(settings, (_key, value: unknown) =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
-      : value,
-  );
-}
 
 /**
  * The shared settings this page keeps for everyone: the version it last read or saved, and its saves one after another.
@@ -38,6 +31,9 @@ function canonical(settings: Partial<SharedSettings>): string {
  * until the page is reloaded with the settings as they are now. GanttApp reports the shared part again when only the
  * viewer's own settings moved: settings equal to the ones the server last kept, or to the ones it refused as stale,
  * send nothing and resolve, so a theme change neither saves nor raises the conflict again.
+ *
+ * The same document carries the part of the workspace's setup the page keeps (`workspace`): GanttApp never sees it,
+ * and every save of either part sends the other as it was last read or saved.
  */
 export class SettingsKeeper {
   readonly #store: SettingsStore;
@@ -45,6 +41,9 @@ export class SettingsKeeper {
   #settled = canonical({});
   #stale: ConflictError | null = null;
   readonly #saving = new Serial();
+  /** The shared settings as last read or kept; null until they are read. */
+  #shared: Partial<SharedSettings> | null = null;
+  #workspace: KeptSetup | null = null;
 
   /** A keeper over the store. */
   constructor(store: SettingsStore) {
@@ -54,9 +53,33 @@ export class SettingsKeeper {
   /** The settings the server keeps (`{}` before anyone saved any), their version remembered for the next save. */
   async read(): Promise<Partial<SharedSettings>> {
     const kept = await this.#store.read();
+    const { workspace, ...shared } = kept?.settings ?? {};
     this.#version = kept?.version ?? null;
     this.#settled = canonical(kept?.settings ?? {});
-    return kept?.settings ?? {};
+    this.#shared = shared;
+    this.#workspace = keptSetupOf(workspace);
+    return shared;
+  }
+
+  /** The part of the workspace's setup the page keeps, as last read or kept; null when none is. */
+  workspace(): KeptSetup | null {
+    return this.#workspace;
+  }
+
+  /**
+   * Keep the part of the workspace's setup the page keeps, beside the shared settings as last read or kept.
+   *
+   * @remarks
+   * Rejects as {@link SettingsKeeper.keep} does, and before the settings were read: sent then, it would put the
+   * defaults over everyone's settings.
+   */
+  keepWorkspace(part: KeptSetup): Promise<void> {
+    return this.#saving.run(async () => {
+      const shared = this.#shared;
+      if (shared === null) throw new Error('The settings were not read; reload the page');
+      await this.#save({ ...shared, workspace: part });
+      this.#workspace = part;
+    });
   }
 
   /**
@@ -66,15 +89,18 @@ export class SettingsKeeper {
    * Rejects when the server refused it, with a {@link ConflictError} once a save was refused as stale.
    */
   keep(shared: SharedSettings): Promise<void> {
-    return this.#saving.run(() => this.#save(shared));
+    return this.#saving.run(async () => {
+      await this.#save(this.#workspace === null ? shared : { ...shared, workspace: this.#workspace });
+      this.#shared = shared;
+    });
   }
 
-  async #save(shared: SharedSettings): Promise<void> {
-    const asked = canonical(shared);
+  async #save(document: SettingsDocument): Promise<void> {
+    const asked = canonical(document);
     if (asked === this.#settled) return;
     if (this.#stale !== null) throw this.#stale;
     try {
-      this.#version = await this.#store.save(shared, this.#version);
+      this.#version = await this.#store.save(document, this.#version);
       this.#settled = asked;
     } catch (error: unknown) {
       if (error instanceof ConflictError) {

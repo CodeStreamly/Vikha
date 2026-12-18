@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The composition root: the session first, then the server as the source of the plan, settings, payments, procurements and the connected AI clients, wired to the page.
+ * The composition root: the session first, then the server as the source of the plan, settings, the workspace's setup, payments, procurements and the connected AI clients, wired to the page.
  *
  * @remarks
  * Bundled into `dist/host.js`.
@@ -24,6 +24,9 @@ import { versionProps, type PageBuild } from './presentation/versionProps.ts';
 import { httpPayments } from './infrastructure/httpPayments.ts';
 import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
+import { httpWorkspaceView } from './infrastructure/httpWorkspaceView.ts';
+import { openWorkspaceSetup, WorkspaceSetupKeeper } from './application/workspaceSetup.ts';
+import { workspaceSetupProps } from './presentation/workspaceSetup.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
@@ -40,6 +43,13 @@ const source = httpPlanSource((input, init) => window.fetch(input, init));
 const settings = httpSettings((input, init) => window.fetch(input, init));
 const payments = httpPayments((input, init) => window.fetch(input, init));
 const keeper = new SettingsKeeper(settings);
+const setups = new WorkspaceSetupKeeper(
+  httpWorkspaceView((input, init) => window.fetch(input, init)),
+  {
+    settings: keeper,
+    reporter,
+  },
+);
 const team = new MembersKeeper(httpMembers((input, init) => window.fetch(input, init)));
 const connections = new ConnectionsKeeper(
   httpConnections((input, init) => window.fetch(input, init)),
@@ -116,13 +126,21 @@ function openTeam(session: PageSession): { opened: Promise<void>; state: () => T
   return { opened, state: () => ({ members, onMemberSave }) };
 }
 
+/** Start the update the server offers, when it offers one. */
+const onUpdate = (): void => {
+  if (versions.updates !== null) void startUpdate(following, versions.updates);
+};
+
+/** The workspace's settings window for this page, and when its first read is done. */
+function openSetup(): { opened: Promise<void>; props: () => ReturnType<typeof workspaceSetupProps> } {
+  const opened = openWorkspaceSetup(setups, reporter);
+  return { opened, props: () => workspaceSetupProps(setups.shown(), (next) => setups.save(next)) };
+}
+
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
 function openPlan(session: PageSession): void {
   const clients = openClients();
-  const people = openTeam(session);
-  const onUpdate = (): void => {
-    if (versions.updates !== null) void startUpdate(following, versions.updates);
-  };
+  const [people, setup] = [openTeam(session), openSetup()];
   const draw = mountPage({
     signedIn:
       session.person === null ? null : { ...session.person, place: window.location.host, onSignOut: signOutHere },
@@ -130,6 +148,7 @@ function openPlan(session: PageSession): void {
     versionProps: () =>
       versionProps(versions.updates, versions.page, { onUpdate, onCheck: () => checkUpdates(following) }),
     connections: clients.props,
+    workspace: setup.props,
     team: people.state,
     today: new Date().toISOString().slice(0, 10),
     onRefresh: () => refresh(source),
@@ -145,7 +164,7 @@ function openPlan(session: PageSession): void {
   void startPage(
     { keeper, reporter },
     () => open(source, reporter),
-    drawnAfter(Promise.all([clients.opened, people.opened]), (...state: Parameters<typeof draw>) => {
+    drawnAfter(Promise.all([clients.opened, people.opened, setup.opened]), (...state: Parameters<typeof draw>) => {
       last = state;
       draw(...state);
     }),

@@ -30,3 +30,21 @@ export async function makeSignedInApp(owner: string, members = new MemoryMembers
   );
   return { memory, identities, app };
 }
+
+/** Send a request as Dana: a GET without a body, else this method with the body. */
+export type Send = (path: string, method?: string, body?: string) => Promise<readonly [number, unknown]>;
+
+/** The app over a copy owned by this email, its members as kept, and Dana signed in with `access-1`. */
+export async function asDana(owner: string, members = new MemoryMembers()): Promise<Send> {
+  const { app } = await makeSignedInApp(owner, members);
+  return async (path, method = 'GET', body = '') => {
+    const headers = {
+      ...{ Host: '127.0.0.1', 'Content-Type': 'application/json', 'Content-Length': String(body.length) },
+      Cookie: 'vikha_access=access-1',
+    };
+    const answer = await app.fetch(
+      new Request(`http://127.0.0.1${path}`, { method, headers, body: method === 'GET' ? null : body }),
+    );
+    return [answer.status, await answer.json()];
+  };
+}

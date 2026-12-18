@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { fee, makeEmail, makePayment, makePaymentLogEntry, makeShared } from '../fixtures.ts';
 import { makeSignedInPerson } from '../signingIn.ts';
 import { makeConnection, makeConsentAsk } from '../connecting.ts';
+import { makeAutomation, makeKeptSetup, makeWorkspaceView } from '../settingUp.ts';
 
 void test('an email is invented, at Acme', () => {
   assert.deepEqual([makeEmail(), makeEmail('pm')], ['dana@acme.example', 'pm@acme.example']);
@@ -97,4 +98,43 @@ void test('a consent ask is the Acme Agent asking for the copy at vikha.local, f
   assert.deepEqual(makeConsentAsk(), { client: 'Acme Agent', workspaces: [{ id: 'copy', name: 'vikha.local' }] });
   assert.deepEqual(makeConsentAsk({ client: 'Lumen Bot' }).workspaces, [{ id: 'copy', name: 'vikha.local' }]);
   assert.notEqual(makeConsentAsk().workspaces, makeConsentAsk().workspaces);
+});
+
+void test('a workspace is Acme on its tracker with a token set, Kyiv’s time, Dana on the team; fresh each call', () => {
+  const view = makeWorkspaceView();
+  assert.deepEqual(
+    [
+      view.name,
+      view.tracker.site,
+      view.tracker.project,
+      view.tracker.tokenSet,
+      view.calendar,
+      view.timezone,
+      view.team,
+    ],
+    [
+      'Acme',
+      'https://acme.example',
+      'ACME',
+      true,
+      'time-off@acme.example',
+      'Europe/Kyiv',
+      [{ id: 'dev-1', name: 'Dana', email: 'dana@acme.example' }],
+    ],
+  );
+  assert.deepEqual(
+    [makeWorkspaceView({ name: 'Lumen Works' }).name, makeWorkspaceView().tracker.email],
+    ['Lumen Works', 'pm@acme.example'],
+  );
+  assert.notEqual(makeWorkspaceView().team, makeWorkspaceView().team);
+});
+
+void test('the kept setup is euros, Poland, a year of log and Fireflies on; an automation a daily digest in the app', () => {
+  assert.deepEqual(makeKeptSetup(), { currency: 'EUR', holidays: 'PL', logKeep: '365', fireflies: { on: true } });
+  assert.deepEqual(makeKeptSetup({ currency: 'USD' }).currency, 'USD');
+  assert.deepEqual(
+    [makeAutomation().trigger, makeAutomation().action, makeAutomation().channel, makeAutomation({ on: false }).on],
+    ['daily', 'digest', 'inapp', false],
+  );
+  assert.notEqual(makeKeptSetup().fireflies, makeKeptSetup().fireflies);
 });

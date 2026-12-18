@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ConflictError } from '../../../src/application/ports.ts';
-import type { KeptSettings, SettingsStore, SharedSettings } from '../../../src/application/ports.ts';
+import type { KeptSettings, SettingsDocument, SettingsStore, SharedSettings } from '../../../src/application/ports.ts';
 import { keepSettings, openSettings, SettingsKeeper, startPage } from '../../../src/application/settings.ts';
 import { reporter, makeShared } from '../../fixtures.ts';
 
@@ -24,7 +24,7 @@ const kept: SharedSettings = makeShared({
 
 /** A store that answers `read` with what it is given and keeps each save with the version it was sent over. */
 function store(read: () => Promise<KeptSettings | null>, save?: SettingsStore['save']) {
-  const saved: [SharedSettings, number | null][] = [];
+  const saved: [SettingsDocument, number | null][] = [];
   const s: SettingsStore = {
     read,
     save:

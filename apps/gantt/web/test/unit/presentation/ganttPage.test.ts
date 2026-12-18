@@ -13,6 +13,8 @@ import type { Host, PropDeps } from '../../../src/presentation/ganttPage.ts';
 import { versionProps } from '../../../src/presentation/versionProps.ts';
 import { plan, makeShared, makeEmail } from '../../fixtures.ts';
 import { makeSignedInHere } from '../../signingIn.ts';
+import { makeWorkspaceView } from '../../settingUp.ts';
+import { setupOf } from '../../../src/application/setupParts.ts';
 
 const unused = () => Promise.reject(new Error('unused'));
 const kept: unknown[] = [];
@@ -139,6 +141,7 @@ function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mo
     window,
     versionProps: () => version,
     connections: () => ({}),
+    workspace: () => ({}),
     team: () => ({ members: null, onMemberSave: () => Promise.reject(new Error('unused')) }),
     signedIn: null,
   };
@@ -176,15 +179,23 @@ void test('a draw carries the members the host has at that draw', () => {
   );
 });
 
-void test('every drawn state carries Settings → Connections as the host has it at that draw', () => {
+void test('every drawn state carries Connections and the workspace’s settings as the host has them at that draw', () => {
   const drawn = makeDrawn();
   const states = [{}, { mcp: { url: 'https://vikha.acme.example/mcp', clients: [] } }];
-  const draw = mountPage({ ...makePageDeps(makeHost(PAGE, drawn)), connections: () => states.shift() ?? {} });
+  const setups = [{}, { workspaceSetup: setupOf(makeWorkspaceView(), null) }];
+  const draw = mountPage({
+    ...makePageDeps(makeHost(PAGE, drawn)),
+    connections: () => states.shift() ?? {},
+    workspace: () => setups.shift() ?? {},
+  });
   draw('loading', {});
   draw('loading', {});
   assert.deepEqual(
-    drawn.props.map((p) => p.mcp),
-    [undefined, { url: 'https://vikha.acme.example/mcp', clients: [] }],
+    drawn.props.map((p) => [p.mcp, p.workspaceSetup?.name]),
+    [
+      [undefined, undefined],
+      [{ url: 'https://vikha.acme.example/mcp', clients: [] }, 'Acme'],
+    ],
   );
 });
 

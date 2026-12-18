@@ -4,12 +4,12 @@
  * The local server's settings (`GET` and `PUT /api/settings`, `apps/gantt/server/src/interface/money.ts`) as the page's
  * SettingsStore, each with its version.
  */
-import type { KeptSettings, SettingsStore, SharedSettings } from '../application/ports.ts';
+import type { KeptSettings, SettingsStore, SettingsDocument } from '../application/ports.ts';
 import { answered, jsonRequest, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 interface Answer {
-  settings: Partial<SharedSettings> | null;
+  settings: Partial<SettingsDocument> | null;
   version: number | null;
   error?: string;
 }
@@ -27,7 +27,7 @@ function keptOf({ settings, version }: Answer): KeptSettings | null {
 export function httpSettings(fetchFn: Fetch<'GET' | 'PUT'>): SettingsStore {
   return {
     read: async () => keptOf(await answer(await fetchFn('/api/settings', readRequest('GET')))),
-    save: async (settings: SharedSettings, version: number | null) => {
+    save: async (settings: SettingsDocument, version: number | null) => {
       const kept = keptOf(await answer(await fetchFn('/api/settings', jsonRequest('PUT', { settings, version }))));
       if (kept === null) throw new Error('The server kept no settings');
       return kept.version;

@@ -14,10 +14,8 @@ export interface TeamState {
  *
  * @remarks
  * GanttApp narrows what the viewer sees by the members (the viewer found by `author`); without a list the workspace is
- * its owner's alone, so a list the server could not give leaves the props untouched rather than empty.
- *
- * @knownIssue scope - the design system shows «Team and access» inside the workspace settings window, which the page
- * does not open yet; until it does, the members only narrow what the viewer sees and nobody edits them on the page.
+ * its owner's alone, so a list the server could not give leaves the props untouched rather than empty. GanttApp shows
+ * them in the workspace's settings window («Team and access»), where the owner changes them.
  */
 export function withMembers(props: GanttAppProps, team: TeamState): GanttAppProps {
   if (team.members === null || props.data === undefined) return props;

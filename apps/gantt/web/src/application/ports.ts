@@ -6,7 +6,7 @@
  * @remarks
  * Infrastructure implements these ports.
  */
-import type { GanttCost, GanttPayment, IsoDate, WorkspaceMember } from '@vikha/domain';
+import type { GanttCost, GanttPayment, IsoDate, WorkspaceMember, WorkspaceView } from '@vikha/domain';
 import type {
   CostChange,
   GanttSettingsShape,
@@ -16,6 +16,7 @@ import type {
   GanttPayment as WindowPayment,
 } from '../../../design-system/index.d.ts';
 import type { ServerPlan } from '../domain/plan.ts';
+import type { KeptSetup } from './setupParts.ts';
 
 /** The plan, built by the server from the tasks. */
 export interface PlanSource {
@@ -28,9 +29,12 @@ export interface PlanSource {
 /** The settings kept for everyone: all but the viewer's own language and theme (GanttSettings.shared). */
 export type SharedSettings = Omit<GanttSettingsShape, 'lang' | 'theme'>;
 
-/** The shared settings as the server keeps them, with their version: each save raises it by one. */
+/** The settings document the server keeps: the shared settings, and the part of the workspace's setup the page keeps. */
+export type SettingsDocument = Partial<SharedSettings> & { readonly workspace?: KeptSetup };
+
+/** The settings document as the server keeps it, with its version: each save raises it by one. */
 export interface KeptSettings {
-  readonly settings: Partial<SharedSettings>;
+  readonly settings: SettingsDocument;
   readonly version: number;
 }
 
@@ -46,7 +50,7 @@ export interface SettingsStore {
    * Rejects with a {@link ConflictError} when someone saved since that version, else when the server refused or could
    * not be reached.
    */
-  save(settings: SharedSettings, version: number | null): Promise<number>;
+  save(settings: SettingsDocument, version: number | null): Promise<number>;
 }
 
 /**
@@ -183,4 +187,15 @@ export interface MembersStore {
   list(): Promise<readonly WorkspaceMember[]>;
   /** Keep this person's role, rights and state, saying why; resolves with everyone after it, rejects as `list`. */
   save(member: WorkspaceMember, note: string): Promise<readonly WorkspaceMember[]>;
+}
+
+/** The workspace's settings as the copy runs on them, read from the server. */
+export interface WorkspaceViews {
+  /**
+   * The settings; null in an empty copy and for a person who may not see them.
+   *
+   * @remarks
+   * Rejects when the server cannot be reached or answers what the page cannot read.
+   */
+  read(): Promise<WorkspaceView | null>;
 }

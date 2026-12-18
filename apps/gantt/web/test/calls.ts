@@ -14,3 +14,15 @@ export function fakeNamedCall(failure: Error | null = null): {
     },
   };
 }
+
+/** What reading each answer came to: `read` when it resolved, else its rejection's message. */
+export function outcomesOf<T>(answers: readonly T[], read: (answer: T) => Promise<unknown>): Promise<string[]> {
+  return Promise.all(
+    answers.map((answer) =>
+      read(answer).then(
+        () => 'read',
+        (error: unknown) => (error instanceof Error ? error.message : 'odd'),
+      ),
+    ),
+  );
+}

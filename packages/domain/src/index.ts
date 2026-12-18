@@ -25,3 +25,4 @@ export {
   type ProjectsSeen,
   type WorkspaceMember,
 } from './access.ts';
+export type * from './workspace.ts';
