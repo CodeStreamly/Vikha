@@ -4,11 +4,16 @@
  * A workspace: its name, what it connects to and the tokens it holds for that.
  *
  * @remarks
- * A copy holds one workspace today (#11 brings more). Its settings and tokens are kept in the database, the tokens
- * encrypted; a value the copy's environment sets wins over the kept one.
+ * A copy holds one workspace today (#11 brings more), or none: a new install, or one whose workspace was deleted.
+ * Its settings and tokens are kept in the database, the tokens encrypted; a value the copy's environment sets wins
+ * over the kept one in a workspace drafted from the environment, and in no other.
  */
 import type { TaskStatus } from '@vikha/domain';
+import { RefusedError } from './recording.ts';
 import type { TeamToml } from './team.ts';
+
+/** Where a workspace came from: drafted from the copy's environment and team file, or made as the demo. */
+type WorkspaceOrigin = 'environment' | 'demo';
 
 /** The tracker's fields the chart reads besides its standard ones, by the tracker's own field ids. */
 export interface TrackerFields {
@@ -48,6 +53,10 @@ export interface WorkspaceSettings {
   readonly timeOff: TimeOffSettings;
   /** The team: its people, their norms and the time zone; absent until it is moved in from the team file. */
   readonly team?: TeamToml | undefined;
+  /** Where it came from; absent in one kept before this was recorded, which the environment drafted. */
+  readonly origin?: WorkspaceOrigin | undefined;
+  /** Its owner's email, lower case; absent until its first member signs in. */
+  readonly owner?: string | undefined;
 }
 
 /** The tokens a workspace holds; an empty one is not set. */
@@ -72,4 +81,56 @@ export interface WorkspaceDraft {
 export interface Workspace extends WorkspaceDraft {
   /** Its id. */
   readonly id: string;
+}
+
+/** Only the workspace's owner may do this. */
+export class NotOwnerError extends Error {
+  /** The error's name, as reports show it. */
+  override readonly name = 'NotOwnerError';
+}
+
+/** Where the workspace came from: the environment when its settings do not say. */
+export function originOf(settings: WorkspaceSettings): WorkspaceOrigin {
+  return settings.origin ?? 'environment';
+}
+
+/** Whether the email is the workspace's owner's, its case ignored. */
+function isOwnedBy(settings: WorkspaceSettings, email: string): boolean {
+  return settings.owner === email.toLowerCase();
+}
+
+/** Whether a draft connects to anything: a tracker, a calendar, a token or a team. */
+export function givesAnything(draft: WorkspaceDraft): boolean {
+  const { tracker, timeOff, team } = draft.settings;
+  const values = [tracker.site, tracker.project, tracker.email, tracker.prioritiesPage, timeOff.calendarId];
+  const secrets = [draft.secrets.trackerToken, draft.secrets.timeOffAddress];
+  return team !== undefined || [...values, ...secrets].some((value) => value !== '');
+}
+
+/** A person's role in the workspace: its owner, or a member of its team. */
+export type WorkspaceRole = 'owner' | 'member';
+
+/** The person's role in the workspace, by their email. */
+export function roleIn(settings: WorkspaceSettings, email: string): WorkspaceRole {
+  return isOwnedBy(settings, email) ? 'owner' : 'member';
+}
+
+/** Who asks to delete a workspace: a person by their email, or whoever holds the copy's own agent key. */
+export type Deleter = { readonly email: string } | 'copy key';
+
+/** Whether the deleter is the workspace's owner: the copy's own key is, since only its owner can issue it. */
+function ownsIt(settings: WorkspaceSettings, by: Deleter): boolean {
+  return by === 'copy key' || isOwnedBy(settings, by.email);
+}
+
+/**
+ * Refuse deleting the workspace unless its owner asks and names it as it is called.
+ *
+ * @throws NotOwnerError when someone else asks; RefusedError when the name given is another.
+ */
+export function deletable(workspace: WorkspaceDraft, asked: { readonly by: Deleter; readonly name: string }): void {
+  if (!ownsIt(workspace.settings, asked.by)) throw new NotOwnerError("Only the workspace's owner may delete it");
+  if (asked.name.trim() !== workspace.name) {
+    throw new RefusedError(`Type the workspace's name, ${workspace.name}, to delete it`);
+  }
 }

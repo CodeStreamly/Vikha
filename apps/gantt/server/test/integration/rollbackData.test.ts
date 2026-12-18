@@ -50,3 +50,34 @@ test('the rollback of kept deleted costs stops while a deleted cost is kept, and
     assert.deepEqual(rows, [{ id: 'CO-001', deleted: true }]);
   });
 }, 120_000);
+
+test("the copy's mark rolls back while the copy holds its workspace, and stops once its workspace was deleted", async () => {
+  await withMigrated(async (db) => {
+    await sql`insert into copy_marks default values`.execute(db);
+    for (const file of newerThan('20261218092408_copy_marks.sql')) await rollBack(db, file);
+    await assert.rejects(rollBack(db, '20261218092408_copy_marks.sql'), {
+      message: "copy_marks says this copy's workspace was deleted; without it a start would draft one again",
+    });
+    const { rows } = await sql<{ id: number }>`select id from copy_marks`.execute(db);
+    assert.deepEqual(rows, [{ id: 1 }]);
+  });
+}, 120_000);
+
+test("a copy upgraded with its workspace is marked as having had one, from the workspace's first day", async () => {
+  await withMigrated(async (db) => {
+    await sql`insert into workspaces (name, created_at) values ('Acme', '2026-12-01T09:00:00Z')`.execute(db);
+    for (const file of newerThan('20261218092407')) await rollBack(db, file);
+    await runFile(db, join(MIGRATIONS, '20261218092408_copy_marks.sql'));
+    const { rows } = await sql<{ at: string }>`select first_workspace_at::text as at from copy_marks`.execute(db);
+    assert.deepEqual(rows, [{ at: '2026-12-01 09:00:00+00' }]);
+  });
+}, 120_000);
+
+test('a copy upgraded with no workspace is not marked, so its first start may still draft one', async () => {
+  await withMigrated(async (db) => {
+    for (const file of newerThan('20261218092407')) await rollBack(db, file);
+    await runFile(db, join(MIGRATIONS, '20261218092408_copy_marks.sql'));
+    const { rows } = await sql<{ id: number }>`select id from copy_marks`.execute(db);
+    assert.deepEqual(rows, []);
+  });
+}, 120_000);

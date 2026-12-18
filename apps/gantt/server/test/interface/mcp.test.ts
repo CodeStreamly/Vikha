@@ -93,6 +93,7 @@ test('with the key, the tools are the use cases of today, each with its title an
       ['record_receipt', 'Record money received on a payment', false, false, false, false],
       ['record_cost', 'Record a procurement', false, false, false, false],
       ['start_update', 'Update the copy to a newer version', false, true, true, true],
+      ['delete_workspace', 'Delete the workspace and all its data for good', false, true, false, false],
     ],
   );
 });

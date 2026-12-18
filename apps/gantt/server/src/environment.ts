@@ -1,16 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The copy's environment and its workspace's settings: the first workspace is drafted from the environment, and the
- * kept one fills what the environment leaves unset.
+ * The copy's environment and its workspace's settings: a copy that never had a workspace drafts its first from the
+ * environment and the team file, and the kept one fills what the environment leaves unset.
  *
  * @remarks
  * The environment's names for a workspace's settings stay as they were before the settings moved into the database
- * (`wiring.ts` lists them), so a copy upgrades without retyping anything and a value set there still wins.
+ * (`wiring.ts` lists them), so a copy upgrades without retyping anything and a value set there still wins, in a
+ * workspace drafted from it and in no other: a demo workspace never reads a connector or the team file.
  */
 import type { TeamSource } from './application/ports.ts';
 import { teamFrom, type Team, type TeamToml } from './domain/team.ts';
-import type { Workspace, WorkspaceDraft } from './domain/workspace.ts';
+import { givesAnything, originOf, type Workspace, type WorkspaceDraft } from './domain/workspace.ts';
 import type { Kysely } from 'kysely';
 import { shapeOf, USUAL_SHAPE, type TrackerShape } from './infrastructure/atlassian/shape.ts';
 import type { Database } from './infrastructure/database/schema.ts';
@@ -90,12 +91,32 @@ export function envWith(env: Env, workspace: Workspace): Env {
   };
 }
 
-/** The environment with the workspace's settings filled in, its tracker's shape, its team and the team's time zone. */
-export interface Settled {
-  readonly env: Env;
-  readonly shape: TrackerShape;
-  readonly team: TeamSource;
-  readonly zone: string;
+/** The environment's names of a workspace's settings: they speak for a workspace drafted from the environment only. */
+const WORKSPACE_NAMES: readonly string[] = [
+  'ATLASSIAN_SITE',
+  'JIRA_PROJECT',
+  'ATLASSIAN_EMAIL',
+  'ATLASSIAN_API_TOKEN',
+  'CONFLUENCE_EMAIL',
+  'CONFLUENCE_TOKEN',
+  'PRIORITIES_PAGE_ID',
+  'TIME_OFF_CALENDAR_ID',
+  'TIME_OFF_ICS_URL',
+];
+
+/**
+ * The environment this workspace is run with: a value the environment sets wins in one drafted from it; any other
+ * workspace, and an empty copy, reads none of the environment's names of a workspace's settings.
+ */
+export function envFor(env: Env, workspace: Workspace | null): Env {
+  if (workspace !== null && originOf(workspace.settings) === 'environment') return envWith(env, workspace);
+  const own = Object.fromEntries(Object.entries(env).filter(([name]) => !WORKSPACE_NAMES.includes(name)));
+  return workspace === null ? own : envWith(own, workspace);
+}
+
+/** The shape of the workspace's tracker; the usual one in an empty copy. */
+export function shapeFor(workspace: Workspace | null): TrackerShape {
+  return workspace === null ? USUAL_SHAPE : shapeOf(workspace.settings.tracker);
 }
 
 /** The team file the environment names (`TEAM_FILE`, /team/config.toml by default). */
@@ -144,28 +165,42 @@ class FileFirstTeam implements TeamSource {
   }
 }
 
+/** The copy's workspaces over its database, their tokens sealed with the copy's key, and the one it holds. */
+interface Settled {
+  readonly store: DbWorkspaces;
+  readonly workspace: Workspace | null;
+}
+
 /**
- * The environment with the first workspace's settings, its tracker's shape and its team, each kept from the
- * environment and the team file on the first start.
+ * The copy's workspace: the one kept, else the first drafted from the environment and the team file when the copy
+ * never had one and they give anything; else none.
  *
  * @remarks
  * The tokens are sealed with the copy's key at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default), made on the
- * first start. The team file, while there, is the team and is kept in the workspace whenever it changes.
+ * first start. A copy whose workspace was deleted stays empty across restarts and upgrades.
  */
 export async function settle(env: Env, db: Kysely<Database>): Promise<Settled> {
   const sealer = new Sealer(
     keyAt(value(env, 'VIKHA_KEY_FILE', `${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/workspace.key`)),
   );
   const store = new DbWorkspaces(db, sealer);
-  const teamFile = teamFileOf(env);
-  const file = teamFile.documentOrNull();
-  const workspace = await store.firstOr({
-    ...draftOf(env),
-    settings: { ...draftOf(env).settings, team: file ?? undefined },
-  });
+  const kept = await store.first();
+  if (kept !== null) return { store, workspace: kept };
+  const file = teamFileOf(env).documentOrNull();
+  const draft = { ...draftOf(env), settings: { ...draftOf(env).settings, team: file ?? undefined } };
+  if (!givesAnything(draft) || (await store.hadOne())) return { store, workspace: null };
+  return { store, workspace: (await store.keepFirst(draft)) ?? (await store.first()) };
+}
+
+/**
+ * The workspace's team: in one drafted from the environment, the team file while it is there, kept in the workspace
+ * whenever it changes; in a demo, the team the workspace keeps; nobody in an empty copy.
+ */
+export function teamFor(env: Env, { store, workspace }: Settled, db: Kysely<Database>): TeamSource {
+  if (workspace === null) return { read: () => Promise.resolve(teamFrom({})) };
+  const kept = new DbTeam(db, workspace.id);
+  if (originOf(workspace.settings) !== 'environment') return kept;
   const keep = (team: TeamToml): Promise<void> => store.keepTeam(workspace.id, team);
   const last = JSON.stringify(workspace.settings.team ?? null);
-  const team = new FileFirstTeam(teamFile, new DbTeam(db, workspace.id), { keep, last });
-  const zone = (await team.read()).timezone;
-  return { env: envWith(env, workspace), shape: shapeOf(workspace.settings.tracker), team, zone };
+  return new FileFirstTeam(teamFileOf(env), kept, { keep, last });
 }

@@ -26,11 +26,11 @@ export class DbTeam extends DbStore implements TeamSource {
 
   /** The team as it is kept now; nobody when the workspace holds none yet. */
   async read(): Promise<Team> {
-    const row = await this.db
+    const { settings } = await this.db
       .selectFrom('workspaces')
-      .select('settings')
       .where('id', '=', this.#workspace)
+      .select('settings')
       .executeTakeFirstOrThrow();
-    return teamFrom(WITH_TEAM.parse(row.settings).team ?? {});
+    return teamFrom(WITH_TEAM.parse(settings).team ?? {});
   }
 }

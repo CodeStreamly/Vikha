@@ -10,11 +10,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
-import { TomlTeamFile } from '../../src/infrastructure/files.ts';
-import { FIXTURES } from '../support.ts';
 import { CountingSecrets } from '../access.ts';
 import { ask, folder, get, KeptReports, running, services } from '../serving.ts';
-import { cookieHeader, cookiesSet, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import { cookieHeader, cookiesSet, makeOwnerSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 
 /** Run the body with sign-in set up over this server in memory. */
 async function signingIn<T>(
@@ -23,11 +21,9 @@ async function signingIn<T>(
   hosts: ReadonlySet<string> = new Set(),
 ): Promise<T> {
   const root = folder();
-  const served = {
-    ...(await services(root, new KeptReports())),
-    signIn: new SignInService(identities, new CountingSecrets(), new TomlTeamFile(`${FIXTURES}config.toml`)),
-  };
-  return running(served, root, body, hosts);
+  const served = await services(root, new KeptReports());
+  const signedInto = { ...served, signIn: new SignInService(identities, new CountingSecrets(), served.workspace) };
+  return running(signedInto, root, body, hosts);
 }
 
 /** Start a sign-in and bring Dana's answer back: the cookies the browser then holds, and where it was sent. */
@@ -58,7 +54,7 @@ test('a copy without sign-in says so and keeps its routes open', async () => {
   const [session, plan] = await running(served, root, (url) =>
     Promise.all([get(`${url}/api/session`), get(`${url}/api/plan`)]),
   );
-  assert.deepEqual([session, plan[0]], [[200, { ways: [] }], 200]);
+  assert.deepEqual([session, plan[0]], [[200, { ways: [], empty: false }], 200]);
 });
 
 test('without a session every api route answers 401 and the page itself still loads', async () => {
@@ -98,12 +94,7 @@ test('the answer coming back signs the person in, and the session opens the api 
   });
   assert.deepEqual(
     [location, cookies, plan, session],
-    [
-      '/',
-      'vikha_access=access-1; vikha_refresh=refresh-1',
-      200,
-      [200, { person: { name: 'Dana', email: 'dana@acme.example', picture: null, member: 'dev-1' }, ways: ['google'] }],
-    ],
+    ['/', 'vikha_access=access-1; vikha_refresh=refresh-1', 200, makeOwnerSession()],
   );
 });
 
@@ -198,7 +189,7 @@ test('a way of signing in the copy does not offer is not found', async () => {
 
 test('without a session the copy names the ways it can be signed in to', async () => {
   const session = await signingIn(new MemoryIdentities(), (url) => get(`${url}/api/session`));
-  assert.deepEqual(session, [401, { error: 'Sign in first', ways: ['google'] }]);
+  assert.deepEqual(session, [401, { error: 'Sign in first', ways: ['google'], empty: false }]);
 });
 
 test('the sign-in comes back over https to a named host, and over plain http to this machine', async () => {

@@ -6,10 +6,10 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { DEFAULT_PLACES, draftOf, envWith, siteOf } from '../../src/environment.ts';
+import { DEFAULT_PLACES, draftOf, envFor, envWith, shapeFor, siteOf } from '../../src/environment.ts';
 import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { makeEmail } from '../factories.ts';
-import { makeWorkspaceDraft, makeWorkspaceEnv } from '../workspaces.ts';
+import { makeWorkspaceDraft, makeWorkspaceEnv, makeWorkspaceSettings } from '../workspaces.ts';
 
 test("the first workspace takes today's tracker, account, priorities page and calendar from the environment", () => {
   const { settings, ...draft } = draftOf(makeWorkspaceEnv());
@@ -98,4 +98,55 @@ test("the copy's files are in the image's mounts unless the environment names ot
     team: '/team/config.toml',
     payments: '/finance/payments.json',
   });
+});
+
+test("a workspace drafted from the environment, or one that does not say, runs with the environment's values winning", () => {
+  const given = { ...makeWorkspaceEnv({ JIRA_PROJECT: 'LUMEN' }), PORT: '8080' };
+  const workspace = {
+    id: 'w-1',
+    ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ origin: 'environment' }) }),
+  };
+  assert.deepEqual(
+    [envFor(given, workspace)['JIRA_PROJECT'], envFor(given, { id: 'w-1', ...makeWorkspaceDraft() })['JIRA_PROJECT']],
+    ['LUMEN', 'LUMEN'],
+  );
+});
+
+test("a demo runs with its own settings only: none of the environment's tracker, account or calendar", () => {
+  const given = { ...makeWorkspaceEnv(), CONFLUENCE_EMAIL: makeEmail('ops'), CONFLUENCE_TOKEN: 't', PORT: '8080' };
+  const tracker = { site: '', project: '', email: '', prioritiesPage: '' };
+  const settings = makeWorkspaceSettings({ origin: 'demo', tracker, timeOff: { calendarId: '' } });
+  const secrets = { trackerToken: '', timeOffAddress: '' };
+  assert.deepEqual(
+    envFor(
+      { ...given, TIME_OFF_ICS_URL: 'https://cal.example/x.ics' },
+      { id: 'w-2', ...makeWorkspaceDraft({ settings, secrets }) },
+    ),
+    {
+      PORT: '8080',
+      ATLASSIAN_SITE: '',
+      JIRA_PROJECT: '',
+      ATLASSIAN_EMAIL: '',
+      ATLASSIAN_API_TOKEN: '',
+      PRIORITIES_PAGE_ID: '',
+      TIME_OFF_CALENDAR_ID: '',
+      TIME_OFF_ICS_URL: '',
+    },
+  );
+});
+
+test("an empty copy runs with none of the environment's names of a workspace's settings", () => {
+  assert.deepEqual(
+    envFor({ ...makeWorkspaceEnv(), TIME_OFF_ICS_URL: 'https://cal.example/x.ics', PORT: '8080' }, null),
+    {
+      PORT: '8080',
+    },
+  );
+});
+
+test("the tracker's shape is the workspace's, and the usual one in an empty copy", () => {
+  const fields = { project: 'customfield_1', start: 'customfield_2' };
+  const tracker = { ...makeWorkspaceSettings().tracker, fields };
+  const workspace = { id: 'w-1', ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ tracker }) }) };
+  assert.deepEqual([shapeFor(workspace).fields, shapeFor(null)], [fields, USUAL_SHAPE]);
 });

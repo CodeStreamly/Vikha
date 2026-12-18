@@ -23,6 +23,7 @@ import type { Services, Site } from './services.ts';
 import { signInRoutes } from './signIn.ts';
 import { contentType, staticFile } from './static.ts';
 import { updateRoutes } from './updates.ts';
+import { workspaceRoutes } from './workspace.ts';
 
 /** The answer to what nobody expected. */
 const UNEXPECTED = 'Something went wrong on the server';
@@ -65,7 +66,7 @@ function staticRoutes(app: Hono<Bound>, site: Site): void {
 export function makeApp(services: Services, site: Site): Hono<Bound> {
   const app = new Hono<Bound>();
   app.use(answering(new Set(['127.0.0.1', 'localhost', ...site.hosts])));
-  const routes = [signInRoutes, planRoutes, moneyRoutes, updateRoutes, connectionRoutes, oauthRoutes];
+  const routes = [signInRoutes, workspaceRoutes, planRoutes, moneyRoutes, updateRoutes, connectionRoutes, oauthRoutes];
   routes.forEach((add) => {
     add(app, services);
   });

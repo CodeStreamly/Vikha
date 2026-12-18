@@ -117,3 +117,9 @@ export function cookieHeader(set: readonly string[]): string {
 export function makeStrangerEmail(): string {
   return 'omar@elsewhere.example';
 }
+
+/** The session answer for Dana (dev-1) signed in as the workspace's owner, Google offered, the copy not empty. */
+export function makeOwnerSession(): [number, unknown] {
+  const person = { name: 'Dana', email: 'dana@acme.example', picture: null, member: 'dev-1', role: 'owner' };
+  return [200, { person, ways: ['google'], empty: false }];
+}

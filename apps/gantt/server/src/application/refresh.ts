@@ -15,6 +15,7 @@ import { buildPlan } from '../domain/plan.ts';
 import { costShown } from '../domain/stored.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
 import type { Clock, CostsStore, PaymentsStore, Priorities, TaskSource, TeamSource, TimeOffCalendar } from './ports.ts';
+import { Serial } from './serial.ts';
 
 /** A plan, and what could not be read or placed while building it. */
 interface Built {
@@ -47,23 +48,16 @@ export class PlanService {
   readonly #src: PlanSources;
   #priorities: Record<string, number> = {};
   #last: Built | null = null;
-  #queue: Promise<unknown> = Promise.resolve();
+  readonly #line = new Serial();
 
   /** A service over these sources; nothing is read yet. */
   constructor(sources: PlanSources) {
     this.#src = sources;
   }
 
-  /** Runs the step after every step asked before it: one build at a time. */
-  #serial<T>(step: () => Promise<T>): Promise<T> {
-    const next = this.#queue.then(step);
-    this.#queue = Promise.allSettled([next]);
-    return next;
-  }
-
   /** The plan as last built, with the database's payments as they are now; built from the cache the first time. */
   last(): Promise<Built> {
-    return this.#serial(async () => {
+    return this.#line.run(async () => {
       this.#last = this.#last === null ? await this.#build(false) : await this.#repaid(this.#last);
       return this.#last;
     });
@@ -71,7 +65,7 @@ export class PlanService {
 
   /** Pull the task source and build again. */
   refresh(): Promise<Built> {
-    return this.#serial(async () => {
+    return this.#line.run(async () => {
       this.#last = await this.#build(true);
       return this.#last;
     });
@@ -79,7 +73,7 @@ export class PlanService {
 
   /** Put the database's payments and procurements into the last plan again. */
   reloadPayments(): Promise<void> {
-    return this.#serial(async () => {
+    return this.#line.run(async () => {
       if (this.#last !== null) this.#last = await this.#repaid(this.#last);
     });
   }

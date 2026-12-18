@@ -12,6 +12,7 @@ import type { TokenService } from '../application/tokens.ts';
 import type { Connections } from '../application/connections.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { UpdateService } from '../application/updates.ts';
+import type { CopyWorkspace } from '../application/workspace.ts';
 
 /** The use cases and stores the routes call, the product's version and build, and the reporter of what fails. */
 export interface Services {
@@ -37,6 +38,8 @@ export interface Services {
   readonly connections: Connections;
   /** Signing people in and out; null when the copy has no sign-in set up and is served on its own host names only. */
   readonly signIn: SignInService | null;
+  /** The copy's workspace: whether it holds one, and its delete. */
+  readonly workspace: CopyWorkspace;
 }
 
 /** The page's folder, and the host names answered besides 127.0.0.1 and localhost. */

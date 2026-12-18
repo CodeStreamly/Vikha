@@ -39,6 +39,21 @@ export async function startBackground({ jobs, plans, reporter, isTrackerSet }: B
     return Promise.resolve();
   };
   await jobs.work(SYNC, sync, gaveUp);
+  await scheduleSync({ jobs, plans, isTrackerSet });
+}
+
+/**
+ * Send the sync every fifteen minutes, and once now when the tasks were never pulled, while a tracker is set; send
+ * none by itself while none is.
+ *
+ * @remarks
+ * Asked again whenever the workspace changes (a demo made, a workspace deleted), so the schedule follows it.
+ */
+export async function scheduleSync({
+  jobs,
+  plans,
+  isTrackerSet,
+}: Pick<BackgroundDeps, 'jobs' | 'plans' | 'isTrackerSet'>): Promise<void> {
   if (!isTrackerSet) {
     await jobs.never(SYNC);
     return;

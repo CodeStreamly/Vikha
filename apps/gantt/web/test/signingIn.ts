@@ -7,12 +7,19 @@ import type { SignedInHere } from '../src/presentation/signedIn.ts';
 import type { SignedInPerson } from '../src/application/session.ts';
 import { makeEmail } from './fixtures.ts';
 
-/** Dana signed in, who is dev-1 in the team; `over` changes some of it. */
+/** Dana signed in, who is dev-1 in the team and the workspace's owner; `over` changes some of it. */
 export function makeSignedInPerson(over: Partial<SignedInPerson> = {}): SignedInPerson {
-  return { name: 'Dana Reyes', email: makeEmail(), member: 'dev-1', ...over };
+  return { name: 'Dana Reyes', email: makeEmail(), member: 'dev-1', role: 'owner', ...over };
 }
 
-/** Dana signed in at vikha.local as the team's dev-1, with a sign-out that does nothing. */
+/** Dana signed in at vikha.local as the team's dev-1 and the workspace's owner, with a sign-out that does nothing. */
 export function makeSignedInHere(over: Partial<SignedInHere> = {}): SignedInHere {
-  return { member: 'dev-1', email: makeEmail(), place: 'vikha.local', onSignOut: () => undefined, ...over };
+  return {
+    member: 'dev-1',
+    email: makeEmail(),
+    role: 'owner',
+    place: 'vikha.local',
+    onSignOut: () => undefined,
+    ...over,
+  };
 }

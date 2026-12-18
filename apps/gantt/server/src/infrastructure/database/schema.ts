@@ -166,6 +166,12 @@ interface CostLogTable extends LogColumns {
   cost_id: string;
 }
 
+/** The copy's mark, one row at most: it has had a workspace since then; kept when the workspace is deleted. */
+interface CopyMarksTable {
+  id: Defaulted<number>;
+  first_workspace_at: Defaulted<string>;
+}
+
 /** The NBU's rates once fetched. */
 interface NbuRatesTable {
   day: string;
@@ -224,16 +230,21 @@ interface CostTables {
   cost_log: CostLogTable;
 }
 
-/** Every table: the shared settings, the NBU's rates, the night updates, the migrations, payments, procurements. */
-export interface Database extends PaymentTables, CostTables {
-  settings: SettingsTable;
-  workspaces: WorkspacesTable;
-  night_updates: NightUpdatesTable;
+/** The agents' tables: the copy's key, the clients, their grants, codes and tokens. */
+interface AgentTables {
   agent_key: AgentKeyTable;
   agent_clients: AgentClientsTable;
   agent_grants: AgentGrantsTable;
   agent_codes: AgentCodesTable;
   agent_tokens: AgentTokensTable;
+}
+
+/** Every table: the workspace and the copy's mark, the shared settings, the rates, the updates, money and agents. */
+export interface Database extends PaymentTables, CostTables, AgentTables {
+  settings: SettingsTable;
+  workspaces: WorkspacesTable;
+  copy_marks: CopyMarksTable;
+  night_updates: NightUpdatesTable;
   nbu_rates: NbuRatesTable;
   schema_migrations: SchemaMigrationsTable;
 }

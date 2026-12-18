@@ -44,9 +44,23 @@ server's settings for it are `VIKHA_SIGN_IN_URL` (Auth as the browser reaches it
 server reaches it, if different), `VIKHA_SIGN_IN_KEY` (Auth's publishable key) and `VIKHA_SIGN_IN_WAYS` (`google`), set
 in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy has no sign-in and opens on the plan.
 
+**The demo workspace and deleting a workspace.** A copy with no workspace (a new install whose `.env` names no
+tracker and no team file, or one whose workspace was deleted) lets in the first person who signs in by a way it
+offers with an email the provider has verified. That person becomes the owner of a new workspace «Demo», filled from
+`seed/` (`VIKHA_SEED_DIR`): its team with them in it (matched by email, so the test account comes in as Pat), its
+Jira cache and its payments; it reads no tracker, team file or calendar. From then on only the owner and the team
+get in. A copy whose workspace came from `.env` and the team file has no owner until the first member signs in, who
+becomes it. The owner deletes the workspace for good, with every setting, payment, procurement, agent connection and
+the task cache, by naming it: `POST /api/workspace/delete` with `{"name": "Demo"}` (the session ends with it), or the
+MCP tool `delete_workspace` with the copy's key. The copy is then empty and stays empty after a restart or an upgrade,
+until the next person signs in and gets a fresh demo. The page has no control for it yet (the design system has none).
+The development copy still runs on the seed through `.env.example` and `scripts/seed.sh` as above; to try the demo
+instead, point `VIKHA_TEAM` at an empty folder and leave the tracker settings out of `.env`, on a fresh database.
+
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`: MCP over stateless Streamable HTTP,
 with tools over the same use cases as the page (read the plan, the payments, the procurements, a rate and the
-updates; refresh the plan, record money received or a procurement, start an update). It connects with the copy's key,
+updates; refresh the plan, record money received or a procurement, start an update; with the copy's own key, delete
+the workspace). It connects with the copy's key,
 which the command `agent-key` issues and says once (a new one replaces the last):
 
 ```

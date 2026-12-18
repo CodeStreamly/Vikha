@@ -36,6 +36,7 @@ import {
 } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver } from './access.ts';
+import { openKeptCopy } from './copying.ts';
 
 /** A reporter that keeps every report, as [error, context]. */
 export class KeptReports implements ErrorReporter {
@@ -116,6 +117,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     agentKeys: new MemoryAgentKeys(),
     ...accessOver(),
     signIn: null,
+    workspace: (await openKeptCopy()).copy,
   };
 }
 

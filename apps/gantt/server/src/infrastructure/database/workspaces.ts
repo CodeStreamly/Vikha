@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The workspaces in the database: their settings as a validated JSON object, their tokens sealed with the copy's key.
+ * The workspaces in the database: their settings as a validated JSON object, their tokens sealed with the copy's key;
+ * and the copy's mark, kept once it has had a workspace and never deleted with one.
  */
 import { sql, type Kysely } from 'kysely';
 import type { TaskStatus } from '@vikha/domain';
@@ -36,7 +37,31 @@ const SETTINGS = z.object({
   }),
   timeOff: z.object({ calendarId: z.string() }),
   team: TEAM.optional(),
+  origin: z.enum(['environment', 'demo']).optional(),
+  owner: z.string().optional(),
 });
+
+/**
+ * Every table of a workspace's data, in an order that deletes a row before the rows it points at; the copy's own
+ * tables (the migrations, the NBU's rates, the night updates, the queue's, the copy's mark) are not among them.
+ */
+const WORKSPACE_TABLES = [
+  'cost_log',
+  'cost_payments',
+  'costs',
+  'payment_log',
+  'receipts',
+  'invoices',
+  'payments',
+  'finance',
+  'settings',
+  'agent_tokens',
+  'agent_codes',
+  'agent_grants',
+  'agent_clients',
+  'agent_key',
+  'workspaces',
+] as const satisfies readonly (keyof Database)[];
 
 /** A workspace's tokens, once opened. */
 const SECRETS = z.object({ trackerToken: z.string(), timeOffAddress: z.string() });
@@ -62,22 +87,58 @@ export class DbWorkspaces extends DbStore implements Workspaces {
     this.#sealer = sealer;
   }
 
+  /** The first workspace; null when the copy holds none. */
+  async first(): Promise<Workspace | null> {
+    const row = await this.db
+      .selectFrom('workspaces')
+      .select(['id', 'name', 'settings', 'secrets'])
+      .orderBy('created_at')
+      .orderBy('id')
+      .executeTakeFirst();
+    return row === undefined ? null : this.#read(row);
+  }
+
+  /** Whether the copy has ever held a workspace: its mark is kept. */
+  async hadOne(): Promise<boolean> {
+    return (await this.db.selectFrom('copy_marks').select('id').executeTakeFirst()) !== undefined;
+  }
+
   /**
-   * The first workspace; when there is none yet, the draft is kept as the first and returned.
+   * Keep the draft as the first workspace and mark the copy; null when it holds one already.
    *
    * @remarks
-   * Two starts take turns on a transaction-level advisory lock, so the second reads the first's workspace.
+   * Two callers take turns on a transaction-level advisory lock, so the second finds the first's workspace.
    */
-  async firstOr(draft: WorkspaceDraft): Promise<Workspace> {
+  async keepFirst(draft: WorkspaceDraft): Promise<Workspace | null> {
     return await this.db.transaction().execute(async (trx) => {
       await sql`SELECT pg_advisory_xact_lock(hashtext('workspaces'))`.execute(trx);
-      const first = await trx
-        .selectFrom('workspaces')
-        .select(['id', 'name', 'settings', 'secrets'])
-        .orderBy('created_at')
-        .orderBy('id')
-        .executeTakeFirst();
-      return first === undefined ? await this.#keep(trx, draft) : this.#read(first);
+      const held = await trx.selectFrom('workspaces').select('id').executeTakeFirst();
+      if (held !== undefined) return null;
+      await trx
+        .insertInto('copy_marks')
+        .defaultValues()
+        .onConflict((on) => on.doNothing())
+        .execute();
+      return await this.#keep(trx, draft);
+    });
+  }
+
+  /** Keep this email, lower case, as the workspace's owner. */
+  async keepOwner(id: string, email: string): Promise<void> {
+    await this.db
+      .updateTable('workspaces')
+      .set({
+        settings: sql`jsonb_set(settings, '{owner}', to_jsonb(${email.toLowerCase()}::text))`,
+        updated_at: sql`now()`,
+      })
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+  }
+
+  /** Delete the workspace and every row of its data, in one transaction; the copy's mark stays. */
+  async wipe(): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      for (const table of WORKSPACE_TABLES) await trx.deleteFrom(table).execute();
     });
   }
 

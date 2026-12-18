@@ -7,8 +7,9 @@
  * The environment, as compose.yaml and README.md give it. The workspace's settings below (the tracker, its account and
  * priorities page, the time off calendar) are moved into the first workspace on the first start and read from it
  * after that; a value set here still wins (`environment.ts`). Its tokens are sealed with the copy's key, made on the
- * first start at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default) and never put in the database.
- *
+ * first start at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default) and never put in the database. A copy whose
+ * environment and team file give nothing starts empty: the first person to sign in gets a demo workspace filled from
+ * the seed, and none of these settings apply to it. A copy whose workspace was deleted stays empty after a restart.
  *
  * - `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` (or `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN`): the Atlassian account,
  *   read only. Without it the chart serves the cache and «Refresh» says why it failed.
@@ -22,6 +23,7 @@
  *   the first start, read from there after that.
  * - `PAYMENTS_FILE`: the PM's payments file (/finance/payments.json), read only by `import-payments`.
  * - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page. `PORT`: 8080.
+ * - `VIKHA_SEED_DIR`: the invented seed a demo workspace is filled from (apps/gantt/seed, in the image too).
  * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated.
  * - `VIKHA_BUILD`: the short commit the image was built from, answered at /health with the version (version.txt);
  *   `VIKHA_BUILT_AT`: when the image was built, shown in Settings.
@@ -38,32 +40,26 @@
  *
  * The updater's own variables are described where it is defined, in deploy/compose.yaml (`updater`).
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { accountOf, DEFAULT_PLACES, settle, siteOf, value, type Env, type Settled } from './environment.ts';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_PLACES, envFor, settle, value, type Env } from './environment.ts';
 import type { Kysely } from 'kysely';
-import { CostsService, PaymentsService, type Books } from './application/money.ts';
-import type { ErrorReporter, TaskSource, Priorities, TeamSource, TimeOffCalendar } from './application/ports.ts';
+import type { ErrorReporter } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
-import { PlanService } from './application/refresh.ts';
+import type { Door } from './application/signInPorts.ts';
+import { CopyWorkspace, following } from './application/workspace.ts';
+import { partsFor, tasksFolder } from './parts.ts';
+import { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
 import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
 import { agentAccessOver } from './application/connections.ts';
 import { UpdateService } from './application/updates.ts';
-import { JiraCache } from './infrastructure/atlassian/cache.ts';
-import { USUAL_SHAPE } from './infrastructure/atlassian/shape.ts';
-import { trackerSources } from './infrastructure/atlassian/sources.ts';
-import { GoogleCalendar } from './infrastructure/calendar/google.ts';
-import { IcsCalendar } from './infrastructure/calendar/ics.ts';
-import { GoogleToken } from './infrastructure/calendar/token.ts';
-import { DbCosts } from './infrastructure/database/costs.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
-import { DbPayments } from './infrastructure/database/payments.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbAgentAccess } from './infrastructure/database/access.ts';
 import { DbAgentKeys, DbNightLog, DbRates, DbSettings } from './infrastructure/database/stores.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
 import { SignInService } from './application/signIn.ts';
 import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
-import { foundUp, JsonPaymentsFile, productVersion, SystemClock } from './infrastructure/files.ts';
+import { foundUp, JsonPaymentsFile, productVersion } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
 import { repeat } from './infrastructure/repeat.ts';
 import { CachedReleases, RegistryReleases, RELEASE_NOTES, UPDATE_GUIDE } from './infrastructure/registry.ts';
@@ -72,7 +68,7 @@ import { HttpUpdater } from './infrastructure/updaterClient.ts';
 import { logLine } from './interface/log.ts';
 import { serve } from './interface/server.ts';
 import type { Services } from './interface/services.ts';
-import { startBackground } from './application/background.ts';
+import { scheduleSync, startBackground } from './application/background.ts';
 import { PgBossJobs, startQueues } from './infrastructure/database/jobs.ts';
 import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 
@@ -81,6 +77,9 @@ export const VERSION_FILE = foundUp('version.txt', import.meta.dirname);
 
 /** The built page, when STATIC_DIR does not say. */
 const PAGE = new URL('../../web/dist/', import.meta.url).pathname;
+
+/** The invented seed a demo workspace is filled from, when VIKHA_SEED_DIR does not say: apps/gantt/seed. */
+const SEED = new URL('../../seed/', import.meta.url).pathname;
 
 /** A switch's value (`on`, `off`), or null when unset; a RangeError for anything else. */
 function switchOf(given: string): boolean | null {
@@ -94,27 +93,8 @@ interface Wired {
   readonly services: Services;
   readonly db: Kysely<Database>;
   readonly paymentsFile: JsonPaymentsFile;
-  /** The environment with the workspace's settings where it leaves them unset. */
+  /** The environment the workspace held at the start is run with (`envFor`). */
   readonly env: Env;
-}
-
-/** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
-export function atlassian(env: Env, zone: string, shape = USUAL_SHAPE): readonly [TaskSource, Priorities | null] {
-  const cache = new JiraCache(`${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/jira`);
-  const page = value(env, 'PRIORITIES_PAGE_ID');
-  return trackerSources(accountOf(env), { cache, page, shape }, zone);
-}
-
-/** Where the PM's consent to read the calendars is kept. */
-export function tokenFile(env: Env): string {
-  return value(env, 'GOOGLE_CALENDAR_TOKEN_FILE', '/secrets/google-calendar-token.json');
-}
-
-/** The API when the PM has given consent, else the iCal address, else none. */
-export function timeOffCalendar(env: Env, zone: string): TimeOffCalendar | null {
-  const [calendarId, ics, token] = [value(env, 'TIME_OFF_CALENDAR_ID'), value(env, 'TIME_OFF_ICS_URL'), tokenFile(env)];
-  if (calendarId !== '' && existsSync(token)) return new GoogleCalendar(calendarId, new GoogleToken(token), zone);
-  return ics === '' ? null : new IcsCalendar(ics, zone);
 }
 
 /** The database's password, read from the secret's file when one is given. */
@@ -131,25 +111,6 @@ async function database(env: Env): Promise<Kysely<Database>> {
   return db;
 }
 
-/** The plan's use case over the database and the environment's sources, and the team's time zone. */
-function planOver({ env, shape, team, zone }: Settled, db: Kysely<Database>): Books & { readonly zone: string } {
-  const clock = new SystemClock(zone);
-  const [tasks, priorities] = atlassian(env, zone, shape);
-  const site = siteOf(env);
-  const payments = new DbPayments(db);
-  const plans = new PlanService({
-    tasks,
-    team,
-    payments,
-    clock,
-    priorities,
-    calendar: timeOffCalendar(env, zone),
-    costs: new DbCosts(db),
-    taskUrlBase: site === '' ? '' : `${site}/browse/`,
-  });
-  return { payments, plans, clock, zone };
-}
-
 /** A secret's file read, trimmed; empty when no file is named. */
 export function secretIn(env: Env, name: string): string {
   const file = value(env, name);
@@ -157,7 +118,8 @@ export function secretIn(env: Env, name: string): string {
 }
 
 /** What the night job needs from around it: the team's clock and time zone, the settings, where failures go. */
-type Around = Pick<Night, 'clock' | 'settings' | 'log'> & Pick<Services, 'reporter'> & { readonly zone: string };
+type Around = Pick<Night, 'clock' | 'settings' | 'log'> &
+  Pick<Services, 'reporter'> & { readonly zoned: { zone(): string } };
 
 /** Versions and updates: the releases (cached), and the updater when the copy has one, also run at night. */
 function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: Around): UpdateService {
@@ -171,7 +133,7 @@ function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: 
   const job = new NightUpdates({ ...night, feed, updater, running: copy.version, isOnByCopy });
   repeat(NIGHT_TICK_MS, () => job.tick(), night.reporter);
   const { log, settings, clock } = night;
-  const times = new KeptReleaseTimes(registry, night.zone);
+  const times = new KeptReleaseTimes(registry, night.zoned);
   return new UpdateService(running, feed, { updater, log, isOnByCopy, settings, times, clock });
 }
 
@@ -187,41 +149,78 @@ export function signInAuth(env: Env): SupabaseAuth | null {
 }
 
 /** Sign-in over the sign-in server the environment names; null, and the copy served on its own host names only, without one. */
-export function signInFor(env: Env, team: TeamSource): SignInService | null {
+export function signInFor(env: Env, door: Door): SignInService | null {
   const auth = signInAuth(env);
-  return auth === null ? null : new SignInService(new SupabaseIdentities(auth), new NodeSecrets(), team);
+  return auth === null ? null : new SignInService(new SupabaseIdentities(auth), new NodeSecrets(), door);
+}
+
+/** The copy's workspace over its database, the seed (`VIKHA_SEED_DIR`, the image's by default) and its task copy. */
+async function copyOver(given: Env, db: Kysely<Database>): Promise<CopyWorkspace> {
+  const { store, workspace } = await settle(given, db);
+  const files = new WorkspaceFolders(value(given, 'VIKHA_SEED_DIR', SEED), tasksFolder(given));
+  const say = (line: string): void => {
+    logLine('info', line);
+  };
+  return CopyWorkspace.open(
+    { store, files, partsOf: (held) => partsFor({ env: given, db, store }, held), say },
+    workspace,
+  );
+}
+
+/**
+ * The services over the copy's workspace: the plan, the money and the procurements are always the workspace's held
+ * now, so a demo made or a workspace deleted is served at once.
+ *
+ * @remarks
+ * The night updates and the rates read the clock and zone of the workspace held at each moment, too.
+ */
+function servicesOver(env: Env, db: Kysely<Database>, around: Pick<Services, 'reporter' | 'workspace'>): Services {
+  const { reporter, workspace } = around;
+  const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
+  const settings = new DbSettings(db);
+  const access = { store: new DbAgentAccess(db), secrets: new NodeSecrets(), moment: new SystemMoment() };
+  const night = { clock: workspace.clock(), zoned: following(workspace), settings, log: new DbNightLog(db), reporter };
+  return {
+    get plan() {
+      return workspace.parts().plans;
+    },
+    get money() {
+      return workspace.parts().money;
+    },
+    get costs() {
+      return workspace.parts().costs;
+    },
+    settings,
+    rates: new RateService(new NbuApi(), new DbRates(db), workspace.clock()),
+    updates: updatesFor(env, copy, night),
+    ...copy,
+    reporter,
+    agentKeys: new DbAgentKeys(db),
+    ...agentAccessOver(access),
+    signIn: signInFor(env, workspace),
+    workspace,
+  };
 }
 
 /** Every adapter and service, over the database (migrated first). */
 export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> {
   if (value(given, 'DATABASE_URL') === '') throw new Error('DATABASE_URL is not set');
   const db = await database(given);
-  const settled = await settle(given, db);
-  const { env } = settled;
-  const { team } = settled;
-  const books = planOver(settled, db);
-  const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
-  const settings = new DbSettings(db);
-  const access = { store: new DbAgentAccess(db), secrets: new NodeSecrets(), moment: new SystemMoment() };
-  const services: Services = {
-    plan: books.plans,
-    settings,
-    money: new PaymentsService(books),
-    rates: new RateService(new NbuApi(), new DbRates(db), books.clock),
-    costs: new CostsService(new DbCosts(db), books),
-    updates: updatesFor(env, copy, { ...books, settings, log: new DbNightLog(db), reporter }),
-    ...copy,
-    reporter,
-    agentKeys: new DbAgentKeys(db),
-    ...agentAccessOver(access),
-    signIn: signInFor(env, team),
-  };
+  const workspace = await copyOver(given, db);
   return {
-    services,
+    services: servicesOver(given, db, { reporter, workspace }),
     db,
-    env,
-    paymentsFile: new JsonPaymentsFile(value(env, 'PAYMENTS_FILE', DEFAULT_PLACES.payments)),
+    env: envFor(given, workspace.held()),
+    paymentsFile: new JsonPaymentsFile(value(given, 'PAYMENTS_FILE', DEFAULT_PLACES.payments)),
   };
+}
+
+/** The sync in the background over the workspace held now, its schedule following each change of the workspace. */
+async function syncing(jobs: PgBossJobs, services: Services): Promise<void> {
+  const { workspace, reporter } = services;
+  const plans = following(workspace);
+  await startBackground({ jobs, plans, reporter, isTrackerSet: workspace.parts().isTrackerSet });
+  workspace.watch((parts) => scheduleSync({ jobs, plans, isTrackerSet: parts.isTrackerSet }));
 }
 
 /** Wire everything and serve on the environment's port; reports go to the reporter; the queues and database close after it. */
@@ -230,11 +229,9 @@ export async function start(env: Env, reporter: ErrorReporter): Promise<Serving>
     .split(',')
     .map((host) => host.trim().toLowerCase())
     .filter((host) => host !== '');
-  const wired = await wire(env, reporter);
-  const { services, db } = wired;
+  const { services, db } = await wire(env, reporter);
   const boss = await startQueues(value(env, 'DATABASE_URL'), passwordOf(env), reporter);
-  const jobs = new PgBossJobs(boss);
-  await startBackground({ jobs, plans: services.plan, reporter, isTrackerSet: accountOf(wired.env) !== null });
+  await syncing(new PgBossJobs(boss), services);
   const site = { static: value(env, 'STATIC_DIR', PAGE), hosts: new Set(hosts) };
   const server = await serve(services, site, Number(value(env, 'PORT', '8080')));
   return servingUntilClosed(server, [() => boss.stop(), () => db.destroy()], reporter);

@@ -61,12 +61,18 @@ void test('an override changes only its own field', () => {
   assert.deepEqual([payment.id, payment.project, payment.amount], ['PL 1/x', 'acme', 1000]);
 });
 
-void test('a person signed in is Dana, dev-1 in the team, and an override changes only its field', () => {
-  assert.deepEqual(makeSignedInPerson(), { name: 'Dana Reyes', email: 'dana@acme.example', member: 'dev-1' });
+void test('a person signed in is Dana, dev-1 in the team and its owner, and an override changes only its field', () => {
+  assert.deepEqual(makeSignedInPerson(), {
+    name: 'Dana Reyes',
+    email: 'dana@acme.example',
+    member: 'dev-1',
+    role: 'owner',
+  });
   assert.deepEqual(makeSignedInPerson({ member: null }), {
     name: 'Dana Reyes',
     email: 'dana@acme.example',
     member: null,
+    role: 'owner',
   });
   assert.notEqual(makeSignedInPerson(), makeSignedInPerson());
 });

@@ -8,6 +8,8 @@ export interface SignedInHere {
   /** Who enters changes; null when the team lists nobody with their email, so GanttApp asks. */
   readonly member: string | null;
   readonly email: string;
+  /** Their role in the workspace, as the server says it. */
+  readonly role: 'owner' | 'member';
   /** Where they are signed in: this copy's host. */
   readonly place: string;
   readonly onSignOut: () => void;
@@ -17,8 +19,8 @@ export interface SignedInHere {
 const HERE = 'here';
 
 /**
- * Who is entering, and the workspace switcher that holds «Sign out»: the author only when the host knows them, so
- * GanttApp asks otherwise.
+ * Who is entering, and the workspace switcher that holds «Sign out» with the person's role there: the author only
+ * when the host knows them, so GanttApp asks otherwise.
  *
  * @knownIssue product - the copy is one workspace, named by its host, until workspaces and their names live in the
  * database; GanttApp draws «Sign out» only in the switcher, which needs a list of workspaces.
@@ -27,7 +29,7 @@ export function whoProps(
   signedIn: SignedInHere | null,
 ): Pick<GanttAppProps, 'author' | 'onSignOut' | 'workspaces' | 'workspace' | 'onWorkspace'> {
   if (signedIn === null) return {};
-  const here = { id: HERE, name: signedIn.place, logo: null, email: signedIn.email, role: 'owner' as const };
+  const here = { id: HERE, name: signedIn.place, logo: null, email: signedIn.email, role: signedIn.role };
   return {
     ...(signedIn.member === null ? {} : { author: signedIn.member }),
     onSignOut: signedIn.onSignOut,

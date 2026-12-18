@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspaces on a real PostgreSQL: the first one is kept once and read back on every start, its tokens sealed
- * with the copy's key.
+ * with the copy's key; the copy keeps its mark once it has had one, and a delete takes every row of the workspace's
+ * data and nothing of the copy's own.
  */
 import assert from 'node:assert/strict';
 import { sql } from 'kysely';
@@ -11,6 +12,7 @@ import { connect } from '../../src/infrastructure/database/connection.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { DbTeam } from '../../src/infrastructure/database/team.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
+import type { Workspace, WorkspaceDraft } from '../../src/domain/workspace.ts';
 import {
   makeKey,
   makeTeamToml,
@@ -18,24 +20,43 @@ import {
   makeWorkspaceSecrets,
   makeWorkspaceSettings,
 } from '../workspaces.ts';
-import { withMigrated } from './databases.ts';
+import { makeEmail } from '../factories.ts';
+import { whileAcmeIsKept, withMigrated } from './databases.ts';
+
+/** Keep the draft as the first workspace of an empty copy; fails when the copy already held one. */
+async function keptFirst(store: DbWorkspaces, draft: WorkspaceDraft = makeWorkspaceDraft()): Promise<Workspace> {
+  const kept = await store.keepFirst(draft);
+  assert.notEqual(kept, null);
+  return kept ?? { id: '', ...draft };
+}
 
 test('the first workspace is kept once; a later start reads it back over a new connection', async () => {
   await withMigrated(async (db, url) => {
-    const kept = await new DbWorkspaces(db, new Sealer(makeKey())).firstOr(makeWorkspaceDraft());
+    const kept = await keptFirst(new DbWorkspaces(db, new Sealer(makeKey())));
     const again = connect(url);
-    const read = await new DbWorkspaces(again, new Sealer(makeKey())).firstOr(
-      makeWorkspaceDraft({ name: 'Lumen Works' }),
-    );
+    const store = new DbWorkspaces(again, new Sealer(makeKey()));
+    const [second, read] = [await store.keepFirst(makeWorkspaceDraft({ name: 'Lumen Works' })), await store.first()];
     await again.destroy();
     const { rows } = await sql<{ count: string }>`SELECT count(*)::text AS count FROM workspaces`.execute(db);
-    assert.deepEqual([read, { ...kept, id: '' }, rows], [kept, { ...makeWorkspaceDraft(), id: '' }, [{ count: '1' }]]);
+    assert.deepEqual(
+      [second, read, { ...kept, id: '' }, rows],
+      [null, kept, { ...makeWorkspaceDraft(), id: '' }, [{ count: '1' }]],
+    );
+  });
+});
+
+test('a copy that never held a workspace has none and no mark; keeping its first marks it', async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const before = [await store.first(), await store.hadOne()];
+    await keptFirst(store);
+    assert.deepEqual([before, await store.hadOne()], [[null, false], true]);
   });
 });
 
 test('the tokens are kept sealed, never as they are', async () => {
   await withMigrated(async (db) => {
-    await new DbWorkspaces(db, new Sealer(makeKey())).firstOr(makeWorkspaceDraft());
+    await keptFirst(new DbWorkspaces(db, new Sealer(makeKey())));
     const { rows } = await sql<{
       secrets: string;
       settings: unknown;
@@ -55,7 +76,7 @@ test('the tokens are kept sealed, never as they are', async () => {
 test('a workspace with no tokens keeps none', async () => {
   await withMigrated(async (db) => {
     const draft = makeWorkspaceDraft({ secrets: makeWorkspaceSecrets({ trackerToken: '' }) });
-    const kept = await new DbWorkspaces(db, new Sealer(makeKey())).firstOr(draft);
+    const kept = await keptFirst(new DbWorkspaces(db, new Sealer(makeKey())), draft);
     const { rows } = await sql<{ secrets: string | null }>`SELECT secrets FROM workspaces`.execute(db);
     assert.deepEqual([kept.secrets, rows], [{ trackerToken: '', timeOffAddress: '' }, [{ secrets: null }]]);
   });
@@ -63,8 +84,8 @@ test('a workspace with no tokens keeps none', async () => {
 
 test('tokens sealed with another key stop the start', async () => {
   await withMigrated(async (db) => {
-    await new DbWorkspaces(db, new Sealer(makeKey(1))).firstOr(makeWorkspaceDraft());
-    const refused = await new DbWorkspaces(db, new Sealer(makeKey(2))).firstOr(makeWorkspaceDraft()).then(
+    await keptFirst(new DbWorkspaces(db, new Sealer(makeKey(1))));
+    const refused = await new DbWorkspaces(db, new Sealer(makeKey(2))).first().then(
       () => new Error('kept'),
       (error: unknown) => error,
     );
@@ -77,47 +98,58 @@ test('tokens sealed with another key stop the start', async () => {
   });
 });
 
-test('a start that finds another start keeping the first workspace waits for it and reads that workspace', async () => {
+test('a first workspace kept while another caller keeps one waits for it and keeps nothing', async () => {
   await withMigrated(async (db) => {
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
-    let isSettled = false;
-    const waited = async (): Promise<void> => {
-      if (isSettled) return;
-      const { rows } = await sql<{ waiting: boolean }>`
-        SELECT exists(SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted) AS waiting`.execute(db);
-      if (rows[0]?.waiting !== true) await waited();
-    };
-    const { other, read } = await db.transaction().execute(async (trx) => {
-      await sql`SELECT pg_advisory_xact_lock(hashtext('workspaces'))`.execute(trx);
-      const settings = JSON.stringify(makeWorkspaceSettings());
-      const { rows } = await sql<{ id: string }>`
-        INSERT INTO workspaces (name, settings) VALUES ('Acme', ${settings}::jsonb) RETURNING id`.execute(trx);
-      const reading = store.firstOr(makeWorkspaceDraft({ name: 'Lumen Works' })).finally(() => {
-        isSettled = true;
-      });
-      await waited();
-      return { other: rows[0]?.id, read: reading };
-    });
-    assert.deepEqual([(await read).id, (await read).name], [other, 'Acme']);
+    const keeping = await whileAcmeIsKept(db, () => store.keepFirst(makeWorkspaceDraft({ name: 'Lumen Works' })));
+    assert.deepEqual([await keeping.done, (await store.first())?.name], [null, 'Acme']);
   });
 });
 
 test('a team kept in the workspace is read back as the team, and a workspace without one has nobody', async () => {
   await withMigrated(async (db) => {
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
-    const { id } = await store.firstOr(makeWorkspaceDraft());
+    const { id } = await keptFirst(store);
     const before = await new DbTeam(db, id).read();
     await store.keepTeam(id, makeTeamToml());
     const after = await new DbTeam(db, id).read();
-    const again = await store.firstOr(makeWorkspaceDraft());
+    const again = await store.first();
     assert.deepEqual(
       [
         before.members,
         after.timezone,
         after.members.map((member) => [member.id, member.weekHours]),
-        again.settings.team,
+        again?.settings.team,
       ],
       [[], 'Europe/Kyiv', [['dev-1', 30]], makeTeamToml()],
     );
+  });
+});
+
+test("the owner is kept in lower case beside the workspace's other settings", async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const { id } = await keptFirst(store, makeWorkspaceDraft({ settings: makeWorkspaceSettings({ origin: 'demo' }) }));
+    await store.keepOwner(id, makeEmail('Pat'));
+    const read = await store.first();
+    assert.deepEqual(
+      [read?.settings.owner, read?.settings.origin, read?.settings.tracker.project],
+      ['pat@acme.example', 'demo', 'ACME'],
+    );
+  });
+});
+
+test("a wipe deletes the workspace and every row of its data, and keeps the copy's mark and the rates", async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    await keptFirst(store);
+    await sql`INSERT INTO agent_key (id, digest) VALUES (1, repeat('a', 64))`.execute(db);
+    await sql`INSERT INTO settings (id, value) VALUES (1, '{}'::jsonb)`.execute(db);
+    await sql`INSERT INTO nbu_rates (day, currency, uah_per_unit) VALUES ('2026-12-01', 'USD', 41.5)`.execute(db);
+    await store.wipe();
+    const { rows } = await sql<{ left: string }>`
+      SELECT (SELECT count(*) FROM workspaces) || ',' || (SELECT count(*) FROM agent_key) || ','
+        || (SELECT count(*) FROM settings) || ',' || (SELECT count(*) FROM nbu_rates) AS left`.execute(db);
+    assert.deepEqual([rows[0]?.left, await store.first(), await store.hadOne()], ['0,0,0,1', null, true]);
   });
 });

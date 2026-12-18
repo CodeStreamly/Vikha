@@ -5,8 +5,9 @@
  * with the sign-in server and renewed when its access token has expired.
  */
 import { memberByEmail } from '../domain/team.ts';
-import type { Identities, Secrets, TeamSource } from './ports.ts';
-import type { Exchanged, Session, SignedIn } from './signInPorts.ts';
+import type { WorkspaceRole } from '../domain/workspace.ts';
+import type { Identities, Secrets } from './ports.ts';
+import type { Door, Exchanged, Session, SignedIn } from './signInPorts.ts';
 
 /** A sign-in begun: where the browser goes, and the verifier kept until its answer comes back. */
 interface Begun {
@@ -26,25 +27,34 @@ interface Known {
   readonly renewed: Session | null;
 }
 
-/** The person signed in, as the page is told: their name, email and photo, and who they are in the team (null when nobody). */
+/**
+ * The person signed in, as the page is told: their name, email and photo, who they are in the team (null when
+ * nobody) and their role in the workspace.
+ */
 interface Viewer {
   readonly name: string;
   readonly email: string;
   readonly picture: string | null;
   readonly member: string | null;
+  readonly role: WorkspaceRole;
 }
 
 /** Signing in and out over the copy's sign-in server. */
 export class SignInService {
   readonly #identities: Identities;
   readonly #secrets: Secrets;
-  readonly #team: TeamSource;
+  readonly #door: Door;
 
-  /** Sign-in over this server, its PKCE verifiers from these secrets, the people found in this team. */
-  constructor(identities: Identities, secrets: Secrets, team: TeamSource) {
+  /** Sign-in over this server, its PKCE verifiers from these secrets, into the copy through this door. */
+  constructor(identities: Identities, secrets: Secrets, door: Door) {
     this.#identities = identities;
     this.#secrets = secrets;
-    this.#team = team;
+    this.#door = door;
+  }
+
+  /** Whether the copy holds no workspace yet, so the first person to sign in makes one. */
+  isEmpty(): boolean {
+    return this.#door.isEmpty();
   }
 
   /**
@@ -55,8 +65,9 @@ export class SignInService {
    * nobody in the team.
    */
   async viewer(person: SignedIn): Promise<Viewer> {
-    const member = person.emailVerified ? memberByEmail(await this.#team.read(), person.email) : null;
-    return { name: person.name, email: person.email, picture: person.picture, member };
+    const member = person.emailVerified ? memberByEmail(await this.#door.team(), person.email) : null;
+    const role = person.emailVerified ? this.#door.roleOf(person.email) : 'member';
+    return { name: person.name, email: person.email, picture: person.picture, member, role };
   }
 
   /** The ways a person may sign in with. */
@@ -72,7 +83,8 @@ export class SignInService {
   }
 
   /**
-   * The session for the code the provider sent back, only for someone on the copy's team.
+   * The session for the code the provider sent back, only for someone on the copy's team, or for the first person
+   * into an empty copy, who gets a workspace as its owner.
    *
    * @remarks
    * Anyone with an account at the provider can come back with a code; a person whose verified email is not on the
@@ -82,7 +94,7 @@ export class SignInService {
     const exchanged = await this.#identities.exchange(code, verifier);
     if (!exchanged.ok) return exchanged;
     const person = await this.#identities.person(exchanged.session.access);
-    if (person !== null && (await this.#admits(person))) return exchanged;
+    if (person !== null && ((await this.#welcomed(person)) || (await this.#admits(person)))) return exchanged;
     await this.#identities.end(exchanged.session.access);
     const who = person?.email ?? 'This account';
     return { ok: false, reason: `${who} may not sign in to this copy; ask its owner to add you` };
@@ -105,16 +117,32 @@ export class SignInService {
   }
 
   /**
-   * Is this person on the copy's team, signed in through a way the copy offers, by an email it vouches for?
+   * Did this person sign in through a way the copy offers, by an email it vouches for?
    *
    * @remarks
    * The way matters: an account made at the sign-in server with a password and someone else's address is not that
    * person, whatever its email says.
    */
-  async #admits(person: SignedIn): Promise<boolean> {
+  #vouched(person: SignedIn): boolean {
     const offered = this.#identities.ways();
-    if (!person.emailVerified || !person.ways.some((way) => offered.includes(way))) return false;
-    return memberByEmail(await this.#team.read(), person.email) !== null;
+    return person.emailVerified && person.ways.some((way) => offered.includes(way));
+  }
+
+  /**
+   * Is this vouched-for person on the copy's team?
+   *
+   * @remarks
+   * The first member in becomes the owner of a workspace with none.
+   */
+  async #admits(person: SignedIn): Promise<boolean> {
+    if (!this.#vouched(person) || memberByEmail(await this.#door.team(), person.email) === null) return false;
+    await this.#door.enter(person.email);
+    return true;
+  }
+
+  /** Is this vouched-for person the first into an empty copy, given its workspace now? */
+  async #welcomed(person: SignedIn): Promise<boolean> {
+    return this.#vouched(person) && this.#door.welcome({ id: person.id, email: person.email, name: person.name });
   }
 
   /** End the session at the server; a request without one has nothing to end. */

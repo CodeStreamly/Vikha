@@ -10,13 +10,14 @@
  * 127.0.0.1 (DNS rebinding) nor make the browser write here (cross-site requests).
  */
 import type { Context, MiddlewareHandler } from 'hono';
+import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { Services } from './services.ts';
 import { requestId } from './bodies.ts';
 import { logLine } from './log.ts';
 
-/** What the routes keep about a request. */
+/** What the routes keep about a request: its id, and the person its session names once the guard checked it. */
 export interface Bound {
-  Variables: { requestId: string };
+  Variables: { requestId: string; signedIn?: SignedIn; renewed?: Session | null };
 }
 
 /** A request's context as the routes see it: its path is any route's. */

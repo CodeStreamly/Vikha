@@ -6,32 +6,33 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { TomlTeamFile } from '../../src/infrastructure/files.ts';
 import { signInAuth, signInFor } from '../../src/wiring.ts';
-import { FIXTURES } from '../support.ts';
+import { openKeptCopy } from '../copying.ts';
 
-/** The fixtures' team. */
-const TEAM = new TomlTeamFile(`${FIXTURES}config.toml`);
+/** The door of a copy holding a workspace with the fixtures' team. */
+async function door(): Promise<Awaited<ReturnType<typeof openKeptCopy>>['copy']> {
+  return (await openKeptCopy()).copy;
+}
 
-test('a copy whose environment names no sign-in server has no sign-in', () => {
-  assert.equal(signInFor({ VIKHA_SIGN_IN_WAYS: 'google' }, TEAM), null);
+test('a copy whose environment names no sign-in server has no sign-in', async () => {
+  assert.equal(signInFor({ VIKHA_SIGN_IN_WAYS: 'google' }, await door()), null);
 });
 
-test('the ways are the comma-separated providers named, blanks dropped', () => {
+test('the ways are the comma-separated providers named, blanks dropped', async () => {
   const signIn = signInFor(
     { VIKHA_SIGN_IN_URL: 'http://127.0.0.1:63221/auth/v1', VIKHA_SIGN_IN_WAYS: 'google, apple,' },
-    TEAM,
+    await door(),
   );
   assert.deepEqual(signIn?.ways(), ['google', 'apple']);
 });
 
-test('a sign-in starts at the address the browser reaches, whatever this server reaches it at', () => {
+test('a sign-in starts at the address the browser reaches, whatever this server reaches it at', async () => {
   const env = {
     VIKHA_SIGN_IN_URL: 'http://127.0.0.1:63221/auth/v1',
     VIKHA_SIGN_IN_SERVER_URL: 'http://host.docker.internal:63221/auth/v1',
     VIKHA_SIGN_IN_WAYS: 'google',
   };
-  const url = signInFor(env, TEAM)?.begin('google', 'https://vikha.local/auth/back')?.url ?? '';
+  const url = signInFor(env, await door())?.begin('google', 'https://vikha.local/auth/back')?.url ?? '';
   assert.equal(url.split('?')[0], 'http://127.0.0.1:63221/auth/v1/authorize');
 });
 

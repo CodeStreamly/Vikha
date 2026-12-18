@@ -193,6 +193,10 @@ void test('a person signed in who is in the team enters changes as themself, in 
   );
 });
 
+void test('a member who is not the owner is shown as a member of the workspace, as the server says', () => {
+  assert.equal(whoProps(makeSignedInHere({ role: 'member' })).workspaces?.[0]?.role, 'member');
+});
+
 void test('a person signed in whom the team does not list is asked who they are, and can still sign out', () => {
   const props = whoProps(makeSignedInHere({ member: null }));
   assert.deepEqual(['author' in props, typeof props.onSignOut], [false, 'function']);

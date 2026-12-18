@@ -25,7 +25,7 @@ import {
 import type { Hono } from 'hono';
 import { scopeOf, type AgentRights } from '../domain/access.ts';
 import { hasAgentKey } from './agentKey.ts';
-import { agentServer } from './agentTools.ts';
+import { agentServer, type Caller } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { resourceOf } from './oauth.ts';
 import type { Services } from './services.ts';
@@ -89,9 +89,14 @@ function mayPropose(authInfo: AuthInfo | undefined): boolean {
   return authInfo?.scopes.includes('propose') === true;
 }
 
+/** Who calls: their rights, and whether they hold the copy's own key, which only its owner can issue. */
+function callerOf(authInfo: AuthInfo | undefined): Caller {
+  return { mayPropose: mayPropose(authInfo), isOwner: authInfo?.clientId === KEY_CLIENT };
+}
+
 /** `/mcp`, for an agent holding the copy's key or a token of a grant. */
 export function mcpRoutes(app: Hono<Bound>, services: Services): void {
-  const handler = createMcpHandler(({ authInfo }) => agentServer(services, mayPropose(authInfo)), {
+  const handler = createMcpHandler(({ authInfo }) => agentServer(services, callerOf(authInfo)), {
     onerror: (error) => {
       services.reporter.report(error, { source: 'mcp' });
     },

@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** What signing a person in needs from outside: the sign-in server; `ports.ts` hands it on. */
+/** What signing a person in needs: the sign-in server (`ports.ts` hands it on), and the copy's door. */
+import type { Newcomer } from '../domain/demo.ts';
+import type { Team } from '../domain/team.ts';
+import type { WorkspaceRole } from '../domain/workspace.ts';
 
 /** A signed-in session: the tokens the sign-in server gave, never shown to the page. */
 export interface Session {
@@ -50,4 +53,18 @@ export interface Identities {
   renew(refresh: string): Promise<Session | null>;
   /** End the session at the server, so neither of its tokens works again. */
   end(access: string): Promise<void>;
+}
+
+/** The copy as signing in meets it: its team, whether it is empty, and who comes in. */
+export interface Door {
+  /** The team people are admitted by. */
+  team(): Promise<Team>;
+  /** Whether the copy holds no workspace, so the first person in makes one. */
+  isEmpty(): boolean;
+  /** The newcomer into an empty copy gets a workspace as its owner; false when the copy holds one already. */
+  welcome(newcomer: Newcomer): Promise<boolean>;
+  /** A member came in: the first one into a workspace with no owner becomes it. */
+  enter(email: string): Promise<void>;
+  /** The person's role in the workspace, by their email. */
+  roleOf(email: string): WorkspaceRole;
 }

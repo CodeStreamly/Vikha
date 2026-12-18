@@ -8,10 +8,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { Exchanged, SignedIn } from '../../src/application/signInPorts.ts';
-import { TomlTeamFile } from '../../src/infrastructure/files.ts';
 import { CountingSecrets } from '../access.ts';
+import { openKeptCopy } from '../copying.ts';
 import { MemoryIdentities, makeSignedIn, makeStrangerEmail } from '../signingIn.ts';
-import { FIXTURES } from '../support.ts';
 
 /** A sign-in server that exchanges the code and then names nobody for the token it gave. */
 class NamelessIdentities extends MemoryIdentities {
@@ -21,30 +20,32 @@ class NamelessIdentities extends MemoryIdentities {
   }
 }
 
-/** Sign-in over the fixtures' team, where Dana's address is dev-1's. */
-const service = (identities = new MemoryIdentities()) =>
-  new SignInService(identities, new CountingSecrets(), new TomlTeamFile(`${FIXTURES}config.toml`));
+/** Sign-in into a copy whose workspace has the fixtures' team, where Dana's address is dev-1's. */
+async function service(identities = new MemoryIdentities()): Promise<SignInService> {
+  return new SignInService(identities, new CountingSecrets(), (await openKeptCopy()).copy);
+}
 
 /** Sign in with `code-1` at this server: what the copy answered, and the sessions it ended. */
 async function finishedAt(identities: MemoryIdentities): Promise<readonly [Exchanged, readonly string[]]> {
-  const finished = await service(identities).finish('code-1', 'secret-1');
+  const finished = await (await service(identities)).finish('code-1', 'secret-1');
   return [finished, identities.ended];
 }
 
 test("a verified email finds the person in the team, and the account's name and photo go with it", async () => {
-  const viewer = await service().viewer(
-    makeSignedIn({ name: 'Dana Reyes', picture: 'https://photos.acme.example/d.png' }),
-  );
+  const viewer = await (
+    await service()
+  ).viewer(makeSignedIn({ name: 'Dana Reyes', picture: 'https://photos.acme.example/d.png' }));
   assert.deepEqual(viewer, {
     name: 'Dana Reyes',
     email: 'dana@acme.example',
     picture: 'https://photos.acme.example/d.png',
     member: 'dev-1',
+    role: 'member',
   });
 });
 
 test('an email the provider does not vouch for finds nobody in the team', async () => {
-  assert.equal((await service().viewer(makeSignedIn({ emailVerified: false }))).member, null);
+  assert.equal((await (await service()).viewer(makeSignedIn({ emailVerified: false }))).member, null);
 });
 
 test("an account whose email is not on the copy's team is refused at the door and its session is ended", async () => {
@@ -60,10 +61,10 @@ test('an account the provider does not vouch for is refused even with a team ema
 });
 
 test('a team member signs in, and a session of someone off the team opens nothing', async () => {
-  const member = await service().finish('code-1', 'secret-1');
+  const member = await (await service()).finish('code-1', 'secret-1');
   const stranger = new MemoryIdentities();
   stranger.live.set('access-9', makeSignedIn({ email: makeStrangerEmail() }));
-  assert.deepEqual([member.ok, await service(stranger).who({ access: 'access-9' })], [true, null]);
+  assert.deepEqual([member.ok, await (await service(stranger)).who({ access: 'access-9' })], [true, null]);
 });
 
 test('an account the provider cannot name after the exchange is refused without a name and its session is ended', async () => {

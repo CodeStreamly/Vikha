@@ -16,6 +16,7 @@ import { sql, type Kysely } from 'kysely';
 import pg from 'pg';
 import { connect, migrate } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { makeWorkspaceSettings } from '../workspaces.ts';
 
 /** A folder of migrations written for a test, each file by its name and SQL. */
 export function folderWith(files: Record<string, string>): string {
@@ -147,4 +148,33 @@ export async function othersOn(url: string): Promise<number> {
   } finally {
     await db.destroy();
   }
+}
+
+/** Resolves once a caller waits on an advisory lock, or once `isOver` says the call awaited is over already. */
+async function untilLockWaited(db: Kysely<Database>, isOver: () => boolean): Promise<void> {
+  if (isOver()) return;
+  const { rows } = await sql<{ waiting: boolean }>`
+    SELECT exists(SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted) AS waiting`.execute(db);
+  if (rows[0]?.waiting !== true) await untilLockWaited(db, isOver);
+}
+
+/**
+ * Starts the call while another transaction holds the workspaces' lock and keeps Acme, and commits that once the call
+ * waits on the lock; the call's answer, wrapped so it is awaited only after the commit.
+ */
+export async function whileAcmeIsKept<T>(
+  db: Kysely<Database>,
+  call: () => Promise<T>,
+): Promise<{ readonly done: Promise<T> }> {
+  let isOver = false;
+  return await db.transaction().execute(async (trx) => {
+    await sql`SELECT pg_advisory_xact_lock(hashtext('workspaces'))`.execute(trx);
+    const settings = JSON.stringify(makeWorkspaceSettings());
+    await sql`INSERT INTO workspaces (name, settings) VALUES ('Acme', ${settings}::jsonb)`.execute(trx);
+    const done = call().finally(() => {
+      isOver = true;
+    });
+    await untilLockWaited(db, () => isOver);
+    return { done };
+  });
 }

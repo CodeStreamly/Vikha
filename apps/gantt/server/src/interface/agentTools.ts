@@ -16,6 +16,7 @@ import { COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
 import { firstLine } from './bodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { RefusedError } from '../domain/recording.ts';
+import { NotOwnerError } from '../domain/workspace.ts';
 import type { Services } from './services.ts';
 
 /** What the server tells every agent once it connects. */
@@ -40,12 +41,15 @@ function refusal(message: string): Answer {
   return { content: [{ type: 'text', text: message }], isError: true };
 }
 
+/** The refusals the page would show, answered to an agent with their message. */
+const READABLE = [NotFoundError, RefusedError, ConflictError, NotOwnerError];
+
 /** Run the use case; a refusal the page would show is a tool error with its message, the rest is reported. */
 async function answered(services: Services, work: () => Promise<unknown>): Promise<Answer> {
   try {
     return shown(await work());
   } catch (error: unknown) {
-    if (error instanceof NotFoundError || error instanceof RefusedError || error instanceof ConflictError) {
+    if (error instanceof Error && READABLE.some((kind) => error instanceof kind)) {
       return refusal(error.message);
     }
     services.reporter.report(error, { source: 'mcp' });
@@ -75,24 +79,41 @@ interface ToolSpec<S extends z.ZodObject> {
   readonly hints: Hints;
   readonly input: S;
   readonly run: (services: Services, sent: z.infer<S>) => Promise<unknown>;
+  /** Only for the copy's owner: whoever holds the copy's own agent key. */
+  readonly isOwnersOnly?: boolean;
 }
 
-/** Puts one tool on a server, over the services, for a caller who may or may not record changes. */
-type Registering = (server: McpServer, services: Services, mayPropose: boolean) => void;
+/** Who calls: whether they may record changes, and whether they hold the copy's own key, which is its owner's. */
+export interface Caller {
+  readonly mayPropose: boolean;
+  readonly isOwner: boolean;
+}
+
+/** Puts one tool on a server, over the services, for this caller. */
+type Registering = (server: McpServer, services: Services, caller: Caller) => void;
+
+/** What a caller other than the owner is told when it calls a tool only the owner may. */
+const OWNERS_ONLY = "Only the copy's owner may do this: connect with the copy's agent key";
 
 /** What a client allowed to read only is told when it calls a tool that records. */
 const READ_ONLY =
   'This client may only read: the person who connected it can let it propose changes in Settings → Connections';
 
+/** Why this caller may not run the tool; null when it may. */
+function refusedFor(spec: Pick<ToolSpec<z.ZodObject>, 'hints' | 'isOwnersOnly'>, caller: Caller): string | null {
+  if (!caller.mayPropose && !spec.hints.readOnlyHint) return READ_ONLY;
+  return spec.isOwnersOnly === true && !caller.isOwner ? OWNERS_ONLY : null;
+}
+
 /** The tool, ready to be put on a server. */
 function tool<S extends z.ZodObject>(spec: ToolSpec<S>): Registering {
-  return (server, services, mayPropose) => {
+  return (server, services, caller) => {
     const { name, title, description, hints, input, run } = spec;
     const schema: z.ZodObject = input;
     const config = { title, description, inputSchema: schema, annotations: hints };
-    const isRefused = !mayPropose && !hints.readOnlyHint;
+    const refused = refusedFor(spec, caller);
     server.registerTool(name, config, async (sent) =>
-      isRefused ? refusal(READ_ONLY) : answered(services, () => run(services, input.parse(sent))),
+      refused === null ? answered(services, () => run(services, input.parse(sent))) : refusal(refused),
     );
   };
 }
@@ -189,16 +210,29 @@ const TOOLS: readonly Registering[] = [
     hints: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     run: (services, { version }) => services.updates.start(version),
   }),
+  tool({
+    ...{ name: 'delete_workspace', title: 'Delete the workspace and all its data for good', isOwnersOnly: true },
+    description:
+      'Deletes the workspace with its plan, money, people, settings and connections, for good: nothing can be ' +
+      'restored. The copy is empty after; the next person to sign in gets a demo workspace. Give its name to confirm.',
+    input: z.object({ name: z.string().min(1).max(200) }),
+    hints: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    run: async (services, { name }) => {
+      await services.workspace.remove({ by: 'copy key', name });
+      return { deleted: name };
+    },
+  }),
 ];
 
 /**
  * A fresh MCP server over the services, with every tool; one per request.
  *
  * @remarks
- * A caller that may not propose changes sees every tool, and each one that records answers why it is refused.
+ * A caller that may not propose changes sees every tool, and each one that records answers why it is refused; so
+ * does a caller other than the owner at a tool only the owner may run.
  */
-export function agentServer(services: Services, mayPropose: boolean): McpServer {
+export function agentServer(services: Services, caller: Caller): McpServer {
   const server = new McpServer({ name: 'vikha', version: services.version }, { instructions: INSTRUCTIONS });
-  for (const register of TOOLS) register(server, services, mayPropose);
+  for (const register of TOOLS) register(server, services, caller);
   return server;
 }

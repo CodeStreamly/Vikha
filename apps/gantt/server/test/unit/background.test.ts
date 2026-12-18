@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { startBackground, type BackgroundDeps } from '../../src/application/background.ts';
+import { scheduleSync, startBackground, type BackgroundDeps } from '../../src/application/background.ts';
 import type { BackgroundJobs, JobName } from '../../src/application/ports.ts';
 import { KeptReports } from '../serving.ts';
 
@@ -143,4 +143,21 @@ test('a copy that pulled its tasks before sends no sync at start and waits for t
 test('without a tracker nothing is sent at start, even when the tasks were never pulled', async () => {
   const { jobs } = await started(() => Promise.resolve(), false, '');
   assert.deepEqual(jobs.sent, []);
+});
+
+test('the schedule follows the workspace: a tracker gone stops it, a tracker set again sends it', async () => {
+  const deps = makeDeps(() => Promise.resolve(), true, '2026-12-17T09:00');
+  await startBackground(deps);
+  await scheduleSync({ ...deps, isTrackerSet: false });
+  await scheduleSync({ ...deps, isTrackerSet: true });
+  assert.deepEqual(
+    [deps.jobs.schedules, deps.jobs.dropped],
+    [
+      [
+        ['tasks-sync', '*/15 * * * *'],
+        ['tasks-sync', '*/15 * * * *'],
+      ],
+      ['tasks-sync'],
+    ],
+  );
 });

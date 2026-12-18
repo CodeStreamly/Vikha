@@ -10,11 +10,10 @@ import type { SourcedTask } from '../domain/tasks.ts';
 import type { Team } from '../domain/team.ts';
 import type { UpdateProgress } from '../domain/updates.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
-import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
-import type { TeamToml } from '../domain/team.ts';
 
 export type { AgentAccessStore, Moment, Secrets } from './accessPorts.ts';
 export type { Identities } from './signInPorts.ts';
+export type { WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 /** The chart's copy of the team's task source. */
 export interface TaskSource {
   /** Fetch what changed in the source since the last pull; rejects when it cannot be read. */
@@ -35,14 +34,6 @@ export interface Priorities {
 export interface TimeOffCalendar {
   /** Every event. */
   events(): Promise<TimeOff[]>;
-}
-
-/** The copy's workspaces. */
-export interface Workspaces {
-  /** The first workspace; when there is none yet, the draft is kept as the first and returned. */
-  firstOr(draft: WorkspaceDraft): Promise<Workspace>;
-  /** Keep this team in the workspace, in place of the one it holds. */
-  keepTeam(id: string, team: TeamToml): Promise<void>;
 }
 
 /** Where the team is kept: its people, their norms and the time zone. */

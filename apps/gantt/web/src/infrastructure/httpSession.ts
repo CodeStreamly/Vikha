@@ -7,7 +7,7 @@
  * @remarks
  * `GET /api/session` answers 200 with the person and the ways, or 401 with the ways alone: both are a session.
  */
-import type { PageSession, SessionSource, SignedInPerson } from '../application/session.ts';
+import type { PageSession, SessionSource, SignedInPerson, WorkspaceRole } from '../application/session.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 /** The status of a request from nobody signed in. */
@@ -29,12 +29,23 @@ function waysOf(body: unknown): readonly string[] | null {
   return texts.length === listed.length ? texts : null;
 }
 
-/** The person, when the answer names them with a name, an email and a member id or null. */
+/** The role, when the answer names one the page knows. */
+function roleOf(person: unknown): WorkspaceRole | null {
+  const role = field(person, 'role');
+  return role === 'owner' || role === 'member' ? role : null;
+}
+
+/** The person, when the answer names them with a name, an email, a member id or null, and a role. */
 function personOf(body: unknown): SignedInPerson | null {
   const person = field(body, 'person');
-  const [name, email, member] = [field(person, 'name'), field(person, 'email'), field(person, 'member')];
-  if (typeof name !== 'string' || typeof email !== 'string') return null;
-  return typeof member === 'string' || member === null ? { name, email, member } : null;
+  const [name, email, member, role] = [
+    field(person, 'name'),
+    field(person, 'email'),
+    field(person, 'member'),
+    roleOf(person),
+  ];
+  if (typeof name !== 'string' || typeof email !== 'string' || role === null) return null;
+  return typeof member === 'string' || member === null ? { name, email, member, role } : null;
 }
 
 /** The session the reply says; rejects with the status on any other answer, and on a body that is not JSON. */

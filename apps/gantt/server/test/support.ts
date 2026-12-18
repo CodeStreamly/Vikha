@@ -55,9 +55,14 @@ export function sourcedTasks(): SourcedTask[] {
   return rawItems().map((raw) => taskOf(raw));
 }
 
+/** The invented team's file in the fixtures. */
+export function teamFile(): TomlTeamFile {
+  return new TomlTeamFile(`${FIXTURES}config.toml`);
+}
+
 /** The invented team. */
 export function team(): Team {
-  return new TomlTeamFile(`${FIXTURES}config.toml`).readNow();
+  return teamFile().readNow();
 }
 
 /** Every source of the fixtures' plan, on 3 Dec 2026. */

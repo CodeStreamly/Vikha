@@ -24,30 +24,39 @@ void test('a person the team does not list is read with no member', async () => 
   });
 });
 
+void test('a member who is not the owner is read with their role', async () => {
+  const person = makeSignedInPerson({ role: 'member' });
+  assert.deepEqual(await httpSession(fakeServer(200, { person, ways: ['google'], empty: false }).fetchFn).read(), {
+    person,
+    ways: ['google'],
+  });
+});
+
 void test('nobody signed in (401) is a session with no person, the ways still listed', async () => {
   const s = fakeServer(401, { error: 'Sign in first', ways: ['google'] });
   assert.deepEqual(await httpSession(s.fetchFn).read(), { person: null, ways: ['google'] });
 });
+
+/** What reading the session over a server answering this status and body ends in: `read`, or why it was refused. */
+function readOutcome(status: number, body: unknown): Promise<string> {
+  return httpSession(fakeServer(status, body).fetchFn)
+    .read()
+    .then(
+      () => 'read',
+      (error: unknown) => (error instanceof Error ? error.message : 'other'),
+    );
+}
 
 void test('any other answer is refused with its status', async () => {
   const answers: [number, unknown][] = [
     [500, { error: 'boom', ways: [] }],
     [200, { ways: ['google'] }],
     [200, { person: { name: 'Dana', email: 7, member: null }, ways: [] }],
-    [200, { person: { name: 'Dana', email: 'x', member: 3 }, ways: [] }],
+    [200, { person: { name: 'Dana', email: 'x', member: 3, role: 'owner' }, ways: [] }],
     [401, { error: 'Sign in first', ways: [7] }],
     [401, 'not json'],
   ];
-  const refusals = await Promise.all(
-    answers.map(([status, body]) =>
-      httpSession(fakeServer(status, body).fetchFn)
-        .read()
-        .then(
-          () => 'read',
-          (error: unknown) => (error instanceof Error ? error.message : 'other'),
-        ),
-    ),
-  );
+  const refusals = await Promise.all(answers.map(([status, body]) => readOutcome(status, body)));
   assert.deepEqual(refusals, [
     'The session could not be read: HTTP 500',
     'The session could not be read: HTTP 200',
@@ -66,4 +75,12 @@ void test('signing out is POST /api/sign-out, done when the server answers 204',
 
 void test('a sign-out the server refuses rejects with its status', async () => {
   await assert.rejects(httpSession(fakeServer(500, { error: 'x' }).fetchFn).signOut(), /Signing out failed: HTTP 500/);
+});
+
+void test('a person with no role, or a role the page does not know, is refused', async () => {
+  const people = [makeSignedInPerson({ name: 'Dana' }), { ...makeSignedInPerson(), role: 'admin' }];
+  const refusals = await Promise.all(
+    [{ ...people[0], role: undefined }, people[1]].map((person) => readOutcome(200, { person, ways: [] })),
+  );
+  assert.deepEqual(refusals, ['The session could not be read: HTTP 200', 'The session could not be read: HTTP 200']);
 });

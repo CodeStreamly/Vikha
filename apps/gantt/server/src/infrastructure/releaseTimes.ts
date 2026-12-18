@@ -31,20 +31,20 @@ function minuteOf(moment: string | null, zone: string): string | null {
 /** When releases came out, read once each from the moments and said in the team's time zone. */
 export class KeptReleaseTimes implements ReleaseTimes {
   readonly #moments: ReleaseMoments;
-  readonly #zone: string;
+  readonly #zoned: { zone(): string };
   readonly #now: () => number;
   readonly #kept = new Map<string, Kept>();
 
-  /** The moments of these releases, in this zone; `now` is the clock in milliseconds (Date.now by default). */
-  constructor(moments: ReleaseMoments, zone: string, now: () => number = Date.now) {
+  /** The moments of these releases, in the zone `zoned` says at each answer; `now` is the clock in milliseconds (Date.now by default). */
+  constructor(moments: ReleaseMoments, zoned: { zone(): string }, now: () => number = Date.now) {
     this.#moments = moments;
-    this.#zone = zone;
+    this.#zoned = zoned;
     this.#now = now;
   }
 
   /** When the release came out, to the minute in the team's zone; null when it is not said. */
   async releasedAt(version: string): Promise<string | null> {
-    return minuteOf(await this.#moment(version), this.#zone);
+    return minuteOf(await this.#moment(version), this.#zoned.zone());
   }
 
   /** The kept moment or failure while it is kept, else the moments asked again. */

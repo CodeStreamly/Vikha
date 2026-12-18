@@ -11,7 +11,7 @@
  */
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { Carried, SignInService } from '../application/signIn.ts';
-import type { Session } from '../application/signInPorts.ts';
+import type { Session, SignedIn } from '../application/signInPorts.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import type { Services } from './services.ts';
 
@@ -61,11 +61,24 @@ function carried(c: Ctx): Carried {
   return { access: cookieOf(c, 'vikha_access'), refresh: cookieOf(c, 'vikha_refresh') };
 }
 
+/** What a bodiless answer carries: its status, the cookies it sets, where it sends the browser (if anywhere). */
+interface Bare {
+  readonly status: 204 | 302;
+  readonly cookies: readonly string[];
+  readonly location?: string;
+}
+
+/** An answer with no body and no caching. */
+function bare(c: Ctx, { status, cookies, location }: Bare): Response {
+  const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Request-Id': c.get('requestId') });
+  if (location !== undefined) headers.set('Location', location);
+  for (const line of cookies) headers.append('Set-Cookie', line);
+  return new Response(null, { status, headers });
+}
+
 /** An answer sending the browser elsewhere, with these cookies set. */
 function sentTo(c: Ctx, location: string, cookies: readonly string[]): Response {
-  const headers = new Headers({ Location: location, 'Cache-Control': 'no-store', 'X-Request-Id': c.get('requestId') });
-  for (const line of cookies) headers.append('Set-Cookie', line);
-  return new Response(null, { status: 302, headers });
+  return bare(c, { status: 302, cookies, location });
 }
 
 /** The page, told why the sign-in did not happen. */
@@ -95,8 +108,11 @@ function sessionGuard(signIn: SignInService): MiddlewareHandler<Bound> {
     if (!isClosed(c.req.path)) return next();
     const known = await signIn.who(carried(c));
     if (known === null) return json(c, 401, { error: SIGN_IN_FIRST });
+    c.set('signedIn', known.person);
+    c.set('renewed', known.renewed);
     await next();
-    if (known.renewed !== null) for (const line of kept(known.renewed)) c.res.headers.append('Set-Cookie', line);
+    const renewed = c.get('renewed') ?? null;
+    if (renewed !== null) for (const line of kept(renewed)) c.res.headers.append('Set-Cookie', line);
   };
 }
 
@@ -118,29 +134,49 @@ function startAndBack(app: Hono<Bound>, signIn: SignInService): void {
   });
 }
 
-/** Who is signed in, and the way out. */
+/**
+ * The person the request's session names, as the guard found them.
+ *
+ * @throws Error when the guard did not run before the route: a route that needs a person is a closed one.
+ */
+export function signedInPerson(c: Ctx): SignedIn {
+  const person = c.get('signedIn');
+  if (person === undefined) throw new Error(`${c.req.path} is not behind the session guard`);
+  return person;
+}
+
+/**
+ * End the request's session and answer 204 with its cookies dropped.
+ *
+ * @remarks
+ * A session the guard renewed on the way in is the one ended, and its new cookies are not sent: the access token the
+ * browser carried had expired, and sending the renewed one would sign the person back in.
+ */
+export async function signedOut(c: Ctx, signIn: SignInService): Promise<Response> {
+  const renewed = c.get('renewed') ?? null;
+  c.set('renewed', null);
+  await signIn.end(renewed ?? carried(c));
+  return bare(c, { status: 204, cookies: DROPPED });
+}
+
+/** Who is signed in and whether the copy is empty (its first person in makes its workspace), and the way out. */
 function sessionRoutes(app: Hono<Bound>, signIn: SignInService): void {
   app.get('/api/session', async (c) => {
     const known = await signIn.who(carried(c));
-    const ways = signIn.ways();
-    if (known === null) return json(c, 401, { error: SIGN_IN_FIRST, ways });
-    const answer = json(c, 200, { person: await signIn.viewer(known.person), ways });
+    const [ways, isEmpty] = [signIn.ways(), signIn.isEmpty()];
+    if (known === null) return json(c, 401, { error: SIGN_IN_FIRST, ways, empty: isEmpty });
+    const answer = json(c, 200, { person: await signIn.viewer(known.person), ways, empty: isEmpty });
     if (known.renewed !== null) for (const line of kept(known.renewed)) answer.headers.append('Set-Cookie', line);
     return answer;
   });
-  app.post('/api/sign-out', async (c) => {
-    await signIn.end(carried(c));
-    const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Request-Id': c.get('requestId') });
-    for (const line of DROPPED) headers.append('Set-Cookie', line);
-    return new Response(null, { status: 204, headers });
-  });
+  app.post('/api/sign-out', async (c) => signedOut(c, signIn));
 }
 
 /** Sign-in's routes and guard when it is set up; else `/api/session` says no way of signing in is offered. */
 export function signInRoutes(app: Hono<Bound>, services: Services): void {
   const { signIn } = services;
   if (signIn === null) {
-    app.get('/api/session', (c) => json(c, 200, { ways: [] }));
+    app.get('/api/session', (c) => json(c, 200, { ways: [], empty: services.workspace.isEmpty() }));
     return;
   }
   app.use(sessionGuard(signIn));
