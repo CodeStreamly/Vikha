@@ -100,12 +100,22 @@ export class CopyWorkspace implements Door {
     return this.#workspace === null ? 'member' : roleIn(this.#workspace.settings, email);
   }
 
-  /** A member came in: the first one into a workspace with no owner becomes it. */
-  async enter(email: string): Promise<void> {
-    const workspace = this.#workspace;
-    if (workspace === null || workspace.settings.owner !== undefined) return;
-    await this.#deps.store.keepOwner(workspace.id, email);
-    this.#workspace = { ...workspace, settings: { ...workspace.settings, owner: email.toLowerCase() } };
+  /**
+   * A member came in: the first one into a workspace with no owner becomes it.
+   *
+   * @remarks
+   * The store keeps an owner only where there is none, so when another server made someone the owner first, that one
+   * stays and the workspace held here is read again.
+   */
+  enter(email: string): Promise<void> {
+    return this.#line.run(async () => {
+      const workspace = this.#workspace;
+      if (workspace === null || workspace.settings.owner !== undefined) return;
+      const isKept = await this.#deps.store.keepOwner(workspace.id, email);
+      this.#workspace = isKept
+        ? { ...workspace, settings: { ...workspace.settings, owner: email.toLowerCase() } }
+        : await this.#deps.store.first();
+    });
   }
 
   /**

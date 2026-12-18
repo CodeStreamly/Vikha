@@ -76,9 +76,11 @@ class MemoryWorkspaces implements Workspaces {
     return this.#change(id, { team });
   }
 
-  /** The owner kept in lower case. */
-  keepOwner(id: string, email: string): Promise<void> {
-    return this.#change(id, { owner: email.toLowerCase() });
+  /** The owner kept in lower case, unless the workspace has one. */
+  async keepOwner(id: string, email: string): Promise<boolean> {
+    if (this.kept?.settings.owner !== undefined) return false;
+    await this.#change(id, { owner: email.toLowerCase() });
+    return true;
   }
 
   /** Nothing held any more; the mark stays. */

@@ -126,6 +126,15 @@ test('a team kept in the workspace is read back as the team, and a workspace wit
   });
 });
 
+test('a workspace that has an owner keeps it: a second owner is refused and nothing changes', async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const { id } = await keptFirst(store, makeWorkspaceDraft());
+    const kept = [await store.keepOwner(id, makeEmail('Pat')), await store.keepOwner(id, makeEmail('Dana'))];
+    assert.deepEqual([kept, (await store.first())?.settings.owner], [[true, false], 'pat@acme.example']);
+  });
+});
+
 test("the owner is kept in lower case beside the workspace's other settings", async () => {
   await withMigrated(async (db) => {
     const store = new DbWorkspaces(db, new Sealer(makeKey()));

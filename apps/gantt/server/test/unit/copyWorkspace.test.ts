@@ -82,6 +82,16 @@ test('the first member into a workspace with no owner becomes it, once; the next
   );
 });
 
+test('a member coming in after another server made someone else the owner leaves that owner, and is a member', async () => {
+  const { copy, store } = await openKeptCopy();
+  await store.keepOwner('workspace-1', makeEmail('pat'));
+  await copy.enter(makeEmail('Dana'));
+  assert.deepEqual(
+    [store.kept?.settings.owner, copy.roleOf(makeEmail('pat')), copy.roleOf(makeEmail())],
+    ['pat@acme.example', 'owner', 'member'],
+  );
+});
+
 test('nobody comes into an empty copy as a member, and nobody there has a role but member', async () => {
   const { copy, store } = await openCopy();
   await copy.enter(makeEmail());

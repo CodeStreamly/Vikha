@@ -15,8 +15,8 @@ export interface Workspaces {
   keepFirst(draft: WorkspaceDraft): Promise<Workspace | null>;
   /** Keep this team in the workspace, in place of the one it holds. */
   keepTeam(id: string, team: TeamToml): Promise<void>;
-  /** Keep this email, lower case, as the workspace's owner. */
-  keepOwner(id: string, email: string): Promise<void>;
+  /** Keep this email, lower case, as the workspace's owner when it has none: false when it has one already. */
+  keepOwner(id: string, email: string): Promise<boolean>;
   /** Delete the workspace and every row of its data for good, in one transaction; the copy's mark stays. */
   wipe(): Promise<void>;
 }

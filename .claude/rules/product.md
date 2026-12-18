@@ -30,6 +30,10 @@ Each line is a decision already made. Build towards it; do not re-ask.
   first-run wizard. An environment value still overrides a setting.
 - A new install opens on a **demo workspace** filled with the invented seed data, so a newcomer sees how Vikha
   works; they make their own workspace beside it and keep or delete the demo (VK-52).
+- **Who owns a copy:** a copy with no workspace (new, or after its workspace was deleted) is claimed by the first
+  person who signs in, as the owner of a fresh demo; a workspace with no owner yet (a copy from before owners) is
+  owned by the first of its team who signs in. The owner deletes the whole workspace for good, by its name; nothing
+  brings it back.
 - A person can belong to several workspaces: their own (owner) and others' (invited). The owner sees everything.
 - Access is **flexible, per person**: a role is only a template; rights are set per area (tasks, chart, load, time
   off, money, people, settings), per project, view or edit. Two developers may see different things.

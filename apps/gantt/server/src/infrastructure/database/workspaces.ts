@@ -124,15 +124,17 @@ export class DbWorkspaces extends DbStore implements Workspaces {
   }
 
   /** Keep this email, lower case, as the workspace's owner. */
-  async keepOwner(id: string, email: string): Promise<void> {
-    await this.db
+  async keepOwner(id: string, email: string): Promise<boolean> {
+    const { numUpdatedRows } = await this.db
       .updateTable('workspaces')
       .set({
         settings: sql`jsonb_set(settings, '{owner}', to_jsonb(${email.toLowerCase()}::text))`,
         updated_at: sql`now()`,
       })
       .where('id', '=', id)
+      .where(sql<boolean>`NOT (settings ? 'owner')`)
       .executeTakeFirstOrThrow();
+    return numUpdatedRows > 0n;
   }
 
   /** Delete the workspace and every row of its data, in one transaction; the copy's mark stays. */
