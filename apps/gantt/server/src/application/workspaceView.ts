@@ -6,11 +6,12 @@
  *
  * @remarks
  * The tokens never leave: the tracker's token only as whether one is set, the calendar's secret address not at all.
+ * The team goes only to one who may see the people.
  *
  * @knownIssue scope - a workspace drafted from the copy's environment runs on the environment's values where they
  * differ from the kept ones (`environment.ts` → envFor); this view shows the kept ones.
  */
-import type { WorkspaceView } from '@vikha/domain';
+import type { Access, WorkspaceView } from '@vikha/domain';
 import type { Team } from '../domain/team.ts';
 import type { Workspace } from '../domain/workspace.ts';
 
@@ -20,8 +21,8 @@ interface HeldCopy {
   team(): Promise<Team>;
 }
 
-/** The workspace's settings as the copy runs on them; null in an empty copy. */
-export async function workspaceView(copy: HeldCopy): Promise<WorkspaceView | null> {
+/** The workspace's settings as the copy runs on them, as this access may see them; null in an empty copy. */
+export async function workspaceView(copy: HeldCopy, access: Access): Promise<WorkspaceView | null> {
   const workspace = copy.held();
   if (workspace === null) return null;
   const { tracker, timeOff } = workspace.settings;
@@ -39,6 +40,6 @@ export async function workspaceView(copy: HeldCopy): Promise<WorkspaceView | nul
     },
     calendar: timeOff.calendarId,
     timezone: team.timezone,
-    team: team.members.map(({ id, name, email }) => ({ id, name, email })),
+    team: access.areas.people === 'none' ? [] : team.members.map(({ id, name, email }) => ({ id, name, email })),
   };
 }

@@ -82,6 +82,21 @@ test('a manager sees the settings and may not save them; a member may not even r
   );
 });
 
+test('one who may see the settings but not the people gets the window without the team', async () => {
+  const members = new MemoryMembers();
+  const member = workspaceMember({
+    email: makeEmail(),
+    person: 'dev-1',
+    role: 'manager',
+    access: { areas: { people: 'none' } },
+  });
+  await members.keep('workspace-1', { member, by: makeEmail('nadia'), note: '' });
+  const [status, body] = await (await asDana(makeEmail('nadia'), members))('/api/workspace');
+  const workspace = typeof body === 'object' && body !== null && 'workspace' in body ? body.workspace : null;
+  const team = typeof workspace === 'object' && workspace !== null && 'team' in workspace ? workspace.team : null;
+  assert.deepEqual([status, team], [200, []]);
+});
+
 test('a handover of the workspace is still refused: nobody is made the owner from «Team and access»', async () => {
   const send = await asDanaIn(makeEmail(), 'owner');
   const member = workspaceMember({ email: makeEmail('nadia'), person: null, role: 'owner' });

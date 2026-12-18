@@ -24,6 +24,7 @@ import { json, type Bound, type Ctx } from './answering.ts';
 import { bare } from './cookies.ts';
 import { bodyAnswered } from './refusals.ts';
 import { ownPage } from './pages.ts';
+import { accessIn } from './rights.ts';
 import type { Services, Site } from './services.ts';
 import { signedInPerson, signedOut } from './signIn.ts';
 import { FORGOTTEN, namedSignedIn } from './who.ts';
@@ -50,7 +51,9 @@ async function leaving(c: Ctx, signIn: SignInService | null): Promise<Response> 
 /** `GET /api/workspace`, `GET /workspace/delete` and `POST /api/workspace/delete`. */
 export function workspaceRoutes(app: Hono<Bound>, services: Services, site: Site): void {
   app.get('/workspace/delete', (c) => ownPage(c, site, DELETE_PAGE));
-  app.get('/api/workspace', async (c) => json(c, 200, { workspace: await workspaceView(services.workspace) }));
+  app.get('/api/workspace', async (c) =>
+    json(c, 200, { workspace: await workspaceView(services.workspace, accessIn(c, services)) }),
+  );
   app.post('/api/workspace/delete', (c) =>
     bodyAnswered(c, { limit: LIMIT, forbidding: NotOwnerError }, async (text) => {
       const person = await asking(c, services);
