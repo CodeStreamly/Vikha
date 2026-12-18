@@ -12,6 +12,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { NotFoundError } from '../application/money.ts';
+import { NotConnectedError } from '../application/ports.ts';
 import { COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
 import { firstLine } from './bodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
@@ -126,11 +127,12 @@ async function planOf(services: Services): Promise<Awaited<ReturnType<Services['
   return (await services.plan.last()).plan;
 }
 
-/** The plan pulled again; a failed pull is reported and told in the words the page's Refresh uses. */
+/** The plan pulled again; a failed pull is reported and told as the page's Refresh tells it, a missing tracker only told. */
 async function refreshed(services: Services): Promise<unknown> {
   try {
     return await services.plan.refresh();
   } catch (error) {
+    if (error instanceof NotConnectedError) throw new RefusedError(error.message);
     services.reporter.report(error, { source: 'mcp' });
     throw new RefusedError(`The refresh failed: ${firstLine(error)}`);
   }

@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { connect } from 'node:net';
 import { test } from 'vitest';
-import { ask, ERROR, get, PLAN, server } from '../serving.ts';
+import { z } from 'zod';
+import { ask, get, PLAN, server } from '../serving.ts';
 
 /** The settings the page keeps. */
 const SETTINGS = '{"lang": "en", "theme": "dark", "blockedLimit": 5, "horizonWeeks": 6, "emptyMonths": "hide"}';
@@ -16,6 +17,9 @@ const SETTINGS = '{"lang": "en", "theme": "dark", "blockedLimit": 5, "horizonWee
 function settingsSave(document: string, version: number | null): string {
   return `{"settings": ${document}, "version": ${String(version)}}`;
 }
+
+/** A refusal that names its reason. */
+const NOT_CONNECTED = z.object({ error: z.string(), reason: z.string() });
 
 test('the plan comes from the cache, with the payments', async () => {
   const [status, body] = await server((url) => get(`${url}/api/plan`));
@@ -26,12 +30,17 @@ test('the plan comes from the cache, with the payments', async () => {
   assert.equal(plan.finance.reporting, 'USD');
 });
 
-test('a refresh without credentials says why', async () => {
+test('a refresh with no tracker connected is a 409 that says why and names the reason, not a failure', async () => {
   const [status, body] = await server((url) => get(`${url}/api/refresh`, { method: 'POST' }));
-  assert.equal(status, 502);
-  assert.match(
-    ERROR.parse(body).error,
-    /^The refresh failed: No tracker account: set its site, project, email and token in the workspace settings$/u,
+  assert.deepEqual(
+    [status, NOT_CONNECTED.parse(body)],
+    [
+      409,
+      {
+        error: 'No tracker account: set its site, project, email and token in the workspace settings',
+        reason: 'not-connected',
+      },
+    ],
   );
 });
 

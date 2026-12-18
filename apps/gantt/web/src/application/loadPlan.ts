@@ -11,7 +11,7 @@ import type { GanttLoadResult } from '../../../design-system/index.d.ts';
 import { prepare } from '../domain/plan.ts';
 import type { ServerPlan } from '../domain/plan.ts';
 import { orReported } from './fallback.ts';
-import type { ErrorReporter, PlanSource } from './ports.ts';
+import { NotConnectedError, type ErrorReporter, type PlanSource } from './ports.ts';
 
 /** What GanttApp shows in place of the chart, if anything: the chart itself, the empty state, the error state. */
 type DataState = 'ready' | 'empty' | 'error';
@@ -26,6 +26,12 @@ export interface Opened {
   readonly state: DataState;
 }
 
+/** What the pull gave: the new plan, or why there is none. */
+interface Pulled {
+  readonly plan: ServerPlan | null;
+  readonly error: unknown;
+}
+
 function stateOf(plan: ServerPlan): DataState {
   return plan.items.length > 0 ? 'ready' : 'empty';
 }
@@ -34,15 +40,23 @@ function stateOf(plan: ServerPlan): DataState {
  * Open the chart: pull the tasks; on failure fall back to the last plan; with neither, the error state.
  *
  * @remarks
- * Each failure goes to the reporter before the fallback, so the page shows what it can and nothing is lost.
+ * Each failure goes to the reporter before the fallback, so the page shows what it can and nothing is lost. A
+ * workspace with no task source connected is no failure: its last plan is shown with no strip, and nothing is reported.
+ *
+ * @knownIssue design - with no task source connected Refresh still gets GanttApp's «Couldn't refresh» strip, since
+ * the design system has no state of its own for it yet, project/dialogs/ask-2026-12-18-no-tracker.json
  */
 export async function open(source: PlanSource, reporter: ErrorReporter): Promise<Opened> {
-  const fresh = await orReported(() => source.refresh(), reporter, { action: 'refresh the plan' });
-  if (fresh !== null) return { plan: fresh, strip: '', state: stateOf(fresh) };
+  const pulled = await source.refresh().then(
+    (plan): Pulled => ({ plan, error: null }),
+    (error: unknown): Pulled => ({ plan: null, error }),
+  );
+  if (pulled.plan !== null) return { plan: pulled.plan, strip: '', state: stateOf(pulled.plan) };
+  const isConnected = !(pulled.error instanceof NotConnectedError);
+  if (isConnected) reporter.report(pulled.error, { action: 'refresh the plan' });
   const last = await orReported(() => source.last(), reporter, { action: 'read the last plan' });
-  return last === null
-    ? { plan: null, strip: '', state: 'error' }
-    : { plan: last, strip: 'refreshFailed', state: stateOf(last) };
+  if (last === null) return { plan: null, strip: '', state: 'error' };
+  return { plan: last, strip: isConnected ? 'refreshFailed' : '', state: stateOf(last) };
 }
 
 /**

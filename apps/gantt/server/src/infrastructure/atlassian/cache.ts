@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { TaskSource } from '../../application/ports.ts';
+import { NotConnectedError, type TaskSource } from '../../application/ports.ts';
 import { byText } from '../../domain/days.ts';
 import type { SourcedTask } from '../../domain/tasks.ts';
 import { ITEM, parsed } from '../parse.ts';
@@ -112,6 +112,6 @@ const NO_ACCOUNT = 'No tracker account: set its site, project, email and token i
 export class NoCredentials extends CachedItems implements TaskSource {
   /** Refused: there is no account to pull with. */
   pull(): Promise<void> {
-    return Promise.reject(new Error(NO_ACCOUNT));
+    return Promise.reject(new NotConnectedError(NO_ACCOUNT));
   }
 }

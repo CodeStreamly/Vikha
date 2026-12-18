@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { NotConnectedError } from '../../../src/application/ports.ts';
 import { open, refresh } from '../../../src/application/loadPlan.ts';
 import { plan, reporter, source } from '../../fixtures.ts';
 
@@ -20,6 +21,12 @@ void test('a failed pull shows the last plan with «refreshFailed», and the fai
   const r = await open(source(new Error('Jira down'), plan()), reported);
   assert.deepEqual([r.state, r.strip, r.plan?.asOf], ['ready', 'refreshFailed', '2026-12-03T19:40']);
   assert.deepEqual(reported.reports, [['Jira down', { action: 'refresh the plan' }]]);
+});
+
+void test('with no tracker connected, open shows the last plan with no strip, and nothing is reported', async () => {
+  const reported = reporter();
+  const r = await open(source(new NotConnectedError('No tracker account'), plan()), reported);
+  assert.deepEqual([r.state, r.strip, r.plan?.asOf, reported.reports], ['ready', '', '2026-12-03T19:40', []]);
 });
 
 void test('an empty plan is the empty state, not an error', async () => {

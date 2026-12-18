@@ -14,9 +14,12 @@ import type { TimeOff } from '../domain/timeOff.ts';
 export type { AgentAccessStore, Moment, Secrets } from './accessPorts.ts';
 export type { Identities } from './signInPorts.ts';
 export type { WorkspaceFiles, Workspaces } from './workspacePorts.ts';
+/** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */
+export class NotConnectedError extends Error {}
+
 /** The chart's copy of the team's task source. */
 export interface TaskSource {
-  /** Fetch what changed in the source since the last pull; rejects when it cannot be read. */
+  /** Fetch what changed in the source since the last pull; rejects when it cannot be read, with NotConnectedError when none is set. */
   pull(): Promise<void>;
   /** Every task as last pulled. */
   tasks(): Promise<SourcedTask[]>;

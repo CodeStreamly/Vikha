@@ -8,7 +8,7 @@
  * answers here.
  */
 
-import { ConflictError } from '../application/ports.ts';
+import { ConflictError, NotConnectedError } from '../application/ports.ts';
 
 /** What fetch's response gives this module. */
 export interface Reply {
@@ -42,11 +42,18 @@ function isObject<A>(value: unknown): value is Partial<A> {
   return typeof value === 'object' && value !== null;
 }
 
+/** A 409's error: no task source connected when the server names that reason, else a record changed meanwhile. */
+function refusal(reason: string, body: unknown): Error {
+  const named = isObject<{ reason: unknown }>(body) ? body.reason : undefined;
+  return named === 'not-connected' ? new NotConnectedError(reason) : new ConflictError(reason);
+}
+
 /**
  * The answer, when the request succeeded and `complete` accepts it; otherwise rejects with the reason.
  *
  * @remarks
- * A 409 rejects with a {@link ConflictError}: the record changed since the page read it.
+ * A 409 rejects with a {@link NotConnectedError} when no task source is connected, else with a
+ * {@link ConflictError}: the record changed since the page read it.
  */
 export async function answered<A extends { error?: string }>(
   reply: Reply,
@@ -55,7 +62,7 @@ export async function answered<A extends { error?: string }>(
   const body: unknown = await reply.json().catch((unreadable: unknown) => ({ unreadable }));
   const answer: Partial<A> = isObject<A>(body) ? body : {};
   const reason = answer.error ?? `HTTP ${String(reply.status)}`;
-  if (reply.status === CONFLICT) throw new ConflictError(reason);
+  if (reply.status === CONFLICT) throw refusal(reason, body);
   if (!reply.ok || !complete(answer)) {
     throw new Error(reason);
   }

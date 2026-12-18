@@ -86,18 +86,29 @@ test('the unexpected is reported and answered 500 with the logged code', async (
   assert.doesNotMatch(answer.body, /at |Error:/u);
 });
 
-test('a failing refresh or NBU is a reported 502', async () => {
+test('a refresh the tracker cannot answer is a reported 502 that names the reason', async () => {
+  const [root, reporter] = [folder(), new KeptReports()];
+  const served = await services(root, reporter);
+  Object.assign(served.plan, { refresh: () => Promise.reject(new Error('the tracker did not answer')) });
+  const [status, body] = await running(served, root, (url) => get(`${url}/api/refresh`, { method: 'POST' }));
+  assert.deepEqual(
+    [status, ERROR.parse(body).error, reporter.reports.length],
+    [502, 'The refresh failed: the tracker did not answer', 1],
+  );
+});
+
+test('a refresh with no tracker is a 409 that reports nothing, while a failing NBU is a reported 502', async () => {
   const [root, reporter] = [folder(), new KeptReports()];
   const [refresh, nbu] = await running(await services(root, reporter), root, async (url) => [
     await get(`${url}/api/refresh`, { method: 'POST' }),
     await get(`${url}/api/rates?date=2025-12-01&currency=EUR`),
   ]);
-  assert.deepEqual([refresh[0], nbu[0]], [502, 502]);
-  assert.match(ERROR.parse(refresh[1]).error, /^The refresh failed: No tracker account/u);
+  assert.deepEqual([refresh[0], nbu[0]], [409, 502]);
+  assert.match(ERROR.parse(refresh[1]).error, /^No tracker account/u);
   assert.equal(ERROR.parse(nbu[1]).error, 'the NBU did not answer: TypeError');
   assert.deepEqual(
     reporter.reports.map(([error]) => (error instanceof Error ? error.name : '')),
-    ['Error', 'TypeError'],
+    ['TypeError'],
   );
 });
 

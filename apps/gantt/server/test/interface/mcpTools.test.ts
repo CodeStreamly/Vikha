@@ -9,7 +9,7 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { app, CALLED, result, tool, type Fetch } from '../agent.ts';
 import { makeAgentCost, makeAgentReceipt } from '../factories.ts';
-import { KeptReports } from '../serving.ts';
+import { folder, KeptReports, services } from '../serving.ts';
 import { MemoryPayments } from '../support.ts';
 
 /** The payments as `read_payments` and the page's plan give them: id, receipts and their log. */
@@ -145,7 +145,7 @@ test('an update is refused on a copy updated by command, as Settings refuses it'
   );
 });
 
-test('a refresh the tracker cannot answer says why, as the page’s Refresh does, and is reported', async () => {
+test('a refresh with no tracker connected says why, as the page’s Refresh does, and reports nothing', async () => {
   const reporter = new KeptReports();
   const fetch = await app(undefined, { reporter });
   const called = CALLED.extend({ isError: z.boolean() }).parse(
@@ -156,7 +156,20 @@ test('a refresh the tracker cannot answer says why, as the page’s Refresh does
   );
   const told = z.object({ error: z.string() }).parse(await page.json()).error;
   assert.deepEqual(
-    [called.isError, called.content[0]?.text, reporter.reports.length, reporter.reports[0]?.[1]],
-    [true, told, 2, { source: 'mcp' }],
+    [called.isError, called.content[0]?.text, page.status, reporter.reports.length],
+    [true, told, 409, 0],
+  );
+});
+
+test('a refresh the tracker cannot answer is refused with the reason and reported', async () => {
+  const reporter = new KeptReports();
+  const { plan } = await services(folder(), reporter);
+  const down = Object.assign(plan, { refresh: () => Promise.reject(new Error('the tracker did not answer')) });
+  const called = CALLED.extend({ isError: z.boolean() }).parse(
+    await result(await app(undefined, { reporter, plan: down }), 'tools/call', { name: 'refresh_plan', arguments: {} }),
+  );
+  assert.deepEqual(
+    [called.isError, called.content[0]?.text, reporter.reports.map(([, context]) => context)],
+    [true, 'The refresh failed: the tracker did not answer', [{ source: 'mcp' }]],
   );
 });

@@ -12,6 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { Hono } from 'hono';
+import { NotConnectedError } from '../application/ports.ts';
 import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
 import { firstLine } from './bodies.ts';
 import { connectionRoutes } from './connections.ts';
@@ -48,6 +49,7 @@ function planRoutes(app: Hono<Bound>, services: Services): void {
       const built = await services.plan.refresh();
       return json(c, 200, { plan: built.plan, notes: built.notes });
     } catch (error: unknown) {
+      if (error instanceof NotConnectedError) return json(c, 409, { error: error.message, reason: 'not-connected' });
       return failed(c, services, { error, status: 502, message: `The refresh failed: ${firstLine(error)}` });
     }
   });

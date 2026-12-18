@@ -58,6 +58,11 @@ export class ConflictError extends Error {
   readonly conflict = true;
 }
 
+/** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */
+export class NotConnectedError extends Error {
+  override readonly name = 'NotConnectedError';
+}
+
 /** Payments in our database: money received is recorded there, never in the task source. */
 export interface PaymentsStore {
   /**

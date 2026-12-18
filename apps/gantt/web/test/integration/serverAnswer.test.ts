@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ConflictError, NotConnectedError } from '../../src/application/ports.ts';
 import { answered } from '../../src/infrastructure/serverAnswer.ts';
 import type { Reply } from '../../src/infrastructure/serverAnswer.ts';
 
@@ -34,6 +35,18 @@ void test("a refusal names the server's own error", async () => {
   await assert.rejects(answered(makeReply(409, { error: 'The payment changed meanwhile' }), complete), {
     message: 'The payment changed meanwhile',
   });
+});
+
+void test('a 409 that names no task source connected is that state, apart from a changed record', async () => {
+  const reply = makeReply(409, { error: 'No tracker account', reason: 'not-connected' });
+  const failure = await answered(reply, complete).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert.deepEqual(
+    [failure instanceof NotConnectedError, failure instanceof ConflictError, String(failure)],
+    [true, false, 'NotConnectedError: No tracker account'],
+  );
 });
 
 void test('a body that is not JSON, or not an object, names the HTTP status', async () => {
