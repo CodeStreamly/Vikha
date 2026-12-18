@@ -50,6 +50,9 @@ Each line is a decision already made. Build towards it; do not re-ask.
   internet signs in with Google only. Each copy brings its own Google client, entered in its Settings on the page (client ID and secret),
   never ours: our client's secret is in no image, and Google sends its answer only to the addresses we registered.
   CodeStreamly's hosted Vikha signs in with our client.
+- **Who you are in the tracker:** nobody is added to a local copy, so there is no list to pick oneself from; when a
+  connector brings its people (Jira today), the person who entered says which of them they are, skippable and
+  changeable. A match, not a sign-in: it proves nothing and lets no one in (#274).
 
 ## Tasks
 
