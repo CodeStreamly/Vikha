@@ -5,7 +5,7 @@
  */
 import type { PlanSource } from '../application/ports.ts';
 import type { ServerPlan } from '../domain/plan.ts';
-import { answered } from './serverAnswer.ts';
+import { answered, readRequest } from './serverAnswer.ts';
 import type { Reply } from './serverAnswer.ts';
 
 type Fetch = (input: string, init: { method: 'GET' | 'POST'; headers: Record<string, string> }) => Promise<Reply>;
@@ -21,7 +21,7 @@ interface Answer {
 const hasPlan = (answer: Partial<Answer>): answer is Answer => answer.plan !== undefined;
 
 async function call(fetchFn: Fetch, method: 'GET' | 'POST', path: string): Promise<ServerPlan> {
-  const { plan } = await answered(await fetchFn(path, { method, headers: { Accept: 'application/json' } }), hasPlan);
+  const { plan } = await answered(await fetchFn(path, readRequest(method)), hasPlan);
   const { taskUrlBase, ...rest } = plan;
   return { ...rest, jiraBase: taskUrlBase };
 }

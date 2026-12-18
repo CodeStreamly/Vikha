@@ -97,10 +97,34 @@ Tell the person the address, that Settings → Updates updates the copy, and tha
 
 ## Connect an AI agent
 
-Once the copy runs, an AI agent (Claude Code, or any MCP client that can send a header) can read the plan and record
-money received or a procurement through `https://<VIKHA_DOMAIN>/mcp`, under the same rules as the page. It
-connects with the copy's key. The key is a secret: the person runs both commands below in their own terminal; the
-agent tells them the commands and never sees, prints or types the key.
+Once the copy runs, an AI agent (Claude Code, Claude, ChatGPT, or any MCP client) can read the plan and record money
+received or a procurement through `https://<VIKHA_DOMAIN>/mcp`, under the same rules as the page. Settings →
+Connections in Vikha shows that address with «Copy», the steps for each client, and every client connected, with its
+rights and «Disconnect».
+
+**The one-step way** (any client that signs in with OAuth; no key passes through anyone's hands):
+
+1. **Add the copy** (the person, anywhere):
+
+   ```sh
+   claude mcp add --scope user --transport http vikha https://<VIKHA_DOMAIN>/mcp
+   ```
+
+   Claude and ChatGPT take the same address in their own connector screen instead. Without OrbStack the address is
+   `http://127.0.0.1:<VIKHA_PORT>/mcp`.
+
+2. **Allow it** (the person, in the browser): in Claude Code run `/mcp`, pick `vikha` and sign in (or
+   `claude mcp login vikha` from the shell). The copy's own window opens and names the client: pick «Read only» or
+   «Read and propose», then «Allow». Expected: the window says it is done and Claude Code shows `vikha` connected;
+   Settings → Connections lists the client.
+
+3. **Check it works:** in a new Claude Code session, ask it to read the plan in Vikha. Expected: it calls `read_plan`
+   and names the team's projects. A client allowed to read only is refused each tool that records; its rights change
+   in Settings → Connections, and «Disconnect» there stops its tokens at once.
+
+**The copy's key** (a client that cannot sign in with OAuth, only send a header). The key is a secret: the person
+runs both commands below in their own terminal; the agent tells them the commands and never sees, prints or types the
+key.
 
 1. **The key** (the person, in the copy's folder): `docker compose exec gantt node src/main.ts agent-key`.
    Expected: a line `Agent key: <43 letters, digits, - and _>`. It is shown once; running the command again makes a
@@ -112,13 +136,9 @@ agent tells them the commands and never sees, prints or types the key.
    claude mcp add --scope user --transport http vikha https://<VIKHA_DOMAIN>/mcp --header "Authorization: Bearer <the key>"
    ```
 
-   Without OrbStack the address is `http://127.0.0.1:<VIKHA_PORT>/mcp`. Expected: `claude mcp list` shows `vikha`
-   connected. A certificate error there means this machine does not trust OrbStack's local certificate: use the
-   `127.0.0.1` address instead.
-
-3. **Check it works:** in a new Claude Code session, ask it to read the plan in Vikha. Expected: it calls `read_plan`
-   and names the team's projects. A `401` means the key is missing or not the last one issued: repeat step 1 and
-   `claude mcp remove vikha`, then step 2.
+   Expected: `claude mcp list` shows `vikha` connected. A certificate error there means this machine does not trust
+   OrbStack's local certificate: use the `127.0.0.1` address instead. A `401` means the key is missing or not the last
+   one issued: repeat step 1 and `claude mcp remove vikha`, then step 2.
 
 Until people sign in to Vikha, an agent records a change on behalf of a person of the plan, the way the page asks
 who enters it; the history shows that change's summary starting `Agent:`.

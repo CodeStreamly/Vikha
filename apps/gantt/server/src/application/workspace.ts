@@ -19,7 +19,7 @@ import type { Clock, TeamSource } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { Door } from './signInPorts.ts';
 import type { WorkspaceFiles, Workspaces } from './workspacePorts.ts';
-import { Serial } from './serial.ts';
+import { Serial } from '@vikha/domain';
 
 /** What follows the workspace: its plan, money and team, whether its tracker can be pulled, its time zone and clock. */
 export interface Parts {

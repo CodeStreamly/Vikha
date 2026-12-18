@@ -9,7 +9,7 @@
  * - application: the use cases and the ports; imports the domain and the types of `@vikha/domain` the server speaks.
  * - infrastructure: implements the ports (the network); imports application and domain.
  * - presentation: mounts the design system's GanttApp; imports application and domain.
- * - main: wires them; nothing imports it.
+ * - main (src/main.ts, and src/consentMain.ts for the consent window): wires them; nothing imports it.
  * - vendor/: the chart library built from npm (echarts) into window.echarts; nothing in src/ imports it.
  * - lint/: the repository's own ESLint rules and configuration, Node tooling apart from the page: it imports nothing of
  *   the page, and only its own tests (test/lint/) import it.
@@ -22,7 +22,7 @@
 const layer = (name) => `^src/${name}/`;
 const SRC = '^src/';
 const TESTS = '^test/';
-const MAIN = '^src/main\\.ts$';
+const MAIN = '^src/(main|consentMain)\\.ts$';
 const DS_TYPES = '^\\.\\./design-system/index\\.d\\.ts$';
 // A rule on what one layer of src/ may import: its name, why, the layer and what it may or may not reach.
 const rule = (name, comment, [from, to]) => ({ name, comment, severity: 'error', from: { path: layer(from) }, to });
@@ -72,9 +72,10 @@ module.exports = {
     },
     {
       name: 'nothing-imports-main',
+      comment: "The composition roots, the page's and the consent window's, are entries: nothing imports them.",
       severity: 'error',
-      from: { pathNot: '^src/main\\.ts$' },
-      to: { path: '^src/main\\.ts$' },
+      from: { pathNot: MAIN },
+      to: { path: MAIN },
     },
     {
       name: 'no-non-package-json',
@@ -112,21 +113,21 @@ module.exports = {
       comment: 'A domain test reaches only the domain.',
       severity: 'error',
       from: { path: '^test/unit/domain/' },
-      to: { path: [layer('application'), layer('infrastructure'), layer('presentation'), '^src/main\\.ts$'] },
+      to: { path: [layer('application'), layer('infrastructure'), layer('presentation'), MAIN] },
     },
     {
       name: 'application-test-no-adapters',
       comment: 'An application test drives a use case through its ports with fakes, never a real adapter or the page.',
       severity: 'error',
       from: { path: '^test/unit/application/' },
-      to: { path: [layer('infrastructure'), layer('presentation'), '^src/main\\.ts$'] },
+      to: { path: [layer('infrastructure'), layer('presentation'), MAIN] },
     },
     {
       name: 'presentation-test-no-infrastructure',
       comment: 'A presentation test never reaches the network adapter.',
       severity: 'error',
       from: { path: '^test/unit/presentation/' },
-      to: { path: [layer('infrastructure'), '^src/main\\.ts$'] },
+      to: { path: [layer('infrastructure'), MAIN] },
     },
     {
       name: 'tests-only-node-test-and-assert',

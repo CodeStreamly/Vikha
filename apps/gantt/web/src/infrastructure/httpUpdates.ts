@@ -6,7 +6,7 @@
  */
 import type { UpdatesSource } from '../application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
-import { answered, jsonRequest, type Fetch } from './serverAnswer.ts';
+import { answered, jsonRequest, type Fetch, readRequest } from './serverAnswer.ts';
 
 interface Status {
   updates: ServerUpdates;
@@ -31,13 +31,7 @@ const hasStarted = (answer: Partial<Started>): answer is Started => answer.progr
 /** GET /api/updates reads, POST /api/updates starts an update. */
 export function httpUpdates(fetchFn: Fetch<'GET' | 'POST'>): UpdatesSource {
   return {
-    status: async () =>
-      (
-        await answered(
-          await fetchFn('/api/updates', { method: 'GET', headers: { Accept: 'application/json' } }),
-          hasUpdates,
-        )
-      ).updates,
+    status: async () => (await answered(await fetchFn('/api/updates', readRequest('GET')), hasUpdates)).updates,
     start: async (version: string) => {
       await answered(await fetchFn('/api/updates', jsonRequest('POST', { version })), hasStarted);
     },

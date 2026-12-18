@@ -11,7 +11,7 @@ import type {
   GanttPayment as WindowPayment,
 } from '../../../design-system/index.d.ts';
 import type { CostsStore, PaymentsStore } from '../application/ports.ts';
-import { answered, jsonRequest, type Fetch } from './serverAnswer.ts';
+import { answered, jsonRequest, type Fetch, readRequest } from './serverAnswer.ts';
 
 interface Saved {
   payment: GanttPayment;
@@ -54,10 +54,10 @@ export function httpPayments(fetchFn: Fetch<'GET' | 'POST'>): PaymentsStore & Co
     rate: async (date: IsoDate, currency: string) =>
       (
         await answered(
-          await fetchFn(`/api/rates?date=${encodeURIComponent(date)}&currency=${encodeURIComponent(currency)}`, {
-            method: 'GET',
-            headers: { Accept: 'application/json' },
-          }),
+          await fetchFn(
+            `/api/rates?date=${encodeURIComponent(date)}&currency=${encodeURIComponent(currency)}`,
+            readRequest('GET'),
+          ),
           hasRate,
         )
       ).rate,

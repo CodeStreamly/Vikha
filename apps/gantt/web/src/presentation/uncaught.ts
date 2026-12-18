@@ -36,3 +36,16 @@ export function uncaughtListeners(reporter: ErrorReporter): UncaughtListeners {
     },
   };
 }
+
+/** A window whose uncaught errors can be listened to, as the page's and the consent window's roots hand it. */
+interface UncaughtTarget {
+  addEventListener(type: 'error', listener: (event: ThrownEvent) => void): void;
+  addEventListener(type: 'unhandledrejection', listener: (event: RejectedEvent) => void): void;
+}
+
+/** Report every error the window throws and every promise it lets reject without a handler. */
+export function listenUncaught(target: UncaughtTarget, reporter: ErrorReporter): void {
+  const listeners = uncaughtListeners(reporter);
+  target.addEventListener('error', listeners.error);
+  target.addEventListener('unhandledrejection', listeners.unhandledrejection);
+}

@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The page's test data for connecting AI clients, invented: a connected client, and fakes of the connections and the
+ * consent window's server.
+ */
+import type {
+  ClientRights,
+  ConnectionsStore,
+  Connection,
+  ConsentAnswer,
+  ConsentAsk,
+  ConsentServer,
+} from '../src/application/ports.ts';
+
+/** The Acme Agent, connected at 09:00 on 3 Dec 2026, read only, never used; `over` changes some of it. */
+export function makeConnection(over: Partial<Connection> = {}): Connection {
+  return {
+    id: 'grant-1',
+    name: 'Acme Agent',
+    connectedAt: '2026-12-03T09:00:00.000Z',
+    lastUsedAt: null,
+    rights: 'read',
+    ...over,
+  };
+}
+
+/**
+ * A fake ConnectionsStore over these clients: it changes and revokes them as the server would, each call recorded.
+ *
+ * @remarks
+ * With a `failure`, the calls it names reject with it: every call, or only the changes (the list still answers).
+ */
+export function fakeConnections(
+  clients: readonly Connection[],
+  failure: Error | null = null,
+  failing: 'every call' | 'changes' = 'every call',
+): ConnectionsStore & { calls: string[] } {
+  const calls: string[] = [];
+  let kept = [...clients];
+  const answer = (call: string, next: () => Connection[]): Promise<readonly Connection[]> => {
+    calls.push(call);
+    if (failure !== null && (failing === 'every call' || call !== 'list')) return Promise.reject(failure);
+    kept = next();
+    return Promise.resolve([...kept]);
+  };
+  return {
+    calls,
+    list: () => answer('list', () => kept),
+    change: (id: string, rights: ClientRights) =>
+      answer(`change ${id} ${rights}`, () => kept.map((c) => (c.id === id ? { ...c, rights } : c))),
+    revoke: (id: string) => answer(`revoke ${id}`, () => kept.filter((c) => c.id !== id)),
+  };
+}
+
+/** What the consent window's server is asked about the Acme Agent at vikha.local; `over` changes some of it. */
+export function makeConsentAsk(over: Partial<ConsentAsk> = {}): ConsentAsk {
+  return { client: 'Acme Agent', workspaces: [{ id: 'copy', name: 'vikha.local' }], ...over };
+}
+
+/** A fake ConsentServer: `ask` answers `asked`, an answer goes back to the Acme Agent's callback; either may fail. */
+export function fakeConsent(
+  asked: ConsentAsk | Error,
+  answered: string | Error = 'https://agent.acme.example/cb?code=code-1&state=state-1',
+): ConsentServer & { answers: ConsentAnswer[] } {
+  const answers: ConsentAnswer[] = [];
+  return {
+    answers,
+    ask: () => (asked instanceof Error ? Promise.reject(asked) : Promise.resolve(asked)),
+    answer: (_request, answer) => {
+      answers.push(answer);
+      return answered instanceof Error ? Promise.reject(answered) : Promise.resolve(answered);
+    },
+  };
+}

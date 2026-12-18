@@ -23,6 +23,11 @@ export type Fetch<M extends string> = (
   init: { method: M; headers: Record<string, string>; body?: string },
 ) => Promise<Reply>;
 
+/** A request to the local server that sends nothing and asks for JSON back. */
+export function readRequest<M extends string>(method: M): { method: M; headers: Record<string, string> } {
+  return { method, headers: { Accept: 'application/json' } };
+}
+
 /** A JSON request to the local server: the method, the headers and the body as text. */
 export function jsonRequest<M extends string>(
   method: M,
@@ -30,10 +35,14 @@ export function jsonRequest<M extends string>(
 ): { method: M; headers: Record<string, string>; body: string } {
   return {
     method,
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers: { ...readRequest(method).headers, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   };
 }
+
+/** A property of an answer's object, or undefined when the answer is no object or lacks it. */
+export const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 
 /** The status of a save over a version no longer kept. */
 const CONFLICT = 409;

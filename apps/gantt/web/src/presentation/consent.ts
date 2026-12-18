@@ -1,0 +1,46 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The consent window an outside AI client opens (`/mcp/authorize`): the design system's ClientConsent, mounted with
+ * what the server says about the client's request.
+ *
+ * @remarks
+ * The request is the window's own query string, as the client opened it; Allow and Cancel hand it on as is (the use
+ * cases send the browser back to the client).
+ */
+import type { ReactElement } from 'react';
+import type { ClientConsentProps } from '../../../design-system/index.d.ts';
+import type { ConsentOpened } from '../application/consent.ts';
+import type { ClientRights } from '../application/ports.ts';
+import type { Host } from './ganttPage.ts';
+
+/** The part of the window the consent window mounts into and reads: `#root`, React, the design system, the address. */
+export interface ConsentHost extends Pick<Host, 'document' | 'React' | 'ReactDOM'> {
+  readonly Vikha: { readonly ClientConsent: (props: ClientConsentProps) => ReactElement };
+  readonly location: { readonly search: string };
+}
+
+/** What the consent window needs from the composition root: the window, and the use cases it calls. */
+interface ConsentDeps {
+  readonly window: ConsentHost;
+  readonly open: (request: string) => Promise<ConsentOpened>;
+  readonly allow: (request: string, rights: ClientRights) => Promise<void>;
+  readonly cancel: (request: string) => Promise<void>;
+}
+
+/** Mount ClientConsent into `#root` once the server said what to show; refused before asking when there is no `#root`. */
+export async function mountConsent(deps: ConsentDeps): Promise<void> {
+  const { React, ReactDOM, Vikha, location } = deps.window;
+  const host = deps.window.document.getElementById('root');
+  if (host === null) throw new Error('The page has no #root');
+  const root = ReactDOM.createRoot(host);
+  const request = location.search;
+  const props: ClientConsentProps = {
+    ...(await deps.open(request)),
+    onAllow: ({ rights }) => deps.allow(request, rights),
+    onCancel: () => {
+      void deps.cancel(request);
+    },
+  };
+  root.render(React.createElement(Vikha.ClientConsent, props));
+}

@@ -14,6 +14,7 @@
 import { orReported } from './fallback.ts';
 import { ConflictError } from './ports.ts';
 import type { ErrorReporter, SettingsStore, SharedSettings } from './ports.ts';
+import { Serial } from '@vikha/domain';
 
 /** The settings as text with every object's keys in order, so two copies that differ only in key order read alike. */
 function canonical(settings: Partial<SharedSettings>): string {
@@ -39,7 +40,7 @@ export class SettingsKeeper {
   #version: number | null = null;
   #settled = canonical({});
   #stale: ConflictError | null = null;
-  #saving: Promise<unknown> = Promise.resolve();
+  readonly #saving = new Serial();
 
   /** A keeper over the store. */
   constructor(store: SettingsStore) {
@@ -61,9 +62,7 @@ export class SettingsKeeper {
    * Rejects when the server refused it, with a {@link ConflictError} once a save was refused as stale.
    */
   keep(shared: SharedSettings): Promise<void> {
-    const saved = this.#saving.then(() => this.#save(shared));
-    this.#saving = Promise.allSettled([saved]);
-    return saved;
+    return this.#saving.run(() => this.#save(shared));
   }
 
   async #save(shared: SharedSettings): Promise<void> {

@@ -10,6 +10,7 @@ import type { GanttCost, GanttPayment, IsoDate } from '@vikha/domain';
 import type {
   CostChange,
   GanttSettingsShape,
+  McpClient,
   PaymentChange,
   GanttCost as WindowCost,
   GanttPayment as WindowPayment,
@@ -105,4 +106,61 @@ export type ReportContext = Readonly<Record<string, string>>;
 export interface ErrorReporter {
   /** Report an error with what was going on; never throws, so a failing report cannot hide the error. */
   report(error: unknown, context: ReportContext): void;
+}
+
+/** What an outside AI client may do in the copy: only read, or also propose changes that wait for a person's yes. */
+export type ClientRights = McpClient['rights'];
+
+/** An AI client connected to the copy (Settings → Connections), as the server lists it. */
+export interface Connection {
+  /** The grant the client holds: what a change of its rights or its disconnection names. */
+  readonly id: string;
+  /** The name the client gave itself when it registered: its own word, never checked. */
+  readonly name: string;
+  /** When the person allowed it, an ISO time. */
+  readonly connectedAt: string;
+  /** When it last called the copy, an ISO time; null until it calls. */
+  readonly lastUsedAt: string | null;
+  readonly rights: ClientRights;
+}
+
+/** The AI clients connected to the copy, kept by the server; each call resolves to the clients after it. */
+export interface ConnectionsStore {
+  /** The connected clients; rejects when the server cannot be reached. */
+  list(): Promise<readonly Connection[]>;
+  /** Give the client these rights; rejects when no client is connected by that id or the server refused. */
+  change(id: string, rights: ClientRights): Promise<readonly Connection[]>;
+  /** Disconnect the client: its tokens stop working at once; rejects as `change` does. */
+  revoke(id: string): Promise<readonly Connection[]>;
+}
+
+/** What the consent window shows for a client's request: the client's own name and the workspaces it may work in. */
+export interface ConsentAsk {
+  readonly client: string;
+  readonly workspaces: { id: string; name: string }[];
+}
+
+/** The person's answer in the consent window: Allow with the rights chosen, or Cancel. */
+export type ConsentAnswer = { readonly answer: 'allow'; readonly rights: ClientRights } | { readonly answer: 'cancel' };
+
+/**
+ * The copy's authorization server as the consent window reaches it, for one client's request (the query string the
+ * client opened the window with).
+ */
+export interface ConsentServer {
+  /** What to show for the request; rejects with a {@link RequestRefusedError} when the request is not one to ask. */
+  ask(request: string): Promise<ConsentAsk>;
+  /** Give the person's answer; resolves to where the browser goes next, back to the client. */
+  answer(request: string, answer: ConsentAnswer): Promise<string>;
+}
+
+/** The server refused a client's request (unknown client, a redirect it never registered, a used request): said to the person, not a fault of the page. */
+export class RequestRefusedError extends Error {
+  /** Where the client waits to hear the refusal, when the server names it; null when it may not be sent there. */
+  readonly back: string | null;
+
+  constructor(message: string, back: string | null = null) {
+    super(message);
+    this.back = back;
+  }
 }

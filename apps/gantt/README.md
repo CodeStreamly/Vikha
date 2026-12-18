@@ -60,8 +60,9 @@ instead, point `VIKHA_TEAM` at an empty folder and leave the tracker settings ou
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`: MCP over stateless Streamable HTTP,
 with tools over the same use cases as the page (read the plan, the payments, the procurements, a rate and the
 updates; refresh the plan, record money received or a procurement, start an update; with the copy's own key, delete
-the workspace). It connects with the copy's key,
-which the command `agent-key` issues and says once (a new one replaces the last):
+the workspace). It connects in one step: the client is added with the address
+alone and the person allows it in the copy's consent window (below). A client that cannot sign in with OAuth uses the
+copy's key instead, which the command `agent-key` issues and says once (a new one replaces the last):
 
 ```
 docker compose exec gantt node src/main.ts agent-key
@@ -69,8 +70,10 @@ claude mcp add --transport http vikha https://vikha.local/mcp --header "Authoriz
 ```
 
 The copy is also an OAuth 2.1 authorization server for `/mcp` (dynamic registration, PKCE, rotating refresh tokens,
-`src/interface/oauth.ts` and `consent.ts`), so a client added without the header is sent to the copy's consent window;
-the window's page comes with #220, and until then the key above is the way in. A client allowed to read only sees
+`src/interface/oauth.ts` and `consent.ts`), so a client added without the header is sent to the copy's consent window:
+`/mcp/authorize` serves the page's `consent.html` (`web/src/consentMain.ts` mounts the design system's ClientConsent),
+which shows the client by the name it registered with and sends the person back to it after «Allow» or «Cancel».
+Settings → Connections shows the address and the connected clients (`web/src/application/connections.ts`). A client allowed to read only sees
 every tool and is refused each one that records; the key may do everything. `/api/connections` lists the connected
 clients (when connected, last used, rights), changes their rights and disconnects one (`connections.ts`): a change
 holds from the client's next call, with the tokens it already has.
@@ -148,16 +151,18 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
 ../../packages/domain/      @vikha/domain: the plan's shapes, Money and SemVer, shared with the page
 web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
-  application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer)
-  infrastructure/           httpPlanSource.ts, httpUpdates.ts (the server)
-  presentation/ganttPage.ts mounts the design system's GanttApp; draws nothing of its own
-  main.ts                   the composition root
+  application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer),
+                            connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel)
+  infrastructure/           httpPlanSource.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts (the server)
+  presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; nothing of their own
+  index.html, main.ts       the page and its composition root
+  consent.html, consentMain.ts  the consent window /mcp/authorize serves, and its composition root
 design-system/              the Vikha design system, a published version, vendored as is (VERSION.json)
 ```
 
 Atoms, molecules, organisms, views and tokens are the design system's (`design-system/index.d.ts` lists them). The
 page adds no component of its own: ESLint fails any element created outside `presentation/`, and there only
-GanttApp is mounted.
+the design system's components are mounted (GanttApp, SignIn, ClientConsent).
 
 The look is the design system's and nothing else: a change of the design comes from Design as a new version in its
 own repository, `CodeStreamly/Vikha-design` (a `canvas-…` record in its `project/dialogs/archive`), copied into

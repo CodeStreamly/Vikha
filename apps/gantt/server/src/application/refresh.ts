@@ -15,7 +15,7 @@ import { buildPlan } from '../domain/plan.ts';
 import { costShown } from '../domain/stored.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
 import type { Clock, CostsStore, PaymentsStore, Priorities, TaskSource, TeamSource, TimeOffCalendar } from './ports.ts';
-import { Serial } from './serial.ts';
+import { Serial } from '@vikha/domain';
 
 /** A plan, and what could not be read or placed while building it. */
 interface Built {

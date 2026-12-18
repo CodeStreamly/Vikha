@@ -3,7 +3,7 @@
 /** A line of steps: each starts once the one before is over, and a failed step does not stop the next. */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { Serial } from '../../src/application/serial.ts';
+import { Serial } from '../src/serial.ts';
 
 test('a step starts only once the one asked before it is over, and answers its own value', async () => {
   const line = new Serial();

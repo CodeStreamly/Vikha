@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ConflictError, NotConnectedError } from '../../src/application/ports.ts';
-import { answered } from '../../src/infrastructure/serverAnswer.ts';
+import { answered, jsonRequest, readRequest } from '../../src/infrastructure/serverAnswer.ts';
 import type { Reply } from '../../src/infrastructure/serverAnswer.ts';
 
 /** An answer the page wants: a count. */
@@ -54,4 +54,18 @@ void test('a body that is not JSON, or not an object, names the HTTP status', as
     message: 'HTTP 502',
   });
   await assert.rejects(answered(makeReply(200, 'ok'), complete), { message: 'HTTP 200' });
+});
+
+void test('a read asks for JSON, and a write sends its body as JSON and asks for JSON back', () => {
+  assert.deepEqual(
+    [readRequest('GET'), jsonRequest('PUT', { rights: 'read' })],
+    [
+      { method: 'GET', headers: { Accept: 'application/json' } },
+      {
+        method: 'PUT',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: '{"rights":"read"}',
+      },
+    ],
+  );
 });

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-// Builds the page into dist/: the host (src/main.ts bundled by esbuild into host.js), the vendored design system
+// Builds the page into dist/: the host (src/main.ts bundled by esbuild into host.js), the consent window an AI client
+// opens (src/consent.html with src/consentMain.ts bundled into consent.js), the vendored design system
 // (../design-system: its files and its fonts as ds/fonts/), React, the chart library (vendor/echarts.mjs bundled into
 // vendor/echarts.js as window.echarts) and the IBM Plex fonts from node_modules. Nothing is fetched at run time; the
 // server serves dist/ as is. Every path here is the web package's (apps/gantt/web), one folder above this script.
@@ -32,6 +33,7 @@ cpSync(join(ds, 'fonts'), join(dist, 'ds', 'fonts'), { recursive: true });
 
 const statics = [
   [join(here, 'src', 'index.html'), join(dist, 'index.html')],
+  [join(here, 'src', 'consent.html'), join(dist, 'consent.html')],
   ...['bundle.js', 'bundle.css', 'tokens.css'].map((f) => [join(ds, f), join(dist, 'ds', f)]),
 ];
 for (const [from, to] of statics) cpSync(from, to);
@@ -56,6 +58,8 @@ const host = {
   legalComments: 'none',
   logLevel: watching ? 'info' : 'warning',
 };
+// The consent window's own script, built as the host is.
+const consent = { ...host, entryPoints: [join(here, 'src', 'consentMain.ts')], outfile: join(dist, 'consent.js') };
 // Apache ECharts, only the parts vendor/echarts.mjs registers, as the global the design system draws with.
 const charts = {
   stdin: {
@@ -90,15 +94,22 @@ const react = {
   define: { 'process.env.NODE_ENV': '"production"' },
 };
 await build(react);
-// index.html must load React and the chart library before the design system's bundle, which reads both.
-const page = readFileSync(join(here, 'src', 'index.html'), 'utf8');
-const bundleAt = page.indexOf('src="ds/bundle.js"');
-for (const global of ['src="vendor/react.js"', 'src="vendor/echarts.js"']) {
-  const at = page.indexOf(global);
-  if (at < 0 || at > bundleAt) throw new Error(`index.html: ${global} must load before ds/bundle.js`);
+// Each page must load React and the chart library before the design system's bundle, which reads both; consent.html
+// names them from the site's root, since the server sends it for /mcp/authorize.
+for (const [name, root] of [
+  ['index.html', ''],
+  ['consent.html', '/'],
+]) {
+  const page = readFileSync(join(here, 'src', name), 'utf8');
+  const bundleAt = page.indexOf(`src="${root}ds/bundle.js"`);
+  for (const global of [`src="${root}vendor/react.js"`, `src="${root}vendor/echarts.js"`]) {
+    const at = page.indexOf(global);
+    if (bundleAt < 0 || at < 0 || at > bundleAt) throw new Error(`${name}: ${global} must load before ds/bundle.js`);
+  }
 }
 if (watching) {
   await (await context(host)).watch();
+  await (await context(consent)).watch();
   for (const [from, to] of statics) {
     watchFile(from, { interval: 1000 }, () => {
       cpSync(from, to);
@@ -107,6 +118,7 @@ if (watching) {
   }
 } else {
   await build(host);
+  await build(consent);
 }
 
 // The weights the design system uses (README: Plex Sans 400-700, Plex Mono 400-600), Latin and Cyrillic.

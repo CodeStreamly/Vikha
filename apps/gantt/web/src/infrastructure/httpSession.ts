@@ -8,6 +8,7 @@
  * `GET /api/session` answers 200 with the person and the ways, or 401 with the ways alone: both are a session.
  */
 import type { PageSession, SessionSource, SignedInPerson, WorkspaceRole } from '../application/session.ts';
+import { fieldOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 /** The status of a request from nobody signed in. */
@@ -16,13 +17,9 @@ const UNAUTHORIZED = 401;
 /** The status of a sign-out done. */
 const NO_CONTENT = 204;
 
-/** A property of an object, or undefined. */
-const field = (value: unknown, key: string): unknown =>
-  typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
-
 /** The ways, when the answer lists them as texts. */
 function waysOf(body: unknown): readonly string[] | null {
-  const ways = field(body, 'ways');
+  const ways = fieldOf(body, 'ways');
   if (!Array.isArray(ways)) return null;
   const listed: readonly unknown[] = ways;
   const texts = listed.filter((way): way is string => typeof way === 'string');
@@ -31,17 +28,17 @@ function waysOf(body: unknown): readonly string[] | null {
 
 /** The role, when the answer names one the page knows. */
 function roleOf(person: unknown): WorkspaceRole | null {
-  const role = field(person, 'role');
+  const role = fieldOf(person, 'role');
   return role === 'owner' || role === 'member' ? role : null;
 }
 
 /** The person, when the answer names them with a name, an email, a member id or null, and a role. */
 function personOf(body: unknown): SignedInPerson | null {
-  const person = field(body, 'person');
+  const person = fieldOf(body, 'person');
   const [name, email, member, role] = [
-    field(person, 'name'),
-    field(person, 'email'),
-    field(person, 'member'),
+    fieldOf(person, 'name'),
+    fieldOf(person, 'email'),
+    fieldOf(person, 'member'),
     roleOf(person),
   ];
   if (typeof name !== 'string' || typeof email !== 'string' || role === null) return null;

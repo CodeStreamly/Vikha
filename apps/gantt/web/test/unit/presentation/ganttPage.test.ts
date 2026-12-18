@@ -134,6 +134,7 @@ function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mo
     },
     window,
     versionProps: () => version,
+    connections: () => ({}),
     signedIn: null,
   };
 }
@@ -152,6 +153,18 @@ void test('every drawn state shows where to support the author', () => {
       { coin: 'USDT', network: 'TRC20', address: 'TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3' },
       { coin: 'USDT', network: 'TRC20', address: 'TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3' },
     ],
+  );
+});
+
+void test('every drawn state carries Settings → Connections as the host has it at that draw', () => {
+  const drawn = makeDrawn();
+  const states = [{}, { mcp: { url: 'https://vikha.acme.example/mcp', clients: [] } }];
+  const draw = mountPage({ ...makePageDeps(makeHost(PAGE, drawn)), connections: () => states.shift() ?? {} });
+  draw('loading', {});
+  draw('loading', {});
+  assert.deepEqual(
+    drawn.props.map((p) => p.mcp),
+    [undefined, { url: 'https://vikha.acme.example/mcp', clients: [] }],
   );
 });
 

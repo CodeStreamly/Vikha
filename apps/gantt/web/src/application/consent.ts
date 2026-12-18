@@ -1,0 +1,81 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The consent window an outside AI client opens to connect to the copy: what it shows, and the person's Allow or
+ * Cancel sending the browser back to the client.
+ *
+ * @remarks
+ * The request is the query string the client opened the window with, handed to the server as is: the server checks
+ * it again on every answer. A refusal by the server (an unknown client, a request already answered) is said to the
+ * person and is no fault of the page; any other failure is also reported.
+ */
+import type { ClientConsentProps } from '../../../design-system/index.d.ts';
+import type { ClientRights, ConsentServer, ErrorReporter } from './ports.ts';
+import { RequestRefusedError } from './ports.ts';
+
+/** What ClientConsent shows before the person answers: the client and the workspaces, or why it cannot ask. */
+export type ConsentOpened = Pick<ClientConsentProps, 'client' | 'workspaces' | 'state' | 'why'>;
+
+/** The consent server, where the page's failures go, and how the browser is sent back to the client. */
+interface ConsentPorts {
+  readonly server: ConsentServer;
+  readonly reporter: ErrorReporter;
+  readonly go: (url: string) => void;
+}
+
+/** Report a failure unless it is the server's refusal; a refusal that names where the client waits sends the browser there. */
+function handOn(ports: Pick<ConsentPorts, 'reporter' | 'go'>, error: unknown, action: string): void {
+  if (!(error instanceof RequestRefusedError)) ports.reporter.report(error, { action });
+  else if (error.back !== null) ports.go(error.back);
+}
+
+/** The reason a failure gives the person. */
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * What the window shows for the request: the client by the name it registered with, or failed with the reason.
+ *
+ * @remarks
+ * The kind is always `other`: the name is the client's own word, never checked, and ClientConsent shows Vikha's own
+ * label in place of the name for a known kind, which would vouch for a name anyone can give.
+ */
+export async function openConsent(
+  server: ConsentServer,
+  request: string,
+  reporter: ErrorReporter,
+): Promise<ConsentOpened> {
+  try {
+    const asked = await server.ask(request);
+    return { client: { kind: 'other', name: asked.client }, workspaces: asked.workspaces };
+  } catch (error: unknown) {
+    if (!(error instanceof RequestRefusedError)) reporter.report(error, { action: 'open the consent window' });
+    return { client: null, workspaces: [], state: 'failed', why: reasonOf(error) };
+  }
+}
+
+/**
+ * Allow the client with these rights, then send the browser back to it with its code.
+ *
+ * @remarks
+ * Rejects when the server did not allow it, so ClientConsent says why; the browser goes back to the client only when
+ * the refusal names where it waits, so the client hears it too.
+ */
+export async function allowClient(ports: ConsentPorts, request: string, rights: ClientRights): Promise<void> {
+  try {
+    ports.go(await ports.server.answer(request, { answer: 'allow', rights }));
+  } catch (error: unknown) {
+    handOn(ports, error, 'allow a client');
+    throw error;
+  }
+}
+
+/** Cancel: the client hears access_denied as the browser goes back to it; a failure is reported, never thrown. */
+export async function cancelClient(ports: ConsentPorts, request: string): Promise<void> {
+  try {
+    ports.go(await ports.server.answer(request, { answer: 'cancel' }));
+  } catch (error: unknown) {
+    handOn(ports, error, 'cancel a client');
+  }
+}

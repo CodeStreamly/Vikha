@@ -3,6 +3,7 @@
   "entry": [
     "apps/gantt/web/test/**/*.test.ts",
     "apps/gantt/web/builder/build.mjs",
+    "apps/gantt/web/src/consentMain.ts",
     "apps/gantt/web/eslint.config.mjs",
     "apps/gantt/server/test/**/*.test.ts",
     "apps/gantt/server/vitest.config.ts",
@@ -11,7 +12,13 @@
     "packages/domain/vitest.config.ts",
     "packages/domain/eslint.config.mjs"
   ],
-  "ignorePatterns": ["apps/gantt/web/src/index.html", "apps/gantt/design-system/**", "plugins/**", "**/*.mdx"],
+  "ignorePatterns": [
+    "apps/gantt/web/src/index.html",
+    "apps/gantt/web/src/consent.html",
+    "apps/gantt/design-system/**",
+    "plugins/**",
+    "**/*.mdx"
+  ],
   "usedClassMembers": [{ "extends": "Error", "members": ["conflict"] }],
   "duplicates": {
     "mode": "semantic",
@@ -34,7 +41,7 @@
     "zones": [
       {
         "name": "main",
-        "patterns": ["apps/gantt/web/src/main.ts"]
+        "patterns": ["apps/gantt/web/src/main.ts", "apps/gantt/web/src/consentMain.ts"]
       },
       {
         "name": "presentation",
@@ -207,6 +214,7 @@
         "apps/gantt/web/eslint.config.mjs",
         "apps/gantt/web/.dependency-cruiser.cjs",
         "apps/gantt/web/src/index.html",
+        "apps/gantt/web/src/consent.html",
         "apps/gantt/server/eslint.config.mjs",
         "apps/gantt/server/vitest.config.ts",
         "apps/gantt/server/.dependency-cruiser.cjs",

@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { uncaughtListeners } from '../../../src/presentation/uncaught.ts';
+import { listenUncaught, uncaughtListeners } from '../../../src/presentation/uncaught.ts';
 import { reporter } from '../../fixtures.ts';
 
 void test('a thrown error is reported with where it was thrown', () => {
@@ -29,4 +29,30 @@ void test('a rejection no one handled is reported with its reason', () => {
   const reported = reporter();
   uncaughtListeners(reported).unhandledrejection({ reason: new Error('HTTP 400') });
   assert.deepEqual(reported.reports, [['HTTP 400', { source: 'unhandled rejection' }]]);
+});
+
+void test('a window listened to reports both its thrown errors and its unhandled rejections', () => {
+  const reported = reporter();
+  const heard: string[] = [];
+  const target = {
+    addEventListener: (type: 'error' | 'unhandledrejection', listener: (event: never) => void) => {
+      heard.push(type);
+      Reflect.apply(listener, undefined, [
+        type === 'error'
+          ? { error: new Error('boom'), message: '', filename: 'consent.js', lineno: 3 }
+          : { reason: new Error('HTTP 500') },
+      ]);
+    },
+  };
+  listenUncaught(target, reported);
+  assert.deepEqual(
+    [heard, reported.reports],
+    [
+      ['error', 'unhandledrejection'],
+      [
+        ['boom', { source: 'window error', where: 'consent.js:3' }],
+        ['HTTP 500', { source: 'unhandled rejection' }],
+      ],
+    ],
+  );
 });

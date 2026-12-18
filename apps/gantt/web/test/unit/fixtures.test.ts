@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fee, makeEmail, makePayment, makePaymentLogEntry, makeShared } from '../fixtures.ts';
 import { makeSignedInPerson } from '../signingIn.ts';
+import { makeConnection, makeConsentAsk } from '../connecting.ts';
 
 void test('an email is invented, at Acme', () => {
   assert.deepEqual([makeEmail(), makeEmail('pm')], ['dana@acme.example', 'pm@acme.example']);
@@ -75,4 +76,25 @@ void test('a person signed in is Dana, dev-1 in the team and its owner, and an o
     role: 'owner',
   });
   assert.notEqual(makeSignedInPerson(), makeSignedInPerson());
+});
+
+void test('a connection is the Acme Agent connected at 09:00 on 3 Dec 2026, read only, never used', () => {
+  assert.deepEqual(makeConnection(), {
+    id: 'grant-1',
+    name: 'Acme Agent',
+    connectedAt: '2026-12-03T09:00:00.000Z',
+    lastUsedAt: null,
+    rights: 'read',
+  });
+  assert.deepEqual(
+    [makeConnection({ rights: 'propose' }).rights, makeConnection({ rights: 'propose' }).id],
+    ['propose', 'grant-1'],
+  );
+  assert.notEqual(makeConnection(), makeConnection());
+});
+
+void test('a consent ask is the Acme Agent asking for the copy at vikha.local, fresh on every call', () => {
+  assert.deepEqual(makeConsentAsk(), { client: 'Acme Agent', workspaces: [{ id: 'copy', name: 'vikha.local' }] });
+  assert.deepEqual(makeConsentAsk({ client: 'Lumen Bot' }).workspaces, [{ id: 'copy', name: 'vikha.local' }]);
+  assert.notEqual(makeConsentAsk().workspaces, makeConsentAsk().workspaces);
 });
