@@ -1,145 +1,190 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The demo's invented studio beyond its tasks: its team, payments, procurements and members, dated from the day the
- * demo was made (here 2026-12-18), each in the shape its use case takes and consistent with the tracker's tasks.
+ * The demo's invented studio beyond its tasks: its team and time off, and what a span of days adds to its books.
+ *
+ * @remarks
+ * The books are the payments that became known, the money received and the procurements booked, each in the shape its
+ * use case takes and consistent with the tracker's tasks. The days are fixed (Friday 2026-12-18, a month on, a year on); the names are
+ * Faker's, so the tests assert the rules, never a name.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { RawPayment } from '../../src/domain/raw.ts';
+import type { DemoSpan } from '../../src/application/ports.ts';
+import { monthStart } from '../../src/infrastructure/demo/calendar.ts';
+import { companyName, SEEDS, seeded } from '../../src/infrastructure/demo/random.ts';
 import { STUDIO } from '../../src/infrastructure/demo/content.ts';
-import { studioTasks } from '../../src/infrastructure/demo/tracker.ts';
+import { workOn } from '../../src/infrastructure/demo/work.ts';
 import { parsed, PAYMENTS } from '../../src/infrastructure/parse.ts';
 
-const MADE = '2026-12-18';
+const TODAY = '2026-12-18';
+const A_MONTH_ON = '2027-01-18';
+const A_YEAR_ON = '2027-12-17';
 
-test("the team's time off is dated from the day the demo was made; the PM's seat has no hours of its own", () => {
-  const people = STUDIO.team(MADE).person ?? [];
+/** What a demo holds once made on the day: everything up to it. */
+function madeOn(day: string): ReturnType<typeof STUDIO.events> {
+  return STUDIO.events({ after: null, upTo: day });
+}
+
+/** Each part of the books as one line per record, to compare two of them. */
+function linesOf(span: DemoSpan): string[][] {
+  const { payments, receipts, costs } = STUDIO.events(span);
+  return [
+    (payments.payments ?? []).map((payment) => JSON.stringify(payment)),
+    receipts.map((receipt) => JSON.stringify(receipt)),
+    costs.map((cost) => JSON.stringify(cost)),
+  ];
+}
+
+test('a demo made on one day and caught up a month later holds exactly what one made a month later holds', () => {
+  const caught = [linesOf({ after: null, upTo: TODAY }), linesOf({ after: TODAY, upTo: A_MONTH_ON })];
+  const merged = [0, 1, 2].map((part) => [...(caught[0]?.[part] ?? []), ...(caught[1]?.[part] ?? [])].toSorted());
+  const whole = linesOf({ after: null, upTo: A_MONTH_ON }).map((lines) => lines.toSorted());
+  const doubled = (caught[1] ?? []).map((lines, part) => lines.filter((line) => caught[0]?.[part]?.includes(line)));
+  assert.deepEqual([merged, doubled], [whole, [[], [], []]]);
+});
+
+test('a span with no new day adds nothing', () => {
+  assert.deepEqual(linesOf({ after: TODAY, upTo: TODAY }), [[], [], []]);
+});
+
+test('every month from January 2026 to a day a year on has money received or a payment falling due', () => {
+  const { payments, receipts } = madeOn(A_YEAR_ON);
+  const months = new Set([
+    ...receipts.map((receipt) => receipt.date.slice(0, 7)),
+    ...(payments.payments ?? []).flatMap((payment) => payment.due_by_contract?.slice(0, 7) ?? []),
+  ]);
+  const quiet: string[] = [];
+  for (let month = 0; monthStart(month) <= A_YEAR_ON; month += 1) quiet.push(monthStart(month).slice(0, 7));
+  assert.deepEqual([quiet.filter((month) => !months.has(month)), quiet.length], [[], 24]);
+});
+
+test('no money is received after the day, and payments are expected and procurements booked up to six months ahead', () => {
+  const { payments, receipts, costs } = madeOn(TODAY);
+  const dues = (payments.payments ?? []).map((payment) => payment.due_by_contract ?? '').toSorted();
+  const froms = costs.map((cost) => cost.from).toSorted();
   assert.deepEqual(
-    people.map((person) => [person.account, person.week_hours, person.away]),
     [
-      ['acct-pm', undefined, undefined],
-      ['acct-nadia', 40, ['2026-12-30..2027-01-03']],
-      ['acct-omar', 32, ['2026-11-28..2026-11-30']],
-      ['acct-lee', 40, ['2027-01-15..2027-01-26']],
-      ['acct-sofia', 40, ['2026-12-21..2026-12-21']],
-      ['acct-theo', 24, undefined],
+      receipts.filter((receipt) => receipt.date > TODAY),
+      (dues.at(-1) ?? '') > '2027-04-18',
+      (froms.at(-1) ?? '') > TODAY,
+    ],
+    [[], true, true],
+  );
+  assert.deepEqual([froms.filter((from) => from > '2027-06-18'), froms[0]], [[], '2026-01-01']);
+});
+
+test("the payments pass the payments file's own check unchanged, with the studio's planning rates", () => {
+  const doc = madeOn(TODAY).payments;
+  const checked: unknown = JSON.parse(JSON.stringify(parsed(PAYMENTS, JSON.stringify(doc))));
+  assert.deepEqual(
+    [checked, doc.settings],
+    [doc, { rates_to_usd: { USD: 1, EUR: 1.08, GBP: 1.27 }, paid_when_received_share: 0.95 }],
+  );
+});
+
+test('every payment is paid in full in the end: some late, some in two parts, the rest about their due day', () => {
+  const { payments, receipts } = madeOn(A_YEAR_ON);
+  const settled = (payments.payments ?? []).filter((payment) => (payment.due_by_contract ?? '') < '2027-09-01');
+  const kinds = settled.map((payment) => {
+    const own = receipts.filter((receipt) => receipt.payment === payment.id);
+    const paid = own.reduce((sum, receipt) => sum + receipt.amount, 0);
+    const delay = Math.max(
+      ...own.map((receipt) => Date.parse(receipt.date) - Date.parse(payment.due_by_contract ?? '')),
+    );
+    if (paid !== payment.amount) return 'short';
+    if (delay > 40 * 86_400_000) return 'late';
+    return own.length === 2 ? 'in two parts' : 'on time';
+  });
+  assert.deepEqual([...new Set(kinds)].toSorted(), ['in two parts', 'late', 'on time']);
+});
+
+test("every milestone and invoice task a payment names is one of the tracker's tasks, and its project's", () => {
+  const items = new Map(workOn(TODAY).map((task) => [task.item.key, task]));
+  const named = (madeOn(TODAY).payments.payments ?? []).flatMap((payment) =>
+    [payment.milestone_epic, payment.invoice_task].flatMap((key) =>
+      typeof key === 'string' ? [[key, payment.project]] : [],
+    ),
+  );
+  const missing = named.filter(([key]) => !items.has(key ?? ''));
+  const epics = named.filter(([key, project]) => items.get(key ?? '')?.project === project);
+  assert.deepEqual([missing, epics.length], [[], named.length / 2]);
+});
+
+test('the studio pays monthly and yearly tools, contractors once, and one referral fee for the payment it brought', () => {
+  const { costs, payments } = madeOn(TODAY);
+  const kinds = [...new Set(costs.map((cost) => `${cost.kind} ${cost.billing}`))].toSorted();
+  const fees = costs.filter((cost) => cost.kind === 'fee');
+  const ids = new Set((payments.payments ?? []).map((payment) => payment.id));
+  assert.deepEqual(
+    [kinds, fees.length, fees.flatMap((fee) => fee.payments ?? []).filter((id) => ids.has(id)).length],
+    [['contractor once', 'fee once', 'tool month', 'tool year'], 1, 1],
+  );
+});
+
+test("the team's time off starts from January 2026 up to six months ahead; the PM's seat has no hours of its own", () => {
+  const people = STUDIO.team(TODAY).person ?? [];
+  const days = people
+    .flatMap((person) => person.away ?? [])
+    .map((range) => range.slice(0, 10))
+    .toSorted();
+  assert.deepEqual(
+    [
+      people.map((person) => [person.account, person.week_hours]),
+      days[0]?.slice(0, 7),
+      (days.at(-1) ?? '') <= '2027-06-18',
+    ],
+    [
+      [
+        ['acct-pm', undefined],
+        ['acct-nadia', 40],
+        ['acct-omar', 32],
+        ['acct-lee', 40],
+        ['acct-sofia', 40],
+        ['acct-theo', 24],
+      ],
+      '2026-01',
+      true,
     ],
   );
   assert.equal(STUDIO.seat, 'acct-pm');
 });
 
-test("the payments pass the payments file's own check unchanged, one of them late and unpaid", () => {
-  const doc = STUDIO.payments(MADE);
-  const late = doc.payments?.find((payment) => payment.id === 'PAY-2');
-  const checked: unknown = JSON.parse(JSON.stringify(parsed(PAYMENTS, JSON.stringify(doc))));
-  assert.deepEqual(checked, doc);
+test('a later day keeps the earlier time off and adds to it', () => {
+  const before = (STUDIO.team(TODAY).person ?? []).map((person) => person.away ?? []);
+  const after = (STUDIO.team(A_YEAR_ON).person ?? []).map((person) => person.away ?? []);
   assert.deepEqual(
-    [doc.settings, late?.due_by_contract, late?.invoices?.[0]],
+    after.map((ranges, index) => ranges.slice(0, before[index]?.length)),
+    before,
+  );
+});
+
+test("each member is a person of the team, under the team's own email; Omar sees only the apps and data platforms", () => {
+  const emails = new Map((STUDIO.team(TODAY).person ?? []).map((person) => [person.account, person.email]));
+  const [nadia, omar] = STUDIO.members(TODAY);
+  const kinds = [...new Set((omar?.projects ?? []).map((name) => name.replace(/^.* — /u, '')))].toSorted();
+  assert.deepEqual(
+    [nadia, [omar?.email, emails.get(omar?.person ?? ''), omar?.role], kinds],
     [
-      { rates_to_usd: { USD: 1, EUR: 1.08, GBP: 1.27 }, paid_when_received_share: 0.95 },
-      '2026-12-12',
-      { no: 'INV-102', date: '2026-11-28', period: '2026-11', amount: 3000, currency: 'EUR', status: 'sent' },
+      { email: 'nadia@studio.example', person: 'acct-nadia', role: 'manager', projects: null },
+      ['omar@studio.example', 'omar@studio.example', 'member'],
+      ['Data platform', 'Mobile app'],
     ],
   );
 });
 
-/** The payment with this id, made on MADE. */
-function paymentOf(id: string): RawPayment | undefined {
-  return STUDIO.payments(MADE).payments?.find((payment) => payment.id === id);
-}
-
-test('a paid advance reads as the payments file writes it: due at the start, its invoice paid in dollars', () => {
-  assert.deepEqual(paymentOf('PAY-1'), {
-    id: 'PAY-1',
-    client: 'Acme',
-    project: 'Acme — Website',
-    what: 'Advance',
-    trigger: 'start',
-    terms_days: 0,
-    amount: 4000,
-    currency: 'EUR',
-    due_by_contract: '2026-11-03',
-    invoices: [
-      {
-        no: 'INV-101',
-        date: '2026-11-03',
-        period: '2026-11',
-        amount_usd: 4320,
-        status: 'paid',
-        received_usd: 4320,
-        paid_on: '2026-11-08',
-      },
-    ],
-  });
-});
-
-test('a milestone payment names its epic and terms, and its invoice task only when it has one', () => {
+test('money received on the last day of a span is in it, and not in the span that starts after it', () => {
+  const on = (span: DemoSpan): string[] =>
+    STUDIO.events(span)
+      .receipts.filter((one) => one.date === '2026-03-06')
+      .map((one) => one.payment);
   assert.deepEqual(
-    [paymentOf('PAY-3')?.invoice_task, paymentOf('PAY-8')],
-    [
-      'DEMO-17',
-      {
-        id: 'PAY-8',
-        client: 'Lumen Works',
-        project: 'Lumen Works — Mobile app',
-        what: 'Store release',
-        trigger: 'milestone',
-        milestone_epic: 'DEMO-29',
-        terms_days: 30,
-        amount: 6000,
-        currency: 'USD',
-        due_by_contract: '2027-03-18',
-      },
-    ],
+    [on({ after: null, upTo: '2026-03-06' }), on({ after: '2026-03-06', upTo: TODAY })],
+    [['PAY-21'], []],
   );
 });
 
-test("every milestone and invoice task a payment names is one of the tracker's tasks", () => {
-  const keys = new Set(studioTasks().tasks.map((row) => row.key));
-  const named = (STUDIO.payments(MADE).payments ?? []).flatMap((payment) => [
-    payment.milestone_epic,
-    payment.invoice_task,
-  ]);
-  const missing = named.filter((key): key is string => typeof key === 'string' && !keys.has(key));
-  assert.deepEqual(missing, []);
-});
-
-test('the procurements are dated from the day the demo was made, and the referral fee names the payment it was for', () => {
-  const costs = STUDIO.costs(MADE);
-  assert.deepEqual(
-    costs.map((cost) => [cost.kind, cost.billing, cost.from, cost.to, cost.payments]),
-    [
-      ['tool', 'month', '2026-09-19', null, undefined],
-      ['tool', 'month', '2026-11-18', null, undefined],
-      ['tool', 'year', '2026-08-20', null, undefined],
-      ['tool', 'month', '2026-10-09', '2026-12-08', undefined],
-      ['contractor', 'once', '2026-12-08', null, undefined],
-      ['contractor', 'once', '2026-12-26', null, undefined],
-      ['fee', 'once', '2026-10-24', null, ['PAY-6']],
-    ],
-  );
-});
-
-test('the money received on the late design payment is half of it, in euros, three days before the demo', () => {
-  assert.deepEqual(STUDIO.receipts(MADE), [
-    { payment: 'PAY-2', date: '2026-12-15', amount: 1500, rate: 1.08, rateSource: 'manual' },
-  ]);
-});
-
-test("each member is a person of the team, under the team's own email", () => {
-  const emails = new Map((STUDIO.team(MADE).person ?? []).map((person) => [person.account, person.email]));
-  const members = STUDIO.members();
-  assert.deepEqual(
-    members.map((member) => [member.email, emails.get(member.person), member.role, member.projects]),
-    [
-      ['nadia@studio.example', 'nadia@studio.example', 'manager', null],
-      [
-        'omar@studio.example',
-        'omar@studio.example',
-        'member',
-        ['Lumen Works — Mobile app', 'Northwind — Data platform'],
-      ],
-    ],
-  );
+test("an invented company's name is one company: of Faker's list of three people, the first", () => {
+  const names = Array.from({ length: 5 }, (_, part) => companyName(seeded(0, SEEDS.project, part)));
+  assert.deepEqual(names, ['Corwin - Willms', 'Heller', 'Anderson - Denesik', 'Donnelly - Dickens', 'Thompson']);
 });

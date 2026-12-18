@@ -39,7 +39,8 @@ const SETTINGS = z.object({
   team: TEAM.optional(),
   origin: z.enum(['environment', 'demo']).optional(),
   owner: z.string().optional(),
-  madeOn: z.string().optional(),
+  madeOn: z.iso.date().optional(),
+  caughtUpTo: z.iso.date().optional(),
 });
 
 /**
@@ -152,6 +153,18 @@ export class DbWorkspaces extends DbStore implements Workspaces {
       .updateTable('workspaces')
       .set({
         settings: sql`jsonb_set(settings, '{team}', ${JSON.stringify(team)}::jsonb)`,
+        updated_at: sql`now()`,
+      })
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+  }
+
+  /** Keep the day the demo was last caught up to. */
+  async keepCaughtUp(id: string, day: string): Promise<void> {
+    await this.db
+      .updateTable('workspaces')
+      .set({
+        settings: sql`jsonb_set(settings, '{caughtUpTo}', to_jsonb(${day}::text))`,
         updated_at: sql`now()`,
       })
       .where('id', '=', id)

@@ -9,6 +9,7 @@ packages:
 catalog:
   "@eslint-community/eslint-plugin-eslint-comments": 4.8.1
   "@eslint/js": 10.0.1
+  "@faker-js/faker": 10.6.0
   "@fast-check/vitest": 0.6.2
   "@fontsource/ibm-plex-mono": 5.3.2
   "@fontsource/ibm-plex-sans": 5.3.1

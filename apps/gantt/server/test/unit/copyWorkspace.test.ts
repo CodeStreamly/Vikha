@@ -8,7 +8,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { following, type Parts } from '../../src/application/workspace.ts';
+import { following } from '../../src/application/following.ts';
+import type { Parts } from '../../src/application/workspace.ts';
 import { makeEmail } from '../factories.ts';
 import { makeNewcomer, openCopy, openKeptCopy } from '../copying.ts';
 import { makeWorkspaceDraft } from '../workspaces.ts';

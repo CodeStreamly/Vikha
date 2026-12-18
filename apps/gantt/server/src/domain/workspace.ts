@@ -59,6 +59,8 @@ export interface WorkspaceSettings {
   readonly owner?: string | undefined;
   /** The day a demo was made, its invented work dated from it; absent in any other workspace. */
   readonly madeOn?: string | undefined;
+  /** The last day a demo was caught up to, its studio's days up to it put in; absent in any other workspace. */
+  readonly caughtUpTo?: string | undefined;
 }
 
 /** The tokens a workspace holds; an empty one is not set. */

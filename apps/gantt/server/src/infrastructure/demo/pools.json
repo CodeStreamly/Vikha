@@ -1,0 +1,230 @@
+{
+  "columns": {
+    "kinds": "label, milestones [title, weeks, tasks [title, role, hours]], contractor [title, vendor, amount in USD, milestone], subscriptions [title, vendor, amount in USD a month, from milestone, to milestone or null]"
+  },
+  "kinds": [
+    [
+      "Website",
+      [
+        [
+          "Discovery",
+          3,
+          [
+            ["Interviews with the client's team", "designer", 12],
+            ["Site map and content inventory", "designer", 16],
+            ["Analytics review of the old site", "developer", 8]
+          ]
+        ],
+        [
+          "Design",
+          4,
+          [
+            ["Wireframes for the main pages", "designer", 28],
+            ["Visual design and the style guide", "designer", 36],
+            ["Design review with the client", "pm", 4]
+          ]
+        ],
+        [
+          "Build",
+          7,
+          [
+            ["Page templates and components", "developer", 48],
+            ["Content management set-up", "developer", 32],
+            ["Contact and newsletter forms", "developer", 16],
+            ["Content migration", "developer", 24],
+            ["Accessibility pass", "designer", 12]
+          ]
+        ],
+        [
+          "Launch",
+          2,
+          [
+            ["Speed and search checks", "developer", 10],
+            ["Domain switch and redirects", "developer", 6]
+          ]
+        ]
+      ],
+      ["Copywriting for the main pages", 1400, 1],
+      [
+        ["Stock photos", "Picturely", 29, 1, 1],
+        ["Website hosting", "Cloudnest", 40, 3, null]
+      ]
+    ],
+    [
+      "Mobile app",
+      [
+        [
+          "Discovery",
+          3,
+          [
+            ["Workshops on the app's flows", "designer", 14],
+            ["Backend interfaces review", "developer", 12]
+          ]
+        ],
+        [
+          "UX and UI design",
+          5,
+          [
+            ["User flows and wireframes", "designer", 30],
+            ["Screens and the app's design system", "designer", 44],
+            ["Clickable prototype", "designer", 14]
+          ]
+        ],
+        [
+          "Build",
+          9,
+          [
+            ["Sign-in and onboarding", "developer", 30],
+            ["Main screens and navigation", "developer", 52],
+            ["Push notifications", "developer", 18],
+            ["Payments in the app", "developer", 34],
+            ["Crash and usage reporting", "developer", 10]
+          ]
+        ],
+        [
+          "Beta",
+          3,
+          [
+            ["Beta build to testers", "developer", 8],
+            ["Fixes from the beta feedback", "developer", 30]
+          ]
+        ],
+        [
+          "Store release",
+          2,
+          [
+            ["Store listings and screenshots", "designer", 10],
+            ["Release to both stores", "developer", 8]
+          ]
+        ]
+      ],
+      ["Illustrations for the app", 1200, 1],
+      [
+        ["Beta testing service", "Testflow", 49, 3, 4],
+        ["App backend hosting", "Cloudnest", 65, 2, null]
+      ]
+    ],
+    [
+      "Data platform",
+      [
+        [
+          "Audit",
+          3,
+          [
+            ["Inventory of the data sources", "developer", 16],
+            ["Reports the team uses today", "designer", 10]
+          ]
+        ],
+        [
+          "Pipeline",
+          8,
+          [
+            ["Ingestion from the sales system", "developer", 40],
+            ["Ingestion from the warehouse", "developer", 36],
+            ["Data quality checks", "developer", 24],
+            ["Nightly loads and alerts", "developer", 16]
+          ]
+        ],
+        [
+          "Reports",
+          6,
+          [
+            ["Report designs", "designer", 24],
+            ["Sales dashboard", "developer", 28],
+            ["Stock dashboard", "developer", 24]
+          ]
+        ],
+        [
+          "Hand-over",
+          2,
+          [
+            ["Training for the client's analysts", "pm", 6],
+            ["Runbook and access hand-over", "developer", 8]
+          ]
+        ]
+      ],
+      ["Data audit", 2000, 0],
+      [["Data warehouse", "Stackgrid", 120, 1, null]]
+    ],
+    [
+      "Online shop",
+      [
+        [
+          "Discovery",
+          2,
+          [
+            ["Catalogue and stock review", "developer", 10],
+            ["Checkout journey workshop", "designer", 10]
+          ]
+        ],
+        [
+          "Design",
+          4,
+          [
+            ["Product and category pages", "designer", 30],
+            ["Cart and checkout screens", "designer", 22]
+          ]
+        ],
+        [
+          "Catalogue and checkout",
+          8,
+          [
+            ["Product import", "developer", 26],
+            ["Search and filters", "developer", 30],
+            ["Checkout and payments", "developer", 40],
+            ["Order e-mails", "developer", 12]
+          ]
+        ],
+        [
+          "Launch",
+          3,
+          [
+            ["Load test before the sale", "developer", 12],
+            ["Launch checklist", "pm", 4]
+          ]
+        ]
+      ],
+      ["Product photography", 1800, 1],
+      [["Shop platform plan", "Cartwise", 79, 2, null]]
+    ],
+    [
+      "Brand refresh",
+      [
+        [
+          "Research",
+          3,
+          [
+            ["Interviews with customers", "designer", 16],
+            ["Review of the competitors' brands", "designer", 12]
+          ]
+        ],
+        [
+          "Identity",
+          5,
+          [
+            ["Logo and type", "designer", 36],
+            ["Colour and imagery", "designer", 24]
+          ]
+        ],
+        [
+          "Guidelines",
+          4,
+          [
+            ["Brand book", "designer", 30],
+            ["Templates for slides and documents", "designer", 18]
+          ]
+        ],
+        [
+          "Rollout",
+          4,
+          [
+            ["New look on the website", "developer", 24],
+            ["Social media kit", "designer", 14]
+          ]
+        ]
+      ],
+      ["Brand photography", 1600, 1],
+      [["Font licences", "Typefoundry", 35, 1, null]]
+    ]
+  ]
+}

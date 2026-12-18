@@ -5,11 +5,12 @@
  * person in the PM's seat as the owner, connected to nothing but the invented tracker.
  *
  * @remarks
- * Its money, procurements and members are put in through their use cases (`application/demo.ts`), dated from the day
- * it was made.
+ * Its money, procurements and members are put in through their use cases (`application/demo.ts`): the invented
+ * studio's life up to the day it was made, which is the day it is caught up to; each later day it is opened on adds
+ * the days between.
  */
 import type { TeamToml } from './team.ts';
-import type { WorkspaceDraft } from './workspace.ts';
+import { originOf, type WorkspaceDraft, type WorkspaceSettings } from './workspace.ts';
 
 /** The demo workspace's name. */
 export const DEMO_NAME = 'Demo';
@@ -55,6 +56,23 @@ export function demoDraft(seed: TeamToml, newcomer: Newcomer, start: DemoStart):
     origin: 'demo' as const,
     owner: newcomer.email.toLowerCase(),
     madeOn: start.made,
+    caughtUpTo: start.made,
   };
   return { name: DEMO_NAME, settings, secrets: { trackerToken: '', timeOffAddress: '' } };
+}
+
+/**
+ * The day a demo was last caught up to, when today is later: null for a demo caught up to today, for a demo made
+ * before days were kept, and for any other workspace.
+ */
+export function behindDay(settings: WorkspaceSettings | undefined, today: string): string | null {
+  const day = settings?.caughtUpTo;
+  if (settings === undefined || originOf(settings) !== 'demo' || day === undefined) return null;
+  return day < today ? day : null;
+}
+
+/** The held team with each person's time off as the studio's team gives it; the newcomer in the seat stays. */
+export function withTimeOff(held: TeamToml, studio: TeamToml): TeamToml {
+  const away = new Map((studio.person ?? []).map((person) => [person.account, person.away]));
+  return { ...held, person: (held.person ?? []).map((person) => ({ ...person, away: away.get(person.account) })) };
 }

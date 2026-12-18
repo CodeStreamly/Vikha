@@ -59,13 +59,13 @@ export function browseBase(site: string): string {
 }
 
 /**
- * Where the workspace's tasks and priorities come from: a demo's invented tracker, dated from the day it was made;
+ * Where the workspace's tasks and priorities come from: a demo's invented tracker, laid out for the day it is read on;
  * else Jira over the environment's account, or its task copy alone.
  */
 function taskSources(env: Env, workspace: Workspace | null, zone: string): readonly [TaskSource, Priorities | null] {
   const clock = new SystemClock(zone);
   if (workspace === null || originOf(workspace.settings) !== 'demo') return atlassian(env, zone, shapeFor(workspace));
-  const tracker = new DemoTracker(workspace.settings.madeOn ?? clock.today(), () => clock.minute());
+  const tracker = new DemoTracker(clock);
   return [tracker, tracker];
 }
 

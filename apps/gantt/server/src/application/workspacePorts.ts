@@ -16,6 +16,8 @@ export interface Workspaces {
   keepFirst(draft: WorkspaceDraft): Promise<Workspace | null>;
   /** Keep this team in the workspace, in place of the one it holds. */
   keepTeam(id: string, team: TeamToml): Promise<void>;
+  /** Keep the day a demo workspace was last caught up to, `YYYY-MM-DD`. */
+  keepCaughtUp(id: string, day: string): Promise<void>;
   /** Keep this email, lower case, as the workspace's owner when it has none: false when it has one already. */
   keepOwner(id: string, email: string): Promise<boolean>;
   /** Delete the workspace and every row of its data for good, in one transaction; the copy's mark stays. */
@@ -43,20 +45,32 @@ export interface DemoMember {
   readonly projects: readonly string[] | null;
 }
 
-/** The invented studio a demo is filled with, dated from the day it is made (`YYYY-MM-DD`). */
+/** The days a demo is caught up over: after the day it was last caught up to (null: a demo being made), up to today. */
+export interface DemoSpan {
+  readonly after: string | null;
+  readonly upTo: string;
+}
+
+/** What a span of days adds to a demo's books, each part through its use case. */
+export interface DemoEvents {
+  /** The payments that became known, as the PM's payments file holds them. */
+  readonly payments: RawPaymentsDoc;
+  /** The money received on the demo's payments. */
+  readonly receipts: readonly DemoReceipt[];
+  /** What the studio booked to pay for. */
+  readonly costs: readonly DemoCost[];
+}
+
+/** The invented studio a demo is filled with: one timeline, of which a day (`YYYY-MM-DD`) shows up to six months ahead. */
 export interface DemoContent {
   /** The id of the PM's seat: the newcomer takes it, and the demo's changes are theirs. */
   readonly seat: string;
-  /** The team. */
-  team(made: string): TeamToml;
-  /** The clients' payments, as the PM's payments file holds them. */
-  payments(made: string): RawPaymentsDoc;
-  /** What the studio pays for. */
-  costs(made: string): DemoCost[];
-  /** Money received on its payments besides what their invoices say was paid. */
-  receipts(made: string): DemoReceipt[];
-  /** Who sees what besides the owner. */
-  members(): readonly DemoMember[];
+  /** The team, with the time off known on the day. */
+  team(day: string): TeamToml;
+  /** What the span of days adds to the demo's books. */
+  events(span: DemoSpan): DemoEvents;
+  /** Who sees what besides the owner, the projects named as known on the day. */
+  members(day: string): readonly DemoMember[];
 }
 
 /** A member's role, rights or state as set, with who set them (their email) and why. */

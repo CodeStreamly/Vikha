@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { STUDIO } from '../../src/infrastructure/demo/content.ts';
 import { LOG } from '../../src/interface/log.ts';
 import { wire } from '../../src/wiring.ts';
 import { makeNewcomer } from '../copying.ts';
@@ -43,24 +44,41 @@ test('a deleted workspace is logged and its parts let go; the demo made next is 
   });
 }, 120_000);
 
-test('the demo an empty copy makes is the invented studio, put in through the use cases', async () => {
+/** Procurements as compared: by their first day, then their title. */
+function byDayThenTitle(a: readonly unknown[], b: readonly unknown[]): number {
+  return `${String(a[1])} ${String(a[0])}`.localeCompare(`${String(b[1])} ${String(b[0])}`);
+}
+
+/** What a demo made over a fresh copy on this database holds: its days, payments, money received, procurements, members. */
+async function demoMadeOver(url: string): Promise<{ readonly made: string; readonly filled: unknown[] }> {
+  const root = folder();
+  const env = { TEAM_FILE: join(root, 'none.toml'), CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url };
+  const { services, db } = await wire(env, new KeptReports());
+  await services.workspace.welcome(makeNewcomer());
+  const settings = services.workspace.held()?.settings;
+  const { plan } = await services.plan.last();
+  const filled = [
+    [settings?.caughtUpTo, plan.items.some((item) => item.key === 'DEMO-101')],
+    (plan.payments ?? []).map((payment) => payment.id).toSorted(),
+    (plan.payments ?? []).flatMap((payment) => payment.received).length,
+    (plan.costs ?? [])
+      .map((cost) => [cost.title, cost.from, cost.log.map((entry) => entry.action)])
+      .toSorted(byDayThenTitle),
+    (await services.team.members()).map((member) => [member.email, member.role]),
+  ];
+  await db.destroy();
+  return { made: settings?.madeOn ?? '', filled };
+}
+
+test('the demo an empty copy makes is the invented studio up to its day, put in through the use cases', async () => {
   await withDatabase(async (url) => {
-    const root = folder();
-    const env = { TEAM_FILE: join(root, 'none.toml'), CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url };
-    const { services, db } = await wire(env, new KeptReports());
-    await services.workspace.welcome(makeNewcomer());
-    const { plan } = await services.plan.last();
-    const filled = [
-      plan.items.length,
-      (plan.payments ?? []).map((payment) => payment.id).toSorted(),
-      (plan.costs ?? []).map((cost) => cost.id).toSorted(),
-      (await services.team.members()).map((member) => [member.email, member.role]),
-    ];
-    await db.destroy();
+    const { made, filled } = await demoMadeOver(url);
+    const studio = STUDIO.events({ after: null, upTo: made });
     assert.deepEqual(filled, [
-      62,
-      ['PAY-1', 'PAY-2', 'PAY-3', 'PAY-4', 'PAY-5', 'PAY-6', 'PAY-7', 'PAY-8'],
-      ['CO-001', 'CO-002', 'CO-003', 'CO-004', 'CO-005', 'CO-006', 'CO-007'],
+      [made, true],
+      (studio.payments.payments ?? []).map((payment) => payment.id).toSorted(),
+      studio.receipts.length,
+      studio.costs.map((cost) => [cost.title, cost.from, ['cost.add']]).toSorted(byDayThenTitle),
       [
         ['pat@acme.example', 'owner'],
         ['nadia@studio.example', 'manager'],
