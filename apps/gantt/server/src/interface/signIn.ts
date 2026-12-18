@@ -14,7 +14,7 @@ import type { Hono, MiddlewareHandler } from 'hono';
 import type { EntryService } from '../application/entry.ts';
 import type { Carried, SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
-import { json, type Bound, type Ctx } from './answering.ts';
+import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { bare, cookie, cookieOf, KEPT } from './cookies.ts';
 import type { Services } from './services.ts';
 import { FORGOTTEN, namedPerson, namedSignedIn, waysHere, whoRoutes } from './who.ts';
@@ -57,12 +57,6 @@ function refused(c: Ctx, reason: string): Response {
   return sentTo(c, `/?signIn=${encodeURIComponent(reason)}`, [NO_VERIFIER]);
 }
 
-/** The copy's address as the browser reached it, which the sign-in comes back to. */
-function originOf(c: Ctx): string {
-  const { host, hostname } = new URL(c.req.url);
-  return `${hostname === '127.0.0.1' || hostname === 'localhost' ? 'http' : 'https'}://${host}`;
-}
-
 /**
  * Does this path need a session: every `/api` route but the one that says who is signed in, and the consent?
  *
@@ -100,7 +94,7 @@ async function namedOnly(c: Ctx, entry: EntryService, next: () => Promise<void>)
 /** The start and the answer of a sign-in. */
 function startAndBack(app: Hono<Bound>, signIn: SignInService): void {
   app.get('/auth/start/:way{[a-z_]{1,32}}', (c) => {
-    const begun = signIn.begin(c.req.param('way'), `${originOf(c)}/auth/back`);
+    const begun = signIn.begin(c.req.param('way'), `${siteOrigin(c)}/auth/back`);
     if (begun === null) return json(c, 404, { error: 'Not Found' });
     return sentTo(c, begun.url, [cookie('vikha_verifier', begun.verifier, { path: '/auth', seconds: WAITS })]);
   });

@@ -190,6 +190,8 @@ web/src/                    the page (TypeScript)
   index.html, main.ts       the page and its composition root
   consent.html, consentMain.ts  the consent window /mcp/authorize serves, and its composition root
   workspaceDelete.html, workspaceDeleteMain.ts  the workspace's delete /workspace/delete serves, and its root
+  icons/, manifest.webmanifest  the app's icon (favicon, home screen, install) and its link preview image; the server
+                            writes the copy's own address into each page where it says %VIKHA_ORIGIN%
 design-system/              the Vikha design system, a published version, vendored as is (VERSION.json)
 ```
 

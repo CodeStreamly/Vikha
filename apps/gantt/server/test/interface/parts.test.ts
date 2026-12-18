@@ -44,10 +44,13 @@ test('the page files stay inside their folder', () => {
 });
 
 test('each kind of page file has its content type', () => {
-  assert.deepEqual(['a.html', 'a.js', 'a.woff2', 'a.bin'].map(contentType), [
+  assert.deepEqual(['a.html', 'a.js', 'a.woff2', 'a.png', 'a.ico', 'a.webmanifest', 'a.bin'].map(contentType), [
     'text/html; charset=utf-8',
     'text/javascript; charset=utf-8',
     'font/woff2',
+    'image/png',
+    'image/x-icon',
+    'application/manifest+json',
     'application/octet-stream',
   ]);
 });
