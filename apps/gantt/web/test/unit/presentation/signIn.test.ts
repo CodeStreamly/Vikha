@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The sign-in screen: SignIn mounted into `#root`, its button sent to the server's start of its way, and the reason
+ * The sign-in screen: SignIn mounted into `#root`, its Google way sent to the server's start of its way, and the reason
  * a sign-in failed shown once and taken out of the address.
  */
 import assert from 'node:assert/strict';
@@ -49,13 +49,15 @@ function makeWindow(search: string, seen: Seen, hasRoot = true): Host & Address 
 /** Nothing seen yet. */
 const makeSeen = (): Seen => ({ props: [], went: [], rewritten: [], drawn: [] });
 
-void test('the button starts its way at the server', async () => {
+void test('SignIn is given the Google way alone, whose button starts it at the server', async () => {
   const seen = makeSeen();
   mountSignIn(makeWindow('', seen));
-  await seen.props[0]?.onGoogle?.();
+  const ways = seen.props[0]?.ways ?? [];
+  const google = ways.find((way) => way.id === 'google');
+  await (google === undefined ? undefined : google.onStart());
   assert.deepEqual(
-    [seen.went, seen.props[0]?.error, seen.rewritten, seen.drawn.length],
-    [['/auth/start/google'], null, [], 1],
+    [ways.map((way) => way.id), seen.went, seen.props[0]?.error, seen.rewritten, seen.drawn.length],
+    [['google'], ['/auth/start/google'], null, [], 1],
   );
 });
 

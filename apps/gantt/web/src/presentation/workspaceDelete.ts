@@ -5,19 +5,14 @@
  * name to delete it for good.
  */
 import type { ReactElement } from 'react';
-import type { Host } from './ganttPage.ts';
-import { inViewersLook, type LookHost } from './viewersLook.ts';
+import { inViewersLook, type PageHost } from './viewersLook.ts';
 import { DELETE_WORDS } from './pageWords.ts';
 
 /** What DecideForm takes. */
 type DecideFormProps = Parameters<Window['Vikha']['DecideForm']>[0];
 
 /** The part of the window the page mounts into: `#root`, the viewer's look, React and the design system's DecideForm. */
-export interface DeleteHost extends LookHost {
-  readonly document: LookHost['document'] & Host['document'];
-  readonly ReactDOM: Host['ReactDOM'];
-  readonly Vikha: LookHost['Vikha'] & { readonly DecideForm: (props: DecideFormProps) => ReactElement };
-}
+export type DeleteHost = PageHost<{ readonly DecideForm: (props: DecideFormProps) => ReactElement }>;
 
 /** What the page needs from the composition root: the window, and the use cases it calls. */
 interface DeleteDeps {

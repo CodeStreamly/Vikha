@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The own words of the pages drawn outside the chart (the workspace's delete, the first visit), in each language.
+ * The own words of the workspace's delete page, drawn outside the chart, in each language.
  *
  * @remarks
  * Russian and Ukrainian are written as code points, so this file stays English only (`scripts/checks/english.py`).
  *
  * @knownIssue design - these words live here, not in the design system's dictionary where every other word of the
- * page is, project/dialogs/ask-2026-12-18-workspace-delete.json and project/dialogs/ask-2026-12-18-local-entry.json
- * (#308)
+ * page is, project/dialogs/ask-2026-12-18-workspace-delete.json (#308)
  */
 import type { Lang } from '../../../design-system/index.d.ts';
 
@@ -17,9 +16,6 @@ type Words<Key extends string> = Readonly<Record<Key, string>>;
 
 /** What the delete page says around the name: the window's title, the lead, the field's label and the button. */
 type DeleteWords = Words<'title' | 'lead' | 'label' | 'submit'>;
-
-/** What the first visit says: the window's title, the name's label, a refusal's title and the button. */
-export type WhoWords = Words<'title' | 'label' | 'refused' | 'enter'>;
 
 /** The page's words by language. */
 export const DELETE_WORDS: Readonly<Record<Lang, DeleteWords>> = {
@@ -60,27 +56,5 @@ export const DELETE_WORDS: Readonly<Record<Lang, DeleteWords>> = {
       '\u043e\u0442\u0440\u0438\u043c\u0430\u0454 \u0434\u0435\u043c\u043e-\u043f\u0440\u043e\u0441\u0442\u0456\u0440.',
     label: '\u041d\u0430\u0437\u0432\u0430 \u043f\u0440\u043e\u0441\u0442\u043e\u0440\u0443',
     submit: '\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438 \u043d\u0430\u0437\u0430\u0432\u0436\u0434\u0438',
-  },
-};
-
-/** The first visit's words by language. */
-export const WHO_WORDS: Readonly<Record<Lang, WhoWords>> = {
-  en: {
-    title: 'Who is entering',
-    label: 'Your name',
-    refused: 'Not entered',
-    enter: 'Enter',
-  },
-  ru: {
-    title: '\u041a\u0442\u043e \u0432\u0445\u043e\u0434\u0438\u0442',
-    label: '\u0412\u0430\u0448\u0435 \u0438\u043c\u044f',
-    refused: '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0432\u043e\u0439\u0442\u0438',
-    enter: '\u0412\u043e\u0439\u0442\u0438',
-  },
-  uk: {
-    title: '\u0425\u0442\u043e \u0432\u0445\u043e\u0434\u0438\u0442\u044c',
-    label: '\u0412\u0430\u0448\u0435 \u0456\u043c\u2019\u044f',
-    refused: '\u041d\u0435 \u0432\u0434\u0430\u043b\u043e\u0441\u044f \u0443\u0432\u0456\u0439\u0442\u0438',
-    enter: '\u0423\u0432\u0456\u0439\u0442\u0438',
   },
 };

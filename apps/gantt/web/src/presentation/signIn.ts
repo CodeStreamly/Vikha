@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The sign-in screen: the design system's SignIn, its buttons sent to the server's start of each way.
+ * The sign-in screen: the design system's SignIn, its ways sent to the server's start of each.
  *
  * @remarks
  * A way is the server's word for how a copy signs in (`/auth/start/<way>`); each of SignIn's buttons starts its
@@ -9,7 +9,7 @@
  * `/?signIn=<reason>`: the reason is shown once and taken out of the address, so a reload does not show it again.
  */
 import type { ReactElement } from 'react';
-import type { SignInProps } from '../../../design-system/index.d.ts';
+import type { SignInProps, SignInWay } from '../../../design-system/index.d.ts';
 import type { Host } from './ganttPage.ts';
 
 /** The address's parts the screen reads and cleans. */
@@ -28,18 +28,42 @@ function takeRefusal(address: Address): string | null {
   return reason;
 }
 
+/** What SignIn's ways do: start a way at the server; enter by name, null when the copy offers no entry by name. */
+interface WayActions {
+  readonly start: (way: string) => void;
+  readonly enter: ((name: string) => Promise<void>) | null;
+}
+
 /**
- * SignIn's props: its button sent to the start of its way, and the reason the last sign-in failed.
+ * SignIn's ways for what the copy offers: the name when it can be entered by name, then Google when offered.
  *
- * @knownIssue design - only the Google way is passed; the design's answer (SignIn `ways`) is built next (#264)
+ * @remarks
+ * A refused entry rejects, and SignIn shows the reason under the name.
+ *
+ * @knownIssue design - the e-mail code way is not passed yet, though the design draws it (#264)
  */
+export function waysOf(offered: readonly string[], actions: WayActions): SignInWay[] {
+  const { start, enter } = actions;
+  const byName: SignInWay[] = enter === null ? [] : [{ id: 'name', onEnter: (who) => enter(who.name) }];
+  const google: SignInWay[] = offered.includes('google')
+    ? [
+        {
+          id: 'google',
+          onStart: () => {
+            start('google');
+          },
+        },
+      ]
+    : [];
+  return [...byName, ...google];
+}
+
+/** SignIn's props: the Google way sent to its start at the server, and the reason the last sign-in failed. */
 function signInProps(refusal: string | null, go: (url: string) => void): SignInProps {
-  return {
-    onGoogle: () => {
-      go(startOf('google'));
-    },
-    error: refusal,
+  const start = (way: string): void => {
+    go(startOf(way));
   };
+  return { ways: waysOf(['google'], { start, enter: null }), error: refusal };
 }
 
 /** Mount the sign-in screen into `#root`. */

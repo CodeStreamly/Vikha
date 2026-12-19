@@ -12,6 +12,7 @@
  */
 import type { ReactElement } from 'react';
 import type { GanttSettingsShape, Lang } from '../../../design-system/index.d.ts';
+import type { Host } from './ganttPage.ts';
 
 /** The query that says the system is dark. */
 const DARK = '(prefers-color-scheme: dark)';
@@ -27,6 +28,13 @@ export interface LookHost {
     readonly GanttI18nContext: unknown;
   };
 }
+
+/** The part of the window a page of its own mounts into: `#root`, the viewer's look, React and its design parts. */
+export type PageHost<Parts> = LookHost & {
+  readonly document: LookHost['document'] & Host['document'];
+  readonly ReactDOM: Host['ReactDOM'];
+  readonly Vikha: LookHost['Vikha'] & Parts;
+};
 
 /** Whether the value is a React context, which holds its Provider. */
 function isContext(value: unknown): value is { readonly Provider: unknown } {
