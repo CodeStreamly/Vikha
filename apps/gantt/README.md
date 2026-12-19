@@ -128,9 +128,10 @@ Settings → Connections shows the address and the connected clients (`web/src/a
 in the workspace may allow a client: its grant carries the person signed in, and its agent reads and does only what
 that person may now (`src/interface/agentReach.ts`): the plan narrowed as the page narrows it for them, every tool
 beyond their rights refused, a change to their rights holding from the next call, and their leaving stopping the
-client at once, an open event stream included. History says «Agent on behalf of <person>». A grant made before grants
-carried a person (`allowedBy` null on `/api/connections`), or on a copy without sign-in, works with the owner's access
-until someone allows the client again. A client allowed to read only sees every tool and is refused each one that
+client at once, an open event stream included. History says «Agent on behalf of <person>». A grant that names nobody
+(`allowedBy` null on `/api/connections`) works with the owner's access on a copy without sign-in, its one person; on a
+copy with sign-in it was made before grants carried a person, and it is refused until someone allows the client
+again. A client allowed to read only sees every tool and is refused each one that
 records. The key stands for the copy's owner: it works with the owner's access whoever is signed in, and may do
 everything. `/api/connections` lists the connected
 clients (when connected, last used, rights, who allowed it), changes their rights and disconnects one (`connections.ts`): a change

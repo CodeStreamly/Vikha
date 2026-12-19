@@ -47,7 +47,8 @@ function scopesOf(rights: AgentRights): string[] {
 const WHY = "An agent connects through the copy's sign-in, or with its key (the command agent-key on the copy)";
 
 /** Why a token of a grant whose person is no longer in the workspace is refused. */
-const LEFT = 'The person who allowed this client is no longer in the workspace: someone in it allows the client again';
+const LEFT =
+  'The person who allowed this client is not in the workspace, or was never recorded: someone in it allows the client again';
 
 /**
  * Whoever holds the token; a grant's reach handed to `found`.

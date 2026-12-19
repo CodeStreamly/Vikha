@@ -8,8 +8,8 @@
  * @remarks
  * Through the SDK's own client over the app without a socket. The client is let in as the tests of the authorization
  * server let it in (`test/authorizing.ts`): its access token is `secret-2`, its grant `client-2`. The SDK checks a
- * push stream every five seconds, so each test waits up to one check. A grant that names nobody (allowed before
- * grants named a person, or on a copy without sign-in) reads with the owner's access.
+ * push stream every five seconds, so each test waits up to one check. On this copy without sign-in a grant that
+ * names nobody reads with the owner's access, its one person.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -77,7 +77,7 @@ test('a key replaced while its push stream is open ends the stream', { timeout: 
   assert.deepEqual(told(ended), [ENDED.kind, ENDED.message]);
 });
 
-test('a grant that names nobody, allowed before grants named a person, reads the money as the owner', async () => {
+test('on a copy without sign-in, a grant that names nobody reads the money as the owner', async () => {
   const { fetch } = await letIn();
   const [, answer] = await readCall(await fetch(callWith('secret-2', 'read_payments')));
   const { result } = z.object({ result: CALLED.extend({ isError: z.boolean().optional() }) }).parse(answer);

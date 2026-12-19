@@ -72,11 +72,24 @@ test('the person given the money right later, her client reads the money at its 
   assert.deepEqual(await moneyRead(client), ['payments', 'finance', 'paymentsAsOf', 'unplaced', 'costs']);
 });
 
+/** The status of the client's next call, and whether it names the token as invalid. */
+async function nextCall(client: DanasClient): Promise<[number, boolean | undefined]> {
+  const answer = await client.fetch(toolsWith('secret-2'));
+  return [answer.status, answer.headers.get('WWW-Authenticate')?.includes('invalid_token')];
+}
+
 test('once the person who allowed a client leaves the workspace, its next call is refused as unauthorized', async () => {
   const client = await danasClient('read');
   await client.setDana({ state: 'left' });
-  const answer = await client.fetch(toolsWith('secret-2'));
-  assert.deepEqual([answer.status, answer.headers.get('WWW-Authenticate')?.includes('invalid_token')], [401, true]);
+  assert.deepEqual(await nextCall(client), [401, true]);
+});
+
+test('on a copy with sign-in, a client whose grant names nobody is refused as unauthorized until allowed again', async () => {
+  const client = await danasClient('read');
+  const grant = client.store.grants.get('client-2');
+  assert.ok(grant !== undefined);
+  client.store.grants.set('client-2', { ...grant, person: null });
+  assert.deepEqual(await nextCall(client), [401, true]);
 });
 
 test('a client that may propose records nothing beyond its person: no money, no update', async () => {

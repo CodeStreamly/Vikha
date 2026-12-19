@@ -7,8 +7,9 @@
  * @remarks
  * A grant made on the consent page carries the person who allowed it, and its agent reads with that person's access
  * now, as the page narrows it for them (`rights.ts`); one who is no longer in the workspace stops it. A grant that
- * names nobody (made before grants carried a person, or on a copy without sign-in) and the copy's agent key work with
- * the owner's access. A push stream is checked by its principal: `key:` and the key's SHA-256, or `token:` and the
+ * names nobody works with the owner's access on a copy without sign-in, whose one person is its owner; on a copy with
+ * sign-in it was made before grants carried a person, so nobody vouches for it and it stops until allowed again. The
+ * copy's agent key works with the owner's access. A push stream is checked by its principal: `key:` and the key's SHA-256, or `token:` and the
  * access token's digest, so the check reads the key or the token again, never a copy kept from the request.
  */
 import { accessOf, ROLE_TEMPLATES, type Access } from '@vikha/domain';
@@ -41,10 +42,13 @@ export function tokenPrincipal(digest: string): string {
   return `${TOKEN}${digest}`;
 }
 
-/** The reach of a grant now: its person's access while they are in the workspace, the owner's with no person. */
+/**
+ * The reach of a grant now: its person's access while they are in the workspace; with no person, the owner's on a
+ * copy without sign-in and none on one with it.
+ */
 export async function reachOfGrant(services: Services, grant: Pick<Grant, 'person'>): Promise<Reach | null> {
   const { person } = grant;
-  if (person === null) return OWNERS;
+  if (person === null) return services.signIn === null ? OWNERS : null;
   const member = await services.team.memberOf(person.email);
   return member?.state === 'active' ? { access: accessOf(member), person } : null;
 }
