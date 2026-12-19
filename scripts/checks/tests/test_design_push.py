@@ -178,6 +178,18 @@ def test_a_green_pull_request_is_merged_its_branch_deleted_and_the_clone_put_bac
     assert run_git(design.clone, "symbolic-ref", "--short", "HEAD") == "main"
 
 
+def test_a_check_cancelled_by_a_newer_run_of_it_that_passed_does_not_hold_the_merge(
+    design: Design, capsys: pytest.CaptureFixture[str]
+) -> None:
+    design.gh.answers["pr merge"] = (True, "")
+    runs = [
+        {"name": "a11y", "startedAt": "2026-12-19T21:48:00Z", "conclusion": "CANCELLED"},
+        {"name": "a11y", "startedAt": "2026-12-19T21:55:00Z", "conclusion": "SUCCESS"},
+    ]
+    expected = f"{BRANCH} is merged into the design repository's main, and the clone is back on main.\n"
+    assert merged(design, {**GREEN, "statusCheckRollup": runs}, capsys) == (0, expected)
+
+
 @pytest.mark.parametrize(
     "case",
     [
@@ -192,6 +204,16 @@ def test_a_green_pull_request_is_merged_its_branch_deleted_and_the_clone_put_bac
         ({**GREEN, "statusCheckRollup": [{"conclusion": "SUCCESS"}, {"conclusion": None}]}, "(running)"),
         ({**GREEN, "statusCheckRollup": [{"conclusion": "FAILURE"}]}, "(FAILURE)"),
         ({**GREEN, "statusCheckRollup": [{"state": "PENDING"}]}, "(PENDING)"),
+        (
+            {
+                **GREEN,
+                "statusCheckRollup": [
+                    {"name": "a11y", "startedAt": "2026-12-19T21:50:00Z", "conclusion": "SUCCESS"},
+                    {"name": "a11y", "startedAt": "2026-12-19T21:55:00Z", "conclusion": "FAILURE"},
+                ],
+            },
+            "(FAILURE)",
+        ),
     ],
 )
 def test_a_pull_request_not_open_mergeable_and_green_is_not_merged(

@@ -107,6 +107,20 @@ def push(clone: Path, topic: str) -> int:
     return 0
 
 
+def latest_runs(rows: list[Json]) -> list[Json]:
+    """Each check's latest run: GitHub lists a run a newer one of the same check cancelled too."""
+    latest: dict[str, Json] = {}
+    for position, row in enumerate(rows):
+        if not isinstance(row, dict):
+            continue
+        name = row.get("name")
+        key = name if isinstance(name, str) else f"#{position}"
+        kept = latest.get(key)
+        if not isinstance(kept, dict) or str(row.get("startedAt") or "") >= str(kept.get("startedAt") or ""):
+            latest[key] = row
+    return list(latest.values())
+
+
 def blocked(view: Json | Unparsed) -> str | None:
     """Why GitHub's view of the pull request does not allow the merge now; None when it does."""
     if not isinstance(view, dict) or view.get("state") != "OPEN":
@@ -117,7 +131,7 @@ def blocked(view: Json | Unparsed) -> str | None:
     if mergeable != "MERGEABLE":
         return f"GitHub says it is not mergeable ({mergeable}): bring it up to main first"
     checks = view.get("statusCheckRollup")
-    rows: list[Json] = checks if isinstance(checks, list) else []
+    rows: list[Json] = latest_runs(checks) if isinstance(checks, list) else []
     verdicts = [check.get("conclusion") or check.get("state") for check in rows if isinstance(check, dict)]
     if not verdicts:
         return "no check has reported yet: run merge again later"
