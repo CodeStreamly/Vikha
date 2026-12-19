@@ -43,7 +43,21 @@ const statics = [
 // The app's icons and its link preview image, under icons/; favicon.ico also at the root, where browsers look first.
 cpSync(join(here, 'src', 'icons'), join(dist, 'icons'), { recursive: true });
 cpSync(join(here, 'src', 'icons', 'favicon.ico'), join(dist, 'favicon.ico'));
-for (const [from, to] of statics) cpSync(from, to);
+/**
+ * A line the page's build adds after the design system's CSS until Design ships it: the folded menu centres the
+ * workspace mark across its column (the group is a column, so the vendored rule centres it only down).
+ *
+ * @knownIssue design - the folded menu's workspace mark is centred here, not in the design system; drop this once Design's version carries it, project/dialogs/ask-2026-12-19-folded-menu-mark.json (#329)
+ */
+const DESIGN_FIXES = new Map([['bundle.css', '\n.vk-side.is-rail .vk-side__mark { align-items: center; }\n']]);
+
+/** Copy a static file into dist/, with the line DESIGN_FIXES holds for it after the design system's own. */
+function place(from, to) {
+  cpSync(from, to);
+  const fix = DESIGN_FIXES.get(from.split('/').at(-1));
+  if (fix !== undefined && from.startsWith(ds)) writeFileSync(to, readFileSync(to, 'utf8') + fix);
+}
+for (const [from, to] of statics) place(from, to);
 // The page as built, VIKHA_PAGE: the product's version (version.txt at the root, release-please's), which an open
 // page compares with the version the server answers to offer a reload onto a newer one; and the image's commit and
 // build moment (the Dockerfile's VIKHA_BUILD and VIKHA_BUILT_AT), so «About Vikha» names the page's own build.
@@ -128,7 +142,7 @@ if (watching) {
   await (await context(workspaceDelete)).watch();
   for (const [from, to] of statics) {
     watchFile(from, { interval: 1000 }, () => {
-      cpSync(from, to);
+      place(from, to);
       console.log('copied', to);
     });
   }
