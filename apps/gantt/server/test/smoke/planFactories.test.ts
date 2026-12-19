@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { planEvents } from '../../src/domain/planEvents.ts';
-import { makeEmptyPlan, makeMilestone, makePlanCost, makePlanPayment } from '../planning.ts';
+import { makeEmptyPlan, makeMilestone, makePlanCost, makePlanPayment, makeReading } from '../planning.ts';
 
 test('the empty plan is of 3 Dec 2026 with the site alone, fresh on every call, and holds no event', () => {
   const plan = makeEmptyPlan();
@@ -18,7 +18,7 @@ test('the empty plan is of 3 Dec 2026 with the site alone, fresh on every call, 
       [plan.people, plan.timeOff, plan.items, plan.worklogs, plan.payments, plan.costs],
       makeEmptyPlan() === makeEmptyPlan(),
       makeEmptyPlan({ today: '2026-12-04' }).today,
-      planEvents(plan, 'milestone.late', '2026-12-03'),
+      planEvents(plan, 'milestone.late', makeReading()),
     ],
     [
       ['2026-12-03', '2026-12-03T19:40', '2026-01-01', ''],

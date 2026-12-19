@@ -73,7 +73,7 @@ export class MemoryAgentKeys implements AgentKeys {
 }
 
 /** The settings in memory; the database's are tested in the database tests. */
-class MemorySettings implements SettingsStore {
+export class MemorySettings implements SettingsStore {
   kept: KeptSettings | null = null;
 
   /** What was kept with its version, or null. */
@@ -108,10 +108,11 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const plans = new PlanService({ tasks: new NoCredentials(cache), team, payments, clock: CLOCK, costs });
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
+  const settings = new MemorySettings();
   return {
     plan: plans,
-    planEvents: new PlanEventsService({ plans, clock: CLOCK }),
-    settings: new MemorySettings(),
+    planEvents: new PlanEventsService({ plans, clock: CLOCK, settings }),
+    settings,
     money: new PaymentsService(books),
     rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),
     costs: new CostsService(costs, books),

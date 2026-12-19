@@ -193,7 +193,7 @@ function servicesOver(env: Env, db: Kysely<Database>, around: Pick<Services, 're
     get plan() {
       return workspace.parts().plans;
     },
-    planEvents: planEventsOver(workspace),
+    planEvents: planEventsOver(workspace, settings),
     get money() {
       return workspace.parts().money;
     },

@@ -16,9 +16,9 @@ import { app, tool } from '../agent.ts';
 import { eventsClient } from '../asking.ts';
 import { firstOf, startNow } from '../following.ts';
 import { makeAgentCost, makeAgentReceipt } from '../factories.ts';
-import { makeEmptyPlan, makePlanPayment } from '../planning.ts';
+import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
 import { PlanEventsService } from '../../src/application/planEvents.ts';
-import { folder, KeptReports, services } from '../serving.ts';
+import { folder, KeptReports, MemorySettings, services } from '../serving.ts';
 
 test('the events an agent may follow are listed with their delivery by poll and push, no webhook', async () => {
   const events = await eventsClient(await app());
@@ -31,6 +31,7 @@ test('the events an agent may follow are listed with their delivery by poll and 
       ['payment.received', ['poll', 'push']],
       ['payment.due', ['poll', 'push']],
       ['procurement.added', ['poll', 'push']],
+      ['person.over_capacity', ['poll', 'push']],
     ],
   );
 });
@@ -104,7 +105,8 @@ test('an event the SDK drops as not of its kind is reported as the agent entryâ€
   const reports = new KeptReports();
   const plan = makeEmptyPlan({ payments: [makePlanPayment({ dueByContract: '2026-12' })] });
   const clock = { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' };
-  const planEvents = new PlanEventsService({ plans: { last: async () => ({ plan, notes: [] }) }, clock });
+  const settings = new MemorySettings();
+  const planEvents = new PlanEventsService({ plans: { last: async () => ({ plan, notes: [] }) }, clock, settings });
   const events = await eventsClient(await app(undefined, { planEvents, reporter: reports }));
   const cursor = Buffer.from('2026-11-01', 'utf8').toString('base64url');
   const following = await events.subscribe({ name: 'payment.due', delivery: 'poll', cursor });
@@ -113,9 +115,36 @@ test('an event the SDK drops as not of its kind is reported as the agent entryâ€
     reports.reports.map(([error, context]) => [String(error), context]),
     [
       [
-        "Error: event 'payment.due': dropped an event whose data does not match payloadSchema: due: Invalid ISO date",
+        "Error: event 'payment.due': dropped an event whose data does not match payloadSchema: due: Invalid ISO date, byContract: Invalid ISO date",
         { source: 'mcp' },
       ],
+    ],
+  );
+});
+
+test('a person over capacity and a payment come due on its expected day are told with the data their kinds carry', async () => {
+  const work = makeMilestone({
+    key: 'AC-2',
+    type: 'task',
+    assignee: 'dana',
+    start: '2026-12-07',
+    due: '2026-12-11',
+    estimate: 50,
+  });
+  const people = [{ id: 'dana', name: 'Dana', short: 'D', norm: 40 }];
+  const payments = [makePlanPayment({ epic: 'AC-1', termsDays: 3, dueByContract: '2026-12-20' })];
+  const plan = makeEmptyPlan({ items: [makeMilestone({ due: '2026-11-30' }), work], people, payments });
+  const clock = { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' };
+  const sources = { plans: { last: async () => ({ plan, notes: [] }) }, clock, settings: new MemorySettings() };
+  const events = await eventsClient(await app(undefined, { planEvents: new PlanEventsService(sources) }));
+  const cursor = Buffer.from('2026-12-01', 'utf8').toString('base64url');
+  const [over] = await firstOf(await events.subscribe({ name: 'person.over_capacity', delivery: 'poll', cursor }));
+  const [due] = await firstOf(await events.subscribe({ name: 'payment.due', delivery: 'poll', cursor }));
+  assert.deepEqual(
+    [over.data, [due.data['due'], due.data['basis'], due.data['byContract'], due.data['owed']]],
+    [
+      { person: 'dana', name: 'Dana', week: '2026-12-07', hours: 50, norm: 40 },
+      ['2026-12-03', 'forecast', '2026-12-20', 1000],
     ],
   );
 });

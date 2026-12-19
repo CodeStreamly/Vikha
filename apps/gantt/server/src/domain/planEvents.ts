@@ -2,20 +2,44 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What happened in the plan, read from what the plan already keeps: a milestone's moves in its tasks' history, the
- * receipts and procurements in their logs, and the days the plan's dates reach.
+ * receipts and procurements in their logs, the days the plan's dates reach, and the weeks a person is over capacity.
  *
  * @remarks
  * Nothing is stored for them: each event is read again from the plan every time, with an id that stays the same for
  * as long as the fact it tells holds, so whoever follows the plan can tell a new event from one it already heard. A
- * milestone is an epic of the plan. A payment comes due on its day by contract while money is still owed on it; a
- * milestone is late from the day after its due day while it is not done.
+ * milestone is an epic of the plan. A payment comes due on the day it is expected, as the page counts it
+ * (`expectedDue`), while money is still owed on it; a milestone is late from the day after its due day while it is not
+ * done. A person over capacity in a week, by the load rule the page draws with (`overCapacity`), is told on the day it
+ * is found, once for each person and week.
  */
-import { major, money, moneyOf, type GanttItem, type GanttPayment, type GanttPlan, type LogEntry } from '@vikha/domain';
+import {
+  expectedDue,
+  major,
+  money,
+  moneyOf,
+  overCapacity,
+  type GanttItem,
+  type GanttPayment,
+  type GanttPlan,
+  type LoadRules,
+  type LogEntry,
+} from '@vikha/domain';
 import { addDays, byText, day } from './days.ts';
 
 /** A kind of event an agent may follow. */
 export type PlanEventName =
-  'milestone.moved' | 'milestone.late' | 'payment.received' | 'payment.due' | 'procurement.added';
+  | 'milestone.moved'
+  | 'milestone.late'
+  | 'payment.received'
+  | 'payment.due'
+  | 'procurement.added'
+  | 'person.over_capacity';
+
+/** What the events are read on: the team's day, and the load's rules from Settings. */
+export interface PlanReading {
+  readonly today: string;
+  readonly load: LoadRules;
+}
 
 /** A value an event tells. */
 type Told = string | number | null;
@@ -96,15 +120,28 @@ function owedOn(payment: GanttPayment): number {
   return major(money(moneyOf(payment.amount, currency).minor - received, currency));
 }
 
-/** Each payment with money still owed on it, on its day by contract (told once that day has come). */
+/**
+ * Each payment with money still owed on it, on the day it is expected (told once that day has come); one forecast from
+ * a milestone with no day is not due on any.
+ */
 function paymentsDue(plan: GanttPlan): PlanEvent[] {
   return eventsFrom(plan.payments ?? [], (payment) => {
-    const { id: paymentId, title, project, amount, currency, dueByContract: due } = payment;
+    const { id: paymentId, title, project, amount, currency, dueByContract: byContract } = payment;
+    const { day: due, basis } = expectedDue(plan.items, payment);
     const owed = owedOn(payment);
-    if (owed <= 0) return null;
-    const told = { payment: paymentId, title, project, due, amount, owed, currency };
+    if (due === null || owed <= 0) return null;
+    const told = { payment: paymentId, title, project, due, basis, byContract, amount, owed, currency };
     return { id: `payment.due:${paymentId}:${due}`, at: due, data: told };
   });
+}
+
+/** Each person over capacity in a week from this one to the horizon, told on the day it is read. */
+function peopleOverCapacity(plan: GanttPlan, reading: PlanReading): PlanEvent[] {
+  return overCapacity({ ...plan, today: reading.today }, reading.load).map((over) => ({
+    id: `person.over_capacity:${over.person}:${over.week}`,
+    at: reading.today,
+    data: { ...over },
+  }));
 }
 
 /** Each procurement added, at the moment it was recorded. */
@@ -119,17 +156,18 @@ function procurementsAdded(plan: GanttPlan): PlanEvent[] {
 }
 
 /** How each kind of event is read from the plan on a day. */
-const READERS: Readonly<Record<PlanEventName, (plan: GanttPlan) => PlanEvent[]>> = {
+const READERS: Readonly<Record<PlanEventName, (plan: GanttPlan, reading: PlanReading) => PlanEvent[]>> = {
   'milestone.moved': milestonesMoved,
   'milestone.late': milestonesLate,
   'payment.received': paymentsReceived,
   'payment.due': paymentsDue,
   'procurement.added': procurementsAdded,
+  'person.over_capacity': peopleOverCapacity,
 };
 
 /** Every event of this kind the plan holds up to today, oldest first (by id within the same moment). */
-export function planEvents(plan: GanttPlan, name: PlanEventName, today: string): PlanEvent[] {
-  return READERS[name](plan)
-    .filter((event) => event.at < addDays(today, 1))
+export function planEvents(plan: GanttPlan, name: PlanEventName, reading: PlanReading): PlanEvent[] {
+  return READERS[name](plan, reading)
+    .filter((event) => event.at < addDays(reading.today, 1))
     .sort((a, b) => byText(a.at, b.at) || byText(a.id, b.id));
 }

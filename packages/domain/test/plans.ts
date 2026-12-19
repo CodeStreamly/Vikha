@@ -1,0 +1,59 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Factories of the plan for the load and payment rules: each fresh and minimal, overridden only in what a test asserts.
+ *
+ * @remarks
+ * The plan's day is Thursday 3 Dec 2026, so this week starts on Monday 30 Nov and the next on 7 Dec. Every name is
+ * invented. The defaults are pinned by `plans.test.ts`.
+ */
+import type { LoadRules } from '../src/load.ts';
+import type { GanttItem, GanttPayment, GanttPerson, GanttPlan, TimeOffEntry, Worklog } from '../src/plan.ts';
+
+/** A plan of Thursday 3 Dec 2026 with nobody and nothing in it. */
+export function makePlan(over: Partial<GanttPlan> = {}): GanttPlan {
+  return {
+    ...{ today: '2026-12-03', asOf: '2026-12-03T09:00', historyStart: '2026-01-01', taskUrlBase: '' },
+    ...{ people: [], timeOff: [], projects: [], items: [], worklogs: [] },
+    ...over,
+  };
+}
+
+/** A task of Dana's, 10 hours, open, on the days of 7 to 11 Dec 2026, under no milestone. */
+export function makeWork(over: Partial<GanttItem> = {}): GanttItem {
+  return {
+    ...{ key: 'AC-1', type: 'task', title: 'Checkout', project: 'site', parent: null, epic: null },
+    ...{ start: '2026-12-07', due: '2026-12-11', status: 'In Progress', cat: 'progress', assignee: 'dana' },
+    ...{ estimate: 10, spent: null, blocks: [], created: '2026-11-01', closed: null, history: [], labels: [] },
+    ...over,
+  };
+}
+
+/** Dana, 40 hours a week. */
+export function makePerson(over: Partial<GanttPerson> = {}): GanttPerson {
+  return { id: 'dana', name: 'Dana', short: 'D', norm: 40, ...over };
+}
+
+/** Dana's whole day off on Wednesday 9 Dec 2026. */
+export function makeTimeOff(over: Partial<TimeOffEntry> = {}): TimeOffEntry {
+  return { person: 'dana', from: '2026-12-09', to: '2026-12-09', note: 'Holiday', hours: null, ...over };
+}
+
+/** Two hours Dana logged on her task on Tuesday 1 Dec 2026. */
+export function makeWorklog(over: Partial<Worklog> = {}): Worklog {
+  return { person: 'dana', date: '2026-12-01', hours: 2, key: 'AC-1', ...over };
+}
+
+/** The load's default rules: underload below 70 %, overload above 100 %, six weeks ahead, nothing else set. */
+export function makeLoadRules(over: Partial<LoadRules> = {}): LoadRules {
+  return { loadUnder: 70, loadOver: 100, horizonWeeks: 6, hoursMonth: new Map(), hiddenPeople: [], ...over };
+}
+
+/** A payment of a milestone: 1,000 EUR by contract on 15 Dec 2026, 10 days after the invoice, none sent. */
+export function makePayment(over: Partial<GanttPayment> = {}): GanttPayment {
+  return {
+    ...{ id: 'P-1', project: 'site', title: 'Milestone 1', epic: 'AC-9', task: null, amount: 1000, currency: 'EUR' },
+    ...{ dueByContract: '2026-12-15', termsDays: 10, invoices: [], received: [] },
+    ...over,
+  };
+}

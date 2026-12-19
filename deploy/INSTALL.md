@@ -122,7 +122,7 @@ rights and «Disconnect».
    and names the team's projects. A client allowed to read only is refused each tool that records; its rights change
    in Settings → Connections, and «Disconnect» there stops its tokens at once. A client on MCP 2026-07-28 may also
    subscribe to the plan's events (`milestone.moved`, `milestone.late`, `payment.received`, `payment.due`,
-   `procurement.added`) by poll or push instead of reading the plan again.
+   `procurement.added`, `person.over_capacity`) by poll or push instead of reading the plan again.
 
 **The copy's key** (a client that cannot sign in with OAuth, only send a header). The key stands for the copy's
 owner: its agent works with the owner's access, whoever signs in, where a client allowed on the consent page works

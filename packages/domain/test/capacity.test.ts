@@ -1,0 +1,49 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A week's norm, as the design system's `GanttRules.weeklyLoad` counts it: the weekly norm, or the hours a month spread
+ * over each month's working days, less whole days off and the hours of part-day absences, to a tenth, never below zero.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { loadOf } from '../src/load.ts';
+import type { GanttPerson, TimeOffEntry } from '../src/plan.ts';
+import { makeLoadRules, makePerson, makePlan, makeTimeOff } from './plans.ts';
+
+/** Dana's norm in the weeks of 30 Nov and 7 Dec 2026, with this time off and these hours a month. */
+function normsOf(timeOff: TimeOffEntry[], hoursMonth?: number, person: GanttPerson = makePerson()): number[] {
+  const rules = makeLoadRules({ hoursMonth: new Map(hoursMonth === undefined ? [] : [['dana', hoursMonth]]) });
+  const load = loadOf(makePlan({ timeOff }), rules);
+  return ['2026-11-30', '2026-12-07'].map((monday) => load(person, monday).norm);
+}
+
+test('a week’s norm is the weekly norm less a fifth of it for each working day off', () => {
+  assert.deepEqual(normsOf([]), [40, 40]);
+  assert.deepEqual(normsOf([makeTimeOff()]), [40, 32]);
+  assert.deepEqual(normsOf([makeTimeOff({ from: '2026-12-04', to: '2026-12-08' })]), [32, 24]);
+  assert.deepEqual(normsOf([makeTimeOff({ from: '2026-12-12', to: '2026-12-13' })]), [40, 40]);
+  assert.deepEqual(normsOf([makeTimeOff({ person: 'omar' })]), [40, 40]);
+});
+
+test('a part-day absence takes its hours from the day it starts, summed on one day up to a working day', () => {
+  const part = (hours: number, from = '2026-12-08'): TimeOffEntry => makeTimeOff({ from, to: from, hours });
+  assert.deepEqual(normsOf([part(3)]), [40, 37]);
+  assert.deepEqual(normsOf([part(3), part(2.5)]), [40, 34.5]);
+  assert.deepEqual(normsOf([part(5), part(6)]), [40, 32]);
+  assert.deepEqual(normsOf([part(0), part(-2)]), [40, 40]);
+  assert.deepEqual(normsOf([part(3, '2026-12-12')]), [40, 40]);
+  assert.deepEqual(normsOf([part(3, '2026-12-09'), makeTimeOff()]), [40, 32]);
+});
+
+test('with no weekly norm a part-day absence takes up to eight hours, and the norm stays at zero', () => {
+  const absent = makeTimeOff({ hours: 9 });
+  assert.deepEqual(normsOf([absent], 100, makePerson({ norm: 0 })), [22.2, 13.7]);
+  assert.deepEqual(normsOf([absent], undefined, makePerson({ norm: 0 })), [0, 0]);
+});
+
+test('hours a month spread over the month’s working days, a week across two months taking its share of each', () => {
+  assert.deepEqual(normsOf([], 168), [37.2, 36.5]);
+  assert.deepEqual(normsOf([makeTimeOff()], 168), [37.2, 29.2]);
+  assert.deepEqual(normsOf([makeTimeOff({ hours: 2 })], 168), [37.2, 34.5]);
+  assert.deepEqual(normsOf([], 0), [0, 0]);
+});

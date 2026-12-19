@@ -65,8 +65,15 @@ const EVENTS: readonly { name: PlanEventName; description: string; payload: z.Zo
   },
   {
     name: 'payment.due',
-    description: 'A payment reached its day by contract with money still owed on it. Needs the money right.',
-    payload: z.object({ ...PAYMENT, due: z.iso.date(), amount: z.number(), owed: z.number() }),
+    description:
+      'A payment reached the day it is expected, as the page shows it, with money still owed on it: its first ' +
+      'invoice’s day plus its terms (basis invoice), else its milestone’s due day, or the day it closed, plus its ' +
+      'terms (forecast); a prepayment or one of no milestone on its day by contract (contract). Needs the money right.',
+    payload: z.object({
+      ...PAYMENT,
+      ...{ due: z.iso.date(), basis: z.enum(['contract', 'invoice', 'forecast']), byContract: z.iso.date() },
+      ...{ amount: z.number(), owed: z.number() },
+    }),
   },
   {
     name: 'procurement.added',
@@ -75,6 +82,17 @@ const EVENTS: readonly { name: PlanEventName; description: string; payload: z.Zo
       ...{ procurement: TEXT, kind: z.string(), title: z.string(), vendor: z.string(), project: TEXT },
       ...{ amount: z.number(), currency: z.string(), billing: z.string() },
       ...{ summary: z.string(), comment: z.string(), by: z.string() },
+    }),
+  },
+  {
+    name: 'person.over_capacity',
+    description:
+      'A person’s hours in a week, from this one to the horizon Settings sets, are over the share of their norm ' +
+      'Settings allows, as the page’s load shows it: whole hours against the whole norm, told once for each person ' +
+      'and week (week is its Monday). Needs the load right.',
+    payload: z.object({
+      ...{ person: z.string(), name: z.string(), week: z.iso.date() },
+      ...{ hours: z.number(), norm: z.number() },
     }),
   },
 ];

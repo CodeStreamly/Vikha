@@ -3,13 +3,13 @@
 /**
  * Following the plan through the use case: a follower without a mark starts now and is told nothing, one with a mark
  * is told what is new, and each hears only what their access lets them see of the plan (no money without the money
- * area, only their own projects).
+ * area, no one over capacity without the load area, only their own projects); the load is judged by Settings' rules.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan } from '@vikha/domain';
+import { ROLE_TEMPLATES, type Access, type GanttPlan, type Settings } from '@vikha/domain';
 import { test } from 'vitest';
 import { planEventsOver, PlanEventsService } from '../../src/application/planEvents.ts';
-import type { Clock } from '../../src/application/ports.ts';
+import type { Clock, SettingsStore } from '../../src/application/ports.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeLogEntry } from '../factories.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
@@ -17,9 +17,14 @@ import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
 /** The team's clock: 3 Dec 2026, 20:15. */
 const CLOCK: Clock = { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' };
 
-/** The use case over this plan as last built. */
-function makeService(plan: GanttPlan): PlanEventsService {
-  return new PlanEventsService({ plans: { last: () => Promise.resolve({ plan, notes: [] }) }, clock: CLOCK });
+/** Shared settings kept with these values, or none kept yet. */
+function makeSettings(settings: Settings | null = null): Pick<SettingsStore, 'read'> {
+  return { read: () => Promise.resolve(settings === null ? null : { settings, version: 1 }) };
+}
+
+/** The use case over this plan as last built, and these settings. */
+function makeService(plan: GanttPlan, settings = makeSettings()): PlanEventsService {
+  return new PlanEventsService({ plans: { last: () => Promise.resolve({ plan, notes: [] }) }, clock: CLOCK, settings });
 }
 
 /** A plan with a receipt on a payment and a milestone late since 2 Dec, both of the site. */
@@ -71,6 +76,39 @@ test('one limited to other projects hears nothing of the site', async () => {
 
 test('the events over a copy follow the plan and the day of the workspace it holds', async () => {
   const { copy } = await openKeptCopy();
-  const page = await planEventsOver(copy).since('procurement.added', null, { access: ROLE_TEMPLATES.owner, most: 100 });
+  const page = await planEventsOver(copy, makeSettings()).since('procurement.added', null, {
+    access: ROLE_TEMPLATES.owner,
+    most: 100,
+  });
   assert.deepEqual([page.events, page.mark.day, page.hasMore], [[], '2026-12-04', false]);
+});
+
+/** A plan where Dana's 50 hours of the week of 7 Dec 2026 are over her 40-hour norm. */
+function makeOverloadedPlan(): GanttPlan {
+  const work = makeMilestone({
+    key: 'AC-2',
+    type: 'task',
+    assignee: 'dana',
+    start: '2026-12-07',
+    due: '2026-12-11',
+    estimate: 50,
+  });
+  return makeEmptyPlan({ items: [work], people: [{ id: 'dana', name: 'Dana', short: 'D', norm: 40 }] });
+}
+
+test('a person over capacity is told to one with the load area, by the share Settings allows', async () => {
+  const mark = { day: '2026-12-01', heard: [] };
+  const ask = (access: Access): { access: Access; most: number } => ({ access, most: 100 });
+  const { owner, client } = ROLE_TEMPLATES;
+  const heard = async (service: PlanEventsService, access: Access): Promise<string[]> =>
+    (await service.since('person.over_capacity', mark, ask(access))).events.map((event) => event.id);
+  assert.deepEqual(
+    [
+      await heard(makeService(makeOverloadedPlan()), owner),
+      await heard(makeService(makeOverloadedPlan()), { ...owner, areas: { ...owner.areas, load: 'none' } }),
+      await heard(makeService(makeOverloadedPlan(), makeSettings({ loadOver: 130 })), owner),
+      await heard(makeService(makeOverloadedPlan()), client),
+    ],
+    [['person.over_capacity:dana:2026-12-07'], [], [], []],
+  );
 });

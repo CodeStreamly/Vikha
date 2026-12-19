@@ -7,7 +7,8 @@
  * @remarks
  * Every name and amount is invented. The defaults are pinned by `test/smoke/planFactories.test.ts`.
  */
-import type { GanttCost, GanttItem, GanttPayment, GanttPlan } from '@vikha/domain';
+import { loadRulesOf, type GanttCost, type GanttItem, type GanttPayment, type GanttPlan } from '@vikha/domain';
+import type { PlanReading } from '../src/domain/planEvents.ts';
 
 /** A plan of 3 Dec 2026 with project `site` and nothing else in it. */
 export function makeEmptyPlan(over: Partial<GanttPlan> = {}): GanttPlan {
@@ -76,4 +77,9 @@ export function makePlanCost(over: Partial<GanttCost> = {}): GanttCost {
     log: [],
     ...over,
   };
+}
+
+/** The plan's events read on 3 Dec 2026 under the load's default rules. */
+export function makeReading(over: Partial<PlanReading> = {}): PlanReading {
+  return { today: '2026-12-03', load: loadRulesOf(null), ...over };
 }

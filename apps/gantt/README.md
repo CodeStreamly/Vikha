@@ -107,11 +107,15 @@ An agent on MCP 2026-07-28 can also follow the plan instead of reading it again 
 Events extension (`src/interface/agentEvents.ts`, experimental in the SDK), by poll and by push (no webhook). The
 events are `milestone.moved` (a milestone's due day moved, from and to, by whom), `milestone.late` (a milestone not
 done passed its due day), `payment.received` (money recorded on a payment, on the page or by an agent),
-`payment.due` (a payment reached its day by contract with money still owed) and `procurement.added`. Each is told
-once, from the cursor the agent keeps, and read from what the plan already holds (the tasks' history, the payments'
-and procurements' logs), so nothing new is stored and a restart loses nothing; one that comes to light more than a
-week after its day (a tracker pulled late) is not told. The events follow the plan as the person may see it: no
-payment or procurement event without the money right. It connects in one step: the client is added with the address
+`payment.due` (a payment reached the day it is expected, as the page shows it, with money still owed),
+`procurement.added` and `person.over_capacity` (a person's hours in a week from this one to Settings' horizon are over
+the share of their norm Settings allows, once per person and week). Each is told once, from the cursor the agent
+keeps, and read from what the plan already holds (the tasks' history, the payments' and procurements' logs, the
+assignments and worklogs), so nothing new is stored and a restart loses nothing; one that comes to light more than a
+week after its day (a tracker pulled late) is not told. A person's load and a payment's expected day are the shared
+domain's (`packages/domain/src/load.ts`, `paymentDue.ts`), the design system's rule, so an agent hears what the page
+shows. The events follow the plan as the person may see it: no payment or procurement event without the money right,
+no one over capacity without the load right. It connects in one step: the client is added with the address
 alone and the person allows it in the copy's consent window (below). A client that cannot sign in with OAuth uses the
 copy's key instead, which the command `agent-key` issues and says once (a new one replaces the last):
 

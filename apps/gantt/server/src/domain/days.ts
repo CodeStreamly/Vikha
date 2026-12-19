@@ -13,9 +13,6 @@ const DAY_LENGTH = 10;
 /** The shape of an ISO day. */
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Milliseconds in a day. */
-const DAY_MS = 86_400_000;
-
 /** «YYYY-MM-DD» of a date or an ISO-8601 timestamp; null when there is none. */
 export function day(stamp: string | null | undefined): string | null {
   return stamp !== null && stamp !== undefined && stamp.length >= DAY_LENGTH ? stamp.slice(0, DAY_LENGTH) : null;
@@ -27,10 +24,8 @@ export function isDay(text: string): boolean {
   return ISO_DAY.test(text) && !Number.isNaN(moment.getTime()) && moment.toISOString().startsWith(text);
 }
 
-/** The day `count` days after `iso` (before it when negative). */
-export function addDays(iso: string, count: number): string {
-  return new Date(Date.parse(`${iso}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, DAY_LENGTH);
-}
+/** The day `count` days after `iso` (before it when negative): the shared domain's count, the page's too. */
+export { addDays } from '@vikha/domain';
 
 /** The smaller of two strings as Python's `sorted` orders them: by code point. */
 export function byText(a: string, b: string): number {
