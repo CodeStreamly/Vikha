@@ -5,7 +5,7 @@
 - **Hooks** (`.claude/settings.json`; changing it asks the owner): `database_guard.py` (no write to the production
   database, Bash and the Supabase tools), `history_guard.py` (no rewritten git history), `commit_gate.py` (a commit
   only after a green quality run), `migration_docs_guard.py` (a migration or its rollback only after this agent asked
-  Context7 how, within the hour), and the worktree scripts.
+  Context7 how, within the hour), the worktree scripts, and `session_handover.py` (a session started fresh or by `/clear` reads the owner's last words and the open items of the last session).
 - **Sandbox** (strict): a Bash command cannot write the green records, `.githooks/`, `scripts/quality.sh`,
   `scripts/checks/` (changed with the Edit tool), `.venv` or `.git/config`, and cannot reach GitHub. The gate runs
   exactly as `bash scripts/quality.sh` (no `cd`, no pipe), the only form that runs outside the sandbox and can record

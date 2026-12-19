@@ -69,7 +69,7 @@ def test_every_python_hook_runs_through_the_launcher_that_keeps_the_repair_open(
     scripts = [
         str(hook.get("command", "")) for _, hook in every_hook() if "/scripts/checks/" in str(hook.get("command"))
     ]
-    assert len(scripts) == 8
+    assert len(scripts) == 9
     assert all('exec "$p" "$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" "' in command for command in scripts)
 
 
@@ -84,15 +84,15 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_only_the_hooks_for_what_must_never_happen_are_wired() -> None:
+def test_only_the_guards_and_the_handover_are_wired() -> None:
     events = sorted({event for event, _ in every_hook()})
-    assert events == ["PostToolUse", "PreToolUse", "WorktreeCreate", "WorktreeRemove"]
-    assert [hook["type"] for _, hook in every_hook()] == ["command"] * 10
+    assert events == ["PostToolUse", "PreToolUse", "SessionStart", "WorktreeCreate", "WorktreeRemove"]
+    assert [hook["type"] for _, hook in every_hook()] == ["command"] * 11
 
 
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 8
+    assert len(commands) == 9
     assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
 
 
@@ -145,6 +145,7 @@ def test_every_hook_script_is_measured_by_coverage() -> None:
         "history_guard",
         "migration_docs_guard",
         "sandbox_exit_guard",
+        "session_handover",
     ]
     assert sorted(scripts - measured) == []
 
