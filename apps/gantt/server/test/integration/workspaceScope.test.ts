@@ -13,7 +13,7 @@ import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
-import { scopeFor } from '../../src/infrastructure/database/queries.ts';
+import { COPY_WORKSPACE, scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
 import { makeLogEntry, makeReceipt, makeRegistration, makeStoredTool } from '../factories.ts';
@@ -106,5 +106,22 @@ test("deleting a workspace deletes only its own rows; another workspace's stay",
       [workspaces.rows, await held(db, acme), await held(db, lumen)],
       [[{ id: lumen }], '0,0,0,0,0,0', '0,0,1,0,1,1'],
     );
+  });
+});
+
+test("deleting the copy's workspace also deletes the rows that name no workspace, so the next owner gets none", async () => {
+  await withMigrated(async (db) => {
+    const unclaimed = workspaceStores(db, COPY_WORKSPACE);
+    await unclaimed.settings.keep('{"currency":"EUR"}', null);
+    await unclaimed.agentKeys.keep(DIGEST);
+    const { rows } = await sql<{
+      id: string;
+    }>`insert into workspaces (name) values ('Acme') returning id::text`.execute(db);
+    await new DbWorkspaces(db, new Sealer(makeKey())).wipe(rows[0]?.id ?? '');
+    const left = await sql<{ left: string }>`select concat_ws(',',
+        (select count(*) from settings), (select count(*) from agent_key), (select count(*) from workspaces)) as left`.execute(
+      db,
+    );
+    assert.deepEqual(left.rows, [{ left: '0,0,0' }]);
   });
 });

@@ -140,11 +140,12 @@ export class DbWorkspaces extends DbStore implements Workspaces {
    *
    * @remarks
    * Every delete is a part of the one statement, so the keys pointing at the workspace are checked once all its rows
-   * are gone.
+   * are gone. The rows that name no workspace go too: the next person to claim the copy would be given them, and
+   * none can be another workspace's while `workspace_id` may still be null (#244).
    */
   async wipe(id: string): Promise<void> {
     const wipeRows = (table: keyof Database): RawBuilder<unknown> =>
-      sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${id}::uuid`;
+      sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${id}::uuid OR workspace_id IS NULL`;
     await overTables(WORKSPACE_TABLES, wipeRows, sql`DELETE FROM workspaces WHERE id = ${id}::uuid`).execute(this.db);
   }
 
