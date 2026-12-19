@@ -1,9 +1,9 @@
 {
   "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files are copied unchanged from the design repository named in source, at the commit written there, from the paths under files.",
-  "source": "https://github.com/CodeStreamly/Vikha-design at commit eb36d6d369737e9b17ac9c4d36843a5a7e14daee",
+  "source": "https://github.com/CodeStreamly/Vikha-design at tag v2026.12.19 (commit 2e737be1bc31fa36cbd6f90f6ed2c3184cece8a6)",
   "repository": "CodeStreamly/Vikha-design",
-  "commit": "eb36d6d369737e9b17ac9c4d36843a5a7e14daee",
-  "version": "main eb36d6d (after 1797625655-a948)",
+  "commit": "2e737be1bc31fa36cbd6f90f6ed2c3184cece8a6",
+  "version": "v2026.12.19 (design system 1797687019-45ee, from 5cab991)",
   "files": {
     "bundle.js": "project/components/bundle.js",
     "bundle.css": "project/components/bundle.css",
@@ -34,7 +34,7 @@
   },
   "update": "Take a newer version only from the design repository, with the change records in its project/dialogs/archive (canvas-...) newer than this version: copy these files unchanged from the clone at the new commit, write the version, the commit and each file's sha256 here, run the tests (they check the files against the sha256 below).",
   "sha256": {
-    "bundle.js": "83bc83fc50813262292d39ef0e86d05d064adb003dcde43cb0453768d672783b",
+    "bundle.js": "0a7d802e1ac54bf7ca36b16d6f5d242e23520e089faac31d543dacf4f74bf451",
     "bundle.css": "083d3c172d539e470c960d22a38f5fca22562ace58837d3d045432d1d6c0632b",
     "tokens.css": "a12cdb2a0366e9d82d193bc6bc8709b555ed0dc91fb4ab7611f2d730365b9c43",
     "index.d.ts": "a71a6a9f70fb1d8a71b799fa7a07176c7134a4e570aa4bc068b3e37aae578785",
@@ -61,7 +61,7 @@
     "fonts/roboto-cyrillic-500-normal.woff2": "0991339551f58fb49d106c4b2a2beaf403823c0cdd0ed99d1a38f1a8b20d1595",
     "fonts/roboto-latin-500-normal.woff2": "5bcc3aa180e7f26f643cd5b2621cd7c2de193d0661d913a94afd3d4881a7a34b"
   },
-  "changeRecord": "The design repository's main at eb36d6d (19 Dec 2026): sign-in in full (1797625655-a948: SignIn refused and match, NameEntry by name, TrackerMatch «Which of these is you?», #274), and the batch not published as an artifact yet: agents at work G-9..G-12, waiting for review G-13, limits and caps G-14, agent spending G-15, flow and held by G-16, teams G-17, company sign-in G-18 (the commercial part), runs G-19. Records in project/dialogs/archive: canvas-2026-12-18-sign-in-in-full, -agents-at-work, -waiting-for-review, -limits-and-caps, -agent-spending, -flow, -teams, -company-sign-in, -runs, canvas-2026-12-19-held-by, -run-here. Their new windows stay read-only until their own tasks pass the handlers.",
+  "changeRecord": "Design version v2026.12.19, the first tagged one (CHANGELOG.md in the design repository): the parts and bundle of 5cab991, published as design system 1797687019-45ee: sign-in in full (SignIn refused and match, TrackerMatch, #274) and the batch G-9..G-19: agents at work G-9..G-12, waiting for review G-13, limits and caps G-14, agent spending G-15, flow and held by G-16, teams G-17, company sign-in G-18 (the commercial part), runs G-19. Records in project/dialogs/archive: canvas-2026-12-18-sign-in-in-full, -agents-at-work, -waiting-for-review, -limits-and-caps, -agent-spending, -flow, -teams, -company-sign-in, -runs, canvas-2026-12-19-held-by, -run-here, -no-reference-names. Their new windows stay read-only until their own tasks pass the handlers.",
   "library": "The chart library, Apache ECharts 6.1.0 as window.echarts (design-system.json libraries), is not copied from the design system's components/lib/echarts.min.js: the page builds it from npm (pnpm catalog), with the same parts, in web/vendor/echarts.mjs.",
   "fonts": "The fonts bundle.css names (fonts/..., served as ds/fonts/), with their SIL OFL 1.1 licences, as published in project/components/fonts/."
 }

@@ -6689,8 +6689,8 @@ const GanttTasks = (function () {
    * Every card a board shows. The project tasks' board (`space` null): Vikha's project tasks and the Jira stories, tasks
    * and bugs (no milestones, sub-tasks, invoices or level of effort - «<Project> — Meetings»). A board's (`space` its id): that board's tasks only - no Jira,
    * nothing of another board. «My tasks» (`mine` a person id, `space` their personal space or null): their private
-   * tasks and everything assigned to them on the project board - project tasks and Jira items alike (Asana's and
-   * Planner's «My tasks»).
+   * tasks and everything assigned to them on the project board - project tasks and Jira items alike (the usual
+   * personal «My tasks» of task tools).
    */
   function cards(data, space, mine) {
     const T = D.dayNum(data.today);
@@ -12686,7 +12686,7 @@ function TodayLine({ from, ppd, today, height }) {
  *   after it are hatched in the danger ink over the bar, a dashed line marks the parent's end, and the tooltip says
  *   «3 days after «LW-196» (4 Dec)» (the problem itself is in Problems: afterParent, afterMilestone)
  * - `limits` - `{notBefore, notAfter, early, late}`: the item's date limits from Jira - «start no earlier than» drawn as «[»
- *   on its day's left edge, «finish no later than» as «]» on its day's right edge (the MS Project constraint marks);
+ *   on its day's left edge, «finish no later than» as «]» on its day's right edge (the usual scheduling-tool constraint marks);
  *   `early` / `late` - the bar starts before or ends after them: that mark turns red (outsideLimits in Problems)
  * - `inherited` - the words saying where the dates come from when the item has none of its own («the parent’s dates»,
  *   «the milestone’s dates»): the bar is drawn with a dashed edge and a lighter fill, and the words join its tooltip. A sub-task
@@ -13598,7 +13598,7 @@ function accountPerson(account) {
  * out», «In Jira: <name>» or «Who are you in Jira?»; it opens TrackerMatch in a window to change or undo it), `onSettings()` («Workspace settings»: the current workspace's setup), `folded` (the side menu is the rail: only the mark shows), `defaultOpen` (a card
  * or a test shows the list open).
  *
- * The pattern of Slack's switcher and Apple's account menus, marked up as the WAI-ARIA menu button: the head is a
+ * The pattern of a team chat's workspace switcher and Apple's account menus, marked up as the WAI-ARIA menu button: the head is a
  * button (`aria-haspopup="menu"`), the list a menu of `menuitemradio`s - the current one checked - with «Workspace
  * settings» and «Add a workspace» after a separator. Each row: the mark (logo, or the first letter on the accent), the name, the email
  * under it; at its end a check on the current one, a dot when there is something new, else its shortcut (⌃1…⌃9 on a
@@ -13782,7 +13782,7 @@ function WorkspaceSwitcher({ company, workspaces, current, switching, onSwitch, 
  *   area, NAV_SOON_AREA): an entry outside them is not in the menu at all, a group left empty neither
  * - `workspaces`, `workspace` (the current id), `switching`, `onWorkspace(id)`, `onAddWorkspace()`, `onSignIn(id)`, `onSignOut()` -
  *   with them the head is the WorkspaceSwitcher; without, the company's mark and name alone
- * - `onMine()` - «My tasks» at the very top, above the groups (Asana's and Planner's «My tasks»: the viewer's private
+ * - `onMine()` - «My tasks» at the very top, above the groups (the usual personal «My tasks» of task tools: the viewer's private
  *   tasks and everything assigned to them); marked while open (`space` is `mine`)
  * - `spaces`, `space`, `onSpace(id)`, `onAddSpace()` - the viewer's boards (shared spaces they are in), a group
  *   «Boards» after the seven domains, the last: each a place of its own, with the people icon (a board only its owner is
@@ -23083,8 +23083,8 @@ function ActivityEntry({ data, row, open, onToggle, money, onOpen, onUndo, onRel
  * - `onOpen(entry)` (the entry's object), `onUndo(entry)` (a promise; a rejection says why).
  * Over the list: search, three quick filters (FilterChip: my actions, agents on my behalf, errors), Kind (MultiSelect),
  * Level (Select) and Reset when a filter is set. The list: days as overlines, then ActivityEntry rows.
- * Guidelines: Apple HIG (a filter bar over the list), M3 (chips for filters), WAI-ARIA APG (disclosures), Notion's and
- * Linear's audit logs (filters by date, person or agent, event kind; related events), OWASP Logging Cheat Sheet (when,
+ * Guidelines: Apple HIG (a filter bar over the list), M3 (chips for filters), WAI-ARIA APG (disclosures), the
+ * usual audit logs of team tools (filters by date, person or agent, event kind; related events), OWASP Logging Cheat Sheet (when,
  * who, what, where; no secrets).
  *
  * States: the list by day; filtered; nothing matches (Reset); empty; own entries only; an entry opened; a run opened;
@@ -24552,7 +24552,7 @@ const trackerFace = (p) => {
  * of that person are the viewer's own. Offered once after entering (SignIn's `match`), later from the workspace menu
  * (a window: GanttApp's `match`). With no tracker connected there is no list and nothing is offered.
  *
- * The pattern: Slack's and Linear's «link your account» pickers: a search field (by name or e-mail, as one types)
+ * The pattern: a team chat's or tracker's «link your account» picker: a search field (by name or e-mail, as one types)
  * over a list of rows, each a toggle button (APG button, `aria-pressed`) with the tracker's photo (else initials), the
  * name, the e-mail; one row pressed at a time, one tab stop for the list (roving), ↑ ↓ move and pick, Enter or Space picks. «This is me» answers once a row is checked (else it says why);
  * the matched row comes first and says «You»; «Not me» undoes it. The list scrolls past its room.
