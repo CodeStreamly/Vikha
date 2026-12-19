@@ -22,19 +22,30 @@ export interface ExpectedDue {
   readonly basis: DueBasis;
 }
 
+/** What of a plan's item the expected day reads: its key, and a milestone's state, due day and closing day. */
+type DueItem = Pick<GanttItem, 'key' | 'cat' | 'closed' | 'due'>;
+
+/** What of a payment the expected day reads. */
+type DuePayment = Pick<GanttPayment, 'epic' | 'trigger' | 'dueByContract' | 'termsDays' | 'invoices'>;
+
 /** The day a payment's first invoice went out; null before any did. */
-function firstInvoice(payment: GanttPayment): IsoDate | null {
+function firstInvoice(payment: DuePayment): IsoDate | null {
   const [first = null] = payment.invoices.map(({ date }) => date).sort();
   return first;
 }
 
 /** The day a milestone's payment is forecast from: the day it closed once done, else its due day. */
-function forecastFrom(milestone: GanttItem): IsoDate | null {
+function forecastFrom(milestone: DueItem): IsoDate | null {
   return milestone.cat === 'done' && milestone.closed !== null ? milestone.closed : milestone.due;
 }
 
-/** The day a payment is expected, among the plan's items its milestone is found in. */
-export function expectedDue(items: readonly GanttItem[], payment: GanttPayment): ExpectedDue {
+/**
+ * The day a payment is expected, among the plan's items its milestone is found in.
+ *
+ * @remarks
+ * It takes only the fields it reads, so the page passes the design system's wider item and payment as they are.
+ */
+export function expectedDue(items: readonly DueItem[], payment: DuePayment): ExpectedDue {
   const milestone = items.find(({ key }) => key === payment.epic);
   if (milestone === undefined || payment.trigger === 'before') return { day: payment.dueByContract, basis: 'contract' };
   const invoiced = firstInvoice(payment);

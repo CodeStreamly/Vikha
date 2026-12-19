@@ -17,6 +17,7 @@ import { matchProps } from '../../../src/presentation/match.ts';
 import { makeMatchOffer, makeSignedInHere } from '../../signingIn.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
+import { DOMAIN_RULES } from '../../../src/application/rules.ts';
 
 const unused = () => Promise.reject(new Error('unused'));
 const kept: unknown[] = [];
@@ -161,11 +162,17 @@ function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mo
 /** The element the page mounts into. */
 const PAGE = ['root'];
 
-void test('every drawn state shows where to support the author', () => {
+/** The props GanttApp was given when the page drew its loading state, then a ready plan. */
+function drawLoadingThenReady(): ReturnType<typeof makeDrawn> {
   const drawn = makeDrawn();
   const draw = mountPage(makePageDeps(makeHost(PAGE, drawn)));
   draw('loading', {});
   draw({ plan: plan(), strip: '', state: 'ready' }, null);
+  return drawn;
+}
+
+void test('every drawn state shows where to support the author', () => {
+  const drawn = drawLoadingThenReady();
   assert.deepEqual(
     drawn.props.map((p) => p.support),
     [
@@ -225,6 +232,13 @@ void test('the person who entered carries who they are in the tracker to the wor
   const tracker = matchProps(makeMatchOffer({ current: 'pm-1' }), () => Promise.resolve());
   const [matched, unmatched] = [whoProps(makeSignedInHere({ tracker })), whoProps(makeSignedInHere())];
   assert.deepEqual([matched.match?.tracker, matched.match?.current, 'match' in unmatched], ['Trackly', 'pm-1', false]);
+});
+
+void test('every draw hands GanttApp the shared domain’s expected day as its rules, one object from draw to draw', () => {
+  const drawn = drawLoadingThenReady();
+  const [first, second] = drawn.props.map((p) => p.rules);
+  assert.deepEqual([Object.keys(first ?? {}), first === second], [['expectedDue'], true]);
+  assert.equal(first, DOMAIN_RULES);
 });
 
 void test('a page without #root is refused before anything is drawn', () => {

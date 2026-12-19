@@ -10,8 +10,7 @@
  * is recorded through `onPaymentSave` and `getRate` (application/payments.ts), procurements and referral fees through
  * `onCostSave` (application/costs.ts). The author is the person signed in, or entered by name on the copy's own
  * machine, found in the team by the server; for a person the team does not list, GanttApp asks once and keeps the
- * answer in this browser. «Help and feedback» comes from presentation/helpProps.ts.
- * A settings save hands its promise back to GanttApp, which says a refusal itself, in the viewer's language.
+ * answer in this browser. «Help and feedback» comes from presentation/helpProps.ts, rules from application/rules.ts.
  */
 import { SUPPORT } from '../domain/support.ts';
 import type { ReactElement } from 'react';
@@ -25,6 +24,7 @@ import { withMembers, type TeamState } from './members.ts';
 import { whoProps, type SignedInHere } from './signedIn.ts';
 import type { SharedSettings } from '../application/ports.ts';
 import type { Opened } from '../application/loadPlan.ts';
+import { DOMAIN_RULES } from '../application/rules.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
 import type { VersionProps } from './versionProps.ts';
 import { helpProps } from './helpProps.ts';
@@ -86,8 +86,7 @@ export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'connections' 
  * GanttApp's props for one state of the page.
  *
  * @remarks
- * `settings` is null when the server could not be reached: GanttApp then keeps them in this browser and nothing it
- * reports goes to the server.
+ * `settings` is null when the server could not be reached: GanttApp then keeps them in this browser, reporting none.
  *
  * @knownIssue design - GanttApp names the task source «Jira» beside Refresh whatever the workspace's source is (the
  * demo's invented tracker too), and has no prop for the name, project/dialogs/ask-2026-12-18-refresh-source-name.json
@@ -103,6 +102,7 @@ export function appProps(
   const plan = opened !== 'loading' && opened.plan ? prepare(opened.plan) : emptyPlan(deps.today);
   return {
     data: plan,
+    rules: DOMAIN_RULES,
     dataState: state,
     strip,
     ...helpProps(opened),
