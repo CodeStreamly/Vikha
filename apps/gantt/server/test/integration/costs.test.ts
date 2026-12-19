@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import { moneyOf, type CostAction, type LogEntry } from '@vikha/domain';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { logOf } from '../../src/infrastructure/database/queries.ts';
+import { COPY_WORKSPACE, logOf } from '../../src/infrastructure/database/queries.ts';
 import { makeLogEntry, makeStoredFee, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
 import { withMigrated } from './databases.ts';
@@ -26,8 +26,8 @@ const ADDED = makeLogEntry<CostAction>('cost.add', { at: '2026-12-04T21:50', sum
 
 test('a fee with its payments and log is kept, changed and removed', async () => {
   await withMigrated(async (db) => {
-    await new DbPayments(db).load(importedDoc(), '2026-12-01T10:00');
-    const store = new DbCosts(db);
+    await new DbPayments(db, COPY_WORKSPACE).load(importedDoc(), '2026-12-01T10:00');
+    const store = new DbCosts(db, COPY_WORKSPACE);
     assert.deepEqual(await store.keep(FEE, ADDED, 0), { ...FEE, log: [ADDED] });
     assert.deepEqual(await store.keep(TOOL, ADDED, 0), { ...TOOL, log: [ADDED] });
     const edited = await store.keep(
@@ -55,8 +55,8 @@ test('a fee with its payments and log is kept, changed and removed', async () =>
 
 test('a deleted fee is kept aside with its payments and log, and restored under its id', async () => {
   await withMigrated(async (db) => {
-    await new DbPayments(db).load(importedDoc(), '2026-12-01T10:00');
-    const store = new DbCosts(db);
+    await new DbPayments(db, COPY_WORKSPACE).load(importedDoc(), '2026-12-01T10:00');
+    const store = new DbCosts(db, COPY_WORKSPACE);
     await store.keep(FEE, ADDED, 0);
     const deleted = { ...ADDED, action: 'cost.delete', at: '2026-12-04T22:00' } as const;
     await store.remove({ id: 'CO-001', seen: 1 }, deleted);
@@ -91,7 +91,7 @@ class LoggingCosts extends DbCosts {
 
 test('a change logged for a procurement that is not there is refused and leaves no log', async () => {
   await withMigrated(async (db) => {
-    await assert.rejects(new LoggingCosts(db).logAlone('CO-404', ADDED), /no procurement CO-404/);
-    assert.deepEqual(await logOf(db, 'cost', 'CO-404'), []);
+    await assert.rejects(new LoggingCosts(db, COPY_WORKSPACE).logAlone('CO-404', ADDED), /no procurement CO-404/);
+    assert.deepEqual(await logOf({ db, scope: COPY_WORKSPACE }, 'cost', 'CO-404'), []);
   });
 });

@@ -10,10 +10,11 @@ import { test } from 'vitest';
 import { connect } from '../../src/infrastructure/database/connection.ts';
 import { DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { withMigrated } from './databases.ts';
+import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 
 test('settings survive a new connection', async () => {
   await withMigrated(async (db, url) => {
-    const store = new DbSettings(db);
+    const store = new DbSettings(db, COPY_WORKSPACE);
     assert.equal(await store.read(), null);
     await store.keep('{"lang": "en", "blockedLimit": 3}', null);
     const document =
@@ -21,14 +22,14 @@ test('settings survive a new connection', async () => {
     await store.keep(document, 1);
     const again = connect(url);
     const expected: unknown = JSON.parse(document);
-    assert.deepEqual(await new DbSettings(again).read(), { settings: expected, version: 2 });
+    assert.deepEqual(await new DbSettings(again, COPY_WORKSPACE).read(), { settings: expected, version: 2 });
     await again.destroy();
   });
 });
 
 test('a bad document keeps nothing', async () => {
   await withMigrated(async (db) => {
-    const store = new DbSettings(db);
+    const store = new DbSettings(db, COPY_WORKSPACE);
     await assert.rejects(store.keep('["not", "a", "document"]', null), /expected record/);
     await assert.rejects(store.keep(JSON.stringify({ big: 'x'.repeat(17 * 1024) }), null), /settings too large/);
     assert.equal(await store.read(), null);

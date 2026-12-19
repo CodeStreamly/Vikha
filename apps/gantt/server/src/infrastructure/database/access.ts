@@ -20,12 +20,12 @@ import type {
   KeptCode,
   KeptToken,
 } from '../../domain/access.ts';
-import { COPY_WORKSPACE, DbStore, type Db } from './queries.ts';
+import { WorkspaceStore, type In } from './queries.ts';
 
-/** Keep the tokens of a grant in `db`, in one statement. */
-async function keepTokens(db: Db, tokens: readonly IssuedToken[]): Promise<void> {
+/** Keep the tokens of a grant in `db`, in the workspace, in one statement. */
+async function keepTokens({ db, scope }: In, tokens: readonly IssuedToken[]): Promise<void> {
   const rows = tokens.map(
-    (t) => sql`(${t.digest}, ${t.grant}::uuid, ${t.kind}, to_timestamp(${t.expiresAt}), ${COPY_WORKSPACE})`,
+    (t) => sql`(${t.digest}, ${t.grant}::uuid, ${t.kind}, to_timestamp(${t.expiresAt}), ${scope})`,
   );
   await sql`INSERT INTO agent_tokens (digest, agent_grant_id, kind, expires_at, workspace_id) VALUES ${sql.join(rows)}`.execute(
     db,
@@ -33,7 +33,7 @@ async function keepTokens(db: Db, tokens: readonly IssuedToken[]): Promise<void>
 }
 
 /** The one row the query reads in `db`; null when there is none. */
-async function onlyRow<R>(query: RawBuilder<R>, db: Db): Promise<R | null> {
+async function onlyRow<R>(query: RawBuilder<R>, db: In['db']): Promise<R | null> {
   const { rows } = await query.execute(db);
   return rows[0] ?? null;
 }
@@ -94,13 +94,13 @@ interface ConnectionRow {
 }
 
 /** The clients, grants, codes and tokens in the database. */
-export class DbAgentAccess extends DbStore implements AgentAccessStore {
+export class DbAgentAccess extends WorkspaceStore implements AgentAccessStore {
   /** Keep a client that registered. */
   async addClient(client: AgentClient): Promise<void> {
     const uris = [...client.redirectUris];
     await this.db
       .insertInto('agent_clients')
-      .values({ id: client.id, name: client.name, redirect_uris: uris, workspace_id: COPY_WORKSPACE })
+      .values({ id: client.id, name: client.name, redirect_uris: uris, workspace_id: this.scope })
       .execute();
   }
 
@@ -111,6 +111,7 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
       .selectFrom('agent_clients')
       .select(['id', 'name', 'redirect_uris'])
       .where('id', '=', id)
+      .where('workspace_id', 'is not distinct from', this.scope)
       .executeTakeFirst();
     return row === undefined ? null : { id: row.id, name: row.name, redirectUris: row.redirect_uris };
   }
@@ -121,7 +122,7 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
         person_email, person_name, workspace_id)
       VALUES (${code.digest}, ${code.client}::uuid, ${code.redirectUri}, ${code.challenge}, ${code.resource},
         ${code.rights}, to_timestamp(${code.expiresAt}), ${code.person?.email ?? null},
-        ${code.person?.name ?? null}, ${COPY_WORKSPACE})`.execute(this.db);
+        ${code.person?.name ?? null}, ${this.scope})`.execute(this.db);
   }
 
   /** The code with this digest and the grant it started; null when none. */
@@ -130,7 +131,7 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
       sql<CodeRow>`SELECT digest, agent_client_id::text AS client, redirect_uri, challenge,
         resource, rights, extract(epoch FROM expires_at)::float8 AS expires_at,
         agent_grant_id::text AS grant, ${personOf('agent_codes')}
-      FROM agent_codes WHERE digest = ${digest}`,
+      FROM agent_codes WHERE digest = ${digest} AND workspace_id IS NOT DISTINCT FROM ${this.scope}`,
       this.db,
     );
     if (row === null) return null;
@@ -145,14 +146,18 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
           workspace_id)
         VALUES (${grant.id}::uuid, ${grant.client}::uuid, ${grant.rights}, ${grant.resource},
           to_timestamp(${grant.connectedAt}), ${grant.person?.email ?? null},
-          ${grant.person?.name ?? null}, ${COPY_WORKSPACE})`.execute(trx);
+          ${grant.person?.name ?? null}, ${this.scope})`.execute(trx);
       const taken = await sql`UPDATE agent_codes SET agent_grant_id = ${grant.id}::uuid, updated_at = now()
-        WHERE digest = ${code} AND agent_grant_id IS NULL`.execute(trx);
+        WHERE digest = ${code} AND agent_grant_id IS NULL AND workspace_id IS NOT DISTINCT FROM ${this.scope}`.execute(
+        trx,
+      );
       if (taken.numAffectedRows !== 1n) {
-        await sql`DELETE FROM agent_grants WHERE id = ${grant.id}::uuid`.execute(trx);
+        await sql`DELETE FROM agent_grants WHERE id = ${grant.id}::uuid AND workspace_id IS NOT DISTINCT FROM ${this.scope}`.execute(
+          trx,
+        );
         return false;
       }
-      await keepTokens(trx, tokens);
+      await keepTokens({ db: trx, scope: this.scope }, tokens);
       return true;
     });
   }
@@ -164,8 +169,8 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
         (t.revoked_at IS NOT NULL OR g.revoked_at IS NOT NULL) AS is_revoked, g.id::text AS grant_id,
         g.agent_client_id::text AS client, g.rights, g.resource,
         extract(epoch FROM g.created_at)::float8 AS connected_at, ${personOf('g')}
-      FROM agent_tokens t JOIN agent_grants g ON g.id = t.agent_grant_id
-      WHERE t.digest = ${digest}`,
+      FROM agent_tokens t JOIN agent_grants g ON g.id = t.agent_grant_id AND g.workspace_id IS NOT DISTINCT FROM t.workspace_id
+      WHERE t.digest = ${digest} AND t.workspace_id IS NOT DISTINCT FROM ${this.scope}`,
       this.db,
     );
     return row === null ? null : keptToken(row);
@@ -175,9 +180,10 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
   async rotate(refresh: string, tokens: readonly IssuedToken[]): Promise<boolean> {
     return this.db.transaction().execute(async (trx) => {
       const taken = await sql`UPDATE agent_tokens SET revoked_at = now(), updated_at = now()
-        WHERE digest = ${refresh} AND kind = 'refresh' AND revoked_at IS NULL`.execute(trx);
+        WHERE digest = ${refresh} AND kind = 'refresh' AND revoked_at IS NULL
+        AND workspace_id IS NOT DISTINCT FROM ${this.scope}`.execute(trx);
       if (taken.numAffectedRows !== 1n) return false;
-      await keepTokens(trx, tokens);
+      await keepTokens({ db: trx, scope: this.scope }, tokens);
       return true;
     });
   }
@@ -192,8 +198,10 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
     const { rows } = await sql<ConnectionRow>`SELECT g.id::text AS grant, c.name,
         extract(epoch FROM g.created_at)::float8 AS connected_at,
         extract(epoch FROM g.last_used_at)::float8 AS last_used_at, g.rights, ${personOf('g')}
-      FROM agent_grants g JOIN agent_clients c ON c.id = g.agent_client_id
-      WHERE g.revoked_at IS NULL ORDER BY g.created_at, g.id`.execute(this.db);
+      FROM agent_grants g JOIN agent_clients c ON c.id = g.agent_client_id AND c.workspace_id IS NOT DISTINCT FROM g.workspace_id
+      WHERE g.revoked_at IS NULL AND g.workspace_id IS NOT DISTINCT FROM ${this.scope} ORDER BY g.created_at, g.id`.execute(
+      this.db,
+    );
     return rows.map((row) => ({
       grant: row.grant,
       name: row.name,
@@ -211,14 +219,17 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
 
   /** A token of the grant called at this moment. */
   async used(id: string, at: number): Promise<void> {
-    await sql`UPDATE agent_grants SET last_used_at = to_timestamp(${at}) WHERE id = ${id}::uuid`.execute(this.db);
+    await sql`UPDATE agent_grants SET last_used_at = to_timestamp(${at})
+      WHERE id = ${id}::uuid AND workspace_id IS NOT DISTINCT FROM ${this.scope}`.execute(this.db);
   }
 
   /** Set this on the live grant of this id; false when there is none, or the id is no UUID. */
   async #changeLive(id: string, set: RawBuilder<unknown>): Promise<boolean> {
     if (!isUuid(id)) return false;
     const changed = await sql`UPDATE agent_grants SET ${set}, updated_at = now()
-      WHERE id = ${id}::uuid AND revoked_at IS NULL`.execute(this.db);
+      WHERE id = ${id}::uuid AND revoked_at IS NULL AND workspace_id IS NOT DISTINCT FROM ${this.scope}`.execute(
+      this.db,
+    );
     return changed.numAffectedRows === 1n;
   }
 }

@@ -135,7 +135,11 @@ export class DbWorkspaces extends DbStore implements Workspaces {
     return numUpdatedRows > 0n;
   }
 
-  /** Delete the workspace and every row of its data, in one transaction; the copy's mark stays. */
+  /**
+   * Delete the workspace and every row of its data, in one transaction; the copy's mark stays.
+   *
+   * @knownIssue scope - deletes the rows of every workspace, as one while a copy holds a single one; deleting only its own comes with the keys per workspace (#244)
+   */
   async wipe(): Promise<void> {
     await this.db.transaction().execute(async (trx) => {
       for (const table of WORKSPACE_TABLES) await trx.deleteFrom(table).execute();

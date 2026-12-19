@@ -13,16 +13,7 @@ import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { CostsStore, Opened } from '../../application/ports.ts';
 import type { StoredCost } from '../../domain/stored.ts';
-import {
-  COPY_WORKSPACE,
-  logOf,
-  moneyColumns,
-  ownedRows,
-  OwnerStore,
-  ownersWithLog,
-  writeLog,
-  type Db,
-} from './queries.ts';
+import { logOf, moneyColumns, ownedRows, OwnerStore, ownersWithLog, writeLog, type Db, type In } from './queries.ts';
 import { entryOf, sourceOf } from './rows.ts';
 import type { CostPaymentsTable, CostsTable, Database } from './schema.ts';
 
@@ -71,9 +62,9 @@ const LIVE = { ...COSTS, deleted: false } as const;
 const LINKS = { owner: 'cost', table: 'cost_payments' } as const;
 
 /** Every procurement, or the one with this id, deleted or not as `of` says, with its payments and log. */
-async function costsOf(db: Db, of: typeof LIVE | typeof DELETED, id: string | null): Promise<StoredCost[]> {
-  const [costs, log] = await ownersWithLog<Selectable<CostsTable>>(db, of, id);
-  const links = await ownedRows<Selectable<CostPaymentsTable>>(db, LINKS, id);
+async function costsOf(at: In, of: typeof LIVE | typeof DELETED, id: string | null): Promise<StoredCost[]> {
+  const [costs, log] = await ownersWithLog<Selectable<CostsTable>>(at, of, id);
+  const links = await ownedRows<Selectable<CostPaymentsTable>>(at, LINKS, id);
   return costs.map((c) =>
     costOf(
       c,
@@ -102,22 +93,36 @@ function costColumns(cost: StoredCost): Omit<Selectable<CostsTable>, 'id' | 'del
   };
 }
 
-/** Insert or replace a procurement and the payments it names. */
-async function upsert(trx: Transaction<Database>, id: string, cost: StoredCost): Promise<void> {
+/**
+ * Insert or replace a procurement and the payments it names.
+ *
+ * @throws RangeError when the id is held by another workspace's procurement, which is left as it was.
+ */
+async function upsert({ db, scope }: In, id: string, cost: StoredCost): Promise<void> {
   const columns = costColumns(cost);
-  await trx
+  const kept = await db
     .insertInto('costs')
-    .values({ id, ...columns, workspace_id: COPY_WORKSPACE })
-    .onConflict((c) => c.column('id').doUpdateSet(columns))
+    .values({ id, ...columns, workspace_id: scope })
+    .onConflict((c) =>
+      c
+        .column('id')
+        .doUpdateSet(columns)
+        .where('costs.workspace_id', 'is not distinct from', (eb) => eb.ref('excluded.workspace_id')),
+    )
+    .executeTakeFirst();
+  if (kept.numInsertedOrUpdatedRows === 0n) throw new RangeError(`procurement ${id} is another workspace's`);
+  await db
+    .deleteFrom('cost_payments')
+    .where('cost_id', '=', id)
+    .where('workspace_id', 'is not distinct from', scope)
     .execute();
-  await trx.deleteFrom('cost_payments').where('cost_id', '=', id).execute();
   const payments = cost.payments ?? [];
   if (payments.length > 0) {
     const links = payments.map((paymentId, position) => ({
       ...{ cost_id: id, position, payment_id: paymentId },
-      workspace_id: COPY_WORKSPACE,
+      workspace_id: scope,
     }));
-    await trx.insertInto('cost_payments').values(links).execute();
+    await db.insertInto('cost_payments').values(links).execute();
   }
 }
 
@@ -128,15 +133,21 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
 
   /** Every procurement, or the one with this id. */
   protected read(db: Db, id: string | null): Promise<StoredCost[]> {
-    return costsOf(db, LIVE, id);
+    return costsOf(this.in(db), LIVE, id);
   }
 
   /** The procurement as it was deleted, with its log; null when none with this id is deleted. */
   async deleted(id: string): Promise<StoredCost | null> {
-    return (await costsOf(this.db, DELETED, id))[0] ?? null;
+    return (await costsOf(this.in(), DELETED, id))[0] ?? null;
   }
 
-  /** Every id ever given, deleted ones included. */
+  /**
+   * Every id ever given in the copy, deleted ones included.
+   *
+   * @remarks
+   * Read across every workspace on purpose: a procurement's id is unique in the whole database until #244 keys it
+   * per workspace, so a new one never takes an id another workspace holds.
+   */
   async ids(): Promise<string[]> {
     const rows = await sql<{ id: string }>`SELECT id FROM costs UNION SELECT cost_id FROM cost_log ORDER BY 1`.execute(
       this.db,
@@ -149,20 +160,24 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
     const id = cost.id ?? '';
     return this.db.transaction().execute(async (trx) => {
       await this.unchanged(trx, { id, seen });
-      await upsert(trx, id, cost);
+      await upsert(this.in(trx), id, cost);
       return this.logged(trx, id, entry);
     });
   }
 
-  /** Mark the procurement deleted and log the change, in one transaction, when still as opened; returns the log. */
+  /**
+   * Mark the procurement deleted and log the change, in one transaction, when still as opened; returns the log.
+   *
+   * @throws RangeError when the workspace holds no procurement of this id, and nothing is logged.
+   */
   async remove(opened: Opened, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
     const { id } = opened;
     await this.db.transaction().execute(async (trx) => {
       await this.unchanged(trx, opened);
-      await trx.updateTable('costs').set({ deleted: true }).where('id', '=', id).execute();
-      await writeLog(trx, 'cost', [id, entry]);
+      if (!(await this.#mark(trx, id, true))) throw new RangeError(`no procurement ${id}`);
+      await writeLog(this.in(trx), 'cost', [id, entry]);
     });
-    return (await logOf(this.db, 'cost', id)).map((e) => entryOf(e, ACTIONS));
+    return (await logOf(this.in(), 'cost', id)).map((e) => entryOf(e, ACTIONS));
   }
 
   /** Bring the deleted procurement back and log the change, in one transaction, when its log is still as opened. */
@@ -170,14 +185,20 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
     const { id } = opened;
     return this.db.transaction().execute(async (trx) => {
       await this.unchanged(trx, opened);
-      const back = await trx
-        .updateTable('costs')
-        .set({ deleted: false })
-        .where('id', '=', id)
-        .where('deleted', '=', true)
-        .executeTakeFirst();
-      if (back.numUpdatedRows === 0n) throw new RangeError(`no deleted procurement ${id}`);
+      if (!(await this.#mark(trx, id, false))) throw new RangeError(`no deleted procurement ${id}`);
       return this.logged(trx, id, entry);
     });
+  }
+
+  /** Mark the workspace's procurement of this id deleted, or back, when it is not so yet; false when none was. */
+  async #mark(trx: Transaction<Database>, id: string, deleted: boolean): Promise<boolean> {
+    const changed = await trx
+      .updateTable('costs')
+      .set({ deleted })
+      .where('id', '=', id)
+      .where('workspace_id', 'is not distinct from', this.scope)
+      .where('deleted', '=', !deleted)
+      .executeTakeFirst();
+    return changed.numUpdatedRows > 0n;
   }
 }

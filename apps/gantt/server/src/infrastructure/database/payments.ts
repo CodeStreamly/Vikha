@@ -11,7 +11,7 @@ import type { Imported } from '../../domain/importing.ts';
 import { REPORTING } from '../../domain/recording.ts';
 import type { StoredFinance, StoredPayment, StoredReceipt } from '../../domain/stored.ts';
 import { minuteOf } from './connection.ts';
-import { COPY_WORKSPACE, moneyColumns, ownedRows, OwnerStore, ownersWithLog, type Db } from './queries.ts';
+import { moneyColumns, ownedRows, OwnerStore, ownersWithLog, type Db, type In, type Scope } from './queries.ts';
 import { entryOf, RATES, receiptColumns, receiptOf, receiptRow } from './rows.ts';
 import type { Database, InvoicesTable, PaymentsTable, ReceiptsTable } from './schema.ts';
 
@@ -38,9 +38,9 @@ interface Parts {
 }
 
 /** The invoices and receipts of every payment, or of the one with this id, in order. */
-async function partsOf(db: Db, id: string | null): Promise<Parts> {
-  const invoices = await ownedRows<Selectable<InvoicesTable>>(db, { owner: 'payment', table: 'invoices' }, id);
-  const receipts = await ownedRows<Selectable<ReceiptsTable>>(db, { owner: 'payment', table: 'receipts' }, id);
+async function partsOf(at: In, id: string | null): Promise<Parts> {
+  const invoices = await ownedRows<Selectable<InvoicesTable>>(at, { owner: 'payment', table: 'invoices' }, id);
+  const receipts = await ownedRows<Selectable<ReceiptsTable>>(at, { owner: 'payment', table: 'receipts' }, id);
   return { invoices, receipts };
 }
 
@@ -56,9 +56,9 @@ function headingOf(p: Heading): Heading {
 const PAYMENTS = { owner: 'payment', table: 'payments', order: 'due_by_contract' } as const;
 
 /** Every payment, or the one with this id, with all it holds. */
-async function paymentsOf(db: Db, id: string | null): Promise<StoredPayment[]> {
-  const { invoices, receipts } = await partsOf(db, id);
-  const [payments, log] = await ownersWithLog<Selectable<PaymentsTable>>(db, PAYMENTS, id);
+async function paymentsOf(at: In, id: string | null): Promise<StoredPayment[]> {
+  const { invoices, receipts } = await partsOf(at, id);
+  const [payments, log] = await ownersWithLog<Selectable<PaymentsTable>>(at, PAYMENTS, id);
   return payments.map((p) => ({
     ...headingOf(p),
     amount: moneyFromDecimal(p.amount, p.currency),
@@ -75,19 +75,19 @@ async function paymentsOf(db: Db, id: string | null): Promise<StoredPayment[]> {
 
 /** Write a payment's receipts in order. */
 async function insertReceipts(
-  trx: Transaction<Database>,
+  [trx, scope]: [Transaction<Database>, Scope],
   id: string,
   received: readonly StoredReceipt[],
 ): Promise<void> {
   if (received.length === 0) return;
   await trx
     .insertInto('receipts')
-    .values(received.map((r, n) => ({ ...receiptRow(id, n, r), workspace_id: COPY_WORKSPACE })))
+    .values(received.map((r, n) => ({ ...receiptRow(id, n, r), workspace_id: scope })))
     .execute();
 }
 
 /** Write a new payment with its invoices and receipts. */
-async function insertPayment(trx: Transaction<Database>, p: StoredPayment): Promise<void> {
+async function insertPayment([trx, scope]: [Transaction<Database>, Scope], p: StoredPayment): Promise<void> {
   await trx
     .insertInto('payments')
     .values({
@@ -96,7 +96,7 @@ async function insertPayment(trx: Transaction<Database>, p: StoredPayment): Prom
       due_by_contract: p.dueByContract,
       terms_days: p.termsDays,
       trigger: p.trigger,
-      workspace_id: COPY_WORKSPACE,
+      workspace_id: scope,
     })
     .execute();
   if (p.invoices.length > 0) {
@@ -106,17 +106,19 @@ async function insertPayment(trx: Transaction<Database>, p: StoredPayment): Prom
       number: i.number,
       day: i.date,
       amount: decimal(i.amount),
-      workspace_id: COPY_WORKSPACE,
+      workspace_id: scope,
     }));
     await trx.insertInto('invoices').values(rows).execute();
   }
-  await insertReceipts(trx, p.id, p.received);
+  await insertReceipts([trx, scope], p.id, p.received);
 }
 
 /** Keep on the payment's last log step, just written under its lock, the receipt that step removed. */
-async function keepRemoved(trx: Transaction<Database>, id: string, removed: StoredReceipt): Promise<void> {
+async function keepRemoved({ db, scope }: In, id: string, removed: StoredReceipt): Promise<void> {
   await sql`UPDATE payment_log SET removed = ${JSON.stringify(receiptColumns(removed))}::jsonb
-    WHERE id = (SELECT max(id) FROM payment_log WHERE payment_id = ${id})`.execute(trx);
+    WHERE id = (SELECT max(id) FROM payment_log WHERE payment_id = ${id} AND workspace_id IS NOT DISTINCT FROM ${scope})`.execute(
+    db,
+  );
 }
 
 /** The payments store in the database. */
@@ -126,7 +128,12 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
 
   /** The planning rates and when the payments were imported; null before the import. */
   async finance(): Promise<StoredFinance | null> {
-    const row = await this.db.selectFrom('finance').selectAll().where('id', '=', 1).executeTakeFirst();
+    const row = await this.db
+      .selectFrom('finance')
+      .selectAll()
+      .where('id', '=', 1)
+      .where('workspace_id', 'is not distinct from', this.scope)
+      .executeTakeFirst();
     if (row === undefined) return null;
     return {
       reporting: row.reporting,
@@ -138,7 +145,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
 
   /** Every payment, or the one with this id. */
   protected read(db: Db, id: string | null): Promise<StoredPayment[]> {
-    return paymentsOf(db, id);
+    return paymentsOf(this.in(db), id);
   }
 
   /** Replace the payment's receipts and log the change, in one transaction, when nobody changed it since it was opened. */
@@ -146,13 +153,23 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
     const { id } = opened;
     const { removed, ...entry } = step;
     return this.db.transaction().execute(async (trx) => {
-      const held = await trx.selectFrom('payments').select('id').where('id', '=', id).forUpdate().executeTakeFirst();
+      const held = await trx
+        .selectFrom('payments')
+        .select('id')
+        .where('id', '=', id)
+        .where('workspace_id', 'is not distinct from', this.scope)
+        .forUpdate()
+        .executeTakeFirst();
       if (held === undefined) throw new RangeError(`no payment ${id}`);
       await this.unchanged(trx, opened);
-      await trx.deleteFrom('receipts').where('payment_id', '=', id).execute();
-      await insertReceipts(trx, id, received);
+      await trx
+        .deleteFrom('receipts')
+        .where('payment_id', '=', id)
+        .where('workspace_id', 'is not distinct from', this.scope)
+        .execute();
+      await insertReceipts([trx, this.scope], id, received);
       const kept = await this.logged(trx, id, entry);
-      if (removed !== undefined) await keepRemoved(trx, id, removed);
+      if (removed !== undefined) await keepRemoved(this.in(trx), id, removed);
       return kept;
     });
   }
@@ -160,8 +177,10 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
   /** The receipt each step of the payment's log removed, in the log's order; null on a step that removed none. */
   async removed(id: string): Promise<(StoredReceipt | null)[]> {
     const rows = await sql<{ removed: unknown; currency: string }>`SELECT l.removed, p.currency
-      FROM payment_log l JOIN payments p ON p.id = l.payment_id WHERE l.payment_id = ${id}
-      ORDER BY l.at, l.id`.execute(this.db);
+      FROM payment_log l JOIN payments p ON p.id = l.payment_id AND p.workspace_id IS NOT DISTINCT FROM l.workspace_id
+      WHERE l.payment_id = ${id} AND l.workspace_id IS NOT DISTINCT FROM ${this.scope} ORDER BY l.at, l.id`.execute(
+      this.db,
+    );
     return rows.rows.map((r) => {
       if (r.removed === null) return null;
       return receiptOf({ ...REMOVED.parse(r.removed), payment_id: id }, r.currency);
@@ -172,7 +191,9 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
   load(imported: Imported, since: string): Promise<string[]> {
     return this.db.transaction().execute(async (trx) => {
       await sql`LOCK TABLE finance, payments IN EXCLUSIVE MODE`.execute(trx);
-      const held = new Set((await trx.selectFrom('payments').select('id').execute()).map((r) => r.id));
+      const ids = await sql<{ id: string }>`SELECT id FROM payments
+        WHERE workspace_id IS NOT DISTINCT FROM ${this.scope}`.execute(trx);
+      const held = new Set(ids.rows.map((r) => r.id));
       await trx
         .insertInto('finance')
         .values({
@@ -181,12 +202,12 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
           rates: JSON.stringify(imported.rates),
           paid_share: imported.paidShare,
           since,
-          workspace_id: COPY_WORKSPACE,
+          workspace_id: this.scope,
         })
         .onConflict((c) => c.column('id').doNothing())
         .execute();
       const added = imported.payments.filter((p) => !held.has(p.id));
-      for (const p of added) await insertPayment(trx, p);
+      for (const p of added) await insertPayment([trx, this.scope], p);
       return added.map((p) => p.id);
     });
   }

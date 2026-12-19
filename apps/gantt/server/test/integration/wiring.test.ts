@@ -29,6 +29,7 @@ import { FakeProcess, folder, KeptReports, servedUntilStopped } from '../serving
 import { makeWorld } from '../factories.ts';
 import { FIXTURES } from '../support.ts';
 import { othersOn, schedulesIn, withDatabase } from './databases.ts';
+import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 
 /** The tracker's own `fetch` answers an empty page of tasks: the wiring is tested here, not the network. */
 vi.mock('undici', async (original) => ({
@@ -122,7 +123,7 @@ test('the import command fills the empty database from the payments file', async
     const env = { ...baseEnv(folder()), PAYMENTS_FILE: `${FIXTURES}payments.json`, DATABASE_URL: url };
     assert.equal(await importPayments(env, (line) => said.push(line)), 0);
     const db = connect(url);
-    const count = (await new DbPayments(db).all()).length;
+    const count = (await new DbPayments(db, COPY_WORKSPACE).all()).length;
     await db.destroy();
     assert.equal(count, 4);
     assert.match(said[0] ?? '', /^Imported; \d+ payments on the chart\.$/u);
@@ -145,8 +146,8 @@ test('the agent-key command says a new key once, and only that key opens the cop
       SELECT count(*)::int AS others FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()
     `.execute(db);
     const opens = [
-      await hasAgentKey(`Bearer ${keys[0] ?? ''}`, new DbAgentKeys(db)),
-      await hasAgentKey(`Bearer ${keys[1] ?? ''}`, new DbAgentKeys(db)),
+      await hasAgentKey(`Bearer ${keys[0] ?? ''}`, new DbAgentKeys(db, COPY_WORKSPACE)),
+      await hasAgentKey(`Bearer ${keys[1] ?? ''}`, new DbAgentKeys(db, COPY_WORKSPACE)),
     ];
     await db.destroy();
     const told = 'Shown once: connect an agent to /mcp with the header Authorization: Bearer <key>.';

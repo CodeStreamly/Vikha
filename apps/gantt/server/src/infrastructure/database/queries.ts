@@ -8,7 +8,7 @@
  * the owner's id in one column and the row's place in `position`, so one query reads any of them.
  */
 import { decimal, type LogEntry, type Money } from '@vikha/domain';
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import type { Opened } from '../../application/ports.ts';
 import { unchangedSince } from '../../domain/conflict.ts';
 import { entryOf, entryRow, type LogRow } from './rows.ts';
@@ -20,9 +20,36 @@ export type Db = Kysely<Database> | Transaction<Database>;
 /** Who owns rows: a payment or a procurement. */
 type Owner = 'payment' | 'cost';
 
-/** Only the owner's rows when an id is given, else every owner's. */
-function whereOwner(owner: Owner, id: string | null): ReturnType<typeof sql> {
-  return id === null ? sql`TRUE` : sql`${sql.ref(`${owner}_id`)} = ${id}`;
+/**
+ * The workspace a store reads and writes in: every query names it, so no row of another workspace is read or changed.
+ *
+ * @remarks
+ * Compared with `IS NOT DISTINCT FROM`, so a copy that holds no workspace yet reads the rows it wrote, which name
+ * none until a workspace claims them; the column turns `NOT NULL` in a later stage of #244, and `=` with it.
+ *
+ * @security every store's query - its rows are only those of this workspace
+ */
+export type Scope = RawBuilder<string | null>;
+
+/**
+ * The workspace a row written now belongs to while a request names none: the copy's one workspace, null while it
+ * holds none.
+ *
+ * @remarks
+ * A copy holds one workspace until #245, which names each request's workspace in its place. A row written while the
+ * copy holds none is filled when its workspace is made (`DbWorkspaces`).
+ */
+export const COPY_WORKSPACE: Scope = sql<string | null>`(SELECT id FROM workspaces ORDER BY created_at LIMIT 1)`;
+
+/** The workspace with this id; none (the rows a copy wrote before it held a workspace) for null. */
+export function scopeFor(id: string | null): Scope {
+  return sql<string | null>`${id}::uuid`;
+}
+
+/** Only this workspace's rows of the owner, and only the owner's with this id when one is given. */
+function whereOwner(owner: Owner, id: string | null, scope: Scope): ReturnType<typeof sql> {
+  const one = id === null ? sql`TRUE` : sql`${sql.ref(`${owner}_id`)} = ${id}`;
+  return sql`workspace_id IS NOT DISTINCT FROM ${scope} AND ${one}`;
 }
 
 /** A table of rows an owner holds, and the owner. */
@@ -31,10 +58,16 @@ interface Owned {
   readonly table: keyof Database;
 }
 
+/** A query in a workspace: the database or a transaction, and the workspace. */
+export interface In {
+  readonly db: Db;
+  readonly scope: Scope;
+}
+
 /** The rows of one owned table an owner holds (every owner's when the id is null), by owner and position. */
-export async function ownedRows<Row>(db: Db, { owner, table }: Owned, id: string | null): Promise<Row[]> {
+export async function ownedRows<Row>({ db, scope }: In, { owner, table }: Owned, id: string | null): Promise<Row[]> {
   const key = sql.ref(`${owner}_id`);
-  const result = await sql<Row>`SELECT * FROM ${sql.table(table)} WHERE ${whereOwner(owner, id)}
+  const result = await sql<Row>`SELECT * FROM ${sql.table(table)} WHERE ${whereOwner(owner, id, scope)}
     ORDER BY ${key}, position`.execute(db);
   return result.rows;
 }
@@ -49,20 +82,20 @@ interface Owners {
 }
 
 /** The owners themselves (every one, or the one with this id) in their table's order and then by id, and their log. */
-export async function ownersWithLog<Row>(db: Db, of: Owners, id: string | null): Promise<[Row[], LogRow[]]> {
+export async function ownersWithLog<Row>(at: In, of: Owners, id: string | null): Promise<[Row[], LogRow[]]> {
   const only = id === null ? sql`TRUE` : sql`id = ${id}`;
   const kept = of.deleted === undefined ? sql`TRUE` : sql`deleted = ${of.deleted}`;
-  const query = sql<Row>`SELECT * FROM ${sql.table(of.table)} WHERE ${only} AND ${kept}
-    ORDER BY ${sql.ref(of.order)}, id`;
-  const rows = (await query.execute(db)).rows;
-  return [rows, await logOf(db, of.owner, id)];
+  const query = sql<Row>`SELECT * FROM ${sql.table(of.table)} WHERE workspace_id IS NOT DISTINCT FROM ${at.scope} AND ${only}
+    AND ${kept} ORDER BY ${sql.ref(of.order)}, id`;
+  const rows = (await query.execute(at.db)).rows;
+  return [rows, await logOf(at, of.owner, id)];
 }
 
 /** The log of every payment or procurement, or of the one with this id, in order. */
-export async function logOf(db: Db, owner: Owner, id: string | null): Promise<LogRow[]> {
+export async function logOf({ db, scope }: In, owner: Owner, id: string | null): Promise<LogRow[]> {
   const key = sql.ref(`${owner}_id`);
   const result = await sql<LogRow>`SELECT ${key} AS owner, at, by_person, action, summary, comment
-    FROM ${sql.table(`${owner}_log`)} WHERE ${whereOwner(owner, id)} ORDER BY ${key}, at, id`.execute(db);
+    FROM ${sql.table(`${owner}_log`)} WHERE ${whereOwner(owner, id, scope)} ORDER BY ${key}, at, id`.execute(db);
   return result.rows;
 }
 
@@ -82,14 +115,22 @@ export class DbStore {
   }
 }
 
-/**
- * The workspace a row written now belongs to: the copy's one workspace, null while it holds none.
- *
- * @remarks
- * A copy holds one workspace until #245; the next stage of #244 names each request's workspace in its place. A row
- * written while the copy holds none is filled when its workspace is made (`DbWorkspaces`).
- */
-export const COPY_WORKSPACE = sql<string | null>`(SELECT id FROM workspaces ORDER BY created_at LIMIT 1)`;
+/** A store of one workspace's rows: every query it makes names the workspace. */
+export class WorkspaceStore extends DbStore {
+  /** The workspace whose rows the store reads and writes. */
+  protected readonly scope: Scope;
+
+  /** The store of this workspace's rows in this database. */
+  constructor(db: Kysely<Database>, scope: Scope) {
+    super(db);
+    this.scope = scope;
+  }
+
+  /** A query over the database or this transaction, in the store's workspace. */
+  protected in(db: Db = this.db): In {
+    return { db, scope: this.scope };
+  }
+}
 
 /** The tables whose rows a workspace claims when it is made: those written while the copy held none (#244). */
 const CLAIMED_TABLES = [
@@ -120,19 +161,17 @@ export async function claimRows(db: Db, id: string): Promise<void> {
 
 /** Write one entry of an owner's log. */
 export async function writeLog<A extends string>(
-  db: Db,
+  { db, scope }: In,
   owner: Owner,
   [id, entry]: [string, LogEntry<A>],
 ): Promise<void> {
   const row = entryRow(entry);
   await sql`INSERT INTO ${sql.table(`${owner}_log`)} (${sql.ref(`${owner}_id`)}, at, by_person, action, summary, comment, workspace_id)
-    VALUES (${id}, ${row.at}, ${row.by_person}, ${row.action}, ${row.summary}, ${row.comment}, ${COPY_WORKSPACE})`.execute(
-    db,
-  );
+    VALUES (${id}, ${row.at}, ${row.by_person}, ${row.action}, ${row.summary}, ${row.comment}, ${scope})`.execute(db);
 }
 
 /** A store of things each kept with the rows it owns: every one, or one by its id. */
-export abstract class OwnerStore<Thing> extends DbStore {
+export abstract class OwnerStore<Thing> extends WorkspaceStore {
   /** Whose rows the store keeps, the word its errors name one by, and the actions of its log. */
   protected abstract readonly owner: {
     readonly key: Owner;
@@ -154,13 +193,13 @@ export abstract class OwnerStore<Thing> extends DbStore {
    */
   protected async unchanged(trx: Transaction<Database>, { id, seen }: Opened): Promise<void> {
     await sql`SELECT pg_advisory_xact_lock(hashtext(${this.owner.key}), hashtext(${id}))`.execute(trx);
-    const log = (await logOf(trx, this.owner.key, id)).map((e) => entryOf(e, this.owner.actions));
+    const log = (await logOf(this.in(trx), this.owner.key, id)).map((e) => entryOf(e, this.owner.actions));
     unchangedSince(log, seen, this.owner.noun);
   }
 
   /** Log the change inside the transaction and read the one changed back. */
   protected async logged<A extends string>(trx: Transaction<Database>, id: string, entry: LogEntry<A>): Promise<Thing> {
-    await writeLog(trx, this.owner.key, [id, entry]);
+    await writeLog(this.in(trx), this.owner.key, [id, entry]);
     const [kept] = await this.read(trx, id);
     if (kept === undefined) throw new RangeError(`no ${this.owner.noun} ${id}`);
     return kept;

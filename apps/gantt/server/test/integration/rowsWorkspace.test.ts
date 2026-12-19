@@ -19,6 +19,7 @@ import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeRegistration } from '../factories.ts';
 import { makeKey, makeWorkspaceDraft } from '../workspaces.ts';
 import { newerThan, rollBack, runFile, withMigrated } from './databases.ts';
+import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 
 /** The migration under test. */
 const NAMED = '20261219153802_rows_name_their_workspace.sql';
@@ -59,7 +60,7 @@ test('a copy that held no workspace keeps its rows unnamed until the workspace i
     await runFile(db, join(MIGRATIONS, NAMED));
     const before = await namedIn(db);
     const made = await new DbWorkspaces(db, new Sealer(makeKey())).keepFirst(makeWorkspaceDraft());
-    await new DbAgentAccess(db).addClient({ id: randomUUID(), ...makeRegistration() });
+    await new DbAgentAccess(db, COPY_WORKSPACE).addClient({ id: randomUUID(), ...makeRegistration() });
     const id = made?.id;
     assert.deepEqual(
       [before, await namedIn(db)],
@@ -74,7 +75,7 @@ test('a copy that held no workspace keeps its rows unnamed until the workspace i
 test('the way back keeps the rows of one workspace, and stops while the copy holds two', async () => {
   await withMigrated(async (db) => {
     await sql`insert into workspaces (name) values ('Acme')`.execute(db);
-    await new DbAgentKeys(db).keep(DIGEST);
+    await new DbAgentKeys(db, COPY_WORKSPACE).keep(DIGEST);
     await rollBack(db, NAMED);
     const kept = await sql<{ digest: string }>`select digest from agent_key`.execute(db);
     await runFile(db, join(MIGRATIONS, NAMED));

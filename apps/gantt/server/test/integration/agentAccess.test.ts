@@ -27,6 +27,7 @@ import {
   RESOURCE,
 } from '../factories.ts';
 import { withMigrated } from './databases.ts';
+import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 
 /** RFC 7636 Appendix B's verifier and its S256 challenge. */
 const PAIR = {
@@ -44,7 +45,11 @@ async function issued(
   readonly code: string;
   readonly client: string;
 }> {
-  const parts = { store: new DbAgentAccess(db), secrets: new NodeSecrets(), moment: new StoppedMoment() };
+  const parts = {
+    store: new DbAgentAccess(db, COPY_WORKSPACE),
+    secrets: new NodeSecrets(),
+    moment: new StoppedMoment(),
+  };
   const access = new AgentAccess(parts);
   const client = (await access.register(makeRegistration())).id;
   const asked = await access.check(makeAuthorizationAsk({ clientId: client, challenge: PAIR.challenge }), RESOURCE);
@@ -54,7 +59,7 @@ async function issued(
 
 test('a registered client is read back with its name and redirect URIs; an id that is no UUID, or of no client, finds none, and so does an unknown code', async () => {
   await withMigrated(async (db) => {
-    const store = new DbAgentAccess(db);
+    const store = new DbAgentAccess(db, COPY_WORKSPACE);
     const client = await new AgentAccess({ store, secrets: new NodeSecrets(), moment: new StoppedMoment() }).register(
       makeRegistration({ redirectUris: [CALLBACK, 'https://agent.acme.example/cb'] }),
     );
@@ -141,7 +146,7 @@ test('a refresh token turns once; sent again it revokes the grant, so the newer 
 
 test('a code redeemed a second time keeps nothing: neither its grant nor its tokens', async () => {
   await withMigrated(async (db) => {
-    const store = new DbAgentAccess(db);
+    const store = new DbAgentAccess(db, COPY_WORKSPACE);
     const { client } = await issued(db);
     const secrets = new NodeSecrets();
     await store.keepCode(makeIssuedCode({ client }));

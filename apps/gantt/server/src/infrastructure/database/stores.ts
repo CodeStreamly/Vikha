@@ -4,24 +4,27 @@
  * The small stores in the database: the shared settings, the last night update and the NBU's rates once fetched.
  */
 import type { NightRun } from '@vikha/domain';
-import { sql } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import type { AgentKeys, NightLog, RatesCache, SettingsStore } from '../../application/ports.ts';
 import { settingsUnchanged, type KeptSettings } from '../../domain/conflict.ts';
 import { settingsOf, settingsText } from '../settings.ts';
-import { COPY_WORKSPACE, DbStore, type Db } from './queries.ts';
+import { DbAgentAccess } from './access.ts';
+import { DbStore, WorkspaceStore, type In, type Scope } from './queries.ts';
+import type { Database } from './schema.ts';
 
-/** The kept settings with their version, read in `db`; null before anyone saved any. */
-async function keptIn(db: Db): Promise<KeptSettings | null> {
-  const { rows } = await sql<{ value: unknown; version: number }>`SELECT value, version FROM settings`.execute(db);
+/** The workspace's kept settings with their version, read in `db`; null before anyone saved any. */
+async function keptIn({ db, scope }: In): Promise<KeptSettings | null> {
+  const { rows } = await sql<{ value: unknown; version: number }>`SELECT value, version FROM settings
+    WHERE workspace_id IS NOT DISTINCT FROM ${scope}`.execute(db);
   const [row] = rows;
   return row === undefined ? null : { settings: settingsOf(row.value), version: row.version };
 }
 
 /** The shared settings in the database. */
-export class DbSettings extends DbStore implements SettingsStore {
+export class DbSettings extends WorkspaceStore implements SettingsStore {
   /** The settings kept with their version; null before anyone saved any. */
   read(): Promise<KeptSettings | null> {
-    return keptIn(this.db);
+    return keptIn(this.in());
   }
 
   /**
@@ -35,14 +38,19 @@ export class DbSettings extends DbStore implements SettingsStore {
     const settings = settingsText(document);
     return await this.db.transaction().execute(async (trx) => {
       await sql`SELECT pg_advisory_xact_lock(hashtext('settings'))`.execute(trx);
-      const kept = await keptIn(trx);
+      const kept = await keptIn(this.in(trx));
       settingsUnchanged(kept, seen, settings);
       const version = (kept?.version ?? 0) + 1;
       const value = JSON.stringify(settings);
       await trx
         .insertInto('settings')
-        .values({ id: 1, value, version, workspace_id: COPY_WORKSPACE })
-        .onConflict((c) => c.column('id').doUpdateSet({ value, version, updated_at: sql<string>`now()` }))
+        .values({ id: 1, value, version, workspace_id: this.scope })
+        .onConflict((c) =>
+          c
+            .column('id')
+            .doUpdateSet({ value, version, updated_at: sql<string>`now()` })
+            .where('settings.workspace_id', 'is not distinct from', (eb) => eb.ref('excluded.workspace_id')),
+        )
         .execute();
       return { settings, version };
     });
@@ -74,17 +82,19 @@ export class DbNightLog extends DbStore implements NightLog {
 }
 
 /** The agent key's SHA-256 in the database: one row, replaced by the next key's. */
-export class DbAgentKeys extends DbStore implements AgentKeys {
+export class DbAgentKeys extends WorkspaceStore implements AgentKeys {
   /** The kept one; null before any key was issued. */
   async digest(): Promise<string | null> {
-    const { rows } = await sql<{ digest: string }>`SELECT digest FROM agent_key`.execute(this.db);
+    const { rows } = await sql<{ digest: string }>`SELECT digest FROM agent_key
+      WHERE workspace_id IS NOT DISTINCT FROM ${this.scope}`.execute(this.db);
     return rows[0]?.digest ?? null;
   }
 
   /** Keep the new key's in place of the last. */
   async keep(digest: string): Promise<void> {
-    await sql`INSERT INTO agent_key (id, digest, workspace_id) VALUES (1, ${digest}, ${COPY_WORKSPACE})
-      ON CONFLICT (id) DO UPDATE SET digest = EXCLUDED.digest, updated_at = now()`.execute(this.db);
+    await sql`INSERT INTO agent_key (id, digest, workspace_id) VALUES (1, ${digest}, ${this.scope})
+      ON CONFLICT (id) DO UPDATE SET digest = EXCLUDED.digest, updated_at = now()
+      WHERE agent_key.workspace_id IS NOT DISTINCT FROM EXCLUDED.workspace_id`.execute(this.db);
   }
 }
 
@@ -109,4 +119,20 @@ export class DbRates extends DbStore implements RatesCache {
       .onConflict((c) => c.columns(['day', 'currency']).doNothing())
       .execute();
   }
+}
+
+/** The stores kept per workspace beside the money: its settings, its agent key and its agents' access. */
+interface WorkspaceStores {
+  readonly settings: DbSettings;
+  readonly agentKeys: DbAgentKeys;
+  readonly access: DbAgentAccess;
+}
+
+/** The stores of one workspace's settings, agent key and agents' access. */
+export function workspaceStores(db: Kysely<Database>, scope: Scope): WorkspaceStores {
+  return {
+    settings: new DbSettings(db, scope),
+    agentKeys: new DbAgentKeys(db, scope),
+    access: new DbAgentAccess(db, scope),
+  };
 }

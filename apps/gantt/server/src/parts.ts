@@ -35,6 +35,7 @@ import { IcsCalendar } from './infrastructure/calendar/ics.ts';
 import { GoogleToken } from './infrastructure/calendar/token.ts';
 import { DbCosts } from './infrastructure/database/costs.ts';
 import { DbPayments } from './infrastructure/database/payments.ts';
+import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import type { DbWorkspaces } from './infrastructure/database/workspaces.ts';
 import { SystemClock } from './infrastructure/files.ts';
@@ -99,7 +100,8 @@ export async function partsFor({ env: given, db, store }: Ground, workspace: Wor
   const clock = new SystemClock(zone);
   const [tasks, priorities] = taskSources(env, workspace, zone);
   const site = siteOf(env);
-  const payments = new DbPayments(db);
+  const scope = scopeFor(workspace?.id ?? null);
+  const payments = new DbPayments(db, scope);
   const plans = new PlanService({
     tasks,
     team,
@@ -107,11 +109,11 @@ export async function partsFor({ env: given, db, store }: Ground, workspace: Wor
     clock,
     priorities,
     calendar: timeOffCalendar(env, zone),
-    costs: new DbCosts(db),
+    costs: new DbCosts(db, scope),
     taskUrlBase: browseBase(site),
   });
   const books = { payments, plans, clock };
   const money = new PaymentsService(books);
-  const costs = new CostsService(new DbCosts(db), books);
+  const costs = new CostsService(new DbCosts(db, scope), books);
   return { plans, money, costs, team, tracker: trackerOf(env, tasks), zone, clock, fixed: fixedBy(given, workspace) };
 }

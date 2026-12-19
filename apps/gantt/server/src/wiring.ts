@@ -59,9 +59,9 @@ import { agentAccessOver } from './application/connections.ts';
 import { UpdateService } from './application/updates.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
-import { DbAgentAccess } from './infrastructure/database/access.ts';
 import { DbMembers } from './infrastructure/database/members.ts';
-import { DbAgentKeys, DbNightLog, DbRates, DbSettings } from './infrastructure/database/stores.ts';
+import { COPY_WORKSPACE } from './infrastructure/database/queries.ts';
+import { DbNightLog, DbRates, workspaceStores } from './infrastructure/database/stores.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
 import { SignInService } from './application/signIn.ts';
 import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
@@ -185,8 +185,8 @@ async function copyOver(given: Env, db: Kysely<Database>): Promise<CopyWorkspace
 function servicesOver(env: Env, db: Kysely<Database>, around: Pick<Services, 'reporter' | 'workspace'>): Services {
   const { reporter, workspace } = around;
   const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
-  const settings = new DbSettings(db);
-  const access = { store: new DbAgentAccess(db), secrets: new NodeSecrets(), moment: new SystemMoment() };
+  const { settings, agentKeys, access: store } = workspaceStores(db, COPY_WORKSPACE);
+  const access = { store, secrets: new NodeSecrets(), moment: new SystemMoment() };
   const night = { clock: workspace.clock(), zoned: following(workspace), settings, log: new DbNightLog(db), reporter };
   return {
     get plan() {
@@ -204,7 +204,7 @@ function servicesOver(env: Env, db: Kysely<Database>, around: Pick<Services, 're
     updates: updatesFor(env, copy, night),
     ...copy,
     reporter,
-    agentKeys: new DbAgentKeys(db),
+    agentKeys,
     ...agentAccessOver(access),
     signIn: signInFor(env, workspace),
     team: new TeamAccess(workspace, new DbMembers(db)),
