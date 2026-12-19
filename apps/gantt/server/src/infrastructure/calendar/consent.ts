@@ -65,10 +65,15 @@ function random(): string {
  * Wait on the port for Google's redirect; its code once the state matches.
  *
  * @remarks
- * `ready` runs once the port listens, so the address is said only when the redirect can land; a port that cannot open
- * fails the wait and `ready` never runs.
+ * `ready` runs once the port listens, with the port it listens on (a free one the system chose for port 0), so the
+ * address is said only when the redirect can land; a port that cannot open fails the wait and `ready` never runs.
  */
-function codeFrom(port: number, state: string, ready: () => void): Promise<string> {
+function codeFrom(
+  port: number,
+  state: string,
+  ready: (listening: number) => void,
+): Promise<{ code: string; listening: number }> {
+  let listening = port;
   return new Promise((resolve, reject) => {
     const server = createServer((request, response) => {
       const url = new URL(request.url ?? '/', `http://localhost:${String(port)}`);
@@ -79,12 +84,21 @@ function codeFrom(port: number, state: string, ready: () => void): Promise<strin
         isGranted ? 'Done: the Gantt can read the time off calendar. You can close this tab.' : 'No consent given.',
       );
       server.close();
-      if (isGranted) resolve(code);
+      if (isGranted) resolve({ code, listening });
       else reject(new Error(`the consent was not given: ${url.searchParams.get('error') ?? 'no code'}`));
     });
     server.on('error', reject);
-    server.listen(port, '0.0.0.0', ready);
+    server.listen(port, '0.0.0.0', () => {
+      const address = server.address();
+      listening = typeof address === 'object' && address !== null ? address.port : port;
+      ready(listening);
+    });
   });
+}
+
+/** Where Google sends the browser back to: this machine, on the port the flow listens on. */
+function redirectTo(port: number): string {
+  return `http://localhost:${String(port)}/`;
 }
 
 /** The client of the file. */
@@ -145,18 +159,17 @@ async function exchanged(
  *
  * @remarks
  * In the container it listens on every interface of the published port; the browser on the Mac comes back to
- * localhost:<port>.
+ * localhost:<port>. Port 0 takes a free port, named in the address said.
  */
 export async function localServerFlow(clientFile: string, port: number, world: FlowWorld): Promise<string> {
   const client = parsed(CLIENT, readFileSync(clientFile, 'utf8')).installed;
   const secrets = { state: random(), verifier: random() };
-  const redirect = `http://localhost:${String(port)}/`;
-  const code = await codeFrom(port, secrets.state, () => {
+  const { code, listening } = await codeFrom(port, secrets.state, (at) => {
     world.say(
-      `Open this address in the browser, signed in as your work account:\n${consentUrl(client, redirect, secrets)}`,
+      `Open this address in the browser, signed in as your work account:\n${consentUrl(client, redirectTo(at), secrets)}`,
     );
   });
-  return exchanged(client, { code, redirect, verifier: secrets.verifier }, world.send);
+  return exchanged(client, { code, redirect: redirectTo(listening), verifier: secrets.verifier }, world.send);
 }
 
 /** The flow that gives the consent's JSON for a client file and a port. */

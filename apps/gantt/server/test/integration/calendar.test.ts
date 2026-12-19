@@ -177,48 +177,40 @@ test('authorize prints the token and writes no file when the token is to go to s
   assert.deepEqual([printed, existsSync('-'), readdirSync(dir)], [[`${SAVED}\n`], false, []]);
 });
 
-/** A port free now. */
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = createServer().listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() => {
-        resolve(typeof address === 'object' && address !== null ? address.port : 0);
-      });
-    });
-  });
-}
-
-/** A client file and a free port to run the flow on. */
-async function flowSetup(): Promise<readonly [string, number]> {
+/** A client file to run the flow with; the flow is given port 0, so it takes a free port itself (#334). */
+function flowSetup(): readonly [string, number] {
   const client = join(folder(), 'client.json');
   writeFileSync(client, JSON.stringify({ installed: { client_id: 'c', client_secret: 's' } }));
-  return [client, await freePort()];
+  return [client, 0];
 }
 
-/** A browser that opens the redirect, with the query built from the consent's address, once that address is said. */
-function browserOn(
-  port: number,
-  query: (asked: URL) => string,
-): { say: (line: string) => void; asked: URL[]; opened: Promise<Response> } {
+/**
+ * A browser that opens the redirect the consent's address names, with the query built from that address, once the
+ * address is said.
+ */
+function browserOn(query: (asked: URL) => string): {
+  say: (line: string) => void;
+  asked: URL[];
+  opened: Promise<Response>;
+} {
   const opening = Promise.withResolvers<Response>();
   const asked: URL[] = [];
   const say = (line: string): void => {
     const address = new URL(line.split('\n')[1] ?? '');
     asked.push(address);
-    opening.resolve(fetch(`http://localhost:${String(port)}/?${query(address)}`));
+    opening.resolve(fetch(`${address.searchParams.get('redirect_uri') ?? ''}?${query(address)}`));
   };
   return { say, asked, opened: opening.promise };
 }
 
 test('the consent comes back from the browser and is exchanged for a refresh token', async () => {
-  const [client, port] = await flowSetup();
+  const [client, port] = flowSetup();
   const sent: HttpRequest[] = [];
   const send = (request: HttpRequest): Promise<HttpAnswer> => {
     sent.push(request);
     return Promise.resolve(answer({ access_token: 'a', refresh_token: 'r' }));
   };
-  const browser = browserOn(port, (asked) => `code=k&state=${asked.searchParams.get('state') ?? ''}`);
+  const browser = browserOn((asked) => `code=k&state=${asked.searchParams.get('state') ?? ''}`);
   const saved: unknown = JSON.parse(await localServerFlow(client, port, { send, say: browser.say }));
   assert.equal((await browser.opened).status, 200);
   assert.deepEqual(saved, {
@@ -235,19 +227,22 @@ test('the consent comes back from the browser and is exchanged for a refresh tok
     /^code=k&client_id=c&client_secret=s&redirect_uri=http%3A%2F%2Flocalhost%3A\d+%2F&grant_type=authorization_code&code_verifier=/u,
   );
   assert.equal(browser.asked[0]?.searchParams.get('code_challenge_method'), 'S256');
+  const exchangedOn = new URLSearchParams(sent[0]?.body ?? '').get('redirect_uri');
+  assert.equal(exchangedOn, browser.asked[0].searchParams.get('redirect_uri'));
+  assert.notEqual(exchangedOn, 'http://localhost:0/');
 });
 
 test('a refused consent fails the flow', async () => {
-  const [client, port] = await flowSetup();
-  const browser = browserOn(port, () => 'error=access_denied');
+  const [client, port] = flowSetup();
+  const browser = browserOn(() => 'error=access_denied');
   const flow = localServerFlow(client, port, { send: () => Promise.resolve(answer({})), say: browser.say });
   await assert.rejects(flow, /the consent was not given: access_denied/);
   assert.equal((await browser.opened).status, 400);
 });
 
 test('a code that comes back with another state fails the flow as no code', async () => {
-  const [client, port] = await flowSetup();
-  const browser = browserOn(port, () => 'code=k&state=forged');
+  const [client, port] = flowSetup();
+  const browser = browserOn(() => 'code=k&state=forged');
   const flow = localServerFlow(client, port, { send: () => Promise.resolve(answer({})), say: browser.say });
   await assert.rejects(flow, /the consent was not given: no code/);
   const opened = await browser.opened;
@@ -255,7 +250,7 @@ test('a code that comes back with another state fails the flow as no code', asyn
 });
 
 test('a port another program holds fails the flow before any address is said', async () => {
-  const [client] = await flowSetup();
+  const [client] = flowSetup();
   const holder = createServer();
   await new Promise<void>((resolve) => holder.listen(0, '0.0.0.0', resolve));
   const address = holder.address();
