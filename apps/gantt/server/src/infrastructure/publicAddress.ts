@@ -30,7 +30,10 @@ class PrivateAddressError extends Error {
   override readonly name = 'PrivateAddressError';
 }
 
-/** The IPv4 ranges no tracker is called at: this host, private, shared, link-local, multicast and reserved. */
+/**
+ * The IPv4 ranges no tracker is called at: IANA's special-purpose registry (this host, private, shared, loopback,
+ * link-local, documentation, benchmarking, multicast, reserved and broadcast).
+ */
 const INSIDE_IPV4 = [
   '0.0.0.0/8',
   '10.0.0.0/8',
@@ -39,30 +42,49 @@ const INSIDE_IPV4 = [
   '169.254.0.0/16',
   '172.16.0.0/12',
   '192.0.0.0/24',
+  '192.0.2.0/24',
   '192.168.0.0/16',
   '198.18.0.0/15',
+  '198.51.100.0/24',
+  '203.0.113.0/24',
   '224.0.0.0/3',
 ] as const;
 
-/** The IPv6 ranges no tracker is called at: unspecified, loopback, NAT64, unique local, link-local, multicast. */
-const INSIDE_IPV6 = ['::/128', '::1/128', '64:ff9b::/96', 'fc00::/7', 'fe80::/10', 'ff00::/8'] as const;
+/** IPv6 is called only in global unicast (`2000::/3`), the only IPv6 a tracker on the internet answers at. */
+const GLOBAL_IPV6 = ['2000::/3'] as const;
 
-/** The ranges as one list. */
-const BLOCKED = new BlockList();
-for (const [type, ranges] of [
-  ['ipv4', INSIDE_IPV4],
-  ['ipv6', INSIDE_IPV6],
-] as const) {
+/** The special-purpose blocks inside global unicast: Teredo and the IETF's, documentation, 6to4 (#319). */
+const INSIDE_IPV6 = ['2001::/23', '2001:db8::/32', '2002::/16', '3fff::/20'] as const;
+
+/** A list of these ranges. */
+function listOf(ranges: readonly string[], type: 'ipv4' | 'ipv6'): BlockList {
+  const list = new BlockList();
   for (const range of ranges) {
     const slash = range.indexOf('/');
-    BLOCKED.addSubnet(range.slice(0, slash), Number(range.slice(slash + 1)), type);
+    list.addSubnet(range.slice(0, slash), Number(range.slice(slash + 1)), type);
   }
+  return list;
 }
 
-/** Whether the address is one a tracker may be called at: an IP address outside every inside range. */
+const [BLOCKED_IPV4, ALLOWED_IPV6, BLOCKED_IPV6] = [
+  listOf(INSIDE_IPV4, 'ipv4'),
+  listOf(GLOBAL_IPV6, 'ipv6'),
+  listOf(INSIDE_IPV6, 'ipv6'),
+];
+
+/**
+ * Whether the address is one a tracker may be called at: IPv4 outside every special-purpose range, IPv6 in global
+ * unicast outside its special-purpose blocks; an IPv4 address written as IPv6 is no global unicast, so it is refused.
+ */
 export function isPublicAddress(address: string): boolean {
-  const family = isIP(address);
-  return family !== 0 && !BLOCKED.check(address, family === 6 ? 'ipv6' : 'ipv4');
+  switch (isIP(address)) {
+    case 4:
+      return !BLOCKED_IPV4.check(address, 'ipv4');
+    case 6:
+      return ALLOWED_IPV6.check(address, 'ipv6') && !BLOCKED_IPV6.check(address, 'ipv6');
+    default:
+      return false;
+  }
 }
 
 /** The host of a URL without IPv6's brackets. */

@@ -278,7 +278,7 @@ test('a pull from Jira is stamped with the minute in the team time zone', async 
   vi.setSystemTime(new Date('2026-12-03T18:15:00Z'));
   vi.stubGlobal('fetch', () => Promise.resolve(new Response('{"issues": [], "isLast": true}')));
   try {
-    const site = { ATLASSIAN_SITE: 'https://203.0.113.10' };
+    const site = { ATLASSIAN_SITE: 'https://93.184.216.34' };
     const [mirror] = atlassian(
       { ...makeAccountEnv(), ...site, CONFLUENCE_TOKEN: 't', CACHE_DIR: folder() },
       'Europe/Kyiv',
