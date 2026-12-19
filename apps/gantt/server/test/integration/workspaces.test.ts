@@ -166,11 +166,11 @@ test('the day a demo was caught up to is kept beside its other settings, the las
 test("a wipe deletes the workspace and every row of its data, and keeps the copy's mark and the rates", async () => {
   await withMigrated(async (db) => {
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
-    await keptFirst(store);
-    await sql`INSERT INTO agent_key (id, digest) VALUES (1, repeat('a', 64))`.execute(db);
-    await sql`INSERT INTO settings (id, value) VALUES (1, '{}'::jsonb)`.execute(db);
+    const { id } = await keptFirst(store);
+    await sql`INSERT INTO agent_key (id, digest, workspace_id) VALUES (1, repeat('a', 64), ${id}::uuid)`.execute(db);
+    await sql`INSERT INTO settings (id, value, workspace_id) VALUES (1, '{}'::jsonb, ${id}::uuid)`.execute(db);
     await sql`INSERT INTO nbu_rates (day, currency, uah_per_unit) VALUES ('2026-12-01', 'USD', 41.5)`.execute(db);
-    await store.wipe();
+    await store.wipe(id);
     const { rows } = await sql<{ left: string }>`
       SELECT (SELECT count(*) FROM workspaces) || ',' || (SELECT count(*) FROM agent_key) || ','
         || (SELECT count(*) FROM settings) || ',' || (SELECT count(*) FROM nbu_rates) AS left`.execute(db);

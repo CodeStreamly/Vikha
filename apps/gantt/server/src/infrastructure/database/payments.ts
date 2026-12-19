@@ -204,7 +204,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
           since,
           workspace_id: this.scope,
         })
-        .onConflict((c) => c.column('id').doNothing())
+        .onConflict((c) => c.columns(['workspace_id', 'id']).doNothing())
         .execute();
       const added = imported.payments.filter((p) => !held.has(p.id));
       for (const p of added) await insertPayment([trx, this.scope], p);

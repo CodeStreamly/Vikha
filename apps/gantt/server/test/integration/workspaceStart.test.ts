@@ -141,7 +141,8 @@ test('a copy whose workspace was deleted stays empty on the next start, whatever
   await withMigrated(async (db) => {
     const root = folder();
     const env = { ...makeWorkspaceEnv(), TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root };
-    await (await settle(env, db)).store.wipe();
+    const settled = await settle(env, db);
+    await settled.store.wipe(settled.workspace?.id ?? '');
     const restarted = await settle(env, db);
     const team = await teamFor(env, restarted, db).read();
     assert.deepEqual([restarted.workspace, team.members], [null, []]);

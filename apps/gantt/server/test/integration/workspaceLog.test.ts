@@ -76,7 +76,7 @@ test('a wipe takes the history of the settings with the workspace', async () => 
       changedWorkspace(kept ?? { id: '', ...makeWorkspaceDraft() }, makeWorkspaceChange({ token: 'token-2' }), {}),
       makeEntry(),
     );
-    await store.wipe();
+    await store.wipe(kept?.id ?? '');
     const { rows } = await sql<{ count: string }>`SELECT count(*)::text AS count FROM workspace_log`.execute(db);
     assert.deepEqual(rows, [{ count: '0' }]);
   });

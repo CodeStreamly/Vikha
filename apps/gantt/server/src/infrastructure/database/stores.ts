@@ -46,10 +46,7 @@ export class DbSettings extends WorkspaceStore implements SettingsStore {
         .insertInto('settings')
         .values({ id: 1, value, version, workspace_id: this.scope })
         .onConflict((c) =>
-          c
-            .column('id')
-            .doUpdateSet({ value, version, updated_at: sql<string>`now()` })
-            .where('settings.workspace_id', 'is not distinct from', (eb) => eb.ref('excluded.workspace_id')),
+          c.columns(['workspace_id', 'id']).doUpdateSet({ value, version, updated_at: sql<string>`now()` }),
         )
         .execute();
       return { settings, version };
@@ -93,8 +90,7 @@ export class DbAgentKeys extends WorkspaceStore implements AgentKeys {
   /** Keep the new key's in place of the last. */
   async keep(digest: string): Promise<void> {
     await sql`INSERT INTO agent_key (id, digest, workspace_id) VALUES (1, ${digest}, ${this.scope})
-      ON CONFLICT (id) DO UPDATE SET digest = EXCLUDED.digest, updated_at = now()
-      WHERE agent_key.workspace_id IS NOT DISTINCT FROM EXCLUDED.workspace_id`.execute(this.db);
+      ON CONFLICT (workspace_id, id) DO UPDATE SET digest = EXCLUDED.digest, updated_at = now()`.execute(this.db);
   }
 }
 

@@ -96,21 +96,23 @@ function costColumns(cost: StoredCost): Omit<Selectable<CostsTable>, 'id' | 'del
 /**
  * Insert or replace a procurement and the payments it names.
  *
+ * @remarks
+ * Keyed by the workspace and the id; while the key on the id alone stays beside it (#244), an id another workspace
+ * holds is refused first, under the advisory lock the caller holds on the id.
+ *
  * @throws RangeError when the id is held by another workspace's procurement, which is left as it was.
  */
 async function upsert({ db, scope }: In, id: string, cost: StoredCost): Promise<void> {
   const columns = costColumns(cost);
-  const kept = await db
+  const { rows } = await sql`SELECT 1 FROM costs WHERE id = ${id} AND workspace_id IS DISTINCT FROM ${scope}`.execute(
+    db,
+  );
+  if (rows.length > 0) throw new RangeError(`procurement ${id} is another workspace's`);
+  await db
     .insertInto('costs')
     .values({ id, ...columns, workspace_id: scope })
-    .onConflict((c) =>
-      c
-        .column('id')
-        .doUpdateSet(columns)
-        .where('costs.workspace_id', 'is not distinct from', (eb) => eb.ref('excluded.workspace_id')),
-    )
-    .executeTakeFirst();
-  if (kept.numInsertedOrUpdatedRows === 0n) throw new RangeError(`procurement ${id} is another workspace's`);
+    .onConflict((c) => c.columns(['workspace_id', 'id']).doUpdateSet(columns))
+    .execute();
   await db
     .deleteFrom('cost_payments')
     .where('cost_id', '=', id)
@@ -145,8 +147,8 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
    * Every id ever given in the copy, deleted ones included.
    *
    * @remarks
-   * Read across every workspace on purpose: a procurement's id is unique in the whole database until #244 keys it
-   * per workspace, so a new one never takes an id another workspace holds.
+   * Read across every workspace on purpose: a procurement's id is unique in the whole database while the key on the
+   * id alone stays beside the one per workspace (#244), so a new one never takes an id another workspace holds.
    */
   async ids(): Promise<string[]> {
     const rows = await sql<{ id: string }>`SELECT id FROM costs UNION SELECT cost_id FROM cost_log ORDER BY 1`.execute(

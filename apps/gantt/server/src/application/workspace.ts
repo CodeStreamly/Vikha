@@ -163,7 +163,7 @@ export class CopyWorkspace implements EntryDoor {
       try {
         await this.#filled(kept, { made, owner: newcomer.email });
       } catch (error) {
-        await this.#undone().catch((undoing: unknown) => {
+        await this.#undone(kept.id).catch((undoing: unknown) => {
           throw new AggregateError([error, undoing], 'The demo failed and could not be undone');
         });
         throw error;
@@ -185,9 +185,9 @@ export class CopyWorkspace implements EntryDoor {
     });
   }
 
-  /** Everything a half-made demo left wiped, so the copy is empty again. */
-  async #undone(): Promise<void> {
-    await this.#deps.store.wipe();
+  /** The workspace of this id wiped with everything it holds, so the copy is empty again. */
+  async #undone(id: string): Promise<void> {
+    await this.#deps.store.wipe(id);
     await this.#deps.files.dropTasks();
     await this.#become(null);
   }
@@ -202,7 +202,7 @@ export class CopyWorkspace implements EntryDoor {
       const workspace = this.#workspace;
       if (workspace === null) throw new RefusedError('This copy holds no workspace');
       deletable(workspace, asked);
-      await this.#undone();
+      await this.#undone(workspace.id);
       this.#deps.say(`Workspace ${workspace.id} deleted by its owner`);
     });
   }

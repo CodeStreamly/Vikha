@@ -4,7 +4,7 @@
  * The workspaces in the database: their settings as a validated JSON object, their tokens sealed with the copy's key;
  * and the copy's mark, kept once it has had a workspace and never deleted with one.
  */
-import { sql, type Kysely } from 'kysely';
+import { sql, type Kysely, type RawBuilder } from 'kysely';
 import { z } from 'zod';
 import type { Workspaces } from '../../application/ports.ts';
 import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
@@ -13,7 +13,7 @@ import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { TEAM } from '../parse.ts';
 import type { Sealer } from '../sealing.ts';
-import { claimRows, DbStore, type Db } from './queries.ts';
+import { claimRows, DbStore, overTables, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
 
 /** A workspace's settings as kept. */
@@ -38,8 +38,8 @@ const SETTINGS = z.object({
 });
 
 /**
- * Every table of a workspace's data, in an order that deletes a row before the rows it points at; the copy's own
- * tables (the migrations, the NBU's rates, the night updates, the queue's, the copy's mark) are not among them.
+ * Every table of a workspace's data but the workspaces themselves; the copy's own tables (the migrations, the NBU's
+ * rates, the night updates, the queue's, the copy's mark) are not among them.
  */
 const WORKSPACE_TABLES = [
   'workspace_log',
@@ -58,7 +58,6 @@ const WORKSPACE_TABLES = [
   'agent_clients',
   'agent_key',
   'workspace_members',
-  'workspaces',
 ] as const satisfies readonly (keyof Database)[];
 
 /** A workspace's tokens, once opened. */
@@ -136,14 +135,17 @@ export class DbWorkspaces extends DbStore implements Workspaces {
   }
 
   /**
-   * Delete the workspace and every row of its data, in one transaction; the copy's mark stays.
+   * Delete the workspace and every row of its data, in one statement; another workspace's rows and the copy's mark
+   * stay.
    *
-   * @knownIssue scope - deletes the rows of every workspace, as one while a copy holds a single one; deleting only its own comes with the keys per workspace (#244)
+   * @remarks
+   * Every delete is a part of the one statement, so the keys pointing at the workspace are checked once all its rows
+   * are gone.
    */
-  async wipe(): Promise<void> {
-    await this.db.transaction().execute(async (trx) => {
-      for (const table of WORKSPACE_TABLES) await trx.deleteFrom(table).execute();
-    });
+  async wipe(id: string): Promise<void> {
+    const wipeRows = (table: keyof Database): RawBuilder<unknown> =>
+      sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${id}::uuid`;
+    await overTables(WORKSPACE_TABLES, wipeRows, sql`DELETE FROM workspaces WHERE id = ${id}::uuid`).execute(this.db);
   }
 
   /** Keep this team in the workspace, in place of the one it holds. */

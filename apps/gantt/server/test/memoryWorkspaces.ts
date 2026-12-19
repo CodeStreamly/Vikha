@@ -66,9 +66,10 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve();
   }
 
-  /** Nothing held any more; the mark stays. */
-  wipe(): Promise<void> {
+  /** Nothing held any more when the held workspace has this id; the mark stays. */
+  wipe(id: string): Promise<void> {
     if (this.wipeFailure !== null) return Promise.reject(this.wipeFailure);
+    if (this.kept?.id !== id) return Promise.reject(new RangeError(`no workspace ${id}`));
     this.kept = null;
     this.wipes += 1;
     return Promise.resolve();

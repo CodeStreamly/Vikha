@@ -11,11 +11,14 @@ import { test } from 'vitest';
 import type { CostAction } from '@vikha/domain';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
+import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
 import { makeLogEntry, makeReceipt, makeRegistration, makeStoredTool } from '../factories.ts';
 import { importedDoc, storedPayment } from '../support.ts';
+import { makeKey } from '../workspaces.ts';
 import { withMigrated } from './databases.ts';
 
 /** The agent key's digest: a SHA-256 in hex. */
@@ -74,5 +77,34 @@ test("one workspace's settings, agent key and agents are not read through anothe
     const seen = [await theirs.settings.read(), await theirs.agentKeys.digest(), await theirs.access.client(client.id)];
     assert.deepEqual(seen, [null, null, null]);
     assert.deepEqual([await ours.agentKeys.digest(), (await ours.access.client(client.id))?.id], [DIGEST, client.id]);
+  });
+});
+
+/** How many payments, receipts, procurements, settings, log entries and AI clients the workspace holds, as one text. */
+async function held(db: Kysely<Database>, id: string): Promise<string> {
+  const { rows } = await sql<{ held: string }>`select concat_ws(',',
+      (select count(*) from payments where workspace_id = ${id}::uuid),
+      (select count(*) from receipts where workspace_id = ${id}::uuid),
+      (select count(*) from costs where workspace_id = ${id}::uuid),
+      (select count(*) from settings where workspace_id = ${id}::uuid),
+      (select count(*) from cost_log where workspace_id = ${id}::uuid),
+      (select count(*) from agent_clients where workspace_id = ${id}::uuid)) as held`.execute(db);
+  return rows[0]?.held ?? '';
+}
+
+test("deleting a workspace deletes only its own rows; another workspace's stay", async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await twoWorkspaces(db);
+    await new DbPayments(db, scopeFor(acme)).load(importedDoc(), '2026-12-01T10:00');
+    await new DbCosts(db, scopeFor(acme)).keep(makeStoredTool({ id: 'CO-002' }), ADDED, 0);
+    await workspaceStores(db, scopeFor(acme)).settings.keep('{"currency":"EUR"}', null);
+    await new DbCosts(db, scopeFor(lumen)).keep(makeStoredTool({ id: 'CO-003' }), ADDED, 0);
+    await workspaceStores(db, scopeFor(lumen)).access.addClient({ id: randomUUID(), ...makeRegistration() });
+    await new DbWorkspaces(db, new Sealer(makeKey())).wipe(acme);
+    const workspaces = await sql<{ id: string }>`select id::text from workspaces`.execute(db);
+    assert.deepEqual(
+      [workspaces.rows, await held(db, acme), await held(db, lumen)],
+      [[{ id: lumen }], '0,0,0,0,0,0', '0,0,1,0,1,1'],
+    );
   });
 });

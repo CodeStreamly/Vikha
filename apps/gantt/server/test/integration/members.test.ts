@@ -62,7 +62,7 @@ test('another workspace reads none of them, and the workspace’s delete takes t
     const store = new DbMembers(db);
     await store.keep(workspace?.id ?? '', makeOmarChange());
     const other = await store.kept(makeOtherWorkspaceId());
-    await workspaces.wipe();
+    await workspaces.wipe(workspace?.id ?? '');
     const { rows } = await sql<{ count: string }>`SELECT count(*)::text AS count FROM workspace_members`.execute(db);
     assert.deepEqual([other, rows], [[], [{ count: '0' }]]);
   });

@@ -20,8 +20,8 @@ export interface Workspaces {
   keepCaughtUp(id: string, day: string): Promise<void>;
   /** Keep this email, lower case, as the workspace's owner when it has none: false when it has one already. */
   keepOwner(id: string, email: string): Promise<boolean>;
-  /** Delete the workspace and every row of its data for good, in one transaction; the copy's mark stays. */
-  wipe(): Promise<void>;
+  /** Delete the workspace with this id and every row of its data for good, at once; the copy's mark stays. */
+  wipe(id: string): Promise<void>;
   /** Keep the workspace's name, settings and tokens as they are in it, and the entry in its history, in one transaction. */
   keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void>;
 }

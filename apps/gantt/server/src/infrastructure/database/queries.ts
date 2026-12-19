@@ -150,13 +150,24 @@ const CLAIMED_TABLES = [
   'agent_tokens',
 ] as const satisfies readonly (keyof Database)[];
 
+/**
+ * One statement that runs a part on each table, then its last part: the keys between the tables are checked once
+ * every part is done.
+ */
+export function overTables(
+  tables: readonly (keyof Database)[],
+  part: (table: keyof Database) => RawBuilder<unknown>,
+  last: RawBuilder<unknown>,
+): RawBuilder<unknown> {
+  const parts = tables.map((table) => sql`${sql.id(`over_${table}`)} AS (${part(table)})`);
+  return sql`WITH ${sql.join(parts)} ${last}`;
+}
+
 /** Every row of the claimed tables that names no workspace given to this one, in one statement. */
 export async function claimRows(db: Db, id: string): Promise<void> {
-  const updates = CLAIMED_TABLES.map(
-    (table) => sql`${sql.id(`claimed_${table}`)} AS (UPDATE ${sql.table(table)} SET workspace_id = ${id}::uuid
-      WHERE workspace_id IS NULL)`,
-  );
-  await sql`WITH ${sql.join(updates)} SELECT 1`.execute(db);
+  const claim = (table: keyof Database): RawBuilder<unknown> =>
+    sql`UPDATE ${sql.table(table)} SET workspace_id = ${id}::uuid WHERE workspace_id IS NULL`;
+  await overTables(CLAIMED_TABLES, claim, sql`SELECT 1`).execute(db);
 }
 
 /** Write one entry of an owner's log. */
