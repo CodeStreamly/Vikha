@@ -61,8 +61,12 @@ export function receiptOf(row: ReceiptRow, currency: string): StoredReceipt {
 /** A receipt's own columns: what a row holds but its payment and its place. */
 type ReceiptColumns = Omit<ReceiptRow, 'payment_id'>;
 
-/** A receipt as a row at its position. */
-export function receiptRow(paymentId: string, position: number, receipt: StoredReceipt): Insertable<ReceiptsTable> {
+/** A receipt as a row at its position, but the workspace it belongs to. */
+export function receiptRow(
+  paymentId: string,
+  position: number,
+  receipt: StoredReceipt,
+): Omit<Insertable<ReceiptsTable>, 'workspace_id'> {
   return { payment_id: paymentId, position, ...receiptColumns(receipt) };
 }
 

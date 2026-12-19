@@ -26,7 +26,7 @@ import {
   makeTokenAsk,
   RESOURCE,
 } from '../factories.ts';
-import { withMigrated } from './databases.ts';
+import { withWorkspace } from './databases.ts';
 import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 
 /** RFC 7636 Appendix B's verifier and its S256 challenge. */
@@ -37,7 +37,7 @@ const PAIR = {
 
 /** The use cases over the database, a client registered and a code issued for it: the code and the client's id. */
 async function issued(
-  db: Parameters<Parameters<typeof withMigrated>[0]>[0],
+  db: Parameters<Parameters<typeof withWorkspace>[0]>[0],
   person: GrantPerson | null = null,
 ): Promise<{
   readonly tokens: TokenService;
@@ -58,7 +58,7 @@ async function issued(
 }
 
 test('a registered client is read back with its name and redirect URIs; an id that is no UUID, or of no client, finds none, and so does an unknown code', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbAgentAccess(db, COPY_WORKSPACE);
     const client = await new AgentAccess({ store, secrets: new NodeSecrets(), moment: new StoppedMoment() }).register(
       makeRegistration({ redirectUris: [CALLBACK, 'https://agent.acme.example/cb'] }),
@@ -87,7 +87,7 @@ test('a registered client is read back with its name and redirect URIs; an id th
 });
 
 /** A code allowed by this person (nobody unless given) kept, exchanged and its access token verified. */
-async function exchanged(db: Parameters<Parameters<typeof withMigrated>[0]>[0], person: GrantPerson | null = null) {
+async function exchanged(db: Parameters<Parameters<typeof withWorkspace>[0]>[0], person: GrantPerson | null = null) {
   const { tokens, store, code, client } = await issued(db, person);
   const kept = await store.code(new NodeSecrets().digest(code));
   const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
@@ -95,7 +95,7 @@ async function exchanged(db: Parameters<Parameters<typeof withMigrated>[0]>[0], 
 }
 
 test('a code is kept with its expiry and becomes tokens that call for an hour, naming nobody', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const { store, kept, given, verified } = await exchanged(db);
     const listed = (await store.connections()).map((connection) => connection.person);
     assert.deepEqual(
@@ -107,7 +107,7 @@ test('a code is kept with its expiry and becomes tokens that call for an hour, n
 });
 
 test('a code allowed by a person starts a grant that names them, read back with its token and its connection', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const { store, kept, verified } = await exchanged(db, makeGrantPerson());
     assert.deepEqual(
       [kept?.person, verified?.grant.person, (await store.connections()).map((connection) => connection.person)],
@@ -117,7 +117,7 @@ test('a code allowed by a person starts a grant that names them, read back with 
 });
 
 test('two exchanges of one code racing: one gets tokens, the other is refused and the grant revoked', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const { tokens, code, client } = await issued(db);
     const ask = makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier });
     const results = await Promise.allSettled([tokens.exchange(ask), tokens.exchange(ask)]);
@@ -128,7 +128,7 @@ test('two exchanges of one code racing: one gets tokens, the other is refused an
 });
 
 test('a refresh token turns once; sent again it revokes the grant, so the newer access token stops working', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const { tokens, code, client } = await issued(db);
     const first = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
     const refreshing = makeTokenAsk({
@@ -145,7 +145,7 @@ test('a refresh token turns once; sent again it revokes the grant, so the newer 
 });
 
 test('a code redeemed a second time keeps nothing: neither its grant nor its tokens', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbAgentAccess(db, COPY_WORKSPACE);
     const { client } = await issued(db);
     const secrets = new NodeSecrets();
@@ -171,7 +171,7 @@ test('a code redeemed a second time keeps nothing: neither its grant nor its tok
 });
 
 test('a refresh token turns once and an access token never; a refused turn keeps no new token', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const { tokens, store, code, client } = await issued(db);
     const secrets = new NodeSecrets();
     const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
@@ -206,7 +206,7 @@ function makeListedGrant(grant: string): Connection {
 }
 
 test('a connected client is listed, used, given other rights and disconnected; a revoked or unknown grant changes nothing', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const { tokens, store, code, client } = await issued(db);
     const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
     const grant = (await tokens.verify(given.access, RESOURCE))?.grant.id ?? '';
@@ -226,7 +226,7 @@ test('a connected client is listed, used, given other rights and disconnected; a
 });
 
 test('the schema keeps codes as SHA-256 in hex only', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const { store, client } = await issued(db);
     await assert.rejects(store.keepCode(makeIssuedCode({ digest: 'secret', client })), /agent_codes_digest_check/u);
   });

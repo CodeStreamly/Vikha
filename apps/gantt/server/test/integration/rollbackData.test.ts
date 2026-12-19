@@ -12,22 +12,34 @@ import { test } from 'vitest';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { makeEmail } from '../factories.ts';
-import { newerThan, rollBack, runFile, withMigrated } from './databases.ts';
+import { newerThan, rollBack, runFile, withMigrated, withWorkspace } from './databases.ts';
+
+/** The migration after which a row names no workspace: the copy's workspace may go once it is rolled back. */
+const NAMED = '20261219153802_rows_name_their_workspace.sql';
+
+/** Roll back every migration newer than this one, the copy's workspace deleted once its rows name none. */
+async function rolledBackTo(db: Kysely<Database>, migration: string): Promise<void> {
+  for (const file of newerThan(migration)) {
+    await rollBack(db, file);
+    if (file === NAMED) await sql`delete from workspaces`.execute(db);
+  }
+}
 
 test('the settings keep their value through every rollback down to the one that made their table', async () => {
-  await withMigrated(async (db) => {
-    await sql`insert into settings (id, value) values (1, ${JSON.stringify({ team: 'Acme' })}::jsonb)`.execute(db);
-    for (const file of newerThan('20261208143533_settings.sql')) await rollBack(db, file);
+  await withWorkspace(async (db, _url, id) => {
+    await sql`insert into settings (id, value, workspace_id)
+      values (1, ${JSON.stringify({ team: 'Acme' })}::jsonb, ${id}::uuid)`.execute(db);
+    await rolledBackTo(db, '20261208143533_settings.sql');
     const { rows } = await sql<{ value: unknown }>`select value from settings`.execute(db);
     assert.deepEqual(rows, [{ value: { team: 'Acme' } }]);
   });
 }, 120_000);
 
 test('the rollback of kept deleted costs stops while a deleted cost is kept, and changes nothing', async () => {
-  await withMigrated(async (db) => {
-    await sql`insert into costs (id, kind, title, amount, currency, billing, from_day, deleted)
-      values ('CO-001', 'tool', 'Lumen editor', 12, 'USD', 'month', '2026-12-01', true)`.execute(db);
-    for (const file of newerThan('20261217150841_deleted_money_kept.sql')) await rollBack(db, file);
+  await withWorkspace(async (db, _url, id) => {
+    await sql`insert into costs (id, kind, title, amount, currency, billing, from_day, deleted, workspace_id)
+      values ('CO-001', 'tool', 'Lumen editor', 12, 'USD', 'month', '2026-12-01', true, ${id}::uuid)`.execute(db);
+    await rolledBackTo(db, '20261217150841_deleted_money_kept.sql');
     await assert.rejects(rollBack(db, '20261217150841_deleted_money_kept.sql'), {
       message: 'deleted costs are kept; keep this migration while any exists',
     });
@@ -81,14 +93,18 @@ test('the rollback of the settings’ history stops while a change is kept in it
   });
 }, 120_000);
 
-/** Keep the Acme Agent with one grant, allowed by Dana or by nobody. */
+/** Keep the Acme Agent with one grant in the workspace Acme, allowed by Dana or by nobody. */
 async function keepGrant(db: Kysely<Database>, email: string | null): Promise<void> {
   const client = randomUUID();
-  await sql`insert into agent_clients (id, name, redirect_uris)
-    values (${client}::uuid, 'Acme Agent', array['http://localhost:4100/callback'])`.execute(db);
-  await sql`insert into agent_grants (agent_client_id, rights, resource, person_email, person_name)
+  const { rows } = await sql<{ id: string }>`insert into workspaces (name) values ('Acme') returning id::text`.execute(
+    db,
+  );
+  const workspace = rows[0]?.id ?? '';
+  await sql`insert into agent_clients (id, name, redirect_uris, workspace_id)
+    values (${client}::uuid, 'Acme Agent', array['http://localhost:4100/callback'], ${workspace}::uuid)`.execute(db);
+  await sql`insert into agent_grants (agent_client_id, rights, resource, person_email, person_name, workspace_id)
     values (${client}::uuid, 'read', 'https://vikha.acme.example/mcp', ${email},
-      ${email === null ? null : 'Dana'})`.execute(db);
+      ${email === null ? null : 'Dana'}, ${workspace}::uuid)`.execute(db);
 }
 
 test('the rollback of the grant person stops while a grant names who allowed it, and changes nothing', async () => {

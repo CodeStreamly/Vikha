@@ -25,6 +25,7 @@ import {
   type KeptCode,
   type KeptToken,
 } from '../src/domain/access.ts';
+import { RefusedError } from '../src/domain/recording.ts';
 
 /** Secrets that count up: `client-1`, `secret-1`, and digests anyone can read. */
 export class CountingSecrets implements Secrets {
@@ -198,6 +199,16 @@ export class DownAccess extends MemoryAccess {
   override addClient = down<void>;
   override client = down<AgentClient | null>;
   override token = down<KeptToken | null>;
+}
+
+/** What a store in a copy that holds no workspace rejects a write with. */
+export function emptyCopyRefusal<T>(): Promise<T> {
+  return Promise.reject(new RefusedError('This copy holds no workspace yet: sign in to make one, then do this again'));
+}
+
+/** A store in a copy that holds no workspace: registering is refused with why. */
+export class EmptyCopyAccess extends MemoryAccess {
+  override addClient = (): Promise<void> => emptyCopyRefusal();
 }
 
 /** The refusal the promise rejects with; fails the test when it resolves or rejects with anything else. */

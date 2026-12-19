@@ -14,8 +14,8 @@ type Defaulted<T> = ColumnType<T, T | undefined, T>;
 
 /** The agent key's SHA-256, one row. */
 interface AgentKeyTable {
-  /** The workspace the row belongs to; null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   id: number;
   digest: string;
   updated_at: Defaulted<string>;
@@ -23,8 +23,8 @@ interface AgentKeyTable {
 
 /** An outside AI client that registered itself (#221). */
 interface AgentClientsTable {
-  /** The workspace the row belongs to; null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   id: string;
   name: string;
   redirect_uris: string[];
@@ -33,8 +33,8 @@ interface AgentClientsTable {
 
 /** What a person allowed a client: its rights on the MCP entry, until revoked. */
 interface AgentGrantsTable {
-  /** The workspace the row belongs to; null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   id: string;
   agent_client_id: string;
   rights: 'read' | 'propose';
@@ -50,8 +50,8 @@ interface AgentGrantsTable {
 
 /** A one-time code, as its SHA-256; it starts its grant once. */
 interface AgentCodesTable {
-  /** The workspace the row belongs to; null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   id: Generated<string>;
   digest: string;
   agent_client_id: string;
@@ -69,8 +69,8 @@ interface AgentCodesTable {
 
 /** An access or a refresh token of a grant, as its SHA-256. */
 interface AgentTokensTable {
-  /** The workspace the row belongs to; null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   id: Generated<string>;
   digest: string;
   agent_grant_id: string;

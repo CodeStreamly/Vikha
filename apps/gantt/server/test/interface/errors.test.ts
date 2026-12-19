@@ -10,6 +10,7 @@ import type { SettingsStore } from '../../src/application/ports.ts';
 import { StderrReporter } from '../../src/infrastructure/telemetry/stderr.ts';
 import { PageError } from '../../src/interface/bodies.ts';
 import { LOG } from '../../src/interface/log.ts';
+import { emptyCopyRefusal } from '../access.ts';
 import { makeEmail } from '../factories.ts';
 import { logged } from '../logging.ts';
 import { ask, ERROR, folder, get, KeptReports, running, server, services } from '../serving.ts';
@@ -30,6 +31,19 @@ class BrokenSettings implements SettingsStore {
   /** Fails. */
   keep(document: string): Promise<KeptSettings> {
     return Promise.reject(new Error(document));
+  }
+}
+
+/** Settings in a copy that holds no workspace: none to read, and a save refused with why. */
+class EmptyCopySettings implements SettingsStore {
+  /** None. */
+  read(): Promise<KeptSettings | null> {
+    return Promise.resolve(null);
+  }
+
+  /** Refused. */
+  keep(): Promise<KeptSettings> {
+    return emptyCopyRefusal();
   }
 }
 
@@ -176,4 +190,15 @@ test('a page report that is not one is refused', async () => {
   );
   assert.match(ERROR.parse(answers[0]?.[1]).error, /^not a report the chart sends/u);
   assert.deepEqual(reporter.reports, []);
+});
+
+test('settings saved in a copy that holds no workspace are a 400 that says why, and nothing is reported', async () => {
+  const [root, reporter] = [folder(), new KeptReports()];
+  const empty = { ...(await services(root, reporter)), settings: new EmptyCopySettings() };
+  const body = '{"settings": {"lang": "en"}, "version": null}';
+  const answer = await running(empty, root, (url) => get(`${url}/api/settings`, { method: 'PUT', body }));
+  assert.deepEqual(
+    [answer, reporter.reports],
+    [[400, { error: 'This copy holds no workspace yet: sign in to make one, then do this again' }], []],
+  );
 });

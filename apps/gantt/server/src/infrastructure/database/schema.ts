@@ -23,8 +23,8 @@ type Defaulted<T> = ColumnType<T, T | undefined, T>;
 
 /** The shared settings, one row. */
 interface SettingsTable {
-  /** The workspace the row belongs to (`COPY_WORKSPACE` until #244 names it per request); null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   id: number;
   value: Json;
   version: Defaulted<number>;
@@ -81,8 +81,8 @@ interface NightUpdatesTable {
 
 /** The planning rates and when the payments were imported, one row. */
 interface FinanceTable {
-  /** The workspace the row belongs to (`COPY_WORKSPACE` until #244 names it per request); null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   id: number;
   reporting: string;
   rates: Json;
@@ -92,8 +92,8 @@ interface FinanceTable {
 
 /** The client payments. */
 export interface PaymentsTable {
-  /** The workspace the row belongs to (`COPY_WORKSPACE` until #244 names it per request); null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   id: string;
   project: string | null;
   label: string;
@@ -109,8 +109,8 @@ export interface PaymentsTable {
 
 /** The invoices of a payment, in order. */
 export interface InvoicesTable {
-  /** The workspace the row belongs to (`COPY_WORKSPACE` until #244 names it per request); null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   payment_id: string;
   position: number;
   number: string;
@@ -120,8 +120,8 @@ export interface InvoicesTable {
 
 /** The money received for a payment, in order. */
 export interface ReceiptsTable {
-  /** The workspace the row belongs to (`COPY_WORKSPACE` until #244 names it per request); null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   payment_id: string;
   position: number;
   day: string;
@@ -134,8 +134,8 @@ export interface ReceiptsTable {
 
 /** A change to a payment or a procurement: who, when, what and why. */
 interface LogColumns {
-  /** The workspace the row belongs to (`COPY_WORKSPACE` until #244 names it per request); null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   id: Generated<string>;
   at: string;
   by_person: string;
@@ -172,8 +172,8 @@ interface NbuRatesTable {
 
 /** Procurements and referral fees. */
 export interface CostsTable {
-  /** The workspace the row belongs to (`COPY_WORKSPACE` until #244 names it per request); null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   id: string;
   kind: string;
   title: string;
@@ -195,8 +195,8 @@ export interface CostsTable {
 
 /** The client payments a referral fee was paid for, in order. */
 export interface CostPaymentsTable {
-  /** The workspace the row belongs to (`COPY_WORKSPACE` until #244 names it per request); null until one is held. */
-  workspace_id: string | null;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
   cost_id: string;
   position: number;
   payment_id: string;

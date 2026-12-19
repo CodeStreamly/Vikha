@@ -21,6 +21,7 @@ import type { Services } from './interface/services.ts';
 import { upgradePlanCommand } from './interface/upgradePlan.ts';
 import type { Server } from 'node:http';
 import { UpdateRunner } from './application/updating.ts';
+import { RefusedError } from './domain/recording.ts';
 import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
 import { EnvFileVersion, ScriptUpgrade, type Script } from './infrastructure/upgradeScript.ts';
 import { serveUpdater } from './interface/updater.ts';
@@ -90,13 +91,17 @@ export async function importPayments(env: Env, say: Say): Promise<number> {
   }
 }
 
-/** `agent-key`: a new key for agents, said once; the last key stops working. */
+/** `agent-key`: a new key for agents, said once, the last key stopping; in a copy with no workspace, why there is none. */
 async function agentKey(env: Env, say: Say): Promise<number> {
   const { services, db } = await wire(env, reporterFrom(env));
   try {
     say(`Agent key: ${await issueAgentKey(services.agentKeys)}`);
     say('Shown once: connect an agent to /mcp with the header Authorization: Bearer <key>.');
     return 0;
+  } catch (error: unknown) {
+    if (!(error instanceof RefusedError)) throw error;
+    say(error.message);
+    return 1;
   } finally {
     await db.destroy();
   }

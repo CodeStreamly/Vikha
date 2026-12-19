@@ -9,13 +9,13 @@ import type { AgentKeys, NightLog, RatesCache, SettingsStore } from '../../appli
 import { settingsUnchanged, type KeptSettings } from '../../domain/conflict.ts';
 import { settingsOf, settingsText } from '../settings.ts';
 import { DbAgentAccess } from './access.ts';
-import { DbStore, WorkspaceStore, type In, type Scope } from './queries.ts';
+import { DbStore, withinWorkspace, WorkspaceStore, type In, type Scope } from './queries.ts';
 import type { Database } from './schema.ts';
 
 /** The workspace's kept settings with their version, read in `db`; null before anyone saved any. */
 async function keptIn({ db, scope }: In): Promise<KeptSettings | null> {
   const { rows } = await sql<{ value: unknown; version: number }>`SELECT value, version FROM settings
-    WHERE workspace_id IS NOT DISTINCT FROM ${scope}`.execute(db);
+    WHERE workspace_id = ${scope}`.execute(db);
   const [row] = rows;
   return row === undefined ? null : { settings: settingsOf(row.value), version: row.version };
 }
@@ -33,9 +33,16 @@ export class DbSettings extends WorkspaceStore implements SettingsStore {
    *
    * @remarks
    * Two saves take turns on a transaction-level advisory lock, so the second reads the first's version.
+   *
+   * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
    */
   async keep(document: string, seen: number | null): Promise<KeptSettings> {
     const settings = settingsText(document);
+    return await withinWorkspace(this.#saved(settings, seen));
+  }
+
+  /** Keep the validated settings over the version the page read, in one transaction; them with their new version. */
+  async #saved(settings: KeptSettings['settings'], seen: number | null): Promise<KeptSettings> {
     return await this.db.transaction().execute(async (trx) => {
       await sql`SELECT pg_advisory_xact_lock(hashtext('settings'))`.execute(trx);
       const kept = await keptIn(this.in(trx));
@@ -83,14 +90,19 @@ export class DbAgentKeys extends WorkspaceStore implements AgentKeys {
   /** The kept one; null before any key was issued. */
   async digest(): Promise<string | null> {
     const { rows } = await sql<{ digest: string }>`SELECT digest FROM agent_key
-      WHERE workspace_id IS NOT DISTINCT FROM ${this.scope}`.execute(this.db);
+      WHERE workspace_id = ${this.scope}`.execute(this.db);
     return rows[0]?.digest ?? null;
   }
 
-  /** Keep the new key's in place of the last. */
+  /**
+   * Keep the new key's in place of the last.
+   *
+   * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
+   */
   async keep(digest: string): Promise<void> {
-    await sql`INSERT INTO agent_key (id, digest, workspace_id) VALUES (1, ${digest}, ${this.scope})
-      ON CONFLICT (workspace_id, id) DO UPDATE SET digest = EXCLUDED.digest, updated_at = now()`.execute(this.db);
+    const kept = sql`INSERT INTO agent_key (id, digest, workspace_id) VALUES (1, ${digest}, ${this.scope})
+      ON CONFLICT (workspace_id, id) DO UPDATE SET digest = EXCLUDED.digest, updated_at = now()`;
+    await withinWorkspace(kept.execute(this.db));
   }
 }
 

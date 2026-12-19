@@ -14,6 +14,7 @@ import { buildOAuthProtectedResourceMetadata, type OAuthMetadata } from '@modelc
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { AccessRefused, AGENT_RIGHTS } from '../domain/access.ts';
+import { RefusedError } from '../domain/recording.ts';
 import type { TokenAsk } from '../application/tokens.ts';
 import { json, siteOrigin, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
@@ -79,6 +80,7 @@ async function register(c: Ctx, services: Services, text: string): Promise<Respo
   } catch (error: unknown) {
     if (isMalformed(error)) return refused(c, 'invalid_client_metadata', firstLine(error));
     if (error instanceof AccessRefused) return refused(c, error.code, error.message);
+    if (error instanceof RefusedError) return refused(c, 'invalid_request', error.message);
     throw error;
   }
 }

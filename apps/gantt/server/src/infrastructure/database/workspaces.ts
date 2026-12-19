@@ -13,7 +13,7 @@ import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { TEAM } from '../parse.ts';
 import type { Sealer } from '../sealing.ts';
-import { claimRows, DbStore, overTables, type Db } from './queries.ts';
+import { DbStore, overTables, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
 
 /** A workspace's settings as kept. */
@@ -140,12 +140,11 @@ export class DbWorkspaces extends DbStore implements Workspaces {
    *
    * @remarks
    * Every delete is a part of the one statement, so the keys pointing at the workspace are checked once all its rows
-   * are gone. The rows that name no workspace go too: the next person to claim the copy would be given them, and
-   * none can be another workspace's while `workspace_id` may still be null (#244).
+   * are gone.
    */
   async wipe(id: string): Promise<void> {
     const wipeRows = (table: keyof Database): RawBuilder<unknown> =>
-      sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${id}::uuid OR workspace_id IS NULL`;
+      sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${id}::uuid`;
     await overTables(WORKSPACE_TABLES, wipeRows, sql`DELETE FROM workspaces WHERE id = ${id}::uuid`).execute(this.db);
   }
 
@@ -203,7 +202,6 @@ export class DbWorkspaces extends DbStore implements Workspaces {
       .values({ name: draft.name, settings: JSON.stringify(draft.settings), secrets: this.#sealed(draft.secrets) })
       .returning('id')
       .executeTakeFirstOrThrow();
-    await claimRows(db, id);
     return { id, ...draft };
   }
 

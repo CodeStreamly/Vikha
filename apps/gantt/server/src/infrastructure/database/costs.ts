@@ -13,7 +13,17 @@ import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { CostsStore, Opened } from '../../application/ports.ts';
 import type { StoredCost } from '../../domain/stored.ts';
-import { logOf, moneyColumns, ownedRows, OwnerStore, ownersWithLog, writeLog, type Db, type In } from './queries.ts';
+import {
+  logOf,
+  moneyColumns,
+  ownedRows,
+  OwnerStore,
+  ownersWithLog,
+  withinWorkspace,
+  writeLog,
+  type Db,
+  type In,
+} from './queries.ts';
 import { entryOf, sourceOf } from './rows.ts';
 import type { CostPaymentsTable, CostsTable, Database } from './schema.ts';
 
@@ -93,31 +103,15 @@ function costColumns(cost: StoredCost): Omit<Selectable<CostsTable>, 'id' | 'del
   };
 }
 
-/**
- * Insert or replace a procurement and the payments it names.
- *
- * @remarks
- * Keyed by the workspace and the id; while the key on the id alone stays beside it (#244), an id another workspace
- * holds is refused first, under the advisory lock the caller holds on the id.
- *
- * @throws RangeError when the id is held by another workspace's procurement, which is left as it was.
- */
+/** Insert or replace the workspace's procurement of this id and the payments it names. */
 async function upsert({ db, scope }: In, id: string, cost: StoredCost): Promise<void> {
   const columns = costColumns(cost);
-  const { rows } = await sql`SELECT 1 FROM costs WHERE id = ${id} AND workspace_id IS DISTINCT FROM ${scope}`.execute(
-    db,
-  );
-  if (rows.length > 0) throw new RangeError(`procurement ${id} is another workspace's`);
   await db
     .insertInto('costs')
     .values({ id, ...columns, workspace_id: scope })
     .onConflict((c) => c.columns(['workspace_id', 'id']).doUpdateSet(columns))
     .execute();
-  await db
-    .deleteFrom('cost_payments')
-    .where('cost_id', '=', id)
-    .where('workspace_id', 'is not distinct from', scope)
-    .execute();
+  await db.deleteFrom('cost_payments').where('cost_id', '=', id).where('workspace_id', '=', scope).execute();
   const payments = cost.payments ?? [];
   if (payments.length > 0) {
     const links = payments.map((paymentId, position) => ({
@@ -143,28 +137,26 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
     return (await costsOf(this.in(), DELETED, id))[0] ?? null;
   }
 
-  /**
-   * Every id ever given in the copy, deleted ones included.
-   *
-   * @remarks
-   * Read across every workspace on purpose: a procurement's id is unique in the whole database while the key on the
-   * id alone stays beside the one per workspace (#244), so a new one never takes an id another workspace holds.
-   */
+  /** Every id ever given in the workspace, deleted ones included. */
   async ids(): Promise<string[]> {
-    const rows = await sql<{ id: string }>`SELECT id FROM costs UNION SELECT cost_id FROM cost_log ORDER BY 1`.execute(
-      this.db,
-    );
+    const rows = await sql<{ id: string }>`SELECT id FROM costs WHERE workspace_id = ${this.scope}
+      UNION SELECT cost_id FROM cost_log WHERE workspace_id = ${this.scope} ORDER BY 1`.execute(this.db);
     return rows.rows.map((r) => r.id);
   }
 
-  /** Insert or replace the procurement and log the change, in one transaction, when it is still at version `seen`. */
+  /**
+   * Insert or replace the procurement and log the change, in one transaction, when it is still at version `seen`.
+   *
+   * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
+   */
   keep(cost: StoredCost, entry: LogEntry<CostAction>, seen: number): Promise<StoredCost> {
     const id = cost.id ?? '';
-    return this.db.transaction().execute(async (trx) => {
+    const kept = this.db.transaction().execute(async (trx) => {
       await this.unchanged(trx, { id, seen });
       await upsert(this.in(trx), id, cost);
       return this.logged(trx, id, entry);
     });
+    return withinWorkspace(kept);
   }
 
   /**
@@ -198,7 +190,7 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
       .updateTable('costs')
       .set({ deleted })
       .where('id', '=', id)
-      .where('workspace_id', 'is not distinct from', this.scope)
+      .where('workspace_id', '=', this.scope)
       .where('deleted', '=', !deleted)
       .executeTakeFirst();
     return changed.numUpdatedRows > 0n;

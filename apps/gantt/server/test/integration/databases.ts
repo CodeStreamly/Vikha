@@ -8,6 +8,7 @@
  * databases on works. Each test gets a database of its own, dropped afterwards. Without the variable the database
  * tests fail, never skip: the quality run must run them.
  */
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -104,6 +105,30 @@ export function withMigrated<T>(body: (db: Kysely<Database>, url: string) => Pro
     await migrate(db);
     return body(db, url);
   });
+}
+
+/**
+ * Run the body against a migrated database that holds the workspace Acme, its id handed on.
+ *
+ * @remarks
+ * A copy holds one workspace, so the stores over `COPY_WORKSPACE` read and write in it.
+ */
+export function withWorkspace<T>(body: (db: Kysely<Database>, url: string, id: string) => Promise<T>): Promise<T> {
+  return withMigrated(async (db, url) => {
+    const { rows } = await sql<{
+      id: string;
+    }>`insert into workspaces (name) values ('Acme') returning id::text`.execute(db);
+    return body(db, url, rows[0]?.id ?? '');
+  });
+}
+
+/** Two workspaces in the database, Acme's then Lumen Works', by id. */
+export async function twoWorkspaces(db: Kysely<Database>): Promise<[string, string]> {
+  const { rows } = await sql<{ id: string }>`insert into workspaces (name, created_at)
+    values ('Acme', '2026-12-01'), ('Lumen Works', '2026-12-02') returning id::text`.execute(db);
+  const [acme, lumen] = rows.map((row) => row.id);
+  assert.ok(acme !== undefined && lumen !== undefined);
+  return [acme, lumen];
 }
 
 /** Run the SQL of a file in one transaction over this connection, as the app runs a migration. */

@@ -103,10 +103,10 @@ async function rate(c: Ctx, services: Services): Promise<Response> {
   }
 }
 
-/** The settings, kept for everyone over the version the page read; answered with their new version. */
+/** The settings, kept for everyone over the version the page read; answered with their new version, or 400 with why not. */
 function keepSettings(c: Ctx, services: Services): Promise<Response> {
   const refused = (error: unknown): string | null =>
-    isMalformed(error) || error instanceof RangeError ? firstLine(error) : null;
+    isMalformed(error) || error instanceof RangeError || error instanceof RefusedError ? firstLine(error) : null;
   return withBody(c, MAX_BODY, (text) =>
     refusing(c, async () => ({ ...(await services.settings.keep(...settingsSave(text))) }), refused),
   );

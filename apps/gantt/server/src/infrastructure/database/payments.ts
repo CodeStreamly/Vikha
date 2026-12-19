@@ -11,7 +11,16 @@ import type { Imported } from '../../domain/importing.ts';
 import { REPORTING } from '../../domain/recording.ts';
 import type { StoredFinance, StoredPayment, StoredReceipt } from '../../domain/stored.ts';
 import { minuteOf } from './connection.ts';
-import { moneyColumns, ownedRows, OwnerStore, ownersWithLog, type Db, type In, type Scope } from './queries.ts';
+import {
+  moneyColumns,
+  ownedRows,
+  OwnerStore,
+  ownersWithLog,
+  withinWorkspace,
+  type Db,
+  type In,
+  type Scope,
+} from './queries.ts';
 import { entryOf, RATES, receiptColumns, receiptOf, receiptRow } from './rows.ts';
 import type { Database, InvoicesTable, PaymentsTable, ReceiptsTable } from './schema.ts';
 
@@ -116,9 +125,7 @@ async function insertPayment([trx, scope]: [Transaction<Database>, Scope], p: St
 /** Keep on the payment's last log step, just written under its lock, the receipt that step removed. */
 async function keepRemoved({ db, scope }: In, id: string, removed: StoredReceipt): Promise<void> {
   await sql`UPDATE payment_log SET removed = ${JSON.stringify(receiptColumns(removed))}::jsonb
-    WHERE id = (SELECT max(id) FROM payment_log WHERE payment_id = ${id} AND workspace_id IS NOT DISTINCT FROM ${scope})`.execute(
-    db,
-  );
+    WHERE id = (SELECT max(id) FROM payment_log WHERE payment_id = ${id} AND workspace_id = ${scope})`.execute(db);
 }
 
 /** The payments store in the database. */
@@ -132,7 +139,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
       .selectFrom('finance')
       .selectAll()
       .where('id', '=', 1)
-      .where('workspace_id', 'is not distinct from', this.scope)
+      .where('workspace_id', '=', this.scope)
       .executeTakeFirst();
     if (row === undefined) return null;
     return {
@@ -157,16 +164,12 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
         .selectFrom('payments')
         .select('id')
         .where('id', '=', id)
-        .where('workspace_id', 'is not distinct from', this.scope)
+        .where('workspace_id', '=', this.scope)
         .forUpdate()
         .executeTakeFirst();
       if (held === undefined) throw new RangeError(`no payment ${id}`);
       await this.unchanged(trx, opened);
-      await trx
-        .deleteFrom('receipts')
-        .where('payment_id', '=', id)
-        .where('workspace_id', 'is not distinct from', this.scope)
-        .execute();
+      await trx.deleteFrom('receipts').where('payment_id', '=', id).where('workspace_id', '=', this.scope).execute();
       await insertReceipts([trx, this.scope], id, received);
       const kept = await this.logged(trx, id, entry);
       if (removed !== undefined) await keepRemoved(this.in(trx), id, removed);
@@ -177,22 +180,33 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
   /** The receipt each step of the payment's log removed, in the log's order; null on a step that removed none. */
   async removed(id: string): Promise<(StoredReceipt | null)[]> {
     const rows = await sql<{ removed: unknown; currency: string }>`SELECT l.removed, p.currency
-      FROM payment_log l JOIN payments p ON p.id = l.payment_id AND p.workspace_id IS NOT DISTINCT FROM l.workspace_id
-      WHERE l.payment_id = ${id} AND l.workspace_id IS NOT DISTINCT FROM ${this.scope} ORDER BY l.at, l.id`.execute(
-      this.db,
-    );
+      FROM payment_log l JOIN payments p ON p.id = l.payment_id AND p.workspace_id = l.workspace_id
+      WHERE l.payment_id = ${id} AND l.workspace_id = ${this.scope} ORDER BY l.at, l.id`.execute(this.db);
     return rows.rows.map((r) => {
       if (r.removed === null) return null;
       return receiptOf({ ...REMOVED.parse(r.removed), payment_id: id }, r.currency);
     });
   }
 
-  /** Add the payments not held yet and, the first time, the planning rates; returns the ids added. */
+  /**
+   * Add the payments not held yet and, the first time, the planning rates; returns the ids added.
+   *
+   * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
+   */
   load(imported: Imported, since: string): Promise<string[]> {
+    return withinWorkspace(this.#loaded(imported, since));
+  }
+
+  /**
+   * Add the payments not held yet and, the first time, the planning rates, in one transaction; the ids added.
+   *
+   * @knownIssue performance - each added payment is written by its own queries in a loop, not one insert per table (#336)
+   */
+  #loaded(imported: Imported, since: string): Promise<string[]> {
     return this.db.transaction().execute(async (trx) => {
       await sql`LOCK TABLE finance, payments IN EXCLUSIVE MODE`.execute(trx);
       const ids = await sql<{ id: string }>`SELECT id FROM payments
-        WHERE workspace_id IS NOT DISTINCT FROM ${this.scope}`.execute(trx);
+        WHERE workspace_id = ${this.scope}`.execute(trx);
       const held = new Set(ids.rows.map((r) => r.id));
       await trx
         .insertInto('finance')

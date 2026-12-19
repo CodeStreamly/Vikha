@@ -11,6 +11,7 @@ import { decimal, type LogEntry, type Money } from '@vikha/domain';
 import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import type { Opened } from '../../application/ports.ts';
 import { unchangedSince } from '../../domain/conflict.ts';
+import { RefusedError } from '../../domain/recording.ts';
 import { entryOf, entryRow, type LogRow } from './rows.ts';
 import type { Database } from './schema.ts';
 
@@ -24,32 +25,59 @@ type Owner = 'payment' | 'cost';
  * The workspace a store reads and writes in: every query names it, so no row of another workspace is read or changed.
  *
  * @remarks
- * Compared with `IS NOT DISTINCT FROM`, so a copy that holds no workspace yet reads the rows it wrote, which name
- * none until a workspace claims them; the column turns `NOT NULL` in a later stage of #244, and `=` with it.
+ * In a copy that holds no workspace it is null: a read finds nothing and a write is refused (`withinWorkspace`), since
+ * every row names its workspace.
  *
  * @security every store's query - its rows are only those of this workspace
  */
-export type Scope = RawBuilder<string | null>;
+export type Scope = RawBuilder<string>;
 
 /**
- * The workspace a row written now belongs to while a request names none: the copy's one workspace, null while it
+ * The workspace a row written now belongs to while a request names none: the copy's one workspace, none while it
  * holds none.
  *
  * @remarks
- * A copy holds one workspace until #245, which names each request's workspace in its place. A row written while the
- * copy holds none is filled when its workspace is made (`DbWorkspaces`).
+ * A copy holds one workspace until #245, which names each request's workspace in its place.
  */
-export const COPY_WORKSPACE: Scope = sql<string | null>`(SELECT id FROM workspaces ORDER BY created_at LIMIT 1)`;
+export const COPY_WORKSPACE: Scope = sql<string>`(SELECT id FROM workspaces ORDER BY created_at LIMIT 1)`;
 
-/** The workspace with this id; none (the rows a copy wrote before it held a workspace) for null. */
+/** The workspace with this id; none (a copy that holds no workspace) for null. */
 export function scopeFor(id: string | null): Scope {
-  return sql<string | null>`${id}::uuid`;
+  return sql<string>`${id}::uuid`;
+}
+
+/** Why a write is refused in a copy that holds no workspace. */
+const NO_WORKSPACE = 'This copy holds no workspace yet: sign in to make one, then do this again';
+
+/** Whether the database refused a row for naming no workspace: `workspace_id` is required on every workspace table. */
+function namesNoWorkspace(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    error.code === '23502' &&
+    'column' in error &&
+    error.column === 'workspace_id'
+  );
+}
+
+/**
+ * What the write answers, refused with a readable reason when it named no workspace, as in a copy that holds none.
+ *
+ * @throws RefusedError saying so, when the database refused a row with no workspace; any other error as it came.
+ */
+export async function withinWorkspace<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error: unknown) {
+    if (namesNoWorkspace(error)) throw new RefusedError(NO_WORKSPACE, { cause: error });
+    throw error;
+  }
 }
 
 /** Only this workspace's rows of the owner, and only the owner's with this id when one is given. */
 function whereOwner(owner: Owner, id: string | null, scope: Scope): ReturnType<typeof sql> {
   const one = id === null ? sql`TRUE` : sql`${sql.ref(`${owner}_id`)} = ${id}`;
-  return sql`workspace_id IS NOT DISTINCT FROM ${scope} AND ${one}`;
+  return sql`workspace_id = ${scope} AND ${one}`;
 }
 
 /** A table of rows an owner holds, and the owner. */
@@ -85,7 +113,7 @@ interface Owners {
 export async function ownersWithLog<Row>(at: In, of: Owners, id: string | null): Promise<[Row[], LogRow[]]> {
   const only = id === null ? sql`TRUE` : sql`id = ${id}`;
   const kept = of.deleted === undefined ? sql`TRUE` : sql`deleted = ${of.deleted}`;
-  const query = sql<Row>`SELECT * FROM ${sql.table(of.table)} WHERE workspace_id IS NOT DISTINCT FROM ${at.scope} AND ${only}
+  const query = sql<Row>`SELECT * FROM ${sql.table(of.table)} WHERE workspace_id = ${at.scope} AND ${only}
     AND ${kept} ORDER BY ${sql.ref(of.order)}, id`;
   const rows = (await query.execute(at.db)).rows;
   return [rows, await logOf(at, of.owner, id)];
@@ -132,24 +160,6 @@ export class WorkspaceStore extends DbStore {
   }
 }
 
-/** The tables whose rows a workspace claims when it is made: those written while the copy held none (#244). */
-const CLAIMED_TABLES = [
-  'settings',
-  'finance',
-  'payments',
-  'invoices',
-  'receipts',
-  'payment_log',
-  'costs',
-  'cost_payments',
-  'cost_log',
-  'agent_key',
-  'agent_clients',
-  'agent_grants',
-  'agent_codes',
-  'agent_tokens',
-] as const satisfies readonly (keyof Database)[];
-
 /**
  * One statement that runs a part on each table, then its last part: the keys between the tables are checked once
  * every part is done.
@@ -161,13 +171,6 @@ export function overTables(
 ): RawBuilder<unknown> {
   const parts = tables.map((table) => sql`${sql.id(`over_${table}`)} AS (${part(table)})`);
   return sql`WITH ${sql.join(parts)} ${last}`;
-}
-
-/** Every row of the claimed tables that names no workspace given to this one, in one statement. */
-export async function claimRows(db: Db, id: string): Promise<void> {
-  const claim = (table: keyof Database): RawBuilder<unknown> =>
-    sql`UPDATE ${sql.table(table)} SET workspace_id = ${id}::uuid WHERE workspace_id IS NULL`;
-  await overTables(CLAIMED_TABLES, claim, sql`SELECT 1`).execute(db);
 }
 
 /** Write one entry of an owner's log. */

@@ -9,11 +9,11 @@ import { sql } from 'kysely';
 import { test } from 'vitest';
 import { connect } from '../../src/infrastructure/database/connection.ts';
 import { DbSettings } from '../../src/infrastructure/database/stores.ts';
-import { withMigrated } from './databases.ts';
+import { withWorkspace } from './databases.ts';
 import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 
 test('settings survive a new connection', async () => {
-  await withMigrated(async (db, url) => {
+  await withWorkspace(async (db, url) => {
     const store = new DbSettings(db, COPY_WORKSPACE);
     assert.equal(await store.read(), null);
     await store.keep('{"lang": "en", "blockedLimit": 3}', null);
@@ -28,7 +28,7 @@ test('settings survive a new connection', async () => {
 });
 
 test('a bad document keeps nothing', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbSettings(db, COPY_WORKSPACE);
     await assert.rejects(store.keep('["not", "a", "document"]', null), /expected record/);
     await assert.rejects(store.keep(JSON.stringify({ big: 'x'.repeat(17 * 1024) }), null), /settings too large/);
@@ -37,7 +37,10 @@ test('a bad document keeps nothing', async () => {
 });
 
 test('the schema refuses a second settings row', async () => {
-  await withMigrated(async (db) => {
-    await assert.rejects(sql`INSERT INTO settings (id, value) VALUES (2, '{}')`.execute(db), /settings_id_check/);
+  await withWorkspace(async (db) => {
+    await assert.rejects(
+      sql`INSERT INTO settings (id, value, workspace_id) VALUES (2, '{}', (SELECT id FROM workspaces))`.execute(db),
+      /settings_id_check/,
+    );
   });
 });

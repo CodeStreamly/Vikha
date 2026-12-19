@@ -13,7 +13,7 @@ import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { COPY_WORKSPACE, logOf } from '../../src/infrastructure/database/queries.ts';
 import { makeLogEntry, makeStoredFee, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { withMigrated } from './databases.ts';
+import { withWorkspace } from './databases.ts';
 
 /** A referral fee in euros for two payments, at the NBU's rate. */
 const FEE = makeStoredFee({ payments: ['PL-1', 'PL-5'], note: 'by transfer' });
@@ -25,7 +25,7 @@ const TOOL = makeStoredTool();
 const ADDED = makeLogEntry<CostAction>('cost.add', { at: '2026-12-04T21:50', summary: 's', comment: 'c' });
 
 test('a fee with its payments and log is kept, changed and removed', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     await new DbPayments(db, COPY_WORKSPACE).load(importedDoc(), '2026-12-01T10:00');
     const store = new DbCosts(db, COPY_WORKSPACE);
     assert.deepEqual(await store.keep(FEE, ADDED, 0), { ...FEE, log: [ADDED] });
@@ -54,7 +54,7 @@ test('a fee with its payments and log is kept, changed and removed', async () =>
 });
 
 test('a deleted fee is kept aside with its payments and log, and restored under its id', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     await new DbPayments(db, COPY_WORKSPACE).load(importedDoc(), '2026-12-01T10:00');
     const store = new DbCosts(db, COPY_WORKSPACE);
     await store.keep(FEE, ADDED, 0);
@@ -74,9 +74,9 @@ test('a deleted fee is kept aside with its payments and log, and restored under 
 });
 
 test('the schema refuses a fee paid monthly', async () => {
-  await withMigrated(async (db) => {
-    const insert = sql`INSERT INTO costs (id, kind, title, amount, currency, billing, from_day)
-      VALUES ('CO-001', 'fee', 'x', 1, 'USD', 'month', '2026-01-01')`;
+  await withWorkspace(async (db) => {
+    const insert = sql`INSERT INTO costs (id, kind, title, amount, currency, billing, from_day, workspace_id)
+      VALUES ('CO-001', 'fee', 'x', 1, 'USD', 'month', '2026-01-01', (SELECT id FROM workspaces))`;
     await assert.rejects(insert.execute(db), /check constraint/);
   });
 });
@@ -90,7 +90,7 @@ class LoggingCosts extends DbCosts {
 }
 
 test('a change logged for a procurement that is not there is refused and leaves no log', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     await assert.rejects(new LoggingCosts(db, COPY_WORKSPACE).logAlone('CO-404', ADDED), /no procurement CO-404/);
     assert.deepEqual(await logOf({ db, scope: COPY_WORKSPACE }, 'cost', 'CO-404'), []);
   });

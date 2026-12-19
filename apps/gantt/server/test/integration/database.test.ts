@@ -14,7 +14,7 @@ import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbAgentKeys, DbNightLog, DbRates } from '../../src/infrastructure/database/stores.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { folderWith, withDatabase, withMigrated } from './databases.ts';
+import { folderWith, withDatabase, withMigrated, withWorkspace } from './databases.ts';
 import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 
 test('migrations apply once, in order', async () => {
@@ -60,7 +60,7 @@ test('the last night update survives a new connection, and a later one replaces 
 });
 
 test('the agent key’s digest survives a new connection, and the next one replaces it', async () => {
-  await withMigrated(async (db, url) => {
+  await withWorkspace(async (db, url) => {
     const keys = new DbAgentKeys(db, COPY_WORKSPACE);
     const before = await keys.digest();
     await keys.keep('a'.repeat(64));
@@ -73,7 +73,7 @@ test('the agent key’s digest survives a new connection, and the next one repla
 });
 
 test('the schema refuses an agent key kept as anything but a SHA-256 in hex', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     await assert.rejects(new DbAgentKeys(db, COPY_WORKSPACE).keep('k3y'), /agent_key_digest_check/);
   });
 });
@@ -88,7 +88,7 @@ test('the schema refuses a night update that is no release or no minute', async 
 
 test('payments import once and read back as imported', async () => {
   const doc = importedDoc();
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbPayments(db, COPY_WORKSPACE);
     assert.deepEqual([await store.finance(), await store.all()], [null, []]);
     const first = await store.load(doc, '2026-12-01T10:00');
@@ -117,7 +117,7 @@ test('a payment without a date is kept', async () => {
   const doc = importedDoc();
   const [base] = doc.payments;
   assert.ok(base !== undefined);
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbPayments(db, COPY_WORKSPACE);
     const undated = { ...base, id: 'PL-9', dueByContract: null };
     assert.deepEqual(await store.load({ ...doc, payments: [undated] }, '2026-12-01T10:00'), ['PL-9']);
@@ -131,7 +131,7 @@ test('monthly fees imported with a milestone are dated by contract', async () =>
   assert.ok(base !== undefined);
   const monthly = { ...base, id: 'PL-005', title: 'Support month 1 of 12: EUR 1', epic: 'AC-2', received: [] };
   const milestone = { ...base, id: 'PL-004', title: 'Payment 3: stage accepted', epic: 'AC-2', received: [] };
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbPayments(db, COPY_WORKSPACE);
     await store.load({ ...doc, payments: [monthly, milestone] }, '2026-12-01T10:00');
     await sql.raw(readFileSync(join(MIGRATIONS, '20261208143536_monthly_fee_by_contract.sql'), 'utf8')).execute(db);
@@ -141,7 +141,7 @@ test('monthly fees imported with a milestone are dated by contract', async () =>
 
 test('receipts are replaced and logged in one go', async () => {
   const entry = makeLogEntry('receipt.add', { comment: 'ok' });
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbPayments(db, COPY_WORKSPACE);
     await store.load(importedDoc(), '2026-12-01T10:00');
     const received = [makeReceipt(), makeInvoicedReceipt()];
@@ -155,7 +155,7 @@ test('receipts are replaced and logged in one go', async () => {
 });
 
 test('a deleted receipt is kept on its step and read back for «Undo», which needs no comment', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbPayments(db, COPY_WORKSPACE);
     await store.load(importedDoc(), '2026-12-01T10:00');
     const gone = makeInvoicedReceipt();
@@ -185,10 +185,10 @@ test('a deleted receipt is kept on its step and read back for «Undo», which ne
 });
 
 test('only a restore may come without a comment', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     await new DbPayments(db, COPY_WORKSPACE).load(importedDoc(), '2026-12-01T10:00');
-    const insert = sql`INSERT INTO payment_log (payment_id, at, by_person, action, summary, comment)
-      VALUES ('PL-1', '2026-12-03T14:05', 'dev-1', 'receipt.add', 's', '')`;
+    const insert = sql`INSERT INTO payment_log (payment_id, at, by_person, action, summary, comment, workspace_id)
+      VALUES ('PL-1', '2026-12-03T14:05', 'dev-1', 'receipt.add', 's', '', (SELECT id FROM workspaces))`;
     await assert.rejects(insert.execute(db), /check constraint/);
   });
 });
@@ -207,7 +207,7 @@ test('referral rows taken as receivables are removed with their receipts', async
   const doc = importedDoc();
   const [first, second] = doc.payments;
   assert.ok(first !== undefined && second !== undefined);
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbPayments(db, COPY_WORKSPACE);
     await store.load(
       { ...doc, payments: [{ ...first, id: 'PL-045', label: 'Referrals, fees' }, second] },

@@ -13,28 +13,19 @@ import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
-import { COPY_WORKSPACE, scopeFor } from '../../src/infrastructure/database/queries.ts';
+import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
 import { makeLogEntry, makeReceipt, makeRegistration, makeStoredTool } from '../factories.ts';
 import { importedDoc, storedPayment } from '../support.ts';
 import { makeKey } from '../workspaces.ts';
-import { withMigrated } from './databases.ts';
+import { twoWorkspaces, withMigrated } from './databases.ts';
 
 /** The agent key's digest: a SHA-256 in hex. */
 const DIGEST = 'b'.repeat(64);
 
 /** The entry of a procurement's addition. */
 const ADDED = makeLogEntry<CostAction>('cost.add', { at: '2026-12-04T21:50', summary: 's', comment: 'c' });
-
-/** Two workspaces in the database, Acme's then Lumen Works', by id. */
-async function twoWorkspaces(db: Kysely<Database>): Promise<[string, string]> {
-  const { rows } = await sql<{ id: string }>`insert into workspaces (name, created_at)
-    values ('Acme', '2026-12-01'), ('Lumen Works', '2026-12-02') returning id::text`.execute(db);
-  const [acme, lumen] = rows.map((row) => row.id);
-  assert.ok(acme !== undefined && lumen !== undefined);
-  return [acme, lumen];
-}
 
 test("one workspace's payments and planning rates are not read or changed through another's store", async () => {
   await withMigrated(async (db) => {
@@ -56,13 +47,13 @@ test("one workspace's procurement is not read, deleted or overwritten through an
     const tool = makeStoredTool({ id: 'CO-002' });
     await ours.keep(tool, ADDED, 0);
     assert.deepEqual([await theirs.all(), await theirs.get('CO-002')], [[], null]);
-    await assert.rejects(
-      theirs.keep({ ...tool, title: 'Taken over' }, ADDED, 0),
-      /procurement CO-002 is another workspace's/,
-    );
     const deleting = theirs.remove({ id: 'CO-002', seen: 0 }, { ...ADDED, action: 'cost.delete' });
     await assert.rejects(deleting, /no procurement CO-002/);
-    assert.deepEqual(await ours.all(), [{ ...tool, log: [ADDED] }]);
+    await theirs.keep({ ...tool, title: 'Their own' }, ADDED, 0);
+    assert.deepEqual(
+      [await ours.all(), (await theirs.get('CO-002'))?.title],
+      [[{ ...tool, log: [ADDED] }], 'Their own'],
+    );
   });
 });
 
@@ -106,22 +97,5 @@ test("deleting a workspace deletes only its own rows; another workspace's stay",
       [workspaces.rows, await held(db, acme), await held(db, lumen)],
       [[{ id: lumen }], '0,0,0,0,0,0', '0,0,1,0,1,1'],
     );
-  });
-});
-
-test("deleting the copy's workspace also deletes the rows that name no workspace, so the next owner gets none", async () => {
-  await withMigrated(async (db) => {
-    const unclaimed = workspaceStores(db, COPY_WORKSPACE);
-    await unclaimed.settings.keep('{"currency":"EUR"}', null);
-    await unclaimed.agentKeys.keep(DIGEST);
-    const { rows } = await sql<{
-      id: string;
-    }>`insert into workspaces (name) values ('Acme') returning id::text`.execute(db);
-    await new DbWorkspaces(db, new Sealer(makeKey())).wipe(rows[0]?.id ?? '');
-    const left = await sql<{ left: string }>`select concat_ws(',',
-        (select count(*) from settings), (select count(*) from agent_key), (select count(*) from workspaces)) as left`.execute(
-      db,
-    );
-    assert.deepEqual(left.rows, [{ left: '0,0,0' }]);
   });
 });

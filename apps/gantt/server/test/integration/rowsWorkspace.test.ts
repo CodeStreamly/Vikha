@@ -2,22 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Every row of a workspace's data names its workspace (#244), on a real PostgreSQL as the app's role: the rows of a
- * copy upgraded with its workspace are given it, those of a copy that held none are claimed by the workspace it makes,
- * a row written later names it, and the way back stops once rows could no longer be told apart.
+ * copy upgraded with its workspace are given it, those of a copy that held none stay unnamed by this migration (the
+ * one that makes the column required takes them: `workspaceRequired.test.ts`), and the way back stops once rows could
+ * no longer be told apart.
  */
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
-import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { DbAgentKeys } from '../../src/infrastructure/database/stores.ts';
-import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
-import { Sealer } from '../../src/infrastructure/sealing.ts';
-import { makeRegistration } from '../factories.ts';
-import { makeKey, makeWorkspaceDraft } from '../workspaces.ts';
 import { newerThan, rollBack, runFile, withMigrated } from './databases.ts';
 import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 
@@ -54,21 +49,11 @@ test('a copy upgraded with its workspace has every row given to it', async () =>
   });
 }, 120_000);
 
-test('a copy that held no workspace keeps its rows unnamed until the workspace it makes claims them', async () => {
+test('a copy that held no workspace keeps its rows unnamed by this migration', async () => {
   await withMigrated(async (db) => {
     await beforeWithRows(db);
     await runFile(db, join(MIGRATIONS, NAMED));
-    const before = await namedIn(db);
-    const made = await new DbWorkspaces(db, new Sealer(makeKey())).keepFirst(makeWorkspaceDraft());
-    await new DbAgentAccess(db, COPY_WORKSPACE).addClient({ id: randomUUID(), ...makeRegistration() });
-    const id = made?.id;
-    assert.deepEqual(
-      [before, await namedIn(db)],
-      [
-        { settings: null, agent_key: null },
-        { settings: id, agent_key: id, agent_clients: id },
-      ],
-    );
+    assert.deepEqual(await namedIn(db), { settings: null, agent_key: null });
   });
 }, 120_000);
 
@@ -76,6 +61,7 @@ test('the way back keeps the rows of one workspace, and stops while the copy hol
   await withMigrated(async (db) => {
     await sql`insert into workspaces (name) values ('Acme')`.execute(db);
     await new DbAgentKeys(db, COPY_WORKSPACE).keep(DIGEST);
+    for (const file of newerThan(NAMED)) await rollBack(db, file);
     await rollBack(db, NAMED);
     const kept = await sql<{ digest: string }>`select digest from agent_key`.execute(db);
     await runFile(db, join(MIGRATIONS, NAMED));

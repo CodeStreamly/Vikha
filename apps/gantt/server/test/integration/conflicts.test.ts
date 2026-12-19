@@ -19,7 +19,7 @@ import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { withDatabase, withMigrated } from './databases.ts';
+import { withDatabase, withWorkspace } from './databases.ts';
 import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 
 /** The migration that gives the settings a version. */
@@ -40,7 +40,7 @@ function settled(saves: Promise<unknown>[]): Promise<string[]> {
 test('a second save of a payment from the same old version is refused naming the first, which is kept', async () => {
   const first = makeLogEntry('receipt.add', { comment: 'bank', by: 'dev-1', summary: 'Received 1,000 €' });
   const second = makeLogEntry('receipt.add', { comment: 'bank', by: 'pm-1', summary: 'Received 900 €' });
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbPayments(db, COPY_WORKSPACE);
     await store.load(importedDoc(), '2026-12-01T10:00');
     await store.keepReceipts({ id: 'PL-1', seen: 0 }, [makeReceipt()], first);
@@ -55,7 +55,7 @@ test('a second save of a payment from the same old version is refused naming the
 
 test('two saves of a payment from the same version at once: exactly one is kept', async () => {
   const entry = makeLogEntry('receipt.add', { comment: 'bank' });
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbPayments(db, COPY_WORKSPACE);
     await store.load(importedDoc(), '2026-12-01T10:00');
     const saves = [0, 1].map(() => store.keepReceipts({ id: 'PL-1', seen: 0 }, [makeReceipt()], entry));
@@ -69,7 +69,7 @@ function withTool(
   body: (db: Kysely<Database>, store: DbCosts, tool: StoredCost, edited: LogEntry<CostAction>) => Promise<void>,
 ): Promise<void> {
   const edited = makeLogEntry<CostAction>('cost.edit', { comment: 'bank', by: 'pm-1', summary: 'three seats' });
-  return withMigrated(async (db) => {
+  return withWorkspace(async (db) => {
     const store = new DbCosts(db, COPY_WORKSPACE);
     const tool = makeStoredTool();
     await store.keep(tool, makeLogEntry<CostAction>('cost.add', { comment: 'bank', summary: 'added the tool' }), 0);
@@ -122,7 +122,7 @@ test('two edits of a procurement from the same version, both past their read bef
 });
 
 test('settings saved over an old version are refused naming what differs; the version goes up by one a save', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbSettings(db, COPY_WORKSPACE);
     const first = await store.keep('{"blockedLimit": 3}', null);
     const second = await store.keep('{"blockedLimit": 5}', 1);
@@ -142,7 +142,7 @@ test('settings saved over an old version are refused naming what differs; the ve
 });
 
 test('two first saves of the settings at once: exactly one is kept', async () => {
-  await withMigrated(async (db) => {
+  await withWorkspace(async (db) => {
     const store = new DbSettings(db, COPY_WORKSPACE);
     const outcomes = await settled([store.keep('{"blockedLimit": 3}', null), store.keep('{"blockedLimit": 4}', null)]);
     assert.deepEqual([outcomes.filter((o) => o === 'kept').length, (await store.read())?.version], [1, 1]);
@@ -156,7 +156,8 @@ test('settings saved before their version existed are read at version 1', async 
     await withDatabase(async (url) => {
       const db = connect(url);
       await migrate(db, before);
-      await sql`insert into settings (id, value) values (1, '{"blockedLimit": 7}')`.execute(db);
+      await sql`with acme as (insert into workspaces (name) values ('Acme') returning id)
+        insert into settings (id, value, workspace_id) select 1, '{"blockedLimit": 7}', id from acme`.execute(db);
       const applied = await migrate(db);
       const kept = await new DbSettings(db, COPY_WORKSPACE).read();
       await db.destroy();

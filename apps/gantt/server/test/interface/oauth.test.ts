@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { CALLBACK } from '../factories.ts';
-import { DownAccess } from '../access.ts';
+import { DownAccess, EmptyCopyAccess } from '../access.ts';
 import {
   allowedOver,
   authorizeQuery,
@@ -215,4 +215,16 @@ test('with the database down, every step of the sign-in and a token at /mcp is a
     answers,
     Array.from({ length: 5 }, () => [500, true]),
   );
+});
+
+test('a client registering with a copy that holds no workspace is refused with why, not a failure', async () => {
+  const { fetch } = await authorizingApp({ store: new EmptyCopyAccess() });
+  const answer = await fetch(posted('/mcp/register', { client_name: 'Acme Agent', redirect_uris: [CALLBACK] }));
+  assert.deepEqual(await read(answer), [
+    400,
+    {
+      error: 'invalid_request',
+      error_description: 'This copy holds no workspace yet: sign in to make one, then do this again',
+    },
+  ]);
 });
