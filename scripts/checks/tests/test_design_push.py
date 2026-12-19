@@ -103,26 +103,35 @@ def test_a_stage_is_pushed_to_its_branch_and_its_pull_request_opened_from_its_co
     assert design.gh.calls[0][:8] == ("pr", "create", "--base", "main", "--head", BRANCH, "--title", MESSAGE[:29])
 
 
+def test_a_pull_request_github_would_not_open_is_said(design: Design, capsys: pytest.CaptureFixture[str]) -> None:
+    on_stage(design.clone)
+    design.gh.answers["pr create"] = (False, "HTTP 403")
+    assert pushed(design, capsys) == (
+        1,
+        "design push: the branch is pushed, but its pull request was not opened: HTTP 403\n",
+    )
+
+
+NOT_UPDATED = "design push: the branch is pushed, but its open pull request's description was not updated"
+
+
 @pytest.mark.parametrize(
     "case",
     [
-        (
-            (False, f"a pull request for branch {BRANCH} already exists"),
-            (0, f"{BRANCH} is pushed and its pull request is open: {BRANCH}\n"),
-        ),
-        (
-            (False, "HTTP 403"),
-            (1, "design push: the branch is pushed, but its pull request was not opened: HTTP 403\n"),
-        ),
+        ((True, "https://github.com/x/pull/7"), (0, f"{BRANCH} is pushed and its pull request is open: {BRANCH}\n")),
+        ((False, "HTTP 403"), (1, f"{NOT_UPDATED}: HTTP 403\n")),
     ],
 )
-def test_an_open_pull_request_is_left_updated_and_one_github_would_not_open_is_said(
+def test_a_pull_request_already_open_takes_its_title_and_description_from_the_new_last_commit_or_says_why_not(
     design: Design, capsys: pytest.CaptureFixture[str], case: tuple[tuple[bool, str], tuple[int, str]]
 ) -> None:
-    answer, outcome = case
+    edit, outcome = case
     on_stage(design.clone)
-    design.gh.answers["pr create"] = answer
+    design.gh.answers["pr create"] = (False, f"a pull request for branch {BRANCH} already exists")
+    design.gh.answers["pr edit"] = edit
     assert pushed(design, capsys) == outcome
+    assert design.gh.calls[1][:5] == ("pr", "edit", BRANCH, "--title", MESSAGE[:29])
+    assert design.gh.calls[1][5] == "--body"
 
 
 @pytest.mark.parametrize(

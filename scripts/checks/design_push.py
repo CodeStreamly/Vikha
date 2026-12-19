@@ -91,7 +91,15 @@ def push(clone: Path, topic: str) -> int:
         return 1
     title, body = text
     opened, said = gh("pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body)
-    if not opened and "already exists" not in said:
+    if not opened and "already exists" in said:
+        updated, why = gh("pr", "edit", branch, "--title", title, "--body", body)
+        if not updated:
+            print(
+                f"design push: the branch is pushed, but its open pull request's description was not updated: {why}",
+                file=sys.stderr,
+            )
+            return 1
+    elif not opened:
         print(f"design push: the branch is pushed, but its pull request was not opened: {said}", file=sys.stderr)
         return 1
     where = said.splitlines()[-1] if opened and said else branch
