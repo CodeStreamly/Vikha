@@ -25,6 +25,7 @@
       "docker compose -f ~/Projects/CodeStreamly/Vikha-Design/compose.yaml ps",
       "docker compose -f ~/Projects/CodeStreamly/Vikha-Design/compose.yaml run --rm check",
       "docker compose -f ~/Projects/CodeStreamly/Vikha-Design/compose.yaml run --rm check --a11y",
+      "docker compose -f ~/Projects/CodeStreamly/Vikha-Design/compose.yaml run --rm shots",
       ".venv/bin/python scripts/checks/worktree_done.py *",
       ".venv/bin/python scripts/checks/dev_migration_undo.py *",
       "git push origin main",
