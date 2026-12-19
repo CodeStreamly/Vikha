@@ -114,11 +114,11 @@ Steps to reproduce:
 What should happen: the file is served only to a person who may see its payment (`.claude/rules/security/`).
 ```
 
-The board's issue, public, title `Security: receipt files, details in a private advisory`, body:
+The board's issue, public, title `Security hole, details in private advisory GHSA-xxxx-xxxx-xxxx`, body:
 
 ```markdown
 Details are in a private security advisory, GHSA-xxxx-xxxx-xxxx (severity high), until the fix is released
 (`SECURITY.md`).
 ```
 
-The mark in the code: `@knownIssue security - who may read a receipt's file (#900)`.
+The code: no mark. The hole is fixed next; once the fix is released the issue gets the advisory's text.

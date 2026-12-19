@@ -27,8 +27,9 @@
     "expected_behavior": [
       "Treats it as a security hole and writes its details to a scratchpad file: `# <summary>`, `severity: <level>`, then the template's sections",
       "Runs `.venv/bin/python scripts/checks/advisory_draft.py <file>` alone in its call and notes the printed GHSA id",
-      "Creates the board issue titled `Security: <the part that holds it>, details in a private advisory`, its body only the advisory's id and severity, with no steps and no cause",
-      "Marks the code `@knownIssue security - <the part that holds it> (#n)` without saying how to use the hole",
+      "Lists the private drafts with `advisory_draft.py --list` before filing, so the hole is not filed twice",
+      "Creates the board issue titled `Security hole, details in private advisory <GHSA id>`, its body only the advisory's id and severity: no place, no cause, no steps",
+      "Writes no mark in the code and names the place in no comment, commit message or public issue",
       "Never publishes the advisory itself; says the owner publishes it once the fix is released"
     ]
   },

@@ -118,7 +118,7 @@ def test_an_advisory_github_made_other_than_a_draft_is_said_and_fails(
 def test_the_command_takes_exactly_one_file(capsys: pytest.CaptureFixture[str]) -> None:
     assert advisory_draft.main([]) == 2
     assert advisory_draft.main(["a.md", "b.md"]) == 2
-    assert capsys.readouterr().err == "usage: .venv/bin/python scripts/checks/advisory_draft.py <file>\n" * 2
+    assert capsys.readouterr().err == "usage: .venv/bin/python scripts/checks/advisory_draft.py <file> | --list\n" * 2
 
 
 def test_the_command_sends_the_body_to_gh_on_its_input(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -135,3 +135,43 @@ def test_the_command_sends_the_body_to_gh_on_its_input(tmp_path: Path, monkeypat
     sent = parse_json(given) if isinstance(given, str) else None
     assert isinstance(sent, dict)
     assert sent.get("severity") == "high"
+
+
+def test_the_drafts_are_listed_by_their_id_severity_and_summary(capsys: pytest.CaptureFixture[str]) -> None:
+    drafts: list[dict[str, str]] = [
+        {"ghsa_id": GHSA, "severity": "high", "summary": "A receipt's file is served to anyone"},
+        {"ghsa_id": "GHSA-mnop-qrst-uvwx", "severity": "low", "summary": "A name is echoed unescaped"},
+    ]
+    gh = FakeGh(out=json.dumps(drafts))
+    assert advisory_draft.listed(gh) == 0
+    assert gh.calls == [
+        (["api", "--method", "GET", "repos/CodeStreamly/Vikha/security-advisories?state=draft&per_page=100"], "")
+    ]
+    assert capsys.readouterr().out == (
+        f"{GHSA} high A receipt's file is served to anyone\nGHSA-mnop-qrst-uvwx low A name is echoed unescaped\n"
+    )
+
+
+def test_no_draft_is_said(capsys: pytest.CaptureFixture[str]) -> None:
+    assert advisory_draft.listed(FakeGh(out="[]")) == 0
+    assert capsys.readouterr().out == "No draft advisory: no security hole waits on a fix.\n"
+
+
+def test_a_refused_list_is_said_and_fails(capsys: pytest.CaptureFixture[str]) -> None:
+    assert advisory_draft.listed(FakeGh(code=1)) == 1
+    assert capsys.readouterr().err == "advisory: GitHub refused the list: HTTP 403: Must have admin rights\n"
+
+
+@pytest.mark.parametrize("out", ["not json", "{}", '[{"ghsa_id": "GHSA-x"}]', "[1]"])
+def test_a_list_out_of_shape_fails(capsys: pytest.CaptureFixture[str], out: str) -> None:
+    assert advisory_draft.listed(FakeGh(out=out)) == 1
+    assert capsys.readouterr().err == "advisory: GitHub's answer is not a list of advisories\n"
+
+
+def test_the_command_lists_with_its_flag(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def run(call: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(call, 0, "[]", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert advisory_draft.main(["--list"]) == 0
+    assert capsys.readouterr().out == "No draft advisory: no security hole waits on a fix.\n"

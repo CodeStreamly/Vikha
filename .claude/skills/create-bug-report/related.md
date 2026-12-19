@@ -7,7 +7,8 @@ for its neighbours. Each `gh` command runs alone in its call, from the repositor
 
 A defect is Vikha doing other than a rule, a decision (`.claude/rules/product/`), its docs or the code's own
 TSDoc says. What the code says it does on purpose is not one: answer who reported it with the file that says so,
-and file nothing.
+and file nothing. A report whose place cannot be found in the code is asked back of who made it (the place, the
+steps) before anything is filed.
 
 ## Search
 
@@ -19,8 +20,13 @@ matches words, not meaning, so a synonym is a new search.
 gh issue list --repo CodeStreamly/Vikha --state all --limit 20 --search "<words> in:title,body"
 ```
 
-Read every hit that might be it (`gh issue view <n> --repo CodeStreamly/Vikha`). A security hole's issue names
-only its part (`Security: <the part>, details in a private advisory`), so search by the part too.
+Read every hit that might be it (`gh issue view <n> --repo CodeStreamly/Vikha`). A security hole not fixed yet
+is in no public issue's words, so for a hole also list the private drafts and read their summaries, alone in its
+call:
+
+```
+.venv/bin/python scripts/checks/advisory_draft.py --list
+```
 
 ## Decide
 

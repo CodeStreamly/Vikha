@@ -37,11 +37,7 @@ const RECEIPT: z.ZodType<GanttReceipt> = z.object({
   rateSource: SOURCE.exactOptional(),
 });
 
-/**
- * Who, why and what: the fields every change has besides its action.
- *
- * @knownIssue security - the change's author (#304)
- */
+/** Who, why and what: the fields every change has besides its action. */
 const CHANGE = { by: z.string(), comment: z.string(), summary: z.string() };
 
 /** A change to a payment's receipts. */

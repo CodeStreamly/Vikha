@@ -9,8 +9,6 @@
  * leaves; the sender under it follows no redirect (`fetchSendWith('error')`), so a public tracker cannot pass the
  * request on inside. The ranges are IANA's special-purpose registries for IPv4 and IPv6; an IPv4 address written
  * as IPv6 (`::ffff:a.b.c.d`) is checked as the IPv4 one (Node's `net.BlockList`).
- *
- * @knownIssue security - the address check (#318)
  */
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
