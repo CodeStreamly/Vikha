@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NotConnectedError } from '../../../src/application/ports.ts';
+import { NotConnectedError, ServerFailureError } from '../../../src/application/ports.ts';
 import { open, refresh } from '../../../src/application/loadPlan.ts';
 import { plan, reporter, source } from '../../fixtures.ts';
 
@@ -42,6 +42,17 @@ void test('with no server at all, the error state, and both failures are reporte
     ['offline', { action: 'refresh the plan' }],
     ['no server', { action: 'read the last plan' }],
   ]);
+});
+
+void test("AC7: the error state carries the failed pull's request code", async () => {
+  const pull = new ServerFailureError('Internal error', 'req-7f3a');
+  const r = await open(source(pull, new Error('no server')), reporter());
+  assert.deepEqual([r.state, r.state === 'error' ? r.code : 'not the error state'], ['error', 'req-7f3a']);
+});
+
+void test('AC7: a pull that fails with no request code gives the error state no code', async () => {
+  const r = await open(source(new Error('offline'), new Error('no server')), reporter());
+  assert.deepEqual([r.state, r.state === 'error' ? r.code : 'not the error state'], ['error', null]);
 });
 
 void test('refresh hands GanttApp the new plan with its times inside it, in data.asOf and data.paymentsAsOf', async () => {

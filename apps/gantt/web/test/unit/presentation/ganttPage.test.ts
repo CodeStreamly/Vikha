@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ReactElement } from 'react';
 import type { GanttAppProps, GanttSettingsShape } from '../../../../design-system/index.d.ts';
+import { FEEDBACK } from '../../../src/domain/feedback.ts';
 import { appProps, mountPage } from '../../../src/presentation/ganttPage.ts';
 import { whoProps } from '../../../src/presentation/signedIn.ts';
 import type { Host, PropDeps } from '../../../src/presentation/ganttPage.ts';
@@ -90,6 +91,15 @@ void test('a server that cannot be reached: GanttApp keeps the settings itself, 
   assert.equal(p.onSettings, undefined);
 });
 
+void test("AC7: the error state hands GanttApp the failed read's code; a read that worked, or is loading, none", () => {
+  const failed = (code: string | null) => appProps({ plan: null, strip: '', state: 'error', code }, deps, null);
+  const ready = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, null);
+  assert.deepEqual(
+    [failed('req-7f3a').errorCode, failed(null).errorCode, ready.errorCode, appProps('loading', deps, null).errorCode],
+    ['req-7f3a', null, null, null],
+  );
+});
+
 /** What a page drew: every root it made and the props of every GanttApp it drew. */
 interface Drawn {
   readonly roots: object[];
@@ -162,6 +172,17 @@ void test('every drawn state shows where to support the author', () => {
       { coin: 'USDT', network: 'TRC20', address: 'TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3' },
       { coin: 'USDT', network: 'TRC20', address: 'TEU49Mb6DJFEyn7gmUHg25k1zEJonwyQV3' },
     ],
+  );
+});
+
+void test('AC1: every drawn state offers help and feedback, exactly the one record, nothing of the workspace added', () => {
+  const drawn = makeDrawn();
+  const draw = mountPage(makePageDeps(makeHost(PAGE, drawn)));
+  draw('loading', {});
+  draw({ plan: null, strip: '', state: 'error', code: 'req-7f3a' }, null);
+  assert.deepEqual(
+    drawn.props.map((p) => p.feedback === FEEDBACK),
+    [true, true],
   );
 });
 

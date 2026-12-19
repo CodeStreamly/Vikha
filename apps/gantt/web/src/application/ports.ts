@@ -76,6 +76,24 @@ export class NotConnectedError extends Error {
   override readonly name = 'NotConnectedError';
 }
 
+/**
+ * A request the server failed unexpectedly, with the code it answered: its request id.
+ *
+ * @remarks
+ * The error screen shows the code, and a problem reported from it carries the code, so the developers find the
+ * request in the server's log.
+ */
+export class ServerFailureError extends Error {
+  override readonly name = 'ServerFailureError';
+  /** The request's id, as the server answered it. */
+  readonly code: string;
+
+  constructor(message: string, code: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 /** Payments in our database: money received is recorded there, never in the task source. */
 export interface PaymentsStore {
   /**

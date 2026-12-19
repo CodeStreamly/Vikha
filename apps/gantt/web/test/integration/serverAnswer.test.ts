@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ConflictError, NotConnectedError } from '../../src/application/ports.ts';
+import { ConflictError, NotConnectedError, ServerFailureError } from '../../src/application/ports.ts';
 import { answered, jsonRequest, readRequest } from '../../src/infrastructure/serverAnswer.ts';
 import type { Reply } from '../../src/infrastructure/serverAnswer.ts';
 
@@ -46,6 +46,34 @@ void test('a 409 that names no task source connected is that state, apart from a
   assert.deepEqual(
     [failure instanceof NotConnectedError, failure instanceof ConflictError, String(failure)],
     [true, false, 'NotConnectedError: No tracker account'],
+  );
+});
+
+void test('AC7: a failure that names its request code carries the code, for the error screen and the report', async () => {
+  const failure = await answered(makeReply(500, { error: 'Internal error', code: 'req-7f3a' }), complete).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert.ok(failure instanceof ServerFailureError);
+  assert.deepEqual([failure.name, failure.message, failure.code], ['ServerFailureError', 'Internal error', 'req-7f3a']);
+});
+
+void test('AC7: a failure with no code, or a code that is not text, carries none', async () => {
+  const bodies = [{ error: 'Internal error' }, { error: 'Internal error', code: 7 }];
+  const failures = await Promise.all(
+    bodies.map((body) =>
+      answered(makeReply(500, body), complete).then(
+        () => null,
+        (error: unknown) => error,
+      ),
+    ),
+  );
+  assert.deepEqual(
+    failures.map((failure) => [failure instanceof Error, failure instanceof ServerFailureError]),
+    [
+      [true, false],
+      [true, false],
+    ],
   );
 });
 

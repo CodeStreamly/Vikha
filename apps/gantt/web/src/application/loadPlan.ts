@@ -11,20 +11,18 @@ import type { GanttLoadResult } from '../../../design-system/index.d.ts';
 import { prepare } from '../domain/plan.ts';
 import type { ServerPlan } from '../domain/plan.ts';
 import { orReported } from './fallback.ts';
-import { NotConnectedError, type ErrorReporter, type PlanSource } from './ports.ts';
-
-/** What GanttApp shows in place of the chart, if anything: the chart itself, the empty state, the error state. */
-type DataState = 'ready' | 'empty' | 'error';
+import { NotConnectedError, ServerFailureError, type ErrorReporter, type PlanSource } from './ports.ts';
 
 /** The strip above the chart: none, or the notice that the pull failed and the last plan is shown. */
 type Strip = '' | 'refreshFailed';
 
-/** The chart as opened: the plan (null when there is none), the strip above it, and the state GanttApp shows. */
-export interface Opened {
-  readonly plan: ServerPlan | null;
-  readonly strip: Strip;
-  readonly state: DataState;
-}
+/**
+ * The chart as opened: the plan with the strip above it and the state GanttApp shows (the chart, or the empty state);
+ * or, with no plan, the error state with the failed pull's request code (null when it answered none).
+ */
+export type Opened =
+  | { readonly plan: ServerPlan; readonly strip: Strip; readonly state: 'ready' | 'empty' }
+  | { readonly plan: null; readonly strip: ''; readonly state: 'error'; readonly code: string | null };
 
 /** What the pull gave: the new plan, or why there is none. */
 interface Pulled {
@@ -32,12 +30,18 @@ interface Pulled {
   readonly error: unknown;
 }
 
-function stateOf(plan: ServerPlan): DataState {
+function stateOf(plan: ServerPlan): 'ready' | 'empty' {
   return plan.items.length > 0 ? 'ready' : 'empty';
 }
 
+/** The request code a failure carries, when the server answered one; null when not. */
+function codeOf(error: unknown): string | null {
+  return error instanceof ServerFailureError ? error.code : null;
+}
+
 /**
- * Open the chart: pull the tasks; on failure fall back to the last plan; with neither, the error state.
+ * Open the chart: pull the tasks; on failure fall back to the last plan; with neither, the error state with the pull's
+ * request code.
  *
  * @remarks
  * Each failure goes to the reporter before the fallback, so the page shows what it can and nothing is lost. A
@@ -56,7 +60,7 @@ export async function open(source: PlanSource, reporter: ErrorReporter): Promise
   const isConnected = !(pulled.error instanceof NotConnectedError);
   if (isConnected) reporter.report(pulled.error, { action: 'refresh the plan' });
   const last = await orReported(() => source.last(), reporter, { action: 'read the last plan' });
-  if (last === null) return { plan: null, strip: '', state: 'error' };
+  if (last === null) return { plan: null, strip: '', state: 'error', code: codeOf(pulled.error) };
   return { plan: last, strip: isConnected ? 'refreshFailed' : '', state: stateOf(last) };
 }
 

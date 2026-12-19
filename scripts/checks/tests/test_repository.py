@@ -8,7 +8,7 @@ import hashlib
 import re
 import subprocess
 
-from parsing import firsts, parse_json
+from parsing import firsts, group, parse_json
 from repo import ROOT, repository_files
 from tasks_pull import FOLDERS, TASKS
 
@@ -103,3 +103,11 @@ def test_the_readme_names_the_wallet_the_page_shows() -> None:
         True,
         True,
     ]
+
+
+def test_the_page_sends_a_security_hole_to_the_address_security_md_names() -> None:
+    feedback = (ROOT / "apps/gantt/web/src/domain/feedback.ts").read_text()
+    email = re.search(r"securityEmail: '([^']+)'", feedback)
+    assert email is not None
+    assert group(email) == "info@codestreamly.com"
+    assert f"by e-mail to **{group(email)}**" in (ROOT / "SECURITY.md").read_text()

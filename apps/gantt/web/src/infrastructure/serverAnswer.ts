@@ -4,11 +4,11 @@
  * Reading the local server's JSON answers: the answer when it is complete, else a rejection naming the reason.
  *
  * @remarks
- * The reason is the server's `error`, or the HTTP status when it gave none or its body is not JSON. Every HTTP adapter of the page reads its
- * answers here.
+ * The reason is the server's `error`, or the HTTP status when it gave none or its body is not JSON; an unexpected failure
+ * also carries the server's `code`, its request id. Every HTTP adapter of the page reads its answers here.
  */
 
-import { ConflictError, NotConnectedError } from '../application/ports.ts';
+import { ConflictError, NotConnectedError, ServerFailureError } from '../application/ports.ts';
 
 /** What fetch's response gives this module. */
 export interface Reply {
@@ -76,12 +76,19 @@ function refusal(reason: string, body: unknown): Error {
   return named === 'not-connected' ? new NotConnectedError(reason) : new ConflictError(reason);
 }
 
+/** A failure's error: with the server's request code when the body names one as text, else a plain Error. */
+function failure(reason: string, body: unknown): Error {
+  const code = fieldOf(body, 'code');
+  return typeof code === 'string' ? new ServerFailureError(reason, code) : new Error(reason);
+}
+
 /**
  * The answer, when the request succeeded and `complete` accepts it; otherwise rejects with the reason.
  *
  * @remarks
  * A 409 rejects with a {@link NotConnectedError} when no task source is connected, else with a
- * {@link ConflictError}: the record changed since the page read it.
+ * {@link ConflictError}: the record changed since the page read it. A failure whose body names its request code
+ * rejects with a {@link ServerFailureError} holding it.
  */
 export async function answered<A extends { error?: string }>(
   reply: Reply,
@@ -92,7 +99,7 @@ export async function answered<A extends { error?: string }>(
   const reason = answer.error ?? `HTTP ${String(reply.status)}`;
   if (reply.status === CONFLICT) throw refusal(reason, body);
   if (!reply.ok || !complete(answer)) {
-    throw new Error(reason);
+    throw failure(reason, body);
   }
   return answer;
 }

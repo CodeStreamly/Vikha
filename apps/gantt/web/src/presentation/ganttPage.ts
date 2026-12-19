@@ -10,7 +10,7 @@
  * is recorded through `onPaymentSave` and `getRate` (application/payments.ts), procurements and referral fees through
  * `onCostSave` (application/costs.ts). The author is the person signed in, or entered by name on the copy's own
  * machine, found in the team by the server; for a person the team does not list, GanttApp asks once and keeps the
- * answer in this browser.
+ * answer in this browser. «Help and feedback» comes from presentation/helpProps.ts.
  * A settings save hands its promise back to GanttApp, which says a refusal itself, in the viewer's language.
  */
 import { SUPPORT } from '../domain/support.ts';
@@ -27,6 +27,7 @@ import type { SharedSettings } from '../application/ports.ts';
 import type { Opened } from '../application/loadPlan.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
 import type { VersionProps } from './versionProps.ts';
+import { helpProps } from './helpProps.ts';
 
 /**
  * The part of the window the page mounts into: `#root`, React, ReactDOM and the design system.
@@ -104,6 +105,7 @@ export function appProps(
     data: plan,
     dataState: state,
     strip,
+    ...helpProps(opened),
     mirrorAsOf: plan.asOf || null,
     paymentsAsOf: plan.paymentsAsOf ?? null,
     onRefresh: deps.onRefresh,
