@@ -1,3 +1,14 @@
+---
+paths:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'ee/**'
+  - 'deploy/**'
+  - 'Docs/**'
+  - 'README.md'
+---
+
 # Product decision: workspaces, settings, access
 
 - All workspaces share one database; every table with a workspace's data has `workspace_id`, guarded by row-level

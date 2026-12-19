@@ -1,3 +1,12 @@
+---
+paths:
+  - '.claude/settings.json'
+  - '.claude/hooks/**'
+  - 'scripts/checks/**'
+  - 'scripts/quality.sh'
+  - '.githooks/**'
+---
+
 # Only a rule that must never be broken is a hook
 
 Only a rule that must never be broken is a hook or a deny rule (Claude Code docs: Best practices →

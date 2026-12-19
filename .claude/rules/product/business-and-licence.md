@@ -1,3 +1,17 @@
+---
+paths:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'ee/**'
+  - 'deploy/**'
+  - 'Docs/**'
+  - 'README.md'
+  - 'LICENSE'
+  - 'CLA.md'
+  - 'scripts/checks/open_core.py'
+---
+
 # Product decision: business and licence
 
 - Vikha is meant to earn: paid hosting, paid features for large teams, a commercial licence.

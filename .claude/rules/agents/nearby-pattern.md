@@ -1,3 +1,12 @@
+---
+paths:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'ee/**'
+  - 'scripts/**'
+---
+
 # A pattern in a nearby file is a hypothesis
 
 Before repeating how existing code uses a library,
