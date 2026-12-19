@@ -15,7 +15,8 @@
   `gh run list|view|watch`, `docker compose -f apps/gantt/compose.yaml up -d [--build]` (`ps`, `logs`),
   `supabase start|stop|status --workdir apps/gantt`, and `.venv/bin/python scripts/checks/` with
   `tasks_pull.py [start|pause <n>]` (the only writer of `Docs/Tasks/` and of a card's move), `release_merge.py`
-  (release-please's pull request only), `design_pull.py` (the designer's clone; a `git -C` call stays in the sandbox),
+  (release-please's pull request only), `design_pull.py` (the designer's clone; a `git -C` call stays in the sandbox), `dialog_push.py` (Dev's
+  thread files in that clone, to its main),
   `worktree_done.py <name> [<commit>...]` (an agent's worktree, once all it changed is in `origin/main`) and
   `dev_migration_undo.py <version>` (the local development database only).
 - **pnpm** in the sandbox installs only with its store named, per machine, in `.claude/settings.local.json` → `env`:

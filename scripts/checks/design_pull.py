@@ -60,20 +60,25 @@ def git(clone: Path, *args: str) -> tuple[bool, str]:
     return done.returncode == 0, (done.stdout if done.returncode == 0 else done.stderr).strip()
 
 
-def pull(clone: Path) -> int:
-    """Fetch the clone's origin and fast-forward it; exit 1, saying why, when it cannot be done."""
+def refusal(clone: Path) -> str | None:
+    """Why git must not run in this folder (no clone, another origin, a config beyond a plain clone's), else None."""
     found, url = git(clone, "config", "--get", "remote.origin.url")
     if not clone.is_dir() or not found:
-        print(f"design pull: no clone of the design repository at {clone}", file=sys.stderr)
-        return 1
+        return f"no clone of the design repository at {clone}"
     if url not in ORIGINS:
-        print(f"design pull: the origin of {clone} ({url}) is not the design repository", file=sys.stderr)
-        return 1
+        return f"the origin of {clone} ({url}) is not the design repository"
     _, local = git(clone, "config", "--local", "--name-only", "--list")
     foreign = [key for key in local.splitlines() if not PLAIN.fullmatch(key)]
     if foreign:
-        said = f"its config sets {foreign[0]}, which is not a plain clone's"
-        print(f"design pull: {clone} is left alone: {said}", file=sys.stderr)
+        return f"{clone} is left alone: its config sets {foreign[0]}, which is not a plain clone's"
+    return None
+
+
+def pull(clone: Path) -> int:
+    """Fetch the clone's origin and fast-forward it; exit 1, saying why, when it cannot be done."""
+    refused = refusal(clone)
+    if refused is not None:
+        print(f"design pull: {refused}", file=sys.stderr)
         return 1
     steps: list[list[str]] = [["fetch", "--prune", "origin"], ["pull", "--ff-only"]]
     for step in steps:

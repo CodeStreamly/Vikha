@@ -13,7 +13,8 @@ paths:
   spacing or fonts of our own, and no browser dialog (`alert`, `confirm`, `prompt`: ESLint's `no-alert`): a question
   to the person is the design system's too.
 - The design system is made by **Design**, in its own repository `CodeStreamly/Vikha-design` (private); its clone
-  on the owner's Mac is `~/Projects/CodeStreamly/Vikha-Design`, a plain copy Dev only reads and pulls. The
+  on the owner's Mac is `~/Projects/CodeStreamly/Vikha-Design`, a plain copy Dev reads and pulls, and where it writes only its own
+  threads (`design/when-the-design-lacks-something.md`). The
   prototype lives there too (`prototype/`) and Design publishes it as an artifact; Dev takes nothing from it. The
   design system is vendored here **unchanged**: `apps/gantt/design-system/VERSION.json` holds the source, the
   version and each file's sha256, and `scripts/checks/tests/test_repository.py` fails on any edit.

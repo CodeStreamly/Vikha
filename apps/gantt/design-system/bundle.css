@@ -1060,6 +1060,9 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 .vk-row__ask { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-12); font-weight: var(--fw-medium); color: var(--ink-muted); }
 .vk-row__ask.is-late { color: var(--danger); }
 .vk-row__meta + .vk-row__ask, .vk-row__ask + .vk-row__warn { margin-left: var(--sp-6); }
+.vk-row__agent { flex: none; margin-left: auto; display: inline-flex; align-items: center; color: var(--info); }
+.vk-row__agent.is-hit { color: var(--warning); }
+.vk-row__meta + .vk-row__agent, .vk-row__ask + .vk-row__agent, .vk-row__agent + .vk-row__warn { margin-left: var(--sp-6); }
 .vk-row__lane { position: absolute; top: 0; bottom: 0; right: 0; }
 
 /* ── GanttBar ── */
@@ -1313,6 +1316,9 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 .vk-fig.is-bad :is(.vk-fig__value, .vk-fig__st) { color: var(--danger); }
 .vk-summary { flex: none; display: flex; align-items: center; gap: var(--sp-24); padding: var(--sp-12) var(--sp-16); border-bottom: var(--bw) solid var(--line); background: var(--surface); }
 .vk-summary__acts { flex: none; display: flex; align-items: center; gap: var(--sp-8); }
+/* a setting beside the totals (Team → Runs: «Runs at once»): its name, then a short field */
+.vk-summary__field { display: flex; align-items: center; gap: var(--sp-8); color: var(--ink-muted); }
+.vk-summary__field > .vk-input { width: var(--field-w-s); }
 
 /* ── A view that is a sheet of tables (Procurement, Finance): its totals on top, the tables scroll under them ── */
 .vk-sheet { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--surface); container-type: inline-size; }
@@ -1616,6 +1622,10 @@ body.vk-is-carrying, body.vk-is-carrying * { cursor: grabbing; user-select: none
 .vk-phase__seg.is-todo { background: var(--bar-todo-edge); }
 .vk-phase__text { font-family: var(--font-mono); font-size: var(--fs-11); font-weight: var(--fw-regular); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
+/* ── ReviewView: «Waiting for review» (Vikha#280) - a reviewer, or an agent's name with its mark, on one line ── */
+.vk-review__who { display: inline-flex; align-items: center; gap: var(--sp-4); white-space: nowrap; margin-right: var(--sp-8); }
+.vk-flow__none { margin: 0; padding: var(--sp-12) var(--sp-16); border-bottom: var(--bw) solid var(--line); }
+
 /* src/web/panels.css */
 
 /* ── What the windows that read draw: a record's problems, rows that open something (ItemDialog, ProblemsDialog, PaymentDialog) ── */
@@ -1704,6 +1714,8 @@ body.vk-is-carrying, body.vk-is-carrying * { cursor: grabbing; user-select: none
 .vk-prefs { border: var(--bw) solid var(--line); border-radius: var(--r-panel); background: var(--surface); }
 .vk-pref { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-16); min-height: var(--row-h-pref); padding: var(--sp-12) var(--sp-16); }
 .vk-pref + .vk-pref { border-top: var(--bw) solid var(--line); }
+.vk-prefs > .vk-error { padding: 0 var(--sp-16) var(--sp-12); }
+.vk-prefs > .vk-error + .vk-pref { border-top: var(--bw) solid var(--line); }
 .vk-pref__text { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 .vk-pref__name { font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--ink); }
 .vk-pref__hint { font-size: var(--fs-12); line-height: var(--lh-16); color: var(--ink-muted); }
@@ -1935,31 +1947,54 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-access__confirm p { margin: 0; font-size: var(--fs-13); color: var(--ink); }
 .vk-access__confirmbtns { display: flex; justify-content: flex-end; gap: var(--sp-8); }
 
-/* ── SignIn: Vikha on the accent beside one card with one act; the legal foot under it ── */
+/* ── SignIn: the landing's look - Vikha's words and a little plan in a window on a quiet ground, beside one card; the legal foot under it ── */
 .vk-signin-page { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(var(--signin-w), 1fr); background: var(--bg); color: var(--ink); }
-.vk-signin__side { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: calc(var(--sp-24) * 2);
-  background: var(--accent); color: var(--accent-ink); }
-/* a little plan drawn behind the words: bars on a twelve-column grid, the accent's ink at a whisper */
-.vk-signin__plan { position: absolute; inset: calc(var(--sp-24) * 2) calc(var(--sp-24) * 2) auto; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); row-gap: var(--sp-16); }
-.vk-signin__bar { height: var(--sp-12); border-radius: var(--r-pill); background: color-mix(in srgb, currentColor var(--mix-plan), transparent); }
-.vk-signin__bar--0 { grid-column: 1 / 5; } .vk-signin__bar--1 { grid-column: 3 / 8; } .vk-signin__bar--2 { grid-column: 6 / 11; }
-.vk-signin__bar--3 { grid-column: 2 / 6; background: color-mix(in srgb, currentColor var(--mix-fact), transparent); } .vk-signin__bar--4 { grid-column: 7 / 13; } .vk-signin__bar--5 { grid-column: 4 / 9; }
-.vk-signin__bar--6 { grid-column: 8 / 12; } .vk-signin__bar--7 { grid-column: 1 / 4; } .vk-signin__bar--8 { grid-column: 5 / 10; background: color-mix(in srgb, currentColor var(--mix-fact), transparent); }
-.vk-signin__bar--9 { grid-column: 9 / 13; }
-/* today, as the chart draws it: a thin line down the little plan */
-.vk-signin__plan::after { content: ""; position: absolute; top: calc(var(--sp-8) * -1); bottom: calc(var(--sp-8) * -1); left: calc(100% * 7 / 12); border-left: var(--bw-strong) solid currentColor; opacity: var(--opacity-muted); }
-/* dark: the side is a quiet surface and the plan is drawn in the accent, not a bright field */
-[data-theme="dark"] .vk-signin__side { background: var(--surface-sunk); color: var(--ink); border-right: var(--bw) solid var(--line); }
-[data-theme="dark"] .vk-signin__bar { background: color-mix(in srgb, var(--accent) var(--mix-plan), transparent); }
-[data-theme="dark"] .vk-signin__bar--3, [data-theme="dark"] .vk-signin__bar--8 { background: color-mix(in srgb, var(--accent) var(--mix-fact), transparent); }
-[data-theme="dark"] .vk-signin__plan::after { border-color: var(--accent); }
-[data-theme="dark"] .vk-signin__brand.is-inverse .vk-signin__logo { background: var(--accent); color: var(--accent-ink); }
-[data-theme="dark"] .vk-signin__pt { background: var(--accent-soft); color: var(--accent); }
-.vk-signin__pitch { position: relative; display: flex; flex-direction: column; gap: var(--sp-16); max-width: var(--signin-w); }
-.vk-signin__claim { margin: 0; font: var(--fw-bold) var(--fs-20)/var(--lh-28) var(--font-sans); }
-.vk-signin__points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-12); font-size: var(--fs-14); line-height: var(--lh-20); }
+.vk-signin__side { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-32); padding: var(--sp-48) var(--sp-64);
+  background: radial-gradient(farthest-side at top left, var(--accent-soft), transparent), var(--surface-sunk);
+  color: var(--ink); border-right: var(--bw) solid var(--line); }
+.vk-signin__pitch { position: relative; display: flex; flex-direction: column; gap: var(--sp-12); max-width: var(--landing-text); }
+.vk-signin__brand.vk-signin__brand--start { justify-content: flex-start; margin-bottom: var(--sp-12); }
+.vk-signin__eyebrow { margin: 0; font: var(--fw-medium) var(--fs-13)/var(--lh-18) var(--font-sans); color: var(--accent); }
+.vk-signin__claim { margin: 0; font: var(--fw-semibold) var(--fs-32)/var(--lh-40) var(--font-sans); letter-spacing: var(--track-display); color: var(--ink); text-wrap: balance; }
+.vk-signin__line { display: block; }
+.vk-signin__sub { margin: 0; font: var(--fw-regular) var(--fs-15)/var(--lh-22) var(--font-sans); color: var(--ink-muted); text-wrap: pretty; }
+/* the window: the landing's frame and bar, a little plan inside - six rows, a bar each with its done part, a milestone, today */
+.vk-signin__window { margin: 0; max-width: var(--landing-text); overflow: hidden; border: var(--bw) solid var(--line-strong); border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--shadow-popover); }
+.vk-signin__plan { position: relative; display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-16) var(--sp-16) var(--sp-24); }
+.vk-signin__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; column-gap: var(--sp-16); }
+.vk-signin__lbl { height: var(--sp-8); border-radius: var(--r-pill); background: var(--line); }
+.vk-signin__row--0 .vk-signin__lbl, .vk-signin__row--3 .vk-signin__lbl { width: 80%; } .vk-signin__row--1 .vk-signin__lbl, .vk-signin__row--4 .vk-signin__lbl { width: 60%; } .vk-signin__row--2 .vk-signin__lbl, .vk-signin__row--5 .vk-signin__lbl { width: 70%; }
+.vk-signin__track { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center; min-height: var(--sp-16); }
+.vk-signin__bar { grid-row: 1; height: var(--sp-12); overflow: hidden; border-radius: var(--r-pill); background: color-mix(in srgb, var(--accent) var(--mix-plan), transparent); }
+.vk-signin__done { display: block; height: 100%; background: var(--accent); opacity: var(--opacity-muted); }
+.vk-signin__ms { grid-row: 1; justify-self: center; width: calc(var(--ms-s) * 0.75); height: calc(var(--ms-s) * 0.75); border-radius: var(--r-hair); background: var(--ink); transform: rotate(45deg); }
+.vk-signin__ms.is-late { background: var(--danger); }
+.vk-signin__row--0 .vk-signin__bar { grid-column: 1 / 5; } .vk-signin__row--0 .vk-signin__done { width: 100%; } .vk-signin__row--0 .vk-signin__ms { grid-column: 5; }
+.vk-signin__row--1 .vk-signin__bar { grid-column: 3 / 8; } .vk-signin__row--1 .vk-signin__done { width: 70%; } .vk-signin__row--1 .vk-signin__ms { grid-column: 8; }
+.vk-signin__row--2 .vk-signin__bar { grid-column: 5 / 11; } .vk-signin__row--2 .vk-signin__done { width: 40%; } .vk-signin__row--2 .vk-signin__ms { grid-column: 11; }
+.vk-signin__row--3 .vk-signin__bar { grid-column: 2 / 6; } .vk-signin__row--3 .vk-signin__done { width: 100%; } .vk-signin__row--3 .vk-signin__ms { grid-column: 6; }
+.vk-signin__row--4 .vk-signin__bar { grid-column: 6 / 12; } .vk-signin__row--4 .vk-signin__done { width: 25%; } .vk-signin__row--4 .vk-signin__ms { grid-column: 12; }
+.vk-signin__row--5 .vk-signin__bar { grid-column: 8 / 13; } .vk-signin__row--5 .vk-signin__done { width: 0%; } .vk-signin__row--5 .vk-signin__ms { display: none; }
+/* today, as the chart draws it: one accent line down the tracks */
+.vk-signin__today { position: absolute; top: var(--sp-8); bottom: var(--sp-8); left: calc(var(--sp-16) + (100% - var(--sp-16) * 3) / 4 + var(--sp-16) + (100% - var(--sp-16) * 3) * 3 / 4 * 7 / 12); border-left: var(--bw-strong) solid var(--accent); }
+.vk-signin__points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-12); max-width: var(--landing-text); font-size: var(--fs-14); line-height: var(--lh-20); color: var(--ink); }
 .vk-signin__points li { display: flex; align-items: center; gap: var(--sp-12); }
-.vk-signin__pt { display: grid; place-items: center; flex: none; width: var(--icon-box); height: var(--icon-box); border-radius: var(--r-control); background: color-mix(in srgb, currentColor var(--mix-plan), transparent); }
+.vk-signin__pt { display: grid; place-items: center; flex: none; width: var(--icon-box); height: var(--icon-box); border-radius: var(--r-control); background: var(--surface); color: var(--accent); border: var(--bw) solid var(--line); }
+/* who was refused: their account, as a chip above the title */
+.vk-signin__who { display: flex; align-items: center; justify-content: center; gap: var(--sp-8); align-self: center; padding: var(--sp-4) var(--sp-12) var(--sp-4) var(--sp-4); border: var(--bw) solid var(--line); border-radius: var(--r-pill); font-size: var(--fs-13); line-height: var(--lh-18); color: var(--ink); }
+/* TrackerMatch: «Which of these is you?» - a search over one-choice rows */
+.vk-match { display: flex; flex-direction: column; gap: var(--sp-12); }
+.vk-match > .vk-btn { justify-content: center; }
+.vk-match__list { margin: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-4); max-height: var(--list-max-h); overflow-y: auto; padding: var(--sp-2); }
+.vk-match__row { display: flex; align-items: center; gap: var(--sp-12); width: 100%; min-height: var(--hit-touch); padding: var(--sp-8) var(--sp-12); border: var(--bw) solid var(--line); border-radius: var(--r-control); background: var(--surface); text-align: left; }
+.vk-match__row:hover { background: var(--surface-hover); }
+.vk-match__row:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: var(--focus-offset); }
+.vk-match__row.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.vk-match__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vk-match__name { font-weight: var(--fw-semibold); font-size: var(--fs-13); line-height: var(--lh-18); color: var(--ink); }
+.vk-match__mark { display: grid; place-items: center; flex: none; width: calc(var(--sp-16) + var(--sp-4)); height: calc(var(--sp-16) + var(--sp-4)); border-radius: var(--r-pill); border: var(--bw) solid var(--line-strong); color: var(--accent-ink); }
+.vk-match__row.is-on .vk-match__mark { background: var(--accent); border-color: var(--accent); }
+.vk-match__none { margin: 0; padding: var(--sp-16); text-align: center; color: var(--ink-muted); font-size: var(--fs-13); line-height: var(--lh-18); }
 .vk-signin__main { display: flex; flex-direction: column; min-width: 0; }
 .vk-signin { flex: 1; width: min(100%, var(--signin-w)); margin: 0 auto; padding: calc(var(--sp-24) * 2) var(--sp-24) var(--sp-24); display: flex; flex-direction: column; justify-content: center; gap: var(--sp-16); }
 .vk-signin__card { display: flex; flex-direction: column; gap: var(--sp-16); padding: calc(var(--sp-24) + var(--sp-8)) var(--sp-24) var(--sp-24); border: var(--bw) solid var(--line);
@@ -2234,6 +2269,17 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-assist__form .vk-select, .vk-assist__form .vk-select__btn { width: 100%; }
 .vk-assist__form .vk-seg { display: flex; width: 100%; }
 .vk-assist__form .vk-seg__opt { flex: 1; }
+
+/* ── AgentLimits and CapNotice: the agents' limits and caps (Settings → Limits and caps; the spending view) ── */
+.vk-capnote { display: grid; gap: var(--sp-4); margin: 0 0 var(--sp-12); }
+.vk-capnote__line { display: flex; align-items: baseline; gap: var(--sp-8); margin: 0; font-size: var(--fs-13); line-height: var(--lh-20); }
+.vk-capnote__line > .vk-icon { flex: none; align-self: center; }
+.vk-capnote__line.is-reached { color: var(--danger); }
+.vk-capnote__line.is-warning { color: var(--warning); }
+.vk-capnote__line > span { flex: 1 1 auto; min-width: 0; }
+.vk-limrow__value { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-8); justify-content: flex-end; margin-right: var(--sp-12); }
+.vk-limform { border-top: var(--bw) solid var(--line); background: var(--surface-sunk); }
+.vk-sheet > .vk-capnote { margin: 0; padding: var(--sp-12) var(--sp-16) 0; }
 
 /* src/web/landing.css */
 
