@@ -7,7 +7,7 @@
  *
  * @remarks
  * The rules are run from the vendored bundle's own source (`GanttDates`, `GanttIndex`, `GanttRules`, `GanttMoney`,
- * `GanttPay`, `GanttSettings`) in an empty context, on plans drawn at random: a new design version that changes a
+ * `GanttPay`, `GanttSettings`, and `GanttDomain`, through which the rules read one another) in an empty context, on plans drawn at random: a new design version that changes a
  * rule fails here until the shared domain follows it. The plan has no agents' stories (`GanttDelivery`) and no
  * client's acceptance (`GanttAcceptance`): Vikha's plan holds neither, so the bundle runs without them too.
  */
@@ -48,6 +48,7 @@ runInContext(
     section('const GanttMoney = (function', 'NS.GanttMoney = GanttMoney;'),
     section('const GanttPay = (function', 'NS.GanttPay = GanttPay;'),
     section('const GanttSettings = (function', 'NS.GanttSettings = GanttSettings;'),
+    section('const GanttDomain = (function', 'NS.GanttDomain = GanttDomain;'),
   ].join('\n'),
   DESIGN,
 );

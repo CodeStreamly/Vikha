@@ -17,7 +17,8 @@
   `tasks_pull.py [start|pause <n>]` (the only writer of `Docs/Tasks/` and of a card's move), `release_merge.py`
   (release-please's pull request only), `design_pull.py` (the designer's clone; a `git -C` call stays in the sandbox), `dialog_push.py` (Dev's
   thread files in that clone, to its main), `design_push.py push|merge <topic>` (Dev's design stage `dev/<topic>`
-  in that clone: its pull request, merged once its checks passed),
+  in that clone: its pull request, merged once its checks passed), `design_release.py <tag>` (a design version's
+  release into `apps/gantt/design-system`, each file checked against its SHA256SUMS),
   `worktree_done.py <name> [<commit>...]` (an agent's worktree, once all it changed is in `origin/main`) and
   `dev_migration_undo.py <version>` (the local development database only).
 - **pnpm** in the sandbox installs only with its store named, per machine, in `.claude/settings.local.json` → `env`:

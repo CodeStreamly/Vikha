@@ -453,6 +453,8 @@ ol, ul { padding: 0; list-style: none; }
 .vk-state--error .vk-state__icon { background: var(--danger-soft); color: var(--danger); }
 .vk-state__title { font-size: var(--fs-20); line-height: var(--lh-28); font-weight: var(--fw-semibold); }
 .vk-state__body { color: var(--ink-muted); margin-bottom: var(--sp-8); }
+.vk-state__code { margin: calc(var(--sp-8) * -1) 0 var(--sp-8); }
+.vk-state__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-8); }
 
 /* ── A quiet line of facts beside or under a thing: small, muted, an icon before its words ── */
 .vk-meta { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); line-height: var(--lh-16); color: var(--ink-muted); }
@@ -785,6 +787,7 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-side__item:hover { color: var(--ink); background: var(--state-hover); }
 .vk-side__item:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: calc(var(--focus-w) * -1); }
 .vk-side__item[aria-current="page"], .vk-side__item[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: var(--fw-semibold); }
+.vk-menu__row.is-pressed { background: var(--state-hover); color: var(--ink); }
 .vk-side__item[aria-current="page"] .vk-side__icon .vk-icon { color: var(--accent); }
 /* an entry with no screen yet: in its place, visibly inactive */
 .vk-side__item[aria-disabled="true"] { color: var(--ink-faint); cursor: default; }
@@ -2280,6 +2283,19 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-limrow__value { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-8); justify-content: flex-end; margin-right: var(--sp-12); }
 .vk-limform { border-top: var(--bw) solid var(--line); background: var(--surface-sunk); }
 .vk-sheet > .vk-capnote { margin: 0; padding: var(--sp-12) var(--sp-16) 0; }
+/* help and feedback (FeedbackForm): the form's way back inside Settings, the technical details as ticked rows, the
+   public line and the status line after a button */
+.vk-report { display: flex; flex-direction: column; gap: var(--sp-16); }
+.vk-report__back { display: flex; }
+.vk-report__details { display: flex; flex-direction: column; gap: var(--sp-8); }
+.vk-report__list { margin: 0; padding: 0; list-style: none; border: var(--bw) solid var(--line); border-radius: var(--r-panel); background: var(--surface); }
+.vk-report__list li + li { border-top: var(--bw) solid var(--line); }
+.vk-report__row { display: grid; grid-template-columns: auto minmax(0, var(--field-w-s)) minmax(0, 1fr); align-items: start; gap: var(--sp-12); padding: var(--sp-8) var(--sp-16); font-size: var(--fs-13); line-height: var(--lh-18); cursor: pointer; }
+.vk-report__name { color: var(--ink); }
+.vk-report__value { color: var(--ink-muted); overflow-wrap: anywhere; }
+.vk-report__public, .vk-report__said { display: flex; align-items: flex-start; gap: var(--sp-8); margin: 0; font-size: var(--fs-13); line-height: var(--lh-18); color: var(--ink); }
+.vk-report__public .vk-icon, .vk-report__said .vk-icon { flex: none; margin-top: calc((var(--lh-18) - var(--icon-m)) / 2); color: var(--ink-muted); }
+.vk-report__actions { justify-content: flex-end; }
 
 /* src/web/landing.css */
 
