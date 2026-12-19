@@ -21,6 +21,8 @@ import {
   settingsSave,
 } from './bodies.ts';
 import type { Services } from './services.ts';
+import { askingPerson } from './signIn.ts';
+import { authorOf } from '../application/author.ts';
 
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
@@ -120,21 +122,46 @@ function reported(c: Ctx, services: Services, text: string): Response {
   return json(c, 202, { reported: c.get('requestId') });
 }
 
+/**
+ * The change from the page as it is recorded: by the person of the plan the request comes from, not the author it names.
+ *
+ * @security every person - a change's author is the caller as the server knows them, never one the body names.
+ */
+async function authored<C extends { readonly by: string }>(c: Ctx, services: Services, change: C): Promise<C> {
+  const person = await askingPerson(c, services);
+  return { ...change, by: await authorOf(services.workspace, person?.email ?? null, change.by) };
+}
+
+/** A payment's receipts kept, recorded by the person the request comes from. */
+function savedPayment(c: Ctx, services: Services, id: string): Promise<Response> {
+  const saving = { name: 'payment', what: 'receipt', missing: 'payment' } as const;
+  return saved(c, saving, async (text) => {
+    const [seen, received, change] = paymentSave(text);
+    return services.money.save({ id, seen }, received, await authored(c, services, change));
+  });
+}
+
+/** A procurement kept, recorded by the person the request comes from. */
+async function savedCost(c: Ctx, services: Services): Promise<Response> {
+  const saving = { name: 'cost', what: 'procurement', missing: 'procurement' } as const;
+  return saved(c, saving, async (text) => {
+    const [cost, change] = costSave(text);
+    const recorded = await authored(c, services, change);
+    return services.costs.save(cost, recorded);
+  });
+}
+
+/** The money records a person keeps: a payment's receipts and the procurements. */
+function recordRoutes(app: Hono<Bound>, services: Services): void {
+  app.post('/api/payments/:id{[A-Za-z0-9._-]{1,64}}', (c) => savedPayment(c, services, c.req.param('id')));
+  app.post('/api/costs', (c) => savedCost(c, services));
+}
+
 /** The routes that write, and the rates. */
 export function moneyRoutes(app: Hono<Bound>, services: Services): void {
   app.get('/api/settings', (c) => keptSettings(c, services));
   app.put('/api/settings', (c) => keepSettings(c, services));
+  recordRoutes(app, services);
   app.get('/api/rates', (c) => rate(c, services));
-  app.post('/api/payments/:id{[A-Za-z0-9._-]{1,64}}', (c) => {
-    const saving = { name: 'payment', what: 'receipt', missing: 'payment' } as const;
-    return saved(c, saving, (text) => {
-      const [seen, received, change] = paymentSave(text);
-      return services.money.save({ id: c.req.param('id'), seen }, received, change);
-    });
-  });
-  app.post('/api/costs', (c) => {
-    const saving = { name: 'cost', what: 'procurement', missing: 'procurement' } as const;
-    return saved(c, saving, (text) => services.costs.save(...costSave(text)));
-  });
   app.post('/api/errors', (c) => pageError(c, services));
 }

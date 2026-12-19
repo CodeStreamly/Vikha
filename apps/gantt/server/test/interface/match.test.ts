@@ -11,6 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { EntryService } from '../../src/application/entry.ts';
 import { TrackerMatchService } from '../../src/application/trackerMatch.ts';
 import type { CopyWorkspace } from '../../src/application/workspace.ts';
@@ -142,4 +143,38 @@ test('on a copy with sign-in, the person entered by name is offered the tracker 
     { match: { tracker: 'Trackly', people: PEOPLE, current: null, asks: true } },
     '',
   ]);
+});
+
+/** Money received on the fixtures' first payment, its change naming `by` as its author. */
+function makeReceiptBy(by: string): unknown {
+  const received = [
+    { date: '2026-12-02', amount: 1000, rate: 1.15, rateSource: 'manual' },
+    { date: '2026-12-03', amount: 150, rate: 1.15, rateSource: 'manual' },
+  ];
+  return {
+    payment: { received },
+    seen: 0,
+    change: { action: 'receipt.add', by, comment: 'bank', summary: 'Received' },
+  };
+}
+
+/** Who the history names as the author of the change the answer kept. */
+function authorIn(answer: Read): unknown {
+  const kept = z.object({ payment: z.object({ log: z.array(z.object({ by: z.string() })) }) }).safeParse(answer[1]);
+  return kept.success ? kept.data.payment.log.at(-1)?.by : answer;
+}
+
+test('a change is recorded by the tracker person the owner matched, whoever the page names as its author', async () => {
+  const send = await appOver(makeCopyServices((await openKeptCopy()).copy));
+  const [, , cookie] = await send({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
+  await send({ method: 'PUT', path: '/api/match', body: { person: 'pm-1' }, cookie });
+  const saved = await send({ method: 'POST', path: '/api/payments/PL-1', body: makeReceiptBy('dev-1'), cookie });
+  assert.equal(authorIn(saved), 'pm-1');
+});
+
+test('a signed-in member records a change as themselves, never as the colleague the page names', async () => {
+  const send = await withSignIn();
+  const cookie = 'vikha_access=access-5';
+  const saved = await send({ method: 'POST', path: '/api/payments/PL-1', body: makeReceiptBy('pm-1'), cookie });
+  assert.equal(authorIn(saved), 'dev-1');
 });

@@ -120,6 +120,11 @@ export function signedInPerson(c: Ctx): SignedIn {
   return person;
 }
 
+/** The person a request comes from: on a copy without sign-in the one entered by name, else the signed-in one. */
+export async function askingPerson(c: Ctx, services: Services): Promise<SignedIn | null> {
+  return services.signIn === null ? namedSignedIn(c, services.entry) : signedInPerson(c);
+}
+
 /**
  * End the request's session and answer 204 with its cookies dropped, and who entered by name forgotten.
  *

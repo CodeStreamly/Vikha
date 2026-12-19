@@ -22,7 +22,6 @@ import { z } from 'zod';
 import { NotOwnerError } from '../domain/workspace.ts';
 import type { SignInService } from '../application/signIn.ts';
 import { workspaceView } from '../application/workspaceView.ts';
-import type { SignedIn } from '../application/signInPorts.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { bare } from './cookies.ts';
 import { bodyAnswered } from './refusals.ts';
@@ -30,8 +29,8 @@ import { workspaceSave } from './workspaceBodies.ts';
 import { ownPage } from './pages.ts';
 import { accessIn } from './rights.ts';
 import type { Services, Site } from './services.ts';
-import { signedInPerson, signedOut } from './signIn.ts';
-import { FORGOTTEN, namedSignedIn } from './who.ts';
+import { askingPerson, signedOut } from './signIn.ts';
+import { FORGOTTEN } from './who.ts';
 
 /** The largest body a delete takes: 1 KB. */
 const LIMIT = 1024;
@@ -44,11 +43,6 @@ const DELETE = z.object({ name: z.string().min(1).max(200) }).strict();
 
 /** The page that holds the workspace's delete, in the page's folder. */
 const DELETE_PAGE = { path: '/workspaceDelete.html', what: "workspace's delete page" };
-
-/** The owner asking: the person the session names, or on a copy without sign-in the one entered by name. */
-async function asking(c: Ctx, services: Services): Promise<SignedIn | null> {
-  return services.signIn === null ? namedSignedIn(c, services.entry) : signedInPerson(c);
-}
 
 /** The way out after the delete: the session ended, or the name forgotten. */
 async function leaving(c: Ctx, signIn: SignInService | null): Promise<Response> {
@@ -63,7 +57,7 @@ async function viewed(c: Ctx, services: Services): Promise<Response> {
 /** `PUT /api/workspace`: the save kept as the person's, answered with the settings after it. */
 function saved(c: Ctx, services: Services): Promise<Response> {
   return bodyAnswered(c, { limit: SAVE_LIMIT, forbidding: NotOwnerError }, async (text) => {
-    const person = await asking(c, services);
+    const person = await askingPerson(c, services);
     if (person === null) return json(c, 401, { error: 'Enter first' });
     const [change, why] = workspaceSave(text);
     await services.workspace.change(change, { by: person.email.toLowerCase(), ...why });
@@ -78,7 +72,7 @@ export function workspaceRoutes(app: Hono<Bound>, services: Services, site: Site
   app.put('/api/workspace', (c) => saved(c, services));
   app.post('/api/workspace/delete', (c) =>
     bodyAnswered(c, { limit: LIMIT, forbidding: NotOwnerError }, async (text) => {
-      const person = await asking(c, services);
+      const person = await askingPerson(c, services);
       if (person === null) return json(c, 401, { error: 'Enter first' });
       const { name } = DELETE.parse(JSON.parse(text));
       await services.workspace.remove({ by: { email: person.email }, name });

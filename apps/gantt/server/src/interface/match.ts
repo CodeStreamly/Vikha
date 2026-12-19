@@ -18,8 +18,7 @@ import { json, type Bound, type Ctx } from './answering.ts';
 import { trackerMatchAsked } from './bodies.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services } from './services.ts';
-import { signedInPerson } from './signIn.ts';
-import { namedSignedIn } from './who.ts';
+import { askingPerson } from './signIn.ts';
 
 /** The largest body a match takes: 1 KB. */
 const LIMIT = 1024;
@@ -29,7 +28,7 @@ const SIGNED_IN = 'Who you are in the tracker is said by the person who entered 
 
 /** The person who entered by name, or the answer refusing the request. */
 async function enteredByName(c: Ctx, services: Services): Promise<SignedIn | Response> {
-  const person = services.signIn === null ? await namedSignedIn(c, services.entry) : signedInPerson(c);
+  const person = await askingPerson(c, services);
   if (person === null) return json(c, 401, { error: 'Enter first' });
   return person.ways.includes(NAME_WAY) ? person : json(c, 403, { error: SIGNED_IN });
 }

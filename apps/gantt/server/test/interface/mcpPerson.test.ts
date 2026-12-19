@@ -126,6 +126,16 @@ test('what the client of the owner records says on whose behalf, and Connections
   );
 });
 
+test('what the client of a member records is in her name, whoever it says it acts for', async () => {
+  const client = await danasClient('propose', { dana: { role: 'finance' } });
+  const [, text] = await called(client, 'record_receipt', makeAgentReceipt({ by: 'pm-1' }));
+  const kept = z.object({ payment: z.object({ log: z.array(z.object({ by: z.string() })) }) });
+  assert.deepEqual(
+    kept.parse(JSON.parse(text)).payment.log.map((entry) => entry.by),
+    ['dev-1'],
+  );
+});
+
 test('a member may answer the consent window: what it asks is shown to her, not refused', async () => {
   const client = await danasClient('read');
   const asked = await read(await client.fetch(fromDana(toCopy(`/mcp/consent?${authorizeQuery()}`))));

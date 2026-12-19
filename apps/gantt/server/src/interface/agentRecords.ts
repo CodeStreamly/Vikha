@@ -9,6 +9,7 @@
  * person's and says whose agent it was; `Agent:` alone for the copy's key and a grant that names nobody. A receipt
  * goes only on a payment that person sees.
  */
+import { authorOf } from '../application/author.ts';
 import type { CostBilling, CostKind, GanttCost, GanttReceipt } from '@vikha/domain';
 import { z } from 'zod';
 import { NotFoundError } from '../application/money.ts';
@@ -24,7 +25,13 @@ export function byAgent(reach: Reach): string {
 
 /** On whose behalf, and why: what every change an agent records carries. */
 const AUTHOR = {
-  by: z.string().min(1).max(64).describe('The id of the person of the plan on whose behalf the agent acts'),
+  by: z
+    .string()
+    .min(1)
+    .max(64)
+    .describe(
+      "The id of the person of the plan on whose behalf the agent acts; kept only for the copy's own key, else the person who allowed this client",
+    ),
   comment: z.string().min(1).max(2000).describe('Why the change is made, as the history shows it'),
 };
 
@@ -73,7 +80,8 @@ export async function recordReceipt(services: Services, sent: AgentReceipt, reac
   if (payment === undefined) throw new NotFoundError(sent.payment);
   const receipt = await receiptOf(services, sent, payment.currency);
   const summary = `${byAgent(reach)}received ${String(sent.amount)} ${payment.currency} on ${sent.date}`;
-  const change = { action: 'receipt.add' as const, by: sent.by, comment: sent.comment, summary };
+  const by = await authorOf(services.workspace, reach.person?.email ?? null, sent.by);
+  const change = { action: 'receipt.add' as const, by, comment: sent.comment, summary };
   const opened = { id: sent.payment, seen: payment.log?.length ?? 0 };
   return { payment: await services.money.save(opened, [...payment.received, receipt], change) };
 }
@@ -89,7 +97,7 @@ export async function recordCost(services: Services, sent: AgentCost, reach: Rea
   };
   const change = {
     action: 'cost.add' as const,
-    by: sent.by,
+    by: await authorOf(services.workspace, reach.person?.email ?? null, sent.by),
     comment: sent.comment,
     summary: `${byAgent(reach)}added ${sent.title}`,
   };
