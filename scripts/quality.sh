@@ -86,7 +86,7 @@ STAGES=(
   "server:depcruise|apps/gantt/server|pnpm run depcruise"
   "server:test|apps/gantt/server|pnpm test"
   "server:mutation-changed|apps/gantt/server|uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json"
-  "test:scripts|scripts/checks|COVERAGE_FILE=../../.quality-reports/coverage-scripts uv run pytest -q -p no:cacheprovider"
+  "test:scripts|scripts/checks|export COVERAGE_FILE=../../.quality-reports/coverage-scripts; uv run pytest -q -p no:cacheprovider -n auto --ignore=tests/test_traps.py --cov-fail-under=0; spread=\$?; uv run pytest -q -p no:cacheprovider --cov-append tests/test_traps.py; exit \$((spread || \$?))"
   "image|.|bash scripts/checks/image.sh"
   "restore|.|bash scripts/checks/restore_check.sh"
 )
@@ -176,63 +176,53 @@ done
 report start
 # The stages run JOBS at a time (VIKHA_GATE_JOBS, 4 by default), then the ones in ALONE one by one with nothing
 # beside them: test:scripts plants probe files in the page's folders that every scan beside it would read, and the
-# Docker stages copy the whole checkout. Each stage's exit and time go to a file of its own; the report still gets
-# the stages in their order, each as soon as it and those before it have ended.
+# Docker stages copy the whole checkout. Each stage is a child of this shell, which takes its exit with `wait`: no
+# stage can write the verdict of another. The report gets the stages in their order, each once it has ended.
 JOBS="${VIKHA_GATE_JOBS:-4}"
 ALONE=" test:scripts image restore "
-ends="${LOGS}/.ends"
-rm -rf "${ends}" && mkdir -p "${ends}"
-launch() {
-  local name="$1" folder="$2" command="$3" start code now
-  start=$(date +%s)
-  (cd "${ROOT}/${folder}" && CI=true ${sandbox[@]+"${sandbox[@]}"} bash -c "${command}") > "${LOGS}/${name//:/-}.log" 2>&1
-  code=$? now=$(date +%s)
-  printf '%s %s\n' "${code}" "$((now - start))" > "${ends}/${name//:/-}.part"
-  mv "${ends}/${name//:/-}.part" "${ends}/${name//:/-}"
-}
-running=()
-pool_wait() {
-  local pid alive
-  while :; do
-    alive=()
-    for pid in ${running[@]+"${running[@]}"}; do kill -0 "${pid}" 2> /dev/null && alive+=("${pid}"); done
-    running=(${alive[@]+"${alive[@]}"})
-    [[ ${#running[@]} -lt "$1" ]] && return 0
-    sleep 0.5
-  done
-}
 together=() apart=()
 for stage in ${run[@]+"${run[@]}"}; do
   if [[ "${ALONE}" == *" ${stage%%|*} "* ]]; then apart+=("${stage}"); else together+=("${stage}"); fi
 done
-(
-  for stage in ${together[@]+"${together[@]}"}; do
-    IFS='|' read -r name folder command <<< "${stage}"
-    pool_wait "${JOBS}"
-    launch "${name}" "${folder}" "${command}" &
-    running+=("$!")
-  done
-  pool_wait 1
-  for stage in ${apart[@]+"${apart[@]}"}; do
-    IFS='|' read -r name folder command <<< "${stage}"
-    launch "${name}" "${folder}" "${command}"
-  done
-) &
-runner=$!
 run=(${together[@]+"${together[@]}"} ${apart[@]+"${apart[@]}"})
+launch() {
+  IFS='|' read -r name folder command <<< "$1"
+  (cd "${ROOT}/${folder}" && CI=true ${sandbox[@]+"${sandbox[@]}"} bash -c "${command}") > "${LOGS}/${name//:/-}.log" 2>&1
+}
+pids=() starts=() ends=() next=0
+# Note when each started stage ended, then start more until JOBS run.
+refill() {
+  local live k count=0
+  live=" $(jobs -rp | tr '\n' ' ' || true) "
+  for ((k = 0; k < next; k++)); do
+    if [[ -n "${ends[k]:-}" ]]; then continue; fi
+    if [[ "${live}" == *" ${pids[k]} "* ]]; then count=$((count + 1)); else ends[k]=$(date +%s); fi
+  done
+  while ((next < ${#together[@]} && count < JOBS)); do
+    launch "${together[next]}" &
+    pids[next]=$! starts[next]=$(date +%s)
+    next=$((next + 1)) count=$((count + 1))
+  done
+}
 failed=0
 for i in "${!run[@]}"; do
   IFS='|' read -r name folder command <<< "${run[${i}]}"
   following="${run[$((i + 1))]:-}"
   log="${LOGS}/${name//:/-}.log"
-  end="${ends}/${name//:/-}"
-  while [[ ! -f "${end}" ]] && kill -0 "${runner}" 2> /dev/null; do sleep 0.5; done
-  read -r code seconds < "${end}" 2> /dev/null || { code=2; seconds=0; }
+  if ((i < ${#together[@]})); then
+    while refill && [[ -z "${ends[i]:-}" ]]; do sleep 0.5; done
+    wait "${pids[i]}"
+    code=$? seconds=$((ends[i] - starts[i]))
+  else
+    start=$(date +%s)
+    launch "${run[${i}]}"
+    code=$? now=$(date +%s)
+    seconds=$((now - start))
+  fi
   [[ ${code} -ne 0 ]] && failed=$((failed + 1))
   report stage "${name}" "${code}" "${seconds}" "${following%%|*}" \
     || printf '  ! %s: exit %s; the report failed to show it (log: %s)\n' "${name}" "${code}" "${log}"
 done
-wait "${runner}"
 # The closing gets what this loop counted, so a stage the report lost cannot read as green.
 [[ ${#run[@]} -gt 0 ]] && report finish "${#run[@]}" "${failed}"
 if [[ ${#selected[@]} -gt 0 && ${#run[@]} -eq 0 ]]; then

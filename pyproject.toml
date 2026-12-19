@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 
 [dependency-groups]
 # What the repository checks run with (scripts/quality.sh).
-lint = ["ruff", "mypy", "pydantic", "pytest", "pytest-cov", "pytest-randomly"]
+lint = ["ruff", "mypy", "pydantic", "pytest", "pytest-cov", "pytest-randomly", "pytest-xdist"]
 
 [tool.uv]
 package = false
@@ -20,6 +20,7 @@ constraint-dependencies = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "pytest-randomly==5.1.0",
+    "pytest-xdist==3.9.0",
     "ruff==0.17.7",
 ]
 
