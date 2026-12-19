@@ -12,7 +12,7 @@
  */
 import { RequestRefusedError } from '../application/ports.ts';
 import type { ConsentAnswer, ConsentAsk, ConsentServer } from '../application/ports.ts';
-import { fieldOf, jsonRequest, readRequest } from './serverAnswer.ts';
+import { fieldOf, jsonRequest, namedOf, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 /** The statuses of a request the server refuses: a bad one, and one from a client it does not know. */
@@ -39,18 +39,12 @@ async function takenBody(reply: Reply): Promise<unknown> {
   throw new Error(`HTTP ${String(reply.status)}`);
 }
 
-/** A workspace of the answer, when it has an id and a name. */
-function workspaceOf(value: unknown): { id: string; name: string } | null {
-  const [id, name] = [fieldOf(value, 'id'), fieldOf(value, 'name')];
-  return typeof id === 'string' && typeof name === 'string' ? { id, name } : null;
-}
-
 /** What the window shows, when the answer holds the client's name and readable workspaces. */
 function askOf(body: unknown): ConsentAsk | null {
   const [name, listed] = [fieldOf(fieldOf(body, 'client'), 'name'), fieldOf(body, 'workspaces')];
   if (typeof name !== 'string' || !Array.isArray(listed)) return null;
   const all: readonly unknown[] = listed;
-  const workspaces = all.flatMap((w) => workspaceOf(w) ?? []);
+  const workspaces = all.flatMap((w) => namedOf(w) ?? []);
   return workspaces.length === all.length ? { client: name, workspaces } : null;
 }
 

@@ -12,7 +12,8 @@ import { whoProps } from '../../../src/presentation/signedIn.ts';
 import type { Host, PropDeps } from '../../../src/presentation/ganttPage.ts';
 import { versionProps } from '../../../src/presentation/versionProps.ts';
 import { plan, makeShared, makeEmail } from '../../fixtures.ts';
-import { makeSignedInHere } from '../../signingIn.ts';
+import { matchProps } from '../../../src/presentation/match.ts';
+import { makeMatchOffer, makeSignedInHere } from '../../signingIn.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
 
@@ -197,6 +198,12 @@ void test('every drawn state carries Connections and the workspace’s settings 
       [{ url: 'https://vikha.acme.example/mcp', clients: [] }, 'Acme'],
     ],
   );
+});
+
+void test('the person who entered carries who they are in the tracker to the workspace menu, and nothing without it', () => {
+  const tracker = matchProps(makeMatchOffer({ current: 'pm-1' }), () => Promise.resolve());
+  const [matched, unmatched] = [whoProps(makeSignedInHere({ tracker })), whoProps(makeSignedInHere())];
+  assert.deepEqual([matched.match?.tracker, matched.match?.current, 'match' in unmatched], ['Trackly', 'pm-1', false]);
 });
 
 void test('a page without #root is refused before anything is drawn', () => {

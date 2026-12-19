@@ -21,6 +21,7 @@ import { mcpRoutes } from './mcp.ts';
 import { moneyRoutes } from './money.ts';
 import { oauthRoutes } from './oauth.ts';
 import type { Services, Site } from './services.ts';
+import { matchRoutes } from './match.ts';
 import { memberRoutes } from './members.ts';
 import { accessIn, rightsRoutes } from './rights.ts';
 import { planSeen } from '../domain/seen.ts';
@@ -81,6 +82,7 @@ export function makeApp(services: Services, site: Site): Hono<Bound> {
     signInRoutes,
     rightsRoutes,
     memberRoutes,
+    matchRoutes,
     planRoutes,
     moneyRoutes,
     updateRoutes,

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fee, makeEmail, makePayment, makePaymentLogEntry, makeShared } from '../fixtures.ts';
-import { makeSignedInPerson } from '../signingIn.ts';
+import { makeMatchOffer, makeSignedInPerson } from '../signingIn.ts';
 import { makeConnection, makeConsentAsk } from '../connecting.ts';
 import { makeAutomation, makeKeptSetup, makeWorkspaceChange, makeWorkspaceView } from '../settingUp.ts';
 
@@ -147,4 +147,24 @@ void test('the kept setup is euros, Poland, a year of log and Fireflies on; an a
     ['daily', 'digest', 'inapp', false],
   );
   assert.notEqual(makeKeptSetup().fireflies, makeKeptSetup().fireflies);
+});
+
+void test('a match offer is Trackly’s Dana and Pat, nobody matched and asked; fresh each call, an override its field only', () => {
+  const offer = makeMatchOffer();
+  assert.deepEqual(
+    [offer, offer === makeMatchOffer(), makeMatchOffer({ current: 'pm-1' })],
+    [
+      {
+        tracker: 'Trackly',
+        people: [
+          { id: 'dev-1', name: 'Dana' },
+          { id: 'pm-1', name: 'Pat' },
+        ],
+        current: null,
+        asks: true,
+      },
+      false,
+      { ...makeMatchOffer(), current: 'pm-1' },
+    ],
+  );
 });

@@ -90,6 +90,8 @@ test('with the key, the tools are the use cases of today, each with its title an
       ['read_rate', 'Read a currency rate in dollars', true, false, true, false],
       ['read_updates', 'Read the version and the updates', true, false, true, false],
       ['refresh_plan', 'Pull the tasks again and rebuild the plan', false, false, true, true],
+      ['read_tracker_match', "Read who the copy's owner is in the tracker", true, false, true, false],
+      ['match_tracker_person', "Say who the copy's owner is in the tracker", false, false, true, false],
       ['record_receipt', 'Record money received on a payment', false, false, false, false],
       ['record_cost', 'Record a procurement', false, false, false, false],
       ['start_update', 'Update the copy to a newer version', false, true, true, true],

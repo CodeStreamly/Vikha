@@ -173,6 +173,17 @@ export function whoEnters(text: string): string {
   return read(WHO, text);
 }
 
+/** A tracker match asked: the tracker person's id, or null for nobody. */
+const TRACKER_MATCH = z
+  .object({ person: z.string().min(1).max(200).nullable() })
+  .strict()
+  .transform((sent) => sent.person);
+
+/** The tracker person a match asks for; null: nobody. */
+export function trackerMatchAsked(text: string): string | null {
+  return read(TRACKER_MATCH, text);
+}
+
 /** An update asked for: the version to move to. */
 const UPDATE = z.object({ version: z.string().min(1).max(64) }).strict();
 

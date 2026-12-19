@@ -48,6 +48,7 @@ import { RateService } from './application/rates.ts';
 import type { Door } from './application/signInPorts.ts';
 import { TeamAccess } from './application/teamAccess.ts';
 import { EntryService } from './application/entry.ts';
+import { TrackerMatchService } from './application/trackerMatch.ts';
 import { following } from './application/following.ts';
 import { CopyWorkspace } from './application/workspace.ts';
 import { partsFor, tasksFolder } from './parts.ts';
@@ -159,18 +160,16 @@ export function signInFor(env: Env, door: Door): SignInService | null {
 /** The copy's workspace over its database, its task copy and the invented studio a demo is filled with. */
 async function copyOver(given: Env, db: Kysely<Database>): Promise<CopyWorkspace> {
   const { store, workspace } = await settle(given, db);
-  const files = new WorkspaceFolders(tasksFolder(given));
-  const say = (line: string): void => {
-    logLine('info', line);
-  };
   return CopyWorkspace.open(
     {
       store,
-      files,
+      files: new WorkspaceFolders(tasksFolder(given)),
       demo: STUDIO,
       members: new DbMembers(db),
       partsOf: (held) => partsFor({ env: given, db, store }, held),
-      say,
+      say: (line) => {
+        logLine('info', line);
+      },
     },
     workspace,
   );
@@ -210,6 +209,7 @@ function servicesOver(env: Env, db: Kysely<Database>, around: Pick<Services, 're
     signIn: signInFor(env, workspace),
     team: new TeamAccess(workspace, new DbMembers(db)),
     entry: new EntryService(workspace),
+    match: new TrackerMatchService(workspace),
     workspace,
   };
 }
@@ -231,8 +231,8 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
 async function syncing(jobs: PgBossJobs, services: Services): Promise<void> {
   const { workspace, reporter } = services;
   const plans = following(workspace);
-  await startBackground({ jobs, plans, reporter, isTrackerSet: workspace.parts().isTrackerSet });
-  workspace.watch((parts) => scheduleSync({ jobs, plans, isTrackerSet: parts.isTrackerSet }));
+  await startBackground({ jobs, plans, reporter, tracker: workspace.parts().tracker });
+  workspace.watch((parts) => scheduleSync({ jobs, plans, tracker: parts.tracker }));
 }
 
 /** Wire everything and serve on the environment's port; reports go to the reporter; the queues and database close after it. */

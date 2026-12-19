@@ -18,7 +18,7 @@ import type { Reach } from './agentReach.ts';
 import type { Services } from './services.ts';
 
 /** The words before the summary of every change an agent records: on whose behalf, when a person allowed it. */
-function byAgent(reach: Reach): string {
+export function byAgent(reach: Reach): string {
   return reach.person === null ? 'Agent: ' : `Agent on behalf of ${reach.person.name}: `;
 }
 

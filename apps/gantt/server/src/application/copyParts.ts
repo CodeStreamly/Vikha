@@ -9,7 +9,7 @@ import type { PlanService } from './refresh.ts';
 import type { DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 
 /**
- * What follows the workspace: its plan, money and team, whether its tracker can be pulled, its time zone and clock,
+ * What follows the workspace: its plan, money and team, the tracker it pulls (if any), its time zone and clock,
  * and the settings the copy's environment sets for it.
  */
 export interface Parts {
@@ -17,7 +17,8 @@ export interface Parts {
   readonly money: PaymentsService;
   readonly costs: CostsService;
   readonly team: TeamSource;
-  readonly isTrackerSet: boolean;
+  /** The connected tracker's name, as the workspace calls it; null when no tracker is set to pull. */
+  readonly tracker: string | null;
   readonly zone: string;
   readonly clock: Clock;
   readonly fixed: Fixed;

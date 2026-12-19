@@ -29,7 +29,7 @@ import { originOf, type Workspace } from './domain/workspace.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
 import { USUAL_SHAPE } from './infrastructure/atlassian/shape.ts';
 import { DemoTracker } from './infrastructure/demo/tracker.ts';
-import { trackerSources } from './infrastructure/atlassian/sources.ts';
+import { TRACKER_NAME, trackerSources } from './infrastructure/atlassian/sources.ts';
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';
 import { IcsCalendar } from './infrastructure/calendar/ics.ts';
 import { GoogleToken } from './infrastructure/calendar/token.ts';
@@ -79,6 +79,11 @@ function taskSources(env: Env, workspace: Workspace | null, zone: string): reado
   return [tracker, tracker];
 }
 
+/** The name of the tracker the tasks are pulled from: Jira's when its account is set or the demo stands in for it; null for none. */
+export function trackerOf(env: Env, tasks: TaskSource): string | null {
+  return accountOf(env) !== null || tasks instanceof DemoTracker ? TRACKER_NAME : null;
+}
+
 /** The copy's environment, its database and its workspaces' store: what every workspace's parts are built over. */
 interface Ground {
   readonly env: Env;
@@ -108,6 +113,5 @@ export async function partsFor({ env: given, db, store }: Ground, workspace: Wor
   const books = { payments, plans, clock };
   const money = new PaymentsService(books);
   const costs = new CostsService(new DbCosts(db), books);
-  const isTrackerSet = accountOf(env) !== null || tasks instanceof DemoTracker;
-  return { plans, money, costs, team, isTrackerSet, zone, clock, fixed: fixedBy(given, workspace) };
+  return { plans, money, costs, team, tracker: trackerOf(env, tasks), zone, clock, fixed: fixedBy(given, workspace) };
 }

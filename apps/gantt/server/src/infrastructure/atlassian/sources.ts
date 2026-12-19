@@ -27,6 +27,9 @@ interface TrackerPlaces {
   readonly shape: TrackerShape;
 }
 
+/** The tracker's name as a workspace shows it to its people. */
+export const TRACKER_NAME = 'Jira';
+
 /** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
 export function trackerSources(
   given: TrackerAccount | null,

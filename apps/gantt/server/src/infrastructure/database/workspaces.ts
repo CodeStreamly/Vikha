@@ -34,6 +34,7 @@ const SETTINGS = z.object({
   caughtUpTo: z.iso.date().optional(),
   ai: AI.optional(),
   automations: AUTOMATIONS.optional(),
+  matches: z.record(z.string(), z.string().nullable()).optional(),
 });
 
 /**

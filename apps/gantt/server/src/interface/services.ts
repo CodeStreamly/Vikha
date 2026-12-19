@@ -14,6 +14,7 @@ import type { Connections } from '../application/connections.ts';
 import type { EntryService } from '../application/entry.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { TeamAccess } from '../application/teamAccess.ts';
+import type { TrackerMatchService } from '../application/trackerMatch.ts';
 import type { UpdateService } from '../application/updates.ts';
 import type { CopyWorkspace } from '../application/workspace.ts';
 
@@ -47,6 +48,8 @@ export interface Services {
   readonly entry: EntryService;
   /** Who each person is in the workspace, and the changes to their access. */
   readonly team: TeamAccess;
+  /** Who the person who entered is among the tracker's people. */
+  readonly match: TrackerMatchService;
   /** The copy's workspace: whether it holds one, and its delete. */
   readonly workspace: CopyWorkspace;
 }

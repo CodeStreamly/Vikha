@@ -12,15 +12,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { EntryService } from '../../src/application/entry.ts';
-import { SignInService } from '../../src/application/signIn.ts';
-import { TeamAccess } from '../../src/application/teamAccess.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import type { Services } from '../../src/interface/services.ts';
-import { CountingSecrets } from '../access.ts';
-import { MemoryMembers, openCopy, openKeptCopy } from '../copying.ts';
+import { openCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
-import { folder, KeptReports, services } from '../serving.ts';
-import { cookieHeader, cookiesSet, makePersonNamed, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import { folder, KeptReports, services, signedInCopy } from '../serving.ts';
+import { cookieHeader, cookiesSet, makePersonNamed } from '../signingIn.ts';
 
 /** A request: the path, its JSON body (none: a GET), the Cookie header sent and the host it is sent to. */
 interface Sent {
@@ -180,14 +177,8 @@ test('a request that names no host is refused before anything is asked of it', a
 
 /** The app with Google sign-in set up over a kept copy on these names, Dana signed in with the access token `access-5`. */
 async function withSignIn(hosts: readonly string[] = LOCAL): Promise<(sent: Sent) => Promise<Read>> {
-  const identities = new MemoryIdentities();
-  identities.live.set('access-5', makeSignedIn());
-  const { copy } = await openKeptCopy();
-  const signIn = new SignInService(identities, new CountingSecrets(), copy);
-  return appOver(
-    { signIn, workspace: copy, entry: new EntryService(copy), team: new TeamAccess(copy, new MemoryMembers()) },
-    hosts,
-  );
+  const { copy, signIn, team } = await signedInCopy();
+  return appOver({ signIn, workspace: copy, entry: new EntryService(copy), team }, hosts);
 }
 
 test('a local copy with sign-in offers the name beside it, and the person entered by name passes the guard', async () => {

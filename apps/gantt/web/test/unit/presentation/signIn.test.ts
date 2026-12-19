@@ -6,9 +6,10 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { GanttAppProps, SignInProps } from '../../../../design-system/index.d.ts';
+import type { SignInProps } from '../../../../design-system/index.d.ts';
 import type { Host } from '../../../src/presentation/ganttPage.ts';
 import { mountSignIn, startOf, type Address } from '../../../src/presentation/signIn.ts';
+import { makeVikha } from '../../signingIn.ts';
 
 /** What the window did: SignIn's props, the addresses it went to and the addresses it rewrote. */
 interface Seen {
@@ -30,14 +31,7 @@ function makeWindow(search: string, seen: Seen, hasRoot = true): Host & Address 
         },
       }),
     },
-    Vikha: {
-      GanttApp: (props: GanttAppProps) => ({ type: 'GanttApp', props, key: null }),
-      SignIn: (props) => {
-        seen.props.push(props);
-        return { type: 'SignIn', props, key: null };
-      },
-      GanttSettings: { shared: ({ lang: _lang, theme: _theme, ...shared }) => shared },
-    },
+    Vikha: makeVikha(seen.props),
     location: {
       search,
       assign: (url) => {

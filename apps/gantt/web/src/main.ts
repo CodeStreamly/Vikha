@@ -35,29 +35,29 @@ import { httpSession } from './infrastructure/httpSession.ts';
 import { httpWho } from './infrastructure/httpWho.ts';
 import { enterAs, mustSayWho, signInWays, signsIn } from './application/who.ts';
 import { mountWho } from './presentation/who.ts';
+import { httpMatch } from './infrastructure/httpMatch.ts';
+import { mustMatch, readMatch, skipMatch, type MatchOffer } from './application/match.ts';
+import { matchProps, mountMatch } from './presentation/match.ts';
+import type { SignedInHere } from './presentation/signedIn.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
 
-const reporter = serverReporter((input, init) => window.fetch(input, init), consoleLine);
+/** The browser's fetch, as every server call of the page takes it. */
+const fetchHere = (input: string, init: RequestInit): Promise<Response> => window.fetch(input, init);
+const reporter = serverReporter(fetchHere, consoleLine);
 listenUncaught(window, reporter);
-const source = httpPlanSource((input, init) => window.fetch(input, init));
-const settings = httpSettings((input, init) => window.fetch(input, init));
-const payments = httpPayments((input, init) => window.fetch(input, init));
+const source = httpPlanSource(fetchHere);
+const settings = httpSettings(fetchHere);
+const payments = httpPayments(fetchHere);
 const keeper = new SettingsKeeper(settings);
-const setups = new WorkspaceSetupKeeper(
-  httpWorkspaceView((input, init) => window.fetch(input, init)),
-  {
-    settings: keeper,
-    reporter,
-  },
-);
-const team = new MembersKeeper(httpMembers((input, init) => window.fetch(input, init)));
-const connections = new ConnectionsKeeper(
-  httpConnections((input, init) => window.fetch(input, init)),
-  `${window.location.origin}/mcp`,
-);
+const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), {
+  settings: keeper,
+  reporter,
+});
+const team = new MembersKeeper(httpMembers(fetchHere));
+const connections = new ConnectionsKeeper(httpConnections(fetchHere), `${window.location.origin}/mcp`);
 /** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
 const VERSION_CHECK_MS = 300_000;
-const updatesSource = httpUpdates((input, init) => window.fetch(input, init));
+const updatesSource = httpUpdates(fetchHere);
 /** The server's last answer about versions, and the page's own version: the one it was built from. */
 const versions: { updates: ServerUpdates | null; page: PageBuild } = { updates: null, page: VIKHA_PAGE };
 /** The page as last drawn, so a new answer about versions draws it again. */
@@ -76,7 +76,16 @@ const following: Following = {
   },
   reporter,
 };
-const sessions = httpSession((input, init) => window.fetch(input, init));
+const sessions = httpSession(fetchHere);
+const matches = httpMatch(fetchHere);
+
+/** Reload, so the session names the person as the tracker person they said they are. */
+const reloadHere = (): void => {
+  window.location.reload();
+};
+
+/** Keep a match (null: nobody), then reload; a refusal goes back to TrackerMatch, which shows it. */
+const keepMatch = (person: string | null): Promise<void> => matches.keep(person).then(reloadHere);
 
 /** Sign out (where nobody signs in, forget who entered), then reload onto the sign-in screen or the first visit. */
 const signOutHere = (): void => {
@@ -137,13 +146,19 @@ function openSetup(): { opened: Promise<void>; props: () => ReturnType<typeof wo
   return { opened, props: () => workspaceSetupProps(setups.shown(), (next, why) => setups.save(next, why)) };
 }
 
+/** The person signed in, or entered by name, as the page shows them: here, their way out, who they are in the tracker. */
+function signedInHere(session: PageSession, offer: MatchOffer | null): SignedInHere | null {
+  if (session.person === null) return null;
+  const tracker = matchProps(offer, keepMatch);
+  return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker };
+}
+
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
-function openPlan(session: PageSession): void {
+function openPlan(session: PageSession, offer: MatchOffer | null): void {
   const clients = openClients();
   const [people, setup] = [openTeam(session), openSetup()];
   const draw = mountPage({
-    signedIn:
-      session.person === null ? null : { ...session.person, place: window.location.host, onSignOut: signOutHere },
+    signedIn: signedInHere(session, offer),
     window,
     versionProps: () =>
       versionProps(versions.updates, versions.page, { onUpdate, onCheck: () => checkUpdates(following) }),
@@ -184,7 +199,7 @@ function openPlan(session: PageSession): void {
  * then the page opens again on the chart.
  */
 function sayWho(session: PageSession): void {
-  const who = httpWho((input, init) => window.fetch(input, init));
+  const who = httpWho(fetchHere);
   mountWho(window, {
     enter: (name) => enterAs(who, reporter, name),
     entered: () => {
@@ -197,8 +212,18 @@ function sayWho(session: PageSession): void {
   });
 }
 
+/** Right after entering, «Which of these is you?» once, when the copy pulls a tracker; else the plan. */
+async function openEntered(session: PageSession): Promise<void> {
+  const offer = session.person === null ? null : await readMatch(matches, reporter);
+  if (!mustMatch(offer)) {
+    openPlan(session, offer);
+    return;
+  }
+  mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });
+}
+
 void readSession(sessions, reporter).then((session) => {
   if (mustSayWho(session)) sayWho(session);
   else if (mustSignIn(session)) mountSignIn(window);
-  else openPlan(session);
+  else void openEntered(session);
 });

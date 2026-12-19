@@ -16,10 +16,13 @@
  */
 import { askedOf, FIXED_PARTS, type FixedPart, type WorkspaceChange } from '@vikha/domain';
 import { RefusedError } from './recording.ts';
-import type { TrackerSettings, Workspace, WorkspaceSettings } from './workspace.ts';
+import { NotOwnerError, roleIn, type TrackerSettings, type Workspace, type WorkspaceSettings } from './workspace.ts';
 
 /** What the copy's environment sets for the workspace held, by part: the value it runs on. */
 export type Fixed = Readonly<Partial<Record<FixedPart, string>>>;
+
+/** A change of the workspace: the one kept next, made from the one held and what the copy's environment sets. */
+export type WorkspaceEdit = (held: Workspace, fixed: Fixed) => Workspace;
 
 /** The parts the change asks to set otherwise than the environment sets them. */
 export function touchedFixed(change: WorkspaceChange, fixed: Fixed): FixedPart[] {
@@ -68,7 +71,7 @@ function turnsAiOn(held: Workspace, change: WorkspaceChange): boolean {
  * Whether the change points time off at another calendar: the one read with the copy's own calendar key, so only the
  * workspace's owner may change it (#316).
  */
-export function movesTheCalendar(held: Workspace, change: WorkspaceChange, fixed: Fixed): boolean {
+function movesTheCalendar(held: Workspace, change: WorkspaceChange, fixed: Fixed): boolean {
   return fixed.calendar === undefined && change.calendar !== held.settings.timeOff.calendarId;
 }
 
@@ -111,5 +114,20 @@ export function changedWorkspace(held: Workspace, change: WorkspaceChange, fixed
     name: change.name,
     settings: settingsOf(change, held.settings, fixed),
     secrets: { ...held.secrets, trackerToken: token },
+  };
+}
+
+/**
+ * A save from the workspace's settings window by the person with this email, as an edit of the workspace.
+ *
+ * @throws NotOwnerError when someone but the owner points time off at another calendar; RefusedError as
+ * {@link changedWorkspace} does.
+ */
+export function settingsSaved(change: WorkspaceChange, by: string): WorkspaceEdit {
+  return (held, fixed) => {
+    if (movesTheCalendar(held, change, fixed) && roleIn(held.settings, by) !== 'owner') {
+      throw new NotOwnerError("Only the workspace's owner changes the calendar time off is read from");
+    }
+    return changedWorkspace(held, change, fixed);
   };
 }

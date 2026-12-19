@@ -58,6 +58,14 @@ without Google sign-in answers there nothing but a refusal (its `/health` apart)
 Google only (`server/src/interface/hosts.ts`). The screen is composed from the design system's parts until the designer
 draws one.
 
+**Who you are in the tracker.** Nobody is added to a copy entered by name, so when its tracker brings people the
+person who entered says which of them they are (`server/src/application/trackerMatch.ts`, `GET` and `PUT /api/match`):
+asked once right after entering when nobody in the team has their email, skippable («Not me» keeps «nobody», so it
+is not asked again), and changed any time from «Who you are in …» in the workspace menu. The chart then names them as
+that tracker person, their tasks and load included. It is a match, not a sign-in: it proves nothing and opens nothing;
+only the copy's owner sets it, logged in the workspace's history, and an agent does the same with
+`read_tracker_match` and `match_tracker_person`. A person signed in with Google is matched by the team's records.
+
 **The demo workspace and deleting a workspace.** A copy with no workspace (a new install whose `.env` names no
 tracker and no team file, or one whose workspace was deleted) lets in the first person who signs in by a way it
 offers with an email the provider has verified. That person becomes the owner of a new workspace «Demo»: an invented

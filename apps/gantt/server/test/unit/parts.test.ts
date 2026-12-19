@@ -1,13 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** What a workspace's parts are built from: the calendar's consent file, the calendar chosen, a task's address. */
+/**
+ * What a workspace's parts are built from: the calendar's consent file, the calendar chosen, a task's address, the
+ * tracker's name.
+ */
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { IcsCalendar } from '../../src/infrastructure/calendar/ics.ts';
-import { browseBase, timeOffCalendar, tokenFile } from '../../src/parts.ts';
+import { DemoTracker } from '../../src/infrastructure/demo/tracker.ts';
+import { atlassian, browseBase, timeOffCalendar, tokenFile, trackerOf } from '../../src/parts.ts';
 import { folder } from '../serving.ts';
+import { makeWorkspaceEnv } from '../workspaces.ts';
 
 test("the calendar's consent is kept in the secrets folder unless the environment names another file", () => {
   assert.deepEqual(
@@ -32,4 +37,19 @@ test('consent saved with no calendar named reads the iCal address, and a calenda
 
 test("a task opens at the site's browse address, and nowhere without a site", () => {
   assert.deepEqual([browseBase('https://acme.example'), browseBase('')], ['https://acme.example/browse/', '']);
+});
+
+test('a tracker is named when its account is set or the demo stands in for it, and none is named without either', () => {
+  const clock = { today: () => '2026-12-18', minute: () => '2026-12-18T09:30' };
+  const [cacheOnly] = atlassian({ CACHE_DIR: folder() }, 'UTC');
+  const [mirrored] = atlassian({ ...makeWorkspaceEnv(), CACHE_DIR: folder() }, 'UTC');
+  assert.deepEqual(
+    [
+      trackerOf(makeWorkspaceEnv(), mirrored),
+      trackerOf({}, new DemoTracker(clock)),
+      trackerOf({}, cacheOnly),
+      trackerOf(makeWorkspaceEnv({ JIRA_PROJECT: '' }), cacheOnly),
+    ],
+    ['Jira', 'Jira', null, null],
+  );
 });

@@ -12,19 +12,19 @@ const SYNC_EVERY = '*/15 * * * *';
 /** The job that pulls the tasks from the tracker and builds the plan again. */
 const SYNC: JobName = 'tasks-sync';
 
-/** What background work needs: the queues, the plan, where failures go, and whether a tracker is set. */
+/** What background work needs: the queues, the plan, where failures go, and the tracker set (null: none). */
 export interface BackgroundDeps {
   readonly jobs: BackgroundJobs;
   readonly plans: { refresh(): Promise<unknown>; pulledAt(): Promise<string> };
   readonly reporter: ErrorReporter;
-  readonly isTrackerSet: boolean;
+  readonly tracker: string | null;
 }
 
 /**
  * Take the sync's jobs from now on and, when a tracker is set, send one every fifteen minutes, and one at once when
  * the tasks were never pulled, so a fresh install shows its plan without anyone pressing «Refresh».
  */
-export async function startBackground({ jobs, plans, reporter, isTrackerSet }: BackgroundDeps): Promise<void> {
+export async function startBackground({ jobs, plans, reporter, tracker }: BackgroundDeps): Promise<void> {
   const context = { source: 'job', job: SYNC };
   const sync = async (): Promise<void> => {
     try {
@@ -39,7 +39,7 @@ export async function startBackground({ jobs, plans, reporter, isTrackerSet }: B
     return Promise.resolve();
   };
   await jobs.work(SYNC, sync, gaveUp);
-  await scheduleSync({ jobs, plans, isTrackerSet });
+  await scheduleSync({ jobs, plans, tracker });
 }
 
 /**
@@ -52,9 +52,9 @@ export async function startBackground({ jobs, plans, reporter, isTrackerSet }: B
 export async function scheduleSync({
   jobs,
   plans,
-  isTrackerSet,
-}: Pick<BackgroundDeps, 'jobs' | 'plans' | 'isTrackerSet'>): Promise<void> {
-  if (!isTrackerSet) {
+  tracker,
+}: Pick<BackgroundDeps, 'jobs' | 'plans' | 'tracker'>): Promise<void> {
+  if (tracker === null) {
     await jobs.never(SYNC);
     return;
   }

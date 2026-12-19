@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A save of the workspace's settings on a real PostgreSQL: the name, settings and sealed tokens kept and read back
- * on the next start, an entry in its history with who and why, and the history wiped with the workspace.
+ * on the next start, an entry in its history with who and why, a tracker match kept the same way, and the history
+ * wiped with the workspace.
  */
 import assert from 'node:assert/strict';
 import { sql } from 'kysely';
@@ -10,6 +11,7 @@ import { test } from 'vitest';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { changedWorkspace } from '../../src/domain/workspaceChange.ts';
+import { withMatch } from '../../src/domain/trackerMatch.ts';
 import { makeEmail } from '../factories.ts';
 import { makeAutomation, makeKey, makeTeamToml, makeWorkspaceChange, makeWorkspaceDraft } from '../workspaces.ts';
 import { withMigrated } from './databases.ts';
@@ -52,6 +54,17 @@ test('a save is read back over a new store, its token sealed, and its history sa
         false,
       ],
     ]);
+  });
+});
+
+test('who a person said they are in the tracker is read back over a new store, nobody said kept as nobody', async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const kept = (await store.keepFirst(makeWorkspaceDraft())) ?? { id: '', ...makeWorkspaceDraft() };
+    const matched = withMatch(withMatch(kept, makeEmail('pat'), 'pm-1'), makeEmail('omar'), null);
+    await store.keepChange(matched, { ...makeEntry(), summary: 'Matched to Pat in Jira' });
+    const read = await new DbWorkspaces(db, new Sealer(makeKey())).first();
+    assert.deepEqual(read?.settings.matches, { 'pat@acme.example': 'pm-1', 'omar@acme.example': null });
   });
 });
 

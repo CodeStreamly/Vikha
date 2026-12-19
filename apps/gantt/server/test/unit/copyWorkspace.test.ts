@@ -220,12 +220,12 @@ test('whoever watches the parts hears each change: the demo made and the workspa
   const { copy } = await openCopy();
   const heard: string[] = [];
   copy.watch((parts: Parts) => {
-    heard.push(String(parts.isTrackerSet));
+    heard.push(String(parts.tracker));
     return Promise.resolve();
   });
   await copy.welcome(makeNewcomer());
   await copy.remove({ by: 'copy key', name: 'Demo' });
-  assert.deepEqual(heard, ['false', 'false']);
+  assert.deepEqual(heard, ['Trackly', 'null']);
 });
 
 test("the clock and zone the copy lends follow the workspace held: none in UTC, the demo in its team's zone, none again", async () => {

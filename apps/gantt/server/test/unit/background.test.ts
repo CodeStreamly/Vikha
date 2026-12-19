@@ -66,7 +66,7 @@ class HeldJobs implements BackgroundJobs {
 /** What background work needs, over held jobs and kept reports; the tasks were last pulled at `pulled` ('' never). */
 function makeDeps(refresh: () => Promise<unknown>, isTrackerSet: boolean, pulled: string): BackgroundDeps & Held {
   const plans = { refresh, pulledAt: () => Promise.resolve(pulled) };
-  return { jobs: new HeldJobs(), plans, reporter: new KeptReports(), isTrackerSet };
+  return { jobs: new HeldJobs(), plans, reporter: new KeptReports(), tracker: isTrackerSet ? 'Trackly' : null };
 }
 
 /** The held jobs and the kept reports a test reads back. */
@@ -148,8 +148,8 @@ test('without a tracker nothing is sent at start, even when the tasks were never
 test('the schedule follows the workspace: a tracker gone stops it, a tracker set again sends it', async () => {
   const deps = makeDeps(() => Promise.resolve(), true, '2026-12-17T09:00');
   await startBackground(deps);
-  await scheduleSync({ ...deps, isTrackerSet: false });
-  await scheduleSync({ ...deps, isTrackerSet: true });
+  await scheduleSync({ ...deps, tracker: null });
+  await scheduleSync({ ...deps, tracker: 'Trackly' });
   assert.deepEqual(
     [deps.jobs.schedules, deps.jobs.dropped],
     [

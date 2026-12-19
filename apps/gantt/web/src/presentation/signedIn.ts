@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The person signed in, as GanttApp shows them: who enters changes, and the workspace switcher that holds «Sign out». */
+/**
+ * The person signed in, as GanttApp shows them: who enters changes, and the workspace switcher that holds «Sign out»
+ * and who they are in the tracker.
+ */
 import type { GanttAppProps } from '../../../design-system/index.d.ts';
 
 /** The person signed in, as the page shows them: who they are in the team, where, and how they leave. */
@@ -13,6 +16,8 @@ export interface SignedInHere {
   /** Where they are signed in: this copy's host. */
   readonly place: string;
   readonly onSignOut: () => void;
+  /** Who they are in the tracker, for the workspace menu (presentation/match.ts); empty when nothing is offered. */
+  readonly tracker: Pick<GanttAppProps, 'match'>;
 }
 
 /** The one workspace a signed-in person is in. */
@@ -27,7 +32,7 @@ const HERE = 'here';
  */
 export function whoProps(
   signedIn: SignedInHere | null,
-): Pick<GanttAppProps, 'author' | 'onSignOut' | 'workspaces' | 'workspace' | 'onWorkspace'> {
+): Pick<GanttAppProps, 'author' | 'onSignOut' | 'workspaces' | 'workspace' | 'onWorkspace' | 'match'> {
   if (signedIn === null) return {};
   const here = { id: HERE, name: signedIn.place, logo: null, email: signedIn.email, role: signedIn.role };
   return {
@@ -36,5 +41,6 @@ export function whoProps(
     workspaces: [here],
     workspace: HERE,
     onWorkspace: () => undefined,
+    ...signedIn.tracker,
   };
 }

@@ -7,9 +7,10 @@
  * A copy without sign-in runs on the person's own machine, which is its lock (it answers only its own host names);
  * nobody else is there and nobody is invited, so there is no team to pick from and no password. In an empty copy the
  * person gets the demo as its owner, in its PM seat, as the first sign-in with Google does; a workspace nobody owns
- * becomes theirs; one that has an owner is entered as that owner. The name typed is what the page shows.
+ * becomes theirs; one that has an owner is entered as that owner. The name typed is what the page shows; on the chart
+ * they are the tracker person they said they are (`trackerMatch.ts`), else whom the team names by their email.
  */
-import { memberByEmail } from '../domain/team.ts';
+import { personOnChart } from '../domain/trackerMatch.ts';
 import type { Workspace, WorkspaceRole } from '../domain/workspace.ts';
 import type { Door, SignedIn } from './signInPorts.ts';
 
@@ -70,10 +71,10 @@ export class EntryService {
     return { id: email, email, name, picture: null, emailVerified: true, domain: null, ways: [NAME_WAY] };
   }
 
-  /** The owner under this name. */
+  /** The owner under this name, named on the chart as the tracker person they matched, else as the team names them. */
   async #named(name: string): Promise<Entered> {
     const email = this.#email();
-    const member = memberByEmail(await this.#door.team(), email);
+    const member = personOnChart(this.#door.held()?.settings.matches, await this.#door.team(), email);
     return { name, email, picture: null, member, role: this.#door.roleOf(email) };
   }
 

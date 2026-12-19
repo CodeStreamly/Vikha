@@ -38,8 +38,14 @@ import {
 import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver } from './access.ts';
 import { MemoryMembers, openKeptCopy } from './copying.ts';
+import { SignInService } from '../src/application/signIn.ts';
+import { TeamAccess as SignedInTeam } from '../src/application/teamAccess.ts';
+import type { CopyWorkspace } from '../src/application/workspace.ts';
+import { CountingSecrets } from './access.ts';
+import { makeSignedIn, MemoryIdentities } from './signingIn.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
 import { EntryService } from '../src/application/entry.ts';
+import { TrackerMatchService } from '../src/application/trackerMatch.ts';
 
 /** A reporter that keeps every report, as [error, context]. */
 export class KeptReports implements ErrorReporter {
@@ -126,6 +132,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     workspace,
     team: new TeamAccess(workspace, new MemoryMembers()),
     entry: new EntryService(workspace),
+    match: new TrackerMatchService(workspace),
   };
 }
 
@@ -253,4 +260,13 @@ export async function servedUntilStopped(
   const code = await running;
   LOG.sink = process.stderr;
   return { code, logged: lines.join('') };
+}
+
+/** A kept copy with Google sign-in where Dana's session `access-5` is live: the copy, its sign-in and its team. */
+export async function signedInCopy(): Promise<{ copy: CopyWorkspace; signIn: SignInService; team: SignedInTeam }> {
+  const identities = new MemoryIdentities();
+  identities.live.set('access-5', makeSignedIn());
+  const { copy } = await openKeptCopy();
+  const signIn = new SignInService(identities, new CountingSecrets(), copy);
+  return { copy, signIn, team: new SignedInTeam(copy, new MemoryMembers()) };
 }

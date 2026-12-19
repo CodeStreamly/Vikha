@@ -7,7 +7,8 @@
  * @remarks
  * The studio here is the fixtures' (Dana and Pat of Acme, their payments, one tool, Dana and Lee as members), with
  * one more receipt and one more procurement on 2027-01-04 for a demo caught up past it; a demo's tasks are the
- * fixtures' items, an environment's workspace has none. A demo's today is the copy's `calendar.demo`, 2026-12-04
+ * fixtures' items, an environment's workspace has none; both pull a tracker named Trackly, an environment's only
+ * while its tracker has a site. A demo's today is the copy's `calendar.demo`, 2026-12-04
  * unless a test moves it. Pinned by `test/smoke/copyFactories.test.ts`.
  */
 import { CostsService, PaymentsService } from '../src/application/money.ts';
@@ -168,6 +169,12 @@ function tasksOf(workspace: Workspace | null): TaskSource {
   };
 }
 
+/** The tracker a workspace pulls: Trackly for a demo and for one whose tracker has a site; none without. */
+function trackerOf(workspace: Workspace | null): string | null {
+  if (workspace === null) return null;
+  return originOf(workspace.settings) === 'demo' || workspace.settings.tracker.site !== '' ? 'Trackly' : null;
+}
+
 /** A copy over memory: its store, folders, studio, members, payments, procurements, the lines it logged, the copy. */
 export interface MemoryCopy {
   readonly copy: CopyWorkspace;
@@ -204,7 +211,7 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
       plans,
       ...parts,
       team,
-      isTrackerSet: false,
+      tracker: trackerOf(workspace),
       zone,
       clock,
       fixed: workspace === null ? {} : fixed,

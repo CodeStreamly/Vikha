@@ -19,7 +19,7 @@ import { NotConnectedError } from '../application/ports.ts';
 import { planSeen } from '../domain/seen.ts';
 import { answered, refusal, refusedFor, type Caller, type Hints, type Need, type Registering } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
-import { COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
+import { byAgent, COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
 import { firstLine } from './bodies.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { Services } from './services.ts';
@@ -100,6 +100,12 @@ const MONEY: Need = { area: 'money', level: 'view' };
 /** What recording money needs. */
 const MONEY_EDIT: Need = { area: 'money', level: 'edit' };
 
+/** A tracker match an agent asks for: the tracker person (null: nobody), and why. */
+const MATCH = z.object({
+  person: z.string().min(1).max(200).nullable().describe("A tracker person's id from read_tracker_match; null: nobody"),
+  comment: z.string().max(2000).default('').describe('Why, as the history shows it'),
+});
+
 /** Every tool, in the order an agent sees them. */
 const TOOLS: readonly Registering[] = [
   reading(
@@ -153,6 +159,25 @@ const TOOLS: readonly Registering[] = [
     description: 'Reads the task tracker again, as the page’s Refresh does.',
     hints: { ...ADDS, idempotentHint: true, openWorldHint: true },
     run: refreshed,
+  }),
+  reading(
+    {
+      name: 'read_tracker_match',
+      title: "Read who the copy's owner is in the tracker",
+      description:
+        "The tracker's people, the one the copy's owner said they are (current) and whether they were asked yet; " +
+        'null when the copy pulls no tracker. A match, not a sign-in: it proves nothing and opens nothing.',
+    },
+    (services, caller) => services.match.offer(caller.person?.email ?? null),
+  ),
+  tool({
+    ...{ name: 'match_tracker_person', title: "Say who the copy's owner is in the tracker", input: MATCH },
+    description:
+      "Matches the copy's owner, who entered it by name, to one of the tracker's people, or to nobody, as the page's " +
+      '«Which of these is you?» does; the chart then shows that person’s tasks and load as theirs.',
+    hints: { ...ADDS, idempotentHint: true },
+    run: (services, { person, comment }, caller) =>
+      services.match.match(caller.person?.email ?? null, { person, comment, lead: byAgent(caller) }),
   }),
   tool({
     ...{ name: 'record_receipt', title: 'Record money received on a payment', hints: ADDS, input: RECEIPT },

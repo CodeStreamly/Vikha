@@ -39,6 +39,9 @@ export interface TrackerSettings {
   readonly statuses?: Readonly<Record<string, TaskStatus>> | undefined;
 }
 
+/** Who each person, by their email in lower case, said they are among the tracker's people; null: nobody (#274). */
+export type TrackerMatches = Readonly<Record<string, string | null>>;
+
 /** Where the team's time off comes from. */
 interface TimeOffSettings {
   /** The calendar's id, read through its API once the PM has given consent; empty when none. */
@@ -65,6 +68,8 @@ export interface WorkspaceSettings {
   readonly ai?: WorkspaceAi | undefined;
   /** The automations; absent until they are first saved. */
   readonly automations?: readonly WorkspaceAutomation[] | undefined;
+  /** Who each person said they are among the tracker's people (`trackerMatch.ts`); absent until someone says. */
+  readonly matches?: TrackerMatches | undefined;
 }
 
 /** The tokens a workspace holds; an empty one is not set. */

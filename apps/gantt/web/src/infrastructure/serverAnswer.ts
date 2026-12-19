@@ -44,6 +44,12 @@ export function jsonRequest<M extends string>(
 export const fieldOf = (value: unknown, key: string): unknown =>
   typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 
+/** A value's id and name, when it has both as text; null when not. */
+export function namedOf(value: unknown): { id: string; name: string } | null {
+  const [id, name] = [fieldOf(value, 'id'), fieldOf(value, 'name')];
+  return typeof id === 'string' && typeof name === 'string' ? { id, name } : null;
+}
+
 /** The one of these a value is; null when it is none. */
 export function oneOf<T extends string>(known: readonly T[], value: unknown): T | null {
   return known.find((one) => one === value) ?? null;
