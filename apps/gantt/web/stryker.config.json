@@ -15,6 +15,7 @@
     "fileName": "reports/mutation/mutation.json"
   },
   "tempDirName": ".stryker-tmp",
+  "ignorePatterns": ["/reports/coverage"],
   "thresholds": {
     "high": 90,
     "low": 70,
