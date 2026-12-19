@@ -101,5 +101,5 @@ export async function recordCost(services: Services, sent: AgentCost, reach: Rea
     comment: sent.comment,
     summary: `${byAgent(reach)}added ${sent.title}`,
   };
-  return { cost: await services.costs.save(cost, change) };
+  return { cost: await services.costs.save(cost, change, reach.access.projects) };
 }

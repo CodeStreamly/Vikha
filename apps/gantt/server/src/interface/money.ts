@@ -8,6 +8,7 @@ import { isDay } from '../domain/days.ts';
 import { NotFoundError } from '../application/money.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { RefusedError } from '../domain/recording.ts';
+import { OutOfReachError } from '../domain/seen.ts';
 import { failed, json, withBody, type Ctx, type Bound } from './answering.ts';
 import {
   costSave,
@@ -23,6 +24,7 @@ import {
 import type { Services } from './services.ts';
 import { askingPerson } from './signIn.ts';
 import { authorOf } from '../application/author.ts';
+import { accessIn } from './rights.ts';
 
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
@@ -39,14 +41,21 @@ async function saved(c: Ctx, saving: Saving, save: (text: string) => Promise<unk
   return withBody(c, MAX_BODY, (text) => savedAnswer(c, saving, () => save(text)));
 }
 
+/** The refusals a save answers with their message, each with its status. */
+const REFUSALS = [
+  [RefusedError, 422],
+  [ConflictError, 409],
+  [OutOfReachError, 403],
+] as const;
+
 /** The saved thing with 200, or the error the page's form shows for what went wrong. */
 async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>): Promise<Response> {
   try {
     return json(c, 200, { [saving.name]: await save() });
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: invalid(saving.what, error) });
-    if (error instanceof RefusedError) return json(c, 422, { error: error.message });
-    if (error instanceof ConflictError) return json(c, 409, { error: error.message });
+    const status = REFUSALS.find(([kind]) => error instanceof kind)?.[1];
+    if (status !== undefined && error instanceof Error) return json(c, status, { error: error.message });
     if (error instanceof NotFoundError)
       return json(c, 404, { error: `no ${saving.missing} ${error.message} on the chart` });
     throw error;
@@ -147,7 +156,7 @@ async function savedCost(c: Ctx, services: Services): Promise<Response> {
   return saved(c, saving, async (text) => {
     const [cost, change] = costSave(text);
     const recorded = await authored(c, services, change);
-    return services.costs.save(cost, recorded);
+    return services.costs.save(cost, recorded, accessIn(c, services).projects);
   });
 }
 

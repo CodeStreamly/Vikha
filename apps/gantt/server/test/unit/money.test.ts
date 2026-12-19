@@ -12,6 +12,7 @@ import { RateService } from '../../src/application/rates.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
+import { OutOfReachError } from '../../src/domain/seen.ts';
 import {
   CLOCK,
   FakeNbu,
@@ -108,7 +109,7 @@ test('dollars, unknown currencies, the NBU down and the future', async () => {
 
 test('a fee is added with an id and its log, and shown in the next plan', async () => {
   const [money, , plans] = await costsService();
-  const saved = await money.save(makeFee(), costChange('cost.add'));
+  const saved = await money.save(makeFee(), costChange('cost.add'), 'all');
   assert.deepEqual([saved.id, saved.payments], ['CO-001', ['PL-1']]);
   assert.deepEqual(saved.log, [
     {
@@ -123,51 +124,58 @@ test('a fee is added with an id and its log, and shown in the next plan', async 
     (await plans.last()).plan.costs?.map((c) => c.id),
     ['CO-001'],
   );
-  assert.equal((await money.save(makeFee(), costChange('cost.add'))).id, 'CO-002');
+  assert.equal((await money.save(makeFee(), costChange('cost.add'), 'all')).id, 'CO-002');
 });
 
 test('an edit keeps the log, and a delete removes it from the plan but not its id', async () => {
   const [money, store, plans] = await costsService();
-  const added = await money.save(makeFee(), costChange('cost.add'));
-  const edited = await money.save(makeFee({ id: 'CO-001', amount: 350, log: added.log }), costChange('cost.edit'));
+  const added = await money.save(makeFee(), costChange('cost.add'), 'all');
+  const edited = await money.save(
+    makeFee({ id: 'CO-001', amount: 350, log: added.log }),
+    costChange('cost.edit'),
+    'all',
+  );
   assert.deepEqual([edited.amount, edited.log.map((e) => e.action)], [350, ['cost.add', 'cost.edit']]);
-  const gone = await money.save(makeFee({ id: 'CO-001', log: edited.log }), costChange('cost.delete'));
+  const gone = await money.save(makeFee({ id: 'CO-001', log: edited.log }), costChange('cost.delete'), 'all');
   assert.deepEqual(
     gone.log.map((e) => e.action),
     ['cost.add', 'cost.edit', 'cost.delete'],
   );
   assert.deepEqual([(await plans.last()).plan.costs, await store.ids()], [[], ['CO-001']]);
-  assert.equal((await money.save(makeFee(), costChange('cost.add'))).id, 'CO-002');
+  assert.equal((await money.save(makeFee(), costChange('cost.add'), 'all')).id, 'CO-002');
 });
 
 test('a procurement edited or deleted from the log it was opened with, after another change, is refused', async () => {
   const [money] = await costsService();
-  const added = await money.save(makeFee(), costChange('cost.add'));
-  await money.save(makeFee({ id: 'CO-001', amount: 350, log: added.log }), costChange('cost.edit'));
+  const added = await money.save(makeFee(), costChange('cost.add'), 'all');
+  await money.save(makeFee({ id: 'CO-001', amount: 350, log: added.log }), costChange('cost.edit'), 'all');
   const refusal = new ConflictError(
     'This procurement changed since you opened it: 2026-12-03T14:05 dev-1 - cost.edit. ' +
       'Reload the page and enter your change again.',
   );
-  await assert.rejects(money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.edit')), refusal);
-  await assert.rejects(money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.delete')), refusal);
+  await assert.rejects(money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.edit'), 'all'), refusal);
+  await assert.rejects(
+    money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.delete'), 'all'),
+    refusal,
+  );
 });
 
 test('a procurement deleted since the window was opened is refused as deleted, not as unknown', async () => {
   const [money] = await costsService();
-  const added = await money.save(makeFee(), costChange('cost.add'));
-  await money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.delete'));
+  const added = await money.save(makeFee(), costChange('cost.add'), 'all');
+  await money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.delete'), 'all');
   await assert.rejects(
-    money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.edit')),
+    money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.edit'), 'all'),
     new ConflictError('This procurement was deleted since you opened it. Reload the page.'),
   );
 });
 
 test('a deleted procurement is restored with its id and every step of its log, and is in the plan again', async () => {
   const [money, , plans] = await costsService();
-  const added = await money.save(makeFee(), costChange('cost.add'));
+  const added = await money.save(makeFee(), costChange('cost.add'), 'all');
   const opened = makeFee({ id: 'CO-001', log: added.log });
-  await money.save(opened, costChange('cost.delete'));
-  const back = await money.save(opened, { ...costChange('cost.restore'), comment: '' });
+  await money.save(opened, costChange('cost.delete'), 'all');
+  const back = await money.save(opened, { ...costChange('cost.restore'), comment: '' }, 'all');
   assert.deepEqual(
     [back.id, back.amount, back.payments, back.log.map((e) => e.action)],
     ['CO-001', 300, ['PL-1'], ['cost.add', 'cost.delete', 'cost.restore']],
@@ -180,29 +188,35 @@ test('a deleted procurement is restored with its id and every step of its log, a
 
 test('a procurement restored twice, never deleted, unknown, unnamed or by a stranger is refused', async () => {
   const [money] = await costsService();
-  const added = await money.save(makeFee(), costChange('cost.add'));
+  const added = await money.save(makeFee(), costChange('cost.add'), 'all');
   const opened = makeFee({ id: 'CO-001', log: added.log });
   const restore = costChange('cost.restore');
   await assert.rejects(
-    money.save(opened, restore),
+    money.save(opened, restore, 'all'),
     new RefusedError('This procurement was not deleted: there is nothing to restore.'),
   );
-  await money.save(opened, costChange('cost.delete'));
+  await money.save(opened, costChange('cost.delete'), 'all');
   await assert.rejects(
-    money.save(opened, { ...restore, by: 'stranger' }),
+    money.save(opened, { ...restore, by: 'stranger' }, 'all'),
     new RefusedError('who enters it is not a person of the plan'),
   );
-  await money.save(opened, restore);
-  await assert.rejects(money.save(opened, restore), new RefusedError('This procurement was already restored.'));
-  await assert.rejects(money.save(makeFee({ id: 'CO-404' }), restore), new NotFoundError('CO-404'));
-  await assert.rejects(money.save(makeFee(), restore), new RefusedError('which procurement: a restore needs its id'));
+  await money.save(opened, restore, 'all');
+  await assert.rejects(money.save(opened, restore, 'all'), new RefusedError('This procurement was already restored.'));
+  await assert.rejects(money.save(makeFee({ id: 'CO-404' }), restore, 'all'), new NotFoundError('CO-404'));
+  await assert.rejects(
+    money.save(makeFee(), restore, 'all'),
+    new RefusedError('which procurement: a restore needs its id'),
+  );
 });
 
 test('a procurement not held cannot be changed, and a bad one says why', async () => {
   const [money] = await costsService();
-  await assert.rejects(money.save(makeFee({ id: 'CO-404' }), costChange('cost.edit')), new NotFoundError('CO-404'));
   await assert.rejects(
-    money.save(makeFee({ payments: ['PL-404'] }), costChange('cost.add')),
+    money.save(makeFee({ id: 'CO-404' }), costChange('cost.edit'), 'all'),
+    new NotFoundError('CO-404'),
+  );
+  await assert.rejects(
+    money.save(makeFee({ payments: ['PL-404'] }), costChange('cost.add'), 'all'),
     new RefusedError('no client payment PL-404 in our database'),
   );
 });
@@ -214,4 +228,21 @@ test('a plan without a procurements store has no procurements', async () => {
 
 test('a missing one is named as such in a report', () => {
   assert.equal(new NotFoundError('x').name, 'NotFoundError');
+});
+
+test('a procurement is changed, deleted or restored only by one who sees its project, as kept and as sent', async () => {
+  const [money] = await costsService();
+  const added = await money.save(makeFee({ project: 'acmewebsite' }), costChange('cost.add'), 'all');
+  const kept = makeFee({ id: 'CO-001', project: 'acmewebsite', log: added.log });
+  const refusal = new OutOfReachError();
+  const moved = money.save({ ...kept, project: 'elsewhere' }, costChange('cost.edit'), ['elsewhere']);
+  await assert.rejects(moved, refusal);
+  await assert.rejects(money.save(kept, costChange('cost.delete'), ['elsewhere']), refusal);
+  const gone = await money.save(kept, costChange('cost.delete'), ['acmewebsite']);
+  const restore = { ...costChange('cost.restore'), comment: '' };
+  await assert.rejects(money.save({ ...kept, log: gone.log }, restore, ['elsewhere']), refusal);
+  assert.deepEqual(
+    gone.log.map((entry) => entry.action),
+    ['cost.add', 'cost.delete'],
+  );
 });

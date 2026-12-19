@@ -8,6 +8,7 @@
  * A refusal the page would show (nothing there, a rule broken) comes back as a tool error with its readable message;
  * anything else is reported and answered with a line that holds no detail.
  */
+import { OutOfReachError } from '../domain/seen.ts';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { AccessArea, AccessLevel } from '@vikha/domain';
 import { NotFoundError } from '../application/money.ts';
@@ -40,7 +41,7 @@ export function refusal(message: string): Answer {
 }
 
 /** The refusals the page would show, answered to an agent with their message. */
-const READABLE = [NotFoundError, RefusedError, ConflictError, NotOwnerError];
+const READABLE = [NotFoundError, RefusedError, ConflictError, NotOwnerError, OutOfReachError];
 
 /** Run the use case; a refusal the page would show is a tool error with its message, the rest is reported. */
 export async function answered(services: Services, work: () => Promise<unknown>): Promise<Answer> {

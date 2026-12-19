@@ -8,13 +8,14 @@
  * so the next page load shows it without pulling the tasks again. A deleted receipt or procurement is kept, so the
  * «Undo» that follows a delete brings it back (`domain/restoring.ts`).
  */
-import type { CostChange, GanttCost, GanttPayment, GanttReceipt, PaymentChange } from '@vikha/domain';
+import type { Access, CostChange, GanttCost, GanttPayment, GanttReceipt, PaymentChange } from '@vikha/domain';
 import { ConflictError } from '../domain/conflict.ts';
 import { checked, nextId } from '../domain/costs.ts';
 import { imported } from '../domain/importing.ts';
 import { shown } from '../domain/placing.ts';
 import { changeProblem, logged, record, RefusedError } from '../domain/recording.ts';
 import { COST_STEPS, receiptsUnchanged, removedReceipt, restorable, restoredReceipts } from '../domain/restoring.ts';
+import { isProjectReached, OutOfReachError } from '../domain/seen.ts';
 import { costKept, costShown, type StoredPayment, type StoredReceipt } from '../domain/stored.ts';
 import type { Clock, CostsStore, Opened, PaymentStep, PaymentsFile, PaymentsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
@@ -127,9 +128,11 @@ export class CostsService {
    * For a delete, the one removed, its log ending with the delete. The log sent with the procurement is the one the
    * window was opened with: its length is the version the save is made on.
    *
-   * @throws NotFoundError, RefusedError or ConflictError (its message goes to the window).
+   * @throws NotFoundError, RefusedError, ConflictError (its message goes to the window), or OutOfReachError when the
+   * procurement, as sent or as kept, is of a project out of those its person sees.
    */
-  async save(cost: GanttCost, change: CostChange): Promise<GanttCost> {
+  async save(cost: GanttCost, change: CostChange, projects: Access['projects']): Promise<GanttCost> {
+    await this.#reached(cost, projects);
     if (change.action === 'cost.restore') return this.#restore(cost, change);
     const { plan } = await this.#books.plans.last();
     const known = {
@@ -172,6 +175,17 @@ export class CostsService {
     const kept = await this.#store.restore({ id, seen: seen + 1 }, logged(change, clock.minute()));
     await plans.reloadPayments();
     return costShown(kept);
+  }
+
+  /**
+   * The procurement checked against the projects its person sees, as sent and as kept (deleted or not).
+   *
+   * @throws OutOfReachError when either is of a project out of them.
+   */
+  async #reached(cost: GanttCost, projects: Access['projects']): Promise<void> {
+    const kept = cost.id === null ? null : ((await this.#store.get(cost.id)) ?? (await this.#store.deleted(cost.id)));
+    const touched = kept === null ? [cost.project] : [cost.project, kept.project];
+    if (!touched.every((project) => isProjectReached(projects, project))) throw new OutOfReachError();
   }
 
   /**

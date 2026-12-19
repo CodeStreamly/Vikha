@@ -1,0 +1,88 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A procurement is recorded only in a project its person may see, from the page and from an AI client alike; one of
+ * no project only by a person who sees every project.
+ *
+ * @remarks
+ * Dana signs in and allows the Acme Agent (`test/grantPeople.ts`, access token `secret-2`), kept with the money edit
+ * right on the project «Elsewhere» only, which the fixtures' plan does not hold.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { z } from 'zod';
+import { callWith, posted, read, readCall } from '../authorizing.ts';
+import { makeAgentCost } from '../factories.ts';
+import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
+import { makeFee } from '../support.ts';
+
+/** The fixtures' project Dana is kept away from. */
+const WEBSITE = 'acmewebsite';
+
+/** The refusal of a procurement out of the person's projects. */
+const OUT_OF_REACH = "This procurement's project is not one its person may see";
+
+/** Dana's client, Dana kept with the money edit right on another project only. */
+function elsewhere(): Promise<DanasClient> {
+  const access = { areas: { money: 'edit' as const }, projects: ['Elsewhere'] };
+  return danasClient('propose', { dana: { role: 'finance', access } });
+}
+
+/** What the agent's tool answered: whether it refused, and its text. */
+async function called(client: DanasClient, args: Readonly<Record<string, unknown>>): Promise<[boolean, string]> {
+  const [, answer] = await readCall(await client.fetch(callWith('secret-2', 'record_cost', args)));
+  const { result } = z
+    .object({ result: z.object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })) }) })
+    .parse(answer);
+  return [result.isError === true, result.content[0]?.text ?? ''];
+}
+
+/** The page's save of a procurement in this project, as Dana. */
+async function savedByDana(client: DanasClient, project: string | null): Promise<[number, unknown]> {
+  const change = { action: 'cost.add', by: 'dev-1', comment: 'Payments 2026', summary: 'Added 300 USD' };
+  return read(await client.fetch(fromDana(posted('/api/costs', { cost: makeFee({ project }), change }))));
+}
+
+test('a person limited to other projects records no procurement in a project they do not see, nor of no project', async () => {
+  const client = await elsewhere();
+  assert.deepEqual(
+    [await savedByDana(client, WEBSITE), await savedByDana(client, null)],
+    [
+      [403, { error: OUT_OF_REACH }],
+      [403, { error: OUT_OF_REACH }],
+    ],
+  );
+});
+
+test('their AI client records no procurement out of their projects either', async () => {
+  const client = await elsewhere();
+  assert.deepEqual(
+    [await called(client, makeAgentCost({ project: WEBSITE })), await called(client, makeAgentCost())],
+    [
+      [true, OUT_OF_REACH],
+      [true, OUT_OF_REACH],
+    ],
+  );
+});
+
+test('a person who sees every project still records a procurement of no project', async () => {
+  const client = await danasClient('propose', { dana: { role: 'finance' } });
+  const [status] = await savedByDana(client, null);
+  assert.equal(status, 200);
+});
+
+test('their AI client reads the procurements of no project, never those of a project they do not see', async () => {
+  const client = await danasClient('propose', { dana: { role: 'finance' } });
+  await called(client, makeAgentCost({ project: WEBSITE }));
+  await called(client, makeAgentCost({ title: 'Fonts' }));
+  await client.setDana({ role: 'finance', access: { areas: { money: 'edit' }, projects: ['Elsewhere'] } });
+  const [, text] = await readCall(await client.fetch(callWith('secret-2', 'read_costs', {})));
+  const answer = z.object({ result: z.object({ content: z.array(z.object({ text: z.string() })) }) }).parse(text);
+  const read = z
+    .object({ costs: z.array(z.object({ title: z.string() })) })
+    .parse(JSON.parse(answer.result.content[0]?.text ?? '{}'));
+  assert.deepEqual(
+    read.costs.map((cost) => cost.title),
+    ['Fonts'],
+  );
+});

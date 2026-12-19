@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, type Access, type GanttCost, type GanttPayment, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { buildPlan } from '../../src/domain/plan.ts';
-import { planSeen } from '../../src/domain/seen.ts';
+import { isProjectReached, planSeen } from '../../src/domain/seen.ts';
 import { sources } from '../support.ts';
 
 /** A payment of this project. */
@@ -142,4 +142,19 @@ test('a plan with no money yet, narrowed to the site, still has none', () => {
     undefined,
     [undefined, undefined, 2],
   ]);
+});
+
+test('a record is reached by one who sees its project, or every project; one of no project only by the latter', () => {
+  const cases = [
+    ['all', 'site'],
+    ['all', null],
+    [['site'], 'site'],
+    [['site'], 'other'],
+    [['site'], null],
+    [[], 'site'],
+  ] as const;
+  assert.deepEqual(
+    cases.map(([projects, project]) => isProjectReached(projects, project)),
+    [true, true, true, false, false, false],
+  );
 });

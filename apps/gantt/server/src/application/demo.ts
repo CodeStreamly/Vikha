@@ -99,7 +99,7 @@ export async function catchUpDemo(catching: DemoCatching, admitting: DemoAdmitti
     const project = cost.project === null ? null : idOf(cost.project);
     if (held.has(costKey({ ...cost, project }))) continue;
     const change = { action: 'cost.add' as const, by: content.seat, summary: `Added ${cost.title}` };
-    await parts.costs.save({ ...cost, id: null, project, log: [] }, { ...change, comment: reasonOf(span) });
+    await parts.costs.save({ ...cost, id: null, project, log: [] }, { ...change, comment: reasonOf(span) }, 'all');
   }
   await widenMembers(catching, admitting);
 }

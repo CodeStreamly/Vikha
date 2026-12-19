@@ -46,3 +46,16 @@ export function planSeen(plan: GanttPlan, access: Access): GanttPlan {
   const money = access.areas.money === 'none' ? withoutMoney(projects) : projects;
   return access.areas.timeOff === 'none' ? { ...money, timeOff: [] } : money;
 }
+
+/** A procurement whose project its person may not see: refused, from the page and from an agent alike. */
+export class OutOfReachError extends Error {
+  /** The refusal, said the same way to the page and to an agent. */
+  constructor() {
+    super("This procurement's project is not one its person may see");
+  }
+}
+
+/** Whether one seeing these projects reaches a record of this project: one of no project only seeing every project. */
+export function isProjectReached(projects: Access['projects'], project: string | null): boolean {
+  return projects === 'all' || (project !== null && projects.includes(project));
+}
