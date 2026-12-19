@@ -96,7 +96,8 @@
           "apps/gantt/server/src/commands.ts",
           "apps/gantt/server/src/wiring.ts",
           "apps/gantt/server/src/environment.ts",
-          "apps/gantt/server/src/parts.ts"
+          "apps/gantt/server/src/parts.ts",
+          "apps/gantt/server/src/staleImage.ts"
         ]
       },
       {

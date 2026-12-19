@@ -9,7 +9,8 @@ description: Start Vikha locally (local Supabase, then docker compose) and open 
   `docker compose -f apps/gantt/compose.yaml up -d --build` (OrbStack): https://vikha.local, the one address to open
   (`127.0.0.1:63200` is for scripts and checks; OrbStack's automatic `<service>.vikha-dev.orb.local` names are not
   addresses of the app). A team's copy opens at `https://<VIKHA_DOMAIN>` (`deploy/README.md`). The
-  server and the page reload by themselves on a change; rebuild only when a lock file changes. A change to
+  server and the page reload by themselves on a change; rebuild only when a lock file changes (a server that
+  imports a package its image lacks stops with a log line naming `up -d --build`). A change to
   `compose.yaml` reaches the running containers only after `docker compose up -d` (a container keeps the config it
   was created with).
 - Development runs on the invented workspace only: `apps/gantt/.env` copied from `.env.example` points at

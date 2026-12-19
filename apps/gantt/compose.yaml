@@ -136,8 +136,9 @@ services:
     image: vikha:local
     # Live code: the checkout's server, migrations and shared domain are mounted over the image's copies, and
     # `node --watch` restarts the server when a file it imports changes. Docker stops it with SIGTERM: the server
-    # closes and the process ends.
-    command: ["node", "--watch", "src/main.ts"]
+    # closes and the process ends. node_modules stays the image's, so `src/staleImage.ts`, loaded first, stops the
+    # server on a package the image lacks with the line that names the rebuild (`up -d --build`).
+    command: ["node", "--import", "./src/staleImage.ts", "--watch", "src/main.ts"]
     restart: unless-stopped
     env_file:
       - path: ${VIKHA_SECRETS:?set VIKHA_SECRETS in .env}/confluence.env

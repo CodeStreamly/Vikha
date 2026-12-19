@@ -10,9 +10,12 @@ sandbox (which cannot reach GitHub), from the repository's root:
     .venv/bin/python scripts/checks/dialog_push.py
 
 It runs git as `design_pull.py` does (the clone named there, its origin checked, no hooks, no fsmonitor, no `ext`
-transport, a plain clone's config, none of the caller's GIT_* variables). It refuses when the clone is not on main
-or holds any change but Dev's thread files (a canvas record, the archive and README.json are Design's), and when a
-thread is not a JSON object with its messages. It commits those files and pushes them to main; if main moved, it
+transport, a plain clone's config, none of the caller's GIT_* variables). It refuses when the clone is not on main,
+holds a commit its origin's main lacks, or holds any change but Dev's thread files (a canvas record, the archive
+and README.json are Design's), and when a thread is not a JSON object with its messages; just before each push it
+checks the clone's config again and that the commit changes nothing but Dev's threads.
+
+It commits those files and pushes them to main; if main moved, it
 rebases once and pushes again; if main refuses it (the ruleset), it pushes the branch `dev/<topic>` instead, says
 so, and puts the clone's main back on its origin's.
 """
@@ -56,21 +59,55 @@ def unfit(clone: Path, changes: list[tuple[str, str]]) -> str | None:
     return None
 
 
+def unshared(clone: Path) -> str | None:
+    """Why the clone cannot carry Dev's threads alone: off main, its origin out of reach, or commits of its own."""
+    if git(clone, "symbolic-ref", "--short", "HEAD") != (True, "main"):
+        return f"{clone} is not on main"
+    fetched, said = git(clone, "fetch", "origin")
+    if not fetched:
+        return f"git fetch failed: {said}"
+    caught_up, said = git(clone, "merge", "--ff-only", "-q", "origin/main")
+    if caught_up and git(clone, "rev-parse", "HEAD") != git(clone, "rev-parse", "origin/main"):
+        caught_up, said = False, "its main is ahead"
+    if not caught_up:
+        return f"{clone} cannot come up to its origin's main (a commit of its own, or a file changed there): {said}"
+    return None
+
+
+def beyond(clone: Path) -> str | None:
+    """Why the clone's main may not be pushed now: its config is no longer a plain clone's, or it changes more than
+    Dev's threads against its origin's main."""
+    refused = refusal(clone)
+    if refused is not None:
+        return refused
+    _, names = git(clone, "diff", "--name-only", "origin/main", "HEAD")
+    extra = [name for name in names.splitlines() if not THREAD.fullmatch(name)]
+    return f"the commit to push changes {extra[0]}, which is not a thread of Dev's" if extra else None
+
+
+def to(clone: Path, branch: str) -> tuple[bool, str]:
+    """Push the clone's main to a branch of its origin, its config and what it changes checked again just before."""
+    refused = beyond(clone)
+    if refused is not None:
+        return False, refused
+    return git(clone, "push", "origin", f"HEAD:refs/heads/{branch}")
+
+
 def push(clone: Path, topic: str) -> int:
     """Push the clone's main to its origin's main, once again after a rebase if main moved, else to `dev/<topic>`."""
-    done, said = git(clone, "push", "origin", "HEAD:refs/heads/main")
+    done, said = to(clone, "main")
     if not done and any(word in said for word in MOVED):
         rebased, why = git(clone, "pull", "--rebase", "origin", "main")
         if not rebased:
             git(clone, "rebase", "--abort")
             print(f"dialog push: main moved and the rebase failed: {why}", file=sys.stderr)
             return 1
-        done, said = git(clone, "push", "origin", "HEAD:refs/heads/main")
+        done, said = to(clone, "main")
     if done:
         print("Dev's threads are on main of the design repository.")
         return 0
     branch = f"dev/{topic}"
-    pushed, why = git(clone, "push", "origin", f"HEAD:refs/heads/{branch}")
+    pushed, why = to(clone, branch)
     if not pushed:
         print(f"dialog push: main refused ({said}) and so did {branch}: {why}", file=sys.stderr)
         return 1
@@ -81,9 +118,7 @@ def push(clone: Path, topic: str) -> int:
 
 def send(clone: Path) -> int:
     """Commit Dev's changed threads in the clone and push them; exit 1, saying why, when it cannot be done."""
-    refused = refusal(clone)
-    if refused is None and git(clone, "symbolic-ref", "--short", "HEAD") != (True, "main"):
-        refused = f"{clone} is not on main"
+    refused = refusal(clone) or unshared(clone)
     changes = changed(clone) if refused is None else []
     refused = refused or unfit(clone, changes)
     if refused is not None:
