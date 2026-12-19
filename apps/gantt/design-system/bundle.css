@@ -812,7 +812,7 @@ p.vk-meta { display: flex; margin: 0; }
 /* folded to its icons: each item is its icon, named by its tooltip */
 .vk-side.is-rail { width: var(--side-rail-w); }
 .vk-side.is-rail .vk-side__head { justify-content: center; padding: 0; }
-.vk-side.is-rail .vk-side__mark { display: flex; justify-content: center; }
+.vk-side.is-rail .vk-side__mark { display: flex; justify-content: center; align-items: center; }
 .vk-side.is-rail .vk-ws--btn, .vk-side.is-rail .vk-ws { flex: none; margin: 0; }
 .vk-side.is-rail :is(.vk-ws__name, .vk-side__label, .vk-side__count, .vk-side__end) { display: none; }
 /* a two-line item is named by its words (WCAG 2.5.3 Label in Name): folded, they leave the eye but stay for readers */
