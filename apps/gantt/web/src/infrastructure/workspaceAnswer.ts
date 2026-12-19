@@ -1,10 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The workspace's AI, automations and the settings its environment sets, as the server answers them
+ * The workspace's AI, automations, where problems go and the settings its environment sets, as the server answers them
  * (`apps/gantt/server/src/common/workspaceSettings.ts`), narrowed from `unknown`; `httpWorkspaceView.ts` reads the rest.
  */
-import { FIXED_PARTS, type FixedPart, type WorkspaceAi, type WorkspaceAutomation } from '@vikha/domain';
+import {
+  FIXED_PARTS,
+  type FixedPart,
+  type WorkspaceAi,
+  type WorkspaceAutomation,
+  type WorkspaceProblems,
+} from '@vikha/domain';
 import { everyOf, fieldOf, oneOf } from './serverAnswer.ts';
 
 /** The value under the key as `read` takes it; undefined when it is absent, null when `read` does not take it. */
@@ -92,4 +98,13 @@ export function automationsOf(value: unknown): WorkspaceAutomation[] | null {
 /** The settings the environment sets a value names; null when it is not them. */
 export function fixedOf(value: unknown): FixedPart[] | null {
   return everyOf(value, (part) => oneOf(FIXED_PARTS, part));
+}
+
+/** Where problems go a value names, with the chosen address; null when it is not one. */
+export function problemsOf(value: unknown): WorkspaceProblems | null {
+  const to = oneOf(['github', 'link', 'email', 'off'], fieldOf(value, 'to'));
+  const [link, email] = [fieldOf(value, 'link'), fieldOf(value, 'email')];
+  if (to === 'link') return typeof link === 'string' ? { to, link } : null;
+  if (to === 'email') return typeof email === 'string' ? { to, email } : null;
+  return to === null ? null : { to };
 }

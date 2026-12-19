@@ -85,7 +85,9 @@ on only the owner and the team
 get in. A copy whose workspace came from `.env` and the team file has no owner until the first member signs in, who
 becomes it. A person with the settings' edit right changes in the workspace's settings window its name, the
 tracker (site, account, project, priorities page, fields, statuses, a token typed or left as set, kept sealed and
-never sent back), the calendar, the time zone, the AI's settings and the automations: the page sends
+never sent back), the calendar, the time zone, the AI's settings, the automations and where problems go (Vikha's
+developers on GitHub by default, the team's https form, the admin's e-mail, or nowhere, which leaves the help menu
+only Documentation; a security hole always goes privately to Vikha's developers): the page sends
 `PUT /api/workspace` with the change and why, the server keeps it with who made it in `workspace_log` and the copy
 runs on it at once (the next refresh reads the new tracker, the chart the new time zone). What the copy's `.env` or
 team file sets is shown as it runs and refused when a save sets it otherwise; the window says to change it there.

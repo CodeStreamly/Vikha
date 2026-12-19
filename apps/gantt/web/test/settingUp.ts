@@ -7,7 +7,8 @@ import type { KeptSetup } from '../src/application/setupParts.ts';
 
 /**
  * Acme's workspace as the copy runs on it: its tracker at acme.example with a token set, a calendar, Kyiv's time and
- * Dana on the team, no AI or automation saved, nothing set by the environment; `over` changes some of it.
+ * Dana on the team, no AI or automation saved, problems going to Vikha's developers, nothing set by the environment;
+ * `over` changes some of it.
  */
 export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceView {
   return {
@@ -26,6 +27,7 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     team: [{ id: 'dev-1', name: 'Dana', email: 'dana@acme.example' }],
     ai: null,
     automations: [],
+    problems: { to: 'github' },
     fixed: [],
     ...over,
   };
@@ -55,6 +57,6 @@ export function makeAutomation(over: Partial<GanttAutomation> = {}): GanttAutoma
 export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
   const { site, email, project, prioritiesPage, fields, statuses } = makeWorkspaceView().tracker;
   const tracker = { site, email, project, prioritiesPage, fields, statuses };
-  const kept = { calendar: 'time-off@acme.example', ai: null, automations: [] };
+  const kept = { calendar: 'time-off@acme.example', ai: null, automations: [], problems: { to: 'github' } as const };
   return { name: 'Lumen Works', tracker, token: null, timezone: 'Europe/Warsaw', ...kept, ...over };
 }

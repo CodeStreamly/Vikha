@@ -19,6 +19,7 @@ import { askedOf, type FixedPart, type WorkspaceChange, type WorkspaceView } fro
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { canonical } from '../domain/canonical.ts';
 import { changeOf, columnsOf, viewAfter } from './setupChange.ts';
+import { problemsAsked, problemsShown } from './setupProblems.ts';
 
 /** The parts of the setup the page keeps itself, in the shared settings. */
 export type KeptSetup = Partial<Pick<WorkspaceSetup, 'currency' | 'holidays' | 'logKeep' | 'fireflies'>>;
@@ -49,6 +50,7 @@ export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceS
     github: { on: false, repos: [] },
     ai: view.ai ?? { on: false, provider: 'anthropic' },
     automations: [...view.automations],
+    problems: problemsShown(view.problems),
     ...kept,
   };
 }
@@ -63,10 +65,14 @@ export function keptOf(next: WorkspaceSetup): KeptSetup {
   };
 }
 
-/** The setup's parts as text, compared one by one: the tracker without its token, which is never shown back. */
+/**
+ * The setup's parts as text, compared one by one: the tracker without its token, which is never shown back, and where
+ * problems go as the server keeps it.
+ */
 function comparable(setup: WorkspaceSetup): Record<string, string> {
   const { token: _token, ...jira } = setup.jira;
-  return Object.fromEntries(Object.entries({ ...setup, jira }).map(([part, value]) => [part, canonical(value)]));
+  const parts = { ...setup, jira, problems: problemsAsked(setup.problems) };
+  return Object.fromEntries(Object.entries(parts).map(([part, value]) => [part, canonical(value)]));
 }
 
 /**

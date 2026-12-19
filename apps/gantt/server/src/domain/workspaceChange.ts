@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A save of the workspace's settings from its window: the name, the tracker and its token, the calendar, the time
- * zone, the AI and the automations, made into the workspace kept next.
+ * zone, the AI, the automations and where problems go, made into the workspace kept next.
  *
  * @remarks
  * In a workspace drafted from the copy's environment, a value the environment (or its team file, for the time zone)
@@ -14,7 +14,7 @@
  * @knownIssue scope - nothing runs the automations or the AI yet: their settings are kept and shown, and take effect
  * once the parts that run them exist. (#95, #164)
  */
-import { askedOf, FIXED_PARTS, type FixedPart, type WorkspaceChange } from '@vikha/domain';
+import { askedOf, FIXED_PARTS, type FixedPart, type WorkspaceChange, type WorkspaceProblems } from '@vikha/domain';
 import { RefusedError } from './recording.ts';
 import { NotOwnerError, roleIn, type TrackerSettings, type Workspace, type WorkspaceSettings } from './workspace.ts';
 
@@ -59,6 +59,7 @@ function settingsOf(change: WorkspaceChange, kept: WorkspaceSettings, fixed: Fix
     team,
     ...(change.ai === null ? {} : { ai: change.ai }),
     automations: change.automations,
+    problems: change.problems,
   };
 }
 
@@ -130,4 +131,9 @@ export function settingsSaved(change: WorkspaceChange, by: string): WorkspaceEdi
     }
     return changedWorkspace(held, change, fixed);
   };
+}
+
+/** Where problems go set to this choice, as an edit of the workspace; the rest of it as held. */
+export function problemsChosen(problems: WorkspaceProblems): WorkspaceEdit {
+  return (held) => ({ ...held, settings: { ...held.settings, problems } });
 }

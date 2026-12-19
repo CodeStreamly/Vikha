@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A save of the workspace's settings on a real PostgreSQL: the name, settings and sealed tokens kept and read back
- * on the next start, an entry in its history with who and why, a tracker match kept the same way, and the history
+ * A save of the workspace's settings on a real PostgreSQL: the name, settings (where problems go among them, #324 AC6)
+ * and sealed tokens kept and read back on the next start, an entry in its history with who and why, a tracker match kept the same way, and the history
  * wiped with the workspace.
  */
 import assert from 'node:assert/strict';
@@ -40,13 +40,14 @@ test('a save is read back over a new store, its token sealed, and its history sa
     );
     assert.notEqual(kept, null);
     const ai = { on: false, provider: 'anthropic' as const, effort: 'high' as const };
-    const change = makeWorkspaceChange({ token: 'token-2', ai, automations: [makeAutomation()] });
+    const problems = { to: 'email', email: makeEmail('help') } as const;
+    const change = makeWorkspaceChange({ token: 'token-2', ai, automations: [makeAutomation()], problems });
     await store.keepChange(changedWorkspace(kept ?? { id: '', ...makeWorkspaceDraft() }, change, {}), makeEntry());
     const read = await new DbWorkspaces(db, new Sealer(makeKey())).first();
     const { name, secrets, settings } = read ?? makeWorkspaceDraft();
     assert.deepEqual(
-      [name, secrets.trackerToken, settings.ai, settings.automations, settings.team?.timezone],
-      ['Lumen Works', 'token-2', ai, [makeAutomation()], 'Europe/Warsaw'],
+      [name, secrets.trackerToken, settings.ai, settings.automations, settings.team?.timezone, settings.problems],
+      ['Lumen Works', 'token-2', ai, [makeAutomation()], 'Europe/Warsaw', problems],
     );
     assert.deepEqual(await logOf(db), [
       [

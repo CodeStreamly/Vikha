@@ -60,6 +60,19 @@ export interface WorkspaceAutomation {
   readonly channel: 'inapp' | 'mail' | 'slack';
 }
 
+/**
+ * Where a person's «Report a problem» goes, as the workspace's owner chose it: Vikha's developers on GitHub, the team's
+ * own form at an https address, the admin's e-mail, or nowhere.
+ *
+ * @remarks
+ * A security hole goes privately to Vikha's developers whatever is chosen here.
+ */
+export type WorkspaceProblems =
+  | { readonly to: 'github' }
+  | { readonly to: 'link'; readonly link: string }
+  | { readonly to: 'email'; readonly email: string }
+  | { readonly to: 'off' };
+
 /** A setting the copy's environment (or its team file) sets for a workspace drafted from it: it wins over the kept one. */
 export type FixedPart = 'site' | 'project' | 'email' | 'token' | 'prioritiesPage' | 'calendar' | 'timezone';
 
@@ -75,6 +88,8 @@ export interface WorkspaceView {
   /** The AI's settings; null until they are first saved. */
   readonly ai: WorkspaceAi | null;
   readonly automations: readonly WorkspaceAutomation[];
+  /** Where problems go; Vikha's developers on GitHub until the owner chooses. */
+  readonly problems: WorkspaceProblems;
   /** The settings the copy's environment sets, shown with its values: changed there, never here. */
   readonly fixed: readonly FixedPart[];
 }
@@ -92,6 +107,7 @@ export interface WorkspaceChange {
   readonly timezone: string;
   readonly ai: WorkspaceAi | null;
   readonly automations: readonly WorkspaceAutomation[];
+  readonly problems: WorkspaceProblems;
 }
 
 /** Why a save was made: the person's comment (may be empty) and what it changed, in words. */

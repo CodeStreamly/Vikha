@@ -10,7 +10,9 @@
  * already put in is changed or deleted, a later day only adds.
  */
 import { workspaceMember, type GanttReceipt, type WorkspaceMember } from '@vikha/domain';
+import { problemsChosen, type WorkspaceEdit } from '../domain/workspaceChange.ts';
 import type { DemoContent, DemoCost, DemoReceipt, DemoSpan } from './ports.ts';
+import type { WorkspaceEntry } from './workspacePorts.ts';
 import type { TeamAccess } from './teamAccess.ts';
 import type { CostsService, PaymentsService } from './money.ts';
 import type { PlanService } from './refresh.ts';
@@ -160,4 +162,10 @@ export async function fillDemo(filling: DemoFilling): Promise<void> {
     const access = projects === null ? {} : { projects: projects.flatMap((name) => idOf(name) ?? []) };
     await team.change(owner, workspaceMember({ email, person, role, access }), SET_UP);
   }
+}
+
+/** Where the demo's problems go, as its owner sets it through the settings' use case: to Vikha's developers on GitHub. */
+export function demoProblems(owner: string): readonly [WorkspaceEdit, WorkspaceEntry] {
+  const summary = 'Where problems go: Vikha’s developers on GitHub';
+  return [problemsChosen({ to: 'github' }), { by: owner.toLowerCase(), comment: SET_UP, summary }];
 }

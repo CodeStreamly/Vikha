@@ -13,7 +13,7 @@ import type { TaskStatus, WorkspaceChange, WorkspacePerson, WorkspaceTracker, Wo
 import { RequestRefusedError, type WorkspaceViews } from '../application/ports.ts';
 import { answered, everyOf, fieldOf, jsonRequest, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
-import { aiOf, automationsOf, fixedOf } from './workspaceAnswer.ts';
+import { aiOf, automationsOf, fixedOf, problemsOf } from './workspaceAnswer.ts';
 
 /** The answer of one who may not see the settings. */
 const NOT_YOURS = 403;
@@ -67,11 +67,12 @@ function teamOf(value: unknown): WorkspacePerson[] | null {
   return everyOf(value, personOf);
 }
 
-/** The AI, the automations and the settings the environment sets a value holds; undefined when one is not. */
-function extrasOf(value: unknown): Pick<WorkspaceView, 'ai' | 'automations' | 'fixed'> | undefined {
+/** The AI, the automations, where problems go and what the environment sets a value holds; undefined when one is not. */
+function extrasOf(value: unknown): Pick<WorkspaceView, 'ai' | 'automations' | 'problems' | 'fixed'> | undefined {
   const [ai, automations] = [aiOf(fieldOf(value, 'ai')), automationsOf(fieldOf(value, 'automations'))];
-  const fixed = fixedOf(fieldOf(value, 'fixed'));
-  return ai === undefined || automations === null || fixed === null ? undefined : { ai, automations, fixed };
+  const [problems, fixed] = [problemsOf(fieldOf(value, 'problems')), fixedOf(fieldOf(value, 'fixed'))];
+  if (ai === undefined || automations === null || fixed === null) return undefined;
+  return problems === null ? undefined : { ai, automations, problems, fixed };
 }
 
 /** The workspace a value holds, null for none; undefined when it is not one. */

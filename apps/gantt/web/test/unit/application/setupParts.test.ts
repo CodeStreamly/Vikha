@@ -31,6 +31,7 @@ void test('the window shows the copy’s real values, its own parts at their def
     github: { on: false, repos: [] },
     ai: { on: false, provider: 'anthropic' },
     automations: [],
+    problems: { to: 'github', link: '', email: '' },
   });
 });
 

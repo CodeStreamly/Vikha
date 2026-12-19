@@ -54,7 +54,10 @@ export function makeKey(byte = 7): Buffer {
   return Buffer.alloc(32, byte);
 }
 
-/** A save that moves Acme's settings to Lumen Works: its tracker, calendar and Warsaw's time; no token, AI or automation. */
+/**
+ * A save that moves Acme's settings to Lumen Works: its tracker, calendar and Warsaw's time; no token, AI or
+ * automation, its problems going to Vikha's developers.
+ */
 export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
   const tracker = { site: 'https://lumen.example', email: 'pm@lumen.example', project: 'LUMEN', prioritiesPage: '7' };
   return {
@@ -65,6 +68,7 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
     timezone: 'Europe/Warsaw',
     ai: null,
     automations: [],
+    problems: { to: 'github' },
     ...over,
   };
 }

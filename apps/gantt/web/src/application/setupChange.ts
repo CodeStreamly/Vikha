@@ -6,7 +6,7 @@
  *
  * @remarks
  * The server keeps the name, the tracker (its site, account, project, token, priorities page, fields and statuses),
- * the calendar, the time zone, the AI and the automations. A part the window shows in a shape the server has no word
+ * the calendar, the time zone, the AI, the automations and where problems go (`setupProblems.ts`). A part the window shows in a shape the server has no word
  * for (a status in the backlog's or the waiting column, a due or estimate field, the AI turned on) is left as the
  * server holds it, so the window's setup after the save differs there and the save names it as not kept
  * (`setupParts.ts`).
@@ -14,6 +14,7 @@
 import type { TaskStatus, WorkspaceAi, WorkspaceChange, WorkspaceView } from '@vikha/domain';
 import type { GanttTask, WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { canonical } from '../domain/canonical.ts';
+import { problemsAsked } from './setupProblems.ts';
 
 /** The board's column each of the chart's statuses is shown in. */
 const COLUMNS: Readonly<Record<TaskStatus, GanttTask['status']>> = {
@@ -98,6 +99,7 @@ export function changeOf(next: WorkspaceSetup, view: WorkspaceView): WorkspaceCh
     timezone: next.tz,
     ai: aiOf(next.ai, view.ai),
     automations: next.automations ?? [],
+    problems: problemsAsked(next.problems),
   };
 }
 
@@ -112,5 +114,6 @@ export function viewAfter(view: WorkspaceView, change: WorkspaceChange): Workspa
     timezone: change.timezone,
     ai: change.ai,
     automations: change.automations,
+    problems: change.problems,
   };
 }

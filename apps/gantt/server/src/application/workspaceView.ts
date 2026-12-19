@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace's settings as the copy runs on them, for its settings window: its name, tracker, calendar, time zone,
- * team, AI and automations.
+ * team, AI, automations and where problems go (Vikha's developers on GitHub until the owner chooses).
  *
  * @remarks
  * The tokens never leave: the tracker's token only as whether one is set, the calendar's secret address not at all.
@@ -40,7 +40,7 @@ export async function workspaceView(copy: HeldCopy, access: Access): Promise<Wor
   const workspace = copy.held();
   if (workspace === null) return null;
   const { fixed } = copy.parts();
-  const { timeOff, ai, automations } = workspace.settings;
+  const { timeOff, ai, automations, problems } = workspace.settings;
   const team = await copy.team();
   return {
     name: workspace.name,
@@ -50,6 +50,7 @@ export async function workspaceView(copy: HeldCopy, access: Access): Promise<Wor
     team: access.areas.people === 'none' ? [] : team.members.map(({ id, name, email }) => ({ id, name, email })),
     ai: ai ?? null,
     automations: automations ?? [],
+    problems: problems ?? { to: 'github' },
     fixed: FIXED_PARTS.filter((part) => fixed[part] !== undefined),
   };
 }

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { httpWorkspaceView } from '../../src/infrastructure/httpWorkspaceView.ts';
 import { outcomesOf } from '../calls.ts';
-import { fakeServer } from '../fixtures.ts';
+import { fakeServer, makeEmail } from '../fixtures.ts';
 import { makeWorkspaceView } from '../settingUp.ts';
 
 void test('read is GET /api/workspace and answers the workspace as the server sends it', async () => {
@@ -48,4 +48,22 @@ void test('a field the page does not read is left out; a workspace it cannot rea
 void test("the server's other refusals are the rejection", async () => {
   const s = fakeServer(500, { error: 'Something went wrong on the server', code: 'r-1' });
   await assert.rejects(httpWorkspaceView(s.fetchFn).read(), /Something went wrong on the server/u);
+});
+
+void test('AC6: where problems go is read as the server keeps it; a choice the page does not know refuses the answer', async () => {
+  const read = (workspace: unknown) => httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read();
+  const choices = [
+    { to: 'link', link: 'https://forms.lumen.example' },
+    { to: 'email', email: makeEmail('help') },
+    { to: 'off' },
+  ] as const;
+  const kept = await Promise.all(
+    choices.map(async (problems) => (await read(makeWorkspaceView({ problems })))?.problems),
+  );
+  assert.deepEqual(kept, choices);
+  const broken = [{ to: 'slack' }, { to: 'link' }, { to: 'email', email: 7 }, null].map((problems) => ({
+    ...makeWorkspaceView(),
+    problems,
+  }));
+  assert.deepEqual(await outcomesOf(broken, read), Array<string>(4).fill('HTTP 200'));
 });

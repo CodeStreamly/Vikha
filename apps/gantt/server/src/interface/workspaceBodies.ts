@@ -6,7 +6,7 @@
  */
 import type { WorkspaceChange, WorkspaceWhy } from '@vikha/domain';
 import { z } from 'zod';
-import { AI, AUTOMATIONS, TRACKER_FIELDS, TRACKER_STATUSES } from '../common/workspaceSettings.ts';
+import { AI, AUTOMATIONS, PROBLEMS, TRACKER_FIELDS, TRACKER_STATUSES } from '../common/workspaceSettings.ts';
 
 /** A setting's text: at most 500 characters, its spaces around trimmed. */
 const TEXT = z.string().trim().max(500);
@@ -54,6 +54,7 @@ const CHANGE: z.ZodType<WorkspaceChange> = z
     timezone: ZONE,
     ai: AI.nullable(),
     automations: AUTOMATIONS,
+    problems: PROBLEMS,
   })
   .strict();
 

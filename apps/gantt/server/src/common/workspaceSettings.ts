@@ -3,7 +3,7 @@
 /**
  * The workspace's settings as zod reads them, the same where the page sends them (`interface/workspaceBodies.ts`)
  * and where the database keeps them (`infrastructure/database/workspaces.ts`): the tracker's fields and statuses,
- * the AI and the automations.
+ * the AI, the automations and where problems go.
  *
  * @remarks
  * It imports nothing of the server or the shared domain, as everything in `common/`; where a reading becomes a
@@ -52,3 +52,19 @@ const AUTOMATION = z
 
 /** The automations, at most a hundred. */
 export const AUTOMATIONS = z.array(AUTOMATION).max(100);
+
+/** Whether a team's form is a web address on https with no login in it. */
+function isFormAddress(link: string): boolean {
+  const url = URL.parse(link);
+  return url?.protocol === 'https:' && url.username + url.password === '';
+}
+
+/** Where a person's problems go: Vikha's developers on GitHub, the team's https form, the admin's e-mail, or nowhere. */
+export const PROBLEMS = z.discriminatedUnion('to', [
+  z.object({ to: z.literal('github') }).strict(),
+  z
+    .object({ to: z.literal('link'), link: z.string().trim().max(2000).refine(isFormAddress, 'an https address') })
+    .strict(),
+  z.object({ to: z.literal('email'), email: z.email().max(320) }).strict(),
+  z.object({ to: z.literal('off') }).strict(),
+]);

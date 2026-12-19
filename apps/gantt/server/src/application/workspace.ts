@@ -12,7 +12,7 @@
  * and its parts are made again over it. One change at a time: two first sign-ins make one demo.
  */
 import { behindDay, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
-import { catchUpDemo, fillDemo } from './demo.ts';
+import { catchUpDemo, demoProblems, fillDemo } from './demo.ts';
 import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -173,14 +173,14 @@ export class CopyWorkspace implements EntryDoor {
   }
 
   /**
-   * The kept demo held, then filled through the use cases as its owner; a plan read meanwhile, by a watcher too, waits
-   * on no catch-up.
+   * The kept demo held once its owner chose where its problems go, then filled through the use cases as its owner; a
+   * plan read meanwhile, by a watcher too, waits on no catch-up.
    */
   async #filled(kept: Workspace, by: { readonly made: string; readonly owner: string }): Promise<void> {
     const { demo, members } = this.#deps;
     const team = new TeamAccess(this, members);
     await this.#catching(async () => {
-      await this.#become(kept);
+      await this.#edited(kept, ...demoProblems(by.owner));
       await fillDemo({ parts: this.parts(), content: demo, team, ...by });
     });
   }
@@ -224,14 +224,16 @@ export class CopyWorkspace implements EntryDoor {
    * @throws RefusedError when there is no workspace; what the edit throws.
    */
   edit(edit: WorkspaceEdit, entry: WorkspaceEntry): Promise<Workspace> {
-    return this.#line.run(async () => {
-      const held = this.#workspace;
-      if (held === null) throw new RefusedError('This copy holds no workspace');
-      const next = edit(held, this.#parts.fixed);
-      await this.#deps.store.keepChange(next, entry);
-      await this.#become(next);
-      return next;
-    });
+    return this.#line.run(() => this.#edited(this.#workspace, edit, entry));
+  }
+
+  /** The edit of this workspace kept and held as {@link CopyWorkspace.edit} does, for a run already in the line. */
+  async #edited(held: Workspace | null, edit: WorkspaceEdit, entry: WorkspaceEntry): Promise<Workspace> {
+    if (held === null) throw new RefusedError('This copy holds no workspace');
+    const next = edit(held, this.#parts.fixed);
+    await this.#deps.store.keepChange(next, entry);
+    await this.#become(next);
+    return next;
   }
 
   /** Hold this workspace: its parts made again, and every watcher told. */
