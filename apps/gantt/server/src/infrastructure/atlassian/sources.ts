@@ -5,8 +5,7 @@
  * the cache when the account is set, else the cache alone.
  */
 import type { Priorities, TaskSource } from '../../application/ports.ts';
-import { fetchSendWith } from '../http.ts';
-import { publicOnly } from '../publicAddress.ts';
+import { publicOnly, trackerSend } from '../publicAddress.ts';
 import { minuteIn } from '../zone.ts';
 import { NoCredentials, type JiraCache } from './cache.ts';
 import { ConfluencePriorities } from './confluence.ts';
@@ -36,7 +35,7 @@ export function trackerSources(
 ): readonly [TaskSource, Priorities | null] {
   if (given === null) return [new NoCredentials(cache, shape), null];
   const { project, ...signedIn } = given;
-  const account = { ...signedIn, send: publicOnly(fetchSendWith('error')) };
+  const account = { ...signedIn, send: publicOnly(trackerSend) };
   const minute = (): string => minuteIn(new Date(), zone);
   return [
     new JiraMirror(new JiraApi(account, project, shape), cache, minute),

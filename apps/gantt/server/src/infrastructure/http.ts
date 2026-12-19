@@ -54,20 +54,39 @@ export class HttpStatusError extends Error {
   }
 }
 
+/** What a sender hands `fetch` with the URL. */
+interface FetchInit {
+  readonly method: HttpRequest['method'];
+  readonly headers: Record<string, string>;
+  readonly redirect: 'follow' | 'error';
+  readonly signal: AbortSignal;
+  readonly body: string | null;
+}
+
+/** What a sender reads of `fetch`'s answer. */
+interface FetchedAnswer {
+  readonly status: number;
+  readonly headers: { get(name: string): string | null };
+  text(): Promise<string>;
+}
+
+/** `fetch`: the runtime's own, or one with a connection of its own (the tracker's: `publicAddress.ts`). */
+export type Fetcher = (url: string, init: FetchInit) => Promise<FetchedAnswer>;
+
 /**
  * A sender with `fetch`, its answer read whole: `follow` goes where a redirect sends it, `error` fails on one (the
  * tracker, whose address a person sets: `publicAddress.ts`).
  */
-export function fetchSendWith(redirect: 'follow' | 'error'): Send {
+export function fetchSendWith(redirect: 'follow' | 'error', fetcher: Fetcher = fetch): Send {
   return async (request) => {
-    const init: RequestInit = {
+    const init: FetchInit = {
       method: request.method,
       headers: { ...request.headers },
       redirect,
       signal: AbortSignal.timeout(request.timeout * 1000),
       body: request.body ?? null,
     };
-    const response = await fetch(request.url, init);
+    const response = await fetcher(request.url, init);
     const text = await response.text();
     return { status: response.status, header: (name) => response.headers.get(name), text };
   };

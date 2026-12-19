@@ -25,6 +25,7 @@
     "pg": "catalog:",
     "pg-boss": "catalog:",
     "smol-toml": "catalog:",
+    "undici": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

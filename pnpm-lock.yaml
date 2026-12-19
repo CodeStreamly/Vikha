@@ -300,6 +300,9 @@ catalogs:
     typescript-eslint:
       specifier: 8.76.0
       version: 8.76.0
+    undici:
+      specifier: 8.14.1
+      version: 8.14.1
     vitest:
       specifier: 5.1.2
       version: 5.1.2
@@ -368,6 +371,9 @@ importers:
       smol-toml:
         specifier: 'catalog:'
         version: 1.9.1
+      undici:
+        specifier: 'catalog:'
+        version: 8.14.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2713,6 +2719,10 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
+  undici@8.14.1:
+    resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
+    engines: {node: '>=22.19.0'}
+
   unicorn-magic@0.3.0:
     resolution: {integrity: sha512-+QBBXBCvifc56fsbuxZQ6Sic3wqqc3WWaqxs58gvJrcOuN83HGTCwz3oS5phzU9LthRNE9VrJCFCLUgHeeFnfA==}
     engines: {node: '>=18'}
@@ -4951,6 +4961,8 @@ snapshots:
   underscore@1.13.8: {}
 
   undici-types@8.9.0: {}
+
+  undici@8.14.1: {}
 
   unicorn-magic@0.3.0: {}
 

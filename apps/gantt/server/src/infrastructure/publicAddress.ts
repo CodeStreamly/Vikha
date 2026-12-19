@@ -6,13 +6,15 @@
  *
  * @remarks
  * The tracker's address is set in the settings window by a person, so a request to it is checked here before it
- * leaves; the sender under it follows no redirect (`fetchSendWith('error')`), so a public tracker cannot pass the
- * request on inside. The ranges are IANA's special-purpose registries for IPv4 and IPv6; an IPv4 address written
+ * leaves, and again by the connection itself: its own lookup refuses an address that is not public and connects only
+ * to the addresses it checked, so a name whose answer changes after the first check still leads nowhere inside
+ * (`trackerSend`). The sender follows no redirect, so a public tracker cannot pass the request on inside. The ranges are IANA's special-purpose registries for IPv4 and IPv6; an IPv4 address written
  * as IPv6 (`::ffff:a.b.c.d`) is checked as the IPv4 one (Node's `net.BlockList`).
  */
 import { lookup } from 'node:dns/promises';
-import { BlockList, isIP } from 'node:net';
-import type { Send } from './http.ts';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
+import { Agent, fetch as connectedFetch } from 'undici';
+import { fetchSendWith, type Fetcher, type Send } from './http.ts';
 
 /** The addresses a name resolves to, every one of them. */
 export type Resolve = (hostname: string) => Promise<readonly string[]>;
@@ -102,10 +104,49 @@ export function publicOnly(send: Send, resolve: Resolve = systemResolve): Send {
       throw new PrivateAddressError(`The tracker is reached over https only, not ${url.protocol}//${url.host}`);
     }
     const host = bareHost(url);
-    const addresses = isIP(host) === 0 ? await resolve(host) : [host];
-    if (addresses.length === 0 || !addresses.every(isPublicAddress)) {
-      throw new PrivateAddressError(`The tracker is never reached at ${url.hostname}, which is not a public address`);
-    }
+    const refused = refusal(url.hostname, isIP(host) === 0 ? await resolve(host) : [host]);
+    if (refused !== null) throw refused;
     return send(request);
   };
 }
+
+/** Why no address of the name may be connected to, or null when every one is public. */
+function refusal(hostname: string, addresses: readonly string[]): PrivateAddressError | null {
+  return addresses.length === 0 || !addresses.every(isPublicAddress)
+    ? new PrivateAddressError(`The tracker is never reached at ${hostname}, which is not a public address`)
+    : null;
+}
+
+/**
+ * The lookup a connection to the tracker makes: every address of the name is public, or the connection is refused;
+ * it is made only to the addresses checked here.
+ */
+export function publicLookup(resolve: Resolve = systemResolve): LookupFunction {
+  return (hostname, options, callback) => {
+    resolve(hostname).then(
+      (addresses) => {
+        const refused = refusal(hostname, addresses);
+        const [first = hostname] = addresses;
+        if (refused !== null) callback(refused, hostname);
+        else if (options.all === true)
+          callback(
+            null,
+            addresses.map((address) => ({ address, family: isIP(address) })),
+          );
+        else callback(null, first, isIP(first));
+      },
+      (error: unknown) => {
+        callback(error instanceof Error ? error : new Error(String(error)), hostname);
+      },
+    );
+  };
+}
+
+/** The connections to the tracker, each through `publicLookup`. */
+const TRACKER_CONNECTIONS = new Agent({ connect: { lookup: publicLookup() } });
+
+/** `fetch` over the tracker's connections. */
+const trackerFetch: Fetcher = (url, init) => connectedFetch(url, { ...init, dispatcher: TRACKER_CONNECTIONS });
+
+/** The tracker's sender: no redirect followed, every connection to a public address only. */
+export const trackerSend: Send = fetchSendWith('error', trackerFetch);

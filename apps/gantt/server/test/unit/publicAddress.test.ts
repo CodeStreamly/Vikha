@@ -6,12 +6,18 @@
  * refused before it leaves; a redirect is never followed.
  */
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo, LookupFunction } from 'node:net';
 import { test } from 'vitest';
 import type { HttpAnswer, Send } from '../../src/infrastructure/http.ts';
 import { fetchSendWith } from '../../src/infrastructure/http.ts';
-import { isPublicAddress, publicOnly, type Resolve } from '../../src/infrastructure/publicAddress.ts';
+import {
+  isPublicAddress,
+  publicLookup,
+  publicOnly,
+  trackerSend,
+  type Resolve,
+} from '../../src/infrastructure/publicAddress.ts';
 import { makeRequest } from '../factories.ts';
 
 /** The addresses Vikha may never call for a tracker, and some it may. */
@@ -67,6 +73,13 @@ function makeKeptSend(): { readonly send: Send; readonly asked: string[] } {
       return Promise.resolve(answer);
     },
   };
+}
+
+/** The port a local test server listens on, once it does. */
+async function listening(server: Server): Promise<number> {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address: AddressInfo | string | null = server.address();
+  return typeof address === 'object' && address !== null ? address.port : 0;
 }
 
 /** A resolver that gives these addresses for every name. */
@@ -135,11 +148,65 @@ test('the real resolver finds localhost on the copy itself, so it is refused', a
 
 test('a sender that refuses redirects fails on one instead of following it', async () => {
   const server = createServer((_request, response) => response.writeHead(302, { Location: '/elsewhere' }).end());
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address: AddressInfo | string | null = server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : 0;
+  const port = await listening(server);
   try {
     await assert.rejects(fetchSendWith('error')(makeRequest(`http://127.0.0.1:${String(port)}/`)), TypeError);
+  } finally {
+    server.close();
+  }
+});
+
+/** What a lookup handed to the connection answered: the addresses, or the error's name. */
+function lookedUp(lookup: LookupFunction, all: boolean): Promise<unknown> {
+  return new Promise((resolve) => {
+    lookup('lumen.example', { all }, (error, address, family) => {
+      resolve(error === null ? [address, family] : error.name);
+    });
+  });
+}
+
+test('the connection is made only to the public addresses its own lookup found', async () => {
+  const lookup = publicLookup(resolvingTo('93.184.216.34', '2606:4700::1111'));
+  assert.deepEqual(await lookedUp(lookup, false), ['93.184.216.34', 4]);
+  assert.deepEqual(await lookedUp(lookup, true), [
+    [
+      { address: '93.184.216.34', family: 4 },
+      { address: '2606:4700::1111', family: 6 },
+    ],
+    undefined,
+  ]);
+});
+
+test('the connection is refused when its own lookup finds an address that is not public, or none', async () => {
+  const answers = await Promise.all(
+    [resolvingTo('93.184.216.34', '127.0.0.1'), resolvingTo('10.0.0.5'), resolvingTo()].map((resolve) =>
+      lookedUp(publicLookup(resolve), false),
+    ),
+  );
+  assert.deepEqual(answers, ['PrivateAddressError', 'PrivateAddressError', 'PrivateAddressError']);
+});
+
+test('a name the lookup cannot resolve fails the connection with its resolver error', async () => {
+  const unknownName = new Error('getaddrinfo ENOTFOUND lumen.example');
+  const lookup = publicLookup(() => Promise.reject(unknownName));
+  const failed = await new Promise<unknown>((resolve) => {
+    lookup('lumen.example', { all: false }, (error) => {
+      resolve(error);
+    });
+  });
+  assert.equal(failed, unknownName);
+});
+
+test('the tracker sender does not connect to a name that leads inside, whatever was checked before', async () => {
+  const asked: string[] = [];
+  const server = createServer((request, response) => {
+    asked.push(request.url ?? '');
+    response.end('inside');
+  });
+  const port = await listening(server);
+  try {
+    await assert.rejects(trackerSend(makeRequest(`http://localhost:${String(port)}/rest`)), TypeError);
+    assert.deepEqual(asked, []);
   } finally {
     server.close();
   }

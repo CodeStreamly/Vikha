@@ -12,6 +12,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import { test, vi } from 'vitest';
+import type * as Undici from 'undici';
 import { authorizeCalendar, importPayments, main } from '../../src/commands.ts';
 import { GoogleCalendar } from '../../src/infrastructure/calendar/google.ts';
 import { IcsCalendar } from '../../src/infrastructure/calendar/ics.ts';
@@ -28,6 +29,12 @@ import { FakeProcess, folder, KeptReports, servedUntilStopped } from '../serving
 import { makeWorld } from '../factories.ts';
 import { FIXTURES } from '../support.ts';
 import { othersOn, schedulesIn, withDatabase } from './databases.ts';
+
+/** The tracker's own `fetch` answers an empty page of tasks: the wiring is tested here, not the network. */
+vi.mock('undici', async (original) => ({
+  ...(await original<typeof Undici>()),
+  fetch: () => Promise.resolve(new Response('{"issues": [], "isLast": true}')),
+}));
 
 /** The environment every wiring needs besides the database. */
 function baseEnv(root: string): Record<string, string> {
@@ -276,7 +283,6 @@ test('the authorize command with no flow given asks the consent from the client 
 test('a pull from Jira is stamped with the minute in the team time zone', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-03T18:15:00Z'));
-  vi.stubGlobal('fetch', () => Promise.resolve(new Response('{"issues": [], "isLast": true}')));
   try {
     const site = { ATLASSIAN_SITE: 'https://93.184.216.34' };
     const [mirror] = atlassian(
@@ -287,6 +293,5 @@ test('a pull from Jira is stamped with the minute in the team time zone', async 
     assert.equal(await mirror.pulledAt(), '2026-12-03T20:15');
   } finally {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
   }
 });

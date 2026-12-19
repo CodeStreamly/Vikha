@@ -50,6 +50,7 @@ catalog:
   # `typescript <6.1.0`; moves when typescript-eslint does.
   "typescript": 6.0.3
   "typescript-eslint": 8.76.0
+  "undici": 8.14.1
   "vitest": 5.1.2
   "zod": 4.6.7
 
