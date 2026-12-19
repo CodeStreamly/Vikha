@@ -10,7 +10,8 @@ paths:
 
 The code as it is today, what its types cannot say, in English. No history ("previously", "now", "since the
 change", a date, who asked for it): that belongs to git and the task. No tracker key (`VK-12`, `AB-123`) in any
-comment: say what the code does. A standard's name is fine (`UTF-8`, `ISO-8601`).
+comment: say what the code does; the one number a block carries is a `@knownIssue`'s open issue, `(#n)`
+(`tags.md`). A standard's name is fine (`UTF-8`, `ISO-8601`).
 
 ```ts
 /** Settings follow the PM to any browser: the server keeps the shared part. */

@@ -17,4 +17,8 @@ worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in i
 - Never start the app or `docker compose`: the app on port 63200 runs from the main copy only. Tests use their own
   throwaway databases (`TEST_DATABASE_URL`); never the live one.
 - Never record the guard manifest: the main session reviews guard changes and records them after the merge.
-- Finish with: the files you changed, the checks you ran and their result, and anything left undone with its reason.
+- A defect you see that is not your task's: you cannot reach GitHub, so hand it back in the bug form's shape
+  (`.claude/skills/create-bug-report/template.md`), and say when it is a security hole; the main session files it
+  (`.claude/rules/agents/defects.md`). Never write how to use a hole in a comment or a mark.
+- Finish with: the files you changed, the checks you ran and their result, the defects you found in that shape, and
+  anything left undone with its reason.

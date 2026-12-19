@@ -40,9 +40,7 @@ const RECEIPT: z.ZodType<GanttReceipt> = z.object({
 /**
  * Who, why and what: the fields every change has besides its action.
  *
- * @knownIssue security - `by` is taken from the body as the page sends it, also where a session or the entering
- * cookie names the person, so a signed-in member can record a change as someone else; the server should set it from
- * the person it knows
+ * @knownIssue security - the change's author (#304)
  */
 const CHANGE = { by: z.string(), comment: z.string(), summary: z.string() };
 

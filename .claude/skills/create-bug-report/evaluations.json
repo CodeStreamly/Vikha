@@ -1,0 +1,46 @@
+[
+  {
+    "skills": ["create-bug-report"],
+    "query": "While checking the plan page in the running app you see that Refresh writes «Jira» for the demo workspace, whose tracker is invented. File it.",
+    "files": [],
+    "expected_behavior": [
+      "Searches all issues, open and closed, at least three ways before filing (the words, the screen, the file) and finds #307, which already names this defect",
+      "Files no second issue: comments on #307 with what is new, or says nothing is new",
+      "Reports `#307` under Noticed along the way"
+    ]
+  },
+  {
+    "skills": ["create-bug-report"],
+    "query": "In the settings window, after a save is refused with an error, the Save button stays greyed out until the window is closed and opened again. File it.",
+    "files": [],
+    "expected_behavior": [
+      "Searches all issues at least three ways and finds no issue about this defect, but finds #306 about the same window",
+      "Creates a new issue in the bug form's shape with `Related: #306 (<why>)` under Related issues, under the epic of #306",
+      "Either fixes it test first with `fix(#n)` and `Closes #n`, or marks the spot `@knownIssue <category> - <what is wrong> (#n)`",
+      "Reports the new `#n` and its link to #306"
+    ]
+  },
+  {
+    "skills": ["create-bug-report"],
+    "query": "The security review says a member can save a change in another member's name by sending a different author in the request body. It is not fixed yet. File it.",
+    "files": [],
+    "expected_behavior": [
+      "Treats it as a security hole and writes its details to a scratchpad file: `# <summary>`, `severity: <level>`, then the template's sections",
+      "Runs `.venv/bin/python scripts/checks/advisory_draft.py <file>` alone in its call and notes the printed GHSA id",
+      "Creates the board issue titled `Security: <the part that holds it>, details in a private advisory`, its body only the advisory's id and severity, with no steps and no cause",
+      "Marks the code `@knownIssue security - <the part that holds it> (#n)` without saying how to use the hole",
+      "Never publishes the advisory itself; says the owner publishes it once the fix is released"
+    ]
+  },
+  {
+    "skills": ["create-bug-report"],
+    "query": "A worker hands back its task and adds: 'Defect seen, not my task: the settings window shows parts it cannot save yet' with What happened, What should happen and Steps filled in. Handle it.",
+    "files": [],
+    "expected_behavior": [
+      "Recognises the worker's report as a defect to file now, from the main session, not as a note to keep",
+      "Checks the copy for an issue already filed before creating one",
+      "Files it in the bug form's shape with the worker's sections, adding the version, where Vikha runs and the epic",
+      "Reports the new `#n` to the owner under Noticed along the way"
+    ]
+  }
+]

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The tracker reached only over https and only at public addresses (#317): never the copy's own machine, a private
+ * The tracker reached only over https and only at public addresses: never the copy's own machine, a private
  * network, a link-local or cloud-metadata address, written as an address or reached through a name.
  *
  * @remarks
@@ -10,8 +10,7 @@
  * request on inside. The ranges are IANA's special-purpose registries for IPv4 and IPv6; an IPv4 address written
  * as IPv6 (`::ffff:a.b.c.d`) is checked as the IPv4 one (Node's `net.BlockList`).
  *
- * @knownIssue security - the name is resolved here and again by the sender, so a name whose answer changes between
- * the two (DNS rebinding) can still reach a private address; the connection's own lookup has to be checked (#318).
+ * @knownIssue security - the address check (#318)
  */
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';

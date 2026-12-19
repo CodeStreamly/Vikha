@@ -1,5 +1,6 @@
 name: Bug report
 description: Something in Vikha does not work as it should.
+type: Bug
 labels: [bug]
 body:
   - type: markdown
@@ -11,7 +12,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: The version Vikha shows (Settings, or `/health` → `version`).
+      description: The version Vikha shows (Settings, or `/health` → `version`), or `main` at its commit.
       placeholder: 0.1.0
     validations:
       required: true
@@ -19,7 +20,14 @@ body:
     id: what
     attributes:
       label: What happened
-      description: What you did, what you expected, and what happened instead.
+      description: What Vikha does, as seen.
+    validations:
+      required: true
+  - type: textarea
+    id: should
+    attributes:
+      label: What should happen
+      description: What it should do instead, and where that is said (a rule, a decision, the docs) if you know.
     validations:
       required: true
   - type: textarea
@@ -33,7 +41,7 @@ body:
     validations:
       required: true
   - type: dropdown
-    id: where
+    id: runs
     attributes:
       label: Where Vikha runs
       options:
@@ -43,6 +51,36 @@ body:
         - Other
     validations:
       required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where in Vikha
+      description: The screen, the route or the agent's tool; the file and line when the cause is known.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - data lost
+        - wrong result
+        - inconvenience
+    validations:
+      required: true
+  - type: dropdown
+    id: found
+    attributes:
+      label: How it was found
+      options:
+        - using Vikha
+        - a test
+        - the security review
+        - a live check
+        - a known-issue mark in the code
+  - type: textarea
+    id: related
+    attributes:
+      label: Related issues
+      description: Issues about the same screen, cause or rule (`#123`), or the one this is a regression of.
   - type: textarea
     id: logs
     attributes:
