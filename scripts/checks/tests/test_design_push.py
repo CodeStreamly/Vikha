@@ -20,7 +20,14 @@ from test_design_pull import origin_and_clone, push_commit
 own_home = test_dialog_push.own_home  # the home folder of the test's own, its git config naming who commits
 
 MESSAGE = "Folded menu: the mark centred\n\n### What changed visually\n- the mark\n\n### Checks run locally\n- all\n"
-GREEN = {"state": "OPEN", "mergeable": "MERGEABLE", "statusCheckRollup": [{"conclusion": "SUCCESS"}]}
+GREEN = {
+    "number": 7,
+    "isCrossRepository": False,
+    "headRefOid": "HEAD",  # stands for the clone's branch head, put in by `merged`
+    "state": "OPEN",
+    "mergeable": "MERGEABLE",
+    "statusCheckRollup": [{"conclusion": "SUCCESS"}],
+}
 BRANCH = "dev/menu-mark"
 
 
@@ -43,6 +50,7 @@ class Design:
     origin: Path
     clone: Path
     gh: FakeGh
+    head: str = ""
 
 
 @pytest.fixture(name="design")
@@ -70,8 +78,13 @@ def pushed(design: Design, capsys: pytest.CaptureFixture[str]) -> tuple[int, str
 
 
 def merged(design: Design, view: object, capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
-    """The exit code of `merge menu-mark` when GitHub shows the pull request as `view`, and what it wrote."""
-    design.gh.answers["pr view"] = (True, json.dumps(view))
+    """The exit code of `merge menu-mark` when GitHub shows the pull request as `view`, and what it wrote.
+
+    The clone is on its stage first; a `headRefOid` of "HEAD" in the view becomes that stage's commit."""
+    on_stage(design.clone)
+    run_git(design.clone, "push", "-q", "origin", BRANCH)
+    design.head = run_git(design.clone, "rev-parse", "HEAD")
+    design.gh.answers["pr view"] = (True, json.dumps(view).replace('"HEAD"', f'"{design.head}"'))
     code = design_push.merge(design.clone, "menu-mark")
     out = capsys.readouterr()
     return code, out.err or out.out
@@ -148,12 +161,10 @@ def test_a_branch_the_origin_refuses_is_said_and_no_pull_request_is_opened(
 def test_a_green_pull_request_is_merged_its_branch_deleted_and_the_clone_put_back_on_main(
     design: Design, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    on_stage(design.clone)
-    run_git(design.clone, "push", "-q", "origin", BRANCH)
     design.gh.answers["pr merge"] = (True, "")
     expected = f"{BRANCH} is merged into the design repository's main, and the clone is back on main.\n"
     assert merged(design, GREEN, capsys) == (0, expected)
-    assert design.gh.calls[-1] == ("pr", "merge", BRANCH, "--merge")
+    assert design.gh.calls[-1] == ("pr", "merge", "7", "--merge", "--match-head-commit", design.head)
     assert BRANCH not in run_git(design.origin, "branch", "--list")
     assert run_git(design.clone, "symbolic-ref", "--short", "HEAD") == "main"
 
@@ -161,8 +172,10 @@ def test_a_green_pull_request_is_merged_its_branch_deleted_and_the_clone_put_bac
 @pytest.mark.parametrize(
     "case",
     [
-        ({"state": "MERGED"}, "no open pull request"),
-        ([GREEN], "no open pull request"),
+        ({**GREEN, "state": "MERGED"}, "no open pull request"),
+        ([GREEN], "not one of the design repository's own branches"),
+        ({**GREEN, "isCrossRepository": True}, "not one of the design repository's own branches"),
+        ({**GREEN, "headRefOid": "0" * 40}, "the pull request's head is not the clone's branch as it is"),
         ({**GREEN, "mergeable": "CONFLICTING"}, "not mergeable (CONFLICTING)"),
         ({**GREEN, "mergeable": "UNKNOWN"}, "has not worked out yet whether it merges"),
         ({**GREEN, "statusCheckRollup": []}, "no check has reported yet"),
@@ -184,10 +197,16 @@ def test_a_pull_request_not_open_mergeable_and_green_is_not_merged(
 def test_a_merge_github_refuses_is_said_and_the_clone_is_left_as_it_was(
     design: Design, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    on_stage(design.clone)
     design.gh.answers["pr merge"] = (False, "base branch policy")
     assert merged(design, GREEN, capsys) == (1, "design merge: gh pr merge failed: base branch policy\n")
     assert run_git(design.clone, "symbolic-ref", "--short", "HEAD") == BRANCH
+
+
+def test_a_stage_the_clone_does_not_hold_is_not_merged_and_github_is_not_asked(
+    design: Design, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert design_push.merge(design.clone, "menu-mark") == 1
+    assert (capsys.readouterr().err, design.gh.calls) == (f"design merge: the clone has no branch {BRANCH}\n", [])
 
 
 def test_a_folder_that_is_no_clone_of_the_design_repository_is_left_alone(

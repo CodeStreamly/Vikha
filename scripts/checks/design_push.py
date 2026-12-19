@@ -16,9 +16,11 @@ nothing uncommitted, built on its origin's main, and its last commit's message c
 described by that commit, or leaves the open one updated by the push. The title and body come from git, never from a
 file the sandboxed agent names, so nothing else on the machine can be published.
 
-`merge` merges that pull request only when GitHub says it is open, mergeable and every check of it passed (still
-running is said and nothing is done: run it again later), as a merge commit, then deletes the branch on the origin
-and puts the clone back on its origin's main.
+`merge` merges that pull request only when it is the design repository's own branch (not a fork's of the same name),
+its head is the clone's `dev/<topic>` as it is, and GitHub says it is open, mergeable and every check of it passed
+(still running is said and nothing is done: run it again later); it merges by the pull request's number, at that
+head only (`--match-head-commit`), as a merge commit, then deletes the branch on the origin and puts the clone back on
+its origin's main.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ REPOSITORY = "CodeStreamly/Vikha-design"
 TOPIC = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 SECTIONS = ("What changed visually", "Checks run locally")
 PASSED = frozenset({"SUCCESS", "SKIPPED", "NEUTRAL"})
+FIELDS = "number,state,mergeable,statusCheckRollup,headRefOid,isCrossRepository"
 
 
 def gh(*args: str) -> tuple[bool, str]:
@@ -114,15 +117,33 @@ def blocked(view: Json | Unparsed) -> str | None:
     return f"a check has not passed yet ({waiting[0] or 'running'}): run merge again later" if waiting else None
 
 
+def foreign(view: Json | Unparsed, head: str) -> str | None:
+    """Why the pull request shown is not the clone's own stage: from a fork, or at another commit than its head."""
+    if not isinstance(view, dict) or view.get("isCrossRepository") is not False:
+        return "the pull request of that branch is not one of the design repository's own branches"
+    if view.get("headRefOid") != head:
+        return "the pull request's head is not the clone's branch as it is: push it first"
+    return None
+
+
+def merged_one(clone: Path, branch: str) -> str | None:
+    """Merge the clone's stage by its pull request's number, at the clone's head only; else say why not."""
+    found, head = git(clone, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")
+    if not found:
+        return f"the clone has no branch {branch}"
+    _, said = gh("pr", "view", branch, "--json", FIELDS)
+    view = parse_json(said)
+    refused = foreign(view, head) or blocked(view)
+    if refused is not None or not isinstance(view, dict):
+        return refused
+    merged, why = gh("pr", "merge", str(view.get("number")), "--merge", "--match-head-commit", head)
+    return None if merged else f"gh pr merge failed: {why}"
+
+
 def merge(clone: Path, topic: str) -> int:
     """Merge the pull request of `dev/<topic>` once every check passed, delete the branch, put the clone on main."""
     branch = f"dev/{topic}"
-    refused = refusal(clone)
-    _, said = (False, "") if refused else gh("pr", "view", branch, "--json", "state,mergeable,statusCheckRollup")
-    refused = refused or blocked(parse_json(said))
-    if refused is None:
-        merged, why = gh("pr", "merge", branch, "--merge")
-        refused = None if merged else f"gh pr merge failed: {why}"
+    refused = refusal(clone) or merged_one(clone, branch)
     if refused is not None:
         print(f"design merge: {refused}", file=sys.stderr)
         return 1
