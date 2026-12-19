@@ -200,7 +200,7 @@ test('a Jira login gives way to the name in the team file', () => {
   assert.equal(planOf(over(items))[0].people.find((p) => p.id === 'dev-1')?.name, 'Dana');
 });
 
-test('hours logged in the last 26 weeks count, by their author', () => {
+test('every hour logged on a drawn item counts, however long ago, by its author', () => {
   const worklogs = [
     { author: { accountId: 'dev-1' }, started: '2026-12-01T10:00:00.000+0200', timeSpentSeconds: 5400 },
     { author: { accountId: 'pm-1' }, started: '2026-11-30T23:30:00.000+0200', timeSpentSeconds: 3600 },
@@ -210,6 +210,7 @@ test('hours logged in the last 26 weeks count, by their author', () => {
   ];
   const items = rawItems().map((raw) => (raw.key === 'AC-1' ? { ...raw, worklogs } : raw));
   assert.deepEqual(planOf(over(items))[0].worklogs, [
+    { person: 'dev-1', date: '2026-01-01', hours: 1, key: 'AC-1' },
     { person: 'pm-1', date: '2026-11-30', hours: 1, key: 'AC-1' },
     { person: 'dev-1', date: '2026-12-01', hours: 1.5, key: 'AC-1' },
   ]);

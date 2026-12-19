@@ -6,11 +6,12 @@
  * @remarks
  * An item's project is the one the task names, else its parent chain's; its epic is the nearest epic up the chain. Only
  * items with a project are drawn; a link to an item not drawn is dropped. Projects come by priority, 10 first, then by
- * name. Hours logged are every worklog of the last 26 weeks on the drawn items, by its author, on the day it started.
+ * name. Hours logged are every worklog on the drawn items, however long ago, by its author, on the day it started: earned
+ * value counts every task done since its work began, so its actual hours must count as far back.
  * Nothing here reads the network, the disk or the clock: the same input always gives the same plan.
  */
 import { roundHalfEven, type GanttItem, type GanttPlan, type GanttProject, type Worklog } from '@vikha/domain';
-import { addDays, byKeys, byText } from './days.ts';
+import { byKeys, byText } from './days.ts';
 import { people, timeOff } from './people.ts';
 import type { SourcedTask } from './tasks.ts';
 import type { Team } from './team.ts';
@@ -30,9 +31,6 @@ export interface Sources {
   /** The address a task's key is appended to, to open it in its source; empty when there is none. */
   readonly taskUrlBase: string;
 }
-
-/** How far back hours logged are shown, in days (26 weeks). */
-const WORKLOG_DAYS = 26 * 7;
 
 /**
  * The project's id in the page's address: «Acme — Website» is `acmewebsite`.
@@ -79,14 +77,13 @@ function keyOrder(item: GanttItem): readonly [string, number] {
   return [prefix, /^\d+$/u.test(number) ? Number(number) : 0];
 }
 
-/** One entry per worklog on the drawn items since 26 weeks ago, by day, key and person. */
+/** One entry per worklog on the drawn items, by day, key and person. */
 function worklogs(src: Sources, keys: ReadonlySet<string>): Worklog[] {
-  const since = addDays(src.today, -WORKLOG_DAYS);
   const out = src.tasks
     .filter((task) => keys.has(task.item.key))
     .flatMap((task) =>
       task.logged.flatMap(({ person, date, seconds }): Worklog[] => {
-        if (person === null || date === null || date < since || seconds <= 0) return [];
+        if (person === null || date === null || seconds <= 0) return [];
         return [{ person, date, hours: roundHalfEven(seconds / 3600, 2), key: task.item.key }];
       }),
     );
