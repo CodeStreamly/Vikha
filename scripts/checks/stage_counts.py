@@ -61,11 +61,18 @@ def fallow(_: tuple[str, ...], text: str) -> Counts:
     return Counts(found, "issues", first(r"(\d+) entry points detected", text) or None, "entry points")
 
 
+PYTEST = re.compile(r"^=*\s*(?:(\d+) failed)?(?:, )?(?:(\d+) passed)?(?:, [^\n]*)? in [\d.]+s", re.MULTILINE)
+
+
+def pytest_runs(_: tuple[str, ...], text: str) -> Counts:
+    """Every pytest summary in the log added up: a stage may run pytest more than once."""
+    runs = [parts for parts in groups(PYTEST, text) if any(parts)]
+    failed = sum(number(parts[0]) for parts in runs)
+    return Counts(failed, "failed", failed + sum(number(parts[1]) for parts in runs), "tests")
+
+
 READERS: list[tuple[re.Pattern[str], Reader]] = [
-    (  # pytest -q: `2 failed, 976 passed in 61.2s`
-        re.compile(r"^=*\s*(?:(\d+) failed)?(?:, )?(?:(\d+) passed)?(?:, [^\n]*)? in [\d.]+s", re.MULTILINE),
-        lambda g, _: Counts(number(g[0]), "failed", number(g[0]) + number(g[1]), "tests"),
-    ),
+    (PYTEST, pytest_runs),  # pytest -q: `2 failed, 976 passed in 61.2s`
     (  # Vitest: `Tests  2 failed | 282 passed (284)`
         re.compile(r"^\s*Tests\s+(?:(\d+) failed)?[^(\n]*\((\d+)\)", re.MULTILINE),
         lambda g, _: Counts(number(g[0]), "failed", number(g[1]), "tests"),

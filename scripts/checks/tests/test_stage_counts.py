@@ -16,6 +16,7 @@ JSCPD = "│ Total:     │ 153            │ 14253       │\n└──┘\nFo
         ("2 failed, 976 passed in 61.20s (0:01:01)", "2 failed · 978 tests checked"),
         ("3 failed in 0.40s", "3 failed · 3 tests checked"),
         ("978 passed in 65.44s\nDone in 66.1s", "0 failed · 978 tests checked"),
+        ("1 failed, 1390 passed in 40.12s\nTOTAL 99%\n7 passed in 9.01s", "1 failed · 1398 tests checked"),
         (
             "Test Files  1 failed | 29 passed (30)\n      Tests  2 failed | 282 passed (284)",
             "2 failed · 284 tests checked",
