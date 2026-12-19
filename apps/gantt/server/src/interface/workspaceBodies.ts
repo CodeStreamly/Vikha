@@ -24,14 +24,10 @@ const ZONE = z
     }
   });
 
-/** Whether a tracker's address is a plain web address: http or https, no login, query or fragment in it. */
+/** Whether a tracker's address is a plain web address: https, no login, query or fragment in it. */
 function isPlainSite(site: string): boolean {
   const url = URL.parse(site);
-  return (
-    url !== null &&
-    ['http:', 'https:'].includes(url.protocol) &&
-    url.username + url.password + url.search + url.hash === ''
-  );
+  return url?.protocol === 'https:' && url.username + url.password + url.search + url.hash === '';
 }
 
 /** A tracker's address: none yet, or a plain web address, its trailing slashes dropped. */

@@ -16,8 +16,15 @@ import { catchUpDemo, fillDemo } from './demo.ts';
 import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
-import { deletable, roleIn, type Deleter, type Workspace, type WorkspaceRole } from '../domain/workspace.ts';
-import { changedWorkspace } from '../domain/workspaceChange.ts';
+import {
+  deletable,
+  NotOwnerError,
+  roleIn,
+  type Deleter,
+  type Workspace,
+  type WorkspaceRole,
+} from '../domain/workspace.ts';
+import { changedWorkspace, movesTheCalendar } from '../domain/workspaceChange.ts';
 import type { Clock } from './ports.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
@@ -210,12 +217,16 @@ export class CopyWorkspace implements EntryDoor {
   /**
    * Keep the workspace's settings as the change sets them, logged with who and why, and hold it: its parts made again.
    *
-   * @throws RefusedError when there is no workspace, or the change sets what the copy's environment sets.
+   * @throws RefusedError when there is no workspace, or the change sets what the copy's environment sets;
+   * NotOwnerError when someone but the owner points time off at another calendar.
    */
   change(change: WorkspaceChange, entry: WorkspaceEntry): Promise<void> {
     return this.#line.run(async () => {
       const held = this.#workspace;
       if (held === null) throw new RefusedError('This copy holds no workspace');
+      if (movesTheCalendar(held, change, this.#parts.fixed) && roleIn(held.settings, entry.by) !== 'owner') {
+        throw new NotOwnerError("Only the workspace's owner changes the calendar time off is read from");
+      }
       const next = changedWorkspace(held, change, this.#parts.fixed);
       await this.#deps.store.keepChange(next, entry);
       await this.#become(next);

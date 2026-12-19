@@ -54,18 +54,27 @@ export class HttpStatusError extends Error {
   }
 }
 
-/** A request sent with `fetch`, its answer read whole. */
-export const fetchSend: Send = async (request) => {
-  const init: RequestInit = {
-    method: request.method,
-    headers: { ...request.headers },
-    signal: AbortSignal.timeout(request.timeout * 1000),
-    ...(request.body === undefined ? {} : { body: request.body }),
+/**
+ * A sender with `fetch`, its answer read whole: `follow` goes where a redirect sends it, `error` fails on one (the
+ * tracker, whose address a person sets: `publicAddress.ts`).
+ */
+export function fetchSendWith(redirect: 'follow' | 'error'): Send {
+  return async (request) => {
+    const init: RequestInit = {
+      method: request.method,
+      headers: { ...request.headers },
+      redirect,
+      signal: AbortSignal.timeout(request.timeout * 1000),
+      body: request.body ?? null,
+    };
+    const response = await fetch(request.url, init);
+    const text = await response.text();
+    return { status: response.status, header: (name) => response.headers.get(name), text };
   };
-  const response = await fetch(request.url, init);
-  const text = await response.text();
-  return { status: response.status, header: (name) => response.headers.get(name), text };
-};
+}
+
+/** A request sent with `fetch`, its answer read whole, redirects followed. */
+export const fetchSend: Send = fetchSendWith('follow');
 
 /**
  * The answer's text.

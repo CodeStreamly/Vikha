@@ -62,7 +62,7 @@ async function viewed(c: Ctx, services: Services): Promise<Response> {
 
 /** `PUT /api/workspace`: the save kept as the person's, answered with the settings after it. */
 function saved(c: Ctx, services: Services): Promise<Response> {
-  return bodyAnswered(c, { limit: SAVE_LIMIT, forbidding: null }, async (text) => {
+  return bodyAnswered(c, { limit: SAVE_LIMIT, forbidding: NotOwnerError }, async (text) => {
     const person = await asking(c, services);
     if (person === null) return json(c, 401, { error: 'Enter first' });
     const [change, why] = workspaceSave(text);

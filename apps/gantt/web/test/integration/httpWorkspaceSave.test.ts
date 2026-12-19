@@ -23,6 +23,13 @@ void test('the AI with every setting, the automations and what the environment s
   assert.deepEqual(read, view);
 });
 
+void test('an automation whose id, template, kind and project are texts is read with them', async () => {
+  const automation = makeAutomation({ id: 'auto-1', template: 'weekly-report', kind: 'report', project: 'ACME' });
+  const view = makeWorkspaceView({ automations: [automation] });
+  const read = await httpWorkspaceView(fakeServer(200, { workspace: view }).fetchFn).read();
+  assert.deepEqual(read?.automations, [automation]);
+});
+
 void test('an AI with none of its settings chosen is read with none of them', async () => {
   const view = makeWorkspaceView({ ai: { on: false, provider: 'anthropic' } });
   const read = await httpWorkspaceView(fakeServer(200, { workspace: view }).fetchFn).read();

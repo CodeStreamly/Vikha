@@ -10,7 +10,7 @@
  * manager. The copy without sign-in is entered by name on `localhost`, as Ola.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember, type WorkspaceChange } from '@vikha/domain';
+import { workspaceMember, type WorkspaceChange, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { EntryService } from '../../src/application/entry.ts';
 import { makeApp } from '../../src/interface/http.ts';
@@ -19,6 +19,14 @@ import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { asDana, makeSignedInApp } from '../signedIn.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
+
+/** Dana as a manager of Nadia's workspace, her rights changed by hand as given: her requests. */
+async function asManager(access: WorkspaceMember['access']): ReturnType<typeof asDana> {
+  const members = new MemoryMembers();
+  const member = workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'manager', access });
+  await members.keep('workspace-1', { member, by: makeEmail('nadia'), note: '' });
+  return asDana(makeEmail('nadia'), members);
+}
 
 /** A save's body: the change, and why. */
 function saveOf(workspace: WorkspaceChange | Record<string, unknown>): string {
@@ -50,10 +58,7 @@ test('the owner’s save is kept, logged as theirs with why, and read back as th
 });
 
 test('a manager may not save the settings, and the workspace stays as it was', async () => {
-  const members = new MemoryMembers();
-  const member = workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'manager' });
-  await members.keep('workspace-1', { member, by: makeEmail('nadia'), note: '' });
-  const send = await asDana(makeEmail('nadia'), members);
+  const send = await asManager({});
   assert.deepEqual(await send('/api/workspace', 'PUT', saveOf(makeWorkspaceChange({ token: 'token-2' }))), [
     403,
     { error: 'You may not edit the settings of this workspace' },
@@ -69,12 +74,13 @@ test('a time zone the copy cannot count days in, and a part the window does not 
   assert.deepEqual([zone[0], extra[0]], [400, 400]);
 });
 
-test('a tracker address with a login, a query or a fragment in it, or not on the web, is malformed', async () => {
+test('a tracker address with a login, a query or a fragment in it, on plain http or not on the web, is malformed', async () => {
   const send = await asDana(makeEmail());
   const sites = [
     `https://${['me', 'secret'].join(':')}@lumen.example`,
     'https://lumen.example?x=1',
     'https://lumen.example#x',
+    'http://lumen.example',
     'file:///etc',
   ];
   const answers = await Promise.all(
@@ -83,10 +89,10 @@ test('a tracker address with a login, a query or a fragment in it, or not on the
       return (await send('/api/workspace', 'PUT', saveOf(makeWorkspaceChange({ tracker, token: 'token-2' }))))[0];
     }),
   );
-  assert.deepEqual(answers, [400, 400, 400, 400]);
+  assert.deepEqual(answers, [400, 400, 400, 400, 400]);
 });
 
-test('a tracker on plain http, and a tracker not set yet, are kept as sent', async () => {
+test('a tracker on https, and a tracker not set yet, are kept as sent', async () => {
   const { app, memory } = await makeSignedInApp(makeEmail());
   const keep = async (site: string): Promise<[number, string | undefined]> => {
     const body = saveOf(makeWorkspaceChange({ tracker: { ...makeWorkspaceChange().tracker, site }, token: 'token-2' }));
@@ -95,11 +101,11 @@ test('a tracker on plain http, and a tracker not set yet, are kept as sent', asy
     const answer = await app.fetch(new Request('http://127.0.0.1/api/workspace', init));
     return [answer.status, memory.store.kept?.settings.tracker.site];
   };
-  const plain = await keep('http://lumen.example');
+  const secure = await keep('https://lumen.example');
   assert.deepEqual(
-    [plain, await keep('')],
+    [secure, await keep('')],
     [
-      [200, 'http://lumen.example'],
+      [200, 'https://lumen.example'],
       [200, ''],
     ],
   );
@@ -131,4 +137,12 @@ test('on a copy without sign-in the one entered by name saves, and nobody entere
   await new EntryService(memory.copy).enter('Ola');
   const [nobody, ola] = [await savedNamed(memory, ''), await savedNamed(memory, 'vikha_who=T2xh')];
   assert.deepEqual([nobody, ola[0], memory.store.log.length], [[401, { error: 'Enter first' }], 200, 1]);
+});
+
+test('a manager given the settings edit right is refused 403 on another calendar, and it stays as it was', async () => {
+  const send = await asManager({ areas: { settings: 'edit' } });
+  assert.deepEqual(await send('/api/workspace', 'PUT', saveOf(makeWorkspaceChange({ token: 'token-2' }))), [
+    403,
+    { error: "Only the workspace's owner changes the calendar time off is read from" },
+  ]);
 });

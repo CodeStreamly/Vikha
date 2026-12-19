@@ -65,6 +65,14 @@ function turnsAiOn(held: Workspace, change: WorkspaceChange): boolean {
 }
 
 /**
+ * Whether the change points time off at another calendar: the one read with the copy's own calendar key, so only the
+ * workspace's owner may change it (#316).
+ */
+export function movesTheCalendar(held: Workspace, change: WorkspaceChange, fixed: Fixed): boolean {
+  return fixed.calendar === undefined && change.calendar !== held.settings.timeOff.calendarId;
+}
+
+/**
  * Whether the change sends a token already set to another tracker: a new address or account with no token typed for
  * it, or with the copy's environment's token, which goes only where the environment sends it.
  */

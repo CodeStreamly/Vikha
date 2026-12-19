@@ -11,7 +11,8 @@ import { test } from 'vitest';
 import { workspaceView } from '../../src/application/workspaceView.ts';
 import { makeEmail } from '../factories.ts';
 import { openCopy, openKeptCopy } from '../copying.ts';
-import { makeAutomation, makeWorkspaceChange } from '../workspaces.ts';
+import type { WorkspaceDraft } from '../../src/domain/workspace.ts';
+import { makeAutomation, makeWorkspaceChange, makeWorkspaceSettings } from '../workspaces.ts';
 
 /** Why the save was made. */
 function makeEntry(): { by: string; comment: string; summary: string } {
@@ -19,7 +20,7 @@ function makeEntry(): { by: string; comment: string; summary: string } {
 }
 
 test('a save is kept with who and why, and the parts are made again in the new time zone', async () => {
-  const { copy, store } = await openKeptCopy();
+  const { copy, store } = await openKeptCopy(makeOwnedDraft());
   const told: string[] = [];
   copy.watch((parts) => Promise.resolve(void told.push(parts.zone)));
   await copy.change(makeWorkspaceChange({ token: 'token-2' }), makeEntry());
@@ -30,7 +31,7 @@ test('a save is kept with who and why, and the parts are made again in the new t
 });
 
 test('after a save the window reads what the copy now runs on, its AI and automations too', async () => {
-  const { copy } = await openKeptCopy();
+  const { copy } = await openKeptCopy(makeOwnedDraft());
   const ai = { on: false, provider: 'anthropic' as const, sessions: 'own' as const };
   await copy.change(makeWorkspaceChange({ token: 'token-2', ai, automations: [makeAutomation()] }), makeEntry());
   const view = await workspaceView(copy, ROLE_TEMPLATES.owner);
@@ -49,7 +50,50 @@ test('an empty copy refuses a save', async () => {
 });
 
 test('a save that changes what the environment sets keeps nothing and logs nothing', async () => {
-  const { copy, store } = await openKeptCopy({}, { project: 'ACME' });
+  const { copy, store } = await openKeptCopy(makeOwnedDraft(), { project: 'ACME' });
   await assert.rejects(copy.change(makeWorkspaceChange(), makeEntry()), { name: 'RefusedError' });
   assert.deepEqual([store.kept?.name, store.log], ['Acme', []]);
+});
+
+/** Nadia's workspace: she owns it, so its calendar is hers to change. */
+function makeOwnedDraft(): Partial<WorkspaceDraft> {
+  return { settings: makeWorkspaceSettings({ owner: makeEmail('nadia') }) };
+}
+
+test('a member who is not the owner may not point time off at another calendar, and nothing is kept', async () => {
+  const { copy, store } = await openKeptCopy(makeOwnedDraft());
+  const entry = { ...makeEntry(), by: makeEmail('omar') };
+  await assert.rejects(copy.change(makeWorkspaceChange({ token: 'token-2' }), entry), {
+    name: 'NotOwnerError',
+    message: "Only the workspace's owner changes the calendar time off is read from",
+  });
+  assert.deepEqual([store.kept?.settings.timeOff.calendarId, store.log], ['time-off@acme.example', []]);
+});
+
+test('the owner points time off at another calendar', async () => {
+  const { copy, store } = await openKeptCopy(makeOwnedDraft());
+  await copy.change(makeWorkspaceChange({ token: 'token-2' }), makeEntry());
+  assert.equal(store.kept?.settings.timeOff.calendarId, 'time-off@lumen.example');
+});
+
+test('a member who is not the owner saves the rest while the calendar stays as it is', async () => {
+  const { copy, store } = await openKeptCopy(makeOwnedDraft());
+  const change = makeWorkspaceChange({ token: 'token-2', calendar: 'time-off@acme.example' });
+  await copy.change(change, { ...makeEntry(), by: makeEmail('omar') });
+  assert.deepEqual(
+    [store.kept?.name, store.kept?.settings.timeOff.calendarId],
+    ['Lumen Works', 'time-off@acme.example'],
+  );
+});
+
+test('a member saves a calendar the environment sets as it sets it, though the kept one differs', async () => {
+  const { copy, store } = await openKeptCopy(makeOwnedDraft(), { calendar: makeWorkspaceChange().calendar });
+  await copy.change(makeWorkspaceChange({ token: 'token-2' }), { ...makeEntry(), by: makeEmail('omar') });
+  assert.equal(store.kept?.name, 'Lumen Works');
+});
+
+test('a workspace with no owner yet keeps its calendar from anyone', async () => {
+  const { copy, store } = await openKeptCopy();
+  await assert.rejects(copy.change(makeWorkspaceChange({ token: 'token-2' }), makeEntry()), { name: 'NotOwnerError' });
+  assert.equal(store.kept?.settings.timeOff.calendarId, 'time-off@acme.example');
 });

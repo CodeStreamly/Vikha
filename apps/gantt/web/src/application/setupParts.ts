@@ -85,10 +85,7 @@ export function unkeptParts(next: WorkspaceSetup, view: WorkspaceView): string[]
 /** The parts the copy's environment sets that the change asks to set otherwise, in the window's order. */
 export function fixedTouched(change: WorkspaceChange, view: WorkspaceView): FixedPart[] {
   const running = changeOf(setupOf(view, null), view);
-  return view.fixed.filter((part) => {
-    const asked = askedOf(change, part);
-    return asked !== null && asked !== askedOf(running, part);
-  });
+  return view.fixed.filter((part) => askedOf(change, part) !== askedOf(running, part));
 }
 
 /** A field of a value read back from the shared settings, or undefined when the value is no object. */
