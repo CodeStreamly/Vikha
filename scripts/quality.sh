@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-# Every quality stage of the repository, each run to the end, then one summary. Exit 1 if any stage failed.
+# Every quality stage of the repository, each run to the end, then one summary. Exit 1 if any stage failed. The
+# stages run a few at a time (VIKHA_GATE_JOBS), those that cannot share the checkout one by one after them.
 # This is the gate: run it before every push. GitHub Actions runs it too, on Linux, on every pull request and push to
 # main (.github/workflows/quality.yml), but only a local run records the green tree a commit needs.
 #
@@ -13,11 +14,9 @@
 #   scripts/quality.sh ruff mypy:gantt    only the named stages
 #   scripts/quality.sh --node           only the stages that need Node alone
 #   scripts/quality.sh --mutation       also the full mutation stages (minutes; before a merge)
-#
+#   scripts/quality.sh --list           the stage names
 # The `*:mutation-changed` stages run on every gate: Stryker on the lines the change adds or edits since origin/main
 # only (scripts/checks/mutation_changed.py); a mutant that survives there fails them.
-#   scripts/quality.sh --list           the stage names
-#
 # A run of every stage (no stage named, no --node) that ends all green records the working tree's fingerprint in
 # .quality-reports/green (scripts/checks/commit_gate.py); the agent's commit gate (.claude/settings.json) lets a
 # `git commit` or `git push` through only for that tree.
@@ -28,8 +27,7 @@
 # The semantic duplicate scan needs its embedding model (pnpm exec jscpd --semantic-download, 548 MB, once); it
 # runs only where the model is on this machine.
 #
-# `image` builds the
-# production image and runs it against a throwaway PostgreSQL until /health answers (scripts/checks/image.sh; Docker).
+# `image` builds the production image and runs it against a throwaway PostgreSQL until /health answers (Docker).
 # `restore` loads the newest dump of VIKHA_BACKUPS into a throwaway PostgreSQL and counts its tables
 # (scripts/checks/restore_check.sh; Docker); it skips, saying why, where no dump folder is set or Docker is down.
 #
@@ -176,19 +174,65 @@ for stage in "${STAGES[@]}"; do
   run+=("${stage}")
 done
 report start
+# The stages run JOBS at a time (VIKHA_GATE_JOBS, 4 by default), then the ones in ALONE one by one with nothing
+# beside them: test:scripts plants probe files in the page's folders that every scan beside it would read, and the
+# Docker stages copy the whole checkout. Each stage's exit and time go to a file of its own; the report still gets
+# the stages in their order, each as soon as it and those before it have ended.
+JOBS="${VIKHA_GATE_JOBS:-4}"
+ALONE=" test:scripts image restore "
+ends="${LOGS}/.ends"
+rm -rf "${ends}" && mkdir -p "${ends}"
+launch() {
+  local name="$1" folder="$2" command="$3" start code now
+  start=$(date +%s)
+  (cd "${ROOT}/${folder}" && CI=true ${sandbox[@]+"${sandbox[@]}"} bash -c "${command}") > "${LOGS}/${name//:/-}.log" 2>&1
+  code=$? now=$(date +%s)
+  printf '%s %s\n' "${code}" "$((now - start))" > "${ends}/${name//:/-}.part"
+  mv "${ends}/${name//:/-}.part" "${ends}/${name//:/-}"
+}
+running=()
+pool_wait() {
+  local pid alive
+  while :; do
+    alive=()
+    for pid in ${running[@]+"${running[@]}"}; do kill -0 "${pid}" 2> /dev/null && alive+=("${pid}"); done
+    running=(${alive[@]+"${alive[@]}"})
+    [[ ${#running[@]} -lt "$1" ]] && return 0
+    sleep 0.5
+  done
+}
+together=() apart=()
+for stage in ${run[@]+"${run[@]}"}; do
+  if [[ "${ALONE}" == *" ${stage%%|*} "* ]]; then apart+=("${stage}"); else together+=("${stage}"); fi
+done
+(
+  for stage in ${together[@]+"${together[@]}"}; do
+    IFS='|' read -r name folder command <<< "${stage}"
+    pool_wait "${JOBS}"
+    launch "${name}" "${folder}" "${command}" &
+    running+=("$!")
+  done
+  pool_wait 1
+  for stage in ${apart[@]+"${apart[@]}"}; do
+    IFS='|' read -r name folder command <<< "${stage}"
+    launch "${name}" "${folder}" "${command}"
+  done
+) &
+runner=$!
+run=(${together[@]+"${together[@]}"} ${apart[@]+"${apart[@]}"})
 failed=0
 for i in "${!run[@]}"; do
   IFS='|' read -r name folder command <<< "${run[${i}]}"
   following="${run[$((i + 1))]:-}"
   log="${LOGS}/${name//:/-}.log"
-  start=$(date +%s)
-  (cd "${ROOT}/${folder}" && CI=true ${sandbox[@]+"${sandbox[@]}"} bash -c "${command}") > "${log}" 2>&1
-  code=$?
+  end="${ends}/${name//:/-}"
+  while [[ ! -f "${end}" ]] && kill -0 "${runner}" 2> /dev/null; do sleep 0.5; done
+  read -r code seconds < "${end}" 2> /dev/null || { code=2; seconds=0; }
   [[ ${code} -ne 0 ]] && failed=$((failed + 1))
-  now=$(date +%s)
-  report stage "${name}" "${code}" "$((now - start))" "${following%%|*}" \
+  report stage "${name}" "${code}" "${seconds}" "${following%%|*}" \
     || printf '  ! %s: exit %s; the report failed to show it (log: %s)\n' "${name}" "${code}" "${log}"
 done
+wait "${runner}"
 # The closing gets what this loop counted, so a stage the report lost cannot read as green.
 [[ ${#run[@]} -gt 0 ]] && report finish "${#run[@]}" "${failed}"
 if [[ ${#selected[@]} -gt 0 && ${#run[@]} -eq 0 ]]; then
