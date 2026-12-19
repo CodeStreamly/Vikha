@@ -5,6 +5,7 @@
  * rollback down to the one that made their table, and a rollback that would change what a row means stops instead.
  */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
@@ -94,5 +95,36 @@ test('the rollback of the settings’ history stops while a change is kept in it
     });
     const { rows } = await sql<{ summary: string }>`select summary from workspace_log`.execute(db);
     assert.deepEqual(rows, [{ summary: 'Name: Acme' }]);
+  });
+}, 120_000);
+
+/** Keep the Acme Agent with one grant, allowed by Dana or by nobody. */
+async function keepGrant(db: Kysely<Database>, email: string | null): Promise<void> {
+  const client = randomUUID();
+  await sql`insert into agent_clients (id, name, redirect_uris)
+    values (${client}::uuid, 'Acme Agent', array['http://localhost:4100/callback'])`.execute(db);
+  await sql`insert into agent_grants (agent_client_id, rights, resource, person_email, person_name)
+    values (${client}::uuid, 'read', 'https://vikha.acme.example/mcp', ${email},
+      ${email === null ? null : 'Dana'})`.execute(db);
+}
+
+test('the rollback of the grant person stops while a grant names who allowed it, and changes nothing', async () => {
+  await withMigrated(async (db) => {
+    await keepGrant(db, makeEmail());
+    for (const file of newerThan('20261218214553_agent_grant_person.sql')) await rollBack(db, file);
+    await assert.rejects(rollBack(db, '20261218214553_agent_grant_person.sql'), {
+      message: 'agent grants or codes name 1 person(s) who allowed a client; their agents would read as the owner',
+    });
+    const { rows } = await sql<{ person_email: string }>`select person_email from agent_grants`.execute(db);
+    assert.deepEqual(rows, [{ person_email: makeEmail() }]);
+  });
+}, 120_000);
+
+test('a grant that names nobody keeps its rights through the rollback of the grant person', async () => {
+  await withMigrated(async (db) => {
+    await keepGrant(db, null);
+    await rollBack(db, '20261218214553_agent_grant_person.sql');
+    const { rows } = await sql<{ rights: string }>`select rights from agent_grants`.execute(db);
+    assert.deepEqual(rows, [{ rights: 'read' }]);
   });
 }, 120_000);

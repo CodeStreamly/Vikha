@@ -9,12 +9,14 @@
  * A request whose client or redirect URI is in doubt is answered here, to the person, never redirected (OAuth 2.1
  * §4.1.2.1); any other refusal goes back to the client with its state. The window is never framed (RFC 9700 §4.16).
  * The answer is a JSON post from the copy's own page: a page on another site cannot send it (the Origin check and
- * the preflight its content type needs, which the server never grants).
+ * the preflight its content type needs, which the server never grants). Anyone in the workspace may allow a client:
+ * the code, and the grant it starts, carry the person signed in, whose access its agent then reads with
+ * (`agentReach.ts`); a copy without sign-in records nobody, and its agent works with the owner's access.
  */
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { cancelled, type Asked, type AuthorizationAsk } from '../application/access.ts';
-import { AccessRefused } from '../domain/access.ts';
+import { AccessRefused, type GrantPerson } from '../domain/access.ts';
 import { json, sent, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
 import { fieldsOf, refused, resourceOf } from './oauth.ts';
@@ -75,13 +77,20 @@ function shown(c: Ctx, asked: Asked): Response {
   return json(c, 200, { client: { name: asked.client.name }, workspaces: [{ id: 'copy', name: host }] });
 }
 
+/** The person signed in who answers, as the grant names them; null on a copy without sign-in. */
+function answering(c: Ctx): GrantPerson | null {
+  const person = c.get('signedIn');
+  return person === undefined ? null : { email: person.email.toLowerCase(), name: person.name };
+}
+
 /** Where the person goes after their answer: the client's redirect URI with the code, or with access_denied. */
 async function answered(c: Ctx, services: Services, text: string): Promise<Response> {
   try {
     const answer = ANSWER.parse(JSON.parse(text));
     const asked = await checked(c, services, answer.request);
     if (asked instanceof AccessRefused) return json(c, 400, { error: asked.message, redirect: asked.back });
-    const redirect = answer.answer === 'allow' ? await services.access.allow(asked, answer.rights) : cancelled(asked);
+    const redirect =
+      answer.answer === 'allow' ? await services.access.allow(asked, answer.rights, answering(c)) : cancelled(asked);
     return json(c, 200, { redirect });
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: firstLine(error), redirect: null });

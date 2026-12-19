@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { AgentAccess } from '../../src/application/access.ts';
 import { TokenService } from '../../src/application/tokens.ts';
-import type { Grant, IssuedToken } from '../../src/domain/access.ts';
+import type { Connection, Grant, GrantPerson, IssuedToken } from '../../src/domain/access.ts';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
 import { StoppedMoment } from '../access.ts';
@@ -20,6 +20,7 @@ import {
   CALLBACK,
   makeAuthorizationAsk,
   makeGrant,
+  makeGrantPerson,
   makeIssuedCode,
   makeRegistration,
   makeTokenAsk,
@@ -34,7 +35,10 @@ const PAIR = {
 };
 
 /** The use cases over the database, a client registered and a code issued for it: the code and the client's id. */
-async function issued(db: Parameters<Parameters<typeof withMigrated>[0]>[0]): Promise<{
+async function issued(
+  db: Parameters<Parameters<typeof withMigrated>[0]>[0],
+  person: GrantPerson | null = null,
+): Promise<{
   readonly tokens: TokenService;
   readonly store: DbAgentAccess;
   readonly code: string;
@@ -44,7 +48,7 @@ async function issued(db: Parameters<Parameters<typeof withMigrated>[0]>[0]): Pr
   const access = new AgentAccess(parts);
   const client = (await access.register(makeRegistration())).id;
   const asked = await access.check(makeAuthorizationAsk({ clientId: client, challenge: PAIR.challenge }), RESOURCE);
-  const code = new URL(await access.allow(asked, 'propose')).searchParams.get('code') ?? '';
+  const code = new URL(await access.allow(asked, 'propose', person)).searchParams.get('code') ?? '';
   return { tokens: new TokenService(parts), store: parts.store, code, client };
 }
 
@@ -77,15 +81,32 @@ test('a registered client is read back with its name and redirect URIs; an id th
   });
 });
 
-test('a code is kept with its expiry and becomes tokens that call for an hour', async () => {
+/** A code allowed by this person (nobody unless given) kept, exchanged and its access token verified. */
+async function exchanged(db: Parameters<Parameters<typeof withMigrated>[0]>[0], person: GrantPerson | null = null) {
+  const { tokens, store, code, client } = await issued(db, person);
+  const kept = await store.code(new NodeSecrets().digest(code));
+  const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
+  return { store, kept, given, verified: await tokens.verify(given.access, RESOURCE) };
+}
+
+test('a code is kept with its expiry and becomes tokens that call for an hour, naming nobody', async () => {
   await withMigrated(async (db) => {
-    const { tokens, store, code, client } = await issued(db);
-    const kept = await store.code(new NodeSecrets().digest(code));
-    const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
-    const verified = await tokens.verify(given.access, RESOURCE);
+    const { store, kept, given, verified } = await exchanged(db);
+    const listed = (await store.connections()).map((connection) => connection.person);
     assert.deepEqual(
       [kept?.expiresAt, kept?.grant, given.scope, verified?.expiresAt, verified?.grant.rights],
       [1_800_000_300, null, 'read propose', 1_800_003_600, 'propose'],
+    );
+    assert.deepEqual([kept?.person, verified?.grant.person, listed], [null, null, [null]]);
+  });
+});
+
+test('a code allowed by a person starts a grant that names them, read back with its token and its connection', async () => {
+  await withMigrated(async (db) => {
+    const { store, kept, verified } = await exchanged(db, makeGrantPerson());
+    assert.deepEqual(
+      [kept?.person, verified?.grant.person, (await store.connections()).map((connection) => connection.person)],
+      [makeGrantPerson(), makeGrantPerson(), [makeGrantPerson()]],
     );
   });
 });
@@ -167,6 +188,18 @@ test('a refresh token turns once and an access token never; a refused turn keeps
   });
 });
 
+/** The Acme Agent's grant as the connections list it: allowed by nobody, used once, with the rights to propose. */
+function makeListedGrant(grant: string): Connection {
+  return {
+    grant,
+    name: 'Acme Agent',
+    connectedAt: 1_800_000_000,
+    lastUsedAt: 1_800_000_000,
+    rights: 'propose',
+    person: null,
+  };
+}
+
 test('a connected client is listed, used, given other rights and disconnected; a revoked or unknown grant changes nothing', async () => {
   await withMigrated(async (db) => {
     const { tokens, store, code, client } = await issued(db);
@@ -182,14 +215,7 @@ test('a connected client is listed, used, given other rights and disconnected; a
     ];
     assert.deepEqual(
       [listed, changed, rights, revoked, await store.connections(), await tokens.verify(given.access, RESOURCE)],
-      [
-        [{ grant, name: 'Acme Agent', connectedAt: 1_800_000_000, lastUsedAt: 1_800_000_000, rights: 'propose' }],
-        [true, false],
-        'read',
-        [true, false, false],
-        [],
-        null,
-      ],
+      [[makeListedGrant(grant)], [true, false], 'read', [true, false, false], [], null],
     );
   });
 });

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { cancelled } from '../../src/application/access.ts';
 import { makeAccess, refusalOf } from '../access.ts';
-import { CALLBACK, makeAuthorizationAsk, makeRegistration, RESOURCE } from '../factories.ts';
+import { CALLBACK, makeAuthorizationAsk, makeGrantPerson, makeRegistration, RESOURCE } from '../factories.ts';
 
 /** The use cases with the Acme Agent registered as `client-1`. */
 async function registered(): Promise<ReturnType<typeof makeAccess>> {
@@ -107,9 +107,10 @@ test.each([
   assert.equal(refusal[2], `${CALLBACK}?error=${code}&error_description=${words}&state=state-1`);
 });
 
-test('Allow keeps a one-time code for five minutes and sends the person back with it and the state', async () => {
+test('Allow keeps a one-time code for five minutes, naming who allowed it, and sends the person back with it and the state', async () => {
   const { access, store } = await registered();
-  const back = await access.allow(await access.check(makeAuthorizationAsk(), RESOURCE), 'propose');
+  const dana = makeGrantPerson();
+  const back = await access.allow(await access.check(makeAuthorizationAsk(), RESOURCE), 'propose', dana);
   assert.deepEqual(
     [back, store.codes.get('sha:secret-1')],
     [
@@ -122,6 +123,7 @@ test('Allow keeps a one-time code for five minutes and sends the person back wit
         resource: RESOURCE,
         rights: 'propose',
         expiresAt: 1_800_000_300,
+        person: makeGrantPerson(),
         grant: null,
       },
     ],

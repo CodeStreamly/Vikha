@@ -37,20 +37,14 @@ test('the owner gets the plan with its money; a member gets it without any', asy
   );
 });
 
-test('a member may not change money or settings, read the rates or let an AI client in: 403 says which area', async () => {
+test('a member may not change money or settings or read the rates: 403 says which area', async () => {
   const send = await asDana(makeEmail('nadia'));
   assert.deepEqual(
-    [
-      await send('/api/costs', 'POST', '{}'),
-      await send('/api/settings', 'PUT', '{}'),
-      await send('/api/rates'),
-      await send('/mcp/consent'),
-    ],
+    [await send('/api/costs', 'POST', '{}'), await send('/api/settings', 'PUT', '{}'), await send('/api/rates')],
     [
       [403, { error: 'You may not edit the money of this workspace' }],
       [403, { error: 'You may not edit the settings of this workspace' }],
       [403, { error: 'You may not view the money of this workspace' }],
-      [403, { error: 'You may not edit the settings of this workspace' }],
     ],
   );
 });

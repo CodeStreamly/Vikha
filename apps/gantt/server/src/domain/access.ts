@@ -34,6 +34,14 @@ export interface AgentClient {
   readonly redirectUris: readonly string[];
 }
 
+/** The person who allowed a client, as signed in at the consent: who they are in the workspace, and their name then. */
+export interface GrantPerson {
+  /** Their sign-in email, lower case: their access is read by it on every call. */
+  readonly email: string;
+  /** Their name at the consent, as the history shows it. */
+  readonly name: string;
+}
+
 /** What a person allowed a client: its rights on this resource, until revoked. */
 export interface Grant {
   readonly id: string;
@@ -43,6 +51,8 @@ export interface Grant {
   readonly resource: string;
   /** When the person allowed it. */
   readonly connectedAt: number;
+  /** Who allowed it; null for a grant made before grants carried a person, or on a copy without sign-in: the owner's. */
+  readonly person: GrantPerson | null;
 }
 
 /** A client the copy is connected to, as Settings lists it: by its grant, with its name and rights. */
@@ -53,6 +63,8 @@ export interface Connection {
   /** When a token of it last called the MCP entry; null until one does. */
   readonly lastUsedAt: number | null;
   readonly rights: AgentRights;
+  /** Who allowed it; null when no person is recorded, so its agent works with the owner's access. */
+  readonly person: GrantPerson | null;
 }
 
 /** A one-time code as kept: its digest, what it was issued for, and the PKCE challenge it must answer. */
@@ -65,6 +77,8 @@ export interface IssuedCode {
   readonly resource: string;
   readonly rights: AgentRights;
   readonly expiresAt: number;
+  /** The person who allowed the client; null on a copy without sign-in. */
+  readonly person: GrantPerson | null;
 }
 
 /** A code as kept: as issued, and the grant it started once exchanged (null before). */

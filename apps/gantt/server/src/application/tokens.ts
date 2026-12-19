@@ -31,10 +31,11 @@ interface Tokens {
   readonly scope: string;
 }
 
-/** An access token found good: its grant and when it stops working. */
+/** An access token found good: its grant, when it stops working, and its digest, by which it is checked again. */
 interface Verified {
   readonly grant: Grant;
   readonly expiresAt: number;
+  readonly digest: string;
 }
 
 /** Why a refresh token no one issued, an access token, or another client's token is refused. */
@@ -154,8 +155,8 @@ export class TokenService {
   async exchange(ask: TokenAsk): Promise<Tokens> {
     const [digest, code] = await this.#usableCode(ask);
     const { store, secrets } = this.#parts;
-    const { client, rights, resource } = code;
-    const grant = { id: secrets.id(), client, rights, resource, connectedAt: this.#parts.moment.seconds() };
+    const { client, rights, resource, person } = code;
+    const grant = { id: secrets.id(), client, rights, resource, connectedAt: this.#parts.moment.seconds(), person };
     return this.#handOut(
       grant,
       async (kept) => store.redeem(digest, grant, kept),
@@ -186,16 +187,22 @@ export class TokenService {
 
   /** The grant of an access token that works for this resource now, noted as used now; null for any other token. */
   async verify(token: string, resource: string): Promise<Verified | null> {
-    const { store, secrets, moment } = this.#parts;
-    const kept = await store.token(secrets.digest(token));
-    const now = moment.seconds();
-    const isGood =
-      kept?.kind === 'access' &&
-      !kept.isRevoked &&
-      kept.expiresAt > now &&
-      isOurResource(kept.grant.resource, resource);
-    if (!isGood) return null;
-    await store.used(kept.grant.id, now);
-    return { grant: kept.grant, expiresAt: kept.expiresAt };
+    const verified = await this.stillGood(this.#parts.secrets.digest(token));
+    if (verified === null || !isOurResource(verified.grant.resource, resource)) return null;
+    await this.#parts.store.used(verified.grant.id, this.#parts.moment.seconds());
+    return verified;
+  }
+
+  /**
+   * The grant of the access token with this digest while it still works; null once it does not.
+   *
+   * @remarks
+   * Works means not revoked, its grant not revoked, and not expired. A long call (a push stream) asks it again and
+   * again.
+   */
+  async stillGood(digest: string): Promise<Verified | null> {
+    const kept = await this.#parts.store.token(digest);
+    const isGood = kept?.kind === 'access' && !kept.isRevoked && kept.expiresAt > this.#parts.moment.seconds();
+    return isGood ? { grant: kept.grant, expiresAt: kept.expiresAt, digest } : null;
   }
 }

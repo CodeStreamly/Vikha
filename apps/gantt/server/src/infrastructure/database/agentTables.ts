@@ -37,6 +37,9 @@ interface AgentGrantsTable {
   updated_at: Defaulted<string | null>;
   revoked_at: Defaulted<string | null>;
   last_used_at: Defaulted<string | null>;
+  /** Who allowed it (#296); null for a grant from before, which works with the owner's access. */
+  person_email: Defaulted<string | null>;
+  person_name: Defaulted<string | null>;
 }
 
 /** A one-time code, as its SHA-256; it starts its grant once. */
@@ -50,6 +53,8 @@ interface AgentCodesTable {
   rights: 'read' | 'propose';
   expires_at: string;
   agent_grant_id: Defaulted<string | null>;
+  person_email: Defaulted<string | null>;
+  person_name: Defaulted<string | null>;
   created_at: Defaulted<string>;
   updated_at: Defaulted<string | null>;
 }

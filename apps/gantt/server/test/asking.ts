@@ -14,6 +14,7 @@ import {
   type ElicitRequest,
   type ElicitResult,
 } from '@modelcontextprotocol/client';
+import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events';
 import { z } from 'zod';
 import { CALLED, KEY, type Fetch } from './agent.ts';
 
@@ -40,20 +41,31 @@ export async function askingClient(fetch: Fetch, modes: Modes, answer: ElicitRes
       return answer;
     });
   }
-  await client.connect(keyedTransport(fetch));
+  await client.connect(bearerTransport(fetch, KEY));
   return { client, asked };
 }
 
-/** The way to the app at `/mcp` as `http://127.0.0.1`, every request holding the copy's key. */
-export function keyedTransport(fetch: Fetch): StreamableHTTPClientTransport {
+/** The way to the app at `/mcp` as `http://127.0.0.1`, every request holding this bearer token. */
+function bearerTransport(fetch: Fetch, token: string): StreamableHTTPClientTransport {
   return new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), {
     fetch: (url, init) => {
       const headers = new Headers(init?.headers);
       headers.set('Host', '127.0.0.1');
-      headers.set('Authorization', `Bearer ${KEY}`);
+      headers.set('Authorization', `Bearer ${token}`);
       return fetch(new Request(url, { ...init, headers }));
     },
   });
+}
+
+/** The events side of a client of the app at `/mcp` on MCP 2026-07-28, holding this token (the copy's key unless given). */
+export async function eventsClient(fetch: Fetch, token = KEY): Promise<EventsClientExtension> {
+  const events = new EventsClientExtension();
+  const client = new Client(
+    { name: 'Lumen Works agent', version: '1.0.0' },
+    { versionNegotiation: { mode: { pin: '2026-07-28' } }, extensions: [events] },
+  );
+  await client.connect(bearerTransport(fetch, token));
+  return events;
 }
 
 /** A tool's answer as the client read it: its text, and whether it is an error. */

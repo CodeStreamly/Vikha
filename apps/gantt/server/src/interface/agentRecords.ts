@@ -4,17 +4,23 @@
  * What an agent records: money received and a procurement, through the same use cases as the page's forms.
  *
  * @remarks
- * Until people sign in, the page asks who enters a change and an agent names the same: `by`, a person of the plan,
- * on whose behalf it acts. The summary starts `Agent:`, so the history tells the agent's change from the person's.
+ * The page asks who enters a change and an agent names the same: `by`, a person of the plan. The summary starts
+ * `Agent on behalf of <person>:`, the person who allowed the client, so the history tells the agent's change from the
+ * person's and says whose agent it was; `Agent:` alone for the copy's key and a grant that names nobody. A receipt
+ * goes only on a payment that person sees.
  */
 import type { CostBilling, CostKind, GanttCost, GanttReceipt } from '@vikha/domain';
 import { z } from 'zod';
 import { NotFoundError } from '../application/money.ts';
 import { REPORTING } from '../domain/recording.ts';
+import { planSeen } from '../domain/seen.ts';
+import type { Reach } from './agentReach.ts';
 import type { Services } from './services.ts';
 
-/** The words before the summary of every change an agent records. */
-const BY_AGENT = 'Agent: ';
+/** The words before the summary of every change an agent records: on whose behalf, when a person allowed it. */
+function byAgent(reach: Reach): string {
+  return reach.person === null ? 'Agent: ' : `Agent on behalf of ${reach.person.name}: `;
+}
 
 /** On whose behalf, and why: what every change an agent records carries. */
 const AUTHOR = {
@@ -61,18 +67,19 @@ async function receiptOf(services: Services, sent: AgentReceipt, currency: strin
 }
 
 /** Record money received: the payment's receipts as they are, with this one added. */
-export async function recordReceipt(services: Services, sent: AgentReceipt): Promise<unknown> {
-  const payment = ((await services.plan.last()).plan.payments ?? []).find((p) => p.id === sent.payment);
+export async function recordReceipt(services: Services, sent: AgentReceipt, reach: Reach): Promise<unknown> {
+  const seen = planSeen((await services.plan.last()).plan, reach.access);
+  const payment = (seen.payments ?? []).find((p) => p.id === sent.payment);
   if (payment === undefined) throw new NotFoundError(sent.payment);
   const receipt = await receiptOf(services, sent, payment.currency);
-  const summary = `${BY_AGENT}received ${String(sent.amount)} ${payment.currency} on ${sent.date}`;
+  const summary = `${byAgent(reach)}received ${String(sent.amount)} ${payment.currency} on ${sent.date}`;
   const change = { action: 'receipt.add' as const, by: sent.by, comment: sent.comment, summary };
   const opened = { id: sent.payment, seen: payment.log?.length ?? 0 };
   return { payment: await services.money.save(opened, [...payment.received, receipt], change) };
 }
 
 /** Record a new procurement. */
-export async function recordCost(services: Services, sent: AgentCost): Promise<unknown> {
+export async function recordCost(services: Services, sent: AgentCost, reach: Reach): Promise<unknown> {
   const kind: CostKind = sent.kind;
   const billing: CostBilling = sent.billing;
   const cost: GanttCost = {
@@ -84,7 +91,7 @@ export async function recordCost(services: Services, sent: AgentCost): Promise<u
     action: 'cost.add' as const,
     by: sent.by,
     comment: sent.comment,
-    summary: `${BY_AGENT}added ${sent.title}`,
+    summary: `${byAgent(reach)}added ${sent.title}`,
   };
   return { cost: await services.costs.save(cost, change) };
 }

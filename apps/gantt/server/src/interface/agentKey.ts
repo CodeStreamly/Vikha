@@ -4,8 +4,9 @@
  * The copy's agent key: issued once and shown once, kept as its SHA-256 only, compared in constant time.
  *
  * @remarks
- * Until people sign in, the key is how the copy's owner lets an agent in at `/mcp`: whoever holds it works as the
- * agent, with the rights the page has on this copy.
+ * The key is how the copy's owner lets in an agent that cannot sign in with OAuth: whoever holds it works at `/mcp`
+ * with the owner's access, whoever is signed in, and no person is named on what it records. A client allowed on the
+ * consent page works with the access of the person who allowed it instead (`agentReach.ts`).
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AgentKeys } from '../application/ports.ts';

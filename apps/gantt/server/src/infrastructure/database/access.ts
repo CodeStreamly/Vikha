@@ -14,6 +14,7 @@ import type {
   AgentClient,
   Connection,
   Grant,
+  GrantPerson,
   IssuedCode,
   IssuedToken,
   KeptCode,
@@ -33,6 +34,13 @@ async function onlyRow<R>(query: RawBuilder<R>, db: Db): Promise<R | null> {
   return rows[0] ?? null;
 }
 
+/** The person a code or a grant of this alias names, read as one `person` column: an object, or null for nobody. */
+function personOf(alias: 'agent_codes' | 'g'): RawBuilder<GrantPerson | null> {
+  const [email, name] = [sql.ref(`${alias}.person_email`), sql.ref(`${alias}.person_name`)];
+  return sql<GrantPerson | null>`CASE WHEN ${email} IS NULL THEN NULL
+    ELSE json_build_object('email', ${email}, 'name', ${name}) END AS person`;
+}
+
 /** Whether the text is a UUID, the form every id in these tables has. */
 function isUuid(text: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(text);
@@ -48,6 +56,7 @@ interface CodeRow {
   readonly rights: 'read' | 'propose';
   readonly expires_at: number;
   readonly grant: string | null;
+  readonly person: GrantPerson | null;
 }
 
 /** A token's row as read, with its grant. */
@@ -60,6 +69,14 @@ interface TokenRow {
   readonly rights: 'read' | 'propose';
   readonly resource: string;
   readonly connected_at: number;
+  readonly person: GrantPerson | null;
+}
+
+/** A token as its row reads, with its grant. */
+function keptToken(row: TokenRow): KeptToken {
+  const { grant_id: id, client, rights, resource, connected_at: connectedAt, person } = row;
+  const grant = { id, client, rights, resource, connectedAt, person };
+  return { kind: row.kind, expiresAt: row.expires_at, isRevoked: row.is_revoked, grant };
 }
 
 /** A live grant's row as Settings lists it. */
@@ -69,6 +86,7 @@ interface ConnectionRow {
   readonly connected_at: number;
   readonly last_used_at: number | null;
   readonly rights: 'read' | 'propose';
+  readonly person: GrantPerson | null;
 }
 
 /** The clients, grants, codes and tokens in the database. */
@@ -95,9 +113,11 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
 
   /** Keep a code just issued, not redeemed. */
   async keepCode(code: IssuedCode): Promise<void> {
-    await sql`INSERT INTO agent_codes (digest, agent_client_id, redirect_uri, challenge, resource, rights, expires_at)
+    await sql`INSERT INTO agent_codes (digest, agent_client_id, redirect_uri, challenge, resource, rights, expires_at,
+        person_email, person_name)
       VALUES (${code.digest}, ${code.client}::uuid, ${code.redirectUri}, ${code.challenge}, ${code.resource},
-        ${code.rights}, to_timestamp(${code.expiresAt}))`.execute(this.db);
+        ${code.rights}, to_timestamp(${code.expiresAt}), ${code.person?.email ?? null},
+        ${code.person?.name ?? null})`.execute(this.db);
   }
 
   /** The code with this digest and the grant it started; null when none. */
@@ -105,7 +125,7 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
     const row = await onlyRow(
       sql<CodeRow>`SELECT digest, agent_client_id::text AS client, redirect_uri, challenge,
         resource, rights, extract(epoch FROM expires_at)::float8 AS expires_at,
-        agent_grant_id::text AS grant
+        agent_grant_id::text AS grant, ${personOf('agent_codes')}
       FROM agent_codes WHERE digest = ${digest}`,
       this.db,
     );
@@ -117,9 +137,10 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
   /** Start the grant and keep its tokens unless the code was redeemed already: false then, nothing kept. */
   async redeem(code: string, grant: Grant, tokens: readonly IssuedToken[]): Promise<boolean> {
     return this.db.transaction().execute(async (trx) => {
-      await sql`INSERT INTO agent_grants (id, agent_client_id, rights, resource, created_at)
+      await sql`INSERT INTO agent_grants (id, agent_client_id, rights, resource, created_at, person_email, person_name)
         VALUES (${grant.id}::uuid, ${grant.client}::uuid, ${grant.rights}, ${grant.resource},
-          to_timestamp(${grant.connectedAt}))`.execute(trx);
+          to_timestamp(${grant.connectedAt}), ${grant.person?.email ?? null},
+          ${grant.person?.name ?? null})`.execute(trx);
       const taken = await sql`UPDATE agent_codes SET agent_grant_id = ${grant.id}::uuid, updated_at = now()
         WHERE digest = ${code} AND agent_grant_id IS NULL`.execute(trx);
       if (taken.numAffectedRows !== 1n) {
@@ -137,15 +158,12 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
       sql<TokenRow>`SELECT t.kind, extract(epoch FROM t.expires_at)::float8 AS expires_at,
         (t.revoked_at IS NOT NULL OR g.revoked_at IS NOT NULL) AS is_revoked, g.id::text AS grant_id,
         g.agent_client_id::text AS client, g.rights, g.resource,
-        extract(epoch FROM g.created_at)::float8 AS connected_at
+        extract(epoch FROM g.created_at)::float8 AS connected_at, ${personOf('g')}
       FROM agent_tokens t JOIN agent_grants g ON g.id = t.agent_grant_id
       WHERE t.digest = ${digest}`,
       this.db,
     );
-    if (row === null) return null;
-    const { grant_id: id, client, rights, resource, connected_at: connectedAt } = row;
-    const grant = { id, client, rights, resource, connectedAt };
-    return { kind: row.kind, expiresAt: row.expires_at, isRevoked: row.is_revoked, grant };
+    return row === null ? null : keptToken(row);
   }
 
   /** Revoke the refresh token and keep the new ones under its grant unless it was revoked: false then. */
@@ -168,7 +186,7 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
   async connections(): Promise<Connection[]> {
     const { rows } = await sql<ConnectionRow>`SELECT g.id::text AS grant, c.name,
         extract(epoch FROM g.created_at)::float8 AS connected_at,
-        extract(epoch FROM g.last_used_at)::float8 AS last_used_at, g.rights
+        extract(epoch FROM g.last_used_at)::float8 AS last_used_at, g.rights, ${personOf('g')}
       FROM agent_grants g JOIN agent_clients c ON c.id = g.agent_client_id
       WHERE g.revoked_at IS NULL ORDER BY g.created_at, g.id`.execute(this.db);
     return rows.map((row) => ({
@@ -177,6 +195,7 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
       connectedAt: row.connected_at,
       lastUsedAt: row.last_used_at,
       rights: row.rights,
+      person: row.person,
     }));
   }
 

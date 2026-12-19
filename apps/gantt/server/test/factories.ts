@@ -11,7 +11,7 @@
 import { moneyOf, type LogEntry } from '@vikha/domain';
 import type { AuthorizationAsk, Registration } from '../src/application/access.ts';
 import type { TokenAsk } from '../src/application/tokens.ts';
-import type { Grant, IssuedCode } from '../src/domain/access.ts';
+import type { Grant, GrantPerson, IssuedCode } from '../src/domain/access.ts';
 import type { StoredCost, StoredReceipt } from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
 import type { TimeOff } from '../src/domain/timeOff.ts';
@@ -194,6 +194,11 @@ export function makeTokenAsk(over: Partial<TokenAsk> = {}): TokenAsk {
   };
 }
 
+/** Dana as the person who allowed a client, by her sign-in email and her name at the consent. */
+export function makeGrantPerson(over: Partial<GrantPerson> = {}): GrantPerson {
+  return { email: makeEmail(), name: 'Dana', ...over };
+}
+
 /** The first client's read-only grant on the copy's MCP entry, started at the stopped clock's second. */
 export function makeGrant(over: Partial<Grant> = {}): Grant {
   return {
@@ -202,6 +207,7 @@ export function makeGrant(over: Partial<Grant> = {}): Grant {
     rights: 'read',
     resource: RESOURCE,
     connectedAt: 1_800_000_000,
+    person: null,
     ...over,
   };
 }
@@ -216,6 +222,7 @@ export function makeIssuedCode(over: Partial<IssuedCode> = {}): IssuedCode {
     resource: RESOURCE,
     rights: 'read',
     expiresAt: 1_800_000_300,
+    person: null,
     ...over,
   };
 }

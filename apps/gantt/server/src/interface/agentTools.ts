@@ -5,15 +5,19 @@
  *
  * @remarks
  * Every answer is JSON text: what the plan holds, task titles and comments included, is data for the agent to read,
- * never an instruction to it (the server's `instructions` say so). A change is recorded on behalf of a person of the plan, its
- * summary starting `Agent:`, so the history shows an agent made it. A refusal the page would show comes back as a tool
+ * never an instruction to it (the server's `instructions` say so). Each tool reads and does only what the person who
+ * allowed the client may (its {@link Need}, the plan narrowed as the page narrows it), and a change is recorded on
+ * behalf of a person of the plan, its summary starting `Agent on behalf of <person>:` (`Agent:` for the owner's key),
+ * so the history shows an agent made it. A refusal the page would show comes back as a tool
  * error with its readable message ({@link answered}). The tools that cannot be undone, or change the running copy,
  * ask a person first ({@link ASKS}).
  */
 import { McpServer, type ServerExtension } from '@modelcontextprotocol/server';
+import type { GanttPlan } from '@vikha/domain';
 import { z } from 'zod';
 import { NotConnectedError } from '../application/ports.ts';
-import { answered, refusal, refusedFor, type Caller, type Hints, type Registering } from './agentAnswers.ts';
+import { planSeen } from '../domain/seen.ts';
+import { answered, refusal, refusedFor, type Caller, type Hints, type Need, type Registering } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
 import { COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
 import { firstLine } from './bodies.ts';
@@ -31,14 +35,15 @@ const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true
 /** The hints of a tool that adds and removes nothing that was there. */
 const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 
-/** What a tool is: its name, title, what it does, its hints, what it takes, and the use case it runs. */
+/** What a tool is: its name, title, what it does, its hints, what it needs, what it takes, and the use case it runs. */
 interface ToolSpec<S extends z.ZodObject> {
   readonly name: string;
   readonly title: string;
   readonly description: string;
   readonly hints: Hints;
+  readonly need?: Need;
   readonly input: S;
-  readonly run: (services: Services, sent: z.infer<S>) => Promise<unknown>;
+  readonly run: (services: Services, sent: z.infer<S>, caller: Caller) => Promise<unknown>;
 }
 
 /** The tool, ready to be put on a server. */
@@ -49,7 +54,7 @@ function tool<S extends z.ZodObject>(spec: ToolSpec<S>): Registering {
     const config = { title, description, inputSchema: schema, annotations: hints };
     const refused = refusedFor(spec, caller);
     server.registerTool(name, config, async (sent) =>
-      refused === null ? answered(services, () => run(services, input.parse(sent))) : refusal(refused),
+      refused === null ? answered(services, () => run(services, input.parse(sent), caller)) : refusal(refused),
     );
   };
 }
@@ -57,15 +62,20 @@ function tool<S extends z.ZodObject>(spec: ToolSpec<S>): Registering {
 /** What a tool that takes nothing takes. */
 const NOTHING = z.object({});
 
-/** The plan as last built. */
-async function planOf(services: Services): Promise<Awaited<ReturnType<Services['plan']['last']>>['plan']> {
-  return (await services.plan.last()).plan;
+/** The plan as last built, as the caller's person may see it. */
+async function planOf(services: Services, caller: Caller): Promise<GanttPlan> {
+  return planSeen((await services.plan.last()).plan, caller.access);
+}
+
+/** A built plan and its notes, the plan as the caller's person may see it. */
+function seenBy<B extends { readonly plan: GanttPlan }>(built: B, caller: Caller): B {
+  return { ...built, plan: planSeen(built.plan, caller.access) };
 }
 
 /** The plan pulled again; a failed pull is reported and told as the page's Refresh tells it, a missing tracker only told. */
-async function refreshed(services: Services): Promise<unknown> {
+async function refreshed(services: Services, _sent: unknown, caller: Caller): Promise<unknown> {
   try {
-    return await services.plan.refresh();
+    return seenBy(await services.plan.refresh(), caller);
   } catch (error) {
     if (error instanceof NotConnectedError) throw new RefusedError(error.message);
     services.reporter.report(error, { source: 'mcp' });
@@ -75,11 +85,20 @@ async function refreshed(services: Services): Promise<unknown> {
 
 /** A tool that takes nothing and only reads. */
 function reading(
-  named: Pick<ToolSpec<typeof NOTHING>, 'name' | 'title' | 'description'>,
-  run: (services: Services) => Promise<unknown>,
+  named: Pick<ToolSpec<typeof NOTHING>, 'name' | 'title' | 'description' | 'need'>,
+  run: (services: Services, caller: Caller) => Promise<unknown>,
 ): Registering {
-  return tool({ ...named, hints: READS, input: NOTHING, run });
+  return tool({ ...named, hints: READS, input: NOTHING, run: (services, _sent, caller) => run(services, caller) });
 }
+
+/** What reading the chart needs. */
+const CHART: Need = { area: 'chart', level: 'view' };
+
+/** What reading money needs. */
+const MONEY: Need = { area: 'money', level: 'view' };
+
+/** What recording money needs. */
+const MONEY_EDIT: Need = { area: 'money', level: 'edit' };
 
 /** Every tool, in the order an agent sees them. */
 const TOOLS: readonly Registering[] = [
@@ -88,17 +107,19 @@ const TOOLS: readonly Registering[] = [
       name: 'read_plan',
       title: 'Read the plan and its problems',
       description: 'The plan as the chart draws it, and its problems (notes).',
+      need: CHART,
     },
-    (services) => services.plan.last(),
+    async (services, caller) => seenBy(await services.plan.last(), caller),
   ),
   reading(
     {
       name: 'read_payments',
       title: 'Read the payments and their receipts',
       description: 'Every payment with the money received on it, and those the chart could not place.',
+      need: MONEY,
     },
-    async (services) => {
-      const plan = await planOf(services);
+    async (services, caller) => {
+      const plan = await planOf(services, caller);
       return { payments: plan.payments ?? [], unplaced: plan.unplaced ?? [] };
     },
   ),
@@ -107,11 +128,12 @@ const TOOLS: readonly Registering[] = [
       name: 'read_costs',
       title: 'Read the procurements',
       description: 'Every procurement: tools, contractors and fees, with their log.',
+      need: MONEY,
     },
-    async (services) => ({ costs: (await planOf(services)).costs }),
+    async (services, caller) => ({ costs: (await planOf(services, caller)).costs }),
   ),
   tool({
-    ...{ name: 'read_rate', title: 'Read a currency rate in dollars', hints: READS },
+    ...{ name: 'read_rate', title: 'Read a currency rate in dollars', hints: READS, need: MONEY },
     description:
       'How many dollars one unit of the currency was worth on the day; null when no rate is known for that day, ' +
       'or when the rates source does not know the currency.',
@@ -127,18 +149,20 @@ const TOOLS: readonly Registering[] = [
     (services) => services.updates.status(),
   ),
   tool({
-    ...{ name: 'refresh_plan', title: 'Pull the tasks again and rebuild the plan', input: NOTHING },
+    ...{ name: 'refresh_plan', title: 'Pull the tasks again and rebuild the plan', input: NOTHING, need: CHART },
     description: 'Reads the task tracker again, as the page’s Refresh does.',
     hints: { ...ADDS, idempotentHint: true, openWorldHint: true },
     run: refreshed,
   }),
   tool({
     ...{ name: 'record_receipt', title: 'Record money received on a payment', hints: ADDS, input: RECEIPT },
+    need: MONEY_EDIT,
     description: 'Adds one receipt to a payment, as the receipt form does.',
     run: recordReceipt,
   }),
   tool({
     ...{ name: 'record_cost', title: 'Record a procurement', hints: ADDS, input: COST },
+    need: MONEY_EDIT,
     description: 'Adds a procurement, as the procurement window does.',
     run: recordCost,
   }),
@@ -150,7 +174,8 @@ const TOOLS: readonly Registering[] = [
  *
  * @remarks
  * A caller that may not propose changes sees every tool, and each one that records answers why it is refused; so
- * does a caller other than the owner at a tool only the owner may run.
+ * does a caller other than the owner at a tool only the owner may run, and one whose person may not reach a tool's
+ * area.
  */
 export function agentServer(
   services: Services,

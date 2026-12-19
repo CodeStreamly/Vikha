@@ -51,8 +51,11 @@ function toConnection(method: string, grant: string, value?: unknown): Request {
   return toCopy(`/api/connections/${grant}`, { method, body, headers });
 }
 
-/** The Acme Agent as the list shows it, with these rights and never used. */
-const LISTED = { id: 'client-2', name: 'Acme Agent', connectedAt: '2027-01-15T08:00:00.000Z', lastUsedAt: null };
+/** The Acme Agent as the list shows it, never used: allowed on a copy without sign-in, so by nobody (the owner's access). */
+const LISTED = {
+  ...{ id: 'client-2', name: 'Acme Agent', connectedAt: '2027-01-15T08:00:00.000Z', lastUsedAt: null },
+  allowedBy: null,
+};
 
 test('the connected clients are listed with their name, when they were connected and last used, and their rights', async () => {
   const fetch = await connectedApp();

@@ -5,7 +5,9 @@
  *
  * @remarks
  * `GET /api/connections` answers `{"clients": [...]}`, each with its grant as `id`, its name, when it was connected
- * and last used (ISO times, `lastUsedAt` null until it calls) and its rights. `PUT /api/connections/<id>` with
+ * and last used (ISO times, `lastUsedAt` null until it calls), its rights, and who allowed it (`allowedBy`, their
+ * name and email; null for a grant from before grants carried a person, which works with the owner's access until
+ * someone allows the client again). `PUT /api/connections/<id>` with
  * `{"rights": "read" | "propose"}` and `DELETE /api/connections/<id>` answer the list after the change; 404 when no
  * client is connected by that id, 400 for a body that is not a change of rights.
  */
@@ -33,6 +35,7 @@ function shown(client: Connection): Record<string, unknown> {
     connectedAt: isoOf(client.connectedAt),
     lastUsedAt,
     rights: client.rights,
+    allowedBy: client.person,
   };
 }
 

@@ -8,7 +8,8 @@
  * Runs after the session guard. A person not in the workspace (a stranger, invited and not in yet, or one who left)
  * gets 403 on every closed route. A copy without sign-in has no session: whoever opens it on its own host names is its
  * owner, as before people signed in. The routes read the access found here (`accessIn`); the plan goes out narrowed
- * to it (`domain/seen.ts`).
+ * to it (`domain/seen.ts`). Anyone in the workspace may allow an AI client: its grant carries them, and its agent
+ * reads with their access (`agentReach.ts`).
  */
 import { accessOf, canDo, ROLE_TEMPLATES, type Access, type AccessArea } from '@vikha/domain';
 import type { Hono, MiddlewareHandler } from 'hono';
@@ -34,7 +35,6 @@ const NEEDS: readonly Need[] = [
   { method: 'POST', path: /^\/api\/(payments\/|costs$)/, area: 'money', level: 'edit' },
   { method: 'POST', path: /^\/api\/updates(\/check)?$/, area: 'settings', level: 'edit' },
   { method: '*', path: /^\/api\/connections(\/|$)/, area: 'settings', level: 'edit' },
-  { method: '*', path: /^\/mcp\/consent$/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/members$/, area: 'people', level: 'view' },
   { method: 'PUT', path: /^\/api\/members$/, area: 'people', level: 'edit' },
 ];

@@ -5,8 +5,10 @@
  *
  * @remarks
  * OAuth 2.1 with PKCE as MCP 2026-07-28 authorization uses it: a public client (no secret), dynamic registration
- * (RFC 7591), S256 only, and the copy's MCP entry as the one resource (RFC 8707). Until people sign in, whoever can
- * open the copy's page may allow a client: the same trust as the copy's agent key.
+ * (RFC 7591), S256 only, and the copy's MCP entry as the one resource (RFC 8707). The code names the person who
+ * allowed the client, and its grant carries them, so the client's agent works with their access; on a copy without
+ * sign-in it names nobody, and whoever can open the copy's page allows a client with the owner's access, the same
+ * trust as the copy's agent key.
  */
 import {
   AccessRefused,
@@ -17,6 +19,7 @@ import {
   redirectProblem,
   type AgentClient,
   type AgentRights,
+  type GrantPerson,
 } from '../domain/access.ts';
 import type { AgentAccessStore, Moment, Secrets } from './ports.ts';
 
@@ -136,8 +139,11 @@ export class AgentAccess {
     return { client, redirectUri, challenge, resource, state };
   }
 
-  /** The person allowed the client these rights: a one-time code is kept, and the address that hands it over given. */
-  async allow(asked: Asked, rights: AgentRights): Promise<string> {
+  /**
+   * The person allowed the client these rights: a one-time code is kept, naming them (none on a copy without
+   * sign-in), and the address that hands it over given.
+   */
+  async allow(asked: Asked, rights: AgentRights, person: GrantPerson | null): Promise<string> {
     const { secrets, store, moment } = this.#parts;
     const code = secrets.secret();
     await store.keepCode({
@@ -148,6 +154,7 @@ export class AgentAccess {
       resource: asked.resource,
       rights,
       expiresAt: moment.seconds() + CODE_SECONDS,
+      person,
     });
     return backTo(asked, { code });
   }

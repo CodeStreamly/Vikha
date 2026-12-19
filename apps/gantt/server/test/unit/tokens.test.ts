@@ -13,13 +13,20 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { AgentRights } from '../../src/domain/access.ts';
 import { makeAccess, refusalOf } from '../access.ts';
-import { makeAuthorizationAsk, makeGrant, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
+import {
+  makeAuthorizationAsk,
+  makeGrant,
+  makeGrantPerson,
+  makeRegistration,
+  makeTokenAsk,
+  RESOURCE,
+} from '../factories.ts';
 
 /** The use cases after the Acme Agent registered and the person allowed it these rights: the code is `secret-1`. */
 async function allowed(rights: AgentRights = 'read'): Promise<ReturnType<typeof makeAccess>> {
   const made = makeAccess();
   await made.access.register(makeRegistration());
-  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), rights);
+  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), rights, null);
   return made;
 }
 
@@ -53,7 +60,7 @@ test('the grant and its tokens are kept as digests, the access token for an hour
       [
         {
           ...{ id: 'client-2', client: 'client-1', rights: 'read', resource: RESOURCE },
-          ...{ connectedAt: 1_800_000_000, isRevoked: false, lastUsedAt: null },
+          ...{ connectedAt: 1_800_000_000, person: null, isRevoked: false, lastUsedAt: null },
         },
       ],
       [
@@ -208,6 +215,32 @@ test('an access token works for its resource until its hour is over; a refresh t
   moment.at += 3600;
   assert.deepEqual(
     [...found, await tokens.verify('secret-2', RESOURCE)],
-    [{ grant, expiresAt: 1_800_003_600 }, null, null, null, null],
+    [{ grant, expiresAt: 1_800_003_600, digest: 'sha:secret-2' }, null, null, null, null],
+  );
+});
+
+test('the grant a code starts names the person who allowed the client', async () => {
+  const made = makeAccess();
+  await made.access.register(makeRegistration());
+  const dana = makeGrantPerson();
+  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), 'read', dana);
+  await made.tokens.exchange(makeTokenAsk());
+  assert.deepEqual((await made.tokens.verify('secret-2', RESOURCE))?.grant.person, dana);
+});
+
+test('an access token is still good by its digest until it expires or its grant is revoked; a refresh one never', async () => {
+  const { tokens, store, moment } = await allowed();
+  await tokens.exchange(makeTokenAsk());
+  const good = await tokens.stillGood('sha:secret-2');
+  const refresh = await tokens.stillGood('sha:secret-3');
+  moment.at += 3599;
+  const lastSecond = (await tokens.stillGood('sha:secret-2'))?.expiresAt;
+  moment.at += 1;
+  const expired = await tokens.stillGood('sha:secret-2');
+  moment.at -= 1;
+  await store.revokeGrant('client-2');
+  assert.deepEqual(
+    [good, refresh, lastSecond, expired, await tokens.stillGood('sha:secret-2')],
+    [{ grant: makeGrant(), expiresAt: 1_800_003_600, digest: 'sha:secret-2' }, null, 1_800_003_600, null, null],
   );
 });

@@ -9,10 +9,12 @@
  * anything else is reported and answered with a line that holds no detail.
  */
 import type { McpServer } from '@modelcontextprotocol/server';
+import type { AccessArea, AccessLevel } from '@vikha/domain';
 import { NotFoundError } from '../application/money.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
+import type { Reach } from './agentReach.ts';
 import type { Services } from './services.ts';
 
 /** A tool's answer. */
@@ -62,10 +64,10 @@ export interface Hints {
 }
 
 /**
- * Who calls: whether they may record changes, whether they hold the copy's own key (its owner's), and the copy's MCP
- * entry as they reached it, which the copy's own links are built from.
+ * Who calls: whether they may record changes, whether they hold the copy's own key (its owner's), the copy's MCP
+ * entry as they reached it, which the copy's own links are built from, and the access and person they act with.
  */
-export interface Caller {
+export interface Caller extends Reach {
   readonly mayPropose: boolean;
   readonly isOwner: boolean;
   readonly entry: URL;
@@ -81,15 +83,36 @@ const OWNERS_ONLY = "Only the copy's owner may do this: connect with the copy's 
 const READ_ONLY =
   'This client may only read: the person who connected it can let it propose changes in Settings → Connections';
 
-/** Who may run a tool: any caller for one that reads, one that may propose for one that records, the owner for some. */
+/** The area of the workspace a tool reaches and the level it takes, as the page's route for the same needs. */
+export interface Need {
+  readonly area: AccessArea;
+  readonly level: 'view' | 'edit';
+}
+
+/**
+ * Who may run a tool: any caller for one that reads, one that may propose for one that records, the owner for some;
+ * and only one whose person reaches its area at its level.
+ */
 interface Allowed {
   readonly hints: Pick<Hints, 'readOnlyHint'>;
   /** Only for the copy's owner: whoever holds the copy's own agent key. */
   readonly isOwnersOnly?: boolean;
+  /** The area and level it takes; none for a tool anyone in the workspace may run. */
+  readonly need?: Need;
+}
+
+/** The rank of a level, so that edit includes view. */
+const RANK: Readonly<Record<AccessLevel, number>> = { none: 0, view: 1, edit: 2 };
+
+/** Why this caller's person may not reach what the tool needs; null when they may, or it needs nothing. */
+function beyondReach(need: Need | undefined, caller: Caller): string | null {
+  if (need === undefined || RANK[caller.access.areas[need.area]] >= RANK[need.level]) return null;
+  return `The person who allowed this client may not ${need.level} the ${need.area} of this workspace`;
 }
 
 /** Why this caller may not run the tool; null when it may. */
 export function refusedFor(allowed: Allowed, caller: Caller): string | null {
   if (!caller.mayPropose && !allowed.hints.readOnlyHint) return READ_ONLY;
-  return allowed.isOwnersOnly === true && !caller.isOwner ? OWNERS_ONLY : null;
+  if (allowed.isOwnersOnly === true && !caller.isOwner) return OWNERS_ONLY;
+  return beyondReach(allowed.need, caller);
 }

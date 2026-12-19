@@ -124,9 +124,16 @@ The copy is also an OAuth 2.1 authorization server for `/mcp` (dynamic registrat
 `src/interface/oauth.ts` and `consent.ts`), so a client added without the header is sent to the copy's consent window:
 `/mcp/authorize` serves the page's `consent.html` (`web/src/consentMain.ts` mounts the design system's ClientConsent),
 which shows the client by the name it registered with and sends the person back to it after «Allow» or «Cancel».
-Settings → Connections shows the address and the connected clients (`web/src/application/connections.ts`). A client allowed to read only sees
-every tool and is refused each one that records; the key may do everything. `/api/connections` lists the connected
-clients (when connected, last used, rights), changes their rights and disconnects one (`connections.ts`): a change
+Settings → Connections shows the address and the connected clients (`web/src/application/connections.ts`). Anyone
+in the workspace may allow a client: its grant carries the person signed in, and its agent reads and does only what
+that person may now (`src/interface/agentReach.ts`): the plan narrowed as the page narrows it for them, every tool
+beyond their rights refused, a change to their rights holding from the next call, and their leaving stopping the
+client at once, an open event stream included. History says «Agent on behalf of <person>». A grant made before grants
+carried a person (`allowedBy` null on `/api/connections`), or on a copy without sign-in, works with the owner's access
+until someone allows the client again. A client allowed to read only sees every tool and is refused each one that
+records. The key stands for the copy's owner: it works with the owner's access whoever is signed in, and may do
+everything. `/api/connections` lists the connected
+clients (when connected, last used, rights, who allowed it), changes their rights and disconnects one (`connections.ts`): a change
 holds from the client's next call, with the tokens it already has.
 
 Until people sign in, a change an agent records names the person of the plan it acts for, as the page's author does,

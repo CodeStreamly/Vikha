@@ -1,0 +1,74 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * An AI client let in by Dana signed in: the app with sign-in over a copy in memory and the access use cases over a
+ * store in memory, Dana allowing the Acme Agent on the consent page, the code exchanged.
+ *
+ * @remarks
+ * As in `test/authorizing.ts`, the client is `client-1`, its grant `client-2` and its access token `secret-2`. The
+ * copy keeps the agent key `k3y` too, so a test can act as its owner beside the client.
+ */
+import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
+import { keyDigest } from '../src/interface/agentKey.ts';
+import type { Services } from '../src/interface/services.ts';
+import { makeAccess } from './access.ts';
+import { KEY, type Fetch } from './agent.ts';
+import { authorizeQuery, exchangeFields, posted, tokenRequest } from './authorizing.ts';
+import { MemoryMembers } from './copying.ts';
+import { CALLBACK, makeEmail } from './factories.ts';
+import { MemoryAgentKeys } from './serving.ts';
+import type { SignedIn } from '../src/application/signInPorts.ts';
+import { makeSignedInApp } from './signedIn.ts';
+import { makeSignedIn } from './signingIn.ts';
+
+/** The app, the access parts behind it, and Dana's member record as the owner keeps it. */
+export type DanasClient = ReturnType<typeof makeAccess> & {
+  readonly fetch: Fetch;
+  readonly members: MemoryMembers;
+  /** Keep Dana's member record as the owner, Nadia, sets it. */
+  readonly setDana: (over: Partial<WorkspaceMember>) => Promise<void>;
+};
+
+/** Dana as the owner keeps her: a member on the team (`dev-1`) unless changed. */
+function makeDana(over: Partial<WorkspaceMember> = {}): WorkspaceMember {
+  return workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'member', ...over });
+}
+
+/** A request to the copy as Dana signed in: her session's cookie on it. */
+export function fromDana(request: Request): Request {
+  const headers = new Headers(request.headers);
+  headers.set('Cookie', 'vikha_access=access-1');
+  return new Request(request, { headers });
+}
+
+/**
+ * The app over a copy owned by this email (Nadia's unless given), Dana kept as `dana` says and signed in as
+ * `signedIn` says, these services swapped in, her client let in with these rights.
+ */
+export async function danasClient(
+  rights: 'read' | 'propose',
+  over: {
+    readonly owner?: string;
+    readonly dana?: Partial<WorkspaceMember>;
+    readonly signedIn?: Partial<SignedIn>;
+    readonly swapped?: Partial<Services>;
+  } = {},
+): Promise<DanasClient> {
+  const [made, members] = [makeAccess(), new MemoryMembers()];
+  const setDana = (dana: Partial<WorkspaceMember>): Promise<void> =>
+    members.keep('workspace-1', { member: makeDana(dana), by: makeEmail('nadia'), note: '' });
+  if (over.dana !== undefined) await setDana(over.dana);
+  const { app, identities } = await makeSignedInApp(over.owner ?? makeEmail('nadia'), members, {
+    swapped: {
+      ...{ access: made.access, tokens: made.tokens, connections: made.connections },
+      agentKeys: new MemoryAgentKeys(keyDigest(KEY)),
+      ...over.swapped,
+    },
+  });
+  identities.live.set('access-1', makeSignedIn(over.signedIn));
+  const fetch: Fetch = async (request) => app.fetch(request);
+  await fetch(posted('/mcp/register', { client_name: 'Acme Agent', redirect_uris: [CALLBACK] }));
+  await fetch(fromDana(posted('/mcp/consent', { request: authorizeQuery(), answer: 'allow', rights })));
+  await fetch(tokenRequest(exchangeFields()));
+  return { ...made, fetch, members, setDana };
+}

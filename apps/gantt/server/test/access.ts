@@ -122,14 +122,14 @@ export class MemoryAccess implements AgentAccessStore {
     const kept = this.tokens.get(digest);
     const grant = kept === undefined ? undefined : this.grants.get(kept.grant);
     if (kept === undefined || grant === undefined) return Promise.resolve(null);
-    const { id, client, rights, resource, connectedAt } = grant;
+    const { id, client, rights, resource, connectedAt, person } = grant;
     const isEitherRevoked = kept.isRevoked || grant.isRevoked;
     const kind = kept.kind;
     return Promise.resolve({
       kind,
       expiresAt: kept.expiresAt,
       isRevoked: isEitherRevoked,
-      grant: { id, client, rights, resource, connectedAt },
+      grant: { id, client, rights, resource, connectedAt, person },
     });
   }
 
@@ -162,6 +162,7 @@ export class MemoryAccess implements AgentAccessStore {
         connectedAt: grant.connectedAt,
         lastUsedAt: grant.lastUsedAt,
         rights: grant.rights,
+        person: grant.person,
       })),
     );
   }

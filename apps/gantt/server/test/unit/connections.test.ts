@@ -18,7 +18,7 @@ import { makeAuthorizationAsk, makeRegistration, makeTokenAsk, RESOURCE } from '
 async function connected(): Promise<ReturnType<typeof makeAccess>> {
   const made = makeAccess();
   await made.access.register(makeRegistration());
-  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), 'read');
+  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), 'read', null);
   await made.tokens.exchange(makeTokenAsk());
   return made;
 }
@@ -34,7 +34,10 @@ async function rejectionOf(promise: Promise<unknown>): Promise<string> {
 test('a connected client is listed with its name, when it was connected, never used yet and its rights', async () => {
   const { connections } = await connected();
   assert.deepEqual(await connections.list(), [
-    { grant: 'client-2', name: 'Acme Agent', connectedAt: 1_800_000_000, lastUsedAt: null, rights: 'read' },
+    {
+      ...{ grant: 'client-2', name: 'Acme Agent', connectedAt: 1_800_000_000, lastUsedAt: null, rights: 'read' },
+      person: null,
+    },
   ]);
 });
 

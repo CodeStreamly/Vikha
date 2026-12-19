@@ -7,58 +7,18 @@
  * reported.
  */
 import assert from 'node:assert/strict';
-import { Client } from '@modelcontextprotocol/client';
-import {
-  EventsClientExtension,
-  type EventOccurrence,
-  type EventSubscription,
-} from '@modelcontextprotocol/client/ext/events';
 import { test } from 'vitest';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { planEventsExtension } from '../../src/interface/agentEvents.ts';
+import { OWNERS } from '../../src/interface/agentReach.ts';
 import { agentServer } from '../../src/interface/agentTools.ts';
-import { app, tool, type Fetch } from '../agent.ts';
-import { keyedTransport } from '../asking.ts';
+import { app, tool } from '../agent.ts';
+import { eventsClient } from '../asking.ts';
+import { firstOf, startNow } from '../following.ts';
 import { makeAgentCost, makeAgentReceipt } from '../factories.ts';
 import { makeEmptyPlan, makePlanPayment } from '../planning.ts';
 import { PlanEventsService } from '../../src/application/planEvents.ts';
 import { folder, KeptReports, services } from '../serving.ts';
-
-/** The events side of a client of the app at `/mcp`, holding the copy's key. */
-async function eventsClient(fetch: Fetch): Promise<EventsClientExtension> {
-  const events = new EventsClientExtension();
-  const client = new Client(
-    { name: 'Lumen Works agent', version: '1.0.0' },
-    { versionNegotiation: { mode: { pin: '2026-07-28' } }, extensions: [events] },
-  );
-  await client.connect(keyedTransport(fetch));
-  return events;
-}
-
-/** The events of a subscription, one at a time. */
-async function* eventsOf<T>(subscription: AsyncIterable<T, unknown, undefined>): AsyncGenerator<T, void, undefined> {
-  for await (const event of subscription) yield event;
-}
-
-/** The first event of a subscription, and its cursor once that event is done with; the subscription ended. */
-async function firstOf<T>(subscription: EventSubscription<T>): Promise<[EventOccurrence & { data: T }, string | null]> {
-  const loop = eventsOf(subscription);
-  const first = await loop.next();
-  if (first.done === true) throw new Error('the subscription ended before its first event');
-  const waiting = loop.next();
-  const { cursor } = subscription;
-  await subscription.cancel();
-  await waiting.catch((error: unknown) => error);
-  return [first.value, cursor];
-}
-
-/** The cursor of a poll subscription started now, the subscription ended. */
-async function startNow(events: EventsClientExtension, name: string): Promise<string | null> {
-  const started = await events.subscribe({ name, delivery: 'poll' });
-  const { cursor } = started;
-  await started.cancel();
-  return cursor;
-}
 
 test('the events an agent may follow are listed with their delivery by poll and push, no webhook', async () => {
   const events = await eventsClient(await app());
@@ -132,7 +92,7 @@ test('a cursor the copy did not give starts from now and is told as a gap', asyn
 test('a subscription that reaches the events without the client the route verified is refused', async () => {
   const served = await services(folder(), new KeptReports());
   const events = planEventsExtension(served, () => undefined);
-  const caller = { mayPropose: false, isOwner: false, entry: new URL('http://127.0.0.1/mcp') };
+  const caller = { mayPropose: false, isOwner: false, entry: new URL('http://127.0.0.1/mcp'), ...OWNERS };
   const handler = createMcpHandler(() => agentServer(served, caller, [events]));
   const following = await eventsClient((request) => handler.fetch(request));
   await assert.rejects(following.subscribe({ name: 'milestone.late', delivery: 'poll' }), {

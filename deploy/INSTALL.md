@@ -124,7 +124,9 @@ rights and «Disconnect».
    subscribe to the plan's events (`milestone.moved`, `milestone.late`, `payment.received`, `payment.due`,
    `procurement.added`) by poll or push instead of reading the plan again.
 
-**The copy's key** (a client that cannot sign in with OAuth, only send a header). The key is a secret: the person
+**The copy's key** (a client that cannot sign in with OAuth, only send a header). The key stands for the copy's
+owner: its agent works with the owner's access, whoever signs in, where a client allowed on the consent page works
+with the access of the person who allowed it. The key is a secret: the person
 runs both commands below in their own terminal; the agent tells them the commands and never sees, prints or types the
 key.
 

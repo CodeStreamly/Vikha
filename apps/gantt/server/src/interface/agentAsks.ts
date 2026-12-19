@@ -137,7 +137,7 @@ function remove(caller: Caller, ctx: ServerContext): Answer | InputRequiredResul
 /** `start_update`: the update Settings starts, once the person says yes. */
 function startUpdate(server: McpServer, services: Services, caller: Caller): void {
   const hints = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
-  const refused = refusedFor({ hints }, caller);
+  const refused = refusedFor({ hints, need: { area: 'settings', level: 'edit' } }, caller);
   const config = {
     title: 'Update the copy to a newer version',
     description:

@@ -7,7 +7,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { isChallenge, isVerifier, redirectProblem } from '../../src/domain/access.ts';
-import { makeAuthorizationAsk, makeGrant, makeIssuedCode, makeRegistration, makeTokenAsk } from '../factories.ts';
+import {
+  makeAuthorizationAsk,
+  makeGrant,
+  makeGrantPerson,
+  makeIssuedCode,
+  makeRegistration,
+  makeTokenAsk,
+} from '../factories.ts';
 
 test('a registration is the Acme Agent with one callback on its own machine, which the domain lets it register', () => {
   const registration = makeRegistration();
@@ -53,7 +60,7 @@ test('a token ask exchanges the first code with a verifier of the PKCE shape', (
   );
 });
 
-test('an issued code is read only, kept as a SHA-256 in hex, for five minutes from the stopped clock', () => {
+test('an issued code is read only, kept as a SHA-256 in hex, for five minutes from the stopped clock, by nobody', () => {
   assert.deepEqual(makeIssuedCode(), {
     digest: 'a'.repeat(64),
     client: 'client-1',
@@ -62,10 +69,11 @@ test('an issued code is read only, kept as a SHA-256 in hex, for five minutes fr
     resource: 'https://vikha.acme.example/mcp',
     rights: 'read',
     expiresAt: 1_800_000_300,
+    person: null,
   });
 });
 
-test("a grant is the first client's, read only, on the copy's MCP entry, started at the stopped clock", () => {
+test("a grant is the first client's, read only, on the copy's MCP entry, started at the stopped clock, by nobody", () => {
   assert.deepEqual(
     [makeGrant(), makeGrant() === makeGrant(), makeGrant({ rights: 'propose' })],
     [
@@ -75,6 +83,7 @@ test("a grant is the first client's, read only, on the copy's MCP entry, started
         rights: 'read',
         resource: 'https://vikha.acme.example/mcp',
         connectedAt: 1_800_000_000,
+        person: null,
       },
       false,
       { ...makeGrant(), rights: 'propose' },
@@ -87,5 +96,12 @@ test('each access factory makes a fresh object, and an override changes only its
   assert.deepEqual(
     [first === second, first.redirectUris === second.redirectUris, makeTokenAsk({ code: 'secret-9' })],
     [false, false, { ...makeTokenAsk(), code: 'secret-9' }],
+  );
+});
+
+test('the person who allowed a client is Dana by her email and name, fresh each call, a field overridden alone', () => {
+  assert.deepEqual(
+    [makeGrantPerson(), makeGrantPerson() === makeGrantPerson(), makeGrantPerson({ name: 'Dana Reyes' })],
+    [{ email: 'dana@acme.example', name: 'Dana' }, false, { email: 'dana@acme.example', name: 'Dana Reyes' }],
   );
 });
