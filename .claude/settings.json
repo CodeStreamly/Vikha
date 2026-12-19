@@ -60,13 +60,17 @@
         "/private/tmp/pnpm-store-operation-locks-501",
         "/private/tmp/pnpm-dir-locks-501",
         "/private/tmp/pnpm-modules-swaps-501",
-        "~/Projects/CodeStreamly/Vikha-Design"
+        "~/Projects/CodeStreamly/Vikha-Design",
+        "~/Projects/CodeStreamly/Web/codestreamly"
       ],
       "denyWrite": [
         "~/Projects/CodeStreamly/Vikha-Design/.git/config",
         "~/Projects/CodeStreamly/Vikha-Design/.git/hooks",
         "~/Projects/CodeStreamly/Vikha-Design/.git/info",
         "~/Projects/CodeStreamly/Vikha-Design/compose.yaml",
+        "~/Projects/CodeStreamly/Web/codestreamly/.git/config",
+        "~/Projects/CodeStreamly/Web/codestreamly/.git/hooks",
+        "~/Projects/CodeStreamly/Web/codestreamly/.git/info",
         "./.git/quality-green",
         "./.quality-reports/green",
         "./.claude/worktrees/*/.quality-reports/green",
@@ -99,6 +103,7 @@
     }
   },
   "permissions": {
+    "additionalDirectories": ["~/Projects/CodeStreamly/Web/codestreamly"],
     "deny": [
       "Edit(/.claude/approved-weakenings.json)",
       "Edit(/Docs/Tasks/Backlog/**)",
