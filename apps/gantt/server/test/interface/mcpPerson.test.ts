@@ -154,3 +154,17 @@ test('the person is named by the email of their sign-in in lower case, as the wo
   const allowedBy = z.object({ clients: z.array(z.object({ allowedBy: z.unknown() })) }).parse(listed);
   assert.deepEqual(allowedBy.clients[0]?.allowedBy, makeGrantPerson());
 });
+
+test("who the copy's owner is in the tracker is read by the owner's client only, and only with the chart", async () => {
+  const [hidden, member] = [
+    await danasClient('read', { dana: { access: { areas: { chart: 'none' } } } }),
+    await danasClient('read'),
+  ];
+  assert.deepEqual(
+    [await called(hidden, 'read_tracker_match'), await called(member, 'read_tracker_match')],
+    [
+      [true, 'The person who allowed this client may not view the chart of this workspace'],
+      [true, "Only the copy's owner, who entered it by name, says who they are in the tracker"],
+    ],
+  );
+});

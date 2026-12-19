@@ -44,6 +44,9 @@ interface MatchAsked {
   readonly lead: string;
 }
 
+/** Why anyone but the copy's owner is refused. */
+const OWNER_ONLY = "Only the copy's owner, who entered it by name, says who they are in the tracker";
+
 /** Why a copy that pulls no tracker refuses a match. */
 const NO_TRACKER = 'No tracker is connected, so there is nobody to match';
 
@@ -57,14 +60,17 @@ export class TrackerMatchService {
   }
 
   /**
-   * The tracker's people offered to the person with this email (null: the copy's owner); null in an empty copy, one
-   * nobody entered yet, and one that pulls no tracker.
+   * The tracker's people offered to the copy's owner, by their email or null; null in an empty copy, one nobody
+   * entered yet, and one that pulls no tracker.
+   *
+   * @throws NotOwnerError when someone but the owner asks.
    */
   async offer(by: string | null): Promise<TrackerMatchOffer | null> {
     const held = this.#copy.held();
     const email = held === null ? undefined : (by ?? held.settings.owner);
     const { tracker } = this.#copy.parts();
     if (held === null || email === undefined || tracker === null) return null;
+    if (roleIn(held.settings, email) !== 'owner') throw new NotOwnerError(OWNER_ONLY);
     return this.#offerTo(held, email, tracker);
   }
 
@@ -75,7 +81,7 @@ export class TrackerMatchService {
    * not bring that person; NotOwnerError when someone but the owner asks.
    */
   async match(by: string | null, asked: MatchAsked): Promise<TrackerMatchOffer> {
-    const email = this.#ownerAsking(by);
+    const email = this.#emailAsking(by);
     const offer = await this.offer(email);
     if (offer === null) throw new RefusedError(NO_TRACKER);
     const named = offer.people.find(({ id }) => id === asked.person) ?? null;
@@ -97,18 +103,16 @@ export class TrackerMatchService {
   }
 
   /**
-   * The email of the owner asking: the one given, or the owner's for null.
+   * The email of the person asking, in lower case: the one given, or the owner's for null; whether they are the owner
+   * is the offer's to say.
    *
-   * @throws RefusedError when the copy holds no workspace or nobody entered it; NotOwnerError for someone else.
+   * @throws RefusedError when the copy holds no workspace or nobody entered it.
    */
-  #ownerAsking(by: string | null): string {
+  #emailAsking(by: string | null): string {
     const held = this.#copy.held();
     if (held === null) throw new RefusedError('This copy holds no workspace');
     const email = by ?? held.settings.owner;
     if (email === undefined) throw new RefusedError('Nobody has entered this copy yet');
-    if (roleIn(held.settings, email) !== 'owner') {
-      throw new NotOwnerError("Only the copy's owner, who entered it by name, says who they are in the tracker");
-    }
     return email.toLowerCase();
   }
 }

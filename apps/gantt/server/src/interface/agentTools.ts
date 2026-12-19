@@ -167,6 +167,7 @@ const TOOLS: readonly Registering[] = [
       description:
         "The tracker's people, the one the copy's owner said they are (current) and whether they were asked yet; " +
         'null when the copy pulls no tracker. A match, not a sign-in: it proves nothing and opens nothing.',
+      need: CHART,
     },
     (services, caller) => services.match.offer(caller.person?.email ?? null),
   ),
