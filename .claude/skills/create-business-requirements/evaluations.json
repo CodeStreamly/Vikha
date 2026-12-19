@@ -1,0 +1,33 @@
+[
+  {
+    "skills": ["create-business-requirements"],
+    "query": "The owner agreed: a person can export the portfolio's earned value to a spreadsheet. Write the task.",
+    "files": [],
+    "expected_behavior": [
+      "Searches all issues at least three ways before writing and names any neighbour, such as #98, under Related",
+      "Writes the body from template.md with every heading in order, 3 to 7 criteria each in the form `ACn. When ..., Vikha ...`",
+      "Includes a criterion for a person without the money right, and one for an empty portfolio",
+      "Creates the issue with `--type Task --parent <epic> --body-file <file>`, alone in its call, and reports `#n`"
+    ]
+  },
+  {
+    "skills": ["create-business-requirements"],
+    "query": "Make a task so that the chart looks nicer and loads faster.",
+    "files": [],
+    "expected_behavior": [
+      "Files nothing: the wish is no agreed decision and its criteria are not testable",
+      "Asks the owner through AskUserQuestion, in Russian, a business question: what exactly should change and what is too slow today"
+    ]
+  },
+  {
+    "skills": ["create-business-requirements"],
+    "query": "The owner agreed recurring tasks like Google Calendar, where missed repeats do not pile up. Write it; it touches the server, the page and MCP.",
+    "files": [],
+    "expected_behavior": [
+      "Cites `.claude/rules/product/tasks.md` as the source under Why",
+      "Has a criterion that a missed repeat does not pile up, worded as an event and what Vikha does",
+      "Names the design thread or says what the designer must draw, never invents a screen",
+      "Posts a plan with stages as a comment on the new issue before any code, each stage naming the criteria it closes"
+    ]
+  }
+]

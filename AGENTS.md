@@ -16,7 +16,8 @@ them, never re-ask them; read the whole folder before a product question), `work
 `Docs/Quality.md` (every quality gate) and `apps/gantt/README.md` (the app).
 
 Procedures of several steps are skills in `.claude/skills/`: `check-a-fix`, `run-vikha`, `take-design-version`,
-`move-a-task`, `bring-in-a-worktree`, `make-a-technical-decision`, `create-bug-report`.
+`move-a-task`, `bring-in-a-worktree`, `make-a-technical-decision`, `create-bug-report`,
+`create-business-requirements`.
 
 Work comes from the GitHub board (CodeStreamly project 1): each task is an issue, its id the issue number
 (`.claude/rules/workflow/tasks.md`).

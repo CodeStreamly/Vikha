@@ -1,28 +1,63 @@
-name: Feature request
-description: Something Vikha should do.
-labels: [enhancement]
+name: Feature
+description: An agreed feature, written so each criterion can be checked by a test.
+type: Task
 body:
   - type: markdown
     attributes:
       value: |
-        Ideas are welcome. Work is done from agreed tasks (the issues on the project board); a request becomes a task once the owner
-        agrees with it. Check the project board first: it may be planned already.
+        A feature is filed once the owner agreed it; an idea goes to Discussions → Ideas, where people vote.
+        Never paste real data (names, money, tokens): use invented values.
   - type: textarea
-    id: problem
+    id: what
     attributes:
-      label: The problem
-      description: What you are trying to do and what gets in the way today.
+      label: What a person can do
+      description: One sentence, what a person can do once this is done.
     validations:
       required: true
   - type: textarea
-    id: idea
+    id: why
     attributes:
-      label: What would help
-      description: How you imagine Vikha could do it.
+      label: Why
+      description: The problem, and the decision or business fact it comes from, by its source.
     validations:
       required: true
   - type: textarea
-    id: else
+    id: who
     attributes:
-      label: Anything else
-      description: Who would use it, how often, what you do instead now.
+      label: Who and what for
+      description: As a <project manager | team member | workspace owner | AI agent>, I <do what>, so that <what changes>.
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: 3 to 7, numbered, each checked by one test named after it.
+      placeholder: |
+        - AC1. When <an event or a state>, Vikha <does what, as seen or kept>.
+        - AC2. When <the way back>, Vikha <...>.
+        - AC3. When <a person without the right tries>, Vikha <refuses, and how>.
+    validations:
+      required: true
+  - type: textarea
+    id: not-doing
+    attributes:
+      label: Not doing
+      description: What is left out on purpose, and where it goes if anywhere.
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Design
+      description: 'The designer''s screen or thread, or "None needed: no page change".'
+    validations:
+      required: true
+  - type: textarea
+    id: questions
+    attributes:
+      label: Open questions
+      description: None, for a feature to be taken; each open one is asked of the owner first.
+      value: None.
+    validations:
+      required: true

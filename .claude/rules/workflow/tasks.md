@@ -7,5 +7,9 @@
   (`workflow/task-copy.md`), pulled before picking a task.
 - Every task is a sub-issue of one epic (type Epic, titled `Epic: <area>`); a task that fits no epic gets a new epic.
 - A new task is cut only from an agreed decision or a design record; anything else is a question to the owner.
+- A feature is written by the skill `create-business-requirements`, in the feature form's shape (3 to 7 criteria
+  `ACn. When ..., Vikha ...`), a defect by `create-bug-report`: no issue is written by hand. Each criterion is checked
+  by a test that carries its number (`test('AC2: ...')`), written first. A feature issue not yet in that shape is
+  rewritten when it is taken.
 - The order: first a security hole (`agents/defects.md`), then the tasks that guard the work itself (hooks, gates,
   the rules agents follow), then infrastructure, then product. Within a group, the lowest-numbered task in Todo whose blockers are done, unless the owner names one.

@@ -1,0 +1,31 @@
+### What a person can do
+
+<One sentence: what a person can do once this is done.>
+
+### Why
+
+<The problem, and the owner's decision or the business fact it comes from, by its source: a rule in
+`.claude/rules/product/`, a design record, the owner's words with the date.>
+
+### Who and what for
+
+<As a <project manager | team member | workspace owner | AI agent>, I <do what>, so that <what changes for me>.>
+
+### Acceptance criteria
+
+- AC1. When <an event or a state>, Vikha <does what, as seen or kept>.
+- AC2. When <...>, Vikha <...>.
+- AC3. When <the way back: undo, delete, close>, Vikha <...>.
+- AC4. When <a person without the right tries>, Vikha <refuses, and how>.
+
+### Not doing
+
+- <What is left out on purpose, and where it goes if anywhere (#n).>
+
+### Design
+
+<The designer's screen, component or thread (`project/dialogs/<file>.json`), or "None needed: no page change.">
+
+### Open questions
+
+<None. A feature with an open question is not taken; each one is asked of the owner first.>
