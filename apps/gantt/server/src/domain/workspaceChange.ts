@@ -12,7 +12,7 @@
  * source and the other connectors are not changed here.
  *
  * @knownIssue scope - nothing runs the automations or the AI yet: their settings are kept and shown, and take effect
- * once the parts that run them exist.
+ * once the parts that run them exist. (#95, #164)
  */
 import { askedOf, FIXED_PARTS, type FixedPart, type WorkspaceChange } from '@vikha/domain';
 import { RefusedError } from './recording.ts';

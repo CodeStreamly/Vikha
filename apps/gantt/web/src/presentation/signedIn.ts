@@ -23,7 +23,7 @@ const HERE = 'here';
  * when the host knows them, so GanttApp asks otherwise.
  *
  * @knownIssue product - the copy is one workspace, named by its host, until workspaces and their names live in the
- * database; GanttApp draws «Sign out» only in the switcher, which needs a list of workspaces.
+ * database; GanttApp draws «Sign out» only in the switcher, which needs a list of workspaces. (#309)
  */
 export function whoProps(
   signedIn: SignedInHere | null,

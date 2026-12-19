@@ -12,7 +12,7 @@
  * @knownIssue design - the design system has no first-visit screen for a local copy (a name, no password, Google
  * beside it when set up), so it is composed from Dialog, TextInput, StateView, GoogleButton and Button, in the
  * viewer's language and theme (`viewersLook.ts`), and its Dialog's close does nothing, as there is nothing behind it to go back to;
- * project/dialogs/ask-2026-12-18-local-entry.json
+ * project/dialogs/ask-2026-12-18-local-entry.json (#310)
  */
 import type { Fragment, ReactElement, ReactNode } from 'react';
 import type { ButtonProps, DialogProps, StateViewProps, TextInputProps } from '../../../design-system/index.d.ts';

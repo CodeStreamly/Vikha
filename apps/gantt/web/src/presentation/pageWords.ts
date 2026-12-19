@@ -8,6 +8,7 @@
  *
  * @knownIssue design - these words live here, not in the design system's dictionary where every other word of the
  * page is, project/dialogs/ask-2026-12-18-workspace-delete.json and project/dialogs/ask-2026-12-18-local-entry.json
+ * (#308)
  */
 import type { Lang } from '../../../design-system/index.d.ts';
 

@@ -29,8 +29,8 @@ import type { Services } from './services.ts';
 /**
  * The access an agent follows the plan with: the whole workspace, as `read_plan` reads it.
  *
- * @knownIssue An AI client's grant does not record who allowed it (`interface/rights.ts`), so its events are those
- * of the whole workspace; once a grant carries its person's access, that access goes here and narrows them.
+ * @knownIssue security - an AI client's grant does not record who allowed it (`interface/rights.ts`), so its events
+ * are those of the whole workspace; once a grant carries its person's access, that access goes here (#296)
  */
 const AGENT_ACCESS: Access = ROLE_TEMPLATES.owner;
 

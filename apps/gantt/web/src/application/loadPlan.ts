@@ -45,7 +45,7 @@ function stateOf(plan: ServerPlan): DataState {
  *
  * @knownIssue design - with no task source connected Refresh still gets GanttApp's «Couldn't refresh» strip, since
  * the page does not answer `{notConnected: true}` yet; the design's answer (StatusStrip `noTracker`, GanttNotConnected)
- * is built by #268
+ * is built next (#268)
  */
 export async function open(source: PlanSource, reporter: ErrorReporter): Promise<Opened> {
   const pulled = await source.refresh().then(

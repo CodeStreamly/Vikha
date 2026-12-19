@@ -90,6 +90,7 @@ export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'connections' 
  *
  * @knownIssue design - GanttApp names the task source «Jira» beside Refresh whatever the workspace's source is (the
  * demo's invented tracker too), and has no prop for the name, project/dialogs/ask-2026-12-18-refresh-source-name.json
+ * (#307)
  */
 export function appProps(
   opened: Opened | 'loading',

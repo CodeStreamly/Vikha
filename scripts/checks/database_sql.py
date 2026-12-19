@@ -13,10 +13,10 @@ assemble a write from parts. The words are matched anywhere, also inside a quote
 names `update` in a literal is refused too: the guard fails closed. Everything else is a read: `select`, `show`,
 `explain`, `\\d`, `\\dt`.
 
-@knownIssue A function the project defines itself (`select wipe_all()`), or SQL built at run time and handed to an
-unlisted function, reads as a read: the guard cannot know what a function body does. Hand-made SQL against
+@knownIssue guard - a function the project defines itself (`select wipe_all()`), or SQL built at run time and handed to
+an unlisted function, reads as a read: the guard cannot know what a function body does. Hand-made SQL against
 production stays a rule (`.claude/rules/database/`); the guard catches the plain writes. A client run on another
-machine (`ssh host psql ...`) is not looked into either.
+machine (`ssh host psql ...`) is not looked into either (#313).
 """
 
 from __future__ import annotations

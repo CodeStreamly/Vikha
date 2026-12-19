@@ -13,7 +13,7 @@
  *
  * @knownIssue scope - the team's people and their accounts, the task source, the code connector, the other
  * connectors, the AI turned on with its key, a status in the backlog or waiting column and the due and estimate
- * fields are shown and not saved from the window: the server has no way to keep them yet.
+ * fields are shown and not saved from the window: the server has no way to keep them yet. (#306)
  */
 import { askedOf, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';

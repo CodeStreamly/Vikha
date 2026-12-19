@@ -19,9 +19,9 @@ the repository, its `--dry-run` run first.
 A `bash -c`/`sh -c`/`eval` wrapper is checked inside, and a local session that moves on (`\\c`, `\\connect`, `\\!`,
 `\\o |`) counts as unknown.
 
-@knownIssue The guard matches text: it stops plain and accidental writes, not a determined way around it (settings
-sourced from a file, hidden SQL or program names, other writers, unlisted Supabase CLI commands). Each is a graded
-point in the hooks project's AK-14; the backstop is that no production credentials are in an agent's environment.
+@knownIssue guard - the guard matches text: it stops plain and accidental writes, not a determined way around it
+(settings sourced from a file, hidden SQL or program names, other writers, unlisted Supabase CLI commands). Each is a
+point still open (#312); the backstop is that no production credentials are in an agent's environment.
 """
 
 from __future__ import annotations
