@@ -20,12 +20,16 @@ import type {
   KeptCode,
   KeptToken,
 } from '../../domain/access.ts';
-import { DbStore, type Db } from './queries.ts';
+import { COPY_WORKSPACE, DbStore, type Db } from './queries.ts';
 
 /** Keep the tokens of a grant in `db`, in one statement. */
 async function keepTokens(db: Db, tokens: readonly IssuedToken[]): Promise<void> {
-  const rows = tokens.map((t) => sql`(${t.digest}, ${t.grant}::uuid, ${t.kind}, to_timestamp(${t.expiresAt}))`);
-  await sql`INSERT INTO agent_tokens (digest, agent_grant_id, kind, expires_at) VALUES ${sql.join(rows)}`.execute(db);
+  const rows = tokens.map(
+    (t) => sql`(${t.digest}, ${t.grant}::uuid, ${t.kind}, to_timestamp(${t.expiresAt}), ${COPY_WORKSPACE})`,
+  );
+  await sql`INSERT INTO agent_tokens (digest, agent_grant_id, kind, expires_at, workspace_id) VALUES ${sql.join(rows)}`.execute(
+    db,
+  );
 }
 
 /** The one row the query reads in `db`; null when there is none. */
@@ -96,7 +100,7 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
     const uris = [...client.redirectUris];
     await this.db
       .insertInto('agent_clients')
-      .values({ id: client.id, name: client.name, redirect_uris: uris })
+      .values({ id: client.id, name: client.name, redirect_uris: uris, workspace_id: COPY_WORKSPACE })
       .execute();
   }
 
@@ -114,10 +118,10 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
   /** Keep a code just issued, not redeemed. */
   async keepCode(code: IssuedCode): Promise<void> {
     await sql`INSERT INTO agent_codes (digest, agent_client_id, redirect_uri, challenge, resource, rights, expires_at,
-        person_email, person_name)
+        person_email, person_name, workspace_id)
       VALUES (${code.digest}, ${code.client}::uuid, ${code.redirectUri}, ${code.challenge}, ${code.resource},
         ${code.rights}, to_timestamp(${code.expiresAt}), ${code.person?.email ?? null},
-        ${code.person?.name ?? null})`.execute(this.db);
+        ${code.person?.name ?? null}, ${COPY_WORKSPACE})`.execute(this.db);
   }
 
   /** The code with this digest and the grant it started; null when none. */
@@ -137,10 +141,11 @@ export class DbAgentAccess extends DbStore implements AgentAccessStore {
   /** Start the grant and keep its tokens unless the code was redeemed already: false then, nothing kept. */
   async redeem(code: string, grant: Grant, tokens: readonly IssuedToken[]): Promise<boolean> {
     return this.db.transaction().execute(async (trx) => {
-      await sql`INSERT INTO agent_grants (id, agent_client_id, rights, resource, created_at, person_email, person_name)
+      await sql`INSERT INTO agent_grants (id, agent_client_id, rights, resource, created_at, person_email, person_name,
+          workspace_id)
         VALUES (${grant.id}::uuid, ${grant.client}::uuid, ${grant.rights}, ${grant.resource},
           to_timestamp(${grant.connectedAt}), ${grant.person?.email ?? null},
-          ${grant.person?.name ?? null})`.execute(trx);
+          ${grant.person?.name ?? null}, ${COPY_WORKSPACE})`.execute(trx);
       const taken = await sql`UPDATE agent_codes SET agent_grant_id = ${grant.id}::uuid, updated_at = now()
         WHERE digest = ${code} AND agent_grant_id IS NULL`.execute(trx);
       if (taken.numAffectedRows !== 1n) {

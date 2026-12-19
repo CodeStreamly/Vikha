@@ -9,12 +9,12 @@
  * tests fail, never skip: the quality run must run them.
  */
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
 import pg from 'pg';
-import { connect, migrate } from '../../src/infrastructure/database/connection.ts';
+import { connect, migrate, MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 
@@ -177,4 +177,20 @@ export async function whileAcmeIsKept<T>(
     await untilLockWaited(db, () => isOver);
     return { done };
   });
+}
+
+/** The rollbacks' folder, beside the migrations'. */
+const ROLLBACKS = join(dirname(MIGRATIONS), 'rollbacks');
+
+/** Run a rollback's SQL in one transaction, as a migration runs. */
+export function rollBack(db: Kysely<Database>, file: string): Promise<void> {
+  return runFile(db, join(ROLLBACKS, file));
+}
+
+/** The rollbacks newer than the given migration, the newest first. */
+export function newerThan(version: string): string[] {
+  return readdirSync(ROLLBACKS)
+    .filter((name) => name.endsWith('.sql') && name > version)
+    .sort()
+    .reverse();
 }

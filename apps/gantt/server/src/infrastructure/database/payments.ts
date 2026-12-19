@@ -11,7 +11,7 @@ import type { Imported } from '../../domain/importing.ts';
 import { REPORTING } from '../../domain/recording.ts';
 import type { StoredFinance, StoredPayment, StoredReceipt } from '../../domain/stored.ts';
 import { minuteOf } from './connection.ts';
-import { moneyColumns, ownedRows, OwnerStore, ownersWithLog, type Db } from './queries.ts';
+import { COPY_WORKSPACE, moneyColumns, ownedRows, OwnerStore, ownersWithLog, type Db } from './queries.ts';
 import { entryOf, RATES, receiptColumns, receiptOf, receiptRow } from './rows.ts';
 import type { Database, InvoicesTable, PaymentsTable, ReceiptsTable } from './schema.ts';
 
@@ -82,7 +82,7 @@ async function insertReceipts(
   if (received.length === 0) return;
   await trx
     .insertInto('receipts')
-    .values(received.map((r, n) => receiptRow(id, n, r)))
+    .values(received.map((r, n) => ({ ...receiptRow(id, n, r), workspace_id: COPY_WORKSPACE })))
     .execute();
 }
 
@@ -96,6 +96,7 @@ async function insertPayment(trx: Transaction<Database>, p: StoredPayment): Prom
       due_by_contract: p.dueByContract,
       terms_days: p.termsDays,
       trigger: p.trigger,
+      workspace_id: COPY_WORKSPACE,
     })
     .execute();
   if (p.invoices.length > 0) {
@@ -105,6 +106,7 @@ async function insertPayment(trx: Transaction<Database>, p: StoredPayment): Prom
       number: i.number,
       day: i.date,
       amount: decimal(i.amount),
+      workspace_id: COPY_WORKSPACE,
     }));
     await trx.insertInto('invoices').values(rows).execute();
   }
@@ -179,6 +181,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
           rates: JSON.stringify(imported.rates),
           paid_share: imported.paidShare,
           since,
+          workspace_id: COPY_WORKSPACE,
         })
         .onConflict((c) => c.column('id').doNothing())
         .execute();

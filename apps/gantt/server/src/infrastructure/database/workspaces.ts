@@ -13,7 +13,7 @@ import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { TEAM } from '../parse.ts';
 import type { Sealer } from '../sealing.ts';
-import { DbStore, type Db } from './queries.ts';
+import { claimRows, DbStore, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
 
 /** A workspace's settings as kept. */
@@ -196,6 +196,7 @@ export class DbWorkspaces extends DbStore implements Workspaces {
       .values({ name: draft.name, settings: JSON.stringify(draft.settings), secrets: this.#sealed(draft.secrets) })
       .returning('id')
       .executeTakeFirstOrThrow();
+    await claimRows(db, id);
     return { id, ...draft };
   }
 

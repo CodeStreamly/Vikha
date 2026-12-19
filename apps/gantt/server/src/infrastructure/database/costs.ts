@@ -13,7 +13,16 @@ import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { CostsStore, Opened } from '../../application/ports.ts';
 import type { StoredCost } from '../../domain/stored.ts';
-import { logOf, moneyColumns, ownedRows, OwnerStore, ownersWithLog, writeLog, type Db } from './queries.ts';
+import {
+  COPY_WORKSPACE,
+  logOf,
+  moneyColumns,
+  ownedRows,
+  OwnerStore,
+  ownersWithLog,
+  writeLog,
+  type Db,
+} from './queries.ts';
 import { entryOf, sourceOf } from './rows.ts';
 import type { CostPaymentsTable, CostsTable, Database } from './schema.ts';
 
@@ -75,7 +84,7 @@ async function costsOf(db: Db, of: typeof LIVE | typeof DELETED, id: string | nu
 }
 
 /** The columns of a procurement but its id. */
-function costColumns(cost: StoredCost): Omit<Selectable<CostsTable>, 'id' | 'deleted'> {
+function costColumns(cost: StoredCost): Omit<Selectable<CostsTable>, 'id' | 'deleted' | 'workspace_id'> {
   return {
     kind: cost.kind,
     title: cost.title,
@@ -98,13 +107,16 @@ async function upsert(trx: Transaction<Database>, id: string, cost: StoredCost):
   const columns = costColumns(cost);
   await trx
     .insertInto('costs')
-    .values({ id, ...columns })
+    .values({ id, ...columns, workspace_id: COPY_WORKSPACE })
     .onConflict((c) => c.column('id').doUpdateSet(columns))
     .execute();
   await trx.deleteFrom('cost_payments').where('cost_id', '=', id).execute();
   const payments = cost.payments ?? [];
   if (payments.length > 0) {
-    const links = payments.map((paymentId, position) => ({ cost_id: id, position, payment_id: paymentId }));
+    const links = payments.map((paymentId, position) => ({
+      ...{ cost_id: id, position, payment_id: paymentId },
+      workspace_id: COPY_WORKSPACE,
+    }));
     await trx.insertInto('cost_payments').values(links).execute();
   }
 }

@@ -82,6 +82,42 @@ export class DbStore {
   }
 }
 
+/**
+ * The workspace a row written now belongs to: the copy's one workspace, null while it holds none.
+ *
+ * @remarks
+ * A copy holds one workspace until #245; the next stage of #244 names each request's workspace in its place. A row
+ * written while the copy holds none is filled when its workspace is made (`DbWorkspaces`).
+ */
+export const COPY_WORKSPACE = sql<string | null>`(SELECT id FROM workspaces ORDER BY created_at LIMIT 1)`;
+
+/** The tables whose rows a workspace claims when it is made: those written while the copy held none (#244). */
+const CLAIMED_TABLES = [
+  'settings',
+  'finance',
+  'payments',
+  'invoices',
+  'receipts',
+  'payment_log',
+  'costs',
+  'cost_payments',
+  'cost_log',
+  'agent_key',
+  'agent_clients',
+  'agent_grants',
+  'agent_codes',
+  'agent_tokens',
+] as const satisfies readonly (keyof Database)[];
+
+/** Every row of the claimed tables that names no workspace given to this one, in one statement. */
+export async function claimRows(db: Db, id: string): Promise<void> {
+  const updates = CLAIMED_TABLES.map(
+    (table) => sql`${sql.id(`claimed_${table}`)} AS (UPDATE ${sql.table(table)} SET workspace_id = ${id}::uuid
+      WHERE workspace_id IS NULL)`,
+  );
+  await sql`WITH ${sql.join(updates)} SELECT 1`.execute(db);
+}
+
 /** Write one entry of an owner's log. */
 export async function writeLog<A extends string>(
   db: Db,
@@ -89,8 +125,10 @@ export async function writeLog<A extends string>(
   [id, entry]: [string, LogEntry<A>],
 ): Promise<void> {
   const row = entryRow(entry);
-  await sql`INSERT INTO ${sql.table(`${owner}_log`)} (${sql.ref(`${owner}_id`)}, at, by_person, action, summary, comment)
-    VALUES (${id}, ${row.at}, ${row.by_person}, ${row.action}, ${row.summary}, ${row.comment})`.execute(db);
+  await sql`INSERT INTO ${sql.table(`${owner}_log`)} (${sql.ref(`${owner}_id`)}, at, by_person, action, summary, comment, workspace_id)
+    VALUES (${id}, ${row.at}, ${row.by_person}, ${row.action}, ${row.summary}, ${row.comment}, ${COPY_WORKSPACE})`.execute(
+    db,
+  );
 }
 
 /** A store of things each kept with the rows it owns: every one, or one by its id. */

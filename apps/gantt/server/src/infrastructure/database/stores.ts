@@ -8,7 +8,7 @@ import { sql } from 'kysely';
 import type { AgentKeys, NightLog, RatesCache, SettingsStore } from '../../application/ports.ts';
 import { settingsUnchanged, type KeptSettings } from '../../domain/conflict.ts';
 import { settingsOf, settingsText } from '../settings.ts';
-import { DbStore, type Db } from './queries.ts';
+import { COPY_WORKSPACE, DbStore, type Db } from './queries.ts';
 
 /** The kept settings with their version, read in `db`; null before anyone saved any. */
 async function keptIn(db: Db): Promise<KeptSettings | null> {
@@ -41,7 +41,7 @@ export class DbSettings extends DbStore implements SettingsStore {
       const value = JSON.stringify(settings);
       await trx
         .insertInto('settings')
-        .values({ id: 1, value, version })
+        .values({ id: 1, value, version, workspace_id: COPY_WORKSPACE })
         .onConflict((c) => c.column('id').doUpdateSet({ value, version, updated_at: sql<string>`now()` }))
         .execute();
       return { settings, version };
@@ -83,7 +83,7 @@ export class DbAgentKeys extends DbStore implements AgentKeys {
 
   /** Keep the new key's in place of the last. */
   async keep(digest: string): Promise<void> {
-    await sql`INSERT INTO agent_key (id, digest) VALUES (1, ${digest})
+    await sql`INSERT INTO agent_key (id, digest, workspace_id) VALUES (1, ${digest}, ${COPY_WORKSPACE})
       ON CONFLICT (id) DO UPDATE SET digest = EXCLUDED.digest, updated_at = now()`.execute(this.db);
   }
 }

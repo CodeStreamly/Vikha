@@ -6,30 +6,13 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { makeEmail } from '../factories.ts';
-import { runFile, withMigrated } from './databases.ts';
-
-/** The rollbacks' folder, beside the migrations'. */
-const ROLLBACKS = join(dirname(MIGRATIONS), 'rollbacks');
-
-/** Run a rollback's SQL in one transaction, as a migration runs. */
-function rollBack(db: Kysely<Database>, file: string): Promise<void> {
-  return runFile(db, join(ROLLBACKS, file));
-}
-
-/** The rollbacks newer than the given migration, the newest first. */
-function newerThan(version: string): string[] {
-  return readdirSync(ROLLBACKS)
-    .filter((name) => name.endsWith('.sql') && name > version)
-    .sort()
-    .reverse();
-}
+import { newerThan, rollBack, runFile, withMigrated } from './databases.ts';
 
 test('the settings keep their value through every rollback down to the one that made their table', async () => {
   await withMigrated(async (db) => {
