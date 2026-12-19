@@ -9,9 +9,6 @@
  * gets 403 on every closed route. A copy without sign-in has no session: whoever opens it on its own host names is its
  * owner, as before people signed in. The routes read the access found here (`accessIn`); the plan goes out narrowed
  * to it (`domain/seen.ts`).
- *
- * @knownIssue security - an AI client's grant does not record who allowed it, so its agent reads the whole
- * workspace; only one who may edit the settings allows a client until a grant carries that person's access (#296)
  */
 import { accessOf, canDo, ROLE_TEMPLATES, type Access, type AccessArea } from '@vikha/domain';
 import type { Hono, MiddlewareHandler } from 'hono';

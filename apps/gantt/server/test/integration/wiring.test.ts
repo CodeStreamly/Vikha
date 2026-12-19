@@ -5,7 +5,7 @@
  * imported once, the calendar is chosen by what is set, and the consent is asked by its command.
  *
  * @knownIssue test - the agent-key test counts the other connections in pg_stat_activity right after the command
- * closed its pool, and PostgreSQL may not have reaped the closed backend yet, so it fails now and then.
+ * closed its pool, and PostgreSQL may not have reaped the closed backend yet, so it fails now and then (#305).
  */
 import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';

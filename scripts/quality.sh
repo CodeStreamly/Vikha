@@ -46,6 +46,7 @@ STAGES=(
   "catalog|.|uv run python scripts/checks/catalog.py"
   "unicode|.|uv run python scripts/checks/unicode.py"
   "english|.|uv run python scripts/checks/english.py"
+  "known-issues|.|uv run python scripts/checks/known_issues.py"
   "assertions|.|uv run python scripts/checks/assertions.py"
   "size|.|uv run python scripts/checks/size.py"
   "swallowed|.|uv run python scripts/checks/swallowed.py"
