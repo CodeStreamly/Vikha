@@ -34,3 +34,5 @@ BREAKING CHANGE: set SUPABASE_AUTH_GOOGLE_CLIENT_ID before upgrading.
 `scripts/checks/commit_message.py` finds the first two kinds and the removed routes in the diff and refuses a
 message without `!` or the footer, and refuses any breaking commit (found or marked) whose diff adds no upgrade file
 (`versioning/upgrade-files.md`). Before `1.0.0` a breaking change makes a minor release (release-please's `bump-minor-pre-major`).
+
+A breaking change is made in two steps, the old way kept two weeks (`versioning/compatibility.md`).

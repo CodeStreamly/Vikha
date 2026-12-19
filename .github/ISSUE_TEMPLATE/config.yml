@@ -3,3 +3,6 @@ contact_links:
   - name: Report a security vulnerability
     url: https://github.com/CodeStreamly/Vikha/blob/main/SECURITY.md
     about: Never in a public issue. Report it privately, as SECURITY.md says.
+  - name: Suggest an idea
+    url: https://github.com/CodeStreamly/Vikha/discussions/categories/ideas
+    about: Ideas live in Discussions, where people vote for them.
