@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.11.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.10.0...vikha-v0.11.0) (2026-12-19)
+
+
+### Features
+
+* **#11:** members and roles inside a workspace, and the server sends only what a person may see ([bac29c4](https://github.com/CodeStreamly/Vikha/commit/bac29c41a384cbe84fbc1b65ed423955bb9c8191)), closes [#11](https://github.com/CodeStreamly/Vikha/issues/11)
+* **#238:** a local copy is entered by name, and one on the internet signs in with google only ([8bb5af5](https://github.com/CodeStreamly/Vikha/commit/8bb5af553918f8db21332d422557512ee03e4dc0)), closes [#263](https://github.com/CodeStreamly/Vikha/issues/263) [#238](https://github.com/CodeStreamly/Vikha/issues/238) [#263](https://github.com/CodeStreamly/Vikha/issues/263)
+* **#244:** every row of a workspace's money, settings and AI clients names its workspace ([a12bcdd](https://github.com/CodeStreamly/Vikha/commit/a12bcdd56f9ca90ec9b16136f09cbaebf0f3096f)), closes [#244](https://github.com/CodeStreamly/Vikha/issues/244)
+* **#244:** every store reads and writes only inside its workspace ([94c666a](https://github.com/CodeStreamly/Vikha/commit/94c666a8922dda1bb4898742c186fdad9ee7663e)), closes [#244](https://github.com/CodeStreamly/Vikha/issues/244)
+* **#247:** the workspace settings window opens on the page with the copy's real values ([e765a2f](https://github.com/CodeStreamly/Vikha/commit/e765a2f5f08c308ca5e3c741309cd336f27da5e2)), closes [#247](https://github.com/CodeStreamly/Vikha/issues/247)
+* **#248:** an agent undoes a migration it is still writing in the development database ([d37bd5f](https://github.com/CodeStreamly/Vikha/commit/d37bd5f4af32535e20134a81a3548e6d53587365)), closes [#248](https://github.com/CodeStreamly/Vikha/issues/248)
+* **#250:** the demo workspace is an invented studio put in through the use cases ([67f83e9](https://github.com/CodeStreamly/Vikha/commit/67f83e9f2e48f9fc0695470d91bec8ac6a31691f)), closes [#250](https://github.com/CodeStreamly/Vikha/issues/250)
+* **#252:** an agent asks a person before an update, and deletes a workspace only on vikha's page ([5e277ee](https://github.com/CodeStreamly/Vikha/commit/5e277ee55734dbf2ad10e9e4ab67266eb18cf886)), closes [#252](https://github.com/CodeStreamly/Vikha/issues/252)
+* **#257:** the demo studio lives from 1 jan 2026 and catches up each day it is read ([f96c09b](https://github.com/CodeStreamly/Vikha/commit/f96c09bfa92b3063559133172247cda6d43f1770)), closes [#257](https://github.com/CodeStreamly/Vikha/issues/257)
+* **#273:** vikha has its icon, favicon, install manifest and link previews ([db206f6](https://github.com/CodeStreamly/Vikha/commit/db206f6b997308fdfda4cc2d55cc32bca3950c30)), closes [#273](https://github.com/CodeStreamly/Vikha/issues/273)
+* **#274:** the person who entered says which of the tracker's people they are ([1a484f8](https://github.com/CodeStreamly/Vikha/commit/1a484f82c8d2d91a78b7245a79f88d77fc94ba73)), closes [#274](https://github.com/CodeStreamly/Vikha/issues/274)
+* **#275:** an agent is told what changed in the plan, over mcp events ([fe962ab](https://github.com/CodeStreamly/Vikha/commit/fe962ab36ffeabca43291998d7621db895e4e928)), closes [#275](https://github.com/CodeStreamly/Vikha/issues/275)
+* **#294:** the settings window saves everything it shows, with who changed it and why ([4943ca9](https://github.com/CodeStreamly/Vikha/commit/4943ca93552d23117cc4638d8e09844499950188)), closes [#301](https://github.com/CodeStreamly/Vikha/issues/301) [#294](https://github.com/CodeStreamly/Vikha/issues/294)
+* **#296:** an ai client's grant carries the person who allowed it, and its agent sees what they may ([8937069](https://github.com/CodeStreamly/Vikha/commit/893706954d2a624c67d67579a559264687cb1d27)), closes [#296](https://github.com/CodeStreamly/Vikha/issues/296)
+* **#297:** a person's load and a payment's expected due day are computed once, in the shared domain ([c16d913](https://github.com/CodeStreamly/Vikha/commit/c16d91313ccc13f0b7da546bc1d063d40edb7d24)), closes [#297](https://github.com/CodeStreamly/Vikha/issues/297)
+* **#303:** a defect is filed at once, a security hole privately, after a search for what is near it ([f9b1f98](https://github.com/CodeStreamly/Vikha/commit/f9b1f98f92b1e6db5fe4adf2d0731217595164d3)), closes [#303](https://github.com/CodeStreamly/Vikha/issues/303)
+* **#303:** a security hole is told only in a private advisory until its fix is released ([8866efb](https://github.com/CodeStreamly/Vikha/commit/8866efbed69b2320e7f06c0d648c38d7c7d1889c)), closes [#303](https://github.com/CodeStreamly/Vikha/issues/303)
+* **#303:** the gate refuses a known-issue mark without its open issue, and every security mark ([dd4d588](https://github.com/CodeStreamly/Vikha/commit/dd4d588aa64f5faab4ed547f80f33fc6d85dc7f2)), closes [#303](https://github.com/CodeStreamly/Vikha/issues/303)
+
+
+### Bug Fixes
+
+* **#247:** the settings window sends the team only to one who may see the people ([b51993f](https://github.com/CodeStreamly/Vikha/commit/b51993f3fbabd414bb406bdb7717be779a4f1a66)), closes [#247](https://github.com/CodeStreamly/Vikha/issues/247)
+* **#248:** the rollback reaches psql only as sql, and its imported check asks before an edit ([970adb0](https://github.com/CodeStreamly/Vikha/commit/970adb0921f8458dc2242bf34e5afa05bd38a9cd)), closes [#248](https://github.com/CodeStreamly/Vikha/issues/248)
+* **#274:** the tracker match is read only by the copy's owner, and by an agent only with the chart ([aab9d9f](https://github.com/CodeStreamly/Vikha/commit/aab9d9ff33282f7529d4db0bebd79853e907db62)), closes [#274](https://github.com/CodeStreamly/Vikha/issues/274)
+* **#299:** a fee names only the client payments its person may see ([c770917](https://github.com/CodeStreamly/Vikha/commit/c77091791f33bdc1a527788e9451b7dd1ea2a3ac)), closes [#299](https://github.com/CodeStreamly/Vikha/issues/299)
+* **#299:** a procurement is recorded only in a project its person may see ([d190c78](https://github.com/CodeStreamly/Vikha/commit/d190c78c8a4963a13a28c3fca060d0d5b0190455)), closes [#299](https://github.com/CodeStreamly/Vikha/issues/299)
+* **#316:** only the owner moves time off's calendar; the tracker is called only on public https ([0ff835d](https://github.com/CodeStreamly/Vikha/commit/0ff835d58600944ff3b37a351ffc6e9970488b2b)), closes [#318](https://github.com/CodeStreamly/Vikha/issues/318) [#316](https://github.com/CodeStreamly/Vikha/issues/316) [#317](https://github.com/CodeStreamly/Vikha/issues/317)
+* **#319:** the tracker's address check calls ipv6 only in global unicast, outside its special blocks ([b1b3ef9](https://github.com/CodeStreamly/Vikha/commit/b1b3ef997834f9d67b094ff41307d326fcc5485a)), closes [#319](https://github.com/CodeStreamly/Vikha/issues/319)
+* **#320:** a change is recorded by the person the server knows the caller as ([d1c56c3](https://github.com/CodeStreamly/Vikha/commit/d1c56c3c85abbe5e29924420d585f217061cbd12)), closes [#320](https://github.com/CodeStreamly/Vikha/issues/320)
+* **#321:** the tracker is connected to only at the public addresses its own lookup checked ([739bc08](https://github.com/CodeStreamly/Vikha/commit/739bc083595eab0dad4098ea4908fe6893ff0c3e)), closes [#321](https://github.com/CodeStreamly/Vikha/issues/321)
+* **#325:** the development server names the rebuild when its image lacks a package the code imports ([be5c413](https://github.com/CodeStreamly/Vikha/commit/be5c4139e3dc4b582e2b26faed74a438db2a9baa)), closes [#325](https://github.com/CodeStreamly/Vikha/issues/325)
+* **#326:** on a copy with sign-in, a client grant that names nobody is refused until allowed again ([74818ef](https://github.com/CodeStreamly/Vikha/commit/74818ef0fce707a2a82ea9bd12610af8a88f18e4)), closes [#326](https://github.com/CodeStreamly/Vikha/issues/326)
+* **#328:** earned value counts every hour logged, however long ago ([9913063](https://github.com/CodeStreamly/Vikha/commit/99130632c7f744c633b23ad070eb23d5b14739a9)), closes [#328](https://github.com/CodeStreamly/Vikha/issues/328)
+* **#331:** the gate counts every pytest run of a stage ([49e757e](https://github.com/CodeStreamly/Vikha/commit/49e757e8fd434070cebb081687ca86b42d369f88)), closes [#331](https://github.com/CodeStreamly/Vikha/issues/331)
+* **#333:** the mutation stages copy no coverage folder a test stage beside them rewrites ([c8c067a](https://github.com/CodeStreamly/Vikha/commit/c8c067a7ef7d9f2325c73c12c8e3b9759223e6ca)), closes [#333](https://github.com/CodeStreamly/Vikha/issues/333)
+
 ## [0.10.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.9.0...vikha-v0.10.0) (2026-12-18)
 
 
