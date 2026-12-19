@@ -86,3 +86,14 @@ test('their AI client reads the procurements of no project, never those of a pro
     ['Fonts'],
   );
 });
+
+test('a fee names only payments its person sees: another one is refused as if it were not there', async () => {
+  const access = { areas: { money: 'edit' as const }, projects: [WEBSITE] };
+  const client = await danasClient('propose', { dana: { role: 'finance', access } });
+  const change = { action: 'cost.add', by: 'dev-1', comment: 'Payments 2026', summary: 'Added 300 USD' };
+  const fee = makeFee({ project: WEBSITE, payments: ['PL-3'] });
+  assert.deepEqual(await read(await client.fetch(fromDana(posted('/api/costs', { cost: fee, change })))), [
+    422,
+    { error: 'no client payment PL-3 in our database' },
+  ]);
+});

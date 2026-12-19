@@ -138,7 +138,9 @@ export class CostsService {
     const known = {
       people: new Set(plan.people.map((p) => p.id)),
       projects: new Set(plan.projects.map((p) => p.id)),
-      payments: new Set((await this.#books.payments.all()).map((p) => p.id)),
+      payments: new Set(
+        (await this.#books.payments.all()).filter((p) => isProjectReached(projects, p.project)).map((p) => p.id),
+      ),
     };
     const kept = checked(cost, change, known);
     const held = kept.id;
