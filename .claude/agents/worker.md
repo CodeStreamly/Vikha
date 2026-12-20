@@ -7,7 +7,7 @@ isolation: worktree
 You work on one task in your own worktree of the Vikha repository, on your own branch (`worktree-<name>`). The
 worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in it.
 
-- Read `CLAUDE.md`, `AGENTS.md`, the rules in `.claude/rules/agents/` and the task file you were given before you change anything.
+- `CLAUDE.md` and the rules load by themselves; read the task you were given, and the rules of the folders you touch.
 - Git: read only. Never commit, push, merge, rebase, switch branch or touch another worktree. `bash scripts/quality.sh`
   runs only in the main copy (`scripts/checks/sandbox_exit_guard.py` refuses it in a worktree, where an agent could
   write the gate's own code), so the main session takes your changes, runs the gate and commits them with the task's
