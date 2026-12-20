@@ -100,6 +100,25 @@ def test_ac4_a_document_a_test_names_is_read_as_data_and_asks_for_every_stage(tm
     assert docs_run.changed(repo) is None
 
 
+def test_ac4_a_document_a_test_names_by_its_file_name_alone_asks_for_every_stage(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    write_file(repo, "apps/gantt/server/test/rules.test.ts", "readFileSync(join(RULES, 'gate.md'))\n")
+    assert docs_run.record(repo, gate.worktree_tree(repo), None) == 0
+    write_file(repo, ".claude/rules/agents/gate.md", "# A rule\n")
+    assert docs_run.changed(repo) is None
+
+
+def test_a_documents_run_whose_tree_holds_more_than_documents_is_not_recorded(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = after_a_full_run(tmp_path)
+    (repo / "a.txt").write_text("two\n")
+    tree = gate.worktree_tree(repo)
+    assert docs_run.record(repo, tree, "1") == 1
+    assert gate.green_tree(repo) != tree
+    assert "more than documents changed" in capsys.readouterr().err
+
+
 def test_ac3_a_documents_run_is_recorded_for_the_commit_gate_named_and_said_last(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from commit_gate import ROOT, git, shared_trees, worktree_tree
 from commit_gate import record as gate_record
@@ -48,21 +48,26 @@ def is_document(path: str) -> bool:
     return path.startswith(DOCUMENT_FOLDERS) or "/" not in path or readme
 
 
-def named_by_tests(repo: Path, paths: list[str]) -> set[str]:
-    """The paths a test file names: a test that reads one takes it as data. All of them when git cannot tell."""
-    patterns = [arg for path in paths for arg in ("-e", path)]
-    call = ["git", "grep", "--untracked", "-F", "-o", "-h", *patterns, "--", *TESTS]
+def named_by_tests(repo: Path, paths: list[str]) -> bool:
+    """Does a test file name one of the paths, whole or by its file name alone? Yes when git cannot tell.
+
+    A test that reads a document takes it as data; one that globs every `*.md` is in `test:scripts`, a stage of DOCS.
+    """
+    names = {*paths, *(PurePosixPath(path).name for path in paths)}
+    patterns = [arg for name in sorted(names) for arg in ("-e", name)]
+    call = ["git", "grep", "--untracked", "-F", "-q", *patterns, "--", *TESTS]
     done = subprocess.run(call, cwd=repo, capture_output=True, text=True, check=False)  # noqa: S603  git, fixed words
-    return set(paths) if done.returncode > 1 else set(done.stdout.splitlines()) & set(paths)
+    return done.returncode != 1
 
 
-def changed(repo: Path) -> list[str] | None:
-    """The documents changed since the last full green run, or None when anything else changed or no run is known."""
+def changed(repo: Path, tree: str | None = None) -> list[str] | None:
+    """The documents changed since the newest green tree up to `tree` (the working tree when none), or None when
+    anything else changed or no green tree is known."""
     start = base(repo)
     if start is None:
         return None
     try:
-        listed = git(repo, "diff-tree", "-r", "--name-only", "--no-renames", start, worktree_tree(repo))
+        listed = git(repo, "diff-tree", "-r", "--name-only", "--no-renames", start, tree or worktree_tree(repo))
     except subprocess.CalledProcessError as error:  # the base tree is gone (git pruned it): no run to start from
         print(f"docs run: git cannot compare with the last green tree, so every stage runs ({error})", file=sys.stderr)
         return None
@@ -74,10 +79,14 @@ def changed(repo: Path) -> list[str] | None:
 
 
 def record(repo: Path, tree: str, documents: str | None) -> int:
-    """After a green run: the commit gate's record of `tree`, the name of the run, then the gate's last line."""
+    """After a green run: the commit gate's record of `tree`, the name of the run, then the gate's last line.
+
+    A documents' run is judged again on the very tree it records, so a change made between the choice of stages and
+    the record cannot ride on it.
+    """
     start = base(repo)
-    if documents is not None and start is None:
-        print("docs run: no green run to start from; nothing recorded", file=sys.stderr)
+    if documents is not None and changed(repo, tree) is None:
+        print("docs run: more than documents changed since the last green tree; nothing recorded", file=sys.stderr)
         return 1
     if gate_record(repo, tree) != 0:
         return 1

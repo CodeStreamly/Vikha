@@ -93,7 +93,7 @@ STAGES=(
 )
 # The stages that read text: what a change of documents only can turn red (scripts/checks/docs_run.py).
 DOCS=(catalog unicode english known-issues assertions size swallowed content dev-env vendor-names hooks docs-site
-  open-core licence-headers format:prettier)
+  open-core licence-headers format:prettier test:scripts)
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
 # Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.
 PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"
