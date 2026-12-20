@@ -19,9 +19,12 @@ the repository, its `--dry-run` run first.
 A `bash -c`/`sh -c`/`eval` wrapper is checked inside, and a local session that moves on (`\\c`, `\\connect`, `\\!`,
 `\\o |`) counts as unknown.
 
-@knownIssue guard - the guard matches text: it stops plain and accidental writes, not a determined way around it
-(settings sourced from a file, hidden SQL or program names, other writers, unlisted Supabase CLI commands). Each is a
-point still open (#312); the backstop is that no production credentials are in an agent's environment.
+Its limits, by design: it reads the command's text, so it stops plain and accidental writes, not a determined way
+around them. Connection settings sourced from a file (`source prod.env && psql`), a program or SQL hidden behind a
+variable, an alias or `$(...)`, a writer that is no PostgreSQL client (a Python or Node script made on the spot) and
+a Supabase CLI command not listed above all pass it. Matching each would only lengthen the list; what covers them is
+outside the text: auto mode's own check refuses any write to a production database whatever its form, Vikha has no
+hosted database yet, and the hosted one (#235) keeps its credentials out of an agent's environment.
 """
 
 from __future__ import annotations

@@ -41,9 +41,8 @@ interface WayActions {
  * SignIn's ways for what the copy offers: the name when it can be entered by name, then Google when offered.
  *
  * @remarks
- * A refused entry rejects, and SignIn shows the reason under the name.
- *
- * @knownIssue design - the e-mail code way is not passed yet, though the design draws it (#264)
+ * A refused entry rejects, and SignIn shows the reason under the name. A copy offers no other way: no password and no
+ * code by e-mail.
  */
 export function waysOf(offered: readonly string[], actions: WayActions): SignInWay[] {
   const { start, enter } = actions;
