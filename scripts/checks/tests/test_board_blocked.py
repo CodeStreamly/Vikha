@@ -26,6 +26,8 @@ def make_task(number: int, folder: str, needs: tuple[int, ...] = ()) -> Task:
         (make_task(2, "Backlog"), "Backlog", []),  # nothing blocks it
         (make_task(2, "Paused", (1,)), "Paused", []),  # put aside by hand: left as it is
         (make_task(2, "In Progress", (1,)), "In Progress", []),  # already started: left as it is
+        (make_task(2, "Design", (1,)), "Design", []),  # still in requirements or design: not the developers' yet
+        (make_task(2, "Design", (3,)), "Design", []),  # its blockers done: still not Todo before its design is
     ],
 )
 def test_a_task_is_blocked_exactly_while_an_issue_it_needs_is_not_done(case: tuple[Task, str, list[object]]) -> None:

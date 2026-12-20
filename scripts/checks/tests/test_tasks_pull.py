@@ -124,6 +124,14 @@ def test_each_task_lands_in_its_status_folder_and_the_rest_are_left_out(tmp_path
     ]
 
 
+@pytest.mark.parametrize("status", ["Elicited", "Design Definition", "Validation"])
+def test_a_task_still_in_requirements_or_design_lands_in_the_design_folder(tmp_path: Path, status: str) -> None:
+    root = repo(tmp_path)
+    board = Board([issue(12, "Being designed")], cards=[card(12, status)])
+    assert tasks_pull.pull(root, run=board) == 0
+    assert files(root) == ["Design/12 Being designed.md", "README.md"]
+
+
 def test_a_blocked_or_paused_task_lands_in_its_folder_without_its_text(tmp_path: Path) -> None:
     root = repo(tmp_path)
     board = Board(
@@ -201,7 +209,7 @@ def test_a_second_pull_of_the_same_board_writes_nothing(tmp_path: Path, capsys: 
     capsys.readouterr()
     assert tasks_pull.pull(root, run=board) == 0
     assert capsys.readouterr().out == (
-        "tasks pull: 1 tasks (1 Backlog, 0 In Progress, 0 Blocked, 0 Paused, 0 Done); 0 files written, 0 removed\n"
+        "tasks pull: 1 tasks (0 Design, 1 Backlog, 0 In Progress, 0 Blocked, 0 Paused, 0 Done); 0 files written, 0 removed\n"
     )
 
 

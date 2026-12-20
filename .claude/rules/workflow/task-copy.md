@@ -13,7 +13,8 @@ paths:
   - The pull reads the board with its own token, a fine-grained GitHub token on CodeStreamly only (repository
     `CodeStreamly/Vikha`: Issues and Metadata read; organization: Projects read and write), kept in the macOS
     Keychain: `security add-generic-password -a "$USER" -s vikha-board-token -w` (it asks for the token).
-  - Folders are the board's Status: `Backlog/` (Todo, or not on the board yet), `In Progress/`, `Blocked/`,
+  - Folders are the board's Status: `Design/` (Elicited, Design Definition, Validation: not Dev's yet),
+    `Backlog/` (Todo, or not on the board yet), `In Progress/`, `Blocked/`,
     `Paused/`, `Done/` (closed as completed). An issue closed as not planned or as a duplicate, and an epic, is no task and has no file.
   - A file is `<number> <title>.md`: front matter `number`, `milestone` (or `none`), `needs` (the issues that block
     it), `epic` (its parent issue), `labels` (the group: guard, infrastructure, product), `created`; then the title

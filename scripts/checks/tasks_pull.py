@@ -35,7 +35,7 @@ from repo import ROOT
 from tasks_board import Runner, Task
 
 TASKS = Path("Docs/Tasks")
-FOLDERS = ("Backlog", "In Progress", "Blocked", "Paused", "Done")
+FOLDERS = ("Design", "Backlog", "In Progress", "Blocked", "Paused", "Done")
 WAITING = ("Backlog", "Blocked", "Paused")  # folders of tasks nobody works on, whose text start brings
 MOVES = {"start": "In Progress", "pause": "Paused"}  # a verb of the command, the Status it sets
 

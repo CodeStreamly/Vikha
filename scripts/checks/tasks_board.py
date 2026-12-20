@@ -41,6 +41,9 @@ REPOSITORY = f"/repos/{OWNER}/{NAME}"
 KEYCHAIN = "vikha-board-token"
 TIMEOUT = 60  # seconds for one call
 STATUS_FOLDERS = {
+    "Elicited": "Design",  # the requirement and its design come first, on the board's Design view
+    "Design Definition": "Design",
+    "Validation": "Design",
     "Todo": "Backlog",
     "In Progress": "In Progress",
     "Blocked": "Blocked",
