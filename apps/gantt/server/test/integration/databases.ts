@@ -13,11 +13,53 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { sql, type Kysely } from 'kysely';
+import {
+  sql,
+  type Kysely,
+  type KyselyPlugin,
+  type PluginTransformQueryArgs,
+  type PluginTransformResultArgs,
+  type QueryResult,
+  type RootOperationNode,
+  type UnknownRow,
+} from 'kysely';
 import pg from 'pg';
 import { connect, migrate, MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+
+/** A Kysely plugin that counts the queries the database answers, one per answer. */
+class QueryCount implements KyselyPlugin {
+  /** How many queries were answered since the count began. */
+  answered = 0;
+
+  /** The query as it is: counting changes nothing. */
+  transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
+    return args.node;
+  }
+
+  /** One more query answered, its result as it is. */
+  transformResult(args: PluginTransformResultArgs): Promise<QueryResult<UnknownRow>> {
+    this.answered += 1;
+    return Promise.resolve(args.result);
+  }
+}
+
+/**
+ * How many queries the database answers while the call runs, over the database the call is given.
+ *
+ * @remarks
+ * The call gets the same database with a counting plugin (Kysely calls a plugin's `transformResult` once per executed
+ * query, a transaction's and raw SQL's too), so any store built on it is counted with no change to the store.
+ */
+export async function queriesOf(
+  db: Kysely<Database>,
+  call: (counted: Kysely<Database>) => Promise<unknown>,
+): Promise<number> {
+  const count = new QueryCount();
+  await call(db.withPlugin(count));
+  return count.answered;
+}
 
 /** A folder of migrations written for a test, each file by its name and SQL. */
 export function folderWith(files: Record<string, string>): string {

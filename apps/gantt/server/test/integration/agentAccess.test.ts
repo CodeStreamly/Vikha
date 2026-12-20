@@ -3,7 +3,7 @@
 /**
  * Outside AI clients' access in a real PostgreSQL: a client registers, a person allows it, the code becomes tokens
  * once even when two exchanges race, a refresh token turns once, a second use revokes the grant, and the schema keeps
- * only digests.
+ * only digests; the list of connections takes as many queries for one client as for twenty.
  *
  * @remarks
  * The PKCE pair is RFC 7636 Appendix B's. The clock stands still at 15 Jan 2027 unless a test moves it.
@@ -26,7 +26,7 @@ import {
   makeTokenAsk,
   RESOURCE,
 } from '../factories.ts';
-import { withWorkspace } from './databases.ts';
+import { queriesOf, withWorkspace } from './databases.ts';
 import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 
 /** RFC 7636 Appendix B's verifier and its S256 challenge. */
@@ -229,5 +229,16 @@ test('the schema keeps codes as SHA-256 in hex only', async () => {
   await withWorkspace(async (db) => {
     const { store, client } = await issued(db);
     await assert.rejects(store.keepCode(makeIssuedCode({ digest: 'secret', client })), /agent_codes_digest_check/u);
+  });
+});
+
+test('AC2: the connections are read in the same number of queries for one client and for twenty', async () => {
+  await withWorkspace(async (db) => {
+    const read = (): Promise<number> =>
+      queriesOf(db, (counting) => new DbAgentAccess(counting, COPY_WORKSPACE).connections());
+    await exchanged(db);
+    const one = await read();
+    for (let n = 2; n <= 20; n += 1) await exchanged(db);
+    assert.deepEqual([one, await read()], [1, 1]);
   });
 });
