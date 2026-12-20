@@ -51,6 +51,14 @@ def run(folder: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["bash", str(INSTALL), *args], cwd=folder, capture_output=True, text=True, check=False)
 
 
+def test_a_new_copy_sets_no_tracker_so_the_page_can_set_it(tmp_path: Path) -> None:
+    folder = new_copy(tmp_path)
+    assert run(folder).returncode == 0
+    env = (folder / ".env").read_text()
+    set_here = [line for line in env.splitlines() if line.startswith(("ATLASSIAN_SITE=", "JIRA_PROJECT="))]
+    assert set_here == ["ATLASSIAN_SITE=", "JIRA_PROJECT="]
+
+
 def test_ac1_the_agent_asks_the_four_questions_first_each_with_its_default() -> None:
     guide = (ROOT / "deploy/INSTALL.md").read_text(encoding="utf-8")
     first = guide[guide.index("- **Ask first, in one message**") : guide.index("- **Decide alone**")]
