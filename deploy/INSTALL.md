@@ -39,6 +39,11 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
 
 ## Install
 
+0. **Ask the person, and wait for the answers.** Nothing on the disk or in Docker changes before them. Look for
+   old copies first (the command under «Ask first, in one message» above), then ask its four questions in one
+   message, each with its default, an old copy found offered as an answer with its full path. Expected: the four
+   answers. Never pick them yourself, even when a default looks obvious.
+
 1. **Pick the release:**
    `curl -fsSL "https://api.github.com/repos/CodeStreamly/Vikha/releases?per_page=20" | grep -o '"tag_name": *"vikha-v[^"]*"' | head -1`.
    Expected: a tag like `vikha-v0.4.1`; the version is what follows `vikha-v`. Set `VERSION` to it.
