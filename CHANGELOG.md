@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.11.1...vikha-v0.12.0) (2026-12-20)
+
+
+### Features
+
+* **#366:** an install agent asks where, new or restore, the address and the port ([95c82c9](https://github.com/CodeStreamly/Vikha/commit/95c82c9bd479d86abf60520662daa3566be2ab73)), closes [#366](https://github.com/CodeStreamly/Vikha/issues/366)
+
+
+### Bug Fixes
+
+* **#366:** a secret brought from an old copy is the person's alone from the moment it is written ([fcf8e5b](https://github.com/CodeStreamly/Vikha/commit/fcf8e5b41c00dd01d1e1b4a9b31de3b2c7498dcc)), closes [#366](https://github.com/CodeStreamly/Vikha/issues/366)
+
 ## [0.11.1](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.11.0...vikha-v0.11.1) (2026-12-20)
 
 
