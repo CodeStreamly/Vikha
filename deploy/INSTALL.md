@@ -11,8 +11,14 @@ What you end with: a copy of Vikha running in Docker on this machine, in a folde
 - **Never type a secret.** The person enters every token and password themselves: the Atlassian API token, the
   password of any account. You tell them which file or prompt and wait. Never print a secret, never put one
   in a command line or in a chat message.
-- **Decide alone** what needs no person: the folder, the address, the port, the project name.
-- **Ask the person** for what only they know: their Atlassian site and Jira project, their team.
+- **Ask first, in one message**, each question with its default so a «yes» takes them all, and nothing else before
+  the copy runs:
+  1. Where: the copy's folder (default `~/vikha`).
+  2. New, or brought back from an old copy's folder (then: which folder).
+  3. The address (default `vikha-team.local`).
+  4. The port (default `63300`; if it is taken, say so and offer the next free one).
+- **Decide alone** the rest that needs no person, such as the compose project name.
+- **Ask the person after**, for a new copy, what only they know: their Atlassian site and Jira project, their team.
 - **Check every step** against its expected result before the next one. When a result differs, read
   [When a step fails](#when-a-step-fails); if it is not there, stop and show the person the output.
 
@@ -33,8 +39,8 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
    `curl -fsSL "https://api.github.com/repos/CodeStreamly/Vikha/releases?per_page=20" | grep -o '"tag_name": *"vikha-v[^"]*"' | head -1`.
    Expected: a tag like `vikha-v0.4.1`; the version is what follows `vikha-v`. Set `VERSION` to it.
 
-2. **Make the copy's folder** (one folder per copy; `~/vikha` unless the person names another):
-   `mkdir -p ~/vikha && cd ~/vikha`. Expected: an empty folder. A folder that already has `.env` is a copy already:
+2. **Make the copy's folder**, the one the person named (one folder per copy):
+   `mkdir -p <folder> && cd <folder>`. Expected: an empty folder. A folder that already has `.env` is a copy already:
    stop and ask the person.
 
 3. **Download and unpack the bundle:**
@@ -44,11 +50,16 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
 
 4. **Prepare the folder:** run `bash install.sh` in it; it needs no password and no root. Expected: its last line
    `install: ... is ready`, and `.env`, `secrets/`, `team/`, `finance/`, `backups/` exist. It never overwrites a copy.
+   **Brought back from an old copy:** run `bash install.sh --from <the old copy's folder>` instead. It takes the old
+   copy's secrets (`workspace.key`, which opens the tokens kept in the data, among them), team, finance, dumps and
+   settings, and prints the newest dump and three commands. Do step 5, skip steps 6 to 8 (they came with it), run
+   the three commands in order instead of step 9, then step 10. The volumes are named by the project, `vikha`
+   (`name:` in `compose.yaml`) unless `.env` sets `COMPOSE_PROJECT_NAME`, whatever the folder: if
+   `docker volume ls` already shows `<that name>_db` (the old copy's data still in Docker), stop and ask the person.
 
-5. **Name the address** (a second copy on this machine needs its own). In `.env`: `VIKHA_DOMAIN=<name>.local`
-   (default `vikha-team.local`), `VIKHA_PORT` (default `63300`) and, for a second copy,
-   `COMPOSE_PROJECT_NAME=vikha-<name>`. Expected: no other copy uses the same three
-   (`docker compose ls`, `docker ps --format '{{.Ports}}'`).
+5. **Name the address** the person chose (a second copy on this machine needs its own). In `.env`:
+   `VIKHA_DOMAIN=<name>.local`, `VIKHA_PORT` and, for a second copy, `COMPOSE_PROJECT_NAME=vikha-<name>`. Expected:
+   no other copy uses the same three (`docker compose ls`, `docker ps --format '{{.Ports}}'`).
 
 6. **Point it at the team's Jira.** Ask the person for their Atlassian site and Jira project key, then set in
    `.env`: `ATLASSIAN_SITE=https://<site>.atlassian.net`, `JIRA_PROJECT=<KEY>`. Optional, if the person uses them:

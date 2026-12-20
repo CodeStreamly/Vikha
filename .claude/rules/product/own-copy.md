@@ -15,6 +15,9 @@ paths:
   the team's time zone, when nobody works; Settings can turn them off and offers «Update to …» at any time. Every
   update dumps the database first and goes back to the old version if the new one does not start. A release that
   needs a person's step (a breaking change) is never installed automatically: Settings shows it with the button.
+- **Installed by an agent from the repository's link**, which first asks, all at once and each with its default: where
+  (the folder), a new copy or one brought back from an old copy's folder (its data, key and settings), the address
+  and the port; then installs with no other question and gives the address. The team's tracker comes after.
 - **Signing in to a copy:** a copy on its own machine (every host name it answers is local) is entered by a name typed at the
   first visit, no password and no invites, its one person its owner; or with Google, when it is set up. A copy on the
   internet signs in with Google only. No other way: no password, no one-time code by e-mail. Each copy brings its own Google client, entered in its Settings on the page (client ID and secret),
