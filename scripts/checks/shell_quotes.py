@@ -23,6 +23,7 @@ from parsing import group, shell_words, substitute
 
 # `$(`, a backquote, and a process substitution (`<(`, `>(`, zsh's `=(` at a word's start, never `a=(` an array)
 SUBSTITUTION = re.compile(r"\$\(|`|[<>]\(|(?<![\w\]+])=\(")
+RUN_BACKQUOTE = re.compile(r"(?:^|[^\\])(?:\\\\)*`")  # a backquote after an even run of backslashes: bash runs it
 QUOTING = re.compile(r"['\"\\]")
 CASE = re.compile(r"(?<![\w-])case(?![\w-])")  # a `case` in a substitution: its patterns' `)` do not close it
 ESCAPE = re.compile(r"\\(?:x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|U[0-9a-fA-F]{1,8}|[0-7]{1,3}|c.|.)", re.DOTALL)
@@ -39,9 +40,10 @@ def spans(line: str) -> list[tuple[int, int, str, bool]]:
     bash; it is still listed, so its commands are judged (`substituted`) when the quoting is misread."""
     found: list[tuple[int, int, str, bool]] = []
     index, quote = 0, ""
+    nested = RUN_BACKQUOTE.search(line) is not None  # inside a backquoted command `\`` opens one that runs
     while index < len(line):
         at = index + (line[index] == "\\" and quote != "'")
-        escaped_backquote = at != index and line[at : at + 1] == "`"  # text to bash in double quotes and outside
+        escaped_backquote = not nested and at != index and line[at : at + 1] == "`"  # text, unless it may nest
         if SUBSTITUTION.match(line, at) and not escaped_backquote:
             start, end, held = span(line, at)
             expands = at == index and quote != "'" and (line[at] in "$`" or not quote)  # `"<("` is text
@@ -68,14 +70,22 @@ def span(line: str, at: int) -> tuple[int, int, str]:
     """The `$(...)` or backquoted part that starts at `at`: its start, its end (-1 for a `$(` never closed) and the
     commands it holds. A `)` is counted, not parsed: one in quotes may end it early (`substituted`)."""
     if line[at] == "`":
-        close = line.find("`", at + 1)
-        end = len(line) if close < 0 else close + 1
-        return at, end, line[at + 1 : end].removesuffix("`")
+        return backquoted(line, at)
     end, depth = at + 2, 1
     while end < len(line) and depth:
         depth += {"(": 1, ")": -1}.get(line[end], 0)
         end += 1
     return at, -1 if depth else end, line[at + 2 : end - (depth == 0)]
+
+
+def backquoted(line: str, at: int) -> tuple[int, int, str]:
+    """The backquoted part that starts at `at`, as bash reads it: an escaped backquote inside does not close it, and
+    the commands it holds have `\\`` and `\\\\` unescaped, so a backquote nested in it is judged as one."""
+    end = at + 1
+    while end < len(line) and line[end] != "`":
+        end += 2 if line[end] == "\\" else 1
+    held = re.sub(r"\\([`\\$])", r"\1", line[at + 1 : min(end, len(line))])
+    return at, min(end + 1, len(line)), held
 
 
 def substituted(line: str) -> list[str]:

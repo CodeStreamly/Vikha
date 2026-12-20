@@ -5,7 +5,10 @@ in it; a backquote bash runs, an escaped backslash before one included, still ho
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+from shell_commands import commands
 from shell_quotes import substituted
 
 
@@ -31,3 +34,8 @@ def test_an_escaped_backquote_holds_no_command(line: str) -> None:
 )
 def test_a_backquote_bash_runs_still_holds_its_command(line: str, held: str) -> None:
     assert held in substituted(line)
+
+
+def test_an_escaped_backquote_inside_a_backquoted_command_still_has_its_command_judged() -> None:
+    line = "echo `echo \\`cp x y\\``"
+    assert ["cp", "x", "y"] in [command.words for command in commands(line, Path("/work"))]

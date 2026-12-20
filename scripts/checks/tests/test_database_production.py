@@ -110,6 +110,8 @@ from hookcalls import call, reason_of
         "kubectl exec -it db-0 -- psql -h 127.0.0.1 -p 63222 -c 'update x set y = 1'",
         "ssh app.acme.example 'psql -h 127.0.0.1 -p 63222 -c \"update x set y = 1\"'",
         "supabase db query --remote '-- a note\ndelete from t'",
+        "eval 'psql -h db.acme.example -c \"delete from t\"' ssh",
+        "bash -c 'psql -h db.acme.example -c \"delete from t\"' ssh 'a b'",
         "supabase db query --remote -- 'delete from t'",
         "vagrant ssh -c 'psql -h 127.0.0.1 -p 63222 -c \"update x set y = 1\"'",
         "fly ssh console -C 'psql -h 127.0.0.1 -p 63222 -c \"update x set y = 1\"'",
@@ -176,6 +178,7 @@ def test_a_hand_made_change_to_a_production_database_is_refused(command: str) ->
         "export PGPASSWORD=postgres; psql -h 127.0.0.1 -p 63222 -c 'update x set y = 1'",
         "bash -c 'psql -h 127.0.0.1 -p 63222 -c \"update x set y = 1\"'",
         "bash -c 'echo hello'",
+        "grep -rn 'ssh host' Docs",
     ],
 )
 def test_reads_and_local_changes_pass(command: str) -> None:

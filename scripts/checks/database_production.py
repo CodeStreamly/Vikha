@@ -182,12 +182,11 @@ def wrapped(command: Command) -> list[str]:
     handed to another machine (`ssh host 'psql ...'`) is checked after the runner's name, so its target is unknown."""
     words = command.words
     name = PurePosixPath(words[0]).name if words else ""
-    runner = next((PurePosixPath(word).name for word in words if PurePosixPath(word).name in REMOTE_RUNNERS), None)
-    if runner is not None:
-        return [f"{runner} {word}" for word in words[1:] if " " in word]
-    if name in SHELLS and "-c" in words[:-1]:
-        return [words[words.index("-c") + 1]]
-    return [" ".join(words[1:])] if name == "eval" else []
+    start = leading(words)
+    runner = PurePosixPath(words[start]).name if start < len(words) else ""
+    remote = [f"{runner} {word}" for word in words[start + 1 :] if " " in word] if runner in REMOTE_RUNNERS else []
+    shell = [words[words.index("-c") + 1]] if name in SHELLS and "-c" in words[:-1] else []
+    return [*remote, *shell, *([" ".join(words[1:])] if name == "eval" else [])]
 
 
 def shell_changes(command: Command, source: Command | None, *, moved: bool = False) -> bool:
