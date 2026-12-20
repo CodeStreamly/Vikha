@@ -41,12 +41,10 @@ def spans(line: str) -> list[tuple[int, int, str, bool]]:
     index, quote = 0, ""
     while index < len(line):
         at = index + (line[index] == "\\" and quote != "'")
-        if SUBSTITUTION.match(line, at):
+        escaped_backquote = at != index and line[at : at + 1] == "`"  # text to bash in double quotes and outside
+        if SUBSTITUTION.match(line, at) and not escaped_backquote:
             start, end, held = span(line, at)
             expands = at == index and quote != "'" and (line[at] in "$`" or not quote)  # `"<("` is text
-            # @knownIssue guard - an escaped backquote is judged too, so `grep "a \`x\` b" scripts/quality.sh` is
-            # refused (the program `\``); passing it needs the escaped pair read as text without opening a misread
-            # quoting (#314)
             found.append((start, end, held, expands))
             if expands:
                 index = len(line) if end < 0 else end
