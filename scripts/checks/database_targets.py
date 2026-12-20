@@ -9,6 +9,8 @@ The local development database is the Postgres of `supabase start` in `apps/gant
 before the program. No host at all is the default socket and port 5432, another server; a `$VARIABLE` the guard
 cannot see through, a URL that does not parse, a second host in a URL's query: unknown. Both count as production
 (the guard fails closed). `docker exec <supabase_db_...> psql` with no host runs inside the local stack's container.
+A client run on another machine (`ssh host psql`, `kubectl exec`, `oc exec`) is unknown: there `127.0.0.1` is that
+machine.
 
 The Supabase CLI (3.x) works on the local stack unless the command names a hosted target: `--remote` (alone, or
 `=<ref|branch|url>`), and the older `--linked`, `--project-ref`, `--db-url`. A `--remote=` or `--db-url` URL that
@@ -20,6 +22,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
 from urllib.parse import parse_qsl, urlsplit
 
 from parsing import firsts
@@ -28,6 +31,7 @@ LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 LOCAL_PORTS = frozenset({"63222", "63223"})
 DEFAULT_PORT = "5432"
 LOCAL_CONTAINER = "supabase_db_"
+REMOTE_RUNNERS = frozenset({"ssh", "mosh", "kubectl", "oc"})  # they run the client on another machine
 OPTIONS = {"-h": "host", "--host": "host", "-p": "port", "--port": "port", "-d": "dbname", "--dbname": "dbname"}
 OPTIONS |= {"--maintenance-db": "dbname"}  # dropdb, createdb: the database they connect to may be a URL elsewhere
 # psql's `-v NAME=value` sets a psql variable, not a connection: its value is skipped, never read as a target. Only
@@ -101,6 +105,8 @@ def environment(before: list[str], reach: Reach) -> None:
             reach.take(name.removeprefix("PG").lower(), value)
         elif name.startswith("PG") and name not in HARMLESS_ENV:
             reach.unknown = True
+    if any(PurePosixPath(word).name in REMOTE_RUNNERS for word in before):
+        reach.unknown = True
     if "exec" in before and any(word.startswith(LOCAL_CONTAINER) for word in before) and not reach.hosts:
         reach.hosts.append("localhost")
         reach.ports.append(next(iter(sorted(LOCAL_PORTS))))
