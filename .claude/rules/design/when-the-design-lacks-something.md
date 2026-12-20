@@ -12,4 +12,4 @@
   Development link: either closes the issue when the design merges. At release the design session comments on the
   issue with the version's tag and its pull request, and moves it to Todo; Dev's commit closes it.
 - **A part that cannot wait** for a version is assembled from the design system's existing parts and marked
-  `@knownIssue design - ...` (`code-documentation/tags.md`).
+  `@knownIssue design - ...` (`code-documentation/design-marks.md`).

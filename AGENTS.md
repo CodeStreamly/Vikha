@@ -7,7 +7,7 @@ Vikha is a planning tool for a project manager and the team: a chart of mileston
 person's load, problems and payments, over a team's task tracker, with the PM's own tasks beside the team's. A
 product of CodeStreamly, open source under AGPL-3.0 (`Docs/Going-public.md`).
 
-Every rule is one short Markdown file in a folder of `.claude/rules/`. Claude Code loads them by itself, those with
+Every rule is one short Markdown file in a folder of `.claude/rules/` (their graph: `Docs/Rules-graph.md`). Claude Code loads them by itself, those with
 `paths:` in their front matter only when matching files are touched; another agent reads them by hand before any
 work, in this order: `agents/` (how an agent works here), `product/` (decisions the owner already made: build towards
 them, never re-ask them; read the whole folder before a product question), `workflow/`, `design/`, then
