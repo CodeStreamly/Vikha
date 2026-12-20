@@ -11,14 +11,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { AgentAccess } from '../../src/application/access.ts';
-import { TokenService } from '../../src/application/tokens.ts';
 import type { Connection, Grant, GrantPerson, IssuedToken } from '../../src/domain/access.ts';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
 import { StoppedMoment } from '../access.ts';
 import {
   CALLBACK,
-  makeAuthorizationAsk,
   makeGrant,
   makeGrantPerson,
   makeIssuedCode,
@@ -26,36 +24,9 @@ import {
   makeTokenAsk,
   RESOURCE,
 } from '../factories.ts';
+import { issued, PAIR } from './agentGrants.ts';
 import { queriesOf, withWorkspace } from './databases.ts';
 import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
-
-/** RFC 7636 Appendix B's verifier and its S256 challenge. */
-const PAIR = {
-  verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
-  challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
-};
-
-/** The use cases over the database, a client registered and a code issued for it: the code and the client's id. */
-async function issued(
-  db: Parameters<Parameters<typeof withWorkspace>[0]>[0],
-  person: GrantPerson | null = null,
-): Promise<{
-  readonly tokens: TokenService;
-  readonly store: DbAgentAccess;
-  readonly code: string;
-  readonly client: string;
-}> {
-  const parts = {
-    store: new DbAgentAccess(db, COPY_WORKSPACE),
-    secrets: new NodeSecrets(),
-    moment: new StoppedMoment(),
-  };
-  const access = new AgentAccess(parts);
-  const client = (await access.register(makeRegistration())).id;
-  const asked = await access.check(makeAuthorizationAsk({ clientId: client, challenge: PAIR.challenge }), RESOURCE);
-  const code = new URL(await access.allow(asked, 'propose', person)).searchParams.get('code') ?? '';
-  return { tokens: new TokenService(parts), store: parts.store, code, client };
-}
 
 test('a registered client is read back with its name and redirect URIs; an id that is no UUID, or of no client, finds none, and so does an unknown code', async () => {
   await withWorkspace(async (db) => {

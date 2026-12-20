@@ -11,7 +11,7 @@
 import { moneyOf, type LogEntry } from '@vikha/domain';
 import type { AuthorizationAsk, Registration } from '../src/application/access.ts';
 import type { TokenAsk } from '../src/application/tokens.ts';
-import type { Grant, GrantPerson, IssuedCode } from '../src/domain/access.ts';
+import type { Grant, GrantPerson, IssuedCode, IssuedToken } from '../src/domain/access.ts';
 import type { StoredCost, StoredReceipt } from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
 import type { TimeOff } from '../src/domain/timeOff.ts';
@@ -223,6 +223,17 @@ export function makeIssuedCode(over: Partial<IssuedCode> = {}): IssuedCode {
     rights: 'read',
     expiresAt: 1_800_000_300,
     person: null,
+    ...over,
+  };
+}
+
+/** The `n`th access token of the first grant, kept as a SHA-256 (`n` in hex), until 15 Jan 2027 plus an hour. */
+export function makeIssuedToken(n = 1, over: Partial<IssuedToken> = {}): IssuedToken {
+  return {
+    digest: n.toString(16).padStart(64, '0'),
+    grant: 'client-2',
+    kind: 'access',
+    expiresAt: 1_800_003_600,
     ...over,
   };
 }

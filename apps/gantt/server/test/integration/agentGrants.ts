@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * An outside AI client registered and allowed in a real PostgreSQL, for the tests of agent access and of its queries.
+ *
+ * @remarks
+ * The PKCE pair is RFC 7636 Appendix B's. The clock stands still at 15 Jan 2027.
+ */
+import { AgentAccess } from '../../src/application/access.ts';
+import { TokenService } from '../../src/application/tokens.ts';
+import type { GrantPerson } from '../../src/domain/access.ts';
+import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
+import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
+import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
+import { StoppedMoment } from '../access.ts';
+import { makeAuthorizationAsk, makeRegistration, RESOURCE } from '../factories.ts';
+import type { withWorkspace } from './databases.ts';
+
+/** RFC 7636 Appendix B's verifier and its S256 challenge. */
+export const PAIR = {
+  verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
+  challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+};
+
+/** The use cases over the database, a client registered and a code issued for it: the code and the client's id. */
+export async function issued(
+  db: Parameters<Parameters<typeof withWorkspace>[0]>[0],
+  person: GrantPerson | null = null,
+): Promise<{
+  readonly tokens: TokenService;
+  readonly store: DbAgentAccess;
+  readonly code: string;
+  readonly client: string;
+}> {
+  const parts = {
+    store: new DbAgentAccess(db, COPY_WORKSPACE),
+    secrets: new NodeSecrets(),
+    moment: new StoppedMoment(),
+  };
+  const access = new AgentAccess(parts);
+  const client = (await access.register(makeRegistration())).id;
+  const asked = await access.check(makeAuthorizationAsk({ clientId: client, challenge: PAIR.challenge }), RESOURCE);
+  const code = new URL(await access.allow(asked, 'propose', person)).searchParams.get('code') ?? '';
+  return { tokens: new TokenService(parts), store: parts.store, code, client };
+}

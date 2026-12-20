@@ -16,6 +16,7 @@ import {
   makeEmail,
   makeFields,
   makeInvoicedReceipt,
+  makeIssuedToken,
   makeLogEntry,
   makeMember,
   makeReceipt,
@@ -185,4 +186,11 @@ test('the world of a run reads nothing and prints nowhere unless a test gives it
     [await world.input(), world.env, printed, makeWorld({}) === makeWorld({})],
     ['', {}, ['plan'], false],
   );
+});
+
+test('an issued token is the first grant access token, its number in hex, fresh on every call, a kind overridden alone', () => {
+  const digest = '0000000000000000000000000000000000000000000000000000000000000014';
+  assert.deepEqual(makeIssuedToken(20), { digest, grant: 'client-2', kind: 'access', expiresAt: 1_800_003_600 });
+  assert.notEqual(makeIssuedToken(), makeIssuedToken());
+  assert.deepEqual(makeIssuedToken(1, { kind: 'refresh' }), { ...makeIssuedToken(1), kind: 'refresh' });
 });

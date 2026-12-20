@@ -8,9 +8,12 @@
  * database it is given (`queriesOf`), unchanged.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember, type CostAction } from '@vikha/domain';
+import { randomUUID } from 'node:crypto';
+import { workspaceMember, type CostAction, type LogEntry } from '@vikha/domain';
 import { sql } from 'kysely';
 import { test } from 'vitest';
+import type { IssuedToken } from '../../src/domain/access.ts';
+import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
@@ -18,9 +21,11 @@ import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 import { DbTeam } from '../../src/infrastructure/database/team.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
-import { makeEmail, makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
+import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
+import { makeEmail, makeGrant, makeIssuedToken, makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
 import { importedDoc, storedPayment } from '../support.ts';
 import { makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
+import { issued } from './agentGrants.ts';
 import { queriesOf, withMigrated, withWorkspace } from './databases.ts';
 
 /** Copies of the first imported payment, numbered from `from` to `to`, with its invoices, receipts and log. */
@@ -155,5 +160,67 @@ test('AC3: keeping a team of one person and of twenty take the same number of qu
         new DbWorkspaces(counting, new Sealer(makeKey())).keepTeam(id, makeTeamToml({ person: makePeople(count) })),
       );
     assert.deepEqual([await keep(1), await keep(20)], [1, 1]);
+  });
+});
+
+test('AC2: the receipts each step removed are read in the same number of queries for one step and for twenty', async () => {
+  const step = { ...makeLogEntry('receipt.delete', { summary: 'Removed', comment: 'bank' }), removed: makeReceipt() };
+  await withWorkspace(async (db) => {
+    const store = new DbPayments(db, COPY_WORKSPACE);
+    await store.load(makePayments(1, 1), '2026-12-01T10:00');
+    const read = (): Promise<number> =>
+      queriesOf(db, (counting) => new DbPayments(counting, COPY_WORKSPACE).removed('PL-1'));
+    await store.keepReceipts({ id: 'PL-1', seen: 0 }, [], step);
+    const one = await read();
+    for (let seen = 1; seen < 20; seen += 1) await store.keepReceipts({ id: 'PL-1', seen }, [], step);
+    assert.deepEqual([one, await read(), (await store.removed('PL-1')).length], [1, 1, 20]);
+  });
+});
+
+test('AC2: deleting a procurement with one step in its log and with twenty takes the same number of queries', async () => {
+  const entry = (action: CostAction): LogEntry<CostAction> => makeLogEntry(action, { summary: 's', comment: 'c' });
+  await withWorkspace(async (db) => {
+    const store = new DbCosts(db, COPY_WORKSPACE);
+    const remove = (seen: number): Promise<number> =>
+      queriesOf(db, (counting) =>
+        new DbCosts(counting, COPY_WORKSPACE).remove({ id: 'CO-002', seen }, entry('cost.delete')),
+      );
+    await store.keep(makeStoredTool(), ADDED, 0);
+    const one = await remove(1);
+    for (let seen = 2; seen < 20; seen += 2) {
+      await store.restore({ id: 'CO-002', seen }, entry('cost.restore'));
+      await store.remove({ id: 'CO-002', seen: seen + 1 }, entry('cost.delete'));
+    }
+    await store.restore({ id: 'CO-002', seen: 20 }, entry('cost.restore'));
+    assert.deepEqual([one, await remove(21)], [5, 5]);
+  });
+});
+
+/** Tokens numbered from `from` to `to` under this grant, the first a refresh token. */
+function makeTokens(from: number, to: number, grant: string): IssuedToken[] {
+  return Array.from({ length: to - from + 1 }, (_, n) =>
+    makeIssuedToken(from + n, { grant, kind: n === 0 ? 'refresh' : 'access' }),
+  );
+}
+
+test('AC3: starting a grant and turning its refresh token take the same number of queries for one token and for twenty', async () => {
+  await withWorkspace(async (db) => {
+    const counted = (call: (store: DbAgentAccess) => Promise<unknown>): Promise<number> =>
+      queriesOf(db, (counting) => call(new DbAgentAccess(counting, COPY_WORKSPACE)));
+    const started = async (from: number, to: number): Promise<{ count: number; grant: string }> => {
+      const { client, code } = await issued(db);
+      const grant = makeGrant({ id: randomUUID(), client });
+      const digest = new NodeSecrets().digest(code);
+      return {
+        count: await counted((store) => store.redeem(digest, grant, makeTokens(from, to, grant.id))),
+        grant: grant.id,
+      };
+    };
+    const turned = (refresh: number, grant: string, from: number, to: number): Promise<number> =>
+      counted((store) => store.rotate(makeIssuedToken(refresh).digest, makeTokens(from, to, grant)));
+    const one = await started(1, 1);
+    const twenty = await started(2, 21);
+    const turns = [await turned(1, one.grant, 22, 22), await turned(2, twenty.grant, 23, 42)];
+    assert.deepEqual([one.count, twenty.count, ...turns], [3, 3, 2, 2]);
   });
 });
