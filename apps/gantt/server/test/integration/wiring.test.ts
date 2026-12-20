@@ -178,10 +178,10 @@ test('the chart reads the calendar API once consent is saved, else the iCal addr
   const root = folder();
   const token = join(root, 'token.json');
   const env = makeCalendarEnv(token);
-  assert.ok(timeOffCalendar(env, 'Europe/Kyiv') instanceof IcsCalendar);
+  assert.ok(timeOffCalendar(env, 'Europe/Kyiv', token) instanceof IcsCalendar);
   writeFileSync(token, '{"refresh_token": "r", "client_id": "c", "client_secret": "s", "type": "authorized_user"}');
-  assert.ok(timeOffCalendar(env, 'Europe/Kyiv') instanceof GoogleCalendar);
-  assert.equal(timeOffCalendar({ GOOGLE_CALENDAR_TOKEN_FILE: join(root, 'none') }, 'Europe/Kyiv'), null);
+  assert.ok(timeOffCalendar(env, 'Europe/Kyiv', token) instanceof GoogleCalendar);
+  assert.equal(timeOffCalendar({}, 'Europe/Kyiv', join(root, 'none')), null);
 });
 
 test('the authorize command asks the consent with the files and the port', async () => {

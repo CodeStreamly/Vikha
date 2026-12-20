@@ -68,10 +68,21 @@ export function tokenFile(env: Env): string {
   return value(env, 'GOOGLE_CALENDAR_TOKEN_FILE', '/secrets/google-calendar-token.json');
 }
 
-/** The API when the PM has given consent, else the iCal address, else none. */
-export function timeOffCalendar(env: Env, zone: string): TimeOffCalendar | null {
-  const [calendarId, ics, token] = [value(env, 'TIME_OFF_CALENDAR_ID'), value(env, 'TIME_OFF_ICS_URL'), tokenFile(env)];
-  if (calendarId !== '' && existsSync(token)) return new GoogleCalendar(calendarId, new GoogleToken(token), zone);
+/**
+ * The consent a workspace may read its calendar with: the copy's, kept in its token file, for the copy's first only.
+ *
+ * @security A workspace beside the copy's first never reads a calendar through the consent the copy's PM gave.
+ */
+export function calendarConsent(env: Env, isFirst: boolean): string | null {
+  return isFirst ? tokenFile(env) : null;
+}
+
+/** The API when the workspace may use a consent that was given, else the iCal address, else none. */
+export function timeOffCalendar(env: Env, zone: string, consent: string | null): TimeOffCalendar | null {
+  const [calendarId, ics] = [value(env, 'TIME_OFF_CALENDAR_ID'), value(env, 'TIME_OFF_ICS_URL')];
+  if (calendarId !== '' && consent !== null && existsSync(consent)) {
+    return new GoogleCalendar(calendarId, new GoogleToken(consent), zone);
+  }
   return ics === '' ? null : new IcsCalendar(ics, zone);
 }
 
@@ -150,7 +161,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     payments,
     clock,
     priorities,
-    calendar: timeOffCalendar(env, zone),
+    calendar: timeOffCalendar(env, zone, calendarConsent(env, ground.isFirst)),
     costs: new DbCosts(ground.db, scope),
     taskUrlBase: browseBase(siteOf(env)),
   });
