@@ -84,3 +84,13 @@ void test('a person with no role, or a role the page does not know, is refused',
   );
   assert.deepEqual(refusals, ['The session could not be read: HTTP 200', 'The session could not be read: HTTP 200']);
 });
+
+void test('#361: a Google account’s photo is read with the person, and an answer whose photo is no text is refused', async () => {
+  const person = makeSignedInPerson({ picture: 'https://photos.acme.example/dana.png' });
+  const read = await httpSession(fakeServer(200, { person, ways: ['google'] }).fetchFn).read();
+  const refused = await readOutcome(200, { person: { ...person, picture: 7 }, ways: [] });
+  assert.deepEqual(
+    [read.person?.picture, refused],
+    ['https://photos.acme.example/dana.png', 'The session could not be read: HTTP 200'],
+  );
+});

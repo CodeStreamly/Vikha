@@ -22,7 +22,7 @@ import { fieldOf, jsonRequest, listedIn, oneOf, readRequest } from './serverAnsw
 import type { Fetch } from './serverAnswer.ts';
 
 /** The roles the page knows. */
-const ROLES: readonly AccessRole[] = ['owner', 'manager', 'member', 'finance', 'client'];
+export const ROLES: readonly AccessRole[] = ['owner', 'manager', 'member', 'finance', 'client'];
 
 /** The states the page knows. */
 const STATES: readonly MemberState[] = ['invited', 'active', 'left'];

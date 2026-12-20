@@ -39,6 +39,9 @@ import { httpMatch } from './infrastructure/httpMatch.ts';
 import { mustMatch, readMatch, skipMatch, type MatchOffer } from './application/match.ts';
 import { matchProps, mountMatch } from './presentation/match.ts';
 import type { SignedInHere } from './presentation/signedIn.ts';
+import { switcherOf } from './presentation/switcher.ts';
+import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
+import { readWorkspaces, type WorkspaceRow } from './application/workspaces.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
 
 /** The browser's fetch, as every server call of the page takes it. */
@@ -146,19 +149,38 @@ function openSetup(): { opened: Promise<void>; props: () => ReturnType<typeof wo
   return { opened, props: () => workspaceSetupProps(setups.shown(), (next, why) => setups.save(next, why)) };
 }
 
+/** The switcher's wiring: a switch or an add at the server then a reload, signing in again, drawing again. */
+const switcherWiring = {
+  switching: { source: httpWorkspaces(fetchHere), reporter, reload: reloadHere },
+  window,
+  start: (way: string): void => {
+    window.location.assign(startOf(way));
+  },
+  redraw: (): void => {
+    redraw();
+  },
+};
+
+/** What the page shows of the person who entered: who they are in the tracker, and the workspaces they entered. */
+interface Entered {
+  readonly offer: MatchOffer | null;
+  readonly rows: readonly WorkspaceRow[] | null;
+}
+
 /** The person signed in, or entered by name, as the page shows them: here, their way out, who they are in the tracker. */
-function signedInHere(session: PageSession, offer: MatchOffer | null): SignedInHere | null {
+function signedInHere(session: PageSession, entered: Entered): SignedInHere | null {
   if (session.person === null) return null;
-  const tracker = matchProps(offer, keepMatch);
-  return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker };
+  const tracker = matchProps(entered.offer, keepMatch);
+  const switcher = switcherOf(entered.rows, { ...switcherWiring, ways: session.ways });
+  return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker, switcher };
 }
 
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
-function openPlan(session: PageSession, offer: MatchOffer | null): void {
+function openPlan(session: PageSession, entered: Entered): void {
   const clients = openClients();
   const [people, setup] = [openTeam(session), openSetup()];
   const draw = mountPage({
-    signedIn: signedInHere(session, offer),
+    signedIn: signedInHere(session, entered),
     window,
     versionProps: () =>
       versionProps(versions.updates, versions.page, { onUpdate, onCheck: () => checkUpdates(following) }),
@@ -202,21 +224,20 @@ function sayWho(session: PageSession): void {
   const who = httpWho(fetchHere);
   mountWho(window, {
     enter: (name) => enterAs(who, reporter, name),
-    entered: () => {
-      window.location.reload();
-    },
+    entered: reloadHere,
     ways: signInWays(session),
-    start: (way) => {
-      window.location.assign(startOf(way));
-    },
+    start: switcherWiring.start,
   });
 }
 
 /** Right after entering, «Which of these is you?» once, when the copy pulls a tracker; else the plan. */
 async function openEntered(session: PageSession): Promise<void> {
-  const offer = session.person === null ? null : await readMatch(matches, reporter);
+  const [offer, rows] =
+    session.person === null
+      ? [null, null]
+      : await Promise.all([readMatch(matches, reporter), readWorkspaces(switcherWiring.switching.source, reporter)]);
   if (!mustMatch(offer)) {
-    openPlan(session, offer);
+    openPlan(session, { offer, rows });
     return;
   }
   mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });

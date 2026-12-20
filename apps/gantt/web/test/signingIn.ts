@@ -6,24 +6,32 @@
 import type { GanttAppProps, SignInProps } from '../../design-system/index.d.ts';
 import type { Host } from '../src/presentation/ganttPage.ts';
 import type { SignedInHere } from '../src/presentation/signedIn.ts';
+import type { SwitcherHere } from '../src/presentation/switcher.ts';
 import type { SignedInPerson } from '../src/application/session.ts';
 import type { MatchOffer } from '../src/application/match.ts';
+import type { WorkspaceRow, WorkspaceSource } from '../src/application/workspaces.ts';
 import { makeEmail } from './fixtures.ts';
 
 /** Dana signed in, who is dev-1 in the team and the workspace's owner; `over` changes some of it. */
 export function makeSignedInPerson(over: Partial<SignedInPerson> = {}): SignedInPerson {
-  return { name: 'Dana Reyes', email: makeEmail(), member: 'dev-1', role: 'owner', ...over };
+  return { name: 'Dana Reyes', email: makeEmail(), member: 'dev-1', role: 'owner', picture: null, ...over };
 }
 
-/** Dana signed in at vikha.local as the team's dev-1 and the workspace's owner, with a sign-out that does nothing. */
+/**
+ * Dana signed in at vikha.local as the team's dev-1 and the workspace's owner, with a sign-out that does nothing and
+ * a switcher whose list could not be read.
+ */
 export function makeSignedInHere(over: Partial<SignedInHere> = {}): SignedInHere {
   return {
-    member: 'dev-1',
+    name: 'Dana Reyes',
     email: makeEmail(),
+    picture: null,
+    member: 'dev-1',
     role: 'owner',
     place: 'vikha.local',
     onSignOut: () => undefined,
     tracker: {},
+    switcher: makeSwitcherHere(),
     ...over,
   };
 }
@@ -47,4 +55,50 @@ export function makeVikha(seen: SignInProps[]): Host['Vikha'] {
     },
     GanttSettings: { shared: ({ lang: _lang, theme: _theme, ...shared }) => shared },
   };
+}
+
+/** Acme, the workspace open, entered by Dana's account as its owner; `over` changes some of it. */
+export function makeWorkspaceRow(over: Partial<WorkspaceRow> = {}): WorkspaceRow {
+  return { id: 'ws-1', name: 'Acme', signIn: makeEmail(), role: 'owner', current: true, expired: false, ...over };
+}
+
+/** The switcher with no list read, whose switch, «Add» and way back in do nothing; `over` changes some of it. */
+export function makeSwitcherHere(over: Partial<SwitcherHere> = {}): SwitcherHere {
+  return {
+    rows: null,
+    opening: () => null,
+    onSwitch: () => undefined,
+    onAdd: () => undefined,
+    onSignIn: () => undefined,
+    ...over,
+  };
+}
+
+/** Two workspaces entered: Acme, open, by Dana's account as its owner; Lumen Works by the name Dana, as a member. */
+export function makeTwoWorkspaceRows(): WorkspaceRow[] {
+  return [
+    makeWorkspaceRow(),
+    makeWorkspaceRow({ id: 'ws-2', name: 'Lumen Works', signIn: 'Dana', role: 'member', current: false }),
+  ];
+}
+
+/**
+ * A fake of the server's switcher: its list (an Error refuses it), and every switch and add answered alike (null: done;
+ * an Error: refused), each kept in `steps`.
+ */
+export function fakeWorkspaceSource(
+  list: readonly WorkspaceRow[] | Error = [],
+  refusal: Error | null = null,
+): { readonly source: WorkspaceSource; readonly steps: string[] } {
+  const steps: string[] = [];
+  const answer = (step: string): Promise<void> => {
+    steps.push(step);
+    return refusal === null ? Promise.resolve() : Promise.reject(refusal);
+  };
+  const source: WorkspaceSource = {
+    list: () => (list instanceof Error ? Promise.reject(list) : Promise.resolve(list)),
+    open: (id) => answer(`open ${id}`),
+    add: (name) => answer(`add ${name}`),
+  };
+  return { source, steps };
 }

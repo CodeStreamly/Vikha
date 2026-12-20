@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fee, makeEmail, makePayment, makePaymentLogEntry, makeShared } from '../fixtures.ts';
-import { makeMatchOffer, makeSignedInPerson } from '../signingIn.ts';
+import { makeMatchOffer, makeSignedInPerson, makeWorkspaceRow } from '../signingIn.ts';
 import { makeConnection, makeConsentAsk } from '../connecting.ts';
 import { makeAutomation, makeKeptSetup, makeWorkspaceChange, makeWorkspaceView } from '../settingUp.ts';
 
@@ -69,12 +69,14 @@ void test('a person signed in is Dana, dev-1 in the team and its owner, and an o
     email: 'dana@acme.example',
     member: 'dev-1',
     role: 'owner',
+    picture: null,
   });
   assert.deepEqual(makeSignedInPerson({ member: null }), {
     name: 'Dana Reyes',
     email: 'dana@acme.example',
     member: null,
     role: 'owner',
+    picture: null,
   });
   assert.notEqual(makeSignedInPerson(), makeSignedInPerson());
 });
@@ -165,6 +167,18 @@ void test('a match offer is Trackly’s Dana and Pat, nobody matched and asked; 
       },
       false,
       { ...makeMatchOffer(), current: 'pm-1' },
+    ],
+  );
+});
+
+void test('a workspace row is Acme, open, entered by Dana as its owner; fresh each call, an override its field only', () => {
+  const row = makeWorkspaceRow();
+  assert.deepEqual(
+    [row, row === makeWorkspaceRow(), makeWorkspaceRow({ current: false })],
+    [
+      { id: 'ws-1', name: 'Acme', signIn: 'dana@acme.example', role: 'owner', current: true, expired: false },
+      false,
+      { ...makeWorkspaceRow(), current: false },
     ],
   );
 });

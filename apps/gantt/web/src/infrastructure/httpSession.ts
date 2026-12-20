@@ -32,17 +32,21 @@ function roleOf(person: unknown): WorkspaceRole | null {
   return role === 'owner' || role === 'member' ? role : null;
 }
 
-/** The person, when the answer names them with a name, an email, a member id or null, and a role. */
+/** Whether a value is text or null, as a member id and a photo are. */
+const isTextOrNull = (value: unknown): value is string | null => typeof value === 'string' || value === null;
+
+/** The person, when the answer names them with a name, an email, a member id or null, a role, and a photo or null. */
 function personOf(body: unknown): SignedInPerson | null {
   const person = fieldOf(body, 'person');
-  const [name, email, member, role] = [
+  const [name, email, member, role, picture] = [
     fieldOf(person, 'name'),
     fieldOf(person, 'email'),
     fieldOf(person, 'member'),
     roleOf(person),
+    fieldOf(person, 'picture'),
   ];
   if (typeof name !== 'string' || typeof email !== 'string' || role === null) return null;
-  return typeof member === 'string' || member === null ? { name, email, member, role } : null;
+  return isTextOrNull(member) && isTextOrNull(picture) ? { name, email, member, role, picture } : null;
 }
 
 /** The session the reply says; rejects with the status on any other answer, and on a body that is not JSON. */

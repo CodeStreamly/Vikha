@@ -1,46 +1,93 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The person signed in, as GanttApp shows them: who enters changes, and the workspace switcher that holds «Sign out»
- * and who they are in the tracker.
+ * The person signed in, as GanttApp shows them: who enters changes, and the workspace switcher that lists every
+ * workspace this browser entered and holds «Add», «Sign out» and who they are in the tracker.
  */
-import type { GanttAppProps } from '../../../design-system/index.d.ts';
+import type { GanttAppProps, Workspace } from '../../../design-system/index.d.ts';
+import type { WorkspaceRow } from '../application/workspaces.ts';
+import type { SwitcherHere } from './switcher.ts';
 
 /** The person signed in, as the page shows them: who they are in the team, where, and how they leave. */
 export interface SignedInHere {
+  /** Their name: the one typed on a local copy, or the account's. */
+  readonly name: string;
+  /** Their account's photo; null when it has none, or they entered by name. */
+  readonly picture: string | null;
   /** Who enters changes; null when the team lists nobody with their email, so GanttApp asks. */
   readonly member: string | null;
   readonly email: string;
-  /** Their role in the workspace, as the server says it. */
+  /** Their role in the workspace open, as the server says it. */
   readonly role: 'owner' | 'member';
   /** Where they are signed in: this copy's host. */
   readonly place: string;
   readonly onSignOut: () => void;
   /** Who they are in the tracker, for the workspace menu (presentation/match.ts); empty when nothing is offered. */
   readonly tracker: Pick<GanttAppProps, 'match'>;
+  readonly switcher: SwitcherHere;
 }
 
-/** The one workspace a signed-in person is in. */
+/** The workspace shown when the list could not be read: the one open, named by the copy's host. */
 const HERE = 'here';
 
+/** A row as the switcher draws it: the sign-in under the name, the role when known, «Signed out» when it ran out. */
+function workspaceOf(row: WorkspaceRow): Workspace {
+  return {
+    id: row.id,
+    name: row.name,
+    logo: null,
+    email: row.signIn,
+    ...(row.role === null ? {} : { role: row.role }),
+    ...(row.expired ? { expired: true } : {}),
+  };
+}
+
 /**
- * Who is entering, and the workspace switcher that holds «Sign out» with the person's role there: the author only
- * when the host knows them, so GanttApp asks otherwise.
- *
- * @knownIssue product - the copy is one workspace, named by its host, until workspaces and their names live in the
- * database; GanttApp draws «Sign out» only in the switcher, which needs a list of workspaces. (#309)
+ * The switcher's list, the current one and the company it is: the rows read, the open one's name as the company;
+ * else the workspace here alone, so «Sign out» stays, and no company.
+ */
+function listed(signedIn: SignedInHere): Pick<GanttAppProps, 'workspaces' | 'workspace' | 'company'> {
+  const { rows } = signedIn.switcher;
+  if (rows === null || rows.length === 0) {
+    const here = { id: HERE, name: signedIn.place, logo: null, email: signedIn.email, role: signedIn.role };
+    return { workspaces: [here], workspace: HERE };
+  }
+  const open = rows.find((row) => row.current);
+  const company = open === undefined ? {} : { company: { name: open.name, logo: null, accent: null } };
+  return { workspaces: rows.map(workspaceOf), workspace: open?.id ?? '', ...company };
+}
+
+/**
+ * Who is entering, and the workspace switcher with every workspace the browser entered, the person's role in each:
+ * the author only when the host knows them, so GanttApp asks otherwise.
  */
 export function whoProps(
   signedIn: SignedInHere | null,
-): Pick<GanttAppProps, 'author' | 'onSignOut' | 'workspaces' | 'workspace' | 'onWorkspace' | 'match'> {
+): Pick<
+  GanttAppProps,
+  | 'author'
+  | 'account'
+  | 'onSignOut'
+  | 'workspaces'
+  | 'workspace'
+  | 'company'
+  | 'switching'
+  | 'onWorkspace'
+  | 'onAddWorkspace'
+  | 'onSignIn'
+  | 'match'
+> {
   if (signedIn === null) return {};
-  const here = { id: HERE, name: signedIn.place, logo: null, email: signedIn.email, role: signedIn.role };
+  const { opening, onSwitch, onAdd, onSignIn } = signedIn.switcher;
   return {
     ...(signedIn.member === null ? {} : { author: signedIn.member }),
+    account: { name: signedIn.name, email: signedIn.email, picture: signedIn.picture },
     onSignOut: signedIn.onSignOut,
-    workspaces: [here],
-    workspace: HERE,
-    onWorkspace: () => undefined,
+    ...listed(signedIn),
+    switching: opening(),
+    onWorkspace: onSwitch,
+    onAddWorkspace: onAdd,
+    ...(onSignIn === null ? {} : { onSignIn }),
     ...signedIn.tracker,
   };
 }

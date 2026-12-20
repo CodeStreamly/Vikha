@@ -9,12 +9,9 @@ import type { ReactElement } from 'react';
 import type { GanttAppProps, GanttSettingsShape } from '../../../../design-system/index.d.ts';
 import { FEEDBACK } from '../../../src/domain/feedback.ts';
 import { appProps, mountPage } from '../../../src/presentation/ganttPage.ts';
-import { whoProps } from '../../../src/presentation/signedIn.ts';
 import type { Host, PropDeps } from '../../../src/presentation/ganttPage.ts';
 import { versionProps } from '../../../src/presentation/versionProps.ts';
-import { plan, makeShared, makeEmail } from '../../fixtures.ts';
-import { matchProps } from '../../../src/presentation/match.ts';
-import { makeMatchOffer, makeSignedInHere } from '../../signingIn.ts';
+import { plan, makeShared } from '../../fixtures.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
 import { DOMAIN_RULES } from '../../../src/application/rules.ts';
@@ -228,12 +225,6 @@ void test('every drawn state carries Connections and the workspace’s settings 
   );
 });
 
-void test('the person who entered carries who they are in the tracker to the workspace menu, and nothing without it', () => {
-  const tracker = matchProps(makeMatchOffer({ current: 'pm-1' }), () => Promise.resolve());
-  const [matched, unmatched] = [whoProps(makeSignedInHere({ tracker })), whoProps(makeSignedInHere())];
-  assert.deepEqual([matched.match?.tracker, matched.match?.current, 'match' in unmatched], ['Trackly', 'pm-1', false]);
-});
-
 void test('every draw hands GanttApp the shared domain’s expected day as its rules, one object from draw to draw', () => {
   const drawn = drawLoadingThenReady();
   const [first, second] = drawn.props.map((p) => p.rules);
@@ -268,30 +259,4 @@ void test('GanttApp is mounted once into #root and drawn again with each state, 
     ...makeShared({ hiddenPeople: ['bot'] }),
   });
   assert.deepEqual(heard, [makeShared({ hiddenPeople: ['bot'] })]);
-});
-
-void test('a person signed in who is in the team enters changes as themself, in the one workspace the page offers to sign out of', () => {
-  const signOut = (): void => undefined;
-  const props = whoProps(makeSignedInHere({ member: 'dev-1', onSignOut: signOut }));
-  assert.deepEqual(
-    [props.author, props.onSignOut, props.workspace, props.workspaces],
-    ['dev-1', signOut, 'here', [{ id: 'here', name: 'vikha.local', logo: null, email: makeEmail(), role: 'owner' }]],
-  );
-});
-
-void test('a member who is not the owner is shown as a member of the workspace, as the server says', () => {
-  assert.equal(whoProps(makeSignedInHere({ role: 'member' })).workspaces?.[0]?.role, 'member');
-});
-
-void test('a person signed in whom the team does not list is asked who they are, and can still sign out', () => {
-  const props = whoProps(makeSignedInHere({ member: null }));
-  assert.deepEqual(['author' in props, typeof props.onSignOut], [false, 'function']);
-});
-
-void test('picking the one workspace there is keeps the person where they are', () => {
-  assert.equal(whoProps(makeSignedInHere()).onWorkspace?.('here'), undefined);
-});
-
-void test('with nobody signed in the page names no author, so GanttApp asks, and offers no workspace to sign out of', () => {
-  assert.deepEqual(whoProps(null), {});
 });

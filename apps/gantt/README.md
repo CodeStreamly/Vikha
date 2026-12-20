@@ -66,6 +66,15 @@ that tracker person, their tasks and load included. It is a match, not a sign-in
 only the copy's owner sets it, logged in the workspace's history, and an agent does the same with
 `read_tracker_match` and `match_tracker_person`. A person signed in with Google is matched by the team's records.
 
+**Switching between workspaces.** The workspace switcher at the top of the side menu lists every workspace this
+browser entered, each with the sign-in it is entered with (a name typed, or a Google account) and the person's role
+there, the open one checked (`GET /api/workspaces`, `server/src/interface/switcher.ts`). Picking another opens it
+(`PUT /api/session`) and the page loads again from it, so nothing of the one before stays on screen; a reload opens
+the workspace last picked. A row whose sign-in ran out says so and leads to signing in with Google again. «New
+workspace» makes an empty workspace owned by the person, named «New workspace» in their language, and opens it
+without signing out (`POST /api/workspaces`). Until the page reloads, the switcher shows the workspace opening; the
+page's side is `web/src/presentation/signedIn.ts` and `web/src/presentation/switcher.ts`.
+
 **The demo workspace and deleting a workspace.** A copy with no workspace (a new install whose `.env` names no
 tracker and no team file, or one whose workspace was deleted) lets in the first person who signs in by a way it
 offers with an email the provider has verified. That person becomes the owner of a new workspace «Demo»: an invented
