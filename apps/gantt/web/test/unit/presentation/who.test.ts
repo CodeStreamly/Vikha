@@ -67,9 +67,26 @@ void test("AC3: a refusal rejects with the server's reason, which SignIn shows, 
   assert.deepEqual(visit.onward, []);
 });
 
-void test('AC4: nothing draws a close: SignIn is given only its ways, no window around it', () => {
+void test('AC4: nothing draws a close: SignIn is given its ways and the language, no window around it', () => {
   const visit = makeVisit(null);
-  assert.deepEqual([Object.keys(visit.seen.props[0] ?? {}), visit.seen.provided.length], [['ways'], 1]);
+  assert.deepEqual(
+    [Object.keys(visit.seen.props[0] ?? {}), visit.seen.provided.length],
+    [['ways', 'lang', 'onLang'], 1],
+  );
+});
+
+void test("#332 AC1: SignIn is given the viewer's language for the switch at the top of the page", () => {
+  const visit = makeVisit(null, [], LOOKS[0]?.[0]);
+  assert.equal(visit.seen.props[0]?.lang, 'en');
+});
+
+void test('#332 AC5: a language chosen is kept in this browser and the page is drawn in it at once', () => {
+  const visit = makeVisit(null);
+  visit.seen.props[0]?.onLang?.('uk');
+  assert.deepEqual(
+    [visit.seen.saved, visit.seen.rendered.length, visit.seen.props[1]?.lang, visit.seen.attributes[2]],
+    [['uk'], 2, 'uk', 'lang=uk'],
+  );
 });
 
 for (const [look, theme] of LOOKS) {

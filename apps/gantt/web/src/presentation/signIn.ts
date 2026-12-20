@@ -10,10 +10,13 @@
  */
 import type { ReactElement } from 'react';
 import type { SignInProps, SignInWay } from '../../../design-system/index.d.ts';
-import type { Host } from './ganttPage.ts';
+import { renderWithLanguage, type PageHost } from './viewersLook.ts';
+
+/** The part of the window the sign-in screen mounts into: `#root`, the viewer's look, React and SignIn. */
+type SignInHost = PageHost<{ readonly SignIn: (props: SignInProps) => ReactElement }>;
 
 /** The address's parts the screen reads and cleans. */
-export interface Address {
+interface Address {
   readonly location: { readonly search: string; assign(url: string): void };
   readonly history: { replaceState(state: null, unused: string, url: string): void };
 }
@@ -66,14 +69,14 @@ function signInProps(refusal: string | null, go: (url: string) => void): SignInP
   return { ways: waysOf(['google'], { start, enter: null }), error: refusal };
 }
 
-/** Mount the sign-in screen into `#root`. */
-export function mountSignIn(window: Host & Address): void {
-  const { React, ReactDOM, Vikha } = window;
+/** Mount the sign-in screen into `#root`, in the viewer's language and theme, with its language switch. */
+export function mountSignIn(window: SignInHost & Address): void {
   const host = window.document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
   const props = signInProps(takeRefusal(window), (url) => {
     window.location.assign(url);
   });
-  const screen: ReactElement = React.createElement(Vikha.SignIn, props);
-  ReactDOM.createRoot(host).render(screen);
+  renderWithLanguage(window, window.ReactDOM.createRoot(host), (choice) =>
+    window.React.createElement(window.Vikha.SignIn, { ...props, ...choice }),
+  );
 }

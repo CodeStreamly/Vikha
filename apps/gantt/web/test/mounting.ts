@@ -34,11 +34,13 @@ export interface Seen<P> {
   /** The language contexts' props: the words given, and the element under them. */
   readonly provided: object[];
   readonly rendered: ReactElement[];
+  /** The languages saved in this browser, in order. */
+  readonly saved: Lang[];
 }
 
 /** Nothing seen yet. */
 export function makeSeen<P>(): Seen<P> {
-  return { props: [], asked: [], attributes: [], provided: [], rendered: [] };
+  return { props: [], asked: [], attributes: [], provided: [], rendered: [], saved: [] };
 }
 
 /** A component of the design system, as React is handed it. */
@@ -56,8 +58,12 @@ type MountHost = Omit<LookHost, 'document' | 'Vikha'> & {
 /**
  * `#root` when `hasRoot`, the viewer's look, React drawing a component by calling it and a language context as its
  * props, and a root that keeps what it renders, all written to `seen`.
+ *
+ * @remarks
+ * A language saved is the one the settings load from then on, as in a browser.
  */
 function mountHost<P>(seen: Seen<P>, look: Look = LIGHT_RU, hasRoot = true): MountHost {
+  let lang = look.lang;
   return {
     document: {
       getElementById: (id) => (hasRoot && id === 'root' ? { id } : null),
@@ -73,7 +79,13 @@ function mountHost<P>(seen: Seen<P>, look: Look = LIGHT_RU, hasRoot = true): Mou
     },
     ReactDOM: { createRoot: () => ({ render: (node) => seen.rendered.push(node) }) },
     Vikha: {
-      GanttSettings: { load: () => ({ lang: look.lang, theme: look.theme }) },
+      GanttSettings: {
+        load: () => ({ lang, theme: look.theme }),
+        save: (settings) => {
+          lang = settings.lang ?? lang;
+          seen.saved.push(lang);
+        },
+      },
       GanttI18n: { make: (lang: Lang) => ({ lang }) },
       GanttI18nContext: { Provider: 'Provider' },
     },

@@ -6,12 +6,12 @@
  *
  * @remarks
  * The screen is the design system's SignIn with the `name` way, and the `google` way beside it when offered, in the
- * viewer's language and theme (`viewersLook.ts`). SignIn keeps the name typed, the busy state and the refusal itself.
+ * viewer's language and theme, with its language switch (`viewersLook.ts`). SignIn keeps the name typed, the busy state and the refusal itself.
  */
 import type { ReactElement } from 'react';
 import type { SignInProps } from '../../../design-system/index.d.ts';
 import { waysOf } from './signIn.ts';
-import { inViewersLook, type PageHost } from './viewersLook.ts';
+import { renderWithLanguage, type PageHost } from './viewersLook.ts';
 
 /** The part of the window the first visit mounts into: `#root`, the viewer's look, React and SignIn. */
 type WhoHost = PageHost<{ readonly SignIn: (props: SignInProps) => ReactElement }>;
@@ -42,6 +42,7 @@ export function mountWho(window: WhoHost, deps: WhoDeps): void {
   const host = window.document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
   const ways = waysOf(deps.ways, { start: deps.start, enter: (name) => enterOrRefuse(deps, name) });
-  const page = inViewersLook(window, () => window.React.createElement(window.Vikha.SignIn, { ways }));
-  window.ReactDOM.createRoot(host).render(page);
+  renderWithLanguage(window, window.ReactDOM.createRoot(host), (choice) =>
+    window.React.createElement(window.Vikha.SignIn, { ways, ...choice }),
+  );
 }

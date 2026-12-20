@@ -1,9 +1,9 @@
 {
   "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files are copied unchanged from the design repository named in source, at the commit written there, from the paths under files.",
-  "source": "https://github.com/CodeStreamly/Vikha-design at tag v2026.12.19.3 (commit cb48ef25021787b5934c22c7b7c34ba45f8da99c), its release checked against SHA256SUMS",
+  "source": "https://github.com/CodeStreamly/Vikha-design at tag v2026.12.20 (commit 4aed519ca27704702dba944366d6a5639d8057f8), its release checked against SHA256SUMS",
   "repository": "CodeStreamly/Vikha-design",
-  "commit": "cb48ef25021787b5934c22c7b7c34ba45f8da99c",
-  "version": "v2026.12.19.3",
+  "commit": "4aed519ca27704702dba944366d6a5639d8057f8",
+  "version": "v2026.12.20",
   "files": {
     "bundle.js": "project/components/bundle.js",
     "bundle.css": "project/components/bundle.css",
@@ -34,8 +34,8 @@
   },
   "update": "Take a newer version only by its tag: .venv/bin/python scripts/checks/design_release.py <tag> downloads the version's GitHub release, checks every file against its SHA256SUMS and writes the version, the commit and each file's sha256 here; then read the change records in the design repository's project/dialogs/archive (canvas-...) newer than this version and run the tests (they check the files against the sha256 below).",
   "sha256": {
-    "bundle.js": "1cbf6996cd87fb8da8cb2afcf48c99c9a1a9fab9139d0fb6b9e12eac105f0856",
-    "bundle.css": "556439e702b80e567e69217ccb1b137a1a398dab3e9bfe52c97af1bacb5353d0",
+    "bundle.js": "2a249ff209791d6cb83c5035f7f682f53f8d967ed1dd808fd633ddfb506e1417",
+    "bundle.css": "ec7ffef7e82f810a8c30441a7c2ce0f0d4f2df4d0b5275a0475958631d29bb13",
     "tokens.css": "a12cdb2a0366e9d82d193bc6bc8709b555ed0dc91fb4ab7611f2d730365b9c43",
     "index.d.ts": "f601efc7dc98819ad316f2668220613ef741fa9aac14690a2116438a258d0671",
     "fonts/OFL-google-sans.txt": "87df66a27df6c9a3a463f0d13c4852dafba7e315dc7c6b41a351deddd6d71bc3",

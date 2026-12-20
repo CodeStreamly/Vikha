@@ -1950,7 +1950,7 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-access__confirm p { margin: 0; font-size: var(--fs-13); color: var(--ink); }
 .vk-access__confirmbtns { display: flex; justify-content: flex-end; gap: var(--sp-8); }
 
-/* ── SignIn: the landing's look - Vikha's words and a little plan in a window on a quiet ground, beside one card; the legal foot under it ── */
+/* ── SignIn: the landing's look - Vikha's words and a little plan in a window on a quiet ground, beside one card; the language in the top corner, one quiet legal row under it ── */
 .vk-signin-page { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(var(--signin-w), 1fr); background: var(--bg); color: var(--ink); }
 .vk-signin__side { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-32); padding: var(--sp-48) var(--sp-64);
   background: radial-gradient(farthest-side at top left, var(--accent-soft), transparent), var(--surface-sunk);
@@ -1999,7 +1999,7 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-match__row.is-on .vk-match__mark { background: var(--accent); border-color: var(--accent); }
 .vk-match__none { margin: 0; padding: var(--sp-16); text-align: center; color: var(--ink-muted); font-size: var(--fs-13); line-height: var(--lh-18); }
 .vk-signin__main { display: flex; flex-direction: column; min-width: 0; }
-.vk-signin { flex: 1; width: min(100%, var(--signin-w)); margin: 0 auto; padding: calc(var(--sp-24) * 2) var(--sp-24) var(--sp-24); display: flex; flex-direction: column; justify-content: center; gap: var(--sp-16); }
+.vk-signin { flex: 1; width: min(100%, var(--signin-w)); margin: 0 auto; padding: var(--sp-24); display: flex; flex-direction: column; justify-content: center; gap: var(--sp-16); }
 .vk-signin__card { display: flex; flex-direction: column; gap: var(--sp-16); padding: calc(var(--sp-24) + var(--sp-8)) var(--sp-24) var(--sp-24); border: var(--bw) solid var(--line);
   border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--shadow-popover); }
 .vk-signin__brand { display: flex; align-items: center; justify-content: center; gap: var(--sp-8); font: var(--fw-bold) var(--fs-15)/var(--lh-22) var(--font-sans); color: var(--ink); }
@@ -2021,14 +2021,16 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-signin__ws:hover { background: var(--surface-hover); }
 .vk-signin__ws:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: var(--focus-offset); }
 .vk-signin__wsname { flex: 1; display: flex; flex-direction: column; font-weight: var(--fw-semibold); font-size: var(--fs-13); }
-.vk-signin__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-8) var(--sp-16); padding: var(--sp-16) var(--sp-24) var(--sp-24);
-  color: var(--ink-muted); font-size: var(--fs-12); line-height: var(--lh-18); }
-.vk-signin__cookies { flex-basis: 100%; margin: 0; text-align: center; text-wrap: balance; }
-.vk-signin__cookies .vk-icon { display: inline-block; vertical-align: text-bottom; margin-right: var(--sp-4); }
-.vk-signin__legal { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-4) var(--sp-16); }
-.vk-signin__legal .vk-inlinelink, .vk-signin__cookies .vk-inlinelink { color: var(--ink-muted); }
-.vk-signin__legal .vk-inlinelink:hover { color: var(--ink); }
+/* the language in the page's top corner (#332): where a person looks for it, as on the product page's bar */
+.vk-signin__top { display: flex; justify-content: flex-end; padding: var(--sp-16) var(--sp-24) 0; }
 .vk-signin__lang { display: inline-flex; align-items: center; gap: var(--sp-4); }
+/* the foot: one quiet row - smaller than any of the card's text, each link a 24 px target, wrapping only when narrow */
+.vk-signin__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: var(--sp-16); padding: var(--sp-8) var(--sp-16) var(--sp-16);
+  color: var(--ink-muted); font-size: var(--fs-11); line-height: var(--lh-14); }
+.vk-signin__legal { display: flex; flex-wrap: wrap; justify-content: center; column-gap: var(--sp-16); }
+.vk-signin__legal > *, .vk-signin__op { display: inline-flex; align-items: center; min-height: var(--hit-min); white-space: nowrap; }
+.vk-signin__legal .vk-inlinelink { color: var(--ink-muted); }
+.vk-signin__legal .vk-inlinelink:hover { color: var(--ink); }
 @media (max-width: 959px) { .vk-signin-page { grid-template-columns: minmax(0, 1fr); } .vk-signin__side { display: none; } }
 /* ClientConsent: the SignIn card alone, one column - an outside AI client asks to work as the person (#167) */
 .vk-signin-page--one { grid-template-columns: minmax(0, 1fr); }

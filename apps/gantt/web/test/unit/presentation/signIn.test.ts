@@ -7,31 +7,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SignInProps } from '../../../../design-system/index.d.ts';
-import type { Host } from '../../../src/presentation/ganttPage.ts';
-import { mountSignIn, startOf, type Address } from '../../../src/presentation/signIn.ts';
-import { makeVikha } from '../../signingIn.ts';
+import { mountSignIn, startOf } from '../../../src/presentation/signIn.ts';
+import { keptProps, makeSeen as makeSeenOf, mountedWith, type Look, type Seen as Drawn } from '../../mounting.ts';
 
-/** What the window did: SignIn's props, the addresses it went to and the addresses it rewrote. */
-interface Seen {
-  readonly props: SignInProps[];
+/** The viewer keeps English and the dark theme. */
+const EN_DARK: Look = { lang: 'en', theme: 'dark', isSystemDark: false };
+
+/** What the window did: what it drew with SignIn's props, the addresses it went to and the addresses it rewrote. */
+interface Seen extends Drawn<SignInProps> {
   readonly went: string[];
   readonly rewritten: string[];
-  readonly drawn: unknown[];
 }
 
 /** A window at the address whose query is `search`, with `#root` when `hasRoot`, what it does written to `seen`. */
-function makeWindow(search: string, seen: Seen, hasRoot = true): Host & Address {
+function makeWindow(search: string, seen: Seen, hasRoot = true): Parameters<typeof mountSignIn>[0] {
+  const window = mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, { hasRoot, look: EN_DARK });
   return {
-    document: { getElementById: (id) => (hasRoot && id === 'root' ? { id } : null) },
-    React: { createElement: (type, props) => type(props) },
-    ReactDOM: {
-      createRoot: () => ({
-        render: (element) => {
-          seen.drawn.push(element);
-        },
-      }),
-    },
-    Vikha: makeVikha(seen.props),
+    ...window,
     location: {
       search,
       assign: (url) => {
@@ -47,7 +39,7 @@ function makeWindow(search: string, seen: Seen, hasRoot = true): Host & Address 
 }
 
 /** Nothing seen yet. */
-const makeSeen = (): Seen => ({ props: [], went: [], rewritten: [], drawn: [] });
+const makeSeen = (): Seen => ({ ...makeSeenOf<SignInProps>(), went: [], rewritten: [] });
 
 void test('SignIn is given the Google way alone, whose button starts it at the server', async () => {
   const seen = makeSeen();
@@ -56,7 +48,7 @@ void test('SignIn is given the Google way alone, whose button starts it at the s
   const google = ways.find((way) => way.id === 'google');
   await (google === undefined ? undefined : google.onStart());
   assert.deepEqual(
-    [ways.map((way) => way.id), seen.went, seen.props[0]?.error, seen.rewritten, seen.drawn.length],
+    [ways.map((way) => way.id), seen.went, seen.props[0]?.error, seen.rewritten, seen.rendered.length],
     [['google'], ['/auth/start/google'], null, [], 1],
   );
 });
@@ -65,6 +57,19 @@ void test('a sign-in that came back refused shows its reason and leaves the addr
   const seen = makeSeen();
   mountSignIn(makeWindow('?signIn=The%20person%20cancelled', seen));
   assert.deepEqual([seen.props[0]?.error, seen.rewritten], ['The person cancelled', ['/']]);
+});
+
+void test("#332 AC1: SignIn is drawn in the viewer's language and theme, given it for the switch at the top", () => {
+  const seen = makeSeen();
+  mountSignIn(makeWindow('', seen));
+  assert.deepEqual([seen.props[0]?.lang, seen.attributes], ['en', ['lang=en', 'data-theme=dark']]);
+});
+
+void test('#332 AC5: a language chosen is kept in this browser and the page is drawn in it at once', () => {
+  const seen = makeSeen();
+  mountSignIn(makeWindow('', seen));
+  seen.props[0]?.onLang?.('ru');
+  assert.deepEqual([seen.saved, seen.rendered.length, seen.props[1]?.lang], [['ru'], 2, 'ru']);
 });
 
 void test('a page without #root is refused', () => {
