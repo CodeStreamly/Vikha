@@ -31,7 +31,9 @@ LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 LOCAL_PORTS = frozenset({"63222", "63223"})
 DEFAULT_PORT = "5432"
 LOCAL_CONTAINER = "supabase_db_"
-REMOTE_RUNNERS = frozenset({"ssh", "mosh", "kubectl", "oc"})  # they run the client on another machine
+REMOTE_RUNNERS = frozenset({"ssh", "mosh", "rsh", "kubectl", "oc", "vagrant", "fly", "flyctl"})  # another machine
+REMOTE_DOCKER = frozenset({"-H", "--host", "--context", "-c"})  # docker's own options that reach another engine
+REMOTE_ENGINE = frozenset({"DOCKER_HOST", "DOCKER_CONTEXT", "CONTAINER_HOST"})
 OPTIONS = {"-h": "host", "--host": "host", "-p": "port", "--port": "port", "-d": "dbname", "--dbname": "dbname"}
 OPTIONS |= {"--maintenance-db": "dbname"}  # dropdb, createdb: the database they connect to may be a URL elsewhere
 # psql's `-v NAME=value` sets a psql variable, not a connection: its value is skipped, never read as a target. Only
@@ -105,9 +107,11 @@ def environment(before: list[str], reach: Reach) -> None:
             reach.take(name.removeprefix("PG").lower(), value)
         elif name.startswith("PG") and name not in HARMLESS_ENV:
             reach.unknown = True
-    if any(PurePosixPath(word).name in REMOTE_RUNNERS for word in before):
+    elsewhere = any(word.partition("=")[0] in REMOTE_DOCKER | REMOTE_ENGINE for word in before)
+    if elsewhere or any(PurePosixPath(word).name in REMOTE_RUNNERS for word in before):
         reach.unknown = True
-    if "exec" in before and any(word.startswith(LOCAL_CONTAINER) for word in before) and not reach.hosts:
+    in_local_stack = "exec" in before and any(word.startswith(LOCAL_CONTAINER) for word in before)
+    if not elsewhere and in_local_stack and not reach.hosts:
         reach.hosts.append("localhost")
         reach.ports.append(next(iter(sorted(LOCAL_PORTS))))
 

@@ -43,6 +43,9 @@ def test_a_write_hidden_in_psql_variables_or_output_counts_as_a_change(sql: str)
         "SELECT Reset_Payments (1)",
         "select run_sql(format('%s', 'x'))",
         'select "wipe"()',
+        "select wipe_all/**/()",
+        "select wipe_all -- a note\n()",
+        "select count(*) from t /* a note */",
     ],
 )
 def test_a_call_to_a_function_the_guard_cannot_see_into_counts_as_a_change(sql: str) -> None:

@@ -35,7 +35,7 @@ from itertools import pairwise
 from pathlib import PurePosixPath
 
 from database_sql import changes
-from database_targets import client_reach, names_hosted
+from database_targets import REMOTE_RUNNERS, client_reach, names_hosted
 from parsing import Json, firsts
 from shell_commands import Command
 
@@ -66,6 +66,7 @@ CLI_CHANGES = frozenset(
         ("seed", "buckets"),
     }
 )
+OPTION = re.compile(r"--?[\w-]+(?:=\S*)?")  # one option word, never one with a space or a line break in it
 BRANCH_CHANGES = frozenset({"create", "delete", "update", "pause", "unpause"})
 SUPABASE_TOOL = re.compile(r"^mcp__.*supabase.*__(\w+)$", re.IGNORECASE)
 READ_TOOLS = re.compile(r"^(?:list|get|search|show|app_get|app_paginate)_|^(?:query_logs|generate_typescript_types)$")
@@ -171,14 +172,19 @@ def cli_changes(words: list[str]) -> bool:
         return "--dry-run" not in args
     if ("db", "query") in found:
         from_file = any(word.partition("=")[0] in FILE_OPTIONS for word in args)
-        return "--read-only" not in args and (from_file or changes(" ".join(args)))
+        sql = " ".join(word for word in args if not OPTION.fullmatch(word))  # SQL may start with `--` or `-`
+        return "--read-only" not in args and (from_file or changes(sql))
     return True
 
 
 def wrapped(command: Command) -> list[str]:
-    """The command lines a shell runs from its `-c` text or an `eval` its arguments, so they are checked too."""
+    """The command lines a shell runs from its `-c` text or an `eval` its arguments, so they are checked too; a line
+    handed to another machine (`ssh host 'psql ...'`) is checked after the runner's name, so its target is unknown."""
     words = command.words
     name = PurePosixPath(words[0]).name if words else ""
+    runner = next((PurePosixPath(word).name for word in words if PurePosixPath(word).name in REMOTE_RUNNERS), None)
+    if runner is not None:
+        return [f"{runner} {word}" for word in words[1:] if " " in word]
     if name in SHELLS and "-c" in words[:-1]:
         return [words[words.index("-c") + 1]]
     return [" ".join(words[1:])] if name == "eval" else []

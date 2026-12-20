@@ -13,8 +13,10 @@ meta-command other than a few that only read (`\\d...`, `\\l`, `\\conninfo`, `\\
 `\\g |cmd`, `\\o`, `\\!`, `\\copy`, `\\lo_*`, `\\setenv`), or set a psql variable, as `:name` can, which can
 assemble a write from parts. The words are matched anywhere, also inside a quoted string, so a read that only
 names `update` in a literal is refused too: the guard fails closed. Everything else is a read: `select`, `show`,
-`explain`, `\\d`, `\\dt`.
+`explain`, `\\d`, `\\dt`. A comment (`/* */`, `--`) counts as a change: it can split a word or a call apart.
 
+Its limit: a function reached with no parentheses (an operator or a cast the project defines) reads as a read. What
+covers it is outside the text, as `database_production.py` says.
 """
 
 from __future__ import annotations
@@ -47,6 +49,7 @@ READ_CALLS = frozenset(  # words before `(` that read: SQL's own words, types, a
 META = re.compile(r"\\([A-Za-z?!]\w*\+?)")  # a psql meta-command: a backslash, then its name
 READ_META = re.compile(r"d\w*\+?|l\+?|conninfo|x|timing|echo|q|\?|h|help|encoding")  # the only ones that pass
 VARIABLE = re.compile(r":(?:[A-Za-z_]\w*|'\w+'|\"\w+\")")  # psql interpolation, looked for once casts are out
+COMMENT = re.compile(r"/\*|--")  # a comment may split a word or a call (`wipe_all/**/()`): the guard cannot read it
 CAST = re.compile(r"::")  # psql reads `::` as a cast and the colon after it as a variable's
 
 
@@ -55,6 +58,7 @@ def changes(sql: str) -> bool:
     unseen = "`" in sql or any(not READ_META.fullmatch(name) for name in firsts(META, sql))  # `...` runs a shell
     return (
         unseen
+        or bool(COMMENT.search(sql))
         or bool(VARIABLE.search(CAST.sub(" ", sql)))
         or any(pattern.search(sql) for pattern in (WRITE_WORDS, WRITE_CALLS))
         or any(name.lower() not in READ_CALLS for name in firsts(CALL, sql))
