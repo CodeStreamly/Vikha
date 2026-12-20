@@ -16,6 +16,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
 from repo import ROOT
 
 COPY = ROOT / "deploy/compose.yaml"
@@ -73,6 +74,25 @@ def test_a_key_already_in_both_places_is_never_replaced(tmp_path: Path) -> None:
     (folder / KEY).write_text("a2VwdA==")
     run(data, folder)
     assert [(data / KEY).read_text(), (folder / KEY).read_text()] == ["dm9sdW1l", "a2VwdA=="]
+
+
+def test_a_link_the_app_left_in_the_volume_is_never_followed(tmp_path: Path) -> None:
+    data, folder = folders(tmp_path)
+    (folder / "db_admin_password").write_text("c2VjcmV0")
+    (data / KEY).symlink_to(folder / "db_admin_password")
+    with pytest.raises(subprocess.CalledProcessError):
+        run(data, folder)
+    assert sorted(path.name for path in folder.iterdir()) == ["db_admin_password"]
+
+
+def test_a_part_file_the_app_left_is_never_written_through(tmp_path: Path) -> None:
+    data, folder = folders(tmp_path)
+    target = tmp_path / "elsewhere"
+    target.write_text("kept")
+    (data / f"{KEY}.part").symlink_to(target)
+    run(data, folder)
+    assert target.read_text() == "kept"
+    assert len(base64.b64decode((data / KEY).read_text(), validate=True)) == 32
 
 
 def test_the_copy_runs_it_with_the_volume_and_the_folder_mounted() -> None:
