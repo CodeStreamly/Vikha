@@ -82,44 +82,47 @@ async function paymentsOf(at: In, id: string | null): Promise<StoredPayment[]> {
   }));
 }
 
-/** Write a payment's receipts in order. */
+/** Write the receipts of the payments, each payment's in order, in one statement. */
 async function insertReceipts(
   [trx, scope]: [Transaction<Database>, Scope],
-  id: string,
-  received: readonly StoredReceipt[],
+  payments: readonly Pick<StoredPayment, 'id' | 'received'>[],
 ): Promise<void> {
-  if (received.length === 0) return;
-  await trx
-    .insertInto('receipts')
-    .values(received.map((r, n) => ({ ...receiptRow(id, n, r), workspace_id: scope })))
-    .execute();
+  const rows = payments.flatMap((p) => p.received.map((r, n) => ({ ...receiptRow(p.id, n, r), workspace_id: scope })));
+  if (rows.length === 0) return;
+  await trx.insertInto('receipts').values(rows).execute();
 }
 
-/** Write a new payment with its invoices and receipts. */
-async function insertPayment([trx, scope]: [Transaction<Database>, Scope], p: StoredPayment): Promise<void> {
-  await trx
-    .insertInto('payments')
-    .values({
-      ...headingOf(p),
-      ...moneyColumns(p.amount),
-      due_by_contract: p.dueByContract,
-      terms_days: p.termsDays,
-      trigger: p.trigger,
-      workspace_id: scope,
-    })
-    .execute();
-  if (p.invoices.length > 0) {
-    const rows = p.invoices.map((i, n) => ({
+/**
+ * Write new payments with their invoices and receipts: one statement per table, however many payments.
+ *
+ * @perf A statement per payment would make an import of a hundred payments three hundred queries.
+ */
+async function insertPayments(
+  [trx, scope]: [Transaction<Database>, Scope],
+  added: readonly StoredPayment[],
+): Promise<void> {
+  if (added.length === 0) return;
+  const payments = added.map((p) => ({
+    ...headingOf(p),
+    ...moneyColumns(p.amount),
+    due_by_contract: p.dueByContract,
+    terms_days: p.termsDays,
+    trigger: p.trigger,
+    workspace_id: scope,
+  }));
+  await trx.insertInto('payments').values(payments).execute();
+  const invoices = added.flatMap((p) =>
+    p.invoices.map((i, n) => ({
       payment_id: p.id,
       position: n,
       number: i.number,
       day: i.date,
       amount: decimal(i.amount),
       workspace_id: scope,
-    }));
-    await trx.insertInto('invoices').values(rows).execute();
-  }
-  await insertReceipts([trx, scope], p.id, p.received);
+    })),
+  );
+  if (invoices.length > 0) await trx.insertInto('invoices').values(invoices).execute();
+  await insertReceipts([trx, scope], added);
 }
 
 /** Keep on the payment's last log step, just written under its lock, the receipt that step removed. */
@@ -170,7 +173,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
       if (held === undefined) throw new RangeError(`no payment ${id}`);
       await this.unchanged(trx, opened);
       await trx.deleteFrom('receipts').where('payment_id', '=', id).where('workspace_id', '=', this.scope).execute();
-      await insertReceipts([trx, this.scope], id, received);
+      await insertReceipts([trx, this.scope], [{ id, received: [...received] }]);
       const kept = await this.logged(trx, id, entry);
       if (removed !== undefined) await keepRemoved(this.in(trx), id, removed);
       return kept;
@@ -197,11 +200,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
     return withinWorkspace(this.#loaded(imported, since));
   }
 
-  /**
-   * Add the payments not held yet and, the first time, the planning rates, in one transaction; the ids added.
-   *
-   * @knownIssue performance - each added payment is written by its own queries in a loop, not one insert per table (#336)
-   */
+  /** Add the payments not held yet and, the first time, the planning rates, in one transaction; the ids added. */
   #loaded(imported: Imported, since: string): Promise<string[]> {
     return this.db.transaction().execute(async (trx) => {
       await sql`LOCK TABLE finance, payments IN EXCLUSIVE MODE`.execute(trx);
@@ -221,7 +220,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
         .onConflict((c) => c.columns(['workspace_id', 'id']).doNothing())
         .execute();
       const added = imported.payments.filter((p) => !held.has(p.id));
-      for (const p of added) await insertPayment([trx, this.scope], p);
+      await insertPayments([trx, this.scope], added);
       return added.map((p) => p.id);
     });
   }

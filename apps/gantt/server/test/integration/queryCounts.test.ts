@@ -18,7 +18,7 @@ import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 import { DbTeam } from '../../src/infrastructure/database/team.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
-import { makeEmail, makeLogEntry, makeStoredTool } from '../factories.ts';
+import { makeEmail, makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
 import { importedDoc, storedPayment } from '../support.ts';
 import { makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
 import { queriesOf, withMigrated, withWorkspace } from './databases.ts';
@@ -26,7 +26,12 @@ import { queriesOf, withMigrated, withWorkspace } from './databases.ts';
 /** Copies of the first imported payment, numbered from `from` to `to`, with its invoices, receipts and log. */
 function makePayments(from: number, to: number): ReturnType<typeof importedDoc> {
   const imported = importedDoc();
-  const template = storedPayment('PL-1', imported);
+  const first = storedPayment('PL-1', imported);
+  const template = {
+    ...first,
+    invoices: [{ number: 'A-1', date: '2026-12-01', amount: first.amount }],
+    received: [makeReceipt()],
+  };
   const ids = Array.from({ length: to - from + 1 }, (_, n) => `PL-${String(from + n)}`);
   return { ...imported, payments: ids.map((id) => ({ ...template, id })) };
 }
@@ -112,5 +117,43 @@ test('AC2: the team is read in the same number of queries for one person and for
     const one = await queriesOf(db, (counting) => new DbTeam(counting, id).read());
     await workspaces.keepTeam(id, makeTeamToml({ person: makePeople(20) }));
     assert.deepEqual([one, await queriesOf(db, (counting) => new DbTeam(counting, id).read())], [1, 1]);
+  });
+});
+
+test('AC3: importing one payment and importing twenty take the same number of queries', async () => {
+  await withWorkspace(async (db) => {
+    const load = (from: number, to: number): Promise<number> =>
+      queriesOf(db, (counting) =>
+        new DbPayments(counting, COPY_WORKSPACE).load(makePayments(from, to), '2026-12-01T10:00'),
+      );
+    assert.deepEqual([await load(1, 1), await load(2, 21)], [6, 6]);
+    assert.equal((await new DbPayments(db, COPY_WORKSPACE).all()).length, 21);
+  });
+});
+
+test('AC3: saving one receipt of a payment and saving twenty take the same number of queries', async () => {
+  const step = makeLogEntry('receipt.add', { comment: 'bank', by: 'dev-1', summary: 'Received' });
+  await withWorkspace(async (db) => {
+    await new DbPayments(db, COPY_WORKSPACE).load(makePayments(1, 1), '2026-12-01T10:00');
+    const save = (seen: number, count: number): Promise<number> =>
+      queriesOf(db, (counting) =>
+        new DbPayments(counting, COPY_WORKSPACE).keepReceipts(
+          { id: 'PL-1', seen },
+          Array.from({ length: count }, () => makeReceipt()),
+          step,
+        ),
+      );
+    assert.deepEqual([await save(0, 1), await save(1, 20)], [10, 10]);
+  });
+});
+
+test('AC3: keeping a team of one person and of twenty take the same number of queries', async () => {
+  await withMigrated(async (db) => {
+    const id = (await new DbWorkspaces(db, new Sealer(makeKey())).keepFirst(makeWorkspaceDraft()))?.id ?? '';
+    const keep = (count: number): Promise<number> =>
+      queriesOf(db, (counting) =>
+        new DbWorkspaces(counting, new Sealer(makeKey())).keepTeam(id, makeTeamToml({ person: makePeople(count) })),
+      );
+    assert.deepEqual([await keep(1), await keep(20)], [1, 1]);
   });
 });
