@@ -111,6 +111,8 @@ from hookcalls import call, reason_of
         "ssh app.acme.example 'psql -h 127.0.0.1 -p 63222 -c \"update x set y = 1\"'",
         "supabase db query --remote '-- a note\ndelete from t'",
         "eval 'psql -h db.acme.example -c \"delete from t\"' ssh",
+        "timeout 30 ssh app.acme.example 'psql -h 127.0.0.1 -p 63222 -c \"update x set y = 1\"'",
+        "xargs ssh app.acme.example 'psql -h 127.0.0.1 -p 63222 -c \"update x set y = 1\"'",
         "bash -c 'psql -h db.acme.example -c \"delete from t\"' ssh 'a b'",
         "supabase db query --remote -- 'delete from t'",
         "vagrant ssh -c 'psql -h 127.0.0.1 -p 63222 -c \"update x set y = 1\"'",

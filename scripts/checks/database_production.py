@@ -183,8 +183,10 @@ def wrapped(command: Command) -> list[str]:
     words = command.words
     name = PurePosixPath(words[0]).name if words else ""
     start = leading(words)
-    runner = PurePosixPath(words[start]).name if start < len(words) else ""
-    remote = [f"{runner} {word}" for word in words[start + 1 :] if " " in word] if runner in REMOTE_RUNNERS else []
+    reads = start < len(words) and PurePosixPath(words[start]).name in READERS  # `grep 'ssh host'` runs nothing
+    at = next((i for i, word in enumerate(words) if PurePosixPath(word).name in REMOTE_RUNNERS), None)
+    runner = "" if reads or at is None else PurePosixPath(words[at]).name
+    remote = [f"{runner} {word}" for word in words[(at or 0) + 1 :] if " " in word] if runner else []
     shell = [words[words.index("-c") + 1]] if name in SHELLS and "-c" in words[:-1] else []
     return [*remote, *shell, *([" ".join(words[1:])] if name == "eval" else [])]
 
