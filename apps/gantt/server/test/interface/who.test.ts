@@ -14,7 +14,10 @@ import { test } from 'vitest';
 import { EntryService } from '../../src/application/entry.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import type { Services } from '../../src/interface/services.ts';
+import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { openCopy } from '../copying.ts';
+import { makeNameCookie } from '../switching.ts';
+import { makeKey } from '../workspaces.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services, signedInCopy } from '../serving.ts';
 import { cookieHeader, cookiesSet, makePersonNamed } from '../signingIn.ts';
@@ -116,11 +119,39 @@ test('AC1: the name typed is kept in a closed cookie of its own with the workspa
       { person: makeLocalOwner('Ola Berg') },
       [200, { person: makeLocalOwner('Ola Berg'), ways: ['name'], empty: false }, ''],
       [
-        'vikha_in_nebbb56d772d2d839ceae=eyJ3YXkiOnsia2luZCI6Im5hbWUiLCJuYW1lIjoiT2xhIEJlcmcifSwiZW50ZXJlZCI6W3siaWQiOiJ3b3Jrc3BhY2UtMSIsIm5hbWUiOiJBY21lIn1dfQ; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
+        'vikha_in_nebbb56d772d2d839ceae=eyJ3YXkiOnsia2luZCI6Im5hbWUiLCJuYW1lIjoiT2xhIEJlcmciLCJtYXJrIjoicm04SEZqQi1yX3hUUXUwYWtRU1kwYzJMSTIxNllhcW1xWk5qRjdiZVQtVSJ9LCJlbnRlcmVkIjpbeyJpZCI6IndvcmtzcGFjZS0xIiwibmFtZSI6IkFjbWUifV19; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
         'vikha_workspace=workspace-1; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
       ],
     ],
   );
+});
+
+test('#371: a name entered in another copy, installed anew with its own key, is not taken; the session asks for one', async () => {
+  const [before, anew] = [await appOver(), await appOver({ names: new Sealer(makeKey(9)) })];
+  const [, , cookie] = await before({ path: '/api/who', body: { name: 'Ola Berg' } });
+  assert.deepEqual(
+    [await anew({ path: '/api/session', cookie }), (await before({ path: '/api/session', cookie }))[0]],
+    [[401, { error: 'Enter first', ways: ['name'], empty: false }, ''], 200],
+  );
+});
+
+test('#371: a name kept the way a browser kept it before several sign-ins carries no mark, so the session asks', async () => {
+  const send = await appOver();
+  assert.deepEqual(await send({ path: '/api/session', cookie: 'vikha_who=T2xh' }), [
+    401,
+    { error: 'Enter first', ways: ['name'], empty: false },
+    '',
+  ]);
+});
+
+test('#371: a name whose mark is not even a mark of this length is no sign-in, never a failure', async () => {
+  const send = await appOver();
+  const cookie = makeNameCookie('Ola', { kind: 'name', name: 'Ola', mark: 'short' });
+  assert.deepEqual(await send({ path: '/api/session', cookie }), [
+    401,
+    { error: 'Enter first', ways: ['name'], empty: false },
+    '',
+  ]);
 });
 
 test('signing out forgets the person, and the session asks again', async () => {

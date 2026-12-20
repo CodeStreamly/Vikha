@@ -75,3 +75,12 @@ export interface Door {
   /** The person's role in the workspace, by their email. */
   roleOf(email: string): WorkspaceRole;
 }
+
+/**
+ * The copy's mark of a name a browser keeps: only this copy gives it, so a name sign-in holds only in the copy that
+ * made it, and a copy installed anew at the same address does not know the browser.
+ */
+export interface NameMarks {
+  /** This copy's mark of the name. */
+  mark(name: string): string;
+}

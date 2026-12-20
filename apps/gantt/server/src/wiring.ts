@@ -40,7 +40,7 @@
  * The updater's own variables are described where it is defined, in deploy/compose.yaml (`updater`).
  */
 import { readFileSync } from 'node:fs';
-import { DEFAULT_PLACES, envFor, portOf, value, type Env } from './environment.ts';
+import { DEFAULT_PLACES, envFor, portOf, sealerOf, value, type Env } from './environment.ts';
 import type { Kysely } from 'kysely';
 import { heldClock } from './application/copyParts.ts';
 import type { ErrorReporter } from './application/ports.ts';
@@ -136,7 +136,7 @@ function copyWide(env: Env, db: Kysely<Database>, around: Pick<Services, 'report
   const clock = heldClock(workspace);
   const night = { clock, zoned: following(workspace), settings, log: new DbNightLog(db), reporter };
   const rates = new RateService(new NbuApi(), new DbRates(db), clock);
-  return { ...copy, reporter, rates, updates: updatesFor(env, copy, night) };
+  return { ...copy, reporter, rates, updates: updatesFor(env, copy, night), names: sealerOf(env) };
 }
 
 /**

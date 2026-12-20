@@ -33,7 +33,7 @@ import {
   takenOver,
   type Doors,
 } from './signIns.ts';
-import { FORGOTTEN, namedSignedIn, waysHere, whoRoutes } from './who.ts';
+import { FORGOTTEN, waysHere, whoRoutes } from './who.ts';
 
 /** How long a begun sign-in waits for its answer, in seconds. */
 const WAITS = 10 * 60;
@@ -87,9 +87,7 @@ function isClosed(c: Ctx): boolean {
 /** Who the session kept the way a browser kept it before it kept several names, and what the request asks for. */
 export async function legacyPerson(c: Ctx, doors: Doors, asked: string | null): Promise<Found | null> {
   const known = doors.signIn === null ? null : await doors.signIn.who(carried(c));
-  if (known !== null) return { ...known, by: null, asked, name: null };
-  const named = await namedSignedIn(c, doors.entry);
-  return named === null ? null : { person: named, renewed: null, by: null, asked, name: named.name };
+  return known === null ? null : { ...known, by: null, asked, name: null };
 }
 
 /** Who the request comes from, through the sign-in it is served through; null when it names nobody now. */
@@ -198,7 +196,7 @@ async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown
 
 /** Who is signed in, their role in the workspace open, the ways, and whether the copy is empty. */
 function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
-  const doors = { signIn: services.signIn, entry: services.entry };
+  const doors = { signIn: services.signIn, entry: services.entry, names: services.names };
   const error = services.signIn === null ? 'Enter first' : SIGN_IN_FIRST;
   app.get('/api/session', async (c) => {
     const about = { ways: waysHere(c, services.signIn?.ways() ?? []), empty: services.workspace.isEmpty() };
@@ -214,10 +212,10 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
 
 /** Entering by name on the copy's own machine (`who.ts`), the session, and sign-in's routes and guard when it is set up. */
 export function signInRoutes(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
-  const { signIn, entry } = services;
+  const { signIn, entry, names } = services;
   whoRoutes(app, services, served);
   sessionRoute(app, services, served);
-  app.use(sessionGuard({ signIn, entry }));
+  app.use(sessionGuard({ signIn, entry, names }));
   if (signIn === null) return;
   startAndBack(app, signIn, served);
   app.post('/api/sign-out', async (c) => signedOut(c, signIn));

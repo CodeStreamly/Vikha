@@ -10,12 +10,13 @@
  * there `/api/session` lists the way `name` beside the sign-in's ways, and the session guard lets the person entered
  * through (`signIn.ts`). On a copy that answers a public name `/api/who` answers 404, and a copy without sign-in answers nothing but a refusal: a copy on the
  * internet signs in with Google only. The name is kept in a cookie the page cannot read: no password and no secret,
- * the machine is the lock; a browser that entered before it kept several sign-ins keeps its name in `vikha_who`. Answers of `POST /api/who`: 200 with the person, 400 a body that is not a name, 404 not
+ * the machine is the lock. The name is kept with the copy's mark of it (`NameMarks`), so it holds only in the copy that
+ * took it: a copy installed anew at the address asks again (#371). A name kept in `vikha_who` before a browser kept several
+ * sign-ins carries no mark and is no sign-in; signing out still drops it. Answers of `POST /api/who`: 200 with the person, 400 a body that is not a name, 404 not
  * local.
  */
 import type { Hono, MiddlewareHandler } from 'hono';
-import { NAME_WAY, type EntryService } from '../application/entry.ts';
-import type { SignedIn } from '../application/signInPorts.ts';
+import { NAME_WAY } from '../application/entry.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { NotAllowedError } from '../domain/members.ts';
 import { whoEnters } from './bodies.ts';
@@ -42,18 +43,6 @@ export function waysHere(c: Ctx, signIn: readonly string[]): string[] {
   return isLocalCopy(c) ? [...signIn, NAME_WAY] : [...signIn];
 }
 
-/** The name the browser keeps for the person entered; null on a copy that is not local or without the cookie. */
-function nameKept(c: Ctx): string | null {
-  const sent = cookieOf(c, WHO) ?? '';
-  return sent === '' || !isLocalCopy(c) ? null : Buffer.from(sent, 'base64url').toString();
-}
-
-/** The person entered by name as the guard and the routes know a person; null when nobody entered here. */
-export async function namedSignedIn(c: Ctx, entry: EntryService): Promise<SignedIn | null> {
-  const name = nameKept(c);
-  return name === null ? null : entry.signedIn(name);
-}
-
 /**
  * The person entered, the workspace they are served from kept under their name and opened; 400 for a body that is not
  * a name, 403 for a copy that has no room.
@@ -62,7 +51,8 @@ async function entered(c: Ctx, at: { services: Services; served: ServedWorkspace
   const name = whoEnters(text);
   const person = await at.services.entry.enter(name);
   const workspace = (await at.served.forPerson(person.email, cookieOf(c, OPEN) ?? null)).workspace.held();
-  const signIn = { slot: slotFor('name', name), way: { kind: 'name', name } as const, entered: [] };
+  const way = { kind: 'name', name, mark: at.services.names.mark(name) } as const;
+  const signIn = { slot: slotFor('name', name), way, entered: [] };
   const opened = workspace === null ? null : { id: workspace.id, name: workspace.name };
   const lines = enteringLines(keptSignIns(c), signIn, opened);
   const answer = json(c, 200, { person });

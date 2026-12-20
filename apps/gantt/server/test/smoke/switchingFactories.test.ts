@@ -36,7 +36,11 @@ test('a kept sign-in is the name Dana with Acme, fresh on every call, and the sw
   assert.deepEqual(
     [kept, kept === makeKeptSignIn(), enteredWith([kept], kept, null)],
     [
-      { slot: 'n-dana', way: { kind: 'name', name: 'Dana' }, entered: [{ id: 'acme-1', name: 'Acme' }] },
+      {
+        slot: 'n-dana',
+        way: { kind: 'name', name: 'Dana', mark: 'hMua9OeYWx34Q7D2D4G24tBbaGs2gJ2PLGVIfQxRgbQ' },
+        entered: [{ id: 'acme-1', name: 'Acme' }],
+      },
       false,
       { kept: [kept], dropped: [] },
     ],

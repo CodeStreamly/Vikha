@@ -6,8 +6,8 @@
  * @remarks
  * Each holds its way (a name typed on a local copy, or an account's session) and the workspaces entered with it;
  * `vikha_workspace` names the workspace open. A request is served through the sign-in that entered the open
- * workspace, else through the session a browser kept before (`vikha_access`, `vikha_refresh`, `vikha_who`), else
- * through the first it keeps.
+ * workspace, else through the session a browser kept before (`vikha_access`, `vikha_refresh`), else through the first
+ * it keeps. A name holds only with the copy's mark of it, so a copy installed anew does not take another's (#371).
  *
  * One slot per name and per account (a hash of it), so signing in with an account again replaces its session and two
  * cookies never hold one refresh token, which the sign-in server would take as stolen once one of them renews it. A
@@ -17,11 +17,11 @@
  *
  * @security every request - the person comes from a checked session or a local copy's name, never from a cookie's word
  */
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import type { EntryService } from '../application/entry.ts';
 import type { Carried, SignInService } from '../application/signIn.ts';
-import type { Session, SignedIn } from '../application/signInPorts.ts';
+import type { NameMarks, Session, SignedIn } from '../application/signInPorts.ts';
 import { enteredWith, type KeptSignIn, type SignInWay } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import type { Ctx } from './answering.ts';
@@ -44,7 +44,7 @@ const CAUGHT = z.tuple([z.string(), z.string(), z.string()]);
 const KEPT_SIGN_IN = z
   .object({
     way: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('name'), name: z.string().min(1).max(200) }).strict(),
+      z.object({ kind: z.literal('name'), name: z.string().min(1).max(200), mark: z.string().min(1).max(64) }).strict(),
       z
         .object({
           kind: z.literal('account'),
@@ -126,7 +126,7 @@ interface Chosen {
 
 /** Whether the browser sends a session kept the way it was before it kept several. */
 export function hasLegacy(c: Ctx): boolean {
-  return ['vikha_access', 'vikha_refresh', 'vikha_who'].some((name) => (cookieOf(c, name) ?? '') !== '');
+  return ['vikha_access', 'vikha_refresh'].some((name) => (cookieOf(c, name) ?? '') !== '');
 }
 
 /** The sign-in the request goes through, and the workspace it asks for; null when the browser keeps none. */
@@ -139,10 +139,20 @@ export function chosenSignIn(c: Ctx, kept: readonly KeptSignIn[]): Chosen | null
   return first === undefined ? null : { by: first, asked: open ?? first.entered[0]?.id ?? null };
 }
 
-/** What signing a request's person in needs: the sign-in server (none on a copy without it), and entering by name. */
+/**
+ * What signing a request's person in needs: the sign-in server (none on a copy without it), entering by name, and the
+ * copy's marks of the names its browsers keep.
+ */
 export interface Doors {
   readonly signIn: SignInService | null;
   readonly entry: EntryService;
+  readonly names: NameMarks;
+}
+
+/** Whether the name's mark is this copy's: a name kept from a copy installed before at the address is not. */
+function isMarkedHere(way: { readonly name: string; readonly mark: string }, names: NameMarks): boolean {
+  const [kept, here] = [Buffer.from(way.mark), Buffer.from(names.mark(way.name))];
+  return kept.length === here.length && timingSafeEqual(kept, here);
 }
 
 /** The person a way names, and the session renewed on the way; null when it names nobody now. */
@@ -152,7 +162,7 @@ export async function personBy(
   doors: Doors,
 ): Promise<{ readonly person: SignedIn; readonly renewed: Session | null } | null> {
   if (way.kind === 'name') {
-    const person = isLocalCopy(c) ? await doors.entry.signedIn(way.name) : null;
+    const person = isLocalCopy(c) && isMarkedHere(way, doors.names) ? await doors.entry.signedIn(way.name) : null;
     return person === null ? null : { person, renewed: null };
   }
   return doors.signIn === null ? null : doors.signIn.who(way.session);

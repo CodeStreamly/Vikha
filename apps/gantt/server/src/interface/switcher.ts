@@ -138,7 +138,7 @@ async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Re
 
 /** The switcher's list, a switch and an add. */
 export function switcherRoutes(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
-  const doors = { signIn: services.signIn, entry: services.entry };
+  const doors = { signIn: services.signIn, entry: services.entry, names: services.names };
   app.get('/api/workspaces', async (c) => {
     const { checked, lines } = await holding(c, doors);
     const open = chosenSignIn(c, keptSignIns(c))?.asked ?? null;

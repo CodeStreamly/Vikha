@@ -21,7 +21,7 @@ import type { Entered, Membership, SwitcherWorkspaces } from './workspacePorts.t
 
 /** How a browser is signed in: a name typed on a local copy, or an account's session with its email. */
 export type SignInWay =
-  | { readonly kind: 'name'; readonly name: string }
+  | { readonly kind: 'name'; readonly name: string; readonly mark: string }
   | { readonly kind: 'account'; readonly session: Session; readonly email: string };
 
 /** A sign-in as a browser keeps it: its slot (one per name, one per account), its way, the workspaces entered with it. */

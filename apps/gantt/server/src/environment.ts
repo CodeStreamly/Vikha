@@ -198,6 +198,13 @@ class FileFirstTeam implements TeamSource {
   }
 }
 
+/** The copy's key at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default), made on the first start. */
+export function sealerOf(env: Env): Sealer {
+  return new Sealer(
+    keyAt(value(env, 'VIKHA_KEY_FILE', `${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/workspace.key`)),
+  );
+}
+
 /** The copy's workspaces over its database, their tokens sealed with the copy's key, and the one it holds. */
 interface Settled {
   readonly store: DbWorkspaces;
@@ -213,10 +220,7 @@ interface Settled {
  * first start. A copy whose workspace was deleted stays empty across restarts and upgrades.
  */
 export async function settle(env: Env, db: Kysely<Database>): Promise<Settled> {
-  const sealer = new Sealer(
-    keyAt(value(env, 'VIKHA_KEY_FILE', `${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/workspace.key`)),
-  );
-  const store = new DbWorkspaces(db, sealer);
+  const store = new DbWorkspaces(db, sealerOf(env));
   const kept = await store.first();
   if (kept !== null) return { store, workspace: kept };
   const file = teamFileOf(env).documentOrNull();

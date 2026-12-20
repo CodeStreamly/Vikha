@@ -17,6 +17,7 @@ import { makeApp } from '../../src/interface/http.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
+import { makeNameCookie } from '../switching.ts';
 import { asDana, makeSignedInApp } from '../signedIn.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
 
@@ -135,7 +136,7 @@ async function savedNamed(memory: MemoryCopy, cookie: string): Promise<[number, 
 test('on a copy without sign-in the one entered by name saves, and nobody entered saves nothing', async () => {
   const memory = await openKeptCopy();
   await new EntryService(memory.copy).enter('Ola');
-  const [nobody, ola] = [await savedNamed(memory, ''), await savedNamed(memory, 'vikha_who=T2xh')];
+  const [nobody, ola] = [await savedNamed(memory, ''), await savedNamed(memory, makeNameCookie())];
   assert.deepEqual([nobody, ola[0], memory.store.log.length], [[401, { error: 'Enter first' }], 200, 1]);
 });
 

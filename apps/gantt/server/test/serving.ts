@@ -13,6 +13,8 @@ import { join } from 'node:path';
 import { settingsUnchanged, type KeptSettings } from '../src/domain/conflict.ts';
 import { z } from 'zod';
 import { makeWorld } from './factories.ts';
+import { makeKey } from './workspaces.ts';
+import { Sealer } from '../src/infrastructure/sealing.ts';
 import { CostsService, PaymentsService, type Books } from '../src/application/money.ts';
 import type { AgentKeys, Clock, ErrorReporter, SettingsStore } from '../src/application/ports.ts';
 import { RateService } from '../src/application/rates.ts';
@@ -133,6 +135,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     workspace,
     team: new TeamAccess(workspace, new MemoryMembers()),
     entry: new EntryService(workspace),
+    names: new Sealer(makeKey()),
     match: new TrackerMatchService(workspace),
   };
 }

@@ -14,9 +14,10 @@ import { EntryService } from '../../src/application/entry.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import { openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { folder, KeptReports, services } from '../serving.ts';
+import { makeNameCookie } from '../switching.ts';
 
 /** The cookie the browser holds once Ola entered. */
-const ENTERED = 'vikha_who=T2xh';
+const ENTERED = makeNameCookie();
 
 /** A delete of the workspace named `name`, sent with this Cookie header: its status, its body, its Set-Cookie lines. */
 async function deleted(memory: MemoryCopy, name: string, cookie: string): Promise<[number, unknown, string[]]> {
@@ -45,7 +46,15 @@ test('the owner entered by name deletes the workspace by its name, and the brows
     [wrong, right, memory.copy.isEmpty()],
     [
       [422, { error: "Type the workspace's name, Demo, to delete it" }, []],
-      [204, null, ['vikha_who=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax']],
+      [
+        204,
+        null,
+        [
+          'vikha_in_n914029106ccb977bde0e=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+          'vikha_workspace=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+          'vikha_who=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+        ],
+      ],
       true,
     ],
   );

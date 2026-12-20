@@ -7,11 +7,14 @@
  * @remarks
  * The key is made on the first start (32 random bytes, base64, the file readable by its owner only) and read on
  * every next one; it never enters the database, so a dump of the database holds the tokens sealed. A sealed text
- * is `iv.tag.text`, each base64url: a fresh 12-byte iv per seal, the 16-byte tag that refuses any change.
+ * is `iv.tag.text`, each base64url: a fresh 12-byte iv per seal, the 16-byte tag that refuses any change. A name a
+ * browser keeps is marked with an HMAC-SHA256 under the same key, its input labelled so it never equals another use
+ * of the key: a copy installed anew makes a new key, so its marks differ.
  */
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { NameMarks } from '../application/signInPorts.ts';
 import { isMissing } from './files.ts';
 
 /** The cipher. */
@@ -23,8 +26,11 @@ const KEY_BYTES = 32;
 /** An iv's length in bytes, as GCM wants it. */
 const IV_BYTES = 12;
 
-/** Seals and opens texts with one key. */
-export class Sealer {
+/** The label put before a name the copy marks. */
+const NAME_LABEL = 'vikha name sign-in\u0000';
+
+/** Seals and opens texts with one key, and marks the names a browser keeps. */
+export class Sealer implements NameMarks {
   readonly #key: Buffer;
 
   /** Seal with this key; a RangeError unless it is 32 bytes. */
@@ -40,6 +46,13 @@ export class Sealer {
     const cipher = createCipheriv(CIPHER, this.#key, iv);
     const sealed = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
     return [iv, cipher.getAuthTag(), sealed].map((part) => part.toString('base64url')).join('.');
+  }
+
+  /** The copy's mark of a name a browser keeps, base64url. */
+  mark(name: string): string {
+    return createHmac('sha256', this.#key)
+      .update(NAME_LABEL + name)
+      .digest('base64url');
   }
 
   /**

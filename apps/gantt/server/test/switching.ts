@@ -9,9 +9,12 @@
  * Dana is the owner of Acme (`acme-1`) by default; a test adds the workspaces and roles it asserts on. Pinned by
  * `test/smoke/switchingFactories.test.ts`.
  */
-import type { HeldSignIn, KeptSignIn } from '../src/application/switcher.ts';
+import type { HeldSignIn, KeptSignIn, SignInWay } from '../src/application/switcher.ts';
+import { Sealer } from '../src/infrastructure/sealing.ts';
+import { signInLine, slotFor } from '../src/interface/signIns.ts';
 import type { Entered, Membership, SwitcherWorkspaces } from '../src/application/workspacePorts.ts';
 import { makeSignedIn } from './signingIn.ts';
+import { makeKey } from './workspaces.ts';
 
 /** Acme as a browser remembers entering it. */
 export function makeEntered(over: Partial<Entered> = {}): Entered {
@@ -28,9 +31,20 @@ export function makeHeldSignIn(over: Partial<HeldSignIn> = {}): HeldSignIn {
   return { person: makeSignedIn(), label: 'dana@acme.example', entered: [makeEntered()], ...over };
 }
 
+/** A name typed on a local copy, marked by the copy of the test services' key (`makeKey`). */
+export function makeNameWay(name = 'Dana'): SignInWay {
+  return { kind: 'name', name, mark: new Sealer(makeKey()).mark(name) };
+}
+
+/** The Cookie header of a browser that entered a local copy by this name, as `POST /api/who` keeps it, or with this way. */
+export function makeNameCookie(name = 'Ola', mark = makeNameWay(name)): string {
+  const line = signInLine({ slot: slotFor('name', name), way: mark, entered: [] });
+  return line.slice(0, line.indexOf(';'));
+}
+
 /** The name Dana typed on a local copy, kept by the browser with Acme entered under it. */
 export function makeKeptSignIn(over: Partial<KeptSignIn> = {}): KeptSignIn {
-  return { slot: 'n-dana', way: { kind: 'name', name: 'Dana' }, entered: [makeEntered()], ...over };
+  return { slot: 'n-dana', way: makeNameWay(), entered: [makeEntered()], ...over };
 }
 
 /** The copy's workspaces in memory: who is in which, by email, and every workspace made, in order. */

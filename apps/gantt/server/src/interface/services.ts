@@ -13,6 +13,7 @@ import type { TokenService } from '../application/tokens.ts';
 import type { Connections } from '../application/connections.ts';
 import type { EntryService } from '../application/entry.ts';
 import type { SignInService } from '../application/signIn.ts';
+import type { NameMarks } from '../application/signInPorts.ts';
 import type { WorkspaceSwitcher } from '../application/switcher.ts';
 import type { TeamAccess } from '../application/teamAccess.ts';
 import type { TrackerMatchService } from '../application/trackerMatch.ts';
@@ -50,6 +51,8 @@ export interface Services {
   readonly signIn: SignInService | null;
   /** Entering by name and email, where sign-in is not set up. */
   readonly entry: EntryService;
+  /** The copy's marks of the names its browsers keep, so a name holds only in the copy that took it. */
+  readonly names: NameMarks;
   /** Who each person is in the workspace, and the changes to their access. */
   readonly team: TeamAccess;
   /** Who the person who entered is among the tracker's people. */

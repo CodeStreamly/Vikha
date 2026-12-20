@@ -12,7 +12,14 @@ import { test } from 'vitest';
 import { enteredWith, WorkspaceSwitcher, type HeldSignIn } from '../../src/application/switcher.ts';
 import { makeEmail } from '../factories.ts';
 import { makeSignedIn } from '../signingIn.ts';
-import { makeEntered, makeHeldSignIn, makeKeptSignIn, makeMembership, MemorySwitcherWorkspaces } from '../switching.ts';
+import {
+  makeEntered,
+  makeHeldSignIn,
+  makeKeptSignIn,
+  makeMembership,
+  makeNameWay,
+  MemorySwitcherWorkspaces,
+} from '../switching.ts';
 
 /** Lumen Works as Omar entered it. */
 const LUMEN = makeEntered({ id: 'lumen-1', name: 'Lumen Works' });
@@ -110,7 +117,7 @@ test('AC4: «Add» makes an empty workspace owned by the person, by the name the
 
 test('a workspace entered with another sign-in moves to it, and a sign-in left with none is dropped', () => {
   const dana = makeKeptSignIn();
-  const omar = makeKeptSignIn({ slot: 'n-omar', way: { kind: 'name', name: 'Omar' }, entered: [] });
+  const omar = makeKeptSignIn({ slot: 'n-omar', way: makeNameWay('Omar'), entered: [] });
   assert.deepEqual(enteredWith([dana], omar, makeEntered()), {
     kept: [{ ...omar, entered: [makeEntered()] }],
     dropped: ['n-dana'],
@@ -119,7 +126,7 @@ test('a workspace entered with another sign-in moves to it, and a sign-in left w
 
 test('a sign-in entering one more workspace keeps the others it entered, and another keeps the rest of its own', () => {
   const dana = makeKeptSignIn({ entered: [makeEntered(), LUMEN] });
-  const omar = makeKeptSignIn({ slot: 'n-omar', way: { kind: 'name', name: 'Omar' }, entered: [] });
+  const omar = makeKeptSignIn({ slot: 'n-omar', way: makeNameWay('Omar'), entered: [] });
   const studio = makeEntered({ id: 'studio-1', name: 'Studio' });
   assert.deepEqual(
     [enteredWith([dana], omar, LUMEN), enteredWith([dana], dana, studio)],
@@ -190,6 +197,6 @@ test('AC2: a workspace is opened through the sign-in that entered it among other
 
 test('a sign-in entering a workspace nobody else holds leaves the other sign-ins as they are', () => {
   const dana = makeKeptSignIn();
-  const omar = makeKeptSignIn({ slot: 'n-omar', way: { kind: 'name', name: 'Omar' }, entered: [] });
+  const omar = makeKeptSignIn({ slot: 'n-omar', way: makeNameWay('Omar'), entered: [] });
   assert.deepEqual(enteredWith([dana, omar], omar, LUMEN), { kept: [{ ...omar, entered: [LUMEN] }], dropped: [] });
 });
