@@ -27,11 +27,11 @@ function whoSource(entered: Error | null = null): WhoSource & { names: string[] 
 void test('the page asks for the name only where the copy offers it and nobody is known yet', () => {
   assert.deepEqual(
     [
-      mustSayWho({ person: null, ways: ['name'] }),
-      mustSayWho({ person: null, ways: ['google', 'name'] }),
-      mustSayWho({ person: makeSignedInPerson(), ways: ['name'] }),
-      mustSayWho({ person: null, ways: ['google'] }),
-      mustSayWho({ person: null, ways: [] }),
+      mustSayWho({ person: null, ways: ['name'], names: [] }),
+      mustSayWho({ person: null, ways: ['google', 'name'], names: [] }),
+      mustSayWho({ person: makeSignedInPerson(), ways: ['name'], names: [] }),
+      mustSayWho({ person: null, ways: ['google'], names: [] }),
+      mustSayWho({ person: null, ways: [], names: [] }),
     ],
     [true, true, false, false, false],
   );
@@ -39,7 +39,10 @@ void test('the page asks for the name only where the copy offers it and nobody i
 
 void test('the ways of signing in are those offered besides the name', () => {
   assert.deepEqual(
-    [signInWays({ person: null, ways: ['google', 'name'] }), signInWays({ person: null, ways: ['name'] })],
+    [
+      signInWays({ person: null, ways: ['google', 'name'], names: [] }),
+      signInWays({ person: null, ways: ['name'], names: [] }),
+    ],
     [['google'], []],
   );
 });
@@ -47,10 +50,10 @@ void test('the ways of signing in are those offered besides the name', () => {
 void test('a copy signs in when it offers any way but the name', () => {
   assert.deepEqual(
     [
-      signsIn({ person: null, ways: ['google', 'name'] }),
-      signsIn({ person: null, ways: ['google'] }),
-      signsIn({ person: null, ways: ['name'] }),
-      signsIn({ person: null, ways: [] }),
+      signsIn({ person: null, ways: ['google', 'name'], names: [] }),
+      signsIn({ person: null, ways: ['google'], names: [] }),
+      signsIn({ person: null, ways: ['name'], names: [] }),
+      signsIn({ person: null, ways: [], names: [] }),
     ],
     [true, true, false, false],
   );

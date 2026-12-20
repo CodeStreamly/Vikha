@@ -60,8 +60,10 @@ name in an `HttpOnly` cookie (`server/src/interface/who.ts`: `POST /api/who`; `G
 answers any public name has no entering by name, whatever host a request names (the Host header is the sender's to
 write): `/api/who` answers 404 and the session lists only Google's way, and a copy
 without Google sign-in answers there nothing but a refusal (its `/health` apart): a copy on the internet signs in with
-Google only (`server/src/interface/hosts.ts`). The screen is the design system's SignIn with its `name` way, and its
-`google` way beside it when set up (`web/src/presentation/who.ts`).
+Google only (`server/src/interface/hosts.ts`). The screen is the design system's SignIn: the names entered in the copy
+so far (`names` in the session's answer, the first entered first) as its list, one picked entering under it and «New
+workspace» opening the field; with no name yet, its `name` way, and its `google` way beside it when set up
+(`web/src/presentation/who.ts`).
 
 **Who you are in the tracker.** Nobody is added to a copy entered by name, so when its tracker brings people the
 person who entered says which of them they are (`server/src/application/trackerMatch.ts`, `GET` and `PUT /api/match`):

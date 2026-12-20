@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The first visit to a copy on its own machine: its one person types a name and is in, or signs in with Google when
- * the copy offers it, then the page opens on the chart.
+ * Entering a copy on its own machine: the person picks their name among the names the copy keeps, or types another,
+ * or signs in with Google when the copy offers it, then the page opens on the chart.
  *
  * @remarks
- * The screen is the design system's SignIn with the `name` way, and the `google` way beside it when offered, in the
- * viewer's language and theme, with its language switch (`viewersLook.ts`). SignIn keeps the name typed, the busy state and the refusal itself.
+ * The screen is the design system's SignIn in the viewer's language and theme, with its language switch
+ * (`viewersLook.ts`): the copy's names as its list, else the `name` way, and the `google` way beside it when offered.
+ * SignIn keeps the name typed, the busy state and the refusal itself.
  */
 import type { ReactElement } from 'react';
-import type { SignInProps } from '../../../design-system/index.d.ts';
+import type { SignInProps, Workspace } from '../../../design-system/index.d.ts';
 import { waysOf } from './signIn.ts';
 import { renderWithLanguage, type PageHost } from './viewersLook.ts';
 
@@ -22,6 +23,8 @@ interface WhoDeps {
   readonly entered: () => void;
   /** The ways of signing in the copy offers besides the name. */
   readonly ways: readonly string[];
+  /** The names entered in this copy so far, the first entered first. */
+  readonly names: readonly string[];
   /** Start signing in this way. */
   readonly start: (way: string) => void;
 }
@@ -37,12 +40,52 @@ async function enterOrRefuse(deps: WhoDeps, name: string): Promise<void> {
   deps.entered();
 }
 
-/** Mount the first visit into `#root`. */
+/** Where the screen is drawn: SignIn drawn into the root, in the viewer's look, with its language switch. */
+type Draw = (props: SignInProps) => void;
+
+/** The field to type a name in, with Google beside it when offered, over the reason the last entry failed if any. */
+function drawField(draw: Draw, deps: WhoDeps, error: string | null = null): void {
+  const ways = waysOf(deps.ways, { start: deps.start, enter: (name) => enterOrRefuse(deps, name) });
+  draw(error === null ? { ways } : { ways, error });
+}
+
+/** A name of the copy as SignIn lists it: a workspace of its own, which the name owns. */
+const nameRow = (name: string): Workspace => ({ id: name, name, logo: null, email: name, role: 'owner' });
+
+/**
+ * The copy's names as SignIn's list: one picked enters under it (a refusal shows the field with its reason), and
+ * «Another name» shows the field.
+ *
+ * @knownIssue design - with no screen drawn for it, the names are SignIn's workspace list under its own words («Which
+ * workspace to open», «Yours», «New workspace» standing for «Another name»), and Google shows only after «New
+ * workspace» (#379)
+ */
+function drawNames(draw: Draw, deps: WhoDeps): void {
+  const onPick = (name: string): void => {
+    void deps.enter(name).then((reason) => {
+      if (reason === null) deps.entered();
+      else drawField(draw, deps, reason);
+    });
+  };
+  draw({
+    workspaces: deps.names.map(nameRow),
+    onPick,
+    onNew: () => {
+      drawField(draw, deps);
+    },
+  });
+}
+
+/** Mount the first visit into `#root`: the copy's names when it keeps any, else the field for the first. */
 export function mountWho(window: WhoHost, deps: WhoDeps): void {
   const host = window.document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
-  const ways = waysOf(deps.ways, { start: deps.start, enter: (name) => enterOrRefuse(deps, name) });
-  renderWithLanguage(window, window.ReactDOM.createRoot(host), (choice) =>
-    window.React.createElement(window.Vikha.SignIn, { ways, ...choice }),
-  );
+  const root = window.ReactDOM.createRoot(host);
+  const draw: Draw = (props) => {
+    renderWithLanguage(window, root, (choice) =>
+      window.React.createElement(window.Vikha.SignIn, { ...props, ...choice }),
+    );
+  };
+  if (deps.names.length === 0) drawField(draw, deps);
+  else drawNames(draw, deps);
 }

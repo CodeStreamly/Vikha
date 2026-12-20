@@ -29,7 +29,7 @@ function fakeWorkspace(failure: Error | null = null): WorkspaceServer & { readon
 
 void test('a person signed in gets the form and goes nowhere', async () => {
   const went: string[] = [];
-  const session = fakeSession({ person: makeSignedInPerson(), ways: ['google'] });
+  const session = fakeSession({ person: makeSignedInPerson(), ways: ['google'], names: [] });
   assert.deepEqual(
     [await openDelete({ session, reporter: reporter(), go: (url) => went.push(url) }), went],
     [true, []],
@@ -38,7 +38,7 @@ void test('a person signed in gets the form and goes nowhere', async () => {
 
 void test('a person not signed in gets no form and is sent to the start, which asks them to sign in', async () => {
   const went: string[] = [];
-  const session = fakeSession({ person: null, ways: ['google'] });
+  const session = fakeSession({ person: null, ways: ['google'], names: [] });
   assert.deepEqual(
     [await openDelete({ session, reporter: reporter(), go: (url) => went.push(url) }), went],
     [false, ['/']],

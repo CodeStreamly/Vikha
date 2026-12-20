@@ -17,8 +17,18 @@ interface Visit {
   readonly onward: string[];
 }
 
-/** The first visit mounted, entering answered with `reason` (null: entered), the copy offering `offered` besides. */
-function makeVisit(reason: string | null, offered: readonly string[] = [], look?: Look): Visit {
+/** The copy's names entered before, and the viewer's look when it is not the default. */
+interface Kept {
+  readonly names?: readonly string[];
+  readonly look?: Look | undefined;
+}
+
+/**
+ * The first visit mounted, entering answered with `reason` (null: entered), the copy offering `offered` besides and
+ * keeping `kept.names` entered before.
+ */
+function makeVisit(reason: string | null, offered: readonly string[] = [], kept: Kept = {}): Visit {
+  const { names = [], look } = kept;
   const [seen, entered, onward]: [Seen<SignInProps>, string[], string[]] = [makeSeen<SignInProps>(), [], []];
   const window = mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, look === undefined ? {} : { look });
   mountWho(window, {
@@ -28,19 +38,20 @@ function makeVisit(reason: string | null, offered: readonly string[] = [], look?
     },
     entered: () => onward.push('chart'),
     ways: offered,
+    names,
     start: (way) => onward.push(way),
   });
   return { seen, entered, onward };
 }
 
-/** The ways SignIn was given, by id. */
+/** The ways SignIn was last given, by id. */
 function idsOf(visit: Visit): string[] {
-  return (visit.seen.props[0]?.ways ?? []).map((way) => way.id);
+  return (visit.seen.props.at(-1)?.ways ?? []).map((way) => way.id);
 }
 
-/** The way of this id SignIn was given. */
+/** The way of this id SignIn was last given. */
 function wayOf<I extends SignInWay['id']>(visit: Visit, id: I): Extract<SignInWay, { id: I }> | undefined {
-  const ways = visit.seen.props[0]?.ways ?? [];
+  const ways = visit.seen.props.at(-1)?.ways ?? [];
   return ways.find((way): way is Extract<SignInWay, { id: I }> => way.id === id);
 }
 
@@ -76,7 +87,7 @@ void test('AC4: nothing draws a close: SignIn is given its ways and the language
 });
 
 void test("#332 AC1: SignIn is given the viewer's language for the switch at the top of the page", () => {
-  const visit = makeVisit(null, [], LOOKS[0]?.[0]);
+  const visit = makeVisit(null, [], { look: LOOKS[0]?.[0] });
   assert.equal(visit.seen.props[0]?.lang, 'en');
 });
 
@@ -91,7 +102,7 @@ void test('#332 AC5: a language chosen is kept in this browser and the page is d
 
 for (const [look, theme] of LOOKS) {
   void test(`the screen speaks ${look.lang} in the ${theme} theme when the viewer's settings say ${look.theme}`, () => {
-    const visit = makeVisit(null, [], look);
+    const visit = makeVisit(null, [], { look });
     assert.deepEqual(
       [visit.seen.attributes, Reflect.get(visit.seen.provided[0] ?? {}, 'value'), idsOf(visit)],
       [[`lang=${look.lang}`, `data-theme=${theme}`], { lang: look.lang }, ['name']],
@@ -107,7 +118,77 @@ void test('a page without #root is refused', () => {
       enter: () => Promise.resolve(null),
       entered: () => undefined,
       ways: [],
+      names: [],
       start: () => undefined,
     });
   }, /The page has no #root/u);
+});
+
+/** The copy's names Dana Reyes and Omar, entered before, the visit's entering answered with `reason`. */
+function makeListVisit(reason: string | null = null): Visit {
+  return makeVisit(reason, ['google'], { names: ['Dana Reyes', 'Omar'] });
+}
+
+/** Every answer already given has been taken: the callbacks queued before now have run. */
+function settled(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+}
+
+/** The props SignIn was drawn with the last time. */
+function lastProps(visit: Visit): SignInProps | undefined {
+  return visit.seen.props.at(-1);
+}
+
+void test('#379 AC1: the copy names are listed, each its own workspace, the first entered first, and no field', () => {
+  const props = lastProps(makeListVisit());
+  assert.deepEqual(
+    [props?.workspaces, props?.ways, typeof props?.onNew],
+    [
+      [
+        { id: 'Dana Reyes', name: 'Dana Reyes', logo: null, email: 'Dana Reyes', role: 'owner' },
+        { id: 'Omar', name: 'Omar', logo: null, email: 'Omar', role: 'owner' },
+      ],
+      undefined,
+      'function',
+    ],
+  );
+});
+
+void test('#379 AC1: with no name entered yet, the page asks for the first one in a field, no list', () => {
+  const props = lastProps(makeVisit(null, [], { names: [] }));
+  assert.deepEqual([props?.workspaces, idsOf(makeVisit(null))], [undefined, ['name']]);
+});
+
+void test('#379 AC1: picking a name from the list enters under it and goes on to the chart', async () => {
+  const visit = makeListVisit();
+  lastProps(visit)?.onPick?.('Omar');
+  await settled();
+  assert.deepEqual([visit.entered, visit.onward], [['Omar'], ['chart']]);
+});
+
+void test('#379 AC1: «Another name» shows the field, Google beside it, and entering a new name goes on', async () => {
+  const visit = makeListVisit();
+  const listed = lastProps(visit)?.workspaces?.length;
+  lastProps(visit)?.onNew?.();
+  const ways = idsOf(visit);
+  await wayOf(visit, 'name')?.onEnter({ name: 'Nadia' });
+  assert.deepEqual(
+    [listed, ways, lastProps(visit)?.workspaces, visit.entered],
+    [2, ['name', 'google'], undefined, ['Nadia']],
+  );
+});
+
+void test("#379 AC1: a name picked and refused shows the server's reason over the field, and the page stays", async () => {
+  const visit = makeListVisit('Too long');
+  lastProps(visit)?.onPick?.('Omar');
+  await settled();
+  assert.deepEqual([lastProps(visit)?.error, lastProps(visit)?.workspaces, visit.onward], ['Too long', undefined, []]);
+});
+
+void test('#379 AC1: the list keeps the language switch, and a language chosen draws the list again in it', () => {
+  const visit = makeListVisit();
+  lastProps(visit)?.onLang?.('en');
+  assert.deepEqual([visit.seen.saved, lastProps(visit)?.lang, lastProps(visit)?.workspaces?.length], [['en'], 'en', 2]);
 });

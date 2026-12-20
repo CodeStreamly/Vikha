@@ -12,7 +12,7 @@ import { makeSignedInPerson } from '../signingIn.ts';
 
 void test('a person signed in is read with the ways, from GET /api/session', async () => {
   const s = fakeServer(200, { person: makeSignedInPerson(), ways: ['google'] });
-  assert.deepEqual(await httpSession(s.fetchFn).read(), { person: makeSignedInPerson(), ways: ['google'] });
+  assert.deepEqual(await httpSession(s.fetchFn).read(), { person: makeSignedInPerson(), ways: ['google'], names: [] });
   assert.deepEqual(s.calls, ['GET /api/session']);
 });
 
@@ -21,6 +21,7 @@ void test('a person the team does not list is read with no member', async () => 
   assert.deepEqual(await httpSession(fakeServer(200, { person, ways: ['google'] }).fetchFn).read(), {
     person,
     ways: ['google'],
+    names: [],
   });
 });
 
@@ -29,12 +30,13 @@ void test('a member who is not the owner is read with their role', async () => {
   assert.deepEqual(await httpSession(fakeServer(200, { person, ways: ['google'], empty: false }).fetchFn).read(), {
     person,
     ways: ['google'],
+    names: [],
   });
 });
 
 void test('nobody signed in (401) is a session with no person, the ways still listed', async () => {
   const s = fakeServer(401, { error: 'Sign in first', ways: ['google'] });
-  assert.deepEqual(await httpSession(s.fetchFn).read(), { person: null, ways: ['google'] });
+  assert.deepEqual(await httpSession(s.fetchFn).read(), { person: null, ways: ['google'], names: [] });
 });
 
 /** What reading the session over a server answering this status and body ends in: `read`, or why it was refused. */
@@ -54,6 +56,8 @@ void test('any other answer is refused with its status', async () => {
     [200, { person: { name: 'Dana', email: 7, member: null }, ways: [] }],
     [200, { person: { name: 'Dana', email: 'x', member: 3, role: 'owner' }, ways: [] }],
     [401, { error: 'Sign in first', ways: [7] }],
+    [401, { error: 'Enter first', ways: ['name'], empty: false, names: 'Dana' }],
+    [401, { error: 'Enter first', ways: ['name'], empty: false, names: ['Dana', 7] }],
     [401, 'not json'],
   ];
   const refusals = await Promise.all(answers.map(([status, body]) => readOutcome(status, body)));
@@ -62,6 +66,8 @@ void test('any other answer is refused with its status', async () => {
     'The session could not be read: HTTP 200',
     'The session could not be read: HTTP 200',
     'The session could not be read: HTTP 200',
+    'The session could not be read: HTTP 401',
+    'The session could not be read: HTTP 401',
     'The session could not be read: HTTP 401',
     'The session could not be read: HTTP 401',
   ]);
@@ -93,4 +99,31 @@ void test('#361: a Google account’s photo is read with the person, and an answ
     [read.person?.picture, refused],
     ['https://photos.acme.example/dana.png', 'The session could not be read: HTTP 200'],
   );
+});
+
+void test('#379 AC1: a local copy nobody entered yet answers its names, the first entered first', async () => {
+  const s = fakeServer(401, { error: 'Enter first', ways: ['name'], empty: false, names: ['Dana Reyes', 'Omar'] });
+  assert.deepEqual(await httpSession(s.fetchFn).read(), {
+    person: null,
+    ways: ['name'],
+    names: ['Dana Reyes', 'Omar'],
+  });
+});
+
+void test('#379 AC1: a copy that keeps no name yet, or answers no names at all, is read with none', async () => {
+  const bodies = [
+    { error: 'Enter first', ways: ['name'], empty: true, names: [] },
+    { error: 'Sign in first', ways: ['google'], empty: false },
+  ];
+  const read = await Promise.all(bodies.map((body) => httpSession(fakeServer(401, body).fetchFn).read()));
+  assert.deepEqual(
+    read.map((session) => session.names),
+    [[], []],
+  );
+});
+
+void test('#379 AC4: after a sign-out the session lists the copy names again, the person gone', async () => {
+  const s = fakeServer(401, { error: 'Sign in first', ways: ['name'], empty: false, names: ['Dana Reyes'] });
+  const session = await httpSession(s.fetchFn).read();
+  assert.deepEqual([session.person, session.names], [null, ['Dana Reyes']]);
 });

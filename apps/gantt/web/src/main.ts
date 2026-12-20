@@ -216,16 +216,14 @@ function openPlan(session: PageSession, entered: Entered): void {
   setInterval(() => void readVersions(), VERSION_CHECK_MS);
 }
 
-/**
- * The first visit to a copy on its own machine: the person types a name, or signs in with Google when it is set up,
- * then the page opens again on the chart.
- */
+/** Entering a copy on its own machine: a name of the copy's, another typed, or Google; then the chart opens again. */
 function sayWho(session: PageSession): void {
   const who = httpWho(fetchHere);
   mountWho(window, {
     enter: (name) => enterAs(who, reporter, name),
     entered: reloadHere,
     ways: signInWays(session),
+    names: session.names,
     start: switcherWiring.start,
   });
 }

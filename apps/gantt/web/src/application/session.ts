@@ -26,10 +26,14 @@ export interface SignedInPerson {
   readonly picture: string | null;
 }
 
-/** The session as the server tells it: the person signed in or null, and the ways this copy signs in by. */
+/**
+ * The session as the server tells it: the person signed in or null, the ways this copy signs in by, and the names
+ * entered in a copy on its own machine, the first entered first (none elsewhere, or before the first).
+ */
 export interface PageSession {
   readonly person: SignedInPerson | null;
   readonly ways: readonly string[];
+  readonly names: readonly string[];
 }
 
 /** The server's sessions (`/api/session`, `/api/sign-out`). */
@@ -41,7 +45,7 @@ export interface SessionSource {
 }
 
 /** No sign-in: what the page goes on with when the session cannot be read. */
-const NO_SIGN_IN: PageSession = { person: null, ways: [] };
+const NO_SIGN_IN: PageSession = { person: null, ways: [], names: [] };
 
 /**
  * The session, or no sign-in once a failure to read it is reported.
