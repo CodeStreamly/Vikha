@@ -140,6 +140,18 @@ def test_pause_moves_the_card_to_paused(tmp_path: Path, capsys: pytest.CaptureFi
     assert capsys.readouterr().out.splitlines()[0] == f"tasks {verb}: #5 is {status}"
 
 
+def test_design_puts_the_card_on_the_design_view_as_elicited(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A screen's task goes to the designer on the board: its card's Status is Elicited (the board's Design view)."""
+    fields = (FIXTURES / "board_fields_waiting.json").read_text("utf-8")
+    board = Board(fields=fields, issues=(FIXTURES / "board_issue_waiting.json").read_text("utf-8"))
+    assert tasks_pull.move(tasks_pull.Request(4, "design"), new_repo(tmp_path / "repo"), board) == 0
+    item = "/orgs/CodeStreamly/projectsV2/1/items/339926488"
+    assert board.patches == [(item, '{"fields": [{"id": 459363886, "value": "opt-Elicited"}]}')]
+    assert capsys.readouterr().out.splitlines()[0] == "tasks design: #4 is Elicited"
+
+
 def test_a_pull_moves_a_task_with_an_open_blocker_out_of_todo(tmp_path: Path) -> None:
     """Issue #5, with no card yet, is blocked by #4, which the board does not show as done."""
     fields = (FIXTURES / "board_fields_waiting.json").read_text("utf-8")

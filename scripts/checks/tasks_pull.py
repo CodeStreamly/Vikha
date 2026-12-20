@@ -14,6 +14,7 @@ A failed request leaves the copy as it was and says why.
     .venv/bin/python scripts/checks/tasks_pull.py             pull the board
     .venv/bin/python scripts/checks/tasks_pull.py start <n>   move issue <n>'s card to In Progress, then pull
     .venv/bin/python scripts/checks/tasks_pull.py pause <n>   to Paused: put aside on purpose (say why on the issue)
+    .venv/bin/python scripts/checks/tasks_pull.py design <n>  to Elicited: the designer draws it (the Design view)
 """
 
 from __future__ import annotations
@@ -37,7 +38,8 @@ from tasks_board import Runner, Task
 TASKS = Path("Docs/Tasks")
 FOLDERS = ("Design", "Backlog", "In Progress", "Blocked", "Paused", "Done")
 WAITING = ("Backlog", "Blocked", "Paused")  # folders of tasks nobody works on, whose text start brings
-MOVES = {"start": "In Progress", "pause": "Paused"}  # a verb of the command, the Status it sets
+# a verb of the command, the Status it sets
+MOVES = {"start": "In Progress", "pause": "Paused", "design": "Elicited"}
 
 
 def file_name(task: Task) -> str:
@@ -147,8 +149,8 @@ def start(number: int, root: Path = ROOT, run: Runner | None = None) -> int:
 
 def refusal(run: Runner, request: Request) -> Unparsed | None:
     """Why the card may not go where the verb sends it, else None: a Paused task's last comment says why
-    (`Paused: <why>`). Starting asks nothing."""
-    if request.verb == "start":
+    (`Paused: <why>`). Starting and sending to the designer ask nothing."""
+    if request.verb != "pause":
         return None
     found = tasks_board.nodes(run)
     if isinstance(found, Unparsed):

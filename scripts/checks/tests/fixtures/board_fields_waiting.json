@@ -4,6 +4,7 @@
     "name": "Status",
     "data_type": "single_select",
     "options": [
+      { "id": "opt-Elicited", "name": { "raw": "Elicited", "html": "Elicited" } },
       { "id": "opt-Blocked", "name": { "raw": "Blocked", "html": "Blocked" } },
       { "id": "opt-Paused", "name": { "raw": "Paused", "html": "Paused" } },
       { "id": "opt-Released", "name": { "raw": "Released", "html": "Released" } }

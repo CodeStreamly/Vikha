@@ -177,5 +177,6 @@ flowchart LR
   workflow_done_means --> workflow_staged_pull_requests
   workflow_pull_request_review --> agents_cloud_sessions
   workflow_tasks --> agents_defects
+  workflow_tasks --> code_documentation_design_marks
   workflow_tasks --> workflow_task_copy
 ```
