@@ -52,6 +52,12 @@ def test_the_release_pull_request_is_merged_squashed_at_the_commit_that_was_chec
     assert "Merged release pull request #103" in capsys.readouterr().out
 
 
+def test_a_release_pull_request_opened_by_the_release_app_is_merged_too() -> None:
+    gh = FakeGh([pull(author={"login": "app/vikha-releases"})])
+    assert release_merge.release(gh) == 0
+    assert gh.calls[-1][:3] == ["pr", "merge", "103"]
+
+
 def test_a_release_closes_no_issue_its_commits_only_refer_to() -> None:
     listed = (
         "* night ([6d2c967](https://x.invalid/c/6d2c967)), closes [#51](https://x.invalid/i/51)\nFixes #7, resolved #8"

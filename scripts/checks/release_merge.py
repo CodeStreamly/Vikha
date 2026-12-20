@@ -22,7 +22,8 @@ from tasks_board import Runner, command
 
 BRANCH = "release-please--branches--main"
 LABEL = "autorelease: pending"
-BOT = "app/github-actions"
+# release-please opens its pull request as the release app (release.yml), or as GitHub Actions when the app is not set.
+BOTS = ("app/vikha-releases", "app/github-actions")
 LIST = ["pr", "list", "--state", "open", "--head", BRANCH, "--json", "number,headRefName,headRefOid,author,labels,body"]
 CLOSING_WORD = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b(\s+\[?#\d)", re.IGNORECASE)
 
@@ -38,7 +39,7 @@ def referring(text: str) -> str:
 
 
 def is_release(pull: Json) -> bool:
-    """Whether an open pull request is release-please's: its branch, its pending label, the bot as its author."""
+    """Whether an open pull request is release-please's: its branch, its pending label, one of its bots as author."""
     if not isinstance(pull, dict):
         return False
     author, labels = pull.get("author"), pull.get("labels")
@@ -46,7 +47,7 @@ def is_release(pull: Json) -> bool:
     return (
         pull.get("headRefName") == BRANCH
         and isinstance(author, dict)
-        and author.get("login") == BOT
+        and author.get("login") in BOTS
         and LABEL in names
         and isinstance(pull.get("number"), int)
         and isinstance(pull.get("headRefOid"), str)
