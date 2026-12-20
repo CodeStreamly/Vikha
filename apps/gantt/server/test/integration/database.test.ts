@@ -244,7 +244,7 @@ test('a connection the database drops is said, and the next query opens a new on
     await sql`SELECT 1`.execute(db);
     const killer = connect(url);
     const others = sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-      WHERE datname = current_database() AND pid <> pg_backend_pid()`;
+      WHERE datname = current_database() AND usename = current_user AND pid <> pg_backend_pid()`;
     await others.execute(killer);
     await killer.destroy();
     await dropped.promise;
