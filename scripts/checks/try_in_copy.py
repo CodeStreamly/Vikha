@@ -8,8 +8,10 @@ copy's `.env` is set to run it (`VIKHA_VERSION=local`) with its night update off
 does not take it back to a release), and the copy is started again and waited for. Settings' «Update to …» brings the
 copy back to a release. Nothing else in the copy is touched: its data, secrets and other settings stay.
 
-Runs outside Claude Code's sandbox (`.claude/settings.json` → `sandbox.excludedCommands`), in this exact form, from
-the repository's root; it touches only Docker's images and the named copy's `.env` and containers:
+Runs outside Claude Code's sandbox only for the one copy folder this machine names, word for word, in its untracked
+`.claude/settings.local.json` → `sandbox.excludedCommands`, never for any folder: a folder the sandbox may write could
+hold a compose file of its own, and `docker compose up` would start it outside the sandbox. From the repository's
+root; it touches only Docker's images and that copy's `.env` and containers:
 
     .venv/bin/python scripts/checks/try_in_copy.py <the copy's folder>
 """
