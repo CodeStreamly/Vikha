@@ -49,10 +49,10 @@ function needOf(c: Ctx): Need | undefined {
 }
 
 /** The person's member found, their access kept for the routes, and a route they may not reach refused. */
-function rightsGuard(): MiddlewareHandler<Bound> {
+function rightsGuard(services: Services): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const person = c.get('signedIn');
-    if (person === undefined) return next();
+    if (person === undefined || services.signIn === null) return next();
     const member = await servicesIn(c).team.memberOf(person.email);
     if (member?.state !== 'active') return json(c, 403, { error: NOT_IN });
     const need = needOf(c);
@@ -73,7 +73,10 @@ export function accessIn(c: Ctx, services: Services): Access {
   return services.signIn === null ? ROLE_TEMPLATES.owner : keptBy(c, 'access', 'the rights guard');
 }
 
-/** The rights guard on every request; it lets through a request nobody signed in for, as a copy without sign-in has. */
-export function rightsRoutes(app: Hono<Bound>): void {
-  app.use(rightsGuard());
+/**
+ * The rights guard on every request; it lets through a request nobody signed in for, and every request of a copy
+ * without sign-in, whose one person is its owner.
+ */
+export function rightsRoutes(app: Hono<Bound>, services: Services): void {
+  app.use(rightsGuard(services));
 }

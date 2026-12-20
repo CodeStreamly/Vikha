@@ -34,6 +34,7 @@ const READS: readonly (readonly [string, string])[] = [
   ['GET /api/rates', '/api/rates?date=2026-12-02&currency=EUR'],
   ['GET /api/updates', '/api/updates'],
   ['GET /api/workspace', '/api/workspace'],
+  ['GET /api/workspaces', '/api/workspaces'],
   ['GET /api/members', '/api/members'],
   ['GET /api/match', '/api/match'],
   ['GET /api/connections', '/api/connections'],
@@ -93,7 +94,7 @@ export async function readEverything(browser: AcmeBrowser): Promise<void> {
   for (const [route, path] of READS) await browser.send(route, toCopy(path));
 }
 
-/** Write as the page does: settings, receipts on the first payment, a fee, a refresh, a report, updates, a person, a match, the workspace. */
+/** Write as the page does: settings, receipts on the first payment, a fee, a refresh, a report, updates, a person, a match, the workspace, a new one. */
 export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send(
     'PUT /api/settings',
@@ -110,6 +111,7 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('PUT /api/members', sent('PUT', '/api/members', makeOmarInvite()));
   await browser.send('PUT /api/match', sent('PUT', '/api/match', { person: null }));
   await browser.send('PUT /api/workspace', sent('PUT', '/api/workspace', makeAcmeSave()));
+  await browser.send('POST /api/workspaces', posted('/api/workspaces', { name: 'Acme Annex' }));
 }
 
 /** Register Acme's client, allow it and exchange its code; then ask with Quillbrook's client and refresh token. */
@@ -134,7 +136,7 @@ export async function connectEverything(browser: AcmeBrowser, quillbrook: Plante
   await browser.send('POST /mcp/token', refreshing, "POST /mcp/token with Quillbrook's refresh token");
 }
 
-/** List the connected clients, change and disconnect Quillbrook's by its grant, and change Acme's own. */
+/** List the connected clients, change and disconnect Quillbrook's by its grant, change Acme's own, ask to open Quillbrook. */
 export async function manageConnections(browser: AcmeBrowser, quillbrook: Planted): Promise<void> {
   const listed = await browser.send('GET /api/connections', toCopy('/api/connections'), 'GET /api/connections after');
   const ours = CONNECTED.parse(JSON.parse(listed)).clients[0]?.id ?? '';
@@ -142,6 +144,8 @@ export async function manageConnections(browser: AcmeBrowser, quillbrook: Plante
   await browser.send(`PUT ${GRANT}`, sent('PUT', theirs, { rights: 'read' }), "PUT Quillbrook's grant");
   await browser.send(`DELETE ${GRANT}`, toCopy(theirs, { method: 'DELETE' }), "DELETE Quillbrook's grant");
   await browser.send(`PUT ${GRANT}`, sent('PUT', `/api/connections/${ours}`, { rights: 'read' }));
+  const opening = sent('PUT', '/api/session', { workspace: quillbrook.id });
+  await browser.send('PUT /api/session', opening, 'PUT /api/session to Quillbrook');
 }
 
 /** Each tool an agent calls, by name, with what it sends: a receipt on the first payment, a procurement, an update, a delete. */

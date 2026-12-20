@@ -28,8 +28,8 @@ const LIMIT = 1024;
 const SIGNED_IN = 'Who you are in the tracker is said by the person who entered this copy by name';
 
 /** The person who entered by name, or the answer refusing the request. */
-async function enteredByName(c: Ctx, services: Services): Promise<SignedIn | Response> {
-  const person = await askingPerson(c, services);
+function enteredByName(c: Ctx, services: Services): SignedIn | Response {
+  const person = askingPerson(c, services);
   if (person === null) return json(c, 401, { error: 'Enter first' });
   return person.ways.includes(NAME_WAY) ? person : json(c, 403, { error: SIGNED_IN });
 }
@@ -37,12 +37,12 @@ async function enteredByName(c: Ctx, services: Services): Promise<SignedIn | Res
 /** `GET` and `PUT /api/match`. */
 export function matchRoutes(app: Hono<Bound>): void {
   app.get('/api/match', async (c) => {
-    const person = await enteredByName(c, servicesIn(c));
+    const person = enteredByName(c, servicesIn(c));
     if (person instanceof Response) return person;
     return json(c, 200, { match: await servicesIn(c).match.offer(person.email) });
   });
   app.put('/api/match', async (c) => {
-    const person = await enteredByName(c, servicesIn(c));
+    const person = enteredByName(c, servicesIn(c));
     if (person instanceof Response) return person;
     return bodyAnswered(c, { limit: LIMIT, forbidding: NotOwnerError }, async (text) => {
       const match = await servicesIn(c).match.match(person.email, {

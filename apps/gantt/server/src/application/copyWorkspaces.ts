@@ -13,13 +13,14 @@
  * @security the request's workspace - a person never reaches a workspace they do not belong to
  */
 import type { WorkspaceMember } from '@vikha/domain';
-import type { Workspace } from '../domain/workspace.ts';
+import { RefusedError } from '../domain/recording.ts';
+import { madeDraft, type Workspace } from '../domain/workspace.ts';
 import type { CopyWorkspace } from './workspace.ts';
-import type { Belonging, Workspaces } from './workspacePorts.ts';
+import type { Belonging, Entered, Membership, SwitcherWorkspaces, Workspaces } from './workspacePorts.ts';
 
 /** What opening a workspace beside the copy's first needs: where it is read, who belongs, how it is held. */
 interface Opening {
-  readonly store: Pick<Workspaces, 'byId'>;
+  readonly store: Pick<Workspaces, 'byId' | 'keepBeside'>;
   readonly belonging: Belonging;
   /** The workspace held, its parts made as a workspace beside the copy's first. */
   readonly open: (workspace: Workspace) => Promise<CopyWorkspace>;
@@ -28,7 +29,7 @@ interface Opening {
 }
 
 /** The copy's workspaces, each held once with its parts. */
-export class CopyWorkspaces {
+export class CopyWorkspaces implements SwitcherWorkspaces {
   readonly #first: CopyWorkspace;
   readonly #opening: Opening;
   readonly #others = new Map<string, Promise<CopyWorkspace | null>>();
@@ -74,6 +75,31 @@ export class CopyWorkspaces {
     if (named !== null) return named;
     const own = await this.#opening.belonging.firstOf(email);
     return (own === null ? null : await this.of(own)) ?? this.#first;
+  }
+
+  /** The workspace with this id and the person's role in it, when they are an active member; null when not, or none. */
+  async memberIn(id: string, email: string): Promise<Membership | null> {
+    const held = await this.of(id);
+    const workspace = held?.held() ?? null;
+    if (held === null || workspace === null) return null;
+    const member = await this.#opening.memberOf(held, email);
+    return member?.state === 'active' ? { id, name: workspace.name, role: member.role } : null;
+  }
+
+  /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
+  allOf(email: string): Promise<readonly string[]> {
+    return this.#opening.belonging.allOf(email);
+  }
+
+  /**
+   * A new empty workspace with this name, owned by this email, beside the copy's others; opened on its first request.
+   *
+   * @throws RefusedError when the name is not one, or the copy holds no workspace yet: its first person gets the demo.
+   */
+  async make(owner: string, name: string): Promise<Entered> {
+    if (this.#first.isEmpty()) throw new RefusedError('This copy holds no workspace yet: sign in to make one');
+    const kept = await this.#opening.store.keepBeside(madeDraft({ owner, name }));
+    return { id: kept.id, name: kept.name };
   }
 
   /**

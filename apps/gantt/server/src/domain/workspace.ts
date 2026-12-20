@@ -4,7 +4,8 @@
  * A workspace: its name, what it connects to and the tokens it holds for that.
  *
  * @remarks
- * A copy holds one workspace today (#11 brings more), or none: a new install, or one whose workspace was deleted.
+ * A copy holds one workspace or more, or none: a new install, or one whose workspaces were deleted. A person makes
+ * another, empty, as its owner («Add» in the switcher, #245).
  * Its settings and tokens are kept in the database, the tokens encrypted; a value the copy's environment sets wins
  * over the kept one in a workspace drafted from the environment, and in no other.
  */
@@ -12,8 +13,11 @@ import type { TaskStatus, WorkspaceAi, WorkspaceAutomation, WorkspaceProblems } 
 import { RefusedError } from './recording.ts';
 import type { TeamToml } from './team.ts';
 
-/** Where a workspace came from: drafted from the copy's environment and team file, or made as the demo. */
-type WorkspaceOrigin = 'environment' | 'demo';
+/**
+ * Where a workspace came from: drafted from the copy's environment and team file, made as the demo, or made empty by
+ * a person.
+ */
+type WorkspaceOrigin = 'environment' | 'demo' | 'made';
 
 /** The tracker's fields the chart reads besides its standard ones, by the tracker's own field ids. */
 export interface TrackerFields {
@@ -96,6 +100,24 @@ export interface WorkspaceDraft {
 export interface Workspace extends WorkspaceDraft {
   /** Its id. */
   readonly id: string;
+}
+
+/** What a person names a workspace they make: 1 to 200 characters, its ends trimmed. */
+const NAME_LIMIT = 200;
+
+/**
+ * An empty workspace a person makes, as its owner: connected to nothing, with nobody on its team.
+ *
+ * @throws RefusedError when the name, trimmed, is empty or longer than {@link NAME_LIMIT}.
+ */
+export function madeDraft(made: { readonly owner: string; readonly name: string }): WorkspaceDraft {
+  const name = made.name.trim();
+  if (name === '' || name.length > NAME_LIMIT) {
+    throw new RefusedError(`A workspace's name is 1 to ${String(NAME_LIMIT)} characters`);
+  }
+  const tracker = { site: '', project: '', email: '', prioritiesPage: '' };
+  const settings = { tracker, timeOff: { calendarId: '' }, origin: 'made' as const, owner: made.owner.toLowerCase() };
+  return { name, settings, secrets: { trackerToken: '', timeOffAddress: '' } };
 }
 
 /** Only the workspace's owner may do this. */

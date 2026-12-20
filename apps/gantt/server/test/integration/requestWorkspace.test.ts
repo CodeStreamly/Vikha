@@ -59,10 +59,14 @@ async function entered(copy: WiredCopy): Promise<Entered> {
   return { copy, ids: { acme, quillbrook }, cookie, email };
 }
 
-/** Send the request as the person entered, their browser asking for this workspace (none: no such cookie). */
+/**
+ * Send the request as the person entered, their browser asking for this workspace: its `vikha_workspace` cookie
+ * replaced (none: the one entering set, if any).
+ */
 async function asking(on: Entered, workspace: string | null, request: Request): Promise<Answer> {
   const headers = new Headers(request.headers);
-  headers.set('Cookie', workspace === null ? on.cookie : `${on.cookie}; vikha_workspace=${workspace}`);
+  const others = on.cookie.split('; ').filter((pair) => !pair.startsWith('vikha_workspace='));
+  headers.set('Cookie', workspace === null ? on.cookie : [...others, `vikha_workspace=${workspace}`].join('; '));
   const answer = await on.copy.app.fetch(new Request(request, { headers }));
   return { status: answer.status, body: await answer.text() };
 }

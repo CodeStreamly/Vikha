@@ -1,0 +1,44 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The switcher's factories of `test/switching.ts` (#245): each one's defaults written out, a fresh object on every
+ * call, an override that changes only its field, and a kept sign-in passing the switcher's rules as a browser's does.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { enteredWith } from '../../src/application/switcher.ts';
+import { makeSignedIn } from '../signingIn.ts';
+import { makeEntered, makeHeldSignIn, makeKeptSignIn, makeMembership } from '../switching.ts';
+
+test('a workspace entered is Acme, and a membership is Dana owning it', () => {
+  assert.deepEqual(
+    [makeEntered(), makeMembership(), makeMembership({ role: 'member' })],
+    [
+      { id: 'acme-1', name: 'Acme' },
+      { id: 'acme-1', name: 'Acme', role: 'owner' },
+      { id: 'acme-1', name: 'Acme', role: 'member' },
+    ],
+  );
+});
+
+test("a held sign-in is Dana's live account with Acme, and an override changes only its field", () => {
+  assert.deepEqual(
+    [makeHeldSignIn(), makeHeldSignIn({ person: null })],
+    [
+      { person: makeSignedIn(), label: 'dana@acme.example', entered: [{ id: 'acme-1', name: 'Acme' }] },
+      { person: null, label: 'dana@acme.example', entered: [{ id: 'acme-1', name: 'Acme' }] },
+    ],
+  );
+});
+
+test('a kept sign-in is the name Dana with Acme, fresh on every call, and the switcher takes it as a browser keeps it', () => {
+  const kept = makeKeptSignIn();
+  assert.deepEqual(
+    [kept, kept === makeKeptSignIn(), enteredWith([kept], kept, null)],
+    [
+      { slot: 'n-dana', way: { kind: 'name', name: 'Dana' }, entered: [{ id: 'acme-1', name: 'Acme' }] },
+      false,
+      { kept: [kept], dropped: [] },
+    ],
+  );
+});

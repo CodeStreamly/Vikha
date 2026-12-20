@@ -35,6 +35,12 @@ class FakeBelonging implements Belonging {
   firstOf(email: string): Promise<string | null> {
     return Promise.resolve(this.#firsts.get(email) ?? null);
   }
+
+  /** The person's own first workspace, the only one they belong to here. */
+  async allOf(email: string): Promise<string[]> {
+    const first = await this.firstOf(email);
+    return first === null ? [] : [first];
+  }
 }
 
 /** Quillbrook's rows: Omar a manager in it, Zora invited and not in yet. */
@@ -55,8 +61,11 @@ async function makeQuillbrookRows(): Promise<MemoryMembers> {
  * Dana is on both teams, her own first the copy's first; Omar is in Quillbrook only, his own first; Zora is invited
  * to Quillbrook and not in yet.
  */
-async function makeCopy(failing = 0): Promise<{ readonly workspaces: CopyWorkspaces; readonly opens: () => number }> {
-  const first = (await openKeptCopy()).copy;
+async function makeCopy(
+  failing = 0,
+  first?: CopyWorkspace,
+): Promise<{ readonly workspaces: CopyWorkspaces; readonly opens: () => number; readonly store: MemoryWorkspaces }> {
+  const held = first ?? (await openKeptCopy()).copy;
   const firsts = new Map([
     [makeEmail('dana'), 'workspace-1'],
     [makeEmail('omar'), 'quillbrook-1'],
@@ -73,8 +82,8 @@ async function makeCopy(failing = 0): Promise<{ readonly workspaces: CopyWorkspa
   };
   const memberOf = (held: CopyWorkspace, email: string) => new TeamAccess(held, rows).memberOf(email);
   const store = new MemoryWorkspaces(makeQuillbrook());
-  const workspaces = new CopyWorkspaces(first, { store, belonging: new FakeBelonging(firsts), open, memberOf });
-  return { workspaces, opens: () => opens };
+  const workspaces = new CopyWorkspaces(held, { store, belonging: new FakeBelonging(firsts), open, memberOf });
+  return { workspaces, opens: () => opens, store };
 }
 
 /** The name of the workspace a copy's workspace holds. */
@@ -160,4 +169,57 @@ test('a workspace the copy did not have when named is read again next time, so o
   const before = await workspaces.of('quillbrook-1');
   store.kept = makeQuillbrook();
   assert.deepEqual([before, nameOf(await workspaces.of('quillbrook-1'))], [null, 'Quillbrook']);
+});
+
+test("AC1: a person's place in a workspace is read from its own team: active members only, by its name", async () => {
+  const { workspaces } = await makeCopy();
+  const places = await Promise.all([
+    workspaces.memberIn('quillbrook-1', makeEmail('omar')),
+    workspaces.memberIn('quillbrook-1', makeEmail('zora')),
+    workspaces.memberIn('gone-1', makeEmail('omar')),
+    workspaces.allOf(makeEmail('omar')),
+  ]);
+  assert.deepEqual(places, [{ id: 'quillbrook-1', name: 'Quillbrook', role: 'manager' }, null, null, ['quillbrook-1']]);
+});
+
+test('AC4: «Add» keeps an empty workspace beside the others, owned by its maker, who is its owner on opening it', async () => {
+  const { workspaces, store } = await makeCopy();
+  const made = await workspaces.make(makeEmail('Omar'), '  Studio ');
+  assert.deepEqual(
+    [
+      made,
+      store.beside.map(({ settings }) => [settings.owner, settings.origin]),
+      await workspaces.memberIn('made-1', makeEmail('omar')),
+    ],
+    [
+      { id: 'made-1', name: 'Studio' },
+      [['omar@acme.example', 'made']],
+      { id: 'made-1', name: 'Studio', role: 'owner' },
+    ],
+  );
+});
+
+test('AC4: «Add» with a name that is not one, or in a copy that holds no workspace yet, is refused and keeps nothing', async () => {
+  const { workspaces, store } = await makeCopy();
+  const empty = await makeCopy(0, (await openCopy()).copy);
+  const refusals = await Promise.all([
+    workspaces.make(makeEmail(), '   ').catch((error: unknown) => (error instanceof Error ? error.message : null)),
+    workspaces
+      .make(makeEmail(), 'x'.repeat(201))
+      .catch((error: unknown) => (error instanceof Error ? error.message : null)),
+    empty.workspaces
+      .make(makeEmail(), 'Studio')
+      .catch((error: unknown) => (error instanceof Error ? error.message : null)),
+  ]);
+  assert.deepEqual(
+    [refusals, store.beside.length + empty.store.beside.length],
+    [
+      [
+        "A workspace's name is 1 to 200 characters",
+        "A workspace's name is 1 to 200 characters",
+        'This copy holds no workspace yet: sign in to make one',
+      ],
+      0,
+    ],
+  );
 });

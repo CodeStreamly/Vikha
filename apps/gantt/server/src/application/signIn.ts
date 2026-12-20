@@ -7,7 +7,7 @@
 import { memberByEmail } from '../domain/team.ts';
 import type { WorkspaceRole } from '../domain/workspace.ts';
 import type { Identities, Secrets } from './ports.ts';
-import type { Door, Exchanged, Session, SignedIn } from './signInPorts.ts';
+import type { Door, Finished, Session, SignedIn } from './signInPorts.ts';
 
 /** A sign-in begun: where the browser goes, and the verifier kept until its answer comes back. */
 interface Begun {
@@ -83,24 +83,26 @@ export class SignInService {
   }
 
   /**
-   * The session for the code the provider sent back, only for someone on the copy's team, or for the first person
-   * into an empty copy, who gets a workspace as its owner.
+   * The session for the code the provider sent back, and whose it is, only for someone who belongs to a workspace of
+   * the copy, or for the first person into an empty copy, who gets a workspace as its owner.
    *
    * @remarks
-   * Anyone with an account at the provider can come back with a code; a person whose verified email is not on the
-   * team gets no session: the one just made is ended at once and the reason goes back to the page.
+   * Anyone with an account at the provider can come back with a code; a person whose verified email belongs nowhere
+   * in the copy gets no session: the one just made is ended at once and the reason goes back to the page.
    */
-  async finish(code: string, verifier: string): Promise<Exchanged> {
+  async finish(code: string, verifier: string): Promise<Finished> {
     const exchanged = await this.#identities.exchange(code, verifier);
     if (!exchanged.ok) return exchanged;
     const person = await this.#identities.person(exchanged.session.access);
-    if (person !== null && ((await this.#welcomed(person)) || (await this.#admits(person)))) return exchanged;
+    if (person !== null && ((await this.#welcomed(person)) || (await this.#admits(person)))) {
+      return { ...exchanged, person };
+    }
     await this.#identities.end(exchanged.session.access);
     const who = person?.email ?? 'This account';
     return { ok: false, reason: `${who} may not sign in to this copy; ask its owner to add you` };
   }
 
-  /** The team member a request comes from, its access token renewed when refused; null when nobody or a stranger. */
+  /** The person a request comes from, its access token renewed when refused; null when nobody or a stranger. */
   async who(carried: Carried): Promise<Known | null> {
     const known = await this.#known(carried);
     return known !== null && (await this.#admits(known.person)) ? known : null;
@@ -129,13 +131,14 @@ export class SignInService {
   }
 
   /**
-   * Is this vouched-for person on the copy's team?
+   * Is this vouched-for person on the team of the copy's first workspace, or in any of the copy's workspaces?
    *
    * @remarks
-   * The first member in becomes the owner of a workspace with none.
+   * The first of the first workspace's team in becomes its owner when it has none; nobody else ever does.
    */
   async #admits(person: SignedIn): Promise<boolean> {
-    if (!this.#vouched(person) || memberByEmail(await this.#door.team(), person.email) === null) return false;
+    if (!this.#vouched(person)) return false;
+    if (memberByEmail(await this.#door.team(), person.email) === null) return this.#door.belongs(person.email);
     await this.#door.enter(person.email);
     return true;
   }

@@ -38,7 +38,7 @@ export function makeGoogleAccount(overrides: Readonly<Record<string, unknown>> =
 }
 
 /** The first session Dana gets. */
-function makeSession(overrides: Partial<Session> = {}): Session {
+export function makeSession(overrides: Partial<Session> = {}): Session {
   return { access: 'access-1', refresh: 'refresh-1', ...overrides };
 }
 

@@ -1,0 +1,99 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The switcher of an app that serves one workspace (#245): it lists that one, opens no other and makes none beside it.
+ *
+ * @remarks
+ * Called without a socket, by a browser that keeps its cookies. The copy runs on its own machine and holds Acme
+ * (`workspace-1`) only; whoever enters by name is its owner. With sign-in set up, a live session `access-1` kept the
+ * way a browser kept it before it kept several is let in as belonging to the copy; Acme's team has Dana, not Nadia.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { SignInService } from '../../src/application/signIn.ts';
+import { makeApp } from '../../src/interface/http.ts';
+import { CountingSecrets } from '../access.ts';
+import { openCopy, openKeptCopy } from '../copying.ts';
+import { makeEmail } from '../factories.ts';
+import { folder, KeptReports, services } from '../serving.ts';
+import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import { browsing, makeMembership, type Answer, type Browser } from '../switching.ts';
+
+/** The switcher's one row: Acme, under Ola's name, hers, open. */
+const ACME_ROW = { ...makeMembership({ id: 'workspace-1' }), signIn: 'Ola', current: true, expired: false };
+
+/** A browser on the app over Acme alone, Ola entered by name. */
+async function olaOnAcme(): Promise<Browser> {
+  const root = folder();
+  const browser = browsing(makeApp(await services(root, new KeptReports()), { static: root, hosts: new Set() }));
+  await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
+  return browser;
+}
+
+test('AC1: the one workspace is listed under the name entered, with the role there, open', async () => {
+  const browser = await olaOnAcme();
+  const [status, answer] = await browser({ path: '/api/workspaces' });
+  assert.deepEqual(
+    [status, answer],
+    [
+      200,
+      {
+        workspaces: [ACME_ROW],
+      },
+    ],
+  );
+});
+
+test('AC5: a switch to a workspace the app does not serve is 403', async () => {
+  const browser = await olaOnAcme();
+  const [status] = await browser({ method: 'PUT', path: '/api/session', body: { workspace: 'quill-1' } });
+  assert.equal(status, 403);
+});
+
+test('AC4: «Add» is refused where the app serves one workspace, and nothing else is listed', async () => {
+  const browser = await olaOnAcme();
+  const added = await browser({ method: 'POST', path: '/api/workspaces', body: { name: 'Studio' } });
+  const [, answer] = await browser({ path: '/api/workspaces' });
+  assert.deepEqual(
+    [added, answer],
+    [
+      [422, { error: 'This copy serves one workspace' }, []],
+      {
+        workspaces: [ACME_ROW],
+      },
+    ],
+  );
+});
+
+/** What the one-workspace app over this copy lists for a browser holding the session kept before of this person. */
+async function listedFor(over: { readonly empty: boolean; readonly email: string }): Promise<Answer> {
+  const root = folder();
+  const identities = new MemoryIdentities();
+  identities.live.set('access-1', makeSignedIn({ id: 'person-7', email: over.email }));
+  const { copy, belonging } = over.empty ? await openCopy() : await openKeptCopy();
+  belonging.theirs.set(over.email, ['workspace-1']);
+  const signIn = new SignInService(identities, new CountingSecrets(), copy);
+  const acme = await services(root, new KeptReports());
+  const served = { ...acme, signIn, ...(over.empty ? { workspace: copy } : {}) };
+  const browser = browsing(makeApp(served, { static: root, hosts: new Set() }), { vikha_access: 'access-1' });
+  return browser({ path: '/api/workspaces' });
+}
+
+test('AC1: the session kept before, which entered nothing, is listed the one workspace when its person is in its team', async () => {
+  assert.deepEqual(await listedFor({ empty: false, email: makeEmail() }), [
+    200,
+    { workspaces: [{ ...ACME_ROW, signIn: makeEmail(), role: 'member', current: false }] },
+    [],
+  ]);
+});
+
+test('AC1: a person not in the team of the one workspace, or in a copy that holds none, is listed nothing', async () => {
+  const nothing = [200, { workspaces: [] }, []];
+  assert.deepEqual(
+    [
+      await listedFor({ empty: false, email: makeEmail('nadia') }),
+      await listedFor({ empty: true, email: makeEmail() }),
+    ],
+    [nothing, nothing],
+  );
+});

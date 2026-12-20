@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import { CountingSecrets } from '../access.ts';
+import { makeEmail } from '../factories.ts';
 import { openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 
@@ -76,4 +77,26 @@ test('an account whose email the provider does not vouch for has no role but mem
   await signedInto(memory);
   const service = new SignInService(new MemoryIdentities(), new CountingSecrets(), memory.copy);
   assert.equal((await service.viewer(makePatAccount({ emailVerified: false }))).role, 'member');
+});
+
+test("a person in another of the copy's workspaces only gets in, and never becomes the owner of the copy's first", async () => {
+  const memory = await openKeptCopy();
+  memory.belonging.theirs.set(makeEmail('pat'), ['lumen-1']);
+  const service = new SignInService(new MemoryIdentities(makePatAccount()), new CountingSecrets(), memory.copy);
+  const finished = await service.finish('code-1', 'secret-1');
+  assert.deepEqual(
+    [finished.ok && finished.person.email, memory.store.kept?.settings.owner ?? null],
+    [makePatAccount().email, null],
+  );
+});
+
+test("a session of someone in another of the copy's workspaces is kept on every request, and ends once they belong nowhere", async () => {
+  const memory = await openKeptCopy();
+  memory.belonging.theirs.set(makeEmail('pat'), ['lumen-1']);
+  const identities = new MemoryIdentities(makePatAccount());
+  identities.live.set('access-9', makePatAccount());
+  const service = new SignInService(identities, new CountingSecrets(), memory.copy);
+  const kept = await service.who({ access: 'access-9' });
+  memory.belonging.theirs.delete(makeEmail('pat'));
+  assert.deepEqual([kept?.person.email, await service.who({ access: 'access-9' })], [makePatAccount().email, null]);
 });

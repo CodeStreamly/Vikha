@@ -13,6 +13,7 @@ import { loadRulesOf, type Access } from '@vikha/domain';
 import { caughtUp, eventsAfter, type EventsMark, type EventsPage } from '../domain/eventsMark.ts';
 import { planEvents, type PlanEventName } from '../domain/planEvents.ts';
 import { planSeen } from '../domain/seen.ts';
+import { heldClock } from './copyParts.ts';
 import type { Clock, SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { CopyWorkspace } from './workspace.ts';
@@ -65,5 +66,5 @@ export class PlanEventsService {
  * followed at once; the load's rules from these settings.
  */
 export function planEventsOver(copy: CopyWorkspace, settings: Pick<SettingsStore, 'read'>): PlanEventsService {
-  return new PlanEventsService({ plans: { last: () => copy.parts().plans.last() }, clock: copy.clock(), settings });
+  return new PlanEventsService({ plans: { last: () => copy.parts().plans.last() }, clock: heldClock(copy), settings });
 }

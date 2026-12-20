@@ -31,7 +31,7 @@ import { accessIn } from './rights.ts';
 import type { Services, Site } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson, signedOut } from './signIn.ts';
-import { FORGOTTEN } from './who.ts';
+import { forgottenLines } from './who.ts';
 
 /** The largest body a delete takes: 1 KB. */
 const LIMIT = 1024;
@@ -47,7 +47,7 @@ const DELETE_PAGE = { path: '/workspaceDelete.html', what: "workspace's delete p
 
 /** The way out after the delete: the session ended, or the name forgotten. */
 async function leaving(c: Ctx, signIn: SignInService | null): Promise<Response> {
-  return signIn === null ? bare(c, { status: 204, cookies: [FORGOTTEN] }) : signedOut(c, signIn);
+  return signIn === null ? bare(c, { status: 204, cookies: forgottenLines(c) }) : signedOut(c, signIn);
 }
 
 /** The workspace's settings as the copy runs on them, as the person may see them. */
@@ -58,7 +58,7 @@ async function viewed(c: Ctx, services: Services): Promise<Response> {
 /** `PUT /api/workspace`: the save kept as the person's, answered with the settings after it. */
 function saved(c: Ctx, services: Services): Promise<Response> {
   return bodyAnswered(c, { limit: SAVE_LIMIT, forbidding: NotOwnerError }, async (text) => {
-    const person = await askingPerson(c, services);
+    const person = askingPerson(c, services);
     if (person === null) return json(c, 401, { error: 'Enter first' });
     const [change, why] = workspaceSave(text);
     await services.workspace.change(change, { by: person.email.toLowerCase(), ...why });
@@ -68,7 +68,7 @@ function saved(c: Ctx, services: Services): Promise<Response> {
 
 /** The workspace the request is served from deleted by its owner, who names it, and the person let out. */
 async function deleted(c: Ctx, services: Services, text: string): Promise<Response> {
-  const person = await askingPerson(c, services);
+  const person = askingPerson(c, services);
   if (person === null) return json(c, 401, { error: 'Enter first' });
   const { name } = DELETE.parse(JSON.parse(text));
   await services.workspace.remove({ by: { email: person.email }, name });

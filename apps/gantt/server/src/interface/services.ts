@@ -13,6 +13,7 @@ import type { TokenService } from '../application/tokens.ts';
 import type { Connections } from '../application/connections.ts';
 import type { EntryService } from '../application/entry.ts';
 import type { SignInService } from '../application/signIn.ts';
+import type { WorkspaceSwitcher } from '../application/switcher.ts';
 import type { TeamAccess } from '../application/teamAccess.ts';
 import type { TrackerMatchService } from '../application/trackerMatch.ts';
 import type { UpdateService } from '../application/updates.ts';
@@ -66,6 +67,8 @@ export interface ServedWorkspaces {
    * of it; else of their own first workspace, else of the copy's first.
    */
   forPerson(email: string, asked: string | null): Promise<Services>;
+  /** The switcher over the copy's workspaces: the rows a browser's sign-ins list, a switch, a new workspace. */
+  readonly switcher: WorkspaceSwitcher;
 }
 
 /** The page's folder, and the host names answered besides 127.0.0.1 and localhost. */

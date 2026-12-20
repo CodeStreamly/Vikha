@@ -1,27 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The workspace each request is served from: the one its `vikha_workspace` cookie names, when the person the session
- * guard found is an active member of it, as the rights guard lets in; else that person's own first workspace; else the
- * copy's first.
+ * The workspace each request is served from: the one it asks for (its `vikha_workspace` cookie, else the first its
+ * sign-in entered, `signIns.ts`), when the person the session guard found is an active member of it, as the rights
+ * guard lets in; else that person's own first workspace; else the copy's first.
  *
  * @remarks
  * Runs after the session guard and before the rights guard, which then finds the person in that workspace. A request
  * nobody signed in for (the page's files, the session's own route, the agents' entry), a request to what acts on the
  * whole copy (its updates, the agents' consent window) and every request of a copy without sign-in are served from the
- * copy's first workspace. The cookie is only read here: a person who does not
- * belong to the workspace it names is served their own, never that one. It is written closed to the page's scripts,
- * as every cookie of the copy is (`cookies.ts`).
+ * copy's first workspace. A person who does not belong to the workspace asked for is served their own, never that
+ * one.
  *
  * @security the request's workspace - a cookie never opens a workspace its person does not belong to
  */
 import type { Hono, MiddlewareHandler } from 'hono';
+import { WorkspaceSwitcher } from '../application/switcher.ts';
+import type { Entered, Membership, SwitcherWorkspaces } from '../application/workspacePorts.ts';
+import { RefusedError } from '../domain/recording.ts';
 import { keptBy, type Bound, type Ctx } from './answering.ts';
-import { cookieOf } from './cookies.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-
-/** The cookie that names the workspace a browser asks for. */
-const WORKSPACE = 'vikha_workspace';
 
 /**
  * What acts on the whole copy, never on one workspace: its updates, and the agents' entry with its consent window.
@@ -37,7 +35,7 @@ function servedFrom(served: ServedWorkspaces): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const person = c.get('signedIn');
     const isOwn = person !== undefined && !COPY_WIDE.test(c.req.path);
-    c.set('services', isOwn ? await served.forPerson(person.email, cookieOf(c, WORKSPACE) ?? null) : served.first());
+    c.set('services', isOwn ? await served.forPerson(person.email, c.get('asked') ?? null) : served.first());
     await next();
   };
 }
@@ -57,7 +55,46 @@ export function servicesIn(c: Ctx): Services {
   return keptBy(c, 'services', "the guard that finds the request's workspace");
 }
 
+/** The one workspace these services hold, as the switcher meets it: no other is ever made beside it. */
+class OneWorkspace implements SwitcherWorkspaces {
+  readonly #services: Services;
+
+  /** Over these services. */
+  constructor(services: Services) {
+    this.#services = services;
+  }
+
+  /** The workspace held, when it has this id, and the person's role in it when they are an active member. */
+  async memberIn(id: string, email: string): Promise<Membership | null> {
+    const workspace = this.#services.workspace.held();
+    if (workspace?.id !== id) return null;
+    const member = await this.#services.team.memberOf(email);
+    return member?.state === 'active' ? { id, name: workspace.name, role: member.role } : null;
+  }
+
+  /**
+   * The workspace held, the one a person may belong to here.
+   *
+   * @remarks
+   * The switcher asks `memberIn` of each workspace listed, so whether the person is in it is checked there, once.
+   */
+  allOf(): Promise<readonly string[]> {
+    const held = [this.#services.workspace.held()].filter((one) => one !== null);
+    return Promise.resolve(held.map((one) => one.id));
+  }
+
+  /**
+   * No workspace is made beside the one held.
+   *
+   * @throws RefusedError always.
+   */
+  make(): Promise<Entered> {
+    return Promise.reject(new RefusedError('This copy serves one workspace'));
+  }
+}
+
 /** The copy as one workspace: what serves a copy that holds only these services. */
 export function oneWorkspace(services: Services): ServedWorkspaces {
-  return { first: () => services, forPerson: () => Promise.resolve(services) };
+  const switcher = new WorkspaceSwitcher(new OneWorkspace(services));
+  return { first: () => services, forPerson: () => Promise.resolve(services), switcher };
 }

@@ -2,11 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace's rules: where it came from, who owns it and their role, whether a draft connects to anything, and
- * who may delete it by naming it.
+ * who may delete it by naming it, and the empty workspace a person makes.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { deletable, givesAnything, NotOwnerError, originOf, roleIn, type Deleter } from '../../src/domain/workspace.ts';
+import {
+  deletable,
+  givesAnything,
+  madeDraft,
+  NotOwnerError,
+  originOf,
+  roleIn,
+  type Deleter,
+} from '../../src/domain/workspace.ts';
 import { makeEmail } from '../factories.ts';
 import { makeTeamToml, makeWorkspaceDraft, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 
@@ -82,4 +90,35 @@ test('a workspace nobody owns yet may be deleted by no person', () => {
   assert.throws(() => {
     deletable(makeWorkspaceDraft(), { by: { email: makeEmail('pat') }, name: 'Acme' });
   }, NotOwnerError);
+});
+
+/** What making a workspace with this name answers: its name kept, or the refusal's message. */
+function madeAs(name: string): string {
+  try {
+    return madeDraft({ owner: makeEmail(), name }).name;
+  } catch (error: unknown) {
+    return error instanceof Error ? error.message : 'not an error';
+  }
+}
+
+test('AC4: a workspace a person makes is empty: connected to nothing, made by them, owned by their email in lower case', () => {
+  assert.deepEqual(madeDraft({ owner: makeEmail('Omar').toUpperCase(), name: '  Studio ' }), {
+    name: 'Studio',
+    settings: {
+      tracker: { site: '', project: '', email: '', prioritiesPage: '' },
+      timeOff: { calendarId: '' },
+      origin: 'made',
+      owner: 'omar@acme.example',
+    },
+    secrets: { trackerToken: '', timeOffAddress: '' },
+  });
+});
+
+test("AC4: a made workspace's name is 1 to 200 characters once trimmed", () => {
+  const refusal = "A workspace's name is 1 to 200 characters";
+  const longest = 'x'.repeat(200);
+  assert.deepEqual(
+    ['', '   ', ' x ', longest, `${longest}x`].map((name) => madeAs(name)),
+    [refusal, refusal, 'x', longest, refusal],
+  );
 });

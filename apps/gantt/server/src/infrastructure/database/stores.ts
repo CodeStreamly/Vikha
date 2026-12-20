@@ -32,7 +32,8 @@ export class DbSettings extends WorkspaceStore implements SettingsStore {
    * them with their new version.
    *
    * @remarks
-   * Two saves take turns on a transaction-level advisory lock, so the second reads the first's version.
+   * Two saves of one workspace's settings take turns on a transaction-level advisory lock on the settings and the
+   * workspace, so the second reads the first's version; saves in two workspaces never wait on each other.
    *
    * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
    */
@@ -44,7 +45,7 @@ export class DbSettings extends WorkspaceStore implements SettingsStore {
   /** Keep the validated settings over the version the page read, in one transaction; them with their new version. */
   async #saved(settings: KeptSettings['settings'], seen: number | null): Promise<KeptSettings> {
     return await this.db.transaction().execute(async (trx) => {
-      await sql`SELECT pg_advisory_xact_lock(hashtext('settings'))`.execute(trx);
+      await sql`SELECT pg_advisory_xact_lock(hashtext('settings'), hashtext((${this.scope})::text))`.execute(trx);
       const kept = await keptIn(this.in(trx));
       settingsUnchanged(kept, seen, settings);
       const version = (kept?.version ?? 0) + 1;

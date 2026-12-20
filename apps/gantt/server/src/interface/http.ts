@@ -26,6 +26,7 @@ import { memberRoutes } from './members.ts';
 import { accessIn, rightsRoutes } from './rights.ts';
 import { planSeen } from '../domain/seen.ts';
 import { signInRoutes } from './signIn.ts';
+import { switcherRoutes } from './switcher.ts';
 import { pageText } from './pages.ts';
 import { contentType, staticFile } from './static.ts';
 import { updateRoutes } from './updates.ts';
@@ -82,8 +83,9 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   const hosts = new Set(['127.0.0.1', 'localhost', ...site.hosts]);
   app.use(answering(hosts));
   app.use(localCopy(hosts));
-  signInRoutes(app, services);
+  signInRoutes(app, services, served);
   requestWorkspaceRoutes(app, served);
+  switcherRoutes(app, services, served);
   const routes = [
     rightsRoutes,
     memberRoutes,

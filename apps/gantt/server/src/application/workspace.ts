@@ -19,7 +19,6 @@ import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { deletable, roleIn, type Deleter, type Workspace, type WorkspaceRole } from '../domain/workspace.ts';
 import { settingsSaved, type WorkspaceEdit } from '../domain/workspaceChange.ts';
-import type { Clock } from './ports.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
 import type { WorkspaceEntry } from './workspacePorts.ts';
@@ -96,11 +95,6 @@ export class CopyWorkspace implements EntryDoor {
     return this.#parts;
   }
 
-  /** A clock that always reads the time of the workspace held now, so what runs on a schedule follows a change. */
-  clock(): Clock {
-    return { today: () => this.#parts.clock.today(), minute: () => this.#parts.clock.minute() };
-  }
-
   /** Hear the parts each time they are made again, from now on. */
   watch(watcher: Watcher): void {
     this.#watchers.push(watcher);
@@ -119,6 +113,11 @@ export class CopyWorkspace implements EntryDoor {
   /** The team people are admitted by: nobody in an empty copy. */
   team(): Promise<Team> {
     return this.parts().team.read();
+  }
+
+  /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
+  async belongs(email: string): Promise<boolean> {
+    return (await this.#deps.belonging.firstOf(email)) !== null;
   }
 
   /** The person's role in the workspace. */
@@ -186,7 +185,7 @@ export class CopyWorkspace implements EntryDoor {
     });
   }
 
-  /** The workspace of this id wiped with everything it holds, so the copy is empty again. */
+  /** The workspace wiped with all it holds: the copy is empty, never another workspace held in its place. */
   async #undone(id: string): Promise<void> {
     await this.#deps.store.wipe(id);
     await this.#deps.files.dropTasks(id);

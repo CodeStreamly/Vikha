@@ -42,6 +42,7 @@
 import { readFileSync } from 'node:fs';
 import { DEFAULT_PLACES, envFor, portOf, value, type Env } from './environment.ts';
 import type { Kysely } from 'kysely';
+import { heldClock } from './application/copyParts.ts';
 import type { ErrorReporter } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import { following } from './application/following.ts';
@@ -132,8 +133,9 @@ function copyWide(env: Env, db: Kysely<Database>, around: Pick<Services, 'report
   const { reporter, workspace } = around;
   const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
   const settings = settingsOf(db, workspace);
-  const night = { clock: workspace.clock(), zoned: following(workspace), settings, log: new DbNightLog(db), reporter };
-  const rates = new RateService(new NbuApi(), new DbRates(db), workspace.clock());
+  const clock = heldClock(workspace);
+  const night = { clock, zoned: following(workspace), settings, log: new DbNightLog(db), reporter };
+  const rates = new RateService(new NbuApi(), new DbRates(db), clock);
   return { ...copy, reporter, rates, updates: updatesFor(env, copy, night) };
 }
 

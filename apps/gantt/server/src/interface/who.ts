@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Entering a copy on its own machine by name over HTTP: `POST /api/who` with `{"name": "..."}` enters as its owner,
- * the session names the person entered, and signing out forgets them.
+ * Entering a copy on its own machine by name over HTTP: `POST /api/who` with `{"name": "..."}` enters as its owner.
  *
  * @remarks
+ * The session names the person entered, and signing out forgets them. Entering by another name adds the workspace it
+ * opens to the browser's list under that name, beside the others it keeps (`signIns.ts`).
  * Offered only on a local copy, every host name it answers local (`hosts.ts`), whether Google sign-in is set up or not:
  * there `/api/session` lists the way `name` beside the sign-in's ways, and the session guard lets the person entered
  * through (`signIn.ts`). On a copy that answers a public name `/api/who` answers 404, and a copy without sign-in answers nothing but a refusal: a copy on the
  * internet signs in with Google only. The name is kept in a cookie the page cannot read: no password and no secret,
- * the machine is the lock. Answers of `POST /api/who`: 200 with the person, 400 a body that is not a name, 404 not
+ * the machine is the lock; a browser that entered before it kept several sign-ins keeps its name in `vikha_who`. Answers of `POST /api/who`: 200 with the person, 400 a body that is not a name, 404 not
  * local.
  */
 import type { Hono, MiddlewareHandler } from 'hono';
@@ -18,10 +19,11 @@ import type { SignedIn } from '../application/signInPorts.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { NotAllowedError } from '../domain/members.ts';
 import { whoEnters } from './bodies.ts';
-import { bare, cookie, cookieOf, KEPT } from './cookies.ts';
+import { bare, cookie, cookieOf } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
 import { bodyAnswered } from './refusals.ts';
-import type { Services } from './services.ts';
+import type { Services, ServedWorkspaces } from './services.ts';
+import { chosenSignIn, enteringLines, keptSignIns, leavingLines, OPEN, slotFor } from './signIns.ts';
 
 /** The cookie that keeps the name of the person entered. */
 const WHO = 'vikha_who';
@@ -35,11 +37,6 @@ export const FORGOTTEN = cookie(WHO, '', { path: '/', seconds: 0 });
 /** The answer to a request a copy without sign-in gets on a public host name. */
 const NOT_HERE = 'This copy has no sign-in set up, so it opens only on its own machine';
 
-/** The Set-Cookie line that keeps this name, written in base64url so any name is a cookie's value. */
-function keptAs(name: string): string {
-  return cookie(WHO, Buffer.from(name).toString('base64url'), { path: '/', seconds: KEPT });
-}
-
 /** The ways the copy offers: the sign-in's, and entering by name on a local copy. */
 export function waysHere(c: Ctx, signIn: readonly string[]): string[] {
   return isLocalCopy(c) ? [...signIn, NAME_WAY] : [...signIn];
@@ -51,23 +48,25 @@ function nameKept(c: Ctx): string | null {
   return sent === '' || !isLocalCopy(c) ? null : Buffer.from(sent, 'base64url').toString();
 }
 
-/** The person entered by name, as the page is told; null when nobody entered here, or in an empty copy. */
-export async function namedPerson(c: Ctx, entry: EntryService): Promise<Awaited<ReturnType<EntryService['viewer']>>> {
-  const name = nameKept(c);
-  return name === null ? null : entry.viewer(name);
-}
-
 /** The person entered by name as the guard and the routes know a person; null when nobody entered here. */
 export async function namedSignedIn(c: Ctx, entry: EntryService): Promise<SignedIn | null> {
   const name = nameKept(c);
   return name === null ? null : entry.signedIn(name);
 }
 
-/** The person entered with their cookie set; 400 for a body that is not a name, 403 for a copy that has no room. */
-async function entered(c: Ctx, entry: EntryService, text: string): Promise<Response> {
+/**
+ * The person entered, the workspace they are served from kept under their name and opened; 400 for a body that is not
+ * a name, 403 for a copy that has no room.
+ */
+async function entered(c: Ctx, at: { services: Services; served: ServedWorkspaces }, text: string): Promise<Response> {
   const name = whoEnters(text);
-  const answer = json(c, 200, { person: await entry.enter(name) });
-  answer.headers.append('Set-Cookie', keptAs(name));
+  const person = await at.services.entry.enter(name);
+  const workspace = (await at.served.forPerson(person.email, cookieOf(c, OPEN) ?? null)).workspace.held();
+  const signIn = { slot: slotFor('name', name), way: { kind: 'name', name } as const, entered: [] };
+  const opened = workspace === null ? null : { id: workspace.id, name: workspace.name };
+  const lines = enteringLines(keptSignIns(c), signIn, opened);
+  const answer = json(c, 200, { person });
+  for (const line of lines) answer.headers.append('Set-Cookie', line);
   return answer;
 }
 
@@ -79,23 +78,23 @@ function localOnly(): MiddlewareHandler<Bound> {
   };
 }
 
-/** Who entered, and the way out, in a copy without sign-in. */
-function withoutSignIn(app: Hono<Bound>, services: Services): void {
-  const { entry, workspace } = services;
-  app.use(localOnly());
-  app.get('/api/session', async (c) => {
-    const person = await namedPerson(c, entry);
-    const answer = { ways: waysHere(c, []), empty: workspace.isEmpty() };
-    return person === null ? json(c, 401, { error: 'Enter first', ...answer }) : json(c, 200, { person, ...answer });
-  });
-  app.post('/api/sign-out', (c) => bare(c, { status: 204, cookies: [FORGOTTEN] }));
+/** The Set-Cookie lines that forget who entered by name: the name the request goes through, and one kept before. */
+export function forgottenLines(c: Ctx): string[] {
+  return [...leavingLines(chosenSignIn(c, keptSignIns(c))?.by ?? null), FORGOTTEN];
 }
 
-/** Entering by name; in a copy without sign-in also its session, its way out and its refusal off the machine. */
-export function whoRoutes(app: Hono<Bound>, services: Services): void {
-  if (services.signIn === null) withoutSignIn(app, services);
+/** The way out, and the refusal off the machine, in a copy without sign-in. */
+function withoutSignIn(app: Hono<Bound>): void {
+  app.use(localOnly());
+  app.post('/api/sign-out', (c) => bare(c, { status: 204, cookies: forgottenLines(c) }));
+}
+
+/** Entering by name; in a copy without sign-in also its way out and its refusal off the machine. */
+export function whoRoutes(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
+  if (services.signIn === null) withoutSignIn(app);
   app.post('/api/who', (c) => {
     if (!isLocalCopy(c)) return json(c, 404, { error: 'Not Found' });
-    return bodyAnswered(c, { limit: LIMIT, forbidding: NotAllowedError }, (text) => entered(c, services.entry, text));
+    const forbidding = NotAllowedError;
+    return bodyAnswered(c, { limit: LIMIT, forbidding }, (text) => entered(c, { services, served }, text));
   });
 }

@@ -3,7 +3,8 @@
 /**
  * Each person's own first workspace (#245), on a real PostgreSQL as the app's role: Acme and Lumen Works in one
  * database, Lumen owned by Nadia, Omar active in Acme and invited to Lumen, Zora invited to Lumen only, Pat a member of
- * Acme who left; and a workspace read by its id.
+ * Acme who left; the people a workspace's team names; every workspace a person belongs to; and a workspace read by its
+ * id.
  */
 import assert from 'node:assert/strict';
 import { workspaceMember, type MemberState } from '@vikha/domain';
@@ -16,7 +17,7 @@ import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeEmail } from '../factories.ts';
 import { makeKey, makeWorkspaceSettings } from '../workspaces.ts';
-import { twoWorkspaces, withMigrated } from './databases.ts';
+import { queriesOf, twoWorkspaces, withMigrated } from './databases.ts';
 
 /** The person kept as a member of the workspace in this state. */
 async function keepMember(db: Kysely<Database>, workspace: string, who: [string, MemberState]): Promise<void> {
@@ -61,5 +62,42 @@ test('a workspace is read by its id, and an id that is not one reads none withou
       read.map((workspace) => workspace?.name ?? null),
       ['Lumen Works', null],
     );
+  });
+});
+
+/** The workspace's team naming these people by email, as its settings keep it. */
+async function nameOnTeam(db: Kysely<Database>, workspace: string, emails: readonly string[]): Promise<void> {
+  const people = JSON.stringify(emails.map((email) => ({ email })));
+  await sql`UPDATE workspaces SET settings = settings || jsonb_build_object('team', jsonb_build_object('person',
+    ${people}::jsonb)) WHERE id = ${workspace}::uuid`.execute(db);
+}
+
+test("AC1: someone a workspace's team names, with no member's row, belongs to it; one whose row says otherwise does not", async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await plantPeople(db);
+    await nameOnTeam(db, lumen, [makeEmail('Dana').toUpperCase(), makeEmail('zora')]);
+    await nameOnTeam(db, acme, [makeEmail('pat')]);
+    const belonging = new DbBelonging(db);
+    const found = await Promise.all(['dana', 'zora', 'pat'].map((name) => belonging.firstOf(makeEmail(name))));
+    assert.deepEqual(found, [lumen, null, null]);
+  });
+});
+
+test('AC1: every workspace a person belongs to is listed, the ones they own first, each group the oldest first', async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await plantPeople(db);
+    await nameOnTeam(db, lumen, [makeEmail('omar')]);
+    const belonging = new DbBelonging(db);
+    const all = await Promise.all(['nadia', 'omar', 'zora'].map((name) => belonging.allOf(makeEmail(name))));
+    assert.deepEqual(all, [[lumen, acme], [acme], []]);
+  });
+});
+
+test('every workspace a person belongs to is read in one query, for one workspace as for two', async () => {
+  await withMigrated(async (db) => {
+    await plantPeople(db);
+    const read = (name: string): Promise<number> =>
+      queriesOf(db, (counting) => new DbBelonging(counting).allOf(makeEmail(name)));
+    assert.deepEqual([await read('omar'), await read('nadia')], [1, 1]);
   });
 });

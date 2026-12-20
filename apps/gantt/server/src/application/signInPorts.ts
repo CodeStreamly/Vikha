@@ -33,6 +33,11 @@ export interface SignedIn {
 export type Exchanged =
   { readonly ok: true; readonly session: Session } | { readonly ok: false; readonly reason: string };
 
+/** What came of a sign-in the copy let in: the session and whose it is, or the reason there is none. */
+export type Finished =
+  | { readonly ok: true; readonly session: Session; readonly person: SignedIn }
+  | { readonly ok: false; readonly reason: string };
+
 /**
  * The copy's sign-in server and the ways it is set up to sign a person in.
  *
@@ -55,7 +60,7 @@ export interface Identities {
   end(access: string): Promise<void>;
 }
 
-/** The copy as signing in meets it: its team, whether it is empty, and who comes in. */
+/** The copy as signing in meets it: its first workspace's team, whether it is empty, who belongs, and who comes in. */
 export interface Door {
   /** The team people are admitted by. */
   team(): Promise<Team>;
@@ -63,6 +68,8 @@ export interface Door {
   isEmpty(): boolean;
   /** The newcomer into an empty copy gets a workspace as its owner; false when the copy holds one already. */
   welcome(newcomer: Newcomer): Promise<boolean>;
+  /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
+  belongs(email: string): Promise<boolean>;
   /** A member came in: the first one into a workspace with no owner becomes it. */
   enter(email: string): Promise<void>;
   /** The person's role in the workspace, by their email. */

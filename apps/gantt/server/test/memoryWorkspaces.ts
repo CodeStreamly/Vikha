@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The copy's workspaces in memory, its mark and the history of their settings, for the copy over memory (`copying.ts`). */
 import type { Workspaces } from '../src/application/ports.ts';
-import type { WorkspaceEntry } from '../src/application/workspacePorts.ts';
+import type { Belonging, WorkspaceEntry } from '../src/application/workspacePorts.ts';
 import type { TeamToml } from '../src/domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../src/domain/workspace.ts';
 
-/** The copy's workspaces in memory, and its mark. */
+/** The copy's workspaces in memory, and its mark: its first, and the ones made beside it, oldest first. */
 export class MemoryWorkspaces implements Workspaces {
   kept: Workspace | null;
+  /** The workspaces made beside the first, oldest first. */
+  readonly beside: Workspace[] = [];
   isMarked: boolean;
   /** How many times it was wiped. */
   wipes = 0;
@@ -28,9 +30,16 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve(this.kept);
   }
 
-  /** The workspace held, when it has this id. */
+  /** The workspace with this id, the first or one beside it. */
   byId(id: string): Promise<Workspace | null> {
-    return Promise.resolve(this.kept?.id === id ? this.kept : null);
+    return Promise.resolve([this.kept, ...this.beside].find((held) => held?.id === id) ?? null);
+  }
+
+  /** The draft kept beside the first, with the next id. */
+  keepBeside(draft: WorkspaceDraft): Promise<Workspace> {
+    const made = { id: `made-${String(this.beside.length + 1)}`, ...draft };
+    this.beside.push(made);
+    return Promise.resolve(made);
   }
 
   /** Whether the copy is marked. */
@@ -71,7 +80,7 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve();
   }
 
-  /** Nothing held any more when the held workspace has this id; the mark stays. */
+  /** Nothing held any more when the held workspace has this id; the ones beside it and the mark stay. */
   wipe(id: string): Promise<void> {
     if (this.wipeFailure !== null) return Promise.reject(this.wipeFailure);
     if (this.kept?.id !== id) return Promise.reject(new RangeError(`no workspace ${id}`));
@@ -85,5 +94,21 @@ export class MemoryWorkspaces implements Workspaces {
     if (this.kept?.id !== id) return Promise.reject(new RangeError(`no workspace ${id}`));
     this.kept = { ...this.kept, settings: { ...this.kept.settings, ...settings } };
     return Promise.resolve();
+  }
+}
+
+/** The workspaces each person belongs to, in memory, by email: nobody belongs anywhere until a test says so. */
+export class MemoryBelonging implements Belonging {
+  /** Each email's workspaces, the own first first. */
+  readonly theirs = new Map<string, string[]>();
+
+  /** The person's first workspace. */
+  async firstOf(email: string): Promise<string | null> {
+    return (await this.allOf(email))[0] ?? null;
+  }
+
+  /** Every workspace the person belongs to. */
+  allOf(email: string): Promise<string[]> {
+    return Promise.resolve([...(this.theirs.get(email.toLowerCase()) ?? [])]);
   }
 }

@@ -16,6 +16,7 @@ import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import { TeamAccess } from '../../src/application/teamAccess.ts';
 import { makeApp } from '../../src/interface/http.ts';
+import { oneWorkspace } from '../../src/interface/requestWorkspace.ts';
 import type { Services } from '../../src/interface/services.ts';
 import { CountingSecrets, makeAccess } from '../access.ts';
 import { authorizeQuery, CONSENT_HTML, posted, toCopy } from '../authorizing.ts';
@@ -55,7 +56,7 @@ async function twoWorkspacesApp(): Promise<(request: Request) => Promise<Respons
   await managers.keep('workspace-1', { member: hired, by: makeEmail('nadia'), note: '' });
   const first = await workspaceOf(makeEmail('nadia'), managers, identities);
   const own = await workspaceOf(makeEmail(), new MemoryMembers(), identities);
-  const served = { first: () => first.services, forPerson: () => Promise.resolve(own.services) };
+  const served = { ...oneWorkspace(first.services), forPerson: () => Promise.resolve(own.services) };
   const app = makeApp(first.services, { static: first.root, hosts: new Set() }, served);
   return async (request) => app.fetch(request);
 }

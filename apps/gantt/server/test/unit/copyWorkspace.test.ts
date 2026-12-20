@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { following } from '../../src/application/following.ts';
-import type { Parts } from '../../src/application/copyParts.ts';
+import { heldClock, type Parts } from '../../src/application/copyParts.ts';
 import { makeEmail } from '../factories.ts';
 import { makeNewcomer, openCopy, openKeptCopy } from '../copying.ts';
 import { makeWorkspaceDraft } from '../workspaces.ts';
@@ -182,6 +182,14 @@ test('its owner deletes the workspace by name: its data and tasks go, the copy i
   assert.deepEqual(said, ['Workspace workspace-2 deleted by its owner']);
 });
 
+test("once the copy's first is deleted it holds none, and the workspaces beside it stay as they were", async () => {
+  const { copy, store, said } = await openCopy();
+  await copy.welcome(makeNewcomer());
+  const studio = await store.keepBeside(makeWorkspaceDraft({ name: 'Studio' }));
+  await copy.remove({ by: { email: makeEmail('pat') }, name: 'Demo' });
+  assert.deepEqual([copy.held(), store.beside, said], [null, [studio], ['Workspace workspace-2 deleted by its owner']]);
+});
+
 test('after a delete the next person in gets a fresh demo and owns it', async () => {
   const { copy, store } = await openCopy();
   await copy.welcome(makeNewcomer());
@@ -230,7 +238,7 @@ test('whoever watches the parts hears each change: the demo made and the workspa
 
 test("the clock and zone the copy lends follow the workspace held: none in UTC, the demo in its team's zone, none again", async () => {
   const { copy } = await openCopy();
-  const [clock, held] = [copy.clock(), following(copy)];
+  const [clock, held] = [heldClock(copy), following(copy)];
   const seen = [[held.zone(), clock.today(), clock.minute()]];
   await copy.welcome(makeNewcomer());
   seen.push([held.zone(), clock.today(), clock.minute()]);

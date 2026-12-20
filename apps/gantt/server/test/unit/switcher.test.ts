@@ -1,0 +1,195 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The workspace switcher (#245): the rows a browser's sign-ins list, which sign-in opens a workspace, a new empty
+ * workspace, and a workspace entered with one sign-in only.
+ *
+ * @remarks
+ * Dana entered Acme by name; Omar's Google account entered Lumen Works. The copy's workspaces are in memory.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { enteredWith, WorkspaceSwitcher, type HeldSignIn } from '../../src/application/switcher.ts';
+import { makeEmail } from '../factories.ts';
+import { makeSignedIn } from '../signingIn.ts';
+import { makeEntered, makeHeldSignIn, makeKeptSignIn, makeMembership, MemorySwitcherWorkspaces } from '../switching.ts';
+
+/** Lumen Works as Omar entered it. */
+const LUMEN = makeEntered({ id: 'lumen-1', name: 'Lumen Works' });
+
+/** Dana owns Acme and manages Quillbrook; Omar is a member of Lumen. */
+function makeCopy(): MemorySwitcherWorkspaces {
+  return new MemorySwitcherWorkspaces({
+    [makeEmail('dana')]: [makeMembership(), makeMembership({ id: 'quill-1', name: 'Quillbrook', role: 'manager' })],
+    [makeEmail('omar')]: [makeMembership({ ...LUMEN, role: 'member' })],
+  });
+}
+
+/** Dana by name with Acme, Omar by Google with Lumen. */
+function makeBrowser(omarRanOut = false) {
+  const omar = makeSignedIn({ id: 'person-2', email: makeEmail('omar'), name: 'Omar' });
+  return [
+    makeHeldSignIn({ label: 'Dana' }),
+    makeHeldSignIn({ person: omarRanOut ? null : omar, label: makeEmail('omar'), entered: [LUMEN] }),
+  ];
+}
+
+test('AC1: two sign-ins list their workspaces, each with its name, the sign-in, the role there and the open one', async () => {
+  const rows = await new WorkspaceSwitcher(makeCopy()).rows(makeBrowser(), 'lumen-1');
+  assert.deepEqual(rows, [
+    { id: 'acme-1', name: 'Acme', signIn: 'Dana', role: 'owner', current: false, expired: false },
+    { id: 'lumen-1', name: 'Lumen Works', signIn: 'omar@acme.example', role: 'member', current: true, expired: false },
+    { id: 'quill-1', name: 'Quillbrook', signIn: 'Dana', role: 'manager', current: false, expired: false },
+  ]);
+});
+
+test('AC3: a sign-in that ran out keeps its rows by the names they had, with no role, leading to signing in again', async () => {
+  const rows = await new WorkspaceSwitcher(makeCopy()).rows(makeBrowser(true), 'lumen-1');
+  assert.deepEqual(rows[1], {
+    id: 'lumen-1',
+    name: 'Lumen Works',
+    signIn: 'omar@acme.example',
+    role: null,
+    current: true,
+    expired: true,
+  });
+});
+
+test('a workspace its person no longer belongs to is not listed, nor named', async () => {
+  const copy = makeCopy();
+  copy.memberships.set(makeEmail('omar'), []);
+  const rows = await new WorkspaceSwitcher(copy).rows(makeBrowser(), null);
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    ['acme-1', 'quill-1'],
+  );
+});
+
+test('a workspace two sign-ins reach is listed once, under the sign-in that entered it', async () => {
+  const copy = makeCopy();
+  copy.memberships.set(makeEmail('omar'), [makeMembership({ ...LUMEN, role: 'member' }), makeMembership()]);
+  const rows = await new WorkspaceSwitcher(copy).rows(makeBrowser(), null);
+  assert.deepEqual(
+    rows.map((row) => [row.id, row.signIn]),
+    [
+      ['acme-1', 'Dana'],
+      ['lumen-1', 'omar@acme.example'],
+      ['quill-1', 'Dana'],
+    ],
+  );
+});
+
+test('AC5: a workspace no live sign-in of the browser belongs to is entered by none', async () => {
+  const switcher = new WorkspaceSwitcher(makeCopy());
+  const entered = await Promise.all([
+    switcher.enteredBy(makeBrowser(), 'gone-1'),
+    switcher.enteredBy(makeBrowser(true), 'lumen-1'),
+    switcher.enteredBy(makeBrowser(), 'lumen-1'),
+    switcher.enteredBy(makeBrowser(), 'quill-1'),
+  ]);
+  assert.deepEqual(entered, [
+    null,
+    null,
+    { at: 1, workspace: { id: 'lumen-1', name: 'Lumen Works', role: 'member' } },
+    { at: 0, workspace: { id: 'quill-1', name: 'Quillbrook', role: 'manager' } },
+  ]);
+});
+
+test('AC5: a workspace entered with a sign-in whose person left it is not entered by another either', async () => {
+  const copy = makeCopy();
+  copy.memberships.set(makeEmail('omar'), [makeMembership()]);
+  const browser = [makeHeldSignIn({ person: makeSignedIn({ email: makeEmail('zora') }) }), ...makeBrowser().slice(1)];
+  assert.equal(await new WorkspaceSwitcher(copy).enteredBy(browser, 'acme-1'), null);
+});
+
+test('AC4: «Add» makes an empty workspace owned by the person, by the name they gave', async () => {
+  const copy = makeCopy();
+  const made = await new WorkspaceSwitcher(copy).add(makeSignedIn(), 'Studio');
+  assert.deepEqual([made, copy.made], [{ id: 'made-1', name: 'Studio' }, [[makeEmail('dana'), 'Studio']]]);
+});
+
+test('a workspace entered with another sign-in moves to it, and a sign-in left with none is dropped', () => {
+  const dana = makeKeptSignIn();
+  const omar = makeKeptSignIn({ slot: 'n-omar', way: { kind: 'name', name: 'Omar' }, entered: [] });
+  assert.deepEqual(enteredWith([dana], omar, makeEntered()), {
+    kept: [{ ...omar, entered: [makeEntered()] }],
+    dropped: ['n-dana'],
+  });
+});
+
+test('a sign-in entering one more workspace keeps the others it entered, and another keeps the rest of its own', () => {
+  const dana = makeKeptSignIn({ entered: [makeEntered(), LUMEN] });
+  const omar = makeKeptSignIn({ slot: 'n-omar', way: { kind: 'name', name: 'Omar' }, entered: [] });
+  const studio = makeEntered({ id: 'studio-1', name: 'Studio' });
+  assert.deepEqual(
+    [enteredWith([dana], omar, LUMEN), enteredWith([dana], dana, studio)],
+    [
+      {
+        kept: [
+          { ...omar, entered: [LUMEN] },
+          { ...dana, entered: [makeEntered()] },
+        ],
+        dropped: [],
+      },
+      { kept: [{ ...dana, entered: [makeEntered(), LUMEN, studio] }], dropped: [] },
+    ],
+  );
+});
+
+test('a sign-in entering a workspace it has already keeps it in its place, by its name now, and entering none changes nothing', () => {
+  const dana = makeKeptSignIn({ entered: [makeEntered(), LUMEN] });
+  const renamed = makeEntered({ name: 'Acme Studio' });
+  assert.deepEqual(
+    [enteredWith([dana], dana, renamed), enteredWith([dana], { ...dana, entered: [] }, null)],
+    [
+      { kept: [{ ...dana, entered: [renamed, LUMEN] }], dropped: [] },
+      { kept: [dana], dropped: [] },
+    ],
+  );
+});
+
+test('AC1: a workspace is listed once, under the first sign-in that entered it or, entered by none, reaches it', async () => {
+  const copy = makeCopy();
+  copy.memberships.set(makeEmail('omar'), [makeMembership({ id: 'quill-1', name: 'Quillbrook', role: 'member' })]);
+  const entered = [makeHeldSignIn({ label: 'Dana' }), makeHeldSignIn({ label: 'Dana again' })];
+  const reached = makeBrowser().map((signIn) => ({ ...signIn, entered: [] }));
+  const placed = async (browser: readonly HeldSignIn[]): Promise<string[]> =>
+    (await new WorkspaceSwitcher(copy).rows(browser, null)).map((row) => `${row.id} ${row.signIn}`);
+  assert.deepEqual(
+    [await placed(entered), await placed(reached)],
+    [
+      ['acme-1 Dana', 'quill-1 Dana'],
+      ['acme-1 Dana', 'quill-1 Dana'],
+    ],
+  );
+});
+
+test('AC3: of a sign-in that ran out, only the open workspace is marked current', async () => {
+  const studio = makeEntered({ id: 'studio-1', name: 'Studio' });
+  const browser = [makeHeldSignIn({ person: null, label: 'Dana', entered: [LUMEN, studio] })];
+  const rows = await new WorkspaceSwitcher(makeCopy()).rows(browser, 'lumen-1');
+  assert.deepEqual(
+    rows.map((row) => [row.id, row.current]),
+    [
+      ['lumen-1', true],
+      ['studio-1', false],
+    ],
+  );
+});
+
+test('AC2: a workspace is opened through the sign-in that entered it among others, not the first member listed', async () => {
+  const copy = makeCopy();
+  copy.memberships.set(makeEmail('dana'), [makeMembership(), makeMembership({ ...LUMEN, role: 'manager' })]);
+  const omar = makeSignedIn({ id: 'person-2', email: makeEmail('omar'), name: 'Omar' });
+  const browser = [makeHeldSignIn(), makeHeldSignIn({ person: omar, entered: [makeEntered({ id: 'gone-1' }), LUMEN] })];
+  assert.deepEqual(await new WorkspaceSwitcher(copy).enteredBy(browser, 'lumen-1'), {
+    at: 1,
+    workspace: { id: 'lumen-1', name: 'Lumen Works', role: 'member' },
+  });
+});
+
+test('a sign-in entering a workspace nobody else holds leaves the other sign-ins as they are', () => {
+  const dana = makeKeptSignIn();
+  const omar = makeKeptSignIn({ slot: 'n-omar', way: { kind: 'name', name: 'Omar' }, entered: [] });
+  assert.deepEqual(enteredWith([dana, omar], omar, LUMEN), { kept: [{ ...omar, entered: [LUMEN] }], dropped: [] });
+});

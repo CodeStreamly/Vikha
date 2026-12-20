@@ -33,7 +33,7 @@ import { teamFrom, type TeamToml } from '../src/domain/team.ts';
 import { originOf, type Workspace, type WorkspaceDraft } from '../src/domain/workspace.ts';
 import type { Fixed } from '../src/domain/workspaceChange.ts';
 import { MemoryCosts, MemoryPayments, paymentsDoc, sourcedTasks, teamFile } from './support.ts';
-import { MemoryWorkspaces } from './memoryWorkspaces.ts';
+import { MemoryBelonging, MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { makeWorkspaceDraft, makeWorkspaceSettings } from './workspaces.ts';
 
 /** The fixtures' team as its file is written: Dana (dev-1, with her email) and Pat (pm-1, with none). */
@@ -184,6 +184,7 @@ export interface MemoryCopy {
   readonly folders: MemoryFolders;
   readonly studio: MemoryStudio;
   readonly members: MemoryMembers;
+  readonly belonging: MemoryBelonging;
   readonly payments: MemoryPayments;
   readonly costs: MemoryCosts;
   readonly said: string[];
@@ -191,13 +192,14 @@ export interface MemoryCopy {
 
 /** The copy opened over memory, holding the store's workspace (none by default), its environment setting these. */
 export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}): Promise<MemoryCopy> {
-  const [folders, payments, costs, studio, members] = [
+  const [folders, payments, costs, studio, members, belonging] = [
     new MemoryFolders(),
     new MemoryPayments(),
     new MemoryCosts(),
     new MemoryStudio(),
     new MemoryMembers(),
-  ];
+    new MemoryBelonging(),
+  ] as const;
   const said: string[] = [];
   const calendar = { demo: '2026-12-04' };
   const partsOf = (workspace: Workspace | null): Promise<Parts> => {
@@ -217,12 +219,10 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
       fixed: workspace === null ? {} : fixed,
     });
   };
-  const say = (line: string): void => {
-    said.push(line);
-  };
-  const deps = { store, files: folders, demo: studio, members, partsOf, say };
+  const say = (line: string): number => said.push(line);
+  const deps = { store, belonging, files: folders, demo: studio, members, partsOf, say };
   const copy = await CopyWorkspace.open(deps, await store.first());
-  return { copy, calendar, store, folders, studio, members, payments, costs, said };
+  return { copy, calendar, store, folders, studio, members, belonging, payments, costs, said };
 }
 
 /** The copy holding a kept workspace with the fixtures' team, which no one owns yet, its environment setting these. */

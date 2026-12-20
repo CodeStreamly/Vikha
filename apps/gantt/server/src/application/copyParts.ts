@@ -6,7 +6,7 @@ import type { Workspace } from '../domain/workspace.ts';
 import type { CostsService, PaymentsService } from './money.ts';
 import type { Clock, TeamSource } from './ports.ts';
 import type { PlanService } from './refresh.ts';
-import type { DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
+import type { Belonging, DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 
 /**
  * What follows the workspace: its plan, money and team, the tracker it pulls (if any), its time zone and clock,
@@ -26,10 +26,12 @@ export interface Parts {
 
 /**
  * What the copy's workspace is kept with: the store, the files beside it, the studio a demo is filled with, its
- * members, how its parts are made, where it logs.
+ * members and who belongs to the copy's workspaces, whether it is the copy's first, how its parts are made, where it
+ * logs.
  */
 export interface CopyDeps {
   readonly store: Workspaces;
+  readonly belonging: Belonging;
   readonly files: WorkspaceFiles;
   readonly demo: DemoContent;
   readonly members: MembersStore;
@@ -37,6 +39,11 @@ export interface CopyDeps {
   readonly partsOf: (workspace: Workspace | null) => Promise<Parts>;
   /** One line to the server's log. */
   readonly say: (line: string) => void;
+}
+
+/** A clock that always reads the time of the workspace the copy's workspace holds now, so a schedule follows a change. */
+export function heldClock(copy: { parts(): Parts }): Clock {
+  return { today: () => copy.parts().clock.today(), minute: () => copy.parts().clock.minute() };
 }
 
 /** What hears the parts made again. */

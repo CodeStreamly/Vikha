@@ -40,6 +40,7 @@ const ROUTES = [
   'GET /api/settings',
   'GET /api/updates',
   'GET /api/workspace',
+  'GET /api/workspaces',
   'GET /auth/back',
   'GET /auth/start/:way{[a-z_]{1,32}}',
   'GET /health',
@@ -55,12 +56,14 @@ const ROUTES = [
   'POST /api/updates/check',
   'POST /api/who',
   'POST /api/workspace/delete',
+  'POST /api/workspaces',
   'POST /mcp/consent',
   'POST /mcp/register',
   'POST /mcp/token',
   'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}',
   'PUT /api/match',
   'PUT /api/members',
+  'PUT /api/session',
   'PUT /api/settings',
   'PUT /api/workspace',
 ];
@@ -118,6 +121,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}': 200 },
     ...{ "tools/list with Quillbrook's key": 401, "tools/list with Quillbrook's token": 401 },
     ...{ 'POST /api/sign-out': 204, 'POST /api/workspace/delete': 204 },
+    ...{ 'POST /api/workspaces': 201, 'PUT /api/session to Quillbrook': 403 },
   };
 }
 
@@ -153,7 +157,7 @@ test(
       settings: { motto: 'Acme motto' },
       members: ['omar@acme.example'],
     });
-    assert.deepEqual(run.left, ['Quillbrook Studio']);
+    assert.deepEqual(run.left, ['Acme Annex', 'Quillbrook Studio']);
   },
   RUN,
 );

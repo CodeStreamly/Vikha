@@ -104,6 +104,7 @@ test('every database store method that reads or writes a list has a test countin
     'DbAgentAccess.connections',
     'DbAgentAccess.redeem',
     'DbAgentAccess.rotate',
+    'DbBelonging.allOf',
     'DbCosts.ids',
     'DbCosts.remove',
     'DbMembers.kept',

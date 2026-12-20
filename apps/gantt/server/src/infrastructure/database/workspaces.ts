@@ -28,7 +28,7 @@ const SETTINGS = z.object({
   }),
   timeOff: z.object({ calendarId: z.string() }),
   team: TEAM.optional(),
-  origin: z.enum(['environment', 'demo']).optional(),
+  origin: z.enum(['environment', 'demo', 'made']).optional(),
   owner: z.string().optional(),
   madeOn: z.iso.date().optional(),
   caughtUpTo: z.iso.date().optional(),
@@ -130,6 +130,11 @@ export class DbWorkspaces extends DbStore implements Workspaces {
         .execute();
       return await this.#keep(trx, draft);
     });
+  }
+
+  /** Keep the draft beside the copy's workspaces, which marked the copy already: the workspace kept. */
+  keepBeside(draft: WorkspaceDraft): Promise<Workspace> {
+    return this.#keep(this.db, draft);
   }
 
   /** Keep this email, lower case, as the workspace's owner. */

@@ -101,7 +101,7 @@ test('a local copy asks who enters, by name only, before anyone has', async () =
   ]);
 });
 
-test('the name typed is kept in a closed cookie, and the session names its person as the owner after', async () => {
+test('AC1: the name typed is kept in a closed cookie of its own with the workspace it entered, which opens', async () => {
   const send = await appOver();
   const [status, entered, cookie] = await send({ path: '/api/who', body: { name: '  Ola Berg ' } });
   const root = folder();
@@ -115,7 +115,10 @@ test('the name typed is kept in a closed cookie, and the session names its perso
       200,
       { person: makeLocalOwner('Ola Berg') },
       [200, { person: makeLocalOwner('Ola Berg'), ways: ['name'], empty: false }, ''],
-      ['vikha_who=T2xhIEJlcmc; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax'],
+      [
+        'vikha_in_nebbb56d772d2d839ceae=eyJ3YXkiOnsia2luZCI6Im5hbWUiLCJuYW1lIjoiT2xhIEJlcmcifSwiZW50ZXJlZCI6W3siaWQiOiJ3b3Jrc3BhY2UtMSIsIm5hbWUiOiJBY21lIn1dfQ; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
+        'vikha_workspace=workspace-1; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
+      ],
     ],
   );
 });

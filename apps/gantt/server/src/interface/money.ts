@@ -138,7 +138,7 @@ function reported(c: Ctx, services: Services, text: string): Response {
  * @security every person - a change's author is the caller as the server knows them, never one the body names.
  */
 async function authored<C extends { readonly by: string }>(c: Ctx, services: Services, change: C): Promise<C> {
-  const person = await askingPerson(c, services);
+  const person = askingPerson(c, services);
   return { ...change, by: await authorOf(services.workspace, person?.email ?? null, change.by) };
 }
 

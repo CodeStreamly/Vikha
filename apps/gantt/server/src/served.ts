@@ -18,9 +18,11 @@ import { EntryService } from './application/entry.ts';
 import { planEventsOver } from './application/planEvents.ts';
 import type { SettingsStore } from './application/ports.ts';
 import { SignInService } from './application/signIn.ts';
+import { WorkspaceSwitcher } from './application/switcher.ts';
 import type { Door } from './application/signInPorts.ts';
 import { TeamAccess } from './application/teamAccess.ts';
 import { TrackerMatchService } from './application/trackerMatch.ts';
+import type { Parts } from './application/copyParts.ts';
 import { CopyWorkspace } from './application/workspace.ts';
 import type { Workspace } from './domain/workspace.ts';
 import { settle, value, type Env } from './environment.ts';
@@ -134,11 +136,13 @@ export function servicesOf({ env, db, wide }: Around, workspace: CopyWorkspace):
 export class ServedCopy implements ServedWorkspaces {
   readonly #workspaces: CopyWorkspaces;
   readonly #make: (workspace: CopyWorkspace) => Services;
+  readonly switcher: WorkspaceSwitcher;
 
   /** Over these workspaces, each one's services made this way. */
   constructor(workspaces: CopyWorkspaces, make: (workspace: CopyWorkspace) => Services) {
     this.#workspaces = workspaces;
     this.#make = make;
+    this.switcher = new WorkspaceSwitcher(workspaces);
   }
 
   /** The services of the copy's first workspace. */
@@ -161,8 +165,10 @@ export async function copyOver(given: Env, db: Kysely<Database>): Promise<CopyWo
   const folders = new WorkspaceFolders(tasksRoot(given));
   if (workspace !== null) folders.moveOldTasks(workspace.id);
   const ground = { env: given, db, store, folders };
+  const belonging = new DbBelonging(db);
   const deps = {
     store,
+    belonging,
     files: folders,
     demo: STUDIO,
     members: new DbMembers(db),
@@ -172,9 +178,10 @@ export async function copyOver(given: Env, db: Kysely<Database>): Promise<CopyWo
     },
   };
   const first = await CopyWorkspace.open(deps, workspace);
-  const beside = { ...deps, partsOf: (held: Workspace | null) => partsFor({ ...ground, isFirst: false }, held) };
+  const besideParts = (held: Workspace | null): Promise<Parts> => partsFor({ ...ground, isFirst: false }, held);
+  const beside = { ...deps, partsOf: besideParts };
   const open = (opened: Workspace): Promise<CopyWorkspace> => CopyWorkspace.open(beside, opened);
   const memberOf = (held: CopyWorkspace, email: string): Promise<WorkspaceMember | null> =>
     new TeamAccess(held, deps.members).memberOf(email);
-  return new CopyWorkspaces(first, { store, belonging: new DbBelonging(db), open, memberOf });
+  return new CopyWorkspaces(first, { store, belonging, open, memberOf });
 }

@@ -1,14 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Each person's own first workspace in the database: the oldest they own, as its settings name the owner, else the
- * oldest where their member's row is active.
+ * The workspaces each person belongs to in the database, as the rights guard lets them in.
  *
  * @remarks
- * An email is compared in lower case, as the owner and the members' rows keep it. An invited member, not in yet, and
- * one who left are not found, as the rights guard lets neither in (`domain/members.ts`).
+ * They own it, as its settings name the owner; their member's row is active; or its team names them by their email
+ * with no row that says otherwise. Their own first is the oldest they own, else the oldest of the others.
+ * An email is compared in lower case, as the owner and the members' rows keep it and the team is read
+ * (`domain/members.ts`). An invited member, not in yet, and one who left are not found, on the team or off it, as the
+ * rights guard lets neither in.
  */
-import { sql, type ExpressionBuilder, type SqlBool, type Expression } from 'kysely';
+import { sql, type ExpressionBuilder, type Expression, type SelectQueryBuilder, type SqlBool } from 'kysely';
 import type { Belonging } from '../../application/workspacePorts.ts';
 import { DbStore } from './queries.ts';
 import type { Database } from './schema.ts';
@@ -18,30 +20,52 @@ function ownedBy(email: string): Expression<SqlBool> {
   return sql<SqlBool>`coalesce(workspaces.settings->>'owner' = ${email}, false)`;
 }
 
-/** Whether the workspace of the row is this email's, lower case: they own it or are an active member of it. */
-function theirs(eb: ExpressionBuilder<Database, 'workspaces'>, email: string): Expression<SqlBool> {
-  const row = eb
+/** Whether the workspace's team names this email, lower case: its settings' people, when they are a list. */
+function onTeam(email: string): Expression<SqlBool> {
+  const people = sql`workspaces.settings->'team'->'person'`;
+  return sql<SqlBool>`EXISTS (SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(${people}) = 'array' THEN ${people} ELSE '[]'::jsonb END) AS person
+    WHERE lower(person->>'email') = ${email})`;
+}
+
+/** The rows of the workspace kept for this email, lower case, in these states. */
+function rowsIn(
+  eb: ExpressionBuilder<Database, 'workspaces'>,
+  email: string,
+  active: boolean,
+): SelectQueryBuilder<Database, 'workspace_members', { email: string }> {
+  return eb
     .selectFrom('workspace_members')
     .select('workspace_members.email')
     .whereRef('workspace_members.workspace_id', '=', 'workspaces.id')
     .where('workspace_members.email', '=', email)
-    .where('workspace_members.state', '=', 'active');
-  return eb.or([ownedBy(email), eb.exists(row)]);
+    .where('workspace_members.state', active ? '=' : '<>', 'active');
 }
 
-/** Each person's own first workspace, read from the workspaces and their members. */
+/** Whether the workspace of the row is this email's: they own it, their row is active, or its team names them with no other row. */
+function theirs(eb: ExpressionBuilder<Database, 'workspaces'>, email: string): Expression<SqlBool> {
+  const named = eb.and([onTeam(email), eb.not(eb.exists(rowsIn(eb, email, false)))]);
+  return eb.or([ownedBy(email), eb.exists(rowsIn(eb, email, true)), named]);
+}
+
+/** The workspaces people belong to, read from the workspaces, their teams and their members. */
 export class DbBelonging extends DbStore implements Belonging {
-  /** The person's first workspace: the oldest they own, else the oldest they are an active member of; null for none. */
+  /** The person's first workspace: the oldest they own, else the oldest they belong to; null for none. */
   async firstOf(email: string): Promise<string | null> {
+    return (await this.allOf(email))[0] ?? null;
+  }
+
+  /** Every workspace the person belongs to, by id: the ones they own first, each group the oldest first. */
+  async allOf(email: string): Promise<string[]> {
     const wanted = email.toLowerCase();
-    const row = await this.db
+    const rows = await this.db
       .selectFrom('workspaces')
       .select('workspaces.id')
       .where((eb) => theirs(eb, wanted))
       .orderBy(ownedBy(wanted), 'desc')
       .orderBy('workspaces.created_at')
       .orderBy('workspaces.id')
-      .executeTakeFirst();
-    return row?.id ?? null;
+      .execute();
+    return rows.map((row) => row.id);
   }
 }

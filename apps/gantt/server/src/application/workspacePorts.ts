@@ -16,6 +16,8 @@ export interface Workspaces {
   hadOne(): Promise<boolean>;
   /** Keep the draft as the copy's first workspace and mark the copy as having had one; null when it holds one already. */
   keepFirst(draft: WorkspaceDraft): Promise<Workspace | null>;
+  /** Keep the draft as another workspace beside the copy's, which has had one already: the workspace kept. */
+  keepBeside(draft: WorkspaceDraft): Promise<Workspace>;
   /** Keep this team in the workspace, in place of the one it holds. */
   keepTeam(id: string, team: TeamToml): Promise<void>;
   /** Keep the day a demo workspace was last caught up to, `YYYY-MM-DD`. */
@@ -42,15 +44,42 @@ export interface WorkspaceFiles {
 }
 
 /**
- * Each person's own first workspace, by email: the first they own, else the first where their member's row is active.
+ * The workspaces each person belongs to, by email, as the rights guard lets them in: the ones they own, the ones where
+ * their member's row is active, and the ones whose team names them with no row that says otherwise.
  *
  * @remarks
- * The owner is named in the workspace's settings, never a row (`MembersStore`). One on a workspace's team with no row
- * is let in by the rights guard but is not found here: they reach it when their request names it.
+ * The owner is named in the workspace's settings, never a row (`MembersStore`).
  */
 export interface Belonging {
-  /** The id of the person's own first workspace: the first they own, else the first they are an active member of. */
+  /** The id of the person's own first workspace: the first they own, else the first they belong to; null for none. */
   firstOf(email: string): Promise<string | null>;
+  /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
+  allOf(email: string): Promise<string[]>;
+}
+
+/** A workspace as a browser remembers entering it: its id and its name then. */
+export interface Entered {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** A workspace a person is in, as the switcher shows it: its id, its name now and their role there. */
+export interface Membership extends Entered {
+  readonly role: AccessRole;
+}
+
+/** The copy's workspaces as the switcher meets them: who is in which, and a new one made. */
+export interface SwitcherWorkspaces {
+  /** The workspace with this id and the person's role in it, when they are an active member; null when not, or none. */
+  memberIn(id: string, email: string): Promise<Membership | null>;
+  /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
+  allOf(email: string): Promise<readonly string[]>;
+  /**
+   * A new empty workspace with this name, owned by this email, beside the copy's others.
+   *
+   * @throws RefusedError when the name is not one, or the copy holds no workspace yet.
+   */
+  make(owner: string, name: string): Promise<Entered>;
 }
 
 /** A procurement of the demo, its project named by name (the plan gives its id). */

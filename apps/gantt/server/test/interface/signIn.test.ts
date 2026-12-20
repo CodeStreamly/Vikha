@@ -48,6 +48,23 @@ async function afterExpiry(path: string): Promise<readonly [number, string[]]> {
   });
 }
 
+/** Dana's account's own cookie: one per account, named by a hash of her id at the sign-in server. */
+const DANA_COOKIE = 'vikha_in_a7fd12a9bcb204ffd22cd';
+
+/**
+ * The value of Dana's cookie, base64url JSON: her way in (the account's session, `access-1` and `refresh-1`, her
+ * email) and Acme (`workspace-1`) entered with it.
+ */
+const DANA_SIGNED_IN =
+  'eyJ3YXkiOnsia2luZCI6ImFjY291bnQiLCJzZXNzaW9uIjp7ImFjY2VzcyI6ImFjY2Vzcy0xIiwicmVmcmVzaCI6InJlZnJlc2gtMSJ9LCJlbWFpbCI6ImRhbmFAYWNtZS5leGFtcGxlIn0sImVudGVyZWQiOlt7ImlkIjoid29ya3NwYWNlLTEiLCJuYW1lIjoiQWNtZSJ9XX0';
+
+/** The same after her session was renewed to `access-2` and `refresh-2`. */
+const DANA_RENEWED =
+  'eyJ3YXkiOnsia2luZCI6ImFjY291bnQiLCJzZXNzaW9uIjp7ImFjY2VzcyI6ImFjY2Vzcy0yIiwicmVmcmVzaCI6InJlZnJlc2gtMiJ9LCJlbWFpbCI6ImRhbmFAYWNtZS5leGFtcGxlIn0sImVudGVyZWQiOlt7ImlkIjoid29ya3NwYWNlLTEiLCJuYW1lIjoiQWNtZSJ9XX0';
+
+/** The attributes of a cookie kept thirty days. */
+const KEPT_30 = 'Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax';
+
 test('a copy without sign-in asks who enters, by name, and keeps its routes open', async () => {
   const root = folder();
   const served = { ...(await services(root, new KeptReports())), signIn: null };
@@ -83,7 +100,7 @@ test('starting sends the browser to the sign-in server with a challenge and keep
   );
 });
 
-test('the answer coming back signs the person in, and the session opens the api and names them', async () => {
+test('AC1: the answer coming back keeps the account in its own cookie with the workspace it entered, which opens the api and names them', async () => {
   const [{ location, cookies }, plan, session] = await signingIn(new MemoryIdentities(), async (url) => {
     const done = await signedIn(url);
     return [
@@ -94,7 +111,7 @@ test('the answer coming back signs the person in, and the session opens the api 
   });
   assert.deepEqual(
     [location, cookies, plan, session],
-    ['/', 'vikha_access=access-1; vikha_refresh=refresh-1', 200, makeOwnerSession()],
+    ['/', `${DANA_COOKIE}=${DANA_SIGNED_IN}; vikha_workspace=workspace-1`, 200, makeOwnerSession()],
   );
 });
 
@@ -107,8 +124,8 @@ test('a session cookie is closed to the page, sent only over https and kept for 
     );
   });
   assert.deepEqual(set, [
-    'vikha_access=access-1; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
-    'vikha_refresh=refresh-1; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
+    `${DANA_COOKIE}=${DANA_SIGNED_IN}; ${KEPT_30}`,
+    `vikha_workspace=workspace-1; ${KEPT_30}`,
     'vikha_verifier=; Path=/auth; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
   ]);
 });
@@ -153,9 +170,8 @@ test('signing out ends the session at the server, clears the cookies, and the ol
     [
       204,
       [
-        'vikha_access=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
-        'vikha_refresh=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
-        'vikha_who=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+        `${DANA_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+        'vikha_workspace=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
       ],
       ['access-1'],
       401,
@@ -163,14 +179,8 @@ test('signing out ends the session at the server, clears the cookies, and the ol
   );
 });
 
-test('an expired access token is renewed with the refresh token, and the new pair goes back in the cookies', async () => {
-  assert.deepEqual(await afterExpiry('/api/plan'), [
-    200,
-    [
-      'vikha_access=access-2; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
-      'vikha_refresh=refresh-2; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
-    ],
-  ]);
+test("an expired access token is renewed with the refresh token, and the new pair goes back in the account's cookie", async () => {
+  assert.deepEqual(await afterExpiry('/api/plan'), [200, [`${DANA_COOKIE}=${DANA_RENEWED}; ${KEPT_30}`]]);
 });
 
 test('a copy without sign-in has no way to sign in, and signing out there only forgets who entered', async () => {
@@ -241,10 +251,7 @@ test('the session cookie is found among others, keeps an = in its value, and an 
 
 test('asking who is signed in renews an expired access token too', async () => {
   const [status, set] = await afterExpiry('/api/session');
-  assert.deepEqual(
-    [status, set.map((line) => line.split(';')[0])],
-    [200, ['vikha_access=access-2', 'vikha_refresh=refresh-2']],
-  );
+  assert.deepEqual([status, set.map((line) => line.split(';')[0])], [200, [`${DANA_COOKIE}=${DANA_RENEWED}`]]);
 });
 
 test('the way in and the way out are never cached', async () => {
