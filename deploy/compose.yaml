@@ -34,6 +34,8 @@ services:
     volumes:
       - ./secrets:/from:ro
       - secrets:/to
+      - data:/data
+      - ./secrets:/keep
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -52,6 +54,23 @@ services:
         for_app google-oauth-client.json
         for_app google-calendar-token.json
         chmod 0755 /to
+        # the key that seals the workspaces' tokens: the app reads it in the volume `data`, which `down -v` removes,
+        # so the folder keeps it too (secrets/workspace.key, the folder's owner, 0600) and puts it back; a new copy
+        # gets one here, 32 random bytes in base64 as the app makes it. A key already in place is never replaced.
+        keep_key() {
+          if [ ! -f "$$1/workspace.key" ]; then
+            if [ -f "$$2/workspace.key" ]; then cp "$$2/workspace.key" "$$1/workspace.key.part"
+            else head -c 32 /dev/urandom | base64 | tr -d '\n' > "$$1/workspace.key.part"; fi
+            chown 10001:10001 "$$1/workspace.key.part" && chmod 0600 "$$1/workspace.key.part"
+            mv "$$1/workspace.key.part" "$$1/workspace.key"
+          fi
+          if [ ! -f "$$2/workspace.key" ]; then
+            cp "$$1/workspace.key" "$$2/workspace.key.part" && chmod 0600 "$$2/workspace.key.part"
+            chown "$$(stat -c %u:%g "$$2")" "$$2/workspace.key.part" && mv "$$2/workspace.key.part" "$$2/workspace.key"
+          fi
+          chown 10001:10001 "$$1"
+        }
+        keep_key /data /keep
 
   # PostgreSQL 17, the major version development runs (apps/gantt/supabase/config.jsonc), so dumps move both ways.
   # On its first start (an empty volume) the config `app-role` makes the app's role `vikha`: no superuser, it may

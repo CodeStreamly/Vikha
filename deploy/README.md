@@ -61,14 +61,14 @@ cannot do this: it mounts the host file with the host's owner and ignores `uid`,
 
 ## The copy's folder
 
-| Path               | What                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------------------------------ |
-| the bundle's files | `compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`, the manifest   |
-| `.env`             | the release the copy runs, the updater's three lines, and the workspace's settings (`.env.example`)    |
-| `secrets/`         | `db_password` (the app's role), `db_admin_password` (the superuser), `updater_secret`, the workspace's |
-| `team/config.toml` | the people, their norms and the time zone (`apps/gantt/seed/team/config.toml` shows the shape)         |
-| `finance/`         | `payments.json`, read once by `import-payments` (`apps/gantt/seed/finance/payments.json` shows it)     |
-| `backups/`         | the dumps: `gantt-<date>.dump` daily, `gantt-<date>-<time>-stop.dump` at a stop, 30 days kept          |
+| Path               | What                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| the bundle's files | `compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`, the manifest       |
+| `.env`             | the release the copy runs, the updater's three lines, and the workspace's settings (`.env.example`)        |
+| `secrets/`         | `db_password`, `db_admin_password`, `updater_secret`, `confluence.env`, `workspace.key` (seals the tokens) |
+| `team/config.toml` | the people, their norms and the time zone (`apps/gantt/seed/team/config.toml` shows the shape)             |
+| `finance/`         | `payments.json`, read once by `import-payments` (`apps/gantt/seed/finance/payments.json` shows it)         |
+| `backups/`         | the dumps: `gantt-<date>.dump` daily, `gantt-<date>-<time>-stop.dump` at a stop, 30 days kept              |
 
 **Moving the folder.** The containers keep the absolute paths of their bind mounts (`secrets/`, `backups/`), and
 a plain `docker compose up -d` from the new place does not recreate every one of them: the database then fails to
@@ -177,8 +177,11 @@ An AI agent works in the copy at `https://<VIKHA_DOMAIN>/mcp` with the copy's ke
 
 ## Restore it after the volumes were lost
 
-The newest dump of `backups/` loads into the copy's empty database as the app's role, in one transaction, the way
-`scripts/restore.sh` loads one in development (`restore_into` in `backups.sh`):
+The tokens a workspace keeps in the database are sealed with `secrets/workspace.key`, which every start puts back
+into the volume, so a dump comes back whole only beside the folder's key: restore in the same folder, or copy
+`secrets/workspace.key` from the old one before the first start. The newest dump of `backups/` loads into the
+copy's empty database as the app's role, in one transaction, the way `scripts/restore.sh` loads one in development
+(`restore_into` in `backups.sh`):
 
 ```sh
 docker compose up -d --wait db
