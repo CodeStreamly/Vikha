@@ -12,7 +12,7 @@ import { connect } from '../../src/infrastructure/database/connection.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { DbTeam } from '../../src/infrastructure/database/team.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
-import type { Workspace, WorkspaceDraft } from '../../src/domain/workspace.ts';
+import { madeDraft, type Workspace, type WorkspaceDraft } from '../../src/domain/workspace.ts';
 import {
   makeKey,
   makeTeamToml,
@@ -175,5 +175,19 @@ test("a wipe deletes the workspace and every row of its data, and keeps the copy
       SELECT (SELECT count(*) FROM workspaces) || ',' || (SELECT count(*) FROM agent_key) || ','
         || (SELECT count(*) FROM settings) || ',' || (SELECT count(*) FROM nbu_rates) AS left`.execute(db);
     assert.deepEqual([rows[0]?.left, await store.first(), await store.hadOne()], ['0,0,0,1', null, true]);
+  });
+});
+
+test("a workspace a person made is never the copy's first, also once the first was deleted and the copy restarts", async () => {
+  await withMigrated(async (db, url) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const first = await keptFirst(store);
+    await store.keepBeside(madeDraft({ owner: makeEmail('omar'), name: 'Lumen Works' }));
+    const whileHeld = (await store.first())?.name;
+    await store.wipe(first.id);
+    const again = connect(url);
+    const restarted = await new DbWorkspaces(again, new Sealer(makeKey())).first();
+    await again.destroy();
+    assert.deepEqual([whileHeld, restarted], ['Acme', null]);
   });
 });

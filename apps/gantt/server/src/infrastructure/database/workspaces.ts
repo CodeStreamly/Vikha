@@ -4,7 +4,7 @@
  * The workspaces in the database: their settings as a validated JSON object, their tokens sealed with the copy's key;
  * and the copy's mark, kept once it has had a workspace and never deleted with one.
  */
-import { sql, type Kysely, type RawBuilder } from 'kysely';
+import { sql, type Kysely, type RawBuilder, type SqlBool } from 'kysely';
 import { z } from 'zod';
 import type { Workspaces } from '../../application/ports.ts';
 import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
@@ -85,11 +85,12 @@ export class DbWorkspaces extends DbStore implements Workspaces {
     this.#sealer = sealer;
   }
 
-  /** The first workspace; null when the copy holds none. */
+  /** The copy's first workspace, never one a person made; null when the copy holds none. */
   async first(): Promise<Workspace | null> {
     const row = await this.db
       .selectFrom('workspaces')
       .select(['id', 'name', 'settings', 'secrets'])
+      .where((eb) => sql<SqlBool>`${eb.ref('settings')}->>'origin' is distinct from ${'made'}`)
       .orderBy('created_at')
       .orderBy('id')
       .executeTakeFirst();
