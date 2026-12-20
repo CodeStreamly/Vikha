@@ -17,3 +17,6 @@ description: Start Vikha locally (local Supabase, then docker compose) and open 
   `apps/gantt/seed/` and `.workspace/` (git ignores it), and `bash scripts/seed.sh` starts it and loads the seed. A
   team's own data lives in its copy's folder outside the repository, run from a released image (`deploy/README.md`).
   Never copy anything from a team's folders into git.
+- A fix the owner checks in a team's copy on this Mac goes there before its gate and its commit:
+  `.venv/bin/python scripts/checks/try_in_copy.py <the copy's folder>` builds the working tree's image and runs the
+  copy on it in minutes, its night update off; the gate and the commit follow while he looks.
