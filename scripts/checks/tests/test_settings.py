@@ -69,7 +69,7 @@ def test_every_python_hook_runs_through_the_launcher_that_keeps_the_repair_open(
     scripts = [
         str(hook.get("command", "")) for _, hook in every_hook() if "/scripts/checks/" in str(hook.get("command"))
     ]
-    assert len(scripts) == 9
+    assert len(scripts) == 11
     assert all('exec "$p" "$CLAUDE_PROJECT_DIR/scripts/checks/guard_run.py" "' in command for command in scripts)
 
 
@@ -84,22 +84,29 @@ def run(command: str, project: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_only_the_guards_and_the_handover_are_wired() -> None:
+def test_only_the_guards_and_the_session_hooks_are_wired() -> None:
     events = sorted({event for event, _ in every_hook()})
-    assert events == ["PostToolUse", "PreToolUse", "SessionStart", "WorktreeCreate", "WorktreeRemove"]
-    assert [hook["type"] for _, hook in every_hook()] == ["command"] * 11
+    assert events == ["PostToolUse", "PreCompact", "PreToolUse", "SessionStart", "WorktreeCreate", "WorktreeRemove"]
+    assert [hook["type"] for _, hook in every_hook()] == ["command"] * 13
+
+
+def missing_python_exit(command: str) -> int:
+    """What a hook exits with when the repository's Python is missing: 2 refuses, but on PreCompact 2 would block
+    the compaction itself (docs: hooks, exit code 2 behavior), so the compaction keeper lets it go on."""
+    return 0 if "/compact_keep.py" in command else 2
 
 
 def test_every_hook_runs_on_the_repository_python_only() -> None:
     commands = hook_commands()
-    assert len(commands) == 9
-    assert all('/.venv/bin/python"' in c and "p=python3" not in c and "exit 2" in c for c in commands)
+    assert len(commands) == 11
+    assert all('/.venv/bin/python"' in c and "p=python3" not in c for c in commands)
+    assert [f"exit {missing_python_exit(c)};" in c for c in commands] == [True] * 11
 
 
 @pytest.mark.parametrize("command", hook_commands())
-def test_a_hook_without_the_repository_python_refuses(command: str, tmp_path: Path) -> None:
+def test_a_hook_without_the_repository_python_says_how_to_repair_it(command: str, tmp_path: Path) -> None:
     done = run(command, tmp_path)
-    assert done.returncode == 2
+    assert done.returncode == missing_python_exit(command)
     assert "run bash scripts/setup.sh" in done.stderr
 
 
@@ -140,11 +147,13 @@ def test_every_hook_script_is_measured_by_coverage() -> None:
     scripts = {name for c in hook_commands() for name in firsts(re.compile(r"scripts/checks/(\w+)\.py"), c)}
     assert sorted(scripts) == [
         "commit_gate",
+        "compact_keep",
         "database_guard",
         "guard_run",
         "history_guard",
         "migration_docs_guard",
         "sandbox_exit_guard",
+        "session_facts",
         "session_handover",
     ]
     assert sorted(scripts - measured) == []

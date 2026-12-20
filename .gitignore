@@ -22,8 +22,8 @@ apps/gantt/.secrets/
 
 # Claude Code worktrees of background agents (each is its own checkout)
 .claude/worktrees/
-# Saved state of a Claude Code compaction; the hooks keep it in ~/.claude/vikha-compact/, never here
-.compact/
+# The session hooks' own records (scripts/checks/compact_keep.py: the owner's words kept before a compaction)
+.claude/state/
 
 # Files waiting for the owner to delete them by hand; agents move here (a delete git cannot undo asks the owner)
 _to_delete/

@@ -148,17 +148,19 @@ and code quality is the stages' job. The table below is drawn by `scripts/checks
 
 [//]: # 'hooks:start'
 
-| Event        | Matcher                      | Script                           | Level | What it does                                                                                                         |
-| ------------ | ---------------------------- | -------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- |
-| PreToolUse   | `Bash`                       | `commit_gate.py`                 | deny  | The commit gate: an agent commits or pushes only the tree the last full green quality run checked.                   |
-| PreToolUse   | `Bash`                       | `history_guard.py`               | deny  | No command rewrites git history or throws away uncommitted work: refused at the moment it is typed, with the reason. |
-| PreToolUse   | `Bash`                       | `sandbox_exit_guard.py`          | deny  | A command that runs outside Claude Code's sandbox runs only from the repository's own root.                          |
-| PreToolUse   | `Bash`                       | `database_guard.py`              | deny  | Only the local development database may be wiped or changed by hand; every other one is left alone.                  |
-| PreToolUse   | `Bash`                       | `migration_docs_guard.py`        | deny  | A migration or its rollback is written only after this agent asked Context7 how, within the hour.                    |
-| PreToolUse   | `Write`, `Edit`, `MultiEdit` | `migration_docs_guard.py`        | deny  | A migration or its rollback is written only after this agent asked Context7 how, within the hour.                    |
-| PreToolUse   | `mcp__.*[Ss]upabase.*`       | `database_guard.py`              | deny  | Only the local development database may be wiped or changed by hand; every other one is left alone.                  |
-| PostToolUse  | `mcp__Context7__query-docs`  | `migration_docs_guard.py record` | nudge | A migration or its rollback is written only after this agent asked Context7 how, within the hour.                    |
-| SessionStart | `startup`, `clear`           | `session_handover.py`            | nudge | Hands a new session what the last one left: the owner's last words and the open items of the task list.              |
+| Event        | Matcher                       | Script                           | Level | What it does                                                                                                         |
+| ------------ | ----------------------------- | -------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- |
+| PreToolUse   | `Bash`                        | `commit_gate.py`                 | deny  | The commit gate: an agent commits or pushes only the tree the last full green quality run checked.                   |
+| PreToolUse   | `Bash`                        | `history_guard.py`               | deny  | No command rewrites git history or throws away uncommitted work: refused at the moment it is typed, with the reason. |
+| PreToolUse   | `Bash`                        | `sandbox_exit_guard.py`          | deny  | A command that runs outside Claude Code's sandbox runs only from the repository's own root.                          |
+| PreToolUse   | `Bash`                        | `database_guard.py`              | deny  | Only the local development database may be wiped or changed by hand; every other one is left alone.                  |
+| PreToolUse   | `Bash`                        | `migration_docs_guard.py`        | deny  | A migration or its rollback is written only after this agent asked Context7 how, within the hour.                    |
+| PreToolUse   | `Write`, `Edit`, `MultiEdit`  | `migration_docs_guard.py`        | deny  | A migration or its rollback is written only after this agent asked Context7 how, within the hour.                    |
+| PreToolUse   | `mcp__.*[Ss]upabase.*`        | `database_guard.py`              | deny  | Only the local development database may be wiped or changed by hand; every other one is left alone.                  |
+| PostToolUse  | `mcp__Context7__query-docs`   | `migration_docs_guard.py record` | nudge | A migration or its rollback is written only after this agent asked Context7 how, within the hour.                    |
+| SessionStart | `startup`, `clear`, `compact` | `session_handover.py`            | nudge | Hands a new session what the last one left: the owner's last words and the open items of the task list.              |
+| SessionStart | `*`                           | `session_facts.py`               | nudge | Hands every session the repository's state read now: the time, the branch and HEAD, the changes, the commits ahead.  |
+| PreCompact   | `manual`, `auto`              | `compact_keep.py`                | nudge | Keeps the owner's last words and the repository's state word for word before a compaction summarises them.           |
 
 [//]: # 'hooks:end'
 
