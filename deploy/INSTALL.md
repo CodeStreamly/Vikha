@@ -15,6 +15,9 @@ What you end with: a copy of Vikha running in Docker on this machine, in a folde
   the copy runs:
   1. Where: the copy's folder (default `~/vikha`).
   2. New, or brought back from an old copy's folder (then: which folder).
+     Look for old copies first and offer each found as its own answer, with its full path:
+     `find ~ -maxdepth 4 -name compose.yaml -exec grep -l '^name: vikha$' {} + 2>/dev/null`, each parent folder
+     that also holds `.env` and `secrets/`. Recommend one found over «New»; a path is an answer, never «type it in».
   3. The address (default `vikha-team.local`).
   4. The port (default `63300`; if it is taken, say so and offer the next free one).
 - **Decide alone** the rest that needs no person, such as the compose project name.
