@@ -13,6 +13,7 @@ Each Markdown file under `.claude/rules/` is one rule (`.claude/rules/agents/wri
   with `paths:` when a file they match is touched; an agent reaches any rule through a link from a rule it read. So
   an orphan is a rule no other rule links to whose `paths:` match no file of the repository (or that has `paths:`
   with no pattern in them): it never loads and nothing points to it;
+- what every session reads over its budget (`rules_budget.py`);
 - the picture `PICTURE` behind the files. It is drawn from the rules alone (each rule a node, grouped by its folder,
   each link an edge) by `COMMAND`; the stage draws it in memory and compares.
 
@@ -29,6 +30,7 @@ from pathlib import Path
 
 from parsing import firsts, group
 from repo import ROOT, report, repository_files, text_of
+from rules_budget import always_problems, entry_problems
 
 LIMIT = 40  # the longest a rule may be, in lines: change it here and nowhere else
 RULES = ".claude/rules"
@@ -204,7 +206,8 @@ def picture(rules: list[Rule]) -> str:
 def check(root: Path, files: list[str], *, write: bool) -> int:
     """The stage over the rules of `root`; with `write`, the picture is drawn again first."""
     rules = read_rules(root)
-    found = problems(rules, files)
+    always = {rule.where: sum(len(line) + 1 for line in rule.lines) for rule in rules if rule.paths is None}
+    found = problems(rules, files) + always_problems(always) + entry_problems(root)
     drawn = picture(rules)
     target = root / PICTURE
     if write:

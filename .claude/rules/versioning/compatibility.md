@@ -1,3 +1,11 @@
+---
+paths:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'deploy/**'
+---
+
 # The old way keeps working two weeks after the release that announces its end
 
 A copy is never broken by an upgrade (`product/releases.md`), so a change that would be breaking

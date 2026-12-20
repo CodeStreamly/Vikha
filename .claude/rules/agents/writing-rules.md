@@ -15,6 +15,8 @@ paths:
   the only place of the number), the heading first and only once, every link `<area>/<name>.md` to a rule that
   exists, no orphan (a rule no rule links whose `paths:` match no file). A rule that grows past it is split in two.
   The graph's picture, `Docs/Rules-graph.md`, is redrawn by `uv run python scripts/checks/rules_graph.py --write`.
+- What every session reads is held to a budget (`scripts/checks/rules_budget.py`): the rules with no `paths:`
+  together, and `AGENTS.md` and `CLAUDE.md` each. A rule about some files gets their `paths:`; a procedure is a skill.
 - Short: what to do and why, not a wall of text. A procedure of several steps (taking a design version, checking a
   fix, running the app) is a skill in `.claude/skills/<name>/SKILL.md`, which loads when it is needed; the rule
   keeps one line that points to it.

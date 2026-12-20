@@ -1,3 +1,9 @@
+---
+paths:
+  - 'apps/*/web/**'
+  - 'apps/*/design-system/**'
+---
+
 # The design runs ahead; on the page what Vikha cannot do yet is inactive and marked «Soon»
 
 - The design draws every part as working, ahead of what Vikha can do; it never marks a part as coming. Its prototype

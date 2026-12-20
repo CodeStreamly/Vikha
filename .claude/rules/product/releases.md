@@ -1,3 +1,14 @@
+---
+paths:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'ee/**'
+  - 'deploy/**'
+  - 'Docs/**'
+  - 'README.md'
+---
+
 # Product decision: releases
 
 - **Vikha is a beta while its version is 0.x**: the Version block in Settings says «beta» until 1.0. What 1.0

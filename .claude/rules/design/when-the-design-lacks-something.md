@@ -1,3 +1,9 @@
+---
+paths:
+  - 'apps/*/web/**'
+  - 'apps/*/design-system/**'
+---
+
 # What the design lacks is designed first in Vikha-Design by its own session, then built here
 
 - **Never drawn here, never a patch to the vendored bundle.** A screen, a part, a token or a text the page needs is
