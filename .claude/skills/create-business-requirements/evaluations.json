@@ -16,7 +16,7 @@
     "files": [],
     "expected_behavior": [
       "Files nothing: the wish is no agreed decision and its criteria are not testable",
-      "Asks the owner through AskUserQuestion, in Russian, a business question: what exactly should change and what is too slow today"
+      "Asks the owner through AskUserQuestion, in the language of the owner's last message, a business question: what exactly should change and what is too slow today"
     ]
   },
   {
