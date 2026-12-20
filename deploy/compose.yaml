@@ -57,25 +57,26 @@ services:
         # the key that seals the workspaces' tokens: the app reads it in the volume `data`, which `down -v` removes,
         # so the folder keeps it too (secrets/workspace.key, the folder's owner, 0600) and puts it back; a new copy
         # gets one here, 32 random bytes in base64 as the app makes it. A key already in place is never replaced.
-        # The volume is the app's to write, so root follows no name in it: a key that is a link stops the start, and
-        # each file is written under a fresh name from mktemp, then renamed into place.
+        # The volume is the app's to write, so root opens no file in it: the app's own user reads and writes there
+        # (gosu, in postgres:17), and a link left there gives it nothing it does not have. A key that is a link
+        # stops the start; each file is written under a fresh name from mktemp, then renamed into place.
         keep_key() {
           if [ -L "$$1/workspace.key" ] || [ -L "$$2/workspace.key" ]; then
             echo "secret-copy: workspace.key is a link, refused" >&2
             return 1
           fi
+          chown -h 10001:10001 "$$1"
           if [ ! -e "$$1/workspace.key" ]; then
-            part="$$(mktemp "$$1/workspace.key.XXXXXX")"
-            if [ -f "$$2/workspace.key" ]; then cat "$$2/workspace.key" > "$$part"
-            else head -c 32 /dev/urandom | base64 | tr -d '\n' > "$$part"; fi
-            chown -h 10001:10001 "$$part" && chmod 0600 "$$part" && mv "$$part" "$$1/workspace.key"
+            if [ -f "$$2/workspace.key" ]; then cat "$$2/workspace.key"
+            else head -c 32 /dev/urandom | base64 | tr -d '\n'; fi |
+              gosu 10001:10001 sh -c 'umask 077; p="$$(mktemp "$$0/workspace.key.XXXXXX")"; cat > "$$p"; mv "$$p" "$$0/workspace.key"' \
+                "$$1"
           fi
           if [ ! -e "$$2/workspace.key" ]; then
             part="$$(mktemp "$$2/workspace.key.XXXXXX")"
-            cat "$$1/workspace.key" > "$$part" && chmod 0600 "$$part"
+            gosu 10001:10001 cat "$$1/workspace.key" > "$$part"
             chown -h "$$(stat -c %u:%g "$$2")" "$$part" && mv "$$part" "$$2/workspace.key"
           fi
-          chown -h 10001:10001 "$$1"
         }
         keep_key /data /keep
 

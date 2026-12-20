@@ -21,7 +21,7 @@ from repo import ROOT
 
 COPY = ROOT / "deploy/compose.yaml"
 KEY = "workspace.key"
-STAND_INS = "chown() { :; }\nstat() { echo 0:0; }\n"
+STAND_INS = 'chown() { :; }\nstat() { echo 0:0; }\ngosu() { shift; "$@"; }\n'
 
 
 def keep_key() -> str:
@@ -93,6 +93,14 @@ def test_a_part_file_the_app_left_is_never_written_through(tmp_path: Path) -> No
     run(data, folder)
     assert target.read_text() == "kept"
     assert len(base64.b64decode((data / KEY).read_text(), validate=True)) == 32
+
+
+def test_root_opens_no_file_in_the_app_s_volume_only_the_app_s_user_does() -> None:
+    lines = keep_key().splitlines()
+    touching = [line for line in lines if '"$1/' in line and not line.strip().startswith("if [")]
+    assert touching, "keep_key never touches the volume"
+    assert all("gosu 10001:10001" in line or line.strip().startswith('"$1"') for line in touching), touching
+    assert not [line for line in lines if re.search(r"(chmod|chown)[^\n]*\"\$1/", line)]
 
 
 def test_the_copy_runs_it_with_the_volume_and_the_folder_mounted() -> None:
