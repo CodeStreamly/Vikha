@@ -1,0 +1,159 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Nothing of one workspace reaches a person of another (#244): Acme's copy, wired by its composition root over a real
+ * PostgreSQL, serves its person and agent through every HTTP route and MCP tool while Quillbrook Studio sits in the
+ * same database under the same ids; no answer holds anything of Quillbrook's, its credentials open nothing, its rows
+ * stay as they were, Acme's writes land in Acme and Acme's delete leaves Quillbrook whole.
+ *
+ * @remarks
+ * Every route the app registers and every tool an agent is offered is written out here, so a new one fails the test
+ * until it is called too. The releases and the NBU are never asked: their sender refuses, as with no network.
+ */
+import assert from 'node:assert/strict';
+import { test, vi } from 'vitest';
+import type * as Http from '../../src/infrastructure/http.ts';
+import { crossed } from './crossing.ts';
+
+vi.mock('../../src/infrastructure/http.ts', async (original) => ({
+  ...(await original<typeof Http>()),
+  fetchSend: () => Promise.reject(new Error('no network in this test')),
+}));
+
+/** How long one run may take: a database made, migrated, filled and called some sixty times. */
+const RUN = 60_000;
+
+/** Every route the copy registers, with sign-in set up and without, as `METHOD path`. */
+const ROUTES = [
+  'ALL /mcp',
+  'DELETE /api/connections/:grant{[A-Za-z0-9-]{1,64}}',
+  'GET /*',
+  'GET /.well-known/oauth-authorization-server',
+  'GET /.well-known/oauth-protected-resource',
+  'GET /.well-known/oauth-protected-resource/mcp',
+  'GET /api/connections',
+  'GET /api/match',
+  'GET /api/members',
+  'GET /api/plan',
+  'GET /api/rates',
+  'GET /api/session',
+  'GET /api/settings',
+  'GET /api/updates',
+  'GET /api/workspace',
+  'GET /auth/back',
+  'GET /auth/start/:way{[a-z_]{1,32}}',
+  'GET /health',
+  'GET /mcp/authorize',
+  'GET /mcp/consent',
+  'GET /workspace/delete',
+  'POST /api/costs',
+  'POST /api/errors',
+  'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}',
+  'POST /api/refresh',
+  'POST /api/sign-out',
+  'POST /api/updates',
+  'POST /api/updates/check',
+  'POST /api/who',
+  'POST /api/workspace/delete',
+  'POST /mcp/consent',
+  'POST /mcp/register',
+  'POST /mcp/token',
+  'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}',
+  'PUT /api/match',
+  'PUT /api/members',
+  'PUT /api/settings',
+  'PUT /api/workspace',
+];
+
+/** Every tool an agent is offered, by name. */
+const TOOL_NAMES = [
+  'delete_workspace',
+  'match_tracker_person',
+  'read_costs',
+  'read_payments',
+  'read_plan',
+  'read_rate',
+  'read_tracker_match',
+  'read_updates',
+  'record_cost',
+  'record_receipt',
+  'refresh_plan',
+  'start_update',
+];
+
+/** Every table that holds a workspace's rows. */
+const TABLES = [
+  'agent_clients',
+  'agent_codes',
+  'agent_grants',
+  'agent_key',
+  'agent_tokens',
+  'cost_log',
+  'cost_payments',
+  'costs',
+  'finance',
+  'invoices',
+  'payment_log',
+  'payments',
+  'receipts',
+  'settings',
+  'workspace_log',
+  'workspace_members',
+];
+
+/** The status of each answer Acme's person and agent got, by what was asked. */
+function makeAcmeStatuses(): Record<string, number> {
+  const reads = Object.fromEntries(ROUTES.filter((route) => route.startsWith('GET ')).map((route) => [route, 200]));
+  const tools = Object.fromEntries(['tools/list', ...TOOL_NAMES].map((name) => [name, 200]));
+  return {
+    ...reads,
+    ...tools,
+    ...{ 'GET /auth/start/:way{[a-z_]{1,32}}': 302, 'GET /auth/back': 302, 'GET /api/connections after': 200 },
+    ...{ 'POST /api/who': 200, 'PUT /api/settings': 200, 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}': 200 },
+    ...{ 'POST /api/costs': 200, 'POST /api/refresh': 409, 'POST /api/errors': 202, 'POST /api/updates/check': 502 },
+    ...{ 'POST /api/updates': 422, 'PUT /api/members': 200, 'PUT /api/match': 422, 'PUT /api/workspace': 200 },
+    ...{ 'POST /mcp/register': 201, 'POST /mcp/consent': 200, 'POST /mcp/token': 200 },
+    ...{ "GET /mcp/consent of Quillbrook's client": 401, "POST /mcp/token with Quillbrook's refresh token": 401 },
+    ...{ "PUT Quillbrook's grant": 404, "DELETE Quillbrook's grant": 404 },
+    ...{ 'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}': 200 },
+    ...{ "tools/list with Quillbrook's key": 401, "tools/list with Quillbrook's token": 401 },
+    ...{ 'POST /api/sign-out': 204, 'POST /api/workspace/delete': 204 },
+  };
+}
+
+test(
+  'every route the copy registers and every tool an agent is offered is called as Acme, each answered as it should',
+  async () => {
+    const run = await crossed();
+    assert.deepEqual([run.routes, run.calledRoutes], [ROUTES, ROUTES]);
+    assert.deepEqual([run.tools, run.calledTools], [TOOL_NAMES, TOOL_NAMES]);
+    assert.deepEqual(run.statuses, makeAcmeStatuses());
+  },
+  RUN,
+);
+
+test(
+  "no answer to Acme's person or agent holds anything of Quillbrook's, planted in every workspace table",
+  async () => {
+    const run = await crossed();
+    assert.deepEqual([run.tables, run.emptyBefore], [TABLES, []]);
+    assert.deepEqual(run.leaks, []);
+  },
+  RUN,
+);
+
+test(
+  "Quillbrook's rows stay as they were through Acme's writes and its delete, and Acme's writes land in Acme",
+  async () => {
+    const run = await crossed();
+    assert.deepEqual([run.emptyBefore, run.after], [[], run.before]);
+    assert.deepEqual(run.acme, {
+      received: ['100.00', '1000.00', '150.00'],
+      costs: ['CO-001', 'CO-002'],
+      settings: { motto: 'Acme motto' },
+      members: ['omar@acme.example'],
+    });
+    assert.deepEqual(run.left, ['Quillbrook Studio']);
+  },
+  RUN,
+);

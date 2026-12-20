@@ -1,0 +1,169 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A second workspace, Quillbrook Studio, planted beside a copy's own in one database: rows in every workspace table,
+ * under the same text ids as the copy's (the first payment, the first procurement), with values that appear nowhere in the copy's.
+ *
+ * @remarks
+ * Planted through the stores made with its id, but for its workspace row, which no store adds beside a copy's first;
+ * it is made a day after the copy's, so the copy still serves its own. Its client's tokens are issued for the copy's
+ * MCP entry as the tests reach it, so a refusal there is the workspace's, not the resource's.
+ */
+import { moneyOf, workspaceMember, type CostAction } from '@vikha/domain';
+import { sql, type Kysely, type RawBuilder } from 'kysely';
+import { AgentAccess } from '../../src/application/access.ts';
+import { TokenService } from '../../src/application/tokens.ts';
+import type { RawPaymentsDoc } from '../../src/domain/raw.ts';
+import { DbCosts } from '../../src/infrastructure/database/costs.ts';
+import { DbMembers } from '../../src/infrastructure/database/members.ts';
+import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { scopeFor, type Scope } from '../../src/infrastructure/database/queries.ts';
+import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
+import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
+import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { NodeSecrets, SystemMoment } from '../../src/infrastructure/secrets.ts';
+import { keyDigest } from '../../src/interface/agentKey.ts';
+import {
+  makeAuthorizationAsk,
+  makeEmail,
+  makeGrantPerson,
+  makeLogEntry,
+  makeReceipt,
+  makeRegistration,
+  makeStoredFee,
+  makeTokenAsk,
+} from '../factories.ts';
+import { importedDoc, paymentsDoc } from '../support.ts';
+import { makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
+import { PAIR } from './agentGrants.ts';
+
+/** The copy's MCP entry as the tests reach it. */
+export const COPY_ENTRY = 'http://127.0.0.1/mcp';
+
+/** What only Quillbrook holds, in lower case: an answer to the copy's person that holds any of it leaked. */
+export const QUILLBROOK_MARKS = ['quillbrook', '424242', '515151', '717171'] as const;
+
+/** Quillbrook's own agent key. */
+const QUILLBROOK_KEY = 'quillbrook-key';
+
+/** Quillbrook as planted: its id, its agent key, and its client's id, grant and tokens. */
+export interface Planted {
+  readonly id: string;
+  readonly key: string;
+  readonly client: string;
+  readonly grant: string;
+  readonly access: string;
+  readonly refresh: string;
+}
+
+/** The fixtures' payments file as Quillbrook's: each payment its client's, its title and 424,242 of its currency. */
+function makeQuillbrookDoc(): RawPaymentsDoc {
+  const doc = paymentsDoc();
+  const payments = (doc.payments ?? []).map((payment) => ({
+    ...payment,
+    ...{ client: 'Quillbrook', what: 'Quillbrook launch', amount: 424242 },
+  }));
+  return { ...doc, payments };
+}
+
+/** Quillbrook's workspace row, made a day after the copy's, and the change that named it in its history; its id. */
+async function quillbrookRow(db: Kysely<Database>): Promise<string> {
+  const settings = JSON.stringify(makeWorkspaceSettings());
+  const { rows } = await sql<{ id: string }>`INSERT INTO workspaces (name, settings, created_at)
+    VALUES ('Quillbrook Studio', ${settings}::jsonb, now() + interval '1 day') RETURNING id::text`.execute(db);
+  const id = rows[0]?.id ?? '';
+  const named = { id, name: 'Quillbrook Studio', settings: makeWorkspaceSettings() };
+  const entry = { by: makeEmail('zora'), comment: '', summary: 'Quillbrook renamed' };
+  const secrets = makeWorkspaceSecrets({ trackerToken: '' });
+  await new DbWorkspaces(db, new Sealer(makeKey())).keepChange({ ...named, secrets }, entry);
+  return id;
+}
+
+/** Quillbrook's payments with their invoices, a receipt and its log, its planning rates, and a fee on the first payment. */
+async function quillbrookMoney(db: Kysely<Database>, scope: Scope): Promise<void> {
+  const payments = new DbPayments(db, scope);
+  await payments.load(importedDoc(makeQuillbrookDoc()), '2026-12-01T10:00');
+  const received = [makeReceipt({ amount: moneyOf(515151, 'EUR') })];
+  const step = makeLogEntry('receipt.add', { summary: 'Quillbrook received', comment: 'quillbrook bank' });
+  await payments.keepReceipts({ id: 'PL-1', seen: 0 }, received, step);
+  const fee = makeStoredFee({ vendor: 'Quillbrook Vendors', note: 'Quillbrook note', amount: moneyOf(717171, 'EUR') });
+  await new DbCosts(db, scope).keep(
+    fee,
+    makeLogEntry<CostAction>('cost.add', { summary: 'Quillbrook fee', comment: 'quillbrook order' }),
+    0,
+  );
+}
+
+/** Quillbrook's settings, agent key and a client it allowed, with a code exchanged for tokens on the copy's entry. */
+async function quillbrookAgents(db: Kysely<Database>, scope: Scope): Promise<Omit<Planted, 'id'>> {
+  const stores = workspaceStores(db, scope);
+  await stores.settings.keep('{"motto": "Quillbrook motto"}', null);
+  await stores.agentKeys.keep(keyDigest(QUILLBROOK_KEY));
+  const parts = { store: stores.access, secrets: new NodeSecrets(), moment: new SystemMoment() };
+  const access = new AgentAccess(parts);
+  const client = (await access.register(makeRegistration({ name: 'Quillbrook Agent' }))).id;
+  const ask = makeAuthorizationAsk({ clientId: client, challenge: PAIR.challenge, resource: COPY_ENTRY });
+  const person = makeGrantPerson({ name: 'Zora Quillbrook' });
+  const redirect = await access.allow(await access.check(ask, COPY_ENTRY), 'propose', person);
+  const code = new URL(redirect).searchParams.get('code') ?? '';
+  const exchange = makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier, resource: COPY_ENTRY });
+  const given = await new TokenService(parts).exchange(exchange);
+  const grant = (await stores.access.connections())[0]?.grant ?? '';
+  return { key: QUILLBROOK_KEY, client, grant, access: given.access, refresh: given.refresh };
+}
+
+/** Plant Quillbrook beside the copy's workspace: a row in every workspace table, under the copy's ids. */
+export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
+  const id = await quillbrookRow(db);
+  const scope = scopeFor(id);
+  await quillbrookMoney(db, scope);
+  const agents = await quillbrookAgents(db, scope);
+  const member = workspaceMember({ email: makeEmail('omar'), person: 'quillbrook-1', role: 'manager' });
+  await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });
+  return { id, ...agents };
+}
+
+/** Every table of the database that names a workspace on each row, by name. */
+export function workspaceTables(db: Kysely<Database>): Promise<string[]> {
+  return namesOf(
+    db,
+    sql<Named>`SELECT table_name AS name FROM information_schema.columns
+    WHERE table_schema = 'public' AND column_name = 'workspace_id' ORDER BY table_name`,
+  );
+}
+
+/** A row that carries one name. */
+interface Named {
+  readonly name: string;
+}
+
+/** The names a query reads, in its order. */
+export async function namesOf(db: Kysely<Database>, query: RawBuilder<Named>): Promise<string[]> {
+  const { rows } = await query.execute(db);
+  return rows.map((row) => row.name);
+}
+
+/** Every row of the table that belongs to the workspace, as JSON, in one fixed order. */
+async function rowsOf(db: Kysely<Database>, table: string, id: string): Promise<readonly unknown[]> {
+  const column = sql.ref(`t.${table === 'workspaces' ? 'id' : 'workspace_id'}`);
+  const { rows } = await sql<{
+    held: readonly unknown[];
+  }>`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),
+    '[]'::jsonb) AS held FROM ${sql.table(table)} AS t WHERE ${column} = ${id}::uuid`.execute(db);
+  return rows[0]?.held ?? [];
+}
+
+/** Everything the workspace holds, by table: its own row and its rows in every workspace table. */
+export async function heldBy(db: Kysely<Database>, id: string): Promise<Record<string, readonly unknown[]>> {
+  const tables = [...(await workspaceTables(db)), 'workspaces'];
+  const held = await Promise.all(tables.map(async (table) => [table, await rowsOf(db, table, id)] as const));
+  return Object.fromEntries(held);
+}
+
+/** The tables in which the workspace holds no row. */
+export function emptyIn(held: Readonly<Record<string, readonly unknown[]>>): string[] {
+  return Object.entries(held)
+    .filter(([, rows]) => rows.length === 0)
+    .map(([table]) => table);
+}

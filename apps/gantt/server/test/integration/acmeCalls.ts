@@ -1,0 +1,185 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * What Acme's person and agent ask of the copy, route by route and tool by tool, while Quillbrook sits beside it:
+ * every read, every write the page and an agent make, and every credential of Quillbrook's tried on the copy.
+ *
+ * @remarks
+ * A route is named as the app registers it (`METHOD path`), so the test can hold the routes called against the routes
+ * registered. Writes aim at the ids both workspaces hold (the first payment, the first procurement, an email); the person enters by name.
+ */
+import { z } from 'zod';
+import { makeAgentCost, makeAgentReceipt, makeEmail, CALLBACK } from '../factories.ts';
+import { TOOLS } from '../agent.ts';
+import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest, toolsWith } from '../authorizing.ts';
+import { makeFee } from '../support.ts';
+import { makeWorkspaceChange } from '../workspaces.ts';
+import { ACME_KEY, type AcmeBrowser } from './acmeCopy.ts';
+import { PAIR } from './agentGrants.ts';
+import { COPY_ENTRY, type Planted } from './quillbrook.ts';
+
+/** The route of a payment's receipts. */
+const PAYMENT = 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}';
+
+/** A connected client's route, after its method. */
+const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
+
+/** What every GET reads before anything is written: its route and the path asked. */
+const READS: readonly (readonly [string, string])[] = [
+  ['GET /health', '/health'],
+  ['GET /*', '/'],
+  ['GET /api/session', '/api/session'],
+  ['GET /api/plan', '/api/plan'],
+  ['GET /api/settings', '/api/settings'],
+  ['GET /api/rates', '/api/rates?date=2026-12-02&currency=EUR'],
+  ['GET /api/updates', '/api/updates'],
+  ['GET /api/workspace', '/api/workspace'],
+  ['GET /api/members', '/api/members'],
+  ['GET /api/match', '/api/match'],
+  ['GET /api/connections', '/api/connections'],
+  ['GET /workspace/delete', '/workspace/delete'],
+  ['GET /.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource'],
+  ['GET /.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource/mcp'],
+  ['GET /.well-known/oauth-authorization-server', '/.well-known/oauth-authorization-server'],
+  ['GET /auth/start/:way{[a-z_]{1,32}}', '/auth/start/google'],
+  ['GET /auth/back', '/auth/back'],
+];
+
+/** A client as registration answers it. */
+const REGISTERED = z.object({ client_id: z.string() });
+
+/** The consent's answer: where the person goes, the code on it. */
+const ALLOWED = z.object({ redirect: z.string() });
+
+/** The connected clients as Settings lists them. */
+const CONNECTED = z.object({ clients: z.array(z.object({ id: z.string() })) });
+
+/** A `tools/list` answer. */
+const LISTED = z.object({ result: TOOLS });
+
+/** A JSON request with this method to the path. */
+function sent(method: string, path: string, value: unknown): Request {
+  const body = JSON.stringify(value);
+  const headers = { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)) };
+  return toCopy(path, { method, body, headers });
+}
+
+/** Two receipts on the first payment as the receipt form sends them, the second added from the bank statement. */
+function makeAcmeReceipts(): Record<string, unknown> {
+  const received = [
+    { date: '2026-12-02', amount: 1000, rate: 1.15, rateSource: 'manual' },
+    { date: '2026-12-03', amount: 150, rate: 1.15, rateSource: 'nbu' },
+  ];
+  const change = { action: 'receipt.add', by: 'dev-1', comment: 'bank', summary: 'Received 150 EUR' };
+  return { payment: { received }, seen: 0, change };
+}
+
+/** Omar invited as a member: the email Quillbrook keeps a manager under. */
+function makeOmarInvite(): Record<string, unknown> {
+  const member = { email: makeEmail('omar'), person: null, role: 'member', access: {}, state: 'invited' };
+  return { member, note: 'Invited' };
+}
+
+/** Acme renamed, with no tracker or calendar and the team's own time zone, so nothing the copy runs on moves. */
+function makeAcmeSave(): Record<string, unknown> {
+  const tracker = { site: '', email: '', project: '', prioritiesPage: '', fields: null, statuses: null };
+  const workspace = makeWorkspaceChange({ name: 'Acme Renamed', tracker, calendar: '', timezone: 'Europe/Kyiv' });
+  return { workspace, why: { comment: '', summary: 'Renamed' } };
+}
+
+/** Enter by name as Dana, then read every page and answer that only reads. */
+export async function readEverything(browser: AcmeBrowser): Promise<void> {
+  await browser.send('POST /api/who', posted('/api/who', { name: 'Dana' }));
+  for (const [route, path] of READS) await browser.send(route, toCopy(path));
+}
+
+/** Write as the page does: settings, receipts on the first payment, a fee, a refresh, a report, updates, a person, a match, the workspace. */
+export async function writeEverything(browser: AcmeBrowser): Promise<void> {
+  await browser.send(
+    'PUT /api/settings',
+    sent('PUT', '/api/settings', { settings: { motto: 'Acme motto' }, version: null }),
+  );
+  await browser.send(PAYMENT, posted('/api/payments/PL-1', makeAcmeReceipts()));
+  const fee = { action: 'cost.add', by: 'dev-1', comment: 'Payments 2026', summary: 'Added 300 USD' };
+  await browser.send('POST /api/costs', posted('/api/costs', { cost: makeFee(), change: fee }));
+  await browser.send('POST /api/refresh', toCopy('/api/refresh', { method: 'POST' }));
+  const report = { error: { name: 'TypeError', message: 'boom', stack: null }, context: {} };
+  await browser.send('POST /api/errors', posted('/api/errors', report));
+  await browser.send('POST /api/updates/check', toCopy('/api/updates/check', { method: 'POST' }));
+  await browser.send('POST /api/updates', posted('/api/updates', { version: '9.9.9' }));
+  await browser.send('PUT /api/members', sent('PUT', '/api/members', makeOmarInvite()));
+  await browser.send('PUT /api/match', sent('PUT', '/api/match', { person: null }));
+  await browser.send('PUT /api/workspace', sent('PUT', '/api/workspace', makeAcmeSave()));
+}
+
+/** Register Acme's client, allow it and exchange its code; then ask with Quillbrook's client and refresh token. */
+export async function connectEverything(browser: AcmeBrowser, quillbrook: Planted): Promise<void> {
+  const registration = { client_name: 'Acme Agent', redirect_uris: [CALLBACK] };
+  const registered = await browser.send('POST /mcp/register', posted('/mcp/register', registration));
+  const client = REGISTERED.parse(JSON.parse(registered)).client_id;
+  const query = authorizeQuery({ client_id: client, code_challenge: PAIR.challenge });
+  await browser.send('GET /mcp/authorize', toCopy(`/mcp/authorize?${query}`));
+  await browser.send('GET /mcp/consent', toCopy(`/mcp/consent?${query}`));
+  const answer = { request: query, answer: 'allow', rights: 'propose' };
+  const allowed = ALLOWED.parse(JSON.parse(await browser.send('POST /mcp/consent', posted('/mcp/consent', answer))));
+  const code = new URL(allowed.redirect).searchParams.get('code') ?? '';
+  await browser.send(
+    'POST /mcp/token',
+    tokenRequest(exchangeFields({ client_id: client, code, code_verifier: PAIR.verifier })),
+  );
+  const theirs = authorizeQuery({ client_id: quillbrook.client, code_challenge: PAIR.challenge });
+  await browser.send('GET /mcp/consent', toCopy(`/mcp/consent?${theirs}`), "GET /mcp/consent of Quillbrook's client");
+  const refresh = { grant_type: 'refresh_token', client_id: quillbrook.client, refresh_token: quillbrook.refresh };
+  const refreshing = tokenRequest({ ...refresh, resource: COPY_ENTRY });
+  await browser.send('POST /mcp/token', refreshing, "POST /mcp/token with Quillbrook's refresh token");
+}
+
+/** List the connected clients, change and disconnect Quillbrook's by its grant, and change Acme's own. */
+export async function manageConnections(browser: AcmeBrowser, quillbrook: Planted): Promise<void> {
+  const listed = await browser.send('GET /api/connections', toCopy('/api/connections'), 'GET /api/connections after');
+  const ours = CONNECTED.parse(JSON.parse(listed)).clients[0]?.id ?? '';
+  const theirs = `/api/connections/${quillbrook.grant}`;
+  await browser.send(`PUT ${GRANT}`, sent('PUT', theirs, { rights: 'read' }), "PUT Quillbrook's grant");
+  await browser.send(`DELETE ${GRANT}`, toCopy(theirs, { method: 'DELETE' }), "DELETE Quillbrook's grant");
+  await browser.send(`PUT ${GRANT}`, sent('PUT', `/api/connections/${ours}`, { rights: 'read' }));
+}
+
+/** Each tool an agent calls, by name, with what it sends: a receipt on the first payment, a procurement, an update, a delete. */
+export function toolCalls(): (readonly [string, Readonly<Record<string, unknown>>])[] {
+  return [
+    ['read_plan', {}],
+    ['read_payments', {}],
+    ['read_costs', {}],
+    ['read_rate', { date: '2026-12-02', currency: 'EUR' }],
+    ['read_updates', {}],
+    ['refresh_plan', {}],
+    ['read_tracker_match', {}],
+    ['match_tracker_person', { person: null, comment: '' }],
+    ['record_receipt', { ...makeAgentReceipt() }],
+    ['record_cost', { ...makeAgentCost() }],
+    ['start_update', { version: '9.9.9' }],
+    ['delete_workspace', {}],
+  ];
+}
+
+/** The JSON-RPC message of an MCP answer, sent as JSON or as its one event. */
+function messageOf(body: string): unknown {
+  return JSON.parse(body.startsWith('{') ? body : (/^data: (.+)$/mu.exec(body)?.[1] ?? ''));
+}
+
+/** List the tools and call each with Acme's key, then try Quillbrook's key and token; the tools listed, by name. */
+export async function callEveryTool(browser: AcmeBrowser, quillbrook: Planted): Promise<string[]> {
+  const listed = await browser.send('ALL /mcp', toolsWith(ACME_KEY), 'tools/list');
+  for (const [name, args] of toolCalls()) await browser.send('ALL /mcp', callWith(ACME_KEY, name, args), name);
+  await browser.send('ALL /mcp', toolsWith(quillbrook.key), "tools/list with Quillbrook's key");
+  await browser.send('ALL /mcp', toolsWith(quillbrook.access), "tools/list with Quillbrook's token");
+  return LISTED.parse(messageOf(listed))
+    .result.tools.map((tool) => tool.name)
+    .sort();
+}
+
+/** Sign out, then delete Acme's workspace by its name, as its owner does on its page. */
+export async function leaveForGood(browser: AcmeBrowser): Promise<void> {
+  await browser.send('POST /api/sign-out', toCopy('/api/sign-out', { method: 'POST' }));
+  await browser.send('POST /api/workspace/delete', posted('/api/workspace/delete', { name: 'Acme Renamed' }));
+}
