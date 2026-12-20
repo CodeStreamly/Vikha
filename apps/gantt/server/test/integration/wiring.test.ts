@@ -3,14 +3,10 @@
 /**
  * The composition root and its commands: the server starts migrated over a real database, the payments file is
  * imported once, the calendar is chosen by what is set, and the consent is asked by its command.
- *
- * @knownIssue test - the agent-key test counts the other connections in pg_stat_activity right after the command
- * closed its pool, and PostgreSQL may not have reaped the closed backend yet, so it fails now and then (#305).
  */
 import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sql } from 'kysely';
 import { test, vi } from 'vitest';
 import type * as Undici from 'undici';
 import { authorizeCalendar, importPayments, main } from '../../src/commands.ts';
@@ -141,10 +137,8 @@ test('the agent-key command says a new key once, and only that key opens the cop
     assert.equal(await main(['agent-key'], world), 0);
     assert.equal(await main(['agent-key'], world), 0);
     const keys = said.flatMap((line) => /^Agent key: (\S+)$/u.exec(line)?.[1] ?? []);
+    const others = await othersOn(url);
     const db = connect(url);
-    const { rows } = await sql<{ others: number }>`
-      SELECT count(*)::int AS others FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()
-    `.execute(db);
     const opens = [
       await hasAgentKey(`Bearer ${keys[0] ?? ''}`, new DbAgentKeys(db, COPY_WORKSPACE)),
       await hasAgentKey(`Bearer ${keys[1] ?? ''}`, new DbAgentKeys(db, COPY_WORKSPACE)),
@@ -158,7 +152,7 @@ test('the agent-key command says a new key once, and only that key opens the cop
         [true, true],
       ],
     );
-    assert.deepEqual([opens, rows], [[false, true], [{ others: 0 }]]);
+    assert.deepEqual([opens, others], [[false, true], 0]);
   });
 });
 
