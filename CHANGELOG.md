@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.2](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.12.1...vikha-v0.12.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **#366:** an install agent asks its four questions as step 0, before any change ([4f7b785](https://github.com/CodeStreamly/Vikha/commit/4f7b785ad4696604a33f7e2a25501d417fc7f100)), closes [#366](https://github.com/CodeStreamly/Vikha/issues/366)
+
 ## [0.12.1](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.12.0...vikha-v0.12.1) (2026-12-20)
 
 
