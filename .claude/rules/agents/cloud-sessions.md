@@ -10,8 +10,6 @@ pass. Such a session therefore:
 - opens one pull request per stage (`workflow/staged-pull-requests.md`), which GitHub Actions checks, and merges it
   itself once every check is green and it has no conflicts, without waiting for the owner; a red or conflicting one
   is fixed first;
-- before merging a change to the rules, the checks or CI, leaves the developer a short note in a Design-Dev dialog
-  (`project/dialogs/` in CodeStreamly/Vikha-design), so the Mac pulls it between tasks;
 - keeps its thread current: the checklist shows the true state of each step, every result and blocker is posted
   when it happens, and the thread is resolved only once its pull requests are merged;
 - asks the owner on the thread's decision card where `AskUserQuestion` is missing;

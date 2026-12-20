@@ -33,7 +33,7 @@ the copy.
 
 ### Design
 
-WorkspaceDeletePage, `project/dialogs/ask-2026-12-18-workspace-delete.json`
+WorkspaceDeletePage
 
 ### Open questions
 

@@ -24,7 +24,7 @@
 
 ### Design
 
-<The designer's screen, component or thread (`project/dialogs/<file>.json`), or "None needed: no page change.">
+<The design system's screen or component, or "Designed on this issue (Design view)", or "None needed: no page change.">
 
 ### Open questions
 

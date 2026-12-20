@@ -22,10 +22,9 @@ Allowed, and nothing else (`tsdoc.json`, `jsdoc/check-tag-names`): `@remarks`, `
 
 **A page part built before the designer drew it** is a `@knownIssue` of category `design`, on the TSDoc block of
 the component or function that carries the provisional choice, never a separate tag (`@todo`, `@needsDesign`):
-`@knownIssue design - <what was decided without the designer>, project/dialogs/<the thread's file> (#n)`, `#n` the task
-that takes the designer's answer. It is built
-only from the design system's existing parts (`design/`), the thread to the designer is written in the same
-change, and the marker goes in the change that takes the designer's answer.
+`@knownIssue design - <what was decided without the designer> (#n)`, `#n` the task that takes the design. It is built
+only from the design system's existing parts (`design/`), what the design must give is written on that task in the
+same change, and the marker goes in the change that takes the design's version.
 
 Never `@param` or `@returns`: the signature carries them; say the intent in the summary. Not `@example`, `@module`,
 `@todo` either. A new tag goes into `apps/gantt/web/tsdoc.json` and `lint/docs.ts` in the same commit.

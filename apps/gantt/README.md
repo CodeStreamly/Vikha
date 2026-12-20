@@ -251,9 +251,9 @@ page adds no component of its own: ESLint fails any element created outside `pre
 the design system's components are mounted (GanttApp, SignIn, ClientConsent).
 
 The look is the design system's and nothing else: a change of the design comes from Design as a new version in its
-own repository, `CodeStreamly/Vikha-design` (a `canvas-…` record in its `project/dialogs/archive`), copied into
-`design-system/` unchanged at a named commit (`.claude/rules/design/`). Anything the build needs from the design is
-asked as a thread in that repository's `project/dialogs/`.
+own repository, `CodeStreamly/Vikha-design` (its `CHANGELOG.md` says what each version gives the developer), taken
+into `design-system/` unchanged at the version's tag (`.claude/rules/design/`). Anything the build needs from the
+design is a task on the board, designed on that task before it is built.
 
 ## Errors, logs and reports
 
