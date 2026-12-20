@@ -23,6 +23,9 @@ paths:
   owned by the first of its team who signs in. The owner deletes the whole workspace for good, by its name; nothing
   brings it back.
 - A person can belong to several workspaces: their own (owner) and others' (invited). The owner sees everything.
+- **The switcher lists every workspace this browser has entered**, each under its own sign-in (a name on a local
+  copy, a Google account), as Slack does; a row whose sign-in ran out leads to signing in again. «Add» in the
+  switcher makes a new empty workspace owned by the person, without signing out.
 - Access is **flexible, per person**: a role is only a template; rights are set per area (tasks, chart, load, time
   off, money, people, settings), per project, view or edit. Two developers may see different things.
 - **The server sends only what a person may see.** Hiding in the page is never enough.
