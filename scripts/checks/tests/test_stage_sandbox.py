@@ -38,6 +38,7 @@ def test_the_profile_allows_all_and_then_denies_the_guarded_writes() -> None:
     assert lines[:2] == ["(version 1)", "(allow default)"]
     for path in [
         "/work/vikha/.quality-reports/green",
+        "/work/vikha/.quality-reports/green-run",
         "/work/vikha/scripts/quality.sh",
         "/work/vikha/scripts/checks",
         "/work/vikha/.githooks",
@@ -69,7 +70,9 @@ def test_no_copy_s_green_record_can_be_written_from_another() -> None:
     worktree = stage_sandbox.Places(
         Path("/work/vikha/.claude/worktrees/one"), PLACES.git_dir, PLACES.python_prefix, PLACES.home
     )
-    expected = '(deny file-write* (regex #"^/work/vikha(/\\.claude/worktrees/[^/]+)?/\\.quality-reports/green$"))'
+    expected = (
+        '(deny file-write* (regex #"^/work/vikha(/\\.claude/worktrees/[^/]+)?/\\.quality-reports/green(-run)?$"))'
+    )
     assert expected in rules()
     assert expected in stage_sandbox.profile(worktree).splitlines()
 
@@ -112,6 +115,7 @@ def test_every_worktree_git_knows_has_its_green_record_guarded(tmp_path: Path) -
     lines = stage_sandbox.profile(places).splitlines()
     assert f'(deny file-write* (subpath "{tmp_path}/main/.quality-reports/green"))' in lines
     assert f'(deny file-write* (subpath "{elsewhere}/.quality-reports/green"))' in lines
+    assert f'(deny file-write* (subpath "{elsewhere}/.quality-reports/green-run"))' in lines
 
 
 def test_main_prints_the_profile_for_real_paths(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

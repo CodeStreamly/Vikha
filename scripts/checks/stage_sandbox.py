@@ -24,8 +24,10 @@ from pathlib import Path
 
 CLAUDE_SETTINGS = (".claude/settings.json", ".claude/settings.local.json")  # the hooks and the sandbox of a session
 GREEN = ".quality-reports/green"
+GREEN_RUN = ".quality-reports/green-run"  # which green run it was, and the full run a documents' run starts from
 GUARDED_IN_ROOT = (
     GREEN,
+    GREEN_RUN,
     "scripts/quality.sh",
     "scripts/checks",
     ".githooks",
@@ -69,7 +71,7 @@ def guarded(places: Places) -> list[Path]:
     trusted Python, git's configuration in the home folder."""
     return [
         *(places.root / name for name in GUARDED_IN_ROOT),
-        *(copy / GREEN for copy in copies(places.git_dir) if copy / GREEN != places.root / GREEN),
+        *(copy / record for copy in copies(places.git_dir) if copy != places.root for record in (GREEN, GREEN_RUN)),
         *(places.git_dir / name for name in GUARDED_IN_GIT),
         places.python_prefix,
         *(places.home / name for name in GUARDED_IN_HOME),
@@ -110,7 +112,7 @@ def profile(places: Places) -> str:
     # the folder worktrees are made in, for one made while the stages run; a test's throwaway repository keeps its own.
     lines.append(f'(deny file-write* (regex #"^{regex_quoted(places.root / ".venv/bin")}/python[^/]*$"))')
     main = regex_quoted(places.git_dir.parent)
-    lines.append(f'(deny file-write* (regex #"^{main}(/\\.claude/worktrees/[^/]+)?/\\.quality-reports/green$"))')
+    lines.append(f'(deny file-write* (regex #"^{main}(/\\.claude/worktrees/[^/]+)?/\\.quality-reports/green(-run)?$"))')
     return "\n".join(lines) + "\n"
 
 

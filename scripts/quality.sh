@@ -10,7 +10,8 @@
 # log looks like one problem when there may be five. Each stage's output goes to .quality-reports/<stage>.log; the
 # run's report for agents to .quality-reports/report.json (scripts/checks/gate_report.py).
 #
-#   scripts/quality.sh                  every stage
+#   scripts/quality.sh                  every stage (the documents' stages alone when only documents changed)
+#   scripts/quality.sh --full           every stage, whatever changed
 #   scripts/quality.sh ruff mypy:gantt    only the named stages
 #   scripts/quality.sh --node           only the stages that need Node alone
 #   scripts/quality.sh --mutation       also the full mutation stages (minutes; before a merge)
@@ -90,6 +91,9 @@ STAGES=(
   "image|.|bash scripts/checks/image.sh"
   "restore|.|bash scripts/checks/restore_check.sh"
 )
+# The stages that read text: what a change of documents only can turn red (scripts/checks/docs_run.py).
+DOCS=(catalog unicode english known-issues assertions size swallowed content dev-env vendor-names hooks docs-site
+  open-core licence-headers format:prettier)
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
 # Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.
 PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"
@@ -103,10 +107,12 @@ if [[ -d "${HOME}/.cache/jscpd/models/nomic-ai--CodeRankEmbed" ]]; then STAGES+=
 
 selected=()
 node_only=0
+full_wanted=0
 for arg in "$@"; do
   case "${arg}" in
     --node) node_only=1 ;;
-    --mutation) STAGES+=("${MUTATION[@]}") ;;
+    --mutation) STAGES+=("${MUTATION[@]}"); full_wanted=1 ;;
+    --full) full_wanted=1 ;;
     --list) for s in "${STAGES[@]}" "${SEMANTIC}" "${MUTATION[@]}" "${PUBLIC}"; do printf '%s\n' "${s%%|*}"; done; exit 0 ;;
     public-ready) STAGES+=("${PUBLIC}"); selected+=("${arg}") ;;
     *) selected+=("${arg}") ;;
@@ -154,9 +160,14 @@ if command -v sandbox-exec > /dev/null; then
     && profile=$(trusted scripts/checks/stage_sandbox.py "${ROOT}" "${git_dir}" "${prefix}" "${HOME}") \
     && sandbox=(sandbox-exec -p "${profile}")
 fi
-# A full run: the tree it checks, taken before the first stage; recorded as green at the end only if unchanged.
+# When every file changed since the last full green run is a document (scripts/checks/docs_run.py), only the
+# stages that read text run (DOCS), and a green end records the tree as one; --full runs every stage anyway.
+documents=""
+[[ ${#selected[@]} -eq 0 && ${node_only} -eq 0 && ${full_wanted} -eq 0 ]] && documents=$(trusted scripts/checks/docs_run.py changed)
+if [[ -n "${documents}" ]]; then selected=("${DOCS[@]}"); fi
+# A recorded run: the tree it checks, taken before the first stage; recorded as green at the end only if unchanged.
 full_run=0
-[[ ${#selected[@]} -eq 0 && ${node_only} -eq 0 ]] && full_run=1
+[[ (${#selected[@]} -eq 0 || -n "${documents}") && ${node_only} -eq 0 ]] && full_run=1
 start_tree=""
 if [[ ${full_run} -eq 1 ]]; then
   green_file="${LOGS}/green"
@@ -233,8 +244,7 @@ if [[ ${failed} -eq 0 && ${full_run} -eq 1 && -n "${start_tree}" ]]; then
   if [[ ${#sandbox[@]} -eq 0 ]]; then
     printf 'Green, but the stages ran with no sandbox (sandbox-exec), so the commit gate records nothing.\n'
   else
-    trusted scripts/checks/commit_gate.py record "${start_tree}" \
-      && printf 'Green: the commit gate (.claude/settings.json) now lets this tree be committed and pushed.\n'
+    trusted scripts/checks/docs_run.py record "${start_tree}" ${documents:+docs "${documents}"}
   fi
 fi
 [[ ${failed} -eq 0 ]]
