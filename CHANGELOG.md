@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.1](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.12.0...vikha-v0.12.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **#366:** an install agent installs only, then opens the address ([45ea8ba](https://github.com/CodeStreamly/Vikha/commit/45ea8ba7d827dfd24939f1f3533c002301f77ab7)), closes [#366](https://github.com/CodeStreamly/Vikha/issues/366)
+* **#366:** the install agent finds old copies on the disk and offers each as an answer ([19dff39](https://github.com/CodeStreamly/Vikha/commit/19dff396f30529aa8a90e65605ed02f27bfa8d63)), closes [#366](https://github.com/CodeStreamly/Vikha/issues/366)
+
 ## [0.12.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.11.1...vikha-v0.12.0) (2026-12-20)
 
 
