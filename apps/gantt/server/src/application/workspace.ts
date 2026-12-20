@@ -115,11 +115,6 @@ export class CopyWorkspace implements EntryDoor {
     return this.parts().team.read();
   }
 
-  /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
-  async belongs(email: string): Promise<boolean> {
-    return (await this.#deps.belonging.firstOf(email)) !== null;
-  }
-
   /** The person's role in the workspace. */
   roleOf(email: string): WorkspaceRole {
     return this.#workspace === null ? 'member' : roleIn(this.#workspace.settings, email);
@@ -147,15 +142,17 @@ export class CopyWorkspace implements EntryDoor {
    * The newcomer into an empty copy gets the demo workspace as its owner: false when the copy holds one already.
    *
    * @remarks
-   * Made today, in the PM's seat of the invented studio; its parts are made over it, then its payments, procurements
-   * and members put in through their use cases, placed against its plan.
+   * Made today, in the PM's seat of the invented studio, as the copy's first, or beside its others where this holds
+   * one of them (#379); its parts are made over it, then its payments, procurements and members put in through their
+   * use cases, placed against its plan.
    */
   welcome(newcomer: Newcomer): Promise<boolean> {
     return this.#line.run(async () => {
       if (this.#workspace !== null) return false;
       const { store, demo } = this.#deps;
       const made = this.#parts.clock.today();
-      const kept = await store.keepFirst(demoDraft(demo.team(made), newcomer, { made, seat: demo.seat }));
+      const draft = demoDraft(demo.team(made), newcomer, { made, seat: demo.seat });
+      const kept = this.#deps.isBeside === true ? await store.keepBeside(draft) : await store.keepFirst(draft);
       if (kept === null) {
         await this.#become(await store.first());
         return false;

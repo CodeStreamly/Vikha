@@ -162,6 +162,15 @@ interface CopyMarksTable {
   first_workspace_at: Defaulted<string>;
 }
 
+/** A name the copy was entered by on its own machine, and the address it is known by (#379). */
+interface EnteredNamesTable {
+  id: Defaulted<string>;
+  name_key: string;
+  name: string;
+  email: string;
+  created_at: Defaulted<string>;
+}
+
 /** The NBU's rates once fetched. */
 interface NbuRatesTable {
   day: string;
@@ -231,6 +240,7 @@ export interface Database extends PaymentTables, CostTables, AgentTables {
   workspace_members: WorkspaceMembersTable;
   workspace_log: WorkspaceLogTable;
   copy_marks: CopyMarksTable;
+  entered_names: EnteredNamesTable;
   night_updates: NightUpdatesTable;
   nbu_rates: NbuRatesTable;
   schema_migrations: SchemaMigrationsTable;

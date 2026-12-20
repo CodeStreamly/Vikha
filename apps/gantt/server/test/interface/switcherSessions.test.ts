@@ -49,9 +49,9 @@ async function signedInBrowser(
   kept: Record<string, string>,
   served: Partial<Services> = {},
 ): Promise<Browser> {
-  const { copy, belonging } = await openKeptCopy();
+  const { belonging, door } = await openKeptCopy();
   for (const name of ['dana', 'omar']) belonging.theirs.set(makeEmail(name), ['workspace-1']);
-  const signIn = new SignInService(identities, new CountingSecrets(), copy);
+  const signIn = new SignInService(identities, new CountingSecrets(), door);
   return browserOn({ signIn }, kept, { others: DANA_IN, served });
 }
 

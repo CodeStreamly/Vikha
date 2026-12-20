@@ -12,14 +12,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { EntryService } from '../../src/application/entry.ts';
+import { TeamAccess } from '../../src/application/teamAccess.ts';
 import { TrackerMatchService } from '../../src/application/trackerMatch.ts';
 import type { CopyWorkspace } from '../../src/application/workspace.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import type { Services } from '../../src/interface/services.ts';
-import { openKeptCopy } from '../copying.ts';
+import { MemoryMembers, openKeptCopy } from '../copying.ts';
 import { folder, KeptReports, services, signedInCopy } from '../serving.ts';
 import { cookieHeader, cookiesSet, makePersonNamed } from '../signingIn.ts';
+import { makeEntry } from '../naming.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 
 /** A request: its method, path, JSON body (none: no body) and the Cookie header sent. */
 interface Sent {
@@ -53,15 +55,16 @@ async function appOver(over: Partial<Services> = {}): Promise<(sent: Sent) => Pr
   };
 }
 
-/** The services that follow this copy: its workspace, entering by name and the match. */
-function makeCopyServices(copy: CopyWorkspace): Pick<Services, 'workspace' | 'entry' | 'match'> {
-  return { workspace: copy, entry: new EntryService(copy), match: new TrackerMatchService(copy) };
+/** The services that follow this copy: its workspace, its team, entering by name and the match. */
+function makeCopyServices(copy: CopyWorkspace): Pick<Services, 'workspace' | 'team' | 'entry' | 'match'> {
+  const team = new TeamAccess(copy, new MemoryMembers());
+  return { workspace: copy, team, entry: makeEntry(copy), match: new TrackerMatchService(copy) };
 }
 
 /** The app over a copy with sign-in, where Dana's session `access-5` is live. */
 async function withSignIn(): Promise<(sent: Sent) => Promise<Read>> {
   const { copy, signIn, team } = await signedInCopy();
-  return appOver({ signIn, team, ...makeCopyServices(copy) });
+  return appOver({ signIn, ...makeCopyServices(copy), team });
 }
 
 test('nobody entered is told to enter first, and the person entered by name is offered the tracker people', async () => {
@@ -87,7 +90,7 @@ test('a match kept is answered, and the session names the person entered as that
     [
       [200, { match: { tracker: 'Trackly', people: PEOPLE, current: 'pm-1', asks: false } }, ''],
       {
-        person: makePersonNamed({ name: 'Ola', email: 'owner@vikha.localhost', member: 'pm-1' }),
+        person: makePersonNamed({ name: 'Ola', email: nameEmail('Ola'), member: 'pm-1' }),
         ways: ['name'],
         empty: false,
       },
@@ -101,7 +104,7 @@ test('a match kept from the page is written to the history as the person entered
   const [, , cookie] = await send({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
   await send({ method: 'PUT', path: '/api/match', body: { person: 'pm-1' }, cookie });
   assert.deepEqual(store.log.at(-1), {
-    by: 'owner@vikha.localhost',
+    by: nameEmail('Ola'),
     comment: '',
     summary: 'Matched to Pat in Trackly',
   });

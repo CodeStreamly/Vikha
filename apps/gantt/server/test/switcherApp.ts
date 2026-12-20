@@ -1,21 +1,24 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The app the switcher's route tests browse (#245): Acme and Quillbrook as the copy's workspaces, the local person in
- * both, and the rows the browser is answered.
+ * The app the switcher's route tests browse (#245): Acme and Quillbrook as the copy's workspaces, the people entered by
+ * name (Ola, Acme's owner, and Omar) in both, and the rows the browser is answered.
  */
+import { EntryService } from '../src/application/entry.ts';
 import { WorkspaceSwitcher } from '../src/application/switcher.ts';
+import { nameEmail } from '../src/domain/enteredNames.ts';
 import type { Membership } from '../src/application/workspacePorts.ts';
 import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
 import { makeKeptWorkspace, openCopy } from './copying.ts';
 import { MemoryWorkspaces } from './memoryWorkspaces.ts';
+import { MemoryEnteredNames } from './naming.ts';
 import { folder, KeptReports, services } from './serving.ts';
 import { browsing, makeMembership, MemorySwitcherWorkspaces, type Browser } from './switching.ts';
 
-/** The email a local copy's one person is known by. */
-function makeLocalEmail(): string {
-  return 'owner@vikha.localhost';
+/** Where the people entered by name belong: Acme's owner and a member of Quillbrook. */
+function makeNamedMemberships(): Membership[] {
+  return [makeMembership({ id: 'workspace-1' }), makeMembership({ id: 'quill-1', name: 'Quillbrook', role: 'member' })];
 }
 
 /** Who else belongs where, beside the local person, and what the workspace a request is served differs in. */
@@ -34,19 +37,24 @@ export async function browserOn(
   around: Around = {},
 ): Promise<Browser> {
   const root = folder();
-  const first = { ...(await services(root, new KeptReports())), ...over };
+  const base = await services(root, new KeptReports());
+  await base.workspace.enter(nameEmail('Ola'));
+  const workspaces = new MemorySwitcherWorkspaces({
+    [nameEmail('Ola')]: makeNamedMemberships(),
+    [nameEmail('Omar')]: makeNamedMemberships(),
+    ...around.others,
+  });
+  const named = {
+    names: new MemoryEnteredNames(),
+    belongs: async (email: string) => (await workspaces.allOf(email)).length > 0,
+    welcome: () => Promise.resolve(),
+  };
+  const first = { ...base, entry: new EntryService(base.workspace, named), ...over };
   const acme = { ...first, ...around.served };
   const { copy } = await openCopy(
     new MemoryWorkspaces({ ...makeKeptWorkspace({ name: 'Quillbrook' }), id: 'quill-1' }),
   );
   const quill = { ...acme, workspace: copy };
-  const workspaces = new MemorySwitcherWorkspaces({
-    [makeLocalEmail()]: [
-      makeMembership({ id: 'workspace-1' }),
-      makeMembership({ id: 'quill-1', name: 'Quillbrook', role: 'member' }),
-    ],
-    ...around.others,
-  });
   const served = {
     first: () => first,
     forPerson: (_: string, asked: string | null) => Promise.resolve(asked === 'quill-1' ? quill : acme),

@@ -48,4 +48,8 @@ Copy this checklist and tick it off:
    (`gh issue edit <n> --add-blocked-by <m>`, the skill `move-a-task`).
 
 7. **A big feature** (several layers or screens, or more than one stage): its plan goes into the issue as a comment
-   before code: the stages (`workflow/staged-pull-requests.md`), each with the criteria it closes.
+   before code: the stages (`workflow/staged-pull-requests.md`), each with the criteria it closes, and the contract
+   between them (what the server answers and takes, the ports one stage gives the other). The contract lands first, as
+   code: its shapes in `packages/` (`architecture/surfaces-and-packages.md`) and a test of the server's answer against
+   them; then the stages run in parallel, one worker each, split where they touch no common file (the server and the
+   page), never by the layers of one app.

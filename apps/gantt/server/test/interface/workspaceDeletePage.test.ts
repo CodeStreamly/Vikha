@@ -23,7 +23,7 @@ async function opened(over: { readonly isSignInSet: boolean; readonly hasPage: b
   const [root, memory] = [folder(), await openKeptCopy()];
   if (over.hasPage) writeFileSync(join(root, 'workspaceDelete.html'), PAGE);
   const signIn = over.isSignInSet
-    ? new SignInService(new MemoryIdentities(), new CountingSecrets(), memory.copy)
+    ? new SignInService(new MemoryIdentities(), new CountingSecrets(), memory.door)
     : null;
   const app = makeApp(
     { ...(await services(root, new KeptReports())), workspace: memory.copy, signIn },

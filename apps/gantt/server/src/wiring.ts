@@ -51,7 +51,7 @@ import { UpdateService } from './application/updates.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbNightLog, DbRates } from './infrastructure/database/stores.ts';
-import { copyOver, ServedCopy, servicesOf, settingsOf, type CopyWide } from './served.ts';
+import { copyOver, namedOver, ServedCopy, servicesOf, settingsOf, type CopyWide } from './served.ts';
 import { foundUp, JsonPaymentsFile, productVersion } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
 import { repeat } from './infrastructure/repeat.ts';
@@ -151,7 +151,8 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
   const db = await database(given);
   const workspaces = await copyOver(given, db);
   const wide = copyWide(given, db, { reporter, workspace: workspaces.first() });
-  const served = new ServedCopy(workspaces, (workspace) => servicesOf({ env: given, db, wide }, workspace));
+  const named = namedOver(db, workspaces);
+  const served = new ServedCopy(workspaces, (workspace) => servicesOf({ env: given, db, wide, named }, workspace));
   return {
     services: served.first(),
     served,

@@ -11,10 +11,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { EntryService } from '../../src/application/entry.ts';
 import { TrackerMatchService } from '../../src/application/trackerMatch.ts';
 import { app, CALLED, result, tool, type Fetch } from '../agent.ts';
 import { openKeptCopy, type MemoryCopy } from '../copying.ts';
+import { makeEntry } from '../naming.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 
 /** The tracker's people as the offer lists them. */
 const PEOPLE = [
@@ -25,7 +26,7 @@ const PEOPLE = [
 /** The agent's way into a copy whose owner entered by name, and that copy. */
 async function entered(): Promise<[Fetch, MemoryCopy]> {
   const memory = await openKeptCopy();
-  const entry = new EntryService(memory.copy);
+  const entry = makeEntry(memory.copy);
   await entry.enter('Ola Berg');
   const fetch = await app(undefined, { workspace: memory.copy, entry, match: new TrackerMatchService(memory.copy) });
   return [fetch, memory];
@@ -35,7 +36,7 @@ test("an agent's match is kept as the agent's, read back, and names the owner on
   const [fetch, memory] = await entered();
   const matched = await tool(fetch, 'match_tracker_person', { person: 'pm-1', comment: 'Ola asked' });
   const read = await tool(fetch, 'read_tracker_match');
-  const viewer = await new EntryService(memory.copy).viewer('Ola Berg');
+  const viewer = await makeEntry(memory.copy).viewer('Ola Berg');
   const offer = { tracker: 'Trackly', people: PEOPLE, current: 'pm-1', asks: false };
   assert.deepEqual(
     [JSON.parse(matched), JSON.parse(read), viewer?.member, memory.store.log],
@@ -43,7 +44,7 @@ test("an agent's match is kept as the agent's, read back, and names the owner on
       offer,
       offer,
       'pm-1',
-      [{ by: 'owner@vikha.localhost', comment: 'Ola asked', summary: 'Agent: Matched to Pat in Trackly' }],
+      [{ by: nameEmail('Ola Berg'), comment: 'Ola asked', summary: 'Agent: Matched to Pat in Trackly' }],
     ],
   );
 });

@@ -12,7 +12,8 @@
  *
  * @security the request's workspace - a person never reaches a workspace they do not belong to
  */
-import type { WorkspaceMember } from '@vikha/domain';
+import { Serial, type WorkspaceMember } from '@vikha/domain';
+import type { Newcomer } from '../domain/demo.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { madeDraft, type Workspace } from '../domain/workspace.ts';
 import type { CopyWorkspace } from './workspace.ts';
@@ -22,8 +23,8 @@ import type { Belonging, Entered, Membership, SwitcherWorkspaces, Workspaces } f
 interface Opening {
   readonly store: Pick<Workspaces, 'byId' | 'keepBeside'>;
   readonly belonging: Belonging;
-  /** The workspace held, its parts made as a workspace beside the copy's first. */
-  readonly open: (workspace: Workspace) => Promise<CopyWorkspace>;
+  /** The workspace held (none: one a demo is made in), its parts made as a workspace beside the copy's first. */
+  readonly open: (workspace: Workspace | null) => Promise<CopyWorkspace>;
   /** Who the person with this email is in the workspace held, as the rights guard finds them; null for a stranger. */
   readonly memberOf: (held: CopyWorkspace, email: string) => Promise<WorkspaceMember | null>;
 }
@@ -33,6 +34,8 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
   readonly #first: CopyWorkspace;
   readonly #opening: Opening;
   readonly #others = new Map<string, Promise<CopyWorkspace | null>>();
+  /** One newcomer welcomed at a time, so two requests by one name make one workspace. */
+  readonly #welcoming = new Serial();
 
   /** The copy's first workspace, the others opened as they are named. */
   constructor(first: CopyWorkspace, opening: Opening) {
@@ -84,6 +87,26 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     if (held === null || workspace === null) return null;
     const member = await this.#opening.memberOf(held, email);
     return member?.state === 'active' ? { id, name: workspace.name, role: member.role } : null;
+  }
+
+  /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
+  async belongs(email: string): Promise<boolean> {
+    return (await this.#opening.belonging.firstOf(email)) !== null;
+  }
+
+  /**
+   * The newcomer, when they belong to no workspace, gets one as its owner (#379): the copy's first when nobody owns it
+   * yet, or the demo as the copy's first when it is empty, else a demo of their own beside the others.
+   */
+  welcome(newcomer: Newcomer): Promise<void> {
+    return this.#welcoming.run(async () => {
+      await this.#first.enter(newcomer.email);
+      if ((await this.belongs(newcomer.email)) || (await this.#first.welcome(newcomer))) return;
+      const made = await this.#opening.open(null);
+      await made.welcome(newcomer);
+      const id = made.held()?.id;
+      if (id !== undefined) this.#others.set(id, Promise.resolve(made));
+    });
   }
 
   /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */

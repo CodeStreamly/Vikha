@@ -9,10 +9,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { SignInService } from '../../src/application/signIn.ts';
+import { doorOf, SignInService } from '../../src/application/signIn.ts';
 import { CountingSecrets } from '../access.ts';
 import { ask, folder, get, KeptReports, running, services } from '../serving.ts';
 import { cookieHeader, cookiesSet, makeOwnerSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+
+/** Who belongs to the copy's other workspaces: nobody, as the fixtures' copy holds no other. */
+const nobody = (): Promise<boolean> => Promise.resolve(false);
 
 /** Run the body with sign-in set up over this server in memory. */
 async function signingIn<T>(
@@ -22,7 +25,10 @@ async function signingIn<T>(
 ): Promise<T> {
   const root = folder();
   const served = await services(root, new KeptReports());
-  const signedInto = { ...served, signIn: new SignInService(identities, new CountingSecrets(), served.workspace) };
+  const signedInto = {
+    ...served,
+    signIn: new SignInService(identities, new CountingSecrets(), doorOf(served.workspace, nobody)),
+  };
   return running(signedInto, root, body, hosts);
 }
 
@@ -71,7 +77,7 @@ test('a copy without sign-in asks who enters, by name, and keeps its routes open
   const [session, plan] = await running(served, root, (url) =>
     Promise.all([get(`${url}/api/session`), get(`${url}/api/plan`)]),
   );
-  assert.deepEqual([session, plan[0]], [[401, { error: 'Enter first', ways: ['name'], empty: false }], 200]);
+  assert.deepEqual([session, plan[0]], [[401, { error: 'Enter first', ways: ['name'], empty: false, names: [] }], 200]);
 });
 
 test('without a session every api route answers 401 and the page itself still loads', async () => {
@@ -200,7 +206,7 @@ test('a way of signing in the copy does not offer is not found', async () => {
 
 test('without a session the copy names the ways it can be signed in to', async () => {
   const session = await signingIn(new MemoryIdentities(), (url) => get(`${url}/api/session`));
-  assert.deepEqual(session, [401, { error: 'Sign in first', ways: ['google', 'name'], empty: false }]);
+  assert.deepEqual(session, [401, { error: 'Sign in first', ways: ['google', 'name'], empty: false, names: [] }]);
 });
 
 test('the sign-in comes back over https to a named host, and over plain http to this machine', async () => {

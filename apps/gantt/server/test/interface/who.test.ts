@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Entering a copy on its own machine by name over HTTP: the name kept in a cookie the page cannot read, the session
- * naming the owner, forgetting them, the refusals, the way offered beside sign-in, and none of it on a public host.
+ * naming the person by that name (#379), forgetting them, the refusals, the way offered beside sign-in, the names
+ * listed, and none of it on a public host.
  *
  * @remarks
  * Called without a socket, as the router answers. The copy's workspace is in memory (`test/copying.ts`): Dana (dev-1,
@@ -11,16 +12,17 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { EntryService } from '../../src/application/entry.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import type { Services } from '../../src/interface/services.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
-import { openCopy } from '../copying.ts';
+import { openCopy, openKeptCopy } from '../copying.ts';
 import { makeNameCookie } from '../switching.ts';
 import { makeKey } from '../workspaces.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services, signedInCopy } from '../serving.ts';
 import { cookieHeader, cookiesSet, makePersonNamed } from '../signingIn.ts';
+import { makeEntry } from '../naming.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 
 /** A request: the path, its JSON body (none: a GET), the Cookie header sent and the host it is sent to. */
 interface Sent {
@@ -72,9 +74,9 @@ async function appOver(
   };
 }
 
-/** The local owner as the session names them, under this name. */
+/** The person by this name as the session names them, known by its own address. */
 function makeLocalOwner(name: string, member: string | null = null): ReturnType<typeof makePersonNamed> {
-  return makePersonNamed({ name, email: 'owner@vikha.localhost', member });
+  return makePersonNamed({ name, email: nameEmail(name), member });
 }
 
 test('a copy whose every name is local offers the name on each of them', async () => {
@@ -99,7 +101,7 @@ test('a local copy asks who enters, by name only, before anyone has', async () =
   const send = await appOver();
   assert.deepEqual(await send({ path: '/api/session' }), [
     401,
-    { error: 'Enter first', ways: ['name'], empty: false },
+    { error: 'Enter first', ways: ['name'], empty: false, names: [] },
     '',
   ]);
 });
@@ -131,7 +133,7 @@ test('#371: a name entered in another copy, installed anew with its own key, is 
   const [, , cookie] = await before({ path: '/api/who', body: { name: 'Ola Berg' } });
   assert.deepEqual(
     [await anew({ path: '/api/session', cookie }), (await before({ path: '/api/session', cookie }))[0]],
-    [[401, { error: 'Enter first', ways: ['name'], empty: false }, ''], 200],
+    [[401, { error: 'Enter first', ways: ['name'], empty: false, names: [] }, ''], 200],
   );
 });
 
@@ -139,7 +141,7 @@ test('#371: a name kept the way a browser kept it before several sign-ins carrie
   const send = await appOver();
   assert.deepEqual(await send({ path: '/api/session', cookie: 'vikha_who=T2xh' }), [
     401,
-    { error: 'Enter first', ways: ['name'], empty: false },
+    { error: 'Enter first', ways: ['name'], empty: false, names: [] },
     '',
   ]);
 });
@@ -149,7 +151,7 @@ test('#371: a name whose mark is not even a mark of this length is no sign-in, n
   const cookie = makeNameCookie('Ola', { kind: 'name', name: 'Ola', mark: 'short' });
   assert.deepEqual(await send({ path: '/api/session', cookie }), [
     401,
-    { error: 'Enter first', ways: ['name'], empty: false },
+    { error: 'Enter first', ways: ['name'], empty: false, names: [] },
     '',
   ]);
 });
@@ -160,15 +162,23 @@ test('signing out forgets the person, and the session asks again', async () => {
   const [status, , left] = await send({ path: '/api/sign-out', cookie });
   assert.deepEqual(
     [status, left, await send({ path: '/api/session', cookie: left })],
-    [204, '', [401, { error: 'Enter first', ways: ['name'], empty: false }, '']],
+    [204, '', [401, { error: 'Enter first', ways: ['name'], empty: false, names: ['Ola'] }, '']],
   );
 });
 
 test('the one person of an empty local copy owns its new demo, in its PM seat', async () => {
   const { copy } = await openCopy();
-  const send = await appOver({ workspace: copy, entry: new EntryService(copy) });
+  const send = await appOver({ workspace: copy, entry: makeEntry(copy) });
   const [status, body] = await send({ path: '/api/who', body: { name: 'Ola Berg' } });
   assert.deepEqual([status, body, copy.isEmpty()], [200, { person: makeLocalOwner('Ola Berg', 'pm-1') }, false]);
+});
+
+test('a name entered into a copy whose one workspace is owned by someone else is refused 403 and sets no cookie', async () => {
+  const { copy } = await openKeptCopy();
+  await copy.enter(makeEmail());
+  const send = await appOver({ workspace: copy, entry: makeEntry(copy) });
+  const [status, body, cookie] = await send({ path: '/api/who', body: { name: 'Ola' } });
+  assert.deepEqual([status, body, cookie], [403, { error: 'This copy has no workspace for this name' }, '']);
 });
 
 test('a body that is not a name is refused 400 and sets no cookie', async () => {
@@ -186,7 +196,7 @@ test('a body that is not a name is refused 400 and sets no cookie', async () => 
   );
 });
 
-test('a copy without sign-in on a public name refuses everything but its health, whatever host is named', async () => {
+test('AC5: a copy without sign-in on a public name refuses everything but its health, whatever host is named', async () => {
   const send = await appOver({}, [PUBLIC]);
   const paths = ['/api/session', '/api/plan', '/api/who', '/'];
   const asked = [
@@ -212,7 +222,7 @@ test('a request that names no host is refused before anything is asked of it', a
 /** The app with Google sign-in set up over a kept copy on these names, Dana signed in with the access token `access-5`. */
 async function withSignIn(hosts: readonly string[] = LOCAL): Promise<(sent: Sent) => Promise<Read>> {
   const { copy, signIn, team } = await signedInCopy();
-  return appOver({ signIn, workspace: copy, entry: new EntryService(copy), team }, hosts);
+  return appOver({ signIn, workspace: copy, entry: makeEntry(copy), team }, hosts);
 }
 
 test('a local copy with sign-in offers the name beside it, and the person entered by name passes the guard', async () => {
@@ -223,7 +233,7 @@ test('a local copy with sign-in offers the name beside it, and the person entere
   assert.deepEqual(
     [before, entered, session, (await send({ path: '/api/plan', cookie }))[0], (await send({ path: '/api/plan' }))[0]],
     [
-      [401, { error: 'Sign in first', ways: ['google', 'name'], empty: false }, ''],
+      [401, { error: 'Sign in first', ways: ['google', 'name'], empty: false, names: [] }, ''],
       200,
       [200, { person: makeLocalOwner('Ola'), ways: ['google', 'name'], empty: false }, ''],
       200,
@@ -235,7 +245,7 @@ test('a local copy with sign-in offers the name beside it, and the person entere
 /** The cookie a browser would hold had someone entered as Ola: forged, since a public copy never sets it. */
 const FORGED = 'vikha_who=T2xh';
 
-test('a public copy with sign-in offers only its sign-in, and a forged name opens nothing, even asked as localhost', async () => {
+test('AC5: a public copy with sign-in offers only its sign-in, no names, and a forged name opens nothing, even asked as localhost', async () => {
   const send = await withSignIn([PUBLIC]);
   const answers = await Promise.all(
     [PUBLIC, 'localhost'].flatMap((host) => [

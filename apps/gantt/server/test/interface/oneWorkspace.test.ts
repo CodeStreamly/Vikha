@@ -70,9 +70,9 @@ async function listedFor(over: { readonly empty: boolean; readonly email: string
   const root = folder();
   const identities = new MemoryIdentities();
   identities.live.set('access-1', makeSignedIn({ id: 'person-7', email: over.email }));
-  const { copy, belonging } = over.empty ? await openCopy() : await openKeptCopy();
+  const { copy, belonging, door } = over.empty ? await openCopy() : await openKeptCopy();
   belonging.theirs.set(over.email, ['workspace-1']);
-  const signIn = new SignInService(identities, new CountingSecrets(), copy);
+  const signIn = new SignInService(identities, new CountingSecrets(), door);
   const acme = await services(root, new KeptReports());
   const served = { ...acme, signIn, ...(over.empty ? { workspace: copy } : {}) };
   const browser = browsing(makeApp(served, { static: root, hosts: new Set() }), { vikha_access: 'access-1' });

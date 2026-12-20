@@ -8,7 +8,7 @@
  * `access-1` is Dana's live token. Dana is on the workspace's team; Nadia owns it unless a test makes Dana the owner.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember } from '@vikha/domain';
+import { ROLE_TEMPLATES, workspaceMember } from '@vikha/domain';
 import { Hono } from 'hono';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
@@ -20,7 +20,7 @@ import { MemoryMembers, openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { asDana } from '../signedIn.ts';
-import { MemoryIdentities } from '../signingIn.ts';
+import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 
 /** Which of the plan's money parts an answer carries. */
 function moneyIn([, body]: readonly [number, unknown]): string[] {
@@ -135,10 +135,23 @@ test('a route that reads the access without the rights guard before it refuses t
   const app = new Hono<Bound>();
   const signed = {
     ...(await services(folder(), new KeptReports())),
-    signIn: new SignInService(new MemoryIdentities(), new CountingSecrets(), (await openKeptCopy()).copy),
+    signIn: new SignInService(new MemoryIdentities(), new CountingSecrets(), (await openKeptCopy()).door),
   };
   app.get('/open', (c) => c.json(accessIn(c, signed)));
   app.onError((error: Error, c: Ctx) => c.text(error.message, 500));
   const answer = await app.fetch(new Request('http://127.0.0.1/open'));
   assert.deepEqual([answer.status, await answer.text()], [500, '/open is not behind the rights guard']);
+});
+
+test('#379: a person entered by name on a copy where nobody signs in has their own access, never the owner’s', async () => {
+  const app = new Hono<Bound>();
+  const unsigned = await services(folder(), new KeptReports());
+  app.use(async (c, next) => {
+    c.set('signedIn', makeSignedIn());
+    c.set('access', ROLE_TEMPLATES.member);
+    await next();
+  });
+  app.get('/open', (c) => c.json(accessIn(c, unsigned)));
+  const answer = await app.fetch(new Request('http://127.0.0.1/open'));
+  assert.deepEqual(await answer.json(), ROLE_TEMPLATES.member);
 });

@@ -16,11 +16,18 @@ import { join } from 'node:path';
 import { FIXTURES } from '../support.ts';
 import { withDatabase } from './databases.ts';
 
+/** The server wired over this database, its first workspace from the fixtures' team file. */
+function wiredOver(url: string): ReturnType<typeof wire> {
+  const root = folder();
+  return wire(
+    { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url },
+    new KeptReports(),
+  );
+}
+
 test('a deleted workspace is logged and its parts let go; the demo made next is what the services serve', async () => {
   await withDatabase(async (url) => {
-    const root = folder();
-    const env = { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url };
-    const { services, db } = await wire(env, new KeptReports());
+    const { services, db } = await wiredOver(url);
     const lines: string[] = [];
     LOG.sink = { write: (text: string) => lines.push(text) };
     const held = services.workspace.held();
@@ -100,5 +107,22 @@ test('the demo an empty copy makes is the invented studio up to its day, put in 
         ['theo@studio.example', 'member'],
       ],
     ]);
+  });
+}, 120_000);
+
+test('#379: a second name entered gets a workspace beside the first, which stays the copy’s and the first name’s', async () => {
+  await withDatabase(async (url) => {
+    const { services, db } = await wiredOver(url);
+    const [ola, dana] = [await services.entry.enter('Ola'), await services.entry.enter('Dana')];
+    const rows = await db.selectFrom('workspaces').select('settings').orderBy('created_at').execute();
+    const first = services.workspace.held()?.settings.owner;
+    await db.destroy();
+    assert.deepEqual(
+      [
+        first,
+        rows.map(({ settings }) => [ola.email, dana.email].filter((email) => JSON.stringify(settings).includes(email))),
+      ],
+      [ola.email, [[ola.email], [dana.email]]],
+    );
   });
 }, 120_000);

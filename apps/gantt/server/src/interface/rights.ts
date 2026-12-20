@@ -6,8 +6,8 @@
  *
  * @remarks
  * Runs after the session guard. A person not in the workspace (a stranger, invited and not in yet, or one who left)
- * gets 403 on every closed route. A copy without sign-in has no session: whoever opens it on its own host names is its
- * owner, as before people signed in. The routes read the access found here (`accessIn`); the plan goes out narrowed
+ * gets 403 on every closed route; so does a person entered by name on a copy without sign-in, each name a person of
+ * its own (#379). A request of such a copy that names nobody is its owner's, as before people signed in. The routes read the access found here (`accessIn`); the plan goes out narrowed
  * to it (`domain/seen.ts`). Anyone in the workspace may allow an AI client: its grant carries them, and its agent
  * reads with their access (`agentReach.ts`).
  */
@@ -49,10 +49,10 @@ function needOf(c: Ctx): Need | undefined {
 }
 
 /** The person's member found, their access kept for the routes, and a route they may not reach refused. */
-function rightsGuard(services: Services): MiddlewareHandler<Bound> {
+function rightsGuard(): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const person = c.get('signedIn');
-    if (person === undefined || services.signIn === null) return next();
+    if (person === undefined) return next();
     const member = await servicesIn(c).team.memberOf(person.email);
     if (member?.state !== 'active') return json(c, 403, { error: NOT_IN });
     const need = needOf(c);
@@ -65,18 +65,20 @@ function rightsGuard(services: Services): MiddlewareHandler<Bound> {
 }
 
 /**
- * The access of the person the request comes from: the one the guard found, or the owner's where nobody signs in.
+ * The access of the person the request comes from: the one the guard found, or the owner's where a request of a copy
+ * without sign-in names nobody.
  *
  * @throws Error when sign-in is set up and the guard did not run before the route: a closed route needs it.
  */
 export function accessIn(c: Ctx, services: Services): Access {
-  return services.signIn === null ? ROLE_TEMPLATES.owner : keptBy(c, 'access', 'the rights guard');
+  const isNobody = services.signIn === null && c.get('signedIn') === undefined;
+  return isNobody ? ROLE_TEMPLATES.owner : keptBy(c, 'access', 'the rights guard');
 }
 
 /**
- * The rights guard on every request; it lets through a request nobody signed in for, and every request of a copy
- * without sign-in, whose one person is its owner.
+ * The rights guard on every request; it lets through a request that names nobody: one nobody signed in for, and on a
+ * copy without sign-in one nobody entered by name.
  */
-export function rightsRoutes(app: Hono<Bound>, services: Services): void {
-  app.use(rightsGuard(services));
+export function rightsRoutes(app: Hono<Bound>): void {
+  app.use(rightsGuard());
 }

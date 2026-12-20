@@ -10,11 +10,11 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { EntryService } from '../../src/application/entry.ts';
 import { TrackerMatchService } from '../../src/application/trackerMatch.ts';
 import { makeKeptWorkspace, openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+import { makeEntry } from '../naming.ts';
 
 /** The tracker's people as the offer lists them. */
 const PEOPLE = [
@@ -29,7 +29,7 @@ function makeAsked(person: string | null): { person: string | null; comment: str
 
 /** The copy entered by name, its matching, and the email its owner entered with. */
 async function entered(memory: MemoryCopy): Promise<{ matching: TrackerMatchService; email: string }> {
-  const { email } = await new EntryService(memory.copy).enter('Ola Berg');
+  const { email } = await makeEntry(memory.copy).enter('Ola Berg');
   return { matching: new TrackerMatchService(memory.copy), email };
 }
 
@@ -42,7 +42,7 @@ test('a match is kept with its history, and the chart names the person entered a
   const memory = await openKeptCopy();
   const { matching, email } = await entered(memory);
   const offer = await matching.match(email, makeAsked('pm-1'));
-  const viewer = await new EntryService(memory.copy).viewer('Ola Berg');
+  const viewer = await makeEntry(memory.copy).viewer('Ola Berg');
   assert.deepEqual(
     [offer, viewer?.member, memory.store.log],
     [

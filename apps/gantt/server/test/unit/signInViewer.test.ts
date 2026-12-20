@@ -22,7 +22,7 @@ class NamelessIdentities extends MemoryIdentities {
 
 /** Sign-in into a copy whose workspace has the fixtures' team, where Dana's address is dev-1's. */
 async function service(identities = new MemoryIdentities()): Promise<SignInService> {
-  return new SignInService(identities, new CountingSecrets(), (await openKeptCopy()).copy);
+  return new SignInService(identities, new CountingSecrets(), (await openKeptCopy()).door);
 }
 
 /** Sign in with `code-1` at this server: what the copy answered, and the sessions it ended. */

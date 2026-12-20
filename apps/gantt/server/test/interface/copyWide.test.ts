@@ -32,7 +32,7 @@ const DANA = { Cookie: 'vikha_access=access-1; vikha_workspace=dana-own' };
 async function workspaceOf(owner: string, members: MemoryMembers, identities: MemoryIdentities) {
   const root = folder();
   writeFileSync(join(root, 'consent.html'), CONSENT_HTML);
-  const { copy } = await openKeptCopy();
+  const { copy, door } = await openKeptCopy();
   await copy.enter(owner);
   const made = makeAccess();
   const parts = { access: made.access, tokens: made.tokens, connections: made.connections };
@@ -41,7 +41,7 @@ async function workspaceOf(owner: string, members: MemoryMembers, identities: Me
     ...base,
     ...parts,
     workspace: copy,
-    signIn: new SignInService(identities, new CountingSecrets(), copy),
+    signIn: new SignInService(identities, new CountingSecrets(), door),
     team: new TeamAccess(copy, members),
   };
   return { services: own, root };

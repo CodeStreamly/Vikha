@@ -51,7 +51,7 @@ async function updating(modes: Modes, answer: ElicitResult): Promise<[AskingClie
 /** A kept copy with sign-in set up (unless told not), and a client that asks its person this way and hears this. */
 async function deleting(modes: Modes, answer: ElicitResult, isSignInSet = true): Promise<[AskingClient, MemoryCopy]> {
   const memory = await openKeptCopy();
-  const signIn = isSignInSet ? new SignInService(new MemoryIdentities(), new CountingSecrets(), memory.copy) : null;
+  const signIn = isSignInSet ? new SignInService(new MemoryIdentities(), new CountingSecrets(), memory.door) : null;
   return [await askingClient(await app(undefined, { workspace: memory.copy, signIn }), modes, answer), memory];
 }
 

@@ -6,10 +6,11 @@
  *
  * @remarks
  * Called without a socket, as the router answers, by a browser that keeps its cookies between requests. The copy runs
- * on its own machine without sign-in: whoever enters by name is its owner, `owner@vikha.localhost`, the owner of Acme
- * (`workspace-1`) and a member of Quillbrook (`quill-1`); Lumen Works is Omar's. The workspaces the switcher meets are
- * in memory (`test/switching.ts`); a request is served Quillbrook when it asks for it, else Acme. The rows go by the
- * browser's sign-ins in the order of their cookies' slots, Omar's (`n5420...`) before Ola's (`n9140...`).
+ * on its own machine without sign-in: Ola and Omar enter by name, each a person of their own (#379) who opens their own
+ * first workspace on entering, each the owner of Acme (`workspace-1`) and a member of Quillbrook (`quill-1`); Lumen
+ * Works is Omar's. The workspaces the switcher meets are in memory (`test/switching.ts`); a request is served
+ * Quillbrook when it asks for it, else Acme. The rows go by the browser's sign-ins in the order of their cookies'
+ * slots, Omar's (`n5420...`) before Ola's (`n9140...`).
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -45,8 +46,8 @@ test('AC1: two names entered list both workspaces, each under its name, with the
   await browser({ method: 'POST', path: '/api/who', body: { name: 'Omar' } });
   assert.deepEqual(await listed(browser), {
     workspaces: [
-      { id: 'quill-1', name: 'Quillbrook', signIn: 'Omar', role: 'member', current: true, expired: false },
-      { id: 'workspace-1', name: 'Acme', signIn: 'Ola', role: 'owner', current: false, expired: false },
+      { id: 'workspace-1', name: 'Acme', signIn: 'Omar', role: 'owner', current: true, expired: false },
+      { id: 'quill-1', name: 'Quillbrook', signIn: 'Ola', role: 'member', current: false, expired: false },
     ],
   });
 });
@@ -76,7 +77,7 @@ test('AC3: a browser coming back is served the workspace it last switched to', a
 });
 
 test('AC3: a Google sign-in that ran out keeps its workspace listed by its name, with no role, and opens nothing', async () => {
-  const signIn = new SignInService(new MemoryIdentities(), new CountingSecrets(), (await openKeptCopy()).copy);
+  const signIn = new SignInService(new MemoryIdentities(), new CountingSecrets(), (await openKeptCopy()).door);
   const lumen = makeEntered({ id: 'lumen-1', name: 'Lumen Works' });
   const way = { kind: 'account', session: { access: 'gone-1', refresh: 'gone-2' }, email: makeEmail('omar') } as const;
   const [cookie = ''] = signInLine(makeKeptSignIn({ slot: 'a0123456789abcdef0123', way, entered: [lumen] })).split(';');

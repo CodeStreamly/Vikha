@@ -140,7 +140,7 @@ test('the session names the owner as owner before the delete, and after it says 
   const after = await read(await send('access-1', '', '/api/session'));
   assert.deepEqual(
     [before, after],
-    [makeOwnerSession(), [401, { error: 'Sign in first', ways: ['google', 'name'], empty: true }]],
+    [makeOwnerSession(), [401, { error: 'Sign in first', ways: ['google', 'name'], empty: true, names: [] }]],
   );
 });
 
@@ -154,7 +154,7 @@ test('a copy without sign-in and without a workspace says it is empty', async ()
     },
   );
   const answer = await routes.fetch(new Request('http://127.0.0.1/api/session', { headers: { Host: '127.0.0.1' } }));
-  assert.deepEqual(await read(answer), [401, { error: 'Enter first', ways: ['name'], empty: true }]);
+  assert.deepEqual(await read(answer), [401, { error: 'Enter first', ways: ['name'], empty: true, names: [] }]);
 });
 
 test('a delete the database fails is answered 500 with its request id, and the session is kept', async () => {

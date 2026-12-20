@@ -67,15 +67,14 @@ export class MemoryWorkspaces implements Workspaces {
 
   /** The owner kept in lower case, unless the workspace has one. */
   async keepOwner(id: string, email: string): Promise<boolean> {
-    if (this.kept?.settings.owner !== undefined) return false;
+    if ((await this.byId(id))?.settings.owner !== undefined) return false;
     await this.#change(id, { owner: email.toLowerCase() });
     return true;
   }
 
   /** The workspace kept as it is, and the entry in its history. */
   keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void> {
-    if (this.kept?.id !== workspace.id) return Promise.reject(new RangeError(`no workspace ${workspace.id}`));
-    this.kept = workspace;
+    if (!this.#replaced(workspace)) return Promise.reject(new RangeError(`no workspace ${workspace.id}`));
     this.log.push(entry);
     return Promise.resolve();
   }
@@ -89,11 +88,22 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve();
   }
 
-  /** The held workspace's settings changed, when it has this id. */
-  #change(id: string, settings: Partial<Workspace['settings']>): Promise<void> {
-    if (this.kept?.id !== id) return Promise.reject(new RangeError(`no workspace ${id}`));
-    this.kept = { ...this.kept, settings: { ...this.kept.settings, ...settings } };
-    return Promise.resolve();
+  /** The settings of the workspace with this id changed, the first or one beside it. */
+  async #change(id: string, settings: Partial<Workspace['settings']>): Promise<void> {
+    const held = await this.byId(id);
+    if (held === null) throw new RangeError(`no workspace ${id}`);
+    this.#replaced({ ...held, settings: { ...held.settings, ...settings } });
+  }
+
+  /** The workspace with the same id, the first or one beside it, replaced by this one: false when there is none. */
+  #replaced(workspace: Workspace): boolean {
+    if (this.kept?.id === workspace.id) {
+      this.kept = workspace;
+      return true;
+    }
+    const at = this.beside.findIndex((one) => one.id === workspace.id);
+    if (at >= 0) this.beside[at] = workspace;
+    return at >= 0;
   }
 }
 

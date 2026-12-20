@@ -37,7 +37,7 @@ export async function makeSignedInApp(
   identities.live.set('access-1', makeSignedIn());
   await memory.copy.enter(owner);
   const root = folder();
-  const signIn = new SignInService(identities, new CountingSecrets(), memory.copy);
+  const signIn = new SignInService(identities, new CountingSecrets(), memory.door);
   const team = new TeamAccess(memory.copy, members);
   const app = makeApp(
     { ...(await services(root, new KeptReports())), workspace: memory.copy, signIn, team, ...swapped },

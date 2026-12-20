@@ -72,7 +72,7 @@ async function makeCopy(
   ]);
   const rows = await makeQuillbrookRows();
   let [opens, failures] = [0, failing];
-  const open = async (workspace: Workspace): Promise<CopyWorkspace> => {
+  const open = async (workspace: Workspace | null): Promise<CopyWorkspace> => {
     opens += 1;
     if (failures > 0) {
       failures -= 1;
@@ -162,7 +162,7 @@ test('requests that joined a failed opening all fail, and the next one opens the
 test('a workspace the copy did not have when named is read again next time, so one made since is found', async () => {
   const first = (await openKeptCopy()).copy;
   const store = new MemoryWorkspaces();
-  const open = async (workspace: Workspace): Promise<CopyWorkspace> =>
+  const open = async (workspace: Workspace | null): Promise<CopyWorkspace> =>
     (await openCopy(new MemoryWorkspaces(workspace))).copy;
   const memberOf = (): Promise<null> => Promise.resolve(null);
   const workspaces = new CopyWorkspaces(first, { store, belonging: new FakeBelonging(new Map()), open, memberOf });

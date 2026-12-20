@@ -33,6 +33,7 @@ import {
   takenOver,
   type Doors,
 } from './signIns.ts';
+import { isLocalCopy } from './hosts.ts';
 import { FORGOTTEN, waysHere, whoRoutes } from './who.ts';
 
 /** How long a begun sign-in waits for its answer, in seconds. */
@@ -194,7 +195,15 @@ async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown
   return services.signIn === null ? null : services.signIn.viewer(found.person);
 }
 
-/** Who is signed in, their role in the workspace open, the ways, and whether the copy is empty. */
+/** The names the copy was entered by, as the sign-in lists them, on a copy on its own machine only (#379). */
+async function namesHere(c: Ctx, services: Services): Promise<{ names?: string[] }> {
+  return isLocalCopy(c) ? { names: await services.entry.known() } : {};
+}
+
+/**
+ * Who is signed in, their role in the workspace open, the ways, and whether the copy is empty; to a browser not signed
+ * in on a copy on its own machine, also the names it was entered by.
+ */
 function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
   const doors = { signIn: services.signIn, entry: services.entry, names: services.names };
   const error = services.signIn === null ? 'Enter first' : SIGN_IN_FIRST;
@@ -202,7 +211,7 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     const about = { ways: waysHere(c, services.signIn?.ways() ?? []), empty: services.workspace.isEmpty() };
     const found = await requestPerson(c, doors);
     const person = found === null ? null : await viewerIn(found, served);
-    if (found === null || person === null) return json(c, 401, { error, ...about });
+    if (found === null || person === null) return json(c, 401, { error, ...about, ...(await namesHere(c, services)) });
     const answer = json(c, 200, { person, ...about });
     const lines = found.renewed === null ? [] : renewedLines(found.by, found.renewed);
     for (const line of lines) answer.headers.append('Set-Cookie', line);

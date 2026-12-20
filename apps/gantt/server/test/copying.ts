@@ -26,8 +26,10 @@ import type {
   WorkspaceFiles,
 } from '../src/application/ports.ts';
 import { PlanService } from '../src/application/refresh.ts';
-import type { Parts } from '../src/application/copyParts.ts';
+import type { CopyDeps, Parts } from '../src/application/copyParts.ts';
 import { CopyWorkspace } from '../src/application/workspace.ts';
+import { doorOf } from '../src/application/signIn.ts';
+import type { Door } from '../src/application/signInPorts.ts';
 import type { Newcomer } from '../src/domain/demo.ts';
 import { teamFrom, type TeamToml } from '../src/domain/team.ts';
 import { originOf, type Workspace, type WorkspaceDraft } from '../src/domain/workspace.ts';
@@ -188,6 +190,10 @@ export interface MemoryCopy {
   readonly payments: MemoryPayments;
   readonly costs: MemoryCosts;
   readonly said: string[];
+  /** What the copy is kept with, for one held beside it. */
+  readonly deps: CopyDeps;
+  /** The copy as signing in meets it: who belongs is asked of the copy's belonging. */
+  readonly door: Door;
 }
 
 /** The copy opened over memory, holding the store's workspace (none by default), its environment setting these. */
@@ -222,7 +228,8 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
   const say = (line: string): number => said.push(line);
   const deps = { store, belonging, files: folders, demo: studio, members, partsOf, say };
   const copy = await CopyWorkspace.open(deps, await store.first());
-  return { copy, calendar, store, folders, studio, members, belonging, payments, costs, said };
+  const door = doorOf(copy, async (email) => (await belonging.firstOf(email)) !== null);
+  return { copy, calendar, store, folders, studio, members, belonging, payments, costs, said, deps, door };
 }
 
 /** The copy holding a kept workspace with the fixtures' team, which no one owns yet, its environment setting these. */

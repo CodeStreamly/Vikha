@@ -39,6 +39,8 @@ export interface CopyDeps {
   readonly partsOf: (workspace: Workspace | null) => Promise<Parts>;
   /** One line to the server's log. */
   readonly say: (line: string) => void;
+  /** Whether the workspace is held beside the copy's first, so a demo made in it is kept beside the others (#379). */
+  readonly isBeside?: boolean;
 }
 
 /** A clock that always reads the time of the workspace the copy's workspace holds now, so a schedule follows a change. */

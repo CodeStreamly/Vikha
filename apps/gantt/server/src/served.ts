@@ -14,10 +14,10 @@ import type { WorkspaceMember } from '@vikha/domain';
 import type { Kysely } from 'kysely';
 import { agentAccessOver } from './application/connections.ts';
 import { CopyWorkspaces } from './application/copyWorkspaces.ts';
-import { EntryService } from './application/entry.ts';
+import { EntryService, type NamedCopy } from './application/entry.ts';
 import { planEventsOver } from './application/planEvents.ts';
 import type { SettingsStore } from './application/ports.ts';
-import { SignInService } from './application/signIn.ts';
+import { doorOf, SignInService } from './application/signIn.ts';
 import { WorkspaceSwitcher } from './application/switcher.ts';
 import type { Door } from './application/signInPorts.ts';
 import { TeamAccess } from './application/teamAccess.ts';
@@ -27,6 +27,7 @@ import { CopyWorkspace } from './application/workspace.ts';
 import type { Workspace } from './domain/workspace.ts';
 import { settle, value, type Env } from './environment.ts';
 import { DbBelonging } from './infrastructure/database/belonging.ts';
+import { DbEnteredNames } from './infrastructure/database/enteredNames.ts';
 import { DbMembers } from './infrastructure/database/members.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
@@ -84,15 +85,25 @@ export function settingsOf(db: Kysely<Database>, workspace: CopyWorkspace): Sett
   return { read: () => own().settings.read(), keep: (document, seen) => own().settings.keep(document, seen) };
 }
 
-/** What a workspace's services are built over: the environment, the database, and what the copy shares. */
+/** What a workspace's services are built over: the environment, the database, what the copy shares, its names. */
 interface Around {
   readonly env: Env;
   readonly db: Kysely<Database>;
   readonly wide: CopyWide;
+  readonly named: NamedCopy;
+}
+
+/** The copy as entering by name meets it: the names kept in the database, and its workspaces (#379). */
+export function namedOver(db: Kysely<Database>, workspaces: CopyWorkspaces): NamedCopy {
+  return {
+    names: new DbEnteredNames(db),
+    belongs: (email) => workspaces.belongs(email),
+    welcome: (newcomer) => workspaces.welcome(newcomer),
+  };
 }
 
 /** The services of one of the copy's workspaces: its plan, money, procurements, stores, team and doors. */
-export function servicesOf({ env, db, wide }: Around, workspace: CopyWorkspace): Services {
+export function servicesOf({ env, db, wide, named }: Around, workspace: CopyWorkspace): Services {
   const own = heldOwn(db, workspace);
   const settings = settingsOf(db, workspace);
   return {
@@ -118,9 +129,12 @@ export function servicesOf({ env, db, wide }: Around, workspace: CopyWorkspace):
     get connections() {
       return own().connections;
     },
-    signIn: signInFor(env, workspace),
+    signIn: signInFor(
+      env,
+      doorOf(workspace, (email) => named.belongs(email)),
+    ),
     team: new TeamAccess(workspace, new DbMembers(db)),
-    entry: new EntryService(workspace),
+    entry: new EntryService(workspace, named),
     match: new TrackerMatchService(workspace),
     workspace,
   };
@@ -179,8 +193,8 @@ export async function copyOver(given: Env, db: Kysely<Database>): Promise<CopyWo
   };
   const first = await CopyWorkspace.open(deps, workspace);
   const besideParts = (held: Workspace | null): Promise<Parts> => partsFor({ ...ground, isFirst: false }, held);
-  const beside = { ...deps, partsOf: besideParts };
-  const open = (opened: Workspace): Promise<CopyWorkspace> => CopyWorkspace.open(beside, opened);
+  const beside = { ...deps, partsOf: besideParts, isBeside: true };
+  const open = (opened: Workspace | null): Promise<CopyWorkspace> => CopyWorkspace.open(beside, opened);
   const memberOf = (held: CopyWorkspace, email: string): Promise<WorkspaceMember | null> =>
     new TeamAccess(held, deps.members).memberOf(email);
   return new CopyWorkspaces(first, { store, belonging, open, memberOf });

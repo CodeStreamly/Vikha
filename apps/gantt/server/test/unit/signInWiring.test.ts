@@ -7,11 +7,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { signInAuth, signInFor } from '../../src/served.ts';
+import type { Door } from '../../src/application/signInPorts.ts';
 import { openKeptCopy } from '../copying.ts';
 
 /** The door of a copy holding a workspace with the fixtures' team. */
-async function door(): Promise<Awaited<ReturnType<typeof openKeptCopy>>['copy']> {
-  return (await openKeptCopy()).copy;
+async function door(): Promise<Door> {
+  return (await openKeptCopy()).door;
 }
 
 test('a copy whose environment names no sign-in server has no sign-in', async () => {

@@ -45,11 +45,16 @@ server reaches it, if different), `VIKHA_SIGN_IN_KEY` (Auth's publishable key) a
 in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy has no sign-in and is entered by name.
 
 **Entering a copy on its own machine.** On a local copy, one whose every host name (`ALLOWED_HOSTS`) is local
-(`localhost`, `127.0.0.1`, `[::1]`, names under `.local`, `.localhost` and `.test`), the first visit asks only for a name: the person types it and is in, as the copy's one person
-and its owner; there is no password and nobody is invited, the machine is the lock. With Google sign-in set up the same
-screen offers Google beside the name. In an empty copy the person gets a fresh demo as its owner, as the first Google
-sign-in does; a workspace nobody owns becomes theirs; one that has an owner is entered as that owner (an invented
-local address, `owner@vikha.localhost`, stands for the person where the workspace names no owner). The server keeps the
+(`localhost`, `127.0.0.1`, `[::1]`, names under `.local`, `.localhost` and `.test`), the first visit asks only for a name:
+the person types it and is in; there is no password and nobody is invited, the machine is the lock. With Google
+sign-in set up the same screen offers Google beside the name. Each name is a person of its own (#379), the same
+whatever its case or spacing, known by an address of its own under `vikha.localhost` (a readable part of the name and
+a hash, `server/src/domain/enteredNames.ts`), so its data stays apart from every other name's as two accounts' do: a
+new name owns a workspace of its own, the copy's first when the copy is empty or nobody owns it yet, else a fresh demo
+beside the others, and a name is served only the workspaces it is in. The copy keeps every name entered (the table
+`entered_names`) and `GET /api/session` lists them, as first spelt, to a browser not signed in, on a local copy only.
+A copy an older version entered by name knew its one person as `owner@vikha.localhost`: the first name entered after
+the update takes that address, and with it that workspace. The server keeps the
 name in an `HttpOnly` cookie (`server/src/interface/who.ts`: `POST /api/who`; `GET /api/session` names the person;
 `POST /api/sign-out`, «Sign out» in the workspace switcher, forgets them and the first visit asks again). A copy that
 answers any public name has no entering by name, whatever host a request names (the Host header is the sender's to

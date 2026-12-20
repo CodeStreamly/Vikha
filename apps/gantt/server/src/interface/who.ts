@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Entering a copy on its own machine by name over HTTP: `POST /api/who` with `{"name": "..."}` enters as its owner.
+ * Entering a copy on its own machine by name over HTTP: `POST /api/who` with `{"name": "..."}` enters as the person
+ * by that name, who owns a workspace of their own (#379, `application/entry.ts`), and opens it.
  *
  * @remarks
  * The session names the person entered, and signing out forgets them. Entering by another name adds the workspace it
@@ -12,19 +13,19 @@
  * internet signs in with Google only. The name is kept in a cookie the page cannot read: no password and no secret,
  * the machine is the lock. The name is kept with the copy's mark of it (`NameMarks`), so it holds only in the copy that
  * took it: a copy installed anew at the address asks again (#371). A name kept in `vikha_who` before a browser kept several
- * sign-ins carries no mark and is no sign-in; signing out still drops it. Answers of `POST /api/who`: 200 with the person, 400 a body that is not a name, 404 not
- * local.
+ * sign-ins carries no mark and is no sign-in; signing out still drops it. Answers of `POST /api/who`: 200 with the person, 400 a body that is not a name, 403 a copy with no
+ * workspace for the name, 404 not local.
  */
 import type { Hono, MiddlewareHandler } from 'hono';
 import { NAME_WAY } from '../application/entry.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { NotAllowedError } from '../domain/members.ts';
 import { whoEnters } from './bodies.ts';
-import { bare, cookie, cookieOf } from './cookies.ts';
+import { bare, cookie } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-import { chosenSignIn, enteringLines, keptSignIns, leavingLines, OPEN, slotFor } from './signIns.ts';
+import { chosenSignIn, enteringLines, keptSignIns, leavingLines, slotFor } from './signIns.ts';
 
 /** The cookie that keeps the name of the person entered. */
 const WHO = 'vikha_who';
@@ -44,19 +45,20 @@ export function waysHere(c: Ctx, signIn: readonly string[]): string[] {
 }
 
 /**
- * The person entered, the workspace they are served from kept under their name and opened; 400 for a body that is not
- * a name, 403 for a copy that has no room.
+ * The person entered, kept, with a workspace of their own (#379), the one they are served from kept under their name
+ * and opened; 400 for a body that is not a name, 403 when the copy has no workspace for them.
  */
 async function entered(c: Ctx, at: { services: Services; served: ServedWorkspaces }, text: string): Promise<Response> {
-  const name = whoEnters(text);
-  const person = await at.services.entry.enter(name);
-  const workspace = (await at.served.forPerson(person.email, cookieOf(c, OPEN) ?? null)).workspace.held();
+  const { name, email } = await at.services.entry.enter(whoEnters(text));
+  const own = await at.served.forPerson(email, null);
+  const person = await own.entry.viewer(name);
+  if (person === null) throw new NotAllowedError('This copy has no workspace for this name');
+  const workspace = own.workspace.held();
   const way = { kind: 'name', name, mark: at.services.names.mark(name) } as const;
   const signIn = { slot: slotFor('name', name), way, entered: [] };
   const opened = workspace === null ? null : { id: workspace.id, name: workspace.name };
-  const lines = enteringLines(keptSignIns(c), signIn, opened);
   const answer = json(c, 200, { person });
-  for (const line of lines) answer.headers.append('Set-Cookie', line);
+  for (const line of enteringLines(keptSignIns(c), signIn, opened)) answer.headers.append('Set-Cookie', line);
   return answer;
 }
 

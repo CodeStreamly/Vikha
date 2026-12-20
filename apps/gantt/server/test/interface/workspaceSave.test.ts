@@ -12,12 +12,11 @@
 import assert from 'node:assert/strict';
 import { workspaceMember, type WorkspaceChange, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
-import { EntryService } from '../../src/application/entry.ts';
-import { makeApp } from '../../src/interface/http.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
-import { folder, KeptReports, services } from '../serving.ts';
+import { namedCopyApp } from '../serving.ts';
 import { makeNameCookie } from '../switching.ts';
+import { makeEntry } from '../naming.ts';
 import { asDana, makeSignedInApp } from '../signedIn.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
 
@@ -122,9 +121,7 @@ test('a save that changes what the copy’s environment sets is refused with the
 
 /** A save sent to a copy without sign-in, with this Cookie header: its status and body. */
 async function savedNamed(memory: MemoryCopy, cookie: string): Promise<[number, unknown]> {
-  const root = folder();
-  const over = { workspace: memory.copy, entry: new EntryService(memory.copy) };
-  const app = makeApp({ ...(await services(root, new KeptReports())), ...over }, { static: root, hosts: new Set() });
+  const app = await namedCopyApp(memory);
   const body = saveOf(makeWorkspaceChange({ token: 'token-2' }));
   const headers = { Host: 'localhost', 'Content-Type': 'application/json', 'Content-Length': String(body.length) };
   const init = { method: 'PUT', body, headers: { ...headers, Cookie: cookie } };
@@ -135,7 +132,7 @@ async function savedNamed(memory: MemoryCopy, cookie: string): Promise<[number, 
 
 test('on a copy without sign-in the one entered by name saves, and nobody entered saves nothing', async () => {
   const memory = await openKeptCopy();
-  await new EntryService(memory.copy).enter('Ola');
+  await makeEntry(memory.copy).enter('Ola');
   const [nobody, ola] = [await savedNamed(memory, ''), await savedNamed(memory, makeNameCookie())];
   assert.deepEqual([nobody, ola[0], memory.store.log.length], [[401, { error: 'Enter first' }], 200, 1]);
 });

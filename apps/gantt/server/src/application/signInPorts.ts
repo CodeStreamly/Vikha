@@ -84,3 +84,19 @@ export interface NameMarks {
   /** This copy's mark of the name. */
   mark(name: string): string;
 }
+
+/** A name a copy on its own machine was entered by, as first spelt, and the address the person by it is known by. */
+export interface KeptName {
+  readonly name: string;
+  readonly email: string;
+}
+
+/** The names a copy on its own machine was entered by (#379), each under its key (`domain/enteredNames.ts`). */
+export interface EnteredNames {
+  /** The name kept under this key; null when it was never entered. */
+  byKey(key: string): Promise<KeptName | null>;
+  /** Keep the name under this key with its address: null, and nothing kept, when the key or the address is taken. */
+  keep(key: string, entered: KeptName): Promise<KeptName | null>;
+  /** Every name kept, the first entered first. */
+  all(): Promise<KeptName[]>;
+}

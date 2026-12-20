@@ -39,6 +39,21 @@ interface Viewer {
   readonly role: WorkspaceRole;
 }
 
+/**
+ * The copy's door as signing in meets it: the workspace served lets the person in, and who belongs anywhere is asked
+ * of the whole copy, as its rights guard asks it.
+ */
+export function doorOf(served: Omit<Door, 'belongs'>, belongs: Door['belongs']): Door {
+  return {
+    team: () => served.team(),
+    isEmpty: () => served.isEmpty(),
+    welcome: (newcomer) => served.welcome(newcomer),
+    belongs,
+    enter: (email) => served.enter(email),
+    roleOf: (email) => served.roleOf(email),
+  };
+}
+
 /** Signing in and out over the copy's sign-in server. */
 export class SignInService {
   readonly #identities: Identities;

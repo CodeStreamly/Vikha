@@ -25,10 +25,12 @@ import { JiraCache } from '../src/infrastructure/atlassian/cache.ts';
 import { TomlTeamFile } from '../src/infrastructure/files.ts';
 import { settingsText } from '../src/infrastructure/settings.ts';
 import { serve } from '../src/interface/server.ts';
+import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
 import { main, type Hooked } from '../src/commands.ts';
 import { LOG } from '../src/interface/log.ts';
 import { NoCredentials } from '../src/infrastructure/atlassian/cache.ts';
+import { makeEntry } from './naming.ts';
 import {
   FakeNbu,
   FIXTURES,
@@ -40,14 +42,13 @@ import {
 } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver } from './access.ts';
-import { MemoryMembers, openKeptCopy } from './copying.ts';
+import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
 import { SignInService } from '../src/application/signIn.ts';
 import { TeamAccess as SignedInTeam } from '../src/application/teamAccess.ts';
 import type { CopyWorkspace } from '../src/application/workspace.ts';
 import { CountingSecrets } from './access.ts';
 import { makeSignedIn, MemoryIdentities } from './signingIn.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
-import { EntryService } from '../src/application/entry.ts';
 import { TrackerMatchService } from '../src/application/trackerMatch.ts';
 
 /** A reporter that keeps every report, as [error, context]. */
@@ -134,7 +135,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     signIn: null,
     workspace,
     team: new TeamAccess(workspace, new MemoryMembers()),
-    entry: new EntryService(workspace),
+    entry: makeEntry(workspace),
     names: new Sealer(makeKey()),
     match: new TrackerMatchService(workspace),
   };
@@ -270,7 +271,15 @@ export async function servedUntilStopped(
 export async function signedInCopy(): Promise<{ copy: CopyWorkspace; signIn: SignInService; team: SignedInTeam }> {
   const identities = new MemoryIdentities();
   identities.live.set('access-5', makeSignedIn());
-  const { copy } = await openKeptCopy();
-  const signIn = new SignInService(identities, new CountingSecrets(), copy);
+  const { copy, door } = await openKeptCopy();
+  const signIn = new SignInService(identities, new CountingSecrets(), door);
   return { copy, signIn, team: new SignedInTeam(copy, new MemoryMembers()) };
+}
+
+/** The app over the fixtures' services, on the copy's own machine, entered by name into this copy over its own team. */
+export async function namedCopyApp(memory: MemoryCopy): Promise<ReturnType<typeof makeApp>> {
+  const root = folder();
+  const team = new TeamAccess(memory.copy, memory.members);
+  const over = { workspace: memory.copy, entry: makeEntry(memory.copy), team };
+  return makeApp({ ...(await services(root, new KeptReports())), ...over }, { static: root, hosts: new Set() });
 }

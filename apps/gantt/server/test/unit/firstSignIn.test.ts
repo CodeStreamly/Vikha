@@ -21,14 +21,14 @@ function makePatAccount(over: Parameters<typeof makeSignedIn>[0] = {}): ReturnTy
 
 /** This account signs in with `code-1` into this copy: whether it got in, and the copy's workspace's name after. */
 async function signedInto(memory: MemoryCopy, account = makePatAccount()): Promise<readonly [boolean, unknown]> {
-  const service = new SignInService(new MemoryIdentities(account), new CountingSecrets(), memory.copy);
+  const service = new SignInService(new MemoryIdentities(account), new CountingSecrets(), memory.door);
   const finished = await service.finish('code-1', 'secret-1');
   return [finished.ok, memory.store.kept?.name ?? null];
 }
 
 test("the first person into an empty copy gets in, owns its new demo and sits in its PM's seat", async () => {
   const memory = await openCopy();
-  const service = new SignInService(new MemoryIdentities(makePatAccount()), new CountingSecrets(), memory.copy);
+  const service = new SignInService(new MemoryIdentities(makePatAccount()), new CountingSecrets(), memory.door);
   const isEmptyBefore = service.isEmpty();
   const finished = await service.finish('code-1', 'secret-1');
   assert.deepEqual(
@@ -51,7 +51,7 @@ test('into a copy that holds a workspace, someone off its team still does not ge
 
 test('the first member to sign in to a workspace nobody owns becomes its owner; the next is a member', async () => {
   const memory = await openKeptCopy();
-  const dana = new SignInService(new MemoryIdentities(), new CountingSecrets(), memory.copy);
+  const dana = new SignInService(new MemoryIdentities(), new CountingSecrets(), memory.door);
   await dana.finish('code-1', 'secret-1');
   const pat = makeSignedIn({ email: 'other@acme.example' });
   assert.deepEqual(
@@ -64,7 +64,7 @@ test('a member already signed in becomes the owner of a workspace nobody owns on
   const memory = await openKeptCopy();
   const identities = new MemoryIdentities();
   identities.live.set('access-5', makeSignedIn());
-  const service = new SignInService(identities, new CountingSecrets(), memory.copy);
+  const service = new SignInService(identities, new CountingSecrets(), memory.door);
   const known = await service.who({ access: 'access-5' });
   assert.deepEqual(
     [known?.person.email, memory.store.kept?.settings.owner],
@@ -75,14 +75,14 @@ test('a member already signed in becomes the owner of a workspace nobody owns on
 test('an account whose email the provider does not vouch for has no role but member', async () => {
   const memory = await openCopy();
   await signedInto(memory);
-  const service = new SignInService(new MemoryIdentities(), new CountingSecrets(), memory.copy);
+  const service = new SignInService(new MemoryIdentities(), new CountingSecrets(), memory.door);
   assert.equal((await service.viewer(makePatAccount({ emailVerified: false }))).role, 'member');
 });
 
 test("a person in another of the copy's workspaces only gets in, and never becomes the owner of the copy's first", async () => {
   const memory = await openKeptCopy();
   memory.belonging.theirs.set(makeEmail('pat'), ['lumen-1']);
-  const service = new SignInService(new MemoryIdentities(makePatAccount()), new CountingSecrets(), memory.copy);
+  const service = new SignInService(new MemoryIdentities(makePatAccount()), new CountingSecrets(), memory.door);
   const finished = await service.finish('code-1', 'secret-1');
   assert.deepEqual(
     [finished.ok && finished.person.email, memory.store.kept?.settings.owner ?? null],
@@ -95,7 +95,7 @@ test("a session of someone in another of the copy's workspaces is kept on every 
   memory.belonging.theirs.set(makeEmail('pat'), ['lumen-1']);
   const identities = new MemoryIdentities(makePatAccount());
   identities.live.set('access-9', makePatAccount());
-  const service = new SignInService(identities, new CountingSecrets(), memory.copy);
+  const service = new SignInService(identities, new CountingSecrets(), memory.door);
   const kept = await service.who({ access: 'access-9' });
   memory.belonging.theirs.delete(makeEmail('pat'));
   assert.deepEqual([kept?.person.email, await service.who({ access: 'access-9' })], [makePatAccount().email, null]);
