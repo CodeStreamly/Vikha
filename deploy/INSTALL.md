@@ -21,7 +21,8 @@ What you end with: a copy of Vikha running in Docker on this machine, in a folde
   3. The address (default `vikha-team.local`).
   4. The port (default `63300`; if it is taken, say so and offer the next free one).
 - **Decide alone** the rest that needs no person, such as the compose project name.
-- **Ask the person after**, for a new copy, what only they know: their Atlassian site and Jira project, their team.
+- **Install only.** Ask nothing about the tracker, its account or the team: the person sets them on the page
+  (Settings → the workspace's settings). Steps 6 to 8 run only when the person asks for them here.
 - **Check every step** against its expected result before the next one. When a result differs, read
   [When a step fails](#when-a-step-fails); if it is not there, stop and show the person the output.
 
@@ -64,7 +65,8 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
    `VIKHA_DOMAIN=<name>.local`, `VIKHA_PORT` and, for a second copy, `COMPOSE_PROJECT_NAME=vikha-<name>`. Expected:
    no other copy uses the same three (`docker compose ls`, `docker ps --format '{{.Ports}}'`).
 
-6. **Point it at the team's Jira.** Ask the person for their Atlassian site and Jira project key, then set in
+6. **Point it at the team's Jira** (only when the person asks for it here; else they do it on the page). Ask the
+   person for their Atlassian site and Jira project key, then set in
    `.env`: `ATLASSIAN_SITE=https://<site>.atlassian.net`, `JIRA_PROJECT=<KEY>`. Optional, if the person uses them:
    `PRIORITIES_PAGE_ID` (a Confluence page that ranks the projects), `TIME_OFF_CALENDAR_ID` or `TIME_OFF_ICS_URL`.
 
@@ -99,15 +101,15 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
 10. **Check it works:**
     - `curl -sk https://<VIKHA_DOMAIN>/health` (without OrbStack: `curl -s http://127.0.0.1:<VIKHA_PORT>/health`).
       Expected: `{"status":"ok","version":"<VERSION>",...}`.
-    - Open the address in a browser. Expected: Vikha's chart with the team's projects, and no red «could not
-      refresh» bar at the top (that bar names what is missing: usually step 6 or 7).
+    - Open the address in a browser. Expected: Vikha's page. Until the tracker is set (on the page, or by steps 6
+      and 7) the chart has no projects and its bar at the top says what is missing.
 
 11. **Payments** (only if the person has a payments file): put it at `finance/payments.json`, then
     `docker compose exec gantt node src/main.ts import-payments`. Expected: it exits 0; it fills an empty database
     only, once.
 
-Tell the person the address, that Settings → Updates updates the copy, and that an AI agent connects as
-[Connect an AI agent](#connect-an-ai-agent) says.
+Then open the address for the person (macOS: `open https://<VIKHA_DOMAIN>`; Linux: `xdg-open`) and end there:
+everything else (signing in, the tracker, the team, connecting an agent) the person does on the page.
 
 ## Connect an AI agent
 
