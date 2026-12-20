@@ -87,6 +87,30 @@ def test_ac2_the_old_settings_come_with_this_folder_and_this_bundle_s_version(tm
     assert "VIKHA_VERSION=1.5.0" not in env
 
 
+def test_ac2_a_secret_is_the_person_s_alone_from_the_moment_it_is_written(tmp_path: Path) -> None:
+    folder, old = new_copy(tmp_path), old_copy(tmp_path)
+    (old / "secrets/db_password").chmod(0o644)
+    (old / "secrets").chmod(0o755)
+    (old / "team").chmod(0o000)
+    try:
+        stopped = run(folder, "--from", str(old))
+    finally:
+        (old / "team").chmod(0o755)
+    assert stopped.returncode == 1
+    assert (folder / "secrets/db_password").stat().st_mode & 0o777 == 0o600
+    assert (folder / "secrets").stat().st_mode & 0o777 == 0o700
+
+
+def test_ac4_a_secret_that_is_a_link_is_refused(tmp_path: Path) -> None:
+    folder, old = new_copy(tmp_path), old_copy(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.write_text("not a secret of the copy")
+    (old / "secrets/confluence.env").symlink_to(elsewhere)
+    result = run(folder, "--from", str(old))
+    assert (result.returncode, result.stderr) == (1, f"install: {old}/secrets/confluence.env is not a plain file\n")
+    assert not (folder / "secrets/confluence.env").exists()
+
+
 def test_ac3_it_names_the_newest_dump_and_the_commands_that_load_it(tmp_path: Path) -> None:
     folder, old = new_copy(tmp_path), old_copy(tmp_path)
     said = run(folder, "--from", str(old)).stdout

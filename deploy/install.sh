@@ -68,12 +68,22 @@ bring_from() {
     exit 1
   fi
   old="$(cd "${FROM}" && pwd)"
+  # Every secret a plain file, checked before any is taken; each is written new under umask 077 (0600, in a 0700
+  # folder), never copied with the old copy's modes, so none is readable by others even if the run stops halfway.
+  for found in "${FROM}/secrets/"*; do
+    if [[ -L "${found}" || (-e "${found}" && ! -f "${found}") ]]; then
+      echo "install: ${found} is not a plain file" >&2
+      exit 1
+    fi
+  done
   mkdir -p "${FOLDER}/secrets" "${FOLDER}/team" "${FOLDER}/finance" "${FOLDER}/backups"
-  for part in secrets team finance backups; do
+  chmod 0700 "${FOLDER}/secrets"
+  for found in "${old}/secrets/"*; do
+    if [[ -f "${found}" ]]; then cat "${found}" > "${FOLDER}/secrets/${found##*/}"; fi
+  done
+  for part in team finance backups; do
     if [[ -d "${old}/${part}" ]]; then cp -pR "${old}/${part}/." "${FOLDER}/${part}/"; fi
   done
-  chmod 0700 "${FOLDER}/secrets"
-  find "${FOLDER}/secrets" -type f -exec chmod 0600 {} +
   version="$(grep '^VIKHA_VERSION=' "${FOLDER}/.env.example")"
   sed -e "s|^VIKHA_VERSION=.*|${version}|" -e "s|^VIKHA_FOLDER=.*|VIKHA_FOLDER=${FOLDER}|" "${old}/.env" > "${FOLDER}/.env"
   add_updater
