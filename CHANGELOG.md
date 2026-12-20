@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.1](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.11.0...vikha-v0.11.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **#364:** a copy keeps the key that seals its tokens in its folder and puts it back at every start ([726b157](https://github.com/CodeStreamly/Vikha/commit/726b157cffa2cf40defc8932ad343036c06f2054)), closes [#364](https://github.com/CodeStreamly/Vikha/issues/364)
+* **#364:** the app's own user reads and writes the key in its volume, never root ([dd307b0](https://github.com/CodeStreamly/Vikha/commit/dd307b04a8c4f638216f84135f8681ba0b6649e7)), closes [#364](https://github.com/CodeStreamly/Vikha/issues/364)
+* **#364:** the key's copy follows no link the app left in its volume ([1e84e70](https://github.com/CodeStreamly/Vikha/commit/1e84e700e7779937eb35f804ee8bb6ae79ccb25d)), closes [#364](https://github.com/CodeStreamly/Vikha/issues/364)
+
 ## [0.11.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.10.0...vikha-v0.11.0) (2026-12-20)
 
 
