@@ -7,8 +7,14 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { scheduleSync, startBackground, type BackgroundDeps } from '../../src/application/background.ts';
+import {
+  scheduleSync,
+  startBackground,
+  startFollowing,
+  type BackgroundDeps,
+} from '../../src/application/background.ts';
 import type { BackgroundJobs, JobName } from '../../src/application/ports.ts';
+import { makeNewcomer, openCopy } from '../copying.ts';
 import { KeptReports } from '../serving.ts';
 
 /** Add the job's name to the list kept for one kind of call. */
@@ -159,5 +165,18 @@ test('the schedule follows the workspace: a tracker gone stops it, a tracker set
       ],
       ['tasks-sync'],
     ],
+  );
+});
+
+test('the sync started over a copy follows each change of its workspace: a demo made sends it, deleted stops it', async () => {
+  const { copy } = await openCopy();
+  const { jobs, reporter } = makeDeps(() => Promise.resolve(), false, '');
+  await startFollowing(copy, { jobs, reporter });
+  const newcomer = makeNewcomer();
+  await copy.welcome(newcomer);
+  await copy.remove({ by: { email: newcomer.email }, name: copy.held()?.name ?? '' });
+  assert.deepEqual(
+    [jobs.schedules, jobs.dropped, copy.held()],
+    [[['tasks-sync', '*/15 * * * *']], ['tasks-sync', 'tasks-sync'], null],
   );
 });

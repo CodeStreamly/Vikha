@@ -12,6 +12,10 @@
  * the preflight its content type needs, which the server never grants). Anyone in the workspace may allow a client:
  * the code, and the grant it starts, carry the person signed in, whose access its agent then reads with
  * (`agentReach.ts`); a copy without sign-in records nobody, and its agent works with the owner's access.
+ *
+ * The window, its answer and the authorization endpoint, like the rest of the agents' entry, serve the copy's first
+ * workspace until the entry follows each workspace (#245): a client is allowed there only, by a person the rights
+ * guard found in it (`requestWorkspace.ts`), whichever workspace their other requests are served from.
  */
 import type { Hono } from 'hono';
 import { z } from 'zod';

@@ -19,8 +19,7 @@ import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { withDatabase, withWorkspace } from './databases.ts';
-import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
+import { COPY_WORKSPACE, withDatabase, withWorkspace } from './databases.ts';
 
 /** The migration that gives the settings a version. */
 const SETTINGS_VERSION = '20261217111157_settings_version.sql';

@@ -14,8 +14,7 @@ import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbAgentKeys, DbNightLog, DbRates } from '../../src/infrastructure/database/stores.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { folderWith, withDatabase, withMigrated, withWorkspace } from './databases.ts';
-import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
+import { COPY_WORKSPACE, folderWith, withDatabase, withMigrated, withWorkspace } from './databases.ts';
 
 test('migrations apply once, in order', async () => {
   const folder = folderWith({

@@ -1,0 +1,180 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The copy's workspaces as the server serves them: each one's services over its own parts and stores, beside what
+ * the copy shares; sign-in over the sign-in server the environment names.
+ *
+ * @remarks
+ * Built by the composition root (`wiring.ts`). Each workspace's settings, agent key and agents' access are its own
+ * stores, over the workspace it holds at each moment, so the copy's first follows a demo made after a delete. The
+ * copy's task copies sit one folder per workspace; the one a copy kept before that is moved into its first's at the
+ * start.
+ */
+import type { WorkspaceMember } from '@vikha/domain';
+import type { Kysely } from 'kysely';
+import { agentAccessOver } from './application/connections.ts';
+import { CopyWorkspaces } from './application/copyWorkspaces.ts';
+import { EntryService } from './application/entry.ts';
+import { planEventsOver } from './application/planEvents.ts';
+import type { SettingsStore } from './application/ports.ts';
+import { SignInService } from './application/signIn.ts';
+import type { Door } from './application/signInPorts.ts';
+import { TeamAccess } from './application/teamAccess.ts';
+import { TrackerMatchService } from './application/trackerMatch.ts';
+import { CopyWorkspace } from './application/workspace.ts';
+import type { Workspace } from './domain/workspace.ts';
+import { settle, value, type Env } from './environment.ts';
+import { DbBelonging } from './infrastructure/database/belonging.ts';
+import { DbMembers } from './infrastructure/database/members.ts';
+import { scopeFor } from './infrastructure/database/queries.ts';
+import type { Database } from './infrastructure/database/schema.ts';
+import { workspaceStores } from './infrastructure/database/stores.ts';
+import { STUDIO } from './infrastructure/demo/content.ts';
+import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
+import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
+import { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
+import type { Services, ServedWorkspaces } from './interface/services.ts';
+import { logLine } from './interface/log.ts';
+import { partsFor, tasksRoot } from './parts.ts';
+
+/** What every workspace's services share: the product's version and build, the rates, the updates, the reporter. */
+export type CopyWide = Pick<Services, 'version' | 'build' | 'rates' | 'updates' | 'reporter'>;
+
+/** Where the sign-in server is, by the environment; null when it names none. */
+export function signInAuth(env: Env): SupabaseAuth | null {
+  const browser = value(env, 'VIKHA_SIGN_IN_URL');
+  if (browser === '') return null;
+  const ways = value(env, 'VIKHA_SIGN_IN_WAYS')
+    .split(',')
+    .map((way) => way.trim());
+  const server = value(env, 'VIKHA_SIGN_IN_SERVER_URL', browser);
+  return { browser, server, key: value(env, 'VIKHA_SIGN_IN_KEY'), ways: ways.filter((way) => way !== '') };
+}
+
+/** Sign-in over the sign-in server the environment names; null, and the copy served on its own host names only, without one. */
+export function signInFor(env: Env, door: Door): SignInService | null {
+  const auth = signInAuth(env);
+  return auth === null ? null : new SignInService(new SupabaseIdentities(auth), new NodeSecrets(), door);
+}
+
+/** A workspace's own stores: its settings, its agent key, and its agents' access with its use cases. */
+type Own = Pick<Services, 'settings' | 'agentKeys' | 'access' | 'tokens' | 'connections'>;
+
+/** The stores of the workspace with this id (none: an empty copy). */
+function ownOf(db: Kysely<Database>, id: string | null): Own {
+  const { settings, agentKeys, access: store } = workspaceStores(db, scopeFor(id));
+  return { settings, agentKeys, ...agentAccessOver({ store, secrets: new NodeSecrets(), moment: new SystemMoment() }) };
+}
+
+/**
+ * The stores of the workspace the copy's workspace holds at each call.
+ *
+ * @remarks
+ * Made at each call: they keep no state but the database's, so the stores of a workspace held since are never missed.
+ */
+function heldOwn(db: Kysely<Database>, workspace: CopyWorkspace): () => Own {
+  return () => ownOf(db, workspace.held()?.id ?? null);
+}
+
+/** The settings of the workspace the copy's workspace holds at each call. */
+export function settingsOf(db: Kysely<Database>, workspace: CopyWorkspace): SettingsStore {
+  const own = heldOwn(db, workspace);
+  return { read: () => own().settings.read(), keep: (document, seen) => own().settings.keep(document, seen) };
+}
+
+/** What a workspace's services are built over: the environment, the database, and what the copy shares. */
+interface Around {
+  readonly env: Env;
+  readonly db: Kysely<Database>;
+  readonly wide: CopyWide;
+}
+
+/** The services of one of the copy's workspaces: its plan, money, procurements, stores, team and doors. */
+export function servicesOf({ env, db, wide }: Around, workspace: CopyWorkspace): Services {
+  const own = heldOwn(db, workspace);
+  const settings = settingsOf(db, workspace);
+  return {
+    ...wide,
+    get plan() {
+      return workspace.parts().plans;
+    },
+    planEvents: planEventsOver(workspace, settings),
+    get money() {
+      return workspace.parts().money;
+    },
+    get costs() {
+      return workspace.parts().costs;
+    },
+    settings,
+    agentKeys: { digest: () => own().agentKeys.digest(), keep: (digest) => own().agentKeys.keep(digest) },
+    get access() {
+      return own().access;
+    },
+    get tokens() {
+      return own().tokens;
+    },
+    get connections() {
+      return own().connections;
+    },
+    signIn: signInFor(env, workspace),
+    team: new TeamAccess(workspace, new DbMembers(db)),
+    entry: new EntryService(workspace),
+    match: new TrackerMatchService(workspace),
+    workspace,
+  };
+}
+
+/**
+ * The services of each workspace the copy serves, made for each request.
+ *
+ * @remarks
+ * Services keep no state of their own (the workspace held, its parts and the database keep it), so the ones made for
+ * one request act as any made for another.
+ */
+export class ServedCopy implements ServedWorkspaces {
+  readonly #workspaces: CopyWorkspaces;
+  readonly #make: (workspace: CopyWorkspace) => Services;
+
+  /** Over these workspaces, each one's services made this way. */
+  constructor(workspaces: CopyWorkspaces, make: (workspace: CopyWorkspace) => Services) {
+    this.#workspaces = workspaces;
+    this.#make = make;
+  }
+
+  /** The services of the copy's first workspace. */
+  first(): Services {
+    return this.#make(this.#workspaces.first());
+  }
+
+  /** The services of the workspace a person's request is served from (`CopyWorkspaces.forPerson`). */
+  async forPerson(email: string, asked: string | null): Promise<Services> {
+    return this.#make(await this.#workspaces.forPerson(email, asked));
+  }
+}
+
+/**
+ * The copy's workspaces over its database: its first settled at the start (`settle`), with the task copy an older copy
+ * kept moved into its folder; the others opened as requests name them, the environment speaking for none of them.
+ */
+export async function copyOver(given: Env, db: Kysely<Database>): Promise<CopyWorkspaces> {
+  const { store, workspace } = await settle(given, db);
+  const folders = new WorkspaceFolders(tasksRoot(given));
+  if (workspace !== null) folders.moveOldTasks(workspace.id);
+  const ground = { env: given, db, store, folders };
+  const deps = {
+    store,
+    files: folders,
+    demo: STUDIO,
+    members: new DbMembers(db),
+    partsOf: (held: Workspace | null) => partsFor({ ...ground, isFirst: true }, held),
+    say: (line: string) => {
+      logLine('info', line);
+    },
+  };
+  const first = await CopyWorkspace.open(deps, workspace);
+  const beside = { ...deps, partsOf: (held: Workspace | null) => partsFor({ ...ground, isFirst: false }, held) };
+  const open = (opened: Workspace): Promise<CopyWorkspace> => CopyWorkspace.open(beside, opened);
+  const memberOf = (held: CopyWorkspace, email: string): Promise<WorkspaceMember | null> =>
+    new TeamAccess(held, deps.members).memberOf(email);
+  return new CopyWorkspaces(first, { store, belonging: new DbBelonging(db), open, memberOf });
+}

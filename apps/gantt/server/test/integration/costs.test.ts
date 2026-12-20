@@ -10,10 +10,10 @@ import { test } from 'vitest';
 import { moneyOf, type CostAction, type LogEntry } from '@vikha/domain';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { COPY_WORKSPACE, logOf } from '../../src/infrastructure/database/queries.ts';
+import { logOf } from '../../src/infrastructure/database/queries.ts';
 import { makeLogEntry, makeStoredFee, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { withWorkspace } from './databases.ts';
+import { COPY_WORKSPACE, withWorkspace } from './databases.ts';
 
 /** A referral fee in euros for two payments, at the NBU's rate. */
 const FEE = makeStoredFee({ payments: ['PL-1', 'PL-5'], note: 'by transfer' });

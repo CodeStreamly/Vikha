@@ -44,6 +44,18 @@ test('a deleted workspace is logged and its parts let go; the demo made next is 
   });
 }, 120_000);
 
+test("the copy's first workspace runs on what the environment sets: its project, its priorities page, its team file", async () => {
+  await withDatabase(async (url) => {
+    const root = folder();
+    const files = { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root, STATIC_DIR: root };
+    const env = { ...files, JIRA_PROJECT: 'AC', PRIORITIES_PAGE_ID: '42', DATABASE_URL: url };
+    const { services, db } = await wire(env, new KeptReports());
+    const { fixed } = services.workspace.parts();
+    await db.destroy();
+    assert.deepEqual(fixed, { project: 'AC', prioritiesPage: '42', timezone: 'Europe/Kyiv' });
+  });
+}, 120_000);
+
 /** Procurements as compared: by their first day, then their title. */
 function byDayThenTitle(a: readonly unknown[], b: readonly unknown[]): number {
   return `${String(a[1])} ${String(a[0])}`.localeCompare(`${String(b[1])} ${String(b[0])}`);

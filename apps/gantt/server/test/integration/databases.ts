@@ -25,6 +25,7 @@ import {
 } from 'kysely';
 import pg from 'pg';
 import { connect, migrate, MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
+import type { Scope } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 
@@ -150,10 +151,16 @@ export function withMigrated<T>(body: (db: Kysely<Database>, url: string) => Pro
 }
 
 /**
+ * The first workspace in the database by when it was made: the one a test's database holds, for a store made before
+ * its id is known.
+ */
+export const COPY_WORKSPACE: Scope = sql<string>`(SELECT id FROM workspaces ORDER BY created_at LIMIT 1)`;
+
+/**
  * Run the body against a migrated database that holds the workspace Acme, its id handed on.
  *
  * @remarks
- * A copy holds one workspace, so the stores over `COPY_WORKSPACE` read and write in it.
+ * The database holds one workspace, so the stores over `COPY_WORKSPACE` read and write in it.
  */
 export function withWorkspace<T>(body: (db: Kysely<Database>, url: string, id: string) => Promise<T>): Promise<T> {
   return withMigrated(async (db, url) => {

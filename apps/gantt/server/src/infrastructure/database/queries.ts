@@ -32,14 +32,13 @@ type Owner = 'payment' | 'cost';
  */
 export type Scope = RawBuilder<string>;
 
-/**
- * The workspace a row written now belongs to while a request names none: the copy's one workspace, none while it
- * holds none.
- *
- * @remarks
- * A copy holds one workspace until #245, which names each request's workspace in its place.
- */
-export const COPY_WORKSPACE: Scope = sql<string>`(SELECT id FROM workspaces ORDER BY created_at LIMIT 1)`;
+/** A workspace's id as the database makes them: a UUID, any case. */
+const WORKSPACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/** Whether the text can be a workspace's id, so a query may cast it: one sent by a browser may be anything. */
+export function isWorkspaceId(text: string): boolean {
+  return WORKSPACE_ID.test(text);
+}
 
 /** The workspace with this id; none (a copy that holds no workspace) for null. */
 export function scopeFor(id: string | null): Scope {

@@ -20,6 +20,11 @@ import { dayIn, minuteIn } from './zone.ts';
 /** A SemVer version, with a pre-release and build metadata allowed. */
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u;
 
+/** True when the error says the file is not there. */
+export function isMissing(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+}
+
 /**
  * The product's version in the file (version.txt).
  *

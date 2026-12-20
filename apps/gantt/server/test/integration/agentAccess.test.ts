@@ -25,8 +25,7 @@ import {
   RESOURCE,
 } from '../factories.ts';
 import { issued, PAIR } from './agentGrants.ts';
-import { queriesOf, withWorkspace } from './databases.ts';
-import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
+import { COPY_WORKSPACE, queriesOf, withWorkspace } from './databases.ts';
 
 test('a registered client is read back with its name and redirect URIs; an id that is no UUID, or of no client, finds none, and so does an unknown code', async () => {
   await withWorkspace(async (db) => {

@@ -14,7 +14,7 @@ import type { Hono, MiddlewareHandler } from 'hono';
 import type { EntryService } from '../application/entry.ts';
 import type { Carried, SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
-import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
+import { json, keptBy, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { bare, cookie, cookieOf, KEPT } from './cookies.ts';
 import type { Services } from './services.ts';
 import { FORGOTTEN, namedPerson, namedSignedIn, waysHere, whoRoutes } from './who.ts';
@@ -115,9 +115,7 @@ function startAndBack(app: Hono<Bound>, signIn: SignInService): void {
  * @throws Error when the guard did not run before the route: a route that needs a person is a closed one.
  */
 export function signedInPerson(c: Ctx): SignedIn {
-  const person = c.get('signedIn');
-  if (person === undefined) throw new Error(`${c.req.path} is not behind the session guard`);
-  return person;
+  return keptBy(c, 'signedIn', 'the session guard');
 }
 
 /** The person a request comes from: on a copy without sign-in the one entered by name, else the signed-in one. */

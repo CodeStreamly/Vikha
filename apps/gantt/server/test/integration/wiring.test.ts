@@ -20,12 +20,12 @@ import { ConfluencePriorities } from '../../src/infrastructure/atlassian/conflue
 import { JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
 import { NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
 import { atlassian, timeOffCalendar } from '../../src/parts.ts';
+import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { start } from '../../src/wiring.ts';
 import { FakeProcess, folder, KeptReports, servedUntilStopped } from '../serving.ts';
 import { makeWorld } from '../factories.ts';
 import { FIXTURES } from '../support.ts';
-import { othersOn, schedulesIn, withDatabase } from './databases.ts';
-import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
+import { COPY_WORKSPACE, othersOn, schedulesIn, withDatabase } from './databases.ts';
 
 /** The tracker's own `fetch` answers an empty page of tasks: the wiring is tested here, not the network. */
 vi.mock('undici', async (original) => ({
@@ -159,11 +159,13 @@ test('the agent-key command says a new key once, and only that key opens the cop
 test('Jira is mirrored only when the whole account is set', () => {
   const root = folder();
   const account = makeAccountEnv();
-  const [without, none] = atlassian({ ...account, CACHE_DIR: root }, 'Europe/Kyiv');
-  const [mirrored, page] = atlassian({ ...account, CONFLUENCE_TOKEN: 't', CACHE_DIR: root }, 'Europe/Kyiv');
+  const copy = { folder: join(root, 'jira'), shape: USUAL_SHAPE };
+  const [without, none] = atlassian({ ...account, CACHE_DIR: root }, 'Europe/Kyiv', copy);
+  const [mirrored, page] = atlassian({ ...account, CONFLUENCE_TOKEN: 't', CACHE_DIR: root }, 'Europe/Kyiv', copy);
   const [, ranked] = atlassian(
     { ...account, CONFLUENCE_TOKEN: 't', CACHE_DIR: root, PRIORITIES_PAGE_ID: '42' },
     'Europe/Kyiv',
+    copy,
   );
   assert.deepEqual(
     [without instanceof NoCredentials, none, mirrored instanceof JiraMirror, page],
@@ -280,10 +282,10 @@ test('a pull from Jira is stamped with the minute in the team time zone', async 
   vi.setSystemTime(new Date('2026-12-03T18:15:00Z'));
   try {
     const site = { ATLASSIAN_SITE: 'https://93.184.216.34' };
-    const [mirror] = atlassian(
-      { ...makeAccountEnv(), ...site, CONFLUENCE_TOKEN: 't', CACHE_DIR: folder() },
-      'Europe/Kyiv',
-    );
+    const [mirror] = atlassian({ ...makeAccountEnv(), ...site, CONFLUENCE_TOKEN: 't' }, 'Europe/Kyiv', {
+      folder: folder(),
+      shape: USUAL_SHAPE,
+    });
     await mirror.pull();
     assert.equal(await mirror.pulledAt(), '2026-12-03T20:15');
   } finally {

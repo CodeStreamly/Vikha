@@ -4,7 +4,9 @@
  * Background work as queued jobs: the tracker's sync, sent on a schedule and once at start when the tasks were never
  * pulled, retried by the queue while it fails.
  */
+import { following } from './following.ts';
 import type { BackgroundJobs, ErrorReporter, JobName } from './ports.ts';
+import type { CopyWorkspace } from './workspace.ts';
 
 /** How often the tasks are pulled from the tracker: every fifteen minutes. */
 const SYNC_EVERY = '*/15 * * * *';
@@ -60,4 +62,17 @@ export async function scheduleSync({
   }
   await jobs.every(SYNC, SYNC_EVERY);
   if ((await plans.pulledAt()) === '') await jobs.now(SYNC);
+}
+
+/**
+ * Take the sync's jobs from now on over the workspace's tracker, and schedule the sync again each time the workspace
+ * changes (a demo made, a workspace deleted), so the schedule follows it.
+ */
+export async function startFollowing(
+  workspace: CopyWorkspace,
+  { jobs, reporter }: Pick<BackgroundDeps, 'jobs' | 'reporter'>,
+): Promise<void> {
+  const plans = following(workspace);
+  await startBackground({ jobs, plans, reporter, tracker: workspace.parts().tracker });
+  workspace.watch((parts) => scheduleSync({ jobs, plans, tracker: parts.tracker }));
 }

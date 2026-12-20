@@ -31,6 +31,7 @@ import { contentType, staticFile } from './static.ts';
 import { updateRoutes } from './updates.ts';
 import { workspaceRoutes } from './workspace.ts';
 import { localCopy } from './hosts.ts';
+import { oneWorkspace, requestWorkspaceRoutes, servicesIn } from './requestWorkspace.ts';
 
 /** The answer to what nobody expected. */
 const UNEXPECTED = 'Something went wrong on the server';
@@ -47,12 +48,12 @@ function planRoutes(app: Hono<Bound>, services: Services): void {
     return json(c, 200, health);
   });
   app.get('/api/plan', async (c) => {
-    const built = await services.plan.last();
+    const built = await servicesIn(c).plan.last();
     return json(c, 200, { plan: planSeen(built.plan, accessIn(c, services)), notes: built.notes });
   });
   app.post('/api/refresh', async (c) => {
     try {
-      const built = await services.plan.refresh();
+      const built = await servicesIn(c).plan.refresh();
       return json(c, 200, { plan: planSeen(built.plan, accessIn(c, services)), notes: built.notes });
     } catch (error: unknown) {
       if (error instanceof NotConnectedError) return json(c, 409, { error: error.message, reason: 'not-connected' });
@@ -72,14 +73,18 @@ function staticRoutes(app: Hono<Bound>, site: Site): void {
   });
 }
 
-/** The server's routes over these services and this site. */
-export function makeApp(services: Services, site: Site): Hono<Bound> {
+/**
+ * The server's routes over the copy's first workspace's services and this site, each request served from its own
+ * workspace (one only, unless the copy's workspaces are given).
+ */
+export function makeApp(services: Services, site: Site, served = oneWorkspace(services)): Hono<Bound> {
   const app = new Hono<Bound>();
   const hosts = new Set(['127.0.0.1', 'localhost', ...site.hosts]);
   app.use(answering(hosts));
   app.use(localCopy(hosts));
+  signInRoutes(app, services);
+  requestWorkspaceRoutes(app, served);
   const routes = [
-    signInRoutes,
     rightsRoutes,
     memberRoutes,
     matchRoutes,
@@ -93,7 +98,7 @@ export function makeApp(services: Services, site: Site): Hono<Bound> {
     add(app, services);
   });
   consentRoutes(app, services, site);
-  workspaceRoutes(app, services, site);
+  workspaceRoutes(app, site);
   mcpRoutes(app, services);
   staticRoutes(app, site);
   app.notFound((c: Ctx) => json(c, 404, { error: 'Not Found' }));

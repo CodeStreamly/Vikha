@@ -6,10 +6,12 @@ import type { RawPaymentsDoc } from '../domain/raw.ts';
 import type { TeamToml } from '../domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
 
-/** The copy's workspaces: one today, or none in a new copy and in one whose workspace was deleted. */
+/** The copy's workspaces: none in a new copy and in one whose workspaces were deleted, else one or more. */
 export interface Workspaces {
   /** The first workspace; null when the copy holds none. */
   first(): Promise<Workspace | null>;
+  /** The workspace with this id; null when there is none. */
+  byId(id: string): Promise<Workspace | null>;
   /** Whether the copy has ever held a workspace, the deleted ones included. */
   hadOne(): Promise<boolean>;
   /** Keep the draft as the copy's first workspace and mark the copy as having had one; null when it holds one already. */
@@ -33,10 +35,22 @@ export interface WorkspaceEntry {
   readonly summary: string;
 }
 
-/** The files a workspace keeps outside the database: its task copy. */
+/** The files the workspaces keep outside the database: each one's task copy. */
 export interface WorkspaceFiles {
-  /** Remove the workspace's task copy. */
-  dropTasks(): Promise<void>;
+  /** Remove the task copy of the workspace with this id. */
+  dropTasks(id: string): Promise<void>;
+}
+
+/**
+ * Each person's own first workspace, by email: the first they own, else the first where their member's row is active.
+ *
+ * @remarks
+ * The owner is named in the workspace's settings, never a row (`MembersStore`). One on a workspace's team with no row
+ * is let in by the rights guard but is not found here: they reach it when their request names it.
+ */
+export interface Belonging {
+  /** The id of the person's own first workspace: the first they own, else the first they are an active member of. */
+  firstOf(email: string): Promise<string | null>;
 }
 
 /** A procurement of the demo, its project named by name (the plan gives its id). */

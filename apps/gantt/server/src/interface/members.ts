@@ -15,6 +15,7 @@ import { json, type Bound, type Ctx } from './answering.ts';
 import { memberSave } from './bodies.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services } from './services.ts';
+import { servicesIn } from './requestWorkspace.ts';
 import { signedInPerson } from './signIn.ts';
 
 /** The largest body taken: 64 KB, a person with every project named. */
@@ -28,12 +29,12 @@ async function listed(c: Ctx, services: Services): Promise<Response> {
 /** `GET /api/members` and `PUT /api/members`, where sign-in is set up. */
 export function memberRoutes(app: Hono<Bound>, services: Services): void {
   if (services.signIn === null) return;
-  app.get('/api/members', (c) => listed(c, services));
+  app.get('/api/members', (c) => listed(c, servicesIn(c)));
   app.put('/api/members', (c) =>
     bodyAnswered(c, { limit: LIMIT, forbidding: NotAllowedError }, async (text) => {
       const [member, note] = memberSave(text);
-      await services.team.change(signedInPerson(c).email, member, note);
-      return listed(c, services);
+      await servicesIn(c).team.change(signedInPerson(c).email, member, note);
+      return listed(c, servicesIn(c));
     }),
   );
 }

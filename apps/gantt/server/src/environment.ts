@@ -42,6 +42,11 @@ export function value(env: Env, name: string, otherwise = ''): string {
   return given === undefined || given === '' ? otherwise : given;
 }
 
+/** The port the server listens on: `PORT`, else 8080. */
+export function portOf(env: Env): number {
+  return Number(value(env, 'PORT', '8080'));
+}
+
 /** The tracker's account email, by its name or its older one. */
 function emailIn(env: Env, otherwise = ''): string {
   return value(env, 'ATLASSIAN_EMAIL', value(env, 'CONFLUENCE_EMAIL', otherwise));
@@ -112,8 +117,13 @@ const WORKSPACE_NAMES: readonly string[] = [
  */
 export function envFor(env: Env, workspace: Workspace | null): Env {
   if (workspace !== null && originOf(workspace.settings) === 'environment') return envWith(env, workspace);
-  const own = Object.fromEntries(Object.entries(env).filter(([name]) => !WORKSPACE_NAMES.includes(name)));
+  const own = copyEnv(env);
   return workspace === null ? own : envWith(own, workspace);
+}
+
+/** The copy's own environment: none of its names of a workspace's settings, which speak for a drafted one only. */
+export function copyEnv(env: Env): Env {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !WORKSPACE_NAMES.includes(name)));
 }
 
 /** The shape of the workspace's tracker; the usual one in an empty copy. */

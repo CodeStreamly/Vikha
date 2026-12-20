@@ -13,7 +13,7 @@ import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { TEAM } from '../parse.ts';
 import type { Sealer } from '../sealing.ts';
-import { DbStore, overTables, type Db } from './queries.ts';
+import { DbStore, isWorkspaceId, overTables, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
 
 /** A workspace's settings as kept. */
@@ -92,6 +92,17 @@ export class DbWorkspaces extends DbStore implements Workspaces {
       .select(['id', 'name', 'settings', 'secrets'])
       .orderBy('created_at')
       .orderBy('id')
+      .executeTakeFirst();
+    return row === undefined ? null : this.#read(row);
+  }
+
+  /** The workspace with this id; null when there is none, or the id is not a workspace's at all. */
+  async byId(id: string): Promise<Workspace | null> {
+    if (!isWorkspaceId(id)) return null;
+    const row = await this.db
+      .selectFrom('workspaces')
+      .select(['id', 'name', 'settings', 'secrets'])
+      .where('id', '=', id)
       .executeTakeFirst();
     return row === undefined ? null : this.#read(row);
   }

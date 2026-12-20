@@ -13,8 +13,7 @@ import { test } from 'vitest';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbAgentKeys } from '../../src/infrastructure/database/stores.ts';
-import { newerThan, rollBack, runFile, withMigrated } from './databases.ts';
-import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
+import { COPY_WORKSPACE, newerThan, rollBack, runFile, withMigrated } from './databases.ts';
 
 /** The migration under test. */
 const NAMED = '20261219153802_rows_name_their_workspace.sql';

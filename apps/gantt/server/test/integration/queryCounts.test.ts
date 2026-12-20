@@ -17,7 +17,6 @@ import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
 import { DbTeam } from '../../src/infrastructure/database/team.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
@@ -26,7 +25,7 @@ import { makeEmail, makeGrant, makeIssuedToken, makeLogEntry, makeReceipt, makeS
 import { importedDoc, storedPayment } from '../support.ts';
 import { makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
 import { issued } from './agentGrants.ts';
-import { queriesOf, withMigrated, withWorkspace } from './databases.ts';
+import { COPY_WORKSPACE, queriesOf, withMigrated, withWorkspace } from './databases.ts';
 
 /** Copies of the first imported payment, numbered from `from` to `to`, with its invoices, receipts and log. */
 function makePayments(from: number, to: number): ReturnType<typeof importedDoc> {

@@ -17,6 +17,7 @@ import type { Connection } from '../domain/access.ts';
 import { json, withBody, type Bound, type Ctx } from './answering.ts';
 import { invalid, isMalformed, MAX_BODY, rightsChange } from './bodies.ts';
 import type { Services } from './services.ts';
+import { servicesIn } from './requestWorkspace.ts';
 
 /** A grant's id in a path: a UUID in the copy, any short id in tests. */
 const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
@@ -51,14 +52,27 @@ async function changed(c: Ctx, services: Services, change: () => Promise<void>):
   }
 }
 
-/** The routes of Settings → Connections. */
-export function connectionRoutes(app: Hono<Bound>, services: Services): void {
-  const { connections } = services;
-  app.get('/api/connections', async (c) => changed(c, services, () => Promise.resolve()));
+/** A change of a grant's rights: the grant, and the body that sets them. */
+interface RightsAsked {
+  readonly grant: string;
+  readonly text: string;
+}
+
+/** The client of the grant given the rights the body sets, and the connected clients after. */
+function rightsSet(c: Ctx, services: Services, asked: RightsAsked): Promise<Response> {
+  return changed(c, services, () => services.connections.change(asked.grant, rightsChange(asked.text)));
+}
+
+/** The client of the grant disconnected, and the connected clients after. */
+function disconnected(c: Ctx, services: Services, grant: string): Promise<Response> {
+  return changed(c, services, () => services.connections.revoke(grant));
+}
+
+/** The routes of Settings → Connections, in the workspace each request is served from. */
+export function connectionRoutes(app: Hono<Bound>): void {
+  app.get('/api/connections', async (c) => changed(c, servicesIn(c), () => Promise.resolve()));
   app.put(GRANT, (c) =>
-    withBody(c, MAX_BODY, (text) =>
-      changed(c, services, () => connections.change(c.req.param('grant'), rightsChange(text))),
-    ),
+    withBody(c, MAX_BODY, (text) => rightsSet(c, servicesIn(c), { grant: c.req.param('grant'), text })),
   );
-  app.delete(GRANT, (c) => changed(c, services, () => connections.revoke(c.req.param('grant'))));
+  app.delete(GRANT, (c) => disconnected(c, servicesIn(c), c.req.param('grant')));
 }

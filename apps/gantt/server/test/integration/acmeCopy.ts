@@ -71,9 +71,9 @@ export interface WiredCopy {
 /** The copy over the database at this URL, its workspace made from its team file as a first start makes it. */
 export async function wiredCopy(url: string): Promise<WiredCopy> {
   const root = pageFolder();
-  const { services, db } = await wire(makeCopyEnv(root, url), new KeptReports());
+  const { services, served, db } = await wire(makeCopyEnv(root, url), new KeptReports());
   const site = { static: root, hosts: new Set<string>() };
-  const app = makeApp(services, site);
+  const app = makeApp(services, site, served);
   const local = makeApp({ ...services, signIn: null }, site);
   const routes = [...new Set([...routesOf(app), ...routesOf(local)])].sort();
   return { services, db, app, routes };

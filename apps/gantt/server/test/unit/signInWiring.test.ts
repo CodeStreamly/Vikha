@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { signInAuth, signInFor } from '../../src/wiring.ts';
+import { signInAuth, signInFor } from '../../src/served.ts';
 import { openKeptCopy } from '../copying.ts';
 
 /** The door of a copy holding a workspace with the fixtures' team. */

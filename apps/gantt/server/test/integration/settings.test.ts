@@ -9,8 +9,7 @@ import { sql } from 'kysely';
 import { test } from 'vitest';
 import { connect } from '../../src/infrastructure/database/connection.ts';
 import { DbSettings } from '../../src/infrastructure/database/stores.ts';
-import { withWorkspace } from './databases.ts';
-import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
+import { COPY_WORKSPACE, withWorkspace } from './databases.ts';
 
 test('settings survive a new connection', async () => {
   await withWorkspace(async (db, url) => {

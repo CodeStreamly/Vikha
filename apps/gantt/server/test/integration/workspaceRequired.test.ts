@@ -18,13 +18,21 @@ import { RefusedError } from '../../src/domain/recording.ts';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { COPY_WORKSPACE, scopeFor } from '../../src/infrastructure/database/queries.ts';
+import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
 import { makeLogEntry, makeReceipt, makeRegistration, makeStoredTool, makeWorld } from '../factories.ts';
 import { folder } from '../serving.ts';
 import { importedDoc, storedPayment } from '../support.ts';
-import { newerThan, rollBack, runFile, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
+import {
+  COPY_WORKSPACE,
+  newerThan,
+  rollBack,
+  runFile,
+  twoWorkspaces,
+  withMigrated,
+  withWorkspace,
+} from './databases.ts';
 
 /** The migration under test. */
 const REQUIRED = '20261219205339_workspace_required.sql';

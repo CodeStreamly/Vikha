@@ -1,19 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What follows the copy's workspace, built over its environment and the database: the tasks and priorities, the
- * time off calendar, the team, the plan and the money.
+ * What follows each of the copy's workspaces, built over its environment and the database: the tasks and
+ * priorities, the time off calendar, the team, the plan and the money.
  *
  * @remarks
- * Made again by the composition root each time the workspace changes (`application/workspace.ts`), so a demo made
- * or a workspace deleted is served without a restart.
+ * Made again by the composition root each time a workspace changes (`application/workspace.ts`), so a demo made or a
+ * workspace deleted is served without a restart. Each workspace keeps its task copy in its own folder.
  */
 import { existsSync } from 'node:fs';
 import type { Kysely } from 'kysely';
 import {
   accountOf,
+  copyEnv,
   DEFAULT_PLACES,
   envFor,
+  envWith,
   fixedBy,
   shapeFor,
   siteOf,
@@ -22,12 +24,13 @@ import {
   type Env,
 } from './environment.ts';
 import { CostsService, PaymentsService } from './application/money.ts';
-import type { Priorities, TaskSource, TimeOffCalendar } from './application/ports.ts';
+import type { Priorities, TaskSource, TeamSource, TimeOffCalendar } from './application/ports.ts';
 import { PlanService } from './application/refresh.ts';
 import type { Parts } from './application/copyParts.ts';
 import { originOf, type Workspace } from './domain/workspace.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
-import { USUAL_SHAPE } from './infrastructure/atlassian/shape.ts';
+import type { TrackerShape } from './infrastructure/atlassian/shape.ts';
+import type { Fixed } from './domain/workspaceChange.ts';
 import { DemoTracker } from './infrastructure/demo/tracker.ts';
 import { TRACKER_NAME, trackerSources } from './infrastructure/atlassian/sources.ts';
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';
@@ -37,19 +40,27 @@ import { DbCosts } from './infrastructure/database/costs.ts';
 import { DbPayments } from './infrastructure/database/payments.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
+import { DbTeam } from './infrastructure/database/team.ts';
 import type { DbWorkspaces } from './infrastructure/database/workspaces.ts';
+import type { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
 import { SystemClock } from './infrastructure/files.ts';
 
-/** The folder of the workspace's task copy: `CACHE_DIR`/jira. */
-export function tasksFolder(env: Env): string {
+/** The folder under which each workspace keeps its task copy: `CACHE_DIR`/jira. */
+export function tasksRoot(env: Env): string {
   return `${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/jira`;
 }
 
-/** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
-export function atlassian(env: Env, zone: string, shape = USUAL_SHAPE): readonly [TaskSource, Priorities | null] {
-  const cache = new JiraCache(tasksFolder(env));
+/** Where a workspace's task copy is kept, and the shape of its tracker's items. */
+interface TaskCopy {
+  readonly folder: string;
+  readonly shape: TrackerShape;
+}
+
+/** Jira mirrored into the workspace's task copy, and the priorities page, when the account is set; else the copy alone. */
+export function atlassian(env: Env, zone: string, copy: TaskCopy): readonly [TaskSource, Priorities | null] {
+  const cache = new JiraCache(copy.folder);
   const page = value(env, 'PRIORITIES_PAGE_ID');
-  return trackerSources(accountOf(env), { cache, page, shape }, zone);
+  return trackerSources(accountOf(env), { cache, page, shape: copy.shape }, zone);
 }
 
 /** Where the PM's consent to read the calendars is kept. */
@@ -73,10 +84,12 @@ export function browseBase(site: string): string {
  * Where the workspace's tasks and priorities come from: a demo's invented tracker, laid out for the day it is read on;
  * else Jira over the environment's account, or its task copy alone.
  */
-function taskSources(env: Env, workspace: Workspace | null, zone: string): readonly [TaskSource, Priorities | null] {
-  const clock = new SystemClock(zone);
-  if (workspace === null || originOf(workspace.settings) !== 'demo') return atlassian(env, zone, shapeFor(workspace));
-  const tracker = new DemoTracker(clock);
+function taskSources(env: Env, held: Held, zone: string): readonly [TaskSource, Priorities | null] {
+  const { workspace, folder } = held;
+  if (workspace === null || originOf(workspace.settings) !== 'demo') {
+    return atlassian(env, zone, { folder, shape: shapeFor(workspace) });
+  }
+  const tracker = new DemoTracker(new SystemClock(zone));
   return [tracker, tracker];
 }
 
@@ -85,23 +98,52 @@ export function trackerOf(env: Env, tasks: TaskSource): string | null {
   return accountOf(env) !== null || tasks instanceof DemoTracker ? TRACKER_NAME : null;
 }
 
-/** The copy's environment, its database and its workspaces' store: what every workspace's parts are built over. */
+/**
+ * The copy's environment, its database, its workspaces' store and their task copies: what every workspace's parts are
+ * built over; and whether the environment may speak for the workspace, which only the copy's first may.
+ */
 interface Ground {
   readonly env: Env;
   readonly db: Kysely<Database>;
   readonly store: DbWorkspaces;
+  readonly folders: WorkspaceFolders;
+  readonly isFirst: boolean;
+}
+
+/** A workspace (none: an empty copy) and the folder of its task copy. */
+interface Held {
+  readonly workspace: Workspace | null;
+  readonly folder: string;
+}
+
+/** What the workspace runs with: its environment, its team, and the settings the environment sets for it. */
+interface RunWith {
+  readonly env: Env;
+  readonly team: TeamSource;
+  readonly fixed: Fixed;
+}
+
+/**
+ * What the workspace runs with: the copy's first as the environment and the team file set it, when drafted from them;
+ * any other only as it keeps itself, so the copy's tracker account and team file never reach a workspace beside it.
+ */
+function runWith({ env: given, db, store, isFirst }: Ground, workspace: Workspace | null): RunWith {
+  if (isFirst || workspace === null) {
+    const env = envFor(given, workspace);
+    return { env, team: teamFor(env, { store, workspace }, db), fixed: fixedBy(given, workspace) };
+  }
+  return { env: envWith(copyEnv(given), workspace), team: new DbTeam(db, workspace.id), fixed: {} };
 }
 
 /** The parts of this workspace (none: an empty copy), over the copy's environment and database. */
-export async function partsFor({ env: given, db, store }: Ground, workspace: Workspace | null): Promise<Parts> {
-  const env = envFor(given, workspace);
-  const team = teamFor(env, { store, workspace }, db);
+export async function partsFor(ground: Ground, workspace: Workspace | null): Promise<Parts> {
+  const { env, team, fixed } = runWith(ground, workspace);
   const zone = (await team.read()).timezone;
   const clock = new SystemClock(zone);
-  const [tasks, priorities] = taskSources(env, workspace, zone);
-  const site = siteOf(env);
+  const folder = ground.folders.tasksOf(workspace?.id ?? null);
+  const [tasks, priorities] = taskSources(env, { workspace, folder }, zone);
   const scope = scopeFor(workspace?.id ?? null);
-  const payments = new DbPayments(db, scope);
+  const payments = new DbPayments(ground.db, scope);
   const plans = new PlanService({
     tasks,
     team,
@@ -109,11 +151,11 @@ export async function partsFor({ env: given, db, store }: Ground, workspace: Wor
     clock,
     priorities,
     calendar: timeOffCalendar(env, zone),
-    costs: new DbCosts(db, scope),
-    taskUrlBase: browseBase(site),
+    costs: new DbCosts(ground.db, scope),
+    taskUrlBase: browseBase(siteOf(env)),
   });
   const books = { payments, plans, clock };
   const money = new PaymentsService(books);
-  const costs = new CostsService(new DbCosts(db, scope), books);
-  return { plans, money, costs, team, tracker: trackerOf(env, tasks), zone, clock, fixed: fixedBy(given, workspace) };
+  const costs = new CostsService(new DbCosts(ground.db, scope), books);
+  return { plans, money, costs, team, tracker: trackerOf(env, tasks), zone, clock, fixed };
 }

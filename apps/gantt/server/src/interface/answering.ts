@@ -16,19 +16,37 @@ import type { Services } from './services.ts';
 import { requestId } from './bodies.ts';
 import { logLine } from './log.ts';
 
-/** What the routes keep about a request: its id, the person its session names once the guard checked it, their access. */
+/**
+ * What the routes keep about a request: its id, the person its session names once the guard checked it, the services
+ * of the workspace it is served from, the person's access there.
+ */
 export interface Bound {
   Variables: {
     requestId: string;
     isLocalCopy?: boolean;
     signedIn?: SignedIn;
     renewed?: Session | null;
+    services?: Services;
     access?: Access;
   };
 }
 
 /** A request's context as the routes see it: its path is any route's. */
 export type Ctx = Context<Bound, string>;
+
+/** What a guard keeps about a request for the routes after it. */
+type Kept = 'signedIn' | 'access' | 'services';
+
+/**
+ * What the guard kept about the request under this name.
+ *
+ * @throws Error naming the guard when the route was added before it: a route that reads it comes after it.
+ */
+export function keptBy<K extends Kept>(c: Ctx, name: K, guard: string): NonNullable<Bound['Variables'][K]> {
+  const kept = c.get(name);
+  if (kept === undefined) throw new Error(`${c.req.path} is not behind ${guard}`);
+  return kept;
+}
 
 /** The methods the server answers; any other is 501. */
 const METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE']);

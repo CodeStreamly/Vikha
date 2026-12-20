@@ -9,6 +9,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { IcsCalendar } from '../../src/infrastructure/calendar/ics.ts';
+import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { DemoTracker } from '../../src/infrastructure/demo/tracker.ts';
 import { atlassian, browseBase, timeOffCalendar, tokenFile, trackerOf } from '../../src/parts.ts';
 import { folder } from '../serving.ts';
@@ -41,8 +42,8 @@ test("a task opens at the site's browse address, and nowhere without a site", ()
 
 test('a tracker is named when its account is set or the demo stands in for it, and none is named without either', () => {
   const clock = { today: () => '2026-12-18', minute: () => '2026-12-18T09:30' };
-  const [cacheOnly] = atlassian({ CACHE_DIR: folder() }, 'UTC');
-  const [mirrored] = atlassian({ ...makeWorkspaceEnv(), CACHE_DIR: folder() }, 'UTC');
+  const [cacheOnly] = atlassian({}, 'UTC', { folder: folder(), shape: USUAL_SHAPE });
+  const [mirrored] = atlassian(makeWorkspaceEnv(), 'UTC', { folder: folder(), shape: USUAL_SHAPE });
   assert.deepEqual(
     [
       trackerOf(makeWorkspaceEnv(), mirrored),

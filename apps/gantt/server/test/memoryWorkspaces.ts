@@ -28,6 +28,11 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve(this.kept);
   }
 
+  /** The workspace held, when it has this id. */
+  byId(id: string): Promise<Workspace | null> {
+    return Promise.resolve(this.kept?.id === id ? this.kept : null);
+  }
+
   /** Whether the copy is marked. */
   hadOne(): Promise<boolean> {
     return Promise.resolve(this.isMarked);

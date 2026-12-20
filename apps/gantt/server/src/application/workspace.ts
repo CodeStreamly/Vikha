@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The copy's workspace as the running server holds it: its plan, money and team, made again whenever the workspace
- * changes; the demo made for the first person into an empty copy, and caught up each later day it is read on; the
- * owner kept; the workspace deleted.
+ * One of the copy's workspaces as the running server holds it: its plan, money and team, made again whenever the
+ * workspace changes; the demo made for the first person into an empty copy, and caught up each later day it is read
+ * on; the owner kept; the workspace deleted.
  *
  * @remarks
- * A copy holds one workspace or none. With none (a new install, or after a delete) the first person who signs in by a
+ * The copy holds each of its workspaces in one of these (`copyWorkspaces.ts`); the copy's first holds one or none.
+ * With none (a new install, or after a delete) the first person who signs in by a
  * way the copy offers gets the demo, the invented studio put in through the use cases (`demo.ts`), as its owner. A
  * delete removes the workspace and all its data for good. A save of its settings is kept with who made it and why,
  * and its parts are made again over it. One change at a time: two first sign-ins make one demo.
@@ -139,7 +140,7 @@ export class CopyWorkspace implements EntryDoor {
       const isKept = await this.#deps.store.keepOwner(workspace.id, email);
       this.#workspace = isKept
         ? { ...workspace, settings: { ...workspace.settings, owner: email.toLowerCase() } }
-        : await this.#deps.store.first();
+        : await this.#deps.store.byId(workspace.id);
     });
   }
 
@@ -188,7 +189,7 @@ export class CopyWorkspace implements EntryDoor {
   /** The workspace of this id wiped with everything it holds, so the copy is empty again. */
   async #undone(id: string): Promise<void> {
     await this.#deps.store.wipe(id);
-    await this.#deps.files.dropTasks();
+    await this.#deps.files.dropTasks(id);
     await this.#become(null);
   }
 

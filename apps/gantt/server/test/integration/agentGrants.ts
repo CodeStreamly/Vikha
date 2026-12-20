@@ -10,7 +10,7 @@ import { AgentAccess } from '../../src/application/access.ts';
 import { TokenService } from '../../src/application/tokens.ts';
 import type { GrantPerson } from '../../src/domain/access.ts';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
-import { COPY_WORKSPACE } from '../../src/infrastructure/database/queries.ts';
+import { COPY_WORKSPACE } from './databases.ts';
 import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
 import { StoppedMoment } from '../access.ts';
 import { makeAuthorizationAsk, makeRegistration, RESOURCE } from '../factories.ts';

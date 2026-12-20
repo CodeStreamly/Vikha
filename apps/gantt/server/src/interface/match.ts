@@ -18,6 +18,7 @@ import { json, type Bound, type Ctx } from './answering.ts';
 import { trackerMatchAsked } from './bodies.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services } from './services.ts';
+import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
 
 /** The largest body a match takes: 1 KB. */
@@ -34,17 +35,17 @@ async function enteredByName(c: Ctx, services: Services): Promise<SignedIn | Res
 }
 
 /** `GET` and `PUT /api/match`. */
-export function matchRoutes(app: Hono<Bound>, services: Services): void {
+export function matchRoutes(app: Hono<Bound>): void {
   app.get('/api/match', async (c) => {
-    const person = await enteredByName(c, services);
+    const person = await enteredByName(c, servicesIn(c));
     if (person instanceof Response) return person;
-    return json(c, 200, { match: await services.match.offer(person.email) });
+    return json(c, 200, { match: await servicesIn(c).match.offer(person.email) });
   });
   app.put('/api/match', async (c) => {
-    const person = await enteredByName(c, services);
+    const person = await enteredByName(c, servicesIn(c));
     if (person instanceof Response) return person;
     return bodyAnswered(c, { limit: LIMIT, forbidding: NotOwnerError }, async (text) => {
-      const match = await services.match.match(person.email, {
+      const match = await servicesIn(c).match.match(person.email, {
         person: trackerMatchAsked(text),
         comment: '',
         lead: '',

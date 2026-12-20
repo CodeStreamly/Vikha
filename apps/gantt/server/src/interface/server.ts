@@ -13,7 +13,7 @@ import { Readable, type Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ErrorReporter } from '../application/ports.ts';
 import { makeApp } from './http.ts';
-import type { Services, Site } from './services.ts';
+import type { ServedWorkspaces, Site } from './services.ts';
 
 /** The answer to a request the server could not read. */
 const BAD_REQUEST = '{"error":"Bad Request"}';
@@ -103,8 +103,9 @@ export function listen(fetch: Fetch, reporter: ErrorReporter, port: number): Pro
   });
 }
 
-/** The server over these services, listening on the port (0: any free one) of every interface. */
-export function serve(services: Services, site: Site, port: number): Promise<Server> {
-  const app = makeApp(services, site);
+/** The server over the copy's workspaces, listening on the port (0: any free one) of every interface. */
+export function serve(served: ServedWorkspaces, site: Site, port: number): Promise<Server> {
+  const services = served.first();
+  const app = makeApp(services, site, served);
   return listen((request) => app.fetch(request), services.reporter, port);
 }

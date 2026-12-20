@@ -22,6 +22,7 @@ import {
   settingsSave,
 } from './bodies.ts';
 import type { Services } from './services.ts';
+import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
 import { authorOf } from '../application/author.ts';
 import { accessIn } from './rights.ts';
@@ -161,16 +162,16 @@ async function savedCost(c: Ctx, services: Services): Promise<Response> {
 }
 
 /** The money records a person keeps: a payment's receipts and the procurements. */
-function recordRoutes(app: Hono<Bound>, services: Services): void {
-  app.post('/api/payments/:id{[A-Za-z0-9._-]{1,64}}', (c) => savedPayment(c, services, c.req.param('id')));
-  app.post('/api/costs', (c) => savedCost(c, services));
+function recordRoutes(app: Hono<Bound>): void {
+  app.post('/api/payments/:id{[A-Za-z0-9._-]{1,64}}', (c) => savedPayment(c, servicesIn(c), c.req.param('id')));
+  app.post('/api/costs', (c) => savedCost(c, servicesIn(c)));
 }
 
 /** The routes that write, and the rates. */
 export function moneyRoutes(app: Hono<Bound>, services: Services): void {
-  app.get('/api/settings', (c) => keptSettings(c, services));
-  app.put('/api/settings', (c) => keepSettings(c, services));
-  recordRoutes(app, services);
+  app.get('/api/settings', (c) => keptSettings(c, servicesIn(c)));
+  app.put('/api/settings', (c) => keepSettings(c, servicesIn(c)));
+  recordRoutes(app);
   app.get('/api/rates', (c) => rate(c, services));
   app.post('/api/errors', (c) => pageError(c, services));
 }

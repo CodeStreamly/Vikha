@@ -13,8 +13,9 @@
  */
 import { accessOf, canDo, ROLE_TEMPLATES, type Access, type AccessArea } from '@vikha/domain';
 import type { Hono, MiddlewareHandler } from 'hono';
-import { json, type Bound, type Ctx } from './answering.ts';
+import { json, keptBy, type Bound, type Ctx } from './answering.ts';
 import type { Services } from './services.ts';
+import { servicesIn } from './requestWorkspace.ts';
 
 /** A route's need: its method, its path, and the area and level it takes. */
 interface Need {
@@ -48,11 +49,11 @@ function needOf(c: Ctx): Need | undefined {
 }
 
 /** The person's member found, their access kept for the routes, and a route they may not reach refused. */
-function rightsGuard(services: Services): MiddlewareHandler<Bound> {
+function rightsGuard(): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const person = c.get('signedIn');
     if (person === undefined) return next();
-    const member = await services.team.memberOf(person.email);
+    const member = await servicesIn(c).team.memberOf(person.email);
     if (member?.state !== 'active') return json(c, 403, { error: NOT_IN });
     const need = needOf(c);
     if (need !== undefined && !canDo(member, need.area, need.level)) {
@@ -69,13 +70,10 @@ function rightsGuard(services: Services): MiddlewareHandler<Bound> {
  * @throws Error when sign-in is set up and the guard did not run before the route: a closed route needs it.
  */
 export function accessIn(c: Ctx, services: Services): Access {
-  if (services.signIn === null) return ROLE_TEMPLATES.owner;
-  const access = c.get('access');
-  if (access === undefined) throw new Error(`${c.req.path} is not behind the rights guard`);
-  return access;
+  return services.signIn === null ? ROLE_TEMPLATES.owner : keptBy(c, 'access', 'the rights guard');
 }
 
 /** The rights guard on every request; it lets through a request nobody signed in for, as a copy without sign-in has. */
-export function rightsRoutes(app: Hono<Bound>, services: Services): void {
-  app.use(rightsGuard(services));
+export function rightsRoutes(app: Hono<Bound>): void {
+  app.use(rightsGuard());
 }

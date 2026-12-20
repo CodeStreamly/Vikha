@@ -13,6 +13,9 @@
  * scopes and that person's access now ({@link agentServer}, `agentReach.ts`): a client allowed to read only is refused
  * every tool that records, and one allowed by a person without the money right reads no money. The copy's agent key
  * stays the owner's access.
+ *
+ * The entry serves the copy's first workspace (`ServedWorkspaces.first`): its key, its grants and its plan, until the
+ * entry follows the workspace each grant was made in (#245).
  */
 import {
   bearerAuthChallengeResponse,

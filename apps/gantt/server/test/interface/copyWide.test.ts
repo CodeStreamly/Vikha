@@ -1,0 +1,92 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * What acts on the whole copy is served from the copy's first workspace, whichever workspace the person's request
+ * would be served from: the updates of the copy and the agents' consent window.
+ *
+ * @remarks
+ * Called without a socket. The copy holds two workspaces: its first, owned by Nadia, where Dana is a manager, and
+ * Dana's own, where she is the owner and where every other request of hers is served from (her own first).
+ */
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { workspaceMember } from '@vikha/domain';
+import { test } from 'vitest';
+import { SignInService } from '../../src/application/signIn.ts';
+import { TeamAccess } from '../../src/application/teamAccess.ts';
+import { makeApp } from '../../src/interface/http.ts';
+import type { Services } from '../../src/interface/services.ts';
+import { CountingSecrets, makeAccess } from '../access.ts';
+import { authorizeQuery, CONSENT_HTML, posted, toCopy } from '../authorizing.ts';
+import { MemoryMembers, openKeptCopy } from '../copying.ts';
+import { CALLBACK, makeEmail } from '../factories.ts';
+import { folder, KeptReports, services } from '../serving.ts';
+import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+
+/** Dana's session, as her browser sends it with the cookie naming her own workspace. */
+const DANA = { Cookie: 'vikha_access=access-1; vikha_workspace=dana-own' };
+
+/** The services of a workspace owned by this email, its members as kept, over this sign-in. */
+async function workspaceOf(owner: string, members: MemoryMembers, identities: MemoryIdentities) {
+  const root = folder();
+  writeFileSync(join(root, 'consent.html'), CONSENT_HTML);
+  const { copy } = await openKeptCopy();
+  await copy.enter(owner);
+  const made = makeAccess();
+  const parts = { access: made.access, tokens: made.tokens, connections: made.connections };
+  const base = await services(root, new KeptReports());
+  const own: Services = {
+    ...base,
+    ...parts,
+    workspace: copy,
+    signIn: new SignInService(identities, new CountingSecrets(), copy),
+    team: new TeamAccess(copy, members),
+  };
+  return { services: own, root };
+}
+
+/** The app over the copy's first (Nadia's, Dana a manager there) and Dana's own, every request of hers in her own. */
+async function twoWorkspacesApp(): Promise<(request: Request) => Promise<Response>> {
+  const identities = new MemoryIdentities();
+  identities.live.set('access-1', makeSignedIn());
+  const managers = new MemoryMembers();
+  const hired = workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'manager' });
+  await managers.keep('workspace-1', { member: hired, by: makeEmail('nadia'), note: '' });
+  const first = await workspaceOf(makeEmail('nadia'), managers, identities);
+  const own = await workspaceOf(makeEmail(), new MemoryMembers(), identities);
+  const served = { first: () => first.services, forPerson: () => Promise.resolve(own.services) };
+  const app = makeApp(first.services, { static: first.root, hosts: new Set() }, served);
+  return async (request) => app.fetch(request);
+}
+
+/** The request with Dana's session on it. */
+function asDana(request: Request): Request {
+  for (const [name, value] of Object.entries(DANA)) request.headers.set(name, value);
+  return request;
+}
+
+test('updating the copy takes the right in its first workspace: a manager there who owns another gets 403', async () => {
+  const fetch = await twoWorkspacesApp();
+  const answers = [
+    await fetch(asDana(posted('/api/updates/check', {}))),
+    await fetch(asDana(posted('/api/updates', { version: '1.5.0' }))),
+  ];
+  assert.deepEqual(await Promise.all(answers.map(async (answer) => [answer.status, await answer.json()])), [
+    [403, { error: 'You may not edit the settings of this workspace' }],
+    [403, { error: 'You may not edit the settings of this workspace' }],
+  ]);
+});
+
+test('a member of the copy’s first who owns another workspace allows an agent registered in the first', async () => {
+  const fetch = await twoWorkspacesApp();
+  await fetch(posted('/mcp/register', { client_name: 'Acme Agent', redirect_uris: [CALLBACK] }));
+  const shown = await fetch(asDana(toCopy(`/mcp/consent?${authorizeQuery()}`)));
+  const allowed = await fetch(
+    asDana(posted('/mcp/consent', { request: authorizeQuery(), answer: 'allow', rights: 'read' })),
+  );
+  assert.deepEqual(
+    [shown.status, allowed.status, await allowed.json()],
+    [200, 200, { redirect: `${CALLBACK}?code=secret-1&state=state-1` }],
+  );
+});

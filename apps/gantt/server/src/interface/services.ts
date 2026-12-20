@@ -18,7 +18,10 @@ import type { TrackerMatchService } from '../application/trackerMatch.ts';
 import type { UpdateService } from '../application/updates.ts';
 import type { CopyWorkspace } from '../application/workspace.ts';
 
-/** The use cases and stores the routes call, the product's version and build, and the reporter of what fails. */
+/**
+ * The use cases and stores of one workspace the routes call, the product's version and build, and the reporter of
+ * what fails.
+ */
 export interface Services {
   readonly plan: PlanService;
   /** What happened in the plan since a follower's mark: the agents' events. */
@@ -50,8 +53,19 @@ export interface Services {
   readonly team: TeamAccess;
   /** Who the person who entered is among the tracker's people. */
   readonly match: TrackerMatchService;
-  /** The copy's workspace: whether it holds one, and its delete. */
+  /** The copy's workspace these are of: whether it holds one, and its delete. */
   readonly workspace: CopyWorkspace;
+}
+
+/** The services of each workspace the copy serves, as a request reaches them. */
+export interface ServedWorkspaces {
+  /** The services of the copy's first workspace: a request nobody signed in for, the agents' entry, the background. */
+  first(): Services;
+  /**
+   * The services of the workspace a person's request asks for (its id, null for none) when they are an active member
+   * of it; else of their own first workspace, else of the copy's first.
+   */
+  forPerson(email: string, asked: string | null): Promise<Services>;
 }
 
 /** The page's folder, and the host names answered besides 127.0.0.1 and localhost. */

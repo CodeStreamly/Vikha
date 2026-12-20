@@ -1,0 +1,163 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The copy's workspaces as the server holds them (#245): the copy's first, Quillbrook opened beside it on the first
+ * request that names it, and the workspace a person's request is served from.
+ */
+import assert from 'node:assert/strict';
+import { workspaceMember } from '@vikha/domain';
+import { test } from 'vitest';
+import { CopyWorkspaces } from '../../src/application/copyWorkspaces.ts';
+import type { Belonging } from '../../src/application/workspacePorts.ts';
+import type { CopyWorkspace } from '../../src/application/workspace.ts';
+import { TeamAccess } from '../../src/application/teamAccess.ts';
+import type { Workspace } from '../../src/domain/workspace.ts';
+import { makeEmail } from '../factories.ts';
+import { makeKeptWorkspace, MemoryMembers, openCopy, openKeptCopy } from '../copying.ts';
+import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
+
+/** Quillbrook, kept beside the copy's first, owned by Nadia, with the fixtures' team (Dana on it, by her email). */
+function makeQuillbrook(): Workspace {
+  const kept = makeKeptWorkspace({ name: 'Quillbrook' });
+  return { ...kept, id: 'quillbrook-1', settings: { ...kept.settings, owner: makeEmail('nadia') } };
+}
+
+/** Each person's own first workspace, by email. */
+class FakeBelonging implements Belonging {
+  readonly #firsts: ReadonlyMap<string, string>;
+
+  /** Over these first workspaces. */
+  constructor(firsts: ReadonlyMap<string, string>) {
+    this.#firsts = firsts;
+  }
+
+  /** The person's own first workspace. */
+  firstOf(email: string): Promise<string | null> {
+    return Promise.resolve(this.#firsts.get(email) ?? null);
+  }
+}
+
+/** Quillbrook's rows: Omar a manager in it, Zora invited and not in yet. */
+async function makeQuillbrookRows(): Promise<MemoryMembers> {
+  const rows = new MemoryMembers();
+  const by = makeEmail('nadia');
+  const omar = workspaceMember({ email: makeEmail('omar'), person: null, role: 'manager' });
+  const zora = workspaceMember({ email: makeEmail('zora'), person: null, role: 'manager', state: 'invited' });
+  await rows.keep('quillbrook-1', { member: omar, by, note: '' });
+  await rows.keep('quillbrook-1', { member: zora, by, note: '' });
+  return rows;
+}
+
+/**
+ * The copy's workspaces over the kept first and Quillbrook, and how many opens.
+ *
+ * @remarks
+ * Dana is on both teams, her own first the copy's first; Omar is in Quillbrook only, his own first; Zora is invited
+ * to Quillbrook and not in yet.
+ */
+async function makeCopy(failing = 0): Promise<{ readonly workspaces: CopyWorkspaces; readonly opens: () => number }> {
+  const first = (await openKeptCopy()).copy;
+  const firsts = new Map([
+    [makeEmail('dana'), 'workspace-1'],
+    [makeEmail('omar'), 'quillbrook-1'],
+  ]);
+  const rows = await makeQuillbrookRows();
+  let [opens, failures] = [0, failing];
+  const open = async (workspace: Workspace): Promise<CopyWorkspace> => {
+    opens += 1;
+    if (failures > 0) {
+      failures -= 1;
+      throw new Error('the parts could not be made');
+    }
+    return (await openCopy(new MemoryWorkspaces(workspace))).copy;
+  };
+  const memberOf = (held: CopyWorkspace, email: string) => new TeamAccess(held, rows).memberOf(email);
+  const store = new MemoryWorkspaces(makeQuillbrook());
+  const workspaces = new CopyWorkspaces(first, { store, belonging: new FakeBelonging(firsts), open, memberOf });
+  return { workspaces, opens: () => opens };
+}
+
+/** The name of the workspace a copy's workspace holds. */
+function nameOf(workspace: CopyWorkspace | null): string | null {
+  return workspace?.held()?.name ?? null;
+}
+
+test('AC2: a person on the team of the workspace their request asks for is served from it, with no row', async () => {
+  const { workspaces } = await makeCopy();
+  const [asked, none] = [
+    await workspaces.forPerson(makeEmail('dana'), 'quillbrook-1'),
+    await workspaces.forPerson(makeEmail('dana'), null),
+  ];
+  assert.deepEqual([nameOf(asked), nameOf(none)], ['Quillbrook', 'Acme']);
+});
+
+test("AC5: a request asking for a workspace its person is not in is served the person's own, never that one", async () => {
+  const { workspaces } = await makeCopy();
+  const served = [
+    await workspaces.forPerson(makeEmail('omar'), 'workspace-1'),
+    await workspaces.forPerson(makeEmail('pat'), 'quillbrook-1'),
+    await workspaces.forPerson(makeEmail('omar'), 'not-a-workspace'),
+  ];
+  assert.deepEqual(served.map(nameOf), ['Acme', 'Acme', 'Quillbrook']);
+});
+
+test('AC5: a person invited to the workspace their request asks for, and not in yet, is served the copy’s first', async () => {
+  const { workspaces } = await makeCopy();
+  assert.equal(nameOf(await workspaces.forPerson(makeEmail('zora'), 'quillbrook-1')), 'Acme');
+});
+
+test('a workspace beside the first is opened once, however many requests name it, and the first is never opened', async () => {
+  const { workspaces, opens } = await makeCopy();
+  const both = await Promise.all([workspaces.of('quillbrook-1'), workspaces.of('quillbrook-1')]);
+  const first = await workspaces.of('workspace-1');
+  assert.deepEqual([both[0] === both[1], opens(), first === workspaces.first()], [true, 1, true]);
+});
+
+test('a workspace the copy does not have is none, and a person who belongs to it is served their next one', async () => {
+  const { workspaces } = await makeCopy();
+  const theirs = new FakeBelonging(new Map([[makeEmail('dana'), 'gone-1']]));
+  const store = new MemoryWorkspaces(makeQuillbrook());
+  const first = workspaces.first();
+  const memberOf = () => Promise.resolve(null);
+  const gone = new CopyWorkspaces(first, { store, belonging: theirs, open: () => Promise.resolve(first), memberOf });
+  assert.deepEqual(
+    [await workspaces.of('gone-1'), nameOf(await gone.forPerson(makeEmail('dana'), 'gone-1'))],
+    [null, 'Acme'],
+  );
+});
+
+test('a workspace that failed to open is opened again by the next request that names it', async () => {
+  const { workspaces, opens } = await makeCopy(1);
+  await assert.rejects(workspaces.of('quillbrook-1'), /the parts could not be made/u);
+  const again = await workspaces.of('quillbrook-1');
+  assert.deepEqual([nameOf(again), opens()], ['Quillbrook', 2]);
+});
+
+test('a workspace beside the first that was deleted is none from then on', async () => {
+  const { workspaces } = await makeCopy();
+  const quillbrook = await workspaces.of('quillbrook-1');
+  await quillbrook?.remove({ by: { email: makeEmail('nadia') }, name: 'Quillbrook' });
+  assert.equal(await workspaces.of('quillbrook-1'), null);
+});
+
+test('requests that joined a failed opening all fail, and the next one opens the workspace once more', async () => {
+  const { workspaces, opens } = await makeCopy(1);
+  const joined = await Promise.allSettled([workspaces.of('quillbrook-1'), workspaces.of('quillbrook-1')]);
+  const again = await Promise.all([workspaces.of('quillbrook-1'), workspaces.of('quillbrook-1')]);
+  assert.deepEqual(
+    [joined.map((settled) => settled.status), again.map(nameOf), opens()],
+    [['rejected', 'rejected'], ['Quillbrook', 'Quillbrook'], 2],
+  );
+});
+
+test('a workspace the copy did not have when named is read again next time, so one made since is found', async () => {
+  const first = (await openKeptCopy()).copy;
+  const store = new MemoryWorkspaces();
+  const open = async (workspace: Workspace): Promise<CopyWorkspace> =>
+    (await openCopy(new MemoryWorkspaces(workspace))).copy;
+  const memberOf = (): Promise<null> => Promise.resolve(null);
+  const workspaces = new CopyWorkspaces(first, { store, belonging: new FakeBelonging(new Map()), open, memberOf });
+  const before = await workspaces.of('quillbrook-1');
+  store.kept = makeQuillbrook();
+  assert.deepEqual([before, nameOf(await workspaces.of('quillbrook-1'))], [null, 'Quillbrook']);
+});

@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { DEFAULT_PLACES, draftOf, envFor, envWith, shapeFor, siteOf } from '../../src/environment.ts';
+import { DEFAULT_PLACES, draftOf, envFor, envWith, portOf, shapeFor, siteOf } from '../../src/environment.ts';
 import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWorkspaceDraft, makeWorkspaceEnv, makeWorkspaceSettings } from '../workspaces.ts';
@@ -149,4 +149,8 @@ test("the tracker's shape is the workspace's, and the usual one in an empty copy
   const tracker = { ...makeWorkspaceSettings().tracker, fields };
   const workspace = { id: 'w-1', ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ tracker }) }) };
   assert.deepEqual([shapeFor(workspace).fields, shapeFor(null)], [fields, USUAL_SHAPE]);
+});
+
+test('the server listens on the port the environment names, else on 8080', () => {
+  assert.deepEqual([portOf({ PORT: '9123' }), portOf({}), portOf({ PORT: '' })], [9123, 8080, 8080]);
 });

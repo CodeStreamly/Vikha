@@ -29,6 +29,7 @@ import { workspaceSave } from './workspaceBodies.ts';
 import { ownPage } from './pages.ts';
 import { accessIn } from './rights.ts';
 import type { Services, Site } from './services.ts';
+import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson, signedOut } from './signIn.ts';
 import { FORGOTTEN } from './who.ts';
 
@@ -65,18 +66,21 @@ function saved(c: Ctx, services: Services): Promise<Response> {
   });
 }
 
+/** The workspace the request is served from deleted by its owner, who names it, and the person let out. */
+async function deleted(c: Ctx, services: Services, text: string): Promise<Response> {
+  const person = await askingPerson(c, services);
+  if (person === null) return json(c, 401, { error: 'Enter first' });
+  const { name } = DELETE.parse(JSON.parse(text));
+  await services.workspace.remove({ by: { email: person.email }, name });
+  return leaving(c, services.signIn);
+}
+
 /** `GET` and `PUT /api/workspace`, `GET /workspace/delete` and `POST /api/workspace/delete`. */
-export function workspaceRoutes(app: Hono<Bound>, services: Services, site: Site): void {
+export function workspaceRoutes(app: Hono<Bound>, site: Site): void {
   app.get('/workspace/delete', (c) => ownPage(c, site, DELETE_PAGE));
-  app.get('/api/workspace', (c) => viewed(c, services));
-  app.put('/api/workspace', (c) => saved(c, services));
+  app.get('/api/workspace', (c) => viewed(c, servicesIn(c)));
+  app.put('/api/workspace', (c) => saved(c, servicesIn(c)));
   app.post('/api/workspace/delete', (c) =>
-    bodyAnswered(c, { limit: LIMIT, forbidding: NotOwnerError }, async (text) => {
-      const person = await askingPerson(c, services);
-      if (person === null) return json(c, 401, { error: 'Enter first' });
-      const { name } = DELETE.parse(JSON.parse(text));
-      await services.workspace.remove({ by: { email: person.email }, name });
-      return leaving(c, services.signIn);
-    }),
+    bodyAnswered(c, { limit: LIMIT, forbidding: NotOwnerError }, (text) => deleted(c, servicesIn(c), text)),
   );
 }
