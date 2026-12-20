@@ -13,11 +13,19 @@ from pathlib import Path
 
 import design_push
 import pytest
-import test_dialog_push
 from gitrepo import run_git, write_file
 from test_design_pull import origin_and_clone, push_commit
 
-own_home = test_dialog_push.own_home  # the home folder of the test's own, its git config naming who commits
+
+@pytest.fixture(autouse=True)
+def own_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A home folder of the test's own, its global git config naming who commits, and nobody else's settings."""
+    (tmp_path / "home").mkdir()
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)
+    run_git(tmp_path, "config", "--global", "user.name", "Dev")
+    run_git(tmp_path, "config", "--global", "user.email", "dev@acme.example")
+
 
 MESSAGE = "Folded menu: the mark centred\n\n### What changed visually\n- the mark\n\n### Checks run locally\n- all\n"
 GREEN = {
