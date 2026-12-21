@@ -35,7 +35,8 @@
  *   `VIKHA_SIGN_IN_KEY`: its public key; `VIKHA_SIGN_IN_WAYS`: the providers the page offers, comma-separated, as the
  *   sign-in server names them (google).
  * - `VIKHA_UPDATER_URL` and `VIKHA_UPDATER_SECRET_FILE`: the copy's updater and the secret the two share; without
- *   them Settings says the copy is updated by command.
+ *   them Settings says the copy is updated by command. `VIKHA_AUTO_UPDATE` (on, off) decides the night updates and
+ *   `VIKHA_CHANNEL` (stable, edge) the update channel over Settings' choice (#374).
  *
  * The updater's own variables are described where it is defined, in deploy/compose.yaml (`updater`).
  */
@@ -43,19 +44,20 @@ import { readFileSync } from 'node:fs';
 import { DEFAULT_PLACES, envFor, portOf, sealerOf, value, type Env } from './environment.ts';
 import type { Kysely } from 'kysely';
 import { heldClock } from './application/copyParts.ts';
-import type { ErrorReporter } from './application/ports.ts';
+import type { ChannelStore, ErrorReporter } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import { following } from './application/following.ts';
 import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
 import { UpdateService } from './application/updates.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
-import { DbNightLog, DbRates } from './infrastructure/database/stores.ts';
+import { DbChannel, DbNightLog, DbRates } from './infrastructure/database/stores.ts';
 import { copyOver, namedOver, ServedCopy, servicesOf, settingsOf, type CopyWide } from './served.ts';
 import { foundUp, JsonPaymentsFile, productVersion } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
 import { repeat } from './infrastructure/repeat.ts';
-import { CachedReleases, RegistryReleases, RELEASE_NOTES, UPDATE_GUIDE } from './infrastructure/registry.ts';
+import { CachedBuilds } from './infrastructure/imageBuilds.ts';
+import { CachedReleases, COMMITS, RegistryReleases, RELEASE_NOTES, UPDATE_GUIDE } from './infrastructure/registry.ts';
 import { KeptReleaseTimes } from './infrastructure/releaseTimes.ts';
 import { HttpUpdater } from './infrastructure/updaterClient.ts';
 import { logLine } from './interface/log.ts';
@@ -63,6 +65,7 @@ import { serve } from './interface/server.ts';
 import type { Services } from './interface/services.ts';
 import { startFollowing } from './application/background.ts';
 import { PgBossJobs, startQueues } from './infrastructure/database/jobs.ts';
+import { builtAtOf, channelBy, nightSwitchBy } from './updateEnvironment.ts';
 import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 
 /** version.txt in the nearest folder up that holds one: the repository's root here, /app in the image. */
@@ -70,13 +73,6 @@ export const VERSION_FILE = foundUp('version.txt', import.meta.dirname);
 
 /** The built page, when STATIC_DIR does not say. */
 const PAGE = new URL('../../web/dist/', import.meta.url).pathname;
-
-/** A switch's value (`on`, `off`), or null when unset; a RangeError for anything else. */
-function switchOf(given: string): boolean | null {
-  if (given === '') return null;
-  if (given !== 'on' && given !== 'off') throw new RangeError(`VIKHA_AUTO_UPDATE is on or off, not ${given}`);
-  return given === 'on';
-}
 
 /** The services of the copy's first workspace and of each one it serves, the database they keep to, the payments file. */
 interface Wired {
@@ -110,22 +106,29 @@ export function secretIn(env: Env, name: string): string {
 
 /** What the night job needs from around it: the team's clock and time zone, the settings, where failures go. */
 type Around = Pick<Night, 'clock' | 'settings' | 'log'> &
-  Pick<Services, 'reporter'> & { readonly zoned: { zone(): string } };
+  Pick<Services, 'reporter'> & { readonly zoned: { zone(): string }; readonly channels: ChannelStore };
 
 /** Versions and updates: the releases (cached), and the updater when the copy has one, also run at night. */
 function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: Around): UpdateService {
   const url = value(env, 'VIKHA_UPDATER_URL');
   const updater = url === '' ? null : new HttpUpdater({ url, secret: secretIn(env, 'VIKHA_UPDATER_SECRET_FILE') });
-  const running = { ...copy, builtAt: value(env, 'VIKHA_BUILT_AT'), notesBase: RELEASE_NOTES, guideUrl: UPDATE_GUIDE };
+  const running = {
+    ...copy,
+    builtAt: builtAtOf(env),
+    notesBase: RELEASE_NOTES,
+    commitBase: COMMITS,
+    guideUrl: UPDATE_GUIDE,
+  };
   const registry = new RegistryReleases();
   const feed = new CachedReleases(registry);
   if (updater === null) return new UpdateService(running, feed, null);
-  const isOnByCopy = switchOf(value(env, 'VIKHA_AUTO_UPDATE'));
-  const job = new NightUpdates({ ...night, feed, updater, running: copy.version, isOnByCopy });
+  const isOnByCopy = nightSwitchBy(env);
+  const [channel, builds] = [{ byCopy: channelBy(env), store: night.channels }, new CachedBuilds(registry)];
+  const job = new NightUpdates({ ...night, feed, updater, running, isOnByCopy, channel, builds });
   repeat(NIGHT_TICK_MS, () => job.tick(), night.reporter);
   const { log, settings, clock } = night;
   const times = new KeptReleaseTimes(registry, night.zoned);
-  return new UpdateService(running, feed, { updater, log, isOnByCopy, settings, times, clock });
+  return new UpdateService(running, feed, { updater, log, isOnByCopy, settings, times, clock, channel, builds });
 }
 
 /** What the copy shares across its workspaces: the version, the rates and updates over its first workspace's clock. */
@@ -134,7 +137,8 @@ function copyWide(env: Env, db: Kysely<Database>, around: Pick<Services, 'report
   const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
   const settings = settingsOf(db, workspace);
   const clock = heldClock(workspace);
-  const night = { clock, zoned: following(workspace), settings, log: new DbNightLog(db), reporter };
+  const [log, channels] = [new DbNightLog(db), new DbChannel(db)];
+  const night = { clock, zoned: following(workspace), settings, log, channels, reporter };
   const rates = new RateService(new NbuApi(), new DbRates(db), clock);
   return { ...copy, reporter, rates, updates: updatesFor(env, copy, night), names: sealerOf(env) };
 }

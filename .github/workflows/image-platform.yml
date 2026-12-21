@@ -1,6 +1,7 @@
-# One platform's half of a release image (.github/workflows/image.yml): the server and its updater built on a runner
-# of that platform, so no emulator is set up and nothing is pulled for one, and pushed by digest only. No tag is set
-# here: image.yml tags both halves together once both are pushed, so a copy never sees half a release.
+# One platform's half of a release image (.github/workflows/image.yml) or of an edge build (edge.yml): the server and
+# its updater built on a runner of that platform, so no emulator is set up and nothing is pulled for one, and pushed
+# by digest only. No tag is set here: the caller tags both halves together once both are pushed, so a copy never sees
+# half a release.
 name: image-platform
 
 on:
@@ -27,6 +28,9 @@ on:
       updater:
         description: the updater image's digest
         value: ${{ jobs.build.outputs.updater }}
+      build:
+        description: the short commit the images were built from, as /health answers it
+        value: ${{ jobs.build.outputs.build }}
 
 permissions: {}
 
@@ -39,6 +43,7 @@ jobs:
     outputs:
       server: ${{ steps.server.outputs.digest }}
       updater: ${{ steps.updater.outputs.digest }}
+      build: ${{ steps.commit.outputs.short }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -5,7 +5,10 @@
  */
 import type { NightRun, ServerUpdates, Settings } from '@vikha/domain';
 import type {
+  BuildFeed,
+  ChannelStore,
   Clock,
+  ErrorReporter,
   NightLog,
   ReleaseFeed,
   ReleaseTimes,
@@ -16,6 +19,10 @@ import type {
   UpgradeEnd,
 } from '../src/application/ports.ts';
 import type { ButtonCopy, RunningCopy } from '../src/application/updates.ts';
+import type { UpdateRunner } from '../src/application/updating.ts';
+import type { Channel } from '../src/domain/channels.ts';
+import { FakeBuilds, KeptChannel } from './channelFakes.ts';
+import { TableAnswers } from './tableAnswers.ts';
 import { IDLE, type UpdateProgress } from '../src/domain/updates.ts';
 
 /** The copy the tests run: 1.4.0, built from abc1234. */
@@ -24,6 +31,7 @@ export const RUNNING: RunningCopy = {
   build: 'abc1234',
   builtAt: '2026-12-01T10:00:00Z',
   notesBase: 'https://example.test/releases/vikha-v',
+  commitBase: 'https://example.test/commit/',
   guideUrl: 'https://example.test/guide',
 };
 
@@ -44,6 +52,7 @@ export function statusOf(over: Partial<ServerUpdates> = {}): ServerUpdates {
     guideUrl: 'https://example.test/guide',
     update: null,
     night: { locked: false, last: null, missed: null },
+    channel: { value: 'stable', locked: false, by: null, at: null },
     problem: null,
     ...over,
   };
@@ -127,6 +136,15 @@ export class FakeUpgrade implements Upgrade {
   }
 }
 
+/** What the updater's runner works with: these releases and steps, no builds published, the copy on 1.4.0. */
+export function makeRunnerPorts(
+  feed: ReleaseFeed,
+  upgrade: Upgrade,
+  reporter: ErrorReporter,
+): ConstructorParameters<typeof UpdateRunner>[0] {
+  return { feed, builds: new FakeBuilds(), running: new FixedVersion(), upgrade, reporter };
+}
+
 /** The copy's version, fixed. */
 export class FixedVersion implements RunningVersion {
   readonly #version: string;
@@ -177,20 +195,10 @@ export function fakeSettings(saved: Settings | null): SettingsStore {
 }
 
 /** When releases came out, from a table (a release not in it: not said), or a failure. */
-export class KnownReleaseTimes implements ReleaseTimes {
-  readonly asked: string[] = [];
-  readonly #answer: Readonly<Record<string, string>> | Error;
-
-  /** Releases out at these minutes, or every read failing with this error. */
-  constructor(answer: Readonly<Record<string, string>> | Error = {}) {
-    this.#answer = answer;
-  }
-
+export class KnownReleaseTimes extends TableAnswers<string> implements ReleaseTimes {
   /** The minute, null when not in the table, or the failure; each version asked kept. */
   releasedAt(version: string): Promise<string | null> {
-    this.asked.push(version);
-    if (this.#answer instanceof Error) return Promise.reject(this.#answer);
-    return Promise.resolve(this.#answer[version] ?? null);
+    return this.answerOf(version);
   }
 }
 
@@ -201,11 +209,15 @@ interface ButtonOver {
   readonly saved?: Settings | null;
   readonly times?: ReleaseTimes;
   readonly now?: string;
+  readonly byCopy?: Channel | null;
+  readonly channels?: ChannelStore;
+  readonly builds?: BuildFeed;
 }
 
 /**
  * The copy's button: this updater, these night runs, the copy's own word on night updates (null: none), the shared
- * settings, when releases came out (none said by default) and now.
+ * settings, when releases came out (none said by default), now, the channel (Stable, none chosen by default) and the
+ * builds published (none by default).
  */
 export function buttonOf(updater: Updater, over: ButtonOver = {}): ButtonCopy {
   return {
@@ -215,5 +227,7 @@ export function buttonOf(updater: Updater, over: ButtonOver = {}): ButtonCopy {
     settings: fakeSettings(over.saved ?? null),
     times: over.times ?? new KnownReleaseTimes(),
     clock: clockAt(over.now ?? '2026-12-17T09:00'),
+    channel: { byCopy: over.byCopy ?? null, store: over.channels ?? new KeptChannel() },
+    builds: over.builds ?? new FakeBuilds(),
   };
 }

@@ -100,3 +100,16 @@ export function planUpgrade(releases: readonly ReleaseUpgrade[], from: string, t
     checks: due.flatMap(({ version, postChecks }) => postChecks.map((check) => ({ ...check, release: version }))),
   };
 }
+
+/**
+ * The version an edge build is planned to (#374): the newest upgrade file's, or the copy's own version when there is
+ * no file; a file not newer than the copy gives an empty plan (`planUpgrade`).
+ *
+ * @remarks
+ * An edge build carries the upgrade files of the releases not cut yet; each of their steps still runs only where its
+ * own check holds on the copy, so a copy that already took one on an earlier edge build skips it.
+ */
+export function edgePlanTarget(releases: readonly ReleaseUpgrade[], from: string): string {
+  const versions = releases.map(({ version }) => version);
+  return versions.toSorted(compareVersions).at(-1) ?? from;
+}

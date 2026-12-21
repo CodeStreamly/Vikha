@@ -7,32 +7,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { NightUpdates } from '../../src/application/nightUpdates.ts';
 import { IDLE, isNight, nightTarget } from '../../src/domain/updates.ts';
-import { clockAt, FakeReleases, FakeUpdater, KeptNightRuns, progressOf, fakeSettings } from '../updating.ts';
-import type { Settings } from '@vikha/domain';
-
-/** A night job over a copy running 1.4.0 with these tags, at this minute, with these settings and environment. */
-function makeNight(over: {
-  readonly tags?: readonly string[];
-  readonly minute?: string;
-  readonly saved?: Settings | null;
-  readonly isOnByCopy?: boolean | null;
-  readonly updater?: FakeUpdater;
-}): { readonly night: NightUpdates; readonly updater: FakeUpdater; readonly log: KeptNightRuns } {
-  const updater = over.updater ?? new FakeUpdater();
-  const log = new KeptNightRuns();
-  const night = new NightUpdates({
-    feed: new FakeReleases(over.tags ?? ['1.4.0', '1.5.0', '1.5.0-night', '1.6.0', '1.6.0-night']),
-    updater,
-    clock: clockAt(over.minute ?? '2026-12-17T03:10'),
-    settings: fakeSettings(over.saved ?? null),
-    running: '1.4.0',
-    isOnByCopy: over.isOnByCopy ?? null,
-    log,
-  });
-  return { night, updater, log };
-}
+import { makeNight } from '../nightFakes.ts';
+import { FakeUpdater, progressOf } from '../updating.ts';
 
 const TARGETS = [
   { tags: ['1.4.0', '1.5.0', '1.5.0-night', '1.6.0', '1.6.0-night'], expected: '1.6.0', why: 'the newest release' },

@@ -64,6 +64,7 @@ function makeFullEnv(url: string, root: string): Record<string, string> {
     VIKHA_UPDATER_URL: 'http://updater:8090',
     VIKHA_UPDATER_SECRET_FILE: secret,
     VIKHA_AUTO_UPDATE: 'off',
+    VIKHA_CHANNEL: 'edge',
   };
 }
 
@@ -102,10 +103,15 @@ test('the server starts migrated, its password read from the secret file, answer
   });
 });
 
-test('the server refuses a night-update switch that is neither on nor off', async () => {
+test('AC5: the server refuses a night-update switch or an update channel it does not know', async () => {
   await withDatabase(async (url) => {
-    const env = { ...makeFullEnv(url, folder()), VIKHA_AUTO_UPDATE: 'sometimes' };
-    await assert.rejects(start(env, new KeptReports()), /VIKHA_AUTO_UPDATE is on or off, not sometimes/u);
+    const env = makeFullEnv(url, folder());
+    const starting = (given: Record<string, string>) => start({ ...env, ...given }, new KeptReports());
+    await assert.rejects(
+      starting({ VIKHA_AUTO_UPDATE: 'sometimes' }),
+      /VIKHA_AUTO_UPDATE is on or off, not sometimes/u,
+    );
+    await assert.rejects(starting({ VIKHA_CHANNEL: 'nightly' }), /VIKHA_CHANNEL is stable or edge, not nightly/u);
   });
 });
 

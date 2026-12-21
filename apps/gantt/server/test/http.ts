@@ -17,6 +17,19 @@ export function sender(given: HttpAnswer): readonly [(request: HttpRequest) => P
   return [(request) => (asked.push(request), Promise.resolve(given)), asked];
 }
 
+/** A sender giving these answers in turn (a rejection for an Error, a 599 once they run out), keeping what it was asked. */
+export function answersInTurn(
+  ...given: (HttpAnswer | Error)[]
+): readonly [(request: HttpRequest) => Promise<HttpAnswer>, HttpRequest[]] {
+  const asked: HttpRequest[] = [];
+  const send = (request: HttpRequest): Promise<HttpAnswer> => {
+    asked.push(request);
+    const next = given.shift() ?? answer({}, 599);
+    return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+  };
+  return [send, asked];
+}
+
 /** Waits recorded instead of slept, lines said kept. */
 export class RecordedWaits implements Waiting {
   readonly waits: number[] = [];

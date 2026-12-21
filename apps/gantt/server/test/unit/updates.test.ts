@@ -18,7 +18,7 @@ import {
   KeptNightRuns,
   FakeUpdater,
   FakeUpgrade,
-  FixedVersion,
+  makeRunnerPorts,
   progressOf,
   PUBLISHED,
   RUNNING,
@@ -28,7 +28,7 @@ import {
 /** A runner over the fakes, its steps ending as given. */
 function runner(upgrade: Upgrade, feed: ReleaseFeed = new FakeReleases()) {
   const reporter = new KeptReports();
-  return { runner: new UpdateRunner({ feed, running: new FixedVersion(), upgrade, reporter }), reporter };
+  return { runner: new UpdateRunner(makeRunnerPorts(feed, upgrade, reporter)), reporter };
 }
 
 test('an update is allowed only to a published release newer than the running version', () => {

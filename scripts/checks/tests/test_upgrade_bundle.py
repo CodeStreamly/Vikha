@@ -11,6 +11,7 @@ itself, since stopping it would stop the script. The stubs are test_upgrade.py's
 
 from __future__ import annotations
 
+import gzip
 import io
 import subprocess
 import tarfile
@@ -47,17 +48,27 @@ def bundled_copy(tmp_path: Path, env: str = WITH_UPDATER) -> Path:
     return folder
 
 
-def release_bundle(tmp_path: Path) -> Path:
-    """The new release's bundle: every file says `new`, install.sh logs its run, its upgrade manifest is empty."""
-    path = tmp_path / "vikha-deploy-0.5.0.tar.gz"
-    texts = {name: INSTALL if name == "install.sh" else f"new {name}\n" for name in BUNDLE_FILES}
-    with tarfile.open(path, "w:gz") as bundle:
-        for name, text_of in (texts | {"upgrade-manifest.json": '{"releases":[]}'}).items():
+def bundle_bytes(says: str, *, env_example: str | None = None) -> bytes:
+    """A bundle as a plain tar: every file says `<says> <its name>` (.env.example `env_example` when given), install.sh
+    logs its run, the upgrade manifest is empty."""
+    texts = {name: f"{says} {name}\n" for name in BUNDLE_FILES}
+    texts |= {"install.sh": INSTALL, "upgrade-manifest.json": '{"releases":[]}'}
+    texts |= {} if env_example is None else {".env.example": env_example}
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w") as bundle:
+        for name, text_of in texts.items():
             text = text_of.encode()
             entry = tarfile.TarInfo(name)
             entry.size = len(text)
             entry.mode = 0o755
             bundle.addfile(entry, io.BytesIO(text))
+    return packed.getvalue()
+
+
+def release_bundle(tmp_path: Path) -> Path:
+    """The new release's bundle, compressed as a release attaches it: every file says `new`."""
+    path = tmp_path / "vikha-deploy-0.5.0.tar.gz"
+    path.write_bytes(gzip.compress(bundle_bytes("new")))
     return path
 
 

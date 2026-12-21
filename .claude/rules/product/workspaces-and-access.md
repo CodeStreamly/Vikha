@@ -16,13 +16,19 @@ paths:
   self-hosted case. `.env` keeps only what is needed before the database opens (database, the
   key that encrypts secrets, port, hosts); everything else is the workspace's settings, set in the app, first by a
   first-run wizard. An environment value still overrides a setting.
-- A new install opens on a **demo workspace** filled with the invented seed data, so a newcomer sees how Vikha
-  works; they make their own workspace beside it and keep or delete the demo (VK-52).
+- **A workspace is a company**: its projects, its people and its settings, at an address of its own (`acme.vikha.local`
+  on a local copy, `acme.<Vikha's own domain>` in the hosted Vikha). The owner may change the address; the old one
+  leads to the new until another workspace takes it (#385, #387).
+- **Making a workspace** asks step by step for the company's name, its address, the person and the first teammates,
+  and ends with a choice: start from the example (the invented seed data, deleted in one action) or empty (#386).
+  Until #386 ships, a new install opens on a **demo workspace** (VK-52).
+- **A person's own settings are apart from the workspace's**: each has its own menu and its own window (#397).
 - **Who owns a copy:** a copy with no workspace (new, or after its workspace was deleted) is claimed by the first
   person who signs in, as the owner of a fresh demo; a workspace with no owner yet (a copy from before owners) is
   owned by the first of its team who signs in. The owner deletes the whole workspace for good, by its name; nothing
   brings it back.
-- A person can belong to several workspaces: their own (owner) and others' (invited). The owner sees everything.
+- One account can belong to several workspaces: its own (owner) and others' (invited), and moves between them in the
+  switcher, never by looking for an address. The owner sees everything.
 - **The switcher lists every workspace this browser has entered**, each under its own sign-in (a name on a local
   copy, a Google account), as Slack does; a row whose sign-in ran out leads to signing in again. «Add» in the
   switcher makes a new empty workspace owned by the person, without signing out.

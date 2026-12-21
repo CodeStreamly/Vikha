@@ -11,6 +11,7 @@
 import type { AccessRole } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
 import type { AgentTables } from './agentTables.ts';
+import type { UpdateTables } from './updateTables.ts';
 
 /** A numeric column: text read, a decimal text or a number written. */
 type Numeric = ColumnType<string, string | number, string | number>;
@@ -69,14 +70,6 @@ interface WorkspaceLogTable {
   summary: string;
   comment: Defaulted<string>;
   created_at: Defaulted<string>;
-}
-
-/** The last update the copy started by itself at night, one row. */
-interface NightUpdatesTable {
-  id: number;
-  version: string;
-  started_at: string;
-  updated_at: Defaulted<string>;
 }
 
 /** The planning rates and when the payments were imported, one row. */
@@ -234,14 +227,13 @@ interface CostTables {
 }
 
 /** Every table: the workspace and the copy's mark, the shared settings, the rates, the updates, money and agents. */
-export interface Database extends PaymentTables, CostTables, AgentTables {
+export interface Database extends PaymentTables, CostTables, AgentTables, UpdateTables {
   settings: SettingsTable;
   workspaces: WorkspacesTable;
   workspace_members: WorkspaceMembersTable;
   workspace_log: WorkspaceLogTable;
   copy_marks: CopyMarksTable;
   entered_names: EnteredNamesTable;
-  night_updates: NightUpdatesTable;
   nbu_rates: NbuRatesTable;
   schema_migrations: SchemaMigrationsTable;
 }

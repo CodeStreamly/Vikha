@@ -65,6 +65,7 @@ const ROUTES = [
   'PUT /api/members',
   'PUT /api/session',
   'PUT /api/settings',
+  'PUT /api/updates/channel',
   'PUT /api/workspace',
 ];
 
@@ -114,6 +115,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'GET /auth/start/:way{[a-z_]{1,32}}': 302, 'GET /auth/back': 302, 'GET /api/connections after': 200 },
     ...{ 'POST /api/who': 200, 'PUT /api/settings': 200, 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}': 200 },
     ...{ 'POST /api/costs': 200, 'POST /api/refresh': 409, 'POST /api/errors': 202, 'POST /api/updates/check': 502 },
+    ...{ 'PUT /api/updates/channel': 422 },
     ...{ 'POST /api/updates': 422, 'PUT /api/members': 200, 'PUT /api/match': 422, 'PUT /api/workspace': 200 },
     ...{ 'POST /mcp/register': 201, 'POST /mcp/consent': 200, 'POST /mcp/token': 200 },
     ...{ "GET /mcp/consent of Quillbrook's client": 401, "POST /mcp/token with Quillbrook's refresh token": 401 },

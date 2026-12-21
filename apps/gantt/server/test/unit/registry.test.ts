@@ -13,26 +13,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { HttpAnswer, HttpRequest } from '../../src/infrastructure/http.ts';
+import type { HttpAnswer } from '../../src/infrastructure/http.ts';
 import { CachedReleases, KEPT, nextPage, RegistryReleases } from '../../src/infrastructure/registry.ts';
-import { answer } from '../http.ts';
+import { answer, answersInTurn as sender } from '../http.ts';
 import { FakeReleases } from '../updating.ts';
 
 /** The image of the tests. */
 const IMAGE = { registry: 'https://registry.example', repository: 'acme/vikha' };
-
-/** A sender giving these answers in turn (a thrown error for an Error) and keeping what it was asked. */
-function sender(
-  ...given: (HttpAnswer | Error)[]
-): readonly [(request: HttpRequest) => Promise<HttpAnswer>, HttpRequest[]] {
-  const asked: HttpRequest[] = [];
-  const send = (request: HttpRequest): Promise<HttpAnswer> => {
-    asked.push(request);
-    const next = given.shift() ?? answer({}, 599);
-    return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
-  };
-  return [send, asked];
-}
 
 test('the tags are read with an anonymous token, page after page while the Link header leads on', async () => {
   const link = '</v2/acme/vikha/tags/list?last=0.2.0&n=1000>; rel="next"';

@@ -150,28 +150,28 @@ export function firstNightEnd(minute: string): string {
   return `${isBeforeTonight ? day : addDays(day, 1)}T${hourMinute(NIGHT.to)}`;
 }
 
-/** What a missed night update is judged from: the switch, tonight's choice, when its release came out, and now. */
+/** What a missed night update is judged from: the switch, tonight's choice, when it came out, and now. */
 interface MissCheck {
   /** Whether night updates are on. */
   readonly isOn: boolean;
-  readonly night: NightCheck;
-  /** When the release `nightTarget` picks came out, to the minute in the team's time zone; null when unknown. */
+  /** What tonight would install (`nightTarget`, on Edge `edgeNightTarget`); null when nothing. */
+  readonly target: string | null;
+  /** When it came out, to the minute in the team's time zone; null when unknown. */
   readonly released: string | null;
   /** Now, to the minute in the team's time zone. */
   readonly now: string;
 }
 
 /**
- * The release a night update should have brought and did not, or null.
+ * The update a night should have brought and did not, or null.
  *
  * @remarks
- * Missed when night updates are on, a release may go in by itself (`nightTarget`: none while an update runs, none
- * that just rolled back), and it was out over a whole night, 02:00 to 05:00: the night job ticks every ten minutes
- * all night, so only a machine off or asleep then leaves it out.
+ * Missed when night updates are on, something may go in by itself (the target: none while an update runs, none that
+ * just rolled back), and it was out over a whole night, 02:00 to 05:00: the night job ticks every ten minutes all
+ * night, so only a machine off or asleep then leaves it out.
  */
 export function nightMissed(check: MissCheck): string | null {
-  const { isOn, night, released, now } = check;
-  const target = nightTarget(night);
+  const { isOn, target, released, now } = check;
   if (!isOn || released === null) return null;
   return firstNightEnd(released) <= now ? target : null;
 }
@@ -185,12 +185,13 @@ export function isNightOn(isOnByCopy: boolean | null, autoUpdate: unknown): bool
 }
 
 /**
- * What the night updates are shown from: the copy's own word on them (null: none), its version, the last night run,
- * and the release a night update missed (null: none).
+ * What the night updates are shown from: the copy's own word on them (null: none), the tags the running build is
+ * published under (its version, its edge build's tag), the last night run, and what a night update missed (null:
+ * none).
  */
 interface NightFacts {
   readonly isOnByCopy: boolean | null;
-  readonly running: string;
+  readonly running: readonly string[];
   readonly last: NightRun | null;
   readonly missed: string | null;
 }
@@ -204,7 +205,7 @@ interface NightFacts {
  */
 export function nightShown(facts: NightFacts): NightShown {
   const { isOnByCopy, running, last, missed } = facts;
-  const lastShown = last?.version === running ? last : null;
+  const lastShown = last !== null && running.includes(last.version) ? last : null;
   const shown = { last: lastShown, missed };
   return isOnByCopy === null ? { locked: false, ...shown } : { locked: true, on: isOnByCopy, ...shown };
 }

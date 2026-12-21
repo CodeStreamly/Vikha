@@ -70,6 +70,20 @@ test('a copy already on 0.9.0 is given no step of it', async () => {
   assert.deepEqual(await run(['0.9.0', '0.9.1'], manifest()), { code: 0, printed: '', said: [] });
 });
 
+test('AC3: an edge build is planned to every upgrade file newer than the copy, and to none past its own', async () => {
+  const ids = (printed: string) => records(printed).map(([kind, id]) => `${kind ?? ''} ${id ?? ''}`);
+  const [eight, nine] = [await run(['0.8.0', 'edge'], manifest()), await run(['0.9.0', 'edge'], manifest())];
+  const expected = [...OLD_NAMES.map((name) => `step 0.9.0/rename-${name}`), 'check 0.9.0/no-old-migration-names'];
+  assert.deepEqual([eight.code, ids(eight.printed), nine], [0, expected, { code: 0, printed: '', said: [] }]);
+  assert.deepEqual((await run(['0.4.0', 'edge'], manifest())).said, [
+    'upgrade: 0.9.0 needs a copy on 0.4.1 or newer; this one runs 0.4.0: upgrade to 0.4.1 first',
+  ]);
+});
+
+test('AC3: an edge build that carries no upgrade file asks nothing of the copy', async () => {
+  assert.deepEqual(await run(['0.8.0', 'edge'], '{"releases":[]}'), { code: 0, printed: '', said: [] });
+});
+
 test('a step comes as seven fields: kind, release and id, runner, what, the check, the action and its verify', async () => {
   const [first] = records((await run(['0.8.0', '0.9.0'], manifest())).printed);
   assert.deepEqual(first, [
@@ -109,7 +123,7 @@ test('a manifest that does not read is refused, and so are wrong arguments', asy
   const wrong = await run(['0.8.0', '0.9.0'], '{"releases": [{"version": "0.9.0"}]}');
   assert.deepEqual([wrong.code, wrong.said[0]?.startsWith('upgrade: the manifest does not read: ')], [1, true]);
   assert.deepEqual((await run(['0.8.0', '0.9.0'], 'not json')).code, 1);
-  const usage = 'usage: node src/main.ts upgrade-plan <from> <to> < upgrade-manifest.json';
+  const usage = 'usage: node src/main.ts upgrade-plan <from> <to, or edge> < upgrade-manifest.json';
   assert.deepEqual(
     [await run(['0.8.0'], ''), await run(['0.8.0', '0.9.0', 'x'], '')],
     [

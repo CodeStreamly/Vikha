@@ -10,11 +10,14 @@
  * the shell reads commands with any character but NUL as they are (`read -r -d ''`):
  * `step <release>/<id> <runs> <what> <applies_if> <do> <verify>`, and a check after the start in the same shape,
  * `check <release>/<id> <runs> <what>`, two empty fields (it always applies and does nothing) and the check as its
- * verify. The manifest is `{"releases": [...]}`, one entry per upgrade file
- * (`scripts/checks/upgrade_files.py` holds their shape); fields the plan needs not are left alone.
+ * verify. The manifest is `{"releases": [...]}`, one entry per upgrade file (`scripts/checks/upgrade_files.py` holds
+ * their shape); fields the plan needs not are left alone. A target of `edge` plans an edge build (#374): to the
+ * newest upgrade file newer than `from`.
  */
 import { z } from 'zod';
+import { EDGE } from '../domain/channels.ts';
 import {
+  edgePlanTarget,
   planUpgrade,
   type Planned,
   type ReleaseUpgrade,
@@ -100,12 +103,14 @@ function releasesIn(text: string): readonly ReleaseUpgrade[] | string {
 export async function upgradePlanCommand(args: readonly string[], io: PlanIo): Promise<number> {
   const [from, to, ...rest] = args;
   if (from === undefined || to === undefined || rest.length > 0) {
-    io.say('usage: node src/main.ts upgrade-plan <from> <to> < upgrade-manifest.json');
+    io.say('usage: node src/main.ts upgrade-plan <from> <to, or edge> < upgrade-manifest.json');
     return 2;
   }
   const releases = releasesIn(await io.input());
   const plan =
-    typeof releases === 'string' ? { ok: false as const, reason: releases } : planUpgrade(releases, from, to);
+    typeof releases === 'string'
+      ? { ok: false as const, reason: releases }
+      : planUpgrade(releases, from, to === EDGE ? edgePlanTarget(releases, from) : to);
   if (!plan.ok) {
     io.say(`upgrade: ${plan.reason}`);
     return 1;

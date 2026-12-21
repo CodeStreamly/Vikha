@@ -16,8 +16,10 @@
  * next), its `config` descriptor, then that blob (`GET /v2/<name>/blobs/<digest>`, which may redirect to storage).
  */
 import { z } from 'zod';
-import type { ReleaseFeed } from '../application/ports.ts';
+import type { BuildFeed, ReleaseFeed } from '../application/ports.ts';
+import type { Build } from '../domain/channels.ts';
 import { fetchSend, type HttpAnswer, type Send } from './http.ts';
+import { buildIn, IMAGE_CONFIG, type ImageConfig } from './imageBuilds.ts';
 
 /** Seconds the registry is waited for, each call; Settings waits on it. */
 const TIMEOUT = 10;
@@ -50,9 +52,6 @@ const MANIFEST = z.object({
   manifests: z.array(PLATFORM_IMAGE).optional(),
   config: z.object({ digest: z.string() }).optional(),
 });
-
-/** An image's config: when it was created (RFC 3339), when it says. */
-const CONFIG = z.object({ created: z.string().optional() });
 
 /** The first platform's image of an index: an attestation (`os` unknown) or an entry with no platform is none. */
 function firstImage(manifests: z.infer<typeof MANIFEST>['manifests']): string | null {
@@ -87,7 +86,7 @@ function refusal(answer: HttpAnswer, image: string): Error {
 }
 
 /** The image's tags in its registry, read with an anonymous pull token. */
-export class RegistryReleases implements ReleaseFeed {
+export class RegistryReleases implements ReleaseFeed, BuildFeed {
   readonly #image: Image;
   readonly #send: Send;
 
@@ -122,14 +121,29 @@ export class RegistryReleases implements ReleaseFeed {
    * Rejects with a readable reason when the registry cannot be read.
    */
   async createdAt(version: string): Promise<string | null> {
-    const token = await this.#token();
-    const top = await this.#manifest(version, token);
+    return (await this.#config(version, await this.#token())).created ?? null;
+  }
+
+  /**
+   * The build a tag names, as its image's config says it; null when the tag is not published or its image says none.
+   *
+   * @remarks
+   * Rejects with a readable reason when the registry cannot be read.
+   */
+  async build(tag: string): Promise<Build | null> {
+    if (!(await this.versions()).includes(tag)) return null;
+    return buildIn(await this.#config(tag, await this.#token()));
+  }
+
+  /** The config of the tag's image: its first platform's for a multi-platform one; empty when it names none. */
+  async #config(tag: string, token: string): Promise<ImageConfig> {
+    const top = await this.#manifest(tag, token);
     const digest = firstImage(top.manifests);
     const image = digest === null ? top : await this.#manifest(digest, token);
-    if (image.config === undefined) return null;
+    if (image.config === undefined) return {};
     const blob = new URL(`/v2/${this.#image.repository}/blobs/${image.config.digest}`, this.#image.registry);
     const config = await this.#get(blob.toString(), token);
-    return CONFIG.parse(JSON.parse(config.text)).created ?? null;
+    return IMAGE_CONFIG.parse(JSON.parse(config.text));
   }
 
   /** The manifest a tag or a digest names. */
@@ -162,6 +176,9 @@ export class RegistryReleases implements ReleaseFeed {
 
 /** Where a release's notes are on GitHub; the version is appended. */
 export const RELEASE_NOTES = 'https://github.com/codestreamly/vikha/releases/tag/vikha-v';
+
+/** Where a commit is on GitHub, an edge build's notes; the short commit is appended. */
+export const COMMITS = 'https://github.com/codestreamly/vikha/commit/';
 
 /** The guide to installing and updating a copy by command. */
 export const UPDATE_GUIDE = 'https://github.com/codestreamly/vikha/blob/main/deploy/README.md';

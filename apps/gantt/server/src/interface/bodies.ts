@@ -231,3 +231,11 @@ export function invalid(what: string, error: unknown): string {
 export function isMalformed(error: unknown): boolean {
   return error instanceof z.ZodError || error instanceof SyntaxError;
 }
+
+/** The channels a person may choose, as a choice of the update channel names them. */
+const CHANNEL = z.strictObject({ channel: z.enum(['stable', 'edge']) });
+
+/** The channel a person chose: `{"channel": "stable" | "edge"}`. */
+export function updateChannel(text: string): 'stable' | 'edge' {
+  return read(CHANNEL, text).channel;
+}

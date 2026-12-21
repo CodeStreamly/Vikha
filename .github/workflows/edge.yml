@@ -1,0 +1,108 @@
+# The Edge channel's image (#374): every commit that lands on main is built as image.yml builds a release, for both
+# machines a copy runs on, and tagged beside the releases' tags, which stay as they are:
+#   ghcr.io/codestreamly/vikha:edge-<short commit>           the edge build itself, never moved
+#   ghcr.io/codestreamly/vikha:edge-<short commit>-updater   its updater
+#   ghcr.io/codestreamly/vikha:edge-<short commit>-night     only when no commit since the last release is marked
+#                                                            breaking: the mark that lets a copy install it at night
+#   ghcr.io/codestreamly/vikha:edge                          the newest edge build
+# A copy on Edge reads `edge`'s build (its version label and VIKHA_BUILT_AT, apps/gantt/server/src/infrastructure/
+# imageBuilds.ts) and installs `edge-<short commit>`, so the tags are set last and in this order: the updater, the
+# night mark, the build, then `edge`. Fail closed: a build past a breaking change, or any failure here, leaves no
+# night mark, and that build waits for Settings' button.
+#
+# One build at a time, the newest push winning: a run still going when the next commit lands is cancelled, so `edge`
+# only ever moves forward along main.
+name: edge
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'Docs/**'
+      - '.claude/**'
+
+permissions: {}
+
+concurrency:
+  group: edge
+  cancel-in-progress: true
+
+jobs:
+  # The product version the build carries in its label: version.txt at the commit, the last release's.
+  which:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pick
+        run: echo "version=$(tr -d '[:space:]' < version.txt)" >> "${GITHUB_OUTPUT}"
+
+  amd64:
+    needs: which
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image-platform.yml
+    with:
+      version: ${{ needs.which.outputs.version }}
+      sha: ${{ github.sha }}
+      platform: linux/amd64
+      runner: ubuntu-24.04
+
+  arm64:
+    needs: which
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image-platform.yml
+    with:
+      version: ${{ needs.which.outputs.version }}
+      sha: ${{ github.sha }}
+      platform: linux/arm64
+      runner: ubuntu-24.04-arm
+
+  # Both halves pushed: one tag over both for each image, the night mark only for a build no breaking commit since
+  # the last release reaches (scripts/checks/release_kind.py judges the commits after the release before this one).
+  tags:
+    needs: [amd64, arm64]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SHA: ${{ github.sha }}
+      BUILD: ${{ needs.amd64.outputs.build }}
+      IMAGE: ghcr.io/codestreamly/vikha
+      SERVER_AMD64: ${{ needs.amd64.outputs.server }}
+      SERVER_ARM64: ${{ needs.arm64.outputs.server }}
+      UPDATER_AMD64: ${{ needs.amd64.outputs.updater }}
+      UPDATER_ARM64: ${{ needs.arm64.outputs.updater }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the tags and commits release_kind.py reads
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          set -euo pipefail
+          tag="edge-${BUILD}"
+          server=("${IMAGE}@${SERVER_AMD64}" "${IMAGE}@${SERVER_ARM64}")
+          updater=("${IMAGE}@${UPDATER_AMD64}" "${IMAGE}@${UPDATER_ARM64}")
+          docker buildx imagetools create --tag "${IMAGE}:${tag}-updater" "${updater[@]}"
+          kind="$(python3 scripts/checks/release_kind.py "${SHA}")"
+          case "${kind}" in
+            plain) docker buildx imagetools create --tag "${IMAGE}:${tag}-night" "${server[@]}" ;;
+            breaking) echo "${tag} follows a breaking commit since the last release: no night tag, the button only" ;;
+            *) echo "release_kind.py said '${kind}'" >&2; exit 1 ;;
+          esac
+          docker buildx imagetools create --tag "${IMAGE}:${tag}" --tag "${IMAGE}:edge" "${server[@]}"

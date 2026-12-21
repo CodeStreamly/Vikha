@@ -19,7 +19,8 @@ from shellstubs import install
 
 SCRIPT = ROOT / "deploy/upgrade.sh"
 # Answers, by what the call holds: a failed pull when asked, the database's container, the dump pg_dump writes into
-# the copy's backups/, pg_restore's table of contents.
+# the copy's backups/, pg_restore's table of contents, an edge build's bundle out of its updater image (STUB_EDGE_TAR,
+# else a failure) and an image's version label (STUB_LABEL).
 DOCKER = """#!/bin/sh
 printf '%s|%s\\n' "${VIKHA_VERSION:-}" "$*" >> "$STUB_LOG"
 case "$*" in
@@ -28,6 +29,8 @@ case "$*" in
   *pg_dump*) for a in "$@"; do case "$a" in --file=/backups/*) echo dump > "$STUB_BACKUPS/${a#--file=/backups/}" ;;
              esac; done ;;
   *--list*) printf '217; 1259 16390 TABLE public payments vikha\\n' ;;
+  *"--entrypoint tar"*) [ -n "${STUB_EDGE_TAR:-}" ] && exec cat "$STUB_EDGE_TAR"; exit 1 ;;
+  *"image inspect"*) echo "${STUB_LABEL:-0.4.0+abc1234}" ;;
   *upgrade-plan*) [ -z "${STUB_SERVER:-}" ] && { cat > /dev/null; exit 0; }
                   for a in "$@"; do from="${to:-}"; to="$a"; done
                   cd "$STUB_SERVER" && exec node src/main.ts upgrade-plan "$from" "$to" ;;
@@ -60,6 +63,12 @@ def upgrade(
 def calls(tmp_path: Path) -> list[str]:
     """Every docker call as `<VIKHA_VERSION given>|<arguments after the compose file>`, in order."""
     return [line.replace(f" --file {ROOT}/deploy/compose.yaml", "") for line in logged(tmp_path)]
+
+
+def refusals(tmp_path: Path, folder: Path, versions: tuple[str, ...]) -> list[tuple[int, str]]:
+    """The exit code and the first word said for each version the script is given."""
+    answers = [upgrade(tmp_path, version, str(folder)) for version in versions]
+    return [(done.returncode, done.stderr.split(":")[0]) for done in answers]
 
 
 def test_an_upgrade_dumps_then_starts_the_new_image_and_records_its_version(tmp_path: Path) -> None:
@@ -120,18 +129,15 @@ def test_each_stage_is_announced_for_the_updater_in_order(tmp_path: Path) -> Non
 def test_a_failed_pull_changes_nothing(tmp_path: Path) -> None:
     folder = copy_folder(tmp_path)
     done = upgrade(tmp_path, "0.5.0", str(folder), STUB_PULL_FAILS="1")
-    assert done.returncode == 1
+    kept = (list((folder / "backups").iterdir()), (folder / ".env").read_text())
+    assert (done.returncode, kept) == (1, ([], ENV))
     assert [line.split(" ")[-2:] for line in calls(tmp_path)] == [["pull", "gantt"]]
-    assert list((folder / "backups").iterdir()) == []
-    assert (folder / ".env").read_text() == ENV
 
 
 def test_the_version_must_look_like_a_release(tmp_path: Path) -> None:
     folder = copy_folder(tmp_path)
-    for wrong in ("latest", "0.5", "0.5.0;rm"):
-        done = upgrade(tmp_path, wrong, str(folder))
-        assert (done.returncode, done.stderr.split(":")[0]) == (2, "usage")
-    assert calls(tmp_path) == []
+    answers = refusals(tmp_path, folder, ("latest", "0.5", "0.5.0;rm"))
+    assert (answers, calls(tmp_path)) == ([(2, "usage")] * 3, [])
 
 
 def test_the_same_version_is_left_alone(tmp_path: Path) -> None:

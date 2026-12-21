@@ -75,6 +75,14 @@ COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY deploy/upgrade.sh /app/deploy/upgrade.sh
 COPY scripts/backups.sh /app/deploy/backups.sh
+# The bundle a release attaches to its GitHub release (scripts/bundle.sh), for an edge build that has none (#374):
+# upgrade.sh takes it out of the new updater's image. Its .env.example keeps @VERSION@, which upgrade.sh fills.
+COPY deploy/compose.yaml deploy/upgrade.sh deploy/install.sh deploy/INSTALL.md deploy/.env.example /app/deploy/bundle/
+COPY scripts/backups.sh /app/deploy/bundle/backups.sh
+COPY deploy/upgrades /app/deploy/upgrades
+RUN { printf '{"releases":['; sep=''; for file in /app/deploy/upgrades/*.json; do \
+      printf '%s' "${sep}"; cat "${file}"; sep=','; done; printf ']}\n'; } > /app/deploy/bundle/upgrade-manifest.json \
+  && chmod 755 /app/deploy/bundle/upgrade.sh /app/deploy/bundle/install.sh
 EXPOSE 8090
 HEALTHCHECK NONE
 CMD ["node", "src/main.ts", "updater"]

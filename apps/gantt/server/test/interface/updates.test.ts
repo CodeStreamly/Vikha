@@ -15,11 +15,12 @@ import {
   FakeReleases,
   FakeUpdater,
   FakeUpgrade,
-  FixedVersion,
+  makeRunnerPorts,
   progressOf,
   RUNNING,
   statusOf,
 } from '../updating.ts';
+import { KeptChannel } from '../channelFakes.ts';
 
 /** Run the body with the app over the fixtures and this update service. */
 async function app<T>(updates: UpdateService, body: (url: string) => Promise<T>): Promise<T> {
@@ -35,7 +36,7 @@ async function updater<T>(
 ): Promise<T> {
   const upgrade = new FakeUpgrade();
   const reporter = new KeptReports();
-  const runner = new UpdateRunner({ feed, running: new FixedVersion(), upgrade, reporter });
+  const runner = new UpdateRunner(makeRunnerPorts(feed, upgrade, reporter));
   const server = await serveUpdater({ runner, secret: 's3cret', reporter }, 0);
   try {
     const address = server.address();
@@ -89,6 +90,31 @@ test('the button starts the update (202), a refusal is 422, a malformed body 400
     await get(`${url}/api/updates`, { method: 'POST', body: '{"version":"1.5.0"}' }),
   ]);
   assert.equal(refusedStatus, 422);
+});
+
+test('AC4: Settings switches the channel (200), a malformed choice is 400, one the environment holds 422', async () => {
+  const channels = new KeptChannel();
+  const chosen = new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater(), { channels }));
+  const locked = new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater(), { byCopy: 'edge' }));
+  const put = (url: string, body: string) => get(`${url}/api/updates/channel`, { method: 'PUT', body });
+  const answers = await app(chosen, async (url) => [
+    await put(url, '{"channel":"edge"}'),
+    await put(url, '{"channel":"beta"}'),
+  ]);
+  const [[lockedStatus, lockedBody]] = await app(locked, async (url) => [await put(url, '{"channel":"stable"}')]);
+  assert.deepEqual(
+    [answers.map(([status, body]) => [status, body['channel'] ?? null]), channels.chosen?.channel, lockedStatus],
+    [
+      [
+        [200, { value: 'edge', locked: false, by: "the copy's owner", at: '2026-12-20T15:00:00Z' }],
+        [400, null],
+      ],
+      'edge',
+      422,
+    ],
+  );
+  assert.match(String(answers[1]?.[1]['error']), /^not a choice of the update channel the chart sends: /u);
+  assert.equal(lockedBody['error'], "this copy's .env sets VIKHA_CHANNEL=edge, which Settings cannot change");
 });
 
 test('the updater answers nothing without its secret', async () => {
@@ -160,12 +186,7 @@ class BrokenRunner extends UpdateRunner {
 
 test('an unexpected failure in the updater is a 500 and a report', async () => {
   const reporter = new KeptReports();
-  const runner = new BrokenRunner({
-    feed: new FakeReleases(),
-    running: new FixedVersion(),
-    upgrade: new FakeUpgrade(),
-    reporter,
-  });
+  const runner = new BrokenRunner(makeRunnerPorts(new FakeReleases(), new FakeUpgrade(), reporter));
   const server = await serveUpdater({ runner, secret: 's3cret', reporter }, 0);
   try {
     const address = server.address();

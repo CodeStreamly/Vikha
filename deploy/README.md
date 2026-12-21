@@ -91,6 +91,18 @@ automatically at night»), says a release that needs steps by hand, and after a 
 X, at HH:MM». `VIKHA_AUTO_UPDATE=off` in `.env` stops it, `on` keeps it on: then the switch in Settings is shown
 disabled, «Set in the copy's settings».
 
+**The channel: Stable or Edge.** A copy on Stable, the default, is offered and installs released versions only. A
+copy on Edge follows every commit that lands on `main`: each is built and published as `edge-<short commit>` (and
+`edge` names the newest), and Settings offers «Update to edge (<short commit>)» whenever that build is newer than the
+running one (another commit, built later, from a product version not older). The night update installs an edge build
+the same way, but only one no breaking commit since the last release reaches (its image is also tagged
+`edge-<short commit>-night`); past a breaking commit, the edge builds wait for the button until the next release.
+The owner switches the channel in Settings → Updates, which keeps who chose it and when; switching back to Stable
+offers the newest release. `VIKHA_CHANNEL=stable` or `edge` in `.env` decides it over the page's choice: Settings then
+shows the switch disabled, «Set in the copy's settings». `bash upgrade.sh edge-<short commit>` installs an edge build
+by command: its bundle comes from its updater image, and its plan takes every upgrade file newer than the copy's
+version (each step still runs only where its own check holds).
+
 The machine must be awake in those hours: a copy that is off or asleep from 02:00 to 05:00 does not update that
 night. On a Mac, keep it plugged in and turn on «Prevent automatic sleeping on power adapter when the display is off»
 (System Settings → Battery → Options; on a desktop Mac, System Settings → Energy); a Mac on battery sleeps through the

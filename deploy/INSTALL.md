@@ -175,6 +175,8 @@ the new version does not start, it loads the dump back and runs the version it h
 
 By itself: with the updater, a newer release goes in at night (02:00-05:00 in the team's time zone) the same way,
 unless it is marked breaking; then Settings offers it with the button. `VIKHA_AUTO_UPDATE=off` in `.env` stops it.
+A copy on the Edge channel (Settings → Updates, or `VIKHA_CHANNEL=edge` in `.env`) gets every build of `main` the
+same way, as `edge-<short commit>` (`README.md` → The channel: Stable or Edge).
 The machine must be awake then (a Mac plugged in, «Prevent automatic sleeping» on: `README.md` → At night, by itself).
 
 By command, in the copy's folder: read the copy's version first, never assume it (`grep '^VIKHA_VERSION=' .env`),

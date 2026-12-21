@@ -68,10 +68,11 @@ def test_the_bundled_upgrade_reads_backups_beside_it_not_the_repository(tmp_path
     folder = bundled(tmp_path)
     (folder / "backups.sh").write_text("echo 'backups.sh beside upgrade.sh' >&2\n")
     run = subprocess.run(["bash", "upgrade.sh"], cwd=folder, capture_output=True, text=True, check=False)
-    assert (run.returncode, run.stderr) == (
-        2,
-        "backups.sh beside upgrade.sh\nusage: bash upgrade.sh <version, e.g. 0.5.0> [<the copy's folder>]\n",
-    )
+    assert run.returncode == 2
+    assert run.stderr.splitlines() == [
+        "backups.sh beside upgrade.sh",
+        "usage: bash upgrade.sh <version, e.g. 0.5.0, or edge build, e.g. edge-1a2b3c4> [<the copy's folder>]",
+    ]
 
 
 def test_the_notes_open_with_the_install_and_update_commands(tmp_path: Path) -> None:

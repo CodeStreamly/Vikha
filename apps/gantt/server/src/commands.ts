@@ -22,6 +22,7 @@ import { upgradePlanCommand } from './interface/upgradePlan.ts';
 import type { Server } from 'node:http';
 import { UpdateRunner } from './application/updating.ts';
 import { RefusedError } from './domain/recording.ts';
+import { CachedBuilds } from './infrastructure/imageBuilds.ts';
 import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
 import { EnvFileVersion, ScriptUpgrade, type Script } from './infrastructure/upgradeScript.ts';
 import { serveUpdater } from './interface/updater.ts';
@@ -55,8 +56,9 @@ export async function startUpdater(env: Env, reporter: ErrorReporter): Promise<S
   if (folder === '' || secret === '') throw new RangeError('the updater needs VIKHA_FOLDER and its secret');
   const { script, port } = updaterSetup(env, folder);
   const upgrade = new ScriptUpgrade(script);
-  const feed = new CachedReleases(new RegistryReleases());
-  const runner = new UpdateRunner({ feed, running: new EnvFileVersion(folder), upgrade, reporter });
+  const registry = new RegistryReleases();
+  const [feed, builds] = [new CachedReleases(registry), new CachedBuilds(registry)];
+  const runner = new UpdateRunner({ feed, builds, running: new EnvFileVersion(folder), upgrade, reporter });
   return serveUpdater({ runner, secret, reporter }, port);
 }
 

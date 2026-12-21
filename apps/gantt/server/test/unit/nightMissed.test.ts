@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { UpdateService } from '../../src/application/updates.ts';
-import { firstNightEnd, IDLE, nightMissed, type UpdateProgress } from '../../src/domain/updates.ts';
+import { firstNightEnd, IDLE, nightMissed, nightTarget, type UpdateProgress } from '../../src/domain/updates.ts';
 import { buttonOf, FakeReleases, FakeUpdater, KnownReleaseTimes, progressOf, RUNNING } from '../updating.ts';
 
 /** The tags of the table: 1.5.0 is newer than the running 1.4.0 and marked for the night. */
@@ -59,7 +59,7 @@ const ROWS: readonly Row[] = [
 test('a night update is missed only when a release marked for the night was out over a whole night', () => {
   const said = ROWS.map(([why, released, now, , over = {}]) => {
     const night = { running: '1.4.0', published: over.published ?? MARKED, last: over.last ?? IDLE };
-    return [why, nightMissed({ isOn: over.isOn ?? true, night, released, now })];
+    return [why, nightMissed({ isOn: over.isOn ?? true, target: nightTarget(night), released, now })];
   });
   assert.deepEqual(
     said,

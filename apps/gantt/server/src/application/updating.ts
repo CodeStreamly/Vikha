@@ -1,23 +1,29 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The updater's use case: one update at a time, only to a published release newer than the copy runs, its progress
- * kept for the app to read.
+ * The updater's use case: one update at a time, only to a published release or edge build newer than the copy runs,
+ * its progress kept for the app to read.
  *
  * @remarks
  * The updater checks the version itself, whatever the app checked: it alone holds the Docker socket, so it trusts
  * no caller's word that a version is safe to run.
  */
+import { isEdgeTag } from '../domain/channels.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { IDLE, stepOf, updateRefusal, type UpdateProgress, type UpdateState } from '../domain/updates.ts';
-import type { ErrorReporter, ReleaseFeed, RunningVersion, Upgrade } from './ports.ts';
+import { refusalOf } from './channels.ts';
+import type { BuildFeed, ErrorReporter, ReleaseFeed, RunningVersion, Upgrade } from './ports.ts';
 
 /** The most lines of the steps' output kept for the page. */
 export const KEPT_LINES = 200;
 
-/** What the runner works with: the releases, the copy's version, the steps, and where an unexpected failure goes. */
+/**
+ * What the runner works with: the releases, the builds behind the tags, the copy's version, the steps, and where an
+ * unexpected failure goes.
+ */
 interface Runner {
   readonly feed: ReleaseFeed;
+  readonly builds: BuildFeed;
   readonly running: RunningVersion;
   readonly upgrade: Upgrade;
   readonly reporter: ErrorReporter;
@@ -46,8 +52,8 @@ export class UpdateRunner {
   /**
    * Start the update to the version and answer at once; the steps go on in the background.
    *
-   * @throws RefusedError while another update runs, or when the version is not a published release newer than the
-   * running one.
+   * @throws RefusedError while another update runs, or when the version is not a published release or edge build
+   * newer than the running one.
    */
   async request(target: string): Promise<UpdateProgress> {
     if (this.#busy) throw new RefusedError('an update is already being checked or run');
@@ -74,9 +80,21 @@ export class UpdateRunner {
    */
   async #check(target: string): Promise<string> {
     const [published, running] = await Promise.all([this.#with.feed.versions(), this.#with.running.read()]);
-    const refusal = updateRefusal({ target, running, published });
+    const refusal = await this.#refusal(target, running, published);
     if (refusal !== null) throw new RefusedError(refusal);
     return running;
+  }
+
+  /**
+   * Why the target may not run over the running tag, or null: between releases by their numbers, else by the builds
+   * the registry says the two tags name.
+   */
+  async #refusal(target: string, running: string, published: readonly string[]): Promise<string | null> {
+    if (!isEdgeTag(target) && !isEdgeTag(running)) return updateRefusal({ target, running, published });
+    const { builds } = this.#with;
+    const build = await builds.build(running);
+    if (build === null) return `the running ${running} is not a published build`;
+    return refusalOf(target, { running: build, published, builds });
   }
 
   /** The steps to the end, their lines kept; a failure to run them at all is reported and said. */

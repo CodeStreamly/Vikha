@@ -1,11 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The small stores in the database: the shared settings, the last night update and the NBU's rates once fetched.
+ * The small stores in the database: the shared settings, the last night update, the copy's update channel and the
+ * NBU's rates once fetched.
  */
 import type { NightRun } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
-import type { AgentKeys, NightLog, RatesCache, SettingsStore } from '../../application/ports.ts';
+import type { AgentKeys, ChannelStore, NightLog, RatesCache, SettingsStore } from '../../application/ports.ts';
+import type { ChosenChannel } from '../../application/updatePorts.ts';
+import type { Channel } from '../../domain/channels.ts';
 import { settingsUnchanged, type KeptSettings } from '../../domain/conflict.ts';
 import { settingsOf, settingsText } from '../settings.ts';
 import { DbAgentAccess } from './access.ts';
@@ -83,6 +86,32 @@ export class DbNightLog extends DbStore implements NightLog {
         c.column('id').doUpdateSet({ version: run.version, started_at: run.at, updated_at: sql`now()` }),
       )
       .execute();
+  }
+}
+
+/** When the choice was kept, as ISO 8601 in UTC. */
+const CHOSEN_AT = sql<string>`to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`.as('at');
+
+/** The copy's update channel in the database: one row, the last choice with who made it, replaced by the next. */
+export class DbChannel extends DbStore implements ChannelStore {
+  /** The last choice; null before anyone chose. */
+  async read(): Promise<ChosenChannel | null> {
+    const row = await this.db
+      .selectFrom('update_channels')
+      .select(['channel', 'chosen_by as by', CHOSEN_AT])
+      .where('id', '=', 1)
+      .executeTakeFirst();
+    return row ?? null;
+  }
+
+  /** Keep the choice in place of the last, with who made it; it with the moment it was kept. */
+  async keep(channel: Channel, by: string): Promise<ChosenChannel> {
+    return await this.db
+      .insertInto('update_channels')
+      .values({ id: 1, channel, chosen_by: by })
+      .onConflict((c) => c.column('id').doUpdateSet({ channel, chosen_by: by, updated_at: sql`now()` }))
+      .returning(['channel', 'chosen_by as by', CHOSEN_AT])
+      .executeTakeFirstOrThrow();
   }
 }
 

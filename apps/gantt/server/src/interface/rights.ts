@@ -35,6 +35,7 @@ const NEEDS: readonly Need[] = [
   { method: 'GET', path: /^\/api\/rates$/, area: 'money', level: 'view' },
   { method: 'POST', path: /^\/api\/(payments\/|costs$)/, area: 'money', level: 'edit' },
   { method: 'POST', path: /^\/api\/updates(\/check)?$/, area: 'settings', level: 'edit' },
+  { method: 'PUT', path: /^\/api\/updates\/channel$/, area: 'settings', level: 'edit' },
   { method: '*', path: /^\/api\/connections(\/|$)/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/members$/, area: 'people', level: 'view' },
   { method: 'PUT', path: /^\/api\/members$/, area: 'people', level: 'edit' },

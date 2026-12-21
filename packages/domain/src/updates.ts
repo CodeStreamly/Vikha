@@ -18,7 +18,7 @@ export type UpdateShown =
   | { readonly outcome: 'rolledBack'; readonly version: string }
   | null;
 
-/** A release and the page of its notes. */
+/** A release and the page of its notes; on the Edge channel, an edge build (`edge-<short commit>`) and its commit. */
 export interface Release {
   readonly version: string;
   readonly notesUrl?: string | null;
@@ -49,6 +49,21 @@ export interface NightShown {
   readonly missed?: string | null;
 }
 
+/**
+ * The channel a copy with the button updates on (#374): Stable, the released versions; Edge, every build of the main
+ * line.
+ *
+ * @remarks
+ * `locked`: the copy's own settings (`VIKHA_CHANNEL`) decide it, and the switch is shown disabled; otherwise `by`
+ * names who chose it and `at` when (ISO 8601), both null before anyone chose.
+ */
+export interface ChannelShown {
+  readonly value: 'stable' | 'edge';
+  readonly locked: boolean;
+  readonly by: string | null;
+  readonly at: string | null;
+}
+
 /** What Settings shows: the running version and, for a copy a team runs itself, how it updates. */
 export interface VersionShown {
   readonly current: string;
@@ -62,6 +77,8 @@ export interface VersionShown {
   readonly update?: UpdateShown;
   /** Night updates; absent for a copy updated by command. */
   readonly night?: NightShown | null;
+  /** The update channel; absent for a copy updated by command. */
+  readonly channel?: ChannelShown | null;
 }
 
 /** The server's answer: what Settings shows, and what could not be read, in words (null when everything was). */

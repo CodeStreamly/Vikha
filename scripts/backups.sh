@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
 # The workspace's database dumps, shared by scripts/restore.sh (the owner's one-command restore) and
-# scripts/checks/restore_check.sh (the stage that proves the newest dump restores). Sourced, never run.
+# scripts/checks/restore_check.sh (the stage that proves the newest dump restores), and deploy/upgrade.sh's dump before
+# an update and its way back. Sourced, never run.
 #
 # The dumps are what the `backup` service of apps/gantt/compose.yaml writes: `gantt-<date>.dump` once a day and
 # `gantt-<date>-<time>-stop.dump` when the service is stopped, each a `pg_dump --format=custom --schema=public` of
@@ -13,18 +14,25 @@
 # the target database has its own `public`, owned by someone else, so `restore_list` leaves those out of what
 # pg_restore loads, whether the dump holds them or not.
 
+# The value of one key in an env file, quotes taken off; empty when the key or the file is missing.
+env_value() {
+  local line value
+  line="$(grep -s -E "^[[:space:]]*$1=" "$2" | tail -n 1 || true)"
+  value="${line#*=}"
+  value="${value%\"}" value="${value#\"}" value="${value%\'}" value="${value#\'}"
+  printf '%s\n' "${value}"
+}
+
 # The dump folder: VIKHA_BACKUPS from the environment when set, else the line in <root>/apps/gantt/.env (a relative
 # one from apps/gantt); "" if none.
 backups_folder() {
-  local root="$1" line value
+  local root="$1" value
   if [[ -n "${VIKHA_BACKUPS+set}" ]]; then
     printf '%s\n' "${VIKHA_BACKUPS}"
     return 0
   fi
-  [[ -f "${root}/apps/gantt/.env" ]] || { printf '\n'; return 0; }
-  line="$(grep -E '^[[:space:]]*VIKHA_BACKUPS=' "${root}/apps/gantt/.env" | tail -n 1 || true)"
-  value="${line#*=}"
-  value="${value%\"}" value="${value#\"}" value="${value%\'}" value="${value#\'}"
+  # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function cannot fail
+  value="$(env_value VIKHA_BACKUPS "${root}/apps/gantt/.env")"
   # A relative folder is read from apps/gantt, as compose.yaml there reads it (the seeded development's ./.workspace).
   if [[ -n "${value}" && "${value}" != /* ]]; then value="${root}/apps/gantt/${value}"; fi
   printf '%s\n' "${value}"
@@ -104,4 +112,46 @@ row_counts() {
       FROM information_schema.tables
      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
      ORDER BY table_name"
+}
+
+# The rest is deploy/upgrade.sh's: it gives the copy's folder and versions and has `compose` and `healthy`, which
+# these call. They lie here, not in a file of their own: an older copy's upgrade.sh brings only the files it knows,
+# and this is one of them.
+
+# The files named after the two folders put from the first into the second, those the first holds, each by a rename: a
+# running upgrade.sh keeps its own copy.
+put_files() {
+  local from="$1" into="$2" name
+  shift 2
+  for name in "$@"; do
+    [[ -f "${from}/${name}" ]] || continue
+    cp -p "${from}/${name}" "${into}/.${name}.upgrade"
+    mv "${into}/.${name}.upgrade" "${into}/${name}"
+  done
+}
+
+# The app's schema dumped by the copy's backup service into the folder's backups/, before the version given; prints
+# the dump's path on this machine.
+take_dump() {
+  local folder="$1" name
+  name="gantt-$(date +%Y-%m-%d-%H%M%S)-before-$2.dump"
+  compose exec -T backup pg_dump --format=custom --schema=public --file="/backups/${name}" >&2
+  [[ -s "${folder}/backups/${name}" ]] ||
+    { echo "upgrade: the dump ${name} is not in ${folder}/backups; nothing was changed" >&2 && return 1; }
+  printf '%s\n' "${folder}/backups/${name}"
+}
+
+# The dump loaded back into an emptied `public` (as the app's role), then the previous version's image started again.
+roll_back() {
+  local dump="$1" previous="$2" db
+  echo "upgrade: going back to ${previous} and the dump ${dump##*/}" >&2
+  compose stop gantt
+  # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
+  db="$(compose ps -q db)"
+  docker exec "${db}" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres -c "DROP SCHEMA public CASCADE;
+    CREATE SCHEMA public AUTHORIZATION pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;
+    GRANT USAGE, CREATE ON SCHEMA public TO vikha;"
+  restore_into "${db}" "${dump}" postgres --role=vikha
+  compose up -d gantt
+  healthy "${previous}"
 }
