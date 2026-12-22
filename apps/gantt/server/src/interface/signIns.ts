@@ -22,10 +22,11 @@ import { z } from 'zod';
 import type { EntryService } from '../application/entry.ts';
 import type { Carried, SignInService } from '../application/signIn.ts';
 import type { NameMarks, Session, SignedIn } from '../application/signInPorts.ts';
+import { KEPT } from '../common/kept.ts';
 import { enteredWith, type KeptSignIn, type SignInWay } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import type { Ctx } from './answering.ts';
-import { cookie, cookieOf, KEPT } from './cookies.ts';
+import { cookie, cookieOf, jsonIn } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
 
 /** The cookie that names the workspace a browser has open. */
@@ -74,19 +75,6 @@ export function carried(c: Ctx): Carried {
 export function slotFor(kind: SignInWay['kind'], key: string): string {
   const hash = createHash('sha256').update(`${kind}:${key}`).digest('hex');
   return `${kind.charAt(0)}${hash.slice(0, 20)}`;
-}
-
-/** A cookie's value read as JSON, or why it is not. */
-type Read = { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: unknown };
-
-/** The cookie's value, base64url, read as JSON, or why it is not JSON. */
-function jsonIn(value: string): Read {
-  try {
-    const read: unknown = JSON.parse(Buffer.from(value, 'base64url').toString());
-    return { ok: true, value: read };
-  } catch (error: unknown) {
-    return { ok: false, error };
-  }
 }
 
 /** The sign-ins the browser keeps, by slot; a cookie that is not one, in its name or its value, is no sign-in. */

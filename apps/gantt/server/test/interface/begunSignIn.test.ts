@@ -1,0 +1,50 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The cookie a begun sign-in waits in: its proof kept for ten minutes and read back whole, and nothing read from a
+ * cookie that holds anything else.
+ */
+import assert from 'node:assert/strict';
+import { Hono } from 'hono';
+import { test } from 'vitest';
+import type { Bound } from '../../src/interface/answering.ts';
+import { begunLine, begunProof, NO_BEGUN } from '../../src/interface/begunSignIn.ts';
+import { cookieHeader, makeProof } from '../signingIn.ts';
+
+/** The proof the server reads from a request with this Cookie header. */
+async function readFrom(header: string): Promise<unknown> {
+  const app = new Hono<Bound>();
+  app.get('/auth/back', (c) => c.json(begunProof(c)));
+  return (await app.request('/auth/back', { headers: { Cookie: header } })).json();
+}
+
+/** The cookie with this value, base64url JSON. */
+function valued(value: unknown): string {
+  return `vikha_verifier=${Buffer.from(JSON.stringify(value)).toString('base64url')}`;
+}
+
+test('the proof goes to the browser closed to scripts, back to /auth only, for ten minutes, and is read back whole', async () => {
+  const line = begunLine(makeProof());
+  assert.deepEqual(
+    [line.slice(line.indexOf(';')), await readFrom(cookieHeader([line])), NO_BEGUN],
+    [
+      '; Path=/auth; Max-Age=600; HttpOnly; Secure; SameSite=Lax',
+      { verifier: 'secret-1', state: 'secret-2', nonce: 'secret-3' },
+      'vikha_verifier=; Path=/auth; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+    ],
+  );
+});
+
+test('a cookie with a part missing, empty, too long or added, not JSON, or none at all, begins nothing', async () => {
+  const read = await Promise.all(
+    [
+      valued({ verifier: 'secret-1', state: 'secret-2' }),
+      valued(makeProof({ state: '' })),
+      valued(makeProof({ nonce: 'n'.repeat(2049) })),
+      valued({ ...makeProof(), more: 'x' }),
+      'vikha_verifier=secret-1',
+      'vikha_other=1',
+    ].map(readFrom),
+  );
+  assert.deepEqual(read, [null, null, null, null, null, null]);
+});

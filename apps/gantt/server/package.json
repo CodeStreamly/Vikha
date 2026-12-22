@@ -22,6 +22,7 @@
     "@vikha/domain": "workspace:*",
     "hono": "catalog:",
     "kysely": "catalog:",
+    "openid-client": "catalog:",
     "pg": "catalog:",
     "pg-boss": "catalog:",
     "smol-toml": "catalog:",
@@ -39,6 +40,7 @@
     "@vitest/coverage-v8": "catalog:",
     "dependency-cruiser": "catalog:",
     "eslint": "catalog:",
+    "jose": "catalog:",
     "type-coverage": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

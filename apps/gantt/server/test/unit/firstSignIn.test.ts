@@ -12,7 +12,7 @@ import { SignInService } from '../../src/application/signIn.ts';
 import { CountingSecrets } from '../access.ts';
 import { makeEmail } from '../factories.ts';
 import { openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
-import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import { makeAnswer, makeProof, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 
 /** Pat's account: nobody in the seed, signed in through Google with a vouched-for email. */
 function makePatAccount(over: Parameters<typeof makeSignedIn>[0] = {}): ReturnType<typeof makeSignedIn> {
@@ -22,7 +22,7 @@ function makePatAccount(over: Parameters<typeof makeSignedIn>[0] = {}): ReturnTy
 /** This account signs in with `code-1` into this copy: whether it got in, and the copy's workspace's name after. */
 async function signedInto(memory: MemoryCopy, account = makePatAccount()): Promise<readonly [boolean, unknown]> {
   const service = new SignInService(new MemoryIdentities(account), new CountingSecrets(), memory.door);
-  const finished = await service.finish('code-1', 'secret-1');
+  const finished = await service.finish(makeAnswer(), makeProof());
   return [finished.ok, memory.store.kept?.name ?? null];
 }
 
@@ -30,7 +30,7 @@ test("the first person into an empty copy gets in, owns its new demo and sits in
   const memory = await openCopy();
   const service = new SignInService(new MemoryIdentities(makePatAccount()), new CountingSecrets(), memory.door);
   const isEmptyBefore = service.isEmpty();
-  const finished = await service.finish('code-1', 'secret-1');
+  const finished = await service.finish(makeAnswer(), makeProof());
   assert.deepEqual(
     [isEmptyBefore, finished.ok, service.isEmpty(), await service.viewer(makePatAccount())],
     [true, true, false, { name: 'Pat Lee', email: 'pat@acme.example', picture: null, member: 'pm-1', role: 'owner' }],
@@ -52,7 +52,7 @@ test('into a copy that holds a workspace, someone off its team still does not ge
 test('the first member to sign in to a workspace nobody owns becomes its owner; the next is a member', async () => {
   const memory = await openKeptCopy();
   const dana = new SignInService(new MemoryIdentities(), new CountingSecrets(), memory.door);
-  await dana.finish('code-1', 'secret-1');
+  await dana.finish(makeAnswer(), makeProof());
   const pat = makeSignedIn({ email: 'other@acme.example' });
   assert.deepEqual(
     [memory.store.kept?.settings.owner, (await dana.viewer(makeSignedIn())).role, (await dana.viewer(pat)).role],
@@ -83,7 +83,7 @@ test("a person in another of the copy's workspaces only gets in, and never becom
   const memory = await openKeptCopy();
   memory.belonging.theirs.set(makeEmail('pat'), ['lumen-1']);
   const service = new SignInService(new MemoryIdentities(makePatAccount()), new CountingSecrets(), memory.door);
-  const finished = await service.finish('code-1', 'secret-1');
+  const finished = await service.finish(makeAnswer(), makeProof());
   assert.deepEqual(
     [finished.ok && finished.person.email, memory.store.kept?.settings.owner ?? null],
     [makePatAccount().email, null],

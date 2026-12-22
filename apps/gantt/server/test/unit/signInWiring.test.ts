@@ -9,6 +9,7 @@ import { test } from 'vitest';
 import { signInAuth, signInFor } from '../../src/served.ts';
 import type { Door } from '../../src/application/signInPorts.ts';
 import { openKeptCopy } from '../copying.ts';
+import { MemoryIdentities } from '../signingIn.ts';
 
 /** The door of a copy holding a workspace with the fixtures' team. */
 async function door(): Promise<Door> {
@@ -17,6 +18,13 @@ async function door(): Promise<Door> {
 
 test('a copy whose environment names no sign-in server has no sign-in', async () => {
   assert.equal(signInFor({ VIKHA_SIGN_IN_WAYS: 'google' }, await door()), null);
+});
+
+test('a copy with no sign-in server signs in with its own client; one whose environment names a server, with that', async () => {
+  const own = new MemoryIdentities();
+  const env = { VIKHA_SIGN_IN_URL: 'http://127.0.0.1:63221/auth/v1', VIKHA_SIGN_IN_WAYS: 'apple' };
+  const [byOwn, byServer] = [signInFor({}, await door(), own), signInFor(env, await door(), own)];
+  assert.deepEqual([byOwn?.ways(), byServer?.ways()], [['google'], ['apple']]);
 });
 
 test('the ways are the comma-separated providers named, blanks dropped', async () => {

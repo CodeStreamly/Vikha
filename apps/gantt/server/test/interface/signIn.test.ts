@@ -12,7 +12,7 @@ import { test } from 'vitest';
 import { doorOf, SignInService } from '../../src/application/signIn.ts';
 import { CountingSecrets } from '../access.ts';
 import { ask, folder, get, KeptReports, running, services } from '../serving.ts';
-import { cookieHeader, cookiesSet, makeOwnerSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import { cookieHeader, cookiesSet, makeOwnerSession, makeProof, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 
 /** Who belongs to the copy's other workspaces: nobody, as the fixtures' copy holds no other. */
 const nobody = (): Promise<boolean> => Promise.resolve(false);
@@ -54,6 +54,9 @@ async function afterExpiry(path: string): Promise<readonly [number, string[]]> {
   });
 }
 
+/** The cookie a begun sign-in waits in, base64url JSON: verifier `secret-1`, state `secret-2`, nonce `secret-3`. */
+const BEGUN = 'vikha_verifier=eyJ2ZXJpZmllciI6InNlY3JldC0xIiwic3RhdGUiOiJzZWNyZXQtMiIsIm5vbmNlIjoic2VjcmV0LTMifQ';
+
 /** Dana's account's own cookie: one per account, named by a hash of her id at the sign-in server. */
 const DANA_COOKIE = 'vikha_in_a7fd12a9bcb204ffd22cd';
 
@@ -91,7 +94,7 @@ test('without a session every api route answers 401 and the page itself still lo
   assert.deepEqual(answers, [401, 401, 200, 200, 200]);
 });
 
-test('starting sends the browser to the sign-in server with a challenge and keeps its verifier in a closed cookie', async () => {
+test('starting sends the browser to the sign-in server with a challenge and keeps its proof in a closed cookie', async () => {
   const started = await signingIn(new MemoryIdentities(), (url) =>
     ask(`${url}/auth/start/google`).then((answer) => ({ ...answer, url })),
   );
@@ -101,7 +104,7 @@ test('starting sends the browser to the sign-in server with a challenge and keep
     [
       302,
       `https://signin.acme.example/authorize?with=google&back=${back}&challenge=secret-1`,
-      'vikha_verifier=secret-1; Path=/auth; Max-Age=600; HttpOnly; Secure; SameSite=Lax',
+      `${BEGUN}; Path=/auth; Max-Age=600; HttpOnly; Secure; SameSite=Lax`,
     ],
   );
 });
@@ -133,6 +136,21 @@ test('a session cookie is closed to the page, sent only over https and kept for 
     `${DANA_COOKIE}=${DANA_SIGNED_IN}; ${KEPT_30}`,
     `vikha_workspace=workspace-1; ${KEPT_30}`,
     'vikha_verifier=; Path=/auth; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+  ]);
+});
+
+test('the answer reaches the sign-in server with its state, the address it came to and the proof kept for it', async () => {
+  const identities = new MemoryIdentities();
+  const url = await signingIn(identities, async (at) => {
+    const headers = { Cookie: BEGUN };
+    await ask(`${at}/auth/back?code=code-9&state=state-9`, { headers });
+    await ask(`${at}/auth/back?code=code-9`, { headers });
+    return at;
+  });
+  const back = `${url}/auth/back`;
+  assert.deepEqual(identities.answered, [
+    [{ code: 'code-9', state: 'state-9', back }, makeProof()],
+    [{ code: 'code-9', state: '', back }, makeProof()],
   ]);
 });
 

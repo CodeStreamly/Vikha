@@ -11,7 +11,7 @@
 import type { AccessRole } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
 import type { AgentTables } from './agentTables.ts';
-import type { UpdateTables } from './updateTables.ts';
+import type { SignInTables, UpdateTables } from './updateTables.ts';
 
 /** A numeric column: text read, a decimal text or a number written. */
 type Numeric = ColumnType<string, string | number, string | number>;
@@ -226,8 +226,8 @@ interface CostTables {
   cost_log: CostLogTable;
 }
 
-/** Every table: the workspace and the copy's mark, the shared settings, the rates, the updates, money and agents. */
-export interface Database extends PaymentTables, CostTables, AgentTables, UpdateTables {
+/** Every table: the workspace and the copy's mark, the shared settings, rates, updates, sign-in, money and agents. */
+export interface Database extends PaymentTables, CostTables, AgentTables, UpdateTables, SignInTables {
   settings: SettingsTable;
   workspaces: WorkspacesTable;
   workspace_members: WorkspaceMembersTable;

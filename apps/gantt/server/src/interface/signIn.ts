@@ -18,6 +18,7 @@ import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
 import { json, keptBy, siteOrigin, type Bound, type Ctx } from './answering.ts';
+import { begunLine, begunProof, NO_BEGUN } from './begunSignIn.ts';
 import { bare, cookie, cookieOf } from './cookies.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import {
@@ -36,9 +37,6 @@ import {
 import { isLocalCopy } from './hosts.ts';
 import { FORGOTTEN, toldOf, waysHere, whoRoutes } from './who.ts';
 
-/** How long a begun sign-in waits for its answer, in seconds. */
-const WAITS = 10 * 60;
-
 /** The answer to a request without a session. */
 const SIGN_IN_FIRST = 'Sign in first';
 
@@ -47,9 +45,6 @@ const DROPPED = [
   cookie('vikha_access', '', { path: '/', seconds: 0 }),
   cookie('vikha_refresh', '', { path: '/', seconds: 0 }),
 ];
-
-/** The Set-Cookie line that drops a begun sign-in's verifier. */
-const NO_VERIFIER = cookie('vikha_verifier', '', { path: '/auth', seconds: 0 });
 
 /** Who a request comes from, through which of the browser's sign-ins, the name they entered by, what it asks for. */
 interface Found {
@@ -68,7 +63,7 @@ function sentTo(c: Ctx, location: string, cookies: readonly string[]): Response 
 
 /** The page, told why the sign-in did not happen. */
 function refused(c: Ctx, reason: string): Response {
-  return sentTo(c, `/?signIn=${encodeURIComponent(reason)}`, [NO_VERIFIER]);
+  return sentTo(c, `/?signIn=${encodeURIComponent(reason)}`, [NO_BEGUN]);
 }
 
 /**
@@ -124,7 +119,7 @@ function sessionGuard(doors: Doors): MiddlewareHandler<Bound> {
   };
 }
 
-/** The account's session kept, the workspace it is served entered with it and opened, the verifier dropped. */
+/** The account's session kept, the workspace it is served entered with it and opened, the begun sign-in dropped. */
 async function signedInto(
   c: Ctx,
   served: ServedWorkspaces,
@@ -135,7 +130,7 @@ async function signedInto(
   const way = { kind: 'account', session, email: person.email } as const;
   const signIn: KeptSignIn = { slot: slotFor('account', person.id), way, entered: [] };
   const entered = workspace === null ? null : { id: workspace.id, name: workspace.name };
-  return sentTo(c, '/', [...enteringLines(keptSignIns(c), signIn, entered), NO_VERIFIER]);
+  return sentTo(c, '/', [...enteringLines(keptSignIns(c), signIn, entered), NO_BEGUN]);
 }
 
 /** The start and the answer of a sign-in. */
@@ -143,14 +138,15 @@ function startAndBack(app: Hono<Bound>, signIn: SignInService, served: ServedWor
   app.get('/auth/start/:way{[a-z_]{1,32}}', (c) => {
     const begun = signIn.begin(c.req.param('way'), `${siteOrigin(c)}/auth/back`);
     if (begun === null) return json(c, 404, { error: 'Not Found' });
-    return sentTo(c, begun.url, [cookie('vikha_verifier', begun.verifier, { path: '/auth', seconds: WAITS })]);
+    return sentTo(c, begun.url, [begunLine(begun.proof)]);
   });
   app.get('/auth/back', async (c) => {
-    const [code, verifier] = [c.req.query('code'), cookieOf(c, 'vikha_verifier')];
+    const [code, proof] = [c.req.query('code'), begunProof(c)];
     const error = c.req.query('error_description') ?? c.req.query('error');
     if (error !== undefined) return refused(c, error);
-    if (code === undefined || verifier === undefined) return refused(c, 'The sign-in expired; start it again');
-    const finished = await signIn.finish(code, verifier);
+    if (code === undefined || proof === null) return refused(c, 'The sign-in expired; start it again');
+    const answer = { code, state: c.req.query('state') ?? '', back: `${siteOrigin(c)}/auth/back` };
+    const finished = await signIn.finish(answer, proof);
     if (!finished.ok) return refused(c, finished.reason);
     return signedInto(c, served, finished);
   });

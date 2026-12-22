@@ -10,7 +10,7 @@ import { SignInService } from '../../src/application/signIn.ts';
 import type { Exchanged, SignedIn } from '../../src/application/signInPorts.ts';
 import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
-import { MemoryIdentities, makeSignedIn, makeStrangerEmail } from '../signingIn.ts';
+import { makeAnswer, makeProof, makeSignedIn, makeStrangerEmail, MemoryIdentities } from '../signingIn.ts';
 
 /** A sign-in server that exchanges the code and then names nobody for the token it gave. */
 class NamelessIdentities extends MemoryIdentities {
@@ -27,7 +27,7 @@ async function service(identities = new MemoryIdentities()): Promise<SignInServi
 
 /** Sign in with `code-1` at this server: what the copy answered, and the sessions it ended. */
 async function finishedAt(identities: MemoryIdentities): Promise<readonly [Exchanged, readonly string[]]> {
-  const finished = await (await service(identities)).finish('code-1', 'secret-1');
+  const finished = await (await service(identities)).finish(makeAnswer(), makeProof());
   return [finished, identities.ended];
 }
 
@@ -61,7 +61,7 @@ test('an account the provider does not vouch for is refused even with a team ema
 });
 
 test('a team member signs in, and a session of someone off the team opens nothing', async () => {
-  const member = await (await service()).finish('code-1', 'secret-1');
+  const member = await (await service()).finish(makeAnswer(), makeProof());
   const stranger = new MemoryIdentities();
   stranger.live.set('access-9', makeSignedIn({ email: makeStrangerEmail() }));
   assert.deepEqual([member.ok, await (await service(stranger)).who({ access: 'access-9' })], [true, null]);
@@ -84,4 +84,13 @@ test("an account made with a password and a team member's email is not that memb
 test('an account that also has a password gets in through the offered way it signed in with', async () => {
   const [finished, ended] = await finishedAt(new MemoryIdentities(makeSignedIn({ ways: ['email', 'google'] })));
   assert.deepEqual([finished.ok, ended], [true, []]);
+});
+
+test('a sign-in begins with three secrets: the verifier sent only as its challenge, the state and the nonce as they are', async () => {
+  const identities = new MemoryIdentities();
+  const begun = (await service(identities)).begin('google', 'https://vikha.local/auth/back');
+  assert.deepEqual(
+    [begun?.proof, identities.begun],
+    [makeProof(), [{ challenge: 'secret-1', state: 'secret-2', nonce: 'secret-3' }]],
+  );
 });

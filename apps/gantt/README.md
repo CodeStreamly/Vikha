@@ -42,7 +42,8 @@ team opens nothing. Development signs in with CodeStreamly's test account, **inf
 the seed's PM (`seed/team/config.toml`): «You» in Settings is Pat, and every change is recorded as Pat's. The
 server's settings for it are `VIKHA_SIGN_IN_URL` (Auth as the browser reaches it), `VIKHA_SIGN_IN_SERVER_URL` (as the
 server reaches it, if different), `VIKHA_SIGN_IN_KEY` (Auth's publishable key) and `VIKHA_SIGN_IN_WAYS` (`google`), set
-in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy has no sign-in and is entered by name.
+in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy signs in with the Google client it keeps of its own
+(`server/src/infrastructure/google/`), read at start; keeping none, it has no sign-in and is entered by name.
 
 **Entering a copy on its own machine.** On a local copy, one whose every host name (`ALLOWED_HOSTS`) is local
 (`localhost`, `127.0.0.1`, `[::1]`, names under `.local`, `.localhost` and `.test`), the first visit asks only for a name:
@@ -246,7 +247,8 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             background.ts (the jobs: the tracker's sync on a schedule), changes.ts (the marks an open
                             page follows)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
-                            Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
+                            Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), google/ (a copy's own sign-in),
+                            calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
                             parse.ts (zod schemas of what comes from outside), registry.ts (released tags),
                             updaterClient.ts (the app's way to the updater), upgradeScript.ts (upgrade.sh)
   src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set

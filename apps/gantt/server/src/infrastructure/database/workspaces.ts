@@ -4,7 +4,7 @@
  * The workspaces in the database: their settings as a validated JSON object, their tokens sealed with the copy's key;
  * and the copy's mark, kept once it has had a workspace and never deleted with one.
  */
-import { sql, type Kysely, type RawBuilder, type SqlBool, type Transaction } from 'kysely';
+import { sql, type RawBuilder, type SqlBool, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { Workspaces } from '../../application/ports.ts';
 import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
@@ -12,10 +12,10 @@ import { AI, AUTOMATIONS, PROBLEMS, TRACKER_STATUSES } from '../../common/worksp
 import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { TEAM } from '../parse.ts';
-import type { Sealer } from '../sealing.ts';
 import { changing } from './changes.ts';
-import { DbStore, isWorkspaceId, overTables, scopeFor, type Db } from './queries.ts';
+import { isWorkspaceId, overTables, scopeFor, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
+import { SealedStore } from './sealedStore.ts';
 
 /** A workspace's settings as kept. */
 const SETTINGS = z.object({
@@ -77,15 +77,7 @@ interface Row {
 }
 
 /** The workspaces in the database. */
-export class DbWorkspaces extends DbStore implements Workspaces {
-  readonly #sealer: Sealer;
-
-  /** Over this database, the tokens sealed by this sealer. */
-  constructor(db: Kysely<Database>, sealer: Sealer) {
-    super(db);
-    this.#sealer = sealer;
-  }
-
+export class DbWorkspaces extends SealedStore implements Workspaces {
   /** The copy's first workspace, never one a person made; null when the copy holds none. */
   async first(): Promise<Workspace | null> {
     const row = await this.db
@@ -202,7 +194,7 @@ export class DbWorkspaces extends DbStore implements Workspaces {
   /** The tokens sealed with the copy's key; null when none is set. */
   #sealed(secrets: WorkspaceSecrets): string | null {
     const isNone = [secrets.trackerToken, secrets.timeOffAddress].every((secret) => secret === '');
-    return isNone ? null : this.#sealer.seal(JSON.stringify(secrets));
+    return isNone ? null : this.sealer.seal(JSON.stringify(secrets));
   }
 
   /** Keep the draft, which no page shows yet; it is the workspace with its new id. */
@@ -222,7 +214,7 @@ export class DbWorkspaces extends DbStore implements Workspaces {
    */
   #opened(sealed: string): string {
     try {
-      return this.#sealer.open(sealed);
+      return this.sealer.open(sealed);
     } catch (error: unknown) {
       throw new Error(
         "the workspace's tokens were sealed with another key: put back the copy's key file (VIKHA_KEY_FILE) it was made with",

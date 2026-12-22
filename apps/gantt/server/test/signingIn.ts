@@ -8,7 +8,14 @@
  * the session `access-1` / `refresh-1`; `refresh-1` renews it to `access-2` / `refresh-2`.
  */
 import type { Identities } from '../src/application/ports.ts';
-import type { Exchanged, Session, SignedIn } from '../src/application/signInPorts.ts';
+import type {
+  Exchanged,
+  Session,
+  SignedIn,
+  SignInAnswer,
+  SignInAsked,
+  SignInProof,
+} from '../src/application/signInPorts.ts';
 
 /** The person the fake server knows. */
 export function makeSignedIn(overrides: Partial<SignedIn> = {}): SignedIn {
@@ -52,6 +59,10 @@ export class MemoryIdentities implements Identities {
   ]);
   /** The access tokens whose sessions were ended. */
   readonly ended: string[] = [];
+  /** Each answer a browser brought back, and the proof it was brought with. */
+  readonly answered: (readonly [SignInAnswer, SignInProof])[] = [];
+  /** What each sign-in was begun with. */
+  readonly begun: SignInAsked[] = [];
   /** The account that signs in with `code-1`. */
   readonly #account: SignedIn;
 
@@ -66,12 +77,15 @@ export class MemoryIdentities implements Identities {
   }
 
   /** Its authorize address for the way, carrying where to come back and the challenge. */
-  startUrl(way: string, back: string, challenge: string): string {
-    return `https://signin.acme.example/authorize?with=${way}&back=${encodeURIComponent(back)}&challenge=${challenge}`;
+  startUrl(way: string, back: string, asked: SignInAsked): string {
+    this.begun.push(asked);
+    return `https://signin.acme.example/authorize?with=${way}&back=${encodeURIComponent(back)}&challenge=${asked.challenge}`;
   }
 
   /** Dana's session for `code-1` proven with `secret-1`; any other is refused. */
-  exchange(code: string, verifier: string): Promise<Exchanged> {
+  exchange(answer: SignInAnswer, proof: SignInProof): Promise<Exchanged> {
+    this.answered.push([answer, proof]);
+    const [{ code }, { verifier }] = [answer, proof];
     if (code !== 'code-1' || verifier !== 'secret-1')
       return Promise.resolve({ ok: false, reason: 'The code is not valid' });
     this.live.set('access-1', this.#account);
@@ -98,6 +112,11 @@ export class MemoryIdentities implements Identities {
     this.renewals.clear();
     return Promise.resolve();
   }
+}
+
+/** What the browser brings back from a sign-in: Dana's code, to the copy's own address, with the state it was sent with. */
+export function makeAnswer(overrides: Partial<SignInAnswer> = {}): SignInAnswer {
+  return { code: 'code-1', state: 'secret-2', back: 'https://vikha.local/auth/back', ...overrides };
 }
 
 /** The `name=value` pairs a Set-Cookie header (the client joins several with commas) sets, in order. */
@@ -129,4 +148,9 @@ export function makePersonNamed(over: Readonly<Record<string, unknown>> = {}): R
  */
 export function makeOwnerSession(): [number, unknown] {
   return [200, { person: makePersonNamed(), ways: ['google', 'name'], empty: false }];
+}
+
+/** What a sign-in is proven by: the counting secrets' first three. */
+export function makeProof(overrides: Partial<SignInProof> = {}): SignInProof {
+  return { verifier: 'secret-1', state: 'secret-2', nonce: 'secret-3', ...overrides };
 }

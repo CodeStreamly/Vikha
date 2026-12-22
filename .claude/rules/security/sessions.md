@@ -18,9 +18,13 @@ paths:
   with no workspace: its first person in, by an offered way and a verified email, becomes the owner of a new demo
   workspace (`application/workspace.ts`), and only its team gets in after that. Password sign-up is off in the
   Auth configuration (`supabase/config.jsonc` → `auth.email.enabled`).
-- **The person comes from a verified token, never from input.** On the server, the token is checked with the Auth
-  server (`getUser`), not only decoded; a token that is merely present proves nothing.
-- Sessions are revoked server side (sign out everywhere), never by a token table of our own.
-- No passwords stored by us. Sign-in is Google through Supabase Auth; the Google client secret lives only in the
-  Supabase configuration, outside git.
+- **The person comes from a verified token, never from input.** The token is checked on every request with the Auth
+  server (`getUser`) or, in a copy with its own Google client, against its kept session; a token that is merely
+  present proves nothing.
+- **Sessions end server side.** Supabase Auth keeps its own. A copy with its own client keeps them in
+  `sign_in_sessions`: only the token's SHA-256, and signing out deletes the row. No other token table for people.
+- **Google's `sub` is the person** in a copy with its own client: an address known under another `sub` is refused,
+  signed in or not (`sign_in_accounts`).
+- No passwords stored by us. The Google client's secret lives in the Supabase configuration, outside git, or, a
+  copy's own, sealed in `copy_sign_in`; the server never returns it.
 - The token never reaches the domain or the page's presentation layer and is never logged.

@@ -6,7 +6,7 @@
  * @remarks
  * Supabase Auth's API (its OpenAPI file and handlers, read 2026-12-17): `GET /authorize` with the provider, the way
  * back and an s256 challenge sends the browser to the provider and back with a `code`; `POST /token` with
- * `grant_type=pkce` (the code and its verifier) or `grant_type=refresh_token` gives a session; `GET /user` checks an
+ * `grant_type=pkce` (the code and its verifier; the server checks its own state and nonce with the provider) or `grant_type=refresh_token` gives a session; `GET /user` checks an
  * access token; `POST /logout?scope=local` ends its session.
  * Each call carries the project's public `apikey`. The browser reaches the server at `browser`, this server at
  * `server` (inside a container they differ). Which providers are on is the server's own configuration; `ways` names
@@ -14,7 +14,14 @@
  */
 import { z } from 'zod';
 import type { Identities } from '../../application/ports.ts';
-import type { Exchanged, Session, SignedIn } from '../../application/signInPorts.ts';
+import type {
+  Exchanged,
+  Session,
+  SignedIn,
+  SignInAnswer,
+  SignInAsked,
+  SignInProof,
+} from '../../application/signInPorts.ts';
 import { fetchSend, HttpStatusError, type HttpAnswer, type Send } from '../http.ts';
 
 /** Seconds before a call to the sign-in server is given up. */
@@ -139,7 +146,7 @@ export class SupabaseIdentities implements Identities {
   }
 
   /** The server's authorize address for the provider, with the PKCE challenge and the way back. */
-  startUrl(way: string, back: string, challenge: string): string {
+  startUrl(way: string, back: string, { challenge }: SignInAsked): string {
     const query = new URLSearchParams({
       provider: way,
       redirect_to: back,
@@ -150,7 +157,7 @@ export class SupabaseIdentities implements Identities {
   }
 
   /** The session for the code; the server's reason when it refuses it. */
-  async exchange(code: string, verifier: string): Promise<Exchanged> {
+  async exchange({ code }: SignInAnswer, { verifier }: SignInProof): Promise<Exchanged> {
     const answer = await this.#call({
       method: 'POST',
       path: '/token?grant_type=pkce',

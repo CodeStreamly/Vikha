@@ -1,9 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The session answers the sign-in tests expect, written out once, fresh on every call. */
+/**
+ * The sign-in tests' data, written out once, fresh on every call: the session answers, a begun sign-in and its answer,
+ * and a copy's own client with what its provider says of Dana.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { makeOwnerSession, makePersonNamed } from '../signingIn.ts';
+import { makeClaims, makeCopyClient, makeSessionPerson } from '../ownSignIn.ts';
+import { makeAnswer, makeOwnerSession, makePersonNamed, makeProof } from '../signingIn.ts';
 
 test("the owner's session is Dana (dev-1) as the owner, Google and the name offered, the copy not empty, fresh on every call", () => {
   assert.deepEqual(
@@ -26,5 +30,56 @@ test('the person named is Dana (dev-1), the owner, with no photo; an override ch
   assert.deepEqual(
     [makePersonNamed(), makePersonNamed({ role: 'member' })['role'], makePersonNamed() === makePersonNamed()],
     [{ name: 'Dana', email: 'dana@acme.example', picture: null, member: 'dev-1', role: 'owner' }, 'member', false],
+  );
+});
+
+test('an answer brings code-1 with the state its proof holds; an override changes only its field; fresh on every call', () => {
+  assert.deepEqual(
+    [makeAnswer(), makeProof(), makeAnswer({ state: '' }), makeProof({ nonce: 'n' }).state],
+    [
+      { code: 'code-1', state: 'secret-2', back: 'https://vikha.local/auth/back' },
+      { verifier: 'secret-1', state: 'secret-2', nonce: 'secret-3' },
+      { code: 'code-1', state: '', back: 'https://vikha.local/auth/back' },
+      'secret-2',
+    ],
+  );
+  assert.notEqual(makeAnswer(), makeAnswer());
+});
+
+test("the copy's own client is Acme's, its secret apart from what is written out", () => {
+  const client = makeCopyClient();
+  assert.deepEqual(
+    [JSON.stringify(client), client.secret(), makeCopyClient({ id: 'client-2' }).id],
+    ['{"id":"client-1","audience":{"kind":"company","domain":"acme.example"}}', 'client-secret-1', 'client-2'],
+  );
+});
+
+test('the provider signs for client-1 what a session keeps of Dana, good for an hour; an override changes only its field', () => {
+  assert.deepEqual(
+    [makeClaims(), makeSessionPerson(), makeClaims({ aud: 'client-9' }).sub, makeSessionPerson({ name: 'D' }).id],
+    [
+      {
+        iss: 'https://accounts.google.com',
+        aud: 'client-1',
+        nonce: 'secret-3',
+        iat: 1_800_000_000,
+        exp: 1_800_003_600,
+        sub: 'sub-dana',
+        email: 'dana@acme.example',
+        email_verified: true,
+        hd: 'acme.example',
+        name: 'Dana Reyes',
+        picture: 'https://photos.acme.example/dana.png',
+      },
+      {
+        id: 'sub-dana',
+        email: 'dana@acme.example',
+        name: 'Dana Reyes',
+        picture: 'https://photos.acme.example/dana.png',
+        domain: 'acme.example',
+      },
+      'sub-dana',
+      'sub-dana',
+    ],
   );
 });

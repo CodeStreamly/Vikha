@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The copy's update tables, as the migrations make them, typed for Kysely.
+ * The copy's own tables, no workspace's, as the migrations make them, typed for Kysely: its updates and its sign-in.
  *
  * @remarks
- * The last update started at night and the update channel chosen (#374); `schema.ts` joins them into the database.
+ * The last update started at night and the update channel chosen; the copy's own sign-in client, the accounts that
+ * signed in and their sessions; `schema.ts` joins them into the database.
  */
 import type { ColumnType } from 'kysely';
 
@@ -32,4 +33,46 @@ interface UpdateChannelsTable {
 export interface UpdateTables {
   night_updates: NightUpdatesTable;
   update_channels: UpdateChannelsTable;
+}
+
+/** The copy's own sign-in client, one row. */
+interface CopySignInTable {
+  id: number;
+  client_id: string;
+  /** The secret, sealed with the copy's key. */
+  sealed_secret: string;
+  /** The company whose accounts alone may sign in; null for any account. */
+  audience: string | null;
+  set_by: string;
+  created_at: Defaulted<string>;
+  updated_at: Defaulted<string>;
+}
+
+/** The account an address belongs to, by the provider's id for it. */
+interface SignInAccountsTable {
+  id: Defaulted<string>;
+  sub: string;
+  email: string;
+  created_at: Defaulted<string>;
+  updated_at: Defaulted<string>;
+}
+
+/** One browser signed in: the digest of its token, and the person as the provider named them. */
+interface SignInSessionsTable {
+  id: Defaulted<string>;
+  token_hash: string;
+  sub: string;
+  email: string;
+  name: string;
+  photo: string | null;
+  hd: string | null;
+  created_at: Defaulted<string>;
+  expires_at: string;
+}
+
+/** The copy's sign-in tables by name. */
+export interface SignInTables {
+  copy_sign_in: CopySignInTable;
+  sign_in_accounts: SignInAccountsTable;
+  sign_in_sessions: SignInSessionsTable;
 }

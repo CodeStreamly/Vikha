@@ -55,7 +55,7 @@ import { DbChanges, listenerAt } from './infrastructure/database/changes.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbChannel, DbNightLog, DbRates } from './infrastructure/database/stores.ts';
-import { copyOver, namedOver, ServedCopy, servicesOf, settingsOf, type CopyWide } from './served.ts';
+import { copyOver, namedOver, ownIdentities, ServedCopy, servicesOf, settingsOf, type CopyWide } from './served.ts';
 import { foundUp, JsonPaymentsFile, productVersion } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
 import { repeat } from './infrastructure/repeat.ts';
@@ -162,7 +162,7 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
   const wide = copyWide(given, db, { reporter, workspace: workspaces.first() });
   const named = namedOver(db, workspaces);
   const changes = new DbChanges(() => listenerAt(value(given, 'DATABASE_URL'), passwordOf(given)));
-  const around = { env: given, db, wide, named, feed: changes };
+  const around = { env: given, db, wide, named, feed: changes, identities: await ownIdentities(given, db) };
   const make = (workspace: CopyWorkspace): Services => servicesOf(around, workspace);
   const served = new ServedCopy(workspaces, make, new DbAgentWorkspaces(db));
   return {

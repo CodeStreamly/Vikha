@@ -7,12 +7,12 @@
 import { memberByEmail } from '../domain/team.ts';
 import type { WorkspaceRole } from '../domain/workspace.ts';
 import type { Identities, Secrets } from './ports.ts';
-import type { Door, Finished, Session, SignedIn } from './signInPorts.ts';
+import type { Door, Finished, Session, SignedIn, SignInAnswer, SignInProof } from './signInPorts.ts';
 
-/** A sign-in begun: where the browser goes, and the verifier kept until its answer comes back. */
+/** A sign-in begun: where the browser goes, and the proof it keeps until its answer comes back. */
 interface Begun {
   readonly url: string;
-  readonly verifier: string;
+  readonly proof: SignInProof;
 }
 
 /** What a request carries of a session: either token may be missing. */
@@ -60,7 +60,7 @@ export class SignInService {
   readonly #secrets: Secrets;
   readonly #door: Door;
 
-  /** Sign-in over this server, its PKCE verifiers from these secrets, into the copy through this door. */
+  /** Sign-in over this server, its proofs from these secrets, into the copy through this door. */
   constructor(identities: Identities, secrets: Secrets, door: Door) {
     this.#identities = identities;
     this.#secrets = secrets;
@@ -93,8 +93,9 @@ export class SignInService {
   /** Start a sign-in this way, its answer coming back to `back`; null when the copy does not offer the way. */
   begin(way: string, back: string): Begun | null {
     if (!this.#identities.ways().includes(way)) return null;
-    const verifier = this.#secrets.secret();
-    return { url: this.#identities.startUrl(way, back, this.#secrets.challenge(verifier)), verifier };
+    const [verifier, state, nonce] = [this.#secrets.secret(), this.#secrets.secret(), this.#secrets.secret()];
+    const asked = { challenge: this.#secrets.challenge(verifier), state, nonce };
+    return { url: this.#identities.startUrl(way, back, asked), proof: { verifier, state, nonce } };
   }
 
   /**
@@ -105,8 +106,8 @@ export class SignInService {
    * Anyone with an account at the provider can come back with a code; a person whose verified email belongs nowhere
    * in the copy gets no session: the one just made is ended at once and the reason goes back to the page.
    */
-  async finish(code: string, verifier: string): Promise<Finished> {
-    const exchanged = await this.#identities.exchange(code, verifier);
+  async finish(answer: SignInAnswer, proof: SignInProof): Promise<Finished> {
+    const exchanged = await this.#identities.exchange(answer, proof);
     if (!exchanged.ok) return exchanged;
     const person = await this.#identities.person(exchanged.session.access);
     if (person !== null && ((await this.#welcomed(person)) || (await this.#admits(person)))) {

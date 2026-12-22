@@ -161,6 +161,7 @@ flowchart LR
   product_releases --> versioning_compatibility
   product_what_vikha_is --> architecture_connectors
   security_scope --> product_later_not_now
+  security_scope --> security_sessions
   tests_coverage --> tests_every_assertion_can_fail
   tests_coverage --> tests_mutation
   tests_scope --> architecture_tests

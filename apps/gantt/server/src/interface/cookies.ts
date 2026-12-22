@@ -3,9 +3,6 @@
 /** The cookies the server keeps a person by: written closed to the page's scripts, read back from a request. */
 import type { Ctx } from './answering.ts';
 
-/** How long a person is kept, in seconds: thirty days. */
-export const KEPT = 30 * 24 * 60 * 60;
-
 /** A Set-Cookie line: closed to the page's scripts, sent only over https and on top-level navigation. */
 export function cookie(
   name: string,
@@ -23,6 +20,19 @@ export function cookieOf(c: Ctx, name: string): string | undefined {
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${name}=`));
   return pair?.slice(name.length + 1);
+}
+
+/** A cookie's value read as JSON, or why it is not. */
+type Read = { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: unknown };
+
+/** The cookie's value, base64url, read as JSON, or why it is not JSON. */
+export function jsonIn(value: string): Read {
+  try {
+    const read: unknown = JSON.parse(Buffer.from(value, 'base64url').toString());
+    return { ok: true, value: read };
+  } catch (error: unknown) {
+    return { ok: false, error };
+  }
 }
 
 /** What a bodiless answer carries: its status, the cookies it sets, where it sends the browser (if anywhere). */

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SupabaseIdentities, type SupabaseAuth } from '../../src/infrastructure/supabase/identities.ts';
 import { answer, sender } from '../http.ts';
-import { makeAuthUser, makeGoogleAccount } from '../signingIn.ts';
+import { makeAnswer, makeAuthUser, makeGoogleAccount, makeProof } from '../signingIn.ts';
 
 /** The local server as a container reaches it, with Google on. */
 function makeAuth(): SupabaseAuth {
@@ -21,7 +21,11 @@ function makeAuth(): SupabaseAuth {
 }
 
 test('the authorize address names the provider, the way back and the s256 challenge, on the browser side', () => {
-  const url = new SupabaseIdentities(makeAuth()).startUrl('google', 'https://vikha.local/auth/back', 'challenge-1');
+  const url = new SupabaseIdentities(makeAuth()).startUrl('google', 'https://vikha.local/auth/back', {
+    challenge: 'challenge-1',
+    state: 'state-1',
+    nonce: 'nonce-1',
+  });
   assert.equal(
     url,
     'http://127.0.0.1:63221/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fvikha.local%2Fauth%2Fback&code_challenge=challenge-1&code_challenge_method=s256',
@@ -30,7 +34,10 @@ test('the authorize address names the provider, the way back and the s256 challe
 
 test('the code is exchanged with its verifier for a session, on the server side, with the key', async () => {
   const [send, asked] = sender(answer({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 }));
-  const exchanged = await new SupabaseIdentities(makeAuth(), send).exchange('code-1', 'verifier-1');
+  const exchanged = await new SupabaseIdentities(makeAuth(), send).exchange(
+    makeAnswer(),
+    makeProof({ verifier: 'verifier-1' }),
+  );
   assert.deepEqual(
     [exchanged, asked.map((request) => [request.method, request.url, request.body, request.headers?.['apikey']])],
     [
@@ -52,7 +59,9 @@ test('a refused code gives the server reason, in its newer or older words', asyn
   const older = sender(answer({ error: 'invalid_grant', error_description: 'Invalid code' }, 400))[0];
   const bare = sender(answer('nope', 422))[0];
   const reasons = await Promise.all(
-    [newer, older, bare].map((send) => new SupabaseIdentities(makeAuth(), send).exchange('code-1', 'verifier-1')),
+    [newer, older, bare].map((send) =>
+      new SupabaseIdentities(makeAuth(), send).exchange(makeAnswer(), makeProof({ verifier: 'verifier-1' })),
+    ),
   );
   assert.deepEqual(reasons, [
     { ok: false, reason: 'invalid flow state' },
@@ -63,10 +72,13 @@ test('a refused code gives the server reason, in its newer or older words', asyn
 
 test('the server failing at an exchange is an error, not a refusal', async () => {
   const send = sender(answer({ msg: 'down' }, 500))[0];
-  await assert.rejects(new SupabaseIdentities(makeAuth(), send).exchange('code-1', 'verifier-1'), {
-    name: 'HttpStatusError',
-    message: 'HTTP 500 for /token',
-  });
+  await assert.rejects(
+    new SupabaseIdentities(makeAuth(), send).exchange(makeAnswer(), makeProof({ verifier: 'verifier-1' })),
+    {
+      name: 'HttpStatusError',
+      message: 'HTTP 500 for /token',
+    },
+  );
 });
 
 test('an access token names its person by the full name the provider gave, else the name, else the email', async () => {
