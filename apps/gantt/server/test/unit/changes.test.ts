@@ -1,0 +1,101 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Following the changes through the use case: changes heard while a mark is read are read once more, together; a
+ * workspace's settings being kept are waited for; one who stops, or stopped already, is told nothing more; a workspace
+ * deleted is the end for whoever follows it.
+ */
+import assert from 'node:assert/strict';
+import { ROLE_TEMPLATES, type Access } from '@vikha/domain';
+import { test, vi } from 'vitest';
+import type { Built } from '../../src/domain/seen.ts';
+import { followedOver, MemoryFeed } from '../changing.ts';
+import { openKeptCopy } from '../copying.ts';
+import { makeEmail } from '../factories.ts';
+import { makeEmptyPlan } from '../planning.ts';
+import { folder, KeptReports, services } from '../serving.ts';
+
+/** One who holds no mark and sees everything. */
+const OWNER = { access: (): Promise<Access> => Promise.resolve(ROLE_TEMPLATES.owner), held: null };
+
+test('changes heard while a mark is being read are read once more after it, together', async () => {
+  const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
+  const [built, reads] = [{ plan: makeEmptyPlan(), notes: [] }, [] as ((built: Built) => void)[]];
+  const last = (): Promise<Built> => new Promise((resolve) => reads.push(resolve));
+  vi.spyOn(over.plan, 'last').mockImplementation(last);
+  const { changes } = followedOver(over, feed);
+  const stop = new AbortController();
+  const marks = changes.marks(OWNER, stop.signal);
+  const first = marks.next();
+  while (reads.length < 1) await Promise.resolve();
+  feed.tell('workspace-1');
+  feed.tell('workspace-1');
+  reads[0]?.(built);
+  const second = (await first, marks.next());
+  while (reads.length < 2) await Promise.resolve();
+  reads[1]?.({ ...built, notes: ['Priorities not read'] });
+  const isAnother = (await second).value !== (await first).value;
+  const third = marks.next();
+  stop.abort();
+  assert.deepEqual([isAnother, await third, reads.length], [true, { done: true, value: undefined }, 2]);
+});
+
+test('a change of the workspace heard before this server holds it is read once it does', async () => {
+  const { copy, store } = await openKeptCopy();
+  const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
+  const { changes } = followedOver({ ...over, workspace: copy }, feed);
+  const keeping = Promise.withResolvers<null>();
+  const keepChange = store.keepChange.bind(store);
+  store.keepChange = async (...change) => {
+    await keepChange(...change);
+    feed.tell('workspace-1');
+    await keeping.promise;
+  };
+  const stop = new AbortController();
+  const marks = changes.marks(OWNER, stop.signal);
+  await marks.next();
+  const entry = { by: makeEmail(), comment: '', summary: 'Renamed' };
+  const kept = copy.edit((workspace) => ({ ...workspace, name: 'Lumen Works' }), entry);
+  const told = marks.next();
+  await new Promise(setImmediate);
+  keeping.resolve(null);
+  await kept;
+  const after = changes.marks(OWNER, stop.signal);
+  const now = await after.next();
+  stop.abort();
+  assert.equal((await told).value, now.value);
+});
+
+test('one who stopped before the first mark is told nothing and hears no more', async () => {
+  const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
+  const marks = followedOver(over, feed).changes.marks(OWNER, AbortSignal.abort());
+  assert.deepEqual([await marks.next(), feed.followers], [{ done: true, value: undefined }, 0]);
+});
+
+test('one who may not follow is told so once, and that is the end', async () => {
+  const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
+  const refused = { access: (): Promise<null> => Promise.resolve(null), held: 'a.b' };
+  const marks = followedOver(over, feed).changes.marks(refused, new AbortController().signal);
+  assert.deepEqual(
+    [await marks.next(), await marks.next(), feed.followers],
+    [{ done: false, value: null }, { done: true, value: undefined }, 0],
+  );
+});
+
+test('a workspace deleted is the end for one who follows it, and for one who comes after', async () => {
+  const { copy } = await openKeptCopy();
+  const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
+  const { changes } = followedOver({ ...over, workspace: copy }, feed);
+  const stop = new AbortController();
+  const marks = changes.marks(OWNER, stop.signal);
+  await marks.next();
+  await copy.remove({ by: 'copy key', name: copy.held()?.name ?? '' });
+  feed.tell('workspace-1');
+  const told = [await marks.next(), await marks.next()];
+  const after = changes.marks(OWNER, stop.signal);
+  const end = [
+    { done: false, value: null },
+    { done: true, value: undefined },
+  ];
+  assert.deepEqual([told, [await after.next(), await after.next()], feed.followers], [end, end, 0]);
+});

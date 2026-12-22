@@ -28,6 +28,7 @@ interface Need {
 /** What each route needs; a closed route not named here needs only to be in the workspace. */
 const NEEDS: readonly Need[] = [
   { method: 'GET', path: /^\/api\/plan$/, area: 'chart', level: 'view' },
+  { method: 'GET', path: /^\/api\/changes$/, area: 'chart', level: 'view' },
   { method: 'POST', path: /^\/api\/refresh$/, area: 'chart', level: 'view' },
   { method: 'PUT', path: /^\/api\/settings$/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/workspace$/, area: 'settings', level: 'view' },
@@ -74,6 +75,21 @@ function rightsGuard(): MiddlewareHandler<Bound> {
 export function accessIn(c: Ctx, services: Services): Access {
   const isNobody = services.signIn === null && c.get('signedIn') === undefined;
   return isNobody ? ROLE_TEMPLATES.owner : keptBy(c, 'access', 'the rights guard');
+}
+
+/**
+ * The access the person has at this moment, for an answer that goes on after the guard; null once the guard would
+ * refuse them the route, which has a need of its own.
+ *
+ * @security an open stream - a person who left, or lost the area the route needs, is sent nothing more
+ */
+export async function accessNow(c: Ctx, services: Services): Promise<Access | null> {
+  const person = c.get('signedIn');
+  if (person === undefined) return accessIn(c, services);
+  const member = await services.team.memberOf(person.email);
+  const need = needOf(c);
+  const isAllowed = member !== null && need !== undefined && canDo(member, need.area, need.level);
+  return isAllowed ? accessOf(member) : null;
 }
 
 /**

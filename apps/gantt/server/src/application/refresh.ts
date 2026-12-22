@@ -28,6 +28,8 @@ export interface PlanSources {
   readonly calendar?: TimeOffCalendar | null;
   readonly costs?: CostsStore | null;
   readonly taskUrlBase?: string;
+  /** Tells whoever follows the workspace that its tasks were pulled again. */
+  readonly tell?: () => Promise<void>;
 }
 
 /** The message of anything thrown, as Python's `str(exc)` gives it. */
@@ -65,11 +67,12 @@ export class PlanService {
     });
   }
 
-  /** Pull the task source and build again. */
+  /** Pull the task source and build again, then tell whoever follows the workspace. */
   async refresh(): Promise<Built> {
     await this.#opening();
     return this.#line.run(async () => {
       this.#last = await this.#build(true);
+      await this.#src.tell?.();
       return this.#last;
     });
   }

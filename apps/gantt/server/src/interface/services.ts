@@ -5,6 +5,7 @@
  */
 import type { AgentAccess } from '../application/access.ts';
 import type { CredentialKind } from '../application/accessPorts.ts';
+import type { ChangesService } from '../application/changes.ts';
 import type { CostsService, PaymentsService } from '../application/money.ts';
 import type { AgentKeys, ErrorReporter, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
@@ -29,6 +30,8 @@ export interface Services {
   readonly plan: PlanService;
   /** What happened in the plan since a follower's mark: the agents' events. */
   readonly planEvents: PlanEventsService;
+  /** The marks of what a person may see, each time it changes: an open page's stream. */
+  readonly changes: ChangesService;
   readonly settings: SettingsStore;
   readonly money: PaymentsService;
   readonly rates: RateService;

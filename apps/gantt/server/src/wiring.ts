@@ -51,6 +51,7 @@ import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpda
 import { UpdateService } from './application/updates.ts';
 import type { CopyWorkspace } from './application/workspace.ts';
 import { DbAgentWorkspaces } from './infrastructure/database/agentWorkspaces.ts';
+import { DbChanges, listenerAt } from './infrastructure/database/changes.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbChannel, DbNightLog, DbRates } from './infrastructure/database/stores.ts';
@@ -81,6 +82,8 @@ interface Wired {
   readonly services: Services;
   readonly served: ServedCopy;
   readonly db: Kysely<Database>;
+  /** The changes told in the database, not heard until opened. */
+  readonly changes: DbChanges;
   readonly paymentsFile: JsonPaymentsFile;
   /** The environment the workspace held at the start is run with (`envFor`). */
   readonly env: Env;
@@ -158,12 +161,15 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
   const workspaces = await copyOver(given, db);
   const wide = copyWide(given, db, { reporter, workspace: workspaces.first() });
   const named = namedOver(db, workspaces);
-  const make = (workspace: CopyWorkspace): Services => servicesOf({ env: given, db, wide, named }, workspace);
+  const changes = new DbChanges(() => listenerAt(value(given, 'DATABASE_URL'), passwordOf(given)));
+  const around = { env: given, db, wide, named, feed: changes };
+  const make = (workspace: CopyWorkspace): Services => servicesOf(around, workspace);
   const served = new ServedCopy(workspaces, make, new DbAgentWorkspaces(db));
   return {
     services: served.first(),
     served,
     db,
+    changes,
     env: envFor(given, workspaces.first().held()),
     paymentsFile: new JsonPaymentsFile(value(given, 'PAYMENTS_FILE', DEFAULT_PLACES.payments)),
   };
@@ -181,10 +187,15 @@ export async function start(env: Env, reporter: ErrorReporter): Promise<Serving>
     .split(',')
     .map((host) => host.trim().toLowerCase())
     .filter((host) => host !== '');
-  const { services, served, db } = await wire(env, reporter);
+  const { services, served, db, changes } = await wire(env, reporter);
+  await changes.open();
   const boss = await startQueues(value(env, 'DATABASE_URL'), passwordOf(env), reporter);
   await startFollowing(services.workspace, { jobs: new PgBossJobs(boss), reporter });
   const site = { static: value(env, 'STATIC_DIR', PAGE), hosts: new Set(hosts) };
   const server = await serve(served, site, portOf(env));
-  return servingUntilClosed(server, [() => boss.stop(), () => db.destroy()], reporter);
+  const steps = [() => changes.close(), () => boss.stop(), () => db.destroy()];
+  const ending = (): void => {
+    changes.end();
+  };
+  return { ...servingUntilClosed(server, steps, reporter), ending };
 }

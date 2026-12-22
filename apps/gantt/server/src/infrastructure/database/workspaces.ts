@@ -4,7 +4,7 @@
  * The workspaces in the database: their settings as a validated JSON object, their tokens sealed with the copy's key;
  * and the copy's mark, kept once it has had a workspace and never deleted with one.
  */
-import { sql, type Kysely, type RawBuilder, type SqlBool } from 'kysely';
+import { sql, type Kysely, type RawBuilder, type SqlBool, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { Workspaces } from '../../application/ports.ts';
 import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
@@ -13,7 +13,8 @@ import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { TEAM } from '../parse.ts';
 import type { Sealer } from '../sealing.ts';
-import { DbStore, isWorkspaceId, overTables, type Db } from './queries.ts';
+import { changing } from './changes.ts';
+import { DbStore, isWorkspaceId, overTables, scopeFor, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
 
 /** A workspace's settings as kept. */
@@ -140,16 +141,7 @@ export class DbWorkspaces extends DbStore implements Workspaces {
 
   /** Keep this email, lower case, as the workspace's owner. */
   async keepOwner(id: string, email: string): Promise<boolean> {
-    const { numUpdatedRows } = await this.db
-      .updateTable('workspaces')
-      .set({
-        settings: sql`jsonb_set(settings, '{owner}', to_jsonb(${email.toLowerCase()}::text))`,
-        updated_at: sql`now()`,
-      })
-      .where('id', '=', id)
-      .where(sql<boolean>`NOT (settings ? 'owner')`)
-      .executeTakeFirstOrThrow();
-    return numUpdatedRows > 0n;
+    return await this.#keepIn(id, ['owner', email.toLowerCase()], sql`NOT (settings ? 'owner')`);
   }
 
   /**
@@ -163,37 +155,24 @@ export class DbWorkspaces extends DbStore implements Workspaces {
   async wipe(id: string): Promise<void> {
     const wipeRows = (table: keyof Database): RawBuilder<unknown> =>
       sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${id}::uuid`;
-    await overTables(WORKSPACE_TABLES, wipeRows, sql`DELETE FROM workspaces WHERE id = ${id}::uuid`).execute(this.db);
+    const wiped = overTables(WORKSPACE_TABLES, wipeRows, sql`DELETE FROM workspaces WHERE id = ${id}::uuid`);
+    await this.#changing(id, (trx) => wiped.execute(trx));
   }
 
   /** Keep this team in the workspace, in place of the one it holds. */
   async keepTeam(id: string, team: TeamToml): Promise<void> {
-    await this.db
-      .updateTable('workspaces')
-      .set({
-        settings: sql`jsonb_set(settings, '{team}', ${JSON.stringify(team)}::jsonb)`,
-        updated_at: sql`now()`,
-      })
-      .where('id', '=', id)
-      .executeTakeFirstOrThrow();
+    await this.#keepIn(id, ['team', team]);
   }
 
   /** Keep the day the demo was last caught up to. */
   async keepCaughtUp(id: string, day: string): Promise<void> {
-    await this.db
-      .updateTable('workspaces')
-      .set({
-        settings: sql`jsonb_set(settings, '{caughtUpTo}', to_jsonb(${day}::text))`,
-        updated_at: sql`now()`,
-      })
-      .where('id', '=', id)
-      .executeTakeFirstOrThrow();
+    await this.#keepIn(id, ['caughtUpTo', day]);
   }
 
   /** Keep the workspace's name, settings and sealed tokens as they are in it, and the entry in its history. */
   async keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void> {
     const { id, name, settings, secrets } = workspace;
-    await this.db.transaction().execute(async (trx) => {
+    await this.#changing(id, async (trx) => {
       await trx
         .updateTable('workspaces')
         .set({ name, settings: JSON.stringify(settings), secrets: this.#sealed(secrets), updated_at: sql`now()` })
@@ -207,13 +186,26 @@ export class DbWorkspaces extends DbStore implements Workspaces {
     });
   }
 
+  /** Write in the workspace, told in the same transaction. */
+  #changing<T>(id: string, write: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
+    return changing({ db: this.db, scope: scopeFor(id) }, write);
+  }
+
+  /** Keep the value under this key of the workspace's settings, where `when` holds; whether it did. */
+  async #keepIn(id: string, [key, value]: readonly [string, unknown], when = sql`TRUE`): Promise<boolean> {
+    const settings = sql`jsonb_set(settings, ARRAY[${key}::text], ${JSON.stringify(value)}::jsonb)`;
+    const update = sql`UPDATE workspaces SET settings = ${settings}, updated_at = now()
+      WHERE id = ${id}::uuid AND ${when} RETURNING id`;
+    return (await this.#changing(id, (trx) => update.execute(trx))).rows.length > 0;
+  }
+
   /** The tokens sealed with the copy's key; null when none is set. */
   #sealed(secrets: WorkspaceSecrets): string | null {
     const isNone = [secrets.trackerToken, secrets.timeOffAddress].every((secret) => secret === '');
     return isNone ? null : this.#sealer.seal(JSON.stringify(secrets));
   }
 
-  /** Keep the draft; it is the workspace with its new id. */
+  /** Keep the draft, which no page shows yet; it is the workspace with its new id. */
   async #keep(db: Db, draft: WorkspaceDraft): Promise<Workspace> {
     const { id } = await db
       .insertInto('workspaces')

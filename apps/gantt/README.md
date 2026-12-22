@@ -234,14 +234,16 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
   src/application/          ports.ts (what is needed from outside), refresh.ts (the build), money.ts (import, money
                             received, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold),
                             updates.ts (the version and the newest release), updating.ts (the updater's run),
-                            background.ts (the jobs: the tracker's sync on a schedule)
+                            background.ts (the jobs: the tracker's sync on a schedule), changes.ts (the marks an open
+                            page follows)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
-                            Kysely; jobs.ts, the queues on pg-boss), calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
+                            Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
                             parse.ts (zod schemas of what comes from outside), registry.ts (released tags),
                             updaterClient.ts (the app's way to the updater), upgradeScript.ts (upgrade.sh)
   src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set
   src/interface/            Hono: http.ts (the page, /api/plan, /api/refresh, /health), money.ts (/api/settings,
                             /api/payments/<id>, /api/costs, /api/rates, /api/errors), updates.ts (/api/updates),
+                            changes.ts (/api/changes, the stream that tells an open page something changed),
                             connections.ts (/api/connections, the connected AI clients),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
                             mcp.ts (/mcp for agents), agentTools.ts, agentRecords.ts and agentAsks.ts (its tools,

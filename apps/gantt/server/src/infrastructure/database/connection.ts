@@ -52,8 +52,8 @@ function asText(value: string): string {
 /** What is done when the database drops an idle connection (a restart, a terminated backend). */
 type Lost = (error: Error) => void;
 
-/** A dropped idle connection as a warning line on stderr; the pool opens a new one when next asked. */
-function logLost(error: Error): void {
+/** A dropped idle connection as a warning line on stderr: whoever held it opens another. */
+export function logLost(error: Error): void {
   writeLine(
     { time: stamp(), level: 'warning', message: `A database connection was lost: ${error.message}` },
     process.stderr,
@@ -61,18 +61,28 @@ function logLost(error: Error): void {
 }
 
 /**
+ * The database's connection string: this URL, with the password a secret file gave when there is one.
+ *
+ * @remarks
+ * The password goes into the string itself: pg lets the string's own fields override any given beside it, so a
+ * password given beside a URL without one is lost.
+ */
+export function databaseAt(url: string, password: string | null): string {
+  const target = new URL(url);
+  if (password !== null) target.password = encodeURIComponent(password);
+  return target.toString();
+}
+
+/**
  * The database at this URL, over a small pool; the password, when given, comes from a secret file, not the URL.
  *
  * @remarks
- * The password goes into the connection string the pool is given: pg lets the string's own fields override any
- * given beside it, so a password given beside a URL without one is lost. Dates and timestamps are read as the text PostgreSQL sends, for every pool of this process: the server has no
+ * Dates and timestamps are read as the text PostgreSQL sends, for every pool of this process: the server has no
  * other use of pg.
  */
 export function connect(url: string, password: string | null = null, lost: Lost = logLost): Kysely<Database> {
   for (const id of AS_TEXT) pg.types.setTypeParser(id, asText);
-  const target = new URL(url);
-  if (password !== null) target.password = encodeURIComponent(password);
-  const pool = new pg.Pool({ connectionString: target.toString(), max: 4 });
+  const pool = new pg.Pool({ connectionString: databaseAt(url, password), max: 4 });
   pool.on('error', lost);
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }

@@ -12,6 +12,7 @@ import type { Channel } from '../../domain/channels.ts';
 import { settingsUnchanged, type KeptSettings } from '../../domain/conflict.ts';
 import { settingsOf, settingsText } from '../settings.ts';
 import { DbAgentAccess } from './access.ts';
+import { changing } from './changes.ts';
 import { DbStore, withinWorkspace, WorkspaceStore, type In, type Scope } from './queries.ts';
 import type { Database } from './schema.ts';
 
@@ -47,7 +48,7 @@ export class DbSettings extends WorkspaceStore implements SettingsStore {
 
   /** Keep the validated settings over the version the page read, in one transaction; them with their new version. */
   async #saved(settings: KeptSettings['settings'], seen: number | null): Promise<KeptSettings> {
-    return await this.db.transaction().execute(async (trx) => {
+    return await changing(this.in(), async (trx) => {
       await sql`SELECT pg_advisory_xact_lock(hashtext('settings'), hashtext((${this.scope})::text))`.execute(trx);
       const kept = await keptIn(this.in(trx));
       settingsUnchanged(kept, seen, settings);

@@ -1,0 +1,99 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Following the changes in tests: a feed told by hand, the marks over a workspace's services, and a reader of the
+ * stream's events.
+ */
+import { EventEmitter } from 'node:events';
+import { ChangesService } from '../src/application/changes.ts';
+import type { ChangeFeed } from '../src/application/ports.ts';
+import { NodeSecrets } from '../src/infrastructure/secrets.ts';
+import type { Services } from '../src/interface/services.ts';
+
+/** A feed told by hand. */
+export class MemoryFeed implements ChangeFeed {
+  readonly #closing = new AbortController();
+  readonly #hearers = new EventEmitter<Record<string, []>>();
+
+  /** Aborted by `end`. */
+  get closing(): AbortSignal {
+    return this.#closing.signal;
+  }
+
+  /** How many hear it now. */
+  get followers(): number {
+    return this.#hearers.eventNames().reduce((sum, workspace) => sum + this.#hearers.listenerCount(workspace), 0);
+  }
+
+  /** Call `heard` whenever the workspace is told, until the function given back is called. */
+  hear(workspace: string, heard: () => void): () => void {
+    this.#hearers.on(workspace, heard);
+    return () => this.#hearers.off(workspace, heard);
+  }
+
+  /** Something changed in the workspace. */
+  tell(workspace: string): void {
+    this.#hearers.emit(workspace);
+  }
+
+  /** The server is closing. */
+  end(): void {
+    this.#closing.abort();
+  }
+}
+
+/** The marks over these services, and the feed that tells them. */
+export function followedOver(
+  over: Pick<Services, 'workspace' | 'plan' | 'settings' | 'team'>,
+  feed = new MemoryFeed(),
+): { readonly changes: ChangesService; readonly feed: MemoryFeed } {
+  const { workspace, plan: plans, settings, team } = over;
+  return { changes: new ChangesService({ workspace, plans, settings, team, feed, secrets: new NodeSecrets() }), feed };
+}
+
+/** The fields of an event of a stream, by name. */
+type Fields = Readonly<Record<string, string>>;
+
+/** The fields these lines carry; a line without a value carries none. */
+function fieldsOf(lines: readonly string[]): Fields {
+  return Object.fromEntries(
+    lines.flatMap((line): [string, string][] => {
+      const at = line.indexOf(': ');
+      return at < 0 ? [] : [[line.slice(0, at), line.slice(at + 2)]];
+    }),
+  );
+}
+
+/** Reads a stream of Server-Sent Events, one at a time. */
+export class EventReader {
+  readonly #reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  readonly #decoder = new TextDecoder();
+  #text = '';
+
+  /** Over this answer's body. */
+  constructor(answer: Response) {
+    this.#reader = answer.body?.getReader();
+  }
+
+  /** The next event's fields, past the blocks that carry no event; null once the stream is over. */
+  async next(): Promise<Fields | null> {
+    for (;;) {
+      const end = this.#text.indexOf('\n\n');
+      if (end >= 0) {
+        const lines = this.#text.slice(0, end).split('\n');
+        this.#text = this.#text.slice(end + 2);
+        const fields = fieldsOf(lines);
+        if ('event' in fields) return fields;
+      } else {
+        const part = await this.#reader?.read();
+        if (part?.value === undefined) return null;
+        this.#text += this.#decoder.decode(part.value, { stream: true });
+      }
+    }
+  }
+
+  /** Leave the stream, as a closed tab does. */
+  async leave(): Promise<void> {
+    await this.#reader?.cancel();
+  }
+}

@@ -86,6 +86,7 @@ function makeAcmeSave(): Record<string, unknown> {
 export async function readEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/who', posted('/api/who', { name: 'Dana' }));
   for (const [route, path] of READS) await browser.send(route, toCopy(path));
+  await browser.follow('GET /api/changes', toCopy('/api/changes'));
 }
 
 /** Write as the page does: settings, receipts on the first payment, a fee, a refresh, a report, updates, a person, a match, the workspace, a new one. */

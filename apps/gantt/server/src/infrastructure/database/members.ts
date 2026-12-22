@@ -11,7 +11,8 @@ import { ACCESS_AREAS, workspaceMember, type WorkspaceMember } from '@vikha/doma
 import { sql } from 'kysely';
 import { z } from 'zod';
 import type { MemberChange, MembersStore } from '../../application/ports.ts';
-import { DbStore } from './queries.ts';
+import { changing } from './changes.ts';
+import { DbStore, scopeFor } from './queries.ts';
 
 /** A level of an area. */
 const LEVEL = z.enum(['none', 'view', 'edit']);
@@ -58,10 +59,14 @@ export class DbMembers extends DbStore implements MembersStore {
       changed_by: by,
       change_note: note,
     };
-    await this.db
-      .insertInto('workspace_members')
-      .values(row)
-      .onConflict((on) => on.columns(['workspace_id', 'email']).doUpdateSet({ ...row, updated_at: sql<string>`now()` }))
-      .execute();
+    await changing({ db: this.db, scope: scopeFor(workspace) }, (trx) =>
+      trx
+        .insertInto('workspace_members')
+        .values(row)
+        .onConflict((on) =>
+          on.columns(['workspace_id', 'email']).doUpdateSet({ ...row, updated_at: sql<string>`now()` }),
+        )
+        .execute(),
+    );
   }
 }

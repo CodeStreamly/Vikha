@@ -130,7 +130,7 @@ test('AC3: importing one payment and importing twenty take the same number of qu
       queriesOf(db, (counting) =>
         new DbPayments(counting, COPY_WORKSPACE).load(makePayments(from, to), '2026-12-01T10:00'),
       );
-    assert.deepEqual([await load(1, 1), await load(2, 21)], [6, 6]);
+    assert.deepEqual([await load(1, 1), await load(2, 21)], [7, 7]);
     assert.equal((await new DbPayments(db, COPY_WORKSPACE).all()).length, 21);
   });
 });
@@ -147,7 +147,7 @@ test('AC3: saving one receipt of a payment and saving twenty take the same numbe
           step,
         ),
       );
-    assert.deepEqual([await save(0, 1), await save(1, 20)], [10, 10]);
+    assert.deepEqual([await save(0, 1), await save(1, 20)], [11, 11]);
   });
 });
 
@@ -158,7 +158,7 @@ test('AC3: keeping a team of one person and of twenty take the same number of qu
       queriesOf(db, (counting) =>
         new DbWorkspaces(counting, new Sealer(makeKey())).keepTeam(id, makeTeamToml({ person: makePeople(count) })),
       );
-    assert.deepEqual([await keep(1), await keep(20)], [1, 1]);
+    assert.deepEqual([await keep(1), await keep(20)], [2, 2]);
   });
 });
 
@@ -191,7 +191,7 @@ test('AC2: deleting a procurement with one step in its log and with twenty takes
       await store.remove({ id: 'CO-002', seen: seen + 1 }, entry('cost.delete'));
     }
     await store.restore({ id: 'CO-002', seen: 20 }, entry('cost.restore'));
-    assert.deepEqual([one, await remove(21)], [5, 5]);
+    assert.deepEqual([one, await remove(21)], [6, 6]);
   });
 });
 

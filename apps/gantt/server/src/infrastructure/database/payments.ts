@@ -10,6 +10,7 @@ import type { Opened, PaymentStep, PaymentsStore } from '../../application/ports
 import type { Imported } from '../../domain/importing.ts';
 import { REPORTING } from '../../domain/recording.ts';
 import type { StoredFinance, StoredPayment, StoredReceipt } from '../../domain/stored.ts';
+import { changing } from './changes.ts';
 import { minuteOf } from './connection.ts';
 import {
   moneyColumns,
@@ -162,7 +163,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
   keepReceipts(opened: Opened, received: readonly StoredReceipt[], step: PaymentStep): Promise<StoredPayment> {
     const { id } = opened;
     const { removed, ...entry } = step;
-    return this.db.transaction().execute(async (trx) => {
+    return changing(this.in(), async (trx) => {
       const held = await trx
         .selectFrom('payments')
         .select('id')
@@ -202,7 +203,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
 
   /** Add the payments not held yet and, the first time, the planning rates, in one transaction; the ids added. */
   #loaded(imported: Imported, since: string): Promise<string[]> {
-    return this.db.transaction().execute(async (trx) => {
+    return changing(this.in(), async (trx) => {
       await sql`LOCK TABLE finance, payments IN EXCLUSIVE MODE`.execute(trx);
       const ids = await sql<{ id: string }>`SELECT id FROM payments
         WHERE workspace_id = ${this.scope}`.execute(trx);

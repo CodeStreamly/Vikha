@@ -13,6 +13,7 @@ import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { CostsStore, Opened } from '../../application/ports.ts';
 import type { StoredCost } from '../../domain/stored.ts';
+import { changing } from './changes.ts';
 import {
   logOf,
   moneyColumns,
@@ -151,7 +152,7 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
    */
   keep(cost: StoredCost, entry: LogEntry<CostAction>, seen: number): Promise<StoredCost> {
     const id = cost.id ?? '';
-    const kept = this.db.transaction().execute(async (trx) => {
+    const kept = changing(this.in(), async (trx) => {
       await this.unchanged(trx, { id, seen });
       await upsert(this.in(trx), id, cost);
       return this.logged(trx, id, entry);
@@ -166,7 +167,7 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
    */
   async remove(opened: Opened, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
     const { id } = opened;
-    await this.db.transaction().execute(async (trx) => {
+    await changing(this.in(), async (trx) => {
       await this.unchanged(trx, opened);
       if (!(await this.#mark(trx, id, true))) throw new RangeError(`no procurement ${id}`);
       await writeLog(this.in(trx), 'cost', [id, entry]);
@@ -177,7 +178,7 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
   /** Bring the deleted procurement back and log the change, in one transaction, when its log is still as opened. */
   restore(opened: Opened, entry: LogEntry<CostAction>): Promise<StoredCost> {
     const { id } = opened;
-    return this.db.transaction().execute(async (trx) => {
+    return changing(this.in(), async (trx) => {
       await this.unchanged(trx, opened);
       if (!(await this.#mark(trx, id, false))) throw new RangeError(`no deleted procurement ${id}`);
       return this.logged(trx, id, entry);

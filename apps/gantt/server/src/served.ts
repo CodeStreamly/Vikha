@@ -14,10 +14,11 @@ import type { WorkspaceMember } from '@vikha/domain';
 import type { Kysely } from 'kysely';
 import type { AgentWorkspaces, CredentialKind } from './application/accessPorts.ts';
 import { agentAccessOver } from './application/connections.ts';
+import { ChangesService } from './application/changes.ts';
 import { CopyWorkspaces } from './application/copyWorkspaces.ts';
 import { EntryService, type NamedCopy } from './application/entry.ts';
 import { planEventsOver } from './application/planEvents.ts';
-import type { SettingsStore } from './application/ports.ts';
+import type { ChangeFeed, SettingsStore } from './application/ports.ts';
 import { doorOf, SignInService } from './application/signIn.ts';
 import { WorkspaceSwitcher } from './application/switcher.ts';
 import type { Door } from './application/signInPorts.ts';
@@ -92,6 +93,7 @@ interface Around {
   readonly db: Kysely<Database>;
   readonly wide: CopyWide;
   readonly named: NamedCopy;
+  readonly feed: ChangeFeed;
 }
 
 /** The copy as entering by name meets it: the names kept in the database, and its workspaces (#379). */
@@ -104,15 +106,18 @@ export function namedOver(db: Kysely<Database>, workspaces: CopyWorkspaces): Nam
 }
 
 /** The services of one of the copy's workspaces: its plan, money, procurements, stores, team and doors. */
-export function servicesOf({ env, db, wide, named }: Around, workspace: CopyWorkspace): Services {
+export function servicesOf({ env, db, wide, named, feed }: Around, workspace: CopyWorkspace): Services {
   const own = heldOwn(db, workspace);
   const settings = settingsOf(db, workspace);
+  const team = new TeamAccess(workspace, new DbMembers(db));
+  const plans = { last: () => workspace.parts().plans.last() };
   return {
     ...wide,
     get plan() {
       return workspace.parts().plans;
     },
     planEvents: planEventsOver(workspace, settings),
+    changes: new ChangesService({ workspace, plans, settings, team, feed, secrets: new NodeSecrets() }),
     get money() {
       return workspace.parts().money;
     },
@@ -134,7 +139,7 @@ export function servicesOf({ env, db, wide, named }: Around, workspace: CopyWork
       env,
       doorOf(workspace, (email) => named.belongs(email)),
     ),
-    team: new TeamAccess(workspace, new DbMembers(db)),
+    team,
     entry: new EntryService(workspace, named),
     match: new TrackerMatchService(workspace),
     workspace,

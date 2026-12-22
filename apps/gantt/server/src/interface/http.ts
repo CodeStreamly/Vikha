@@ -15,6 +15,7 @@ import { Hono } from 'hono';
 import { NotConnectedError } from '../application/ports.ts';
 import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
 import { firstLine } from './bodies.ts';
+import { changeRoutes } from './changes.ts';
 import { connectionRoutes } from './connections.ts';
 import { consentRoutes } from './consent.ts';
 import { mcpRoutes } from './mcp.ts';
@@ -86,7 +87,8 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   signInRoutes(app, services, served);
   requestWorkspaceRoutes(app, served);
   switcherRoutes(app, services, served);
-  const routes = [rightsRoutes, memberRoutes, matchRoutes, planRoutes, moneyRoutes, updateRoutes, connectionRoutes];
+  const reads = [rightsRoutes, memberRoutes, matchRoutes, planRoutes, changeRoutes];
+  const routes = [...reads, moneyRoutes, updateRoutes, connectionRoutes];
   routes.forEach((add) => {
     add(app, services);
   });

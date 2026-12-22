@@ -1,0 +1,85 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A person's mark: two people of one access share it, what one may not see leaves it as it was, what they may see
+ * changes it, and the order the same things are read back in does not.
+ */
+import assert from 'node:assert/strict';
+import { ROLE_TEMPLATES, workspaceMember, type Access, type SettingValue } from '@vikha/domain';
+import { test } from 'vitest';
+import { seenMark, type Shown } from '../../src/domain/seenMark.ts';
+import { makeEmail } from '../factories.ts';
+import { makeEmptyPlan, makePlanPayment } from '../planning.ts';
+
+/** What the workspace holds: an empty plan and nothing else, unless given. */
+function makeShown(over: Partial<Shown> = {}): Shown {
+  return {
+    name: 'Acme',
+    built: { plan: makeEmptyPlan(), notes: [] },
+    settings: null,
+    workspace: null,
+    members: [],
+    ...over,
+  };
+}
+
+/** The settings window's view of Acme. */
+function makeView(name = 'Acme'): NonNullable<Shown['workspace']> {
+  const tracker = {
+    site: '',
+    email: '',
+    project: '',
+    prioritiesPage: '',
+    tokenSet: false,
+    fields: null,
+    statuses: null,
+  };
+  const rest = { calendar: '', timezone: 'UTC', team: [], ai: null, automations: [], fixed: [] };
+  return { name, tracker, ...rest, problems: { to: 'github' } };
+}
+
+/** The mark with its digest left out: the texts themselves. */
+function markOf(over: Partial<Shown>, access: Access = ROLE_TEMPLATES.owner): string {
+  return seenMark(makeShown(over), access, (text) => text);
+}
+
+/** Which roles' marks differ from the ones over the bare workspace. */
+function movedFor(over: Partial<Shown>): string[] {
+  const roles = ['owner', 'manager', 'member', 'finance', 'client'] as const;
+  return roles.filter((role) => markOf(over, ROLE_TEMPLATES[role]) !== markOf({}, ROLE_TEMPLATES[role]));
+}
+
+test('AC2: each thing the workspace holds moves the mark of those who may see it, and of nobody else', () => {
+  const payments = [makePlanPayment()];
+  const members = [workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'member' })];
+  const all = ['owner', 'manager', 'member', 'finance', 'client'];
+  assert.deepEqual(
+    {
+      payment: movedFor({ built: { plan: makeEmptyPlan({ payments }), notes: [] } }),
+      paymentNote: movedFor({ built: { plan: makeEmptyPlan(), notes: ['Payments: none imported yet'] } }),
+      member: movedFor({ members }),
+      workspace: movedFor({ workspace: makeView() }),
+      name: movedFor({ name: 'Lumen Works' }),
+      settings: movedFor({ settings: { settings: { motto: 'Ship it' }, version: 1 } }),
+    },
+    {
+      payment: ['owner', 'manager', 'finance'],
+      paymentNote: ['owner', 'manager', 'finance'],
+      member: ['owner', 'manager', 'member', 'finance'],
+      workspace: ['owner', 'manager'],
+      name: all,
+      settings: all,
+    },
+  );
+});
+
+test('AC4: the first half of the mark is the access alone, the second what is seen with it', () => {
+  const digest = (text: string): string => `<${String(text.includes('"chart"'))}:${String(text.includes('"plan"'))}>`;
+  assert.equal(seenMark(makeShown(), ROLE_TEMPLATES.member, digest), '<true:false>.<false:true>');
+});
+
+test('the same things read back with their keys in another order make the same mark; a list in another order does not', () => {
+  const kept = (motto: SettingValue): Partial<Shown> => ({ settings: { settings: { motto }, version: 1 } });
+  assert.equal(markOf(kept({ b: 1, a: { d: 2, c: 3 } })), markOf(kept({ a: { c: 3, d: 2 }, b: 1 })));
+  assert.notEqual(markOf(kept(['a', 'b'])), markOf(kept(['b', 'a'])));
+});

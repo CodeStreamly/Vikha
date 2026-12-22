@@ -206,7 +206,7 @@ const GRACE_MS = 5000;
 async function serveUntilStopped(world: World, starting: Starting = start): Promise<number> {
   const reporter = reporterFrom(world.env);
   installHooks(reporter, world.events ?? process);
-  const { server, stopped } = await starting(world.env, reporter);
+  const { server, stopped, ending } = await starting(world.env, reporter);
   const address = server.address();
   const what = starting === start ? 'Vikha' : 'The updater';
   logLine('info', `${what} on port ${typeof address === 'object' && address !== null ? String(address.port) : '?'}`);
@@ -214,6 +214,7 @@ async function serveUntilStopped(world: World, starting: Starting = start): Prom
     server.once('close', resolve);
   });
   const close = (): void => {
+    ending?.();
     closeWithin(server, GRACE_MS);
   };
   if (world.stop.aborted) close();

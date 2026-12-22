@@ -105,6 +105,11 @@ export class CopyWorkspace implements EntryDoor {
     return this.#workspace;
   }
 
+  /** Resolves once a change being kept now, if any, is held with its parts made again. */
+  settled(): Promise<void> {
+    return this.#line.run(() => Promise.resolve());
+  }
+
   /** Whether the copy holds no workspace. */
   isEmpty(): boolean {
     return this.#workspace === null;

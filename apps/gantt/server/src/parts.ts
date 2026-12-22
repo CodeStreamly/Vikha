@@ -36,6 +36,7 @@ import { TRACKER_NAME, trackerSources } from './infrastructure/atlassian/sources
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';
 import { IcsCalendar } from './infrastructure/calendar/ics.ts';
 import { GoogleToken } from './infrastructure/calendar/token.ts';
+import { tellChanged } from './infrastructure/database/changes.ts';
 import { DbCosts } from './infrastructure/database/costs.ts';
 import { DbPayments } from './infrastructure/database/payments.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
@@ -164,6 +165,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     calendar: timeOffCalendar(env, zone, calendarConsent(env, ground.isFirst)),
     costs: new DbCosts(ground.db, scope),
     taskUrlBase: browseBase(siteOf(env)),
+    tell: () => tellChanged({ db: ground.db, scope }),
   });
   const books = { payments, plans, clock };
   const money = new PaymentsService(books);

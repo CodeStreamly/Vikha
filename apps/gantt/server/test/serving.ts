@@ -42,6 +42,7 @@ import {
 } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver } from './access.ts';
+import { followedOver } from './changing.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
 import { SignInService } from '../src/application/signIn.ts';
 import { TeamAccess as SignedInTeam } from '../src/application/teamAccess.ts';
@@ -119,6 +120,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
   const settings = new MemorySettings();
+  const members = new TeamAccess(workspace, new MemoryMembers());
   return {
     plan: plans,
     planEvents: new PlanEventsService({ plans, clock: CLOCK, settings }),
@@ -134,7 +136,8 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     ...accessOver(),
     signIn: null,
     workspace,
-    team: new TeamAccess(workspace, new MemoryMembers()),
+    team: members,
+    changes: followedOver({ workspace, plan: plans, settings, team: members }).changes,
     entry: makeEntry(workspace),
     names: new Sealer(makeKey()),
     match: new TrackerMatchService(workspace),
@@ -242,17 +245,22 @@ export class FakeProcess extends EventEmitter implements Hooked {
   }
 }
 
-/** Run the command over the environment, stop it once it logs the port it serves on, and give its code and its log. */
+/**
+ * Run the command over the environment, stop it once it logs the port it serves on and `meanwhile` is over there, and
+ * give its code and its log.
+ */
 export async function servedUntilStopped(
   args: readonly string[],
   env: Readonly<Record<string, string>>,
+  meanwhile: (port: number) => Promise<void> = () => Promise.resolve(),
 ): Promise<{ readonly code: number; readonly logged: string }> {
   const lines: string[] = [];
-  const serving = Promise.withResolvers<null>();
+  const serving = Promise.withResolvers<number>();
   LOG.sink = {
     write: (text: string) => {
       lines.push(text);
-      if (/ on port \d+"/u.test(text)) serving.resolve(null);
+      const port = / on port (\d+)"/u.exec(text)?.[1];
+      if (port !== undefined) serving.resolve(Number(port));
     },
   };
   const stopping = new AbortController();
@@ -260,7 +268,7 @@ export async function servedUntilStopped(
     [...args],
     makeWorld({ env, say: () => undefined, stop: stopping.signal, events: new FakeProcess() }),
   );
-  await Promise.race([serving.promise, running]);
+  await Promise.race([serving.promise.then(meanwhile), running]);
   stopping.abort();
   const code = await running;
   LOG.sink = process.stderr;

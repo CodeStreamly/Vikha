@@ -12,6 +12,7 @@ import type { UpdateProgress } from '../domain/updates.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
 
 export type { AgentAccessStore, Moment, Secrets } from './accessPorts.ts';
+export type { ChangeFeed } from './changePorts.ts';
 export type { EnteredNames, Identities, KeptName } from './signInPorts.ts';
 export type { BuildFeed, ChannelStore } from './updatePorts.ts';
 export type {

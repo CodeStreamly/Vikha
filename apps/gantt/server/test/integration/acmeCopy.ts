@@ -24,6 +24,7 @@ import type { Bound } from '../../src/interface/answering.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import type { Services } from '../../src/interface/services.ts';
 import { wire } from '../../src/wiring.ts';
+import { EventReader } from '../changing.ts';
 import { CONSENT_HTML } from '../authorizing.ts';
 import { folder, KeptReports } from '../serving.ts';
 import { cookieHeader, cookiesSet } from '../signingIn.ts';
@@ -126,12 +127,26 @@ export class AcmeBrowser {
 
   /** Send the request to the route with the person's cookie, keep the answer under the label (the route's unless given), give its body. */
   async send(route: string, request: Request, label = route): Promise<string> {
-    const headers = new Headers(request.headers);
-    if (this.#cookie !== '') headers.set('Cookie', this.#cookie);
-    const answer = await this.#app.fetch(new Request(request, { headers }));
+    const answer = await this.#asked(request);
     const body = await answer.text();
     this.answers.push({ route, label, status: answer.status, body });
     if (route === 'POST /api/who') this.#cookie = cookieHeader(cookiesSet(answer.headers.get('set-cookie') ?? ''));
     return body;
+  }
+
+  /** Follow the stream of this route up to its first event, keep that as its answer, and leave. */
+  async follow(route: string, request: Request): Promise<void> {
+    const answer = await this.#asked(request);
+    const events = new EventReader(answer);
+    const body = JSON.stringify(await events.next());
+    await events.leave();
+    this.answers.push({ route, label: route, status: answer.status, body });
+  }
+
+  /** The app's answer to the request with the person's cookie. */
+  async #asked(request: Request): Promise<Response> {
+    const headers = new Headers(request.headers);
+    if (this.#cookie !== '') headers.set('Cookie', this.#cookie);
+    return this.#app.fetch(new Request(request, { headers }));
   }
 }

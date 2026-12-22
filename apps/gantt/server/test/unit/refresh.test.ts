@@ -73,6 +73,21 @@ test('a refresh pulls and reads the priorities', async () => {
   assert.deepEqual([source.pulls, built.plan.projects[0]?.priority], [1, 9]);
 });
 
+test('a refresh tells whoever follows once the plan is built; a read, and a refresh that failed, tell nobody', async () => {
+  const told: string[] = [];
+  const made = (source: FakeTasks): PlanService =>
+    new PlanService({
+      ...planSources(source),
+      tell: () => (told.push(`after ${String(source.pulls)}`), Promise.resolve()),
+    });
+  const service = made(new FakeTasks(sourcedTasks()));
+  await service.last();
+  const before = [...told];
+  await service.refresh();
+  await assert.rejects(made(new FakeTasks(sourcedTasks(), true)).refresh(), /source down/);
+  assert.deepEqual([before, told], [[], ['after 1']]);
+});
+
 test('Jira failing is an error', async () => {
   const service = new PlanService(planSources(new FakeTasks(sourcedTasks(), true)));
   await assert.rejects(service.refresh(), /source down/);

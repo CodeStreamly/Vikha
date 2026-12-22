@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A person's mark: a digest of their access, then one of everything their page shows, so it changes only when
+ * something they may see did.
+ *
+ * @remarks
+ * What is digested is narrowed as each route narrows its answer: the plan to the person's access (`seen.ts`), the
+ * workspace's settings to the settings area, the members to the people area; the shared settings go to everyone in the
+ * workspace. The keys are put in one order, so the same things read back from the database in another order make the
+ * same mark.
+ *
+ * @security every follower - what a person may not see never changes their mark, so it cannot tell them of it
+ */
+import type { Access, WorkspaceMember, WorkspaceView } from '@vikha/domain';
+import type { KeptSettings } from './conflict.ts';
+import { byText } from './days.ts';
+import { builtSeen, type Built } from './seen.ts';
+
+/** What the workspace holds that a page shows. */
+export interface Shown {
+  /** The workspace's name. */
+  readonly name: string;
+  readonly built: Built;
+  readonly settings: KeptSettings | null;
+  readonly workspace: WorkspaceView | null;
+  readonly members: readonly WorkspaceMember[];
+}
+
+/** The value with an object's keys in order; anything else as it is. */
+function inOrder(_key: string, value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => byText(a, b)));
+}
+
+/** The mark of what one with this access sees of the workspace: `<their access>.<what they see>`, each digested. */
+export function seenMark(shown: Shown, access: Access, digest: (text: string) => string): string {
+  const { name, built, settings, workspace, members } = shown;
+  const seen = {
+    ...{ name, settings, built: builtSeen(built, access) },
+    workspace: access.areas.settings === 'none' ? null : workspace,
+    members: access.areas.people === 'none' ? null : members,
+  };
+  return [access, seen].map((part) => digest(JSON.stringify(part, inOrder))).join('.');
+}

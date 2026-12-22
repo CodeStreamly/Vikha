@@ -11,6 +11,7 @@
 import { PgBoss } from 'pg-boss';
 import { z } from 'zod';
 import type { BackgroundJobs, ErrorReporter, JobName } from '../../application/ports.ts';
+import { databaseAt } from './connection.ts';
 
 /** How a queue tries a failed job again, and how often its worker looks for work. */
 interface QueuePolicy {
@@ -93,9 +94,8 @@ export class PgBossJobs implements BackgroundJobs {
  * @throws The pg-boss error when its schema is missing or older than this release needs.
  */
 export async function startQueues(url: string, password: string | null, reporter: ErrorReporter): Promise<PgBoss> {
-  const target = new URL(url);
-  if (password !== null) target.password = encodeURIComponent(password);
-  const boss = new PgBoss({ connectionString: target.toString(), schema: 'public', migrate: false, max: 2 });
+  const connectionString = databaseAt(url, password);
+  const boss = new PgBoss({ connectionString, schema: 'public', migrate: false, max: 2 });
   boss.on('error', (error) => {
     reporter.report(error, { source: 'jobs' });
   });

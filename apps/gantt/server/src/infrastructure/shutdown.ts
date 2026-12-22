@@ -14,6 +14,8 @@ type Step = () => Promise<void>;
 export interface Serving {
   readonly server: Server;
   readonly stopped: Promise<void>;
+  /** Ends the answers kept open for as long as the server serves, just before it closes, so they do not hold it. */
+  readonly ending?: () => void;
 }
 
 /** Run each step in turn; a failure is reported and the next step still runs. */
