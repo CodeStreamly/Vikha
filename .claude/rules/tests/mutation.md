@@ -11,7 +11,8 @@ paths:
 # A test that guards a line fails when that line is broken
 
 - A test that claims to guard a behaviour is proven once by hand: break the line it names, run it, see it fail,
-  restore the line (copy the file first and write the copy back; never `git checkout` a file with other changes).
+  restore the line (copy the file first into `_to_delete/` of the same working copy, never into a shared temporary
+  folder, and write the copy back; never `git checkout` a file with other changes).
 - **Every gate mutates the lines a change touches** (`*:mutation-changed`, `scripts/checks/mutation_changed.py`):
   Stryker on what the change adds or edits since `origin/main` and on every new file, incremental where the test
   runner names its tests (Vitest; the page's `command` runner runs every changed mutant again, since Stryker cannot see

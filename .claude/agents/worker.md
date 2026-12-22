@@ -16,6 +16,9 @@ worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in i
   the repository checks' tests, whichever cover the files you changed. Run light, since the main session's full run may
   go beside yours: single test files with two test workers, never a whole suite or Stryker. The two at once overload
   the Mac, and tests fail on their time limits.
+- Every file you make beside the work (a copy of a source file before you break it, a patch, a log) goes into
+  `_to_delete/` at the root of your own worktree, which git ignores. Never into `$TMPDIR`, `/tmp` or the scratchpad:
+  every worker shares them, and one restores another's file over its own.
 - Never start the app or `docker compose`: the app on port 63200 runs from the main copy only. Tests use their own
   throwaway databases (`TEST_DATABASE_URL`); never the live one.
 - Never record the guard manifest: the main session reviews guard changes and records them after the merge.
