@@ -18,6 +18,9 @@ import {
 } from '@vikha/domain';
 import { invoiceShown, receiptShown, type StoredFinance, type StoredPayment } from './stored.ts';
 
+/** The prefix of every note about payments: they go only to one who sees them all (`seen.ts`). */
+export const PAYMENTS_NOTE = 'Payments: ';
+
 /** The payments the chart draws, its money settings, what it cannot place, and why. */
 export interface Attached {
   readonly payments: GanttPayment[];

@@ -24,7 +24,7 @@ import type { Services, Site } from './services.ts';
 import { matchRoutes } from './match.ts';
 import { memberRoutes } from './members.ts';
 import { accessIn, rightsRoutes } from './rights.ts';
-import { planSeen } from '../domain/seen.ts';
+import { builtSeen } from '../domain/seen.ts';
 import { signInRoutes } from './signIn.ts';
 import { switcherRoutes } from './switcher.ts';
 import { pageText } from './pages.ts';
@@ -50,12 +50,12 @@ function planRoutes(app: Hono<Bound>, services: Services): void {
   });
   app.get('/api/plan', async (c) => {
     const built = await servicesIn(c).plan.last();
-    return json(c, 200, { plan: planSeen(built.plan, accessIn(c, services)), notes: built.notes });
+    return json(c, 200, builtSeen(built, accessIn(c, services)));
   });
   app.post('/api/refresh', async (c) => {
     try {
       const built = await servicesIn(c).plan.refresh();
-      return json(c, 200, { plan: planSeen(built.plan, accessIn(c, services)), notes: built.notes });
+      return json(c, 200, builtSeen(built, accessIn(c, services)));
     } catch (error: unknown) {
       if (error instanceof NotConnectedError) return json(c, 409, { error: error.message, reason: 'not-connected' });
       return failed(c, services, { error, status: 502, message: `The refresh failed: ${firstLine(error)}` });

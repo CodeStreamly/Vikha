@@ -10,18 +10,13 @@
  * plan and the page says the refresh failed.
  */
 import type { GanttPlan } from '@vikha/domain';
-import { place } from '../domain/placing.ts';
+import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
+import type { Built } from '../domain/seen.ts';
 import { costShown } from '../domain/stored.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
 import type { Clock, CostsStore, PaymentsStore, Priorities, TaskSource, TeamSource, TimeOffCalendar } from './ports.ts';
 import { Serial } from '@vikha/domain';
-
-/** A plan, and what could not be read or placed while building it. */
-interface Built {
-  readonly plan: GanttPlan;
-  readonly notes: readonly string[];
-}
 
 /** Where the plan comes from: the tasks, the team, our database, the clock, and the sources it can do without. */
 export interface PlanSources {
@@ -34,9 +29,6 @@ export interface PlanSources {
   readonly costs?: CostsStore | null;
   readonly taskUrlBase?: string;
 }
-
-/** The prefix of every note about payments. */
-const PAYMENTS = 'Payments: ';
 
 /** The message of anything thrown, as Python's `str(exc)` gives it. */
 export function messageOf(error: unknown): string {
@@ -96,7 +88,7 @@ export class PlanService {
 
   /** The built plan with the payments read again. */
   async #repaid(built: Built): Promise<Built> {
-    const notes = built.notes.filter((note) => !note.startsWith(PAYMENTS));
+    const notes = built.notes.filter((note) => !note.startsWith(PAYMENTS_NOTE));
     const attached = await this.#attach(built.plan);
     return { plan: attached.plan, notes: [...notes, ...attached.notes] };
   }
@@ -157,13 +149,13 @@ export class PlanService {
     delete plan.paymentsAsOf;
     if (store) plan.costs = (await store.all()).map(costShown);
     const finance = await payments.finance();
-    if (finance === null) return { plan, notes: [`${PAYMENTS}none imported yet; the chart shows no payments`] };
+    if (finance === null) return { plan, notes: [`${PAYMENTS_NOTE}none imported yet; the chart shows no payments`] };
     const stored = await payments.all();
     const got = place(stored, finance, plan);
     const stamps = [finance.since, ...stored.flatMap((p) => p.log.map((entry) => entry.at))];
     const asOf = stamps.reduce((a, b) => (b > a ? b : a));
     const withPayments: GanttPlan = { ...plan, payments: got.payments, finance: got.finance, paymentsAsOf: asOf };
     if (got.unplaced.length > 0) withPayments.unplaced = got.unplaced;
-    return { plan: withPayments, notes: got.gaps.map((gap) => `${PAYMENTS}${gap}`) };
+    return { plan: withPayments, notes: got.gaps.map((gap) => `${PAYMENTS_NOTE}${gap}`) };
   }
 }

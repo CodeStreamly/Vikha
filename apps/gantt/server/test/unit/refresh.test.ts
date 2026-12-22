@@ -117,6 +117,18 @@ test('a saved receipt reaches the last plan without a pull, and the notes are no
   assert.equal(notes.filter((note) => note.startsWith('Payments: ')).length, 2);
 });
 
+test('reloading the payments keeps what the other sources noted', async () => {
+  const sources = planSources(new FakeTasks(sourcedTasks()), await loadedPayments());
+  const service = new PlanService({ ...sources, priorities: { read: down } });
+  await service.refresh();
+  await service.reloadPayments();
+  const { notes } = await service.last();
+  assert.deepEqual(
+    notes.filter((note) => !note.startsWith('Payments: ')),
+    ['Priorities not read: down'],
+  );
+});
+
 test('reloading before any build waits for the first', async () => {
   const service = new PlanService(planSources(new FakeTasks(sourcedTasks()), await loadedPayments()));
   await service.reloadPayments();

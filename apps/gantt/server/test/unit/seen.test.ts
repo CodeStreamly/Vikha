@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, type Access, type GanttCost, type GanttPayment, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { buildPlan } from '../../src/domain/plan.ts';
-import { isProjectReached, planSeen } from '../../src/domain/seen.ts';
+import { builtSeen, isProjectReached, planSeen } from '../../src/domain/seen.ts';
 import { sources } from '../support.ts';
 
 /** A payment of this project. */
@@ -142,6 +142,20 @@ test('a plan with no money yet, narrowed to the site, still has none', () => {
     undefined,
     [undefined, undefined, 2],
   ]);
+});
+
+test('the notes about payments go only with the money of every project; the others always', () => {
+  const built = { plan: makeSeenPlan(), notes: ['Payments: p-9: no date', 'Priorities not read: down'] };
+  const notesOf = (access: Access): readonly string[] => builtSeen(built, access).notes;
+  assert.deepEqual(
+    [
+      notesOf(makeAccess()),
+      notesOf(makeAccess({ projects: ['site'] })),
+      notesOf(makeAccess({}, { money: 'none' })),
+      builtSeen(built, makeAccess({ projects: ['site'] })).plan.items.map((item) => item.key),
+    ],
+    [built.notes, ['Priorities not read: down'], ['Priorities not read: down'], ['AC-1']],
+  );
 });
 
 test('a record is reached by one who sees its project, or every project; one of no project only by the latter', () => {
