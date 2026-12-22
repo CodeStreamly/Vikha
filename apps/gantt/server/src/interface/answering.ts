@@ -19,7 +19,7 @@ import { requestId } from './bodies.ts';
 import { logLine } from './log.ts';
 
 /**
- * What the routes keep about a request: its id, the copy's sign-in as it stood when the request came (null: none), the
+ * What the routes keep about a request: its id, the second it came at, the copy's sign-in as it stood when the request came (null: none), the
  * person its session names once the guard checked it, the browser's
  * sign-in it came through (null: the session kept before) and the workspace it asks for, the services of the workspace
  * it is served from, the person's access there.
@@ -27,6 +27,7 @@ import { logLine } from './log.ts';
 export interface Bound {
   Variables: {
     requestId: string;
+    now?: number;
     isLocalCopy?: boolean;
     signIn?: SignInService | null;
     signedIn?: SignedIn;
@@ -42,7 +43,7 @@ export interface Bound {
 export type Ctx = Context<Bound, string>;
 
 /** What a guard keeps about a request for the routes after it. */
-type Kept = 'signedIn' | 'access' | 'services';
+type Kept = 'now' | 'signedIn' | 'access' | 'services';
 
 /**
  * What the guard kept about the request under this name.

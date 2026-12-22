@@ -24,9 +24,13 @@ export type SignInWay =
   | { readonly kind: 'name'; readonly name: string; readonly mark: string }
   | { readonly kind: 'account'; readonly session: Session; readonly email: string };
 
-/** A sign-in as a browser keeps it: its slot (one per name, one per account), its way, the workspaces entered with it. */
+/**
+ * A sign-in as a browser keeps it: its slot (one per name, one per account), when it was made in seconds since the
+ * epoch (0: not told), its way, the workspaces entered with it.
+ */
 export interface KeptSignIn {
   readonly slot: string;
+  readonly at: number;
   readonly way: SignInWay;
   readonly entered: readonly Entered[];
 }

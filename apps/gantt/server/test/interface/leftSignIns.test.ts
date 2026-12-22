@@ -54,11 +54,14 @@ function makeLive(): MemoryIdentities {
   return identities;
 }
 
-/** The cookie Dana's account is kept in. */
+/** The cookie Dana's account was kept in, from before a sign-in's second was told. */
 const DANA = 'vikha_in_a7fd12a9bcb204ffd22cd';
 
-/** What signing in sets: the account's cookie, the workspace opened, the begun sign-in dropped. */
-const SIGNED_IN = [DANA, 'vikha_workspace', 'vikha_verifier'];
+/** The cookie Ola's name is kept in, entered at the stopped clock's second. */
+const OLA = 'vikha_in_n914029106ccb977bde0e_1800000000';
+
+/** What signing in again sets: the account's cookie before dropped, its cookie now, the workspace opened, the begun sign-in dropped. */
+const SIGNED_IN = [DANA, `${DANA}_1800000000`, 'vikha_workspace', 'vikha_verifier'];
 
 test('signing in again with an account ends the session it had, and the one just made opens the copy', async () => {
   const identities = makeLive();
@@ -126,26 +129,20 @@ test('an account left with no workspace, since a name entered its only one, leav
   const identities = makeLive();
   const { browser } = await browserKeeping(identities, [makeAccount()]);
   const [status, , set] = await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
-  assert.deepEqual(
-    [status, set, identities.ended],
-    [200, ['vikha_in_n914029106ccb977bde0e', DANA, 'vikha_workspace'], ['access-0']],
-  );
+  assert.deepEqual([status, set, identities.ended], [200, [OLA, DANA, 'vikha_workspace'], ['access-0']]);
 });
 
-test('a name entered again has no session to end', async () => {
+test('a name entered again in the same second is kept in the same cookie, with no session to end', async () => {
   const identities = makeLive();
   const { browser, reports } = await browserKeeping(identities, []);
   const ola = { method: 'POST', path: '/api/who', body: { name: 'Ola' } } as const;
   await browser(ola);
-  const [status] = await browser(ola);
-  assert.deepEqual([status, identities.ended, reports.reports], [200, [], []]);
+  const [status, , set] = await browser(ola);
+  assert.deepEqual([status, set, identities.ended, reports.reports], [200, [OLA, 'vikha_workspace'], [], []]);
 });
 
 test('on a copy whose sign-in was taken away, an account left with no workspace only leaves the browser', async () => {
   const { browser, reports } = await browserKeeping(makeLive(), [makeAccount()], { signIn: null });
   const [status, , set] = await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
-  assert.deepEqual(
-    [status, set, reports.reports],
-    [200, ['vikha_in_n914029106ccb977bde0e', DANA, 'vikha_workspace'], []],
-  );
+  assert.deepEqual([status, set, reports.reports], [200, [OLA, DANA, 'vikha_workspace'], []]);
 });

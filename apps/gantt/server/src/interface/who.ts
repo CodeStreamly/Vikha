@@ -27,7 +27,7 @@ import { isLocalCopy } from './hosts.ts';
 import { entering } from './leftSignIns.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-import { chosenSignIn, keptSignIns, leavingLines, signInOf, slotFor } from './signIns.ts';
+import { chosenSignIn, keptSignIns, leavingLines, nowOf, signInOf, slotFor } from './signIns.ts';
 
 /** The cookie that keeps the name of the person entered. */
 const WHO = 'vikha_who';
@@ -62,7 +62,7 @@ async function entered(c: Ctx, at: { services: Services; served: ServedWorkspace
   if (person === null) throw new NotAllowedError('This copy has no workspace for this name');
   const workspace = own.workspace.held();
   const way = { kind: 'name', name, mark: at.services.names.mark(name) } as const;
-  const signIn = { slot: slotFor('name', name), way, entered: [] };
+  const signIn = { slot: slotFor('name', name), at: nowOf(c), way, entered: [] };
   const opened = workspace === null ? null : { id: workspace.id, name: workspace.name };
   const answer = json(c, 200, { person: toldOf(person) });
   const lines = await entering(c, own.reporter, { signIn, workspace: opened });

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The sign-ins a browser keeps (#245), one cookie each, `vikha_in_<slot>`.
+ * The sign-ins a browser keeps (#245), one cookie each, `vikha_in_<slot>_<the second it was made at>`.
  *
  * @remarks
  * Each holds its way (a name typed on a local copy, or an account's session) and the workspaces entered with it;
@@ -10,15 +10,17 @@
  * it keeps. A name holds only with the copy's mark of it, so a copy installed anew does not take another's (#371).
  *
  * One slot per name and per account (a hash of it), so signing in with an account again replaces its session and two
- * cookies never hold one refresh token, which the sign-in server would take as stolen once one of them renews it. A
- * cookie's value is base64url JSON, checked here; one that is not is no sign-in. What a cookie says is only what the
+ * cookies never hold one refresh token, which the sign-in server would take as stolen once one of them renews it. The
+ * second in the name (none in one from before it was told) says which sign-in is the oldest, and keeps two of one
+ * account apart: an answer that drops the one before never drops one made meanwhile, and of the two the last counts.
+ * Only a bounded set is read (`signInBound.ts`); the rest leaves the browser with the answer (`leftSignIns.ts`). A
+ * cookie's value is base64url JSON, checked as it is read (`signInCookies.ts`); one that is not is no sign-in. What a cookie says is only what the
  * browser was told: the person comes from the session's tokens checked with the sign-in server, or from a name typed
  * on a local copy, and every workspace is checked against them on the server (`requestWorkspace.ts`, `switcher.ts`).
  *
  * @security every request - the person comes from a checked session or a local copy's name, never from a cookie's word
  */
 import { createHash } from 'node:crypto';
-import { z } from 'zod';
 import type { EntryService } from '../application/entry.ts';
 import type { Carried, SignInService } from '../application/signIn.ts';
 import type { NameMarks, Session, SignedIn } from '../application/signInPorts.ts';
@@ -26,39 +28,15 @@ import { KEPT } from '../common/kept.ts';
 import { isSameMark } from '../common/sameMark.ts';
 import { enteredWith, type KeptSignIn, type SignInWay } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
-import type { Ctx } from './answering.ts';
-import { cookie, cookieOf, jsonIn } from './cookies.ts';
+import { keptBy, type Ctx } from './answering.ts';
+import { cookie, cookieOf, sentCookies } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
 import type { Services } from './services.ts';
+import { byNewest, pastBound } from './signInBound.ts';
+import { droppedLine, roomOf, signInLine, signInsIn } from './signInCookies.ts';
 
 /** The cookie that names the workspace a browser has open. */
 export const OPEN = 'vikha_workspace';
-
-/** The start of a kept sign-in's cookie's name. */
-const PREFIX = 'vikha_in_';
-
-/** A kept sign-in's cookie in a Cookie header, its slot (`n` or `a` and twenty hex digits) and its value caught. */
-const KEPT_COOKIE = /(?:^|;)\s*vikha_in_([an][0-9a-f]{20})=([^;]*)/gu;
-
-/** What the pattern catches of a kept sign-in's cookie: the whole, its slot and its value. */
-const CAUGHT = z.tuple([z.string(), z.string(), z.string()]);
-
-/** A kept sign-in's cookie's value, once read. */
-const KEPT_SIGN_IN = z
-  .object({
-    way: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('name'), name: z.string().min(1).max(200), mark: z.string().min(1).max(64) }).strict(),
-      z
-        .object({
-          kind: z.literal('account'),
-          session: z.object({ access: z.string().min(1).max(4096), refresh: z.string().min(1).max(1024) }).strict(),
-          email: z.string().max(320),
-        })
-        .strict(),
-    ]),
-    entered: z.array(z.object({ id: z.string().max(64), name: z.string().max(200) }).strict()).max(50),
-  })
-  .strict();
 
 /** The Set-Cookie lines that keep a session the way a browser kept it before it kept several. */
 function legacyLines(session: Session): string[] {
@@ -79,28 +57,24 @@ export function slotFor(kind: SignInWay['kind'], key: string): string {
   return `${kind.charAt(0)}${hash.slice(0, 20)}`;
 }
 
-/** The sign-ins the browser keeps, by slot; a cookie that is not one, in its name or its value, is no sign-in. */
+/** The second the request came at. */
+export function nowOf(c: Ctx): number {
+  return keptBy(c, 'now', 'the sign-in kept at its start');
+}
+
+/** The last sign-in of each name and account among these, by slot. */
+export function lastOfEach(c: Ctx, signIns: readonly KeptSignIn[]): KeptSignIn[] {
+  const newest = byNewest(signIns, nowOf(c));
+  const last = newest.filter((one, at) => newest.findIndex(({ slot }) => slot === one.slot) === at);
+  return last.sort((one, other) => one.slot.localeCompare(other.slot));
+}
+
+/** The sign-ins the browser keeps, by slot: within the bound, the one the request goes through always among them. */
 export function keptSignIns(c: Ctx): KeptSignIn[] {
-  const header = c.req.header('Cookie');
-  if (header === undefined) return [];
-  const kept = [...header.matchAll(KEPT_COOKIE)].flatMap((match) => {
-    const [, slot, value] = CAUGHT.parse([...match]);
-    const read = jsonIn(value);
-    const parsed = read.ok ? KEPT_SIGN_IN.safeParse(read.value) : null;
-    return parsed?.success === true ? [{ slot, ...parsed.data }] : [];
-  });
-  return kept.sort((one, other) => one.slot.localeCompare(other.slot));
-}
-
-/** The Set-Cookie line that keeps this sign-in. */
-export function signInLine(signIn: KeptSignIn): string {
-  const value = Buffer.from(JSON.stringify({ way: signIn.way, entered: signIn.entered })).toString('base64url');
-  return cookie(`${PREFIX}${signIn.slot}`, value, { path: '/', seconds: KEPT });
-}
-
-/** The Set-Cookie line that drops the sign-in in this slot. */
-function droppedLine(slot: string): string {
-  return cookie(`${PREFIX}${slot}`, '', { path: '/', seconds: 0 });
+  const last = lastOfEach(c, signInsIn(sentCookies(c)));
+  const by = chosenSignIn(c, last)?.by ?? null;
+  const over = pastBound(last, { now: nowOf(c), roomOf, isInUse: (one) => one === by });
+  return last.filter((one) => !over.includes(one));
 }
 
 /** The Set-Cookie line that opens this workspace (none: forgets which was open). */
@@ -199,12 +173,13 @@ export function lastPerName(lines: readonly string[]): string[] {
 export function enteringLines(held: readonly KeptSignIn[], signIn: KeptSignIn, workspace: Entered | null): string[] {
   const { kept, dropped } = enteredWith(held, signIn, workspace);
   const open = workspace === null ? [] : [openLine(workspace.id)];
-  return [...kept.map((one) => signInLine(one)), ...dropped.map((slot) => droppedLine(slot)), ...open];
+  const left = held.filter(({ slot }) => dropped.includes(slot));
+  return [...kept.map((one) => signInLine(one)), ...left.map((one) => droppedLine(one)), ...open];
 }
 
 /** The Set-Cookie lines that leave the sign-in a request came through, when it is one the browser keeps: none else. */
 export function leavingLines(by: KeptSignIn | null): string[] {
-  return by === null ? [] : [droppedLine(by.slot), openLine(null)];
+  return by === null ? [] : [droppedLine(by), openLine(null)];
 }
 
 /**

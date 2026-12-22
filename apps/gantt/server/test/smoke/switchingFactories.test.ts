@@ -38,6 +38,7 @@ test('a kept sign-in is the name Dana with Acme, fresh on every call, and the sw
     [
       {
         slot: 'n-dana',
+        at: 0,
         way: { kind: 'name', name: 'Dana', mark: 'hMua9OeYWx34Q7D2D4G24tBbaGs2gJ2PLGVIfQxRgbQ' },
         entered: [{ id: 'acme-1', name: 'Acme' }],
       },

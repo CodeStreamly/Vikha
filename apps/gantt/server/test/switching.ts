@@ -11,7 +11,8 @@
  */
 import type { HeldSignIn, KeptSignIn, SignInWay } from '../src/application/switcher.ts';
 import { Sealer } from '../src/infrastructure/sealing.ts';
-import { signInLine, slotFor } from '../src/interface/signIns.ts';
+import { signInLine } from '../src/interface/signInCookies.ts';
+import { slotFor } from '../src/interface/signIns.ts';
 import type {
   Addressed,
   AskedWorkspace,
@@ -51,7 +52,7 @@ export function makeNameWay(name = 'Dana'): SignInWay {
 
 /** The Cookie header of a browser that entered a local copy by this name, as `POST /api/who` keeps it, or with this way. */
 export function makeNameCookie(name = 'Ola', mark = makeNameWay(name)): string {
-  const line = signInLine({ slot: slotFor('name', name), way: mark, entered: [] });
+  const line = signInLine({ slot: slotFor('name', name), at: 0, way: mark, entered: [] });
   return line.slice(0, line.indexOf(';'));
 }
 
@@ -64,7 +65,7 @@ export function keptCookie(signIn: KeptSignIn): [string, string] {
 
 /** The name Dana typed on a local copy, kept by the browser with Acme entered under it. */
 export function makeKeptSignIn(over: Partial<KeptSignIn> = {}): KeptSignIn {
-  return { slot: 'n-dana', way: makeNameWay(), entered: [makeEntered()], ...over };
+  return { slot: 'n-dana', at: 0, way: makeNameWay(), entered: [makeEntered()], ...over };
 }
 
 /** The copy's workspaces in memory: who is in which, by email, and every workspace made, in order. */

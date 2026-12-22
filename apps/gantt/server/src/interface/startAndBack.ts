@@ -19,7 +19,7 @@ import { begunLine, begunProof, NO_BEGUN } from './begunSignIn.ts';
 import { bare, cookieOf } from './cookies.ts';
 import { entering } from './leftSignIns.ts';
 import type { ServedWorkspaces } from './services.ts';
-import { OPEN, signInOf, slotFor } from './signIns.ts';
+import { nowOf, OPEN, signInOf, slotFor } from './signIns.ts';
 
 /** Told to a person whose sign-in ran out, or is not one this copy or browser began. */
 const EXPIRED = 'The sign-in expired; start it again';
@@ -52,7 +52,7 @@ async function signedInto(
   const { workspace: copy, reporter } = await served.forPerson(person.email, cookieOf(c, OPEN) ?? null);
   const workspace = copy.held();
   const way = { kind: 'account', session, email: person.email } as const;
-  const signIn: KeptSignIn = { slot: slotFor('account', person.id), way, entered: [] };
+  const signIn: KeptSignIn = { slot: slotFor('account', person.id), at: nowOf(c), way, entered: [] };
   const entered = workspace === null ? null : { id: workspace.id, name: workspace.name };
   return sentTo(c, '/', [...(await entering(c, reporter, { signIn, workspace: entered })), NO_BEGUN]);
 }

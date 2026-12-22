@@ -46,7 +46,7 @@ import { logLine } from './interface/log.ts';
 import { partsFor, tasksRoot } from './parts.ts';
 
 /** What every workspace's services share: the product's version and build, the rates, the updates, the reporter. */
-export type CopyWide = Pick<Services, 'version' | 'build' | 'rates' | 'updates' | 'reporter' | 'names'>;
+export type CopyWide = Pick<Services, 'version' | 'build' | 'rates' | 'updates' | 'reporter' | 'names' | 'moment'>;
 
 /** Where the sign-in server is, by the environment; null when it names none. */
 export function signInAuth(env: Env): SupabaseAuth | null {

@@ -41,7 +41,7 @@ import {
   type MemoryPayments,
 } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
-import { accessOver } from './access.ts';
+import { accessOver, StoppedMoment } from './access.ts';
 import { followedOver } from './changing.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
 import { SignInService } from '../src/application/signIn.ts';
@@ -140,6 +140,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     changes: followedOver({ workspace, plan: plans, settings, team: members }).changes,
     entry: makeEntry(workspace),
     names: new Sealer(makeKey()),
+    moment: new StoppedMoment(),
     match: new TrackerMatchService(workspace),
   };
 }

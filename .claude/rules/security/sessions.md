@@ -23,6 +23,8 @@ paths:
   present proves nothing.
 - **Sessions end server side.** Supabase Auth keeps its own. A copy with its own client keeps them in
   `sign_in_sessions`: only the token's SHA-256, and signing out deletes the row. No other token table for people.
+- **A session that leaves the browser ends at the server too** (`interface/leftSignIns.ts`): replaced by signing in
+  again, left with no workspace, or past the bound a browser keeps; one that cannot be ended is only reported.
 - **Google's `sub` is the person** in a copy with its own client: an address known under another `sub` is refused,
   signed in or not (`sign_in_accounts`). It is bound to an address only once the person is admitted; nothing is kept
   of anyone refused. The address counts as theirs only where Google answers for it (`@gmail.com`, or a verified one

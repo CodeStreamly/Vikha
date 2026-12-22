@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import type { Bound, Ctx } from '../../src/interface/answering.ts';
 import { servicesIn } from '../../src/interface/requestWorkspace.ts';
 import { signedInPerson } from '../../src/interface/signIn.ts';
-import { signInOf } from '../../src/interface/signIns.ts';
+import { nowOf, signInOf } from '../../src/interface/signIns.ts';
 
 test.each([
   ['the person', (c: Ctx): unknown => signedInPerson(c), '/api/open is not behind the session guard'],
@@ -19,6 +19,7 @@ test.each([
     (c: Ctx): unknown => servicesIn(c).version,
     "/api/open is not behind the guard that finds the request's workspace",
   ],
+  ['the second it came at', (c: Ctx): unknown => nowOf(c), '/api/open is not behind the sign-in kept at its start'],
   ['the sign-in', (c: Ctx): unknown => signInOf(c) === null, '/api/open is not behind the sign-in kept at its start'],
 ])('a route reading %s outside its guard throws, naming the path that is left open', async (_what, read, said) => {
   const app = new Hono<Bound>();

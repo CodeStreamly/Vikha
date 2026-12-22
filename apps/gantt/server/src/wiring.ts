@@ -69,6 +69,7 @@ import {
 } from './served.ts';
 import { foundUp, JsonPaymentsFile, productVersion } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
+import { SystemMoment } from './infrastructure/secrets.ts';
 import { repeat } from './infrastructure/repeat.ts';
 import { CachedBuilds } from './infrastructure/imageBuilds.ts';
 import { CachedReleases, COMMITS, RegistryReleases, RELEASE_NOTES, UPDATE_GUIDE } from './infrastructure/registry.ts';
@@ -156,7 +157,8 @@ function copyWide(env: Env, db: Kysely<Database>, around: Pick<Services, 'report
   const [log, channels] = [new DbNightLog(db), new DbChannel(db)];
   const night = { clock, zoned: following(workspace), settings, log, channels, reporter };
   const rates = new RateService(new NbuApi(), new DbRates(db), clock);
-  return { ...copy, reporter, rates, updates: updatesFor(env, copy, night), names: sealerOf(env) };
+  const updates = updatesFor(env, copy, night);
+  return { ...copy, reporter, rates, updates, names: sealerOf(env), moment: new SystemMoment() };
 }
 
 /**

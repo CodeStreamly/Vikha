@@ -12,14 +12,32 @@ export function cookie(
   return `${name}=${value}; Path=${scope.path}; Max-Age=${String(scope.seconds)}; HttpOnly; Secure; SameSite=Lax`;
 }
 
-/** The value of the request's cookie of this name; undefined when it sends none. */
-export function cookieOf(c: Ctx, name: string): string | undefined {
-  const pair = c.req
-    .header('Cookie')
-    ?.split(';')
+/** The value of the cookie of this name in a Cookie header; undefined when it holds none. */
+export function cookieIn(header: string, name: string): string | undefined {
+  const pair = header
+    .split(';')
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${name}=`));
   return pair?.slice(name.length + 1);
+}
+
+/** The request's Cookie header; empty when it sends none. */
+export function sentCookies(c: Ctx): string {
+  return c.req.header('Cookie') ?? '';
+}
+
+/** The value of the request's cookie of this name; undefined when it sends none. */
+export function cookieOf(c: Ctx, name: string): string | undefined {
+  return cookieIn(sentCookies(c), name);
+}
+
+/**
+ * The Cookie header the browser sends after this answer: each cookie set before the ones it sent, so of two with one
+ * name the first is the one it keeps, and one dropped is there with no value.
+ */
+export function cookiesAfter(c: Ctx): string {
+  const set = c.res.headers.getSetCookie().map((line) => line.slice(0, line.indexOf(';')));
+  return [...set, sentCookies(c)].join('; ');
 }
 
 /** A cookie's value read as JSON, or why it is not. */

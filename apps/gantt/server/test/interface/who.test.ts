@@ -123,7 +123,7 @@ test('AC1: the name typed is kept in a closed cookie of its own with the workspa
       { person: makeLocalOwner('Ola Berg') },
       [200, { person: makeLocalOwner('Ola Berg'), ways: ['name'], empty: false }, ''],
       [
-        'vikha_in_nebbb56d772d2d839ceae=eyJ3YXkiOnsia2luZCI6Im5hbWUiLCJuYW1lIjoiT2xhIEJlcmciLCJtYXJrIjoicm04SEZqQi1yX3hUUXUwYWtRU1kwYzJMSTIxNllhcW1xWk5qRjdiZVQtVSJ9LCJlbnRlcmVkIjpbeyJpZCI6IndvcmtzcGFjZS0xIiwibmFtZSI6IkFjbWUifV19; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
+        'vikha_in_nebbb56d772d2d839ceae_1800000000=eyJ3YXkiOnsia2luZCI6Im5hbWUiLCJuYW1lIjoiT2xhIEJlcmciLCJtYXJrIjoicm04SEZqQi1yX3hUUXUwYWtRU1kwYzJMSTIxNllhcW1xWk5qRjdiZVQtVSJ9LCJlbnRlcmVkIjpbeyJpZCI6IndvcmtzcGFjZS0xIiwibmFtZSI6IkFjbWUifV19; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
         'vikha_workspace=workspace-1; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
       ],
     ],

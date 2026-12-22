@@ -1,16 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The sign-ins that leave a browser when another one enters: one signed in again, or one left with no workspace, each
- * account's session ended at the server too.
+ * The sign-ins that leave a browser: one signed in again, one left with no workspace when another enters, and those
+ * past the bound (`signInBound.ts`), each account's session ended at the server too.
  *
  * @security every session replaced or dropped - it opens nothing once the browser keeps it no more
  */
+import type { MiddlewareHandler } from 'hono';
 import type { ErrorReporter } from '../application/ports.ts';
 import { enteredWith, type KeptSignIn } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
-import { requestFields, type Ctx } from './answering.ts';
-import { enteringLines, keptSignIns, signInOf } from './signIns.ts';
+import { requestFields, type Bound, type Ctx } from './answering.ts';
+import { cookieIn, cookiesAfter, sentCookies } from './cookies.ts';
+import { MOST, pastBound } from './signInBound.ts';
+import { droppedLine, nameOf, roomOf, signInsIn } from './signInCookies.ts';
+import { chosenSignIn, enteringLines, lastOfEach, nowOf, OPEN, signInOf } from './signIns.ts';
 
 /** A sign-in just made, and the workspace it entered; null when it entered none. */
 interface Entering {
@@ -37,15 +41,59 @@ async function endSessions(c: Ctx, reporter: ErrorReporter, left: readonly KeptS
   await Promise.all(ending);
 }
 
+/** Every sign-in the request's cookies hold, the ones past the bound and those another took the place of included. */
+function sentSignIns(c: Ctx): KeptSignIn[] {
+  return signInsIn(sentCookies(c));
+}
+
 /** The Set-Cookie lines that keep this sign-in among the browser's own, the sessions it takes the place of ended. */
 export async function entering(
   c: Ctx,
   reporter: ErrorReporter,
   { signIn, workspace }: Entering,
 ): Promise<readonly string[]> {
-  const held = keptSignIns(c);
+  const sent = sentSignIns(c);
+  const held = lastOfEach(c, sent);
   const { dropped } = enteredWith(held, signIn, workspace);
-  const left = held.filter(({ slot }) => slot === signIn.slot || dropped.includes(slot));
-  await endSessions(c, reporter, left);
-  return enteringLines(held, signIn, workspace);
+  const before = sent.filter(({ slot }) => slot === signIn.slot);
+  await endSessions(c, reporter, [...before, ...held.filter(({ slot }) => dropped.includes(slot))]);
+  const replaced = before.filter((one) => nameOf(one) !== nameOf(signIn));
+  return [...replaced.map((one) => droppedLine(one)), ...enteringLines(held, signIn, workspace)];
+}
+
+/**
+ * The sign-ins that leave the browser once this answer reaches it: each one a later one took the place of, then those
+ * past the bound, the oldest first.
+ *
+ * @remarks
+ * In use, so never past the bound, are the sign-in the request came through and the one that entered the workspace the
+ * answer leaves open, which one just made does. No more leave with one answer than a browser may keep, so the calls
+ * that end them stay bounded; the rest leaves with the next.
+ */
+function leaving(c: Ctx): KeptSignIn[] {
+  const [sent, after] = [sentSignIns(c), cookiesAfter(c)];
+  const lastSent = lastOfEach(c, sent);
+  const names = new Set(sent.map((one) => nameOf(one)));
+  const current = new Set(lastSent.map((one) => nameOf(one)));
+  const jar = signInsIn(after);
+  const last = lastOfEach(
+    c,
+    jar.filter((one) => current.has(nameOf(one)) || !names.has(nameOf(one))),
+  );
+  const by = chosenSignIn(c, lastSent)?.by ?? null;
+  const open = cookieIn(after, OPEN);
+  const isInUse = (one: KeptSignIn): boolean =>
+    (by !== null && nameOf(by) === nameOf(one)) || one.entered.some((entered) => entered.id === open);
+  const past = pastBound(last, { now: nowOf(c), roomOf, isInUse });
+  return [...jar.filter((one) => !last.includes(one)), ...past].slice(0, MOST);
+}
+
+/** Every answer brings the browser's sign-ins within the bound: those past it dropped, their sessions ended. */
+export function keptWithinBound(reporter: ErrorReporter): MiddlewareHandler<Bound> {
+  return async (c, next) => {
+    await next();
+    const left = leaving(c);
+    for (const one of left) c.res.headers.append('Set-Cookie', droppedLine(one));
+    await endSessions(c, reporter, left);
+  };
 }

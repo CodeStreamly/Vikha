@@ -57,8 +57,8 @@ async function afterExpiry(path: string): Promise<readonly [number, string[]]> {
 /** The cookie a begun sign-in waits in, base64url JSON: verifier `secret-1`, state `secret-2`, nonce `secret-3`. */
 const BEGUN = 'vikha_verifier=eyJ2ZXJpZmllciI6InNlY3JldC0xIiwic3RhdGUiOiJzZWNyZXQtMiIsIm5vbmNlIjoic2VjcmV0LTMifQ';
 
-/** Dana's account's own cookie: one per account, named by a hash of her id at the sign-in server. */
-const DANA_COOKIE = 'vikha_in_a7fd12a9bcb204ffd22cd';
+/** Dana's account's own cookie: one per account, named by a hash of her id at the sign-in server, and the second. */
+const DANA_COOKIE = 'vikha_in_a7fd12a9bcb204ffd22cd_1800000000';
 
 /**
  * The value of Dana's cookie, base64url JSON: her way in (the account's session, `access-1` and `refresh-1`, her

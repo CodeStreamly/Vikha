@@ -18,6 +18,7 @@ import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
 import { bare, cookie } from './cookies.ts';
+import { keptWithinBound } from './leftSignIns.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import {
   carried,
@@ -185,8 +186,10 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
 export function signInRoutes(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
   app.use((c, next) => {
     c.set('signIn', services.signIn);
+    c.set('now', services.moment.seconds());
     return next();
   });
+  app.use(keptWithinBound(services.reporter));
   whoRoutes(app, services, served);
   sessionRoute(app, services, served);
   app.use(sessionGuard(services));

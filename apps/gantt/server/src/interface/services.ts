@@ -7,7 +7,7 @@ import type { AgentAccess } from '../application/access.ts';
 import type { CredentialKind } from '../application/accessPorts.ts';
 import type { ChangesService } from '../application/changes.ts';
 import type { CostsService, PaymentsService } from '../application/money.ts';
-import type { AgentKeys, ErrorReporter, SettingsStore } from '../application/ports.ts';
+import type { AgentKeys, ErrorReporter, Moment, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
 import type { PlanEventsService } from '../application/planEvents.ts';
 import type { PlanService } from '../application/refresh.ts';
@@ -63,6 +63,8 @@ export interface Services {
   readonly entry: EntryService;
   /** The copy's marks of the names its browsers keep, so a name holds only in the copy that took it. */
   readonly names: NameMarks;
+  /** Now, which each request's sign-ins are kept and ordered by. */
+  readonly moment: Moment;
   /** Who each person is in the workspace, and the changes to their access. */
   readonly team: TeamAccess;
   /** Who the person who entered is among the tracker's people. */

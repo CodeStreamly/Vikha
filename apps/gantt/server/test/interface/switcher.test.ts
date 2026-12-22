@@ -15,7 +15,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
-import { signInLine } from '../../src/interface/signIns.ts';
+import { signInLine } from '../../src/interface/signInCookies.ts';
 import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
@@ -24,7 +24,7 @@ import { browserOn, listed } from '../switcherApp.ts';
 import { makeEntered, makeKeptSignIn, type Browser } from '../switching.ts';
 
 /** The cookie Ola's name is kept in. */
-const OLA = 'vikha_in_n914029106ccb977bde0e';
+const OLA = 'vikha_in_n914029106ccb977bde0e_1800000000';
 
 /** The name a workspace's settings carry, as the page reads them. */
 function nameIn(answer: unknown): unknown {
