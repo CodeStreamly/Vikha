@@ -82,7 +82,7 @@ export async function recordReceipt(services: Services, sent: AgentReceipt, reac
   const summary = `${byAgent(reach)}received ${String(sent.amount)} ${payment.currency} on ${sent.date}`;
   const by = await authorOf(services.workspace, reach.person?.email ?? null, sent.by);
   const change = { action: 'receipt.add' as const, by, comment: sent.comment, summary };
-  const opened = { id: sent.payment, seen: payment.log?.length ?? 0 };
+  const opened = { id: sent.payment, seen: payment.log?.length ?? 0, projects: reach.access.projects };
   return { payment: await services.money.save(opened, [...payment.received, receipt], change) };
 }
 

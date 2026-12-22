@@ -61,7 +61,7 @@ test('the import needs the file', async () => {
 test('a save logs the change and returns the payment as drawn', async () => {
   const [money] = paymentsService(await loadedPayments());
   const change = { action: 'receipt.delete', by: 'dev-1', comment: 'duplicate', summary: 'Removed 100 $' } as const;
-  const saved = await money.save({ id: 'PL-5', seen: 0 }, [], change);
+  const saved = await money.save({ id: 'PL-5', seen: 0, projects: 'all' }, [], change);
   assert.deepEqual([saved.received, saved.epic], [[], null]);
   assert.deepEqual(saved.log, [{ at: '2026-12-03T14:05', ...change }]);
 });
@@ -70,10 +70,10 @@ test('a second save of a payment opened before the first is refused naming it, a
   const store = await loadedPayments();
   const [money] = paymentsService(store);
   const change = { action: 'receipt.delete', by: 'dev-1', comment: 'duplicate', summary: 'Removed 100 $' } as const;
-  await money.save({ id: 'PL-5', seen: 0 }, [], change);
+  await money.save({ id: 'PL-5', seen: 0, projects: 'all' }, [], change);
   const late = { ...change, by: 'pm-1', summary: 'Removed 50 $' };
   await assert.rejects(
-    money.save({ id: 'PL-5', seen: 0 }, [], late),
+    money.save({ id: 'PL-5', seen: 0, projects: 'all' }, [], late),
     new ConflictError(
       'This payment changed since you opened it: 2026-12-03T14:05 dev-1 - Removed 100 $. ' +
         'Reload the page and enter your change again.',
@@ -88,7 +88,7 @@ test('a second save of a payment opened before the first is refused naming it, a
 test.each(['PL-404', 'PL-3'])('only payments on the chart can be saved: %s', async (id) => {
   const [money] = paymentsService(await loadedPayments());
   const change = { action: 'receipt.delete', by: 'dev-1', comment: 'c', summary: 's' } as const;
-  await assert.rejects(money.save({ id, seen: 0 }, [], change), new NotFoundError(id));
+  await assert.rejects(money.save({ id, seen: 0, projects: 'all' }, [], change), new NotFoundError(id));
 });
 
 test('a rate is asked of the NBU once', async () => {

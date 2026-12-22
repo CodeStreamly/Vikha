@@ -33,6 +33,11 @@ export interface Books {
   readonly clock: Clock;
 }
 
+/** A payment as its person opened it, and the projects they see: one of another project is not found for them. */
+interface OpenedPayment extends Opened {
+  readonly projects: Access['projects'];
+}
+
 /** Importing the payments file and recording money received. */
 export class PaymentsService {
   readonly #books: Books;
@@ -61,14 +66,16 @@ export class PaymentsService {
   /**
    * Record money received on one payment, opened at version `opened.seen` (the length of its log then).
    *
-   * @throws NotFoundError, RefusedError or ConflictError (its message goes to the form).
+   * @throws NotFoundError (also for a payment of a project its person does not see), RefusedError or ConflictError
+   * (its message goes to the form).
    */
-  async save(opened: Opened, received: readonly GanttReceipt[], change: PaymentChange): Promise<GanttPayment> {
+  async save(opened: OpenedPayment, received: readonly GanttReceipt[], change: PaymentChange): Promise<GanttPayment> {
     const { payments, plans, clock } = this.#books;
     const { id } = opened;
     const stored = await payments.get(id);
     const { plan } = await plans.last();
-    const projects = new Set(plan.projects.map((p) => p.id));
+    const reached = plan.projects.filter((p) => isProjectReached(opened.projects, p.id));
+    const projects = new Set(reached.map((p) => p.id));
     const due = stored?.dueByContract ?? null;
     if (stored === null || due === null || stored.project === null || !projects.has(stored.project)) {
       throw new NotFoundError(id);

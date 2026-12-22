@@ -147,7 +147,11 @@ function savedPayment(c: Ctx, services: Services, id: string): Promise<Response>
   const saving = { name: 'payment', what: 'receipt', missing: 'payment' } as const;
   return saved(c, saving, async (text) => {
     const [seen, received, change] = paymentSave(text);
-    return services.money.save({ id, seen }, received, await authored(c, services, change));
+    return services.money.save(
+      { id, seen, projects: accessIn(c, services).projects },
+      received,
+      await authored(c, services, change),
+    );
   });
 }
 

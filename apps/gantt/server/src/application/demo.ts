@@ -58,7 +58,7 @@ async function receive(catching: DemoCatching, receipts: readonly DemoReceipt[])
     const { held, seen } = await paymentHeld(parts, id);
     if (held.some((one) => one.date === receipt.date && one.amount === receipt.amount)) continue;
     const change = { action: 'receipt.add' as const, by: content.seat, summary: `Received on ${id}` };
-    await parts.money.save({ id, seen }, [...held, receipt], { ...change, comment: reasonOf(span) });
+    await parts.money.save({ id, seen, projects: 'all' }, [...held, receipt], { ...change, comment: reasonOf(span) });
   }
 }
 

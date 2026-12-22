@@ -38,6 +38,6 @@ export async function deletedReceipt(): Promise<readonly [PaymentsService, Memor
   const store = await loadedPayments();
   const [money] = paymentsService(store);
   const before = (await store.get('PL-1'))?.received.map(receiptShown) ?? [];
-  await money.save({ id: 'PL-1', seen: 0 }, [], receiptChange('receipt.delete'));
+  await money.save({ id: 'PL-1', seen: 0, projects: 'all' }, [], receiptChange('receipt.delete'));
   return [money, store, before];
 }
