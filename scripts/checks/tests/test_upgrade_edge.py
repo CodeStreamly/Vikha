@@ -52,7 +52,7 @@ def test_ac3_an_edge_build_takes_its_bundle_from_its_image_and_is_recorded_once_
     assert (folder / ".env").read_text() == WITH_UPDATER.replace("VIKHA_VERSION=0.4.0", "VIKHA_VERSION=edge-def5678")
     assert (folder / "compose.yaml").read_text() == "edge compose.yaml\n"
     assert (folder / ".env.example").read_text() == "VIKHA_VERSION=edge-def5678\n"
-    assert [line for line in calls(tmp_path) if "--output" in line] == []
+    assert [line for line in calls(tmp_path) if "--output" in line and "vikha-deploy-edge" in line] == []
     assert "|run --rm --entrypoint tar ghcr.io/codestreamly/vikha:edge-def5678-updater -c -C /app/deploy/bundle ." in (
         docker_lines(tmp_path)
     )

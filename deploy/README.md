@@ -132,6 +132,13 @@ loads that dump back, starts the previous image again and ends with exit code 4;
 copy run from a checkout takes no bundle: the checkout is its files. It prints `upgrade: step
 download|backup|restart` as it goes; the updater reads those lines.
 
+**A copy on an image built on its own machine** (`VIKHA_VERSION=local`, which a developer's
+`scripts/checks/try_in_copy.py` sets) goes back to a published build by the button or by command. Its image says what
+it was built from (the version label, `<version>+<commit>+changes`, or `+local` for a clean tree): the update is
+planned from that version, and only a release newer than it is taken, or by the button an edge build made later, so the
+copy never moves to code older than its data. The same holds for a release over an edge build, by command too. No night
+update ever replaces such an image, whatever the switch says.
+
 **The team's own settings of the containers** go into `compose.override.yaml` in the copy's folder, never into
 `compose.yaml`: Compose reads it over `compose.yaml` by itself, and an update runs the copy with it from the first step
 to the last, the way back included, and never changes it. If the new version does not start with it, the update goes

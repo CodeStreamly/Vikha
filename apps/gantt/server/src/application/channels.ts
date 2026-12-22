@@ -17,6 +17,7 @@ import {
   edgeTag,
   isEdgeTag,
   isNewerBuild,
+  isUnpublished,
   type Build,
   type Channel,
 } from '../domain/channels.ts';
@@ -106,10 +107,12 @@ async function newerEdge(offering: Offering): Promise<Offer | null> {
  *
  * @remarks
  * Stable: the newest release before the first one a person must install (`nightTarget`). Edge: the edge build
- * offered, when it is marked for the night and no release before it waits for a person (`edgeNightTarget`).
+ * offered, when it is marked for the night and no release before it waits for a person (`edgeNightTarget`). A build
+ * made on the copy's own machine is replaced only by a person's button, whatever the night's switch says.
  */
 export async function tonightOf(offering: Offering, last: UpdateProgress): Promise<string | null> {
   const { channel, running, published } = offering;
+  if (isUnpublished(running)) return null;
   if (channel === 'stable') return nightTarget({ running: running.version, published, last });
   const offer = await offerOf(offering);
   return edgeNightTarget({ offer: offer?.version ?? null, running: running.version, published, last });

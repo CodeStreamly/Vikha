@@ -13,6 +13,10 @@
  * An edge build that may go in at night carries `edge-<short commit>-night`, as a release does: the edge workflow
  * pushes it only when no commit since the last release is marked breaking, so an edge build past a breaking change
  * waits for a person's button, as a breaking release does.
+ *
+ * A build made on the copy's own machine (`scripts/checks/try_in_copy.py`, #400) is tagged `local`, which no registry
+ * knows. It says what it was built from as every build does, its commit marked after a `+` (`1a2b3c4+changes`), which
+ * no published build has: a person's button brings it to a release or an edge build newer than that, the night nothing.
  */
 import { isNewer } from '@vikha/domain';
 import { isByHand, newerReleases, type UpdateProgress } from './updates.ts';
@@ -26,10 +30,16 @@ const CHANNELS: readonly Channel[] = ['stable', 'edge'];
 /** The tag that names the newest edge build. */
 export const EDGE = 'edge';
 
+/** The tag of a build made on the copy's own machine, never published. */
+export const LOCAL = 'local';
+
 /** An edge build's own tag: `edge-` and its short commit. */
 const EDGE_TAG = /^edge-([0-9a-f]{7,40})$/u;
 
-/** A build of the image: its product version, the short commit, and when it was built (ISO 8601). */
+/**
+ * A build of the image: its product version, the short commit (marked after a `+` when it was made on the copy's own
+ * machine), and when it was built (ISO 8601).
+ */
 export interface Build {
   readonly version: string;
   readonly build: string;
@@ -54,6 +64,11 @@ export function edgeTag(build: string): string {
 /** Whether a tag is an edge build's own: `edge-1a2b3c4`. */
 export function isEdgeTag(tag: string): boolean {
   return EDGE_TAG.test(tag);
+}
+
+/** Whether a build was made on the copy's own machine and never published: its commit carries a mark. */
+export function isUnpublished({ build }: Build): boolean {
+  return build.includes('+');
 }
 
 /**

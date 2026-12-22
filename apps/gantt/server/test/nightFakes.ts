@@ -6,7 +6,7 @@
 import type { Settings } from '@vikha/domain';
 import { NightUpdates } from '../src/application/nightUpdates.ts';
 import type { BuildFeed } from '../src/application/ports.ts';
-import type { Channel } from '../src/domain/channels.ts';
+import type { Build, Channel } from '../src/domain/channels.ts';
 import { FakeBuilds, KeptChannel } from './channelFakes.ts';
 import { clockAt, FakeReleases, FakeUpdater, KeptNightRuns, fakeSettings, RUNNING } from './updating.ts';
 
@@ -19,6 +19,7 @@ interface NightOver {
   readonly updater?: FakeUpdater;
   readonly channel?: Channel | null;
   readonly builds?: BuildFeed;
+  readonly running?: Build;
 }
 
 /** A night job with these tags (by default 1.5.0 and 1.6.0, both marked), settings, environment and channel. */
@@ -34,7 +35,7 @@ export function makeNight(over: NightOver): {
     updater,
     clock: clockAt(over.minute ?? '2026-12-17T03:10'),
     settings: fakeSettings(over.saved ?? null),
-    running: RUNNING,
+    running: over.running ?? RUNNING,
     channel: { byCopy: over.channel ?? null, store: new KeptChannel() },
     builds: over.builds ?? new FakeBuilds(),
     isOnByCopy: over.isOnByCopy ?? null,

@@ -142,7 +142,7 @@ export function makeRunnerPorts(
   upgrade: Upgrade,
   reporter: ErrorReporter,
 ): ConstructorParameters<typeof UpdateRunner>[0] {
-  return { feed, builds: new FakeBuilds(), running: new FixedVersion(), upgrade, reporter };
+  return { feed, builds: new FakeBuilds(), own: RUNNING, running: new FixedVersion(), upgrade, reporter };
 }
 
 /** The copy's version, fixed. */

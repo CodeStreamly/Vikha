@@ -12,6 +12,7 @@
  */
 import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
 import { authorize, localServerFlow, STANDARD_OUTPUT, type Flow } from './infrastructure/calendar/consent.ts';
+import { productVersion } from './infrastructure/files.ts';
 import { fetchSend } from './infrastructure/http.ts';
 import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
@@ -21,6 +22,7 @@ import type { Services } from './interface/services.ts';
 import { upgradePlanCommand } from './interface/upgradePlan.ts';
 import type { Server } from 'node:http';
 import { UpdateRunner } from './application/updating.ts';
+import type { Build } from './domain/channels.ts';
 import { RefusedError } from './domain/recording.ts';
 import { CachedBuilds } from './infrastructure/imageBuilds.ts';
 import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
@@ -28,7 +30,8 @@ import { EnvFileVersion, ScriptUpgrade, type Script } from './infrastructure/upg
 import { serveUpdater } from './interface/updater.ts';
 import { value, type Env } from './environment.ts';
 import { tokenFile } from './parts.ts';
-import { secretIn, start, wire } from './wiring.ts';
+import { builtAtOf } from './updateEnvironment.ts';
+import { secretIn, start, VERSION_FILE, wire } from './wiring.ts';
 
 /** The upgrade script the updater runs over the copy's folder, and the port it listens on; each may be set. */
 export function updaterSetup(env: Env, folder: string): { readonly script: Script; readonly port: number } {
@@ -46,6 +49,11 @@ export function updaterSetup(env: Env, folder: string): { readonly script: Scrip
   };
 }
 
+/** The build the updater itself is, as its image says it: the app's of the same tag was made from the same tree. */
+export function updaterBuild(env: Env): Build {
+  return { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD'), builtAt: builtAtOf(env) };
+}
+
 /**
  * The updater: the copy's folder (mounted at the path it has on the host), its upgrade script and the shared secret.
  *
@@ -58,7 +66,14 @@ export async function startUpdater(env: Env, reporter: ErrorReporter): Promise<S
   const upgrade = new ScriptUpgrade(script);
   const registry = new RegistryReleases();
   const [feed, builds] = [new CachedReleases(registry), new CachedBuilds(registry)];
-  const runner = new UpdateRunner({ feed, builds, running: new EnvFileVersion(folder), upgrade, reporter });
+  const runner = new UpdateRunner({
+    feed,
+    builds,
+    own: updaterBuild(env),
+    running: new EnvFileVersion(folder),
+    upgrade,
+    reporter,
+  });
   return serveUpdater({ runner, secret, reporter }, port);
 }
 

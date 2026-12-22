@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { startUpdater, updaterSetup } from '../../src/commands.ts';
+import { startUpdater, updaterBuild, updaterSetup } from '../../src/commands.ts';
 import { folder, KeptReports, servedUntilStopped } from '../serving.ts';
 
 /** A copy's folder with its `.env` and the updater's secret, and the updater's environment over it. */
@@ -68,6 +68,12 @@ test("the updater runs the image's upgrade script over the copy and asks the app
     },
     port: 8090,
   });
+});
+
+test('the updater knows the build it is by its image: the product version, its commit with the mark, and its moment', () => {
+  const { version, ...made } = updaterBuild({ VIKHA_BUILD: 'abc1234+changes', VIKHA_BUILT_AT: '2026-12-21T09:30:00Z' });
+  assert.match(version, /^\d+\.\d+\.\d+$/u);
+  assert.deepEqual(made, { build: 'abc1234+changes', builtAt: '2026-12-21T09:30:00Z' });
 });
 
 test('the upgrade script, the health address and the port can each be set', () => {

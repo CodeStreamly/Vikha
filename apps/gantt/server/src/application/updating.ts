@@ -8,7 +8,7 @@
  * The updater checks the version itself, whatever the app checked: it alone holds the Docker socket, so it trusts
  * no caller's word that a version is safe to run.
  */
-import { isEdgeTag } from '../domain/channels.ts';
+import { isEdgeTag, isUnpublished, LOCAL, type Build } from '../domain/channels.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { IDLE, stepOf, updateRefusal, type UpdateProgress, type UpdateState } from '../domain/updates.ts';
 import { refusalOf } from './channels.ts';
@@ -18,12 +18,13 @@ import type { BuildFeed, ErrorReporter, ReleaseFeed, RunningVersion, Upgrade } f
 export const KEPT_LINES = 200;
 
 /**
- * What the runner works with: the releases, the builds behind the tags, the copy's version, the steps, and where an
- * unexpected failure goes.
+ * What the runner works with: the releases, the builds behind the tags, the build the updater itself is (made with the
+ * app's), the copy's version, the steps, and where an unexpected failure goes.
  */
 interface Runner {
   readonly feed: ReleaseFeed;
   readonly builds: BuildFeed;
+  readonly own: Build;
   readonly running: RunningVersion;
   readonly upgrade: Upgrade;
   readonly reporter: ErrorReporter;
@@ -87,14 +88,25 @@ export class UpdateRunner {
 
   /**
    * Why the target may not run over the running tag, or null: between releases by their numbers, else by the builds
-   * the registry says the two tags name.
+   * the two tags name.
    */
   async #refusal(target: string, running: string, published: readonly string[]): Promise<string | null> {
-    if (!isEdgeTag(target) && !isEdgeTag(running)) return updateRefusal({ target, running, published });
+    if (!isEdgeTag(target) && !isEdgeTag(running) && running !== LOCAL)
+      return updateRefusal({ target, running, published });
     const { builds } = this.#with;
-    const build = await builds.build(running);
+    const build = await this.#build(running);
     if (build === null) return `the running ${running} is not a published build`;
     return refusalOf(target, { running: build, published, builds });
+  }
+
+  /**
+   * The build the running tag names: the registry's word, or for a copy on its own machine's build, which no registry
+   * knows, the updater's own build, made from the same tree; null when neither says.
+   */
+  async #build(running: string): Promise<Build | null> {
+    const { builds, own } = this.#with;
+    if (running !== LOCAL) return builds.build(running);
+    return isUnpublished(own) ? own : null;
   }
 
   /** The steps to the end, their lines kept; a failure to run them at all is reported and said. */

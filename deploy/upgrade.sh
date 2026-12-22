@@ -24,6 +24,9 @@
 # An edge build (#374), `edge-<short commit>`, has no GitHub release: its bundle comes from its own updater image
 # (/app/deploy/bundle, apps/gantt/Dockerfile), it answers /health with its commit as `build`, and its plan takes every
 # upgrade file newer than the copy's product version (each step still runs only where its own check holds).
+# A copy on an image built on its own machine (`local`, scripts/checks/try_in_copy.py, #400) goes back to a release or an
+# edge build the same way: what it was built from is in its image's version label, as an edge build's is. From a build
+# that is no release, a release not newer than the version it was built from is refused before anything changes.
 set -euo pipefail
 
 DEPLOY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,9 +40,10 @@ IMAGE="ghcr.io/codestreamly/vikha"
 RELEASES="https://github.com/codestreamly/vikha/releases/tag/vikha-v"
 COMMITS="https://github.com/codestreamly/vikha/commit/"
 EDGE='^edge-([0-9a-f]{7,40})$'
+RELEASE='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres)
 
-if [[ $# -lt 1 || ! ("$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ || "$1" =~ ${EDGE}) ]]; then
+if [[ $# -lt 1 || ! ("$1" =~ ${RELEASE} || "$1" =~ ${EDGE}) ]]; then
   echo "usage: bash ${BASH_SOURCE[0]} <version, e.g. 0.5.0, or edge build, e.g. edge-1a2b3c4> [<the copy's folder>]" >&2
   exit 2
 fi
@@ -71,9 +75,20 @@ compose() { (cd "${FOLDER}" && "${COMPOSE[@]}" "$@"); }
 # One line the updater reads as the step the upgrade is at: download, backup or restart.
 step() { echo "upgrade: step $1"; }
 
-# What /health answers for a tag: an edge build its commit as `build`, a release its `version`.
+# What a build's image says it was built from, `<product version>+<commit>`, read from the image this machine holds.
+version_label() {
+  docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "${IMAGE}:$1"
+}
+
+# What /health answers for a tag: a release its `version`, an edge build its commit as `build`, a build made on this
+# machine the commit its image's label names.
 answers_as() {
-  if [[ "$1" =~ ${EDGE} ]]; then printf '"build":"%s"' "${BASH_REMATCH[1]}"; else printf '"version":"%s"' "$1"; fi
+  local label
+  if [[ "$1" =~ ${EDGE} ]]; then printf '"build":"%s"' "${BASH_REMATCH[1]}" && return; fi
+  if [[ "$1" =~ ${RELEASE} ]]; then printf '"version":"%s"' "$1" && return; fi
+  # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; an empty answer matches no build
+  label="$(version_label "$1")"
+  printf '"build":"%s"' "${label#*+}"
 }
 
 # Whether /health answers `ok` as the given tag within WAIT_SECONDS.
@@ -99,24 +114,36 @@ manifest() {
   printf ']}'
 }
 
-# The product version a tag runs: a release's is the tag, an edge build's is in its image's version label, read from
-# the image this machine holds (`<version>+<commit>`).
-product_version() {
+# Whether the first release's version is newer than the second's, number by number.
+is_newer() {
+  local ordered
+  ordered="$(printf '%s\n' "$1" "$2" | sort -t . -k 1,1n -k 2,2n -k 3,3n)"
+  [[ "$1" != "$2" && "${ordered##*$'\n'}" == "$1" ]]
+}
+
+# The product version the copy runs, into BUILT_FROM: a release's is its tag, any other build's is in its image's label.
+# Such a build is past the release it names, so a release not newer than it is older code than the copy's data: refused.
+read_built_from() {
   local label
-  if [[ ! "$1" =~ ${EDGE} ]]; then printf '%s\n' "$1" && return; fi
-  label="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "${IMAGE}:$1")"
-  printf '%s\n' "${label%%+*}"
+  BUILT_FROM="${PREVIOUS}"
+  if [[ "${PREVIOUS}" =~ ${RELEASE} ]]; then return; fi
+  # shellcheck disable=SC2310,SC2311 # an image that cannot be read is refused on the next line
+  label="$(version_label "${PREVIOUS}" || true)"
+  BUILT_FROM="${label%%+*}"
+  [[ "${BUILT_FROM}" =~ ${RELEASE} ]] ||
+    { echo "upgrade: the image ${IMAGE}:${PREVIOUS} does not say which version it was built from; nothing was changed" >&2 && return 1; }
+  # shellcheck disable=SC2310 # the answer is a condition
+  [[ "${VERSION}" =~ ${EDGE} ]] || is_newer "${VERSION}" "${BUILT_FROM}" ||
+    { echo "upgrade: ${VERSION} is not newer than ${BUILT_FROM}, which the running ${PREVIOUS} was built from; nothing was changed" >&2 && return 1; }
 }
 
 # The plan from the previous version to this one, from the new image (interface/upgradePlan.ts): NUL-ended fields.
 # An edge build is planned to `edge`: every upgrade file newer than the copy's product version.
 plan() {
-  local fields from to="${VERSION}"
+  local fields to="${VERSION}"
   manifest > "${STAGE}/manifest.json"
-  # shellcheck disable=SC2310,SC2311 # macOS bash 3.2 has no inherit_errexit; an empty answer is refused by the plan
-  from="$(product_version "${PREVIOUS}" || true)"
   [[ "${VERSION}" =~ ${EDGE} ]] && to=edge
-  docker run --rm -i --network none "${IMAGE}:${VERSION}" node src/main.ts upgrade-plan "${from}" "${to}" \
+  docker run --rm -i --network none "${IMAGE}:${VERSION}" node src/main.ts upgrade-plan "${BUILT_FROM}" "${to}" \
     < "${STAGE}/manifest.json" > "${STAGE}/plan" || { echo "upgrade: nothing was changed" >&2 && return 1; }
   fields="$(tr -cd '\0' < "${STAGE}/plan" | wc -c)"
   echo "upgrade: plan $((fields / 7)) steps and checks from the release's upgrade files"
@@ -180,6 +207,7 @@ if [[ "${PREVIOUS}" == "${VERSION}" ]]; then
   echo "upgrade: the copy already runs ${VERSION}"
   exit 0
 fi
+read_built_from
 # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
 PROFILES="$(env_value COMPOSE_PROFILES "${FOLDER}/.env")"
 SERVICES=(gantt)

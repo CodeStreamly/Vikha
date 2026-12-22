@@ -39,7 +39,8 @@ class FakeShell:
 
 
 def a_copy(folder: Path, env: str = ENV, compose: str = COMPOSE) -> Path:
-    """A copy's folder holding these files."""
+    """A copy's folder holding these files, in a working tree whose version.txt says 0.12.3."""
+    (folder.parent / "version.txt").write_text("0.12.3\n", "utf-8")
     folder.mkdir()
     (folder / "compose.yaml").write_text(compose, "utf-8")
     (folder / ".env").write_text(env, "utf-8")
@@ -52,7 +53,7 @@ def test_the_copy_runs_the_working_copy_built_here_with_no_night_update(
     copy, shell = a_copy(tmp_path / "copy"), FakeShell(status=" M apps/gantt/server/src/main.ts\n")
     assert try_in_copy.try_in(copy, shell, tmp_path) == 0
     base = ["docker", "build", "-f", "apps/gantt/Dockerfile", "--build-arg", "VIKHA_BUILD=abc1234+changes"]
-    stamp = ["--build-arg", "VIKHA_VERSION=local", "--build-arg", "VIKHA_BUILT_AT=2026-12-07T09:30:00Z"]
+    stamp = ["--build-arg", "VIKHA_VERSION=0.12.3","--build-arg", "VIKHA_BUILT_AT=2026-12-07T09:30:00Z"]
     assert shell.ran == [
         ([*base, *stamp, "-t", "ghcr.io/codestreamly/vikha:local", "."], tmp_path),
         ([*base, *stamp, "--target", "updater", "-t", "ghcr.io/codestreamly/vikha:local-updater", "."], tmp_path),
@@ -62,10 +63,10 @@ def test_the_copy_runs_the_working_copy_built_here_with_no_night_update(
     assert capsys.readouterr().out == f"try_in_copy: {copy} runs the working copy (local)\n"
 
 
-def test_a_clean_tree_is_stamped_with_its_commit_alone_and_a_missing_setting_is_added(tmp_path: Path) -> None:
+def test_a_clean_tree_is_still_marked_as_built_here_and_a_missing_setting_is_added(tmp_path: Path) -> None:
     copy, shell = a_copy(tmp_path / "copy", env="VIKHA_VERSION=0.12.2"), FakeShell()
     assert try_in_copy.try_in(copy, shell, tmp_path) == 0
-    assert shell.ran[0][0][5] == "VIKHA_BUILD=abc1234"
+    assert shell.ran[0][0][5] == "VIKHA_BUILD=abc1234+local"
     assert (copy / ".env").read_text("utf-8") == "VIKHA_VERSION=local\nVIKHA_AUTO_UPDATE=off\n"
 
 

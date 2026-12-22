@@ -196,7 +196,7 @@ function runnerOn(running: string) {
     'edge-def5678': makeEdgeBuild(),
   });
   const ports = { feed: new FakeReleases([...TAGS, 'edge-abc1234']), builds, upgrade: new FakeUpgrade() };
-  return new UpdateRunner({ ...ports, running: new FixedVersion(running), reporter: new KeptReports() });
+  return new UpdateRunner({ ...ports, own: RUNNING, running: new FixedVersion(running), reporter: new KeptReports() });
 }
 
 test('AC3: the updater runs an edge build only over an older build, checked against the registry', async () => {

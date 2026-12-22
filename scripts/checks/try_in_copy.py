@@ -5,8 +5,13 @@
 A fix is seen in a real copy before its gate and its commit: the image is built from the working tree as it is
 (`apps/gantt/Dockerfile`, the app and its updater), tagged `ghcr.io/codestreamly/vikha:local` and `local-updater`, the
 copy's `.env` is set to run it (`VIKHA_VERSION=local`) with its night update off (`VIKHA_AUTO_UPDATE=off`, so the night
-does not take it back to a release), and the copy is started again and waited for. Settings' «Update to …» brings the
-copy back to a release. Nothing else in the copy is touched: its data, secrets and other settings stay.
+does not take it back to a release), and the copy is started again and waited for. Nothing else in the copy is touched:
+its data, secrets and other settings stay.
+
+Settings' «Update to …», or `upgrade.sh`, brings the copy back to a release or an edge build newer than the working tree
+(#400): the images say what they were built from, the tree's version.txt and its commit, the commit always marked
+(`1a2b3c4+changes`, `1a2b3c4+local` for a clean tree). No published build has a mark, so the copy knows its build for
+one made here, plans its update from that version, and no night update replaces it.
 
 Runs outside Claude Code's sandbox only for the one copy folder this machine names, word for word, in its untracked
 `.claude/settings.local.json` → `sandbox.excludedCommands`, never for any folder: a folder the sandbox may write could
@@ -72,10 +77,10 @@ class Terminal:
         return subprocess.run(call, cwd=folder, check=False).returncode  # noqa: S603
 
 
-def builds(commit: str, built_at: str) -> list[list[str]]:
-    """The two builds from the working tree: the app, then its updater, each stamped with its commit and moment."""
+def builds(version: str, commit: str, built_at: str) -> list[list[str]]:
+    """The two builds from the working tree: the app, then its updater, each stamped with what it was built from."""
     common = ["docker", "build", "-f", "apps/gantt/Dockerfile", "--build-arg", f"VIKHA_BUILD={commit}"]
-    stamp = ["--build-arg", f"VIKHA_VERSION={TAG}", "--build-arg", f"VIKHA_BUILT_AT={built_at}"]
+    stamp = ["--build-arg", f"VIKHA_VERSION={version}", "--build-arg", f"VIKHA_BUILT_AT={built_at}"]
     return [
         [*common, *stamp, "-t", f"{IMAGE}:{TAG}", "."],
         [*common, *stamp, "--target", "updater", "-t", f"{IMAGE}:{TAG}-updater", "."],
@@ -83,10 +88,10 @@ def builds(commit: str, built_at: str) -> list[list[str]]:
 
 
 def commit_of(shell: Shell, root: Path) -> str:
-    """The short commit the working tree grew from, `+changes` when it holds changes not committed."""
+    """The short commit the working tree grew from, marked `+changes` when it holds uncommitted ones, else `+local`."""
     short = shell.read(["git", "rev-parse", "--short", "HEAD"], root).strip()
     changed = shell.read(["git", "status", "--porcelain"], root).strip() != ""
-    return f"{short}+changes" if changed else short
+    return f"{short}+changes" if changed else f"{short}+{TAG}"
 
 
 def try_in(folder: Path, shell: Shell, root: Path = ROOT) -> int:
@@ -95,7 +100,8 @@ def try_in(folder: Path, shell: Shell, root: Path = ROOT) -> int:
         print(f"try_in_copy: {folder} holds no copy of Vikha (compose.yaml named vikha, and .env)", file=sys.stderr)
         return 1
     built_at = shell.read(["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], root).strip()
-    for build in builds(commit_of(shell, root), built_at):
+    version = (root / "version.txt").read_text("utf-8").strip()
+    for build in builds(version, commit_of(shell, root), built_at):
         if shell.run(build, root) != 0:
             print("try_in_copy: the image did not build; the copy was not touched", file=sys.stderr)
             return 1

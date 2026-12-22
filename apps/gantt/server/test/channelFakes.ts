@@ -13,6 +13,11 @@ export function makeEdgeBuild(over: Partial<Build> = {}): Build {
   return { version: '1.4.0', build: 'def5678', builtAt: '2026-12-02T10:00:00Z', ...over };
 }
 
+/** A build made on the copy's own machine from a changed tree on def0123, a day before the newest edge build. */
+export function makeLocalBuild(over: Partial<Build> = {}): Build {
+  return { version: '1.4.0', build: 'def0123+changes', builtAt: '2026-12-01T10:00:00Z', ...over };
+}
+
 /** Builds by tag from a table (a tag not in it: none), or a failure; each tag asked kept. */
 export class FakeBuilds extends TableAnswers<Build> implements BuildFeed {
   /** The build, null when not in the table, or the failure. */
