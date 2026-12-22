@@ -23,6 +23,12 @@ const FILTER = z.object({ applied: z.unknown(), leftOut: z.unknown(), unknown: z
 /** The plan's tasks and what the filter did. */
 const READ = z.object({ plan: z.object({ items: z.array(z.object({ key: z.string() })) }), filter: FILTER });
 
+/** What the page is answered of the plan. */
+const PAGE = z.object({ plan: z.unknown(), notes: z.unknown(), problems: z.array(z.looseObject({ id: z.string() })) });
+
+/** The problems of the fixtures' plan on 4 Dec 2026. */
+const FIXTURE_PROBLEMS = ['blockedLong:AC-3', 'lowEvm:AC-2:lowSpi', 'invoiceDate:PL-1', 'noRate:PL-2:2026-11-01'];
+
 /** The tasks' keys and what the filter did, from the text `read_plan` answers. */
 function readOf(text: string): [string[], z.infer<typeof FILTER>] {
   const { plan, filter } = READ.parse(JSON.parse(text));
@@ -34,11 +40,15 @@ async function keysRead(fetch: Fetch, ask: object): Promise<string[]> {
   return readOf(await tool(fetch, 'read_plan', ask))[0];
 }
 
-test('without a filter an agent reads the very plan and problems the page reads', async () => {
+test('AC1: without a filter an agent reads the very plan, problems and notes the page reads', async () => {
   const fetch = await app();
   const page = await fetch(new Request('http://127.0.0.1/api/plan', { headers: { Host: '127.0.0.1' } }));
-  const { plan, notes } = z.object({ plan: z.unknown(), notes: z.unknown() }).parse(await page.json());
-  assert.deepEqual(JSON.parse(await tool(fetch, 'read_plan')), { plan, notes });
+  const { plan, notes, problems } = PAGE.parse(await page.json());
+  assert.deepEqual(JSON.parse(await tool(fetch, 'read_plan')), { plan, notes, problems });
+  assert.deepEqual(
+    problems.map(({ id }) => id),
+    FIXTURE_PROBLEMS,
+  );
 });
 
 test('each filter of the plan reaches it: person, task, status, period, due day', async () => {
@@ -79,11 +89,11 @@ test("my tasks are Dana's for the client she allowed, and a project she may not 
   assert.deepEqual(
     [await asked(client, { mine: true }), await asked(elsewhere, { projects: ['acmewebsite'] })],
     [
-      [['AC-2', 'AC-3', 'AC-4'], { applied: { people: ['dev-1'] }, leftOut: { items: 1 }, unknown: [] }],
+      [['AC-2', 'AC-3', 'AC-4'], { applied: { people: ['dev-1'] }, leftOut: { items: 1, problems: 0 }, unknown: [] }],
       [
         [],
         {
-          ...{ applied: { projects: [] }, leftOut: { items: 0 } },
+          ...{ applied: { projects: [] }, leftOut: { items: 0, problems: 0 } },
           unknown: ['No project «acmewebsite» among those that may be seen'],
         },
       ],
@@ -138,9 +148,17 @@ async function refreshedWith(sent: Record<string, unknown>) {
   return { answer, built: await plan.last() };
 }
 
+/** What the fixtures' plan is answered with beside its notes: its problems, by their ids. */
+const PROBLEMS_READ = z.object({ problems: z.array(z.object({ id: z.string() })) });
+
 test('a refresh that names no answer gives the plan and its problems, as one asked for the plan', async () => {
   const [unnamed, named] = [await refreshedWith({}), await refreshedWith({ answer: 'plan' })];
-  assert.deepEqual([unnamed.answer, named.answer], [unnamed.built, named.built].map(asSent));
+  const { problems, ...answer } = z.looseObject({ problems: z.unknown() }).parse(unnamed.answer);
+  assert.deepEqual([answer, named.answer], [asSent(unnamed.built), unnamed.answer]);
+  assert.deepEqual(
+    PROBLEMS_READ.parse({ problems }).problems.map(({ id }) => id),
+    FIXTURE_PROBLEMS,
+  );
 });
 
 test('a refresh asked for the summary says when the tasks were read, how many, what changed, and the problems', async () => {
@@ -150,5 +168,6 @@ test('a refresh asked for the summary says when the tasks were read, how many, w
     items: 5,
     sinceLastRead: { added: 0, changed: 0, removed: 0 },
     notes: built.notes,
+    problemCount: 4,
   });
 });

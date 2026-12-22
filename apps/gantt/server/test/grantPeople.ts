@@ -14,7 +14,16 @@ import { keyDigest } from '../src/interface/agentKey.ts';
 import type { Services } from '../src/interface/services.ts';
 import { makeAccess } from './access.ts';
 import { CALLED, KEY, type Fetch } from './agent.ts';
-import { authorizeQuery, callWith, exchangeFields, posted, readCall, tokenRequest } from './authorizing.ts';
+import {
+  authorizeQuery,
+  callWith,
+  exchangeFields,
+  posted,
+  read,
+  readCall,
+  toCopy,
+  tokenRequest,
+} from './authorizing.ts';
 import { MemoryMembers } from './copying.ts';
 import { CALLBACK, makeEmail } from './factories.ts';
 import { folder, KeptReports, MemoryAgentKeys, services } from './serving.ts';
@@ -89,4 +98,15 @@ export async function toldBy(
 ): Promise<string> {
   const [, called] = await readCall(await client.fetch(callWith('secret-2', name, args)));
   return z.object({ result: CALLED }).parse(called).result.content[0]?.text ?? '';
+}
+
+/** The plan's four answers to Dana: opened and refreshed on the page, read and refreshed by her client. */
+export async function planAnswers(client: DanasClient): Promise<unknown[]> {
+  const [, opened] = await read(await client.fetch(fromDana(toCopy('/api/plan'))));
+  const [, refreshed] = await read(await client.fetch(fromDana(posted('/api/refresh', {}))));
+  const told: unknown[] = [
+    JSON.parse(await toldBy(client, 'read_plan')),
+    JSON.parse(await toldBy(client, 'refresh_plan')),
+  ];
+  return [opened, refreshed, ...told];
 }

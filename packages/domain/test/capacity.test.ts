@@ -32,6 +32,7 @@ test('a part-day absence takes its hours from the day it starts, summed on one d
   assert.deepEqual(normsOf([part(5), part(6)]), [40, 32]);
   assert.deepEqual(normsOf([part(0), part(-2)]), [40, 40]);
   assert.deepEqual(normsOf([part(3, '2026-12-12')]), [40, 40]);
+  assert.deepEqual(normsOf([{ ...part(3), person: 'omar' }]), [40, 40]);
   assert.deepEqual(normsOf([part(3, '2026-12-09'), makeTimeOff()]), [40, 32]);
 });
 
@@ -50,6 +51,7 @@ test('hours a month spread over the month’s working days, a week across two mo
 
 test('a week says its working days off and the hours away on part of a day, to a tenth, a day off counting no hours', () => {
   const timeOff = [
+    makeTimeOff({ person: 'omar', from: '2026-12-08', to: '2026-12-08' }),
     makeTimeOff({ from: '2026-12-10', to: '2026-12-13' }),
     makeTimeOff({ from: '2026-12-10', to: '2026-12-10', hours: 4 }),
     makeTimeOff({ from: '2026-12-08', to: '2026-12-08', hours: 1.25 }),

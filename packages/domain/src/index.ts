@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The types and rules the server and the page share: the plan's shapes, money, a person's load, a payment's expected
- * day, who a plan names, a filtered plan, product versions, the page a sign-in comes back to and steps run one after
- * another.
+ * day, the plan's problems, who a plan names, a filtered plan, product versions, the page a sign-in comes back to and
+ * steps run one after another.
  */
 export { decimal, major, money, moneyFromDecimal, moneyOf, roundHalfEven, type Money } from './money.ts';
 export { addDays, dayNumber, isoDay } from './days.ts';
@@ -11,8 +11,14 @@ export { loadOf, overCapacity, type LoadRules, type LoadTone, type OverCapacity,
 export { loadRulesOf } from './loadRules.ts';
 export { expectedDue, type DueBasis, type ExpectedDue } from './paymentDue.ts';
 export { peopleNamed } from './peopleNamed.ts';
+export type * from './charter.ts';
 export type * from './plan.ts';
+export { PROBLEM_RULES, type Problem, type ProblemRule } from './problem.ts';
+export { keptProblems } from './problemFilter.ts';
+export { problemsOf } from './problems.ts';
+export { problemSettingsOf } from './problemSettings.ts';
 export { filterPlan, isFiltering, type LeftOut, type PlanFilter } from './planFilter.ts';
+export type * from './settings.ts';
 export { Serial } from './serial.ts';
 export { CONSENT_PAGE, isPageKept } from './signInPages.ts';
 export { compareVersions, isNewer, isRelease, isVersion, newestRelease } from './semver.ts';

@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { httpPlanSource } from '../../src/infrastructure/httpPlanSource.ts';
 import { fakeServer as server, plan } from '../fixtures.ts';
+import { makeWarning } from '../problems.ts';
 
 void test('refresh is POST /api/refresh, last is GET /api/plan', async () => {
-  const s = server(200, { plan: plan() });
+  const s = server(200, { plan: plan(), problems: [] });
   const source = httpPlanSource(s.fetchFn);
   await source.refresh();
   await source.last();
@@ -21,13 +22,15 @@ void test("the server's error message is the rejection", async () => {
   await assert.rejects(httpPlanSource(s.fetchFn).refresh(), /No Atlassian credentials/);
 });
 
-void test('a body without a plan is an error, never an empty chart', async () => {
-  const s = server(200, 'not json');
-  await assert.rejects(httpPlanSource(s.fetchFn).last(), /HTTP 200/);
+void test('a body without a plan, or without its problems, is an error, never an empty chart or list', async () => {
+  const bodies = ['not json', { plan: plan() }, { problems: [] }];
+  const read = bodies.map((body) => httpPlanSource(server(200, body).fetchFn).last());
+  const reasons = await Promise.all(read.map((last) => last.catch((error: unknown) => String(error))));
+  assert.deepEqual(reasons, ['Error: HTTP 200', 'Error: HTTP 200', 'Error: HTTP 200']);
 });
 
-void test("the server's address of a task becomes the design system's, and nothing else of the plan changes", async () => {
+void test("the server's address of a task becomes the design system's, and its problems come with the plan", async () => {
   const { jiraBase, ...rest } = plan();
-  const s = server(200, { plan: { ...rest, taskUrlBase: jiraBase } });
-  assert.deepEqual(await httpPlanSource(s.fetchFn).last(), plan());
+  const s = server(200, { plan: { ...rest, taskUrlBase: jiraBase }, problems: [makeWarning()] });
+  assert.deepEqual(await httpPlanSource(s.fetchFn).last(), { ...plan(), problems: [makeWarning()] });
 });

@@ -4,26 +4,27 @@
  * The local server (`apps/gantt/server/src/interface/http.ts`) as the page's PlanSource.
  */
 import type { PlanSource } from '../application/ports.ts';
-import type { ServerPlan } from '../domain/plan.ts';
+import type { PlanProblems, ServerPlan } from '../domain/plan.ts';
 import { answered, readRequest } from './serverAnswer.ts';
 import type { Reply } from './serverAnswer.ts';
 
 type Fetch = (input: string, init: { method: 'GET' | 'POST'; headers: Record<string, string> }) => Promise<Reply>;
 
 /** The plan as the server sends it: the address of a task is `taskUrlBase` there, `jiraBase` in the design system. */
-type WirePlan = Omit<ServerPlan, 'jiraBase'> & { taskUrlBase: string };
+type WirePlan = Omit<ServerPlan, 'jiraBase' | 'problems'> & { taskUrlBase: string };
 
-interface Answer {
+interface Answer extends PlanProblems {
   plan: WirePlan;
   error?: string;
 }
 
-const hasPlan = (answer: Partial<Answer>): answer is Answer => answer.plan !== undefined;
+const hasPlan = (answer: Partial<Answer>): answer is Answer =>
+  answer.plan !== undefined && answer.problems !== undefined;
 
 async function call(fetchFn: Fetch, method: 'GET' | 'POST', path: string): Promise<ServerPlan> {
-  const { plan } = await answered(await fetchFn(path, readRequest(method)), hasPlan);
+  const { plan, problems } = await answered(await fetchFn(path, readRequest(method)), hasPlan);
   const { taskUrlBase, ...rest } = plan;
-  return { ...rest, jiraBase: taskUrlBase };
+  return { ...rest, jiraBase: taskUrlBase, problems };
 }
 
 /** The server's plan over HTTP: POST /api/refresh pulls the tasks, GET /api/plan returns the last plan. */

@@ -11,8 +11,7 @@
  */
 import type { LeftOut, TaskStatus } from '@vikha/domain';
 import { z } from 'zod';
-import { readPlan, refreshPlan, refreshSummary } from '../application/planReading.ts';
-import { heldClock } from '../application/copyParts.ts';
+import { planSources, readPlan, refreshPlan, refreshSummary } from '../application/planReading.ts';
 import { NotConnectedError } from '../application/ports.ts';
 import type { Narrowed, PlanAsk } from '../domain/planAsk.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -62,8 +61,7 @@ const REFRESH_ASK = z.object({
 
 /** The plan the caller's person may see, with only what is asked for. */
 function planFor(services: Services, ask: PlanAsk, caller: Caller): ReturnType<typeof readPlan> {
-  const { plan: plans, workspace: copy } = services;
-  return readPlan({ plans, copy, clock: heldClock(copy) }, ask, askerOf(caller));
+  return readPlan(planSources(services), ask, askerOf(caller));
 }
 
 /** These parts of the plan; with a filter, what it did to them alone. */
@@ -79,9 +77,8 @@ async function refreshed(
   { answer }: z.infer<typeof REFRESH_ASK>,
   caller: Caller,
 ): Promise<unknown> {
-  const sources = { plans: services.plan, copy: services.workspace };
   try {
-    return await (answer === 'summary' ? refreshSummary : refreshPlan)(sources, askerOf(caller));
+    return await (answer === 'summary' ? refreshSummary : refreshPlan)(planSources(services), askerOf(caller));
   } catch (error) {
     if (error instanceof NotConnectedError) throw new RefusedError(error.message);
     services.reporter.report(error, { source: 'mcp' });
@@ -94,11 +91,14 @@ export const READINGS: readonly Registering[] = [
   tool({
     ...{ name: 'read_plan', title: 'Read the plan and its problems', hints: READS, need: CHART, input: PLAN_ASK },
     description:
-      'The plan as the chart draws it, and its problems (notes). The whole plan is long: name only what the question ' +
-      'needs. A project: projects. One task: task. The person’s own tasks: mine. A colleague’s: people. A month or ' +
-      'week: from and to. What is late: overdue. Filters given together must all hold; a parent does not come with ' +
-      'its children. A task’s blockedBy names the tasks that block it. Payments and procurements come with a project ' +
-      'or a period, not with a filter of tasks. The answer’s filter says what was applied, how much was left out and what is not known.',
+      'The plan as the chart draws it; its problems, the very list the page shows for this person, each with its ' +
+      'rule, what it is about and its figures (problems); and what could not be read or placed while building it ' +
+      '(notes). The whole plan is long: name only what the question needs. A project: projects. One task: task. The ' +
+      'person’s own tasks: mine. A colleague’s: people. A month or week: from and to. What is late: overdue. Filters ' +
+      'given together must all hold; a parent does not come with its children. A task’s blockedBy names the tasks ' +
+      'that block it. Payments and procurements come with a project or a period, not with a filter of tasks, and a ' +
+      'problem with the task or payment it is about. The answer’s filter says what was applied, how much was left ' +
+      'out and what is not known.',
     run: planFor,
   }),
   tool({
@@ -129,10 +129,10 @@ export const REFRESH: Registering = tool({
   ...{ name: 'refresh_plan', title: 'Pull the tasks again and rebuild the plan', input: REFRESH_ASK, need: CHART },
   description:
     'Reads the task tracker again, as the page’s Refresh does. answer: summary says in short when the tasks were ' +
-    'read, how many there are, how many were added, changed or removed since the last read, and the plan’s problems ' +
-    '(notes); read_plan then gives what of the plan you need. answer: plan gives the whole plan, which is long. Name ' +
-    'the one you want: without it the answer is the plan today, and becomes the summary no sooner than two weeks ' +
-    'after the release that brought this choice.',
+    'read, how many there are, how many were added, changed or removed since the last read, how many problems the ' +
+    'plan has (problemCount) and what could not be read or placed (notes); read_plan then gives what of the plan you ' +
+    'need. answer: plan gives the whole plan, which is long. Name the one you want: without it the answer is the ' +
+    'plan today, and becomes the summary no sooner than two weeks after the release that brought this choice.',
   hints: { ...ADDS, idempotentHint: true, openWorldHint: true },
   run: refreshed,
 });

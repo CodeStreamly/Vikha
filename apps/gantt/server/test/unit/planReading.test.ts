@@ -8,7 +8,7 @@
  * The plan was built on 3 Dec 2026 and is read on the 4th, so a task due on the 3rd is overdue only by the clock.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan, type UnplacedPayment } from '@vikha/domain';
+import { ROLE_TEMPLATES, type Access, type GanttPlan, type Problem, type UnplacedPayment } from '@vikha/domain';
 import { test } from 'vitest';
 import { readPlan, refreshPlan, refreshSummary } from '../../src/application/planReading.ts';
 import type { PlanAsk } from '../../src/domain/planAsk.ts';
@@ -49,11 +49,14 @@ function makeBuilt(over: Partial<GanttPlan> = {}): Built {
   return { plan, notes: [...notes, 'Payments: P-7: nothing to receive', 'Priorities not read: Payments: P-9: down'] };
 }
 
+/** A copy whose shared settings nobody has saved. */
+const settings = { read: () => Promise.resolve(null) };
+
 /** What this ask answers one with this access, known by this email (Dana's unless given; null: the owner, nobody). */
 function asked(ask: PlanAsk, access: Access = ROLE_TEMPLATES.owner, email: string | null = makeEmail()) {
   const copy = { held: () => makeKeptWorkspace(), team: async () => teamFrom(makeSeedTeam()) };
   const plans = { last: () => Promise.resolve(makeBuilt()) };
-  return readPlan({ plans, copy, clock: { today: () => '2026-12-04' } }, ask, { access, email });
+  return readPlan({ plans, copy, clock: { today: () => '2026-12-04' }, settings }, ask, { access, email });
 }
 
 /** The keys of the tasks this ask answers with, how many tasks were left out, and what is not known. */
@@ -62,8 +65,22 @@ async function tasksRead(...ask: Parameters<typeof asked>): Promise<unknown[]> {
   return [plan.items.map(({ key }) => key), filter?.leftOut.items, filter?.unknown];
 }
 
+/** The one problem of that plan: Dana's milestone, due the day before the plan is read. */
+function makeOverdue(): Problem {
+  const args = { due: '2026-12-03', status: 'In Progress' };
+  return { id: 'overdue:AC-1', rule: 'overdue', msg: 'overdue', key: 'AC-1', project: 'site', args };
+}
+
 test('without a filter the plan is answered as it was, with nothing said of filters', async () => {
-  assert.deepEqual([await asked({}), await asked({ mine: false, overdue: false })], [makeBuilt(), makeBuilt()]);
+  const [whole, unasked] = [await asked({}), await asked({ mine: false, overdue: false })];
+  const late = makeOverdue();
+  assert.deepEqual(
+    [whole, unasked],
+    [
+      { ...makeBuilt(), problems: [late] },
+      { ...makeBuilt(), problems: [late] },
+    ],
+  );
 });
 
 test('a project, by its id or its name in any case, comes with its tasks, its payments and their problems', async () => {
@@ -75,7 +92,7 @@ test('a project, by its id or its name in any case, comes with its tasks, its pa
       ['AC-1', 'AC-2'],
       ['P-1'],
       ['Payments: P-1: AC-9 is not among the tasks', 'Priorities not read: Payments: P-9: down'],
-      { applied: { projects: ['site'] }, leftOut: { items: 1, payments: 1, costs: 0 }, unknown: [] },
+      { applied: { projects: ['site'] }, leftOut: { items: 1, payments: 1, costs: 0, problems: 0 }, unknown: [] },
     ],
   );
 });
@@ -83,7 +100,12 @@ test('a project, by its id or its name in any case, comes with its tasks, its pa
 test('the problem of a receivable the chart could not place comes with it', async () => {
   const built = makeBuilt({ unplaced: [makeLost()] });
   const copy = { held: () => null, team: async () => teamFrom(makeSeedTeam()) };
-  const sources = { plans: { last: () => Promise.resolve(built) }, copy, clock: { today: () => '2026-12-04' } };
+  const sources = {
+    plans: { last: () => Promise.resolve(built) },
+    copy,
+    clock: { today: () => '2026-12-04' },
+    settings,
+  };
   const { notes } = await readPlan(sources, { from: '2026-12-20' }, { access: ROLE_TEMPLATES.owner, email: null });
   assert.deepEqual(notes, ['Payments: P-7: nothing to receive', 'Priorities not read: Payments: P-9: down']);
 });
@@ -92,7 +114,7 @@ test('a problem of every payment stays with a filter that keeps none of them', a
   const none = 'Payments: none imported yet; the chart shows no payments';
   const copy = { held: () => null, team: async () => teamFrom(makeSeedTeam()) };
   const plans = { last: () => Promise.resolve({ plan: makeEmptyPlan(), notes: [none] }) };
-  const sources = { plans, copy, clock: { today: () => '2026-12-04' } };
+  const sources = { plans, copy, clock: { today: () => '2026-12-04' }, settings };
   const { notes } = await readPlan(sources, { task: 'AC-1' }, { access: ROLE_TEMPLATES.owner, email: null });
   assert.deepEqual(notes, [none]);
 });
@@ -116,7 +138,7 @@ test('one who is not on the plan has no tasks of their own, and is told why', as
   const { plan, filter } = await asked({ mine: true }, ROLE_TEMPLATES.owner, null);
   assert.deepEqual(
     [plan.items, filter],
-    [[], { applied: { people: [] }, leftOut: { items: 3, payments: 2, costs: 1 }, unknown: [why] }],
+    [[], { applied: { people: [] }, leftOut: { items: 3, payments: 2, costs: 1, problems: 1 }, unknown: [why] }],
   );
 });
 
@@ -136,7 +158,7 @@ test('what nothing is known by answers an empty plan with the reason; beside wha
       ...[[], [], [], []],
       {
         applied: { projects: [], people: [], task: 'AC-99' },
-        leftOut: { items: 3, payments: 2, costs: 1 },
+        leftOut: { items: 3, payments: 2, costs: 1, problems: 1 },
         unknown: [
           'No project «Nope» among those that may be seen',
           'No person «nobody» among those that may be seen',
@@ -173,7 +195,7 @@ test('without the money area a filtered plan holds no payment and counts none', 
   const { plan, notes, filter } = await asked({ projects: ['site'] }, ROLE_TEMPLATES.member);
   assert.deepEqual(
     [plan.payments, plan.costs, notes, filter?.leftOut],
-    [undefined, undefined, ['Priorities not read: Payments: P-9: down'], { items: 1 }],
+    [undefined, undefined, ['Priorities not read: Payments: P-9: down'], { items: 1, problems: 0 }],
   );
 });
 
@@ -190,7 +212,8 @@ function makeRefresh() {
   const items = [makeMilestone({ title: 'Launched' }), makeMilestone({ key: 'AC-9' })];
   const [before, after] = [makeBuilt(), makeBuilt({ asOf: '2026-12-04T10:00', items })];
   const plans = { last: () => Promise.resolve(before), refresh: () => Promise.resolve(after) };
-  return { after, sources: { plans, copy: { held: () => null, team: async () => teamFrom(makeSeedTeam()) } } };
+  const copy = { held: () => null, team: async () => teamFrom(makeSeedTeam()) };
+  return { after, sources: { plans, copy, clock: { today: () => '2026-12-11' }, settings } };
 }
 
 test('a refresh sums up what came among what the asker may see, against the reading before it', async () => {
@@ -200,11 +223,16 @@ test('a refresh sums up what came among what the asker may see, against the read
     [await summed(ROLE_TEMPLATES.owner), await summed(SITE_ONLY)],
     [
       {
-        ...{ readAt: '2026-12-04T10:00', items: 2, notes: after.notes },
+        ...{ readAt: '2026-12-04T10:00', items: 2, notes: after.notes, problemCount: 2 },
         sinceLastRead: { added: 1, changed: 1, removed: 2 },
       },
       {
-        ...{ readAt: '2026-12-04T10:00', items: 2, notes: ['Priorities not read: Payments: P-9: down'] },
+        ...{
+          readAt: '2026-12-04T10:00',
+          items: 2,
+          notes: ['Priorities not read: Payments: P-9: down'],
+          problemCount: 2,
+        },
         sinceLastRead: { added: 1, changed: 1, removed: 1 },
       },
     ],
@@ -213,8 +241,13 @@ test('a refresh sums up what came among what the asker may see, against the read
 
 test('a refresh answers the plan it brought, narrowed to what the asker may see', async () => {
   const { after, sources } = makeRefresh();
-  const { plan, notes } = await refreshPlan(sources, { access: SITE_ONLY, email: null });
-  assert.deepEqual(await refreshPlan(sources, { access: ROLE_TEMPLATES.owner, email: null }), after);
+  const { plan, notes, problems } = await refreshPlan(sources, { access: SITE_ONLY, email: null });
+  const whole = await refreshPlan(sources, { access: ROLE_TEMPLATES.owner, email: null });
+  assert.deepEqual(whole, { ...after, problems });
+  assert.deepEqual(
+    problems.map(({ id }) => id),
+    ['overdue:AC-1', 'overdue:AC-9'],
+  );
   assert.deepEqual(
     [plan.projects.map(({ id }) => id), notes],
     [['site'], ['Priorities not read: Payments: P-9: down']],

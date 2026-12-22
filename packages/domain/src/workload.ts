@@ -26,7 +26,7 @@ interface Spread {
 }
 
 /** The plan's items by key, and the keys of the items a child of which carries an estimate. */
-interface PlanIndex {
+export interface PlanIndex {
   readonly byKey: ReadonlyMap<string, WorkItem>;
   readonly estimatedBelow: ReadonlySet<string>;
 }
@@ -41,7 +41,7 @@ function ownDays(item: WorkItem | undefined): readonly [IsoDate, IsoDate] | null
 }
 
 /** Where a piece of work stands: its own days, else a sub-task's parent's, else its milestone's unless that runs without end. */
-function placeOf(index: PlanIndex, item: WorkItem): readonly [IsoDate, IsoDate] | null {
+export function placeOf(index: PlanIndex, item: WorkItem): readonly [IsoDate, IsoDate] | null {
   const own = ownDays(item);
   if (own !== null) return own;
   const parent = item.type === 'subtask' && item.parent !== null ? ownDays(index.byKey.get(item.parent)) : null;
@@ -56,7 +56,7 @@ function isWork(item: WorkItem): boolean {
 }
 
 /** The plan's index, built once for every person read. */
-function indexOf(items: readonly WorkItem[]): PlanIndex {
+export function indexOf(items: readonly WorkItem[]): PlanIndex {
   const parents = items.filter((item) => Boolean(item.estimate)).map((item) => item.parent);
   return {
     byKey: new Map(items.map((item) => [item.key, item])),

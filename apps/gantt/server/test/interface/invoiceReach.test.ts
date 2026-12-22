@@ -52,6 +52,6 @@ test('a refresh in short and a filter count the tasks without the invoice ones f
   const { filter } = z.object({ filter: z.object({ leftOut: z.unknown(), unknown: z.unknown() }) }).parse(filtered);
   assert.deepEqual(
     [z.object({ items: z.number() }).parse(summary).items, filter],
-    [2, { leftOut: { items: 2 }, unknown: ['No task «AC-7» among those that may be seen'] }],
+    [2, { leftOut: { items: 2, problems: 2 }, unknown: ['No task «AC-7» among those that may be seen'] }],
   );
 });

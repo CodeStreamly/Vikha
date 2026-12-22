@@ -182,9 +182,21 @@ The whole plan is long, so `read_plan` takes filters, each optional: `projects` 
 surface (`packages/domain/src/planFilter.ts`). The answer's `filter` says what was applied, how many records were left
 out of those the person may see, and what was named and is not known, in the same words whether it does not exist or
 the person may not see it. Without a filter each answers with everything. `refresh_plan` answers with the plan, or with `answer: "summary"` in
-short: when the tasks were read, how many there are, how many were added, changed or removed, and the plan's problems.
+short: when the tasks were read, how many there are, how many were added, changed or removed, the notes on what could not be placed (`notes`)
+and how many problems there are (`problemCount`).
 The summary becomes the answer to a call that names none no sooner than two weeks after the release that brings the
 choice, so an agent names the one it wants.
+
+The plan's problems (late, blocked too long, no estimate, over the weekly norm, money due and the rest) are found once,
+on the server, by the shared domain's rules (`packages/domain/src/problems.ts`): `problems` in the answers of
+`/api/plan`, `/api/refresh`, `read_plan` and `refresh_plan` is the same list, and the page's Problems draws it instead
+of finding its own (`web/src/application/rules.ts`). They are found in the plan as the person may see it
+(`server/src/domain/seenProblems.ts`), by Settings' limits and on the team's day, so neither the list nor its count
+tells of what is hidden. A filter does not find them again: it keeps those whose task, payment, project or person and
+week it keeps, and `filter.leftOut.problems` says how many it left out. A project Settings runs without end is asked
+for no milestone's day and no schedule; a missing charter is told only once the plan holds `charters`, which it does not
+while Vikha keeps none. That the rules agree with the design system's own is a test
+(`server/test/architecture/problems.test.ts`).
 
 An agent on MCP 2026-07-28 can also follow the plan instead of reading it again and again: the copy offers MCP's
 Events extension (`src/interface/agentEvents.ts`, experimental in the SDK), by poll and by push (no webhook). The
@@ -310,7 +322,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             received, a payment's terms, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold),
                             updates.ts (the version and the newest release), updating.ts (the updater's run),
                             background.ts (the jobs: the tracker's sync on a schedule), changes.ts (the marks an open
-                            page follows)
+                            page follows), planReading.ts (the plan and its problems as a person reads them)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
                             Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), google/ (a copy's own sign-in),
                             calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
@@ -332,10 +344,12 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             windows at their own address)
   src/wiring.ts             the composition root: environment -> adapters -> services -> server
   src/commands.ts, main.ts  serve, updater, import-payments, authorize-calendar, agent-key
-../../packages/domain/      @vikha/domain: the plan's shapes, Money and SemVer, shared with the page
+../../packages/domain/      @vikha/domain: the plan's shapes, Money, SemVer, a person's load and the plan's
+                            problems, shared with the page
 web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
   application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer),
+                            rules.ts (the server's problems and the shared domain's rules, as GanttApp takes them),
                             changes.ts (following what others change), rereading.ts and again.ts (the page read again after one),
                             problems.ts (where problems go, for every member),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),

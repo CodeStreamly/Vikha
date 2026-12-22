@@ -10,6 +10,8 @@
  * that every shape here is one the design system accepts.
  */
 
+import type { GanttCharter } from './charter.ts';
+
 /** An ISO day, `2026-12-01`. */
 export type IsoDate = string;
 
@@ -240,10 +242,6 @@ export interface GanttPlan {
   unplaced?: UnplacedPayment[];
   finance?: GanttFinance;
   costs?: GanttCost[];
+  /** The projects' charters; absent while Vikha keeps none. */
+  charters?: GanttCharter[];
 }
-
-/** A value of the shared settings: what JSON can hold. */
-export type SettingValue = string | number | boolean | null | SettingValue[] | { [key: string]: SettingValue };
-
-/** The shared settings as the design system keeps them, one set for everyone. */
-export type Settings = Record<string, SettingValue>;
