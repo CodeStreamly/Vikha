@@ -170,6 +170,8 @@ export interface ConnectionsStore {
  */
 export interface ConsentAsk {
   readonly client: string;
+  /** Who is signed in, whose access the client gets: no email when entered by name; null where nobody signs in. */
+  readonly person: { readonly name: string; readonly email: string | null } | null;
   readonly workspaces: { id: string; name: string }[];
   readonly workspace: string | null;
 }

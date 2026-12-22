@@ -5,8 +5,8 @@
  * consent window's ConsentServer.
  *
  * @remarks
- * `GET /mcp/consent?<the request>` answers `{client: {name}, workspaces: [{id, name}], workspace}`, or refuses with
- * 400 or 401 and `{error, error_description}`; `POST /mcp/consent` with `{request, answer, rights, workspace}` answers
+ * `GET /mcp/consent?<the request>` answers `{client: {name}, person, workspaces: [{id, name}], workspace}`, the person
+ * `{name, email}` or null, or refuses with 400 or 401 and `{error, error_description}`; `POST /mcp/consent` with `{request, answer, rights, workspace}` answers
  * `{redirect}`, or refuses with 400 and `{error, redirect}`. Either answers 403 `{error}` to a person who is not in the
  * workspace. A refusal is a {@link RequestRefusedError} with what the server says and,
  * when it names one, where the client waits.
@@ -40,6 +40,13 @@ async function takenBody(reply: Reply): Promise<unknown> {
   throw new Error(`HTTP ${String(reply.status)}`);
 }
 
+/** Who is signed in, when the answer names them: their email null when they entered by name. */
+function personOf(body: unknown): ConsentAsk['person'] {
+  const person = fieldOf(body, 'person');
+  const [name, email] = [fieldOf(person, 'name'), fieldOf(person, 'email')];
+  return typeof name === 'string' ? { name, email: typeof email === 'string' ? email : null } : null;
+}
+
 /** What the window shows, when the answer holds the client's name and readable workspaces. */
 function askOf(body: unknown): ConsentAsk | null {
   const [name, listed] = [fieldOf(fieldOf(body, 'client'), 'name'), fieldOf(body, 'workspaces')];
@@ -48,7 +55,7 @@ function askOf(body: unknown): ConsentAsk | null {
   const workspaces = all.flatMap((w) => namedOf(w) ?? []);
   const open = fieldOf(body, 'workspace');
   const workspace = typeof open === 'string' ? open : null;
-  return workspaces.length === all.length ? { client: name, workspaces, workspace } : null;
+  return workspaces.length === all.length ? { client: name, person: personOf(body), workspaces, workspace } : null;
 }
 
 /** GET asks what to show for the request; POST gives the person's answer. */

@@ -116,7 +116,8 @@ system's DecideForm), which posts `POST /api/workspace/delete` with `{"name": "D
 copy without sign-in the name entered is forgotten). It
 is the only way: an agent never deletes the workspace. The copy is then empty and stays empty after a restart or an
 upgrade, until the next person signs in and gets a fresh demo. Nothing in the chart links to the page yet (the design
-system has no control for it); the agent's `delete_workspace` gives or opens it. The page, like the consent window, is
+system has no control for it); the agent's `delete_workspace` gives or opens it with its workspace in the link
+(`?workspace=<id>`), and the page opens that workspace first. The page, like the consent window, is
 drawn in the viewer's own language and theme, as kept in this browser (`presentation/viewersLook.ts`); its own words,
 in English, Russian and Ukrainian, are in `presentation/pageWords.ts` until the design system holds them.
 The development copy still runs on the seed through `.env.example` and `scripts/seed.sh` as above; to try the demo
@@ -156,7 +157,8 @@ claude mcp add --transport http vikha https://vikha.local/mcp --header "Authoriz
 The copy is also an OAuth 2.1 authorization server for `/mcp` (dynamic registration, PKCE, rotating refresh tokens,
 `src/interface/oauth.ts` and `consent.ts`), so a client added without the header is sent to the copy's consent window:
 `/mcp/authorize` serves the page's `consent.html` (`web/src/consentMain.ts` mounts the design system's ClientConsent),
-which shows the client by the name it registered with and sends the person back to it after «Allow» or «Cancel».
+which shows the client by the name it registered with and who is signed in (a person entered by name with the copy's
+host in place of an email), and sends the person back to it after «Allow» or «Cancel».
 The window lists the workspaces the person belongs to, the one open on the page chosen first, and the client works in
 the one they allow it in and in no other: its grant and tokens are kept there, so its tools and events answer from that
 workspace whichever is open on the page, and deleting it ends them (`agentReach.ts`, `agentWorkspaces.ts`). A client

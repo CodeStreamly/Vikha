@@ -13,8 +13,11 @@ import type { ClientConsentProps } from '../../../design-system/index.d.ts';
 import type { ConsentChoice, ConsentServer, ErrorReporter } from './ports.ts';
 import { RequestRefusedError } from './ports.ts';
 
-/** What ClientConsent shows before the person answers: the client, the workspaces and the one chosen first, or why it cannot ask. */
-export type ConsentOpened = Pick<ClientConsentProps, 'client' | 'workspaces' | 'workspace' | 'state' | 'why'>;
+/** What ClientConsent shows before the person answers: the client, who is signed in, the workspaces and the one chosen first, or why it cannot ask. */
+export type ConsentOpened = Pick<
+  ClientConsentProps,
+  'client' | 'person' | 'workspaces' | 'workspace' | 'state' | 'why'
+>;
 
 /** The consent server, where the page's failures go, and how the browser is sent back to the client. */
 interface ConsentPorts {
@@ -39,16 +42,21 @@ function reasonOf(error: unknown): string {
  *
  * @remarks
  * The kind is always `other`: the name is the client's own word, never checked, and ClientConsent shows Vikha's own
- * label in place of the name for a known kind, which would vouch for a name anyone can give.
+ * label in place of the name for a known kind, which would vouch for a name anyone can give. A person entered by name
+ * has no email, so the copy's host (`place`) stands beside their name.
  */
 export async function openConsent(
-  server: ConsentServer,
+  { server, reporter, place }: Pick<ConsentPorts, 'server' | 'reporter'> & { readonly place: string },
   request: string,
-  reporter: ErrorReporter,
 ): Promise<ConsentOpened> {
   try {
-    const asked = await server.ask(request);
-    return { client: { kind: 'other', name: asked.client }, workspaces: asked.workspaces, workspace: asked.workspace };
+    const { client, person, workspaces, workspace } = await server.ask(request);
+    return {
+      client: { kind: 'other', name: client },
+      person: person === null ? null : { name: person.name, email: person.email ?? place },
+      workspaces,
+      workspace,
+    };
   } catch (error: unknown) {
     if (!(error instanceof RequestRefusedError)) reporter.report(error, { action: 'open the consent window' });
     return { client: null, workspaces: [], state: 'failed', why: reasonOf(error) };

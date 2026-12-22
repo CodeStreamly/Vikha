@@ -42,6 +42,11 @@ function hashOf(key: string): string {
   return hash.toString(16).padStart(16, '0');
 }
 
+/** Whether this address is one the copy made for a name typed on its own machine, so it is no mailbox of anybody's. */
+export function isNameEmail(email: string): boolean {
+  return email.endsWith(`@${DOMAIN}`);
+}
+
 /** The address a name is known by: `<readable>-<hash>@vikha.localhost`, the same for its every spelling. */
 export function nameEmail(name: string): string {
   const key = nameKey(name);

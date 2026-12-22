@@ -17,10 +17,25 @@ const READ = { workspace: 'lumen-1', rights: 'read' } as const;
 
 const BACK = 'https://agent.acme.example/cb?code=code-1&state=state-1';
 
+/** What opening the window is given: the server's answer, where failures go and the copy's host. */
+function opening(asked: Parameters<typeof fakeConsent>[0], seen = reporter()): Parameters<typeof openConsent>[0] {
+  return { server: fakeConsent(asked), reporter: seen, place: 'vikha.local' };
+}
+
+void test('the window says who is signed in: by the copy’s host when they entered by name, nobody without sign-in', async () => {
+  const named = makeConsentAsk({ person: { name: 'Ola', email: null } });
+  const [byName, nobody] = [
+    await openConsent(opening(named), REQUEST),
+    await openConsent(opening(makeConsentAsk({ person: null })), REQUEST),
+  ];
+  assert.deepEqual([byName.person, nobody.person], [{ name: 'Ola', email: 'vikha.local' }, null]);
+});
+
 void test('AC6: a sound request opens with the client by the name it gave, the workspaces and the one open on the page', async () => {
   const seen = reporter();
-  assert.deepEqual(await openConsent(fakeConsent(makeConsentAsk()), REQUEST, seen), {
+  assert.deepEqual(await openConsent(opening(makeConsentAsk(), seen), REQUEST), {
     client: { kind: 'other', name: 'Acme Agent' },
+    person: { name: 'Dana', email: 'dana@acme.example' },
     workspaces: makeWorkspaces(),
     workspace: 'lumen-1',
   });
@@ -30,7 +45,7 @@ void test('AC6: a sound request opens with the client by the name it gave, the w
 void test("a refused request opens as failed with the server's reason, which is no fault of the page", async () => {
   const seen = reporter();
   const refused = new RequestRefusedError('This client is not registered with the copy');
-  assert.deepEqual(await openConsent(fakeConsent(refused), REQUEST, seen), {
+  assert.deepEqual(await openConsent(opening(refused, seen), REQUEST), {
     client: null,
     workspaces: [],
     state: 'failed',
@@ -41,7 +56,7 @@ void test("a refused request opens as failed with the server's reason, which is 
 
 void test('a server that cannot be reached opens as failed and is reported', async () => {
   const seen = reporter();
-  const opened = await openConsent(fakeConsent(new Error('HTTP 502')), REQUEST, seen);
+  const opened = await openConsent(opening(new Error('HTTP 502'), seen), REQUEST);
   assert.deepEqual([opened.state, opened.why], ['failed', 'HTTP 502']);
   assert.deepEqual(seen.reports, [['HTTP 502', { action: 'open the consent window' }]]);
 });

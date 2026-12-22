@@ -63,7 +63,13 @@ export function makeWorkspaces(): ConsentAsk['workspaces'] {
 
 /** What the consent window's server is asked about the Acme Agent by a person of two workspaces, Lumen Works open; `over` changes some of it. */
 export function makeConsentAsk(over: Partial<ConsentAsk> = {}): ConsentAsk {
-  return { client: 'Acme Agent', workspaces: makeWorkspaces(), workspace: 'lumen-1', ...over };
+  return {
+    client: 'Acme Agent',
+    person: { name: 'Dana', email: 'dana@acme.example' },
+    workspaces: makeWorkspaces(),
+    workspace: 'lumen-1',
+    ...over,
+  };
 }
 
 /** A fake ConsentServer: `ask` answers `asked`, an answer goes back to the Acme Agent's callback; either may fail. */

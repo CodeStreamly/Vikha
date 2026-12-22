@@ -72,11 +72,12 @@ test(
       const acme = { id: on.ids.acme, name: 'Workspace' };
       const quillbrook = { id: on.ids.quillbrook, name: 'Quillbrook Studio' };
       const client = { name: 'Acme Agent' };
+      const person = { name: 'Dana', email: null };
       return {
         given: [before, after].map((answer): unknown => JSON.parse(answer.body)),
         expected: [
-          { client, workspaces: [acme], workspace: acme.id },
-          { client, workspaces: [acme, quillbrook], workspace: quillbrook.id },
+          { client, person, workspaces: [acme], workspace: acme.id },
+          { client, person, workspaces: [acme, quillbrook], workspace: quillbrook.id },
         ],
       };
     });

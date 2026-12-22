@@ -101,7 +101,12 @@ void test('a consent ask is the Acme Agent asking a person of Acme and Lumen Wor
     { id: 'acme-1', name: 'Acme' },
     { id: 'lumen-1', name: 'Lumen Works' },
   ];
-  assert.deepEqual(makeConsentAsk(), { client: 'Acme Agent', workspaces: both, workspace: 'lumen-1' });
+  assert.deepEqual(makeConsentAsk(), {
+    client: 'Acme Agent',
+    person: { name: 'Dana', email: 'dana@acme.example' },
+    workspaces: both,
+    workspace: 'lumen-1',
+  });
   assert.deepEqual(makeConsentAsk({ client: 'Lumen Bot' }).workspaces, both);
   assert.notEqual(makeConsentAsk().workspaces, makeConsentAsk().workspaces);
 });

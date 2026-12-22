@@ -10,6 +10,7 @@ import { RequestRefusedError } from '../../src/application/ports.ts';
 import { httpConsent } from '../../src/infrastructure/httpConsent.ts';
 import { makeConsentAsk } from '../connecting.ts';
 import { fakeServer } from '../fixtures.ts';
+import { makeSignedInPerson } from '../signingIn.ts';
 
 const REQUEST = '?response_type=code&client_id=client-1&state=state-1';
 const BACK = 'https://agent.acme.example/cb?code=code-1&state=state-1';
@@ -18,6 +19,15 @@ void test('ask is GET /mcp/consent with the request as its query, answering the 
   const s = fakeServer(200, { ...makeConsentAsk(), client: { name: 'Acme Agent' } });
   assert.deepEqual(await httpConsent(s.fetchFn).ask(REQUEST), makeConsentAsk());
   assert.deepEqual(s.calls, [`GET /mcp/consent${REQUEST}`]);
+});
+
+void test('who is signed in is read with their email, without one when they entered by name, and nobody as null', async () => {
+  const people = [{ name: 'Ola', email: null }, { email: makeSignedInPerson().email }, null];
+  const read = people.map(async (person) => {
+    const s = fakeServer(200, { ...makeConsentAsk(), client: { name: 'Acme Agent' }, person });
+    return (await httpConsent(s.fetchFn).ask(REQUEST)).person;
+  });
+  assert.deepEqual(await Promise.all(read), [{ name: 'Ola', email: null }, null, null]);
 });
 
 void test('an answer is POST /mcp/consent with the request and the choice, resolving to where the browser goes', async () => {

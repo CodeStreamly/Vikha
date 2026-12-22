@@ -6,7 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { nameEmail, nameKey } from '../../src/domain/enteredNames.ts';
+import { makeSignedIn } from '../signingIn.ts';
+import { isNameEmail, nameEmail, nameKey } from '../../src/domain/enteredNames.ts';
 
 test('a name is one person whatever its case and spacing', () => {
   assert.deepEqual(
@@ -21,6 +22,12 @@ test('a name is known by a readable address under .localhost, the same for its e
     [/^ola-berg-[0-9a-f]{16}@vikha\.localhost$/u.test(email), nameEmail(' ola  berg'), email === email.toLowerCase()],
     [true, email, true],
   );
+});
+
+test('an address the copy made for a name is told from a real one, even one that only ends alike', () => {
+  const { email } = makeSignedIn();
+  const alike = nameEmail('Ola').replace('@', '@old-');
+  assert.deepEqual([nameEmail('Ola'), email, alike].map(isNameEmail), [true, false, false]);
 });
 
 test('two names that read alike still get addresses of their own', () => {

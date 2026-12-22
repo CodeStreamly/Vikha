@@ -16,6 +16,7 @@ import { CALLED } from '../agent.ts';
 import { authorizeQuery, callWith, read, readCall, toCopy, toolsWith } from '../authorizing.ts';
 import { makeAgentCost, makeAgentReceipt, makeEmail, makeGrantPerson } from '../factories.ts';
 import type { Services } from '../../src/interface/services.ts';
+import { makeSignedIn } from '../signingIn.ts';
 import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 
@@ -140,7 +141,11 @@ test('a member may answer the consent window: what it asks is shown to her, not 
   const client = await danasClient('read');
   const asked = await read(await client.fetch(fromDana(toCopy(`/mcp/consent?${authorizeQuery()}`))));
   const workspaces = [{ id: 'workspace-1', name: 'Acme' }];
-  assert.deepEqual(asked, [200, { client: { name: 'Acme Agent' }, workspaces, workspace: 'workspace-1' }]);
+  const { name, email } = makeSignedIn();
+  assert.deepEqual(asked, [
+    200,
+    { client: { name: 'Acme Agent' }, person: { name, email }, workspaces, workspace: 'workspace-1' },
+  ]);
 });
 
 test('a client allowed by one who may not see the chart reads no plan and pulls none', async () => {

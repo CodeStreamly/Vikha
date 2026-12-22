@@ -92,7 +92,12 @@ test('AC6: the window is told the client’s name and the workspace it would wor
   const { fetch } = await registeredApp();
   assert.deepEqual(await read(await fetch(toCopy(`/mcp/consent?${authorizeQuery()}`))), [
     200,
-    { client: { name: 'Acme Agent' }, workspaces: [{ id: 'workspace-1', name: 'Acme' }], workspace: 'workspace-1' },
+    {
+      client: { name: 'Acme Agent' },
+      person: null,
+      workspaces: [{ id: 'workspace-1', name: 'Acme' }],
+      workspace: 'workspace-1',
+    },
   ]);
 });
 

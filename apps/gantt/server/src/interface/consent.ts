@@ -24,6 +24,7 @@ import { z } from 'zod';
 import { cancelled, type Asked, type AuthorizationAsk } from '../application/access.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import { AccessRefused, type GrantPerson } from '../domain/access.ts';
+import { isNameEmail } from '../domain/enteredNames.ts';
 import { json, sent, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
 import { fieldsOf, refused, resourceOf } from './oauth.ts';
@@ -100,11 +101,18 @@ async function choicesOf(c: Ctx, served: ServedWorkspaces): Promise<readonly Ent
   return [served.first().workspace.held()].filter((held) => held !== null);
 }
 
-/** What the window shows: the client's name, the workspaces to choose from and the one open on the page. */
+/** Who is signed in, whose access the client gets: no email for a name typed here; null on a copy without sign-in. */
+function personIn(c: Ctx): { readonly name: string; readonly email: string | null } | null {
+  const person = c.get('signedIn');
+  if (person === undefined) return null;
+  return { name: person.name, email: isNameEmail(person.email) ? null : person.email };
+}
+
+/** What the window shows: the client's name, who is signed in, the workspaces to choose from and the one open. */
 async function shown(c: Ctx, served: ServedWorkspaces, asked: Asked): Promise<Response> {
   const workspaces = (await choicesOf(c, served)).map(({ id, name }) => ({ id, name }));
   const workspace = servicesIn(c).workspace.held()?.id ?? null;
-  return json(c, 200, { client: { name: asked.client.name }, workspaces, workspace });
+  return json(c, 200, { client: { name: asked.client.name }, person: personIn(c), workspaces, workspace });
 }
 
 /** The person signed in who answers, as the grant names them; null on a copy without sign-in. */
