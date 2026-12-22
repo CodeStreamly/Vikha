@@ -30,9 +30,10 @@ import {
 } from '@vikha/domain';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
 import { buildSeedPlan } from '../seeding.ts';
+import { REPOSITORY } from '../support.ts';
 
 /** The design system's bundle, as vendored. */
-const BUNDLE = readFileSync(new URL('../../../design-system/bundle.js', import.meta.url), 'utf8');
+const BUNDLE = readFileSync(new URL('apps/gantt/design-system/bundle.js', REPOSITORY), 'utf8');
 
 /** The bundle's source from where `start` opens to the end of `end`. */
 function section(start: string, end: string): string {

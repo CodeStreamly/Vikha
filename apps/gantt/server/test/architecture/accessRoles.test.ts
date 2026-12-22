@@ -13,9 +13,10 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { ACCESS_AREAS, ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
+import { REPOSITORY } from '../support.ts';
 
 /** The design system's bundle, as vendored. */
-const BUNDLE = readFileSync(new URL('../../../design-system/bundle.js', import.meta.url), 'utf8');
+const BUNDLE = readFileSync(new URL('apps/gantt/design-system/bundle.js', REPOSITORY), 'utf8');
 
 /** The areas and role templates of the bundle's `GanttAccess`, from its opening up to the roles' list. */
 function designTemplates(): unknown {
