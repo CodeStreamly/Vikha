@@ -268,6 +268,14 @@ test('with no dated change and no creation day the history starts today', () => 
   assert.equal(buildPlan(sources({ tasks })).historyStart, '2026-12-03');
 });
 
+test('a task of no project, not drawn, does not start the history', () => {
+  const tasks = [
+    ...makeTasks('X-1', { created: '2026-11-20' }),
+    ...makeTasks('X-2', { created: '2026-01-05' }).map((task) => ({ ...task, project: null })),
+  ];
+  assert.equal(buildPlan(sources({ tasks })).historyStart, '2026-11-20');
+});
+
 test('a project named like a member of every object has no priority unless one is given', () => {
   const tasks = [...makeTasks('X-1', {}, 'constructor'), ...makeTasks('X-2')];
   assert.deepEqual(

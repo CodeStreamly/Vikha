@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, workspaceMember, type Access, type SettingValue } from '@vikha/domain';
 import { test } from 'vitest';
 import { seenMark, type Shown } from '../../src/domain/seenMark.ts';
-import { makeEmail } from '../factories.ts';
+import { makeEmail, makeLogEntry } from '../factories.ts';
 import {
   makeDayAway,
   makeEmptyPlan,
@@ -109,6 +109,21 @@ test('a change of an invoice task moves the mark of those with the money area al
   assert.deepEqual(
     roles.filter((role) => markOf(titled('One'), ROLE_TEMPLATES[role]) !== markOf(titled('Two'), ROLE_TEMPLATES[role])),
     ['owner', 'manager', 'finance'],
+  );
+});
+
+test('a change in another project leaves the mark of one limited to the site as it was', () => {
+  const [site, all] = [{ ...ROLE_TEMPLATES.owner, projects: ['site'] }, ROLE_TEMPLATES.owner];
+  const changed = (at: string): Partial<Shown> => {
+    const log = [makeLogEntry('receipt.add', { at: `${at}T10:00` })];
+    const items = [makeMilestone(), makeMilestone({ key: 'AC-2', project: 'app', created: at })];
+    const payments = [makePlanPayment({ project: 'app', log })];
+    const dates = { historyStart: at, paymentsAsOf: `${at}T10:00` };
+    return { built: { plan: makeEmptyPlan({ items, payments, ...dates }), notes: [] } };
+  };
+  assert.deepEqual(
+    [site, all].map((access) => markOf(changed('2026-10-01'), access) !== markOf(changed('2026-10-02'), access)),
+    [false, true],
   );
 });
 

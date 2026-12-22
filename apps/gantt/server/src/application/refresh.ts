@@ -155,7 +155,9 @@ export class PlanService {
     if (finance === null) return { plan, notes: [`${PAYMENTS_NOTE}none imported yet; the chart shows no payments`] };
     const stored = await payments.all();
     const got = place(stored, finance, plan);
-    const stamps = [finance.since, ...stored.flatMap((p) => p.log.map((entry) => entry.at))];
+    const told = new Set([...got.payments, ...got.unplaced].map(({ id }) => id));
+    const logs = stored.flatMap(({ id, log }) => (told.has(id) ? log : []));
+    const stamps = [finance.since, ...logs.map(({ at }) => at)];
     const asOf = stamps.reduce((a, b) => (b > a ? b : a));
     const withPayments: GanttPlan = { ...plan, payments: got.payments, finance: got.finance, paymentsAsOf: asOf };
     if (got.unplaced.length > 0) withPayments.unplaced = got.unplaced;

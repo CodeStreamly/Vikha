@@ -229,9 +229,12 @@ holds from the client's next call, with the tokens it already has.
 The plan leaves the server as the person asking may see it, on the page and to an agent alike
 (`server/src/domain/seen.ts`). One limited to some projects gets the records of those, the people these records name
 and themselves; a parent, an epic, a blocked task, a payment's milestone or a fee's payment they do not see is not
-named. An invoice task is money: without the money area it is not on the plan, nor its hours, its key on
-another task or a person only such tasks name; the workspace's own people stay. Who is away and when goes to everyone with the time off area; why (`note`) only to one who may edit time off and
-to the person themselves, an empty text to anyone else.
+named. An invoice task is money: without the money area it is not on the plan, nor its hours, its key on another task
+or a person only such tasks name; the workspace's own people stay. The plan's own dates count only what is seen: its
+history starts with the first of those tasks (today when there is none), and for one limited to some projects the
+payments are as of the last change of one of theirs, of no time when none changed. Who is away and when goes to
+everyone with the time off area; why (`note`) only to one who may edit time off and to the person themselves, an empty
+text to anyone else.
 
 Until people sign in, a change an agent records names the person of the plan it acts for, as the page's author does,
 and its summary starts `Agent:`.

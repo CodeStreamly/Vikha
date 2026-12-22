@@ -13,6 +13,7 @@
 import { roundHalfEven, type GanttItem, type GanttPlan, type GanttProject, type Worklog } from '@vikha/domain';
 import { byKeys, byText } from './days.ts';
 import { people, timeOff } from './people.ts';
+import { historyStartOf } from './planDates.ts';
 import type { SourcedTask } from './tasks.ts';
 import type { Team } from './team.ts';
 import type { TimeOff } from './timeOff.ts';
@@ -111,15 +112,11 @@ export function buildPlan(src: Sources): GanttPlan {
   const [items, names] = placed(src.tasks);
   const all = [...items.values()];
   const everyone = people(src.team, src.tasks);
-  const days = [
-    ...all.flatMap((it) => it.history.flatMap((h) => (h.at ? [h.at] : []))),
-    ...all.flatMap((it) => (it.created ? [it.created] : [])),
-  ];
   const drawn = all.filter((it) => it.project);
   return {
     today: src.today,
     asOf: src.asOf,
-    historyStart: days.length > 0 ? days.reduce((a, b) => (b < a ? b : a)) : src.today,
+    historyStart: historyStartOf(drawn, src.today),
     taskUrlBase: src.taskUrlBase,
     people: everyone,
     timeOff: timeOff(src.team, everyone, src.timeOff),

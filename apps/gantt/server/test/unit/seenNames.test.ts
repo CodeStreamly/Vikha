@@ -27,6 +27,7 @@ function makeTimeOffAccess(timeOff: Access['areas']['timeOff']): Access {
 function makeNamingPlan(): GanttPlan {
   const ids = ['worker', 'buyer', 'keeper', 'payer', 'other', 'idle'];
   return makeEmptyPlan({
+    historyStart: '2026-11-01',
     people: ids.map((id) => ({ id, name: id, short: 'P', norm: 40 })),
     timeOff: ids.map((person) => makeDayAway({ person, note: `${person} is ill`, hours: 2 })),
     projects: ['site', 'app'].map((id) => ({ id, name: id, priority: 1, team: [] })),

@@ -118,6 +118,22 @@ test('payments are attached as of the import', async () => {
   );
 });
 
+test('a change of a payment of nothing, not shown, leaves the payments as of the last one shown or listed', async () => {
+  const store = await loadedPayments();
+  const service = new PlanService(planSources(new FakeTasks(sourcedTasks()), store));
+  const changedOn = async (id: string, at: string, minor?: number): Promise<string | undefined> => {
+    const held = await store.get(id);
+    assert.ok(held !== null);
+    const amount = minor === undefined ? held.amount : { ...held.amount, minor };
+    store.stored.set(id, { ...held, amount, log: [makeLogEntry('receipt.add', { at })] });
+    return (await service.last()).plan.paymentsAsOf;
+  };
+  assert.deepEqual(
+    [await changedOn('PL-1', '2026-12-04T10:00', 0), await changedOn('PL-3', '2026-12-02T10:00')],
+    ['2026-12-01T10:00', '2026-12-02T10:00'],
+  );
+});
+
 test('a saved receipt reaches the last plan without a pull, and the notes are not doubled', async () => {
   const store = await loadedPayments();
   const source = new FakeTasks(sourcedTasks());

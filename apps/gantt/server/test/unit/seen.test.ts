@@ -104,7 +104,7 @@ test('one limited to the site sees its items, hours and payments, the costs of n
     ['p-1'],
     ['c-1', 'c-3'],
     [],
-    ['USD', '2026-12-01', 2],
+    ['USD', undefined, 2],
   ]);
 });
 

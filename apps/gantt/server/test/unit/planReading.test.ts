@@ -30,6 +30,7 @@ function makeLost(): UnplacedPayment {
 /** Dana's late task and Pat's on the site, and Dana's on the app, with the payments of both and their problems. */
 function makeBuilt(over: Partial<GanttPlan> = {}): Built {
   const plan = makeEmptyPlan({
+    historyStart: '2026-11-01',
     people: [
       { id: 'dev-1', name: 'Dana', short: 'D', norm: 30 },
       { id: 'pm-1', name: 'Pat', short: 'P', norm: 40 },

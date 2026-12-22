@@ -8,12 +8,13 @@
  * and procurements (and the procurements of no project), and no receivable the chart could not place; the hours of an
  * item not seen go with it. What stays names only what the person sees: a parent, epic or invoice task not seen is
  * null, a blocked task or a fee's payment not seen is left out of its list, a payment's history names no project not
- * seen, and of the people only those the seen
- * records name, and the person themselves, are there, with their days away. Without the money area no payment,
- * procurement, rate or receivable leaves, and no invoice task: its hours, its key on another task and whoever the tasks
- * name on invoice ones alone go with it, the workspace's own people stay. Without the time off area no day away leaves.
- * The notes about payments name them,
- * so they go only with the money of every project, and a note about time off only with the time off area.
+ * seen, and of the people only those the seen records name, and the person themselves, are there, with their days away.
+ * Without the money area no payment, procurement, rate or receivable leaves, and no invoice task: its hours, its key on
+ * another task and whoever the tasks name on invoice ones alone go with it, the workspace's own people stay. Without
+ * the time off area no day away leaves. The notes about payments name them, so they go only with the money of every
+ * project, and a note about time off only with the time off area. The history starts with the tasks seen (today when
+ * there is none); for one limited to some projects the payments are as of the last change of one they see, of no time
+ * when none changed.
  *
  * @security every plan sent - an invoice task leaves only with the money area; a day away says why only to one who
  * may edit time off and to the person themselves
@@ -28,6 +29,7 @@ import {
   type TimeOffEntry,
 } from '@vikha/domain';
 import { PAYMENTS_NOTE } from './placing.ts';
+import { historyStartOf, paymentsChanged } from './planDates.ts';
 import { TIME_OFF_NOTE } from './timeOff.ts';
 
 /** A plan, and what could not be read or placed while building it. */
@@ -71,8 +73,14 @@ function inProjects(plan: GanttPlan, projects: readonly string[]): GanttPlan {
   const items = plan.items.filter((item) => isSeen(item.project));
   const keys = new Set(items.map((item) => item.key));
   const projectsSeen = plan.projects.filter((project) => isSeen(project.id));
-  const narrowed: GanttPlan = { ...withTasks(plan, items), projects: projectsSeen };
   const payments = plan.payments?.filter((payment) => isSeen(payment.project));
+  const undated = { ...plan };
+  delete undated.paymentsAsOf;
+  const narrowed: GanttPlan = {
+    ...withTasks(undated, items),
+    projects: projectsSeen,
+    ...paymentsChanged(payments ?? []),
+  };
   if (payments !== undefined) narrowed.payments = payments.map((payment) => paymentAmong(payment, projects, keys));
   if (plan.costs !== undefined) {
     const paid = new Set(payments?.map(({ id }) => id));
@@ -171,7 +179,8 @@ export function planSeen(plan: GanttPlan, viewer: Viewer): GanttPlan {
   const placed = projects === 'all' ? plan : inProjects(plan, projects);
   const paid = areas.money === 'none' ? withoutMoney(placed, viewer) : placed;
   const peopled = projects === 'all' ? paid : withPeopleNamed(paid, viewer.person);
-  return { ...peopled, timeOff: daysSeen(peopled.timeOff, viewer) };
+  const historyStart = historyStartOf(peopled.items, plan.today);
+  return { ...peopled, historyStart, timeOff: daysSeen(peopled.timeOff, viewer) };
 }
 
 /** The built plan and its notes as the viewer may see them. */
