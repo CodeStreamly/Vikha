@@ -87,6 +87,7 @@ flowchart LR
     product_tasks["tasks"]
     product_team["team"]
     product_the_agent["the-agent"]
+    product_time_off["time-off"]
     product_what_vikha_is["what-vikha-is"]
     product_workspaces_and_access["workspaces-and-access"]
   end
