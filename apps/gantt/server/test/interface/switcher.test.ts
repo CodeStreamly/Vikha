@@ -46,8 +46,8 @@ test('AC1: two names entered list both workspaces, each under its name, with the
   await browser({ method: 'POST', path: '/api/who', body: { name: 'Omar' } });
   assert.deepEqual(await listed(browser), {
     workspaces: [
-      { id: 'workspace-1', name: 'Acme', signIn: 'Omar', role: 'owner', current: true, expired: false },
-      { id: 'quill-1', name: 'Quillbrook', signIn: 'Ola', role: 'member', current: false, expired: false },
+      { id: 'workspace-1', name: 'Acme', email: null, role: 'owner', current: true, expired: false },
+      { id: 'quill-1', name: 'Quillbrook', email: null, role: 'member', current: false, expired: false },
     ],
   });
 });
@@ -90,7 +90,7 @@ test('AC3: a Google sign-in that ran out keeps its workspace listed by its name,
     [
       {
         workspaces: [
-          { id: 'lumen-1', name: 'Lumen Works', signIn: makeEmail('omar'), role: null, current: true, expired: true },
+          { id: 'lumen-1', name: 'Lumen Works', email: makeEmail('omar'), role: null, current: true, expired: true },
         ],
       },
       403,
@@ -125,9 +125,9 @@ test('AC4: «Add» makes an empty workspace owned by the person and opens it, st
       200,
       {
         workspaces: [
-          { id: 'workspace-1', name: 'Acme', signIn: 'Ola', role: 'owner', current: false, expired: false },
-          { id: 'made-1', name: 'Studio', signIn: 'Ola', role: 'owner', current: true, expired: false },
-          { id: 'quill-1', name: 'Quillbrook', signIn: 'Ola', role: 'member', current: false, expired: false },
+          { id: 'workspace-1', name: 'Acme', email: null, role: 'owner', current: false, expired: false },
+          { id: 'made-1', name: 'Studio', email: null, role: 'owner', current: true, expired: false },
+          { id: 'quill-1', name: 'Quillbrook', email: null, role: 'member', current: false, expired: false },
         ],
       },
     ],

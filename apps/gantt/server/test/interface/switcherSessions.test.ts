@@ -120,8 +120,8 @@ test('AC1: the session a browser kept before it kept several lists its workspace
   const browser = await danaBrowser({ vikha_access: 'access-1' }, true);
   assert.deepEqual(await listed(browser), {
     workspaces: [
-      { id: 'workspace-1', name: 'Acme', signIn: makeEmail(), role: 'owner', current: false, expired: false },
-      { id: 'quill-1', name: 'Quillbrook', signIn: makeEmail(), role: 'member', current: false, expired: false },
+      { id: 'workspace-1', name: 'Acme', email: makeEmail(), role: 'owner', current: false, expired: false },
+      { id: 'quill-1', name: 'Quillbrook', email: makeEmail(), role: 'member', current: false, expired: false },
     ],
   });
 });

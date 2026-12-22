@@ -26,7 +26,33 @@ void test('a failed pull shows the last plan with «refreshFailed», and the fai
 void test('with no tracker connected, open shows the last plan with no strip, and nothing is reported', async () => {
   const reported = reporter();
   const r = await open(source(new NotConnectedError('No tracker account'), plan()), reported);
-  assert.deepEqual([r.state, r.strip, r.plan?.asOf, reported.reports], ['ready', '', '2026-12-03T19:40', []]);
+  assert.deepEqual(
+    [r.state, r.strip, r.plan?.asOf, r.connected, reported.reports],
+    ['ready', '', '2026-12-03T19:40', false, []],
+  );
+});
+
+void test('#378: only a pull that found no tracker says none is connected, the error state too', async () => {
+  const none = new NotConnectedError('No tracker account');
+  const opened = await Promise.all([
+    open(source(plan(), new Error('unused')), reporter()),
+    open(source(new Error('Jira down'), plan()), reporter()),
+    open(source(none, new Error('no server')), reporter()),
+  ]);
+  assert.deepEqual(
+    opened.map((r) => [r.state, r.connected]),
+    [
+      ['ready', undefined],
+      ['ready', undefined],
+      ['error', false],
+    ],
+  );
+});
+
+void test('#268: with no tracker connected refresh rejects as GanttApp reads it calmly, never as a failed one', async () => {
+  const none = new NotConnectedError('No tracker account');
+  const refused: unknown = await refresh(source(none, plan())).catch((error: unknown) => error);
+  assert.deepEqual([refused === none, none.notConnected], [true, true]);
 });
 
 void test('an empty plan is the empty state, not an error', async () => {

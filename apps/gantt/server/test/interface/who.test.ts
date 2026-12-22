@@ -22,7 +22,6 @@ import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services, signedInCopy } from '../serving.ts';
 import { cookieHeader, cookiesSet, makePersonNamed } from '../signingIn.ts';
 import { makeEntry } from '../naming.ts';
-import { nameEmail } from '../../src/domain/enteredNames.ts';
 
 /** A request: the path, its JSON body (none: a GET), the Cookie header sent and the host it is sent to. */
 interface Sent {
@@ -74,9 +73,12 @@ async function appOver(
   };
 }
 
-/** The person by this name as the session names them, known by its own address. */
-function makeLocalOwner(name: string, member: string | null = null): ReturnType<typeof makePersonNamed> {
-  return makePersonNamed({ name, email: nameEmail(name), member });
+/** The person by this name as the session names them: with no address, since a name brings none (#377). */
+function makeLocalOwner(
+  name: string,
+  member: string | null = null,
+): Omit<ReturnType<typeof makePersonNamed>, 'email'> & { email: null } {
+  return { ...makePersonNamed({ name, member }), email: null };
 }
 
 test('a copy whose every name is local offers the name on each of them', async () => {

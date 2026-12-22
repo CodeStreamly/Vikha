@@ -27,12 +27,20 @@ export type KeptSetup = Partial<Pick<WorkspaceSetup, 'currency' | 'holidays' | '
 /** How long the log may keep its entries. */
 const LOG_KEEPS: readonly NonNullable<WorkspaceSetup['logKeep']>[] = ['90', '365', '1095', 'forever'];
 
+/**
+ * Whether any part of a tracker account is kept: with none the window shows the tracker as not connected, with a part
+ * it keeps the tracker's own steps, which name what is missing.
+ */
+function hasTrackerPart({ tracker }: WorkspaceView): boolean {
+  return [tracker.site, tracker.email, tracker.project, tracker.tokenSet].some(Boolean);
+}
+
 /** The setup the window shows: the copy's real values, the page's own parts kept over their defaults. */
 export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceSetup {
   const { tracker } = view;
   return {
     name: view.name,
-    source: 'jira',
+    source: hasTrackerPart(view) ? 'jira' : 'vikha',
     jira: {
       site: tracker.site,
       email: tracker.email,

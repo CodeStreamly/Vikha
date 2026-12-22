@@ -43,6 +43,22 @@ export function signsIn(session: PageSession): boolean {
   return signInWays(session).length > 0;
 }
 
+/**
+ * Whether the page is drawn with the members' access: when somebody signed in to a copy that has a sign-in, but the
+ * owner who is not on the team.
+ *
+ * @remarks
+ * GanttApp finds the viewer among the members by their place on the team and shows one it does not find a client's
+ * view; without a list the workspace is its owner's alone. So an owner with no place there, as in every new workspace
+ * before its tracker is connected, gets no list and sees all of it. On a copy with no sign-in whoever enters is the
+ * owner.
+ */
+export function readsMembers(session: PageSession): boolean {
+  const { person } = session;
+  if (person === null || !signsIn(session)) return false;
+  return person.role !== 'owner' || person.member !== null;
+}
+
 /** What entering needs: the server's entering, its session, where failures go. */
 interface Entering {
   readonly who: WhoSource;

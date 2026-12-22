@@ -25,7 +25,7 @@ const ports = {
 
 void mountConsent({
   window,
-  open: (request) => openConsent({ ...ports, place: window.location.host }, request),
+  open: (request) => openConsent(ports, request),
   allow: (request, choice) => allowClient(ports, request, choice),
   cancel: (request) => cancelClient(ports, request),
 }).catch((error: unknown) => {

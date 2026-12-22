@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The local server's versions and updates (`GET` and `POST /api/updates`, `POST /api/updates/check`, `apps/gantt/server/src/interface/updates.ts`)
+ * The local server's versions and updates (`GET` and `POST /api/updates`, `POST /api/updates/check`, `PUT /api/updates/channel`,
+ * `apps/gantt/server/src/interface/updates.ts`)
  * as the page's UpdatesSource.
  */
 import type { UpdatesSource } from '../application/updates.ts';
@@ -13,8 +14,10 @@ interface Status {
   error?: string;
 }
 
-interface Started {
-  progress: unknown;
+/** What the server answers once it did what was asked: an update's progress, or the channel kept. */
+interface Done {
+  progress?: unknown;
+  channel?: unknown;
   error?: string;
 }
 
@@ -26,15 +29,22 @@ function isUpdates(value: unknown): value is ServerUpdates {
 }
 
 const hasUpdates = (answer: Partial<Status>): answer is Status => isUpdates(answer.updates);
-const hasStarted = (answer: Partial<Started>): answer is Started => answer.progress !== undefined;
 
-/** GET /api/updates reads, POST /api/updates/check reads after asking the releases now, POST /api/updates starts an update. */
-export function httpUpdates(fetchFn: Fetch<'GET' | 'POST'>): UpdatesSource {
+/** Whether the answer holds what was asked for. */
+function didSay(key: 'progress' | 'channel'): (answer: Partial<Done>) => answer is Done {
+  return (answer): answer is Done => answer[key] !== undefined;
+}
+
+/** GET /api/updates reads, POST /api/updates/check reads after asking the releases now, POST /api/updates starts an update, PUT /api/updates/channel keeps the channel. */
+export function httpUpdates(fetchFn: Fetch<'GET' | 'POST' | 'PUT'>): UpdatesSource {
   return {
     status: async () => (await answered(await fetchFn('/api/updates', readRequest('GET')), hasUpdates)).updates,
     check: async () => (await answered(await fetchFn('/api/updates/check', readRequest('POST')), hasUpdates)).updates,
     start: async (version: string) => {
-      await answered(await fetchFn('/api/updates', jsonRequest('POST', { version })), hasStarted);
+      await answered(await fetchFn('/api/updates', jsonRequest('POST', { version })), didSay('progress'));
+    },
+    choose: async (channel) => {
+      await answered(await fetchFn('/api/updates/channel', jsonRequest('PUT', { channel })), didSay('channel'));
     },
   };
 }

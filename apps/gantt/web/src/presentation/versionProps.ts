@@ -4,7 +4,7 @@
  * What GanttApp is given about the copy's version: «About Vikha» and «Updates» in Settings, the update button, and
  * the strip that offers a reload when the server runs a newer version than the page.
  */
-import { availableOver } from '../application/updates.ts';
+import { availableOver, type UpdateActions } from '../application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
 import type { GanttAppProps, VikhaVersion } from '../../../design-system/index.d.ts';
 import { shownVersion } from '../application/version.ts';
@@ -17,13 +17,9 @@ export interface PageBuild {
 }
 
 /** GanttApp's props of the version, each given: null where there is nothing to show or do. */
-export type VersionProps = Required<Pick<GanttAppProps, 'version' | 'onUpdate' | 'onUpdateCheck' | 'available'>>;
-
-/** What a person can do from «Updates»: start the update offered, and ask for a newer release now. */
-interface VersionActions {
-  readonly onUpdate: () => void;
-  readonly onCheck: () => Promise<void>;
-}
+export type VersionProps = Required<
+  Pick<GanttAppProps, 'version' | 'onUpdate' | 'onUpdateCheck' | 'onUpdateChannel' | 'available'>
+>;
 
 /**
  * The version props for the server's answer (null before it is read), the page as it was built and its actions.
@@ -34,13 +30,16 @@ interface VersionActions {
  * and date beside it are the page's too, so «About Vikha» never puts one version's number beside another's commit;
  * a page built without a stamp (development) shows the server's.
  */
-export function versionProps(updates: ServerUpdates | null, page: PageBuild, actions: VersionActions): VersionProps {
-  if (updates === null) return { version: null, onUpdate: null, onUpdateCheck: null, available: null };
+export function versionProps(updates: ServerUpdates | null, page: PageBuild, actions: UpdateActions): VersionProps {
+  if (updates === null) {
+    return { version: null, onUpdate: null, onUpdateCheck: null, onUpdateChannel: null, available: null };
+  }
   const isOffered = updates.by === 'button' && updates.latest !== null && updates.latest !== undefined;
   return {
     version: { ...shownVersion(updates), ...ownStamp(page, updates.current) },
     onUpdate: isOffered ? actions.onUpdate : null,
     onUpdateCheck: actions.onCheck,
+    onUpdateChannel: actions.onChannel,
     available: availableOver(page.version, updates),
   };
 }

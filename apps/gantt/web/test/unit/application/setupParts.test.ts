@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { WorkspaceView } from '@vikha/domain';
 import { changeOf } from '../../../src/application/setupChange.ts';
 import { fixedTouched, keptOf, keptSetupOf, setupOf, unkeptParts } from '../../../src/application/setupParts.ts';
 import { makeAutomation, makeKeptSetup, makeWorkspaceView } from '../../settingUp.ts';
@@ -119,4 +120,35 @@ void test('the kept part read back from the shared settings takes only what it k
     null,
     null,
   ]);
+});
+
+/** The copy's settings with no tracker account at all, unless told a part of one. */
+function makeUnconnected(part: Partial<WorkspaceView['tracker']> = {}): WorkspaceView {
+  const { fields, statuses } = makeWorkspaceView().tracker;
+  const tracker = { site: '', email: '', project: '', prioritiesPage: '', tokenSet: false, fields, statuses, ...part };
+  return makeWorkspaceView({ tracker });
+}
+
+void test('#378: with no part of a tracker account the tracker is shown as not connected, with any part as the source', () => {
+  const views = [
+    makeUnconnected(),
+    makeUnconnected({ site: 'https://acme.example' }),
+    makeUnconnected({ email: 'pm@acme.example' }),
+    makeUnconnected({ project: 'ACME' }),
+    makeUnconnected({ tokenSet: true }),
+  ];
+  assert.deepEqual(
+    views.map((view) => setupOf(view, null).source),
+    ['vikha', 'jira', 'jira', 'jira', 'jira'],
+  );
+});
+
+void test('#378: connecting the first tracker is kept, and so is a save that connects none', () => {
+  const shown = setupOf(makeUnconnected(), null);
+  const { jira } = setupOf(makeWorkspaceView(), null);
+  const connected = { ...shown, source: 'jira' as const, jira: { ...jira, token: 'typed' } };
+  assert.deepEqual(
+    [unkeptParts(connected, makeUnconnected()), unkeptParts({ ...shown, name: 'Lumen' }, makeUnconnected())],
+    [[], []],
+  );
 });

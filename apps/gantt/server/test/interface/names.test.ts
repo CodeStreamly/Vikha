@@ -78,7 +78,7 @@ test('AC2: a name the copy does not have gets a workspace of its own from the de
   await entering(browser, 'Ola');
   const [dana, status, body] = await entering(browser, 'Dana');
   const [, workspace] = await dana({ path: '/api/workspace' });
-  const danaAsOwner = makePersonNamed({ name: 'Dana', email: nameEmail('Dana'), member: 'pm-1' });
+  const danaAsOwner = { ...makePersonNamed({ name: 'Dana', member: 'pm-1' }), email: null };
   assert.deepEqual(
     [
       status,

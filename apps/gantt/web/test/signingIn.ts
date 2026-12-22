@@ -10,6 +10,7 @@ import type { SwitcherHere } from '../src/presentation/switcher.ts';
 import type { SignedInPerson } from '../src/application/session.ts';
 import type { MatchOffer } from '../src/application/match.ts';
 import type { WorkspaceRow, WorkspaceSource } from '../src/application/workspaces.ts';
+import { fakeNamedCall } from './calls.ts';
 import { makeEmail } from './fixtures.ts';
 
 /** Dana signed in, who is dev-1 in the team and the workspace's owner; `over` changes some of it. */
@@ -59,7 +60,7 @@ export function makeVikha(seen: SignInProps[]): Host['Vikha'] {
 
 /** Acme, the workspace open, entered by Dana's account as its owner; `over` changes some of it. */
 export function makeWorkspaceRow(over: Partial<WorkspaceRow> = {}): WorkspaceRow {
-  return { id: 'ws-1', name: 'Acme', signIn: makeEmail(), role: 'owner', current: true, expired: false, ...over };
+  return { id: 'ws-1', name: 'Acme', email: makeEmail(), role: 'owner', current: true, expired: false, ...over };
 }
 
 /** The switcher with no list read, whose switch, «Add» and way back in do nothing; `over` changes some of it. */
@@ -68,7 +69,7 @@ export function makeSwitcherHere(over: Partial<SwitcherHere> = {}): SwitcherHere
     rows: null,
     opening: () => null,
     onSwitch: () => undefined,
-    onAdd: () => undefined,
+    onAdd: () => Promise.resolve(),
     onSignIn: () => undefined,
     ...over,
   };
@@ -78,7 +79,7 @@ export function makeSwitcherHere(over: Partial<SwitcherHere> = {}): SwitcherHere
 export function makeTwoWorkspaceRows(): WorkspaceRow[] {
   return [
     makeWorkspaceRow(),
-    makeWorkspaceRow({ id: 'ws-2', name: 'Lumen Works', signIn: 'Dana', role: 'member', current: false }),
+    makeWorkspaceRow({ id: 'ws-2', name: 'Lumen Works', email: null, role: 'member', current: false }),
   ];
 }
 
@@ -90,15 +91,11 @@ export function fakeWorkspaceSource(
   list: readonly WorkspaceRow[] | Error = [],
   refusal: Error | null = null,
 ): { readonly source: WorkspaceSource; readonly steps: string[] } {
-  const steps: string[] = [];
-  const answer = (step: string): Promise<void> => {
-    steps.push(step);
-    return refusal === null ? Promise.resolve() : Promise.reject(refusal);
-  };
+  const { names: steps, call: act } = fakeNamedCall(refusal);
   const source: WorkspaceSource = {
     list: () => (list instanceof Error ? Promise.reject(list) : Promise.resolve(list)),
-    open: (id) => answer(`open ${id}`),
-    add: (name) => answer(`add ${name}`),
+    open: (id) => act(`open ${id}`),
+    add: (name) => act(`add ${name}`),
   };
   return { source, steps };
 }

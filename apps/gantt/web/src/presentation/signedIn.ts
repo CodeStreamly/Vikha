@@ -16,7 +16,8 @@ export interface SignedInHere {
   readonly picture: string | null;
   /** Who enters changes; null when the team lists nobody with their email, so GanttApp asks. */
   readonly member: string | null;
-  readonly email: string;
+  /** Their account's address; null when they entered by name. */
+  readonly email: string | null;
   /** Their role in the workspace open, as the server says it. */
   readonly role: 'owner' | 'member';
   /** Where they are signed in: this copy's host. */
@@ -30,13 +31,13 @@ export interface SignedInHere {
 /** The workspace shown when the list could not be read: the one open, named by the copy's host. */
 const HERE = 'here';
 
-/** A row as the switcher draws it: the sign-in under the name, the role when known, «Signed out» when it ran out. */
+/** A row as the switcher draws it: the address under the name, the role when known, «Signed out» when it ran out. */
 function workspaceOf(row: WorkspaceRow): Workspace {
   return {
     id: row.id,
     name: row.name,
     logo: null,
-    email: row.signIn,
+    email: row.email,
     ...(row.role === null ? {} : { role: row.role }),
     ...(row.expired ? { expired: true } : {}),
   };

@@ -20,7 +20,7 @@ import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 import { browsing, makeMembership, type Answer, type Browser } from '../switching.ts';
 
 /** The switcher's one row: Acme, under Ola's name, hers, open. */
-const ACME_ROW = { ...makeMembership({ id: 'workspace-1' }), signIn: 'Ola', current: true, expired: false };
+const ACME_ROW = { ...makeMembership({ id: 'workspace-1' }), email: null, current: true, expired: false };
 
 /** A browser on the app over Acme alone, Ola entered by name. */
 async function olaOnAcme(): Promise<Browser> {
@@ -82,7 +82,7 @@ async function listedFor(over: { readonly empty: boolean; readonly email: string
 test('AC1: the session kept before, which entered nothing, is listed the one workspace when its person is in its team', async () => {
   assert.deepEqual(await listedFor({ empty: false, email: makeEmail() }), [
     200,
-    { workspaces: [{ ...ACME_ROW, signIn: makeEmail(), role: 'member', current: false }] },
+    { workspaces: [{ ...ACME_ROW, email: makeEmail(), role: 'member', current: false }] },
     [],
   ]);
 });

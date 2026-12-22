@@ -34,7 +34,7 @@ import {
   type Doors,
 } from './signIns.ts';
 import { isLocalCopy } from './hosts.ts';
-import { FORGOTTEN, waysHere, whoRoutes } from './who.ts';
+import { FORGOTTEN, toldOf, waysHere, whoRoutes } from './who.ts';
 
 /** How long a begun sign-in waits for its answer, in seconds. */
 const WAITS = 10 * 60;
@@ -191,8 +191,9 @@ export async function signedOut(c: Ctx, signIn: SignInService): Promise<Response
 /** The person as the page is told, in the workspace the request is served from: their role there. */
 async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown> {
   const services = await served.forPerson(found.person.email, found.asked);
-  if (found.name !== null) return services.entry.viewer(found.name);
-  return services.signIn === null ? null : services.signIn.viewer(found.person);
+  const { entry, signIn } = services;
+  const person = await (found.name === null ? signIn?.viewer(found.person) : entry.viewer(found.name));
+  return person ? toldOf(person) : null;
 }
 
 /** The names the copy was entered by, as the sign-in lists them, on a copy on its own machine only (#379). */

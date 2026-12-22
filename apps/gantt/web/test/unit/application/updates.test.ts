@@ -8,21 +8,25 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   availableOver,
-  checkUpdates,
   followUpdate,
   MAX_POLLS,
   POLL_MS,
   readUpdates,
   startUpdate,
+  updateActions,
   type Following,
   type UpdatesSource,
 } from '../../../src/application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
+import { fakeNamedCall } from '../../calls.ts';
 import { reporter, serverUpdates } from '../../fixtures.ts';
 
-/** A server answering these in turn (an Error is a failed request), the last one again once they run out. */
-function source(answers: (ServerUpdates | Error)[], start: Error | null = null) {
-  const started: string[] = [];
+/**
+ * A server answering these in turn (an Error is a failed request), the last one again once they run out; each update and
+ * channel asked for is kept in `started`, done or refused with `refusal`.
+ */
+function source(answers: (ServerUpdates | Error)[], refusal: Error | null = null) {
+  const { names: started, call: act } = fakeNamedCall(refusal);
   const s: UpdatesSource = {
     check: () => {
       const now = answers[answers.length - 1];
@@ -34,10 +38,8 @@ function source(answers: (ServerUpdates | Error)[], start: Error | null = null) 
       if (next === undefined) return Promise.reject(new Error('no answer'));
       return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
     },
-    start: (version) => {
-      started.push(version);
-      return start === null ? Promise.resolve() : Promise.reject(start);
-    },
+    start: act,
+    choose: act,
   };
   return { s, started };
 }
@@ -154,8 +156,39 @@ void test('an update that runs on and on is given up with a reason of its own', 
 
 void test('a check draws what the server read now, and a failed one rejects with its reason and draws nothing', async () => {
   const found = makeFollowing(source([serverUpdates({ current: '1.4.0' })]).s);
-  await checkUpdates(found.f);
+  await updateActions(found.f, () => null).onCheck();
   const failed = makeFollowing(source([new Error('The check for updates failed: connect ETIMEDOUT')]).s);
-  await assert.rejects(checkUpdates(failed.f), /The check for updates failed: connect ETIMEDOUT/u);
+  await assert.rejects(
+    updateActions(failed.f, () => null).onCheck(),
+    /The check for updates failed: connect ETIMEDOUT/u,
+  );
   assert.deepEqual([found.events, failed.events], [['draw 1.4.0 null'], []]);
+});
+
+void test('AC4: a channel chosen is kept at the server, then the page is drawn with what the server says now', async () => {
+  const server = source([serverUpdates({ current: '1.4.0' })]);
+  const { f, events } = makeFollowing(server.s);
+  await updateActions(f, () => null).onChannel('edge');
+  assert.deepEqual([server.started, events], [['edge'], ['draw 1.4.0 null']]);
+});
+
+void test('#374: a channel the server refuses rejects with its reason, nothing drawn', async () => {
+  const { f, events } = makeFollowing(source([serverUpdates()], new Error('the copy sets its channel itself')).s);
+  await assert.rejects(updateActions(f, () => null).onChannel('edge'), /the copy sets its channel itself/u);
+  assert.deepEqual(events, []);
+});
+
+void test('#374: a channel kept, its offer unread, is no refusal: the failure is reported and nothing drawn', async () => {
+  const { f, events, kept } = makeFollowing(source([new Error('offline')]).s);
+  await updateActions(f, () => null).onChannel('stable');
+  assert.deepEqual([events, kept.reports], [[], [['offline', { action: 'read the updates' }]]]);
+});
+
+void test('the update button starts what the server last offered, and nothing before its first answer', () => {
+  const server = source([serverUpdates()]);
+  const { f } = makeFollowing(server.s);
+  updateActions(f, () => null).onUpdate();
+  const before = [...server.started];
+  updateActions(f, () => serverUpdates()).onUpdate();
+  assert.deepEqual([before, server.started], [[], ['1.5.0']]);
 });

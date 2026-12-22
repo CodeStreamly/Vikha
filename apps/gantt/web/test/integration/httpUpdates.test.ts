@@ -16,6 +16,15 @@ void test('status is GET /api/updates, and start is POST /api/updates with the v
   assert.deepEqual(s.calls, ['GET /api/updates', 'POST /api/updates {"version":"1.5.0"}']);
 });
 
+void test('#374: a channel chosen is PUT /api/updates/channel; the reason it was refused is the rejection', async () => {
+  const s = fakeServer(200, { channel: { value: 'edge', locked: false, by: 'Dana', at: '2026-12-20T09:00:00Z' } });
+  await httpUpdates(s.fetchFn).choose('edge');
+  assert.deepEqual(s.calls, ['PUT /api/updates/channel {"channel":"edge"}']);
+  const locked = fakeServer(422, { error: 'the copy sets its channel itself' });
+  await assert.rejects(httpUpdates(locked.fetchFn).choose('stable'), /the copy sets its channel itself/u);
+  await assert.rejects(httpUpdates(fakeServer(200, {}).fetchFn).choose('stable'), /HTTP 200/u);
+});
+
 void test("the server's refusal is the rejection", async () => {
   await assert.rejects(
     httpUpdates(fakeServer(422, { error: '1.3.0 is not newer than the running 1.4.0' }).fetchFn).start('1.3.0'),

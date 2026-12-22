@@ -28,7 +28,7 @@ export function makeMembership(over: Partial<Membership> = {}): Membership {
 
 /** Dana's Google sign-in, live, that entered Acme. */
 export function makeHeldSignIn(over: Partial<HeldSignIn> = {}): HeldSignIn {
-  return { person: makeSignedIn(), label: 'dana@acme.example', entered: [makeEntered()], ...over };
+  return { person: makeSignedIn(), email: 'dana@acme.example', entered: [makeEntered()], ...over };
 }
 
 /** A name typed on a local copy, marked by the copy of the test services' key (`makeKey`). */

@@ -5,7 +5,7 @@
  * (#245): their browser asks for either workspace by its `vikha_workspace` cookie, and they join or leave Quillbrook.
  */
 import { workspaceMember } from '@vikha/domain';
-import { z } from 'zod';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { posted } from '../authorizing.ts';
 import { makeEmail } from '../factories.ts';
@@ -14,10 +14,7 @@ import { seedAcme, wiredCopy, type WiredCopy } from './acmeCopy.ts';
 import { withMigrated } from './databases.ts';
 import { plantQuillbrook, type Planted } from './quillbrook.ts';
 
-/** The person entered, as `POST /api/who` answers. */
-const ENTERED = z.object({ person: z.object({ email: z.string() }) });
-
-/** Acme's copy with Quillbrook beside it, and its person entered by name: their cookie and email. */
+/** Acme's copy with Quillbrook beside it, and its person entered by name: their cookie and the address they are kept under. */
 export interface Entered {
   readonly copy: WiredCopy;
   /** The two workspaces' ids. */
@@ -41,8 +38,7 @@ async function entered(copy: WiredCopy): Promise<Entered> {
   const planted = await plantQuillbrook(copy.db);
   const answer = await copy.app.fetch(posted('/api/who', { name: 'Dana' }));
   const cookie = cookieHeader(cookiesSet(answer.headers.get('set-cookie') ?? ''));
-  const { email } = ENTERED.parse(await answer.json()).person;
-  return { copy, ids: { acme, quillbrook: planted.id }, planted, cookie, email };
+  return { copy, ids: { acme, quillbrook: planted.id }, planted, cookie, email: nameEmail('Dana') };
 }
 
 /**

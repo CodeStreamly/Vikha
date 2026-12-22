@@ -59,16 +59,17 @@ export function enteredWith(held: readonly KeptSignIn[], signIn: KeptSignIn, wor
 /** A sign-in a browser keeps: who it names now (null: it ran out), how it shows, the workspaces entered with it. */
 export interface HeldSignIn {
   readonly person: SignedIn | null;
-  /** The name typed, or the account's email. */
-  readonly label: string;
+  /** The account's email; null for a name, which has no address of its own. */
+  readonly email: string | null;
   readonly entered: readonly Entered[];
 }
 
-/** One row of the switcher: the workspace, the sign-in it is entered with, the role there (null: ran out). */
+/** One row of the switcher: the workspace, the address it is entered with, the role there (null: ran out). */
 interface SwitcherRow {
   readonly id: string;
   readonly name: string;
-  readonly signIn: string;
+  /** The address the person signs in with there; null when they entered by name. */
+  readonly email: string | null;
   readonly role: Membership['role'] | null;
   readonly current: boolean;
   readonly expired: boolean;
@@ -146,9 +147,9 @@ export class WorkspaceSwitcher {
       const email = signIn.person?.email;
       if (email === undefined) {
         const isOpen = entered.id === listing.open;
-        listing.rows.push({ ...entered, signIn: signIn.label, role: null, current: isOpen, expired: true });
+        listing.rows.push({ ...entered, email: signIn.email, role: null, current: isOpen, expired: true });
       } else {
-        this.#listed(listing, signIn.label, await this.#workspaces.memberIn(entered.id, email));
+        this.#listed(listing, signIn.email, await this.#workspaces.memberIn(entered.id, email));
       }
     }
   }
@@ -160,14 +161,14 @@ export class WorkspaceSwitcher {
     for (const id of await this.#workspaces.allOf(email)) {
       if (listing.seen.has(id)) continue;
       listing.seen.add(id);
-      this.#listed(listing, signIn.label, await this.#workspaces.memberIn(id, email));
+      this.#listed(listing, signIn.email, await this.#workspaces.memberIn(id, email));
     }
   }
 
-  /** The row of a workspace the live sign-in's person is in, under its label; none when they are not. */
-  #listed(listing: Listing, label: string, membership: Membership | null): void {
+  /** The row of a workspace the live sign-in's person is in, under its address; none when they are not. */
+  #listed(listing: Listing, address: string | null, membership: Membership | null): void {
     if (membership === null) return;
     const { id, name, role } = membership;
-    listing.rows.push({ id, name, signIn: label, role, current: id === listing.open, expired: false });
+    listing.rows.push({ id, name, email: address, role, current: id === listing.open, expired: false });
   }
 }

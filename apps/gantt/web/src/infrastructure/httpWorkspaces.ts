@@ -11,22 +11,22 @@
  */
 import type { WorkspaceRow, WorkspaceSource } from '../application/workspaces.ts';
 import { ROLES } from './httpMembers.ts';
-import { answered, fieldOf, jsonRequest, listedIn, namedOf, oneOf, readRequest } from './serverAnswer.ts';
+import { answered, fieldOf, isTextOrNull, jsonRequest, listedIn, namedOf, oneOf, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
-/** The row, when it names the workspace, its sign-in as text, a role the page knows or null, and both flags. */
+/** The row, when it names the workspace, its address as text or null, a role the page knows or null, and both flags. */
 function rowOf(value: unknown): WorkspaceRow | null {
-  const [named, signIn, current, expired] = [
+  const [named, email, current, expired] = [
     namedOf(value),
-    fieldOf(value, 'signIn'),
+    fieldOf(value, 'email'),
     fieldOf(value, 'current'),
     fieldOf(value, 'expired'),
   ];
   const said = fieldOf(value, 'role');
   const role = oneOf(ROLES, said);
-  if (named === null || typeof signIn !== 'string' || (role === null && said !== null)) return null;
+  if (named === null || !isTextOrNull(email) || (role === null && said !== null)) return null;
   if (typeof current !== 'boolean' || typeof expired !== 'boolean') return null;
-  return { ...named, signIn, role, current, expired };
+  return { ...named, email, role, current, expired };
 }
 
 /** Done when the reply says which workspace it opened; else rejects with the server's reason or the status. */

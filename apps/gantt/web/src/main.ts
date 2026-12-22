@@ -17,7 +17,7 @@ import { connectionProps } from './presentation/connections.ts';
 import { open, refresh } from './application/loadPlan.ts';
 import { officialRate, saveReceipt } from './application/payments.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
-import { readUpdates, startUpdate, type Following, checkUpdates } from './application/updates.ts';
+import { readUpdates, updateActions, type Following } from './application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
 import { httpUpdates } from './infrastructure/httpUpdates.ts';
 import { versionProps, type PageBuild } from './presentation/versionProps.ts';
@@ -35,7 +35,7 @@ import { httpSession } from './infrastructure/httpSession.ts';
 import { moveToHttps } from './application/secureAddress.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
 import { httpWho } from './infrastructure/httpWho.ts';
-import { enterAs, mustSayWho, signInWays, signsIn } from './application/who.ts';
+import { enterAs, mustSayWho, readsMembers, signInWays } from './application/who.ts';
 import { mountWho } from './presentation/who.ts';
 import { httpMatch } from './infrastructure/httpMatch.ts';
 import { mustMatch, readMatch, skipMatch, type MatchOffer } from './application/match.ts';
@@ -69,12 +69,14 @@ const versions: { updates: ServerUpdates | null; page: PageBuild } = { updates: 
 let last: Parameters<ReturnType<typeof mountPage>> = ['loading', null];
 /** Draw the page again as last drawn; nothing until the plan is open. */
 let redraw = (): void => undefined;
+/** Load the page again where it is: from the version, the workspace or the match just changed. */
+const reloadHere = (): void => {
+  window.location.reload();
+};
 const following: Following = {
   source: updatesSource,
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  reload: () => {
-    window.location.reload();
-  },
+  reload: reloadHere,
   draw: (updates) => {
     versions.updates = updates;
     redraw();
@@ -83,11 +85,6 @@ const following: Following = {
 };
 const sessions = httpSession(fetchHere);
 const matches = httpMatch(fetchHere);
-
-/** Reload, so the session names the person as the tracker person they said they are. */
-const reloadHere = (): void => {
-  window.location.reload();
-};
 
 /** Keep a match (null: nobody), then reload; a refusal goes back to TrackerMatch, which shows it. */
 const keepMatch = (person: string | null): Promise<void> => matches.keep(person).then(reloadHere);
@@ -120,7 +117,7 @@ function openClients(): { opened: Promise<void>; props: () => Pick<GanttAppProps
  * «Team and access» for this page: the members as last read or saved, and when the first read is done.
  *
  * @remarks
- * A copy with no sign-in has no access of anyone's own (whoever enters on its machine is its owner), so it reads none.
+ * Whose access is not read, and why, is `readsMembers`'s to say.
  */
 function openTeam(session: PageSession): { opened: Promise<void>; state: () => TeamState } {
   let members: WorkspaceMember[] | null = null;
@@ -129,19 +126,13 @@ function openTeam(session: PageSession): { opened: Promise<void>; state: () => T
       members = await team.read();
       return saved;
     });
-  const opened =
-    session.person === null || !signsIn(session)
-      ? Promise.resolve()
-      : openMembers(team, reporter).then((read) => {
-          members = read;
-        });
+  const opened = readsMembers(session)
+    ? openMembers(team, reporter).then((read) => {
+        members = read;
+      })
+    : Promise.resolve();
   return { opened, state: () => ({ members, onMemberSave }) };
 }
-
-/** Start the update the server offers, when it offers one. */
-const onUpdate = (): void => {
-  if (versions.updates !== null) void startUpdate(following, versions.updates);
-};
 
 /** The workspace's settings window for this page, and when its first read is done. */
 function openSetup(): { opened: Promise<void>; props: () => ReturnType<typeof workspaceSetupProps> } {
@@ -149,10 +140,19 @@ function openSetup(): { opened: Promise<void>; props: () => ReturnType<typeof wo
   return { opened, props: () => workspaceSetupProps(setups.shown(), (next, why) => setups.save(next, why)) };
 }
 
+/** What a person does from «Updates», over the last answer about versions. */
+const onUpdates = updateActions(following, () => versions.updates);
+
 /** The switcher's wiring: a switch or an add at the server then a reload, signing in again, drawing again. */
 const switcherWiring = {
-  switching: { source: httpWorkspaces(fetchHere), reporter, reload: reloadHere },
-  window,
+  switching: {
+    source: httpWorkspaces(fetchHere),
+    reporter,
+    reload: reloadHere,
+    restart: () => {
+      window.location.assign('/');
+    },
+  },
   start: (way: string): void => {
     window.location.assign(startOf(way));
   },
@@ -182,8 +182,7 @@ function openPlan(session: PageSession, entered: Entered): void {
   const draw = mountPage({
     signedIn: signedInHere(session, entered),
     window,
-    versionProps: () =>
-      versionProps(versions.updates, versions.page, { onUpdate, onCheck: () => checkUpdates(following) }),
+    versionProps: () => versionProps(versions.updates, versions.page, onUpdates),
     connections: clients.props,
     workspace: setup.props,
     team: people.state,

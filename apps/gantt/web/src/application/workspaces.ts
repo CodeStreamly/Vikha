@@ -12,14 +12,13 @@ import { orReported } from './fallback.ts';
 import type { ErrorReporter } from './ports.ts';
 
 /**
- * One workspace the browser entered: its id and name, the sign-in it is entered with (a name typed or an account's
- * email), the person's role there (null when the sign-in ran out), whether it is the one open, and whether its
+ * One workspace the browser entered: its id and name, the account's address it is entered with (null: by name), the person's role there (null when the sign-in ran out), whether it is the one open, and whether its
  * sign-in ran out.
  */
 export interface WorkspaceRow {
   readonly id: string;
   readonly name: string;
-  readonly signIn: string;
+  readonly email: string | null;
   readonly role: AccessRole | null;
   readonly current: boolean;
   readonly expired: boolean;
@@ -35,11 +34,39 @@ export interface WorkspaceSource {
   add(name: string): Promise<void>;
 }
 
-/** What a switch or an add needs: the server, where a refusal goes, and the reload onto the workspace opened. */
+/** What a switch or an add needs: the server, where a refusal goes, and the page loaded again onto the workspace opened. */
 export interface Switching {
   readonly source: WorkspaceSource;
   readonly reporter: ErrorReporter;
   readonly reload: () => void;
+  /** Load the page from its start: what its address holds (a view, a window open) is of the workspace before. */
+  readonly restart: () => void;
+}
+
+/** Open another workspace, then reload the page onto it; false when the server refused and the page stays. */
+export async function switchWorkspace(at: Switching, id: string): Promise<boolean> {
+  try {
+    await at.source.open(id);
+  } catch (error: unknown) {
+    at.reporter.report(error, { action: 'switch the workspace' });
+    return false;
+  }
+  at.reload();
+  return true;
+}
+
+/**
+ * Make a new empty workspace of the person's own under this name, then open it from its start.
+ *
+ * @remarks
+ * Rejects with the server's reason when it was not made, reported too: the window that asked the name says it (#358).
+ */
+export async function addWorkspace(at: Switching, name: string): Promise<void> {
+  await at.source.add(name).catch((error: unknown) => {
+    at.reporter.report(error, { action: 'add a workspace' });
+    throw error;
+  });
+  at.restart();
 }
 
 /** The workspaces the browser entered, or null once a failure to read them is reported. */
@@ -48,26 +75,4 @@ export function readWorkspaces(
   reporter: ErrorReporter,
 ): Promise<readonly WorkspaceRow[] | null> {
   return orReported(() => source.list(), reporter, { action: 'read the workspaces' });
-}
-
-/** Do the change at the server, then reload, resolving true; a refusal is reported and the page stays: false. */
-async function thenReload(at: Switching, change: () => Promise<void>, action: string): Promise<boolean> {
-  try {
-    await change();
-  } catch (error: unknown) {
-    at.reporter.report(error, { action });
-    return false;
-  }
-  at.reload();
-  return true;
-}
-
-/** Open another workspace, then reload the page onto it; false when the server refused and the page stays. */
-export function switchWorkspace(at: Switching, id: string): Promise<boolean> {
-  return thenReload(at, () => at.source.open(id), 'switch the workspace');
-}
-
-/** Make a new empty workspace of the person's own under this name, then reload onto it; false when refused. */
-export function addWorkspace(at: Switching, name: string): Promise<boolean> {
-  return thenReload(at, () => at.source.add(name), 'add a workspace');
 }

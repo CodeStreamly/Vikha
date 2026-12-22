@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Entering a copy on its own machine by name: when the page asks for the name, the ways of signing in beside it,
- * whether the copy signs in at all, and entering (a refusal shown, not reported; a sign-in
+ * whether the copy signs in at all, whose access is read, and entering (a refusal shown, not reported; a sign-in
  * the browser dropped told; any other failure reported).
  */
 import assert from 'node:assert/strict';
@@ -11,6 +11,7 @@ import {
   enterAs,
   EntryRefusedError,
   mustSayWho,
+  readsMembers,
   signInWays,
   signsIn,
   type WhoSource,
@@ -113,4 +114,21 @@ void test('any other failure, of entering or of reading the session after it, is
       ],
     ],
   );
+});
+
+void test('#378: an owner not on the team gets no list, so the workspace is all theirs; anyone else gets their access', () => {
+  const people = [
+    makeSignedInPerson({ member: null }),
+    makeSignedInPerson(),
+    makeSignedInPerson({ role: 'member', member: null }),
+    null,
+  ];
+  assert.deepEqual(
+    people.map((person) => readsMembers({ person, ways: ['google', 'name'], names: [] })),
+    [false, true, true, false],
+  );
+});
+
+void test('a copy with no sign-in reads nobody’s access: whoever enters on its machine is its owner', () => {
+  assert.equal(readsMembers({ person: makeSignedInPerson(), ways: ['name'], names: [] }), false);
 });

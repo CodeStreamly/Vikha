@@ -49,7 +49,7 @@ in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy has no sign-in and is ente
 the person types it and is in; there is no password and nobody is invited, the machine is the lock. With Google
 sign-in set up the same screen offers Google beside the name. Each name is a person of its own (#379), the same
 whatever its case or spacing, known by an address of its own under `vikha.localhost` (a readable part of the name and
-a hash, `server/src/domain/enteredNames.ts`), so its data stays apart from every other name's as two accounts' do: a
+a hash, `server/src/domain/enteredNames.ts`), never told to a person as theirs, so its data stays apart from every other name's as two accounts' do: a
 new name owns a workspace of its own, the copy's first when the copy is empty or nobody owns it yet, else a fresh demo
 beside the others, and a name is served only the workspaces it is in. The copy keeps every name entered (the table
 `entered_names`) and `GET /api/session` lists them, as first spelt, to a browser not signed in, on a local copy only.
@@ -77,12 +77,12 @@ only the copy's owner sets it, logged in the workspace's history, and an agent d
 `read_tracker_match` and `match_tracker_person`. A person signed in with Google is matched by the team's records.
 
 **Switching between workspaces.** The workspace switcher at the top of the side menu lists every workspace this
-browser entered, each with the sign-in it is entered with (a name typed, or a Google account) and the person's role
+browser entered, each with the address it is entered with (none for a name typed) and the person's role
 there, the open one checked (`GET /api/workspaces`, `server/src/interface/switcher.ts`). Picking another opens it
 (`PUT /api/session`) and the page loads again from it, so nothing of the one before stays on screen; a reload opens
 the workspace last picked. A row whose sign-in ran out says so and leads to signing in with Google again. «New
-workspace» makes an empty workspace owned by the person, named «New workspace» in their language, and opens it
-without signing out (`POST /api/workspaces`). Until the page reloads, the switcher shows the workspace opening; the
+workspace» asks its name, makes an empty workspace owned by the person and opens it without signing out
+(`POST /api/workspaces`); a refusal is said in that window. A pick shows the workspace opening until the page reloads; the
 page's side is `web/src/presentation/signedIn.ts` and `web/src/presentation/switcher.ts`.
 
 **The demo workspace and deleting a workspace.** A copy with no workspace (a new install whose `.env` names no
@@ -198,6 +198,8 @@ data lives in its install (`deploy/README.md`). Older volumes from before the sp
 PostgreSQL 18 volume `vikha_gantt-db`) stay until the owner removes them.
 
 The first open pulls the whole Jira project (a minute or two); after that each open and each «Refresh» pulls only what changed.
+A workspace with no tracker connected opens on its last plan; an empty one says so and leads to Workspace settings →
+Sources (`web/src/presentation/tracker.ts`). The update channel is chosen in Settings on a copy that has the updater.
 With the tracker's account set, the server also pulls it every fifteen minutes, and once as it starts when it never has
 (a fresh install shows its plan without a «Refresh»), as a job in a
 pg-boss queue in the app's own PostgreSQL: a failed pull is tried again up to five times, a minute and then longer

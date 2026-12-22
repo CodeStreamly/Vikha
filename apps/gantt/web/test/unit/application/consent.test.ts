@@ -17,18 +17,18 @@ const READ = { workspace: 'lumen-1', rights: 'read' } as const;
 
 const BACK = 'https://agent.acme.example/cb?code=code-1&state=state-1';
 
-/** What opening the window is given: the server's answer, where failures go and the copy's host. */
+/** What opening the window is given: the server's answer and where failures go. */
 function opening(asked: Parameters<typeof fakeConsent>[0], seen = reporter()): Parameters<typeof openConsent>[0] {
-  return { server: fakeConsent(asked), reporter: seen, place: 'vikha.local' };
+  return { server: fakeConsent(asked), reporter: seen };
 }
 
-void test('the window says who is signed in: by the copy’s host when they entered by name, nobody without sign-in', async () => {
+void test('the window says who is signed in: with no address when they entered by name, nobody without sign-in', async () => {
   const named = makeConsentAsk({ person: { name: 'Ola', email: null } });
   const [byName, nobody] = [
     await openConsent(opening(named), REQUEST),
     await openConsent(opening(makeConsentAsk({ person: null })), REQUEST),
   ];
-  assert.deepEqual([byName.person, nobody.person], [{ name: 'Ola', email: 'vikha.local' }, null]);
+  assert.deepEqual([byName.person, nobody.person], [{ name: 'Ola', email: null }, null]);
 });
 
 void test('AC6: a sound request opens with the client by the name it gave, the workspaces and the one open on the page', async () => {

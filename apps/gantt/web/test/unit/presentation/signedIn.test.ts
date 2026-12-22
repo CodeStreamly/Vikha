@@ -28,7 +28,7 @@ void test('AC1: every workspace the browser entered is listed with its name, sig
       'ws-1',
       [
         { id: 'ws-1', name: 'Acme', logo: null, email: 'dana@acme.example', role: 'owner' },
-        { id: 'ws-2', name: 'Lumen Works', logo: null, email: 'Dana', role: 'member' },
+        { id: 'ws-2', name: 'Lumen Works', logo: null, email: null, role: 'member' },
       ],
     ],
   );
@@ -59,14 +59,17 @@ void test('AC2 and AC4: picking a workspace, «Add» and signing in again go to 
   const heard: string[] = [];
   const switcher = makeSwitcherHere({
     onSwitch: (id) => heard.push(`switch ${id}`),
-    onAdd: () => heard.push('add'),
+    onAdd: (name) => {
+      heard.push(`add ${name}`);
+      return Promise.resolve();
+    },
     onSignIn: (id) => heard.push(`sign in ${id}`),
   });
   const props = whoProps(makeSignedInHere({ switcher }));
   props.onWorkspace?.('ws-2');
-  props.onAddWorkspace?.();
+  void props.onAddWorkspace?.('Lumen Works');
   props.onSignIn?.('ws-3');
-  assert.deepEqual(heard, ['switch ws-2', 'add', 'sign in ws-3']);
+  assert.deepEqual(heard, ['switch ws-2', 'add Lumen Works', 'sign in ws-3']);
 });
 
 void test('a copy with no account to sign in again with offers no way back in', () => {
@@ -105,25 +108,23 @@ void test('with nobody signed in the page names no author, so GanttApp asks, and
 });
 
 /**
- * A window in this language whose words are their keys, and a server that opens and adds (or refuses both), every
- * step kept, each redraw too.
+ * A server that opens and adds (or refuses both), every step kept, each redraw too.
  */
-function makeSwitcherWorld(lang: 'en' | 'uk', refusal: Error | null = null) {
+function makeSwitcherWorld(refusal: Error | null = null) {
   const { source, steps } = fakeWorkspaceSource([], refusal);
-  const window = {
-    Vikha: {
-      GanttSettings: { load: () => ({ lang }) },
-      GanttI18n: { make: (made: string) => ({ t: (key: string) => `${made}:${key}` }) },
-    },
+  const switching = {
+    source,
+    reporter: reporter(),
+    reload: () => steps.push('reload'),
+    restart: () => steps.push('start'),
   };
-  const switching = { source, reporter: reporter(), reload: () => steps.push('reload') };
   const start = (way: string): void => void steps.push(`start ${way}`);
   const redraw = (): void => void steps.push('redraw');
-  return { steps, at: { switching, ways: [], window, start, redraw } };
+  return { steps, at: { switching, ways: [], start, redraw } };
 }
 
 void test('AC2: picking a workspace opens it at the server, then the page reloads onto it', async () => {
-  const world = makeSwitcherWorld('en');
+  const world = makeSwitcherWorld();
   const rows = [makeWorkspaceRow()];
   const switcher = switcherOf(rows, world.at);
   switcher.onSwitch('ws-2');
@@ -131,15 +132,20 @@ void test('AC2: picking a workspace opens it at the server, then the page reload
   assert.deepEqual([switcher.rows, switcher.opening(), world.steps], [rows, 'ws-2', ['redraw', 'open ws-2', 'reload']]);
 });
 
-void test('AC4: «Add» makes a workspace named with the design system’s «New workspace» in the viewer’s language', async () => {
-  const world = makeSwitcherWorld('uk');
-  switcherOf(null, world.at).onAdd();
-  await Promise.resolve();
-  assert.deepEqual(world.steps, ['redraw', 'add uk:ws.add', 'reload']);
+void test('#358: «Add» makes a workspace under the name typed, then the page opens it from its start', async () => {
+  const world = makeSwitcherWorld();
+  await switcherOf(null, world.at).onAdd('Lumen Works');
+  assert.deepEqual(world.steps, ['add Lumen Works', 'start']);
+});
+
+void test('#358: an add the server refuses rejects with its reason, for the window that asked the name, the page kept', async () => {
+  const world = makeSwitcherWorld(new Error('Enter first'));
+  await assert.rejects(switcherOf(null, world.at).onAdd('Lumen Works'), /^Error: Enter first$/u);
+  assert.deepEqual(world.steps, ['add Lumen Works']);
 });
 
 void test('AC3: a sign-in that ran out leads to signing in with the account again, where the copy offers it', () => {
-  const world = makeSwitcherWorld('en');
+  const world = makeSwitcherWorld();
   const [withAccount, byNameOnly] = [
     switcherOf(null, { ...world.at, ways: ['name', 'google'] }),
     switcherOf(null, { ...world.at, ways: ['name'] }),
@@ -149,7 +155,7 @@ void test('AC3: a sign-in that ran out leads to signing in with the account agai
 });
 
 void test('#359: while a workspace opens, the switcher says which one, drawn again at once', () => {
-  const world = makeSwitcherWorld('en');
+  const world = makeSwitcherWorld();
   const switcher = switcherOf([makeWorkspaceRow()], world.at);
   const before = whoProps(makeSignedInHere({ switcher })).switching;
   switcher.onSwitch('ws-2');
@@ -157,24 +163,25 @@ void test('#359: while a workspace opens, the switcher says which one, drawn aga
   assert.deepEqual([before, during, world.steps], [null, 'ws-2', ['redraw', 'open ws-2']]);
 });
 
-void test('#359: while «Add» makes a workspace, the switcher shows one opening', () => {
-  const world = makeSwitcherWorld('en');
-  const switcher = switcherOf(null, world.at);
-  switcher.onAdd();
-  assert.equal(whoProps(makeSignedInHere({ switcher })).switching, 'new');
-});
-
-void test('#359: a switch or an add the server refuses stops showing one opening, drawn again, the page kept', async () => {
-  const world = makeSwitcherWorld('en', new Error('Enter first'));
+void test('#359: a switch the server refuses stops showing one opening, drawn again, the page kept', async () => {
+  const world = makeSwitcherWorld(new Error('Enter first'));
   const switcher = switcherOf(null, world.at);
   switcher.onSwitch('ws-2');
   await new Promise((resolve) => setImmediate(resolve));
-  const afterSwitch = switcher.opening();
-  switcher.onAdd();
-  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual([switcher.opening(), world.steps], [null, ['redraw', 'open ws-2', 'redraw']]);
+});
+
+void test('#377: a person entered by name is shown with no address, their own row naming them its owner', () => {
+  const rows = [makeWorkspaceRow({ email: null })];
+  const { account, workspaces } = whoProps(
+    makeSignedInHere({ name: 'Ola', email: null, switcher: makeSwitcherHere({ rows }) }),
+  );
   assert.deepEqual(
-    [afterSwitch, switcher.opening(), world.steps],
-    [null, null, ['redraw', 'open ws-2', 'redraw', 'redraw', 'add en:ws.add', 'redraw']],
+    [account, workspaces],
+    [
+      { name: 'Ola', email: null, picture: null },
+      [{ id: 'ws-1', name: 'Acme', logo: null, email: null, role: 'owner' }],
+    ],
   );
 });
 

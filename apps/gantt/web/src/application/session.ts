@@ -14,13 +14,13 @@ import type { ErrorReporter } from './ports.ts';
 export type WorkspaceRole = 'owner' | 'member';
 
 /**
- * The person signed in: their name, email, their id in the team (null when the team has nobody with that email),
+ * The person signed in: their name, email (null when they entered by name), their id in the team (null when the team has nobody with that email),
  * their role in the workspace and their account's photo (null when it has none, or they entered by name), as the
  * server says it.
  */
 export interface SignedInPerson {
   readonly name: string;
-  readonly email: string;
+  readonly email: string | null;
   readonly member: string | null;
   readonly role: WorkspaceRole;
   readonly picture: string | null;

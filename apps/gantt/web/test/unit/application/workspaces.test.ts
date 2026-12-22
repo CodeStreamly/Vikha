@@ -10,13 +10,15 @@ import { addWorkspace, readWorkspaces, switchWorkspace } from '../../../src/appl
 import { reporter } from '../../fixtures.ts';
 import { fakeWorkspaceSource, makeTwoWorkspaceRows } from '../../signingIn.ts';
 
-/** What a switch to ws-2 and an add of «New workspace» come to over a server answering so: each outcome, every step. */
-async function changesOver(refusal: Error | null) {
+/** A switcher over a server answering so (null: done), its steps, the page's reloads and new starts among them, and its reports. */
+function makeSwitching(refusal: Error | null) {
   const { source, steps } = fakeWorkspaceSource([], refusal);
   const heard = reporter();
-  const at = { source, reporter: heard, reload: () => steps.push('reload') };
-  const outcomes = [await switchWorkspace(at, 'ws-2'), await addWorkspace(at, 'New workspace')];
-  return { outcomes, steps, reports: heard.reports };
+  return {
+    at: { source, reporter: heard, reload: () => steps.push('reload'), restart: () => steps.push('start') },
+    steps,
+    reports: heard.reports,
+  };
 }
 
 void test('AC1: the switcher lists what the server says; a list that cannot be read is reported, the page going on', async () => {
@@ -28,21 +30,24 @@ void test('AC1: the switcher lists what the server says; a list that cannot be r
   assert.deepEqual([read, heard.reports], [[rows, null], [['HTTP 502', { action: 'read the workspaces' }]]]);
 });
 
-void test('AC2 and AC4: a switch or an add is done at the server, then the page reloads onto the workspace opened', async () => {
-  assert.deepEqual(await changesOver(null), {
-    outcomes: [true, true],
-    steps: ['open ws-2', 'reload', 'add New workspace', 'reload'],
-    reports: [],
-  });
+void test('AC2 and #358: a switch reloads the page where it is; an add opens the new workspace from its start, no window kept', async () => {
+  const { at, steps, reports } = makeSwitching(null);
+  const didReload = await switchWorkspace(at, 'ws-2');
+  await addWorkspace(at, 'Lumen Works');
+  assert.deepEqual([didReload, steps, reports], [true, ['open ws-2', 'reload', 'add Lumen Works', 'start'], []]);
 });
 
-void test('a switch or an add the server refuses is reported, and the page stays where it is', async () => {
-  assert.deepEqual(await changesOver(new Error('Enter first')), {
-    outcomes: [false, false],
-    steps: ['open ws-2', 'add New workspace'],
-    reports: [
-      ['Enter first', { action: 'switch the workspace' }],
-      ['Enter first', { action: 'add a workspace' }],
-    ],
-  });
+void test('a switch the server refuses is reported, and the page stays where it is', async () => {
+  const { at, steps, reports } = makeSwitching(new Error('Enter first'));
+  const didReload = await switchWorkspace(at, 'ws-2');
+  assert.deepEqual(
+    [didReload, steps, reports],
+    [false, ['open ws-2'], [['Enter first', { action: 'switch the workspace' }]]],
+  );
+});
+
+void test('#358: an add the server refuses rejects with its reason and is reported, and the page stays', async () => {
+  const { at, steps, reports } = makeSwitching(new Error('Enter first'));
+  await assert.rejects(addWorkspace(at, 'Lumen Works'), /^Error: Enter first$/u);
+  assert.deepEqual([steps, reports], [['add Lumen Works'], [['Enter first', { action: 'add a workspace' }]]]);
 });

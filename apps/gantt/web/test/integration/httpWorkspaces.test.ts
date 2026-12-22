@@ -42,7 +42,7 @@ void test('a list with a row the page cannot read, or no list at all, is refused
     [200, { workspaces: [{ ...makeWorkspaceRow(), role: 'guest' }] }],
     [200, { workspaces: [{ ...makeWorkspaceRow(), current: 'yes' }] }],
     [200, { workspaces: [{ ...makeWorkspaceRow(), expired: 1 }] }],
-    [200, { workspaces: [{ ...makeWorkspaceRow(), signIn: 7 }] }],
+    [200, { workspaces: [{ ...makeWorkspaceRow(), email: 7 }] }],
     [200, { workspaces: [{ ...makeWorkspaceRow(), name: null }] }],
     [200, { rows: [] }],
     [500, { error: 'boom' }],

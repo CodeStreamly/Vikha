@@ -185,7 +185,7 @@ void test('a workspace row is Acme, open, entered by Dana as its owner; fresh ea
   assert.deepEqual(
     [row, row === makeWorkspaceRow(), makeWorkspaceRow({ current: false })],
     [
-      { id: 'ws-1', name: 'Acme', signIn: 'dana@acme.example', role: 'owner', current: true, expired: false },
+      { id: 'ws-1', name: 'Acme', email: 'dana@acme.example', role: 'owner', current: true, expired: false },
       false,
       { ...makeWorkspaceRow(), current: false },
     ],

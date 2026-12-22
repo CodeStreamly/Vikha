@@ -9,7 +9,7 @@
  * on its own machine adds `names`, the names entered in it, the first entered first; a missing field is none.
  */
 import type { PageSession, SessionSource, SignedInPerson, WorkspaceRole } from '../application/session.ts';
-import { fieldOf } from './serverAnswer.ts';
+import { fieldOf, isTextOrNull } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 /** The status of a request from nobody signed in. */
@@ -38,10 +38,7 @@ function roleOf(person: unknown): WorkspaceRole | null {
   return role === 'owner' || role === 'member' ? role : null;
 }
 
-/** Whether a value is text or null, as a member id and a photo are. */
-const isTextOrNull = (value: unknown): value is string | null => typeof value === 'string' || value === null;
-
-/** The person, when the answer names them with a name, an email, a member id or null, a role, and a photo or null. */
+/** The person, when the answer names them with a name, an email or null, a member id or null, a role, and a photo or null. */
 function personOf(body: unknown): SignedInPerson | null {
   const person = fieldOf(body, 'person');
   const [name, email, member, role, picture] = [
@@ -51,7 +48,7 @@ function personOf(body: unknown): SignedInPerson | null {
     roleOf(person),
     fieldOf(person, 'picture'),
   ];
-  if (typeof name !== 'string' || typeof email !== 'string' || role === null) return null;
+  if (typeof name !== 'string' || !isTextOrNull(email) || role === null) return null;
   return isTextOrNull(member) && isTextOrNull(picture) ? { name, email, member, role, picture } : null;
 }
 

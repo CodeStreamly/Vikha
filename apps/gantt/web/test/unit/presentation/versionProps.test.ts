@@ -11,8 +11,9 @@ import { serverUpdates } from '../../fixtures.ts';
 
 const onUpdate = (): void => undefined;
 const onCheck = (): Promise<void> => Promise.resolve();
-/** The two actions GanttApp is handed: the update and the check. */
-const actions = { onUpdate, onCheck };
+const onChannel = (): Promise<void> => Promise.resolve();
+/** The actions GanttApp is handed: the update, the check and the channel's choice. */
+const actions = { onUpdate, onCheck, onChannel };
 
 /** The page as a build without its own stamp (a development build) gives it: only the version. */
 function built(version: string): PageBuild {
@@ -24,6 +25,7 @@ void test('before the server answered, GanttApp is given no version, no button a
     version: null,
     onUpdate: null,
     onUpdateCheck: null,
+    onUpdateChannel: null,
     available: null,
   });
 });

@@ -42,18 +42,17 @@ function reasonOf(error: unknown): string {
  *
  * @remarks
  * The kind is always `other`: the name is the client's own word, never checked, and ClientConsent shows Vikha's own
- * label in place of the name for a known kind, which would vouch for a name anyone can give. A person entered by name
- * has no email, so the copy's host (`place`) stands beside their name.
+ * label in place of the name for a known kind, which would vouch for a name anyone can give.
  */
 export async function openConsent(
-  { server, reporter, place }: Pick<ConsentPorts, 'server' | 'reporter'> & { readonly place: string },
+  { server, reporter }: Pick<ConsentPorts, 'server' | 'reporter'>,
   request: string,
 ): Promise<ConsentOpened> {
   try {
     const { client, person, workspaces, workspace } = await server.ask(request);
     return {
       client: { kind: 'other', name: client },
-      person: person === null ? null : { name: person.name, email: person.email ?? place },
+      person,
       workspaces,
       workspace,
     };

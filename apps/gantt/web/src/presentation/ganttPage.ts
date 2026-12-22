@@ -27,6 +27,7 @@ import type { SharedSettings } from '../application/ports.ts';
 import type { Opened } from '../application/loadPlan.ts';
 import { DOMAIN_RULES } from '../application/rules.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
+import { watchingTracker } from './tracker.ts';
 import type { VersionProps } from './versionProps.ts';
 import { helpProps } from './helpProps.ts';
 
@@ -121,27 +122,26 @@ export function appProps(
   };
 }
 
-/** The element with this id the page mounts into; refused when the page has none. */
-function mountPoint(window: Host, id: string): object {
-  const host = window.document.getElementById(id);
-  if (host === null) throw new Error(`The page has no #${id}`);
-  return host;
-}
-
 /** Mount GanttApp into `#root`, and return the function that draws a state of the page. */
 export function mountPage(
   deps: PageDeps,
 ): (opened: Opened | 'loading', settings: Partial<GanttSettingsShape> | null) => void {
-  const { React, ReactDOM, Vikha } = deps.window;
-  const root = ReactDOM.createRoot(mountPoint(deps.window, 'root'));
+  const { document, React, ReactDOM, Vikha } = deps.window;
+  const host = document.getElementById('root');
+  if (host === null) throw new Error('The page has no #root');
+  const root = ReactDOM.createRoot(host);
   const kept = keepingPlan();
-  const wired: PropDeps = { ...deps, onRefresh: refreshing(deps), share: (s) => Vikha.GanttSettings.shared(s) };
-  return (opened, settings) => {
+  const tracker = watchingTracker();
+  const onRefresh = tracker.refreshing(refreshing(deps));
+  const wired: PropDeps = { ...deps, onRefresh, share: (s) => Vikha.GanttSettings.shared(s) };
+  return function draw(opened, settings) {
     const props: GanttAppProps = {
       ...appProps(opened, wired, settings),
       ...deps.versionProps(),
       ...deps.connections(),
-      ...deps.workspace(),
+      ...tracker.props(opened, deps.workspace(), () => {
+        draw(opened, settings);
+      }),
       ...whoProps(deps.signedIn),
       support: SUPPORT,
     };

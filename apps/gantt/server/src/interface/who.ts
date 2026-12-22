@@ -19,6 +19,7 @@
 import type { Hono, MiddlewareHandler } from 'hono';
 import { NAME_WAY } from '../application/entry.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
+import { mailboxOf } from '../domain/enteredNames.ts';
 import { NotAllowedError } from '../domain/members.ts';
 import { whoEnters } from './bodies.ts';
 import { bare, cookie } from './cookies.ts';
@@ -44,6 +45,11 @@ export function waysHere(c: Ctx, signIn: readonly string[]): string[] {
   return isLocalCopy(c) ? [...signIn, NAME_WAY] : [...signIn];
 }
 
+/** The person as the page is told them: with no address when they entered by name (#377). */
+export function toldOf<P extends { readonly email: string }>(person: P): Omit<P, 'email'> & { email: string | null } {
+  return { ...person, email: mailboxOf(person.email) };
+}
+
 /**
  * The person entered, kept, with a workspace of their own (#379), the one they are served from kept under their name
  * and opened; 400 for a body that is not a name, 403 when the copy has no workspace for them.
@@ -57,7 +63,7 @@ async function entered(c: Ctx, at: { services: Services; served: ServedWorkspace
   const way = { kind: 'name', name, mark: at.services.names.mark(name) } as const;
   const signIn = { slot: slotFor('name', name), way, entered: [] };
   const opened = workspace === null ? null : { id: workspace.id, name: workspace.name };
-  const answer = json(c, 200, { person });
+  const answer = json(c, 200, { person: toldOf(person) });
   for (const line of enteringLines(keptSignIns(c), signIn, opened)) answer.headers.append('Set-Cookie', line);
   return answer;
 }

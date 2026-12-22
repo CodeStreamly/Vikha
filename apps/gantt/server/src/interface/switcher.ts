@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace switcher over HTTP (#245): `GET /api/workspaces` lists every workspace the browser entered, each with
- * its name, the sign-in it is entered with, the person's role there, whether it is the one open and whether its
+ * its name, the address it is entered with (null: by name), the person's role there, whether it is the one open and whether its
  * sign-in ran out; `PUT /api/session` with `{"workspace": "<id>"}` opens another; `POST /api/workspaces` with
  * `{"name": "..."}` makes an empty workspace owned by the person and opens it, without signing out.
  *
@@ -58,16 +58,16 @@ interface Holding {
   readonly lines: readonly string[];
 }
 
-/** What the switcher shows for a sign-in: the name typed, or the account's email. */
-function labelOf(way: SignInWay): string {
-  return way.kind === 'name' ? way.name : way.email;
+/** The address the switcher shows for a sign-in: the account's email; none for a name (#377). */
+function addressOf(way: SignInWay): string | null {
+  return way.kind === 'name' ? null : way.email;
 }
 
 /** A kept sign-in checked now: who it names, as kept with its session renewed, and the lines that keep that. */
 async function checked(c: Ctx, doors: Doors, signIn: KeptSignIn): Promise<Holding> {
   const known = await personBy(c, signIn.way, doors);
   const renewed = known?.renewed ?? null;
-  const held = { person: known?.person ?? null, label: labelOf(signIn.way), entered: signIn.entered };
+  const held = { person: known?.person ?? null, email: addressOf(signIn.way), entered: signIn.entered };
   const lines = renewed === null ? [] : renewedLines(signIn, renewed);
   return { checked: [{ kept: { ...signIn, way: renewedWay(signIn.way, renewed) }, held }], lines };
 }
@@ -79,8 +79,8 @@ async function holding(c: Ctx, doors: Doors): Promise<Holding> {
   const kept: Holding[] = [];
   if (before !== null) {
     const lines = before.renewed === null ? [] : renewedLines(null, before.renewed);
-    const label = before.name ?? before.person.email;
-    kept.push({ checked: [{ kept: null, held: { person: before.person, label, entered: [] } }], lines });
+    const held = { person: before.person, email: before.person.email, entered: [] };
+    kept.push({ checked: [{ kept: null, held }], lines });
   }
   const all = [...each, ...kept];
   return { checked: all.flatMap((one) => one.checked), lines: all.flatMap((one) => one.lines) };

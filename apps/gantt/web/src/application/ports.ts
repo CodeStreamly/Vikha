@@ -71,8 +71,9 @@ export class ConflictError extends Error {
   readonly conflict = true;
 }
 
-/** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */
+/** A pull refused as the workspace has no task source yet: a state, which GanttApp reads by `notConnected` (#268). */
 export class NotConnectedError extends Error {
+  readonly notConnected = true;
   override readonly name = 'NotConnectedError';
 }
 

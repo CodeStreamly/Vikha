@@ -10,10 +10,13 @@
  * While an update restarts the app the server does not answer; those failures are expected and only the last one
  * is reported if the update is never seen to end.
  */
-import { isNewer, type Release, type ServerUpdates } from '@vikha/domain';
+import { isNewer, type ChannelShown, type Release, type ServerUpdates } from '@vikha/domain';
 import { hasEnded } from './version.ts';
 import { orReported } from './fallback.ts';
 import type { ErrorReporter } from './ports.ts';
+
+/** The channel a copy updates on: released versions, or every build of the main line. */
+type UpdateChannel = ChannelShown['value'];
 
 /** The server's versions and updates (`/api/updates`). */
 export interface UpdatesSource {
@@ -23,6 +26,8 @@ export interface UpdatesSource {
   start(version: string): Promise<void>;
   /** Have the server ask the releases now; rejects with its reason when they could not be read. */
   check(): Promise<ServerUpdates>;
+  /** Keep the copy's update channel; rejects with the server's reason when it refuses. */
+  choose(channel: UpdateChannel): Promise<void>;
 }
 
 /** Milliseconds between two looks at an update that runs. */
@@ -55,8 +60,24 @@ export async function readUpdates(source: UpdatesSource, reporter: ErrorReporter
  * @remarks
  * Rejects with the reason when the releases could not be read, so Settings says it; the server already reported it.
  */
-export async function checkUpdates(following: Pick<Following, 'source' | 'draw'>): Promise<void> {
+async function checkUpdates(following: Pick<Following, 'source' | 'draw'>): Promise<void> {
   following.draw(await following.source.check());
+}
+
+/**
+ * «Update channel»: the choice kept at the server, then the page drawn with the channel and what it offers now (#374).
+ *
+ * @remarks
+ * Rejects with the reason when the choice was not kept, so Settings says it. Once kept, a failure to read what the
+ * channel offers is reported and no refusal: the page shows it at its next read.
+ */
+async function chooseChannel(
+  following: Pick<Following, 'source' | 'draw' | 'reporter'>,
+  channel: UpdateChannel,
+): Promise<void> {
+  await following.source.choose(channel);
+  const now = await readUpdates(following.source, following.reporter);
+  if (now !== null) following.draw(now);
 }
 
 /** The release the strip offers a reload onto: what the server runs, when it is newer than the page; else null. */
@@ -114,4 +135,26 @@ export async function startUpdate(following: Following, updates: ServerUpdates):
     return;
   }
   await followUpdate(following, target);
+}
+
+/** What a person does from «Updates». */
+export interface UpdateActions {
+  /** Start the update the server offers, when it offers one. */
+  readonly onUpdate: () => void;
+  /** Ask for a newer release now; rejects with the reason when the releases could not be read. */
+  readonly onCheck: () => Promise<void>;
+  /** Keep the copy's update channel; rejects with the reason when it was not kept. */
+  readonly onChannel: (channel: UpdateChannel) => Promise<void>;
+}
+
+/** The actions of «Updates» over this server; `shown` gives its last answer, null before the first. */
+export function updateActions(following: Following, shown: () => ServerUpdates | null): UpdateActions {
+  return {
+    onUpdate: () => {
+      const updates = shown();
+      if (updates !== null) void startUpdate(following, updates);
+    },
+    onCheck: () => checkUpdates(following),
+    onChannel: (channel) => chooseChannel(following, channel),
+  };
 }

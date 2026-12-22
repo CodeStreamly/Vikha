@@ -24,7 +24,7 @@ import { z } from 'zod';
 import { cancelled, type Asked, type AuthorizationAsk } from '../application/access.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import { AccessRefused, type GrantPerson } from '../domain/access.ts';
-import { isNameEmail } from '../domain/enteredNames.ts';
+import { mailboxOf } from '../domain/enteredNames.ts';
 import { json, sent, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
 import { fieldsOf, refused, resourceOf } from './oauth.ts';
@@ -104,8 +104,7 @@ async function choicesOf(c: Ctx, served: ServedWorkspaces): Promise<readonly Ent
 /** Who is signed in, whose access the client gets: no email for a name typed here; null on a copy without sign-in. */
 function personIn(c: Ctx): { readonly name: string; readonly email: string | null } | null {
   const person = c.get('signedIn');
-  if (person === undefined) return null;
-  return { name: person.name, email: isNameEmail(person.email) ? null : person.email };
+  return person === undefined ? null : { name: person.name, email: mailboxOf(person.email) };
 }
 
 /** What the window shows: the client's name, who is signed in, the workspaces to choose from and the one open. */

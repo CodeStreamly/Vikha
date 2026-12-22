@@ -211,6 +211,10 @@ ol, ul { padding: 0; list-style: none; }
   --mix-plan: 22%; --mix-fact: 38%;
   /* things faded on purpose: closed or being dragged (faint), disabled or pulsing (muted), a quiet control (soft) */
   --opacity-faint: 0.45; --opacity-muted: 0.55; --opacity-soft: 0.75;
+  /* a part the page cannot do yet («Soon»): Material 3's disabled control - its words and icon at 38 %, a filled
+     ground or an outline at 12 % of the ink - while its «Soon» mark stays at full colour */
+  --opacity-disabled: 0.38;
+  --disabled-ground: color-mix(in srgb, var(--ink) 12%, transparent);
   /* small capitals over a group: a little air between the letters */
   --track-caps: 0.04em;
   /* large headlines (t-display, t-headline): a little tighter, as large type reads looser */
@@ -508,15 +512,15 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-select__list { animation: vk-drop var(--dur-enter) var(--ease-enter); transform-origin: top left; }
 @keyframes vk-drop { from { opacity: 0; transform: translateY(calc(var(--sp-4) * -1)) scale(var(--enter-scale)); } to { opacity: 1; transform: none; } }
 .vk-btn, .vk-chip, .vk-seg__opt, .vk-select__btn, .vk-iconbtn, .vk-stepper__btn { transition: background-color var(--dur-quick) ease, color var(--dur-quick) ease, transform var(--dur-quick) ease; }
-.vk-btn:active:not(:disabled), .vk-chip:active, .vk-select__btn:active, .vk-iconbtn:active:not(:disabled), .vk-stepper__btn:active:not(:disabled) { transform: scale(var(--press-scale)); }
+.vk-btn:active:not(:disabled):not(.is-soon), .vk-chip:active, .vk-select:not(.is-soon) .vk-select__btn:active, .vk-iconbtn:active:not(:disabled), .vk-stepper__btn:active:not(:disabled) { transform: scale(var(--press-scale)); }
 
 /* ── State layers (Material 3): one rule for every control. Hover lays the control's own text colour over it at 8%,
    a press at 12%, so a light, a dark and a red control all answer the same way. ── */
 .vk-btn, .vk-iconbtn, .vk-chip, .vk-select__btn, .vk-stepper__btn, .vk-seg__opt, .vk-select__opt {
   background-image: linear-gradient(var(--state, transparent), var(--state, transparent));
 }
-:is(.vk-btn, .vk-iconbtn, .vk-chip, .vk-select__btn, .vk-stepper__btn, .vk-seg__opt:not(.is-on), .vk-select__opt):hover:not(:disabled) { --state: var(--state-hover); }
-:is(.vk-btn, .vk-iconbtn, .vk-chip, .vk-select__btn, .vk-stepper__btn, .vk-select__opt):active:not(:disabled) { --state: var(--state-press); }
+:is(.vk-btn, .vk-iconbtn, .vk-chip, .vk-select__btn, .vk-stepper__btn, .vk-seg__opt:not(.is-on), .vk-select__opt):hover:not(:disabled):not([aria-disabled="true"]) { --state: var(--state-hover); }
+:is(.vk-btn, .vk-iconbtn, .vk-chip, .vk-select__btn, .vk-stepper__btn, .vk-select__opt):active:not(:disabled):not([aria-disabled="true"]) { --state: var(--state-press); }
 
 /* ── SearchField ── */
 .vk-search { display: flex; align-items: center; gap: var(--sp-8); height: var(--control-h); padding: 0 var(--sp-4) 0 var(--sp-12);
@@ -597,6 +601,8 @@ p.vk-meta { display: flex; margin: 0; }
   transition: opacity var(--dur-quick) ease-out, visibility 0s linear var(--dur-quick); pointer-events: none; }
 .vk-info__tip.is-open, .vk-tip.is-open { visibility: visible; opacity: 1; transition: opacity var(--dur-quick) ease-out; }
 .vk-tip { position: fixed; white-space: pre-line; }
+/* the page's tooltip (TipLayer) can be pointed at: it stays while the pointer is on it (WCAG 2.2 1.4.13, hoverable) */
+.vk-tiplayer .vk-tip.is-open { pointer-events: auto; }
 /* CopyButton: the button and its «Copied» tip, kept together in the row */
 .vk-copy { display: inline-flex; flex: none; }
 
@@ -703,6 +709,40 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-filefield { display: inline-flex; align-items: center; gap: var(--sp-8); min-width: 0; }
 .vk-filefield input:focus-visible + .vk-btn { outline: var(--focus-w) solid var(--accent); outline-offset: var(--focus-offset); }
 .vk-filefield__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); color: var(--ink-muted); }
+
+/* ── «Soon» (SoonMark and every part's `soon`): Material 3's disabled control - the words and icons at
+   --opacity-disabled (38 %), a filled ground or an outline at --disabled-ground (12 % of the ink) - with the mark at full
+   colour (the info tag: 4.74:1 light, 5.76:1 dark). Still focusable, no hover or press layer (the state-layer rules skip
+   aria-disabled), the pointer at rest. ── */
+.vk-soon { display: inline-flex; flex: none; }
+.vk-btn.is-soon, .vk-seg__opt.is-soon, .vk-select.is-soon .vk-select__btn, .vk-select__opt.is-soon, .vk-menu__item.is-soon, .vk-input.is-soon { cursor: default; }
+.vk-btn.is-soon > :not(.vk-soon), .vk-seg__opt.is-soon > :not(.vk-soon), .vk-select.is-soon .vk-select__btn > :not(.vk-soon),
+.vk-select__opt.is-soon > :not(.vk-soon), .vk-menu__item.is-soon > :not(.vk-soon), .vk-input.is-soon > :not(.vk-soon),
+.vk-datefield__btn.is-soon > :not(.vk-soon) { opacity: var(--opacity-disabled); }
+.vk-btn.is-soon { gap: var(--sp-6); color: var(--ink); }
+.vk-btn--primary.is-soon, .vk-btn--danger.is-soon { background: var(--disabled-ground); border-color: transparent; }
+.vk-btn--secondary.is-soon { background: transparent; border-color: var(--disabled-ground); }
+.vk-seg__opt.is-soon { display: inline-flex; align-items: center; gap: var(--sp-6); }
+.vk-select.is-soon .vk-select__btn { background: transparent; border-color: var(--disabled-ground); }
+.vk-select.is-soon .vk-soon { margin-left: var(--sp-4); }
+.vk-select__opt.is-soon .vk-soon, .vk-menu__item.is-soon .vk-soon { margin-left: auto; }
+.vk-select__opt.is-soon .vk-select__hint { margin-left: 0; }
+.vk-menu__item.is-soon { color: var(--ink); }
+.vk-input.is-soon { background: transparent; border-color: var(--disabled-ground); color: var(--ink); }
+.vk-input--soon { display: flex; align-items: center; gap: var(--sp-8); }
+.vk-input--soon.is-multi { align-items: flex-start; padding-top: calc((var(--control-h) - var(--lh-18)) / 2 - var(--bw)); padding-bottom: calc((var(--control-h) - var(--lh-18)) / 2 - var(--bw)); }
+.vk-input--soon > input, .vk-input--soon > textarea { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; outline: none; cursor: default; }
+.vk-input--soon > input { height: calc(var(--control-h) - var(--bw) * 2); }
+.vk-input--soon > textarea { resize: none; }
+.vk-input--num.is-soon > input { cursor: default; }
+.vk-datefield__btn.is-soon { justify-content: flex-start; }
+.vk-datefield__btn.is-soon .vk-soon { margin-left: auto; }
+/* high contrast: the system's own «disabled» colour for the part, and the mark keeps its shape as an outlined pill */
+@media (forced-colors: active) {
+  :is(.vk-btn, .vk-seg__opt, .vk-select__btn, .vk-select__opt, .vk-menu__item, .vk-input)[aria-disabled="true"], .vk-input.is-soon, .vk-select.is-soon .vk-select__btn { color: GrayText; border-color: GrayText; }
+  :is(.vk-btn, .vk-seg__opt, .vk-select__opt, .vk-menu__item, .vk-input, .vk-datefield__btn).is-soon > :not(.vk-soon), .vk-select.is-soon .vk-select__btn > :not(.vk-soon) { opacity: 1; }
+  .vk-soon .vk-tag { border: var(--bw) solid CanvasText; }
+}
 
 /* src/web/web-shell.css */
 
@@ -1902,7 +1942,7 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 @keyframes vk-progress-busy { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 @media (prefers-reduced-motion: reduce) { .vk-progress__bar, .vk-progress__bar.is-busy { animation: none; transition: none; } }
 /* the setup's rows: the test button and its result, the saved token, a person with their accounts */
-.vk-setup__test { justify-content: flex-start; gap: var(--sp-12); }
+.vk-setup__test { flex-wrap: wrap; justify-content: flex-start; gap: var(--sp-12); }
 .vk-setup__result { display: inline-flex; align-items: center; gap: var(--sp-4); }
 .vk-setup__result.is-good { color: var(--good); }
 .vk-setup__result.is-bad { color: var(--danger); }
@@ -2043,7 +2083,7 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-consent__btns { display: flex; flex-direction: column; gap: var(--sp-8); }
 .vk-consent__btns .vk-btn { justify-content: center; }
 .vk-consent__end { display: flex; flex-direction: column; align-items: center; gap: var(--sp-8); padding: var(--sp-16) 0; color: var(--accent); }
-/* the sign-in card's own fields (NameEntry, EmailCode, WorkspaceDelete): the name above, the input, the error under */
+/* the sign-in card's own fields (NameEntry, WorkspaceDelete): the name above, the input, the error under */
 .vk-cardfield { display: flex; flex-direction: column; gap: var(--sp-4); }
 .vk-cardfield__label { font-weight: var(--fw-semibold); font-size: var(--fs-13); line-height: var(--lh-18); color: var(--ink); }
 .vk-cardfield__hint { color: var(--ink-muted); font-size: var(--fs-12); line-height: var(--lh-18); }

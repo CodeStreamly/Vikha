@@ -90,7 +90,7 @@ test('a match kept is answered, and the session names the person entered as that
     [
       [200, { match: { tracker: 'Trackly', people: PEOPLE, current: 'pm-1', asks: false } }, ''],
       {
-        person: makePersonNamed({ name: 'Ola', email: nameEmail('Ola'), member: 'pm-1' }),
+        person: { ...makePersonNamed({ name: 'Ola', member: 'pm-1' }), email: null },
         ways: ['name'],
         empty: false,
       },

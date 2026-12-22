@@ -25,6 +25,12 @@ void test('a person the team does not list is read with no member', async () => 
   });
 });
 
+void test('#377: a person entered by name is read with no address', async () => {
+  const person = makeSignedInPerson({ name: 'Ola', email: null });
+  const { person: read } = await httpSession(fakeServer(200, { person, ways: ['name'] }).fetchFn).read();
+  assert.deepEqual(read, person);
+});
+
 void test('a member who is not the owner is read with their role', async () => {
   const person = makeSignedInPerson({ role: 'member' });
   assert.deepEqual(await httpSession(fakeServer(200, { person, ways: ['google'], empty: false }).fetchFn).read(), {

@@ -9,7 +9,7 @@
  * place on the team (invited, not on it yet) is not shown.
  *
  * @knownIssue design - GanttApp's WorkspaceMember names a person of the team only, so someone invited before they are
- * on the team is not listed; the design's answer (WorkspaceMember `email`, `person` null) is built next (#267)
+ * on the team is not listed, and an owner off the team is offered no «Team and access»; the design's answer (WorkspaceMember `email`, `person` null) is built next (#267)
  */
 import type { WorkspaceMember as ServerMember } from '@vikha/domain';
 import type { MemberAccess, MemberChange, WorkspaceMember } from '../../../design-system/index.d.ts';

@@ -5,12 +5,12 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ReactElement } from 'react';
-import type { GanttAppProps, GanttSettingsShape } from '../../../../design-system/index.d.ts';
+import type { GanttSettingsShape } from '../../../../design-system/index.d.ts';
 import { FEEDBACK } from '../../../src/domain/feedback.ts';
 import { appProps, mountPage } from '../../../src/presentation/ganttPage.ts';
 import type { Host, PropDeps } from '../../../src/presentation/ganttPage.ts';
 import { versionProps } from '../../../src/presentation/versionProps.ts';
+import { makeDrawn, makeHost } from '../../drawing.ts';
 import { plan, makeShared } from '../../fixtures.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
@@ -99,45 +99,11 @@ void test("AC7: the error state hands GanttApp the failed read's code; a read th
   );
 });
 
-/** What a page drew: every root it made and the props of every GanttApp it drew. */
-interface Drawn {
-  readonly roots: object[];
-  readonly props: GanttAppProps[];
-}
-
-/** Nothing drawn yet. */
-function makeDrawn(): Drawn {
-  return { roots: [], props: [] };
-}
-
-/** A window for the page with the elements named in `ids`, what it draws written to `drawn`. */
-function makeHost(ids: readonly string[], drawn: Drawn): Host {
-  const ganttApp = (props: GanttAppProps): ReactElement => {
-    drawn.props.push(props);
-    return { type: 'GanttApp', props, key: null };
-  };
-  return {
-    document: { getElementById: (id) => (ids.includes(id) ? { id } : null) },
-    React: { createElement: (type, props) => type(props) },
-    ReactDOM: {
-      createRoot: (host) => {
-        drawn.roots.push(host);
-        return { render: () => undefined };
-      },
-    },
-    Vikha: {
-      GanttApp: ganttApp,
-      SignIn: () => ({ type: 'SignIn', props: {}, key: null }),
-      GanttSettings: { shared: ({ lang: _lang, theme: _theme, ...shared }) => shared },
-    },
-  };
-}
-
 /** The version the page shows: 0.8.0 from the server and the page, nothing to offer. */
 const version = versionProps(
   null,
   { version: '0.8.0', build: '', builtAt: '' },
-  { onUpdate: () => undefined, onCheck: () => Promise.resolve() },
+  { onUpdate: () => undefined, onCheck: () => Promise.resolve(), onChannel: () => Promise.resolve() },
 );
 
 /** The page's dependencies with a window, each settings change it hears written to `heard`. */
@@ -233,6 +199,21 @@ void test('a refreshed plan carries the members the host has then, as the opened
   });
   draw('loading', {});
   assert.deepEqual(await drawn.props[0]?.onRefresh?.(), { data: { ...prepare(plan()), members } });
+});
+
+void test('#378: a plan opened with no tracker is drawn again as connected once a refresh brings one, its plan kept', async () => {
+  const drawn = makeDrawn();
+  const draw = mountPage({
+    ...makePageDeps(makeHost(PAGE, drawn)),
+    onRefresh: () => Promise.resolve({ data: prepare(plan()) }),
+  });
+  draw({ plan: plan([]), strip: '', state: 'empty', connected: false }, null);
+  await drawn.props[0]?.onRefresh?.();
+  const [opened, again] = drawn.props;
+  assert.deepEqual(
+    [drawn.props.map((p) => p.trackerConnected), opened?.data === again?.data, again?.dataState],
+    [[false, true], true, 'empty'],
+  );
 });
 
 void test('every drawn state carries Connections and the workspace’s settings as the host has them at that draw', () => {
