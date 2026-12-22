@@ -79,7 +79,7 @@ test("my tasks are Dana's for the client she allowed, and a project she may not 
   assert.deepEqual(
     [await asked(client, { mine: true }), await asked(elsewhere, { projects: ['acmewebsite'] })],
     [
-      [['AC-2', 'AC-3', 'AC-4'], { applied: { people: ['dev-1'] }, leftOut: { items: 2 }, unknown: [] }],
+      [['AC-2', 'AC-3', 'AC-4'], { applied: { people: ['dev-1'] }, leftOut: { items: 1 }, unknown: [] }],
       [
         [],
         {

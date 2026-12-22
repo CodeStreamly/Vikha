@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, type Access, type GanttCost, type GanttPayment, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { buildPlan } from '../../src/domain/plan.ts';
-import { builtSeen, isProjectReached, planSeen, type Viewer } from '../../src/domain/seen.ts';
+import { builtSeen, isProjectReached, planSeen } from '../../src/domain/seen.ts';
+import { makeViewer } from '../planning.ts';
 import { sources } from '../support.ts';
 
 /** A payment of this project. */
@@ -68,11 +69,6 @@ function makeSeenPlan(): GanttPlan {
 function makeAccess(over: Partial<Access> = {}, areas: Partial<Access['areas']> = {}): Access {
   const template = ROLE_TEMPLATES.manager;
   return { ...template, ...over, areas: { ...template.areas, ...areas } };
-}
-
-/** One with this access, and nobody on the plan unless given. */
-function makeViewer(access: Access, person: string | null = null): Viewer {
-  return { access, person };
 }
 
 /** What of the plan is seen: the ids of each part, and whether its money parts are there. */

@@ -9,6 +9,7 @@
  */
 import {
   loadRulesOf,
+  type Access,
   type GanttCost,
   type GanttItem,
   type GanttPayment,
@@ -16,6 +17,7 @@ import {
   type TimeOffEntry,
 } from '@vikha/domain';
 import type { PlanReading } from '../src/domain/planEvents.ts';
+import type { Viewer } from '../src/domain/seen.ts';
 
 /** A plan of 3 Dec 2026 with project `site` and nothing else in it. */
 export function makeEmptyPlan(over: Partial<GanttPlan> = {}): GanttPlan {
@@ -60,6 +62,37 @@ export function makeMilestone(over: Partial<GanttItem> = {}): GanttItem {
   return { ...milestone, ...over };
 }
 
+/** These people on the plan, named by their ids, each away sick on 7 Dec 2026. */
+export function makePeopleAway(ids: readonly string[]): Pick<GanttPlan, 'people' | 'timeOff'> {
+  return {
+    people: ids.map((id) => ({ id, name: `Person ${id}`, short: 'P', norm: 40 })),
+    timeOff: ids.map((person) => makeDayAway({ person })),
+  };
+}
+
+/**
+ * A plan of the site with a task under an invoice task of an invoice milestone, blocking both and a milestone; Dana
+ * holds the task and Lee (`dev-9`) alone the invoice task, with an hour on each.
+ */
+export function makeInvoicedPlan(over: Partial<GanttPlan> = {}): GanttPlan {
+  const [milestone, invoice] = ['AC-8', 'AC-7'];
+  return makeEmptyPlan({
+    ...makePeopleAway(['dev-1', 'pm-1', 'dev-9']),
+    projects: [{ id: 'site', name: 'Site', priority: 1, team: ['dev-1', 'dev-9'] }],
+    items: [
+      makeMilestone({ type: 'task', assignee: 'dev-1', parent: invoice, epic: milestone, blocks: [invoice, 'AC-2'] }),
+      makeMilestone({ key: 'AC-2' }),
+      makeMilestone({ key: invoice, type: 'task', epic: milestone, assignee: 'dev-9', invoice: true }),
+      makeMilestone({ key: milestone, title: 'Invoiced', due: '2026-12-01', invoice: true }),
+    ],
+    worklogs: [
+      { person: 'dev-1', date: '2026-12-01', hours: 1, key: 'AC-1' },
+      { person: 'dev-9', date: '2026-12-01', hours: 1, key: invoice },
+    ],
+    ...over,
+  });
+}
+
 /** Payment «Milestone 1» of the site: 1,000 EUR due by contract on 1 Dec 2026, nothing received, no log. */
 export function makePlanPayment(over: Partial<GanttPayment> = {}): GanttPayment {
   const terms = { amount: 1000, currency: 'EUR', dueByContract: '2026-12-01', termsDays: 0 };
@@ -95,4 +128,9 @@ export function makeDayAway(over: Partial<TimeOffEntry> = {}): TimeOffEntry {
 /** The plan's events read on 3 Dec 2026 under the load's default rules. */
 export function makeReading(over: Partial<PlanReading> = {}): PlanReading {
   return { today: '2026-12-03', load: loadRulesOf(null), ...over };
+}
+
+/** One with this access, this person of the plan (none unless given), in a workspace whose own people are these. */
+export function makeViewer(access: Access, person: string | null = null, team: readonly string[] = []): Viewer {
+  return { access, person, team: new Set(team) };
 }

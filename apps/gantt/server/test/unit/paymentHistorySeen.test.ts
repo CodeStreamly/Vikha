@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
 import { makeLogEntry } from '../factories.ts';
 import { makeNewTerms, termsChange, twoProjects } from '../moneyServices.ts';
-import { makeEmptyPlan, makePlanPayment } from '../planning.ts';
+import { makeEmptyPlan, makePlanPayment, makeViewer } from '../planning.ts';
 import { loadedPayments } from '../support.ts';
 
 /** A line that changed the terms of a payment of this project, the line of this place in the history. */
@@ -31,7 +31,7 @@ function makeMovedPayment(): GanttPayment {
 /** What the history tells one who sees these projects: each line's words, and the project it was of before. */
 function toldTo(projects: Access['projects'], payment: GanttPayment): (readonly [string, string | undefined])[] {
   const access: Access = { ...ROLE_TEMPLATES.owner, projects };
-  const seen = planSeen(makeEmptyPlan({ payments: [payment] }), { access, person: null });
+  const seen = planSeen(makeEmptyPlan({ payments: [payment] }), makeViewer(access));
   return (seen.payments?.[0]?.log ?? []).map(({ summary, before }) => [summary, before?.project]);
 }
 
@@ -75,7 +75,7 @@ test('a receipt keeps its words while the payment was elsewhere, and hides no mo
 test('a payment with no history yet is given none', () => {
   const access: Access = { ...ROLE_TEMPLATES.owner, projects: ['site'] };
   const plan = makeEmptyPlan({ payments: [makePlanPayment()] });
-  assert.deepEqual(planSeen(plan, { access, person: null }).payments, [makePlanPayment()]);
+  assert.deepEqual(planSeen(plan, makeViewer(access)).payments, [makePlanPayment()]);
 });
 
 test('a line from when the payment was of no project of the plan is told once its next project is seen', () => {

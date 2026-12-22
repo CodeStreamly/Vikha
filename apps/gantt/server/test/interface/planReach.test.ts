@@ -10,14 +10,12 @@
  * copy. The plan holds the site with Dana's task under a milestone of the app, and the app with Pat's task.
  */
 import assert from 'node:assert/strict';
-import type { GanttPlan, WorkspaceMember } from '@vikha/domain';
+import type { GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { CALLED } from '../agent.ts';
-import { callWith, posted, read, readCall, toCopy } from '../authorizing.ts';
-import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
-import { makeDayAway, makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
-import { folder, KeptReports, services } from '../serving.ts';
+import { posted, read, toCopy } from '../authorizing.ts';
+import { danasPlanClient, fromDana, toldBy, type DanasClient } from '../grantPeople.ts';
+import { makeEmptyPlan, makeMilestone, makePeopleAway, makePlanPayment } from '../planning.ts';
 
 /** What of the plan's answer names a person or a task, and what its days away say. */
 const NAMING = z.object({
@@ -33,10 +31,8 @@ const NAMING = z.object({
 /** Dana's task on the site under the app's milestone, blocking it; Pat's milestone; both, and Lee, away. */
 function makeTwoProjects(): GanttPlan {
   const [milestone, task] = ['AC-9', 'AC-1'];
-  const people = ['dev-1', 'pm-1', 'dev-9'];
   return makeEmptyPlan({
-    people: people.map((id) => ({ id, name: `Person ${id}`, short: 'P', norm: 40 })),
-    timeOff: people.map((person) => makeDayAway({ person })),
+    ...makePeopleAway(['dev-1', 'pm-1', 'dev-9']),
     projects: ['site', 'app'].map((id) => ({ id, name: id, priority: 1, team: [id === 'site' ? 'dev-1' : 'pm-1'] })),
     items: [
       makeMilestone({ key: task, type: 'task', assignee: 'dev-1', parent: milestone, blocks: [milestone] }),
@@ -44,19 +40,6 @@ function makeTwoProjects(): GanttPlan {
     ],
     payments: [makePlanPayment({ epic: milestone })],
   });
-}
-
-/** Dana's client over the two projects, Dana kept with this role and these rights; a pull brings the same plan. */
-async function reading(dana: Partial<WorkspaceMember>): Promise<DanasClient> {
-  const { plan } = await services(folder(), new KeptReports());
-  const last = () => Promise.resolve({ plan: makeTwoProjects(), notes: [] });
-  return danasClient('propose', { dana, swapped: { plan: Object.assign(plan, { last, refresh: last }) } });
-}
-
-/** The text a tool answers Dana's client. */
-async function toldBy(client: DanasClient, name: string): Promise<string> {
-  const [, called] = await readCall(await client.fetch(callWith('secret-2', name, {})));
-  return z.object({ result: CALLED }).parse(called).result.content[0]?.text ?? '';
 }
 
 /** The plan Dana is answered: opened and refreshed on the page, read and refreshed by her client. */
@@ -75,11 +58,16 @@ test('one limited to the site reads its people and tasks alone, from the page an
     ...{ people: ['dev-1'], timeOff: [['dev-1', 'Sick']] },
     items: [['AC-1', null, []]],
   };
-  assert.deepEqual(await answers(await reading({ access: { projects: ['site'] } })), [seen, seen, seen, seen]);
+  assert.deepEqual(await answers(await danasPlanClient(makeTwoProjects(), { access: { projects: ['site'] } })), [
+    seen,
+    seen,
+    seen,
+    seen,
+  ]);
 });
 
 test('one limited to the app reads its people and themselves', async () => {
-  const [opened] = await answers(await reading({ access: { projects: ['app'] } }));
+  const [opened] = await answers(await danasPlanClient(makeTwoProjects(), { access: { projects: ['app'] } }));
   assert.deepEqual(
     [opened?.people, opened?.timeOff],
     [
@@ -105,11 +93,16 @@ test('one who sees every project reads everyone, that they are away, and why onl
       ['AC-9', null, []],
     ],
   };
-  assert.deepEqual(await answers(await reading({ role: 'member' })), [seen, seen, seen, seen]);
+  assert.deepEqual(await answers(await danasPlanClient(makeTwoProjects(), { role: 'member' })), [
+    seen,
+    seen,
+    seen,
+    seen,
+  ]);
 });
 
 test('one who may edit time off reads why everyone is away', async () => {
-  const read = await answers(await reading({ access: { areas: { timeOff: 'edit' } } }));
+  const read = await answers(await danasPlanClient(makeTwoProjects(), { access: { areas: { timeOff: 'edit' } } }));
   const why = ['dev-1', 'pm-1', 'dev-9'].map((person) => [person, 'Sick']);
   assert.deepEqual(
     read.map(({ timeOff }) => timeOff),

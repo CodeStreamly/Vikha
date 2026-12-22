@@ -9,7 +9,7 @@ import { ROLE_TEMPLATES, type Access, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
 import { makeLogEntry } from '../factories.ts';
-import { makeDayAway, makeEmptyPlan, makeMilestone, makePlanCost, makePlanPayment } from '../planning.ts';
+import { makeDayAway, makeEmptyPlan, makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
 
 /** The owner's rights over the site alone. */
 const SITE: Access = { ...ROLE_TEMPLATES.owner, projects: ['site'] };
@@ -51,7 +51,7 @@ function makeNamingPlan(): GanttPlan {
 
 /** The people of the plan this access sees, as this person of it. */
 function peopleFor(access: Access, person: string | null = null): string[] {
-  return planSeen(makeNamingPlan(), { access, person }).people.map(({ id }) => id);
+  return planSeen(makeNamingPlan(), makeViewer(access, person)).people.map(({ id }) => id);
 }
 
 test('one limited to the site sees the people its records name, and themselves when they are on the plan', () => {
@@ -71,11 +71,11 @@ test('one limited to the site sees the people its records name, and themselves w
 });
 
 test('one who sees every project sees everyone, and every name as it was', () => {
-  assert.deepEqual(planSeen(makeNamingPlan(), { access: ROLE_TEMPLATES.owner, person: null }), makeNamingPlan());
+  assert.deepEqual(planSeen(makeNamingPlan(), makeViewer(ROLE_TEMPLATES.owner, null)), makeNamingPlan());
 });
 
 test('the days away are only of the people seen', () => {
-  const { timeOff } = planSeen(makeNamingPlan(), { access: NO_MONEY, person: 'idle' });
+  const { timeOff } = planSeen(makeNamingPlan(), makeViewer(NO_MONEY, 'idle'));
   assert.deepEqual(
     timeOff.map(({ person }) => person),
     ['worker', 'idle'],
@@ -83,7 +83,7 @@ test('the days away are only of the people seen', () => {
 });
 
 test('a seen task and payment name only seen tasks, a seen fee only seen payments', () => {
-  const plan = planSeen(makeNamingPlan(), { access: SITE, person: null });
+  const plan = planSeen(makeNamingPlan(), makeViewer(SITE, null));
   assert.deepEqual(
     [
       plan.items.map(({ key, parent, epic, blocks }) => [key, parent, epic, blocks]),
@@ -111,13 +111,13 @@ test('a seen task and payment name only seen tasks, a seen fee only seen payment
 test('a fee of a plan with no payments yet names none', () => {
   const plan = makeNamingPlan();
   delete plan.payments;
-  const seen = planSeen(plan, { access: SITE, person: null });
+  const seen = planSeen(plan, makeViewer(SITE, null));
   assert.deepEqual([seen.payments, seen.costs?.map(({ payments }) => payments)], [undefined, [undefined, []]]);
 });
 
 test('why somebody is away is told to one who may edit time off and to the person themselves', () => {
   const told = (timeOff: Access['areas']['timeOff'], person: string | null): string[] =>
-    planSeen(makeNamingPlan(), { access: makeTimeOffAccess(timeOff), person }).timeOff.map(({ note }) => note);
+    planSeen(makeNamingPlan(), makeViewer(makeTimeOffAccess(timeOff), person)).timeOff.map(({ note }) => note);
   const all = makeNamingPlan().timeOff.map(({ note }) => note);
   assert.deepEqual(
     [told('edit', null), told('view', 'buyer'), told('view', null), told('none', 'buyer')],
@@ -126,6 +126,6 @@ test('why somebody is away is told to one who may edit time off and to the perso
 });
 
 test('a day away whose reason is not told keeps its days and hours', () => {
-  const [day] = planSeen(makeNamingPlan(), { access: makeTimeOffAccess('view'), person: null }).timeOff;
+  const [day] = planSeen(makeNamingPlan(), makeViewer(makeTimeOffAccess('view'), null)).timeOff;
   assert.deepEqual(day, { person: 'worker', from: '2026-12-07', to: '2026-12-07', note: '', hours: 2 });
 });

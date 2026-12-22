@@ -5,8 +5,9 @@
  * does not name, or the copy's own key; nobody for anyone else.
  */
 import assert from 'node:assert/strict';
+import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
-import { authorOf } from '../../src/application/author.ts';
+import { authorOf, viewerOf } from '../../src/application/author.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import type { Workspace } from '../../src/domain/workspace.ts';
 import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
@@ -36,4 +37,14 @@ test('each caller is recorded by who the chart names them, else as the owner cho
     authorOf(makeCopy(null), makeEmail(), 'pm-1'),
   ]);
   assert.deepEqual(seen, ['dev-1', 'pm-1', 'dev-1', '', 'pm-1', 'dev-1', 'dev-1', '']);
+});
+
+test('one asking looks as who the chart names them, beside the workspace’s own people', async () => {
+  const access = ROLE_TEMPLATES.member;
+  const [dana, nobody] = [
+    await viewerOf(makeCopy(ownedByPat()), { access, email: makeEmail() }),
+    await viewerOf(makeCopy(null), { access, email: makeEmail() }),
+  ];
+  assert.deepEqual([dana.person, nobody.person, dana.access], ['dev-1', null, access]);
+  assert.deepEqual([dana.team, nobody.team], [new Set(['dev-1', 'pm-1']), new Set(['dev-1', 'pm-1'])]);
 });

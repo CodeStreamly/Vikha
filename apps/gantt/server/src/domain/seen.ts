@@ -10,10 +10,13 @@
  * null, a blocked task or a fee's payment not seen is left out of its list, a payment's history names no project not
  * seen, and of the people only those the seen
  * records name, and the person themselves, are there, with their days away. Without the money area no payment,
- * procurement, rate or receivable leaves; without the time off area no day away. The notes about payments name them,
+ * procurement, rate or receivable leaves, and no invoice task: its hours, its key on another task and whoever the tasks
+ * name on invoice ones alone go with it, the workspace's own people stay. Without the time off area no day away leaves.
+ * The notes about payments name them,
  * so they go only with the money of every project, and a note about time off only with the time off area.
  *
- * @security every plan sent - a day away says why only to one who may edit time off and to the person themselves
+ * @security every plan sent - an invoice task leaves only with the money area; a day away says why only to one who
+ * may edit time off and to the person themselves
  */
 import {
   peopleNamed,
@@ -33,10 +36,11 @@ export interface Built {
   readonly notes: readonly string[];
 }
 
-/** Who looks at the plan: their access, and who they are on it (null: nobody). */
+/** Who looks at the plan: their access, who they are on it (null: nobody), and the ids of the workspace's own people. */
 export interface Viewer {
   readonly access: Access;
   readonly person: string | null;
+  readonly team: ReadonlySet<string>;
 }
 
 /** The plan's tasks as they name one another among these keys alone. */
@@ -54,17 +58,20 @@ function keyAmong(keys: ReadonlySet<string>, key: string | null): string | null 
   return key !== null && keys.has(key) ? key : null;
 }
 
+/** The plan with these of its tasks alone: the hours on them, and only one another's keys on them. */
+function withTasks(plan: GanttPlan, items: GanttPlan['items']): GanttPlan {
+  const keys = new Set(items.map((item) => item.key));
+  const worklogs = plan.worklogs.filter((worklog) => keys.has(worklog.key));
+  return { ...plan, items: linkedAmong(items, keys), worklogs };
+}
+
 /** The plan narrowed to the projects the access gives. */
 function inProjects(plan: GanttPlan, projects: readonly string[]): GanttPlan {
   const isSeen = (project: string | null): boolean => project !== null && projects.includes(project);
   const items = plan.items.filter((item) => isSeen(item.project));
   const keys = new Set(items.map((item) => item.key));
-  const narrowed: GanttPlan = {
-    ...plan,
-    projects: plan.projects.filter((project) => isSeen(project.id)),
-    items: linkedAmong(items, keys),
-    worklogs: plan.worklogs.filter((worklog) => keys.has(worklog.key)),
-  };
+  const projectsSeen = plan.projects.filter((project) => isSeen(project.id));
+  const narrowed: GanttPlan = { ...withTasks(plan, items), projects: projectsSeen };
   const payments = plan.payments?.filter((payment) => isSeen(payment.project));
   if (payments !== undefined) narrowed.payments = payments.map((payment) => paymentAmong(payment, projects, keys));
   if (plan.costs !== undefined) {
@@ -107,14 +114,33 @@ export function costAmong(cost: GanttCost, payments: ReadonlySet<string>): Gantt
   return cost.payments === undefined ? cost : { ...cost, payments: cost.payments.filter((id) => payments.has(id)) };
 }
 
-/** The plan with only the people its records name, and this person, each with their days away. */
-function withPeopleNamed(plan: GanttPlan, person: string | null): GanttPlan {
-  const named = peopleNamed(plan).add(person);
+/** The plan with only these of its people, each with their days away. */
+function withPeople(plan: GanttPlan, isKept: (id: string) => boolean): GanttPlan {
   return {
     ...plan,
-    people: plan.people.filter(({ id }) => named.has(id)),
-    timeOff: plan.timeOff.filter((away) => named.has(away.person)),
+    people: plan.people.filter(({ id }) => isKept(id)),
+    timeOff: plan.timeOff.filter((away) => isKept(away.person)),
   };
+}
+
+/** The plan with only the people its records name, and this person. */
+function withPeopleNamed(plan: GanttPlan, person: string | null): GanttPlan {
+  const named = peopleNamed(plan).add(person);
+  return withPeople(plan, (id) => named.has(id));
+}
+
+/** The plan without its invoice tasks, each project's team those its other tasks are assigned to. */
+function withoutInvoiceTasks(plan: GanttPlan, { person, team }: Viewer): GanttPlan {
+  const items = plan.items.filter((item) => item.invoice !== true);
+  const isAssigned = (project: string, id: string): boolean =>
+    items.some((item) => item.project === project && item.assignee === id);
+  const projects = plan.projects.map((project) => ({
+    ...project,
+    team: project.team.filter((id) => isAssigned(project.id, id)),
+  }));
+  const left = { ...withTasks(plan, items), projects };
+  const [before, after] = [peopleNamed(plan), peopleNamed(left).add(person)];
+  return withPeople(left, (id) => team.has(id) || after.has(id) || !before.has(id));
 }
 
 /** Whether the viewer may know why this person is away: one who may edit time off, and the person themselves. */
@@ -128,22 +154,22 @@ function daysSeen(days: readonly TimeOffEntry[], viewer: Viewer): TimeOffEntry[]
   return days.map((away) => (isReasonSeen(viewer, away.person) ? away : { ...away, note: '' }));
 }
 
-/** The plan without its money. */
-function withoutMoney(plan: GanttPlan): GanttPlan {
+/** The plan without its money, the invoice tasks included. */
+function withoutMoney(plan: GanttPlan, viewer: Viewer): GanttPlan {
   const seen = { ...plan };
   delete seen.payments;
   delete seen.costs;
   delete seen.unplaced;
   delete seen.finance;
   delete seen.paymentsAsOf;
-  return seen;
+  return withoutInvoiceTasks(seen, viewer);
 }
 
 /** The plan as the viewer may see it. */
 export function planSeen(plan: GanttPlan, viewer: Viewer): GanttPlan {
   const { projects, areas } = viewer.access;
   const placed = projects === 'all' ? plan : inProjects(plan, projects);
-  const paid = areas.money === 'none' ? withoutMoney(placed) : placed;
+  const paid = areas.money === 'none' ? withoutMoney(placed, viewer) : placed;
   const peopled = projects === 'all' ? paid : withPeopleNamed(paid, viewer.person);
   return { ...peopled, timeOff: daysSeen(peopled.timeOff, viewer) };
 }

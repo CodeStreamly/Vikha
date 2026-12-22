@@ -8,15 +8,16 @@
  * As in `test/authorizing.ts`, the client is `client-1`, its grant `client-2` and its access token `secret-2`. The
  * copy keeps the agent key `k3y` too, so a test can act as its owner beside the client.
  */
-import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
+import { workspaceMember, type GanttPlan, type WorkspaceMember } from '@vikha/domain';
+import { z } from 'zod';
 import { keyDigest } from '../src/interface/agentKey.ts';
 import type { Services } from '../src/interface/services.ts';
 import { makeAccess } from './access.ts';
-import { KEY, type Fetch } from './agent.ts';
-import { authorizeQuery, exchangeFields, posted, tokenRequest } from './authorizing.ts';
+import { CALLED, KEY, type Fetch } from './agent.ts';
+import { authorizeQuery, callWith, exchangeFields, posted, readCall, tokenRequest } from './authorizing.ts';
 import { MemoryMembers } from './copying.ts';
 import { CALLBACK, makeEmail } from './factories.ts';
-import { MemoryAgentKeys } from './serving.ts';
+import { folder, KeptReports, MemoryAgentKeys, services } from './serving.ts';
 import type { SignedIn } from '../src/application/signInPorts.ts';
 import { makeSignedInApp } from './signedIn.ts';
 import { makeSignedIn } from './signingIn.ts';
@@ -71,4 +72,21 @@ export async function danasClient(
   await fetch(fromDana(posted('/mcp/consent', { request: authorizeQuery(), answer: 'allow', rights })));
   await fetch(tokenRequest(exchangeFields()));
   return { ...made, fetch, members, setDana };
+}
+
+/** Dana's client over this plan, Dana kept as `dana` says; a pull brings the same plan. */
+export async function danasPlanClient(plan: GanttPlan, dana: Partial<WorkspaceMember>): Promise<DanasClient> {
+  const { plan: plans } = await services(folder(), new KeptReports());
+  const last = () => Promise.resolve({ plan, notes: [] });
+  return danasClient('propose', { dana, swapped: { plan: Object.assign(plans, { last, refresh: last }) } });
+}
+
+/** The text a tool answers Dana's client. */
+export async function toldBy(
+  client: DanasClient,
+  name: string,
+  args: Readonly<Record<string, unknown>> = {},
+): Promise<string> {
+  const [, called] = await readCall(await client.fetch(callWith('secret-2', name, args)));
+  return z.object({ result: CALLED }).parse(called).result.content[0]?.text ?? '';
 }

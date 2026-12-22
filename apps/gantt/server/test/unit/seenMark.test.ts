@@ -9,7 +9,14 @@ import { ROLE_TEMPLATES, workspaceMember, type Access, type SettingValue } from 
 import { test } from 'vitest';
 import { seenMark, type Shown } from '../../src/domain/seenMark.ts';
 import { makeEmail } from '../factories.ts';
-import { makeDayAway, makeEmptyPlan, makePlanPayment } from '../planning.ts';
+import {
+  makeDayAway,
+  makeEmptyPlan,
+  makeInvoicedPlan,
+  makeMilestone,
+  makePlanPayment,
+  makeViewer,
+} from '../planning.ts';
 
 /** What the workspace holds: an empty plan and nothing else, unless given. */
 function makeShown(over: Partial<Shown> = {}): Shown {
@@ -41,7 +48,7 @@ function makeView(name = 'Acme'): NonNullable<Shown['workspace']> {
 
 /** The mark with its digest left out: the texts themselves. */
 function markOf(over: Partial<Shown>, access: Access = ROLE_TEMPLATES.owner, person: string | null = null): string {
-  return seenMark(makeShown(over), { access, person }, (text) => text);
+  return seenMark(makeShown(over), makeViewer(access, person), (text) => text);
 }
 
 /** Which roles' marks differ from the ones over the bare workspace. */
@@ -92,12 +99,22 @@ test('why somebody is away moves the mark of the person themselves and of one wh
   );
 });
 
+test('a change of an invoice task moves the mark of those with the money area alone', () => {
+  const titled = (title: string): Partial<Shown> => {
+    const { items, ...plan } = makeInvoicedPlan();
+    const invoice = makeMilestone({ key: 'AC-9', type: 'task', assignee: 'dev-9', title, invoice: true });
+    return { built: { plan: { ...plan, items: [...items, invoice] }, notes: [] } };
+  };
+  const roles = ['owner', 'manager', 'member', 'finance'] as const;
+  assert.deepEqual(
+    roles.filter((role) => markOf(titled('One'), ROLE_TEMPLATES[role]) !== markOf(titled('Two'), ROLE_TEMPLATES[role])),
+    ['owner', 'manager', 'finance'],
+  );
+});
+
 test('AC4: the first half of the mark is the access alone, the second what is seen with it', () => {
   const digest = (text: string): string => `<${String(text.includes('"chart"'))}:${String(text.includes('"plan"'))}>`;
-  assert.equal(
-    seenMark(makeShown(), { access: ROLE_TEMPLATES.member, person: null }, digest),
-    '<true:false>.<false:true>',
-  );
+  assert.equal(seenMark(makeShown(), makeViewer(ROLE_TEMPLATES.member), digest), '<true:false>.<false:true>');
 });
 
 test('the same things read back with their keys in another order make the same mark; a list in another order does not', () => {

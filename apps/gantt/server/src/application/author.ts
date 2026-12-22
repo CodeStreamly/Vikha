@@ -31,16 +31,17 @@ export interface AuthoredCopy {
  * The person of the plan the chart names for this email (null: the copy's owner); null when it names none or the copy
  * holds no workspace.
  */
-async function chartPersonOf(copy: AuthoredCopy, email: string | null): Promise<string | null> {
+function chartPersonOf(copy: AuthoredCopy, team: Team, email: string | null): string | null {
   const settings = copy.held()?.settings;
   const known = email ?? settings?.owner;
   if (settings === undefined || known === undefined) return null;
-  return personOnChart(settings.matches, await copy.team(), known);
+  return personOnChart(settings.matches, team, known);
 }
 
-/** The asker as the plan is narrowed for them: their access, and who the chart names them as. */
+/** The asker as the plan is narrowed for them: their access, who the chart names them as, and the team. */
 export async function viewerOf(copy: AuthoredCopy, { access, email }: Asker): Promise<Viewer> {
-  return { access, person: await chartPersonOf(copy, email) };
+  const team = await copy.team();
+  return { access, person: chartPersonOf(copy, team, email), team: new Set(team.members.map(({ id }) => id)) };
 }
 
 /**
@@ -50,5 +51,5 @@ export async function viewerOf(copy: AuthoredCopy, { access, email }: Asker): Pr
 export async function authorOf(copy: AuthoredCopy, email: string | null, asked: string): Promise<string> {
   const settings = copy.held()?.settings;
   const isOwner = email === null || (settings !== undefined && roleIn(settings, email) === 'owner');
-  return (await chartPersonOf(copy, email)) ?? (isOwner ? asked : '');
+  return chartPersonOf(copy, await copy.team(), email) ?? (isOwner ? asked : '');
 }

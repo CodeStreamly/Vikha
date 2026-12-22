@@ -5,9 +5,19 @@
  * that changes only its field; the plan they make is one the plan's events read.
  */
 import assert from 'node:assert/strict';
+import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { planEvents } from '../../src/domain/planEvents.ts';
-import { makeDayAway, makeEmptyPlan, makeMilestone, makePlanCost, makePlanPayment, makeReading } from '../planning.ts';
+import {
+  makeDayAway,
+  makeEmptyPlan,
+  makeInvoicedPlan,
+  makeMilestone,
+  makePlanCost,
+  makePlanPayment,
+  makeReading,
+  makeViewer,
+} from '../planning.ts';
 
 test('the empty plan is of 3 Dec 2026 with the site alone, fresh on every call, and holds no event', () => {
   const plan = makeEmptyPlan();
@@ -79,5 +89,47 @@ test('the day away is Dana’s, sick on 7 Dec 2026, and an override changes only
   assert.deepEqual(
     [makeDayAway(), makeDayAway() === makeDayAway(), makeDayAway({ person: 'pm-1' }).person],
     [{ person: 'dev-1', from: '2026-12-07', to: '2026-12-07', note: 'Sick', hours: null }, false, 'pm-1'],
+  );
+});
+
+test('the invoiced plan is of a task under two invoice tasks and a milestone, Lee on an invoice one alone', () => {
+  const { items, people, worklogs } = makeInvoicedPlan();
+  assert.deepEqual(
+    [
+      items.map(({ key, parent, epic, assignee, invoice }) => [key, parent, epic, assignee, invoice === true]),
+      [
+        people.map(({ id, name }) => [id, name]),
+        worklogs.map(({ key }) => key),
+        makeInvoicedPlan({ people: [] }).people,
+      ],
+    ],
+    [
+      [
+        ['AC-1', 'AC-7', 'AC-8', 'dev-1', false],
+        ['AC-2', null, null, null, false],
+        ['AC-7', null, 'AC-8', 'dev-9', true],
+        ['AC-8', null, null, null, true],
+      ],
+      [
+        [
+          ['dev-1', 'Person dev-1'],
+          ['pm-1', 'Person pm-1'],
+          ['dev-9', 'Person dev-9'],
+        ],
+        ['AC-1', 'AC-7'],
+        [],
+      ],
+    ],
+  );
+});
+
+test('the viewer is nobody on the plan, of a workspace with no people of its own, unless given', () => {
+  const access = ROLE_TEMPLATES.member;
+  assert.deepEqual(
+    [makeViewer(access), makeViewer(access, 'dev-1', ['pm-1'])],
+    [
+      { access, person: null, team: new Set() },
+      { access, person: 'dev-1', team: new Set(['pm-1']) },
+    ],
   );
 });
