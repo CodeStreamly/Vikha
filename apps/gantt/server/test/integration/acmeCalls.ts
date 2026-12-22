@@ -112,6 +112,7 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('PUT /api/members', sent('PUT', '/api/members', makeOmarInvite()));
   await browser.send('PUT /api/match', sent('PUT', '/api/match', { person: null }));
   await browser.send('PUT /api/workspace', sent('PUT', '/api/workspace', makeAcmeSave()));
+  await browser.send('DELETE /api/workspace/example', toCopy('/api/workspace/example', { method: 'DELETE' }));
   await browser.send('POST /api/workspaces', posted('/api/workspaces', { name: 'Acme Annex' }));
 }
 

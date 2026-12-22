@@ -11,6 +11,7 @@
  * it), the view shows the environment's value, the one the copy runs on, and names the part as fixed.
  */
 import { FIXED_PARTS, type Access, type WorkspaceProblems, type WorkspaceView } from '@vikha/domain';
+import { holdsExample } from '../domain/example.ts';
 import type { Team } from '../domain/team.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { Fixed } from '../domain/workspaceChange.ts';
@@ -20,6 +21,11 @@ interface HeldCopy {
   held(): Workspace | null;
   team(): Promise<Team>;
   parts(): { readonly fixed: Fixed };
+}
+
+/** The settings as the server answers them: also whether the workspace still holds the example it started from. */
+interface AnsweredView extends WorkspaceView {
+  readonly example: boolean;
 }
 
 /** The tracker as the copy runs on it: the environment's value where it sets one. */
@@ -42,7 +48,7 @@ export function problemsIn(copy: Pick<HeldCopy, 'held'>): WorkspaceProblems {
 }
 
 /** The workspace's settings as the copy runs on them, as this access may see them; null in an empty copy. */
-export async function workspaceView(copy: HeldCopy, access: Access): Promise<WorkspaceView | null> {
+export async function workspaceView(copy: HeldCopy, access: Access): Promise<AnsweredView | null> {
   const workspace = copy.held();
   if (workspace === null) return null;
   const { fixed } = copy.parts();
@@ -58,5 +64,6 @@ export async function workspaceView(copy: HeldCopy, access: Access): Promise<Wor
     automations: automations ?? [],
     problems: problemsIn(copy),
     fixed: FIXED_PARTS.filter((part) => fixed[part] !== undefined),
+    example: holdsExample(workspace.settings),
   };
 }

@@ -13,6 +13,11 @@
  * one who may edit them, and answers them as the copy now runs on them: 200, 400 a malformed body, 401 nobody signed
  * in or entered, 403 not allowed, 422 no workspace or a setting the copy's environment sets.
  *
+ * `DELETE /api/workspace/example`, with no body, deletes the example the workspace started from (`example` in the
+ * settings says whether it holds one): everything it brought, with the changes made to it, for good; what people added
+ * themselves stays, and so does the workspace. For its owner only. It answers the settings after it: 200, 401 nobody
+ * signed in or entered, 403 not the owner, 422 a workspace that holds none.
+ *
  * `GET /api/workspace/problems` gives everyone in the workspace, whatever their rights, where problems go and nothing
  * else of the settings: `{"to": "github" | "link" | "email" | "off"}` with the chosen address (`link` or `email`).
  *
@@ -29,7 +34,7 @@ import { problemsIn, workspaceView } from '../application/workspaceView.ts';
 import { PROBLEMS } from '../common/workspaceSettings.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { bare } from './cookies.ts';
-import { bodyAnswered } from './refusals.ts';
+import { answeredOrRefused, bodyAnswered } from './refusals.ts';
 import { workspaceSave } from './workspaceBodies.ts';
 import { ownPage } from './pages.ts';
 import { accessIn } from './rights.ts';
@@ -71,6 +76,16 @@ function saved(c: Ctx, services: Services): Promise<Response> {
   });
 }
 
+/** `DELETE /api/workspace/example`: the example deleted by the workspace's owner, answered with the settings after it. */
+function exampleDeleted(c: Ctx, services: Services): Promise<Response> {
+  return answeredOrRefused(c, NotOwnerError, async () => {
+    const person = askingPerson(c, services);
+    if (person === null) return json(c, 401, { error: 'Enter first' });
+    await services.workspace.clearExample(person.email);
+    return viewed(c, services);
+  });
+}
+
 /** The workspace the request is served from deleted by its owner, who names it, and the person let out. */
 async function deleted(c: Ctx, services: Services, text: string): Promise<Response> {
   const person = askingPerson(c, services);
@@ -81,12 +96,13 @@ async function deleted(c: Ctx, services: Services, text: string): Promise<Respon
   return leaving(c, services.signIn);
 }
 
-/** `GET` and `PUT /api/workspace`, `GET /api/workspace/problems`, `GET /workspace/delete` and `POST /api/workspace/delete`. */
+/** The settings read and saved, where problems go, the example deleted, and the workspace's delete with its page. */
 export function workspaceRoutes(app: Hono<Bound>, site: Site): void {
   app.get('/workspace/delete', (c) => ownPage(c, site, DELETE_PAGE));
   app.get('/api/workspace', (c) => viewed(c, servicesIn(c)));
   app.get('/api/workspace/problems', (c) => json(c, 200, PROBLEMS.parse(problemsIn(servicesIn(c).workspace))));
   app.put('/api/workspace', (c) => saved(c, servicesIn(c)));
+  app.delete('/api/workspace/example', (c) => exampleDeleted(c, servicesIn(c)));
   app.post('/api/workspace/delete', (c) =>
     bodyAnswered(c, { limit: LIMIT, forbidding: NotOwnerError }, (text) => deleted(c, servicesIn(c), text)),
   );

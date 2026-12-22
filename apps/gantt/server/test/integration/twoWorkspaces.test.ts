@@ -27,6 +27,7 @@ const RUN = 60_000;
 const ROUTES = [
   'ALL /mcp',
   'DELETE /api/connections/:grant{[A-Za-z0-9-]{1,64}}',
+  'DELETE /api/workspace/example',
   'GET /*',
   'GET /.well-known/oauth-authorization-server',
   'GET /.well-known/oauth-protected-resource',
@@ -126,7 +127,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ "GET /mcp/consent of Quillbrook's client": 401 },
     ...{ "PUT Quillbrook's grant": 404, "DELETE Quillbrook's grant": 404 },
     ...{ 'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}': 200 },
-    ...{ 'POST /api/sign-out': 204, 'POST /api/workspace/delete': 204 },
+    ...{ 'POST /api/sign-out': 204, 'POST /api/workspace/delete': 204, 'DELETE /api/workspace/example': 422 },
     ...{ 'POST /api/workspaces': 201, 'PUT /api/session to Quillbrook': 403 },
   };
 }

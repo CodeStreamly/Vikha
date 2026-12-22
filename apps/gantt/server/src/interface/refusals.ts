@@ -13,7 +13,7 @@ type Forbidding = abstract new (...args: never[]) => Error;
  *
  * @throws The error itself when it is no refusal, for the catch-all to report as a 500.
  */
-async function answeredOrRefused(
+export async function answeredOrRefused(
   c: Ctx,
   forbidding: Forbidding | null,
   change: () => Promise<Response>,

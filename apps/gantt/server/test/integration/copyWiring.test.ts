@@ -95,7 +95,7 @@ test('the demo an empty copy makes is the invented studio up to its day, put in 
     const studio = STUDIO.events({ after: null, upTo: made });
     assert.deepEqual(filled, [
       [made, true],
-      (studio.payments.payments ?? []).map((payment) => payment.id).toSorted(),
+      studio.payments.payments.map((payment) => payment.id).toSorted(),
       studio.receipts.length,
       studio.costs.map((cost) => [cost.title, cost.from, ['cost.add']]).toSorted(byDayThenTitle),
       [

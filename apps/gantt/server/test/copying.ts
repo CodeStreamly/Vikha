@@ -14,6 +14,7 @@
 import { CostsService } from '../src/application/costs.ts';
 import { PaymentsService } from '../src/application/money.ts';
 import type { WorkspaceMember } from '@vikha/domain';
+import type { ExampleRows } from '../src/application/workspacePorts.ts';
 import type {
   DemoContent,
   DemoCost,
@@ -125,8 +126,9 @@ class MemoryStudio implements DemoContent {
         ? []
         : [makeDemoCost({ title: 'Fonts', owner: this.strayOwner, from: '2027-01-10' })]),
     ];
+    const file = span.after === null ? paymentsDoc() : { payments: [] };
     return {
-      payments: span.after === null ? paymentsDoc() : { payments: [] },
+      payments: { ...file, payments: file.payments ?? [] },
       receipts: receipts.filter((one) => isIn(span, one.date)),
       costs: costs.filter((one) => isIn(span, one.from)),
     };
@@ -198,6 +200,16 @@ export interface MemoryCopy {
   readonly door: Door;
 }
 
+/** Delete the example's money from memory, as the database does (`exampleRows.ts`). */
+function deleteExample(from: { payments: MemoryPayments; costs: MemoryCosts }, gone: ExampleRows): void {
+  const { payments, costs } = from;
+  const { by, reason } = gone.procurements;
+  const added = [...costs.logs].filter(([, log]) => log[0]?.by === by && new RegExp(reason, 'u').test(log[0].comment));
+  for (const [id] of added) for (const kept of [costs.stored, costs.gone, costs.logs]) kept.delete(id);
+  for (const id of gone.payments) payments.stored.delete(id);
+  if (payments.stored.size === 0) payments.fin = null;
+}
+
 /** The copy opened over memory, holding the store's workspace (none by default), its environment setting these. */
 export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}): Promise<MemoryCopy> {
   const [folders, payments, costs, studio, members, belonging] = [
@@ -208,6 +220,11 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
     new MemoryMembers(),
     new MemoryBelonging(),
   ] as const;
+  store.leave = (id, gone) => {
+    deleteExample({ payments, costs }, gone);
+    const stay = members.changes.filter((one) => one.workspace !== id || !gone.members.includes(one.member.email));
+    members.changes.splice(0, members.changes.length, ...stay);
+  };
   const said: string[] = [];
   const calendar = { demo: '2026-12-04' };
   const partsOf = (workspace: Workspace | null): Promise<Parts> => {

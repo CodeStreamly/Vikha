@@ -14,6 +14,7 @@ import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/w
 import { AddressTakenError } from '../../domain/workspaceAddress.ts';
 import { TEAM } from '../parse.ts';
 import { changing } from './changes.ts';
+import { deleteExample } from './exampleRows.ts';
 import { isWorkspaceId, overTables, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
 import { SealedStore } from './sealedStore.ts';
@@ -169,7 +170,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     await this.#keepIn(id, ['caughtUpTo', day]);
   }
 
-  /** Keep the workspace's name, settings and sealed tokens as they are in it, and the entry in its history. */
+  /** Keep the workspace as it is in it, its tokens sealed, and the entry in its history; the rows it names go. */
   async keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void> {
     const { id, name, settings, secrets } = workspace;
     await this.#changing(id, async (trx) => {
@@ -178,7 +179,8 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
         .set({ name, settings: JSON.stringify(settings), secrets: this.#sealed(secrets), updated_at: sql`now()` })
         .where('id', '=', id)
         .executeTakeFirstOrThrow();
-      const { by, comment, summary } = entry;
+      const { by, comment, summary, gone } = entry;
+      if (gone !== undefined) await deleteExample({ db: trx, scope: scopeFor(id) }, gone);
       await trx
         .insertInto('workspace_log')
         .values({ workspace_id: id, by_person: by, action: 'workspace.edit', summary, comment })

@@ -30,7 +30,7 @@ function madeOn(day: string): ReturnType<typeof STUDIO.events> {
 function linesOf(span: DemoSpan): string[][] {
   const { payments, receipts, costs } = STUDIO.events(span);
   return [
-    (payments.payments ?? []).map((payment) => JSON.stringify(payment)),
+    payments.payments.map((payment) => JSON.stringify(payment)),
     receipts.map((receipt) => JSON.stringify(receipt)),
     costs.map((cost) => JSON.stringify(cost)),
   ];
@@ -52,7 +52,7 @@ test('every month from January 2026 to a day a year on has money received or a p
   const { payments, receipts } = madeOn(A_YEAR_ON);
   const months = new Set([
     ...receipts.map((receipt) => receipt.date.slice(0, 7)),
-    ...(payments.payments ?? []).flatMap((payment) => payment.due_by_contract?.slice(0, 7) ?? []),
+    ...payments.payments.flatMap((payment) => payment.due_by_contract?.slice(0, 7) ?? []),
   ]);
   const quiet: string[] = [];
   for (let month = 0; monthStart(month) <= A_YEAR_ON; month += 1) quiet.push(monthStart(month).slice(0, 7));
@@ -61,7 +61,7 @@ test('every month from January 2026 to a day a year on has money received or a p
 
 test('no money is received after the day, and payments are expected and procurements booked up to six months ahead', () => {
   const { payments, receipts, costs } = madeOn(TODAY);
-  const dues = (payments.payments ?? []).map((payment) => payment.due_by_contract ?? '').toSorted();
+  const dues = payments.payments.map((payment) => payment.due_by_contract ?? '').toSorted();
   const froms = costs.map((cost) => cost.from).toSorted();
   assert.deepEqual(
     [
@@ -85,7 +85,7 @@ test("the payments pass the payments file's own check unchanged, with the studio
 
 test('every payment is paid in full in the end: some late, some in two parts, the rest about their due day', () => {
   const { payments, receipts } = madeOn(A_YEAR_ON);
-  const settled = (payments.payments ?? []).filter((payment) => (payment.due_by_contract ?? '') < '2027-09-01');
+  const settled = payments.payments.filter((payment) => (payment.due_by_contract ?? '') < '2027-09-01');
   const kinds = settled.map((payment) => {
     const own = receipts.filter((receipt) => receipt.payment === payment.id);
     const paid = own.reduce((sum, receipt) => sum + receipt.amount, 0);
@@ -101,7 +101,7 @@ test('every payment is paid in full in the end: some late, some in two parts, th
 
 test("every milestone and invoice task a payment names is one of the tracker's tasks, and its project's", () => {
   const items = new Map(workOn(TODAY).map((task) => [task.item.key, task]));
-  const named = (madeOn(TODAY).payments.payments ?? []).flatMap((payment) =>
+  const named = madeOn(TODAY).payments.payments.flatMap((payment) =>
     [payment.milestone_epic, payment.invoice_task].flatMap((key) =>
       typeof key === 'string' ? [[key, payment.project]] : [],
     ),
@@ -115,7 +115,7 @@ test('the studio pays monthly and yearly tools, contractors once, and one referr
   const { costs, payments } = madeOn(TODAY);
   const kinds = [...new Set(costs.map((cost) => `${cost.kind} ${cost.billing}`))].toSorted();
   const fees = costs.filter((cost) => cost.kind === 'fee');
-  const ids = new Set((payments.payments ?? []).map((payment) => payment.id));
+  const ids = new Set(payments.payments.map((payment) => payment.id));
   assert.deepEqual(
     [kinds, fees.length, fees.flatMap((fee) => fee.payments ?? []).filter((id) => ids.has(id)).length],
     [['contractor once', 'fee once', 'tool month', 'tool year'], 1, 1],

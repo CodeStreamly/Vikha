@@ -3,7 +3,7 @@
 /** What keeping the copy's workspace needs from outside: the database's workspaces and the files beside them; `ports.ts` hands them on. */
 import type { AccessRole, GanttCost, GanttReceipt, WorkspaceMember } from '@vikha/domain';
 import type { Newcomer } from '../domain/demo.ts';
-import type { RawPaymentsDoc } from '../domain/raw.ts';
+import type { RawPayment, RawPaymentsDoc } from '../domain/raw.ts';
 import type { TeamToml } from '../domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
 
@@ -37,7 +37,10 @@ export interface Workspaces {
   keepOwner(id: string, email: string): Promise<boolean>;
   /** Delete the workspace with this id and every row of its data for good, at once; the copy's mark stays. */
   wipe(id: string): Promise<void>;
-  /** Keep the workspace's name, settings and tokens as they are in it, and the entry in its history, in one transaction. */
+  /**
+   * Keep the workspace's name, settings and tokens as they are in it, and the entry in its history, the example's rows
+   * it names deleted for good, in one transaction.
+   */
   keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void>;
 }
 
@@ -46,6 +49,18 @@ export interface WorkspaceEntry {
   readonly by: string;
   readonly comment: string;
   readonly summary: string;
+  /** The rows that leave with the change, when it deletes the example (`example.ts`); not kept in the history. */
+  readonly gone?: ExampleRows;
+}
+
+/** What tells the records of the example a workspace started from: only these are deleted with it. */
+export interface ExampleRows {
+  /** Its payments' ids. */
+  readonly payments: readonly string[];
+  /** Its members' emails, lower case. */
+  readonly members: readonly string[];
+  /** Its procurements: who added each, and the pattern of the reason they gave. */
+  readonly procurements: { readonly by: string; readonly reason: string };
 }
 
 /** The files the workspaces keep outside the database: each one's task copy. */
@@ -136,7 +151,7 @@ export interface DemoSpan {
 /** What a span of days adds to a demo's books, each part through its use case. */
 export interface DemoEvents {
   /** The payments that became known, as the PM's payments file holds them. */
-  readonly payments: RawPaymentsDoc;
+  readonly payments: RawPaymentsDoc & { readonly payments: RawPayment[] };
   /** The money received on the demo's payments. */
   readonly receipts: readonly DemoReceipt[];
   /** What the studio booked to pay for. */

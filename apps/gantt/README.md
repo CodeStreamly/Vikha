@@ -164,6 +164,11 @@ back on it, its workspace still named (`server/src/domain/returnPage.ts` lists t
 other address ends on the start). The page, like the consent window, is
 drawn in the viewer's own language and theme, as kept in this browser (`presentation/viewersLook.ts`); its own words,
 in English, Russian and Ukrainian, are in `presentation/pageWords.ts` until the design system holds them.
+The owner deletes the demo alone with `DELETE /api/workspace/example` (`server/src/application/example.ts`; the page
+has no control for it yet, #386): its projects, people, payments and procurements go for good, with the changes made to
+them. The workspace with its name, address, owner, settings and AI clients stays, and so does every payment,
+procurement and member a person added (such a payment, on a project of the demo, waits off the chart until it is given
+another). `GET /api/workspace` says in `example` whether the workspace still holds the demo.
 The development copy runs on this demo too (`scripts/seed.sh`, above).
 
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`: MCP over stateless Streamable HTTP,
@@ -340,6 +345,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             and tokens), consent.ts (/mcp/authorize, /connect and the consent window's answers), workspace.ts
                             (/api/workspace, the settings the copy runs on, read and saved with why;
                             /api/workspace/problems, where problems go, for every member;
+                            /api/workspace/example, the demo deleted;
                             /workspace/delete and its post), workspaceBodies.ts (a save's body), pages.ts (the page's
                             windows at their own address)
   src/wiring.ts             the composition root: environment -> adapters -> services -> server

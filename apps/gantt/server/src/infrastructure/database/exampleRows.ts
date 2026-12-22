@@ -1,0 +1,33 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/** The rows of the example a workspace started from, deleted for good inside the transaction that keeps it without. */
+import { sql } from 'kysely';
+import type { ExampleRows } from '../../application/workspacePorts.ts';
+import type { In } from './queries.ts';
+
+/**
+ * Delete the example's rows of the workspace: its procurements, deleted ones too, with their history; its payments
+ * with all they hold; its members; and the planning rates once no payment is left.
+ *
+ * @remarks
+ * A person's own fee stays and names only the payments that stay. A payment's invoices, receipts and history go by
+ * their keys (`on delete cascade`); a procurement's history has none, so it is deleted last, once the procurements
+ * found by it are gone.
+ */
+export async function deleteExample({ db, scope }: In, gone: ExampleRows): Promise<void> {
+  const { by, reason } = gone.procurements;
+  const [payments, members] = [[...gone.payments], [...gone.members]];
+  const added = sql`SELECT cost_id FROM cost_log WHERE workspace_id = ${scope} AND action = 'cost.add'
+    AND by_person = ${by} AND comment ~ ${reason}`;
+  await sql`DELETE FROM costs WHERE workspace_id = ${scope} AND id IN (${added})`.execute(db);
+  await sql`DELETE FROM cost_log WHERE workspace_id = ${scope} AND cost_id IN (${added})`.execute(db);
+  await sql`DELETE FROM cost_payments WHERE workspace_id = ${scope} AND payment_id = ANY(${payments}::text[])`.execute(
+    db,
+  );
+  await sql`DELETE FROM payments WHERE workspace_id = ${scope} AND id = ANY(${payments}::text[])`.execute(db);
+  await sql`DELETE FROM finance WHERE workspace_id = ${scope}
+    AND NOT EXISTS (SELECT 1 FROM payments WHERE workspace_id = ${scope})`.execute(db);
+  await sql`DELETE FROM workspace_members WHERE workspace_id = ${scope} AND email = ANY(${members}::text[])`.execute(
+    db,
+  );
+}

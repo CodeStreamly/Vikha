@@ -7,13 +7,13 @@
  *
  * @remarks
  * The copy holds each of its workspaces in one of these (`copyWorkspaces.ts`); the copy's first holds one or none.
- * With none (a new install, or after a delete) the first person who signs in by a
- * way the copy offers gets the demo, the invented studio put in through the use cases (`demo.ts`), as its owner. A
- * delete removes the workspace and all its data for good. A save of its settings is kept with who made it and why,
- * and its parts are made again over it. One change at a time: two first sign-ins make one demo.
+ * With none, the first person who signs in gets the demo (`demo.ts`), as its owner. A save of its settings is kept with
+ * who made it and why, and its parts are made again over it. One change at a time: two first sign-ins make one demo.
  */
 import { behindDay, DEMO_NAME, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
+import { exampleCleared } from '../domain/example.ts';
 import { catchUpDemo, demoProblems, fillDemo } from './demo.ts';
+import { exampleLeaving } from './example.ts';
 import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -47,10 +47,7 @@ export class CopyWorkspace implements EntryDoor {
     return new CopyWorkspace(deps, workspace, await deps.partsOf(workspace));
   }
 
-  /**
-   * A demo read on a later day than it was caught up to gets the studio's days between, through the use cases, and
-   * its plan laid out again for today; any other workspace, and a demo caught up or being put in, stays as it is.
-   */
+  /** A demo read on a later day than it was caught up to gets the studio's days between; anything else stays as it is. */
   async caughtUp(): Promise<void> {
     const upTo = this.#parts.clock.today();
     if (this.#catchings > 0 || this.#behind(upTo) === null) return;
@@ -126,11 +123,8 @@ export class CopyWorkspace implements EntryDoor {
   }
 
   /**
-   * A member came in: the first one into a workspace with no owner becomes it.
-   *
-   * @remarks
-   * The store keeps an owner only where there is none, so when another server made someone the owner first, that one
-   * stays and the workspace held here is read again.
+   * A member came in: the first one into a workspace with no owner becomes it, unless another server made someone the
+   * owner first: that one stays, and the workspace is read again.
    */
   enter(email: string): Promise<void> {
     return this.#line.run(async () => {
@@ -148,8 +142,7 @@ export class CopyWorkspace implements EntryDoor {
    *
    * @remarks
    * Made today, in the PM's seat of the invented studio, as the copy's first, or beside its others where this holds
-   * one of them (#379), then by the name and the address its maker asked for (#385); its parts are made over it, then its payments, procurements and members put in through their
-   * use cases, placed against its plan.
+   * one of them (#379), then by the name and the address its maker asked for (#385); then filled over its parts.
    */
   welcome(newcomer: Newcomer, asked: AskedName = { name: DEMO_NAME, address: null }): Promise<boolean> {
     return this.#line.run(async () => {
@@ -174,10 +167,7 @@ export class CopyWorkspace implements EntryDoor {
     });
   }
 
-  /**
-   * The kept demo held once its owner chose where its problems go, then filled through the use cases as its owner; a
-   * plan read meanwhile, by a watcher too, waits on no catch-up.
-   */
+  /** The kept demo held once its owner chose where problems go, then filled; a plan read meanwhile waits on no catch-up. */
   async #filled(kept: Workspace, by: { readonly made: string; readonly owner: string }): Promise<void> {
     const { demo, members } = this.#deps;
     const team = new TeamAccess(this, members);
@@ -220,13 +210,23 @@ export class CopyWorkspace implements EntryDoor {
   }
 
   /**
-   * Keep the workspace as the edit makes it from the one held, logged with who and why, and hold it, its parts made
-   * again: resolves with it.
+   * Keep the workspace as the edit makes it from the one held, logged, and hold it, its parts made again.
    *
    * @throws RefusedError when there is no workspace; what the edit throws.
    */
   edit(edit: WorkspaceEdit, entry: WorkspaceEntry): Promise<Workspace> {
     return this.#line.run(() => this.#edited(this.#workspace, edit, entry));
+  }
+
+  /**
+   * Delete the example the workspace started from, for good, when its owner asks: resolves with the workspace after it.
+   *
+   * @throws NotOwnerError when someone else asks; RefusedError when it holds no example.
+   */
+  async clearExample(by: string): Promise<Workspace> {
+    const { caughtUpTo } = this.#workspace?.settings ?? {};
+    const leaving = { by, today: this.#parts.clock.today(), caughtUpTo };
+    return this.edit(exampleCleared(by), exampleLeaving(this.#deps.demo, leaving));
   }
 
   /** The edit of this workspace kept and held as {@link CopyWorkspace.edit} does, for a run already in the line. */

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The copy's workspaces in memory, its mark and the history of their settings, for the copy over memory (`copying.ts`). */
 import type { Workspaces } from '../src/application/ports.ts';
-import type { Belonging, WorkspaceEntry } from '../src/application/workspacePorts.ts';
+import type { Belonging, ExampleRows, WorkspaceEntry } from '../src/application/workspacePorts.ts';
 import type { TeamToml } from '../src/domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../src/domain/workspace.ts';
 import { addressChoice, AddressTakenError, freeAddress } from '../src/domain/workspaceAddress.ts';
@@ -17,6 +17,8 @@ export class MemoryWorkspaces implements Workspaces {
   wipes = 0;
   /** What wiping fails with, when it fails. */
   wipeFailure: Error | null = null;
+  /** What deletes the example's rows, kept in other stores. */
+  leave: (id: string, gone: ExampleRows) => void = () => undefined;
   /** The history of the settings' changes, in order. */
   readonly log: WorkspaceEntry[] = [];
 
@@ -80,9 +82,10 @@ export class MemoryWorkspaces implements Workspaces {
     return true;
   }
 
-  /** The workspace kept as it is, and the entry in its history. */
+  /** The workspace kept as it is, and the entry in its history, the example's rows it names gone. */
   keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void> {
     if (!this.#replaced(workspace)) return Promise.reject(new RangeError(`no workspace ${workspace.id}`));
+    if (entry.gone !== undefined) this.leave(workspace.id, entry.gone);
     this.log.push(entry);
     return Promise.resolve();
   }
