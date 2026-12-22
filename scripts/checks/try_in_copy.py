@@ -4,9 +4,8 @@
 
 A fix is seen in a real copy before its gate and its commit: the image is built from the working tree as it is
 (`apps/gantt/Dockerfile`, the app and its updater), tagged `ghcr.io/codestreamly/vikha:local` and `local-updater`, the
-copy's `.env` is set to run it (`VIKHA_VERSION=local`) with its night update off (`VIKHA_AUTO_UPDATE=off`, so the night
-does not take it back to a release), and the copy is started again and waited for. Nothing else in the copy is touched:
-its data, secrets and other settings stay.
+copy's `.env` is set to run it (`VIKHA_VERSION=local`), and the copy is started again and waited for. Nothing else in
+the copy is touched: its data, secrets and other settings stay, its night update as the team set it.
 
 Settings' «Update to …», or `upgrade.sh`, brings the copy back to a release or an edge build newer than the working tree
 (#400): the images say what they were built from, the tree's version.txt and its commit, the commit always marked
@@ -35,7 +34,6 @@ from repo import ROOT
 IMAGE = "ghcr.io/codestreamly/vikha"
 TAG = "local"
 PROJECT = re.compile(r"^name: vikha$", re.MULTILINE)
-SETTINGS = {"VIKHA_VERSION": TAG, "VIKHA_AUTO_UPDATE": "off"}
 
 
 def is_copy(folder: Path) -> bool:
@@ -106,10 +104,7 @@ def try_in(folder: Path, shell: Shell, root: Path = ROOT) -> int:
             print("try_in_copy: the image did not build; the copy was not touched", file=sys.stderr)
             return 1
     env = folder / ".env"
-    text = env.read_text("utf-8")
-    for name, value in SETTINGS.items():
-        text = set_line(text, name, value)
-    env.write_text(text, "utf-8")
+    env.write_text(set_line(env.read_text("utf-8"), "VIKHA_VERSION", TAG), "utf-8")
     if shell.run(["docker", "compose", "up", "-d", "--wait"], folder) != 0:
         print(f"try_in_copy: the copy did not start; see `docker compose logs` in {folder}", file=sys.stderr)
         return 1

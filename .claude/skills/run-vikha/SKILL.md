@@ -19,5 +19,5 @@ description: Start Vikha locally (local Supabase, then docker compose) and open 
   Never copy anything from a team's folders into git.
 - A fix the owner checks in a team's copy on this Mac goes there before its gate and its commit:
   `.venv/bin/python scripts/checks/try_in_copy.py <the copy's folder>` builds the working tree's image and runs the
-  copy on it in minutes, its night update off; the gate and the commit follow while he looks. It leaves the sandbox
+  copy on it in minutes, its other settings as they were; the gate and the commit follow while he looks. It leaves the sandbox
   only for the copy folder named word for word in the untracked `.claude/settings.local.json`, never with a pattern.

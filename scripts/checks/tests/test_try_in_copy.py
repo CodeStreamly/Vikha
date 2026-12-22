@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
 """Trying the working copy in a team's copy: refused for a folder that holds none, the image built from the working
-tree, the copy's `.env` set to run it with no night update, and the copy started again; nothing touched on a failure.
+tree, the copy's `.env` set to run it with nothing else changed, and the copy started again; nothing touched on a failure.
 
 The shell is a fake that records what it was asked and answers as told: no Docker and no git run here.
 """
@@ -47,27 +47,28 @@ def a_copy(folder: Path, env: str = ENV, compose: str = COMPOSE) -> Path:
     return folder
 
 
-def test_the_copy_runs_the_working_copy_built_here_with_no_night_update(
+def test_the_copy_runs_the_working_copy_built_here_its_night_update_as_the_team_set_it(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     copy, shell = a_copy(tmp_path / "copy"), FakeShell(status=" M apps/gantt/server/src/main.ts\n")
     assert try_in_copy.try_in(copy, shell, tmp_path) == 0
     base = ["docker", "build", "-f", "apps/gantt/Dockerfile", "--build-arg", "VIKHA_BUILD=abc1234+changes"]
-    stamp = ["--build-arg", "VIKHA_VERSION=0.12.3","--build-arg", "VIKHA_BUILT_AT=2026-12-07T09:30:00Z"]
+    stamp = ["--build-arg", "VIKHA_VERSION=0.12.3", "--build-arg", "VIKHA_BUILT_AT=2026-12-07T09:30:00Z"]
     assert shell.ran == [
         ([*base, *stamp, "-t", "ghcr.io/codestreamly/vikha:local", "."], tmp_path),
         ([*base, *stamp, "--target", "updater", "-t", "ghcr.io/codestreamly/vikha:local-updater", "."], tmp_path),
         (["docker", "compose", "up", "-d", "--wait"], copy),
     ]
-    assert (copy / ".env").read_text("utf-8") == "VIKHA_VERSION=local\nVIKHA_DOMAIN=acme.local\nVIKHA_AUTO_UPDATE=off\n"
+    kept = "VIKHA_VERSION=local\nVIKHA_DOMAIN=acme.local\n# VIKHA_AUTO_UPDATE=off\n"
+    assert (copy / ".env").read_text("utf-8") == kept
     assert capsys.readouterr().out == f"try_in_copy: {copy} runs the working copy (local)\n"
 
 
-def test_a_clean_tree_is_still_marked_as_built_here_and_a_missing_setting_is_added(tmp_path: Path) -> None:
-    copy, shell = a_copy(tmp_path / "copy", env="VIKHA_VERSION=0.12.2"), FakeShell()
+def test_a_clean_tree_is_still_marked_as_built_here_and_a_missing_version_is_added(tmp_path: Path) -> None:
+    copy, shell = a_copy(tmp_path / "copy", env="VIKHA_AUTO_UPDATE=on"), FakeShell()
     assert try_in_copy.try_in(copy, shell, tmp_path) == 0
     assert shell.ran[0][0][5] == "VIKHA_BUILD=abc1234+local"
-    assert (copy / ".env").read_text("utf-8") == "VIKHA_VERSION=local\nVIKHA_AUTO_UPDATE=off\n"
+    assert (copy / ".env").read_text("utf-8") == "VIKHA_AUTO_UPDATE=on\nVIKHA_VERSION=local\n"
 
 
 @pytest.mark.parametrize(
