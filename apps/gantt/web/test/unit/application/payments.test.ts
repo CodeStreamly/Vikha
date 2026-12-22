@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Recording money received: the receipt goes to the store, and the official rate is prefilled or left to the person.
+ * Changing a payment: what its window saved goes to the store, and the official rate is prefilled or left to the person.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GanttPayment, PaymentChange } from '../../../../design-system/index.d.ts';
 import type { PaymentsStore } from '../../../src/application/ports.ts';
-import { officialRate, saveReceipt } from '../../../src/application/payments.ts';
+import { officialRate, savePayment } from '../../../src/application/payments.ts';
 import { makePayment, reporter } from '../../fixtures.ts';
 
 const payment = makePayment();
@@ -22,7 +22,7 @@ function store(
 
 void test('a receipt goes to the store with its change; the saved payment comes back', async () => {
   const sent: [GanttPayment, PaymentChange][] = [];
-  const saved = await saveReceipt(
+  const saved = await savePayment(
     store(
       () => Promise.resolve(1),
       (p, c) => {
@@ -38,7 +38,7 @@ void test('a receipt goes to the store with its change; the saved payment comes 
 
 void test("the server's refusal reaches the form as the rejection", async () => {
   await assert.rejects(
-    saveReceipt(
+    savePayment(
       store(
         () => Promise.resolve(1),
         () => Promise.reject(new Error('a comment is required')),

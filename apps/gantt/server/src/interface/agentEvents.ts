@@ -70,7 +70,7 @@ const EVENTS: readonly { name: PlanEventName; description: string; payload: z.Zo
       'terms (forecast); a prepayment or one of no milestone on its day by contract (contract). Needs the money right.',
     payload: z.object({
       ...PAYMENT,
-      ...{ due: z.iso.date(), basis: z.enum(['contract', 'invoice', 'forecast']), byContract: z.iso.date() },
+      ...{ due: z.iso.date(), basis: z.enum(['contract', 'invoice', 'forecast']), byContract: z.iso.date().nullable() },
       ...{ amount: z.number(), owed: z.number() },
     }),
   },

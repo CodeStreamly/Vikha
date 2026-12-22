@@ -7,14 +7,23 @@
  * As the design system's `GanttAccess.apply` narrows it: one limited to some projects gets only their items, payments
  * and procurements (and the procurements of no project), and no receivable the chart could not place; the hours of an
  * item not seen go with it. What stays names only what the person sees: a parent, epic or invoice task not seen is
- * null, a blocked task or a fee's payment not seen is left out of its list, and of the people only those the seen
+ * null, a blocked task or a fee's payment not seen is left out of its list, a payment's history names no project not
+ * seen, and of the people only those the seen
  * records name, and the person themselves, are there, with their days away. Without the money area no payment,
  * procurement, rate or receivable leaves; without the time off area no day away. The notes about payments name them,
  * so they go only with the money of every project, and a note about time off only with the time off area.
  *
  * @security every plan sent - a day away says why only to one who may edit time off and to the person themselves
  */
-import { peopleNamed, type Access, type GanttCost, type GanttPlan, type TimeOffEntry } from '@vikha/domain';
+import {
+  peopleNamed,
+  type Access,
+  type GanttCost,
+  type GanttPayment,
+  type GanttPlan,
+  type PaymentLogEntry,
+  type TimeOffEntry,
+} from '@vikha/domain';
 import { PAYMENTS_NOTE } from './placing.ts';
 import { TIME_OFF_NOTE } from './timeOff.ts';
 
@@ -57,12 +66,7 @@ function inProjects(plan: GanttPlan, projects: readonly string[]): GanttPlan {
     worklogs: plan.worklogs.filter((worklog) => keys.has(worklog.key)),
   };
   const payments = plan.payments?.filter((payment) => isSeen(payment.project));
-  if (payments !== undefined)
-    narrowed.payments = payments.map((payment) => ({
-      ...payment,
-      epic: keyAmong(keys, payment.epic),
-      task: keyAmong(keys, payment.task),
-    }));
+  if (payments !== undefined) narrowed.payments = payments.map((payment) => paymentAmong(payment, projects, keys));
   if (plan.costs !== undefined) {
     const paid = new Set(payments?.map(({ id }) => id));
     narrowed.costs = plan.costs
@@ -71,6 +75,31 @@ function inProjects(plan: GanttPlan, projects: readonly string[]): GanttPlan {
   }
   if (plan.unplaced !== undefined) narrowed.unplaced = [];
   return narrowed;
+}
+
+/**
+ * The payment's history for one seeing these projects: a change of its terms made in, from or to another project says
+ * only that there was one, and offers nothing to go back to.
+ */
+function historyAmong({ log = [], project }: GanttPayment, projects: Access['projects']): PaymentLogEntry[] {
+  return log.map((line, at) => {
+    if (!line.action.startsWith('payment.')) return line;
+    const { before, ...entry } = line;
+    const next = log.slice(at + 1).find((later) => later.before !== undefined);
+    const named = [before?.project ?? project, next?.before?.project ?? project];
+    return named.every((one) => isProjectReached(projects, one)) ? line : { ...entry, summary: 'Payment changed' };
+  });
+}
+
+/** The payment naming only these tasks and, in its history, only these projects. */
+export function paymentAmong(
+  payment: GanttPayment,
+  projects: Access['projects'],
+  keys: ReadonlySet<string>,
+): GanttPayment {
+  const { log, ...rest } = payment;
+  const named = { ...rest, epic: keyAmong(keys, payment.epic), task: keyAmong(keys, payment.task) };
+  return log === undefined ? named : { ...named, log: historyAmong(payment, projects) };
 }
 
 /** The procurement naming only these payments among those a fee is paid for. */

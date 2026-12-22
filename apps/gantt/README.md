@@ -2,7 +2,10 @@
 
 A Gantt chart over a workspace's Jira project on the PM's Mac: milestones, the work under them, «Blocks» order, each
 person's load, the problems, and the payments. Jira is read only; payments live in the chart's own PostgreSQL (a local Supabase stack), where
-the page records money received (with the NBU rate of the day, an author and a comment).
+the page records money received (with the NBU rate of the day, an author and a comment) and changes a payment's own
+terms: its project, title, amount, currency, date by contract (or none agreed) and terms in days. Such a change asks a
+reason and adds a line to the payment's history saying what changed from what to what; «Restore» on that line puts back
+the values from before it, as a new line. The currency stays while money received is recorded in it.
 
 **Where it runs:** only on the PM's Mac, in OrbStack, at **https://vikha.local**, the one address to open. The app
 answers no other host name: OrbStack's automatic `<service>.vikha-dev.orb.local` names are not addresses of the app
@@ -284,7 +287,7 @@ is integer minor units in code and a decimal only in the database and on the wir
 server/                     the server (TypeScript: Hono on Node 26, Kysely, zod)
   src/domain/               plan.ts, items.ts, team.ts, costs.ts, ...: the plan from the sources, pure (no I/O, no clock)
   src/application/          ports.ts (what is needed from outside), refresh.ts (the build), money.ts (import, money
-                            received, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold),
+                            received, a payment's terms, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold),
                             updates.ts (the version and the newest release), updating.ts (the updater's run),
                             background.ts (the jobs: the tracker's sync on a schedule), changes.ts (the marks an open
                             page follows)

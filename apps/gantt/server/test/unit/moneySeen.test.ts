@@ -11,7 +11,8 @@
 import assert from 'node:assert/strict';
 import type { CostAction, CostChange, GanttCost } from '@vikha/domain';
 import { test } from 'vitest';
-import { CostsService, PaymentsService, type Books } from '../../src/application/money.ts';
+import { CostsService } from '../../src/application/costs.ts';
+import { PaymentsService, type Books } from '../../src/application/money.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import { makePlanSources, receiptChange } from '../moneyServices.ts';
 import { CLOCK, loadedPayments, makeFee, MemoryCosts, sourcedTasks } from '../support.ts';

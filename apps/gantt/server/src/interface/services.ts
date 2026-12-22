@@ -6,7 +6,8 @@
 import type { AgentAccess } from '../application/access.ts';
 import type { CredentialKind } from '../application/accessPorts.ts';
 import type { ChangesService } from '../application/changes.ts';
-import type { CostsService, PaymentsService } from '../application/money.ts';
+import type { CostsService } from '../application/costs.ts';
+import type { PaymentsService } from '../application/money.ts';
 import type { AgentKeys, ErrorReporter, Moment, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
 import type { PlanEventsService } from '../application/planEvents.ts';

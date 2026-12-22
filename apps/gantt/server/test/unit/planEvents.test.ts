@@ -105,6 +105,7 @@ test('a milestone’s payment comes due on the day it is expected, its terms aft
     makePlanPayment({ id: 'P-1', epic: 'AC-1', termsDays: 5, dueByContract: '2026-11-20', invoices }),
     makePlanPayment({ id: 'P-2', epic: 'AC-1', termsDays: 5, dueByContract: '2026-11-20' }),
     makePlanPayment({ id: 'P-3', epic: 'AC-2', dueByContract: '2026-11-20' }),
+    makePlanPayment({ id: 'P-4', epic: 'AC-1', dueByContract: null }),
   ];
   const items = [makeMilestone(), makeMilestone({ key: 'AC-2', due: null })];
   const due = planEvents(makeEmptyPlan({ payments, items }), 'payment.due', makeReading({ today: '2026-12-15' }));
@@ -112,6 +113,7 @@ test('a milestone’s payment comes due on the day it is expected, its terms aft
     due.map(({ id, at, data: told }) => [id, at, told['due'], told['basis'], told['byContract']]),
     [
       ['payment.due:P-1:2026-11-30', '2026-11-30', '2026-11-30', 'invoice', '2026-11-20'],
+      ['payment.due:P-4:2026-12-10', '2026-12-10', '2026-12-10', 'forecast', null],
       ['payment.due:P-2:2026-12-15', '2026-12-15', '2026-12-15', 'forecast', '2026-11-20'],
     ],
   );

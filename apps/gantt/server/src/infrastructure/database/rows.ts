@@ -39,6 +39,8 @@ export interface LogRow {
   readonly action: string;
   readonly summary: string;
   readonly comment: string;
+  /** On a step that changed a payment's terms, those before it as JSON; null on every other. */
+  readonly terms_before: unknown;
 }
 
 /** A rate's source as kept, or none. */
@@ -94,7 +96,7 @@ export function entryOf<A extends string>(row: LogRow, actions: readonly [A, ...
 }
 
 /** The columns every log has. */
-type EntryColumns = Omit<LogRow, 'owner'>;
+type EntryColumns = Omit<LogRow, 'owner' | 'terms_before'>;
 
 /** A log entry's columns. */
 export function entryRow<A extends string>(entry: LogEntry<A>): EntryColumns {

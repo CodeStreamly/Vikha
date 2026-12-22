@@ -3,7 +3,7 @@
 /**
  * The local server's money endpoints (`apps/gantt/server/src/interface/money.ts`) as the page's PaymentsStore and CostsStore.
  */
-import type { GanttCost, GanttPayment, IsoDate } from '@vikha/domain';
+import type { GanttCost, IsoDate } from '@vikha/domain';
 import type {
   CostChange,
   PaymentChange,
@@ -14,7 +14,7 @@ import type { CostsStore, PaymentsStore } from '../application/ports.ts';
 import { answered, jsonRequest, type Fetch, readRequest } from './serverAnswer.ts';
 
 interface Saved {
-  payment: GanttPayment;
+  payment: WindowPayment;
   error?: string;
 }
 
@@ -33,10 +33,25 @@ const hasPayment = (answer: Partial<Saved>): answer is Saved => answer.payment !
 const hasRate = (answer: Partial<Rate>): answer is Rate => answer.rate !== undefined;
 
 /**
+ * What a save of the payment sends beside its version and the change, by the change's action.
+ *
+ * @remarks
+ * A restore names only the line to go back before: the window hands back the payment with that line's `before` over
+ * it, whose `step` is the line's place in the history, and the server puts back the values it kept itself.
+ */
+function changedOf(payment: WindowPayment & { step?: number }, { action }: PaymentChange): Record<string, unknown> {
+  if (action.startsWith('receipt.')) return { payment: { received: payment.received } };
+  if (action === 'payment.restore') return { step: payment.step };
+  const { project, title, amount, currency, dueByContract, termsDays } = payment;
+  return { payment: { project, title, amount, currency, dueByContract, termsDays } };
+}
+
+/**
  * The money endpoints over HTTP, as the stores of payments and of procurements.
  *
  * @remarks
- * `POST /api/payments/<id>` keeps the receipts with the change over the log's length the payment was opened with, `GET /api/rates` gives the NBU rate of a day, and
+ * `POST /api/payments/<id>` keeps the receipts or the payment's own terms with the change, over
+ * the log's length the payment was opened with, `GET /api/rates` gives the NBU rate of a day, and
  * `POST /api/costs` keeps a whole procurement with the change.
  */
 export function httpPayments(fetchFn: Fetch<'GET' | 'POST'>): PaymentsStore & CostsStore {
@@ -46,7 +61,7 @@ export function httpPayments(fetchFn: Fetch<'GET' | 'POST'>): PaymentsStore & Co
         await answered(
           await fetchFn(
             `/api/payments/${encodeURIComponent(payment.id)}`,
-            jsonRequest('POST', { payment: { received: payment.received }, seen: payment.log?.length ?? 0, change }),
+            jsonRequest('POST', { ...changedOf(payment, change), seen: payment.log?.length ?? 0, change }),
           ),
           hasPayment,
         )

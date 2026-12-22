@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { moneyOf, type GanttReceipt, type PaymentAction, type PaymentChange } from '@vikha/domain';
+import { moneyOf, type GanttReceipt, type ReceiptAction, type ReceiptChange } from '@vikha/domain';
 import { logged, record, RefusedError } from '../../src/domain/recording.ts';
 import { receiptShown } from '../../src/domain/stored.ts';
 import { storedPayment } from '../support.ts';
@@ -18,7 +18,7 @@ const PEOPLE = new Set(['dev-1', 'pm-1']);
 const EUR_RECEIPT: GanttReceipt = { date: '2026-12-03', amount: 200, rate: 1.07, rateSource: 'nbu' };
 
 /** A change by pm-1 with its comment and summary; any of them may be given. */
-function makeChange(action: PaymentAction = 'receipt.add', over: Partial<PaymentChange> = {}): PaymentChange {
+function makeChange(action: ReceiptAction = 'receipt.add', over: Partial<ReceiptChange> = {}): ReceiptChange {
   return { action, by: 'pm-1', comment: 'bank statement', summary: 'Received 200 € on 3 Dec', ...over };
 }
 
@@ -28,7 +28,7 @@ function held(): GanttReceipt[] {
 }
 
 /** Record these receipts on the first fixture payment on 3 Dec. */
-function recordOn(received: GanttReceipt[], change: PaymentChange = makeChange()): ReturnType<typeof record> {
+function recordOn(received: GanttReceipt[], change: ReceiptChange = makeChange()): ReturnType<typeof record> {
   return record(storedPayment('PL-1'), received, { change, people: PEOPLE, today: '2026-12-03' });
 }
 
@@ -79,12 +79,12 @@ test.each([
   [{ comment: 'x'.repeat(2001) }, 'a comment is required (up to 2000 characters)'],
   [{ summary: '' }, 'the change needs its summary (up to 500 characters)'],
   [{ summary: 'x'.repeat(501) }, 'the change needs its summary (up to 500 characters)'],
-] satisfies [Partial<PaymentChange>, string][])('who, why and what are required: %j', (over, reason) => {
+] satisfies [Partial<ReceiptChange>, string][])('who, why and what are required: %j', (over, reason) => {
   assert.throws(() => recordOn([EUR_RECEIPT, ...held()], makeChange('receipt.add', over)), new RefusedError(reason));
 });
 
 test('a restore asks no reason, but still its author and summary, and a comment within the limit', () => {
-  const restore = (over: Partial<PaymentChange>): PaymentChange => makeChange('receipt.restore', over);
+  const restore = (over: Partial<ReceiptChange>): ReceiptChange => makeChange('receipt.restore', over);
   assert.equal(recordOn([EUR_RECEIPT, ...held()], restore({ comment: '' })).length, 2);
   assert.throws(() => recordOn([EUR_RECEIPT, ...held()], restore({ comment: '', by: 'stranger' })), RefusedError);
   assert.throws(() => recordOn([EUR_RECEIPT, ...held()], restore({ comment: 'x'.repeat(2001) })), RefusedError);

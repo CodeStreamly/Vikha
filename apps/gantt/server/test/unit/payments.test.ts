@@ -127,6 +127,12 @@ test('a payment with no date at all is kept and listed apart', () => {
   assert.ok(attached.gaps.includes('PL-5: no date; listed as not on the chart'));
 });
 
+test('a payment whose project left the plan is listed apart without naming it', () => {
+  const got = importedDoc();
+  const [listed] = attach([{ ...storedPayment('PL-1', got), project: 'dropped' }], got).unplaced;
+  assert.deepEqual([listed?.reason, listed?.project, listed?.log], ['noProject', undefined, undefined]);
+});
+
 test('a payment with no date by contract takes its first invoice day', () => {
   const got = importedDoc();
   assert.equal(storedPayment('PL-5', got).dueByContract, '2026-03-05');
@@ -183,7 +189,7 @@ test('a payment names its invoice task under the key invoice_task or the older j
 
 test('a payment drawn without a project names none, and drops the tasks the chart lacks', () => {
   const lost = { ...storedPayment('PL-3'), epic: 'AC-404', task: 'AC-405' };
-  assert.deepEqual(shown(lost, '2026-01-01', new Map()), {
+  assert.deepEqual(shown(lost, new Map()), {
     id: 'PL-3',
     project: '',
     title: 'Lost',

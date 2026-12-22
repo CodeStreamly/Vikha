@@ -1,28 +1,28 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Recording money received: the receipt form's save and the official rate it prefills (GanttApp's onPaymentSave and getRate).
+ * Changing a payment: the save of its windows and the official rate the receipt form prefills (GanttApp's onPaymentSave and getRate).
  *
  * @remarks
- * The page records money received only; payments, invoices and terms come from the contracts and are entered in our
- * database, never in the task source.
+ * The page records money received and changes the payment's own terms; its invoices come from the contracts. All of it
+ * is kept in our database, never in the task source.
  */
-import type { GanttPayment, IsoDate } from '@vikha/domain';
+import type { IsoDate } from '@vikha/domain';
 import type { PaymentChange, GanttPayment as WindowPayment } from '../../../design-system/index.d.ts';
 import { orReported } from './fallback.ts';
 import type { ErrorReporter, PaymentsStore } from './ports.ts';
 
 /**
- * Keep the receipt; the saved payment (with its log) or the server's reason, which the form shows.
+ * Keep the receipts or the new terms; the saved payment (with its log) or the server's reason, which the form shows.
  *
  * @remarks
  * «Undo» after a delete sends the payment as it was with `receipt.restore`; the server brings back the receipt it kept.
  */
-export function saveReceipt(
+export function savePayment(
   store: PaymentsStore,
   payment: WindowPayment,
   change: PaymentChange,
-): Promise<GanttPayment> {
+): Promise<WindowPayment> {
   return store.save(payment, change);
 }
 

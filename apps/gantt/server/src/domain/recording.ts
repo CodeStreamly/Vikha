@@ -10,7 +10,7 @@
  * a person of the plan; the comment is required.
  */
 import { byText } from './days.ts';
-import type { Change, GanttReceipt, LogEntry, PaymentChange } from '@vikha/domain';
+import type { Change, GanttReceipt, LogEntry, ReceiptAction, ReceiptChange } from '@vikha/domain';
 import { receiptKept, type StoredPayment, type StoredReceipt } from './stored.ts';
 
 /** The reporting currency: every rate is to it. */
@@ -29,7 +29,7 @@ export const MAX_AMOUNT = 1e12;
 const MAX_RATE = 1e6;
 
 /** How many receipts each action adds. */
-const DELTA: Readonly<Record<PaymentChange['action'], number>> = {
+const DELTA: Readonly<Record<ReceiptAction, number>> = {
   'receipt.add': 1,
   'receipt.edit': 0,
   'receipt.delete': -1,
@@ -44,23 +44,27 @@ export class RefusedError extends Error {
 
 /** A change to a payment's receipts, who may make it, and the day it is made. */
 interface Recording {
-  readonly change: PaymentChange;
+  readonly change: ReceiptChange;
   readonly people: ReadonlySet<string>;
   readonly today: string;
 }
 
-/**
- * What is wrong with the author, the comment or the summary of a change; null when nothing is.
- *
- * @remarks
- * A restore (the «Undo» of a delete) asks no reason: its comment may be empty, its summary says what it undid.
- */
-export function changeProblem<A extends string>(change: Change<A>, people: ReadonlySet<string>): string | null {
+/** The restores that are the «Undo» of a delete: they ask no reason, their summary says what they undid. */
+const UNDOS: ReadonlySet<string> = new Set(['receipt.restore', 'cost.restore']);
+
+/** What is wrong with who makes a change or with why; null when nothing is. */
+export function reasonProblem(change: Change<string>, people: ReadonlySet<string>): string | null {
   if (!people.has(change.by)) return 'who enters it is not a person of the plan';
-  const isReasonAsked = !change.action.endsWith('.restore');
-  if ((isReasonAsked && change.comment.trim() === '') || change.comment.length > MAX_COMMENT) {
-    return 'a comment is required (up to 2000 characters)';
-  }
+  const isReasonMissing = change.comment.trim() === '' && !UNDOS.has(change.action);
+  return isReasonMissing || change.comment.length > MAX_COMMENT
+    ? 'a comment is required (up to 2000 characters)'
+    : null;
+}
+
+/** What is wrong with the author, the comment or the summary of a change; null when nothing is. */
+export function changeProblem(change: Change<string>, people: ReadonlySet<string>): string | null {
+  const problem = reasonProblem(change, people);
+  if (problem !== null) return problem;
   if (change.summary.trim() === '' || change.summary.length > MAX_SUMMARY) {
     return 'the change needs its summary (up to 500 characters)';
   }

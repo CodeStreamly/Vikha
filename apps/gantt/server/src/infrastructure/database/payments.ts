@@ -6,37 +6,16 @@
 import { decimal, moneyFromDecimal } from '@vikha/domain';
 import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
-import type { Opened, PaymentStep, PaymentsStore } from '../../application/ports.ts';
+import type { Opened, PaymentsStore, PaymentStep, TermsStep } from '../../application/ports.ts';
 import type { Imported } from '../../domain/importing.ts';
 import { REPORTING } from '../../domain/recording.ts';
-import type { StoredFinance, StoredPayment, StoredReceipt } from '../../domain/stored.ts';
+import type { StoredFinance, StoredPayment, StoredReceipt, StoredTerms } from '../../domain/stored.ts';
 import { changing } from './changes.ts';
 import { minuteOf } from './connection.ts';
-import {
-  moneyColumns,
-  ownedRows,
-  OwnerStore,
-  ownersWithLog,
-  withinWorkspace,
-  type Db,
-  type In,
-  type Scope,
-} from './queries.ts';
-import { entryOf, RATES, receiptColumns, receiptOf, receiptRow } from './rows.ts';
+import { ACTIONS, keepRemoved, removedOn, stepOf, termsColumns, writeTermsStep } from './paymentLog.ts';
+import { ownedRows, OwnerStore, ownersWithLog, withinWorkspace, type Db, type In, type Scope } from './queries.ts';
+import { RATES, receiptOf, receiptRow } from './rows.ts';
 import type { Database, InvoicesTable, PaymentsTable, ReceiptsTable } from './schema.ts';
-
-/** The actions of a payment's log. */
-const ACTIONS = ['receipt.add', 'receipt.edit', 'receipt.delete', 'receipt.restore'] as const;
-
-/** A receipt a delete removed, as its log step keeps it: the receipts row's columns but the payment and the place. */
-const REMOVED = z.object({
-  day: z.string(),
-  amount: z.string(),
-  invoice: z.string().nullable(),
-  rate: z.string().nullable(),
-  rate_source: z.string().nullable(),
-  rate_asked: z.boolean(),
-});
 
 /** When a payment is due. */
 const TRIGGER = z.enum(['before', 'after']);
@@ -79,7 +58,7 @@ async function paymentsOf(at: In, id: string | null): Promise<StoredPayment[]> {
       .filter((i) => i.payment_id === p.id)
       .map((i) => ({ number: i.number, date: i.day, amount: moneyFromDecimal(i.amount, p.currency) })),
     received: receipts.filter((r) => r.payment_id === p.id).map((r) => receiptOf(r, p.currency)),
-    log: log.filter((e) => e.owner === p.id).map((e) => entryOf(e, ACTIONS)),
+    log: log.filter((e) => e.owner === p.id).map(stepOf),
   }));
 }
 
@@ -105,9 +84,7 @@ async function insertPayments(
   if (added.length === 0) return;
   const payments = added.map((p) => ({
     ...headingOf(p),
-    ...moneyColumns(p.amount),
-    due_by_contract: p.dueByContract,
-    terms_days: p.termsDays,
+    ...termsColumns(p),
     trigger: p.trigger,
     workspace_id: scope,
   }));
@@ -124,12 +101,6 @@ async function insertPayments(
   );
   if (invoices.length > 0) await trx.insertInto('invoices').values(invoices).execute();
   await insertReceipts([trx, scope], added);
-}
-
-/** Keep on the payment's last log step, just written under its lock, the receipt that step removed. */
-async function keepRemoved({ db, scope }: In, id: string, removed: StoredReceipt): Promise<void> {
-  await sql`UPDATE payment_log SET removed = ${JSON.stringify(receiptColumns(removed))}::jsonb
-    WHERE id = (SELECT max(id) FROM payment_log WHERE payment_id = ${id} AND workspace_id = ${scope})`.execute(db);
 }
 
 /** The payments store in the database. */
@@ -163,16 +134,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
   keepReceipts(opened: Opened, received: readonly StoredReceipt[], step: PaymentStep): Promise<StoredPayment> {
     const { id } = opened;
     const { removed, ...entry } = step;
-    return changing(this.in(), async (trx) => {
-      const held = await trx
-        .selectFrom('payments')
-        .select('id')
-        .where('id', '=', id)
-        .where('workspace_id', '=', this.scope)
-        .forUpdate()
-        .executeTakeFirst();
-      if (held === undefined) throw new RangeError(`no payment ${id}`);
-      await this.unchanged(trx, opened);
+    return this.#changing(opened, async (trx) => {
       await trx.deleteFrom('receipts').where('payment_id', '=', id).where('workspace_id', '=', this.scope).execute();
       await insertReceipts([trx, this.scope], [{ id, received: [...received] }]);
       const kept = await this.logged(trx, id, entry);
@@ -181,15 +143,44 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
     });
   }
 
-  /** The receipt each step of the payment's log removed, in the log's order; null on a step that removed none. */
-  async removed(id: string): Promise<(StoredReceipt | null)[]> {
-    const rows = await sql<{ removed: unknown; currency: string }>`SELECT l.removed, p.currency
-      FROM payment_log l JOIN payments p ON p.id = l.payment_id AND p.workspace_id = l.workspace_id
-      WHERE l.payment_id = ${id} AND l.workspace_id = ${this.scope} ORDER BY l.at, l.id`.execute(this.db);
-    return rows.rows.map((r) => {
-      if (r.removed === null) return null;
-      return receiptOf({ ...REMOVED.parse(r.removed), payment_id: id }, r.currency);
+  /** Replace the payment's own terms and log the change with those before it, in one transaction, when nobody changed it since. */
+  keepTerms(opened: Opened, terms: StoredTerms, step: TermsStep): Promise<StoredPayment> {
+    const { id } = opened;
+    return this.#changing(opened, async (trx) => {
+      await trx
+        .updateTable('payments')
+        .set(termsColumns(terms))
+        .where('id', '=', id)
+        .where('workspace_id', '=', this.scope)
+        .execute();
+      await writeTermsStep(this.in(trx), id, step);
+      return this.kept(trx, id);
     });
+  }
+
+  /**
+   * Run the change in one transaction that holds the payment's row to its end, still at the version it was opened on.
+   *
+   * @throws RangeError when there is no such payment; ConflictError when it changed since.
+   */
+  #changing(opened: Opened, change: (trx: Transaction<Database>) => Promise<StoredPayment>): Promise<StoredPayment> {
+    return changing(this.in(), async (trx) => {
+      const held = await trx
+        .selectFrom('payments')
+        .select('id')
+        .where('id', '=', opened.id)
+        .where('workspace_id', '=', this.scope)
+        .forUpdate()
+        .executeTakeFirst();
+      if (held === undefined) throw new RangeError(`no payment ${opened.id}`);
+      await this.unchanged(trx, opened);
+      return change(trx);
+    });
+  }
+
+  /** The receipt each step of the payment's log removed, in the log's order; null on a step that removed none. */
+  removed(id: string): Promise<(StoredReceipt | null)[]> {
+    return removedOn(this.in(), id);
   }
 
   /**

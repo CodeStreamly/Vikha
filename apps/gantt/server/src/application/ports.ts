@@ -1,18 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What the chart needs from outside, as interfaces: infrastructure implements them, tests give fakes. */
-import type { CostAction, LogEntry, NightRun, PaymentAction } from '@vikha/domain';
+import type { CostAction, LogEntry, NightRun } from '@vikha/domain';
 import type { KeptSettings } from '../domain/conflict.ts';
-import type { Imported } from '../domain/importing.ts';
 import type { RawPaymentsDoc } from '../domain/raw.ts';
-import type { StoredCost, StoredFinance, StoredPayment, StoredReceipt } from '../domain/stored.ts';
+import type { StoredCost } from '../domain/stored.ts';
 import type { SourcedTask } from '../domain/tasks.ts';
 import type { Team } from '../domain/team.ts';
 import type { UpdateProgress } from '../domain/updates.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
+import type { Opened } from './paymentPorts.ts';
 
 export type { AgentAccessStore, Moment, ReturnMarks, Secrets } from './accessPorts.ts';
 export type { ChangeFeed } from './changePorts.ts';
+export type { Opened, PaymentsStore, PaymentStep, TermsStep } from './paymentPorts.ts';
 export type { CopyClients, EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { BuildFeed, ChannelStore } from './updatePorts.ts';
 export type {
@@ -62,35 +63,6 @@ export interface TeamSource {
 export interface PaymentsFile {
   /** The file, validated; null when there is none. */
   read(): Promise<RawPaymentsDoc | null>;
-}
-
-/** The record a save was opened on: its id and its version then (the length of its log). */
-export interface Opened {
-  readonly id: string;
-  readonly seen: number;
-}
-
-/** A step of a payment's log as it is kept: the entry and, on a receipt.delete, the receipt it removed. */
-export type PaymentStep = LogEntry<PaymentAction> & { readonly removed?: StoredReceipt };
-
-/** Payments in our database: the master of amounts and money received. */
-export interface PaymentsStore {
-  /** Planning rates and when the payments were imported; null before the import. */
-  finance(): Promise<StoredFinance | null>;
-  /** Every payment. */
-  all(): Promise<StoredPayment[]>;
-  /** One payment, or null. */
-  get(id: string): Promise<StoredPayment | null>;
-  /**
-   * Replace the payment's receipts and add the entry to its log, in one transaction.
-   *
-   * @throws ConflictError when the payment is no longer at the version the save was opened on.
-   */
-  keepReceipts(opened: Opened, received: readonly StoredReceipt[], step: PaymentStep): Promise<StoredPayment>;
-  /** The receipt each step of the payment's log removed, in the log's order: null on a step that removed none. */
-  removed(id: string): Promise<(StoredReceipt | null)[]>;
-  /** Add the imported payments not held yet (by id) and, the first time, the planning rates; returns the ids added. */
-  load(imported: Imported, since: string): Promise<string[]>;
 }
 
 /** Procurements and referral fees in our database, each with its log. */

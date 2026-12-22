@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The routes that write: the settings, money received, procurements and fees, NBU rates, and the page's reports.
+ * The routes that write: the settings, money received, a payment's terms, procurements and fees, NBU rates, and the page's reports.
  */
 import type { Hono } from 'hono';
 import { isDay } from '../domain/days.ts';
@@ -10,17 +10,8 @@ import { ConflictError } from '../domain/conflict.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { OutOfReachError } from '../domain/seen.ts';
 import { failed, json, withBody, type Ctx, type Bound } from './answering.ts';
-import {
-  costSave,
-  firstLine,
-  invalid,
-  isMalformed,
-  MAX_BODY,
-  MAX_REPORT,
-  pageReport,
-  paymentSave,
-  settingsSave,
-} from './bodies.ts';
+import { costSave, firstLine, invalid, isMalformed, MAX_BODY, MAX_REPORT, pageReport, settingsSave } from './bodies.ts';
+import { paymentSave } from './paymentBodies.ts';
 import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
@@ -142,16 +133,15 @@ async function authored<C extends { readonly by: string }>(c: Ctx, services: Ser
   return { ...change, by: await authorOf(services.workspace, person?.email ?? null, change.by) };
 }
 
-/** A payment's receipts kept, recorded by the person the request comes from. */
+/** A payment's receipts or its new terms kept, recorded by the person the request comes from. */
 function savedPayment(c: Ctx, services: Services, id: string): Promise<Response> {
-  const saving = { name: 'payment', what: 'receipt', missing: 'payment' } as const;
+  const saving = { name: 'payment', what: 'receipt or payment change', missing: 'payment' } as const;
   return saved(c, saving, async (text) => {
-    const [seen, received, change] = paymentSave(text);
-    return services.money.save(
-      { id, seen, projects: accessIn(c, services).projects },
-      received,
-      await authored(c, services, change),
-    );
+    const sent = paymentSave(text);
+    const opened = { id, seen: sent.seen, projects: accessIn(c, services).projects };
+    return 'asked' in sent
+      ? services.money.change(opened, sent.asked, await authored(c, services, sent.change))
+      : services.money.save(opened, sent.received, await authored(c, services, sent.change));
   });
 }
 
@@ -165,7 +155,7 @@ async function savedCost(c: Ctx, services: Services): Promise<Response> {
   });
 }
 
-/** The money records a person keeps: a payment's receipts and the procurements. */
+/** The money records a person keeps: a payment's receipts and terms, and the procurements. */
 function recordRoutes(app: Hono<Bound>): void {
   app.post('/api/payments/:id{[A-Za-z0-9._-]{1,64}}', (c) => savedPayment(c, servicesIn(c), c.req.param('id')));
   app.post('/api/costs', (c) => savedCost(c, servicesIn(c)));

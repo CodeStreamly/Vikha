@@ -112,7 +112,7 @@ test('a copy upgraded with its one workspace keeps every row, and those that nam
     await new DbPayments(db, scopeFor(id)).load(importedDoc(), '2026-12-01T10:00');
     await backBefore(db);
     await sql`insert into settings (id, value) values (1, '{}'::jsonb)`.execute(db);
-    await runFile(db, join(MIGRATIONS, REQUIRED));
+    for (const file of [REQUIRED, ...newerThan(REQUIRED).reverse()]) await runFile(db, join(MIGRATIONS, file));
     const payments = await new DbPayments(db, scopeFor(id)).all();
     assert.deepEqual(
       [payments.map((p) => p.id).sort(), await settingsNaming(db)],

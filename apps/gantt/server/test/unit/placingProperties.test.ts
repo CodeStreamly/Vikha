@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Placing payments on the chart for every mix of project, date and amount: each payment is drawn, listed as not on
+ * Placing payments on the chart for every mix of project, date, milestone and amount: each payment is drawn, listed as not on
  * the chart, or left out as nothing to receive, exactly one of them, and a drawn one keeps its amount to the cent.
  */
 import assert from 'node:assert/strict';
@@ -15,17 +15,17 @@ import { sources, storedPayment } from '../support.ts';
 /** The fixtures' plan, built once per property run. */
 const plan = buildPlan(sources());
 
-/** The fixtures' first payment with its project, date and amount drawn at random. */
+/** The fixtures' first payment with its project, date, milestone and amount drawn at random. */
 const payments = fc
   .record({
     project: fc.constantFrom('acmewebsite', 'unknown', null),
     dueByContract: fc.constantFrom('2026-12-28', '2027-02-28', null),
+    epic: fc.constantFrom('AC-2', 'AC-404', null),
     minor: fc.oneof(fc.constantFrom(-1, 0, 1), fc.integer({ min: -(10 ** 12), max: 10 ** 12 })),
   })
-  .map(({ project, dueByContract, minor }): StoredPayment => ({
+  .map(({ minor, ...drawn }): StoredPayment => ({
     ...storedPayment('PL-1'),
-    project,
-    dueByContract,
+    ...drawn,
     amount: money(minor, 'EUR'),
   }));
 
@@ -44,12 +44,16 @@ function where(p: StoredPayment): string {
 /** Where the rule says a payment goes. */
 function expected(p: StoredPayment): string {
   if (p.amount.minor <= 0) return 'left out';
-  return p.project === 'acmewebsite' && p.dueByContract !== null ? 'drawn' : 'unplaced';
+  const isExpected = p.dueByContract !== null || p.epic === 'AC-2';
+  return p.project === 'acmewebsite' && isExpected ? 'drawn' : 'unplaced';
 }
 
-test.prop([payments])('every payment lands in exactly the one place its project, date and amount give', (p) => {
-  assert.equal(where(p), expected(p));
-});
+test.prop([payments])(
+  'every payment lands in exactly the one place its project, date, milestone and amount give',
+  (p) => {
+    assert.equal(where(p), expected(p));
+  },
+);
 
 test.prop([payments])('a drawn payment keeps its amount to the cent', (p) => {
   const got = place([p], { reporting: 'USD', rates: {}, paidShare: 1, since: '2026-12-01T10:00' }, plan);

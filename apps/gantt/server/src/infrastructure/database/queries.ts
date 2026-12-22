@@ -121,7 +121,8 @@ export async function ownersWithLog<Row>(at: In, of: Owners, id: string | null):
 /** The log of every payment or procurement, or of the one with this id, in order. */
 export async function logOf({ db, scope }: In, owner: Owner, id: string | null): Promise<LogRow[]> {
   const key = sql.ref(`${owner}_id`);
-  const result = await sql<LogRow>`SELECT ${key} AS owner, at, by_person, action, summary, comment
+  const before = owner === 'payment' ? sql.ref('terms_before') : sql`NULL::jsonb AS terms_before`;
+  const result = await sql<LogRow>`SELECT ${key} AS owner, at, by_person, action, summary, comment, ${before}
     FROM ${sql.table(`${owner}_log`)} WHERE ${whereOwner(owner, id, scope)} ORDER BY ${key}, at, id`.execute(db);
   return result.rows;
 }
@@ -213,6 +214,11 @@ export abstract class OwnerStore<Thing> extends WorkspaceStore {
   /** Log the change inside the transaction and read the one changed back. */
   protected async logged<A extends string>(trx: Transaction<Database>, id: string, entry: LogEntry<A>): Promise<Thing> {
     await writeLog(this.in(trx), this.owner.key, [id, entry]);
+    return this.kept(trx, id);
+  }
+
+  /** The one just changed inside the transaction, read back. */
+  protected async kept(trx: Transaction<Database>, id: string): Promise<Thing> {
     const [kept] = await this.read(trx, id);
     if (kept === undefined) throw new RangeError(`no ${this.owner.noun} ${id}`);
     return kept;

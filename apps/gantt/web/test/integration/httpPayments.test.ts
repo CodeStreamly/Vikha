@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeServer, fee as feeCost, makePayment, makePaymentLogEntry } from '../fixtures.ts';
 import type { CostChange } from '@vikha/domain';
-import type { GanttCost } from '../../../design-system/index.d.ts';
+import type { GanttCost, PaymentChange } from '../../../design-system/index.d.ts';
 import { ConflictError } from '../../src/application/ports.ts';
 import { httpPayments } from '../../src/infrastructure/httpPayments.ts';
 
@@ -25,6 +25,29 @@ void test('save posts the receipts, the length of the log the payment was opened
   assert.deepEqual(s.calls, [
     'POST /api/payments/PL%201%2Fx {"payment":{"received":[{"date":"2026-12-02","amount":200,"rate":1.07,"rateSource":"nbu"}]},' +
       '"seen":0,"change":{"action":"receipt.add","by":"dev-1","comment":"c","summary":"s"}}',
+  ]);
+});
+
+/** The payment's own terms changed, as its window sends them. */
+const edited: PaymentChange = { action: 'payment.edit', by: 'dev-1', comment: 'annex 2', summary: 's' };
+
+void test('AC1: a change of the payment posts its six terms, over the version it was opened at, and not its receipts', async () => {
+  const s = fakeServer(200, { payment });
+  await httpPayments(s.fetchFn).save(makePayment({ log: [makePaymentLogEntry()] }), edited);
+  assert.deepEqual(s.calls, [
+    'POST /api/payments/PL-1 {"payment":{"project":"acme","title":"Launch","amount":1000,"currency":"EUR",' +
+      '"dueByContract":"2026-12-28","termsDays":10},"seen":1,' +
+      '"change":{"action":"payment.edit","by":"dev-1","comment":"annex 2","summary":"s"}}',
+  ]);
+});
+
+void test('AC4: a restore posts the place of the line it goes back before, and none of the values', async () => {
+  const s = fakeServer(200, { payment });
+  const step = { amount: 800, step: 3 };
+  await httpPayments(s.fetchFn).save({ ...payment, ...step }, { ...edited, action: 'payment.restore' });
+  assert.deepEqual(s.calls, [
+    'POST /api/payments/PL%201%2Fx {"step":3,"seen":0,' +
+      '"change":{"action":"payment.restore","by":"dev-1","comment":"annex 2","summary":"s"}}',
   ]);
 });
 

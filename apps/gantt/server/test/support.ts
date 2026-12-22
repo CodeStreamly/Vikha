@@ -17,13 +17,21 @@ import type {
   PaymentStep,
   PaymentsStore,
   RatesCache,
+  TermsStep,
 } from '../src/application/ports.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import { imported, type Imported } from '../src/domain/importing.ts';
 import { buildPlan, type Sources } from '../src/domain/plan.ts';
 import type { RawPaymentsDoc } from '../src/domain/raw.ts';
 import type { SourcedTask } from '../src/domain/tasks.ts';
-import type { StoredCost, StoredFinance, StoredPayment, StoredReceipt } from '../src/domain/stored.ts';
+import type {
+  StoredCost,
+  StoredFinance,
+  StoredPayment,
+  StoredReceipt,
+  StoredStep,
+  StoredTerms,
+} from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
 import type { RawItem } from '../src/infrastructure/atlassian/raw.ts';
 import { taskOf } from '../src/infrastructure/atlassian/tasks.ts';
@@ -126,19 +134,16 @@ export class MemoryPayments extends MemoryStore<StoredPayment> implements Paymen
   }
 
   /** The receipts replaced and the entry logged, when nobody changed the payment since it was opened. */
-  async keepReceipts(
-    { id, seen }: Opened,
-    received: readonly StoredReceipt[],
-    step: PaymentStep,
-  ): Promise<StoredPayment> {
-    const held = this.stored.get(id);
-    if (held === undefined) throw new RangeError(`no payment ${id}`);
-    unchangedSince(held.log, seen, 'payment');
+  async keepReceipts(opened: Opened, received: readonly StoredReceipt[], step: PaymentStep): Promise<StoredPayment> {
     const { removed, ...entry } = step;
-    const next = { ...held, received, log: [...held.log, entry] };
-    this.stored.set(id, next);
-    this.removedBy.set(id, [...(this.removedBy.get(id) ?? []), removed ?? null]);
+    const next = this.#changed(opened, { received }, entry);
+    this.removedBy.set(opened.id, [...(this.removedBy.get(opened.id) ?? []), removed ?? null]);
     return next;
+  }
+
+  /** The payment's own terms replaced and the entry logged with those before it, when nobody changed it since. */
+  async keepTerms(opened: Opened, terms: StoredTerms, step: TermsStep): Promise<StoredPayment> {
+    return this.#changed(opened, terms, step);
   }
 
   /** The receipt each step of the payment's log removed; null on a step that removed none. */
@@ -154,6 +159,16 @@ export class MemoryPayments extends MemoryStore<StoredPayment> implements Paymen
     const added = got.payments.filter((p) => !this.stored.has(p.id));
     for (const p of added) this.stored.set(p.id, p);
     return Promise.resolve(added.map((p) => p.id));
+  }
+
+  /** The payment with these fields replaced and the step added to its log, refused when it changed since it was opened. */
+  #changed({ id, seen }: Opened, fields: Partial<StoredPayment>, step: StoredStep): StoredPayment {
+    const held = this.stored.get(id);
+    if (held === undefined) throw new RangeError(`no payment ${id}`);
+    unchangedSince(held.log, seen, 'payment');
+    const next = { ...held, ...fields, log: [...held.log, step] };
+    this.stored.set(id, next);
+    return next;
   }
 }
 

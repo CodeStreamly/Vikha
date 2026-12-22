@@ -131,7 +131,7 @@ test('an event the SDK drops as not of its kind is reported as the agent entryâ€
   );
 });
 
-test('a person over capacity and a payment come due on its expected day are told with the data their kinds carry', async () => {
+test('a person over capacity and a payment come due on its expected day are told with the data their kinds carry, no day by contract agreed', async () => {
   const work = makeMilestone({
     key: 'AC-2',
     type: 'task',
@@ -141,7 +141,7 @@ test('a person over capacity and a payment come due on its expected day are told
     estimate: 50,
   });
   const people = [{ id: 'dana', name: 'Dana', short: 'D', norm: 40 }];
-  const payments = [makePlanPayment({ epic: 'AC-1', termsDays: 3, dueByContract: '2026-12-20' })];
+  const payments = [makePlanPayment({ epic: 'AC-1', termsDays: 3, dueByContract: null })];
   const plan = makeEmptyPlan({ items: [makeMilestone({ due: '2026-11-30' }), work], people, payments });
   const clock = { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' };
   const { copy } = await openKeptCopy();
@@ -152,9 +152,6 @@ test('a person over capacity and a payment come due on its expected day are told
   const [due] = await firstOf(await events.subscribe({ name: 'payment.due', delivery: 'poll', cursor }));
   assert.deepEqual(
     [over.data, [due.data['due'], due.data['basis'], due.data['byContract'], due.data['owed']]],
-    [
-      { person: 'dana', name: 'Dana', week: '2026-12-07', hours: 50, norm: 40 },
-      ['2026-12-03', 'forecast', '2026-12-20', 1000],
-    ],
+    [{ person: 'dana', name: 'Dana', week: '2026-12-07', hours: 50, norm: 40 }, ['2026-12-03', 'forecast', null, 1000]],
   );
 });

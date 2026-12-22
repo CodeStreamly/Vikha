@@ -19,7 +19,7 @@ import { httpChanges } from './infrastructure/httpChanges.ts';
 import { presenceIn, pulseIn, windowsIn } from './presentation/watching.ts';
 import { connectionProps } from './presentation/connections.ts';
 import { open, refresh } from './application/loadPlan.ts';
-import { officialRate, saveReceipt } from './application/payments.ts';
+import { officialRate, savePayment } from './application/payments.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
 import { readUpdates, updateActions, type Following } from './application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
@@ -187,7 +187,7 @@ function openPlan(session: PageSession, entered: Entered): void {
     onRefresh: () => refresh(source),
     /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
     onSettings: (reported) => keepSettings({ keeper, reporter }, reported),
-    onPaymentSave: (payment, change) => saveReceipt(payments, payment, change),
+    onPaymentSave: (payment, change) => savePayment(payments, payment, change),
     getRate: officialRate(payments, reporter),
     onCostSave: (cost, change) => saveCost(payments, cost, change),
   });

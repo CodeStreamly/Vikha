@@ -4,14 +4,7 @@
  * What the page sends in a request body, validated strictly at the boundary.
  */
 import { randomUUID } from 'node:crypto';
-import {
-  ACCESS_AREAS,
-  type CostChange,
-  type GanttCost,
-  type GanttReceipt,
-  type PaymentChange,
-  type WorkspaceMember,
-} from '@vikha/domain';
+import { ACCESS_AREAS, type CostChange, type GanttCost, type WorkspaceMember } from '@vikha/domain';
 import { z } from 'zod';
 import type { AgentRights } from '../domain/access.ts';
 import { scrub } from '../application/scrub.ts';
@@ -26,35 +19,13 @@ export const MAX_REPORT = 16 * 1024;
 const REQUEST_ID = /^[A-Za-z0-9._-]{8,64}$/u;
 
 /** A rate's source. */
-const SOURCE = z.enum(['nbu', 'manual']);
-
-/** A receipt as the page sends it. */
-const RECEIPT: z.ZodType<GanttReceipt> = z.object({
-  date: z.string(),
-  amount: z.number(),
-  invoice: z.string().nullable().exactOptional(),
-  rate: z.number().nullable().exactOptional(),
-  rateSource: SOURCE.exactOptional(),
-});
+export const SOURCE = z.enum(['nbu', 'manual']);
 
 /** Who, why and what: the fields every change has besides its action. */
-const CHANGE = { by: z.string(), comment: z.string(), summary: z.string() };
-
-/** A change to a payment's receipts. */
-const PAYMENT_CHANGE = z.object({
-  action: z.enum(['receipt.add', 'receipt.edit', 'receipt.delete', 'receipt.restore']),
-  ...CHANGE,
-});
+export const CHANGE = { by: z.string(), comment: z.string(), summary: z.string() };
 
 /** A change to a procurement. */
 const COST_CHANGE = z.object({ action: z.enum(['cost.add', 'cost.edit', 'cost.delete', 'cost.restore']), ...CHANGE });
-
-/** A payment's save: its receipts and the change. */
-const PAYMENT_SAVE = z.object({
-  payment: z.object({ received: z.array(RECEIPT) }),
-  seen: z.number().int().min(0),
-  change: PAYMENT_CHANGE,
-});
 
 /** A settings save: the document and the version the page read (null when there was none). */
 const SETTINGS_SAVE = z
@@ -100,7 +71,7 @@ export class PageError extends Error {
 }
 
 /** JSON text checked against a schema; zod's error or a SyntaxError when it is not one. */
-function read<T>(schema: z.ZodType<T>, text: string): T {
+export function read<T>(schema: z.ZodType<T>, text: string): T {
   const value: unknown = JSON.parse(text);
   return schema.parse(value);
 }
@@ -190,12 +161,6 @@ const UPDATE = z.object({ version: z.string().min(1).max(64) }).strict();
 /** The version an update asks for. */
 export function updateVersion(text: string): string {
   return read(UPDATE, text).version;
-}
-
-/** The version the payment was opened at (the length of its log then), the receipts and the change of its save. */
-export function paymentSave(text: string): readonly [number, GanttReceipt[], PaymentChange] {
-  const sent = read(PAYMENT_SAVE, text);
-  return [sent.seen, sent.payment.received, sent.change];
 }
 
 /** The settings document of a save, as JSON text for the store to validate, and the version the page read. */

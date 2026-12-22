@@ -3,7 +3,8 @@
 /** What the copy's workspace is made of and kept with: the parts over it, and what keeps it (`workspace.ts`). */
 import type { Fixed } from '../domain/workspaceChange.ts';
 import type { Workspace } from '../domain/workspace.ts';
-import type { CostsService, PaymentsService } from './money.ts';
+import type { CostsService } from './costs.ts';
+import type { PaymentsService } from './money.ts';
 import type { Clock, TeamSource } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { Belonging, DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';

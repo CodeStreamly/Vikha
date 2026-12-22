@@ -23,7 +23,8 @@ import {
   value,
   type Env,
 } from './environment.ts';
-import { CostsService, PaymentsService } from './application/money.ts';
+import { CostsService } from './application/costs.ts';
+import { PaymentsService } from './application/money.ts';
 import type { Priorities, TaskSource, TeamSource, TimeOffCalendar } from './application/ports.ts';
 import { PlanService } from './application/refresh.ts';
 import type { Parts } from './application/copyParts.ts';

@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { CostAction, CostChange } from '@vikha/domain';
-import { CostsService, NotFoundError } from '../../src/application/money.ts';
+import { CostsService } from '../../src/application/costs.ts';
+import { NotFoundError } from '../../src/application/money.ts';
 import { RateService } from '../../src/application/rates.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import { ConflictError } from '../../src/domain/conflict.ts';
@@ -16,12 +17,14 @@ import { OutOfReachError } from '../../src/domain/seen.ts';
 import {
   CLOCK,
   FakeNbu,
+  importedDoc,
   loadedPayments,
   makeFee,
   MemoryCosts,
   MemoryPayments,
   MemoryRates,
   paymentsDoc,
+  storedPayment,
 } from '../support.ts';
 import { makePlanSources, paymentsService } from '../moneyServices.ts';
 
@@ -48,6 +51,14 @@ test('the import fills the store and the plan, once', async () => {
   assert.ok(gaps.includes('PL-3: no project of the plan matches «Unknown»; kept without a project'));
   assert.equal((await plans.last()).plan.paymentsAsOf, '2026-12-03T14:05');
   assert.deepEqual(await money.importFile(file), ['added: nothing new']);
+});
+
+test('an import tells what could not be placed only of the payments it adds', async () => {
+  const store = new MemoryPayments();
+  await store.load({ ...importedDoc(), payments: [storedPayment('PL-3')] }, '2026-12-01T10:00');
+  const [money] = paymentsService(store);
+  const [added, ...gaps] = await money.importFile({ read: () => Promise.resolve(paymentsDoc()) });
+  assert.deepEqual([added, gaps.filter((gap) => gap.startsWith('PL-3'))], ['added: PL-1, PL-2, PL-5', []]);
 });
 
 test('the import needs the file', async () => {

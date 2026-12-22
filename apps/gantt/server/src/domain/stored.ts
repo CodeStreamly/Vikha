@@ -18,6 +18,8 @@ import {
   type LogEntry,
   type Money,
   type PaymentAction,
+  type PaymentLogEntry,
+  type PaymentTerms,
   type RateSource,
 } from '@vikha/domain';
 
@@ -38,6 +40,17 @@ export interface StoredInvoice {
   readonly amount: Money;
 }
 
+/** The terms of a payment a person may change; `project` null while no project of the plan matched. */
+export interface StoredTerms extends Omit<PaymentTerms, 'project' | 'amount' | 'currency'> {
+  readonly project: string | null;
+  readonly amount: Money;
+}
+
+/** A line of a payment's log; `before`: the terms it had, on a line that changed them. */
+export interface StoredStep extends LogEntry<PaymentAction> {
+  readonly before?: StoredTerms;
+}
+
 /**
  * A payment in our database: the chart's payment, plus what could not yet be placed.
  *
@@ -45,20 +58,15 @@ export interface StoredInvoice {
  * `project` is the chart's project id, or null when no project of the plan matched at import (`label` keeps the name it
  * was filed under). `dueByContract` is null when there is no date by contract and no invoice date.
  */
-export interface StoredPayment {
+export interface StoredPayment extends Readonly<StoredTerms> {
   readonly id: string;
-  readonly project: string | null;
   readonly label: string;
-  readonly title: string;
   readonly epic: string | null;
   readonly task: string | null;
-  readonly amount: Money;
-  readonly dueByContract: string | null;
-  readonly termsDays: number;
   readonly trigger: 'before' | 'after';
   readonly invoices: readonly StoredInvoice[];
   readonly received: readonly StoredReceipt[];
-  readonly log: readonly LogEntry<PaymentAction>[];
+  readonly log: readonly StoredStep[];
 }
 
 /** The planning rates and when the payments were imported, `2026-12-03T22:40`. */
@@ -73,6 +81,25 @@ export interface StoredFinance {
 export interface StoredCost extends Omit<GanttCost, 'amount' | 'currency' | 'log'> {
   readonly amount: Money;
   readonly log: readonly LogEntry<CostAction>[];
+}
+
+/** The terms of a payment alone. */
+export function termsOf({ project, title, amount, dueByContract, termsDays }: StoredTerms): StoredTerms {
+  return { project, title, amount, dueByContract, termsDays };
+}
+
+/**
+ * A line of a payment's log as the chart reads it, at its place in the log.
+ *
+ * @remarks
+ * The page offers «Restore» on a line with `before` and hands its fields back with the payment, `step` among them, so
+ * the save names the very line. A line from when the payment had no project carries none: there is nothing the chart
+ * could draw it back to.
+ */
+export function stepShown({ before, ...entry }: StoredStep, step: number): PaymentLogEntry {
+  if (before === undefined || before.project === null) return entry;
+  const { amount, project, ...rest } = before;
+  return { ...entry, before: { ...rest, project, amount: major(amount), currency: amount.currency, step } };
 }
 
 /** A receipt as the chart reads it. */

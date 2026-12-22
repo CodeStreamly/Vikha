@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { CostAction } from '@vikha/domain';
+import { termsOf } from '../../src/domain/stored.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
@@ -35,6 +36,9 @@ test("one workspace's payments and planning rates are not read or changed throug
     assert.deepEqual([await theirs.all(), await theirs.get('PL-1'), await theirs.finance()], [[], null, null]);
     const step = makeLogEntry('receipt.add', { comment: 'ok' });
     await assert.rejects(theirs.keepReceipts({ id: 'PL-1', seen: 0 }, [makeReceipt()], step), /no payment PL-1/);
+    const terms = termsOf(storedPayment('PL-1'));
+    const edit = { ...makeLogEntry('payment.edit', { comment: 'ok' }), before: terms };
+    await assert.rejects(theirs.keepTerms({ id: 'PL-1', seen: 0 }, terms, edit), /no payment PL-1/);
     assert.deepEqual(await theirs.removed('PL-1'), []);
     assert.deepEqual((await ours.get('PL-1'))?.received, storedPayment('PL-1').received);
   });

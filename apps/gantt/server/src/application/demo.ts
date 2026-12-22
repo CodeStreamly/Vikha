@@ -14,7 +14,8 @@ import { problemsChosen, type WorkspaceEdit } from '../domain/workspaceChange.ts
 import type { DemoContent, DemoCost, DemoReceipt, DemoSpan } from './ports.ts';
 import type { WorkspaceEntry } from './workspacePorts.ts';
 import type { TeamAccess } from './teamAccess.ts';
-import type { CostsService, PaymentsService } from './money.ts';
+import type { CostsService } from './costs.ts';
+import type { PaymentsService } from './money.ts';
 import type { PlanService } from './refresh.ts';
 
 /** Why the demo's first changes were made, as its history says. */

@@ -102,7 +102,13 @@ export interface GanttReceipt {
 }
 
 /** What a receipt form records; `receipt.restore` is the «Undo» of a delete. */
-export type PaymentAction = 'receipt.add' | 'receipt.edit' | 'receipt.delete' | 'receipt.restore';
+export type ReceiptAction = 'receipt.add' | 'receipt.edit' | 'receipt.delete' | 'receipt.restore';
+
+/** What changes a payment's own terms; `payment.assign` puts one off the chart in its place. */
+export type TermsAction = 'payment.edit' | 'payment.assign' | 'payment.restore';
+
+/** Every action of a payment's history. */
+export type PaymentAction = ReceiptAction | TermsAction;
 
 /** What a procurement window records; `cost.restore` is the «Undo» of a delete. */
 export type CostAction = 'cost.add' | 'cost.edit' | 'cost.delete' | 'cost.restore';
@@ -125,26 +131,38 @@ export interface Change<A extends string> {
 }
 
 /** The change a receipt form sends. */
-export type PaymentChange = Change<PaymentAction>;
+export type ReceiptChange = Change<ReceiptAction>;
+
+/** The change a payment's window sends with new terms. */
+export type TermsChange = Change<TermsAction>;
 
 /** The change a procurement window sends. */
 export type CostChange = Change<CostAction>;
 
-/** A payment as the chart draws it. */
-export interface GanttPayment {
-  id: string;
+/** The terms of a payment a person may change; no day by contract: not agreed. */
+export interface PaymentTerms {
   project: string;
   title: string;
-  epic: string | null;
-  task: string | null;
   amount: number;
   currency: string;
-  dueByContract: IsoDate;
+  dueByContract: IsoDate | null;
   termsDays: number;
+}
+
+/** A line of a payment's history; one that changed its terms carries those before it and its place in the history. */
+export interface PaymentLogEntry extends LogEntry<PaymentAction> {
+  before?: PaymentTerms & { step: number };
+}
+
+/** A payment as the chart draws it. */
+export interface GanttPayment extends PaymentTerms {
+  id: string;
+  epic: string | null;
+  task: string | null;
   invoices: GanttInvoice[];
   received: GanttReceipt[];
   trigger?: 'before' | 'after';
-  log?: LogEntry<PaymentAction>[];
+  log?: PaymentLogEntry[];
 }
 
 /** The kinds of procurement. */
@@ -189,9 +207,10 @@ export interface Worklog {
   key: string;
 }
 
-/** A receivable the chart cannot place: no project of the plan, or no date at all. */
+/** A receivable the chart cannot place: no project of the plan, or no date at all (`project` then names its own). */
 export interface UnplacedPayment {
   id: string;
+  project?: string;
   label: string;
   title: string;
   amount: number;
@@ -199,6 +218,7 @@ export interface UnplacedPayment {
   dueByContract: IsoDate | null;
   received: GanttReceipt[];
   reason: 'noProject' | 'noDate';
+  log?: PaymentLogEntry[];
 }
 
 /** The plan the server sends. */

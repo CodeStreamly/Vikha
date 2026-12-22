@@ -6,15 +6,7 @@
  * @remarks
  * Infrastructure implements these ports.
  */
-import type {
-  GanttCost,
-  GanttPayment,
-  IsoDate,
-  WorkspaceChange,
-  WorkspaceMember,
-  WorkspaceView,
-  WorkspaceWhy,
-} from '@vikha/domain';
+import type { GanttCost, IsoDate, WorkspaceChange, WorkspaceMember, WorkspaceView, WorkspaceWhy } from '@vikha/domain';
 import type {
   CostChange,
   GanttSettingsShape,
@@ -95,15 +87,16 @@ export class ServerFailureError extends Error {
   }
 }
 
-/** Payments in our database: money received is recorded there, never in the task source. */
+/** Payments in our database: money received and new terms are kept there, never in the task source. */
 export interface PaymentsStore {
   /**
-   * Keep the payment's receipts with the change.
+   * Keep the payment's receipts, or its own terms, with the change its action names.
    *
    * @remarks
-   * Resolves to the saved payment with its log; rejects with the message the form shows.
+   * Resolves to the saved payment with its log; rejects with the message the form shows. The payment is typed by the
+   * design system's contract, which takes it back, though the day by contract may be null (not agreed) in it too.
    */
-  save(payment: WindowPayment, change: PaymentChange): Promise<GanttPayment>;
+  save(payment: WindowPayment, change: PaymentChange): Promise<WindowPayment>;
   /**
    * The official rate of that day in dollars per unit, or null when there is none.
    *

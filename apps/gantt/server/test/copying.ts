@@ -11,7 +11,8 @@
  * while its tracker has a site. A demo's today is the copy's `calendar.demo`, 2026-12-04
  * unless a test moves it. Pinned by `test/smoke/copyFactories.test.ts`.
  */
-import { CostsService, PaymentsService } from '../src/application/money.ts';
+import { CostsService } from '../src/application/costs.ts';
+import { PaymentsService } from '../src/application/money.ts';
 import type { WorkspaceMember } from '@vikha/domain';
 import type {
   DemoContent,

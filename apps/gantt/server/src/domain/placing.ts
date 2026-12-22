@@ -4,8 +4,8 @@
  * The database's payments on the plan: what can be drawn, and what cannot, listed apart and never guessed.
  *
  * @remarks
- * A payment whose project is not in the plan, or that has no date at all, is not on the chart but in `unplaced`, with
- * its reason. A payment of nothing (amount 0) is not shown. An epic or invoice task the task source does not have is dropped from
+ * A payment whose project is not in the plan, or that has neither a day by contract nor a milestone of the plan to
+ * expect it from, is not on the chart but in `unplaced`, with its reason. A payment of nothing (amount 0) is not shown. An epic or invoice task the task source does not have is dropped from
  * the payment. Each such case is one line in `gaps`.
  */
 import {
@@ -16,7 +16,7 @@ import {
   type GanttPlan,
   type UnplacedPayment,
 } from '@vikha/domain';
-import { invoiceShown, receiptShown, type StoredFinance, type StoredPayment } from './stored.ts';
+import { invoiceShown, receiptShown, stepShown, type StoredFinance, type StoredPayment } from './stored.ts';
 
 /** The prefix of every note about payments: they go only to one who sees them all (`seen.ts`). */
 export const PAYMENTS_NOTE = 'Payments: ';
@@ -30,7 +30,7 @@ export interface Attached {
 }
 
 /** A stored payment as the chart draws it: the epic and invoice task only when the task source has them. */
-export function shown(p: StoredPayment, due: string, byKey: ReadonlyMap<string, GanttItem>): GanttPayment {
+export function shown(p: StoredPayment, byKey: ReadonlyMap<string, GanttItem>): GanttPayment {
   const out: GanttPayment = {
     id: p.id,
     project: p.project ?? '',
@@ -39,14 +39,24 @@ export function shown(p: StoredPayment, due: string, byKey: ReadonlyMap<string, 
     task: p.task !== null && byKey.has(p.task) ? p.task : null,
     amount: major(p.amount),
     currency: p.amount.currency,
-    dueByContract: due,
+    dueByContract: p.dueByContract,
     termsDays: p.termsDays,
     trigger: p.trigger,
     invoices: p.invoices.map(invoiceShown),
     received: p.received.map(receiptShown),
   };
-  if (p.log.length > 0) out.log = [...p.log];
+  if (p.log.length > 0) out.log = p.log.map(stepShown);
   return out;
+}
+
+/** Why the chart cannot draw the payment: no project of these, or no day and no milestone; null when it can. */
+export function whyUnplaced(
+  p: StoredPayment,
+  projects: ReadonlySet<string>,
+  byKey: ReadonlyMap<string, GanttItem>,
+): UnplacedPayment['reason'] | null {
+  if (p.project === null || !projects.has(p.project)) return 'noProject';
+  return p.dueByContract !== null || (p.epic !== null && byKey.has(p.epic)) ? null : 'noDate';
 }
 
 /** A payment the chart cannot place, with its reason. */
@@ -60,6 +70,8 @@ function unplacedOf(p: StoredPayment, reason: UnplacedPayment['reason']): Unplac
     dueByContract: p.dueByContract,
     received: p.received.map(receiptShown),
     reason,
+    ...(p.project !== null && reason === 'noDate' ? { project: p.project } : {}),
+    ...(p.log.length > 0 ? { log: p.log.map(stepShown) } : {}),
   };
 }
 
@@ -78,17 +90,16 @@ export function place(stored: readonly StoredPayment[], finance: StoredFinance, 
       got.gaps.push(`${p.id}: nothing to receive (amount 0 or less); not shown`);
       continue;
     }
-    const due = p.dueByContract;
-    const isOnPlan = p.project !== null && projects.has(p.project);
-    if (!isOnPlan || due === null) {
-      const why = isOnPlan ? 'no date' : `no project of the plan for «${p.label}»`;
+    const reason = whyUnplaced(p, projects, byKey);
+    if (reason !== null) {
+      const why = reason === 'noDate' ? 'no date' : `no project of the plan for «${p.label}»`;
       got.gaps.push(`${p.id}: ${why}; listed as not on the chart`);
-      got.unplaced.push(unplacedOf(p, isOnPlan ? 'noDate' : 'noProject'));
+      got.unplaced.push(unplacedOf(p, reason));
       continue;
     }
     const missing = [p.epic, p.task].filter((key): key is string => key !== null && key !== '' && !byKey.has(key));
     got.gaps.push(...missing.map((key) => `${p.id}: ${key} is not among the tasks`));
-    got.payments.push(shown(p, due, byKey));
+    got.payments.push(shown(p, byKey));
   }
   return got;
 }
