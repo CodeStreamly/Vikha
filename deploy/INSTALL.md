@@ -59,10 +59,15 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
 
 4. **Prepare the folder:** run `bash install.sh` in it; it needs no password and no root. Expected: its last line
    `install: ... is ready`, and `.env`, `secrets/`, `team/`, `finance/`, `backups/` exist. It never overwrites a copy.
-   **Brought back from an old copy:** run `bash install.sh --from <the old copy's folder>` instead. It takes the old
-   copy's secrets (`workspace.key`, which opens the tokens kept in the data, among them), team, finance, dumps and
-   settings, and prints the newest dump and three commands. Do step 5, skip steps 6 to 8 (they came with it), run
-   the three commands in order instead of step 9, then step 10. The volumes are named by the project, `vikha`
+   **Brought back from an old copy:** if the old copy still runs, stop it first, in its folder: `docker compose stop`.
+   It writes a last dump as it stops; without it, what was entered since the day's dump does not come. Then run
+   `bash install.sh --from <the old copy's folder>` in the new folder instead. It takes the old copy's secrets
+   (`workspace.key`, which opens the tokens kept in the data, among them), team, finance, dumps, settings and
+   `compose.override.yaml`, and prints the newest dump and three commands. If it says that `workspace.key` is missing,
+   run the command it prints before anything else. Do step 5, skip steps 6 to 8 (they came with it), run the three
+   commands one by one instead of step 9, then step 10. Expected: each exits 0; when the second fails, stop: nothing
+   was loaded, and starting the copy would open it empty. For an old copy of an earlier release the third is
+   `bash upgrade.sh <VERSION>`, which moves its data to this release and goes back to the old one if that fails. The volumes are named by the project, `vikha`
    (`name:` in `compose.yaml`) unless `.env` sets `COMPOSE_PROJECT_NAME`, whatever the folder: if
    `docker volume ls` already shows `<that name>_db` (the old copy's data still in Docker), stop and ask the person.
 
@@ -214,6 +219,7 @@ docker compose up -d
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `denied` or `unauthorized` pulling `ghcr.io/codestreamly/vikha` | An old login to ghcr.io is in the way: `docker logout ghcr.io`, then try again.             |
 | `install: this copy has everything` in a folder meant to be new | The folder is a copy already, left as it was: use another folder, or update this one.       |
+| `install: ... runs <version>, newer than this bundle's`         | The old copy's data is newer than this bundle: do step 3 again with that version or later.  |
 | `port is already allocated`                                     | Another copy or program holds `VIKHA_PORT`: pick another port in `.env` (step 5).           |
 | The address does not answer, `/health` on `127.0.0.1` does      | No OrbStack, or `VIKHA_DOMAIN` is not a `.local` name: use `http://127.0.0.1:<VIKHA_PORT>`. |
 | The red bar says «No Atlassian settings»                        | Step 6 or 7 is missing; after fixing, `docker compose up -d` and reload the page.           |

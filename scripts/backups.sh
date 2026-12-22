@@ -89,17 +89,18 @@ restore_list() {
 # Arguments: the container, the dump on this machine, the user to connect as, then pg_restore's own options.
 # Owners and grants are never restored (--no-owner --no-acl): the loading role owns what it loads, and the dump's
 # `ALTER DEFAULT PRIVILEGES FOR ROLE postgres` would be refused to the app's role and fail the whole load.
+# Each step returns its own failure: install.sh prints this call for a shell that does not stop at an error.
 restore_into() {
   local container="$1" dump="$2" user="$3"
   shift 3
-  docker cp "${dump}" "${container}:/tmp/vikha-restore.dump" >/dev/null
+  docker cp "${dump}" "${container}:/tmp/vikha-restore.dump" >/dev/null || return 1
   local contents kept
-  contents="$(docker exec "${container}" pg_restore --list /tmp/vikha-restore.dump)"
+  contents="$(docker exec "${container}" pg_restore --list /tmp/vikha-restore.dump)" || return 1
   # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
   kept="$(restore_list <<< "${contents}")"
-  docker exec -i "${container}" sh -c 'cat > /tmp/vikha-restore.list' <<< "${kept}"
+  docker exec -i "${container}" sh -c 'cat > /tmp/vikha-restore.list' <<< "${kept}" || return 1
   docker exec "${container}" pg_restore --username="${user}" --dbname=postgres --single-transaction \
-    --use-list=/tmp/vikha-restore.list --no-owner --no-acl "$@" /tmp/vikha-restore.dump
+    --use-list=/tmp/vikha-restore.list --no-owner --no-acl "$@" /tmp/vikha-restore.dump || return 1
   docker exec "${container}" rm -f /tmp/vikha-restore.dump /tmp/vikha-restore.list
 }
 

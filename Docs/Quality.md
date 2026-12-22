@@ -86,6 +86,10 @@ throwaway PostgreSQL 17, and `image` in a job of its own. Left out, each for its
 so the stages run unsandboxed there and the run records no green tree: the local run stays what a commit needs; CI
 is the same check where the owner's Mac is not, such as a pull request from a cloud agent.
 
+One check runs only there, since it needs Docker: `.github/workflows/copy-back.yml` brings a copy back from an old
+copy's folder with real containers and a real dump (`scripts/checks/copy_back.sh`), when the bundle, the image, the
+migrations or the workspaces' store change.
+
 The repository is public, so GitHub's own security scanning runs on it at no cost. It is set in the repository's
 Settings → Advanced Security, not in a file, so nothing here can switch it off. An alert there is read like a red
 stage: fixed, or dismissed with its reason written in the dismissal.

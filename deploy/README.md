@@ -214,7 +214,8 @@ An AI agent works in the copy at `https://<VIKHA_DOMAIN>/mcp` with the copy's ke
 The tokens a workspace keeps in the database are sealed with `secrets/workspace.key`, which every start puts back
 into the volume, so a dump comes back whole only beside the folder's key: restore in the same folder, or install a
 new folder with `bash install.sh --from <the old folder>`, which takes the key, the other secrets, the settings and
-the dumps, and prints these commands for the newest dump (`INSTALL.md`, step 4). The newest dump of `backups/` loads into the
+the dumps, and prints these commands for the newest dump, the last one `upgrade.sh` when the old copy ran an earlier
+release (`INSTALL.md`, step 4). The newest dump of `backups/` loads into the
 copy's empty database as the app's role, in one transaction, the way `scripts/restore.sh` loads one in development
 (`restore_into` in `backups.sh`):
 

@@ -1,0 +1,152 @@
+# SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+# SPDX-License-Identifier: AGPL-3.0-only
+"""What the check of a copy brought back puts in and reads (copy_state.py, #375), over a copy in memory.
+
+`FakeCopy` answers the few routes the check asks as the server does (`apps/gantt/server/src/interface/`): a person
+is who their cookie names, a workspace is open as the cookie says, and a new one is opened by making it.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+
+import copy_state
+import pytest
+from copy_state import Answer, Browser, CopyError
+from parsing import Json, parse_json
+
+
+def workspace(name: str, people: list[str]) -> dict[str, Json]:
+    """A workspace as the copy keeps it, with these people and no money."""
+    team: list[Json] = [{"id": f"id-{person}", "name": person, "email": None} for person in people]
+    tracker: Json = {"site": "", "tokenSet": False}
+    return {"name": name, "settings": {"name": name, "tracker": tracker, "team": team}, "payments": [], "costs": []}
+
+
+@dataclass
+class FakeCopy:
+    """A copy whose first workspace is Acme's, Nadia its owner, with one payment imported."""
+
+    kept: dict[str, dict[str, Json]] = field(default_factory=dict)
+    owners: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Acme's workspace, as the first start drafts it from the team file."""
+        self.kept["w0"] = {**workspace("Acme", ["Nadia", "Omar"]), "payments": [{"id": "PAY-1"}]}
+
+    def make(self, name: str, owner: str, people: list[str]) -> Answer:
+        """A workspace of this person's beside the others, opened."""
+        made = f"w{len(self.kept)}"
+        self.kept[made] = workspace(name, people)
+        self.owners[made] = owner
+        return Answer(201, "{}", (f"open={made}; Path=/; Secure",))
+
+    def enter(self, name: str) -> Answer:
+        """Entered by name: the first person owns the first workspace, any other gets one of their own."""
+        self.owners.setdefault("w0", name)
+        own = [one for one, owner in self.owners.items() if owner == name]
+        opened = Answer(200, "{}", (f"open={own[0]}; Path=/",)) if own else self.make("Studio", name, [])
+        return Answer(200, "{}", (*opened.cookies, f"who={name}; Path=/; Secure"))
+
+    def write(self, call: str, sent: dict[str, Json], cookies: dict[str, str]) -> Answer:
+        """A change to the open workspace, a switch or a new workspace."""
+        held = self.kept[cookies["open"]]
+        match call:
+            case "POST /api/costs":
+                held["costs"] = [sent["cost"]]
+            case "PUT /api/workspace":
+                settings = copy_state.part(sent, "workspace")
+                tracker = {**copy_state.part(settings, "tracker"), "tokenSet": settings["token"] is not None}
+                held["settings"] = {"name": settings["name"], "tracker": tracker, "team": []}
+            case "PUT /api/session":
+                return Answer(200, "{}", (f"open={sent['workspace']}",))
+            case _:
+                return self.make(str(sent["name"]), cookies["who"], [])
+        return Answer(200, "{}")
+
+    def ask(self, call: str, body: str, cookie: str) -> Answer:
+        """The answer as the server gives it."""
+        cookies = dict(pair.split("=", 1) for pair in cookie.split("; ") if pair)
+        read = parse_json(body or "{}")
+        sent = read if isinstance(read, dict) else {}
+        if call == "POST /api/who":
+            return self.enter(str(sent["name"]))
+        if "who" not in cookies:
+            return Answer(401, '{"error": "Enter first"}')
+        if not call.startswith("GET "):
+            return self.write(call, sent, cookies)
+        held = self.kept[cookies["open"]]
+        rows: Json = [
+            {"id": one, "name": self.kept[one]["name"], "role": "owner", "current": one == cookies["open"]}
+            for one, owner in self.owners.items()
+            if owner == cookies["who"]
+        ]
+        plan: Json = {"people": [], "payments": held["payments"], "costs": held["costs"], "asOf": "now"}
+        answers: dict[str, Json] = {
+            "GET /api/workspaces": {"workspaces": rows},
+            "GET /api/workspace": {"workspace": held["settings"]},
+            "GET /api/plan": {"plan": plan},
+        }
+        return Answer(200, json.dumps(answers[call]))
+
+
+@pytest.fixture(name="filled")
+def fixture_filled() -> FakeCopy:
+    """A copy the check has filled."""
+    copy = FakeCopy()
+    copy_state.fill(copy, "invented-token")
+    return copy
+
+
+def test_ac1_the_data_put_in_is_read_back_for_every_workspace_of_both_people(filled: FakeCopy) -> None:
+    state = parse_json(copy_state.read(filled))
+    assert isinstance(state, dict)
+    named = {person: [row["name"] for row in copy_state.objects(rows)] for person, rows in state.items()}
+    assert named == {"Nadia": ["Acme", "Lumen Works"], "Omar": ["Studio"]}
+    acme = copy_state.objects(state["Nadia"])[0]
+    costs = copy_state.objects(copy_state.part(acme, "money")["costs"])
+    assert [cost["title"] for cost in costs] == ["Design tool"]
+
+
+def test_ac1_reading_twice_gives_the_same_text(filled: FakeCopy) -> None:
+    assert copy_state.read(filled) == copy_state.read(filled)
+
+
+def test_ac1_an_empty_copy_never_passes_for_the_one_filled() -> None:
+    with pytest.raises(CopyError, match="does not hold the procurement Design tool, the workspace Lumen Works with"):
+        copy_state.read(FakeCopy())
+
+
+def test_ac1_a_payment_that_did_not_come_back_is_named(filled: FakeCopy) -> None:
+    filled.kept["w0"]["payments"] = []
+    with pytest.raises(CopyError, match=r"^the copy does not hold the payment PAY-1$"):
+        copy_state.read(filled)
+
+
+def test_ac2_a_token_that_did_not_come_back_is_named(filled: FakeCopy) -> None:
+    filled.kept["w1"] = workspace("Lumen Works", [])
+    with pytest.raises(CopyError, match=r"does not hold the workspace Lumen Works with its tracker's token$"):
+        copy_state.read(filled)
+
+
+def test_a_first_workspace_without_the_team_file_s_people_is_not_filled() -> None:
+    copy = FakeCopy()
+    copy.kept["w0"] = workspace("Acme", ["Omar"])
+    with pytest.raises(CopyError, match="team does not hold Nadia once"):
+        copy_state.fill(copy, "invented-token")
+
+
+def test_a_refusal_is_said_with_the_call_and_the_answer() -> None:
+    with pytest.raises(CopyError, match=r'^GET /api/plan answered 401: {"error": "Enter first"}$'):
+        Browser(FakeCopy()).ask("GET /api/plan")
+
+
+def test_a_copy_that_does_not_answer_is_said_and_fails(capsys: pytest.CaptureFixture[str]) -> None:
+    assert copy_state.main(["read", "http://127.0.0.1:1"]) == 1
+    assert capsys.readouterr().err.startswith("copy_state: ")
+
+
+def test_a_call_with_no_command_shows_how_it_is_run(capsys: pytest.CaptureFixture[str]) -> None:
+    assert copy_state.main([]) == 2
+    assert "copy_state.py read http://127.0.0.1:<port>" in capsys.readouterr().err

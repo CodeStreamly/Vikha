@@ -13,6 +13,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
 from gitrepo import new_repo
 from repo import ROOT
 from shellstubs import SUPABASE, calls, install
@@ -135,6 +136,16 @@ def test_the_restore_list_leaves_out_only_the_schema_public_itself() -> None:
     kept = done.stdout.splitlines()
     assert [line for line in kept if "SCHEMA" in line] == []
     assert [line.split("; ")[0] for line in kept if line[:1].isdigit()] == ["217", "3400", "3401"]
+
+
+@pytest.mark.parametrize("step", ["cp ", "pg_restore --list", "cat > ", "--single-transaction"])
+def test_a_load_that_fails_at_any_step_says_so_to_a_caller_without_errexit(tmp_path: Path, step: str) -> None:
+    refusing = DOCKER.replace('case "$*" in\n', f'case "$*" in\n  *"{step}"*) exit 1 ;;\n')
+    env = plain_env(**install(tmp_path, {"docker": refusing}), STUB_TOC=TOC, STUB_TABLES="")
+    code = f'source "{LIBRARY}"; restore_into db "$1" postgres --role=vikha'  # as install.sh prints it: no `set -e`
+    done = subprocess.run(["bash", "-c", code, "_", "a.dump"], capture_output=True, text=True, env=env, check=False)
+    assert done.returncode == 1
+    assert step in calls(tmp_path)[-1]  # nothing runs after the step that failed
 
 
 def stubs(tmp_path: Path, tables: str | None, **extra: str) -> dict[str, str]:

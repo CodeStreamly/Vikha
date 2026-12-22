@@ -1,0 +1,48 @@
+# A copy brought back from an old copy's folder opens as it was (#375): the images are built from the tree, a copy
+# with invented data is made, dumped and stopped, and two new copies are brought back from its folder with
+# `install.sh --from`, on the same version and on a newer one (scripts/checks/copy_back.sh says each step). Docker is
+# not reachable from the checks on the owner's Mac, so this proof runs here only.
+#
+# It runs when what it proves changes: the bundle's files, the image, the database's migrations, or the code that
+# keeps the workspaces and seals their tokens; and by hand (Actions → copy-back → Run workflow). It needs no secret and
+# pushes nothing.
+name: copy-back
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'deploy/**'
+      - 'scripts/backups.sh'
+      - 'scripts/bundle.sh'
+      - 'scripts/checks/copy_back.sh'
+      - 'scripts/checks/copy_state.py'
+      - 'apps/gantt/Dockerfile'
+      - 'apps/gantt/Dockerfile.dockerignore'
+      - 'apps/gantt/supabase/migrations/**'
+      - 'apps/gantt/server/src/environment.ts'
+      - 'apps/gantt/server/src/infrastructure/sealing.ts'
+      - 'apps/gantt/server/src/infrastructure/database/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/copy-back.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copy-back-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  copy-back:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bring a copy back from an old copy's folder
+        run: bash scripts/checks/copy_back.sh
