@@ -1,0 +1,138 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The agent's tools that read the plan: the plan, its payments and its procurements, whole or only what is asked for,
+ * and the refresh, which answers with the plan or with what it brought.
+ *
+ * @remarks
+ * Every filter is optional, and without one a tool answers with everything the caller's person may see. With one the
+ * answer carries `filter`: what was applied, how many records were left out of those the person may see, and what was
+ * named and is not known. The rules of what a filter keeps are the shared domain's (`filterPlan`).
+ */
+import type { LeftOut, TaskStatus } from '@vikha/domain';
+import { z } from 'zod';
+import { readPlan, refreshPlan, refreshSummary } from '../application/planReading.ts';
+import { heldClock } from '../application/copyParts.ts';
+import { NotConnectedError } from '../application/ports.ts';
+import type { Narrowed, PlanAsk } from '../domain/planAsk.ts';
+import { RefusedError } from '../domain/recording.ts';
+import type { Caller, Registering } from './agentAnswers.ts';
+import { askerOf } from './agentReach.ts';
+import { ADDS, CHART, MONEY, READS, tool } from './agentToolSpec.ts';
+import { firstLine } from './bodies.ts';
+import type { Services } from './services.ts';
+
+/** The statuses a task may have. */
+const STATUSES = ['To Do', 'In Progress', 'In Review', 'Blocked', 'Done', 'Canceled'] as const satisfies TaskStatus[];
+
+/** Names or ids to choose by: at least one, each a short text. */
+const CHOSEN = z.array(z.string().min(1).max(200)).min(1).max(100);
+
+/** The filters every part of the plan answers to: its projects and a period. */
+const PLACED = {
+  projects: CHOSEN.optional().describe('Projects, each by its id or its name'),
+  from: z.iso.date().optional().describe('First day of the period, included; left out: no start'),
+  to: z.iso.date().optional().describe('Last day of the period, included; left out: no end'),
+};
+
+/** The filter by whose a record is. */
+const PEOPLE = CHOSEN.optional();
+
+/** What may be asked of the plan. */
+const PLAN_ASK = z.object({
+  ...PLACED,
+  people: PEOPLE.describe('Only tasks assigned to these people and procurements they own, by id (read_people)'),
+  mine: z.boolean().optional().describe('The same for the person you act for'),
+  task: z.string().min(1).max(200).optional().describe('One task by its key'),
+  statuses: z.array(z.enum(STATUSES)).min(1).optional().describe('Only tasks in these statuses'),
+  overdue: z.boolean().optional().describe('Only tasks past their due day today and not done'),
+  dueBefore: z.iso.date().optional().describe('Only tasks due earlier than this day, done ones too'),
+});
+
+/** What may be asked of the procurements. */
+const COSTS_ASK = z.object({ ...PLACED, people: PEOPLE.describe('Only those these people own, by id (read_people)') });
+
+/** What a refresh may be asked to answer with. */
+const REFRESH_ASK = z.object({
+  answer: z
+    .enum(['plan', 'summary'])
+    .default('plan')
+    .describe('plan: the rebuilt plan and its problems; summary: only what the refresh brought'),
+});
+
+/** The plan the caller's person may see, with only what is asked for. */
+function planFor(services: Services, ask: PlanAsk, caller: Caller): ReturnType<typeof readPlan> {
+  const { plan: plans, workspace: copy } = services;
+  return readPlan({ plans, copy, clock: heldClock(copy) }, ask, askerOf(caller));
+}
+
+/** These parts of the plan; with a filter, what it did to them alone. */
+function partsRead(parts: Partial<Record<keyof LeftOut, unknown>>, filter: Narrowed | undefined): unknown {
+  if (filter === undefined) return parts;
+  const leftOut = Object.entries<number>({ ...filter.leftOut }).filter(([part]) => part in parts);
+  return { ...parts, filter: { ...filter, leftOut: Object.fromEntries(leftOut) } };
+}
+
+/** The plan pulled again; a failed pull is reported and told as the page's Refresh tells it, a missing tracker only told. */
+async function refreshed(
+  services: Services,
+  { answer }: z.infer<typeof REFRESH_ASK>,
+  caller: Caller,
+): Promise<unknown> {
+  const sources = { plans: services.plan, copy: services.workspace };
+  try {
+    return await (answer === 'summary' ? refreshSummary : refreshPlan)(sources, askerOf(caller));
+  } catch (error) {
+    if (error instanceof NotConnectedError) throw new RefusedError(error.message);
+    services.reporter.report(error, { source: 'mcp' });
+    throw new RefusedError(`The refresh failed: ${firstLine(error)}`);
+  }
+}
+
+/** The tools that read the plan and its money. */
+export const READINGS: readonly Registering[] = [
+  tool({
+    ...{ name: 'read_plan', title: 'Read the plan and its problems', hints: READS, need: CHART, input: PLAN_ASK },
+    description:
+      'The plan as the chart draws it, and its problems (notes). The whole plan is long: name only what the question ' +
+      'needs. A project: projects. One task: task. The person’s own tasks: mine. A colleague’s: people. A month or ' +
+      'week: from and to. What is late: overdue. Filters given together must all hold; a parent does not come with ' +
+      'its children. Payments and procurements come with a project or a period, not with a filter of tasks. The ' +
+      'answer’s filter says what was applied, how much was left out and what is not known.',
+    run: planFor,
+  }),
+  tool({
+    ...{ name: 'read_payments', title: 'Read the payments and their receipts', hints: READS, need: MONEY },
+    description:
+      'Every payment with the money received on it, and those the chart could not place. One project’s: projects. ' +
+      'Those expected or paid in a period: from and to.',
+    input: z.object(PLACED),
+    run: async (services, ask, caller) => {
+      const { plan, filter } = await planFor(services, ask, caller);
+      return partsRead({ payments: plan.payments ?? [], unplaced: plan.unplaced ?? [] }, filter);
+    },
+  }),
+  tool({
+    ...{ name: 'read_costs', title: 'Read the procurements', hints: READS, need: MONEY, input: COSTS_ASK },
+    description:
+      'Every procurement: tools, contractors and fees, with their log. One project’s: projects. Those somebody owns: ' +
+      'people. Those paid for in a period: from and to.',
+    run: async (services, ask, caller) => {
+      const { plan, filter } = await planFor(services, ask, caller);
+      return partsRead({ costs: plan.costs }, filter);
+    },
+  }),
+];
+
+/** The refresh. */
+export const REFRESH: Registering = tool({
+  ...{ name: 'refresh_plan', title: 'Pull the tasks again and rebuild the plan', input: REFRESH_ASK, need: CHART },
+  description:
+    'Reads the task tracker again, as the page’s Refresh does. answer: summary says in short when the tasks were ' +
+    'read, how many there are, how many were added, changed or removed since the last read, and the plan’s problems ' +
+    '(notes); read_plan then gives what of the plan you need. answer: plan gives the whole plan, which is long. Name ' +
+    'the one you want: without it the answer is the plan today, and becomes the summary no sooner than two weeks ' +
+    'after the release that brought this choice.',
+  hints: { ...ADDS, idempotentHint: true, openWorldHint: true },
+  run: refreshed,
+});

@@ -1,0 +1,169 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A filtered plan's records: which tasks, payments and procurements each filter keeps, the period's edges, a record
+ * with no dates, a parent beside its children, overdue on the day itself and after, and the filters together.
+ *
+ * @remarks
+ * The filters are asked on Thursday 3 Dec 2026, the plan's own day.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import type { GanttCost, GanttItem } from '../src/plan.ts';
+import { filterPlan, isFiltering, type PlanFilter } from '../src/planFilter.ts';
+import { makeCost, makePayment, makePlan, makeUnplaced, makeWork } from './plans.ts';
+
+/** The day the filters are asked. */
+const TODAY = '2026-12-03';
+
+/** Whether the filter keeps a task of these fields. */
+function isTaskKept(filter: PlanFilter, over: Partial<GanttItem> = {}): boolean {
+  return filterPlan(makePlan({ items: [makeWork(over)] }), filter, TODAY).plan.items.length === 1;
+}
+
+/** Whether the filter keeps a procurement of these fields. */
+function isCostKept(filter: PlanFilter, over: Partial<GanttCost> = {}): boolean {
+  return filterPlan(makePlan({ costs: [makeCost(over)] }), filter, TODAY).plan.costs?.length === 1;
+}
+
+/** Each named case with whether it was kept. */
+type Cases = readonly (readonly [string, PlanFilter, Partial<GanttItem>, boolean])[];
+
+/** The task runs from 7 to 11 Dec unless a case says otherwise. */
+const TASK_CASES: Cases = [
+  ['a period that ends on its first day', { from: '2026-12-01', to: '2026-12-07' }, {}, true],
+  ['a period that ends the day before it starts', { from: '2026-12-01', to: '2026-12-06' }, {}, false],
+  ['a period that starts on its due day', { from: '2026-12-11', to: '2026-12-31' }, {}, true],
+  ['a period that starts the day after its due day', { from: '2026-12-12', to: '2026-12-31' }, {}, false],
+  ['a period inside it', { from: '2026-12-08', to: '2026-12-09' }, {}, true],
+  ['a period with no end', { from: '2026-12-11' }, {}, true],
+  ['a period with no end, begun after it', { from: '2026-12-12' }, {}, false],
+  ['a period with no start', { to: '2026-12-07' }, {}, true],
+  ['a period with no start, over before it', { to: '2026-12-06' }, {}, false],
+  ['a period, with no dates', { from: '2026-01-01', to: '2027-12-31' }, { start: null, due: null }, false],
+  ['a period of its only day, its start', { from: '2026-12-07', to: '2026-12-07' }, { due: null }, true],
+  ['a period after its only day, its start', { from: '2026-12-08' }, { due: null }, false],
+  ['a period of its only day, its due day', { from: '2026-12-11', to: '2026-12-11' }, { start: null }, true],
+  ['a period of its due day, set before its start', { to: '2026-12-02' }, { due: '2026-12-01' }, true],
+  ['overdue, due yesterday', { overdue: true }, { due: '2026-12-02' }, true],
+  ['overdue, due today', { overdue: true }, { due: '2026-12-03' }, false],
+  ['overdue, done', { overdue: true }, { due: '2026-12-02', cat: 'done' }, false],
+  ['overdue, with no due day', { overdue: true }, { due: null }, false],
+  ['overdue not asked for', { overdue: false }, {}, true],
+  ['due before the day after its due day', { dueBefore: '2026-12-12' }, {}, true],
+  ['due before its due day', { dueBefore: '2026-12-11' }, {}, false],
+  ['due before a day, done', { dueBefore: '2026-12-12' }, { cat: 'done' }, true],
+  ['due before a day, with no due day', { dueBefore: '2026-12-12' }, { due: null }, false],
+  ['its project among others', { projects: ['app', 'site'] }, {}, true],
+  ['its project, with no dates and no period asked', { projects: ['site'] }, { start: null, due: null }, true],
+  ['another project', { projects: ['app'] }, {}, false],
+  ['a project, being of none', { projects: ['site'] }, { project: null }, false],
+  ['no project known', { projects: [] }, {}, false],
+  ['its assignee among others', { people: ['omar', 'dana'] }, {}, true],
+  ['another person', { people: ['omar'] }, {}, false],
+  ['a person, assigned to nobody', { people: ['dana'] }, { assignee: null }, false],
+  ['its key', { task: 'AC-1' }, {}, true],
+  ['another key', { task: 'AC-2' }, {}, false],
+  ['its status among others', { statuses: ['Blocked', 'In Progress'] }, {}, true],
+  ['another status', { statuses: ['Blocked'] }, {}, false],
+  ['its project and another person', { projects: ['site'], people: ['omar'] }, {}, false],
+  ['its person and a period it is not in', { people: ['dana'], to: '2026-12-06' }, {}, false],
+  ['its status and overdue, which it is not', { statuses: ['In Progress'], overdue: true }, {}, false],
+];
+
+for (const [name, filter, over, isKept] of TASK_CASES) {
+  test(`a task asked for by ${name} is ${isKept ? 'kept' : 'left out'}`, () => {
+    assert.equal(isTaskKept(filter, over), isKept);
+  });
+}
+
+test('a parent does not come with its children, nor a child with its parent; the child still names it', () => {
+  const [parent, child] = [
+    makeWork({ key: 'AC-9', type: 'epic', assignee: 'omar' }),
+    makeWork({ parent: 'AC-9', epic: 'AC-9' }),
+  ];
+  const plan = makePlan({ items: [parent, child] });
+  assert.deepEqual(
+    [filterPlan(plan, { people: ['dana'] }, TODAY), filterPlan(plan, { task: 'AC-9' }, TODAY)].map((filtered) =>
+      filtered.plan.items.map(({ key, epic }) => [key, epic]),
+    ),
+    [[['AC-1', 'AC-9']], [['AC-9', null]]],
+  );
+});
+
+test('a payment is in a period on the day it is expected and each day money came, not by its contract day', () => {
+  const milestone = makeWork({ key: 'AC-9', type: 'epic', due: '2026-12-11' });
+  const payment = makePayment({ received: [{ date: '2026-11-05', amount: 10 }] });
+  const plan = makePlan({ items: [milestone], payments: [payment] });
+  const kept = (from: string, to = from): number | undefined =>
+    filterPlan(plan, { from, to }, TODAY).plan.payments?.length;
+  assert.deepEqual(
+    [kept('2026-12-21'), kept('2026-11-05'), kept('2026-12-15'), kept('2026-11-06', '2026-12-20')],
+    [1, 1, 0, 0],
+  );
+});
+
+test('a receivable the chart could not place is in a period by its contract and receipts, and of no project', () => {
+  const plan = makePlan({ unplaced: [makeUnplaced({ received: [{ date: '2026-11-05', amount: 10 }] })] });
+  const kept = (filter: PlanFilter): number | undefined => filterPlan(plan, filter, TODAY).plan.unplaced?.length;
+  assert.deepEqual(
+    [
+      kept({ from: '2026-12-15', to: '2026-12-15' }),
+      kept({ to: '2026-11-05' }),
+      kept({ from: '2026-12-16' }),
+      kept({ projects: ['site'] }),
+      kept({ people: ['dana'] }),
+    ],
+    [1, 1, 0, 0, 0],
+  );
+});
+
+test('a procurement paid once is in a period on its day; a repeating one until its last day, or without end', () => {
+  const later = { from: '2027-01-01' };
+  assert.deepEqual(
+    [
+      isCostKept(later),
+      isCostKept(later, { to: '2026-12-31' }),
+      isCostKept(later, { to: '2027-01-01' }),
+      isCostKept(later, { billing: 'once' }),
+      isCostKept({ from: '2026-12-01', to: '2026-12-01' }, { billing: 'once' }),
+      isCostKept({ to: '2026-11-30' }),
+    ],
+    [true, false, true, false, true, false],
+  );
+});
+
+test('a procurement is kept by its project and its owner', () => {
+  assert.deepEqual(
+    [
+      isCostKept({ projects: ['site'] }),
+      isCostKept({ projects: ['app'] }),
+      isCostKept({ people: ['dana'] }, { owner: 'dana' }),
+      isCostKept({ people: ['dana'] }),
+    ],
+    [true, false, true, false],
+  );
+});
+
+test('what is asked only of a task keeps no payment and no procurement, and a person no payment', () => {
+  const plan = makePlan({ items: [makeWork()], payments: [makePayment()], costs: [makeCost({ owner: 'dana' })] });
+  const asked: PlanFilter[] = [{ task: 'AC-1' }, { statuses: ['In Progress'] }, { dueBefore: '2027-01-01' }];
+  assert.deepEqual(
+    [...asked, { people: ['dana'] }].map((filter) => filterPlan(plan, filter, TODAY).leftOut),
+    [
+      { items: 0, payments: 1, costs: 1 },
+      { items: 0, payments: 1, costs: 1 },
+      { items: 0, payments: 1, costs: 1 },
+      { items: 0, payments: 1, costs: 0 },
+    ],
+  );
+});
+
+test('a filter with nothing in it, or not asking for overdue, asks for the whole plan', () => {
+  assert.deepEqual(
+    [{}, { overdue: false, task: undefined }, { overdue: true }, { projects: [] }, { to: '2026-12-01' }].map(
+      isFiltering,
+    ),
+    [false, false, true, true, true],
+  );
+});

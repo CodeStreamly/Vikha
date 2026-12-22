@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { loadOf } from '../src/load.ts';
 import { expectedDue } from '../src/paymentDue.ts';
+import { filterPlan } from '../src/planFilter.ts';
 import {
   makeCost,
   makeLoadRules,
@@ -17,6 +18,7 @@ import {
   makePerson,
   makePlan,
   makeTimeOff,
+  makeUnplaced,
   makeWork,
   makeWorklog,
 } from './plans.ts';
@@ -99,4 +101,17 @@ test('the procurement is the site’s monthly design tool since 1 Dec 2026, a ch
       { field: 'due', from: null, to: '2026-12-11', by: 'dana', at: '2026-12-01' },
     ],
   );
+});
+
+test('the receivable is due by contract on 15 Dec 2026, of no project of the plan', () => {
+  const unplaced = makeUnplaced();
+  assert.deepEqual(
+    [
+      [unplaced.id, unplaced.amount, unplaced.dueByContract, unplaced.received, unplaced.reason],
+      makeUnplaced({ dueByContract: null }).dueByContract,
+    ],
+    [['P-9', 1000, '2026-12-15', [], 'noProject'], null],
+  );
+  const plan = makePlan({ costs: [makeCost()], unplaced: [unplaced] });
+  assert.deepEqual(filterPlan(plan, { projects: ['site'] }, plan.today).leftOut, { items: 0, unplaced: 1, costs: 0 });
 });

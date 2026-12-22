@@ -17,6 +17,7 @@ import type {
   GanttPlan,
   LogEntry,
   TimeOffEntry,
+  UnplacedPayment,
   Worklog,
 } from '../src/plan.ts';
 
@@ -81,6 +82,15 @@ export function makeCost(over: Partial<GanttCost> = {}): GanttCost {
     log: [],
     ...paid,
     ...unset,
+    ...over,
+  };
+}
+
+/** 1,000 EUR by contract on 15 Dec 2026 for a project the plan does not have, nothing received. */
+export function makeUnplaced(over: Partial<UnplacedPayment> = {}): UnplacedPayment {
+  return {
+    ...{ id: 'P-9', label: 'Lumen Works', title: 'Advance', amount: 1000, currency: 'EUR' },
+    ...{ dueByContract: '2026-12-15', received: [], reason: 'noProject' },
     ...over,
   };
 }

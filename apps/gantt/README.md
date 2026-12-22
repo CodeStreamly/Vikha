@@ -169,6 +169,16 @@ client that declares no elicitation, which includes every client of the 2025 pro
 at a time), is told to use Settings or the page, and nothing runs. Each question and its answer is a line in the
 server's log.
 
+The whole plan is long, so `read_plan` takes filters, each optional: `projects` (id or name), `people` (id), `mine`,
+`task` (key), `from` and `to`, `statuses`, `overdue`, `dueBefore`; `read_payments` takes the projects and the period,
+`read_costs` those and the owners. They run after the person's rights, and what each keeps is one rule for every
+surface (`packages/domain/src/planFilter.ts`). The answer's `filter` says what was applied, how many records were left
+out of those the person may see, and what was named and is not known, in the same words whether it does not exist or
+the person may not see it. Without a filter each answers with everything. `refresh_plan` answers with the plan, or with `answer: "summary"` in
+short: when the tasks were read, how many there are, how many were added, changed or removed, and the plan's problems.
+The summary becomes the answer to a call that names none no sooner than two weeks after the release that brings the
+choice, so an agent names the one it wants.
+
 An agent on MCP 2026-07-28 can also follow the plan instead of reading it again and again: the copy offers MCP's
 Events extension (`src/interface/agentEvents.ts`, experimental in the SDK), by poll and by push (no webhook). The
 events are `milestone.moved` (a milestone's due day moved, from and to, by whom), `milestone.late` (a milestone not
@@ -289,8 +299,8 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             changes.ts (/api/changes, the stream that tells an open page something changed),
                             connections.ts (/api/connections, the connected AI clients),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
-                            mcp.ts (/mcp for agents), agentTools.ts, agentRecords.ts and agentAsks.ts (its tools,
-                            those a person confirms last), agentAnswers.ts (what they share),
+                            mcp.ts (/mcp for agents), agentTools.ts, agentPlan.ts, agentRecords.ts, agentAsks.ts (its tools,
+                            those a person confirms last), agentToolSpec.ts, agentAnswers.ts (what they share),
                             agentKey.ts (a workspace's agent key), oauth.ts (the sign-in's discovery, registration
                             and tokens), consent.ts (/mcp/authorize and the consent window's answers), workspace.ts
                             (/api/workspace, the settings the copy runs on, read and saved with why;

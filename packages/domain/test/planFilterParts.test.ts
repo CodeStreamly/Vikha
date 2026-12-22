@@ -1,0 +1,112 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * What a filtered plan carries beside its records: the projects, hours, people and days away that describe them, the
+ * plan's own facts as they were, and how much was left out of each part the plan holds.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import type { GanttPlan } from '../src/plan.ts';
+import { filterPlan } from '../src/planFilter.ts';
+import {
+  makeCost,
+  makeLogged,
+  makePayment,
+  makePerson,
+  makePlan,
+  makeTimeOff,
+  makeWork,
+  makeWorklog,
+} from './plans.ts';
+
+/** The day the filters are asked. */
+const TODAY = '2026-12-03';
+
+/** The ids of everyone named somewhere in the plan, and Ira, whom nothing names. */
+const EVERYONE = ['dana', 'omar', 'nadia', 'lee', 'pat', 'kim', 'ola', 'ira'];
+
+/** Dana's task on the site, Omar's on the app, and the money of both, each touched by somebody else. */
+function makeWholePlan(): GanttPlan {
+  const moved = { field: 'due' as const, from: null, to: '2026-12-11', by: 'nadia', at: '2026-11-20' };
+  return makePlan({
+    people: EVERYONE.map((id) => makePerson({ id, name: id })),
+    projects: ['site', 'app', 'idle'].map((id) => ({ id, name: id, priority: 1, team: id === 'site' ? ['kim'] : [] })),
+    items: [makeWork({ history: [moved] }), makeWork({ key: 'AC-2', project: 'app', assignee: 'omar' })],
+    worklogs: [makeWorklog({ person: 'lee' }), makeWorklog({ key: 'AC-2', person: 'omar' })],
+    timeOff: [
+      makeTimeOff(),
+      makeTimeOff({ from: '2027-01-04', to: '2027-01-05' }),
+      makeTimeOff({ person: 'omar' }),
+      makeTimeOff({ person: 'ira' }),
+      makeTimeOff({ person: 'lee' }),
+    ],
+    payments: [makePayment({ log: [makeLogged('receipt.add', 'pat')] })],
+    costs: [makeCost({ owner: 'ola' }), makeCost({ id: 'C-2', project: 'app', log: [makeLogged('cost.add', 'ira')] })],
+    finance: { reporting: 'USD', rates: { USD: 1 }, paidShare: 1 },
+  });
+}
+
+/** The ids of the projects, people and tasks with hours, and whose days away from when, that a filter leaves. */
+function described(plan: GanttPlan): unknown[] {
+  return [
+    plan.projects.map(({ id }) => id),
+    plan.people.map(({ id }) => id),
+    plan.worklogs.map(({ key }) => key),
+    plan.timeOff.map(({ person, from }) => [person, from]),
+  ];
+}
+
+test('a project comes with its hours, everyone its records name, and the days away of those on its tasks', () => {
+  const { plan, leftOut } = filterPlan(makeWholePlan(), { projects: ['site'] }, TODAY);
+  assert.deepEqual(described(plan), [
+    ['site'],
+    ['dana', 'nadia', 'lee', 'pat', 'kim', 'ola'],
+    ['AC-1'],
+    [
+      ['dana', '2026-12-09'],
+      ['dana', '2027-01-04'],
+    ],
+  ]);
+  assert.deepEqual(leftOut, { items: 1, payments: 0, costs: 1 });
+});
+
+test('a period keeps only the days away in it', () => {
+  const { plan } = filterPlan(makeWholePlan(), { projects: ['site'], to: '2026-12-31' }, TODAY);
+  assert.deepEqual(described(plan)[3], [['dana', '2026-12-09']]);
+});
+
+test('a person asked for comes with their days away though no task is theirs, and a project with no record too', () => {
+  const { plan } = filterPlan(makeWholePlan(), { people: ['lee'] }, TODAY);
+  const idle = filterPlan(makeWholePlan(), { projects: ['idle'] }, TODAY);
+  assert.deepEqual(
+    [described(plan), described(idle.plan)],
+    [
+      [[], ['lee'], [], [['lee', '2026-12-09']]],
+      [['idle'], [], [], []],
+    ],
+  );
+});
+
+test('a project comes for a payment or a procurement alone, and who logged a change on it is named', () => {
+  const [paid, bought] = [
+    filterPlan({ ...makeWholePlan(), items: [], costs: [] }, { from: '2026-12-15', to: '2026-12-15' }, TODAY),
+    filterPlan({ ...makeWholePlan(), projects: makeWholePlan().projects.slice(1) }, { to: '2026-12-01' }, TODAY),
+  ];
+  assert.deepEqual(
+    [described(paid.plan).slice(0, 2), described(bought.plan).slice(0, 2)],
+    [
+      [['site'], ['pat', 'kim']],
+      [['app'], ['ola', 'ira']],
+    ],
+  );
+});
+
+test('the plan keeps its own day, reading and rates, and counts no part it does not hold', () => {
+  const whole = makeWholePlan();
+  const { plan } = filterPlan(whole, { projects: ['app'] }, TODAY);
+  const bare = filterPlan(makePlan({ items: [makeWork()] }), { projects: ['app'] }, TODAY);
+  assert.deepEqual(
+    [plan.today, plan.asOf, plan.finance?.reporting, bare.leftOut, 'payments' in bare.plan, 'costs' in bare.plan],
+    ['2026-12-03', '2026-12-03T09:00', 'USD', { items: 1 }, false, false],
+  );
+});

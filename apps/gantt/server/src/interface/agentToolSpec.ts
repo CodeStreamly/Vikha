@@ -1,0 +1,61 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * How a tool that only answers is declared: its name, hints, what it needs and takes, and the use case it runs.
+ *
+ * @remarks
+ * A caller that may not run it is told why instead ({@link refusedFor}); the tools a person confirms first ask on
+ * their own (`agentAsks.ts`).
+ */
+import { z } from 'zod';
+import { answered, refusal, refusedFor, type Caller, type Hints, type Need, type Registering } from './agentAnswers.ts';
+import type { Services } from './services.ts';
+
+/** The hints of a tool that only reads. */
+export const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+/** The hints of a tool that adds and removes nothing that was there. */
+export const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
+/** What a tool is: its name, title, what it does, its hints, what it needs, what it takes, and the use case it runs. */
+interface ToolSpec<S extends z.ZodObject> {
+  readonly name: string;
+  readonly title: string;
+  readonly description: string;
+  readonly hints: Hints;
+  readonly need?: Need;
+  /** Whether it acts on the whole copy, so only an agent of the copy's first workspace may run it. */
+  readonly isCopyWide?: boolean;
+  readonly input: S;
+  readonly run: (services: Services, sent: z.infer<S>, caller: Caller) => Promise<unknown>;
+}
+
+/** The tool, ready to be put on a server. */
+export function tool<S extends z.ZodObject>(spec: ToolSpec<S>): Registering {
+  return (server, services, caller) => {
+    const { name, title, description, hints, input, run } = spec;
+    const schema: z.ZodObject = input;
+    const config = { title, description, inputSchema: schema, annotations: hints };
+    const refused = refusedFor(spec, caller);
+    server.registerTool(name, config, async (sent) =>
+      refused === null ? answered(services, () => run(services, input.parse(sent), caller)) : refusal(refused),
+    );
+  };
+}
+
+/** What a tool that takes nothing takes. */
+const NOTHING = z.object({});
+
+/** A tool that takes nothing and only reads. */
+export function reading(
+  named: Pick<ToolSpec<typeof NOTHING>, 'name' | 'title' | 'description' | 'need' | 'isCopyWide'>,
+  run: (services: Services, caller: Caller) => Promise<unknown>,
+): Registering {
+  return tool({ ...named, hints: READS, input: NOTHING, run: (services, _sent, caller) => run(services, caller) });
+}
+
+/** What reading the chart needs. */
+export const CHART: Need = { area: 'chart', level: 'view' };
+
+/** What reading money needs. */
+export const MONEY: Need = { area: 'money', level: 'view' };
