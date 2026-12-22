@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A person's load and a payment's expected day in `@vikha/domain` are the design system's, for every plan: the week's
- * planned and logged hours, its norm, share and tone, the weeks over capacity, the expected day and its basis, and
+ * planned and logged hours and where they went, its time off, norm, share and tone, the weeks over capacity, the expected day and its basis, and
  * the load's settings made safe, all as the page computes them, so an agent is told what the page shows.
  *
  * @remarks
@@ -26,8 +26,10 @@ import {
   type LoadRules,
   type SettingValue,
   type Settings,
+  type WeekLoad,
 } from '@vikha/domain';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
+import { buildSeedPlan } from '../seeding.ts';
 
 /** The design system's bundle, as vendored. */
 const BUNDLE = readFileSync(new URL('../../../design-system/bundle.js', import.meta.url), 'utf8');
@@ -181,26 +183,49 @@ function designedMondays(plan: GanttPlan): string[] {
   return days.filter((monday) => typeof monday === 'string');
 }
 
+/** A week of the shared rule with its fields named as the bundle names them. */
+function makeDesignWeek(week: WeekLoad): unknown {
+  const { planned, logged, norm, offDays, offHours, tone } = week;
+  return {
+    ...{ planned, logged, norm, offDays, offHours, tone },
+    past: week.time === 'past',
+    current: week.time === 'current',
+    items: week.loggedOn,
+    util: week.share,
+    over: tone === 'over',
+  };
+}
+
+/** Every person's weeks around the plan's day by the shared rule, as the bundle names a week's fields. */
+function ourWeeks(plan: GanttPlan, load: LoadRules): unknown {
+  const read = loadOf(plan, load);
+  const mondays = designedMondays(plan);
+  return crossed(plan.people.map((one) => mondays.map(read(one)).map(makeDesignWeek)));
+}
+
+/** Every person's weeks around the plan's day by the bundle's own rule. */
+function designedWeeks(plan: GanttPlan, load: LoadRules): unknown {
+  const script = `${WEEKS} return input.plan.people.map((p) => NS.GanttRules.weeklyLoad(input.plan, p.id, mondays, input.load)
+    .map(({ monday, ...week }) => week));`;
+  return designed(script, { plan: designPlan(plan, load), load });
+}
+
 test.prop([plans, rules], { numRuns: 400 })(
-  'every person’s week is the design system’s: planned, logged, norm, share and tone',
+  'every person’s week is the design system’s: hours, where they went, time off, norm, share and tone',
   (drawn, drawnRules) => {
     const load: LoadRules = { ...drawnRules, hoursMonth: new Map(drawn.hoursMonth) };
-    const read = loadOf(drawn.plan, load);
-    const mondays = designedMondays(drawn.plan);
-    const ours = drawn.plan.people.map((one) => mondays.map((monday) => read(one, monday)));
-    const script = `${WEEKS} return input.plan.people.map((p) => NS.GanttRules.weeklyLoad(input.plan, p.id, mondays, input.load)
-    .map((w) => ({ planned: w.planned, logged: w.logged, norm: w.norm, share: w.util, tone: w.tone })));`;
-    const expected = designed(script, { plan: designPlan(drawn.plan, load), load });
-    assert.deepEqual(
-      crossed(
-        ours.map((list) =>
-          list.map(({ planned, logged, norm, share, tone }) => ({ planned, logged, norm, share, tone })),
-        ),
-      ),
-      expected,
-    );
+    assert.deepEqual(ourWeeks(drawn.plan, load), designedWeeks(drawn.plan, load));
   },
 );
+
+test('on the seed’s plan every person’s week is the design system’s, by the weekly norm and by hours a month', () => {
+  const plan = buildSeedPlan();
+  const byMonth = loadRulesOf({ people: Object.fromEntries(plan.people.map(({ id }) => [id, { hours: 120 }])) });
+  assert.deepEqual(
+    [ourWeeks(plan, loadRulesOf(null)), ourWeeks(plan, byMonth)],
+    [designedWeeks(plan, loadRulesOf(null)), designedWeeks(plan, byMonth)],
+  );
+});
 
 test.prop([plans, rules])('the weeks over capacity are the design system’s overNorm problems', (drawn, drawnRules) => {
   const load: LoadRules = { ...drawnRules, hoursMonth: new Map(drawn.hoursMonth) };

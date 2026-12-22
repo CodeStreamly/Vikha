@@ -9,29 +9,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 import { imported } from '../../src/domain/importing.ts';
-import { buildPlan } from '../../src/domain/plan.ts';
-import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
-import { taskOf } from '../../src/infrastructure/atlassian/tasks.ts';
-import { TomlTeamFile } from '../../src/infrastructure/files.ts';
 import { parsed, PAYMENTS } from '../../src/infrastructure/parse.ts';
-import { REPOSITORY } from '../support.ts';
-
-/** The seed folder. */
-const SEED = new URL('apps/gantt/seed/', REPOSITORY).pathname;
-
-/** The seed's plan on 11 Dec 2026, built as the server builds it from the cache and the team file. */
-function buildSeedPlan(): ReturnType<typeof buildPlan> {
-  const cache = new JiraCache(`${SEED}jira`);
-  return buildPlan({
-    tasks: cache.items().map((raw) => taskOf(raw)),
-    team: new TomlTeamFile(`${SEED}team/config.toml`).readNow(),
-    timeOff: [],
-    priorities: {},
-    today: '2026-12-11',
-    asOf: cache.state().asOf ?? '',
-    taskUrlBase: '',
-  });
-}
+import { buildSeedPlan, SEED } from '../seeding.ts';
 
 test('the seed makes a chart of two invented projects and its three people, by their Jira names', () => {
   const plan = buildSeedPlan();

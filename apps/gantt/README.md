@@ -53,6 +53,7 @@ a hash, `server/src/domain/enteredNames.ts`), so its data stays apart from every
 new name owns a workspace of its own, the copy's first when the copy is empty or nobody owns it yet, else a fresh demo
 beside the others, and a name is served only the workspaces it is in. The copy keeps every name entered (the table
 `entered_names`) and `GET /api/session` lists them, as first spelt, to a browser not signed in, on a local copy only.
+A name leaves the list when its owner deletes its last workspace; typed again, it gets a new demo.
 A copy an older version entered by name knew its one person as `owner@vikha.localhost`: the first name entered after
 the update takes that address, and with it that workspace. The server keeps the
 name in an `HttpOnly` cookie (`server/src/interface/who.ts`: `POST /api/who`; `GET /api/session` names the person;
@@ -63,7 +64,9 @@ without Google sign-in answers there nothing but a refusal (its `/health` apart)
 Google only (`server/src/interface/hosts.ts`). The screen is the design system's SignIn: the names entered in the copy
 so far (`names` in the session's answer, the first entered first) as its list, one picked entering under it and «New
 workspace» opening the field; with no name yet, its `name` way, and its `google` way beside it when set up
-(`web/src/presentation/who.ts`).
+(`web/src/presentation/who.ts`). The cookies are `Secure`, so a browser drops them over `http://`: a page opened there
+moves to the same address over `https://` once the copy answers it (`web/src/application/secureAddress.ts`; never on
+`localhost` and `127.0.0.1`), and where there is no https, or the browser is Safari on `localhost`, entering says why.
 
 **Who you are in the tracker.** Nobody is added to a copy entered by name, so when its tracker brings people the
 person who entered says which of them they are (`server/src/application/trackerMatch.ts`, `GET` and `PUT /api/match`):
@@ -139,8 +142,8 @@ the share of their norm Settings allows, once per person and week). Each is told
 keeps, and read from what the plan already holds (the tasks' history, the payments' and procurements' logs, the
 assignments and worklogs), so nothing new is stored and a restart loses nothing; one that comes to light more than a
 week after its day (a tracker pulled late) is not told. A person's load and a payment's expected day are the shared
-domain's (`packages/domain/src/load.ts`, `paymentDue.ts`), the design system's rule, so an agent hears what the page
-shows. The events follow the plan as the person may see it: no payment or procurement event without the money right,
+domain's (`packages/domain/src/load.ts`, `paymentDue.ts`), which the page draws with too
+(`web/src/application/rules.ts`), so an agent hears what the page shows. The events follow the plan as the person may see it: no payment or procurement event without the money right,
 no one over capacity without the load right. It connects in one step: the client is added with the address
 alone and the person allows it in the copy's consent window (below). A client that cannot sign in with OAuth uses the
 copy's key instead, which the command `agent-key` issues and says once (a new one replaces the last):

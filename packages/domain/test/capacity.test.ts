@@ -13,8 +13,8 @@ import { makeLoadRules, makePerson, makePlan, makeTimeOff } from './plans.ts';
 /** Dana's norm in the weeks of 30 Nov and 7 Dec 2026, with this time off and these hours a month. */
 function normsOf(timeOff: TimeOffEntry[], hoursMonth?: number, person: GanttPerson = makePerson()): number[] {
   const rules = makeLoadRules({ hoursMonth: new Map(hoursMonth === undefined ? [] : [['dana', hoursMonth]]) });
-  const load = loadOf(makePlan({ timeOff }), rules);
-  return ['2026-11-30', '2026-12-07'].map((monday) => load(person, monday).norm);
+  const week = loadOf(makePlan({ timeOff }), rules)(person);
+  return ['2026-11-30', '2026-12-07'].map((monday) => week(monday).norm);
 }
 
 test('a week’s norm is the weekly norm less a fifth of it for each working day off', () => {
@@ -46,4 +46,24 @@ test('hours a month spread over the month’s working days, a week across two mo
   assert.deepEqual(normsOf([makeTimeOff()], 168), [37.2, 29.2]);
   assert.deepEqual(normsOf([makeTimeOff({ hours: 2 })], 168), [37.2, 34.5]);
   assert.deepEqual(normsOf([], 0), [0, 0]);
+});
+
+test('a week says its working days off and the hours away on part of a day, to a tenth, a day off counting no hours', () => {
+  const timeOff = [
+    makeTimeOff({ from: '2026-12-10', to: '2026-12-13' }),
+    makeTimeOff({ from: '2026-12-10', to: '2026-12-10', hours: 4 }),
+    makeTimeOff({ from: '2026-12-08', to: '2026-12-08', hours: 1.25 }),
+  ];
+  const week = loadOf(makePlan({ timeOff }), makeLoadRules())(makePerson());
+  const away = ['2026-11-30', '2026-12-07'].map((monday) => [week(monday).offDays, week(monday).offHours]);
+  assert.deepEqual(away, [
+    [0, 0],
+    [2, 1.3],
+  ]);
+});
+
+test('an absence that names no hours is whole days off, as one with none', () => {
+  const away = { person: 'dana', from: '2026-12-09', to: '2026-12-10' };
+  const week = loadOf({ today: '2026-12-03', items: [], timeOff: [away] }, makeLoadRules())(makePerson())('2026-12-07');
+  assert.deepEqual([week.offDays, week.offHours, week.norm, week.logged], [2, 0, 24, 0]);
 });

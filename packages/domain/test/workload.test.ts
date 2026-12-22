@@ -13,8 +13,8 @@ import { makeLoadRules, makePerson, makePlan, makeWork } from './plans.ts';
 
 /** The hours planned for Dana in the weeks of 7 and 14 Dec 2026, with these items in the plan. */
 function plannedFor(items: GanttItem[]): number[] {
-  const load = loadOf(makePlan({ items }), makeLoadRules());
-  return ['2026-12-07', '2026-12-14'].map((monday) => load(makePerson(), monday).planned);
+  const week = loadOf(makePlan({ items }), makeLoadRules())(makePerson());
+  return ['2026-12-07', '2026-12-14'].map((monday) => week(monday).planned);
 }
 
 test('an item’s remaining hours spread evenly over its own working days, week by week', () => {

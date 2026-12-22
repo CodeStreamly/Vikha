@@ -38,7 +38,7 @@ test('the work is Dana’s open 10-hour task of 7 to 11 Dec 2026, read by the lo
     [work.assignee, work.estimate, work.spent, work.closed, makeWork({ due: null }).due],
     ['dana', 10, null, null, null],
   );
-  const week = loadOf(makePlan({ items: [work] }), makeLoadRules())(makePerson(), '2026-12-07');
+  const week = loadOf(makePlan({ items: [work] }), makeLoadRules())(makePerson())('2026-12-07');
   assert.deepEqual([week.planned, makeWork() === makeWork()], [10, false]);
 });
 

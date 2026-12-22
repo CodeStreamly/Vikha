@@ -10,10 +10,27 @@
  * the norm are under below `loadUnder`, over above `loadOver`, else within it; a week with no norm is over when it
  * holds hours. A person is over capacity in each week from this one, for `horizonWeeks`, whose load is over.
  */
-import { normOf, tenth } from './capacity.ts';
+import { capacityOf, tenth, type Absence, type Capacity, type Worker } from './capacity.ts';
 import { dayNumber, isoDay, mondayOf } from './days.ts';
-import type { GanttPerson, GanttPlan, IsoDate } from './plan.ts';
-import { assignedPeople, plannedIn, workOf } from './workload.ts';
+import type { GanttPerson, GanttPlan, IsoDate, Worklog } from './plan.ts';
+import { assignedPeople, plannedIn, workOf, type WorkItem } from './workload.ts';
+
+/**
+ * What of a plan the load reads.
+ *
+ * @remarks
+ * Only those fields, so the page passes the design system's wider plan as it is.
+ */
+interface LoadPlan extends Pick<GanttPlan, 'today'> {
+  readonly items: readonly WorkItem[];
+  readonly timeOff: readonly Absence[];
+  readonly worklogs?: readonly Worklog[];
+}
+
+/** What of a plan the weeks over capacity read: its load and its people, in the plan's order. */
+interface StaffedPlan extends LoadPlan {
+  readonly people: readonly Pick<GanttPerson, 'id' | 'name' | 'norm'>[];
+}
 
 /** The load's rules from Settings (`loadRulesOf`): the shares of the norm, how far ahead, the hours a month, who is off. */
 export interface LoadRules {
@@ -32,17 +49,27 @@ export interface LoadRules {
 /** Where a week's load stands against its norm. */
 export type LoadTone = 'under' | 'ok' | 'over';
 
-/** One week of a person's load. */
-export interface WeekLoad {
+/** Where a week stands against the plan's day: ended, the one it is in, or ahead. */
+type WeekTime = 'past' | 'current' | 'ahead';
+
+/** The hours logged on one task in a week. */
+interface LoggedOn {
+  readonly key: string;
+  readonly hours: number;
+}
+
+/** One week of a person's load, with their capacity in it. */
+export interface WeekLoad extends Capacity {
   readonly monday: IsoDate;
+  readonly time: WeekTime;
   /** The hours the plan puts in the week, to a tenth. */
   readonly planned: number;
   /** The hours logged in the week, to a tenth. */
   readonly logged: number;
+  /** The tasks the logged hours went to, most hours first. */
+  readonly loggedOn: readonly LoggedOn[];
   /** The hours the week reads by. */
   readonly hours: number;
-  /** The week's norm in hours, to a tenth. */
-  readonly norm: number;
   /** The hours as a whole per cent of the norm; null when the norm is none. */
   readonly share: number | null;
   /** Null for a week with no norm and no hours. */
@@ -73,49 +100,69 @@ function toneOf(share: number | null, hours: number, rules: LoadRules): LoadTone
   return share < rules.loadUnder ? 'under' : 'ok';
 }
 
-/** The hours logged by a person in the week from this Monday's day number, to a tenth. */
-function loggedIn(plan: GanttPlan, person: string, monday: number): number {
-  const logs = plan.worklogs.filter(({ person: by, date }) => by === person && mondayOf(dayNumber(date)) === monday);
-  return tenth(logs.reduce((sum, log) => sum + log.hours, 0));
+/** A person's worklogs of the week from each Monday's day number. */
+function logsOf(worklogs: readonly Worklog[], person: string): (monday: number) => Worklog[] {
+  const theirs = worklogs.filter((log) => log.person === person);
+  return (monday) => theirs.filter(({ date }) => mondayOf(dayNumber(date)) === monday);
+}
+
+/** The hours of these worklogs task by task, most first; tasks with as many in the order they were first logged on. */
+function loggedOnOf(logs: readonly Worklog[]): LoggedOn[] {
+  const byKey = new Map<string, number>();
+  for (const { key, hours } of logs) byKey.set(key, (byKey.get(key) ?? 0) + hours);
+  return [...byKey].map(([key, hours]) => ({ key, hours })).sort((one, other) => other.hours - one.hours);
+}
+
+/** Where the week from a Monday stands against this week's Monday. */
+function timeOf(monday: number, thisMonday: number): WeekTime {
+  if (monday < thisMonday) return 'past';
+  return monday === thisMonday ? 'current' : 'ahead';
 }
 
 /** The hours a week reads by: logged once it has ended, the larger of both this week, planned after it. */
-function hoursOf(plan: GanttPlan, monday: number, both: readonly [number, number]): number {
-  const [planned, logged] = both;
-  const thisMonday = mondayOf(dayNumber(plan.today));
-  if (monday < thisMonday) return logged;
-  return monday === thisMonday ? Math.max(logged, planned) : planned;
+function hoursOf(time: WeekTime, planned: number, logged: number): number {
+  if (time === 'past') return logged;
+  return time === 'current' ? Math.max(logged, planned) : planned;
 }
 
-/** A person's load in the week from a Monday, under these rules: read once per plan, then week by week. */
-export function loadOf(plan: GanttPlan, rules: LoadRules): (person: GanttPerson, monday: IsoDate) => WeekLoad {
-  const work = workOf(plan);
-  return (person, monday) => {
-    const day = dayNumber(monday);
-    const planned = tenth(plannedIn(work(person.id), day));
-    const logged = loggedIn(plan, person.id, day);
-    const hours = hoursOf(plan, day, [planned, logged]);
-    const norm = normOf(plan.timeOff, person, rules.hoursMonth.get(person.id))(day);
-    const share = shareOf(hours, norm);
-    return { monday, planned, logged, hours, norm, share, tone: toneOf(share, hours, rules) };
+/** A person's load in the week from a Monday, under these rules: read once per plan and person, then week by week. */
+export function loadOf(plan: LoadPlan, rules: LoadRules): (person: Worker) => (monday: IsoDate) => WeekLoad {
+  const work = workOf(plan.items);
+  const thisMonday = mondayOf(dayNumber(plan.today));
+  return (person) => {
+    const spreads = work(person.id);
+    const logsIn = logsOf(plan.worklogs ?? [], person.id);
+    const capacityIn = capacityOf(plan.timeOff, person, rules.hoursMonth.get(person.id));
+    return (monday) => {
+      const day = dayNumber(monday);
+      const time = timeOf(day, thisMonday);
+      const logs = logsIn(day);
+      const planned = tenth(plannedIn(spreads, day));
+      const logged = tenth(logs.reduce((sum, log) => sum + log.hours, 0));
+      const hours = hoursOf(time, planned, logged);
+      const capacity = capacityIn(day);
+      const share = shareOf(hours, capacity.norm);
+      const tone = toneOf(share, hours, rules);
+      return { monday, time, planned, logged, loggedOn: loggedOnOf(logs), hours, ...capacity, share, tone };
+    };
   };
 }
 
 /** The Mondays the load is checked on: this week's and the next ones, `horizonWeeks` in all. */
-function horizonOf(plan: GanttPlan, weeks: number): IsoDate[] {
+function horizonOf(plan: LoadPlan, weeks: number): IsoDate[] {
   const first = mondayOf(dayNumber(plan.today));
   return Array.from({ length: weeks }, (_, week) => isoDay(first + week * WEEK));
 }
 
 /** Every week a person with open work, not switched off, is over capacity, person by person in the plan's order. */
-export function overCapacity(plan: GanttPlan, rules: LoadRules): OverCapacity[] {
+export function overCapacity(plan: StaffedPlan, rules: LoadRules): OverCapacity[] {
   const load = loadOf(plan, rules);
-  const assigned = assignedPeople(plan);
+  const assigned = assignedPeople(plan.items);
   const people = plan.people.filter(({ id }) => assigned.has(id) && !rules.hiddenPeople.includes(id));
   const mondays = horizonOf(plan, rules.horizonWeeks);
   return people.flatMap((person) =>
     mondays
-      .map((monday) => load(person, monday))
+      .map(load(person))
       .filter((week) => week.tone === 'over')
       .map(({ monday, hours, norm }) => ({
         person: person.id,

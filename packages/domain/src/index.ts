@@ -5,7 +5,7 @@
  * day, product versions and steps run one after another.
  */
 export { decimal, major, money, moneyFromDecimal, moneyOf, roundHalfEven, type Money } from './money.ts';
-export { addDays } from './days.ts';
+export { addDays, dayNumber, isoDay } from './days.ts';
 export { loadOf, overCapacity, type LoadRules, type LoadTone, type OverCapacity, type WeekLoad } from './load.ts';
 export { loadRulesOf } from './loadRules.ts';
 export { expectedDue, type DueBasis, type ExpectedDue } from './paymentDue.ts';

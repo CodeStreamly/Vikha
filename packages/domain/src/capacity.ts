@@ -12,6 +12,22 @@
 import { dayNumber, monthOf, workingDays } from './days.ts';
 import type { GanttPerson, TimeOffEntry } from './plan.ts';
 
+/** What of a person their capacity reads. */
+export type Worker = Pick<GanttPerson, 'id' | 'norm'>;
+
+/** What of the plan's time off a capacity reads; no `hours` is whole days off, as null is. */
+export type Absence = Pick<TimeOffEntry, 'person' | 'from' | 'to'> & Partial<Pick<TimeOffEntry, 'hours'>>;
+
+/** A person's week as the time they have for work, and what time off took from it. */
+export interface Capacity {
+  /** The week's norm in hours, to a tenth and never below zero. */
+  readonly norm: number;
+  /** Working days off as a whole. */
+  readonly offDays: number;
+  /** Hours away on part of a day, to a tenth. */
+  readonly offHours: number;
+}
+
 /** A person's time away: whole days off, and the hours away of each day with a part-day absence. */
 interface Away {
   readonly days: ReadonlySet<number>;
@@ -30,12 +46,12 @@ export function tenth(value: number): number {
 }
 
 /** The person's time away, from the plan's time off. */
-function awayOf(timeOff: readonly TimeOffEntry[], person: GanttPerson): Away {
+function awayOf(timeOff: readonly Absence[], person: Worker): Away {
   const days = new Set<number>();
   const hours = new Map<number, number>();
   const dayHours = person.norm ? person.norm / WORKDAYS : DAY_HOURS_WITHOUT_NORM;
   for (const entry of timeOff.filter((away) => away.person === person.id)) {
-    if (entry.hours === null) {
+    if (entry.hours === undefined || entry.hours === null) {
       for (let day = dayNumber(entry.from); day <= dayNumber(entry.to); day++) days.add(day);
     } else {
       const day = dayNumber(entry.from);
@@ -65,21 +81,21 @@ function monthHoursIn(away: Away, monday: number, hoursMonth: number): number {
 }
 
 /**
- * A person's norm for each week by its Monday's day number, to a tenth and never below zero: their hours a month when
- * set (`hoursMonth`), else their weekly norm.
+ * A person's capacity in each week by its Monday's day number, by their hours a month when set (`hoursMonth`), else by
+ * their weekly norm.
  */
-export function normOf(
-  timeOff: readonly TimeOffEntry[],
-  person: GanttPerson,
+export function capacityOf(
+  timeOff: readonly Absence[],
+  person: Worker,
   hoursMonth: number | undefined,
-): (monday: number) => number {
+): (monday: number) => Capacity {
   const away = awayOf(timeOff, person);
   return (monday) => {
-    const [daysOff, partHours] = awayInWeek(away, monday);
+    const [offDays, partHours] = awayInWeek(away, monday);
     const hours =
       hoursMonth === undefined
-        ? (person.norm * (WORKDAYS - daysOff)) / WORKDAYS
+        ? (person.norm * (WORKDAYS - offDays)) / WORKDAYS
         : monthHoursIn(away, monday, hoursMonth);
-    return Math.max(0, tenth(hours - partHours));
+    return { norm: Math.max(0, tenth(hours - partHours)), offDays, offHours: tenth(partHours) };
   };
 }

@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The domain's rules GanttApp is given: a payment's expected day from the shared domain, in the design system's shape
- * `{day, basis, from}`, the answer the bundle's own `GanttPay.expectedDue` gives on the same plan (each expected value
+ * The domain's rules GanttApp is given, from the shared domain in the design system's shapes: a payment's expected day
+ * `{day, basis, from}`, a person's weeks and the problems «over the weekly norm», each the answer the bundle's own
+ * `GanttPay.expectedDue`, `GanttRules.weeklyLoad` and `GanttRules.warnings` give on the same plan (each expected value
  * below is the bundle's answer, read from it once by hand).
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { GanttDataShape, GanttItem } from '../../../../design-system/index.d.ts';
-import { DOMAIN_RULES, paymentDue } from '../../../src/application/rules.ts';
+import type { GanttDataShape, GanttItem, WeekLoad } from '../../../../design-system/index.d.ts';
+import { DOMAIN_RULES, overNorm, paymentDue, personWeeks } from '../../../src/application/rules.ts';
 import { prepare } from '../../../src/domain/plan.ts';
 import { makePayment, plan } from '../../fixtures.ts';
 
@@ -18,9 +19,12 @@ function planWith(over: Partial<GanttItem> = {}): GanttDataShape {
   return prepare({ ...plan(), items });
 }
 
-void test('GanttApp is given the expected day as its one rule, the same object at every read', () => {
-  assert.deepEqual(Object.keys(DOMAIN_RULES), ['expectedDue']);
-  assert.equal(DOMAIN_RULES.expectedDue, paymentDue);
+void test('GanttApp is given the expected day, the weekly load and its problem, the same object at every read', () => {
+  assert.deepEqual(Object.keys(DOMAIN_RULES), ['expectedDue', 'weeklyLoad', 'checks']);
+  assert.deepEqual(
+    [DOMAIN_RULES.expectedDue, DOMAIN_RULES.weeklyLoad, DOMAIN_RULES.checks],
+    [paymentDue, personWeeks, { overNorm }],
+  );
 });
 
 void test('a payment of no milestone, or of a key the plan lacks, is expected by contract, counted from no day', () => {
@@ -85,4 +89,90 @@ void test('a milestone with no due day gives no expected day and nothing to coun
     basis: 'forecast',
     from: null,
   });
+});
+
+/** The Mondays 23 and 30 Nov and 7 Dec 2026, as day numbers: the week before the plan's, its own and the next. */
+const MONDAYS = [20780, 20787, 20794];
+
+/**
+ * A plan of Thursday 3 Dec 2026 where Dana, 40 hours a week, has 50 hours of work in the week of 7 Dec, a day off and
+ * 2 hours away in it, and hours logged on two tasks in the week of 23 Nov; Omar has no work.
+ */
+function makeStaffedPlan(): GanttDataShape {
+  const work = { assignee: 'dana', start: '2026-12-07', due: '2026-12-11', estimate: 50 };
+  const people = ['dana', 'omar'].map((id) => ({ id, name: id, short: id, norm: 40 }));
+  const timeOff = [
+    { person: 'dana', from: '2026-12-09', to: '2026-12-09', note: 'Holiday' },
+    { person: 'dana', from: '2026-12-10', to: '2026-12-10', note: 'Doctor', hours: 2 },
+  ];
+  const worklogs = [
+    { person: 'dana', date: '2026-11-24', hours: 5, key: 'ACME-2' },
+    { person: 'dana', date: '2026-11-25', hours: 31, key: 'ACME-1' },
+  ];
+  const items = plan(['ACME-1']).items.map((item) => ({ ...item, ...work }));
+  return prepare({ ...plan(), items, people, timeOff, worklogs });
+}
+
+/** The plan's own week, 30 Nov 2026, of a person of 40 hours with nothing planned or logged. */
+function makeWeek(over: Partial<WeekLoad> = {}): WeekLoad {
+  return {
+    ...{ monday: 20787, planned: 0, logged: 0, past: false, current: true, items: [], norm: 40 },
+    ...{ offDays: 0, offHours: 0, util: 0, tone: 'under', over: false },
+    ...over,
+  };
+}
+
+void test('a person’s weeks are the design system’s: an ended one by its logged hours, this one, and the next by the plan', () => {
+  const [before, own, next] = personWeeks(makeStaffedPlan(), 'dana', MONDAYS);
+  const items = [
+    { key: 'ACME-1', hours: 31 },
+    { key: 'ACME-2', hours: 5 },
+  ];
+  const ended = makeWeek({ monday: 20780, past: true, current: false, logged: 36, items, util: 90, tone: 'ok' });
+  const away = { norm: 30, offDays: 1, offHours: 2 };
+  const ahead = makeWeek({ monday: 20794, current: false, planned: 50, ...away, util: 167, tone: 'over', over: true });
+  assert.deepEqual([before, own, next], [ended, makeWeek(), ahead]);
+});
+
+void test('the limits GanttApp gives move a week’s tone; without them, or with one alone, the rest are the defaults', () => {
+  const tones = (limits?: { loadUnder?: number; loadOver?: number }): unknown[] =>
+    personWeeks(makeStaffedPlan(), 'dana', MONDAYS, limits).map(({ tone }) => tone);
+  assert.deepEqual(
+    [tones(), tones({ loadUnder: 95 }), tones({ loadOver: 170 }), tones({ loadUnder: 0, loadOver: 166 })],
+    [
+      ['ok', 'under', 'over'],
+      ['under', 'under', 'over'],
+      ['ok', 'under', 'ok'],
+      ['ok', 'ok', 'over'],
+    ],
+  );
+});
+
+void test('the hours a month GanttApp puts on a person from Settings are their norm', () => {
+  const staffed = makeStaffedPlan();
+  const people = staffed.people.map((person) => ({ ...person, hoursMonth: 105 }));
+  const norms = personWeeks({ ...staffed, people }, 'dana', MONDAYS).map(({ norm }) => norm);
+  assert.deepEqual(norms, [25, 23.3, 16.3]);
+});
+
+void test('a person the plan does not hold has no weeks', () => {
+  assert.deepEqual(personWeeks(makeStaffedPlan(), 'ivo', MONDAYS), []);
+});
+
+void test('a week over the norm is one problem, as the design system says it, within the weeks checked', () => {
+  const args = { planned: 50, week: '2026-12-07', norm: 30 };
+  assert.deepEqual(overNorm(makeStaffedPlan(), {}), [
+    { id: 'overNorm:dana:20794', rule: 'overNorm', msg: 'overNorm', person: 'dana', monday: 20794, args },
+  ]);
+  const limits = [{ horizonWeeks: 2, loadOver: 166 }, { horizonWeeks: 1 }, { loadOver: 167 }];
+  assert.deepEqual(
+    limits.map((given) => overNorm(makeStaffedPlan(), given).length),
+    [1, 0, 0],
+  );
+});
+
+void test('a person switched off in Settings, whom GanttApp lists on the plan it draws, is no problem', () => {
+  const drawn = (hiddenPeople: unknown): GanttDataShape => Object.assign(makeStaffedPlan(), { hiddenPeople });
+  const counts = [['dana'], ['omar'], [7], null].map((hidden) => overNorm(drawn(hidden), {}).length);
+  assert.deepEqual(counts, [0, 1, 1, 1]);
 });
