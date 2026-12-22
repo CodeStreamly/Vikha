@@ -54,6 +54,8 @@ class FakeCopy:
         held = self.kept[cookies["open"]]
         match call:
             case "POST /api/costs":
+                if not copy_state.part(sent, "change")["comment"]:
+                    return Answer(422, '{"error": "a comment is required (up to 2000 characters)"}')
                 held["costs"] = [sent["cost"]]
             case "PUT /api/workspace":
                 settings = copy_state.part(sent, "workspace")

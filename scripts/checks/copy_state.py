@@ -124,7 +124,8 @@ def procurement(person: Json) -> Json:
         "note": "",
         "log": [],
     }
-    change: Json = {"action": "cost.add", "by": person, "comment": "", "summary": f"Added {PROCUREMENT}"}
+    why = "The designers draw in it"
+    change: Json = {"action": "cost.add", "by": person, "comment": why, "summary": f"Added {PROCUREMENT}"}
     return {"cost": cost, "change": change}
 
 
