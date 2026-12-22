@@ -30,6 +30,7 @@ import type { HeldSignIn, KeptSignIn, SignInWay } from '../application/switcher.
 import type { Entered } from '../application/workspacePorts.ts';
 import { AddressTakenError } from '../domain/workspaceAddress.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
+import { cookieOf } from './cookies.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { legacyPerson } from './signIn.ts';
@@ -40,6 +41,7 @@ import {
   hasLegacy,
   keptSignIns,
   lastPerName,
+  OPEN,
   openLine,
   personBy,
   renewedLines,
@@ -85,7 +87,7 @@ async function checked(c: Ctx, doors: Doors, signIn: KeptSignIn): Promise<Holdin
   const known = await personBy(c, signIn.way, doors);
   const renewed = known?.renewed ?? null;
   const held = { person: known?.person ?? null, email: addressOf(signIn.way), entered: signIn.entered };
-  const lines = renewed === null ? [] : renewedLines(signIn, renewed);
+  const lines = renewed === null ? [] : renewedLines(signIn, renewed, cookieOf(c, OPEN));
   return { checked: [{ kept: { ...signIn, way: renewedWay(signIn.way, renewed) }, held }], lines };
 }
 

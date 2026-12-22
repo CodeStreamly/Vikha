@@ -10,6 +10,12 @@ import type { KeptSignIn } from '../application/switcher.ts';
 import { KEPT } from '../common/kept.ts';
 import { cookie, jsonIn } from './cookies.ts';
 
+/** The longest Set-Cookie line every browser stores, in bytes: a longer one is refused whole, and the sign-in lost. */
+const LONGEST = 4096;
+
+/** The most workspaces entered a cookie keeps. */
+const MOST_ENTERED = 50;
+
 /** The start of a kept sign-in's cookie's name. */
 const PREFIX = 'vikha_in_';
 
@@ -35,7 +41,7 @@ const KEPT_SIGN_IN = z
         })
         .strict(),
     ]),
-    entered: z.array(z.object({ id: z.string().max(64), name: z.string().max(200) }).strict()).max(50),
+    entered: z.array(z.object({ id: z.string().max(64), name: z.string().max(200) }).strict()).max(MOST_ENTERED),
   })
   .strict();
 
@@ -68,10 +74,20 @@ export function signInsIn(header: string): KeptSignIn[] {
   return [...first.values()].flatMap(({ named, value }) => signInOfValue(named, value));
 }
 
-/** The Set-Cookie line that keeps this sign-in. */
-export function signInLine(signIn: KeptSignIn): string {
-  const value = Buffer.from(JSON.stringify({ way: signIn.way, entered: signIn.entered })).toString('base64url');
-  return cookie(nameOf(signIn), value, { path: '/', seconds: KEPT });
+/**
+ * The Set-Cookie line that keeps this sign-in, no longer than a browser stores.
+ *
+ * @remarks
+ * Past that the workspaces entered first are forgotten, never the open one. A forgotten one is still listed while the
+ * person belongs to it: the list is only what the browser remembers, also once the sign-in ran out.
+ */
+export function signInLine(signIn: KeptSignIn, open?: string): string {
+  const { way, entered } = signIn;
+  const value = Buffer.from(JSON.stringify({ way, entered })).toString('base64url');
+  const line = cookie(nameOf(signIn), value, { path: '/', seconds: KEPT });
+  const first = entered.findIndex(({ id }) => id !== open);
+  if (first < 0 || (line.length <= LONGEST && entered.length <= MOST_ENTERED)) return line;
+  return signInLine({ ...signIn, entered: entered.toSpliced(first, 1) }, open);
 }
 
 /** The Set-Cookie line that drops this sign-in. */

@@ -17,7 +17,7 @@ import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
-import { bare, cookie } from './cookies.ts';
+import { bare, cookie, cookieOf } from './cookies.ts';
 import { keptWithinBound } from './leftSignIns.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import {
@@ -27,6 +27,7 @@ import {
   keptSignIns,
   leavingLines,
   personBy,
+  OPEN,
   renewedLines,
   signInOf,
   takenOver,
@@ -104,7 +105,8 @@ function sessionGuard(services: Services): MiddlewareHandler<Bound> {
     c.set('asked', found.asked);
     await next();
     const renewed = c.get('renewed') ?? null;
-    if (renewed !== null) for (const line of renewedLines(found.by, renewed)) c.res.headers.append('Set-Cookie', line);
+    if (renewed !== null)
+      for (const line of renewedLines(found.by, renewed, cookieOf(c, OPEN))) c.res.headers.append('Set-Cookie', line);
     return undefined;
   };
 }
@@ -173,7 +175,7 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     const person = found === null ? null : await viewerIn(found, served);
     if (found === null || person === null) return json(c, 401, { error, ...about, ...(await namesHere(c, services)) });
     const answer = json(c, 200, { person, ...about });
-    const lines = found.renewed === null ? [] : renewedLines(found.by, found.renewed);
+    const lines = found.renewed === null ? [] : renewedLines(found.by, found.renewed, cookieOf(c, OPEN));
     for (const line of lines) answer.headers.append('Set-Cookie', line);
     return answer;
   });

@@ -120,7 +120,7 @@ export type Answer = readonly [number, unknown, readonly string[]];
 /** A browser: it sends a request with every cookie it keeps (no Cookie header when none), and keeps what is set. */
 export type Browser = (sent: Sent) => Promise<Answer>;
 
-/** A browser on the copy's own machine before this app, holding these cookies. */
+/** A browser on the copy's own machine before this app, holding these cookies; a cookie over 4096 bytes it refuses. */
 export function browsing(
   app: { fetch(request: Request): Response | Promise<Response> },
   kept: Readonly<Record<string, string>> = {},
@@ -136,7 +136,7 @@ export function browsing(
     for (const line of set) {
       const [name = '', value = ''] = (line.split(';')[0] ?? '').split('=');
       if (line.includes('Max-Age=0')) jar.delete(name);
-      else jar.set(name, value);
+      else if (line.length <= 4096) jar.set(name, value);
     }
     const read = await answer.text();
     return [answer.status, read === '' ? null : JSON.parse(read), set.map((line) => line.split('=')[0] ?? '')];

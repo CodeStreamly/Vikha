@@ -146,9 +146,10 @@ export async function personBy(
   return doors.signIn === null ? null : doors.signIn.who(way.session);
 }
 
-/** The lines that keep a sign-in renewed on the way: its cookie, or the session kept before. */
-export function renewedLines(by: KeptSignIn | null, renewed: Session): string[] {
-  return by === null ? legacyLines(renewed) : [signInLine({ ...by, way: renewedWay(by.way, renewed) })];
+/** The lines that keep a sign-in renewed on the way, this workspace open: its cookie, or the session kept before. */
+export function renewedLines(by: KeptSignIn | null, renewed: Session, open?: string): string[] {
+  if (by === null) return legacyLines(renewed);
+  return [signInLine({ ...by, way: renewedWay(by.way, renewed) }, open)];
 }
 
 /** The way with its session renewed, when it is an account's and one was. */
@@ -174,7 +175,7 @@ export function enteringLines(held: readonly KeptSignIn[], signIn: KeptSignIn, w
   const { kept, dropped } = enteredWith(held, signIn, workspace);
   const open = workspace === null ? [] : [openLine(workspace.id)];
   const left = held.filter(({ slot }) => dropped.includes(slot));
-  return [...kept.map((one) => signInLine(one)), ...left.map((one) => droppedLine(one)), ...open];
+  return [...kept.map((one) => signInLine(one, workspace?.id)), ...left.map((one) => droppedLine(one)), ...open];
 }
 
 /** The Set-Cookie lines that leave the sign-in a request came through, when it is one the browser keeps: none else. */
