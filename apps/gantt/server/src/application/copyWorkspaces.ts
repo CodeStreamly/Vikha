@@ -141,11 +141,16 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
    * A new workspace as asked, owned by its maker, beside the copy's others: the demo, or an empty one, opened on its
    * first request.
    *
+   * @remarks
+   * A copy whose first was deleted still makes one for a person of any other.
+   *
    * @throws RefusedError when the name or the address is not one, or the copy holds no workspace yet: its first person
    * gets the demo; AddressTakenError when the address is another workspace's or kept for Vikha.
    */
   async make(maker: Newcomer, asked: AskedWorkspace): Promise<Addressed> {
-    if (this.#first.isEmpty()) throw new RefusedError('This copy holds no workspace yet: sign in to make one');
+    if (this.#first.isEmpty() && !(await this.belongs(maker.email))) {
+      throw new RefusedError('This copy holds no workspace yet: sign in to make one');
+    }
     const name = givenName(asked.name);
     const address = asked.address === null ? null : givenAddress(asked.address);
     const kept =

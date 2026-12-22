@@ -271,3 +271,12 @@ test("once every workspace was deleted the next newcomer's demo is the copy's fi
   await reopened.welcome(makeNewcomer({ id: 'person-9', email: makeEmail('zora') }));
   assert.deepEqual([reopened.first().held()?.settings.owner, store.beside], ['zora@acme.example', []]);
 });
+
+test('«Add» in a copy whose first was deleted makes a workspace for a person of one beside it, and refuses a stranger', async () => {
+  const { store, reopened } = await openWithoutFirst();
+  const made = await reopened.make(makeNewcomer({ email: makeEmail('omar') }), makeAsked());
+  await assert.rejects(reopened.make(makeNewcomer({ email: makeEmail('zora') }), makeAsked({ name: 'Zora' })), {
+    message: 'This copy holds no workspace yet: sign in to make one',
+  });
+  assert.deepEqual([made.name, store.beside.map(({ name }) => name)], ['Studio', ['Demo', 'Studio']]);
+});
