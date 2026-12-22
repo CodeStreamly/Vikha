@@ -63,8 +63,8 @@ export function pathOf(c: Ctx): string {
   return new URL(c.req.url).pathname;
 }
 
-/** The fields of the request's log lines. */
-function fieldsOf(c: Ctx): Record<string, string> {
+/** The fields of the request's log lines and reports. */
+export function requestFields(c: Ctx): Record<string, string> {
   return { request_id: c.get('requestId'), method: c.req.method, path: pathOf(c) };
 }
 
@@ -124,7 +124,7 @@ export function answering(hosts: ReadonlySet<string>): MiddlewareHandler<Bound> 
     if (pathOf(c) !== '/health') {
       const status = String(c.res.status);
       const size = c.res.headers.get('Content-Length') ?? '-';
-      logLine('info', `answered ${status}, ${size} bytes`, { ...fieldsOf(c), status });
+      logLine('info', `answered ${status}, ${size} bytes`, { ...requestFields(c), status });
     }
   };
 }
@@ -162,7 +162,7 @@ interface Failure {
 
 /** Report the error, log it and answer with a readable message and the request id as its code. */
 export function failed(c: Ctx, services: Pick<Services, 'reporter'>, failure: Failure): Response {
-  const fields = fieldsOf(c);
+  const fields = requestFields(c);
   services.reporter.report(failure.error, fields);
   const name = failure.error instanceof Error ? failure.error.constructor.name : 'Error';
   logLine('error', `${name} answered ${String(failure.status)}`, fields);

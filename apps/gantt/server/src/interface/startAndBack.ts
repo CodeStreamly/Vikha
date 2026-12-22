@@ -17,8 +17,9 @@ import type { KeptSignIn } from '../application/switcher.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { begunLine, begunProof, NO_BEGUN } from './begunSignIn.ts';
 import { bare, cookieOf } from './cookies.ts';
+import { entering } from './leftSignIns.ts';
 import type { ServedWorkspaces } from './services.ts';
-import { enteringLines, keptSignIns, OPEN, signInOf, slotFor } from './signIns.ts';
+import { OPEN, signInOf, slotFor } from './signIns.ts';
 
 /** Told to a person whose sign-in ran out, or is not one this copy or browser began. */
 const EXPIRED = 'The sign-in expired; start it again';
@@ -48,11 +49,12 @@ async function signedInto(
   finished: { readonly person: SignedIn; readonly session: Session },
 ): Promise<Response> {
   const { person, session } = finished;
-  const workspace = (await served.forPerson(person.email, cookieOf(c, OPEN) ?? null)).workspace.held();
+  const { workspace: copy, reporter } = await served.forPerson(person.email, cookieOf(c, OPEN) ?? null);
+  const workspace = copy.held();
   const way = { kind: 'account', session, email: person.email } as const;
   const signIn: KeptSignIn = { slot: slotFor('account', person.id), way, entered: [] };
   const entered = workspace === null ? null : { id: workspace.id, name: workspace.name };
-  return sentTo(c, '/', [...enteringLines(keptSignIns(c), signIn, entered), NO_BEGUN]);
+  return sentTo(c, '/', [...(await entering(c, reporter, { signIn, workspace: entered })), NO_BEGUN]);
 }
 
 /** The address the request's sign-in is answered at. */

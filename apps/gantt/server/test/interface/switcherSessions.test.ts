@@ -20,7 +20,15 @@ import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 import { browserOn, listed } from '../switcherApp.ts';
-import { makeEntered, makeKeptSignIn, makeMembership, type Answer, type Browser, type Sent } from '../switching.ts';
+import {
+  keptCookie,
+  makeEntered,
+  makeKeptSignIn,
+  makeMembership,
+  type Answer,
+  type Browser,
+  type Sent,
+} from '../switching.ts';
 
 /** Dana's memberships: owner of Acme, member of Quillbrook. */
 const DANA_IN = {
@@ -29,13 +37,6 @@ const DANA_IN = {
     makeMembership({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member' }),
   ],
 };
-
-/** The cookie a browser keeps for this sign-in, as its name and value. */
-function keptCookie(signIn: KeptSignIn): [string, string] {
-  const [pair = ''] = signInLine(signIn).split(';');
-  const at = pair.indexOf('=');
-  return [pair.slice(0, at), pair.slice(at + 1)];
-}
 
 /** An account's sign-in kept in this slot with this session, and these workspaces entered with it. */
 function makeAccount(slot: string, access: string, entered = [makeEntered()]): KeptSignIn {

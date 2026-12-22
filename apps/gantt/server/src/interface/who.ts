@@ -24,9 +24,10 @@ import { NotAllowedError } from '../domain/members.ts';
 import { whoEnters } from './bodies.ts';
 import { bare, cookie } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
+import { entering } from './leftSignIns.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-import { chosenSignIn, enteringLines, keptSignIns, leavingLines, signInOf, slotFor } from './signIns.ts';
+import { chosenSignIn, keptSignIns, leavingLines, signInOf, slotFor } from './signIns.ts';
 
 /** The cookie that keeps the name of the person entered. */
 const WHO = 'vikha_who';
@@ -64,7 +65,8 @@ async function entered(c: Ctx, at: { services: Services; served: ServedWorkspace
   const signIn = { slot: slotFor('name', name), way, entered: [] };
   const opened = workspace === null ? null : { id: workspace.id, name: workspace.name };
   const answer = json(c, 200, { person: toldOf(person) });
-  for (const line of enteringLines(keptSignIns(c), signIn, opened)) answer.headers.append('Set-Cookie', line);
+  const lines = await entering(c, own.reporter, { signIn, workspace: opened });
+  for (const line of lines) answer.headers.append('Set-Cookie', line);
   return answer;
 }
 

@@ -55,6 +55,13 @@ export function makeNameCookie(name = 'Ola', mark = makeNameWay(name)): string {
   return line.slice(0, line.indexOf(';'));
 }
 
+/** The cookie a browser keeps for this sign-in, as its name and value. */
+export function keptCookie(signIn: KeptSignIn): [string, string] {
+  const [pair = ''] = signInLine(signIn).split(';');
+  const at = pair.indexOf('=');
+  return [pair.slice(0, at), pair.slice(at + 1)];
+}
+
 /** The name Dana typed on a local copy, kept by the browser with Acme entered under it. */
 export function makeKeptSignIn(over: Partial<KeptSignIn> = {}): KeptSignIn {
   return { slot: 'n-dana', way: makeNameWay(), entered: [makeEntered()], ...over };

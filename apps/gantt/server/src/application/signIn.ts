@@ -190,6 +190,19 @@ export class SignInService {
     return this.#vouched(person) && this.#door.welcome({ id: person.id, email: person.email, name: person.name });
   }
 
+  /**
+   * End at the server a session the browser keeps no more; one the server no longer knows has ended already.
+   *
+   * @remarks
+   * The server ends a session by a live access token only. One that has run out is refused while its refresh token
+   * still works, so it is renewed first.
+   */
+  async endLeft(session: Session): Promise<void> {
+    const isLive = (await this.#identities.person(session.access)) !== null;
+    const live = isLive ? session : await this.#identities.renew(session.refresh);
+    if (live !== null) await this.#identities.end(live.access);
+  }
+
   /** End the session at the server; a request without one has nothing to end. */
   async end(carried: Carried): Promise<void> {
     if (carried.access !== undefined) await this.#identities.end(carried.access);
