@@ -137,6 +137,7 @@ flowchart LR
   end
   errors["errors"]
   agents_cloud_sessions --> workflow_staged_pull_requests
+  agents_gate --> agents_parallel_work
   agents_gate --> workflow_commit_messages
   agents_one_source --> agents_technical_decisions
   agents_writing_rules --> agents_hooks

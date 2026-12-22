@@ -13,5 +13,5 @@ A full run takes minutes, so it is run once per commit, on a tree that is alread
   `bash scripts/quality.sh format:prettier server:lint server:typecheck fallow:dupes` (`--list` names them): what
   they catch never costs a second full run.
 - **During the full run the tree is not touched**: a file changed under it fails a stage (Stryker reads the lines it
-  was given) and the run is not recorded. The next task is read and planned meanwhile, or worked in a worktree
-  (the skill `bring-in-a-worktree`).
+  was given) and the run is not recorded. Starting it is the moment to hand free tasks to workers
+  (`agents/parallel-work.md`), before anything is read or planned.
