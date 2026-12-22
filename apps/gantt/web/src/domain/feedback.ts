@@ -8,7 +8,8 @@ import type { FeedbackHost } from '../../../design-system/index.d.ts';
  * and the address SECURITY.md names for a security hole.
  *
  * @remarks
- * It names nothing of a workspace: the design builds a report's details from the page's own version, clock and screen.
+ * It names nothing of a workspace (where its problems go is added at each draw, `presentation/helpProps.ts`): the
+ * design builds a report's details from the page's own version, clock and screen.
  * `scripts/checks/tests/test_repository.py` keeps `securityEmail` equal to SECURITY.md's address.
  */
 export const FEEDBACK: FeedbackHost = {

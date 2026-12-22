@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { WorkspaceProblems } from '@vikha/domain';
 import type { GanttSettingsShape } from '../../../../design-system/index.d.ts';
 import { FEEDBACK } from '../../../src/domain/feedback.ts';
 import { appProps, mountPage } from '../../../src/presentation/ganttPage.ts';
@@ -103,14 +104,19 @@ void test('every drawn state shows where to support the author', () => {
   );
 });
 
-void test('AC1: every drawn state offers help and feedback, exactly the one record, nothing of the workspace added', () => {
+void test('AC1: every drawn state offers help and feedback, the one record with only where problems go added', () => {
   const drawn = makeDrawn();
-  const draw = mountPage(makePageDeps(makeHost(PAGE, drawn)));
+  const choices: WorkspaceProblems[] = [{ to: 'off' }, { to: 'link', link: 'https://forms.lumen.example' }];
+  const problems = (): WorkspaceProblems => choices.shift() ?? { to: 'github' };
+  const draw = mountPage({ ...makePageDeps(makeHost(PAGE, drawn)), problems });
   draw('loading', {});
   draw({ plan: null, strip: '', state: 'error', code: 'req-7f3a' }, null);
   assert.deepEqual(
-    drawn.props.map((p) => p.feedback === FEEDBACK),
-    [true, true],
+    drawn.props.map((p) => p.feedback),
+    [
+      { ...FEEDBACK, problems: { to: 'off' } },
+      { ...FEEDBACK, problems: { to: 'link', link: 'https://forms.lumen.example' } },
+    ],
   );
 });
 

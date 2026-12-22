@@ -14,7 +14,7 @@ import type { ChangeFeed, Secrets, SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { TeamAccess } from './teamAccess.ts';
 import type { CopyWorkspace } from './workspace.ts';
-import { workspaceView } from './workspaceView.ts';
+import { problemsIn, workspaceView } from './workspaceView.ts';
 
 /** What the marks are read from, the feed that says when, and what digests them. */
 interface ChangeSources {
@@ -89,6 +89,7 @@ export class ChangesService {
       built: await plans.last(),
       settings: await settings.read(),
       workspace: await workspaceView(workspace, allowed),
+      problems: problemsIn(workspace),
       members: await team.members(),
     };
     return seenMark(shown, allowed, (text) => secrets.digest(text));

@@ -13,6 +13,9 @@
  * one who may edit them, and answers them as the copy now runs on them: 200, 400 a malformed body, 401 nobody signed
  * in or entered, 403 not allowed, 422 no workspace or a setting the copy's environment sets.
  *
+ * `GET /api/workspace/problems` gives everyone in the workspace, whatever their rights, where problems go and nothing
+ * else of the settings: `{"to": "github" | "link" | "email" | "off"}` with the chosen address (`link` or `email`).
+ *
  * The owner is the person the session names, or on a copy without sign-in the one entered by name on its own machine.
  * An agent never deletes the workspace: MCP's `delete_workspace` opens or gives this page. Answers: 204 deleted, 400 a
  * malformed body, 401 nobody signed in or entered, 403 not the owner, 422 the name is another or there is no
@@ -22,7 +25,8 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { NotOwnerError } from '../domain/workspace.ts';
 import type { SignInService } from '../application/signIn.ts';
-import { workspaceView } from '../application/workspaceView.ts';
+import { problemsIn, workspaceView } from '../application/workspaceView.ts';
+import { PROBLEMS } from '../common/workspaceSettings.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { bare } from './cookies.ts';
 import { bodyAnswered } from './refusals.ts';
@@ -77,10 +81,11 @@ async function deleted(c: Ctx, services: Services, text: string): Promise<Respon
   return leaving(c, services.signIn);
 }
 
-/** `GET` and `PUT /api/workspace`, `GET /workspace/delete` and `POST /api/workspace/delete`. */
+/** `GET` and `PUT /api/workspace`, `GET /api/workspace/problems`, `GET /workspace/delete` and `POST /api/workspace/delete`. */
 export function workspaceRoutes(app: Hono<Bound>, site: Site): void {
   app.get('/workspace/delete', (c) => ownPage(c, site, DELETE_PAGE));
   app.get('/api/workspace', (c) => viewed(c, servicesIn(c)));
+  app.get('/api/workspace/problems', (c) => json(c, 200, PROBLEMS.parse(problemsIn(servicesIn(c).workspace))));
   app.put('/api/workspace', (c) => saved(c, servicesIn(c)));
   app.post('/api/workspace/delete', (c) =>
     bodyAnswered(c, { limit: LIMIT, forbidding: NotOwnerError }, (text) => deleted(c, servicesIn(c), text)),

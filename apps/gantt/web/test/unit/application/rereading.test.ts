@@ -29,7 +29,15 @@ async function makeOpenPage(rows = [makeWorkspaceRow({ name: 'Acme Studio' })]) 
     steps.push('draw');
     drawn.push(state);
   };
-  const parts = { plan: plans, settings, team: part('team'), setup: part('setup'), workspaces, draw };
+  const parts = {
+    plan: plans,
+    settings,
+    team: part('team'),
+    setup: part('setup'),
+    problems: part('problems'),
+    workspaces,
+    draw,
+  };
   return { server, settings, plans, started, steps, drawn, workspaces, read: rereading(parts, started) };
 }
 
@@ -38,7 +46,10 @@ void test('AC1: every part is shown in one draw, the last built plan asked for a
   const again = await page.read();
   const before = [...page.steps];
   const isShown = again.take();
-  assert.deepEqual([before, isShown, page.steps, page.plans.calls], [[], true, ['team', 'setup', 'draw'], ['last']]);
+  assert.deepEqual(
+    [before, isShown, page.steps, page.plans.calls],
+    [[], true, ['team', 'setup', 'problems', 'draw'], ['last']],
+  );
   assert.deepEqual(
     [page.drawn[0]?.[0].plan?.items.length, page.workspaces.rows()?.[0]?.name, again.isElsewhere],
     [3, 'Acme Studio', false],

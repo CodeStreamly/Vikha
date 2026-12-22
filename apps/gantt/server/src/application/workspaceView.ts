@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace's settings as the copy runs on them, for its settings window: its name, tracker, calendar, time zone,
- * team, AI, automations and where problems go (Vikha's developers on GitHub until the owner chooses).
+ * team, AI, automations and where problems go (Vikha's developers on GitHub until the owner chooses), which every
+ * member reads on its own too.
  *
  * @remarks
  * The tokens never leave: the tracker's token only as whether one is set, the calendar's secret address not at all.
  * The team goes only to one who may see the people. Where the copy's environment sets a value (a workspace drafted from
  * it), the view shows the environment's value, the one the copy runs on, and names the part as fixed.
  */
-import { FIXED_PARTS, type Access, type WorkspaceView } from '@vikha/domain';
+import { FIXED_PARTS, type Access, type WorkspaceProblems, type WorkspaceView } from '@vikha/domain';
 import type { Team } from '../domain/team.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { Fixed } from '../domain/workspaceChange.ts';
@@ -35,12 +36,17 @@ function trackerOf(workspace: Workspace, fixed: Fixed): WorkspaceView['tracker']
   };
 }
 
+/** Where problems go in the workspace held now: the owner's choice, Vikha's developers on GitHub until there is one. */
+export function problemsIn(copy: Pick<HeldCopy, 'held'>): WorkspaceProblems {
+  return copy.held()?.settings.problems ?? { to: 'github' };
+}
+
 /** The workspace's settings as the copy runs on them, as this access may see them; null in an empty copy. */
 export async function workspaceView(copy: HeldCopy, access: Access): Promise<WorkspaceView | null> {
   const workspace = copy.held();
   if (workspace === null) return null;
   const { fixed } = copy.parts();
-  const { timeOff, ai, automations, problems } = workspace.settings;
+  const { timeOff, ai, automations } = workspace.settings;
   const team = await copy.team();
   return {
     name: workspace.name,
@@ -50,7 +56,7 @@ export async function workspaceView(copy: HeldCopy, access: Access): Promise<Wor
     team: access.areas.people === 'none' ? [] : team.members.map(({ id, name, email }) => ({ id, name, email })),
     ai: ai ?? null,
     automations: automations ?? [],
-    problems: problems ?? { to: 'github' },
+    problems: problemsIn(copy),
     fixed: FIXED_PARTS.filter((part) => fixed[part] !== undefined),
   };
 }

@@ -27,10 +27,12 @@ import { httpUpdates } from './infrastructure/httpUpdates.ts';
 import { versionProps, type PageBuild } from './presentation/versionProps.ts';
 import { httpPayments } from './infrastructure/httpPayments.ts';
 import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
+import { httpProblems } from './infrastructure/httpProblems.ts';
+import { ProblemsKeeper } from './application/problems.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
 import { httpWorkspaceView } from './infrastructure/httpWorkspaceView.ts';
-import { openWorkspaceSetup, WorkspaceSetupKeeper } from './application/workspaceSetup.ts';
-import { workspaceSetupProps } from './presentation/workspaceSetup.ts';
+import { WorkspaceSetupKeeper } from './application/workspaceSetup.ts';
+import { openSetup } from './presentation/workspaceSetup.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
@@ -62,6 +64,7 @@ const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), {
   settings: keeper,
   reporter,
 });
+const problems = new ProblemsKeeper(httpProblems(fetchHere));
 const team = new MembersKeeper(httpMembers(fetchHere));
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), `${window.location.origin}/mcp`);
 /** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
@@ -117,12 +120,6 @@ function openClients(): { opened: Promise<void>; props: () => Pick<GanttAppProps
   return { opened, props: () => connectionProps(mcp, onMcpSave) };
 }
 
-/** The workspace's settings window for this page, and when its first read is done. */
-function openSetup(): { opened: Promise<void>; props: () => ReturnType<typeof workspaceSetupProps> } {
-  const opened = openWorkspaceSetup(setups, reporter);
-  return { opened, props: () => workspaceSetupProps(setups.shown(), (next, why) => setups.save(next, why)) };
-}
-
 /** What a person does from «Updates», over the last answer about versions. */
 const onUpdates = updateActions(following, () => versions.updates);
 
@@ -158,14 +155,17 @@ function signedInHere(session: PageSession, entered: Entered): SignedInHere | nu
   return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker, switcher };
 }
 
+/** The parts only the page opened for a person has; the rest are the page's own keepers. */
+type OpenedParts = Pick<Parameters<typeof rereading>[0], 'team' | 'workspaces' | 'draw'>;
+
 /** Keep the page, once drawn, up with what others change, from the state it started in. */
-function follow(parts: Parameters<typeof rereading>[0], started: PageState): void {
+function follow(opened: OpenedParts, started: PageState): void {
   new ChangesFollower({
     stream: httpChanges(window.EventSource),
     presence: presenceIn(window),
     pulse: pulseIn(window),
     windows: windowsIn(window),
-    read: rereading(parts, started),
+    read: rereading({ plan: source, settings: keeper, setup: setups, problems, ...opened }, started),
     reload: reloadHere,
     reporter,
   }).start();
@@ -174,13 +174,14 @@ function follow(parts: Parameters<typeof rereading>[0], started: PageState): voi
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
 function openPlan(session: PageSession, entered: Entered): void {
   const clients = openClients();
-  const [people, setup] = [openTeam(team, reporter, readsMembers(session)), openSetup()];
+  const [people, setup] = [openTeam(team, reporter, readsMembers(session)), openSetup(setups, reporter)];
   const draw = mountPage({
     signedIn: signedInHere(session, entered),
     window,
     versionProps: () => versionProps(versions.updates, versions.page, onUpdates),
     connections: clients.props,
     workspace: setup.props,
+    problems: () => problems.shown(),
     team: people.state,
     today: new Date().toISOString().slice(0, 10),
     onRefresh: () => refresh(source),
@@ -193,16 +194,13 @@ function openPlan(session: PageSession, entered: Entered): void {
   redraw = () => {
     draw(...last);
   };
-  const ready = Promise.all([clients.opened, people.opened, setup.opened]);
+  const ready = Promise.all([clients.opened, people.opened, setup.opened, problems.open(reporter)]);
   const show = drawnAfter(ready, (...state: Parameters<typeof draw>) => {
     last = state;
     draw(...state);
   });
   void Promise.all([startPage({ keeper, reporter }, () => open(source, reporter), show), ready]).then(([state]) => {
-    follow(
-      { plan: source, settings: keeper, team: people, setup: setups, workspaces: entered.workspaces, draw: show },
-      state,
-    );
+    follow({ team: people, workspaces: entered.workspaces, draw: show }, state);
   });
   /** Read the server's versions again and draw them. */
   const readVersions = (): Promise<void> =>

@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The open page read again after a change: the plan as last built, the settings, the members, the workspace's settings
- * and the workspaces entered, all shown in one draw or none.
+ * The open page read again after a change: the plan as last built, the settings, the members, the workspace's settings,
+ * where problems go and the workspaces entered, all shown in one draw or none.
  */
 import type { ReadAgain } from './changes.ts';
 import { openedAgain, type Opened } from './loadPlan.ts';
 import type { PlanSource, SharedSettings } from './ports.ts';
+import type { ProblemsKeeper } from './problems.ts';
 import type { SettingsKeeper } from './settings.ts';
 import type { EnteredWorkspaces } from './workspaces.ts';
 import type { WorkspaceSetupKeeper } from './workspaceSetup.ts';
@@ -20,6 +21,7 @@ interface PageParts {
   readonly settings: Pick<SettingsKeeper, 'again'>;
   readonly team: { again(): Promise<() => void> };
   readonly setup: Pick<WorkspaceSetupKeeper, 'again'>;
+  readonly problems: Pick<ProblemsKeeper, 'again'>;
   readonly workspaces: Pick<EnteredWorkspaces, 'again'>;
   readonly draw: (...state: PageState) => void;
 }
@@ -35,11 +37,12 @@ interface PageParts {
 export function rereading(parts: PageParts, started: PageState): () => Promise<ReadAgain> {
   let [opened, settings] = started;
   return async () => {
-    const [plan, takeSettings, takeTeam, takeSetup] = await Promise.all([
+    const [plan, takeSettings, takeTeam, takeSetup, takeProblems] = await Promise.all([
       parts.plan.last(),
       parts.settings.again(),
       parts.team.again(),
       parts.setup.again(),
+      parts.problems.again(),
     ]);
     const workspaces = await parts.workspaces.again();
     const take = (): boolean => {
@@ -48,6 +51,7 @@ export function rereading(parts: PageParts, started: PageState): () => Promise<R
       if (taken !== 'unchanged') settings = taken;
       takeTeam();
       takeSetup();
+      takeProblems();
       workspaces.take();
       opened = openedAgain(opened, plan);
       parts.draw(opened, settings);

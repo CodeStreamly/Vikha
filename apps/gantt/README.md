@@ -88,8 +88,8 @@ page's side is `web/src/presentation/signedIn.ts` and `web/src/presentation/swit
 
 **What others change shows by itself.** An open page follows the server's stream of changes (`GET /api/changes`,
 Server-Sent Events), which says only that something this person sees changed. The page then reads the plan as last
-built, the settings, the members and the workspace again and shows them without a reload; it never pulls the tracker
-for it (`web/src/application/changes.ts`, `web/src/application/rereading.ts`). While a window is open over the page
+built, the settings, the members, the workspace and where problems go again and shows them without a reload; it never
+pulls the tracker for it (`web/src/application/changes.ts`, `web/src/application/rereading.ts`). While a window is open over the page
 nothing under it changes: the page catches up once it is closed. When the person's rights change, they leave, or
 another workspace is opened in another tab, the page loads again at once. A hidden tab holds no stream and catches up
 when shown, so many tabs do not use up the browser's connections. The connected AI clients in Settings show after a
@@ -116,7 +116,9 @@ becomes it. A person with the settings' edit right changes in the workspace's se
 tracker (site, account, project, priorities page, fields, statuses, a token typed or left as set, kept sealed and
 never sent back), the calendar, the time zone, the AI's settings, the automations and where problems go (Vikha's
 developers on GitHub by default, the team's https form, the admin's e-mail, or nowhere, which leaves the help menu
-only Documentation; a security hole always goes privately to Vikha's developers): the page sends
+only Documentation; a security hole always goes privately to Vikha's developers). Every member's help menu follows
+that last choice, whatever their rights: `GET /api/workspace/problems` answers it alone, and while the page could not
+read it, it offers no «Report a problem» rather than guess GitHub (`web/src/application/problems.ts`). The page sends
 `PUT /api/workspace` with the change and why, the server keeps it with who made it in `workspace_log` and the copy
 runs on it at once (the next refresh reads the new tracker, the chart the new time zone). What the copy's `.env` or
 team file sets is shown as it runs and refused when a save sets it otherwise; the window says to change it there.
@@ -262,6 +264,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             agentKey.ts (a workspace's agent key), oauth.ts (the sign-in's discovery, registration
                             and tokens), consent.ts (/mcp/authorize and the consent window's answers), workspace.ts
                             (/api/workspace, the settings the copy runs on, read and saved with why;
+                            /api/workspace/problems, where problems go, for every member;
                             /workspace/delete and its post), workspaceBodies.ts (a save's body), pages.ts (the page's
                             windows at their own address)
   src/wiring.ts             the composition root: environment -> adapters -> services -> server
@@ -270,13 +273,14 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
 web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
   application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer),
-                            changes.ts (following what others change), rereading.ts (the page read again after one),
+                            changes.ts (following what others change), rereading.ts and again.ts (the page read again after one),
+                            problems.ts (where problems go, for every member),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
                             workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
                             setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
                             server, the parts the page keeps)
   infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts,
-                            httpWorkspace.ts, httpWorkspaceView.ts and workspaceAnswer.ts (the server)
+                            httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts DecideForm; viewersLook.ts draws those two in the viewer's language and theme;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time

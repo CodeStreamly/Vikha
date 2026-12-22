@@ -9,7 +9,11 @@ import { test } from 'node:test';
 import type { WorkspaceWhy } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../../design-system/index.d.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
-import { workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts';
+import { SettingsKeeper } from '../../../src/application/settings.ts';
+import { WorkspaceSetupKeeper } from '../../../src/application/workspaceSetup.ts';
+import { openSetup, workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts';
+import { reporter } from '../../fixtures.ts';
+import { makeSettingsServer } from '../../settingsServer.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
 
 void test('the setup goes to GanttApp with the save that keeps it, with why and not who, the saved setup handed back', async () => {
@@ -32,4 +36,21 @@ void test('no setup leaves GanttApp without the workspace’s settings, so its m
     workspaceSetupProps(null, () => Promise.reject(new Error('unused'))),
     {},
   );
+});
+
+void test('the page has no window before its first read, then the setup read, then the one its save left', async () => {
+  const views = {
+    read: () => Promise.resolve(makeWorkspaceView()),
+    save: () => Promise.resolve(makeWorkspaceView({ name: 'Lumen Works' })),
+  };
+  const settings = new SettingsKeeper(makeSettingsServer().store);
+  await settings.read();
+  const window = openSetup(new WorkspaceSetupKeeper(views, { settings, reporter: reporter() }), reporter());
+  const before = window.props();
+  await window.opened;
+  const { workspaceSetup, onWorkspaceSave } = window.props();
+  const shown = workspaceSetup ?? setupOf(makeWorkspaceView(), null);
+  const change = { action: 'workspace.edit' as const, by: 'dev-1', comment: '', summary: 'Name: Lumen Works' };
+  await onWorkspaceSave?.({ ...shown, name: 'Lumen Works' }, change);
+  assert.deepEqual([before, shown.name, window.props().workspaceSetup?.name], [{}, 'Acme', 'Lumen Works']);
 });

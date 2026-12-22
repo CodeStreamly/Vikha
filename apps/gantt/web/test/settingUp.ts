@@ -1,9 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The page's test data for the workspace's settings window, invented: Acme's workspace as the server answers it. */
-import type { WorkspaceChange, WorkspaceView } from '@vikha/domain';
+import type { WorkspaceChange, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
 import type { GanttAutomation } from '../../design-system/index.d.ts';
+import type { ProblemsSource } from '../src/application/problems.ts';
 import type { KeptSetup } from '../src/application/setupParts.ts';
+
+/** The server's answers to where problems go, one per read: a choice, or the failure it rejects with. */
+export function fakeProblems(...answers: (WorkspaceProblems | Error)[]): ProblemsSource {
+  return {
+    read: () => {
+      const answer = answers.shift() ?? new Error('unused');
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    },
+  };
+}
 
 /**
  * Acme's workspace as the copy runs on it: its tracker at acme.example with a token set, a calendar, Kyiv's time and

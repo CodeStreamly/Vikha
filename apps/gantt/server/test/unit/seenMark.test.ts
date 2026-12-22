@@ -18,6 +18,7 @@ function makeShown(over: Partial<Shown> = {}): Shown {
     built: { plan: makeEmptyPlan(), notes: [] },
     settings: null,
     workspace: null,
+    problems: { to: 'github' },
     members: [],
     ...over,
   };
@@ -60,6 +61,7 @@ test('AC2: each thing the workspace holds moves the mark of those who may see it
       member: movedFor({ members }),
       workspace: movedFor({ workspace: makeView() }),
       name: movedFor({ name: 'Lumen Works' }),
+      problems: movedFor({ problems: { to: 'off' } }),
       settings: movedFor({ settings: { settings: { motto: 'Ship it' }, version: 1 } }),
     },
     {
@@ -68,6 +70,7 @@ test('AC2: each thing the workspace holds moves the mark of those who may see it
       member: ['owner', 'manager', 'member', 'finance'],
       workspace: ['owner', 'manager'],
       name: all,
+      problems: all,
       settings: all,
     },
   );

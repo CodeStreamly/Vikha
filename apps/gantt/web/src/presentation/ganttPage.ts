@@ -29,7 +29,7 @@ import { DOMAIN_RULES } from '../application/rules.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
 import { watchingTracker } from './tracker.ts';
 import type { VersionProps } from './versionProps.ts';
-import { helpProps } from './helpProps.ts';
+import { helpProps, type HelpDeps } from './helpProps.ts';
 
 /**
  * The part of the window the page mounts into: `#root`, React, ReactDOM and the design system.
@@ -50,7 +50,7 @@ export interface Host {
 }
 
 /** What the page needs from the composition root: the window it lives in, today, and the use cases it calls. */
-interface PageDeps {
+interface PageDeps extends HelpDeps {
   readonly window: Host;
   /** The version, the update button and the reload offer, as they stand at each draw. */
   readonly versionProps: () => VersionProps;
@@ -105,7 +105,7 @@ export function appProps(
     rules: DOMAIN_RULES,
     dataState: state,
     strip,
-    ...helpProps(opened),
+    ...helpProps(opened, deps),
     mirrorAsOf: plan.asOf || null,
     paymentsAsOf: plan.paymentsAsOf ?? null,
     onRefresh: deps.onRefresh,

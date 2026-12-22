@@ -12,6 +12,7 @@
 import type { WorkspaceView, WorkspaceWhy } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { canonical } from '../domain/canonical.ts';
+import { LastRead } from './again.ts';
 import { changeOf } from './setupChange.ts';
 import { fixedTouched, keptOf, setupOf, unkeptParts } from './setupParts.ts';
 import { orReported } from './fallback.ts';
@@ -33,14 +34,15 @@ interface SetupPorts {
 
 /** The workspace's setup the window shows, read once and saved through the shared settings. */
 export class WorkspaceSetupKeeper {
-  readonly #views: WorkspaceViews;
   readonly #ports: SetupPorts;
-  #view: WorkspaceView | null = null;
+  readonly #views: WorkspaceViews;
+  readonly #view: LastRead<WorkspaceView | null>;
   #shown: { readonly key: string; readonly setup: WorkspaceSetup } | null = null;
 
   /** A keeper over the server's workspace and the shared settings. */
   constructor(views: WorkspaceViews, ports: SetupPorts) {
     this.#views = views;
+    this.#view = new LastRead<WorkspaceView | null>(() => views.read(), null);
     this.#ports = ports;
   }
 
@@ -50,11 +52,8 @@ export class WorkspaceSetupKeeper {
   }
 
   /** Read the workspace's settings again; what is returned takes them up. */
-  async again(): Promise<() => void> {
-    const view = await this.#views.read();
-    return () => {
-      this.#view = view;
-    };
+  again(): Promise<() => void> {
+    return this.#view.again();
   }
 
   /**
@@ -64,7 +63,8 @@ export class WorkspaceSetupKeeper {
    * The same object until the setup changes: GanttApp takes a new one as the window's start.
    */
   shown(): WorkspaceSetup | null {
-    return this.#view === null ? null : this.#setupOver(this.#view);
+    const view = this.#view.value();
+    return view === null ? null : this.#setupOver(view);
   }
 
   /** The setup over the copy's values, the same object while they and the kept part stay as they are. */
@@ -85,7 +85,7 @@ export class WorkspaceSetupKeeper {
    * the server's, or a stale save of the shared settings, is the person's to read; any other failure is reported.
    */
   async save(next: WorkspaceSetup, why: WorkspaceWhy): Promise<WorkspaceSetup> {
-    const view = this.#view;
+    const view = this.#view.value();
     if (view === null) throw new NotKeptError('The workspace’s settings were not read; reload the page');
     const change = changeOf(next, view);
     refuseUnkept(unkeptParts(next, view), 'Vikha does not keep a change to these settings here');
@@ -96,7 +96,7 @@ export class WorkspaceSetupKeeper {
       const refusal = { kind: RequestRefusedError, action: 'save the workspace’s settings' };
       await reportedUnless(reporter, refusal, async () => {
         after = await this.#views.save(change, why);
-        this.#view = after;
+        this.#view.keep(after);
       });
     }
     const conflict = { kind: ConflictError, action: 'save the workspace’s settings' };

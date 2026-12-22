@@ -3,6 +3,8 @@
 /** The workspace's settings as GanttApp's props: the setup its window shows, and the save that keeps it. */
 import type { WorkspaceWhy } from '@vikha/domain';
 import type { GanttAppProps, WorkspaceSetup } from '../../../design-system/index.d.ts';
+import type { ErrorReporter } from '../application/ports.ts';
+import { openWorkspaceSetup, type WorkspaceSetupKeeper } from '../application/workspaceSetup.ts';
 
 /**
  * GanttApp's `workspaceSetup` and `onWorkspaceSave`, or none when there is no setup to show: GanttApp then offers no
@@ -21,4 +23,16 @@ export function workspaceSetupProps(
     workspaceSetup: setup,
     onWorkspaceSave: (next, { comment, summary }) => onSave(next, { comment, summary }),
   };
+}
+
+/** The workspace's settings window of an open page: when its first read is done, and its props at each draw. */
+interface SetupHere {
+  readonly opened: Promise<void>;
+  readonly props: () => ReturnType<typeof workspaceSetupProps>;
+}
+
+/** The workspace's settings window for this page: the setup as last read or saved. */
+export function openSetup(keeper: WorkspaceSetupKeeper, reporter: ErrorReporter): SetupHere {
+  const opened = openWorkspaceSetup(keeper, reporter);
+  return { opened, props: () => workspaceSetupProps(keeper.shown(), (next, why) => keeper.save(next, why)) };
 }

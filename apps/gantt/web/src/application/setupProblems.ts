@@ -7,9 +7,6 @@
  * @remarks
  * The window keeps what was typed in a field while another choice is picked; the server keeps only the chosen
  * address, so a field left filled is neither sent nor a part Vikha does not keep.
- *
- * @knownIssue access - only people who may view the settings get the owner's choice; everyone else's «Report a
- * problem» goes to GitHub, since GanttApp reads it from the workspace's setup alone (#338)
  */
 import type { WorkspaceProblems } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
