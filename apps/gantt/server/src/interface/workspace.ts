@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The copy's workspace over HTTP: `POST /api/workspace/delete` with `{"name": "<its name>"}` deletes it and all its
- * data for good, for its owner only, and ends the session, as signing out does; `GET /workspace/delete` is the page
+ * data for good, for its owner only, and ends the session, as signing out does (a name entered by leaves the copy's
+ * list with its last workspace, `EntryService.forget`); `GET /workspace/delete` is the page
  * where the owner does it, typing the name.
  *
  * @remarks
@@ -72,6 +73,7 @@ async function deleted(c: Ctx, services: Services, text: string): Promise<Respon
   if (person === null) return json(c, 401, { error: 'Enter first' });
   const { name } = DELETE.parse(JSON.parse(text));
   await services.workspace.remove({ by: { email: person.email }, name });
+  await services.entry.forget(person.email);
   return leaving(c, services.signIn);
 }
 

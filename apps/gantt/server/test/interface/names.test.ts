@@ -3,7 +3,8 @@
 /**
  * Each name entered on a copy on its own machine is a person of its own, over HTTP (#379): a new name gets a
  * workspace of its own that starts from the demo and opens; a name never reaches another name's workspace, even when
- * its browser asks for it; the session lists the copy's names to a browser not signed in, on a local copy only.
+ * its browser asks for it; the session lists the copy's names to a browser not signed in, on a local copy only; a name
+ * leaves that list with its workspace, and with nothing less.
  *
  * @remarks
  * Called without a socket, as the router answers. The copy is empty, its workspaces in memory as the server holds them
@@ -30,11 +31,15 @@ function makeServicesOf(base: Services, named: NamedMemoryCopy, held: CopyWorksp
   return { ...base, workspace: held, team, entry: named.entryIn(held), plan: plans, money, costs };
 }
 
-/** The app over an empty copy on its own machine, each workspace served with its own parts; a browser that makes one. */
-async function copyOnHosts(): Promise<(kept?: Record<string, string>) => Browser> {
+/**
+ * The app over an empty copy on its own machine, each workspace served with its own parts, a delete failing with
+ * `wipeFailure` when given; a browser that makes one.
+ */
+async function copyOnHosts(wipeFailure: Error | null = null): Promise<(kept?: Record<string, string>) => Browser> {
   const root = folder();
   const base = await services(root, new KeptReports());
   const named = await openNamedCopy();
+  named.first.store.wipeFailure = wipeFailure;
   const make = (held: CopyWorkspace): Services => makeServicesOf(base, named, held);
   const served: ServedWorkspaces = {
     first: () => make(named.workspaces.first()),
@@ -114,4 +119,48 @@ test("the session lists the copy's names, as first spelt, to a browser not signe
     { error: 'Enter first', ways: ['name'], empty: false, names: ['Ola', 'Dana'] },
     [],
   ]);
+});
+
+/** The names the session lists to a browser that entered none. */
+async function listedTo(browser: () => Browser): Promise<unknown> {
+  return at((await browser()({ path: '/api/session' }))[1], 'names');
+}
+
+test('a name whose owner deletes its workspace leaves the sign-in list, and typed again it gets a new demo', async () => {
+  const browser = await copyOnHosts();
+  const [ola] = await entering(browser, 'Ola');
+  await entering(browser, 'Dana');
+  const [status] = await ola({ method: 'POST', path: '/api/workspace/delete', body: { name: 'Demo' } });
+  const left = await listedTo(browser);
+  const [again] = await entering(browser, 'Ola');
+  const [, workspace] = await again({ path: '/api/workspace' });
+  assert.deepEqual(
+    [status, left, await listedTo(browser), at(workspace, 'workspace', 'name')],
+    [204, ['Dana'], ['Dana', 'Ola'], 'Demo'],
+  );
+});
+
+test('a browser still holding a deleted name is asked to enter, and does not put the name back on the list', async () => {
+  const browser = await copyOnHosts();
+  const [ola] = await entering(browser, 'Ola');
+  await entering(browser, 'Dana');
+  await ola({ method: 'POST', path: '/api/workspace/delete', body: { name: 'Demo' } });
+  const [status] = await browser(cookiesOf('Ola', 'workspace-2'))({ path: '/api/session' });
+  assert.deepEqual([status, await listedTo(browser)], [401, ['Dana']]);
+});
+
+test('a delete refused for another name keeps the workspace and the name on the list', async () => {
+  const browser = await copyOnHosts();
+  const [ola] = await entering(browser, 'Ola');
+  const [refused] = await ola({ method: 'POST', path: '/api/workspace/delete', body: { name: 'Other' } });
+  const [opened] = await ola({ path: '/api/workspace' });
+  assert.deepEqual([refused, opened, await listedTo(browser)], [422, 200, ['Ola']]);
+});
+
+test('a delete that fails in the store keeps the workspace and the name on the list', async () => {
+  const browser = await copyOnHosts(new Error('the database is gone'));
+  const [ola] = await entering(browser, 'Ola');
+  const [failed] = await ola({ method: 'POST', path: '/api/workspace/delete', body: { name: 'Demo' } });
+  const [opened] = await ola({ path: '/api/workspace' });
+  assert.deepEqual([failed, opened, await listedTo(browser)], [500, 200, ['Ola']]);
 });

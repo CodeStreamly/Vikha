@@ -25,7 +25,8 @@ paths:
 - **Signing in to a copy:** a copy on its own machine (every host name it answers is local) is entered by a name, no password and no
   invites: the copy keeps every name entered and lists them at sign-in in any browser, beside «Another name», and
   each name has a workspace of its own, its data apart, that name its owner and a new one starting from the demo
-  (#379); or with Google, when it is set up. A copy on the
+  (#379), and it leaves the list with its deleted workspace (#383); or with Google, when it is set up: both ways stay, and the owner of any of its workspaces sets Google up
+  for the whole copy (#237). A copy on the
   internet signs in with Google only. No other way: no password, no one-time code by e-mail. Each copy brings its own Google client, entered in its Settings on the page (client ID and secret),
   never ours: our client's secret is in no image, and Google sends its answer only to the addresses we registered.
   CodeStreamly's hosted Vikha signs in with our client.

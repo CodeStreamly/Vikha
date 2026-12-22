@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The names a copy on its own machine was entered by (#379), on a real PostgreSQL as the app's role: kept once under
- * their key, an address never two names', listed the first entered first, and a rollback that refuses to lose them.
+ * their key, an address never two names', listed the first entered
+ * first, dropped by its address alone, and a rollback that refuses to lose them.
  */
 import assert from 'node:assert/strict';
 import { sql } from 'kysely';
@@ -42,6 +43,18 @@ test('every name kept is listed the first entered first, with one query for one 
       [one, twenty, all.length, all[0], all[1]],
       [1, 1, 20, makeKeptName('Ola'), makeKeptName('Dana 2')],
     );
+  });
+}, 60_000);
+
+test('a name dropped by its address leaves the others, may be kept again as spelt then, and dropping none is no error', async () => {
+  await withMigrated(async (db) => {
+    const names = new DbEnteredNames(db);
+    for (const name of ['Ola', 'Dana']) await names.keep(nameKey(name), makeKeptName(name));
+    await names.drop(nameEmail('Ola').toUpperCase());
+    await names.drop(nameEmail('Omar'));
+    const left = await names.all();
+    await names.keep(nameKey('OLA'), makeKeptName('OLA'));
+    assert.deepEqual([left, await names.all()], [[makeKeptName('Dana')], [makeKeptName('Dana'), makeKeptName('OLA')]]);
   });
 }, 60_000);
 

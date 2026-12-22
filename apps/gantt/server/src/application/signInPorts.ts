@@ -97,6 +97,8 @@ export interface EnteredNames {
   byKey(key: string): Promise<KeptName | null>;
   /** Keep the name under this key with its address: null, and nothing kept, when the key or the address is taken. */
   keep(key: string, entered: KeptName): Promise<KeptName | null>;
+  /** Keep the name with this address no more; nothing when none has it. */
+  drop(email: string): Promise<void>;
   /** Every name kept, the first entered first. */
   all(): Promise<KeptName[]>;
 }

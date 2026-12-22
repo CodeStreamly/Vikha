@@ -6,7 +6,8 @@
  * @remarks
  * A local copy runs on the person's own machine, which is its lock (it answers only its own host names); a name needs
  * no password and no invite. The copy keeps every name entered, once whatever its case or spacing, as first spelt,
- * and lists them at sign-in. A name is known by an address of its own (`domain/enteredNames.ts`), so the copy's
+ * and lists them at sign-in; a name leaves the list with its last workspace, and only entering by it brings it back.
+ * A name is known by an address of its own (`domain/enteredNames.ts`), so the copy's
  * workspaces keep each name's data apart as they keep two accounts': a name that belongs nowhere gets a workspace,
  * the copy's first when nobody owns it yet or the copy is empty, else a demo of its own beside the others, that name
  * its owner. An older version knew a local copy's one person by `owner@vikha.localhost`: the first name entered into
@@ -69,8 +70,8 @@ export class EntryService {
 
   /** The person by this name, as the page is told; null when they belong to no workspace (any more). */
   async viewer(name: string): Promise<Entered | null> {
-    const kept = await this.#kept(name);
-    return (await this.#copy.belongs(kept.email)) ? this.#named(kept) : null;
+    const kept = (await this.#copy.names.byKey(nameKey(name))) ?? (await this.#keptAsMember(name));
+    return kept !== null && (await this.#copy.belongs(kept.email)) ? this.#named(kept) : null;
   }
 
   /** The person by this name as the routes know a signed-in person; null when they belong to no workspace. */
@@ -79,6 +80,11 @@ export class EntryService {
     if (person === null) return null;
     const { email } = person;
     return { id: email, email, name: person.name, picture: null, emailVerified: true, domain: null, ways: [NAME_WAY] };
+  }
+
+  /** The person's workspace was deleted: their name is kept no more, unless they belong to another workspace. */
+  async forget(email: string): Promise<void> {
+    if (!(await this.#copy.belongs(email))) await this.#copy.names.drop(email);
   }
 
   /** Every name the copy keeps, as first spelt, the first entered first. */
@@ -93,24 +99,35 @@ export class EntryService {
     return { name, email, picture: null, member, role: this.#door.roleOf(email) };
   }
 
-  /** The name as kept, kept now when it never was. */
-  async #kept(name: string): Promise<KeptName> {
-    return (await this.#copy.names.byKey(nameKey(name))) ?? this.#keptNow(name);
-  }
-
   /**
-   * The name kept now, with the older address when it is the first into a copy that address holds, else its own; as
-   * kept by another request that kept it meanwhile.
+   * The name as kept; kept now when it is not: as a member's, else with its own address.
    *
    * @throws Error when its own address is another name's, which a 64-bit hash makes all but impossible.
    */
-  async #keptNow(name: string): Promise<KeptName> {
-    const key = nameKey(name);
-    const older = (await this.#copy.belongs(OLDER_EMAIL)) ? [OLDER_EMAIL] : [];
-    for (const email of [...older, nameEmail(name)]) {
-      const kept = (await this.#copy.names.keep(key, { name, email })) ?? (await this.#copy.names.byKey(key));
+  async #kept(name: string): Promise<KeptName> {
+    const kept =
+      (await this.#copy.names.byKey(nameKey(name))) ??
+      (await this.#keptAsMember(name)) ??
+      (await this.#keptWith(name, nameEmail(name)));
+    if (kept === null) throw new Error(`The address of the name ${name} is another name's`);
+    return kept;
+  }
+
+  /**
+   * The name kept now with an address that belongs to a workspace: the older one when no name has taken it, else its
+   * own; null, and nothing kept, when neither does, so a browser that still holds a forgotten name never lists it.
+   */
+  async #keptAsMember(name: string): Promise<KeptName | null> {
+    for (const email of [OLDER_EMAIL, nameEmail(name)]) {
+      const kept = (await this.#copy.belongs(email)) ? await this.#keptWith(name, email) : null;
       if (kept !== null) return kept;
     }
-    throw new Error(`The address of the name ${name} is another name's`);
+    return null;
+  }
+
+  /** The name kept now with this address, or as another request kept it meanwhile; null when the address is taken. */
+  async #keptWith(name: string, email: string): Promise<KeptName | null> {
+    const key = nameKey(name);
+    return (await this.#copy.names.keep(key, { name, email })) ?? (await this.#copy.names.byKey(key));
   }
 }

@@ -35,6 +35,11 @@ export class DbEnteredNames extends DbStore implements EnteredNames {
     return row ?? null;
   }
 
+  /** Keep the name with this address no more; nothing when none has it. */
+  async drop(email: string): Promise<void> {
+    await this.db.deleteFrom('entered_names').where('email', '=', email.toLowerCase()).execute();
+  }
+
   /** Every name kept, the first entered first. */
   all(): Promise<KeptName[]> {
     return this.db.selectFrom('entered_names').select(['name', 'email']).orderBy('created_at').orderBy('id').execute();

@@ -35,6 +35,12 @@ export class MemoryEnteredNames implements EnteredNames {
     return Promise.resolve(entered);
   }
 
+  /** The name with this address kept no more. */
+  drop(email: string): Promise<void> {
+    for (const [key, kept] of this.kept) if (kept.email === email) this.kept.delete(key);
+    return Promise.resolve();
+  }
+
   /** Every name kept, the first first. */
   all(): Promise<KeptName[]> {
     return Promise.resolve([...this.kept.values()]);
