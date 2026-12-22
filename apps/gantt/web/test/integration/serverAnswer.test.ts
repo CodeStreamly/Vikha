@@ -97,3 +97,21 @@ void test('a read asks for JSON, and a write sends its body as JSON and asks for
     ],
   );
 });
+
+void test('AC4: a person signed out, or with no right here, is refused as such with the reason; no other failure is', async () => {
+  const statuses = [401, 403, 404, 500];
+  const failures = await Promise.all(
+    statuses.map((status) =>
+      answered(makeReply(status, { error: 'Enter first' }), complete).then(
+        () => null,
+        (error: unknown) => (error instanceof Error ? [error.name, error.message] : null),
+      ),
+    ),
+  );
+  assert.deepEqual(failures, [
+    ['NoAccessError', 'Enter first'],
+    ['NoAccessError', 'Enter first'],
+    ['Error', 'Enter first'],
+    ['Error', 'Enter first'],
+  ]);
+});

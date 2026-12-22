@@ -67,6 +67,15 @@ export async function open(source: PlanSource, reporter: ErrorReporter): Promise
 }
 
 /**
+ * The chart over the plan read again: the strip and «no tracker» stay while nobody pulled since the page opened.
+ */
+export function openedAgain(before: Opened, plan: ServerPlan): Opened {
+  const isPulled = before.plan !== null && before.plan.asOf !== plan.asOf;
+  const unconnected = before.connected === false && !isPulled ? { connected: false as const } : {};
+  return { plan, strip: isPulled ? '' : before.strip, state: stateOf(plan), ...unconnected };
+}
+
+/**
  * Refresh (and retry): pull the tasks and hand GanttApp the new plan.
  *
  * @remarks

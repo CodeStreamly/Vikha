@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A stand-in for the window the page mounts GanttApp into, keeping every props it draws it with.
+ * A stand-in for the window the page mounts GanttApp into, keeping every props it draws it with, and what the page is mounted
+ * with.
  */
 import type { ReactElement } from 'react';
 import type { GanttAppProps } from '../../design-system/index.d.ts';
-import type { Host } from '../src/presentation/ganttPage.ts';
+import type { Host, mountPage, PropDeps } from '../src/presentation/ganttPage.ts';
+import { versionProps } from '../src/presentation/versionProps.ts';
 
 /** What a page drew: every root it made and the props of every GanttApp it drew. */
 interface Drawn {
@@ -38,5 +40,43 @@ export function makeHost(ids: readonly string[], drawn: Drawn): Host {
       SignIn: () => ({ type: 'SignIn', props: {}, key: null }),
       GanttSettings: { shared: ({ lang: _lang, theme: _theme, ...shared }) => shared },
     },
+  };
+}
+
+const unused = (): Promise<never> => Promise.reject(new Error('unused'));
+
+/** What GanttApp's props are made from on 3 Dec 2026: each settings change written to `heard`, every call refused. */
+export function makePropDeps(heard: unknown[] = []): PropDeps {
+  return {
+    today: '2026-12-03',
+    onRefresh: unused,
+    onSettings: (s) => {
+      heard.push(s);
+      return Promise.resolve();
+    },
+    onPaymentSave: unused,
+    onCostSave: unused,
+    getRate: unused,
+    share: ({ lang: _lang, theme: _theme, ...shared }) => shared,
+  };
+}
+
+/** The version the page shows: 0.8.0 from the server and the page, nothing to offer. */
+export const PAGE_VERSION = versionProps(
+  null,
+  { version: '0.8.0', build: '', builtAt: '' },
+  { onUpdate: () => undefined, onCheck: () => Promise.resolve(), onChannel: () => Promise.resolve() },
+);
+
+/** The page's dependencies with a window, each settings change it hears written to `heard`. */
+export function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mountPage>[0] {
+  return {
+    ...makePropDeps(heard),
+    window,
+    versionProps: () => PAGE_VERSION,
+    connections: () => ({}),
+    workspace: () => ({}),
+    team: () => ({ members: null, onMemberSave: unused }),
+    signedIn: null,
   };
 }

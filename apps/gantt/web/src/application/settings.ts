@@ -14,7 +14,8 @@
 import { orReported } from './fallback.ts';
 import { reportedUnless } from './reporting.ts';
 import { ConflictError } from './ports.ts';
-import type { ErrorReporter, SettingsDocument, SettingsStore, SharedSettings } from './ports.ts';
+import { NoAccessError } from './noAccess.ts';
+import type { ErrorReporter, KeptSettings, SettingsDocument, SettingsStore, SharedSettings } from './ports.ts';
 import { Serial } from '@vikha/domain';
 import { canonical } from '../domain/canonical.ts';
 import { keptSetupOf, type KeptSetup } from './setupParts.ts';
@@ -28,7 +29,7 @@ const STALE = { kind: ConflictError, action: 'save the settings' };
  * @remarks
  * A save goes over the version the last one gave, so the page's own quick changes never refuse each other. A save the
  * server refuses as stale (someone else saved since) stops every later one: each rejects with that refusal instead,
- * until the page is reloaded with the settings as they are now. GanttApp reports the shared part again when only the
+ * until the page has the settings as they are now. GanttApp reports the shared part again when only the
  * viewer's own settings moved: settings equal to the ones the server last kept, or to the ones it refused as stale,
  * send nothing and resolve, so a theme change neither saves nor raises the conflict again.
  *
@@ -44,6 +45,11 @@ export class SettingsKeeper {
   /** The shared settings as last read or kept; null until they are read. */
   #shared: Partial<SharedSettings> | null = null;
   #workspace: KeptSetup | null = null;
+  /** The last change sent, another object for each, and how many wait to be: what is read around one may be older. */
+  #sent = {};
+  #waiting = 0;
+  /** Whether the person's last change is on the page only: the server did not keep it. */
+  #isUnsaved = false;
 
   /** A keeper over the store. */
   constructor(store: SettingsStore) {
@@ -52,12 +58,40 @@ export class SettingsKeeper {
 
   /** The settings the server keeps (`{}` before anyone saved any), their version remembered for the next save. */
   async read(): Promise<Partial<SharedSettings>> {
-    const kept = await this.#store.read();
+    return this.#hold(await this.#store.read());
+  }
+
+  /**
+   * Read the settings again once the saves before are done; what is returned takes them up.
+   *
+   * @remarks
+   * Their version is taken only as they are shown: over a version the page never showed, its next save would undo
+   * someone's change unseen. It answers the settings to show; `unchanged` when the page has them, was opened without
+   * the server's, or holds a change the server did not keep, which stays; `overtaken` when the person changed them
+   * since the read.
+   */
+  again(): Promise<() => Partial<SharedSettings> | 'unchanged' | 'overtaken'> {
+    return this.#saving.run(async () => {
+      const sent = this.#sent;
+      const kept = await this.#store.read();
+      return () => {
+        if (this.#waiting > 0 || this.#sent !== sent) return 'overtaken';
+        if (this.#shared === null || this.#isUnsaved) return 'unchanged';
+        const before = this.#settled;
+        const shared = this.#hold(kept);
+        return this.#settled === before ? 'unchanged' : shared;
+      };
+    });
+  }
+
+  /** Remember what the server keeps, and hand on the shared part. */
+  #hold(kept: KeptSettings | null): Partial<SharedSettings> {
     const { workspace, ...shared } = kept?.settings ?? {};
     this.#version = kept?.version ?? null;
     this.#settled = canonical(kept?.settings ?? {});
     this.#shared = shared;
     this.#workspace = keptSetupOf(workspace);
+    this.#stale = null;
     return shared;
   }
 
@@ -89,9 +123,17 @@ export class SettingsKeeper {
    * Rejects when the server refused it, with a {@link ConflictError} once a save was refused as stale.
    */
   keep(shared: SharedSettings): Promise<void> {
+    this.#waiting += 1;
     return this.#saving.run(async () => {
-      await this.#save(this.#workspace === null ? shared : { ...shared, workspace: this.#workspace });
-      this.#shared = shared;
+      this.#waiting -= 1;
+      try {
+        await this.#save(this.#workspace === null ? shared : { ...shared, workspace: this.#workspace });
+        this.#shared = shared;
+        this.#isUnsaved = this.#stale !== null;
+      } catch (error: unknown) {
+        this.#isUnsaved = !(error instanceof NoAccessError);
+        throw error;
+      }
     });
   }
 
@@ -99,6 +141,7 @@ export class SettingsKeeper {
     const asked = canonical(document);
     if (asked === this.#settled) return;
     if (this.#stale !== null) throw this.#stale;
+    this.#sent = {};
     try {
       this.#version = await this.#store.save(document, this.#version);
       this.#settled = asked;
@@ -138,15 +181,18 @@ export async function keepSettings(ports: SettingsPorts, shared: SharedSettings)
  * Open the page: the plan starts loading at once, the page is drawn once the settings are in, then again with the plan.
  *
  * @remarks
- * `saved` is null when the server could not be reached: GanttApp then keeps the settings in this browser.
+ * `saved` is null when the server could not be reached: GanttApp then keeps the settings in this browser. Resolves to
+ * the state drawn last.
  */
 export async function startPage<P>(
   ports: SettingsPorts,
   loadPlan: () => Promise<P>,
   draw: (opened: P | 'loading', saved: Partial<SharedSettings> | null) => void,
-): Promise<void> {
+): Promise<readonly [P, Partial<SharedSettings> | null]> {
   const plan = loadPlan();
   const saved = await openSettings(ports.keeper, ports.reporter);
   draw('loading', saved);
-  draw(await plan, saved);
+  const opened = await plan;
+  draw(opened, saved);
+  return [opened, saved];
 }

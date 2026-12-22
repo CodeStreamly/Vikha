@@ -6,9 +6,14 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addWorkspace, readWorkspaces, switchWorkspace } from '../../../src/application/workspaces.ts';
+import {
+  addWorkspace,
+  EnteredWorkspaces,
+  readWorkspaces,
+  switchWorkspace,
+} from '../../../src/application/workspaces.ts';
 import { reporter } from '../../fixtures.ts';
-import { fakeWorkspaceSource, makeTwoWorkspaceRows } from '../../signingIn.ts';
+import { fakeWorkspaceSource, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
 /** A switcher over a server answering so (null: done), its steps, the page's reloads and new starts among them, and its reports. */
 function makeSwitching(refusal: Error | null) {
@@ -50,4 +55,22 @@ void test('#358: an add the server refuses rejects with its reason and is report
   const { at, steps, reports } = makeSwitching(new Error('Enter first'));
   await assert.rejects(addWorkspace(at, 'Lumen Works'), /^Error: Enter first$/u);
   assert.deepEqual([steps, reports], [['add Lumen Works'], [['Enter first', { action: 'add a workspace' }]]]);
+});
+
+void test('the workspaces read again are shown once taken up; another one open at the server is seen before that', async () => {
+  const [rows, renamed] = [makeTwoWorkspaceRows(), makeWorkspaceRow({ name: 'Acme Studio' })];
+  const entered = new EnteredWorkspaces(fakeWorkspaceSource([renamed]).source, rows);
+  const again = await entered.again();
+  const before = entered.rows();
+  again.take();
+  const elsewhere = new EnteredWorkspaces(fakeWorkspaceSource(rows).source, [makeWorkspaceRow({ id: 'ws-2' })]);
+  assert.deepEqual([again.isElsewhere, before, entered.rows()], [false, rows, [renamed]]);
+  assert.equal((await elsewhere.again()).isElsewhere, true);
+});
+
+void test('a page opened without the workspaces asks for none again and stays where it is', async () => {
+  const entered = new EnteredWorkspaces(fakeWorkspaceSource(new Error('unused')).source, null);
+  const again = await entered.again();
+  again.take();
+  assert.deepEqual([again.isElsewhere, entered.rows()], [false, null]);
 });

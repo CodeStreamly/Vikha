@@ -8,35 +8,16 @@ import { test } from 'node:test';
 import type { GanttSettingsShape } from '../../../../design-system/index.d.ts';
 import { FEEDBACK } from '../../../src/domain/feedback.ts';
 import { appProps, mountPage } from '../../../src/presentation/ganttPage.ts';
-import type { Host, PropDeps } from '../../../src/presentation/ganttPage.ts';
-import { versionProps } from '../../../src/presentation/versionProps.ts';
-import { makeDrawn, makeHost } from '../../drawing.ts';
+import { makeDrawn, makeHost, makePageDeps, makePropDeps, PAGE_VERSION } from '../../drawing.ts';
 import { plan, makeShared } from '../../fixtures.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
 import { prepare } from '../../../src/domain/plan.ts';
 import { DOMAIN_RULES } from '../../../src/application/rules.ts';
 
-const unused = () => Promise.reject(new Error('unused'));
 const kept: unknown[] = [];
-/** The page's dependencies on 3 Dec 2026: settings kept in `kept`, every call to the server refused. */
-function makeDeps(): PropDeps {
-  return {
-    today: '2026-12-03',
-    onRefresh: unused,
-    onSettings: (s) => {
-      kept.push(s);
-      return Promise.resolve();
-    },
-    onPaymentSave: unused,
-    onCostSave: unused,
-    getRate: unused,
-    share: ({ lang: _lang, theme: _theme, ...shared }) => shared,
-  };
-}
-
-/** Those dependencies, one set for every test, so a test can compare the callbacks the page was handed. */
-const deps = makeDeps();
+/** The page's dependencies, its settings kept in `kept`: one set for every test, so a test can compare the callbacks the page was handed. */
+const deps = makePropDeps(kept);
 
 void test('loading: the empty plan, never the sample data', () => {
   const p = appProps('loading', deps, {});
@@ -98,30 +79,6 @@ void test("AC7: the error state hands GanttApp the failed read's code; a read th
     ['req-7f3a', null, null, null],
   );
 });
-
-/** The version the page shows: 0.8.0 from the server and the page, nothing to offer. */
-const version = versionProps(
-  null,
-  { version: '0.8.0', build: '', builtAt: '' },
-  { onUpdate: () => undefined, onCheck: () => Promise.resolve(), onChannel: () => Promise.resolve() },
-);
-
-/** The page's dependencies with a window, each settings change it hears written to `heard`. */
-function makePageDeps(window: Host, heard: unknown[] = []): Parameters<typeof mountPage>[0] {
-  return {
-    ...deps,
-    onSettings: (s) => {
-      heard.push(s);
-      return Promise.resolve();
-    },
-    window,
-    versionProps: () => version,
-    connections: () => ({}),
-    workspace: () => ({}),
-    team: () => ({ members: null, onMemberSave: () => Promise.reject(new Error('unused')) }),
-    signedIn: null,
-  };
-}
 
 /** The element the page mounts into. */
 const PAGE = ['root'];
@@ -257,7 +214,7 @@ void test('GanttApp is mounted once into #root and drawn again with each state, 
   draw({ plan: plan(), strip: '', state: 'ready' }, null);
   assert.deepEqual(drawn.roots, [{ id: 'root' }]);
   assert.deepEqual(
-    drawn.props.map((p) => [p.dataState, p.version === version.version]),
+    drawn.props.map((p) => [p.dataState, p.version === PAGE_VERSION.version]),
     [
       ['loading', true],
       ['ready', true],

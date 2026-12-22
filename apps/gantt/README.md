@@ -85,6 +85,15 @@ workspace» asks its name, makes an empty workspace owned by the person and open
 (`POST /api/workspaces`); a refusal is said in that window. A pick shows the workspace opening until the page reloads; the
 page's side is `web/src/presentation/signedIn.ts` and `web/src/presentation/switcher.ts`.
 
+**What others change shows by itself.** An open page follows the server's stream of changes (`GET /api/changes`,
+Server-Sent Events), which says only that something this person sees changed. The page then reads the plan as last
+built, the settings, the members and the workspace again and shows them without a reload; it never pulls the tracker
+for it (`web/src/application/changes.ts`, `web/src/application/rereading.ts`). While a window is open over the page
+nothing under it changes: the page catches up once it is closed. When the person's rights change, they leave, or
+another workspace is opened in another tab, the page loads again at once. A hidden tab holds no stream and catches up
+when shown, so many tabs do not use up the browser's connections. The connected AI clients in Settings show after a
+reload.
+
 **The demo workspace and deleting a workspace.** A copy with no workspace (a new install whose `.env` names no
 tracker and no team file, or one whose workspace was deleted) lets in the first person who signs in by a way it
 offers with an email the provider has verified. That person becomes the owner of a new workspace «Demo»: an invented
@@ -259,15 +268,16 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
 web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
   application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer),
+                            changes.ts (following what others change), rereading.ts (the page read again after one),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
                             workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
                             setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
                             server, the parts the page keeps)
-  infrastructure/           httpPlanSource.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpWorkspace.ts,
-                            httpWorkspaceView.ts and workspaceAnswer.ts (the server)
+  infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts,
+                            httpWorkspace.ts, httpWorkspaceView.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts DecideForm; viewersLook.ts draws those two in the viewer's language and theme;
-                            nothing of their own
+                            nothing of their own; watching.ts tells whether the page is shown, its windows, the time
   index.html, main.ts       the page and its composition root
   consent.html, consentMain.ts  the consent window /mcp/authorize serves, and its composition root
   workspaceDelete.html, workspaceDeleteMain.ts  the workspace's delete /workspace/delete serves, and its root

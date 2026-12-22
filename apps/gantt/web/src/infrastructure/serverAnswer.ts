@@ -8,6 +8,7 @@
  * also carries the server's `code`, its request id. Every HTTP adapter of the page reads its answers here.
  */
 
+import { NoAccessError } from '../application/noAccess.ts';
 import { ConflictError, NotConnectedError, ServerFailureError } from '../application/ports.ts';
 
 /** What fetch's response gives this module. */
@@ -69,6 +70,9 @@ export function everyOf<T>(value: unknown, read: (item: unknown) => T | null): T
 /** The status of a save over a version no longer kept. */
 const CONFLICT = 409;
 
+/** The statuses of a person not signed in, and of one who may not do this. */
+const NO_ACCESS = new Set([401, 403]);
+
 function isObject<A>(value: unknown): value is Partial<A> {
   return typeof value === 'object' && value !== null;
 }
@@ -90,7 +94,7 @@ function failure(reason: string, body: unknown): Error {
  *
  * @remarks
  * A 409 rejects with a {@link NotConnectedError} when no task source is connected, else with a
- * {@link ConflictError}: the record changed since the page read it. A failure whose body names its request code
+ * {@link ConflictError}: the record changed since the page read it; a 401 or a 403 with a {@link NoAccessError}. A failure whose body names its request code
  * rejects with a {@link ServerFailureError} holding it.
  */
 export async function answered<A extends { error?: string }>(
@@ -101,6 +105,7 @@ export async function answered<A extends { error?: string }>(
   const answer: Partial<A> = isObject<A>(body) ? body : {};
   const reason = answer.error ?? `HTTP ${String(reply.status)}`;
   if (reply.status === CONFLICT) throw refusal(reason, body);
+  if (NO_ACCESS.has(reply.status)) throw new NoAccessError(reason);
   if (!reply.ok || !complete(answer)) {
     throw failure(reason, body);
   }

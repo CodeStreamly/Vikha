@@ -126,7 +126,7 @@ function makeSwitcherWorld(refusal: Error | null = null) {
 void test('AC2: picking a workspace opens it at the server, then the page reloads onto it', async () => {
   const world = makeSwitcherWorld();
   const rows = [makeWorkspaceRow()];
-  const switcher = switcherOf(rows, world.at);
+  const switcher = switcherOf(() => rows, world.at);
   switcher.onSwitch('ws-2');
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual([switcher.rows, switcher.opening(), world.steps], [rows, 'ws-2', ['redraw', 'open ws-2', 'reload']]);
@@ -134,21 +134,21 @@ void test('AC2: picking a workspace opens it at the server, then the page reload
 
 void test('#358: «Add» makes a workspace under the name typed, then the page opens it from its start', async () => {
   const world = makeSwitcherWorld();
-  await switcherOf(null, world.at).onAdd('Lumen Works');
+  await switcherOf(() => null, world.at).onAdd('Lumen Works');
   assert.deepEqual(world.steps, ['add Lumen Works', 'start']);
 });
 
 void test('#358: an add the server refuses rejects with its reason, for the window that asked the name, the page kept', async () => {
   const world = makeSwitcherWorld(new Error('Enter first'));
-  await assert.rejects(switcherOf(null, world.at).onAdd('Lumen Works'), /^Error: Enter first$/u);
+  await assert.rejects(switcherOf(() => null, world.at).onAdd('Lumen Works'), /^Error: Enter first$/u);
   assert.deepEqual(world.steps, ['add Lumen Works']);
 });
 
 void test('AC3: a sign-in that ran out leads to signing in with the account again, where the copy offers it', () => {
   const world = makeSwitcherWorld();
   const [withAccount, byNameOnly] = [
-    switcherOf(null, { ...world.at, ways: ['name', 'google'] }),
-    switcherOf(null, { ...world.at, ways: ['name'] }),
+    switcherOf(() => null, { ...world.at, ways: ['name', 'google'] }),
+    switcherOf(() => null, { ...world.at, ways: ['name'] }),
   ];
   withAccount.onSignIn?.('ws-3');
   assert.deepEqual([world.steps, byNameOnly.onSignIn], [['start google'], null]);
@@ -156,7 +156,7 @@ void test('AC3: a sign-in that ran out leads to signing in with the account agai
 
 void test('#359: while a workspace opens, the switcher says which one, drawn again at once', () => {
   const world = makeSwitcherWorld();
-  const switcher = switcherOf([makeWorkspaceRow()], world.at);
+  const switcher = switcherOf(() => [makeWorkspaceRow()], world.at);
   const before = whoProps(makeSignedInHere({ switcher })).switching;
   switcher.onSwitch('ws-2');
   const during = whoProps(makeSignedInHere({ switcher })).switching;
@@ -165,7 +165,7 @@ void test('#359: while a workspace opens, the switcher says which one, drawn aga
 
 void test('#359: a switch the server refuses stops showing one opening, drawn again, the page kept', async () => {
   const world = makeSwitcherWorld(new Error('Enter first'));
-  const switcher = switcherOf(null, world.at);
+  const switcher = switcherOf(() => null, world.at);
   switcher.onSwitch('ws-2');
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual([switcher.opening(), world.steps], [null, ['redraw', 'open ws-2', 'redraw']]);

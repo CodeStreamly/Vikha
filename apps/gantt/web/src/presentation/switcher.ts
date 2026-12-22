@@ -37,21 +37,23 @@ function againOf(at: SwitcherDeps): ((id: string) => void) | null {
 }
 
 /**
- * The switcher for this page: the workspaces read, a pick and «Add» done at the server and the page reloaded, and the
+ * The switcher for this page: the workspaces as last read, a pick and «Add» done at the server and the page reloaded, and the
  * way back into a workspace whose sign-in ran out.
  *
  * @remarks
  * While a pick is at the server the switcher shows it opening; a refusal stops that, and the page stays. «Add» asks
  * the name in a window of its own, which waits for the workspace and says why there is none.
  */
-export function switcherOf(rows: readonly WorkspaceRow[] | null, at: SwitcherDeps): SwitcherHere {
+export function switcherOf(rows: () => readonly WorkspaceRow[] | null, at: SwitcherDeps): SwitcherHere {
   let opening: string | null = null;
   const show = (shown: string | null): void => {
     opening = shown;
     at.redraw();
   };
   return {
-    rows,
+    get rows() {
+      return rows();
+    },
     opening: () => opening,
     onSwitch: (id) => {
       show(id);

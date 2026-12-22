@@ -8,11 +8,15 @@
  */
 import { saveCost } from './application/costs.ts';
 import { ConnectionsKeeper, drawnAfter, openConnections } from './application/connections.ts';
-import type { GanttAppProps, McpState, MemberChange, WorkspaceMember } from '../../design-system/index.d.ts';
+import type { GanttAppProps, McpState } from '../../design-system/index.d.ts';
 import { httpConnections } from './infrastructure/httpConnections.ts';
 import { httpMembers } from './infrastructure/httpMembers.ts';
-import { MembersKeeper, openMembers } from './application/members.ts';
-import type { TeamState } from './presentation/members.ts';
+import { MembersKeeper } from './application/members.ts';
+import { openTeam } from './presentation/members.ts';
+import { ChangesFollower } from './application/changes.ts';
+import { rereading, type PageState } from './application/rereading.ts';
+import { httpChanges } from './infrastructure/httpChanges.ts';
+import { presenceIn, pulseIn, windowsIn } from './presentation/watching.ts';
 import { connectionProps } from './presentation/connections.ts';
 import { open, refresh } from './application/loadPlan.ts';
 import { officialRate, saveReceipt } from './application/payments.ts';
@@ -43,7 +47,7 @@ import { matchProps, mountMatch } from './presentation/match.ts';
 import type { SignedInHere } from './presentation/signedIn.ts';
 import { switcherOf } from './presentation/switcher.ts';
 import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
-import { readWorkspaces, type WorkspaceRow } from './application/workspaces.ts';
+import { EnteredWorkspaces, readWorkspaces } from './application/workspaces.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
 
 /** The browser's fetch, as every server call of the page takes it. */
@@ -113,27 +117,6 @@ function openClients(): { opened: Promise<void>; props: () => Pick<GanttAppProps
   return { opened, props: () => connectionProps(mcp, onMcpSave) };
 }
 
-/**
- * «Team and access» for this page: the members as last read or saved, and when the first read is done.
- *
- * @remarks
- * Whose access is not read, and why, is `readsMembers`'s to say.
- */
-function openTeam(session: PageSession): { opened: Promise<void>; state: () => TeamState } {
-  let members: WorkspaceMember[] | null = null;
-  const onMemberSave = (member: WorkspaceMember, change: MemberChange): Promise<WorkspaceMember> =>
-    team.save(member, change).then(async (saved) => {
-      members = await team.read();
-      return saved;
-    });
-  const opened = readsMembers(session)
-    ? openMembers(team, reporter).then((read) => {
-        members = read;
-      })
-    : Promise.resolve();
-  return { opened, state: () => ({ members, onMemberSave }) };
-}
-
 /** The workspace's settings window for this page, and when its first read is done. */
 function openSetup(): { opened: Promise<void>; props: () => ReturnType<typeof workspaceSetupProps> } {
   const opened = openWorkspaceSetup(setups, reporter);
@@ -164,21 +147,34 @@ const switcherWiring = {
 /** What the page shows of the person who entered: who they are in the tracker, and the workspaces they entered. */
 interface Entered {
   readonly offer: MatchOffer | null;
-  readonly rows: readonly WorkspaceRow[] | null;
+  readonly workspaces: EnteredWorkspaces;
 }
 
 /** The person signed in, or entered by name, as the page shows them: here, their way out, who they are in the tracker. */
 function signedInHere(session: PageSession, entered: Entered): SignedInHere | null {
   if (session.person === null) return null;
   const tracker = matchProps(entered.offer, keepMatch);
-  const switcher = switcherOf(entered.rows, { ...switcherWiring, ways: session.ways });
+  const switcher = switcherOf(() => entered.workspaces.rows(), { ...switcherWiring, ways: session.ways });
   return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker, switcher };
+}
+
+/** Keep the page, once drawn, up with what others change, from the state it started in. */
+function follow(parts: Parameters<typeof rereading>[0], started: PageState): void {
+  new ChangesFollower({
+    stream: httpChanges(window.EventSource),
+    presence: presenceIn(window),
+    pulse: pulseIn(window),
+    windows: windowsIn(window),
+    read: rereading(parts, started),
+    reload: reloadHere,
+    reporter,
+  }).start();
 }
 
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
 function openPlan(session: PageSession, entered: Entered): void {
   const clients = openClients();
-  const [people, setup] = [openTeam(session), openSetup()];
+  const [people, setup] = [openTeam(team, reporter, readsMembers(session)), openSetup()];
   const draw = mountPage({
     signedIn: signedInHere(session, entered),
     window,
@@ -197,14 +193,17 @@ function openPlan(session: PageSession, entered: Entered): void {
   redraw = () => {
     draw(...last);
   };
-  void startPage(
-    { keeper, reporter },
-    () => open(source, reporter),
-    drawnAfter(Promise.all([clients.opened, people.opened, setup.opened]), (...state: Parameters<typeof draw>) => {
-      last = state;
-      draw(...state);
-    }),
-  );
+  const ready = Promise.all([clients.opened, people.opened, setup.opened]);
+  const show = drawnAfter(ready, (...state: Parameters<typeof draw>) => {
+    last = state;
+    draw(...state);
+  });
+  void Promise.all([startPage({ keeper, reporter }, () => open(source, reporter), show), ready]).then(([state]) => {
+    follow(
+      { plan: source, settings: keeper, team: people, setup: setups, workspaces: entered.workspaces, draw: show },
+      state,
+    );
+  });
   /** Read the server's versions again and draw them. */
   const readVersions = (): Promise<void> =>
     readUpdates(updatesSource, reporter).then((updates) => {
@@ -234,7 +233,7 @@ async function openEntered(session: PageSession): Promise<void> {
       ? [null, null]
       : await Promise.all([readMatch(matches, reporter), readWorkspaces(switcherWiring.switching.source, reporter)]);
   if (!mustMatch(offer)) {
-    openPlan(session, { offer, rows });
+    openPlan(session, { offer, workspaces: new EnteredWorkspaces(switcherWiring.switching.source, rows) });
     return;
   }
   mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });

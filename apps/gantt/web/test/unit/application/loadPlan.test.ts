@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NotConnectedError, ServerFailureError } from '../../../src/application/ports.ts';
-import { open, refresh } from '../../../src/application/loadPlan.ts';
+import { open, openedAgain, refresh } from '../../../src/application/loadPlan.ts';
 import { plan, reporter, source } from '../../fixtures.ts';
 
 void test('open pulls Jira and shows the new plan', async () => {
@@ -91,4 +91,27 @@ void test('refresh hands GanttApp the new plan with its times inside it, in data
 
 void test('refresh rejects when the pull fails, so GanttApp keeps the older plan', async () => {
   await assert.rejects(refresh(source(new Error('Jira down'), plan())), /Jira down/);
+});
+
+void test('a plan read again keeps «refreshFailed» and «no tracker» while nobody pulled, and drops them once one did', () => {
+  const before = { plan: plan(), strip: 'refreshFailed', state: 'ready', connected: false } as const;
+  const pulled = { ...plan([]), asOf: '2026-12-03T20:00' };
+  assert.deepEqual(
+    [openedAgain(before, plan(['DEMO-3'])), openedAgain(before, pulled)],
+    [
+      { ...before, plan: plan(['DEMO-3']) },
+      { plan: pulled, strip: '', state: 'empty' },
+    ],
+  );
+});
+
+void test('a page that opened with an error shows the plan once there is one, still with no tracker if it had none', () => {
+  const failed = { plan: null, strip: '', state: 'error', code: null } as const;
+  assert.deepEqual(
+    [openedAgain(failed, plan()), openedAgain({ ...failed, connected: false }, plan())],
+    [
+      { plan: plan(), strip: '', state: 'ready' },
+      { plan: plan(), strip: '', state: 'ready', connected: false },
+    ],
+  );
 });

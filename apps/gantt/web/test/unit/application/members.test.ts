@@ -146,3 +146,20 @@ void test('a member with no place on the team is refused by their email, never m
   );
   assert.deepEqual(store.saved, []);
 });
+
+void test('members read again are taken up only when asked: until then a change goes over the ones before', async () => {
+  const kept = [makeServerMember()];
+  const store = fakeMembers(kept);
+  const keeper = new MembersKeeper(store);
+  await keeper.read();
+  store.list = () => Promise.resolve([makeServerMember({ email: 'omar@acme.example', role: 'client' })]);
+  const take = await keeper.again();
+  const change = { action: 'member.edit', comment: '', summary: 'Dana' } as const;
+  await keeper.save({ person: 'dev-1', role: 'member', state: 'active' }, change);
+  const shown = take();
+  await assert.rejects(keeper.save({ person: 'dev-1', role: 'member', state: 'active' }, change), /no longer lists/u);
+  assert.deepEqual(
+    [store.saved.map(([member]) => member.email), shown],
+    [['dana@acme.example', 'omar@acme.example'], [{ person: 'dev-1', role: 'client', access: {}, state: 'active' }]],
+  );
+});

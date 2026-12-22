@@ -54,8 +54,16 @@ export class MembersKeeper {
 
   /** The members as GanttApp shows them; rejects when the server cannot give them. */
   async read(): Promise<WorkspaceMember[]> {
-    this.#kept = await this.#store.list();
-    return this.#kept.flatMap((member) => shown(member) ?? []);
+    return (await this.again())();
+  }
+
+  /** Read the members again; what is returned takes them up and answers them as GanttApp shows them. */
+  async again(): Promise<() => WorkspaceMember[]> {
+    const kept = await this.#store.list();
+    return () => {
+      this.#kept = kept;
+      return kept.flatMap((member) => shown(member) ?? []);
+    };
   }
 
   /** Send the member's access as GanttApp changed it, its comment (else its summary) as why; resolves with the one kept, rejects when the server no longer lists them. */

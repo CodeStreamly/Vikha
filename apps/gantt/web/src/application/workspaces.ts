@@ -76,3 +76,42 @@ export function readWorkspaces(
 ): Promise<readonly WorkspaceRow[] | null> {
   return orReported(() => source.list(), reporter, { action: 'read the workspaces' });
 }
+
+/** The id of the workspace open among these; undefined when none is. */
+function openIn(rows: readonly WorkspaceRow[]): string | undefined {
+  return rows.find((row) => row.current)?.id;
+}
+
+/** The workspaces entered as the page shows them: as it opened, then as last read again. */
+export class EnteredWorkspaces {
+  readonly #source: Pick<WorkspaceSource, 'list'>;
+  #rows: readonly WorkspaceRow[] | null;
+
+  /** Over the rows the page opened with; null when they were not read. */
+  constructor(source: Pick<WorkspaceSource, 'list'>, rows: readonly WorkspaceRow[] | null) {
+    this.#source = source;
+    this.#rows = rows;
+  }
+
+  /** The rows to show; null when they were not read. */
+  rows(): readonly WorkspaceRow[] | null {
+    return this.#rows;
+  }
+
+  /**
+   * Read the workspaces again: whether another is open than the page's, and what takes the rows up.
+   *
+   * @remarks
+   * A page opened without them asks nothing and stays where it is.
+   */
+  async again(): Promise<{ readonly isElsewhere: boolean; readonly take: () => void }> {
+    if (this.#rows === null) return { isElsewhere: false, take: () => undefined };
+    const rows = await this.#source.list();
+    return {
+      isElsewhere: openIn(rows) !== openIn(this.#rows),
+      take: () => {
+        this.#rows = rows;
+      },
+    };
+  }
+}

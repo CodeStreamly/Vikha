@@ -46,7 +46,15 @@ export class WorkspaceSetupKeeper {
 
   /** Read the workspace's settings; rejects when the server cannot give them. */
   async read(): Promise<void> {
-    this.#view = await this.#views.read();
+    (await this.again())();
+  }
+
+  /** Read the workspace's settings again; what is returned takes them up. */
+  async again(): Promise<() => void> {
+    const view = await this.#views.read();
+    return () => {
+      this.#view = view;
+    };
   }
 
   /**
