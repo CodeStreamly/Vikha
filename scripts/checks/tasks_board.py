@@ -51,7 +51,7 @@ STATUS_FOLDERS = {
     "Done": "Done",
 }
 DROPPED = {"NOT_PLANNED", "DUPLICATE"}
-TEAM = {"OWNER", "MEMBER", "COLLABORATOR"}  # whose comments the copy keeps: anyone may comment on a public issue
+TEAM = {"OWNER", "MEMBER", "COLLABORATOR"}  # whose word the copy keeps as it is: anyone may write on a public issue
 OLD_ID = re.compile(r"^VK-\d+ ")  # the id a task carried while the tasks lived in files
 ISSUES = """
 query($owner: String!, $name: String!, $after: String) {
@@ -59,7 +59,7 @@ query($owner: String!, $name: String!, $after: String) {
     issues(first: 100, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        number title body state stateReason createdAt closedAt
+        number title body state stateReason createdAt closedAt authorAssociation
         issueType { name }
         milestone { title }
         labels(first: 20) { nodes { name } }
@@ -97,6 +97,7 @@ class Node(TypedDict):
     stateReason: str | None
     createdAt: str
     closedAt: str | None
+    authorAssociation: str
     issueType: Named | None
     milestone: dict[str, str] | None
     labels: dict[str, list[Named]]
@@ -208,6 +209,12 @@ def plain(text: str) -> str:
     return "\n".join(text.splitlines()).strip()
 
 
+def asked(node: Node) -> str:
+    """The issue's text; a stranger's as a quote, every line of it, so none passes for what the team said."""
+    body = plain(node["body"])
+    return body if node["authorAssociation"] in TEAM else "\n".join(f"> {line}" for line in body.split("\n"))
+
+
 def said(node: Node) -> tuple[Said, ...]:
     """What the team wrote under the issue, the oldest first: its decisions and plans stand there."""
     kept = [comment for comment in node["comments"]["nodes"] if comment["authorAssociation"] in TEAM]
@@ -221,7 +228,7 @@ def tasks(found: list[Node], status: dict[int, str]) -> list[Task]:
         Task(
             number=node["number"],
             title=OLD_ID.sub("", node["title"]).strip(),
-            body=plain(node["body"]),
+            body=asked(node),
             folder=kept[node["number"]],
             milestone=(node["milestone"] or {}).get("title", ""),
             needs=tuple(sorted(n["number"] for n in node["blockedBy"]["nodes"] if n["number"] in kept)),

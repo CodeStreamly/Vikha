@@ -20,7 +20,6 @@ A failed request leaves the copy as it was and says why.
 from __future__ import annotations
 
 import os
-import re
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -39,7 +38,6 @@ from tasks_board import Runner, Task
 TASKS = Path("Docs/Tasks")
 FOLDERS = ("Design", "Backlog", "In Progress", "Blocked", "Paused", "Done")
 WAITING = ("Backlog", "Blocked", "Paused")  # folders of tasks nobody works on, whose text start brings
-HEADING = re.compile(r"^[^\w\n]*#[^\w\n]*comment[^\w\n]+of\b", re.IGNORECASE | re.MULTILINE)
 # a verb of the command, the Status it sets
 MOVES = {"start": "In Progress", "pause": "Paused", "design": "Elicited"}
 
@@ -48,12 +46,6 @@ def file_name(task: Task) -> str:
     """`<number> <title>.md`, with no character a file name cannot hold."""
     title = task.title.replace("/", "-").replace(":", " -").strip() or "untitled"
     return f"{task.number} {title}.md"
-
-
-def own(written: str) -> str:
-    """A text of the board with each line shaped as the copy's heading of a comment escaped: anyone may file an issue,
-    and its text must not pass for what the team said."""
-    return HEADING.sub(r"\\\g<0>", written)
 
 
 def text(task: Task) -> str:
@@ -71,8 +63,8 @@ def text(task: Task) -> str:
     if task.folder in WAITING:
         body = f"\n\nIts text comes with `.venv/bin/python scripts/checks/tasks_pull.py start {task.number}`."
     else:
-        said = [f"## Comment of {comment.day}\n\n{own(comment.body)}" for comment in task.said]
-        body = "".join(f"\n\n{part}" for part in [own(task.body), *said] if part)
+        said = [f"## Comment of {comment.day}\n\n{comment.body}" for comment in task.said]
+        body = "".join(f"\n\n{part}" for part in [task.body, *said] if part)
     return "\n".join(["---", *fields, "---", "", f"# {task.title}"]) + body + "\n"
 
 

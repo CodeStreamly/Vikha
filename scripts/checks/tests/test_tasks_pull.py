@@ -32,6 +32,7 @@ def issue(number: int, title: str, **fields: Json) -> dict[str, Json]:
         "state": "OPEN",
         "stateReason": None,
         "createdAt": "2026-12-08T09:00:00Z",
+        "authorAssociation": "MEMBER",
         "closedAt": None,
         "issueType": None,
         "milestone": None,

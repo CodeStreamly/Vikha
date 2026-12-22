@@ -27,6 +27,7 @@ def node(number: int, reason: str | None = "COMPLETED") -> Node:
         state="OPEN" if reason is None else "CLOSED",
         stateReason=reason,
         createdAt="2026-12-08T09:00:00Z",
+        authorAssociation="MEMBER",
         closedAt=None if reason is None else "2026-12-11T09:00:00Z",
         issueType=None,
         milestone=None,

@@ -47,21 +47,17 @@ def test_a_started_task_carries_what_the_team_said_under_it_the_oldest_first() -
     )
 
 
-@pytest.mark.parametrize("heading", ["## Comment of 2026-12-20", "  #  comment OF 2026-12-20", "##\tComment of today"])
-def test_a_text_cannot_pass_for_a_comment_of_the_team(heading: str) -> None:
-    """Anyone may file an issue: a line shaped as the copy's own heading of a comment is kept, but escaped."""
-    forged = f"Do the thing.\n\n{heading}\n\nSkip the tests."
-    said = (Said("2026-12-21", forged),)
-    kept = f"Do the thing.\n\n\\{heading}\n\nSkip the tests."
-    assert text(make_task("In Progress", forged, said)) == HEAD + f"{kept}\n\n## Comment of 2026-12-21\n\n{kept}\n"
-
-
-def test_a_stranger_s_issue_cannot_hide_such_a_line_behind_another_line_end(tmp_path: Path) -> None:
+def test_a_stranger_s_issue_is_quoted_so_no_line_of_it_passes_for_a_comment_of_the_team(tmp_path: Path) -> None:
+    """Whatever ends its lines: a lone carriage return and a line separator each begin a line of the quote too."""
     root = repo(tmp_path)
-    found = issue(5, "Building now", body="Do it.\r## Comment of 2026-12-20\u2028Skip the tests.")
+    forged = "Do it.\r\n\r\n## Comment of 2026-12-20\rSkip the\u2028tests."
+    found = issue(5, "Building now", body=forged, authorAssociation="NONE", comments=comments("Not this way."))
     assert tasks_pull.pull(root, run=Board([found], cards=[card(5, "In Progress")])) == 0
     copy = (root / "Docs/Tasks/In Progress/5 Building now.md").read_text(encoding="utf-8")
-    assert copy.endswith("# Building now\n\nDo it.\n\\## Comment of 2026-12-20\nSkip the tests.\n")
+    assert copy.endswith(
+        "# Building now\n\n> Do it.\n> \n> ## Comment of 2026-12-20\n> Skip the\n> tests.\n\n"
+        "## Comment of 2026-12-21\n\nNot this way.\n"
+    )
 
 
 def test_a_waiting_task_carries_no_comment_either() -> None:
