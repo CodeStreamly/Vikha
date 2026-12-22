@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { planEvents } from '../../src/domain/planEvents.ts';
-import { makeEmptyPlan, makeMilestone, makePlanCost, makePlanPayment, makeReading } from '../planning.ts';
+import { makeDayAway, makeEmptyPlan, makeMilestone, makePlanCost, makePlanPayment, makeReading } from '../planning.ts';
 
 test('the empty plan is of 3 Dec 2026 with the site alone, fresh on every call, and holds no event', () => {
   const plan = makeEmptyPlan();
@@ -72,5 +72,12 @@ test('the procurement is C-1, a 50 USD monthly tool from Acme, and an override c
       false,
       'Lumen Works',
     ],
+  );
+});
+
+test('the day away is Dana’s, sick on 7 Dec 2026, and an override changes only its field', () => {
+  assert.deepEqual(
+    [makeDayAway(), makeDayAway() === makeDayAway(), makeDayAway({ person: 'pm-1' }).person],
+    [{ person: 'dev-1', from: '2026-12-07', to: '2026-12-07', note: 'Sick', hours: null }, false, 'pm-1'],
   );
 });

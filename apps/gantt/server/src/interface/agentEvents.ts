@@ -26,7 +26,7 @@ import {
 import { z } from 'zod';
 import type { EventsMark } from '../domain/eventsMark.ts';
 import type { PlanEventName } from '../domain/planEvents.ts';
-import { openedBy, principalIn } from './agentReach.ts';
+import { askerOf, openedBy, principalIn } from './agentReach.ts';
 import type { ServedWorkspaces } from './services.ts';
 
 /** Why a stream or a lease whose credential no longer holds is ended. */
@@ -122,7 +122,7 @@ async function checked(
   const opened = await openedBy(served, ctx.principal);
   if (opened === null) throw new EventsError('forbidden', ENDED);
   const read = cursor === null ? null : markIn(cursor);
-  const ask = { access: opened.reach.access, most: ctx.maxEvents };
+  const ask = { ...askerOf(opened.reach), most: ctx.maxEvents };
   const page = await opened.services.planEvents.since(name, read ?? null, ask);
   return {
     events: page.events.map((event) => ({ eventId: event.id, timestamp: event.at, data: { ...event.data } })),

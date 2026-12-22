@@ -10,8 +10,9 @@ import { ROLE_TEMPLATES, type Access, type GanttPlan, type Settings } from '@vik
 import { test } from 'vitest';
 import { planEventsOver, PlanEventsService } from '../../src/application/planEvents.ts';
 import type { Clock, SettingsStore } from '../../src/application/ports.ts';
-import { openKeptCopy } from '../copying.ts';
-import { makeLogEntry } from '../factories.ts';
+import { teamFrom } from '../../src/domain/team.ts';
+import { makeKeptWorkspace, makeSeedTeam, openKeptCopy } from '../copying.ts';
+import { makeEmail, makeLogEntry } from '../factories.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
 
 /** The team's clock: 3 Dec 2026, 20:15. */
@@ -24,7 +25,9 @@ function makeSettings(settings: Settings | null = null): Pick<SettingsStore, 're
 
 /** The use case over this plan as last built, and these settings. */
 function makeService(plan: GanttPlan, settings = makeSettings()): PlanEventsService {
-  return new PlanEventsService({ plans: { last: () => Promise.resolve({ plan, notes: [] }) }, clock: CLOCK, settings });
+  const copy = { held: () => makeKeptWorkspace(), team: async () => teamFrom(makeSeedTeam()) };
+  const plans = { last: () => Promise.resolve({ plan, notes: [] }) };
+  return new PlanEventsService({ plans, copy, clock: CLOCK, settings });
 }
 
 /** A plan with a receipt on a payment and a milestone late since 2 Dec, both of the site. */
@@ -40,7 +43,7 @@ async function told(name: 'payment.received' | 'milestone.late', access: Access)
   const page = await makeService(makeFollowedPlan()).since(
     name,
     { day: '2026-12-01', heard: [] },
-    { access, most: 100 },
+    { access, email: null, most: 100 },
   );
   return page.events.map((event) => event.id);
 }
@@ -48,6 +51,7 @@ async function told(name: 'payment.received' | 'milestone.late', access: Access)
 test('a follower without a mark starts now: told nothing, with the mark of one who heard it all', async () => {
   const page = await makeService(makeFollowedPlan()).since('payment.received', null, {
     access: ROLE_TEMPLATES.owner,
+    email: null,
     most: 100,
   });
   assert.deepEqual(page, {
@@ -78,6 +82,7 @@ test('the events over a copy follow the plan and the day of the workspace it hol
   const { copy } = await openKeptCopy();
   const page = await planEventsOver(copy, makeSettings()).since('procurement.added', null, {
     access: ROLE_TEMPLATES.owner,
+    email: null,
     most: 100,
   });
   assert.deepEqual([page.events, page.mark.day, page.hasMore], [[], '2026-12-04', false]);
@@ -98,7 +103,7 @@ function makeOverloadedPlan(): GanttPlan {
 
 test('a person over capacity is told to one with the load area, by the share Settings allows', async () => {
   const mark = { day: '2026-12-01', heard: [] };
-  const ask = (access: Access): { access: Access; most: number } => ({ access, most: 100 });
+  const ask = (access: Access): Parameters<PlanEventsService['since']>[2] => ({ access, email: null, most: 100 });
   const { owner, client } = ROLE_TEMPLATES;
   const heard = async (service: PlanEventsService, access: Access): Promise<string[]> =>
     (await service.since('person.over_capacity', mark, ask(access))).events.map((event) => event.id);
@@ -111,4 +116,14 @@ test('a person over capacity is told to one with the load area, by the share Set
     ],
     [['person.over_capacity:dana:2026-12-07'], [], [], []],
   );
+});
+
+test('one limited to a project hears of its people over capacity and of themselves, never of another project’s', async () => {
+  const [base, mark] = [makeOverloadedPlan(), { day: '2026-12-01', heard: [] }];
+  const plan = { ...base, items: base.items.map((item) => ({ ...item, project: 'app' })) };
+  const heard = async (projects: string[]): Promise<string[]> => {
+    const ask = { access: { ...ROLE_TEMPLATES.owner, projects }, email: makeEmail(), most: 100 };
+    return (await makeService(plan).since('person.over_capacity', mark, ask)).events.map((event) => event.id);
+  };
+  assert.deepEqual([await heard(['app']), await heard(['site'])], [['person.over_capacity:dana:2026-12-07'], []]);
 });

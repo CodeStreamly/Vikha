@@ -12,8 +12,10 @@
  * reads with their access (`agentReach.ts`).
  */
 import { accessOf, canDo, ROLE_TEMPLATES, type Access, type AccessArea } from '@vikha/domain';
+import type { Asker } from '../application/author.ts';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
+import { askingPerson } from './signIn.ts';
 import type { Services } from './services.ts';
 import { signInOf } from './signIns.ts';
 import { servicesIn } from './requestWorkspace.ts';
@@ -76,6 +78,11 @@ function rightsGuard(): MiddlewareHandler<Bound> {
 export function accessIn(c: Ctx, services: Services): Access {
   const isNobody = services.signIn === null && c.get('signedIn') === undefined;
   return isNobody ? ROLE_TEMPLATES.owner : keptBy(c, 'access', 'the rights guard');
+}
+
+/** Whom the request asks for: their access, and the email they are known by (null: the copy's owner). */
+export function askerIn(c: Ctx, services: Services): Asker {
+  return { access: accessIn(c, services), email: askingPerson(c, services)?.email ?? null };
 }
 
 /**

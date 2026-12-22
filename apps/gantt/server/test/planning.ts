@@ -7,7 +7,14 @@
  * @remarks
  * Every name and amount is invented. The defaults are pinned by `test/smoke/planFactories.test.ts`.
  */
-import { loadRulesOf, type GanttCost, type GanttItem, type GanttPayment, type GanttPlan } from '@vikha/domain';
+import {
+  loadRulesOf,
+  type GanttCost,
+  type GanttItem,
+  type GanttPayment,
+  type GanttPlan,
+  type TimeOffEntry,
+} from '@vikha/domain';
 import type { PlanReading } from '../src/domain/planEvents.ts';
 
 /** A plan of 3 Dec 2026 with project `site` and nothing else in it. */
@@ -77,6 +84,12 @@ export function makePlanCost(over: Partial<GanttCost> = {}): GanttCost {
     log: [],
     ...over,
   };
+}
+
+/** Dana's (`dev-1`) whole day off sick on Monday 7 Dec 2026. */
+export function makeDayAway(over: Partial<TimeOffEntry> = {}): TimeOffEntry {
+  const monday = '2026-12-07';
+  return { ...{ from: monday, to: monday, hours: null }, person: 'dev-1', note: 'Sick', ...over };
 }
 
 /** The plan's events read on 3 Dec 2026 under the load's default rules. */

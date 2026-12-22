@@ -213,6 +213,12 @@ everything. `/api/connections` lists the connected
 clients (when connected, last used, rights, who allowed it), changes their rights and disconnects one (`connections.ts`): a change
 holds from the client's next call, with the tokens it already has.
 
+The plan leaves the server as the person asking may see it, on the page and to an agent alike
+(`server/src/domain/seen.ts`). One limited to some projects gets the records of those, the people these records name
+and themselves; a parent, an epic, a blocked task, a payment's milestone or a fee's payment they do not see is not
+named. Who is away and when goes to everyone with the time off area; why (`note`) only to one who may edit time off and
+to the person themselves, an empty text to anyone else.
+
 Until people sign in, a change an agent records names the person of the plan it acts for, as the page's author does,
 and its summary starts `Agent:`.
 

@@ -108,7 +108,8 @@ test('AC6: an open page of one without the settings is told each time the choice
   const { changes, feed } = followedOver(over);
   await choose(over.workspace, { to: 'github' });
   const stop = new AbortController();
-  const marks = changes.marks({ access: () => Promise.resolve(ROLE_TEMPLATES.member), held: null }, stop.signal);
+  const member = { access: () => Promise.resolve(ROLE_TEMPLATES.member), email: makeEmail(), held: null };
+  const marks = changes.marks(member, stop.signal);
   const first = (await marks.next()).value;
   await choose(over.workspace, { to: 'off' });
   feed.tell('workspace-1');

@@ -5,17 +5,17 @@
  * something they may see did.
  *
  * @remarks
- * What is digested is narrowed as each route narrows its answer: the plan to the person's access (`seen.ts`), the
+ * What is digested is narrowed as each route narrows its answer: the plan to what the person may see (`seen.ts`), the
  * workspace's settings to the settings area, the members to the people area; the shared settings and where problems go
  * are everyone's in the workspace. The keys are put in one order, so the same things read back from the database in
  * another order make the same mark.
  *
  * @security every follower - what a person may not see never changes their mark, so it cannot tell them of it
  */
-import type { Access, WorkspaceMember, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
+import type { WorkspaceMember, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
 import type { KeptSettings } from './conflict.ts';
 import { byText } from './days.ts';
-import { builtSeen, type Built } from './seen.ts';
+import { builtSeen, type Built, type Viewer } from './seen.ts';
 
 /** What the workspace holds that a page shows. */
 export interface Shown {
@@ -35,11 +35,12 @@ function inOrder(_key: string, value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).sort(([a], [b]) => byText(a, b)));
 }
 
-/** The mark of what one with this access sees of the workspace: `<their access>.<what they see>`, each digested. */
-export function seenMark(shown: Shown, access: Access, digest: (text: string) => string): string {
+/** The mark of what the viewer sees of the workspace: `<their access>.<what they see>`, each digested. */
+export function seenMark(shown: Shown, viewer: Viewer, digest: (text: string) => string): string {
   const { name, built, settings, workspace, problems, members } = shown;
+  const { access } = viewer;
   const seen = {
-    ...{ name, settings, problems, built: builtSeen(built, access) },
+    ...{ name, settings, problems, built: builtSeen(built, viewer) },
     workspace: access.areas.settings === 'none' ? null : workspace,
     members: access.areas.people === 'none' ? null : members,
   };

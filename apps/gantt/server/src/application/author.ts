@@ -1,31 +1,46 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Who a change is recorded by: the person of the plan the server knows the caller as, never one the caller names.
+ * Who asks, on the plan: the person the server knows the caller as, whom a change is recorded by and the plan is narrowed
+ * for, never one the caller names.
  *
  * @remarks
  * The chart names a person by the tracker person they matched, else by the team's records (`domain/trackerMatch.ts`).
  * The copy's owner holds every right, so an owner the plan does not name records under the person they choose; anyone
  * else the plan does not name records under nobody, which recording refuses.
  */
+import type { Access } from '@vikha/domain';
+import type { Viewer } from '../domain/seen.ts';
 import type { Team } from '../domain/team.ts';
 import { personOnChart } from '../domain/trackerMatch.ts';
-import { roleIn, type Workspace, type WorkspaceSettings } from '../domain/workspace.ts';
+import { roleIn, type Workspace } from '../domain/workspace.ts';
+
+/** Who asks: their access, and the email they are known by (null: the copy's owner). */
+export interface Asker {
+  readonly access: Access;
+  readonly email: string | null;
+}
 
 /** What naming an author reads of the copy: its workspace and its team. */
-interface AuthoredCopy {
+export interface AuthoredCopy {
   held(): Workspace | null;
   team(): Promise<Team>;
 }
 
-/** The person of the plan the chart names for this email; null when it names none or the copy holds no workspace. */
-async function namedOnChart(
-  copy: AuthoredCopy,
-  settings: WorkspaceSettings | undefined,
-  email: string | undefined,
-): Promise<string | null> {
-  if (settings === undefined || email === undefined) return null;
-  return personOnChart(settings.matches, await copy.team(), email);
+/**
+ * The person of the plan the chart names for this email (null: the copy's owner); null when it names none or the copy
+ * holds no workspace.
+ */
+async function chartPersonOf(copy: AuthoredCopy, email: string | null): Promise<string | null> {
+  const settings = copy.held()?.settings;
+  const known = email ?? settings?.owner;
+  if (settings === undefined || known === undefined) return null;
+  return personOnChart(settings.matches, await copy.team(), known);
+}
+
+/** The asker as the plan is narrowed for them: their access, and who the chart names them as. */
+export async function viewerOf(copy: AuthoredCopy, { access, email }: Asker): Promise<Viewer> {
+  return { access, person: await chartPersonOf(copy, email) };
 }
 
 /**
@@ -35,6 +50,5 @@ async function namedOnChart(
 export async function authorOf(copy: AuthoredCopy, email: string | null, asked: string): Promise<string> {
   const settings = copy.held()?.settings;
   const isOwner = email === null || (settings !== undefined && roleIn(settings, email) === 'owner');
-  const named = await namedOnChart(copy, settings, email ?? settings?.owner);
-  return named ?? (isOwner ? asked : '');
+  return (await chartPersonOf(copy, email)) ?? (isOwner ? asked : '');
 }

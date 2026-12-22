@@ -36,7 +36,7 @@ import { scopeOf, type AgentRights } from '../domain/access.ts';
 import { planEventsExtension } from './agentEvents.ts';
 import { hasAgentKey, keyDigest } from './agentKey.ts';
 import type { Caller } from './agentAnswers.ts';
-import { keyPrincipal, openedBy, principalIn, tokenPrincipal, type Opened } from './agentReach.ts';
+import { keyPrincipal, openedBy, principalIn, tokenPrincipal, type OpenedWorkspace } from './agentReach.ts';
 import { agentServer } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { resourceOf } from './oauth.ts';
@@ -93,7 +93,7 @@ function verifierFor(served: ServedWorkspaces, resource: URL): OAuthTokenVerifie
 }
 
 /** The verified caller with the workspace opened to them, or the SDK's challenge answer, with the request's id on it. */
-async function caller(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, Opened] | Response> {
+async function caller(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, OpenedWorkspace] | Response> {
   const resource = resourceOf(c);
   const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(resource);
   const header = c.req.header('Authorization');
@@ -117,7 +117,7 @@ async function caller(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, Open
 }
 
 /** Whether these services are of the copy's first workspace, the one the copy's updates are run from. */
-function isOfFirst(served: ServedWorkspaces, { services }: Opened): boolean {
+function isOfFirst(served: ServedWorkspaces, { services }: OpenedWorkspace): boolean {
   return services.workspace.held()?.id === served.first().workspace.held()?.id;
 }
 
@@ -125,7 +125,7 @@ function isOfFirst(served: ServedWorkspaces, { services }: Opened): boolean {
  * Who calls: their rights, whether they hold the workspace's own key (which only its owner can issue), whether they
  * work in the copy's first workspace, the entry they reached, and the access and person they act with.
  */
-function callerOf(served: ServedWorkspaces, [authInfo, opened]: [AuthInfo, Opened], entry: URL): Caller {
+function callerOf(served: ServedWorkspaces, [authInfo, opened]: [AuthInfo, OpenedWorkspace], entry: URL): Caller {
   return {
     mayPropose: authInfo.scopes.includes('propose'),
     isOwner: authInfo.clientId === KEY_CLIENT,

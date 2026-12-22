@@ -123,7 +123,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const members = new TeamAccess(workspace, new MemoryMembers());
   return {
     plan: plans,
-    planEvents: new PlanEventsService({ plans, clock: CLOCK, settings }),
+    planEvents: new PlanEventsService({ plans, copy: workspace, clock: CLOCK, settings }),
     settings,
     money: new PaymentsService(books),
     rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),

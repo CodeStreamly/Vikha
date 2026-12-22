@@ -16,7 +16,7 @@ import { makeEmptyPlan } from '../planning.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 
 /** One who holds no mark and sees everything. */
-const OWNER = { access: (): Promise<Access> => Promise.resolve(ROLE_TEMPLATES.owner), held: null };
+const OWNER = { access: (): Promise<Access> => Promise.resolve(ROLE_TEMPLATES.owner), email: null, held: null };
 
 test('changes heard while a mark is being read are read once more after it, together', async () => {
   const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
@@ -74,7 +74,7 @@ test('one who stopped before the first mark is told nothing and hears no more', 
 
 test('one who may not follow is told so once, and that is the end', async () => {
   const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
-  const refused = { access: (): Promise<null> => Promise.resolve(null), held: 'a.b' };
+  const refused = { access: (): Promise<null> => Promise.resolve(null), email: null, held: 'a.b' };
   const marks = followedOver(over, feed).changes.marks(refused, new AbortController().signal);
   assert.deepEqual(
     [await marks.next(), await marks.next(), feed.followers],

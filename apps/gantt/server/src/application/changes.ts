@@ -10,6 +10,7 @@
  */
 import type { Access } from '@vikha/domain';
 import { seenMark } from '../domain/seenMark.ts';
+import { viewerOf } from './author.ts';
 import type { ChangeFeed, Secrets, SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { TeamAccess } from './teamAccess.ts';
@@ -26,9 +27,13 @@ interface ChangeSources {
   readonly secrets: Pick<Secrets, 'digest'>;
 }
 
-/** Who follows: their access read again for each mark (null: they may not follow any more), and the mark they hold. */
+/**
+ * Who follows: their access read again for each mark (null: they may not follow any more), the email they are known by
+ * (null: the copy's owner), and the mark they hold.
+ */
 interface Follower {
   readonly access: () => Promise<Access | null>;
+  readonly email: string | null;
   readonly held: string | null;
 }
 
@@ -48,7 +53,10 @@ export class ChangesService {
    * @remarks
    * The feed is heard before the first mark is read, so a change made meanwhile is never missed.
    */
-  async *marks({ access, held }: Follower, stop: AbortSignal): AsyncGenerator<string | null, undefined, undefined> {
+  async *marks(
+    { held, ...follower }: Follower,
+    stop: AbortSignal,
+  ): AsyncGenerator<string | null, undefined, undefined> {
     const { feed, workspace } = this.#sources;
     const followed = workspace.held();
     if (followed === null) return yield null;
@@ -62,7 +70,7 @@ export class ChangesService {
     try {
       for (let told = held; !over.aborted; await changed.promise) {
         changed = Promise.withResolvers<null>();
-        const mark = await this.#mark(access);
+        const mark = await this.#mark(follower);
         if (mark !== told) yield mark;
         if (mark === null) return;
         told = mark;
@@ -79,7 +87,7 @@ export class ChangesService {
    * A change of the workspace's settings is heard as soon as it is kept, a moment before this server holds it, so the
    * mark waits until it does.
    */
-  async #mark(access: Follower['access']): Promise<string | null> {
+  async #mark({ access, email }: Pick<Follower, 'access' | 'email'>): Promise<string | null> {
     const { workspace, plans, settings, team, secrets } = this.#sources;
     await workspace.settled();
     const [allowed, held] = [await access(), workspace.held()];
@@ -92,6 +100,6 @@ export class ChangesService {
       problems: problemsIn(workspace),
       members: await team.members(),
     };
-    return seenMark(shown, allowed, (text) => secrets.digest(text));
+    return seenMark(shown, await viewerOf(workspace, { access: allowed, email }), (text) => secrets.digest(text));
   }
 }

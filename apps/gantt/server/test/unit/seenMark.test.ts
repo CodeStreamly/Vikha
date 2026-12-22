@@ -9,7 +9,7 @@ import { ROLE_TEMPLATES, workspaceMember, type Access, type SettingValue } from 
 import { test } from 'vitest';
 import { seenMark, type Shown } from '../../src/domain/seenMark.ts';
 import { makeEmail } from '../factories.ts';
-import { makeEmptyPlan, makePlanPayment } from '../planning.ts';
+import { makeDayAway, makeEmptyPlan, makePlanPayment } from '../planning.ts';
 
 /** What the workspace holds: an empty plan and nothing else, unless given. */
 function makeShown(over: Partial<Shown> = {}): Shown {
@@ -40,8 +40,8 @@ function makeView(name = 'Acme'): NonNullable<Shown['workspace']> {
 }
 
 /** The mark with its digest left out: the texts themselves. */
-function markOf(over: Partial<Shown>, access: Access = ROLE_TEMPLATES.owner): string {
-  return seenMark(makeShown(over), access, (text) => text);
+function markOf(over: Partial<Shown>, access: Access = ROLE_TEMPLATES.owner, person: string | null = null): string {
+  return seenMark(makeShown(over), { access, person }, (text) => text);
 }
 
 /** Which roles' marks differ from the ones over the bare workspace. */
@@ -76,9 +76,28 @@ test('AC2: each thing the workspace holds moves the mark of those who may see it
   );
 });
 
+test('why somebody is away moves the mark of the person themselves and of one who may edit time off alone', () => {
+  const away = (note: string): Partial<Shown> => ({
+    built: { plan: makeEmptyPlan({ timeOff: [makeDayAway({ note })] }), notes: [] },
+  });
+  const { member, owner } = ROLE_TEMPLATES;
+  const cases = [
+    [member, 'dev-1'],
+    [member, 'pm-1'],
+    [owner, null],
+  ] as const;
+  assert.deepEqual(
+    cases.map(([access, person]) => markOf(away('Sick'), access, person) !== markOf(away('Trip'), access, person)),
+    [true, false, true],
+  );
+});
+
 test('AC4: the first half of the mark is the access alone, the second what is seen with it', () => {
   const digest = (text: string): string => `<${String(text.includes('"chart"'))}:${String(text.includes('"plan"'))}>`;
-  assert.equal(seenMark(makeShown(), ROLE_TEMPLATES.member, digest), '<true:false>.<false:true>');
+  assert.equal(
+    seenMark(makeShown(), { access: ROLE_TEMPLATES.member, person: null }, digest),
+    '<true:false>.<false:true>',
+  );
 });
 
 test('the same things read back with their keys in another order make the same mark; a list in another order does not', () => {

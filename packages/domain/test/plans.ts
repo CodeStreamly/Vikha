@@ -8,7 +8,17 @@
  * invented. The defaults are pinned by `plans.test.ts`.
  */
 import type { LoadRules } from '../src/load.ts';
-import type { GanttItem, GanttPayment, GanttPerson, GanttPlan, TimeOffEntry, Worklog } from '../src/plan.ts';
+import type {
+  DateChange,
+  GanttCost,
+  GanttItem,
+  GanttPayment,
+  GanttPerson,
+  GanttPlan,
+  LogEntry,
+  TimeOffEntry,
+  Worklog,
+} from '../src/plan.ts';
 
 /** A plan of Thursday 3 Dec 2026 with nobody and nothing in it. */
 export function makePlan(over: Partial<GanttPlan> = {}): GanttPlan {
@@ -56,4 +66,31 @@ export function makePayment(over: Partial<GanttPayment> = {}): GanttPayment {
     ...{ dueByContract: '2026-12-15', termsDays: 10, invoices: [], received: [] },
     ...over,
   };
+}
+
+/** A design tool of the site at 50 USD a month from 1 Dec 2026, without end, owned by nobody. */
+export function makeCost(over: Partial<GanttCost> = {}): GanttCost {
+  const paid = { from: '2026-12-01', billing: 'month', currency: 'USD', amount: 50 } as const;
+  const unset = { to: null, seats: null, owner: null, note: '' };
+  return {
+    id: 'C-1',
+    title: 'Design tool',
+    kind: 'tool',
+    vendor: 'Acme',
+    project: 'site',
+    log: [],
+    ...paid,
+    ...unset,
+    ...over,
+  };
+}
+
+/** A change this person made on 3 Dec 2026, with no words. */
+export function makeLogged<A extends string>(action: A, by: string): LogEntry<A> {
+  return { at: '2026-12-03T10:00', by, action, summary: '', comment: '' };
+}
+
+/** This person's move of a due day to 11 Dec 2026, made on 1 Dec. */
+export function makeMoved(by: string): DateChange {
+  return { field: 'due', from: null, to: '2026-12-11', by, at: '2026-12-01' };
 }

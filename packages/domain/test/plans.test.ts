@@ -8,7 +8,18 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { loadOf } from '../src/load.ts';
 import { expectedDue } from '../src/paymentDue.ts';
-import { makeLoadRules, makePayment, makePerson, makePlan, makeTimeOff, makeWork, makeWorklog } from './plans.ts';
+import {
+  makeCost,
+  makeLoadRules,
+  makeLogged,
+  makeMoved,
+  makePayment,
+  makePerson,
+  makePlan,
+  makeTimeOff,
+  makeWork,
+  makeWorklog,
+} from './plans.ts';
 
 test('the plan is of Thursday 3 Dec 2026 with nothing in it, fresh on every call', () => {
   const plan = makePlan();
@@ -70,4 +81,22 @@ test('the payment is 1,000 EUR of milestone AC-9 by contract on 15 Dec 2026, ter
     ['P-1', 'AC-9', 1000, 'EUR', '2026-12-15', 10, []],
   );
   assert.deepEqual([expectedDue([], payment).day, makePayment({ termsDays: 0 }).termsDays], ['2026-12-15', 0]);
+});
+
+test('the procurement is the site’s monthly design tool since 1 Dec 2026, a change of it made on 3 Dec, a due day moved on 1 Dec', () => {
+  const cost = makeCost();
+  assert.deepEqual(
+    [
+      [cost.id, cost.project, cost.amount, cost.currency, cost.billing, cost.from, cost.to, cost.owner, cost.log],
+      makeCost({ owner: 'dana' }).owner,
+      makeLogged('cost.add', 'dana'),
+      makeMoved('dana'),
+    ],
+    [
+      ['C-1', 'site', 50, 'USD', 'month', '2026-12-01', null, null, []],
+      'dana',
+      { at: '2026-12-03T10:00', by: 'dana', action: 'cost.add', summary: '', comment: '' },
+      { field: 'due', from: null, to: '2026-12-11', by: 'dana', at: '2026-12-01' },
+    ],
+  );
 });

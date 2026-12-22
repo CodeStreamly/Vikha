@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { NotFoundError } from '../application/money.ts';
 import { REPORTING } from '../domain/recording.ts';
 import { planSeen } from '../domain/seen.ts';
-import type { Reach } from './agentReach.ts';
+import { viewerIn, type Reach } from './agentReach.ts';
 import type { Services } from './services.ts';
 
 /** The words before the summary of every change an agent records: on whose behalf, when a person allowed it. */
@@ -75,7 +75,7 @@ async function receiptOf(services: Services, sent: AgentReceipt, currency: strin
 
 /** Record money received: the payment's receipts as they are, with this one added. */
 export async function recordReceipt(services: Services, sent: AgentReceipt, reach: Reach): Promise<unknown> {
-  const seen = planSeen((await services.plan.last()).plan, reach.access);
+  const seen = planSeen((await services.plan.last()).plan, await viewerIn(services, reach));
   const payment = (seen.payments ?? []).find((p) => p.id === sent.payment);
   if (payment === undefined) throw new NotFoundError(sent.payment);
   const receipt = await receiptOf(services, sent, payment.currency);

@@ -8,14 +8,24 @@
  * so the next page load shows it without pulling the tasks again. A deleted receipt or procurement is kept, so the
  * «Undo» that follows a delete brings it back (`domain/restoring.ts`).
  */
-import type { Access, CostChange, GanttCost, GanttPayment, GanttReceipt, PaymentChange } from '@vikha/domain';
+import type {
+  Access,
+  CostAction,
+  CostChange,
+  GanttCost,
+  GanttPayment,
+  GanttPlan,
+  GanttReceipt,
+  LogEntry,
+  PaymentChange,
+} from '@vikha/domain';
 import { ConflictError } from '../domain/conflict.ts';
 import { checked, nextId } from '../domain/costs.ts';
 import { imported } from '../domain/importing.ts';
 import { shown } from '../domain/placing.ts';
 import { changeProblem, logged, record, RefusedError } from '../domain/recording.ts';
 import { COST_STEPS, receiptsUnchanged, removedReceipt, restorable, restoredReceipts } from '../domain/restoring.ts';
-import { isProjectReached, OutOfReachError } from '../domain/seen.ts';
+import { costAmong, isProjectReached, OutOfReachError } from '../domain/seen.ts';
 import { costKept, costShown, type StoredPayment, type StoredReceipt } from '../domain/stored.ts';
 import type { Clock, CostsStore, Opened, PaymentStep, PaymentsFile, PaymentsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
@@ -86,7 +96,8 @@ export class PaymentsService {
     const keeping = await this.#keeping(stored, { opened, received: sent, step: logged(change, clock.minute()) });
     const saved = await payments.keepReceipts(keeping.opened, keeping.received, keeping.step);
     await plans.reloadPayments();
-    return shown(saved, due, new Map(plan.items.map((item) => [item.key, item])));
+    const items = plan.items.filter((item) => isProjectReached(opened.projects, item.project));
+    return shown(saved, due, new Map(items.map((item) => [item.key, item])));
   }
 
   /**
@@ -117,6 +128,12 @@ interface Keeping {
   readonly step: PaymentStep;
 }
 
+/** The fee naming also the payments it is held with that are not among those seen; anything else as it is. */
+function withPayments(cost: GanttCost, held: readonly string[] | undefined, seen: ReadonlySet<string>): GanttCost {
+  if (cost.payments === undefined || held === undefined) return cost;
+  return { ...cost, payments: [...cost.payments, ...held.filter((id) => !seen.has(id))] };
+}
+
 /** Recording procurements and referral fees. */
 export class CostsService {
   readonly #store: CostsStore;
@@ -129,39 +146,49 @@ export class CostsService {
   }
 
   /**
-   * Add, change or delete one procurement; returns it as kept, with its log.
+   * Add, change or delete one procurement; returns it as kept, with its log and the payments its person sees.
    *
    * @remarks
    * For a delete, the one removed, its log ending with the delete. The log sent with the procurement is the one the
-   * window was opened with: its length is the version the save is made on.
+   * window was opened with: its length is the version the save is made on. The payments a fee names that its person
+   * does not see stay on it.
    *
    * @throws NotFoundError, RefusedError, ConflictError (its message goes to the window), or OutOfReachError when the
    * procurement, as sent or as kept, is of a project out of those its person sees.
    */
   async save(cost: GanttCost, change: CostChange, projects: Access['projects']): Promise<GanttCost> {
     await this.#reached(cost, projects);
-    if (change.action === 'cost.restore') return this.#restore(cost, change);
     const { plan } = await this.#books.plans.last();
+    const payments = await this.#paymentsSeen(plan, projects);
+    if (change.action === 'cost.restore') return costAmong(await this.#restore(cost, change), payments);
     const known = {
       people: new Set(plan.people.map((p) => p.id)),
       projects: new Set(plan.projects.map((p) => p.id)),
-      payments: new Set(
-        (await this.#books.payments.all()).filter((p) => isProjectReached(projects, p.project)).map((p) => p.id),
-      ),
+      payments,
     };
     const kept = checked(cost, change, known);
-    const held = kept.id;
-    if (held !== null && (await this.#store.get(held)) === null) await this.#gone(held);
+    const { id } = kept;
+    const held = id === null ? null : ((await this.#store.get(id)) ?? (await this.#gone(id)));
     const entry = logged(change, this.#books.clock.minute());
     const seen = cost.log.length;
     const saved =
-      change.action === 'cost.delete' && held !== null
-        ? { ...kept, log: await this.#store.remove({ id: held, seen }, entry) }
-        : costShown(
-            await this.#store.keep(costKept({ ...kept, id: held ?? nextId(await this.#store.ids()) }), entry, seen),
-          );
+      change.action === 'cost.delete' && id !== null
+        ? { ...kept, log: await this.#store.remove({ id, seen }, entry) }
+        : await this.#keep(withPayments(kept, held?.payments, payments), entry, seen);
     await this.#books.plans.reloadPayments();
-    return saved;
+    return costAmong(saved, payments);
+  }
+
+  /** The procurement kept with this entry in its log, a new one under the next id. */
+  async #keep(cost: GanttCost, entry: LogEntry<CostAction>, seen: number): Promise<GanttCost> {
+    const id = cost.id ?? nextId(await this.#store.ids());
+    return costShown(await this.#store.keep(costKept({ ...cost, id }), entry, seen));
+  }
+
+  /** The payments one seeing these projects sees: every one held, or those the chart draws in their projects. */
+  async #paymentsSeen(plan: GanttPlan, projects: Access['projects']): Promise<Set<string>> {
+    const all = projects === 'all' ? await this.#books.payments.all() : (plan.payments ?? []);
+    return new Set(all.filter(({ project }) => isProjectReached(projects, project)).map(({ id }) => id));
   }
 
   /**

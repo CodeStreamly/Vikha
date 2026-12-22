@@ -16,7 +16,7 @@ import type { Hono } from 'hono';
 import { streamSSE, type SSEStreamingApi } from 'hono/streaming';
 import type { Bound, Ctx } from './answering.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { accessNow } from './rights.ts';
+import { accessNow, askerIn } from './rights.ts';
 import type { Services } from './services.ts';
 
 /** How often a stream shows it is alive, in milliseconds. */
@@ -33,7 +33,8 @@ async function sendMarks(c: Ctx, stream: SSEStreamingApi, stop: AbortSignal): Pr
   const services = servicesIn(c);
   const held = c.req.header('Last-Event-ID') ?? null;
   let event = held === null ? 'now' : 'changed';
-  for await (const mark of services.changes.marks({ access: () => accessNow(c, services), held }, stop)) {
+  const follower = { access: () => accessNow(c, services), email: askerIn(c, services).email, held };
+  for await (const mark of services.changes.marks(follower, stop)) {
     await stream.writeSSE(mark === null ? { event: 'gone', data: 'gone' } : { event, id: mark, data: mark });
     event = 'changed';
   }

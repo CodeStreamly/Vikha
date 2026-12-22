@@ -20,6 +20,7 @@ import { builtSeen, planSeen } from '../domain/seen.ts';
 import { answered, refusal, refusedFor, type Caller, type Hints, type Need, type Registering } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
 import { byAgent, COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
+import { viewerIn } from './agentReach.ts';
 import { firstLine } from './bodies.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { Services } from './services.ts';
@@ -66,13 +67,13 @@ const NOTHING = z.object({});
 
 /** The plan as last built, as the caller's person may see it. */
 async function planOf(services: Services, caller: Caller): Promise<GanttPlan> {
-  return planSeen((await services.plan.last()).plan, caller.access);
+  return planSeen((await services.plan.last()).plan, await viewerIn(services, caller));
 }
 
 /** The plan pulled again; a failed pull is reported and told as the page's Refresh tells it, a missing tracker only told. */
 async function refreshed(services: Services, _sent: unknown, caller: Caller): Promise<unknown> {
   try {
-    return builtSeen(await services.plan.refresh(), caller.access);
+    return builtSeen(await services.plan.refresh(), await viewerIn(services, caller));
   } catch (error) {
     if (error instanceof NotConnectedError) throw new RefusedError(error.message);
     services.reporter.report(error, { source: 'mcp' });
@@ -112,7 +113,7 @@ const TOOLS: readonly Registering[] = [
       description: 'The plan as the chart draws it, and its problems (notes).',
       need: CHART,
     },
-    async (services, caller) => builtSeen(await services.plan.last(), caller.access),
+    async (services, caller) => builtSeen(await services.plan.last(), await viewerIn(services, caller)),
   ),
   reading(
     {
