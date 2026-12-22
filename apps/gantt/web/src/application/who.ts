@@ -9,10 +9,15 @@
  * (`mustSignIn`). No password: the machine the copy runs on is its lock.
  */
 import type { ErrorReporter } from './ports.ts';
-import type { PageSession } from './session.ts';
+import type { PageSession, SessionSource } from './session.ts';
 
 /** The way of entering by name, as the server lists it. */
 const NAME_WAY = 'name';
+
+/** Why a person entered is still nobody: over http a browser drops the sign-in's `Secure` cookies. */
+const NOT_KEPT =
+  'This browser did not keep your sign-in: it keeps one only over https://. Open this copy at its https:// address; ' +
+  'on http://localhost or http://127.0.0.1 use a browser other than Safari.';
 
 /** The server's entering (`/api/who`). */
 export interface WhoSource {
@@ -38,16 +43,24 @@ export function signsIn(session: PageSession): boolean {
   return signInWays(session).length > 0;
 }
 
+/** What entering needs: the server's entering, its session, where failures go. */
+interface Entering {
+  readonly who: WhoSource;
+  readonly sessions: Pick<SessionSource, 'read'>;
+  readonly reporter: ErrorReporter;
+}
+
 /**
  * Enter under this name: null once entered, else the reason to show.
  *
  * @remarks
+ * The session is read after it, so a browser that dropped the sign-in is told why instead of the same list again.
  * A refusal says what to fix and is not reported; any other failure is, and the person is told it failed.
  */
-export async function enterAs(source: WhoSource, reporter: ErrorReporter, name: string): Promise<string | null> {
+export async function enterAs({ who, sessions, reporter }: Entering, name: string): Promise<string | null> {
   try {
-    await source.enter(name);
-    return null;
+    await who.enter(name);
+    return (await sessions.read()).person === null ? NOT_KEPT : null;
   } catch (error: unknown) {
     if (error instanceof EntryRefusedError) return error.message;
     reporter.report(error, { action: 'enter' });

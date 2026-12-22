@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Entering a copy on its own machine by name: when the page asks for the name, the ways of signing in beside it,
- * whether the copy signs in at all, and entering (a refusal shown, not reported; any other failure reported).
+ * whether the copy signs in at all, and entering (a refusal shown, not reported; a sign-in
+ * the browser dropped told; any other failure reported).
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -14,6 +15,7 @@ import {
   signsIn,
   type WhoSource,
 } from '../../../src/application/who.ts';
+import type { SessionSource } from '../../../src/application/session.ts';
 import { fakeNamedCall } from '../../calls.ts';
 import { reporter } from '../../fixtures.ts';
 import { makeSignedInPerson } from '../../signingIn.ts';
@@ -59,23 +61,56 @@ void test('a copy signs in when it offers any way but the name', () => {
   );
 });
 
+/** The session after entering names the person, or nobody when the browser dropped its cookies; an Error is a failure. */
+function sessionAfter(read: 'kept' | 'dropped' | Error): Pick<SessionSource, 'read'> {
+  const person = read === 'kept' ? makeSignedInPerson() : null;
+  return {
+    read: () =>
+      read instanceof Error ? Promise.reject(read) : Promise.resolve({ person, ways: ['name'], names: ['Ola'] }),
+  };
+}
+
 void test('entering hands the name on and gives no reason once entered', async () => {
-  const source = whoSource();
-  assert.deepEqual([await enterAs(source, reporter(), 'Ola'), source.names], [null, ['Ola']]);
+  const who = whoSource();
+  const reason = await enterAs({ who, sessions: sessionAfter('kept'), reporter: reporter() }, 'Ola');
+  assert.deepEqual([reason, who.names], [null, ['Ola']]);
+});
+
+void test('a browser that dropped the sign-in, as over http, is told why entering cannot work there', async () => {
+  const heard = reporter();
+  const reason = await enterAs({ who: whoSource(), sessions: sessionAfter('dropped'), reporter: heard }, 'Ola');
+  assert.deepEqual(
+    [reason, heard.reports],
+    [
+      'This browser did not keep your sign-in: it keeps one only over https://. Open this copy at its https:// ' +
+        'address; on http://localhost or http://127.0.0.1 use a browser other than Safari.',
+      [],
+    ],
+  );
 });
 
 void test('a refusal gives its reason and is not reported', async () => {
   const heard = reporter();
-  const reason = await enterAs(
-    whoSource(new EntryRefusedError('Too small: expected string to have >=1 characters')),
-    heard,
-    ' ',
-  );
+  const who = whoSource(new EntryRefusedError('Too small: expected string to have >=1 characters'));
+  const reason = await enterAs({ who, sessions: sessionAfter('dropped'), reporter: heard }, ' ');
   assert.deepEqual([reason, heard.reports], ['Too small: expected string to have >=1 characters', []]);
 });
 
-void test('any other failure is reported, and the person is told entering failed', async () => {
+void test('any other failure, of entering or of reading the session after it, is reported and told', async () => {
   const heard = reporter();
-  const reason = await enterAs(whoSource(new Error('HTTP 500')), heard, 'Ola');
-  assert.deepEqual([reason, heard.reports], ['Entering failed; try again', [['HTTP 500', { action: 'enter' }]]]);
+  const [failed, read] = [whoSource(new Error('HTTP 500')), sessionAfter(new Error('HTTP 502'))];
+  const reasons = [
+    await enterAs({ who: failed, sessions: sessionAfter('kept'), reporter: heard }, 'Ola'),
+    await enterAs({ who: whoSource(), sessions: read, reporter: heard }, 'Ola'),
+  ];
+  assert.deepEqual(
+    [reasons, heard.reports],
+    [
+      ['Entering failed; try again', 'Entering failed; try again'],
+      [
+        ['HTTP 500', { action: 'enter' }],
+        ['HTTP 502', { action: 'enter' }],
+      ],
+    ],
+  );
 });

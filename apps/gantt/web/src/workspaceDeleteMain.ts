@@ -9,6 +9,8 @@
  * `/workspace/delete`.
  */
 import { deleteWorkspace, openDelete, START } from './application/workspaceDelete.ts';
+import { moveToHttps } from './application/secureAddress.ts';
+import { httpsProbe } from './infrastructure/httpsProbe.ts';
 import { httpSession } from './infrastructure/httpSession.ts';
 import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
@@ -26,9 +28,11 @@ const ports = {
   },
 };
 
+const probe = httpsProbe((input, init) => window.fetch(input, init));
+
 void mountDelete({
   window,
-  open: () => openDelete(ports),
+  open: async () => !(await moveToHttps({ location: window.location, probe, reporter })) && openDelete(ports),
   remove: (name) => deleteWorkspace(ports, name),
   leave: () => {
     ports.go(START);

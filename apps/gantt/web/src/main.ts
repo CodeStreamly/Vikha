@@ -32,6 +32,8 @@ import { mountPage } from './presentation/ganttPage.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
 import { mustSignIn, readSession, signOut, type PageSession } from './application/session.ts';
 import { httpSession } from './infrastructure/httpSession.ts';
+import { moveToHttps } from './application/secureAddress.ts';
+import { httpsProbe } from './infrastructure/httpsProbe.ts';
 import { httpWho } from './infrastructure/httpWho.ts';
 import { enterAs, mustSayWho, signInWays, signsIn } from './application/who.ts';
 import { mountWho } from './presentation/who.ts';
@@ -92,9 +94,7 @@ const keepMatch = (person: string | null): Promise<void> => matches.keep(person)
 
 /** Sign out (where nobody signs in, forget who entered), then reload onto the sign-in screen or the first visit. */
 const signOutHere = (): void => {
-  void signOut(sessions, reporter, () => {
-    window.location.reload();
-  });
+  void signOut(sessions, reporter, reloadHere);
 };
 
 /**
@@ -220,7 +220,7 @@ function openPlan(session: PageSession, entered: Entered): void {
 function sayWho(session: PageSession): void {
   const who = httpWho(fetchHere);
   mountWho(window, {
-    enter: (name) => enterAs(who, reporter, name),
+    enter: (name) => enterAs({ who, sessions, reporter }, name),
     entered: reloadHere,
     ways: signInWays(session),
     names: session.names,
@@ -241,7 +241,9 @@ async function openEntered(session: PageSession): Promise<void> {
   mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });
 }
 
-void readSession(sessions, reporter).then((session) => {
+void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), reporter }).then(async (isMoving) => {
+  if (isMoving) return;
+  const session = await readSession(sessions, reporter);
   if (mustSayWho(session)) sayWho(session);
   else if (mustSignIn(session)) mountSignIn(window);
   else void openEntered(session);
