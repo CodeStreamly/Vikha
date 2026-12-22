@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The team over MCP: an agent records money under the ids `read_people` gives, and one acting for a person reads no
+ * more of the team than that person may.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { z } from 'zod';
+import { app, CALLED, tool } from '../agent.ts';
+import { callWith, readCall } from '../authorizing.ts';
+import { makeAgentCost, makeAgentReceipt, makeEmail } from '../factories.ts';
+import { danasClient, type DanasClient } from '../grantPeople.ts';
+
+/** The team as `read_people` answers it: each person's fields as they come. */
+const PEOPLE = z.object({ people: z.array(z.looseObject({ id: z.string() })) });
+
+/** Who the last change of a payment or a procurement was recorded by. */
+const LOGGED = z.object({ log: z.array(z.object({ by: z.string() })) });
+
+/** What Dana's client is answered when it reads the team. */
+async function readByClient(client: DanasClient): Promise<string> {
+  const [, answer] = await readCall(await client.fetch(callWith('secret-2', 'read_people', {})));
+  const { result } = z.object({ result: CALLED }).parse(answer);
+  return result.content.map((part) => part.text).join('');
+}
+
+test('the ids an agent reads are the ones a receipt and a procurement are recorded under', async () => {
+  const fetch = await app();
+  const { people } = PEOPLE.parse(JSON.parse(await tool(fetch, 'read_people')));
+  const by = people.find((person) => person['name'] === 'Pat Manager')?.id ?? '';
+  const receipt: unknown = JSON.parse(await tool(fetch, 'record_receipt', makeAgentReceipt({ by })));
+  const cost: unknown = JSON.parse(await tool(fetch, 'record_cost', makeAgentCost({ by })));
+  assert.deepEqual(
+    [
+      by,
+      z.object({ payment: LOGGED }).parse(receipt).payment.log.at(-1)?.by,
+      z.object({ cost: LOGGED }).parse(cost).cost.log.at(-1)?.by,
+    ],
+    ['pm-1', 'pm-1', 'pm-1'],
+  );
+});
+
+test("a member's client reads Dana's own email and days away; without those areas, only what the plan carries", async () => {
+  const [member, chartOnly] = [
+    await danasClient('read'),
+    await danasClient('read', { dana: { access: { areas: { people: 'none', timeOff: 'none' } } } }),
+  ];
+  const [whole, narrowed] = [await readByClient(member), await readByClient(chartOnly)].map(
+    (text) => PEOPLE.parse(JSON.parse(text)).people[0],
+  );
+  assert.deepEqual(
+    [whole, narrowed],
+    [
+      {
+        ...{ id: 'dev-1', name: 'Dana Developer', weekHours: 30, email: makeEmail() },
+        timeOff: [{ from: '2026-12-24', to: '2026-12-26', hours: null, note: 'Day off' }],
+      },
+      { id: 'dev-1', name: 'Dana Developer', weekHours: 30 },
+    ],
+  );
+});
+
+test('the team is read with the people area alone, and refused without it and the chart', async () => {
+  const [peopleOnly, neither] = [
+    await danasClient('read', { dana: { access: { areas: { chart: 'none' } } } }),
+    await danasClient('read', { dana: { access: { areas: { chart: 'none', people: 'none' } } } }),
+  ];
+  assert.deepEqual(
+    [PEOPLE.parse(JSON.parse(await readByClient(peopleOnly))).people.map(({ id }) => id), await readByClient(neither)],
+    [['dev-1', 'pm-1'], 'The person who allowed this client may not view the people of this workspace'],
+  );
+});

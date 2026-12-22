@@ -152,6 +152,7 @@ export function toolCalls(): (readonly [string, Readonly<Record<string, unknown>
     ['read_plan', {}],
     ['read_payments', {}],
     ['read_costs', {}],
+    ['read_people', {}],
     ['read_rate', { date: '2026-12-02', currency: 'EUR' }],
     ['read_updates', {}],
     ['refresh_plan', {}],

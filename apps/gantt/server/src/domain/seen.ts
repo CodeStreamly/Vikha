@@ -89,7 +89,7 @@ function withPeopleNamed(plan: GanttPlan, person: string | null): GanttPlan {
 }
 
 /** Whether the viewer may know why this person is away: one who may edit time off, and the person themselves. */
-function isReasonSeen({ access, person }: Viewer, away: string): boolean {
+export function isReasonSeen({ access, person }: Viewer, away: string): boolean {
   return access.areas.timeOff === 'edit' || person === away;
 }
 

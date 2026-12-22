@@ -30,7 +30,7 @@ const AUTHOR = {
     .min(1)
     .max(64)
     .describe(
-      "The id of the person of the plan on whose behalf the agent acts; kept only for the copy's own key, else the person who allowed this client",
+      "The id (read_people) of the person of the plan on whose behalf the agent acts; kept only for the copy's own key, else the person who allowed this client",
     ),
   comment: z.string().min(1).max(2000).describe('Why the change is made, as the history shows it'),
 };

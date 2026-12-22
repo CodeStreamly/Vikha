@@ -15,12 +15,13 @@
 import { McpServer, type ServerExtension } from '@modelcontextprotocol/server';
 import type { GanttPlan } from '@vikha/domain';
 import { z } from 'zod';
+import { readPeople } from '../application/people.ts';
 import { NotConnectedError } from '../application/ports.ts';
 import { builtSeen, planSeen } from '../domain/seen.ts';
 import { answered, refusal, refusedFor, type Caller, type Hints, type Need, type Registering } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
 import { byAgent, COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
-import { viewerIn } from './agentReach.ts';
+import { askerOf, viewerIn } from './agentReach.ts';
 import { firstLine } from './bodies.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { Services } from './services.ts';
@@ -92,6 +93,9 @@ function reading(
 /** What reading the chart needs. */
 const CHART: Need = { area: 'chart', level: 'view' };
 
+/** What reading the team needs: the people, or the chart, which names them with their weekly hours. */
+const PEOPLE: Need = { area: 'people', level: 'view', orArea: 'chart' };
+
 /** What reading money needs. */
 const MONEY: Need = { area: 'money', level: 'view' };
 
@@ -135,6 +139,20 @@ const TOOLS: readonly Registering[] = [
       need: MONEY,
     },
     async (services, caller) => ({ costs: (await planOf(services, caller)).costs }),
+  ),
+  reading(
+    {
+      name: 'read_people',
+      title: 'Read the team',
+      description:
+        'Everyone on the plan: id, name, weekly hours, work email and time off, without what the person you act for ' +
+        'may not see. The id is what record_receipt and record_cost take as «by».',
+      need: PEOPLE,
+    },
+    async (services, caller) => {
+      const sources = { plans: services.plan, copy: services.workspace };
+      return { people: await readPeople(sources, askerOf(caller)) };
+    },
   ),
   tool({
     ...{ name: 'read_rate', title: 'Read a currency rate in dollars', hints: READS, need: MONEY },

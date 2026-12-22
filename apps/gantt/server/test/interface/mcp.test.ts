@@ -87,6 +87,7 @@ test('with the key, the tools are the use cases of today, each with its title an
       ['read_plan', 'Read the plan and its problems', true, false, true, false],
       ['read_payments', 'Read the payments and their receipts', true, false, true, false],
       ['read_costs', 'Read the procurements', true, false, true, false],
+      ['read_people', 'Read the team', true, false, true, false],
       ['read_rate', 'Read a currency rate in dollars', true, false, true, false],
       ['read_updates', 'Read the version and the updates', true, false, true, false],
       ['refresh_plan', 'Pull the tasks again and rebuild the plan', false, false, true, true],

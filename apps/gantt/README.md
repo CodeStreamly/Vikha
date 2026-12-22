@@ -160,8 +160,8 @@ in English, Russian and Ukrainian, are in `presentation/pageWords.ts` until the 
 The development copy runs on this demo too (`scripts/seed.sh`, above).
 
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`: MCP over stateless Streamable HTTP,
-with tools over the same use cases as the page (read the plan, the payments, the procurements, a rate and the
-updates; refresh the plan, record money received or a procurement). Two tools wait on a person, never on the agent
+with tools over the same use cases as the page (read the plan, the team, the payments, the procurements, a rate
+and the updates; refresh the plan, record money received or a procurement). Two tools wait on a person, never on the agent
 alone (`src/interface/agentAsks.ts`): `start_update` asks the person in the client's own form (MCP elicitation) and
 starts the update only on their yes; `delete_workspace`, with the copy's own key, deletes nothing and opens the page
 `/workspace/delete` in the person's browser when the client can (elicitation's url mode), else gives its link. A

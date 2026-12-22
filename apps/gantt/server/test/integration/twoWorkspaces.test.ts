@@ -78,6 +78,7 @@ const TOOL_NAMES = [
   'match_tracker_person',
   'read_costs',
   'read_payments',
+  'read_people',
   'read_plan',
   'read_rate',
   'read_tracker_match',

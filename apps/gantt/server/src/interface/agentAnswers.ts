@@ -93,6 +93,8 @@ const READ_ONLY =
 export interface Need {
   readonly area: AccessArea;
   readonly level: 'view' | 'edit';
+  /** Another area that lets the tool run at the same level; its answer then holds only what that area shows. */
+  readonly orArea?: AccessArea;
 }
 
 /**
@@ -114,7 +116,10 @@ const RANK: Readonly<Record<AccessLevel, number>> = { none: 0, view: 1, edit: 2 
 
 /** Why this caller's person may not reach what the tool needs; null when they may, or it needs nothing. */
 function beyondReach(need: Need | undefined, caller: Caller): string | null {
-  if (need === undefined || RANK[caller.access.areas[need.area]] >= RANK[need.level]) return null;
+  if (need === undefined) return null;
+  const { areas } = caller.access;
+  const held = Math.max(RANK[areas[need.area]], need.orArea === undefined ? 0 : RANK[areas[need.orArea]]);
+  if (held >= RANK[need.level]) return null;
   return `The person who allowed this client may not ${need.level} the ${need.area} of this workspace`;
 }
 
