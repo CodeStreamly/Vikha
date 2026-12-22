@@ -34,9 +34,10 @@ ORIGINS = frozenset(
     }
 )
 SAFE = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "protocol.ext.allow=never"]
-# What a plain clone's own config holds; any other key (core.sshCommand, credential.*, url.*, include.*...) is refused.
+# What the clone's own config may hold; any other key (core.sshCommand, credential.*, url.*, include.*...) is refused.
+# core.hooksPath is the design repository's own setup, and `SAFE` overrides it, so no hook of the clone runs here.
 PLAIN = re.compile(
-    r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode)"
+    r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|hookspath)"
     r"|remote\.origin\.(url|fetch)|branch\..+\.(remote|merge)"
 )
 # The environment git gets: the user's home, path and locale, and the SSH agent; never a GIT_* variable of the caller.
