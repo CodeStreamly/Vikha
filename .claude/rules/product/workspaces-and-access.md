@@ -34,4 +34,6 @@ paths:
   switcher makes a new empty workspace owned by the person, without signing out.
 - Access is **flexible, per person**: a role is only a template; rights are set per area (tasks, chart, load, time
   off, money, people, settings), per project, view or edit. Two developers may see different things.
+- **A workspace has several managers, each with their own projects**: a manager renames only the projects opened to
+  them, the owner any (#129).
 - **The server sends only what a person may see.** Hiding in the page is never enough.

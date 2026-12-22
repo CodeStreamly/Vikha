@@ -66,6 +66,7 @@ flowchart LR
     design_take_every_new_version["take-every-new-version"]
     design_the_design_runs_ahead["the-design-runs-ahead"]
     design_when_the_design_lacks_something["when-the-design-lacks-something"]
+    design_who_does_what["who-does-what"]
   end
   subgraph dir_naming ["naming"]
     naming_by_layer["by-layer"]
@@ -159,6 +160,7 @@ flowchart LR
   design_when_the_design_lacks_something --> agents_defects
   design_when_the_design_lacks_something --> code_documentation_design_marks
   design_when_the_design_lacks_something --> design_take_every_new_version
+  design_who_does_what --> design_take_every_new_version
   naming_scope --> database_naming
   product_releases --> versioning_compatibility
   product_what_vikha_is --> architecture_connectors
