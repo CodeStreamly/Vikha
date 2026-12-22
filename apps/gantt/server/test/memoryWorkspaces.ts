@@ -55,9 +55,9 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve(this.isMarked);
   }
 
-  /** The draft kept, with the next id, unless one is held. */
+  /** The draft kept as the first, with the next id, unless any workspace is held, the first or one beside it. */
   keepFirst(draft: WorkspaceDraft): Promise<Workspace | null> {
-    if (this.kept !== null) return Promise.resolve(null);
+    if (this.kept !== null || this.beside.length > 0) return Promise.resolve(null);
     this.kept = { id: 'workspace-2', address: freeAddress(addressChoice(draft.name), new Set()), ...draft };
     this.isMarked = true;
     return Promise.resolve(this.kept);
@@ -87,11 +87,13 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve();
   }
 
-  /** Nothing held any more when the held workspace has this id; the ones beside it and the mark stay. */
+  /** The workspace with this id held no more, the first or one beside it; the others and the mark stay. */
   wipe(id: string): Promise<void> {
     if (this.wipeFailure !== null) return Promise.reject(this.wipeFailure);
-    if (this.kept?.id !== id) return Promise.reject(new RangeError(`no workspace ${id}`));
-    this.kept = null;
+    const at = this.beside.findIndex((one) => one.id === id);
+    if (this.kept?.id !== id && at < 0) return Promise.reject(new RangeError(`no workspace ${id}`));
+    if (at >= 0) this.beside.splice(at, 1);
+    else this.kept = null;
     this.wipes += 1;
     return Promise.resolve();
   }

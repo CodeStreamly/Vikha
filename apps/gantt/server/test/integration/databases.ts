@@ -233,8 +233,8 @@ async function untilLockWaited(db: Kysely<Database>, isOver: () => boolean): Pro
 }
 
 /**
- * Starts the call while another transaction holds the workspaces' lock and keeps Acme, and commits that once the call
- * waits on the lock; the call's answer, wrapped so it is awaited only after the commit.
+ * Starts the call while another transaction holds the workspaces' lock and keeps Acme as the copy's first, and commits that once
+ * the call waits on the lock; the call's answer, wrapped so it is awaited only after the commit.
  */
 export async function whileAcmeIsKept<T>(
   db: Kysely<Database>,
@@ -244,9 +244,9 @@ export async function whileAcmeIsKept<T>(
   return await db.transaction().execute(async (trx) => {
     await sql`SELECT pg_advisory_xact_lock(hashtext('workspaces'))`.execute(trx);
     const settings = JSON.stringify(makeWorkspaceSettings());
-    await sql`INSERT INTO workspaces (name, address, settings) VALUES ('Acme', 'acme', ${settings}::jsonb)`.execute(
-      trx,
-    );
+    await sql`WITH acme AS (
+        INSERT INTO workspaces (name, address, settings) VALUES ('Acme', 'acme', ${settings}::jsonb) RETURNING id)
+      INSERT INTO copy_marks (first_workspace_id) SELECT id FROM acme`.execute(trx);
     const done = call().finally(() => {
       isOver = true;
     });

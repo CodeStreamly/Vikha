@@ -21,8 +21,10 @@ import { oneWorkspace } from '../../src/interface/requestWorkspace.ts';
 import type { ServedWorkspaces, Services } from '../../src/interface/services.ts';
 import { CountingSecrets, makeAccess } from '../access.ts';
 import { authorizeQuery, CONSENT_HTML, posted, toCopy } from '../authorizing.ts';
-import { MemoryMembers, openKeptCopy } from '../copying.ts';
+import { makeKeptWorkspace, makeNewcomer, MemoryMembers, openKeptCopy } from '../copying.ts';
 import { CALLBACK, makeEmail } from '../factories.ts';
+import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
+import { openNamedCopy } from '../naming.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 import { makeMembership, MemorySwitcherWorkspaces } from '../switching.ts';
@@ -83,6 +85,32 @@ test('updating the copy takes the right in its first workspace: a manager there 
   assert.deepEqual(await Promise.all(answers.map(async (answer) => [answer.status, await answer.json()])), [
     [403, { error: 'You may not edit the settings of this workspace' }],
     [403, { error: 'You may not edit the settings of this workspace' }],
+  ]);
+});
+
+test('once the first is deleted and the copy opened again, the owner of a demo beside it gets 403 for the updates', async () => {
+  const { settings } = makeKeptWorkspace();
+  const nadias = makeKeptWorkspace({ settings: { ...settings, team: {}, owner: makeEmail('nadia') } });
+  const { workspaces, first } = await openNamedCopy(new MemoryWorkspaces(nadias));
+  await workspaces.welcome(makeNewcomer({ id: 'dev-1', email: makeEmail() }));
+  await workspaces.first().remove({ by: 'copy key', name: 'Acme' });
+  const copy = (await openNamedCopy(first.store)).workspaces.first();
+  const base = await services(folder(), new KeptReports());
+  const none: Services = { ...base, workspace: copy, team: new TeamAccess(copy, first.members) };
+  const fetch = await twoWorkspacesApp({ first: () => none });
+  const answers = [
+    await fetch(asDana(toCopy('/api/updates'))),
+    await fetch(asDana(posted('/api/updates/check', {}))),
+    await fetch(asDana(posted('/api/updates', { version: '1.5.0' }))),
+  ];
+  assert.deepEqual(
+    first.store.beside.map((one) => [one.name, one.settings.owner]),
+    [['Demo', 'dana@acme.example']],
+  );
+  assert.deepEqual(await Promise.all(answers.map(async (answer) => [answer.status, await answer.json()])), [
+    [403, { error: 'You are not in this workspace' }],
+    [403, { error: 'You are not in this workspace' }],
+    [403, { error: 'You are not in this workspace' }],
   ]);
 });
 

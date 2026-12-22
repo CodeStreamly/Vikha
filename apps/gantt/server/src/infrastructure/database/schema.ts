@@ -150,10 +150,14 @@ interface CostLogTable extends LogColumns {
   cost_id: string;
 }
 
-/** The copy's mark, one row at most: it has had a workspace since then; kept when the workspace is deleted. */
+/**
+ * The copy's mark, one row at most: it has had a workspace since then, and which one is its first (null once that one
+ * is deleted); kept when a workspace is deleted.
+ */
 interface CopyMarksTable {
   id: Defaulted<number>;
   first_workspace_at: Defaulted<string>;
+  first_workspace_id: string | null;
 }
 
 /** A name the copy was entered by on its own machine, and the address it is known by (#379). */

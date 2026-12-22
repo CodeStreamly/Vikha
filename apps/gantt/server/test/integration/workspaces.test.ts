@@ -191,3 +191,41 @@ test("a workspace a person made is never the copy's first, also once the first w
     assert.deepEqual([whileHeld, restarted], ['Acme', null]);
   });
 });
+
+test("a demo made beside the copy's first is never the first, also once the first was deleted and the copy restarts", async () => {
+  await withMigrated(async (db, url) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const first = await keptFirst(store);
+    const settings = makeWorkspaceSettings({ origin: 'demo' });
+    const demo = await store.keepBeside(makeWorkspaceDraft({ name: 'Lumen Works', settings }), null);
+    const whileHeld = (await store.first())?.name;
+    await store.wipe(first.id);
+    const again = connect(url);
+    const restarted = new DbWorkspaces(again, new Sealer(makeKey()));
+    const seen = [await restarted.first(), await restarted.keepFirst(makeWorkspaceDraft()), await restarted.hadOne()];
+    const beside = await restarted.byId(demo.id);
+    await again.destroy();
+    assert.deepEqual([whileHeld, seen, beside?.name], ['Acme', [null, null, true], 'Lumen Works']);
+  });
+});
+
+test('once every workspace was deleted, the next one kept as the first is the first', async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const { id } = await keptFirst(store);
+    await store.wipe(id);
+    const next = await keptFirst(store, makeWorkspaceDraft({ name: 'Lumen Works' }));
+    await store.keepBeside(makeWorkspaceDraft({ name: 'Studio' }), null);
+    assert.deepEqual([await store.first(), next.name], [next, 'Lumen Works']);
+  });
+});
+
+test("deleting a workspace beside the copy's first leaves the first as it was", async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const first = await keptFirst(store);
+    const { id } = await store.keepBeside(makeWorkspaceDraft({ name: 'Studio' }), null);
+    await store.wipe(id);
+    assert.deepEqual([await store.first(), await store.byId(id)], [first, null]);
+  });
+});

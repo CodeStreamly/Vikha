@@ -15,6 +15,7 @@ import type { Workspace } from '../../src/domain/workspace.ts';
 import { makeEmail } from '../factories.ts';
 import { makeKeptWorkspace, makeNewcomer, MemoryMembers, openCopy, openKeptCopy } from '../copying.ts';
 import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
+import { openNamedCopy } from '../naming.ts';
 import { makeAsked } from '../switching.ts';
 
 /** Quillbrook, kept beside the copy's first, owned by Nadia, with the fixtures' team (Dana on it, by her email). */
@@ -235,4 +236,38 @@ test('AC4: «Add» with a name that is not one, or in a copy that holds no works
       0,
     ],
   );
+});
+
+/** Quillbrook, the copy's first, deleted while Omar's demo is held beside it: the store, and the copy opened again over it. */
+async function openWithoutFirst() {
+  const store = new MemoryWorkspaces(makeQuillbrook());
+  const { workspaces } = await openNamedCopy(store);
+  await workspaces.welcome(makeNewcomer({ id: 'person-8', email: makeEmail('omar') }));
+  await workspaces.first().remove({ by: 'copy key', name: 'Quillbrook' });
+  return { store, reopened: (await openNamedCopy(store)).workspaces };
+}
+
+test('a copy whose first was deleted holds no first when opened again, and serves the others to their owners', async () => {
+  const { reopened } = await openWithoutFirst();
+  const served = await reopened.forPerson(makeEmail('omar'), null);
+  assert.deepEqual(
+    [reopened.first().held(), served.held()?.id, served.roleOf(makeEmail('omar'))],
+    [null, 'made-1', 'owner'],
+  );
+});
+
+test('a newcomer to a copy whose first was deleted gets a demo beside the others, and the copy still has no first', async () => {
+  const { store, reopened } = await openWithoutFirst();
+  await reopened.welcome(makeNewcomer({ id: 'person-9', email: makeEmail('zora') }));
+  assert.deepEqual(
+    [reopened.first().held(), store.kept, store.beside.map((one) => one.settings.owner)],
+    [null, null, ['omar@acme.example', 'zora@acme.example']],
+  );
+});
+
+test("once every workspace was deleted the next newcomer's demo is the copy's first", async () => {
+  const { store, reopened } = await openWithoutFirst();
+  await (await reopened.of('made-1'))?.remove({ by: { email: makeEmail('omar') }, name: 'Demo' });
+  await reopened.welcome(makeNewcomer({ id: 'person-9', email: makeEmail('zora') }));
+  assert.deepEqual([reopened.first().held()?.settings.owner, store.beside], ['zora@acme.example', []]);
 });

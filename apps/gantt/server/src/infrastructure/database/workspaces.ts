@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspaces in the database: their settings as a validated JSON object, their tokens sealed with the copy's key;
- * and the copy's mark, kept once it has had a workspace and never deleted with one.
+ * and the copy's mark, kept once it has had a workspace and never deleted with one, which names the copy's first.
  */
-import { sql, type RawBuilder, type SqlBool, type Transaction } from 'kysely';
+import { sql, type RawBuilder, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { Workspaces } from '../../application/ports.ts';
 import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
@@ -81,14 +81,12 @@ interface Row {
 
 /** The workspaces in the database. */
 export class DbWorkspaces extends SealedStore implements Workspaces {
-  /** The copy's first workspace, never one a person made; null when the copy holds none. */
+  /** The copy's first workspace, the one its mark names, never one made beside it; null when it holds none. */
   async first(): Promise<Workspace | null> {
     const row = await this.db
-      .selectFrom('workspaces')
-      .select(['id', 'name', 'address', 'settings', 'secrets'])
-      .where((eb) => sql<SqlBool>`${eb.ref('settings')}->>'origin' is distinct from ${'made'}`)
-      .orderBy('created_at')
-      .orderBy('id')
+      .selectFrom('copy_marks')
+      .innerJoin('workspaces', 'workspaces.id', 'copy_marks.first_workspace_id')
+      .select(['workspaces.id', 'name', 'address', 'settings', 'secrets'])
       .executeTakeFirst();
     return row === undefined ? null : this.#read(row);
   }
@@ -109,17 +107,16 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     return (await this.db.selectFrom('copy_marks').select('id').executeTakeFirst()) !== undefined;
   }
 
-  /** Keep the draft as the first workspace and mark the copy; null when it holds one already. */
+  /** Keep the draft as the first workspace and name it in the copy's mark; null when the copy holds any already. */
   keepFirst(draft: WorkspaceDraft): Promise<Workspace | null> {
     return this.#inTurn(async (trx) => {
       const held = await trx.selectFrom('workspaces').select('id').executeTakeFirst();
       if (held !== undefined) return null;
-      await trx
-        .insertInto('copy_marks')
-        .defaultValues()
-        .onConflict((on) => on.doNothing())
-        .execute();
-      return await this.#keep(trx, draft, null);
+      const kept = await this.#keep(trx, draft, null);
+      const named = { first_workspace_id: kept.id };
+      const mark = trx.insertInto('copy_marks').values(named);
+      await mark.onConflict((on) => on.column('id').doUpdateSet(named)).execute();
+      return kept;
     });
   }
 

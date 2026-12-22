@@ -9,7 +9,7 @@ import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
 
 /** The copy's workspaces: none in a new copy and in one whose workspaces were deleted, else one or more. */
 export interface Workspaces {
-  /** The first workspace; null when the copy holds none. */
+  /** The copy's first workspace, never one kept beside it; null when it was deleted or the copy never had one. */
   first(): Promise<Workspace | null>;
   /** The workspace with this id; null when there is none. */
   byId(id: string): Promise<Workspace | null>;
@@ -19,7 +19,7 @@ export interface Workspaces {
   isAddressFree(address: string): Promise<boolean>;
   /**
    * Keep the draft as the copy's first workspace, its address made from its name, and mark the copy as having had one;
-   * null when it holds one already.
+   * null when it holds any workspace already.
    */
   keepFirst(draft: WorkspaceDraft): Promise<Workspace | null>;
   /**

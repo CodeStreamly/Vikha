@@ -82,7 +82,7 @@ test('AC6: every workspace of an upgraded copy gets a valid address of its own f
 test('AC6: a copy that holds no workspace is upgraded too, and its first one gets an address', async () => {
   await withMigrated(async (db) => {
     await beforeWith(db, []);
-    await runFile(db, join(MIGRATIONS, ADDRESSES));
+    for (const file of [ADDRESSES, ...newerThan(ADDRESSES).reverse()]) await runFile(db, join(MIGRATIONS, file));
     const kept = await new DbWorkspaces(db, new Sealer(makeKey())).keepFirst(makeWorkspaceDraft());
     assert.equal(kept?.address, 'acme');
   });
