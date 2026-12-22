@@ -32,7 +32,15 @@
             "labels": { "nodes": [] },
             "parent": null,
             "blockedBy": { "nodes": [{ "number": 4 }] },
-            "comments": { "nodes": [{ "body": "Paused: until the first paid feature." }] }
+            "comments": {
+              "nodes": [
+                {
+                  "body": "Paused: until the first paid feature.",
+                  "createdAt": "2026-12-15T09:00:00Z",
+                  "authorAssociation": "MEMBER"
+                }
+              ]
+            }
           }
         ]
       }

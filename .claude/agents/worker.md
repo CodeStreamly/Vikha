@@ -13,7 +13,9 @@ worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in i
   write the gate's own code), so the main session takes your changes, runs the gate and commits them with the task's
   board issue in the footer (`.claude/rules/workflow/commit-messages.md`).
 - Check your work with the stages' own commands inside the sandbox: the tests, `eslint`, `prettier --check`, `tsc`,
-  the repository checks' tests, whichever cover the files you changed.
+  the repository checks' tests, whichever cover the files you changed. Run light, since the main session's full run may
+  go beside yours: single test files with two test workers, never a whole suite or Stryker. The two at once overload
+  the Mac, and tests fail on their time limits.
 - Never start the app or `docker compose`: the app on port 63200 runs from the main copy only. Tests use their own
   throwaway databases (`TEST_DATABASE_URL`); never the live one.
 - Never record the guard manifest: the main session reviews guard changes and records them after the merge.

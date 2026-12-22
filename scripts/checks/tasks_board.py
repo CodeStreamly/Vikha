@@ -51,6 +51,7 @@ STATUS_FOLDERS = {
     "Done": "Done",
 }
 DROPPED = {"NOT_PLANNED", "DUPLICATE"}
+TEAM = {"OWNER", "MEMBER", "COLLABORATOR"}  # whose comments the copy keeps: anyone may comment on a public issue
 OLD_ID = re.compile(r"^VK-\d+ ")  # the id a task carried while the tasks lived in files
 ISSUES = """
 query($owner: String!, $name: String!, $after: String) {
@@ -64,7 +65,7 @@ query($owner: String!, $name: String!, $after: String) {
         labels(first: 20) { nodes { name } }
         parent { number }
         blockedBy(first: 50) { nodes { number } }
-        comments(last: 1) { nodes { body } }
+        comments(last: 100) { nodes { body createdAt authorAssociation } }
       }
     }
   }
@@ -82,8 +83,10 @@ class Numbered(TypedDict):
     number: int
 
 
-class Body(TypedDict):
+class Comment(TypedDict):
     body: str
+    createdAt: str
+    authorAssociation: str
 
 
 class Node(TypedDict):
@@ -99,7 +102,7 @@ class Node(TypedDict):
     labels: dict[str, list[Named]]
     parent: Numbered | None
     blockedBy: dict[str, list[Numbered]]
-    comments: dict[str, list[Body]]  # the last one only: a Paused task's reason
+    comments: dict[str, list[Comment]]  # the last hundred, the oldest first
 
 
 class PageInfo(TypedDict):
@@ -120,6 +123,14 @@ PAGE = TypeAdapter(Page)
 
 
 @dataclass(frozen=True)
+class Said:
+    """One comment of the team under an issue, and its day."""
+
+    day: str
+    body: str
+
+
+@dataclass(frozen=True)
 class Task:
     """One task as the local copy keeps it."""
 
@@ -132,6 +143,7 @@ class Task:
     epic: int | None
     labels: tuple[str, ...]
     created: str
+    said: tuple[Said, ...]
 
 
 def command(call: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -191,6 +203,17 @@ def folder(node: Node, status: dict[int, str]) -> str | None:
     return STATUS_FOLDERS.get(status.get(node["number"], ""), "Backlog")
 
 
+def plain(text: str) -> str:
+    """A text of GitHub's with this system's line ends and no blank edges."""
+    return text.replace("\r\n", "\n").strip()
+
+
+def said(node: Node) -> tuple[Said, ...]:
+    """What the team wrote under the issue, the oldest first: its decisions and plans stand there."""
+    kept = [comment for comment in node["comments"]["nodes"] if comment["authorAssociation"] in TEAM]
+    return tuple(Said(comment["createdAt"][:10], plain(comment["body"])) for comment in kept)
+
+
 def tasks(found: list[Node], status: dict[int, str]) -> list[Task]:
     """The tasks among the issues; a task needs only other tasks."""
     kept = {node["number"]: place for node in found if (place := folder(node, status)) is not None}
@@ -198,13 +221,14 @@ def tasks(found: list[Node], status: dict[int, str]) -> list[Task]:
         Task(
             number=node["number"],
             title=OLD_ID.sub("", node["title"]).strip(),
-            body=node["body"].replace("\r\n", "\n").strip(),
+            body=plain(node["body"]),
             folder=kept[node["number"]],
             milestone=(node["milestone"] or {}).get("title", ""),
             needs=tuple(sorted(n["number"] for n in node["blockedBy"]["nodes"] if n["number"] in kept)),
             epic=node["parent"]["number"] if node["parent"] else None,
             labels=tuple(sorted(label["name"] for label in node["labels"]["nodes"])),
             created=node["createdAt"][:10],
+            said=said(node),
         )
         for node in found
         if node["number"] in kept

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 import tasks_pull
 from parsing import Json
+from test_task_text import comments
 from test_tasks_pull import Board, card, files, issue, repo
 
 
@@ -17,7 +18,7 @@ from test_tasks_pull import Board, card, files, issue, repo
     "case",
     [
         (
-            issue(15, "Alone", comments={"nodes": [{"body": "Looks fine."}]}),
+            issue(15, "Alone", comments=comments("Paused: no longer true.", "Looks fine.")),
             "#15's last comment says no reason: gh issue comment 15 --body 'Paused: <why>' first",
         ),
         (issue(15, "Alone"), "#15's last comment says no reason: gh issue comment 15 --body 'Paused: <why>' first"),
@@ -35,7 +36,7 @@ def test_a_task_is_paused_only_with_its_reason(
 
 
 def test_a_task_with_its_reason_is_let_through() -> None:
-    found = issue(15, "Aside", comments={"nodes": [{"body": "Paused: until the first paid feature."}]})
+    found = issue(15, "Aside", comments=comments("Looks fine.", "Paused: until the first paid feature."))
     assert tasks_pull.refusal(Board([found]), tasks_pull.Request(15, "pause")) is None
 
 

@@ -13,7 +13,7 @@ from tasks_board import Task
 
 
 def make_task(number: int, folder: str, needs: tuple[int, ...] = ()) -> Task:
-    return Task(number, f"Task {number}", "", folder, "", needs, None, (), "2026-12-16")
+    return Task(number, f"Task {number}", "", folder, "", needs, None, (), "2026-12-16", ())
 
 
 @pytest.mark.parametrize(
