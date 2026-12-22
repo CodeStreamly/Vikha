@@ -14,7 +14,7 @@ import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
 import { authorize, localServerFlow, STANDARD_OUTPUT, type Flow } from './infrastructure/calendar/consent.ts';
 import { productVersion } from './infrastructure/files.ts';
 import { fetchSend } from './infrastructure/http.ts';
-import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
+import { closeWithin, servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
 import { issueAgentKey } from './interface/agentKey.ts';
 import { logLine } from './interface/log.ts';
@@ -108,7 +108,11 @@ export async function importPayments(env: Env, say: Say): Promise<number> {
   }
 }
 
-/** `agent-key`: a new key for agents, said once, the last key stopping; in a copy with no workspace, why there is none. */
+/**
+ * `agent-key`: a new key for agents, said once, the last key stopping; in a copy with no workspace, why there is none.
+ *
+ * @knownIssue scope - it issues the key of the copy's first workspace only, and no page issues one (#417)
+ */
 async function agentKey(env: Env, say: Say): Promise<number> {
   const { services, db } = await wire(env, reporterFrom(env));
   try {
@@ -195,6 +199,9 @@ async function updaterUntilClosed(env: Env, reporter: ErrorReporter): Promise<Se
 /** What is served: the chart, or the copy's updater. */
 type Starting = (env: Env, reporter: ErrorReporter) => Promise<Serving>;
 
+/** How long a stop waits for the answers being written, in milliseconds: well inside the ten seconds Docker gives. */
+const GRACE_MS = 5000;
+
 /** Serve until stopped: the hooks installed, the server started, its port logged; closed when the signal says so. */
 async function serveUntilStopped(world: World, starting: Starting = start): Promise<number> {
   const reporter = reporterFrom(world.env);
@@ -207,8 +214,7 @@ async function serveUntilStopped(world: World, starting: Starting = start): Prom
     server.once('close', resolve);
   });
   const close = (): void => {
-    server.close();
-    server.closeIdleConnections();
+    closeWithin(server, GRACE_MS);
   };
   if (world.stop.aborted) close();
   else world.stop.addEventListener('abort', close, { once: true });

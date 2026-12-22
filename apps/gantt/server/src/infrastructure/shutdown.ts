@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A server and what closes after it: the steps run in turn once the server has closed, each failure reported and the
- * next step still taken.
+ * How a server closes, and what closes after it: the steps run in turn once the server has closed, each failure
+ * reported and the next step still taken.
  */
 import type { Server } from 'node:http';
 import type { ErrorReporter } from '../application/ports.ts';
@@ -35,4 +35,18 @@ export function servingUntilClosed(server: Server, steps: readonly Step[], repor
     });
   });
   return { server, stopped };
+}
+
+/**
+ * Close the server: idle connections at once (Node's own `close`), the ones still answering (an agent's open stream)
+ * after this many milliseconds.
+ */
+export function closeWithin(server: Server, grace: number): void {
+  const ending = setTimeout(() => {
+    server.closeAllConnections();
+  }, grace);
+  server.once('close', () => {
+    clearTimeout(ending);
+  });
+  server.close();
 }
