@@ -14,7 +14,7 @@ import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
 import type { Built } from '../domain/seen.ts';
 import { costShown } from '../domain/stored.ts';
-import type { TimeOff } from '../domain/timeOff.ts';
+import { TIME_OFF_NOTE, type TimeOff } from '../domain/timeOff.ts';
 import type { Clock, CostsStore, PaymentsStore, Priorities, TaskSource, TeamSource, TimeOffCalendar } from './ports.ts';
 import { Serial } from '@vikha/domain';
 
@@ -111,7 +111,7 @@ export class PlanService {
     try {
       return await calendar.events();
     } catch (error) {
-      notes.push(`Time off calendar not read: ${messageOf(error)}`);
+      notes.push(`${TIME_OFF_NOTE}${messageOf(error)}`);
       return [];
     }
   }

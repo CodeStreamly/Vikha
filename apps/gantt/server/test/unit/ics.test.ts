@@ -4,8 +4,9 @@
  * Reading the time off calendar from its iCal text: which local days each event covers.
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { IcsCalendar, timeOffEvents } from '../../src/infrastructure/calendar/ics.ts';
+import type { Send } from '../../src/infrastructure/http.ts';
 import { answer } from '../http.ts';
 
 /** Five events: two all-day, one cancelled, one timed inside a day, one timed over midnight. */
@@ -100,6 +101,30 @@ test('folded lines, escapes, zones and events without an end are read', () => {
 test('the calendar is read from its address', async () => {
   const calendar = new IcsCalendar('https://x/a.ics', 'Europe/Kyiv', () => Promise.resolve(answer(ICS)));
   assert.equal((await calendar.events()).length, 4);
+});
+
+test('a calendar that refuses names the server, and one that cannot be asked only says so', async () => {
+  const reading = (send: Send) => new IcsCalendar('https://x/private-1/a.ics', 'Europe/Kyiv', send).events();
+  await assert.rejects(
+    reading(() => Promise.resolve(answer('', 404))),
+    { message: 'HTTP 404 for https://x' },
+  );
+  const timedOut = Object.assign(new Error('https://x/private-1/a.ics'), { name: 'TimeoutError' });
+  const said = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  vi.useFakeTimers();
+  const failed = assert.rejects(
+    reading(() => Promise.reject(timedOut)),
+    { message: 'its address did not answer', cause: timedOut },
+  );
+  await vi.runAllTimersAsync();
+  vi.useRealTimers();
+  const lines = said.mock.calls.map(([line]) => line);
+  said.mockRestore();
+  await failed;
+  assert.deepEqual(
+    lines,
+    [10, 30, 60].map((wait) => `Time off calendar: TimeoutError, trying again in ${String(wait)}s\n`),
+  );
 });
 
 test('an event without a summary, a parameter without a value, a new line escaped and ends of the other kind', () => {

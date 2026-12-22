@@ -9,6 +9,9 @@
  */
 import { isDay } from './days.ts';
 
+/** The start of the note that the calendar was not read: it goes only to one who may see time off (`seen.ts`). */
+export const TIME_OFF_NOTE = 'Time off calendar not read: ';
+
 /** An event of the calendar, first and last day inclusive. */
 export interface TimeOff {
   readonly summary: string;

@@ -7,10 +7,12 @@
  * As the design system's `GanttAccess.apply` narrows it: one limited to some projects gets only their items, payments
  * and procurements (and the procurements of no project), and no receivable the chart could not place; the hours of an
  * item not seen go with it. Without the money area no payment, procurement, rate or receivable leaves; without the
- * time off area no day away. The notes about payments name them, so they go only with the money of every project.
+ * time off area no day away. The notes about payments name them, so they go only with the money of every project, and
+ * a note about time off only with the time off area.
  */
 import type { Access, GanttPlan } from '@vikha/domain';
 import { PAYMENTS_NOTE } from './placing.ts';
+import { TIME_OFF_NOTE } from './timeOff.ts';
 
 /** A plan, and what could not be read or placed while building it. */
 export interface Built {
@@ -57,8 +59,10 @@ export function planSeen(plan: GanttPlan, access: Access): GanttPlan {
 /** The built plan and its notes as one with this access may see them. */
 export function builtSeen({ plan, notes }: Built, access: Access): Built {
   const isMoneySeen = access.projects === 'all' && access.areas.money !== 'none';
+  const isTimeOffSeen = access.areas.timeOff !== 'none';
   const told = isMoneySeen ? notes : notes.filter((note) => !note.startsWith(PAYMENTS_NOTE));
-  return { plan: planSeen(plan, access), notes: told };
+  const seen = isTimeOffSeen ? told : told.filter((note) => !note.startsWith(TIME_OFF_NOTE));
+  return { plan: planSeen(plan, access), notes: seen };
 }
 
 /** A procurement whose project its person may not see: refused, from the page and from an agent alike. */

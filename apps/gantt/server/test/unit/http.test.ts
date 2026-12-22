@@ -105,8 +105,9 @@ test('a value thrown that is not an error is named Error', async () => {
   assert.deepEqual(waiting.said, ['x: Error, trying again in 10s']);
 });
 
-test('an answer of 400 or above is an error with its status', () => {
+test('an answer of 400 or above is an error with its status and the server that answered', () => {
   assert.equal(body(answer('ok'), 'https://x'), 'ok');
-  assert.throws(() => body(answer('no', 404), 'https://x/a'), new HttpStatusError(404, 'https://x/a'));
+  assert.throws(() => body(answer('no', 404), 'https://x/a/b.ics?key=c'), new HttpStatusError(404, 'https://x'));
+  assert.throws(() => body(answer('no', 400), 'https://x/a'), new HttpStatusError(400, 'https://x'));
   assert.equal(new HttpStatusError(500, 'u').name, 'HttpStatusError');
 });

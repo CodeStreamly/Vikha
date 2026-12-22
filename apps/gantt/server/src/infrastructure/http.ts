@@ -47,9 +47,9 @@ export class HttpStatusError extends Error {
   override readonly name = 'HttpStatusError';
   readonly status: number;
 
-  /** The error of this status for this URL. */
-  constructor(status: number, url: string) {
-    super(`HTTP ${String(status)} for ${url}`);
+  /** The error of this status, from this server or its part. */
+  constructor(status: number, from: string) {
+    super(`HTTP ${String(status)} for ${from}`);
     this.status = status;
   }
 }
@@ -98,10 +98,10 @@ export const fetchSend: Send = fetchSendWith('follow');
 /**
  * The answer's text.
  *
- * @throws HttpStatusError when its status is 400 or above.
+ * @throws HttpStatusError when its status is 400 or above, naming the server only: a path or a query may be private.
  */
 export function body(answer: HttpAnswer, url: string): string {
-  if (answer.status >= 400) throw new HttpStatusError(answer.status, url);
+  if (answer.status >= 400) throw new HttpStatusError(answer.status, new URL(url).origin);
   return answer.text;
 }
 

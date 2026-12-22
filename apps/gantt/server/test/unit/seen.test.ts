@@ -144,7 +144,7 @@ test('a plan with no money yet, narrowed to the site, still has none', () => {
   ]);
 });
 
-test('the notes about payments go only with the money of every project; the others always', () => {
+test('the notes about payments go only with the money of every project; one about priorities always', () => {
   const built = { plan: makeSeenPlan(), notes: ['Payments: p-9: no date', 'Priorities not read: down'] };
   const notesOf = (access: Access): readonly string[] => builtSeen(built, access).notes;
   assert.deepEqual(
@@ -155,6 +155,14 @@ test('the notes about payments go only with the money of every project; the othe
       builtSeen(built, makeAccess({ projects: ['site'] })).plan.items.map((item) => item.key),
     ],
     [built.notes, ['Priorities not read: down'], ['Priorities not read: down'], ['AC-1']],
+  );
+});
+
+test('a note about time off goes only to one who may see time off', () => {
+  const built = { plan: makeSeenPlan(), notes: ['Time off calendar not read: down', 'Priorities not read: down'] };
+  assert.deepEqual(
+    [makeAccess(), makeAccess({}, { timeOff: 'none' })].map((access) => builtSeen(built, access).notes),
+    [built.notes, ['Priorities not read: down']],
   );
 });
 

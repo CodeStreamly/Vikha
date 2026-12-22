@@ -10,7 +10,7 @@
  */
 import type { TimeOffCalendar } from '../../application/ports.ts';
 import type { TimeOff } from '../../domain/timeOff.ts';
-import { body, fetchSend, HTTP_TIMEOUT, withRetries, type Send } from '../http.ts';
+import { body, fetchSend, HTTP_TIMEOUT, withRetries, type HttpAnswer, type Send } from '../http.ts';
 import { wallTime } from '../zone.ts';
 import { allDayOff, timedOff } from './spans.ts';
 
@@ -119,8 +119,20 @@ export class IcsCalendar implements TimeOffCalendar {
 
   /** Its events as time off. */
   async events(): Promise<TimeOff[]> {
+    return timeOffEvents(body(await this.#answer(), this.#url), this.#zone);
+  }
+
+  /**
+   * What its address answers.
+   *
+   * @throws Error when it does not, in words of our own: the sender's may repeat the address.
+   */
+  async #answer(): Promise<HttpAnswer> {
     const request = { method: 'GET', url: this.#url, timeout: HTTP_TIMEOUT } as const;
-    const answer = await withRetries(() => this.#send(request), 'Time off calendar');
-    return timeOffEvents(body(answer, this.#url), this.#zone);
+    try {
+      return await withRetries(() => this.#send(request), 'Time off calendar');
+    } catch (error) {
+      throw new Error('its address did not answer', { cause: error });
+    }
   }
 }
