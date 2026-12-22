@@ -85,7 +85,28 @@ restore_list() {
   grep -v -E '^[0-9]+; [0-9]+ [0-9]+ (SCHEMA|COMMENT|ACL) - (SCHEMA )?public ' || true
 }
 
-# Loads a dump into the database `postgres` of a running Postgres container, in one transaction: all or nothing.
+# The privileges of the functions and sequences in `public`, and of the functions made there later: the statements of
+# migration 20261217190242, which a dump that records it as run does not bring back (a load leaves its grants out).
+privileges_of_public() {
+  cat << 'SQL'
+revoke execute on all functions in schema public from public;
+alter default privileges revoke execute on functions from public;
+do $$
+declare
+    role_name text;
+begin
+    for role_name in select rolname from pg_roles where rolname in ('anon', 'authenticated') loop
+        execute format('revoke all on all functions in schema public from %I', role_name);
+        execute format('revoke all on all sequences in schema public from %I', role_name);
+    end loop;
+end
+$$;
+SQL
+}
+
+# Loads a dump into the database `postgres` of a running Postgres container and sets the privileges above, in one
+# transaction: all or nothing. pg_restore writes the dump as SQL, beginning with --role's SET ROLE, and psql runs it
+# and, in the same session and so as the same role, the privileges.
 # Arguments: the container, the dump on this machine, the user to connect as, then pg_restore's own options.
 # Owners and grants are never restored (--no-owner --no-acl): the loading role owns what it loads, and the dump's
 # `ALTER DEFAULT PRIVILEGES FOR ROLE postgres` would be refused to the app's role and fail the whole load.
@@ -94,14 +115,18 @@ restore_into() {
   local container="$1" dump="$2" user="$3"
   shift 3
   docker cp "${dump}" "${container}:/tmp/vikha-restore.dump" >/dev/null || return 1
-  local contents kept
+  local contents kept privileges
   contents="$(docker exec "${container}" pg_restore --list /tmp/vikha-restore.dump)" || return 1
   # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
   kept="$(restore_list <<< "${contents}")"
   docker exec -i "${container}" sh -c 'cat > /tmp/vikha-restore.list' <<< "${kept}" || return 1
-  docker exec "${container}" pg_restore --username="${user}" --dbname=postgres --single-transaction \
-    --use-list=/tmp/vikha-restore.list --no-owner --no-acl "$@" /tmp/vikha-restore.dump || return 1
-  docker exec "${container}" rm -f /tmp/vikha-restore.dump /tmp/vikha-restore.list
+  docker exec "${container}" pg_restore --use-list=/tmp/vikha-restore.list --no-owner --no-acl "$@" \
+    --file=/tmp/vikha-restore.sql /tmp/vikha-restore.dump || return 1
+  # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function cannot fail
+  privileges="$(privileges_of_public)"
+  docker exec -i "${container}" psql -X -q -v ON_ERROR_STOP=1 --username="${user}" --dbname=postgres \
+    --single-transaction --file=/tmp/vikha-restore.sql --file=- <<< "${privileges}" > /dev/null || return 1
+  docker exec "${container}" rm -f /tmp/vikha-restore.dump /tmp/vikha-restore.list /tmp/vikha-restore.sql
 }
 
 # Every table of `public` with its exact row count, one `<table> <rows>` per line, in name order.

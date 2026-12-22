@@ -4,7 +4,7 @@
 # The newest dump really restores (stage `restore`, VK-39): it is loaded into a throwaway PostgreSQL 17 (the server's
 # major version, apps/gantt/supabase/config.jsonc) the way scripts/restore.sh loads it, as the app's role `vikha`, in
 # one transaction, and every table of `public` is counted. A dump that does not load, or loads no table, fails the
-# stage.
+# stage; so does a load after which PUBLIC or the role `anon` may run a function of `public`.
 #
 # Only the one dump file is copied into the throwaway container; the dump folder is never mounted, and nothing of the
 # workspace's own database is touched. The container is removed at the end, green or red.
@@ -63,8 +63,21 @@ fi
 written="$(dump_time "${dump}")"
 echo "restore: loading ${dump##*/} (written ${written}) into a throwaway PostgreSQL 17"
 docker exec "${NAME}" psql -X -q -U postgres -d postgres -c \
-  "CREATE ROLE vikha NOLOGIN NOSUPERUSER NOINHERIT; GRANT USAGE, CREATE ON SCHEMA public TO vikha;" >/dev/null
+  "CREATE ROLE vikha NOLOGIN NOSUPERUSER NOINHERIT; GRANT USAGE, CREATE ON SCHEMA public TO vikha;
+   CREATE ROLE anon NOLOGIN; GRANT USAGE ON SCHEMA public TO anon;" >/dev/null
 restore_into "${NAME}" "${dump}" postgres --role=vikha
+# The functions the dump brought, and one the app's role makes after the load (its default privileges).
+open_functions="$(docker exec "${NAME}" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres -d postgres -c "
+  SET ROLE vikha;
+  CREATE FUNCTION public.made_after_the_load() RETURNS integer LANGUAGE sql AS 'SELECT 1';
+  RESET ROLE;
+  SELECT count(*) FROM pg_proc
+   WHERE pronamespace = 'public'::regnamespace
+     AND (has_function_privilege('public', oid, 'EXECUTE') OR has_function_privilege('anon', oid, 'EXECUTE'))")"
+if [[ "${open_functions}" != 0 ]]; then
+  echo "restore: ${open_functions} functions of public may be run by a role other than the app's" >&2
+  exit 1
+fi
 # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
 counts="$(row_counts "${NAME}" postgres)"
 if [[ -z "${counts}" ]]; then

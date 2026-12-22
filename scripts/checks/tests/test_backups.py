@@ -24,6 +24,7 @@ DOCKER = """#!/bin/sh
 printf '%s\\n' "$*" >> "$STUB_LOG"
 case "$*" in
   info*) exit "${STUB_DOCKER_DOWN:-0}" ;;
+  *has_function_privilege*) echo 0 ;;
   *psql*) [ -f "$STUB_TABLES" ] && cat "$STUB_TABLES" ;;
   *--list*) printf '%s\\n' "$STUB_TOC" ;;
 esac
@@ -138,7 +139,7 @@ def test_the_restore_list_leaves_out_only_the_schema_public_itself() -> None:
     assert [line.split("; ")[0] for line in kept if line[:1].isdigit()] == ["217", "3400", "3401"]
 
 
-@pytest.mark.parametrize("step", ["cp ", "pg_restore --list", "cat > ", "--single-transaction"])
+@pytest.mark.parametrize("step", ["cp ", "pg_restore --list", "cat > ", "--use-list", "--single-transaction"])
 def test_a_load_that_fails_at_any_step_says_so_to_a_caller_without_errexit(tmp_path: Path, step: str) -> None:
     refusing = DOCKER.replace('case "$*" in\n', f'case "$*" in\n  *"{step}"*) exit 1 ;;\n')
     env = plain_env(**install(tmp_path, {"docker": refusing}), STUB_TOC=TOC, STUB_TABLES="")
@@ -186,10 +187,13 @@ def test_restore_loads_the_newest_dump_into_an_empty_database_then_starts_the_ap
     loads = [line for line in calls(tmp_path) if "--use-list" in line]
     assert loads == [
         (
-            "exec supabase_db_vikha-dev pg_restore --username=supabase_admin --dbname=postgres --single-transaction "
-            "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha /tmp/vikha-restore.dump"
+            "exec supabase_db_vikha-dev pg_restore --use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha "
+            "--file=/tmp/vikha-restore.sql /tmp/vikha-restore.dump"
         )
     ]  # --no-acl: the dump's ALTER DEFAULT PRIVILEGES FOR ROLE postgres is refused to vikha and fails the load
+    assert [line.split("--username=")[1] for line in calls(tmp_path) if "--single-transaction" in line] == [
+        "supabase_admin --dbname=postgres --single-transaction --file=/tmp/vikha-restore.sql --file=-"
+    ]
     assert calls(tmp_path)[-1].startswith("compose up -d --build")
     assert done.stdout.splitlines()[-1] == "restore: the app is starting at https://vikha.local"
 
@@ -247,8 +251,8 @@ def test_the_stage_counts_the_tables_and_rows_of_the_restored_dump(tmp_path: Pat
     loads = [line.split(" pg_restore ", 1)[1] for line in calls(tmp_path) if "--use-list" in line]
     assert loads == [  # as scripts/restore.sh loads it: as the app's role, which may not alter another role's grants
         (
-            "--username=postgres --dbname=postgres --single-transaction "
-            "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha /tmp/vikha-restore.dump"
+            "--use-list=/tmp/vikha-restore.list --no-owner --no-acl --role=vikha "
+            "--file=/tmp/vikha-restore.sql /tmp/vikha-restore.dump"
         )
     ]
     assert any("CREATE ROLE vikha NOLOGIN" in line for line in calls(tmp_path))
