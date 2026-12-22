@@ -114,9 +114,9 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
     - Open the address in a browser. Expected: Vikha's page. Until the tracker is set (on the page, or by steps 6
       and 7) the chart has no projects and its bar at the top says what is missing.
 
-11. **Payments** (only if the person has a payments file): put it at `finance/payments.json`, then
-    `docker compose exec gantt node src/main.ts import-payments`. Expected: it exits 0; it fills an empty database
-    only, once.
+11. **Payments** (only if the person has a payments file): put it at `finance/payments.json`, wait five seconds (the
+    copy hands it to the app), then `docker compose exec gantt node src/main.ts import-payments`. Expected: it exits
+    0; it fills an empty database only, once.
 
 Then open the address for the person (macOS: `open https://<VIKHA_DOMAIN>`; Linux: `xdg-open`) and end there:
 everything else (signing in, the tracker, the team, connecting an agent) the person does on the page.

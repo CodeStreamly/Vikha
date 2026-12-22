@@ -63,6 +63,11 @@ Docker and writes each secret into the volume `secrets`, owned by the container 
 cannot do this: it mounts the host file with the host's owner and ignores `uid`, `gid` and `mode` outside Swarm.
 `confluence.env` is read by `docker compose` itself.
 
+`team/` and `finance/` are yours in the same way (0700). While the copy runs, the service `folder-copy` reads
+`team/config.toml` and `finance/payments.json` as root inside Docker and keeps a copy of each for the app
+(10001:10001, 0400), so a file you edit, add or remove reaches the app within a few seconds, with no restart. A file
+it cannot copy is said in `docker compose logs folder-copy`, and the app keeps the last copy of it.
+
 ## The copy's folder
 
 | Path                    | What                                                                                                       |

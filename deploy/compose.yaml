@@ -9,7 +9,7 @@
 #   secrets/             db_password (the app's role), db_admin_password (the database's superuser), updater_secret
 #                        (shared by the app and the updater); confluence.env and the Google files when used
 #   team/config.toml     the people, norms and time zone
-#   finance/             payments.json, read once by `import-payments`
+#   finance/             payments.json, read once by `import-payments`; both are handed to the app by `folder-copy`
 #   backups/             the dumps
 # The project is `vikha` (COMPOSE_PROJECT_NAME in .env names a second install on the same machine); development's
 # project is `vikha-dev`, so their containers and volumes (vikha_db, vikha_data) never share a name.
@@ -79,6 +79,51 @@ services:
           fi
         }
         keep_key /data /keep
+
+  # Hands the folder's team file and payments file to the app, as secret-copy hands it the secrets, and for as long as
+  # the copy runs: team/ and finance/ stay the person's (0700), whose files on Linux the app's user cannot open. Each
+  # is read as root and copied into the volume the app mounts, owned by the app, within a few seconds of the person
+  # editing, adding or removing it. It is healthy once both are as the folder has them, which the app's start waits for.
+  # A file that cannot be copied is said in the log and tried again; the app keeps the last copy of it.
+  folder-copy:
+    image: postgres:17
+    user: "0:0"
+    restart: unless-stopped
+    volumes:
+      - ./team:/from/team:ro
+      - ./finance:/from/finance:ro
+      - team:/to/team
+      - finance:/to/finance
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        trap 'exit 0' TERM INT
+        rm -f /tmp/handed
+        hand() {
+          if [ ! -e "/from/$$1" ]; then
+            rm -f "/to/$$1"
+          elif ! cmp -s "/from/$$1" "/to/$$1"; then
+            install -m 0400 -o 10001 -g 10001 "/from/$$1" "/to/$$1.part" && mv "/to/$$1.part" "/to/$$1"
+          fi
+        }
+        while true; do
+          if hand team/config.toml && hand finance/payments.json; then
+            touch /tmp/handed
+            pause=2
+          else
+            rm -f /tmp/handed
+            echo "folder-copy: team/config.toml or finance/payments.json was not handed to the app, tried again" >&2
+            pause=30
+          fi
+          sleep "$$pause" &
+          wait $$!
+        done
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/handed"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   # PostgreSQL 17, the major version development runs (apps/gantt/supabase/config.jsonc), so dumps move both ways.
   # On its first start (an empty volume) the config `app-role` makes the app's role `vikha`: no superuser, it may
@@ -182,11 +227,13 @@ services:
     depends_on:
       secret-copy:
         condition: service_completed_successfully
+      folder-copy:
+        condition: service_healthy
       db:
         condition: service_healthy
     volumes:
-      - ./finance:/finance:ro
-      - ./team:/team:ro
+      - finance:/finance:ro
+      - team:/team:ro
       - data:/data
       - secrets:/run/secrets:ro
     networks: [default, updater]
@@ -240,6 +287,8 @@ volumes:
   db: {}
   data: {}
   secrets: {}
+  team: {}
+  finance: {}
 
 networks:
   # The app and its database, as compose makes it.

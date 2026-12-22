@@ -15,7 +15,8 @@
 # copy's settings, secrets or data; a copy that has them all is left as it is.
 #
 # Who reads what. No root is needed, on macOS or Linux: compose's service `secret-copy` (compose.yaml) reads secrets/
-# as root at every start and gives each secret, inside Docker, to the container user that reads it.
+# as root at every start and gives each secret, inside Docker, to the container user that reads it; `folder-copy` does
+# the same with team/config.toml and finance/payments.json, again each time the person changes one.
 #
 #   bash install.sh [<the copy's folder>, the current one by default] [--from <an old copy's folder>]
 set -euo pipefail

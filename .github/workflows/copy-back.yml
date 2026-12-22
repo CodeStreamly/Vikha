@@ -21,6 +21,7 @@ on:
       - 'apps/gantt/Dockerfile.dockerignore'
       - 'apps/gantt/supabase/migrations/**'
       - 'apps/gantt/server/src/environment.ts'
+      - 'apps/gantt/server/src/infrastructure/files.ts'
       - 'apps/gantt/server/src/infrastructure/sealing.ts'
       - 'apps/gantt/server/src/infrastructure/database/**'
       - 'pnpm-lock.yaml'

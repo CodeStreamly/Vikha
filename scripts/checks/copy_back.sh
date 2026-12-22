@@ -91,6 +91,20 @@ wait_for() {
   return 1
 }
 
+# Waits for the app's own user to read a file of the copy's folder as the person has it there now.
+app_reads() {
+  local folder="$1" file="$2" _
+  for _ in $(seq 30); do
+    # not there yet, or the text before the edit: read again a second later, and said below when it stays so
+    (cd "${folder}" && docker compose exec -T gantt cat "/${file}") > "${WORK}/read" 2> "${WORK}/refused" || true
+    if cmp -s "${folder}/${file}" "${WORK}/read"; then return 0; fi
+    sleep 1
+  done
+  echo "copy-back: the app does not read ${file} as the folder has it; it last said:" >&2
+  cat "${WORK}/refused" >&2
+  return 1
+}
+
 # The first copy brought back into the folder from the bundle of a version: install.sh --from, then what it printed.
 bring_back() {
   local folder="$1" version="$2" last="$3" command printed_last
@@ -145,14 +159,17 @@ first="${WORK}/first"
 unpack "${first}" "${RUNS}"
 (cd "${first}" && bash install.sh)
 name_address "${first}"
-cp apps/gantt/seed/team/config.toml "${first}/team/config.toml"
-cp apps/gantt/seed/finance/payments.json "${first}/finance/payments.json"
-# On Linux the container's user reads the two folders with its own rights, not the person's.
-chmod -R u=rwX,go=rX "${first}/team" "${first}/finance"
+install -m 600 apps/gantt/seed/team/config.toml "${first}/team/config.toml"
 # The images are only on this machine: `compose pull`, which upgrade.sh runs, skips a service that is never pulled.
 printf 'services:\n  gantt:\n    pull_policy: never\n  updater:\n    pull_policy: never\n' > "${first}/compose.override.yaml"
 (cd "${first}" && docker compose up -d)
 wait_for "${RUNS}"
+app_reads "${first}" team/config.toml
+# Edited and added while the copy runs, only the person's to read, as install.sh leaves the two folders.
+printf '\n# edited after the start\n' >> "${first}/team/config.toml"
+install -m 600 apps/gantt/seed/finance/payments.json "${first}/finance/payments.json"
+app_reads "${first}" team/config.toml
+app_reads "${first}" finance/payments.json
 (cd "${first}" && docker compose exec -T gantt node src/main.ts import-payments)
 python3 scripts/checks/copy_state.py fill "${url}" "${TOKEN}"
 python3 scripts/checks/copy_state.py read "${url}" > "${WORK}/before.json"

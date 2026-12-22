@@ -26,6 +26,25 @@ export function isMissing(error: unknown): boolean {
 }
 
 /**
+ * The file's text; null when there is no such file.
+ *
+ * @throws Error the file system's own, when the file is there but cannot be read: it never passes for an absent one.
+ */
+function textOrNull(path: string): string | null {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error: unknown) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+}
+
+/** The team file's text, validated. */
+function teamIn(text: string): TeamToml {
+  return TEAM.parse(parseToml(text));
+}
+
+/**
  * The product's version in the file (version.txt).
  *
  * @throws RangeError when the file holds no SemVer version.
@@ -68,14 +87,15 @@ export class TomlTeamFile implements TeamSource {
     return teamFrom(this.document());
   }
 
-  /** The file as it is written, validated; null when there is no file. */
+  /** The file as it is written, validated; null when there is no file, an error when it cannot be read. */
   documentOrNull(): TeamToml | null {
-    return existsSync(this.#path) ? this.document() : null;
+    const text = textOrNull(this.#path);
+    return text === null ? null : teamIn(text);
   }
 
   /** The file as it is written, validated. */
   document(): TeamToml {
-    return TEAM.parse(parseToml(readFileSync(this.#path, 'utf8')));
+    return teamIn(readFileSync(this.#path, 'utf8'));
   }
 }
 
@@ -88,10 +108,12 @@ export class JsonPaymentsFile implements PaymentsFile {
     this.#path = path;
   }
 
-  /** The file, validated; null when there is none. */
+  /** The file, validated; null when there is none, an error when it cannot be read. */
   read(): Promise<RawPaymentsDoc | null> {
-    if (!existsSync(this.#path)) return Promise.resolve(null);
-    return Promise.resolve(parsed(PAYMENTS, readFileSync(this.#path, 'utf8')));
+    return Promise.resolve().then(() => {
+      const text = textOrNull(this.#path);
+      return text === null ? null : parsed(PAYMENTS, text);
+    });
   }
 }
 
