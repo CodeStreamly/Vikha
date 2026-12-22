@@ -6,6 +6,10 @@
  * person's answer there.
  *
  * @remarks
+ * `/connect` is the window alone, where a sign-in started from it ends: it reads nothing of the request and always sends
+ * the page, so opening it sends the browser nowhere and issues nothing. The page asks `/mcp/consent` there as well, which
+ * checks the request again.
+ *
  * A request whose client or redirect URI is in doubt is answered here, to the person, never redirected (OAuth 2.1
  * §4.1.2.1); any other refusal goes back to the client with its state. The window is never framed (RFC 9700 §4.16).
  * The answer is a JSON post from the copy's own page: a page on another site cannot send it (the Origin check and
@@ -20,6 +24,7 @@
  * @security the workspace an AI client is allowed in - one the person who allows it is an active member of, no other
  */
 import type { Hono } from 'hono';
+import { CONSENT_PAGE } from '@vikha/domain';
 import { z } from 'zod';
 import { cancelled, type Asked, type AuthorizationAsk } from '../application/access.ts';
 import type { Entered } from '../application/workspacePorts.ts';
@@ -33,7 +38,7 @@ import type { ServedWorkspaces, Services, Site } from './services.ts';
 import { ownPage } from './pages.ts';
 
 /** The page that holds the consent window, in the page's folder. */
-const CONSENT_PAGE = { path: '/consent.html', what: 'consent page' };
+const WINDOW = { path: '/consent.html', what: 'consent page' };
 
 /** The largest answer taken: 8 KB. */
 const LIMIT = 8 * 1024;
@@ -155,12 +160,13 @@ async function answered(c: Ctx, served: ServedWorkspaces, text: string): Promise
   }
 }
 
-/** `/mcp/authorize` and `/mcp/consent`. */
+/** `/mcp/authorize`, the window's own `/connect`, and `/mcp/consent`. */
 export function consentRoutes(app: Hono<Bound>, served: ServedWorkspaces, site: Site): void {
   app.get('/mcp/authorize', async (c) => {
     const asked = await checked(c, served, queryOf(c));
-    return asked instanceof AccessRefused ? refusedAtAuthorize(c, asked) : ownPage(c, site, CONSENT_PAGE);
+    return asked instanceof AccessRefused ? refusedAtAuthorize(c, asked) : ownPage(c, site, WINDOW);
   });
+  app.get(CONSENT_PAGE, (c) => ownPage(c, site, WINDOW));
   app.get('/mcp/consent', async (c) => {
     const asked = await checked(c, served, queryOf(c));
     return asked instanceof AccessRefused ? refused(c, asked.code, asked.message) : shown(c, served, asked);

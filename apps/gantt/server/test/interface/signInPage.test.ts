@@ -13,6 +13,7 @@ import { test } from 'vitest';
 import { doorOf, SignInService } from '../../src/application/signIn.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import { CountingSecrets } from '../access.ts';
+import { authorizeQuery } from '../authorizing.ts';
 import { openChangingCopy } from '../changingSignIn.ts';
 import { makeCopyClient, stopTheClock } from '../ownSignIn.ts';
 import { folder, KeptReports, services } from '../serving.ts';
@@ -123,4 +124,20 @@ test('a sign-in the person cancelled goes back with its reason to the page it st
 
 test('a code the server refuses goes back with its reason to the page the sign-in started from', async () => {
   assert.equal(await endedOn(await serverCopy(), PAGE, 'code=code-9'), `${PAGE}&signIn=The%20code%20is%20not%20valid`);
+});
+
+/** An AI client's request in the consent window, as the window starts a sign-in from it. */
+const REQUEST = `/connect?${authorizeQuery()}`;
+
+test("a person who signs in from the consent window is back on the client's request, whole, and so is one who cancelled", async () => {
+  const send = await serverCopy();
+  const cancelled = 'error=access_denied&error_description=The+person+cancelled';
+  assert.deepEqual(
+    [await endedOn(send, REQUEST, 'code=code-1'), await endedOn(send, REQUEST, cancelled)],
+    [REQUEST, `${REQUEST}&signIn=The%20person%20cancelled`],
+  );
+});
+
+test('the authorization endpoint itself is no page a sign-in ends on: it may send the browser on to a client', async () => {
+  assert.equal(await endedOn(await serverCopy(), `/mcp/authorize?${authorizeQuery()}`, 'code=code-1'), '/');
 });

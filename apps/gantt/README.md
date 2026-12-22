@@ -212,6 +212,13 @@ The copy is also an OAuth 2.1 authorization server for `/mcp` (dynamic registrat
 `/mcp/authorize` serves the page's `consent.html` (`web/src/consentMain.ts` mounts the design system's ClientConsent),
 which shows the client by the name it registered with and who is signed in (a person entered by name with the copy's
 host in place of an email), and sends the person back to it after «Allow» or «Cancel».
+On a copy with Google sign-in, a person not signed in signs in from the window itself, by name or Google on the copy's own
+machine and by Google on the internet, and is back on the same request. `/mcp/authorize` may send the browser on to a
+client as it opens, so no sign-in ends on it: Google's ends on `/connect` with the request in its query, the same window
+at an address that only shows it, whatever the request says (`server/src/domain/returnPage.ts`). A request whose
+`/connect` page is over 2048 characters does not fit the cookie it would wait in
+(`packages/domain/src/signInPages.ts`): the window then offers the name alone, or says to sign in first, on the copy's
+start, and to open the link again.
 The window lists the workspaces the person belongs to, the one open on the page chosen first, and the client works in
 the one they allow it in and in no other: its grant and tokens are kept there, so its tools and events answer from that
 workspace whichever is open on the page, and deleting it ends them (`agentReach.ts`, `agentWorkspaces.ts`). A client
@@ -318,7 +325,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             mcp.ts (/mcp for agents), agentTools.ts, agentPlan.ts, agentRecords.ts, agentAsks.ts (its tools,
                             those a person confirms last), agentToolSpec.ts, agentAnswers.ts (what they share),
                             agentKey.ts (a workspace's agent key), oauth.ts (the sign-in's discovery, registration
-                            and tokens), consent.ts (/mcp/authorize and the consent window's answers), workspace.ts
+                            and tokens), consent.ts (/mcp/authorize, /connect and the consent window's answers), workspace.ts
                             (/api/workspace, the settings the copy runs on, read and saved with why;
                             /api/workspace/problems, where problems go, for every member;
                             /workspace/delete and its post), workspaceBodies.ts (a save's body), pages.ts (the page's
@@ -332,17 +339,17 @@ web/src/                    the page (TypeScript)
                             changes.ts (following what others change), rereading.ts and again.ts (the page read again after one),
                             problems.ts (where problems go, for every member),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
-                            workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
+                            signInPage.ts (the page a sign-in ends on), workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
                             setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
                             server, the parts the page keeps)
-  infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts,
+  infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpEntry.ts,
                             httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
-                            mounts DecideForm, signInHere.ts the ways in for a person not signed in there;
+                            mounts DecideForm, signInHere.ts the ways in for a person not signed in on either;
                             viewersLook.ts draws those pages in the viewer's language and theme;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time
   index.html, main.ts       the page and its composition root
-  consent.html, consentMain.ts  the consent window /mcp/authorize serves, and its composition root
+  consent.html, consentMain.ts  the consent window /mcp/authorize and /connect serve, and its composition root
   workspaceDelete.html, workspaceDeleteMain.ts  the workspace's delete /workspace/delete serves, and its root
   icons/, manifest.webmanifest  the app's icon (favicon, home screen, install) and its link preview image; the server
                             writes the copy's own address into each page where it says %VIKHA_ORIGIN%

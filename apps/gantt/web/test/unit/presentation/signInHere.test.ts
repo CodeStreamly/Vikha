@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Signing in on the workspace's delete page: the name or the account, as the copy offers, each ending on this page.
+ * Signing in on a page of its own: the name or the account, as the copy offers, each ending on this page; or the
+ * account on the page named for it.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -19,10 +20,16 @@ interface Asked {
 /** The delete page's query, its workspace named. */
 const LUMEN = '?workspace=lumen-1';
 
-/** The page mounted at this query for nobody signed in to a copy that offers these ways and keeps these names. */
-function askedOn(ways: readonly string[], names: readonly string[] = [], search = LUMEN): Asked {
-  const [seen, steps] = [makeSeen<SignInProps>(), [] as string[]];
+/**
+ * The page mounted at this query for nobody signed in to a copy that offers these ways and keeps these names, an
+ * account's sign-in ending on `page` when given.
+ */
+function askedOn(
+  ways: readonly string[],
+  ...[names = [], search = LUMEN, page]: [names?: readonly string[], search?: string, page?: string]
+): Asked {
   const session: PageSession = { person: null, ways, names };
+  const [seen, steps] = [makeSeen<SignInProps>(), [] as string[]];
   const window = {
     ...mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }),
     location: {
@@ -32,10 +39,11 @@ function askedOn(ways: readonly string[], names: readonly string[] = [], search 
     },
     history: { replaceState: (_state: null, _unused: string, url: string) => steps.push(`rewrite ${url}`) },
   };
-  mountSignInHere(window, session, (name) => {
+  const enter = (name: string): Promise<null> => {
     steps.push(`enter ${name}`);
     return Promise.resolve(null);
-  });
+  };
+  mountSignInHere(window, session, page === undefined ? { enter } : { enter, page });
   return { props: seen.props.at(-1), steps };
 }
 
@@ -76,4 +84,14 @@ void test('the names entered in the copy are listed here as on its start', () =>
 void test('beside the name, a sign-in that came back refused shows its reason and leaves the workspace named', () => {
   const { props, steps } = askedOn(['google', 'name'], ['Omar'], `${LUMEN}&signIn=The%20person%20cancelled`);
   assert.deepEqual([props?.error, steps], ['The person cancelled', ['rewrite /workspace/delete?workspace=lumen-1']]);
+});
+
+void test('a page that names another to end on starts the account there, and a name still loads the page itself', async () => {
+  const page = '/connect?state=state-1';
+  const [local, internet] = [askedOn(['google', 'name'], [], LUMEN, page), askedOn(['google'], [], LUMEN, page)];
+  await wayOf(local, 'google')?.onStart();
+  await wayOf(local, 'name')?.onEnter({ name: 'Nadia' });
+  await wayOf(internet, 'google')?.onStart();
+  const started = 'go /auth/start/google?page=%2Fconnect%3Fstate%3Dstate-1';
+  assert.deepEqual([local.steps, internet.steps], [[started, 'enter Nadia', 'reload'], [started]]);
 });

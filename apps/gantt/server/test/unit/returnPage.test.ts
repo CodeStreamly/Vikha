@@ -37,7 +37,10 @@ const REFUSED: readonly (readonly [string, string])[] = [
   ['an answer of the api', '/api/session'],
   ["an AI client's request, which may send the browser on", '/mcp/authorize?client_id=c'],
   ['a page under the page', '/workspace/delete/more'],
-  ['a page longer than one is', `/workspace/delete?workspace=${'a'.repeat(997)}`],
+  ['a page longer than one is', `/workspace/delete?workspace=${'a'.repeat(2021)}`],
+  ['a page under the consent window', '/connect/more?client_id=c'],
+  ['a page that starts as the consent window does', '/connections'],
+  ["a client's request longer than a page is", `/connect?state=${'a'.repeat(2034)}`],
 ];
 
 for (const [why, asked] of REFUSED) {
@@ -47,12 +50,18 @@ for (const [why, asked] of REFUSED) {
 }
 
 test("the workspace's delete page is ended on as it was asked for, up to the longest one", () => {
-  const longest = `/workspace/delete?workspace=${'a'.repeat(996)}`;
+  const longest = `/workspace/delete?workspace=${'a'.repeat(2020)}`;
   const pages = ['/workspace/delete', '/workspace/delete?workspace=lumen-1', longest];
   assert.deepEqual(
     pages.map((page) => returnPage(page, HERE)),
     ['/workspace/delete', '/workspace/delete?workspace=lumen-1', longest],
   );
+});
+
+test("the consent window's own address is ended on with a client's request whole, up to the longest page", () => {
+  const request = '/connect?client_id=c&redirect_uri=https%3A%2F%2Fagent.acme.example%2Fcb&state=s-1';
+  const longest = `/connect?state=${'a'.repeat(2033)}`;
+  assert.deepEqual([returnPage(request, HERE), returnPage(longest, HERE)], [request, longest]);
 });
 
 test('a copy on its own machine ends on its page too, at its own port', () => {

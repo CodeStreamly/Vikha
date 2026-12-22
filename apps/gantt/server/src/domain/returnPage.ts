@@ -6,15 +6,13 @@
  * @security the start of a sign-in, open to anyone - it ends on a page named here, never on another site, nor on an
  * address that does something when it is opened
  */
+import { CONSENT_PAGE, isPageKept } from '@vikha/domain';
 
 /** The copy's start, where a sign-in ends unless it started from another page. */
 export const START = '/';
 
 /** The pages besides the start that a sign-in may start from: each only shows itself when it is opened. */
-const PAGES = new Set(['/workspace/delete']);
-
-/** The longest page kept, its query included: it waits in a cookie beside the sign-in's proof. */
-const LONGEST = 1024;
+const PAGES = new Set(['/workspace/delete', CONSENT_PAGE]);
 
 /**
  * The page asked for, when it is one of the copy's at this origin; else the start.
@@ -25,7 +23,7 @@ const LONGEST = 1024;
  * backslash in the query, which reading leaves as it is, is refused too.
  */
 export function returnPage(asked: string, origin: string): string {
-  if (asked.length > LONGEST || asked.includes('\\') || !URL.canParse(asked, origin)) return START;
+  if (!isPageKept(asked) || asked.includes('\\') || !URL.canParse(asked, origin)) return START;
   const read = new URL(asked, origin);
   const isAsWritten = `${read.origin}${read.pathname}${read.search}` === `${origin}${asked}`;
   return isAsWritten && PAGES.has(read.pathname) ? asked : START;

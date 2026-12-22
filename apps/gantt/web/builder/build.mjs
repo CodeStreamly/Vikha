@@ -108,8 +108,8 @@ const react = {
 };
 await build(react);
 // Each page must load React and the chart library before the design system's bundle, which reads both; consent.html
-// and workspaceDelete.html name them from the site's root, since the server sends them for /mcp/authorize and
-// /workspace/delete.
+// and workspaceDelete.html name them from the site's root, since the server sends them for /mcp/authorize,
+// /connect and /workspace/delete.
 for (const [name, root] of [
   ['index.html', ''],
   ['consent.html', '/'],

@@ -53,3 +53,10 @@ test('the page the sign-in started from is kept beside its proof and read back',
   const line = begunLine({ proof: makeProof(), page: '/workspace/delete' });
   assert.deepEqual(await readFrom(cookieHeader([line])), { proof: makeProof(), page: '/workspace/delete' });
 });
+
+test('the longest page beside the longest proof is a cookie a browser keeps: no more than 4096 bytes', () => {
+  const state = `https://${'h'.repeat(253)}:65535/auth/back~1800000000~${'s'.repeat(43)}~${'m'.repeat(43)}`;
+  const proof = makeProof({ verifier: 'v'.repeat(43), state, nonce: 'n'.repeat(43) });
+  const line = begunLine({ proof, page: `/connect?state=${'a'.repeat(2033)}` });
+  assert.equal(line.length <= 4096, true);
+});

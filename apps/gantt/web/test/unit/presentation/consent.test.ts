@@ -24,7 +24,7 @@ function makeWindow(seen: Seen, hasRoot = true, look: Look = LIGHT_RU): ConsentH
 }
 
 /** The consent window's dependencies over `window`, each request its use cases are given written to `seen`. */
-function makeDeps(window: ConsentHost, seen: Seen, opened: ConsentOpened): Parameters<typeof mountConsent>[0] {
+function makeDeps(window: ConsentHost, seen: Seen, opened: ConsentOpened | null): Parameters<typeof mountConsent>[0] {
   return {
     window,
     open: (request) => {
@@ -81,6 +81,12 @@ void test('a request the server refused shows as failed with its reason', async 
     [seen.props[0]?.state, seen.props[0]?.why, seen.props[0]?.client],
     ['failed', 'Unknown client', null],
   );
+});
+
+void test('a person asked to sign in first gets no request drawn over it', async () => {
+  const seen: Seen = makeSeen();
+  await mountConsent(makeDeps(makeWindow(seen), seen, null));
+  assert.deepEqual([seen.asked, seen.props, seen.rendered], [[`open ${REQUEST}`], [], []]);
 });
 
 void test('a page without #root is refused before the server is asked', async () => {

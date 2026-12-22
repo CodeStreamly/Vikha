@@ -11,10 +11,8 @@
 import { deleteWorkspace, openDelete, START } from './application/workspaceDelete.ts';
 import type { PageSession } from './application/session.ts';
 import { moveToHttps } from './application/secureAddress.ts';
-import { enterAs } from './application/who.ts';
+import { httpEntry } from './infrastructure/httpEntry.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
-import { httpSession } from './infrastructure/httpSession.ts';
-import { httpWho } from './infrastructure/httpWho.ts';
 import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
 import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
@@ -24,18 +22,17 @@ import { mountDelete } from './presentation/workspaceDelete.ts';
 
 const reporter = serverReporter((input, init) => window.fetch(input, init), consoleLine);
 listenUncaught(window, reporter);
-const who = httpWho((input, init) => window.fetch(input, init));
-const sessions = httpSession((input, init) => window.fetch(input, init));
+const { session, enter } = httpEntry((input, init) => window.fetch(input, init), reporter);
 const ports = {
-  session: sessions,
+  session,
   workspace: httpWorkspace((input, init) => window.fetch(input, init)),
   workspaces: httpWorkspaces((input, init) => window.fetch(input, init)),
   reporter,
   go: (url: string) => {
     window.location.assign(url);
   },
-  askToSignIn: (session: PageSession) => {
-    mountSignInHere(window, session, (name) => enterAs({ who, sessions, reporter }, name));
+  askToSignIn: (signedOut: PageSession) => {
+    mountSignInHere(window, signedOut, { enter });
   },
 };
 

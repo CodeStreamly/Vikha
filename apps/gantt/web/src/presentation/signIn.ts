@@ -11,13 +11,11 @@
  */
 import type { ReactElement } from 'react';
 import type { SignInProps, SignInWay } from '../../../design-system/index.d.ts';
+import { pageOf, type PageAddress } from '../application/signInPage.ts';
 import { renderWithLanguage, type PageHost } from './viewersLook.ts';
 
 /** The part of the window the sign-in screen mounts into: `#root`, the viewer's look, React and SignIn. */
 type SignInHost = PageHost<{ readonly SignIn: (props: SignInProps) => ReactElement }>;
-
-/** The page's path and query. */
-type PageAddress = Pick<Location, 'pathname' | 'search'>;
 
 /** The address's parts a sign-in screen reads and cleans. */
 export interface Address {
@@ -27,13 +25,6 @@ export interface Address {
 
 /** The copy's start, where a sign-in ends unless it names another page. */
 const START = '/';
-
-/** The page of the copy the person is on, without the reason a sign-in came back with. */
-export function pageOf({ pathname, search }: PageAddress): string {
-  const query = new URLSearchParams(search);
-  query.delete('signIn');
-  return query.size === 0 ? pathname : `${pathname}?${query.toString()}`;
-}
 
 /** The server's address that starts signing in this way, to end on this page. */
 export function startOf(way: string, page = START): string {
@@ -82,12 +73,15 @@ function signInProps(refusal: string | null, start: WayActions['start']): SignIn
   return { ways: waysOf(['google'], { start, enter: null }), error: refusal };
 }
 
-/** Mount the sign-in screen into `#root`, in the viewer's language and theme, with its language switch. */
-export function mountSignIn(window: SignInHost & Address): void {
+/**
+ * Mount the sign-in screen into `#root`, in the viewer's language and theme, with its language switch; the sign-in ends
+ * on `page`, the one the person is on unless given.
+ */
+export function mountSignIn(window: SignInHost & Address, page?: string): void {
   const host = window.document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
   const props = signInProps(takeRefusal(window), (way) => {
-    window.location.assign(startOf(way, pageOf(window.location)));
+    window.location.assign(startOf(way, page ?? pageOf(window.location)));
   });
   renderWithLanguage(window, window.ReactDOM.createRoot(host), (choice) =>
     window.React.createElement(window.Vikha.SignIn, { ...props, ...choice }),

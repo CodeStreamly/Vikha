@@ -24,6 +24,9 @@ const PAYMENT = 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}';
 /** A connected client's route, after its method. */
 const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
 
+/** The windows at an address of their own that only show themselves. */
+const WINDOWS = ['/workspace/delete', '/connect'];
+
 /** What every GET reads before anything is written: its route and the path asked. */
 const READS: readonly (readonly [string, string])[] = [
   ['GET /health', '/health'],
@@ -39,7 +42,7 @@ const READS: readonly (readonly [string, string])[] = [
   ['GET /api/members', '/api/members'],
   ['GET /api/match', '/api/match'],
   ['GET /api/connections', '/api/connections'],
-  ['GET /workspace/delete', '/workspace/delete'],
+  ...WINDOWS.map((path): readonly [string, string] => [`GET ${path}`, path]),
   ['GET /.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource'],
   ['GET /.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource/mcp'],
   ['GET /.well-known/oauth-authorization-server', '/.well-known/oauth-authorization-server'],

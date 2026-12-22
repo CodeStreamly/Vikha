@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The page's windows the server sends at an address of their own (the consent window at `/mcp/authorize`, the
- * workspace's delete at `/workspace/delete`): an HTML file of the page's folder, never framed (RFC 9700 §4.16), and
+ * The page's windows the server sends at an address of their own (the consent window at `/mcp/authorize` and
+ * `/connect`, the workspace's delete at `/workspace/delete`): an HTML file of the page's folder, never framed (RFC 9700 §4.16), and
  * every HTML page with the copy's own address written in.
  */
 import { readFileSync } from 'node:fs';

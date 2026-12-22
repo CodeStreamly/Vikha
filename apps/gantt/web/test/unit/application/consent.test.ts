@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The consent window's use cases: what it shows for a client's request, Allow and Cancel sending the browser back to
- * the client, and which failures are the page's to report.
+ * the client, which failures are the page's to report, and who is asked to sign in first.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { allowClient, cancelClient, openConsent } from '../../../src/application/consent.ts';
 import { RequestRefusedError } from '../../../src/application/ports.ts';
+import type { PageSession } from '../../../src/application/session.ts';
 import { reporter } from '../../fixtures.ts';
 import { fakeConsent, makeConsentAsk, makeWorkspaces } from '../../connecting.ts';
+import { fakeSession, makeSignedInPerson } from '../../signingIn.ts';
 
 const REQUEST = '?response_type=code&client_id=client-1&state=state-1';
 /** Lumen Works chosen, to read only. */
@@ -17,10 +19,91 @@ const READ = { workspace: 'lumen-1', rights: 'read' } as const;
 
 const BACK = 'https://agent.acme.example/cb?code=code-1&state=state-1';
 
-/** What opening the window is given: the server's answer and where failures go. */
+/** What opening the window is given by somebody signed in: the server's answer and where failures go. */
 function opening(asked: Parameters<typeof fakeConsent>[0], seen = reporter()): Parameters<typeof openConsent>[0] {
-  return { server: fakeConsent(asked), reporter: seen };
+  const session = fakeSession({ person: makeSignedInPerson(), ways: ['google', 'name'], names: [] });
+  return { server: fakeConsent(asked), reporter: seen, session, askToSignIn: () => undefined };
 }
+
+/** What the window opened by nobody signed in, or by `session`, came to: the client shown, whom it asked to sign in to end where, what was reported. */
+async function openedOn(session: PageSession | Error, request = REQUEST): Promise<unknown[]> {
+  const [asked, seen]: [unknown[], ReturnType<typeof reporter>] = [[], reporter()];
+  const askToSignIn = (offered: PageSession, page: string): void => {
+    asked.push([offered, page]);
+  };
+  const ports = { ...opening(makeConsentAsk(), seen), session: fakeSession(session), askToSignIn };
+  const opened = await openConsent(ports, request);
+  return [opened === null ? null : opened.client?.name, asked, seen.reports];
+}
+
+/** The window's own address with the same request, where a sign-in from it ends. */
+const PAGE = '/connect?response_type=code&client_id=client-1&state=state-1';
+
+void test('a person not signed in is asked to, by every way the copy offers, to end on the window with the request whole', async () => {
+  const local = { person: null, ways: ['google', 'name'], names: ['Omar'] };
+  const internet = { person: null, ways: ['google'], names: [] };
+  assert.deepEqual(
+    [await openedOn(local), await openedOn(internet)],
+    [
+      [null, [[local, PAGE]], []],
+      [null, [[internet, PAGE]], []],
+    ],
+  );
+});
+
+/** A request whose sign-in would end on a page of this many characters. */
+function requestOf(length: number): string {
+  return `?state=${'a'.repeat(length - '/connect?state='.length)}`;
+}
+
+void test('a request as long as a page kept through a sign-in offers the account; one longer offers the name alone', async () => {
+  const signedOut = { person: null, ways: ['google', 'name'], names: ['Omar'] };
+  const [kept, over] = [await openedOn(signedOut, requestOf(2048)), await openedOn(signedOut, requestOf(2049))];
+  assert.deepEqual(
+    [kept, over],
+    [
+      [null, [[signedOut, `/connect${requestOf(2048)}`]], []],
+      [null, [[{ person: null, ways: ['name'], names: ['Omar'] }, `/connect${requestOf(2049)}`]], []],
+    ],
+  );
+});
+
+void test('a request too long to come back to, on a copy with an account alone, says to sign in first', async () => {
+  const [asked, refused] = [[] as string[], new RequestRefusedError('Sign in first')];
+  const session = fakeSession({ person: null, ways: ['google'], names: [] });
+  const askToSignIn = (_offered: PageSession, page: string): void => {
+    asked.push(page);
+  };
+  const opened = await openConsent({ ...opening(refused), session, askToSignIn }, requestOf(2049));
+  assert.deepEqual([opened?.state, opened?.why, asked], ['failed', 'Sign in first', []]);
+});
+
+void test('a copy without sign-in and a person entered are shown the request at once', async () => {
+  const shown = [
+    await openedOn({ person: null, ways: ['name'], names: ['Omar'] }),
+    await openedOn({ person: makeSignedInPerson(), ways: ['google', 'name'], names: [] }),
+  ];
+  assert.deepEqual(shown, [
+    ['Acme Agent', [], []],
+    ['Acme Agent', [], []],
+  ]);
+});
+
+void test('a refusal on opening is shown, never followed, even when it names where the client waits', async () => {
+  const went: string[] = [];
+  const back = 'https://agent.acme.example/cb?error=invalid_request&state=state-1';
+  const ports = {
+    ...opening(new RequestRefusedError('A PKCE challenge is required', back)),
+    go: (url: string) => went.push(url),
+  };
+  const opened = await openConsent(ports, REQUEST);
+  assert.deepEqual([opened?.state, opened?.why, went], ['failed', 'A PKCE challenge is required', []]);
+});
+
+void test('a session that cannot be read is reported, and the server is still asked about the request', async () => {
+  const report = ['HTTP 502', { action: 'read the session' }];
+  assert.deepEqual(await openedOn(new Error('HTTP 502')), ['Acme Agent', [], [report]]);
+});
 
 void test('the window says who is signed in: with no address when they entered by name, nobody without sign-in', async () => {
   const named = makeConsentAsk({ person: { name: 'Ola', email: null } });
@@ -28,7 +111,7 @@ void test('the window says who is signed in: with no address when they entered b
     await openConsent(opening(named), REQUEST),
     await openConsent(opening(makeConsentAsk({ person: null })), REQUEST),
   ];
-  assert.deepEqual([byName.person, nobody.person], [{ name: 'Ola', email: null }, null]);
+  assert.deepEqual([byName?.person, nobody?.person], [{ name: 'Ola', email: null }, null]);
 });
 
 void test('AC6: a sound request opens with the client by the name it gave, the workspaces and the one open on the page', async () => {
@@ -57,7 +140,7 @@ void test("a refused request opens as failed with the server's reason, which is 
 void test('a server that cannot be reached opens as failed and is reported', async () => {
   const seen = reporter();
   const opened = await openConsent(opening(new Error('HTTP 502'), seen), REQUEST);
-  assert.deepEqual([opened.state, opened.why], ['failed', 'HTTP 502']);
+  assert.deepEqual([opened?.state, opened?.why], ['failed', 'HTTP 502']);
   assert.deepEqual(seen.reports, [['HTTP 502', { action: 'open the consent window' }]]);
 });
 

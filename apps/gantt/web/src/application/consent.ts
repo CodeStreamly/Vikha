@@ -8,10 +8,20 @@
  * The request is the query string the client opened the window with, handed to the server as is: the server checks
  * it again on every answer. A refusal by the server (an unknown client, a request already answered) is said to the
  * person and is no fault of the page; any other failure is also reported.
+ *
+ * A copy with sign-in asks a person not signed in to sign in on this window, by the ways it offers. A name entered loads
+ * the window again on the same request. An account's sign-in ends on the window's own address, `/connect`, with that
+ * request: `/mcp/authorize` may send the browser on to a client as it opens, so no sign-in ends there. A request too
+ * long to be kept through that sign-in is not offered it, for it would be lost: the name alone is offered, and where
+ * there is none the server's refusal says to sign in first.
  */
 import type { ClientConsentProps } from '../../../design-system/index.d.ts';
+import { CONSENT_PAGE, isPageKept } from '@vikha/domain';
 import type { ConsentChoice, ConsentServer, ErrorReporter } from './ports.ts';
 import { RequestRefusedError } from './ports.ts';
+import { mustSignIn, readSession, type PageSession, type SessionSource } from './session.ts';
+import { pageOf } from './signInPage.ts';
+import { signInWays, signsIn } from './who.ts';
 
 /** What ClientConsent shows before the person answers: the client, who is signed in, the workspaces and the one chosen first, or why it cannot ask. */
 export type ConsentOpened = Pick<
@@ -26,6 +36,13 @@ interface ConsentPorts {
   readonly go: (url: string) => void;
 }
 
+/** What opening the window takes: the consent server, the session, and the ways in shown on the window itself. */
+interface OpeningPorts extends Pick<ConsentPorts, 'server' | 'reporter'> {
+  readonly session: SessionSource;
+  /** Offer the session's ways in; an account's sign-in ends on `page`. */
+  readonly askToSignIn: (session: PageSession, page: string) => void;
+}
+
 /** Report a failure unless it is the server's refusal; a refusal that names where the client waits sends the browser there. */
 function handOn(ports: Pick<ConsentPorts, 'reporter' | 'go'>, error: unknown, action: string): void {
   if (!(error instanceof RequestRefusedError)) ports.reporter.report(error, { action });
@@ -37,17 +54,32 @@ function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** The session with no account's way in: the name alone, where the copy offers it. */
+function withoutAccounts(session: PageSession): PageSession {
+  const accounts = signInWays(session);
+  return { ...session, ways: session.ways.filter((way) => !accounts.includes(way)) };
+}
+
 /**
- * What the window shows for the request: the client by the name it registered with, or failed with the reason.
+ * What the window shows for the request: the client by the name it registered with, or failed with the reason; null
+ * once the person is asked to sign in instead.
  *
  * @remarks
  * The kind is always `other`: the name is the client's own word, never checked, and ClientConsent shows Vikha's own
- * label in place of the name for a known kind, which would vouch for a name anyone can give.
+ * label in place of the name for a known kind, which would vouch for a name anyone can give. A copy without sign-in
+ * asks nobody to sign in: its server takes the answer of whoever is on its machine.
  */
 export async function openConsent(
-  { server, reporter }: Pick<ConsentPorts, 'server' | 'reporter'>,
+  { server, reporter, session: sessions, askToSignIn }: OpeningPorts,
   request: string,
-): Promise<ConsentOpened> {
+): Promise<ConsentOpened | null> {
+  const session = await readSession(sessions, reporter);
+  const page = pageOf({ pathname: CONSENT_PAGE, search: request });
+  const offered = isPageKept(page) ? session : withoutAccounts(session);
+  if (signsIn(session) && mustSignIn(offered)) {
+    askToSignIn(offered, page);
+    return null;
+  }
   try {
     const { client, person, workspaces, workspace } = await server.ask(request);
     return {

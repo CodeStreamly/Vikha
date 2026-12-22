@@ -7,19 +7,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RequestRefusedError, type WorkspaceServer } from '../../../src/application/ports.ts';
-import type { PageSession, SessionSource } from '../../../src/application/session.ts';
+import type { PageSession } from '../../../src/application/session.ts';
 import { deleteWorkspace, openDelete } from '../../../src/application/workspaceDelete.ts';
 import { fakeNamedCall } from '../../calls.ts';
 import { reporter } from '../../fixtures.ts';
-import { makeSignedInPerson } from '../../signingIn.ts';
-
-/** A session source answering this session, or failing with this error. */
-function fakeSession(session: PageSession | Error): SessionSource {
-  return {
-    read: () => (session instanceof Error ? Promise.reject(session) : Promise.resolve(session)),
-    signOut: () => Promise.resolve(),
-  };
-}
+import { fakeSession, makeSignedInPerson } from '../../signingIn.ts';
 
 /** A workspace server that deletes, or refuses or fails with this error; the names it was given. */
 function fakeWorkspace(failure: Error | null = null): WorkspaceServer & { readonly names: string[] } {

@@ -7,7 +7,7 @@ import type { GanttAppProps, SignInProps } from '../../design-system/index.d.ts'
 import type { Host } from '../src/presentation/ganttPage.ts';
 import type { SignedInHere } from '../src/presentation/signedIn.ts';
 import type { SwitcherHere } from '../src/presentation/switcher.ts';
-import type { SignedInPerson } from '../src/application/session.ts';
+import type { PageSession, SessionSource, SignedInPerson } from '../src/application/session.ts';
 import type { MatchOffer } from '../src/application/match.ts';
 import type { WorkspaceRow, WorkspaceSource } from '../src/application/workspaces.ts';
 import { fakeNamedCall } from './calls.ts';
@@ -16,6 +16,14 @@ import { makeEmail } from './fixtures.ts';
 /** Dana signed in, who is dev-1 in the team and the workspace's owner; `over` changes some of it. */
 export function makeSignedInPerson(over: Partial<SignedInPerson> = {}): SignedInPerson {
   return { name: 'Dana Reyes', email: makeEmail(), member: 'dev-1', role: 'owner', picture: null, ...over };
+}
+
+/** A session source answering this session, or failing with this error. */
+export function fakeSession(session: PageSession | Error): SessionSource {
+  return {
+    read: () => (session instanceof Error ? Promise.reject(session) : Promise.resolve(session)),
+    signOut: () => Promise.resolve(),
+  };
 }
 
 /**
