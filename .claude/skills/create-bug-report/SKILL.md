@@ -1,12 +1,14 @@
 ---
 name: create-bug-report
-description: Files a defect as a Vikha board issue in the bug form's shape (type Bug, under its area's epic) and returns its number for the fix or the known-issue mark; a security hole not fixed yet goes into a private draft advisory first. Use as soon as a defect is seen - in a test, the security review, a live check, a worker's report, a known-issue mark or the owner's words - before fixing or marking it.
+description: Files a defect that is not fixed now as a Vikha board issue in the bug form's shape (type Bug, under its area's epic) and returns its number for the known-issue mark; a security hole, fixed now or not, goes into a private draft advisory first. Use when a defect seen - in a test, the security review, a live check, a worker's report or the owner's words - is left for later, and for every security hole; a small one fixed at once needs no issue.
 argument-hint: '[what is wrong, in a few words]'
 ---
 
 # Creating a bug report
 
-Every defect is one issue on the board, also one fixed in the same hour (`.claude/rules/agents/defects.md`).
+A defect left for later is one issue on the board; a small one is fixed at once with no issue
+(`.claude/rules/agents/defects.md`), so this starts with the decision that it is not fixed now, or that it is a
+security hole.
 
 Copy this checklist and tick it off:
 
@@ -15,7 +17,7 @@ Copy this checklist and tick it off:
 - [ ] 2. Body written from template.md, neighbours under Related issues
 - [ ] 3. Epic picked
 - [ ] 4. Issue created (a hole: its advisory first), #n noted, links set
-- [ ] 5. Fixed test first, or marked with (#n) (a hole: no mark)
+- [ ] 5. Marked with (#n) (a hole: no mark, fixed test first)
 - [ ] 6. Reported with #n and its links
 ```
 
@@ -63,9 +65,8 @@ Copy this checklist and tick it off:
       once the release is out, the issue gets the advisory's text and the owner is asked, through
       AskUserQuestion, to publish the advisory. An agent never publishes it.
 
-5. **Then, in the same turn**: fixed now (a few files, no owner's decision; a hole always, at once) - its test first, red on the defect,
-   then the code, the commit `fix(#n): ...` with `Closes #n` and the skill `check-a-fix`; not now - the mark at
-   the spot, `@knownIssue <category> - <what is wrong> (#n)` (never for a security hole), committed alone as
-   `chore(#n): <what is marked>` with `Refs #n`.
+5. **Then, in the same turn**: the mark at the spot, `@knownIssue <category> - <what is wrong> (#n)`, committed alone
+   as `chore(#n): <what is marked>` with `Refs #n`. A security hole gets no mark and is fixed at once: its test first,
+   red on the defect, then the code, the commit `fix(#n): ...` with `Closes #n` and the skill `check-a-fix`.
 6. **Report it** in the answer's **Noticed along the way**: `#n` and its links, and "fixed" with its test or
    "marked" at `file:line`.

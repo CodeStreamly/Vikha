@@ -11,12 +11,12 @@
   },
   {
     "skills": ["create-bug-report"],
-    "query": "In the settings window, after a save is refused with an error, the Save button stays greyed out until the window is closed and opened again. File it.",
+    "query": "In the settings window, after a save is refused with an error, the Save button stays greyed out until the window is closed and opened again. It is left for later. File it.",
     "files": [],
     "expected_behavior": [
       "Searches all issues at least three ways and finds no issue about this defect, but finds #306 about the same window",
       "Creates a new issue in the bug form's shape with `Related: #306 (<why>)` under Related issues, under the epic of #306",
-      "Either fixes it test first with `fix(#n)` and `Closes #n`, or marks the spot `@knownIssue <category> - <what is wrong> (#n)`",
+      "Marks the spot `@knownIssue <category> - <what is wrong> (#n)`",
       "Reports the new `#n` and its link to #306"
     ]
   },

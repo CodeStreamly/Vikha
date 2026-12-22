@@ -7,8 +7,8 @@ The shape (`.claude/rules/workflow/`, `.claude/rules/versioning/`), its parts ea
 `BREAKING CHANGE: <what someone who hosts Vikha must do>`.
 
 `type` is one of TYPES; `scope` is optional, the task's issue (`#52`) or one lowercase word; `!` and the footer mark a
-breaking change. A feat, fix or perf commit names its board issue in a footer (`issue_footer.py`); a pull request's
-title needs none. The subject starts in lower case and ends without a full stop; the first line is at most 100
+breaking change. A feat or perf commit, or a `fix(#52)`, names its board issue in a footer (`issue_footer.py`); a pull
+request's title needs none. The subject starts in lower case and ends without a full stop; the first line is at most 100
 characters. Merges, reverts and fixups git writes itself pass as they are.
 
 A change is breaking when the diff adds a name to an `.env.example`, adds a migration line that drops, renames or

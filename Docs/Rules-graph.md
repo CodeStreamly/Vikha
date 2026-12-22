@@ -171,6 +171,7 @@ flowchart LR
   versioning_compatibility --> versioning_what_is_a_major_change
   versioning_what_is_a_major_change --> versioning_compatibility
   versioning_what_is_a_major_change --> versioning_upgrade_files
+  workflow_commit_messages --> agents_defects
   workflow_commit_messages --> versioning_upgrade_files
   workflow_done_means --> agents_cloud_sessions
   workflow_done_means --> agents_defects

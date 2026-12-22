@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""A feat, fix or perf commit names its board issue in a footer line; other types and pull request titles need none."""
+"""A feat or perf commit, and a fix whose scope is an issue, names that issue in a footer line; a defect fixed on the
+spot, other types and pull request titles need none."""
 
 from __future__ import annotations
 
@@ -22,6 +23,8 @@ HEADER = "feat(VK-50): a feature commit names its board issue"
         "fix(VK-3): payments keep their date\n\nCloses #7",
         "perf: a faster chart\n\nThe body.\n\nFixes #12",
         "feat(VK-8)!: sign-in\n\nResolves #9\nBREAKING CHANGE: set the client id.",
+        "fix: a defect seen and fixed on the spot",
+        "fix(chart): a defect seen and fixed on the spot",
         "docs: a new readme",
         "chore(deps): newer prettier",
         "Merge branch 'worktree-99-one-address'",
@@ -38,7 +41,8 @@ def test_a_commit_that_names_its_issue_or_needs_none_passes(message: str) -> Non
         f"{HEADER}\n\nRefs #abc",
         f"{HEADER}\n\nRefs 52",
         f"{HEADER}\n\nSee Refs #52 in the text",
-        "fix(VK-3): payments keep their date\n\nThe body only.",
+        "fix(#3): payments keep their date\n\nThe body only.",
+        "fix(#3)!: payments keep their date",
         "feat(VK-50): names #52 in the first line only",
         "perf: a faster chart\n\nRefs #",
     ],
@@ -55,9 +59,9 @@ def test_a_pull_request_title_needs_no_issue_footer() -> None:
 
 
 def test_the_footer_is_read_from_the_lines_git_keeps() -> None:
-    assert issue_footer.issue_problems(["fix: a date", "", "Closes #7"]) == []
+    assert issue_footer.issue_problems(["fix(#7): a date", "", "Closes #7"]) == []
     assert issue_footer.issue_problems(["docs: a readme"]) == []
-    assert issue_footer.issue_problems(["fix!: a date", "", "Closes #7 and more"]) == [issue_footer.HINT]
+    assert issue_footer.issue_problems(["fix(#7)!: a date", "", "Closes #7 and more"]) == [issue_footer.HINT]
     assert issue_footer.issue_problems([]) == []
 
 
