@@ -19,6 +19,8 @@
 # VIKHA_COMPOSE_FILE names the compose file (the one beside this script by default); VIKHA_HEALTH_URL where /health
 # answers (this machine's VIKHA_PORT by default); VIKHA_BUNDLE_URL where the release's bundle is (its GitHub release).
 # A copy run from a checkout (its compose file outside the folder) takes no bundle: the checkout is its files.
+# A copy run from its folder is started with the files Compose takes there by itself, the team's compose.override.yaml
+# over compose.yaml (#401); a compose.yaml the team edited is kept beside the new one and named.
 # An edge build (#374), `edge-<short commit>`, has no GitHub release: its bundle comes from its own updater image
 # (/app/deploy/bundle, apps/gantt/Dockerfile), it answers /health with its commit as `build`, and its plan takes every
 # upgrade file newer than the copy's product version (each step still runs only where its own check holds).
@@ -44,7 +46,13 @@ fi
 VERSION="$1"
 FOLDER="$(cd "${2:-.}" && pwd)"
 # The copy's compose file: VIKHA_COMPOSE_FILE (the updater names the folder's), else the one beside this script.
-COMPOSE_FILE="${VIKHA_COMPOSE_FILE:-${DEPLOY}/compose.yaml}"
+OWN_COMPOSE="${VIKHA_COMPOSE_FILE:-${DEPLOY}/compose.yaml}"
+[[ "${OWN_COMPOSE}" == /* ]] || OWN_COMPOSE="${PWD}/${OWN_COMPOSE}"
+# Compose over the copy, its folder the project directory. The folder's own files are not named: a `--file` would make
+# Compose skip the team's compose.override.yaml (and the COMPOSE_FILE its .env may set).
+COMPOSE=(docker compose --project-directory "${FOLDER}")
+IS_BUNDLED=true
+[[ "${OWN_COMPOSE}" == "${FOLDER}/compose.yaml" ]] || { IS_BUNDLED=false && COMPOSE+=(--file "${OWN_COMPOSE}"); }
 # Where the app's /health answers: this machine's published port, or VIKHA_HEALTH_URL (the updater reaches the app
 # on the copy's own network). The Host header names this machine, the only host the app answers besides its own.
 HEALTH_URL="${VIKHA_HEALTH_URL:-}"
@@ -55,11 +63,10 @@ BUNDLE_URL="${VIKHA_BUNDLE_URL:-https://github.com/codestreamly/vikha/releases/d
 BUNDLE_FILES=(compose.yaml upgrade.sh install.sh backups.sh .env.example INSTALL.md)
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/vikha-upgrade.XXXXXX")"
 trap 'rm -rf "${STAGE}"' EXIT
+# The name an edited compose.yaml is kept under (empty: it was not edited), and why it is kept (`check_edited`).
+KEPT="" WHY_KEPT="was edited in this copy"
 
-# docker compose over the copy: its folder is the project directory.
-compose() {
-  docker compose --project-directory "${FOLDER}" --file "${COMPOSE_FILE}" "$@"
-}
+compose() { (cd "${FOLDER}" && "${COMPOSE[@]}" "$@"); }
 
 # One line the updater reads as the step the upgrade is at: download, backup or restart.
 step() { echo "upgrade: step $1"; }
@@ -81,36 +88,6 @@ healthy() {
   done
   echo "upgrade: /health did not answer ok with version $1 in ${WAIT_SECONDS}s; it last said: ${answer:-nothing}" >&2
   return 1
-}
-
-# The edge build's bundle, as its updater image holds it, into the stage's new/, its version written in.
-edge_bundle() {
-  docker run --rm --entrypoint tar "${IMAGE}:${VERSION}-updater" -c -C /app/deploy/bundle . |
-    tar -x -C "${STAGE}/new" &&
-    sed "s/@VERSION@/${VERSION}/g" "${STAGE}/new/.env.example" > "${STAGE}/new/.env.example.upgrade" &&
-    mv "${STAGE}/new/.env.example.upgrade" "${STAGE}/new/.env.example"
-}
-
-# The release's bundle fetched and unpacked into the stage's new/ (an edge build's from its image); nothing in the
-# folder is touched.
-fetch_bundle() {
-  local name
-  mkdir -p "${STAGE}/new" "${STAGE}/old"
-  if [[ "${VERSION}" =~ ${EDGE} ]]; then
-    # shellcheck disable=SC2310 # a failure is answered in the same line
-    edge_bundle || {
-      echo "upgrade: could not take the bundle out of ${IMAGE}:${VERSION}-updater; nothing was changed" >&2
-      return 1
-    }
-  elif ! curl --silent --fail --location --max-time 300 --output "${STAGE}/bundle.tar.gz" "${BUNDLE_URL}" ||
-    ! tar -xzf "${STAGE}/bundle.tar.gz" -C "${STAGE}/new"; then
-    echo "upgrade: could not fetch the release's bundle ${BUNDLE_URL}; nothing was changed" >&2
-    return 1
-  fi
-  for name in "${BUNDLE_FILES[@]}" upgrade-manifest.json; do
-    [[ -f "${STAGE}/new/${name}" ]] ||
-      { echo "upgrade: the release's bundle lacks ${name}; nothing was changed" >&2 && return 1; }
-  done
 }
 
 # The release's upgrade manifest: the bundle's, or a checkout's upgrade files joined as scripts/bundle.sh joins them.
@@ -171,20 +148,11 @@ run_plan() {
   done 3< "${STAGE}/plan"
 }
 
-# The folder's files kept in the stage's old/, the new ones put in, and the new install.sh run on the folder.
-take_bundle() {
-  local name
-  for name in "${BUNDLE_FILES[@]}"; do
-    [[ -f "${FOLDER}/${name}" ]] && cp -p "${FOLDER}/${name}" "${STAGE}/old/${name}"
-  done
-  put_files "${STAGE}/new" "${FOLDER}" "${BUNDLE_FILES[@]}"
-  bash "${FOLDER}/install.sh" "${FOLDER}"
-}
-
 # The updater recreated on the version .env now names, from a one-off container of the new updater's image.
 recreate_updater() {
+  # shellcheck disable=SC2016 # the container's shell expands them: the folder, then the compose command
   compose run --detach --rm --no-deps --entrypoint sh updater -c \
-    "sleep 5; docker compose --project-directory ${FOLDER} --file ${COMPOSE_FILE} up -d --no-deps updater" > /dev/null
+    'sleep 5; cd "$0" && "$@" up -d --no-deps updater' "${FOLDER}" "${COMPOSE[@]}" > /dev/null
   echo "upgrade: the updater moves to ${VERSION}-updater in a few seconds"
 }
 
@@ -216,8 +184,6 @@ fi
 PROFILES="$(env_value COMPOSE_PROFILES "${FOLDER}/.env")"
 SERVICES=(gantt)
 [[ ",${PROFILES}," == *,updater,* ]] && SERVICES+=(updater)
-IS_BUNDLED=false
-[[ "${COMPOSE_FILE}" == "${FOLDER}/compose.yaml" ]] && IS_BUNDLED=true
 
 if [[ "${VERSION}" =~ ${EDGE} ]]; then
   echo "upgrade: ${PREVIOUS} -> ${VERSION}; its commit: ${COMMITS}${BASH_REMATCH[1]}"
@@ -226,7 +192,10 @@ else
 fi
 step download
 VIKHA_VERSION="${VERSION}" compose pull "${SERVICES[@]}"
-if [[ "${IS_BUNDLED}" == true ]]; then fetch_bundle; fi
+if [[ "${IS_BUNDLED}" == true ]]; then
+  fetch_bundle
+  check_edited
+fi
 plan
 step backup
 compose up -d --wait db backup
@@ -243,7 +212,10 @@ if run_plan step && { [[ "${IS_BUNDLED}" != true ]] || take_bundle; } &&
   echo "upgrade: the copy runs ${VERSION}; open https://${DOMAIN}"
   exit 0
 fi
-if [[ "${IS_BUNDLED}" == true ]]; then put_files "${STAGE}/old" "${FOLDER}" "${BUNDLE_FILES[@]}"; fi
+if [[ "${IS_BUNDLED}" == true ]]; then
+  put_files "${STAGE}/old" "${FOLDER}" "${BUNDLE_FILES[@]}"
+  [[ -z "${KEPT}" ]] || rm -f "${FOLDER}/${KEPT}"
+fi
 roll_back "${dump}" "${PREVIOUS}"
 echo "upgrade: ${VERSION} did not start; the copy runs ${PREVIOUS} again, on the data of ${dump##*/}" >&2
 exit "${ROLLED_BACK}"

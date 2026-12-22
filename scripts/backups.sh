@@ -155,3 +155,67 @@ roll_back() {
   compose up -d gantt
   healthy "${previous}"
 }
+
+# The release's bundle, for a copy run from its folder's own files. These read upgrade.sh's own settings (VERSION,
+# FOLDER, PREVIOUS, STAGE, IMAGE, EDGE, BUNDLE_URL, BUNDLE_FILES) and set KEPT and WHY_KEPT for it.
+
+# A version's bundle unpacked into a folder: an edge build's as its updater image holds it, a release's from GitHub.
+# shellcheck disable=SC2153,SC2154 # the settings are upgrade.sh's
+unpack_bundle() {
+  mkdir -p "$2"
+  if [[ "$1" =~ ${EDGE} ]]; then
+    docker run --rm --entrypoint tar "${IMAGE}:$1-updater" -c -C /app/deploy/bundle . > "$2.tar" &&
+      tar -xf "$2.tar" -C "$2"
+  else
+    curl --silent --fail --location --max-time 300 --output "$2.tar.gz" "${BUNDLE_URL//"${VERSION}"/$1}" &&
+      tar -xzf "$2.tar.gz" -C "$2"
+  fi
+}
+
+# The new version's bundle in the stage's new/, the version written in (an edge build's names @VERSION@); nothing in the
+# folder is touched.
+# shellcheck disable=SC2153,SC2154 # the settings are upgrade.sh's
+fetch_bundle() {
+  local name missing="fetch the release's bundle ${BUNDLE_URL}"
+  [[ "${VERSION}" =~ ${EDGE} ]] && missing="take the bundle out of ${IMAGE}:${VERSION}-updater"
+  mkdir -p "${STAGE}/old"
+  # shellcheck disable=SC2310 # a failure is answered in the same line
+  unpack_bundle "${VERSION}" "${STAGE}/new" ||
+    { echo "upgrade: could not ${missing}; nothing was changed" >&2 && return 1; }
+  for name in "${BUNDLE_FILES[@]}" upgrade-manifest.json; do
+    [[ -f "${STAGE}/new/${name}" ]] ||
+      { echo "upgrade: the release's bundle lacks ${name}; nothing was changed" >&2 && return 1; }
+  done
+  sed "s/@VERSION@/${VERSION}/g" "${STAGE}/new/.env.example" > "${STAGE}/new/.env.example.upgrade"
+  mv "${STAGE}/new/.env.example.upgrade" "${STAGE}/new/.env.example"
+}
+
+# Whether the team edited the folder's compose.yaml: it differs from the one of the bundle the folder's files came from,
+# which their .env.example names (else the version run); a file only of an older release does not. Sets the name an
+# edited one is kept under, and why; one that cannot be compared is kept too, never dropped.
+# shellcheck disable=SC2153,SC2154 # the settings are upgrade.sh's
+check_edited() {
+  local origin
+  cmp -s "${FOLDER}/compose.yaml" "${STAGE}/new/compose.yaml" && return
+  # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function cannot fail
+  origin="$(env_value VIKHA_VERSION "${FOLDER}/.env.example")"
+  origin="${origin:-${PREVIOUS}}"
+  # shellcheck disable=SC2310 # a bundle that cannot be had is answered in the same line
+  unpack_bundle "${origin}" "${STAGE}/origin" || WHY_KEPT="could not be compared with the one ${origin} brought"
+  cmp -s "${FOLDER}/compose.yaml" "${STAGE}/origin/compose.yaml" && return
+  KEPT="compose.yaml.$(date +%Y-%m-%d-%H%M%S)-before-${VERSION}"
+}
+
+# The folder's files kept in the stage's old/, the new ones put in, and the new install.sh run on the folder.
+take_bundle() {
+  local name
+  for name in "${BUNDLE_FILES[@]}"; do
+    [[ ! -f "${FOLDER}/${name}" ]] || cp -p "${FOLDER}/${name}" "${STAGE}/old/${name}" || return 1
+  done
+  if [[ -n "${KEPT}" ]]; then
+    cp -p "${FOLDER}/compose.yaml" "${FOLDER}/${KEPT}" || return 1
+    echo "upgrade: compose.yaml ${WHY_KEPT}: it is kept as ${KEPT}; put its changes into compose.override.yaml, which every update keeps"
+  fi
+  put_files "${STAGE}/new" "${FOLDER}" "${BUNDLE_FILES[@]}"
+  bash "${FOLDER}/install.sh" "${FOLDER}"
+}

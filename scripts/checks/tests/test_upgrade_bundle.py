@@ -24,12 +24,14 @@ from test_upgrade import ENV, copy_folder, upgrade
 BUNDLE_FILES = ("compose.yaml", "upgrade.sh", "install.sh", "backups.sh", ".env.example", "INSTALL.md")
 # The new release's install.sh: it logs that it ran, on which folder.
 INSTALL = '#!/usr/bin/env bash\nprintf "install %s\\n" "$1" >> "$STUB_LOG"\n'
-# curl: the bundle copied to where --output says, /health answering ok with STUB_HEALTH's version.
+# curl: the bundle copied to where --output says (0.4.0's is STUB_ORIGIN, any other STUB_BUNDLE; empty: not found),
+# /health answering ok with STUB_HEALTH's version.
 CURL = """#!/bin/sh
 printf 'curl %s\\n' "$*" >> "$STUB_LOG"
-out=""
+out=""; from="$STUB_BUNDLE"
+case "$*" in */vikha-v0.4.0/*) from="$STUB_ORIGIN" ;; esac
 while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done
-if [ -n "$out" ]; then [ -n "$STUB_BUNDLE" ] && cp "$STUB_BUNDLE" "$out" && exit 0; exit 22; fi
+if [ -n "$out" ]; then [ -n "$from" ] && cp "$from" "$out" && exit 0; exit 22; fi
 echo "{\\"status\\":\\"ok\\",\\"version\\":\\"$STUB_HEALTH\\"}"
 """
 WITH_UPDATER = ENV + "COMPOSE_PROFILES=updater\n"
@@ -65,18 +67,19 @@ def bundle_bytes(says: str, *, env_example: str | None = None) -> bytes:
     return packed.getvalue()
 
 
-def release_bundle(tmp_path: Path) -> Path:
-    """The new release's bundle, compressed as a release attaches it: every file says `new`."""
-    path = tmp_path / "vikha-deploy-0.5.0.tar.gz"
-    path.write_bytes(gzip.compress(bundle_bytes("new")))
-    return path
+def release_bundle(tmp_path: Path, version: str, says: str) -> str:
+    """The path of a release's bundle, compressed as a release attaches it: every file says `says`."""
+    path = tmp_path / f"vikha-deploy-{version}.tar.gz"
+    path.write_bytes(gzip.compress(bundle_bytes(says)))
+    return str(path)
 
 
 def upgrade_bundled(
     tmp_path: Path, folder: Path, *, health: str = "0.5.0", **extra: str
 ) -> subprocess.CompletedProcess[str]:
-    """Run the upgrade to 0.5.0 as the updater does: the folder's compose file, the bundle served by curl."""
-    stubs = {"STUB_BUNDLE": str(release_bundle(tmp_path)), "STUB_HEALTH": health} | extra
+    """Run the upgrade to 0.5.0 as the updater does: the folder's compose file, its bundle and 0.4.0's from curl."""
+    stubs = {"STUB_BUNDLE": release_bundle(tmp_path, "0.5.0", "new"), "STUB_HEALTH": health}
+    stubs |= {"STUB_ORIGIN": release_bundle(tmp_path, "0.4.0", "old")} | extra
     return upgrade(tmp_path, "0.5.0", str(folder), curl=CURL, VIKHA_COMPOSE_FILE=str(folder / "compose.yaml"), **stubs)
 
 
@@ -87,7 +90,7 @@ def files_in(folder: Path) -> dict[str, str]:
 
 def docker_calls(tmp_path: Path, folder: Path) -> list[str]:
     """The docker calls, the copy's compose options taken out."""
-    project = f" --project-directory {folder} --file {folder}/compose.yaml"
+    project = f" --project-directory {folder}"
     return [line.replace(project, "", 1) for line in calls(tmp_path) if not line.startswith(("curl ", "install "))]
 
 
@@ -109,7 +112,7 @@ def test_the_bundle_is_fetched_from_the_release_before_anything_changes(tmp_path
     folder = bundled_copy(tmp_path)
     upgrade_bundled(tmp_path, folder)
     log = calls(tmp_path)
-    fetched = [line for line in log if "--output" in line]
+    fetched = [line for line in log if "--output" in line and "/vikha-v0.4.0/" not in line]
     assert len(fetched) == 1
     assert fetched[0].endswith(
         "https://github.com/codestreamly/vikha/releases/download/vikha-v0.5.0/vikha-deploy-0.5.0.tar.gz"
@@ -128,8 +131,8 @@ def test_the_new_updater_is_pulled_with_the_app_and_recreated_from_outside_it_on
     assert log[-2:] == [
         "0.5.0|compose up -d gantt",
         (
-            "|compose run --detach --rm --no-deps --entrypoint sh updater -c sleep 5; docker compose"
-            f" --project-directory {folder} --file {folder}/compose.yaml up -d --no-deps updater"
+            '|compose run --detach --rm --no-deps --entrypoint sh updater -c sleep 5; cd "$0" && "$@" up -d --no-deps'
+            f" updater {folder} docker compose --project-directory {folder}"
         ),
     ]
 

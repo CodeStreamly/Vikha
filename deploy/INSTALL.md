@@ -187,6 +187,10 @@ Expected: a line `upgrade: plan <n> steps and checks ...`, a line per step (done
 no `upgrade: plan` line is older and does not run the steps: run them by hand first, as the notes say. If a step or
 the new version fails, it says so, loads the dump back and runs the old version again.
 
+Settings of the containers of the team's own go into `compose.override.yaml` beside `compose.yaml`: every update keeps
+it in force. An edited `compose.yaml` is replaced by the release's, and the edited one is kept as the update's line
+`upgrade: compose.yaml was edited in this copy: it is kept as ...` says; move its changes into `compose.override.yaml`.
+
 A copy whose Settings says «Updated by command» has no updater (`README.md` → Which kind of copy this is says how
 to tell the kinds apart). To give it the button, in its folder: unpack the bundle of the version it runs, as in
 Install, and run `bash install.sh`; expected: `install: restart the copy to start what was added: docker compose up -d`.

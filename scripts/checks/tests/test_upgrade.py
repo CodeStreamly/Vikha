@@ -20,9 +20,17 @@ from shellstubs import install
 SCRIPT = ROOT / "deploy/upgrade.sh"
 # Answers, by what the call holds: a failed pull when asked, the database's container, the dump pg_dump writes into
 # the copy's backups/, pg_restore's table of contents, an edge build's bundle out of its updater image (STUB_EDGE_TAR,
-# else a failure) and an image's version label (STUB_LABEL).
+# else a failure), an image's version label (STUB_LABEL) and an app whose version STUB_BREAKS does not start. A compose
+# call also logs, beside the log (`.files`), the files Compose takes: those `--file` names, else the working folder's
+# compose.yaml and its compose.override.yaml (docs.docker.com/compose/how-tos/multiple-compose-files/merge).
 DOCKER = """#!/bin/sh
 printf '%s|%s\\n' "${VIKHA_VERSION:-}" "$*" >> "$STUB_LOG"
+if [ "$1" = compose ]; then
+  taken=""; last=""
+  for a in "$@"; do [ "$last" = --file ] && taken="$taken $a"; last="$a"; done
+  [ -n "$taken" ] || for f in compose.yaml compose.override.yaml; do [ -f "$f" ] && taken="$taken $PWD/$f"; done
+  printf '%s\\n' "${taken# }" >> "$STUB_LOG.files"
+fi
 case "$*" in
   *" pull "*) exit "${STUB_PULL_FAILS:-0}" ;;
   *"ps -q db"*) echo db-container ;;
@@ -34,6 +42,7 @@ case "$*" in
   *upgrade-plan*) [ -z "${STUB_SERVER:-}" ] && { cat > /dev/null; exit 0; }
                   for a in "$@"; do from="${to:-}"; to="$a"; done
                   cd "$STUB_SERVER" && exec node src/main.ts upgrade-plan "$from" "$to" ;;
+  *" up -d gantt") [ "${VIKHA_VERSION:-}" = "${STUB_BREAKS:-none}" ] && exit 1 ;;
 esac
 exit 0
 """
