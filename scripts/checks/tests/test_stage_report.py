@@ -61,6 +61,11 @@ def test_the_excerpt_names_the_errors_first(tmp_path: Path) -> None:
     assert stage_report.excerpt(log(tmp_path, "one\n\ntwo\nthree\n"), 2) == ["one", "two"]
 
 
+def test_a_clock_time_is_no_place_in_a_file_so_the_excerpt_starts_with_the_finding(tmp_path: Path) -> None:
+    stryker = "15:05:04 (21170) INFO ProjectReader Found 28 of 432 file(s)\nsrc/money.ts:2:7 Arithmetic Survived\n"
+    assert stage_report.excerpt(log(tmp_path, stryker), 1) == ["src/money.ts:2:7 Arithmetic Survived"]
+
+
 def test_the_command_prints_and_refuses_what_it_does_not_know(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

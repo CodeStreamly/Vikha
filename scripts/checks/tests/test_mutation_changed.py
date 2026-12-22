@@ -5,6 +5,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import mutation_changed as guard
@@ -62,9 +65,14 @@ def test_the_targets_are_the_changed_ranges_and_the_new_files_a_config_covers() 
 
 
 def make_result(*mutants: tuple[str, int, str]) -> guard.Report:
-    """A Stryker report of src/money.ts with these mutants: status, line and mutator."""
+    """A Stryker report of src/money.ts with these mutants, each from column 7: status, line and mutator."""
     found: list[guard.Mutant] = [
-        {"status": status, "mutatorName": mutator, "location": {"start": {"line": line}}}
+        {
+            "status": status,
+            "mutatorName": mutator,
+            "replacement": "{\n  }",
+            "location": {"start": {"line": line, "column": 7}},
+        }
         for status, line, mutator in mutants
     ]
     return {"files": {"src/money.ts": {"mutants": found}}}
@@ -78,21 +86,36 @@ def test_a_survivor_and_a_mutant_no_test_runs_are_named_and_killed_ones_are_not(
         ("NoCoverage", 13, "StringLiteral"),
     )
     assert guard.survivors(result, ["src/money.ts:3-3", "src/money.ts:11-13"]) == [
-        "src/money.ts:11 EqualityOperator Survived",
-        "src/money.ts:13 StringLiteral NoCoverage",
+        "src/money.ts:11:7 EqualityOperator Survived, replaced by { }",
+        "src/money.ts:13:7 StringLiteral NoCoverage, replaced by { }",
     ]
+
+
+def test_a_mutant_whose_report_gives_no_replacement_is_still_named() -> None:
+    result: guard.Report = {
+        "files": {
+            "src/money.ts": {
+                "mutants": [
+                    {"status": "Survived", "mutatorName": "Block", "location": {"start": {"line": 3, "column": 1}}}
+                ]
+            }
+        }
+    }
+    assert guard.survivors(result, ["src/money.ts:3-3"]) == ["src/money.ts:3:1 Block Survived"]
 
 
 def test_a_survivor_outside_the_mutated_lines_is_an_old_result_and_not_named() -> None:
     result = make_result(
         ("Survived", 2, "StringLiteral"), ("Survived", 7, "StringLiteral"), ("NoCoverage", 30, "Block")
     )
-    assert guard.survivors(result, ["src/money.ts:7-9", "src/fresh.ts"]) == ["src/money.ts:7 StringLiteral Survived"]
+    assert guard.survivors(result, ["src/money.ts:7-9", "src/fresh.ts"]) == [
+        "src/money.ts:7:7 StringLiteral Survived, replaced by { }"
+    ]
 
 
 def test_a_new_file_is_mutated_whole_so_each_of_its_survivors_is_named() -> None:
     assert guard.survivors(make_result(("Survived", 40, "StringLiteral")), ["src/money.ts"]) == [
-        "src/money.ts:40 StringLiteral Survived"
+        "src/money.ts:40:7 StringLiteral Survived, replaced by { }"
     ]
 
 
@@ -145,13 +168,15 @@ def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
     package = make_package(tmp_path)
     kept = ("Survived", 1, "StringLiteral")  # left in the incremental report by an earlier run, out of this change
     assert run_on_change(package, monkeypatch, ("Survived", 2, "Arithmetic"), kept) == (
-        ["src/money.ts:2 Arithmetic Survived"],
+        ["src/money.ts:2:7 Arithmetic Survived, replaced by { }"],
         [
             [
                 "stryker.config.json",
                 "--mutate",
                 "src/money.ts:2-2",
                 "--allowEmpty",
+                "--reporters",
+                "progress,json",
                 "--incremental",
                 "--incrementalFile",
                 "reports/mutation/stryker-changed-stryker.config.json",
@@ -160,13 +185,72 @@ def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
     )
 
 
+def test_the_stage_s_output_names_the_changed_line_and_no_line_an_earlier_run_left_in_the_report(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    package = make_package(tmp_path)
+    write_file(package, "src/money.ts", "export const a = 1;\nexport const b = a + 1;\n")
+    kept, changed = ("NoCoverage", 1, "StringLiteral"), ("Survived", 2, "Arithmetic")
+    write_file(package, "kept-and-changed.json", json.dumps(make_result(kept, changed)))
+    # pnpm as Stryker 10.1.1 behaves: the json reporter writes the whole incremental report, and clear-text, on by the
+    # config unless --reporters leaves it out, prints every unkilled mutant of it
+    pnpm = write_file(
+        package,
+        "bin/pnpm",
+        "#!/bin/sh\n"
+        "mkdir -p reports/mutation && cp kept-and-changed.json reports/mutation/mutation.json\n"
+        'case "$*" in *"--reporters progress,json"*) ;; *) echo "[NoCoverage] src/money.ts:1:7" ;; esac\n',
+    )
+    pnpm.chmod(0o755)
+    done = subprocess.run(
+        [sys.executable, guard.__file__, "stryker.config.json"],
+        cwd=package,
+        env={**os.environ, "PATH": f"{pnpm.parent}{os.pathsep}{os.environ['PATH']}"},
+        check=False,
+    )
+    said = capfd.readouterr()
+    named = [line for line in (said.out + said.err).splitlines() if "src/money.ts:" in line]
+    assert (done.returncode, named) == (1, ["src/money.ts:2:7 Arithmetic Survived, replaced by { }"])
+
+
+ONLY_THE_SECOND_LINE = (["src/money.ts:2:7 Arithmetic Survived, replaced by { }"], ["src/money.ts:2-2"])
+
+
+def named_and_mutated(
+    package: Path, monkeypatch: pytest.MonkeyPatch, *earlier: tuple[str, int, str]
+) -> tuple[list[str], list[str]]:
+    """What the check names and the ranges it mutates, with a survivor on the second line beside the earlier ones."""
+    found, calls = run_on_change(package, monkeypatch, *earlier, ("Survived", 2, "Arithmetic"))
+    return found, [call[2] for call in calls]
+
+
+def test_a_line_main_changed_after_the_copy_left_it_is_not_this_change_s(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = make_package(tmp_path)
+    origin = tmp_path / "origin"
+    write_file(origin, "src/money.ts", "export const a = 7;\n")
+    run_git(origin, "commit", "-q", "-a", "-m", "main moves on")
+    run_git(package, "fetch", "-q")
+    assert named_and_mutated(package, monkeypatch, ("Survived", 1, "StringLiteral")) == ONLY_THE_SECOND_LINE
+
+
+def test_a_line_committed_but_not_yet_on_main_is_still_this_change_s(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = make_package(tmp_path)
+    write_file(package, "src/money.ts", "export const a = 1;\nexport const b = a + 1;\n")
+    run_git(package, "commit", "-q", "-a", "-m", "not pushed")
+    assert named_and_mutated(package, monkeypatch) == ONLY_THE_SECOND_LINE
+
+
 def test_a_command_runner_runs_every_changed_mutant_again_since_it_cannot_tell_which_tests_changed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     package = make_package(tmp_path, runner="command")
     assert run_on_change(package, monkeypatch) == (
         [],
-        [["stryker.config.json", "--mutate", "src/money.ts:2-2", "--allowEmpty"]],
+        [["stryker.config.json", "--mutate", "src/money.ts:2-2", "--allowEmpty", "--reporters", "progress,json"]],
     )
 
 

@@ -31,7 +31,9 @@ COUNT = re.compile(
     r"|^\s*Files:\s+\d+",  # tsc --extendedDiagnostics
     re.IGNORECASE,
 )
-ERROR = re.compile(r"error|fail|✘|✖|:\d+:\d+|refuse|not found|missing|differs|stale|over the|exceeds", re.IGNORECASE)
+ERROR = re.compile(  # a place in a file is `:3:1` after its name; after a digit it is a clock time, `15:05:04`
+    r"error|fail|✘|✖|(?<!\d):\d+:\d+|refuse|not found|missing|differs|stale|over the|exceeds", re.IGNORECASE
+)
 WIDTH = 140
 
 
