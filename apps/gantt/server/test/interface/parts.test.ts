@@ -134,6 +134,51 @@ test('an answer still being written reaches the client part by part, as an event
   assert.equal(first, 'event: first\n\n');
 });
 
+/** An event stream that sends its first event and never ends, telling `onLeft` when its client left. */
+function endless(onLeft: () => void): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    start: (controller) => {
+      controller.enqueue(new TextEncoder().encode('event: first\n\n'));
+    },
+    cancel: onLeft,
+  });
+}
+
+/** An answer that breaks off with this error. */
+function breaking(error: Error): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    pull: (controller) => {
+      controller.error(error);
+    },
+  });
+}
+
+test('a client that leaves before its answer ends is not reported; an answer that breaks off itself is', async () => {
+  const broken = Object.assign(new Error('broken'), { code: 'EPIPE' });
+  const [reporter, left] = [new KeptReports(), Promise.withResolvers<null>()];
+  const leave = (): void => {
+    left.resolve(null);
+  };
+  const answer = (request: Request): Promise<Response> =>
+    Promise.resolve(new Response(request.url.endsWith('/breaking') ? breaking(broken) : endless(leave)));
+  const server = createServer(listener(answer, reporter));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const url = `http://127.0.0.1:${String(typeof address === 'object' && address !== null ? address.port : 0)}`;
+  const leaving = httpGet(`${url}/endless`, (stream) => {
+    stream.once('data', () => leaving.destroy());
+  });
+  leaving.on('error', () => undefined);
+  await left.promise;
+  await assert.rejects(fetch(`${url}/breaking`).then((reply) => reply.text()));
+  server.closeAllConnections();
+  server.close();
+  assert.deepEqual(
+    reporter.reports.map(([error]) => error),
+    [broken],
+  );
+});
+
 test('an answer with no body ends at once, with its status', async () => {
   const empty = (): Promise<Response> => Promise.resolve(new Response(null, { status: 204 }));
   const server = createServer(listener(empty, new KeptReports()));

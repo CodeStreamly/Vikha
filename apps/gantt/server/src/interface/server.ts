@@ -49,11 +49,17 @@ function webRequest(incoming: IncomingMessage): Request {
   return new Request(urlOf(incoming), { ...init, body: Readable.toWeb(incoming), duplex: 'half' });
 }
 
+/** Whether the answer broke off because its client closed the connection. */
+function isClientGone(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE';
+}
+
 /**
  * Answer one request with the routes; whatever escapes them closes the connection and is reported.
  *
  * @remarks
  * The answer is written as it is made, so an event stream (MCP's) reaches the client before it ends.
+ * A client that leaves before its answer ends (a closed tab, an agent's stream) is no failure of the server's.
  */
 export function listener(
   fetch: Fetch,
@@ -70,7 +76,7 @@ export function listener(
     const client = incoming.socket.remoteAddress ?? '';
     answer().catch((error: unknown) => {
       outgoing.destroy();
-      reporter.report(error, { source: 'server', client });
+      if (!isClientGone(error)) reporter.report(error, { source: 'server', client });
     });
   };
 }
