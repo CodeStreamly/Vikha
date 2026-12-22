@@ -140,6 +140,15 @@ test('AC3: the button starts an edge build newer than the running one, and refus
   assert.deepEqual(updater.started, ['edge-def5678']);
 });
 
+test('AC2: on Stable an edge build is not started, chosen by a person, by the environment or by nobody', async () => {
+  const copies = [serviceOn('stable'), serviceOn('edge', { byCopy: 'stable' }), serviceOn(null)];
+  const said = await Promise.all(
+    copies.map(({ service }) => service.start('edge-def5678').then(String, (error: unknown) => String(error))),
+  );
+  const refused = 'RefusedError: edge-def5678 is an edge build, and this copy follows Stable';
+  assert.deepEqual([said, copies.flatMap(({ updater }) => updater.started)], [[refused, refused, refused], []]);
+});
+
 test('AC3: a night update missed on Edge names the edge build marked for the night that was out a whole night', async () => {
   const times = new KnownReleaseTimes({ 'edge-def5678': '2026-12-16T21:40' });
   const status = await serviceOn('edge', { times, now: '2026-12-17T09:00' }).service.status();
@@ -171,6 +180,12 @@ test('AC3: the night update never installs an edge build past a breaking change'
   const { night, updater } = nightOn('edge', ['1.4.0', 'edge', 'edge-def5678']);
   assert.equal(await night.tick(), null);
   assert.deepEqual(updater.started, []);
+});
+
+test('AC3: on Edge the night never carries a copy past a release a person must install, only the button does', async () => {
+  const { night, updater } = nightOn('edge', [...TAGS, '1.6.0']);
+  const after = nightOn('edge', ['1.3.0', ...TAGS]);
+  assert.deepEqual([await night.tick(), updater.started, await after.night.tick()], [null, [], 'edge-def5678']);
 });
 
 /** The updater's runner over a copy whose `.env` names this tag, with the builds `edge-abc1234` and `edge-def5678`. */

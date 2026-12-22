@@ -90,7 +90,7 @@ test('AC3: an update to an edge build is refused unless it is a published edge b
 test('AC3: the night installs the edge build offered only when it is marked for the night and did not just fail', () => {
   const marked = ['edge', 'edge-def5678', 'edge-def5678-night'];
   const target = (offer: string | null, last = IDLE, published: readonly string[] = marked): string | null =>
-    edgeNightTarget({ offer, published, last });
+    edgeNightTarget({ offer, running: '1.4.0', published, last });
   assert.deepEqual(
     [
       target('edge-def5678'),

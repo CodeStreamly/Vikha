@@ -106,13 +106,13 @@ async function newerEdge(offering: Offering): Promise<Offer | null> {
  *
  * @remarks
  * Stable: the newest release before the first one a person must install (`nightTarget`). Edge: the edge build
- * offered, when it is marked for the night (`edgeNightTarget`).
+ * offered, when it is marked for the night and no release before it waits for a person (`edgeNightTarget`).
  */
 export async function tonightOf(offering: Offering, last: UpdateProgress): Promise<string | null> {
   const { channel, running, published } = offering;
   if (channel === 'stable') return nightTarget({ running: running.version, published, last });
   const offer = await offerOf(offering);
-  return edgeNightTarget({ offer: offer?.version ?? null, published, last });
+  return edgeNightTarget({ offer: offer?.version ?? null, running: running.version, published, last });
 }
 
 /** Why an update to the tag may not run over the running build, or null when it may: an edge build or a release. */

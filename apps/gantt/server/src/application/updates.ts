@@ -12,7 +12,7 @@
  * the allowed hosts) holds the settings right; once it exists, the route asks for that right before `start`.
  */
 import type { ChannelShown, NightRun } from '@vikha/domain';
-import { edgeTag, type Channel } from '../domain/channels.ts';
+import { channelRefusal, edgeTag, type Channel } from '../domain/channels.ts';
 import { RefusedError } from '../domain/recording.ts';
 import {
   AUTO_UPDATE,
@@ -111,15 +111,18 @@ export class UpdateService {
   /**
    * Start the update to the version (a release, or an edge build's tag) through the updater.
    *
-   * @throws RefusedError when the copy has no updater, or the version is not a published release or edge build newer
-   * than the running one.
+   * @throws RefusedError when the copy has no updater, the version is an edge build on a copy that follows Stable, or
+   * it is not a published release or edge build newer than the running one.
    */
   async start(version: string): Promise<UpdateProgress> {
     if (this.#button === null) {
       throw new RefusedError(`this copy is updated by command, in its folder: bash upgrade.sh ${version}`);
     }
+    const { channel, builds } = this.#button;
     const published = await this.#feed.versions();
-    const refusal = await refusalOf(version, { running: this.#copy, published, builds: this.#button.builds });
+    const refusal =
+      channelRefusal(version, await channelNow(channel)) ??
+      (await refusalOf(version, { running: this.#copy, published, builds }));
     if (refusal !== null) throw new RefusedError(refusal);
     return this.#button.updater.start(version);
   }

@@ -15,7 +15,7 @@
  * waits for a person's button, as a breaking release does.
  */
 import { isNewer } from '@vikha/domain';
-import { isByHand, type UpdateProgress } from './updates.ts';
+import { isByHand, newerReleases, type UpdateProgress } from './updates.ts';
 
 /** The channel a copy follows. */
 export type Channel = 'stable' | 'edge';
@@ -68,6 +68,11 @@ export function isNewerBuild(candidate: Build, running: Build): boolean {
   return Date.parse(candidate.builtAt) > Date.parse(running.builtAt);
 }
 
+/** Why the button may not start this tag on the channel, or null: an edge build is started on Edge only. */
+export function channelRefusal(tag: string, channel: Channel): string | null {
+  return isEdgeTag(tag) && channel !== 'edge' ? `${tag} is an edge build, and this copy follows Stable` : null;
+}
+
 /** What an update to a tag is checked against: the build it names, the running build and the tags published. */
 interface BuildCheck {
   readonly tag: string;
@@ -87,9 +92,11 @@ export function edgeRefusal(check: BuildCheck): string | null {
   return null;
 }
 
-/** What tonight's edge update is chosen from: the edge build offered (its tag, null: none), the tags, the last run. */
+/** What tonight's edge update is chosen from: the build offered (its tag, null: none), the tags, the last run. */
 interface EdgeNight {
   readonly offer: string | null;
+  /** The running build's product version. */
+  readonly running: string;
   readonly published: readonly string[];
   readonly last: UpdateProgress;
 }
@@ -98,12 +105,15 @@ interface EdgeNight {
  * The edge build a copy may install by itself tonight, or null.
  *
  * @remarks
- * Only one marked for the night; nothing starts while an update runs, and a build that rolled back or failed is not
- * tried again by itself.
+ * Only one marked for the night, and only when no release newer than the running version waits for a person: the
+ * build's mark speaks of the changes since the last release alone, so a copy from before a breaking release would
+ * jump over it. Nothing starts while an update runs, and a build that rolled back or failed is not tried again by
+ * itself.
  */
 export function edgeNightTarget(night: EdgeNight): string | null {
-  const { offer, published, last } = night;
+  const { offer, running, published, last } = night;
   if (offer === null || last.state === 'running' || isByHand(offer, published)) return null;
+  if (newerReleases(running, published).some((release) => isByHand(release, published))) return null;
   const isFailed = last.state === 'rolledBack' || last.state === 'failed';
   return isFailed && last.target === offer ? null : offer;
 }

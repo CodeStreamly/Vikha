@@ -105,7 +105,7 @@ export function isByHand(release: string, published: readonly string[]): boolean
 }
 
 /** The releases newer than the running version, oldest first. */
-function newerReleases(running: string, published: readonly string[]): string[] {
+export function newerReleases(running: string, published: readonly string[]): string[] {
   return published.filter((tag) => isRelease(tag) && isNewer(tag, running)).sort((a, b) => (isNewer(a, b) ? 1 : -1));
 }
 

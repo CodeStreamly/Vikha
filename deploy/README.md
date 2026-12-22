@@ -61,14 +61,15 @@ cannot do this: it mounts the host file with the host's owner and ignores `uid`,
 
 ## The copy's folder
 
-| Path               | What                                                                                                       |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| the bundle's files | `compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`, the manifest       |
-| `.env`             | the release the copy runs, the updater's three lines, and the workspace's settings (`.env.example`)        |
-| `secrets/`         | `db_password`, `db_admin_password`, `updater_secret`, `confluence.env`, `workspace.key` (seals the tokens) |
-| `team/config.toml` | the people, their norms and the time zone (`apps/gantt/seed/team/config.toml` shows the shape)             |
-| `finance/`         | `payments.json`, read once by `import-payments` (`apps/gantt/seed/finance/payments.json` shows it)         |
-| `backups/`         | the dumps: `gantt-<date>.dump` daily, `gantt-<date>-<time>-stop.dump` at a stop, 30 days kept              |
+| Path                    | What                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| the bundle's files      | `compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`, the manifest       |
+| `compose.override.yaml` | the team's own settings of the containers, when it has any (Update, below); no update changes it           |
+| `.env`                  | the release the copy runs, the updater's three lines, and the workspace's settings (`.env.example`)        |
+| `secrets/`              | `db_password`, `db_admin_password`, `updater_secret`, `confluence.env`, `workspace.key` (seals the tokens) |
+| `team/config.toml`      | the people, their norms and the time zone (`apps/gantt/seed/team/config.toml` shows the shape)             |
+| `finance/`              | `payments.json`, read once by `import-payments` (`apps/gantt/seed/finance/payments.json` shows it)         |
+| `backups/`              | the dumps: `gantt-<date>.dump` daily, `gantt-<date>-<time>-stop.dump` at a stop, 30 days kept              |
 
 **Moving the folder.** The containers keep the absolute paths of their bind mounts (`secrets/`, `backups/`), and
 a plain `docker compose up -d` from the new place does not recreate every one of them: the database then fails to
@@ -96,7 +97,8 @@ copy on Edge follows every commit that lands on `main`: each is built and publis
 `edge` names the newest), and Settings offers «Update to edge (<short commit>)» whenever that build is newer than the
 running one (another commit, built later, from a product version not older). The night update installs an edge build
 the same way, but only one no breaking commit since the last release reaches (its image is also tagged
-`edge-<short commit>-night`); past a breaking commit, the edge builds wait for the button until the next release.
+`edge-<short commit>-night`); past a breaking commit, the edge builds wait for the button until the next release, and
+a copy older than a breaking release always waits for it. On Stable the button starts no edge build.
 The owner switches the channel in Settings → Updates, which keeps who chose it and when; switching back to Stable
 offers the newest release. `VIKHA_CHANNEL=stable` or `edge` in `.env` decides it over the page's choice: Settings then
 shows the switch disabled, «Set in the copy's settings». `bash upgrade.sh edge-<short commit>` installs an edge build
@@ -129,6 +131,15 @@ updater to `0.5.0-updater` a few seconds later. If a step, the new version or a 
 loads that dump back, starts the previous image again and ends with exit code 4; the updater stays as it was. A
 copy run from a checkout takes no bundle: the checkout is its files. It prints `upgrade: step
 download|backup|restart` as it goes; the updater reads those lines.
+
+**The team's own settings of the containers** go into `compose.override.yaml` in the copy's folder, never into
+`compose.yaml`: Compose reads it over `compose.yaml` by itself, and an update runs the copy with it from the first step
+to the last, the way back included, and never changes it. If the new version does not start with it, the update goes
+back as after any failed start. An update replaces `compose.yaml` with the release's. When the team edited it, the
+edited file is kept beside the new one as `compose.yaml.<time>-before-<version>`, and a line of the update names it.
+Edited means different from the `compose.yaml` of the bundle the folder's files came from (the version in their
+`.env.example`), which the update fetches to compare; when it cannot be fetched, the file is kept too and the line says
+so. A copy run from a checkout names its one compose file, so an override is not read there.
 
 ### Which kind of copy this is
 
