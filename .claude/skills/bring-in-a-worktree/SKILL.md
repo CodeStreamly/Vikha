@@ -14,7 +14,9 @@ brief; the tie between the work and the issue is the commit footer (every feat, 
 `Refs #<n>`, the last one `Closes #<n>`; `workflow/commit-messages.md`). In its worktree an agent changes files and
 checks them with the stages' own commands, and never commits, pushes, merges or touches another branch: the gate
 runs only in the main copy (`scripts/checks/sandbox_exit_guard.py`), and so does the app. The main session brings
-the worktree's changes into the main copy (`git -C .claude/worktrees/<name> diff HEAD --binary`, then `git apply`),
+the worktree's changes into the main copy (`git -C .claude/worktrees/<name> diff HEAD --binary`, then `git apply`;
+a guard file, `scripts/checks/guarded.py` → `GUARDS`, is left out with `--exclude` and changed with the Edit tool,
+since the sandbox lets no shell command write it),
 runs the gate, commits and pushes them. The worktree then holds uncommitted changes, so Claude Code keeps it
 (`scripts/worktree_remove.sh` removes a worktree only when its branch is merged and nothing in it is uncommitted),
 and the sandbox keeps `.git/worktrees` read-only: the main session removes it with

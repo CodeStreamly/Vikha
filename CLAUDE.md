@@ -9,8 +9,8 @@
   session reads the owner's last words and the open items of the last session; a compacted one, his words kept
   before it), `compact_keep.py` (before a compaction, his last words and git's state are saved word for word in
   `.claude/state/`) and `session_facts.py` (every session starts with the branch, HEAD and changes read now).
-- **Sandbox** (strict): a Bash command cannot write the green records, `.githooks/`, `scripts/quality.sh`,
-  `scripts/checks/` (changed with the Edit tool), `.venv` or `.git/config`, and cannot reach GitHub. The gate runs
+- **Sandbox** (strict): a Bash command cannot write the green records, a guard file (`scripts/checks/guarded.py` →
+  `GUARDS`; changed with the Edit tool), `.venv` or `.git/config`, and cannot reach GitHub. The gate runs
   exactly as `bash scripts/quality.sh` (no `cd`, no pipe): the only form that runs outside the sandbox and can record
   a green run. A push runs only from the main copy. The other commands that run outside the sandbox are
   `sandbox.excludedCommands` in `.claude/settings.json`, each alone in its call, in exactly that form; each script

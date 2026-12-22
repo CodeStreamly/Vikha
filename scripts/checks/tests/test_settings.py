@@ -6,14 +6,15 @@ from __future__ import annotations
 
 import re
 import subprocess
-from pathlib import Path
+from fnmatch import fnmatchcase
+from pathlib import Path, PurePosixPath
 from typing import NotRequired, TypedDict
 
 import pytest
 from guarded import APPROVALS, GUARDS
 from parsing import firsts
 from pydantic import TypeAdapter
-from repo import ROOT
+from repo import ROOT, repository_files
 
 
 class Hook(TypedDict):
@@ -138,6 +139,30 @@ def test_the_permissions_deny_the_approvals_and_ask_before_every_guard() -> None
     unsandboxed = ["tasks_pull", "tasks_board", "board_cards", "board_move", "parsing", "repo", "release_merge"]
     unsandboxed += ["design_pull"]
     assert {f"Edit(/scripts/checks/{name}.py)" for name in unsandboxed} <= set(permissions["ask"])
+
+
+class Filesystem(TypedDict):
+    denyWrite: list[str]
+
+
+class Sandbox(TypedDict):
+    filesystem: Filesystem
+
+
+class Sandboxed(TypedDict):
+    sandbox: Sandbox
+
+
+def test_no_shell_command_writes_a_guard_file() -> None:
+    """The sandbox names each guard file by its path: a pattern such as `**/tsconfig*.json` would also close the
+    packages' own files, which an install writes, and works on macOS only (docs: sandbox path prefixes)."""
+    sandbox = TypeAdapter(Sandboxed).validate_json((ROOT / ".claude/settings.json").read_bytes())["sandbox"]
+    closed = [PurePosixPath(path) for path in sandbox["filesystem"]["denyWrite"] if path.startswith("./")]
+    files = [PurePosixPath(path.relative_to(ROOT).as_posix()) for path in repository_files()]
+    globs = {*GUARDS, *(glob.removeprefix("**/") for glob in GUARDS)}  # `**/` also matches the root itself
+    guards = [file for file in files if any(fnmatchcase(str(file), glob) for glob in globs)]
+    assert PurePosixPath("apps/gantt/server/tsconfig.json") in guards
+    assert [str(guard) for guard in guards if not any(guard.is_relative_to(path) for path in closed)] == []
 
 
 def test_every_hook_script_is_measured_by_coverage() -> None:

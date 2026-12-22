@@ -204,8 +204,8 @@ def folder(node: Node, status: dict[int, str]) -> str | None:
 
 
 def plain(text: str) -> str:
-    """A text of GitHub's with this system's line ends and no blank edges."""
-    return text.replace("\r\n", "\n").strip()
+    """A text of GitHub's with this system's line ends, whatever ended its lines, and no blank edges."""
+    return "\n".join(text.splitlines()).strip()
 
 
 def said(node: Node) -> tuple[Said, ...]:
