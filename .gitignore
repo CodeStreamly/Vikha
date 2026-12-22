@@ -9,6 +9,8 @@ apps/gantt/data/
 # Mutation testing (Stryker, mutmut): reports and working copies
 **/reports/mutation/
 **/reports/coverage/
+# Vitest keeps each worker's coverage here while its tests run
+**/coverage/.tmp/
 **/.stryker-tmp/
 **/mutants/
 

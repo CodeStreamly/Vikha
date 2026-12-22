@@ -127,8 +127,8 @@ wanted() {
 }
 
 # The server's database tests run on the local Supabase's Postgres (apps/gantt/supabase), when no other is given and
-# server:test is in this run: each test makes a throwaway database of its own there and drops it.
-if [[ -z "${TEST_DATABASE_URL:-}" ]] && wanted "server:test" && command -v supabase >/dev/null; then
+# a stage that runs them is in this run: each test makes a throwaway database of its own there and drops it.
+if [[ -z "${TEST_DATABASE_URL:-}" ]] && { wanted "server:test" || wanted "server:mutation-changed" || wanted "mutation:server"; } && command -v supabase >/dev/null; then
   supabase_url=$(supabase status --workdir apps/gantt -o env 2>/dev/null | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
   if [[ -n "${supabase_url}" ]]; then export TEST_DATABASE_URL="${supabase_url}"; fi
 fi
