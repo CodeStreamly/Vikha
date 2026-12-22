@@ -346,6 +346,7 @@ web/src/                    the page (TypeScript)
                             httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts DecideForm, signInHere.ts the ways in for a person not signed in on either;
+                            arriving.ts picks the start's screen: the name, the sign-in or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time
   index.html, main.ts       the page and its composition root

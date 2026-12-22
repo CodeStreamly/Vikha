@@ -35,13 +35,14 @@ import { WorkspaceSetupKeeper } from './application/workspaceSetup.ts';
 import { openSetup } from './presentation/workspaceSetup.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
+import { arrive } from './presentation/arriving.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
-import { mustSignIn, readSession, signOut, type PageSession } from './application/session.ts';
+import { readSession, signOut, type PageSession } from './application/session.ts';
 import { httpSession } from './infrastructure/httpSession.ts';
 import { moveToHttps } from './application/secureAddress.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
 import { httpWho } from './infrastructure/httpWho.ts';
-import { enterAs, mustSayWho, readsMembers, signInWays } from './application/who.ts';
+import { enterAs, readsMembers, signInWays } from './application/who.ts';
 import { mountWho } from './presentation/who.ts';
 import { httpMatch } from './infrastructure/httpMatch.ts';
 import { mustMatch, readMatch, skipMatch, type MatchOffer } from './application/match.ts';
@@ -240,7 +241,9 @@ async function openEntered(session: PageSession): Promise<void> {
 void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), reporter }).then(async (isMoving) => {
   if (isMoving) return;
   const session = await readSession(sessions, reporter);
-  if (mustSayWho(session)) sayWho(session);
-  else if (mustSignIn(session)) mountSignIn(window);
-  else void openEntered(session);
+  arrive(window, session, {
+    sayWho,
+    signIn: mountSignIn,
+    open: (entered) => void openEntered(entered),
+  });
 });
