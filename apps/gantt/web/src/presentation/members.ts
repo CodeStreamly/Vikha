@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** «Team and access» as GanttApp's props: who is in the workspace with their access, and the save that changes it. */
-import type { GanttAppProps, WorkspaceMember } from '../../../design-system/index.d.ts';
+import type { GanttAppProps, GanttLoadResult, WorkspaceMember } from '../../../design-system/index.d.ts';
 
 /** The members and their save, as they stand at a draw; null members when the server could not give them. */
 export interface TeamState {
@@ -20,4 +20,16 @@ export interface TeamState {
 export function withMembers(props: GanttAppProps, team: TeamState): GanttAppProps {
   if (team.members === null || props.data === undefined) return props;
   return { ...props, data: { ...props.data, members: team.members }, onMemberSave: team.onMemberSave };
+}
+
+/** The refresh whose plan has the members the host has then, so a refresh takes nobody's access off the page. */
+export function refreshing(deps: {
+  readonly onRefresh: () => Promise<GanttLoadResult>;
+  readonly team: () => TeamState;
+}): () => Promise<GanttLoadResult> {
+  return async () => {
+    const read = await deps.onRefresh();
+    const { members } = deps.team();
+    return members === null ? read : { ...read, data: { ...read.data, members } };
+  };
 }

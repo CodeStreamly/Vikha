@@ -20,7 +20,8 @@ import type {
   GanttSettingsShape,
   SignInProps,
 } from '../../../design-system/index.d.ts';
-import { withMembers, type TeamState } from './members.ts';
+import { refreshing, withMembers, type TeamState } from './members.ts';
+import { keepingPlan } from './keptPlan.ts';
 import { whoProps, type SignedInHere } from './signedIn.ts';
 import type { SharedSettings } from '../application/ports.ts';
 import type { Opened } from '../application/loadPlan.ts';
@@ -34,8 +35,7 @@ import { helpProps } from './helpProps.ts';
  *
  * @remarks
  * The bundle's types declare GanttApp as a method, yet React only calls it as a plain function, so `this` plays no
- * part: typing it here as a function component says so to the type checker. The browser's window is one; `#root` is
- * any element ReactDOM takes, which only it reads.
+ * part, as typing it as a function component says. `#root` is any element ReactDOM takes, which only it reads.
  */
 export interface Host {
   readonly document: { getElementById(id: string): object | null };
@@ -134,7 +134,8 @@ export function mountPage(
 ): (opened: Opened | 'loading', settings: Partial<GanttSettingsShape> | null) => void {
   const { React, ReactDOM, Vikha } = deps.window;
   const root = ReactDOM.createRoot(mountPoint(deps.window, 'root'));
-  const wired: PropDeps = { ...deps, share: (s) => Vikha.GanttSettings.shared(s) };
+  const kept = keepingPlan();
+  const wired: PropDeps = { ...deps, onRefresh: refreshing(deps), share: (s) => Vikha.GanttSettings.shared(s) };
   return (opened, settings) => {
     const props: GanttAppProps = {
       ...appProps(opened, wired, settings),
@@ -144,6 +145,6 @@ export function mountPage(
       ...whoProps(deps.signedIn),
       support: SUPPORT,
     };
-    root.render(React.createElement(Vikha.GanttApp, withMembers(props, deps.team())));
+    root.render(React.createElement(Vikha.GanttApp, kept(opened, withMembers(props, deps.team()))));
   };
 }

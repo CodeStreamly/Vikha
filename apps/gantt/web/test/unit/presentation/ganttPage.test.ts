@@ -14,6 +14,7 @@ import { versionProps } from '../../../src/presentation/versionProps.ts';
 import { plan, makeShared } from '../../fixtures.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
+import { prepare } from '../../../src/domain/plan.ts';
 import { DOMAIN_RULES } from '../../../src/application/rules.ts';
 
 const unused = () => Promise.reject(new Error('unused'));
@@ -203,6 +204,35 @@ void test('a draw carries the members the host has at that draw', () => {
     drawn.props.map((p) => p.data?.members),
     [undefined, [{ person: 'dev-1', role: 'finance', state: 'active' }]],
   );
+});
+
+void test('a redraw of the same opened plan hands GanttApp the plan it has, so nothing refreshed or saved is dropped', () => {
+  const drawn = makeDrawn();
+  const members = () => [{ person: 'dev-1', role: 'finance' as const, state: 'active' as const }];
+  const draw = mountPage({
+    ...makePageDeps(makeHost(PAGE, drawn)),
+    team: () => ({ members: members(), onMemberSave: () => Promise.reject(new Error('unused')) }),
+  });
+  const opened = { plan: plan(), strip: '', state: 'ready' } as const;
+  draw('loading', {});
+  draw(opened, null);
+  draw(opened, null);
+  draw({ ...opened }, null);
+  const [loading, first, again, reopened] = drawn.props.map((p) => p.data);
+  assert.deepEqual([loading === first, first === again, again === reopened], [false, true, false]);
+  assert.deepEqual([first?.items.length, first?.members], [plan().items.length, members()]);
+});
+
+void test('a refreshed plan carries the members the host has then, as the opened one does', async () => {
+  const drawn = makeDrawn();
+  const members = [{ person: 'dev-1', role: 'finance' as const, state: 'active' as const }];
+  const draw = mountPage({
+    ...makePageDeps(makeHost(PAGE, drawn)),
+    onRefresh: () => Promise.resolve({ data: prepare(plan()) }),
+    team: () => ({ members, onMemberSave: () => Promise.reject(new Error('unused')) }),
+  });
+  draw('loading', {});
+  assert.deepEqual(await drawn.props[0]?.onRefresh?.(), { data: { ...prepare(plan()), members } });
 });
 
 void test('every drawn state carries Connections and the workspace’s settings as the host has them at that draw', () => {
