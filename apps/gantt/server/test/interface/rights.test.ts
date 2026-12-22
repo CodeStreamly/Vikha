@@ -118,7 +118,7 @@ async function withoutSignIn(): Promise<(path: string) => Promise<readonly [numb
   const app = makeApp(await services(root, new KeptReports()), { static: root, hosts: new Set() });
   return async (path) => {
     const answer = await app.fetch(new Request(`http://127.0.0.1${path}`, { headers: { Host: '127.0.0.1' } }));
-    return [answer.status, answer.status === 200 ? await answer.json() : null];
+    return [answer.status, await answer.json()];
   };
 }
 
@@ -126,8 +126,8 @@ test('a copy where nobody signs in has no «Team and access» and serves the pla
   const send = await withoutSignIn();
   const [members, plan] = [await send('/api/members'), await send('/api/plan')];
   assert.deepEqual(
-    [members[0], plan[0], moneyIn(plan)],
-    [404, 200, ['payments', 'finance', 'paymentsAsOf', 'unplaced', 'costs']],
+    [members, plan[0], moneyIn(plan)],
+    [[404, { error: 'Not Found' }], 200, ['payments', 'finance', 'paymentsAsOf', 'unplaced', 'costs']],
   );
 });
 

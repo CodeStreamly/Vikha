@@ -1,0 +1,63 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The app of a copy whose own sign-in client is kept, replaced or removed while it runs, asked without a socket.
+ *
+ * @remarks
+ * The provider is in memory (`ownSignIn.ts`) and says Dana of Acme came, who is on the team of the copy's workspace.
+ */
+import { OwnSignIn } from '../src/application/ownSignIn.ts';
+import type { KeptClient } from '../src/application/signInPorts.ts';
+import { SignInService } from '../src/application/signIn.ts';
+import { TeamAccess } from '../src/application/teamAccess.ts';
+import { makeApp } from '../src/interface/http.ts';
+import { CountingSecrets } from './access.ts';
+import { followedOver, type MemoryFeed } from './changing.ts';
+import { openKeptCopy } from './copying.ts';
+import { makeEntry } from './naming.ts';
+import { makeGoogle, MemoryClients, MemorySessions } from './ownSignIn.ts';
+import { folder, KeptReports, services } from './serving.ts';
+
+/** A request to the copy: its address, and the Cookie header and JSON body sent (none: a GET). */
+interface Sent {
+  readonly url: string;
+  readonly cookie?: string;
+  readonly body?: unknown;
+}
+
+/** The copy: how it answers a request, its own client, the sessions it gives and the feed its streams hear. */
+interface ChangingCopy {
+  readonly send: (sent: Sent) => Promise<Response>;
+  readonly own: OwnSignIn;
+  readonly sessions: MemorySessions;
+  readonly feed: MemoryFeed;
+}
+
+/** The copy that answers this host name beside its machine's, keeping this client (none by default). */
+export async function openChangingCopy(client: KeptClient | null = null, host = 'vikha.local'): Promise<ChangingCopy> {
+  const [root, sessions, { copy: workspace, door, members }] = [folder(), new MemorySessions(), await openKeptCopy()];
+  const own = await OwnSignIn.open(
+    new MemoryClients(client),
+    (kept) => makeGoogle(undefined, { client: kept, sessions }).google,
+  );
+  const over = await services(root, new KeptReports());
+  const team = new TeamAccess(workspace, members);
+  const { changes, feed } = followedOver({ ...over, workspace, team });
+  const running = {
+    ...{ ...over, workspace, team, changes, entry: makeEntry(workspace) },
+    get signIn(): SignInService | null {
+      const identities = own.identities();
+      return identities === null ? null : new SignInService(identities, new CountingSecrets(), door);
+    },
+  };
+  const app = makeApp(running, { static: root, hosts: new Set([host]) });
+  const send = async ({ url, cookie = '', body }: Sent): Promise<Response> => {
+    const text = body === undefined ? null : JSON.stringify(body);
+    const headers = {
+      ...{ Host: new URL(url).host, Cookie: cookie },
+      ...{ 'Content-Type': 'application/json', 'Content-Length': String(text?.length ?? 0) },
+    };
+    return app.fetch(new Request(url, { method: text === null ? 'GET' : 'POST', headers, body: text }));
+  };
+  return { send, own, sessions, feed };
+}

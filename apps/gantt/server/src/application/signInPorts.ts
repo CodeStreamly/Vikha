@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What signing a person in needs: the sign-in server (`ports.ts` hands it on), and the copy's door. */
+import type { SignInReturns } from './signInReturns.ts';
 import type { Newcomer } from '../domain/demo.ts';
 import type { Team } from '../domain/team.ts';
 import type { WorkspaceRole } from '../domain/workspace.ts';
@@ -55,13 +56,13 @@ export interface SignInAnswer {
 }
 
 /**
- * Why there is no session: `reason` is for the person; `why` marks the one refusal the copy's owner can lift, an
- * address known as another account's.
+ * Why there is no session: `reason` is for the person; `why` marks a refusal the copy's owner can lift, an address
+ * known as another account's or one the provider does not answer for.
  */
 export interface NotSignedIn {
   readonly ok: false;
   readonly reason: string;
-  readonly why?: 'address of another account';
+  readonly why?: 'address of another account' | 'address not vouched for';
 }
 
 /** What came of a sign-in: a session, or the reason there is none. */
@@ -69,6 +70,9 @@ export type Exchanged = { readonly ok: true; readonly session: Session } | NotSi
 
 /** What came of a sign-in the copy let in: the session and whose it is, or the reason there is none. */
 export type Finished = { readonly ok: true; readonly session: Session; readonly person: SignedIn } | NotSignedIn;
+
+/** The copy's own word on a person the provider proved: why they may not come in; null when they are admitted. */
+export type Admission = (person: SignedIn) => Promise<NotSignedIn | null>;
 
 /**
  * The copy's sign-in server and the ways it is set up to sign a person in.
@@ -78,12 +82,20 @@ export type Finished = { readonly ok: true; readonly session: Session; readonly 
  * names one, so another way is one more setting, not a change here.
  */
 export interface Identities {
+  /** The one address its answers come to; null when each comes to the address its sign-in began at. */
+  readonly returns: SignInReturns | null;
   /** The ways a person may sign in with, as the page offers them; none when sign-in is not set up. */
   ways(): readonly string[];
   /** Where to send the browser to sign in this way; the answer comes back to `back` with a code for this challenge. */
   startUrl(way: string, back: string, asked: SignInAsked): string;
-  /** The session for the code the answer brought, proven by what the sign-in was begun with. */
-  exchange(answer: SignInAnswer, proof: SignInProof): Promise<Exchanged>;
+  /**
+   * The session for the code the answer brought, proven by what the sign-in was begun with.
+   *
+   * @remarks
+   * A server that keeps more of a person than their session asks `admission` first and keeps nothing of one refused;
+   * any other may leave it, since a session of someone not admitted is ended at once.
+   */
+  exchange(answer: SignInAnswer, proof: SignInProof, admission: Admission): Promise<Exchanged>;
   /** The person whose access token this is, checked with the server; null when it refuses the token. */
   person(access: string): Promise<SignedIn | null>;
   /** A new session for the refresh token; null when the server refuses it (signed out, used, expired). */
@@ -103,12 +115,25 @@ export interface CopyClient {
   secret(): string;
 }
 
+/** The copy's own client as kept: its secret null when the copy's key no longer opens its seal, which is reported. */
+export interface KeptClient extends Omit<CopyClient, 'secret'> {
+  /** The client's secret, opened at each call; null when it cannot be. */
+  secret(): string | null;
+}
+
 /** Where the copy keeps its own client: one, or none while sign-in with it is off. */
 export interface CopyClients {
   /** The client kept; null when none is. */
-  kept(): Promise<CopyClient | null>;
-  /** Keep this client in place of the one kept, saying who set it. */
-  keep(client: CopyClient, by: string): Promise<void>;
+  kept(): Promise<KeptClient | null>;
+  /**
+   * Keep this client in place of the one kept, saying who set it, and give it as kept.
+   *
+   * @remarks
+   * Every session the client before it gave ends, unless it is the same client with another secret or audience.
+   */
+  keep(client: CopyClient, by: string): Promise<KeptClient>;
+  /** Keep none: every session the client gave ends; whose each address is stays known. */
+  remove(): Promise<void>;
 }
 
 /** An account as a session of the copy's own keeps it: its id at the provider is the person, its email may change. */
@@ -120,14 +145,24 @@ export interface OwnSession {
   readonly endsAt: number;
 }
 
+/** A session as it begins: also the client that gives it. */
+export interface BegunSession extends OwnSession {
+  readonly client: string;
+}
+
+/** What came of beginning a session: anything but `begun` kept nothing. */
+export type Beginning = 'begun' | 'address of another account' | 'client gone';
+
 /**
  * The sessions of a copy that signs its people in itself, and the account each address belongs to.
  *
  * @security every session's token - kept only as its digest, so what is kept opens no session
  */
 export interface SignInSessions {
-  /** Keep the session, those ended by `now` dropped; false, and nothing kept, when its address is another account's. */
-  begin(digest: string, session: OwnSession, now: number): Promise<boolean>;
+  /** The account this address is known as; null when it is nobody's yet. */
+  accountWith(email: string): Promise<string | null>;
+  /** Keep the session, those ended by `now` dropped, unless its address is another account's or its client is not the one kept now. */
+  begin(digest: string, session: BegunSession, now: number): Promise<Beginning>;
   /** The session with this digest; null when none is kept or it ended by `now`. */
   live(digest: string, now: number): Promise<OwnSession | null>;
   /** Let the session end at `endsAt` instead; false when none is kept or it ended by `now`. */

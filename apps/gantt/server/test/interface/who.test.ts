@@ -158,6 +158,17 @@ test('#371: a name whose mark is not even a mark of this length is no sign-in, n
   ]);
 });
 
+test('a name the copy keeps opens nothing with a mark the copy did not give', async () => {
+  const send = await appOver();
+  await send({ path: '/api/who', body: { name: 'Ola' } });
+  const cookie = makeNameCookie('Ola', { kind: 'name', name: 'Ola', mark: 'forged' });
+  assert.deepEqual(await send({ path: '/api/session', cookie }), [
+    401,
+    { error: 'Enter first', ways: ['name'], empty: false, names: ['Ola'] },
+    '',
+  ]);
+});
+
 test('signing out forgets the person, and the session asks again', async () => {
   const send = await appOver();
   const [, , cookie] = await send({ path: '/api/who', body: { name: 'Ola' } });

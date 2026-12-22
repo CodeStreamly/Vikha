@@ -7,11 +7,13 @@
  * @remarks
  * An address belongs to the first account that came with it, by the database's own unique constraint, so of two
  * accounts coming with one address at once only one gets in. An account whose address changed takes the new one, in its
- * other sessions too, and its old address is free.
+ * other sessions too, and its old address is free. A session begins only while the client that gives it is the one
+ * kept: the client's row is held by a shared lock until the session is in, so whoever replaces or removes the client
+ * waits, and then ends that session with the others.
  */
 import { sql, type RawBuilder } from 'kysely';
 import type { SignInSessions } from '../../application/ports.ts';
-import type { OwnSession } from '../../application/signInPorts.ts';
+import type { BegunSession, Beginning, OwnSession } from '../../application/signInPorts.ts';
 import { DbStore } from './queries.ts';
 
 /** This second since the epoch, as the database's moment. */
@@ -26,22 +28,33 @@ function isAnothersAddress(error: unknown): boolean {
 
 /** The sessions and accounts, in the database. */
 export class DbSignInSessions extends DbStore implements SignInSessions {
-  /** Keep the session, those ended by `now` dropped; false, and nothing kept, when its address is another account's. */
-  async begin(digest: string, session: OwnSession, now: number): Promise<boolean> {
+  /** The account this address is known as, whatever its case; null when it is nobody's yet. */
+  async accountWith(email: string): Promise<string | null> {
+    const row = await this.db
+      .selectFrom('sign_in_accounts')
+      .select('sub')
+      .where('email', '=', email.toLowerCase())
+      .executeTakeFirst();
+    return row?.sub ?? null;
+  }
+
+  /** Keep the session, those ended by `now` dropped, unless its address is another account's or its client is not the one kept now. */
+  async begin(digest: string, session: BegunSession, now: number): Promise<Beginning> {
     try {
-      await this.#keep(digest, session, now);
-      return true;
+      return (await this.#keep(digest, session, now)) ? 'begun' : 'client gone';
     } catch (error: unknown) {
-      if (isAnothersAddress(error)) return false;
+      if (isAnothersAddress(error)) return 'address of another account';
       throw error;
     }
   }
 
-  /** The account with its address, then the session, in one transaction. */
-  async #keep(digest: string, { person, endsAt }: OwnSession, now: number): Promise<void> {
+  /** The account with its address, then the session, in one transaction; false when the client is not the one kept. */
+  async #keep(digest: string, { person, endsAt, client }: BegunSession, now: number): Promise<boolean> {
     const account = { sub: person.id, email: person.email.toLowerCase() };
     const named = { name: person.name, photo: person.picture, hd: person.domain };
-    await this.db.transaction().execute(async (trx) => {
+    return this.db.transaction().execute(async (trx) => {
+      const giving = trx.selectFrom('copy_sign_in').select('id').where('client_id', '=', client);
+      if ((await giving.forShare().executeTakeFirst()) === undefined) return false;
       await trx.deleteFrom('sign_in_sessions').where('expires_at', '<=', momentOf(now)).execute();
       await trx
         .insertInto('sign_in_accounts')
@@ -53,6 +66,7 @@ export class DbSignInSessions extends DbStore implements SignInSessions {
         .insertInto('sign_in_sessions')
         .values({ token_hash: digest, ...account, ...named, expires_at: momentOf(endsAt) })
         .execute();
+      return true;
     });
   }
 

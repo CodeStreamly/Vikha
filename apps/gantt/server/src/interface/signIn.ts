@@ -1,41 +1,39 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Signing in and out over HTTP: `/auth/start/<way>` sends the browser to the sign-in server, `/auth/back` takes its
- * answer, the sessions live in cookies the page cannot read (`signIns.ts`), and every `/api` route but the session's
- * and the switcher's list needs one.
+ * Signing in and out over HTTP: a sign-in started and answered (`startAndBack.ts`), the sessions in cookies the page
+ * cannot read (`signIns.ts`), and every `/api` route but the session's and the switcher's list in need of one.
  *
  * @remarks
- * A copy without sign-in set up (`Services.signIn` null) has none of these routes and keeps its `/api` open, served
- * only on its own machine's host names, where a person enters it by name (`who.ts`); on its own machine a copy with
- * sign-in offers that way too. Signing in adds the workspace it enters to the browser's list, under that account,
- * beside the others the browser keeps, and opens it; signing out leaves the sign-in the request came through, and
- * every workspace entered with it. A refused or cancelled sign-in goes back to the page as `/?signIn=<reason>`, which
- * the page shows on its sign-in screen. The tokens never reach the page, a log line or an error report.
+ * Whether sign-in is set up is asked for each request, once (`signInOf`). A copy without it (`Services.signIn` null)
+ * answers these routes 404 and keeps its `/api` open, served only on its own machine's host names, where a person
+ * enters it by name (`who.ts`); on its own machine a copy with sign-in offers that way too. Signing in adds the
+ * workspace it enters to the browser's list, under that account, beside the others the browser keeps, and opens it;
+ * signing out leaves the sign-in the request came through, and every workspace entered with it. The tokens never reach
+ * the page, a log line or an error report.
  */
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
-import { json, keptBy, siteOrigin, type Bound, type Ctx } from './answering.ts';
-import { begunLine, begunProof, NO_BEGUN } from './begunSignIn.ts';
-import { bare, cookie, cookieOf } from './cookies.ts';
+import { json, keptBy, type Bound, type Ctx } from './answering.ts';
+import { bare, cookie } from './cookies.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import {
   carried,
   chosenSignIn,
-  enteringLines,
+  doorsOf,
   keptSignIns,
   leavingLines,
-  OPEN,
   personBy,
   renewedLines,
-  slotFor,
+  signInOf,
   takenOver,
   type Doors,
 } from './signIns.ts';
 import { isLocalCopy } from './hosts.ts';
-import { FORGOTTEN, toldOf, waysHere, whoRoutes } from './who.ts';
+import { startAndBack } from './startAndBack.ts';
+import { FORGOTTEN, leftByName, toldOf, waysHere, whoRoutes } from './who.ts';
 
 /** The answer to a request without a session. */
 const SIGN_IN_FIRST = 'Sign in first';
@@ -54,16 +52,6 @@ interface Found {
   readonly asked: string | null;
   /** The name typed, for a person entered by name; null for an account. */
   readonly name: string | null;
-}
-
-/** An answer sending the browser elsewhere, with these cookies set. */
-function sentTo(c: Ctx, location: string, cookies: readonly string[]): Response {
-  return bare(c, { status: 302, cookies, location });
-}
-
-/** The page, told why the sign-in did not happen. */
-function refused(c: Ctx, reason: string): Response {
-  return sentTo(c, `/?signIn=${encodeURIComponent(reason)}`, [NO_BEGUN]);
 }
 
 /**
@@ -103,9 +91,10 @@ async function requestPerson(c: Ctx, doors: Doors): Promise<Found | null> {
  * A renewed session goes back in the answer's cookies. On a copy without sign-in the person entered by name is found,
  * and nobody is still let through.
  */
-function sessionGuard(doors: Doors): MiddlewareHandler<Bound> {
+function sessionGuard(services: Services): MiddlewareHandler<Bound> {
   return async (c, next) => {
     if (!isClosed(c)) return next();
+    const doors = doorsOf(c, services);
     const found = await requestPerson(c, doors);
     if (found === null) return doors.signIn === null ? next() : json(c, 401, { error: SIGN_IN_FIRST });
     c.set('signedIn', found.person);
@@ -117,39 +106,6 @@ function sessionGuard(doors: Doors): MiddlewareHandler<Bound> {
     if (renewed !== null) for (const line of renewedLines(found.by, renewed)) c.res.headers.append('Set-Cookie', line);
     return undefined;
   };
-}
-
-/** The account's session kept, the workspace it is served entered with it and opened, the begun sign-in dropped. */
-async function signedInto(
-  c: Ctx,
-  served: ServedWorkspaces,
-  finished: { readonly person: SignedIn; readonly session: Session },
-): Promise<Response> {
-  const { person, session } = finished;
-  const workspace = (await served.forPerson(person.email, cookieOf(c, OPEN) ?? null)).workspace.held();
-  const way = { kind: 'account', session, email: person.email } as const;
-  const signIn: KeptSignIn = { slot: slotFor('account', person.id), way, entered: [] };
-  const entered = workspace === null ? null : { id: workspace.id, name: workspace.name };
-  return sentTo(c, '/', [...enteringLines(keptSignIns(c), signIn, entered), NO_BEGUN]);
-}
-
-/** The start and the answer of a sign-in. */
-function startAndBack(app: Hono<Bound>, signIn: SignInService, served: ServedWorkspaces): void {
-  app.get('/auth/start/:way{[a-z_]{1,32}}', (c) => {
-    const begun = signIn.begin(c.req.param('way'), `${siteOrigin(c)}/auth/back`);
-    if (begun === null) return json(c, 404, { error: 'Not Found' });
-    return sentTo(c, begun.url, [begunLine(begun.proof)]);
-  });
-  app.get('/auth/back', async (c) => {
-    const [code, proof] = [c.req.query('code'), begunProof(c)];
-    const error = c.req.query('error_description') ?? c.req.query('error');
-    if (error !== undefined) return refused(c, error);
-    if (code === undefined || proof === null) return refused(c, 'The sign-in expired; start it again');
-    const answer = { code, state: c.req.query('state') ?? '', back: `${siteOrigin(c)}/auth/back` };
-    const finished = await signIn.finish(answer, proof);
-    if (!finished.ok) return refused(c, finished.reason);
-    return signedInto(c, served, finished);
-  });
 }
 
 /**
@@ -192,6 +148,12 @@ async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown
   return person ? toldOf(person) : null;
 }
 
+/** The ways into the copy the request may use, and what a browser that took none is told. */
+function offered(c: Ctx, signIn: SignInService | null): { readonly error: string; readonly ways: readonly string[] } {
+  if (signIn === null) return { error: 'Enter first', ways: waysHere(c, []) };
+  return { error: SIGN_IN_FIRST, ways: waysHere(c, signIn.ways()) };
+}
+
 /** The names the copy was entered by, as the sign-in lists them, on a copy on its own machine only (#379). */
 async function namesHere(c: Ctx, services: Services): Promise<{ names?: string[] }> {
   return isLocalCopy(c) ? { names: await services.entry.known() } : {};
@@ -202,10 +164,10 @@ async function namesHere(c: Ctx, services: Services): Promise<{ names?: string[]
  * in on a copy on its own machine, also the names it was entered by.
  */
 function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
-  const doors = { signIn: services.signIn, entry: services.entry, names: services.names };
-  const error = services.signIn === null ? 'Enter first' : SIGN_IN_FIRST;
   app.get('/api/session', async (c) => {
-    const about = { ways: waysHere(c, services.signIn?.ways() ?? []), empty: services.workspace.isEmpty() };
+    const doors = doorsOf(c, services);
+    const { error, ways } = offered(c, doors.signIn);
+    const about = { ways, empty: services.workspace.isEmpty() };
     const found = await requestPerson(c, doors);
     const person = found === null ? null : await viewerIn(found, served);
     if (found === null || person === null) return json(c, 401, { error, ...about, ...(await namesHere(c, services)) });
@@ -216,13 +178,21 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
   });
 }
 
-/** Entering by name on the copy's own machine (`who.ts`), the session, and sign-in's routes and guard when it is set up. */
+/**
+ * Entering by name on the copy's own machine (`who.ts`), the session, sign-in's routes and the guard: each request by
+ * the sign-in the copy has when it comes.
+ */
 export function signInRoutes(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
-  const { signIn, entry, names } = services;
+  app.use((c, next) => {
+    c.set('signIn', services.signIn);
+    return next();
+  });
   whoRoutes(app, services, served);
   sessionRoute(app, services, served);
-  app.use(sessionGuard({ signIn, entry, names }));
-  if (signIn === null) return;
-  startAndBack(app, signIn, served);
-  app.post('/api/sign-out', async (c) => signedOut(c, signIn));
+  app.use(sessionGuard(services));
+  startAndBack(app, served);
+  app.post('/api/sign-out', async (c) => {
+    const signIn = signInOf(c);
+    return signIn === null ? leftByName(c) : signedOut(c, signIn);
+  });
 }

@@ -131,6 +131,8 @@ function isRefusal(answer: HttpAnswer): boolean {
 
 /** Supabase Auth over plain HTTP. */
 export class SupabaseIdentities implements Identities {
+  /** None: the server takes each answer itself and sends it on to the address its sign-in began at. */
+  readonly returns = null;
   readonly #auth: SupabaseAuth;
   readonly #send: Send;
 

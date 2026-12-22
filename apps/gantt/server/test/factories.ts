@@ -27,8 +27,8 @@ type Member = Team['members'][number];
 type RawChange = NonNullable<RawHistory['items']>[number];
 
 /** An invented email at Acme: `dana@acme.example` by default. */
-export function makeEmail(name = 'dana'): string {
-  return `${name}@acme.example`;
+export function makeEmail(name = 'dana', domain = 'acme.example'): string {
+  return `${name}@${domain}`;
 }
 
 /** Dana, developer `dev-1`: 40 hours a week, no aliases, no email, never away. */

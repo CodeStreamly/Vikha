@@ -7,7 +7,7 @@
 import { memberByEmail } from '../domain/team.ts';
 import type { WorkspaceRole } from '../domain/workspace.ts';
 import type { Identities, Secrets } from './ports.ts';
-import type { Door, Finished, Session, SignedIn, SignInAnswer, SignInProof } from './signInPorts.ts';
+import type { Door, Finished, NotSignedIn, Session, SignedIn, SignInAnswer, SignInProof } from './signInPorts.ts';
 
 /** A sign-in begun: where the browser goes, and the proof it keeps until its answer comes back. */
 interface Begun {
@@ -54,6 +54,11 @@ export function doorOf(served: Omit<Door, 'belongs'>, belongs: Door['belongs']):
   };
 }
 
+/** The refusal of someone, by their address, who belongs nowhere in the copy. */
+function notAdmitted(who: string): NotSignedIn {
+  return { ok: false, reason: `${who} may not sign in to this copy; ask its owner to add you` };
+}
+
 /** Signing in and out over the copy's sign-in server. */
 export class SignInService {
   readonly #identities: Identities;
@@ -90,12 +95,28 @@ export class SignInService {
     return this.#identities.ways();
   }
 
-  /** Start a sign-in this way, its answer coming back to `back`; null when the copy does not offer the way. */
+  /**
+   * Start a sign-in this way at the address `back`, where its answer ends up; null when the copy does not offer the
+   * way.
+   */
   begin(way: string, back: string): Begun | null {
     if (!this.#identities.ways().includes(way)) return null;
-    const [verifier, state, nonce] = [this.#secrets.secret(), this.#secrets.secret(), this.#secrets.secret()];
+    const [verifier, secret, nonce] = [this.#secrets.secret(), this.#secrets.secret(), this.#secrets.secret()];
+    const state = this.#identities.returns?.state(secret, back) ?? secret;
     const asked = { challenge: this.#secrets.challenge(verifier), state, nonce };
-    return { url: this.#identities.startUrl(way, back, asked), proof: { verifier, state, nonce } };
+    return { url: this.#identities.startUrl(way, this.#answered(back), asked), proof: { verifier, state, nonce } };
+  }
+
+  /** The address the provider answers a sign-in begun at `back`: the registered one, where there is one. */
+  #answered(back: string): string {
+    return this.#identities.returns?.registered() ?? back;
+  }
+
+  /** Where an answer with this state that came to `back` belongs: the address its sign-in began at; null when to none. */
+  belongsAt(state: string | undefined, back: string): string | null {
+    const { returns } = this.#identities;
+    if (returns === null) return back;
+    return state === undefined ? null : returns.backOf(state);
   }
 
   /**
@@ -104,18 +125,23 @@ export class SignInService {
    *
    * @remarks
    * Anyone with an account at the provider can come back with a code; a person whose verified email belongs nowhere
-   * in the copy gets no session: the one just made is ended at once and the reason goes back to the page.
+   * in the copy gets no session: one already made is ended at once and the reason goes back to the page.
    */
   async finish(answer: SignInAnswer, proof: SignInProof): Promise<Finished> {
-    const exchanged = await this.#identities.exchange(answer, proof);
+    const came = { ...answer, back: this.#answered(answer.back) };
+    const exchanged = await this.#identities.exchange(came, proof, (person) => this.#refusal(person));
     if (!exchanged.ok) return exchanged;
     const person = await this.#identities.person(exchanged.session.access);
-    if (person !== null && ((await this.#welcomed(person)) || (await this.#admits(person)))) {
-      return { ...exchanged, person };
-    }
+    const refusal = person === null ? null : await this.#refusal(person);
+    if (person !== null && refusal === null) return { ...exchanged, person };
     await this.#identities.end(exchanged.session.access);
-    const who = person?.email ?? 'This account';
-    return { ok: false, reason: `${who} may not sign in to this copy; ask its owner to add you` };
+    return refusal ?? notAdmitted('This account');
+  }
+
+  /** Why this person may not come in; null when they are the first into an empty copy, or belong to it. */
+  async #refusal(person: SignedIn): Promise<NotSignedIn | null> {
+    const isIn = (await this.#welcomed(person)) || (await this.#admits(person));
+    return isIn ? null : notAdmitted(person.email);
   }
 
   /** The person a request comes from, its access token renewed when refused; null when nobody or a stranger. */

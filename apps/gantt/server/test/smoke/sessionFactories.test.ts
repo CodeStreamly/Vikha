@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { makeClaims, makeCopyClient, makeSessionPerson } from '../ownSignIn.ts';
+import { makeClaims, makeCopyClient, makeOwnParts, makeReturns, makeSessionPerson } from '../ownSignIn.ts';
 import { makeAnswer, makeOwnerSession, makePersonNamed, makeProof } from '../signingIn.ts';
 
 test("the owner's session is Dana (dev-1) as the owner, Google and the name offered, the copy not empty, fresh on every call", () => {
@@ -81,5 +81,17 @@ test('the provider signs for client-1 what a session keeps of Dana, good for an 
       'sub-dana',
       'sub-dana',
     ],
+  );
+});
+
+test('the answers are a local copy’s at port 63300, opened at vikha.local; what the adapter works with is fresh on every call', () => {
+  const back = 'https://vikha.local/auth/back';
+  assert.deepEqual(
+    [
+      makeReturns().registered(),
+      makeReturns().backOf(makeReturns().state('secret-2', back)),
+      makeOwnParts().sessions === makeOwnParts().sessions,
+    ],
+    ['http://127.0.0.1:63300/auth/back', back, false],
   );
 });

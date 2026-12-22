@@ -18,7 +18,8 @@ import { ChangesService } from './application/changes.ts';
 import { CopyWorkspaces } from './application/copyWorkspaces.ts';
 import { EntryService, type NamedCopy } from './application/entry.ts';
 import { planEventsOver } from './application/planEvents.ts';
-import type { ChangeFeed, Identities, SettingsStore } from './application/ports.ts';
+import type { OwnSignIn } from './application/ownSignIn.ts';
+import type { ChangeFeed, ErrorReporter, Identities, SettingsStore } from './application/ports.ts';
 import { doorOf, SignInService } from './application/signIn.ts';
 import { WorkspaceSwitcher } from './application/switcher.ts';
 import type { Door } from './application/signInPorts.ts';
@@ -26,18 +27,17 @@ import { TeamAccess } from './application/teamAccess.ts';
 import { TrackerMatchService } from './application/trackerMatch.ts';
 import type { Parts } from './application/copyParts.ts';
 import { CopyWorkspace } from './application/workspace.ts';
+import { returnAddresses } from './domain/copyAddress.ts';
 import type { Workspace } from './domain/workspace.ts';
-import { sealerOf, settle, value, type Env } from './environment.ts';
+import { portOf, sealerOf, settle, value, type Env } from './environment.ts';
 import { DbBelonging } from './infrastructure/database/belonging.ts';
-import { DbCopyClients } from './infrastructure/database/copyClients.ts';
 import { DbEnteredNames } from './infrastructure/database/enteredNames.ts';
 import { DbMembers } from './infrastructure/database/members.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
-import { DbSignInSessions } from './infrastructure/database/signInSessions.ts';
 import { workspaceStores } from './infrastructure/database/stores.ts';
 import { STUDIO } from './infrastructure/demo/content.ts';
-import { GoogleIdentities } from './infrastructure/google/identities.ts';
+import { ownSignInOver } from './infrastructure/ownSignIn.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
 import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
 import { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
@@ -59,11 +59,16 @@ export function signInAuth(env: Env): SupabaseAuth | null {
   return { browser, server, key: value(env, 'VIKHA_SIGN_IN_KEY'), ways: ways.filter((way) => way !== '') };
 }
 
-/** Signing in with the client the copy keeps of its own; null, and that way off, while it keeps none. */
-export async function ownIdentities(env: Env, db: Kysely<Database>): Promise<Identities | null> {
-  const client = await new DbCopyClients(db, sealerOf(env)).kept();
-  const parts = { sessions: new DbSignInSessions(db), secrets: new NodeSecrets(), moment: new SystemMoment() };
-  return client === null ? null : new GoogleIdentities(client, parts);
+/** The host names the copy answers besides its own machine's (`ALLOWED_HOSTS`), in lower case. */
+export function hostsOf(env: Env): string[] {
+  const hosts = value(env, 'ALLOWED_HOSTS').split(',');
+  return hosts.map((host) => host.trim().toLowerCase()).filter((host) => host !== '');
+}
+
+/** Signing in with the client the copy keeps of its own, on its machine at `VIKHA_PORT` (the port it listens on by default). */
+export function ownSignIn(env: Env, db: Kysely<Database>, reporter: ErrorReporter): Promise<OwnSignIn> {
+  const addresses = returnAddresses(hostsOf(env), value(env, 'VIKHA_PORT', String(portOf(env))));
+  return ownSignInOver(db, { sealer: sealerOf(env), reporter, addresses });
 }
 
 /**
@@ -101,14 +106,14 @@ export function settingsOf(db: Kysely<Database>, workspace: CopyWorkspace): Sett
   return { read: () => own().settings.read(), keep: (document, seen) => own().settings.keep(document, seen) };
 }
 
-/** What a workspace's services are built over: the environment, the database, what the copy shares, its names, its own client. */
+/** What a workspace's services are built over: the environment, the database, what the copy shares, its names, its own sign-in. */
 interface Around {
   readonly env: Env;
   readonly db: Kysely<Database>;
   readonly wide: CopyWide;
   readonly named: NamedCopy;
   readonly feed: ChangeFeed;
-  readonly identities: Identities | null;
+  readonly own: OwnSignIn;
 }
 
 /** The copy as entering by name meets it: the names kept in the database, and its workspaces (#379). */
@@ -121,11 +126,12 @@ export function namedOver(db: Kysely<Database>, workspaces: CopyWorkspaces): Nam
 }
 
 /** The services of one of the copy's workspaces: its plan, money, procurements, stores, team and doors. */
-export function servicesOf({ env, db, wide, named, feed, identities }: Around, workspace: CopyWorkspace): Services {
+export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, workspace: CopyWorkspace): Services {
   const own = heldOwn(db, workspace);
   const settings = settingsOf(db, workspace);
   const team = new TeamAccess(workspace, new DbMembers(db));
   const plans = { last: () => workspace.parts().plans.last() };
+  const door = doorOf(workspace, (email) => named.belongs(email));
   return {
     ...wide,
     get plan() {
@@ -150,11 +156,9 @@ export function servicesOf({ env, db, wide, named, feed, identities }: Around, w
     get connections() {
       return own().connections;
     },
-    signIn: signInFor(
-      env,
-      doorOf(workspace, (email) => named.belongs(email)),
-      identities,
-    ),
+    get signIn() {
+      return signInFor(env, door, ownIn.identities());
+    },
     team,
     entry: new EntryService(workspace, named),
     match: new TrackerMatchService(workspace),

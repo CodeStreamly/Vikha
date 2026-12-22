@@ -15,6 +15,7 @@ import { accessOf, canDo, ROLE_TEMPLATES, type Access, type AccessArea } from '@
 import type { Hono, MiddlewareHandler } from 'hono';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
 import type { Services } from './services.ts';
+import { signInOf } from './signIns.ts';
 import { servicesIn } from './requestWorkspace.ts';
 
 /** A route's need: its method, its path, and the area and level it takes. */
@@ -79,11 +80,13 @@ export function accessIn(c: Ctx, services: Services): Access {
 
 /**
  * The access the person has at this moment, for an answer that goes on after the guard; null once the guard would
- * refuse them the route, which has a need of its own.
+ * refuse them the route, which has a need of its own, or sign-in was set up or taken away since the request came.
  *
- * @security an open stream - a person who left, or lost the area the route needs, is sent nothing more
+ * @security an open stream - a person who left, or lost the area the route needs, or came in by a door since closed,
+ * is sent nothing more
  */
 export async function accessNow(c: Ctx, services: Services): Promise<Access | null> {
+  if ((signInOf(c) === null) !== (services.signIn === null)) return null;
   const person = c.get('signedIn');
   if (person === undefined) return accessIn(c, services);
   const member = await services.team.memberOf(person.email);

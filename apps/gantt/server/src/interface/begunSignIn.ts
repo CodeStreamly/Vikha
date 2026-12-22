@@ -7,14 +7,12 @@
  */
 import { z } from 'zod';
 import type { SignInProof } from '../application/signInPorts.ts';
+import { WAITS } from '../application/signInReturns.ts';
 import type { Ctx } from './answering.ts';
 import { cookie, cookieOf, jsonIn } from './cookies.ts';
 
 /** The cookie's name. */
 const NAME = 'vikha_verifier';
-
-/** How long a begun sign-in waits for its answer, in seconds. */
-const WAITS = 10 * 60;
 
 /** One part of the proof as the cookie holds it. */
 const PART = z.string().min(1).max(2048);

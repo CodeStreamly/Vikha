@@ -14,18 +14,8 @@
  * host a request names.
  */
 import type { MiddlewareHandler } from 'hono';
+import { isLocalHost } from '../domain/copyAddress.ts';
 import type { Bound, Ctx } from './answering.ts';
-
-/** The names of the machine itself. */
-const OWN = new Set(['localhost', '127.0.0.1', '[::1]']);
-
-/** The endings of names that never leave the machine or its network. */
-const ENDINGS = ['.local', '.localhost', '.test'];
-
-/** Whether the host name is the machine's own or a name that never leaves it. */
-function isLocalHost(host: string): boolean {
-  return OWN.has(host) || ENDINGS.some((ending) => host.endsWith(ending));
-}
 
 /** Every request learns whether the copy answering it, on these host names, is local. */
 export function localCopy(hosts: ReadonlySet<string>): MiddlewareHandler<Bound> {

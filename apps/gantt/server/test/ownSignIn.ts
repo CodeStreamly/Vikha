@@ -9,10 +9,22 @@
  */
 import { afterEach, beforeEach, vi } from 'vitest';
 import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose';
-import type { SignInSessions } from '../src/application/ports.ts';
-import type { CopyClient, OwnSession, SessionPerson } from '../src/application/signInPorts.ts';
+import type { CopyClients, SignInSessions } from '../src/application/ports.ts';
+import type {
+  Beginning,
+  BegunSession,
+  KeptClient,
+  CopyClient,
+  NotSignedIn,
+  OwnSession,
+  SessionPerson,
+} from '../src/application/signInPorts.ts';
 import { GoogleIdentities } from '../src/infrastructure/google/identities.ts';
+import { SignInReturns } from '../src/application/signInReturns.ts';
+import { returnAddresses } from '../src/domain/copyAddress.ts';
+import { Sealer } from '../src/infrastructure/sealing.ts';
 import { CountingSecrets, StoppedMoment } from './access.ts';
+import { makeKey } from './workspaces.ts';
 
 /** The second the fakes' clock stands at. */
 export const NOW = 1_800_000_000;
@@ -111,15 +123,27 @@ const FORGED = generateKeyPair('RS256');
 export class MemorySessions implements SignInSessions {
   /** The sessions kept, by the digest of their token. */
   readonly kept = new Map<string, OwnSession>();
-  readonly #accounts = new Map<string, string>();
+  /** The account each address belongs to. */
+  readonly accounts = new Map<string, string>();
+  /** The id of the client the copy keeps. */
+  client = 'client-1';
+  /** How many sessions were ever begun. */
+  begun = 0;
 
-  /** Keep it, unless its address is another account's. */
-  begin(digest: string, session: OwnSession): Promise<boolean> {
+  /** Whose the address is. */
+  accountWith(email: string): Promise<string | null> {
+    return Promise.resolve(this.accounts.get(email) ?? null);
+  }
+
+  /** Keep it, unless its client is gone or its address is another account's. */
+  begin(digest: string, { client, ...session }: BegunSession): Promise<Beginning> {
     const { id, email } = session.person;
-    if ((this.#accounts.get(email) ?? id) !== id) return Promise.resolve(false);
-    this.#accounts.set(email, id);
+    if (client !== this.client) return Promise.resolve('client gone');
+    if ((this.accounts.get(email) ?? id) !== id) return Promise.resolve('address of another account');
+    this.accounts.set(email, id);
     this.kept.set(digest, session);
-    return Promise.resolve(true);
+    this.begun += 1;
+    return Promise.resolve('begun');
   }
 
   /** The session, unless it ended. */
@@ -142,15 +166,75 @@ export class MemorySessions implements SignInSessions {
   }
 }
 
+/** The copy's client in memory. */
+export class MemoryClients implements CopyClients {
+  client: KeptClient | null;
+  /** What every change waits for. */
+  until: Promise<undefined> = Promise.resolve(undefined);
+
+  /** Keeping this client, or none. */
+  constructor(client: KeptClient | null = null) {
+    this.client = client;
+  }
+
+  /** The client kept. */
+  kept(): Promise<KeptClient | null> {
+    return Promise.resolve(this.client);
+  }
+
+  /** Keep this one. */
+  async keep(client: CopyClient): Promise<KeptClient> {
+    await this.until;
+    this.client = client;
+    return client;
+  }
+
+  /** Keep none. */
+  async remove(): Promise<void> {
+    await this.until;
+    this.client = null;
+  }
+}
+
 /** The session the copy gives first: the counting secrets' first token. */
 export const FIRST = { ok: true, session: { access: 'secret-1', refresh: 'secret-1' } };
+
+/** The refusal of an address Google does not answer for. */
+export function makeUnvouched(email: string): NotSignedIn {
+  return {
+    ok: false,
+    reason: `Google answers only for Gmail and Google Workspace addresses, so it cannot say that ${email} is yours; sign in with one of those, or ask the owner of this copy to allow this account`,
+    why: 'address not vouched for',
+  };
+}
+
+/** The answers of a local copy opened at `https://vikha.local` and at port 63300 of its machine, timed by this clock. */
+export function makeReturns(
+  moment = new StoppedMoment(NOW),
+  hosts: readonly string[] = ['vikha.local'],
+): SignInReturns {
+  return new SignInReturns(returnAddresses(hosts, '63300'), new Sealer(makeKey()), moment);
+}
+
+/** What the adapter works with: sessions in memory, counting secrets, a stopped clock and a local copy's answers. */
+export function makeOwnParts({
+  sessions = new MemorySessions(),
+  moment = new StoppedMoment(NOW),
+}: Partial<{ sessions: MemorySessions; moment: StoppedMoment }> = {}): ConstructorParameters<
+  typeof GoogleIdentities
+>[1] {
+  return { sessions, moment, secrets: new CountingSecrets(), returns: makeReturns(moment) };
+}
 
 /** The adapter over this provider, with everything it keeps to and its clock. */
 export function makeGoogle(
   provider = new MemoryProvider(),
-  client: CopyClient = makeCopyClient(),
+  {
+    client = makeCopyClient(),
+    sessions = new MemorySessions(),
+  }: Partial<{ client: KeptClient; sessions: MemorySessions }> = {},
 ): { google: GoogleIdentities; sessions: MemorySessions; moment: StoppedMoment } {
-  const [sessions, moment] = [new MemorySessions(), new StoppedMoment(NOW)];
-  const parts = { sessions, moment, secrets: new CountingSecrets() };
+  const moment = new StoppedMoment(NOW);
+  const parts = makeOwnParts({ sessions, moment });
   return { google: new GoogleIdentities(client, parts, provider.fetch), sessions, moment };
 }

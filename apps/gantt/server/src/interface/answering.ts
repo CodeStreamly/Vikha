@@ -11,6 +11,7 @@
  */
 import type { Access } from '@vikha/domain';
 import type { Context, MiddlewareHandler } from 'hono';
+import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
 import type { Services } from './services.ts';
@@ -18,7 +19,8 @@ import { requestId } from './bodies.ts';
 import { logLine } from './log.ts';
 
 /**
- * What the routes keep about a request: its id, the person its session names once the guard checked it, the browser's
+ * What the routes keep about a request: its id, the copy's sign-in as it stood when the request came (null: none), the
+ * person its session names once the guard checked it, the browser's
  * sign-in it came through (null: the session kept before) and the workspace it asks for, the services of the workspace
  * it is served from, the person's access there.
  */
@@ -26,6 +28,7 @@ export interface Bound {
   Variables: {
     requestId: string;
     isLocalCopy?: boolean;
+    signIn?: SignInService | null;
     signedIn?: SignedIn;
     renewed?: Session | null;
     signedInBy?: KeptSignIn | null;

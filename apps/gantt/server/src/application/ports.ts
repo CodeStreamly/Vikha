@@ -11,9 +11,9 @@ import type { Team } from '../domain/team.ts';
 import type { UpdateProgress } from '../domain/updates.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
 
-export type { AgentAccessStore, Moment, Secrets } from './accessPorts.ts';
+export type { AgentAccessStore, Moment, ReturnMarks, Secrets } from './accessPorts.ts';
 export type { ChangeFeed } from './changePorts.ts';
-export type { CopyClients, EnteredNames, Identities, KeptName, SignInSessions } from './signInPorts.ts';
+export type { CopyClients, EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { BuildFeed, ChannelStore } from './updatePorts.ts';
 export type {
   DemoContent,

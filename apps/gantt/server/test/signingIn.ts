@@ -51,6 +51,8 @@ export function makeSession(overrides: Partial<Session> = {}): Session {
 
 /** A sign-in server in memory: Dana's code, her live access tokens, the refresh tokens it renews, the sessions ended. */
 export class MemoryIdentities implements Identities {
+  /** None: each answer comes to the address its sign-in began at. */
+  readonly returns = null;
   /** The live access tokens and whose they are. */
   readonly live = new Map<string, SignedIn>();
   /** The refresh tokens it still renews, and the session each gives. */
@@ -153,4 +155,9 @@ export function makeOwnerSession(): [number, unknown] {
 /** What a sign-in is proven by: the counting secrets' first three. */
 export function makeProof(overrides: Partial<SignInProof> = {}): SignInProof {
   return { verifier: 'secret-1', state: 'secret-2', nonce: 'secret-3', ...overrides };
+}
+
+/** A copy's door that admits anyone. */
+export function anyone(): Promise<null> {
+  return Promise.resolve(null);
 }

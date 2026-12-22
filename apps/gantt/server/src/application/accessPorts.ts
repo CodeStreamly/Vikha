@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** What letting outside AI clients in needs from outside: the store, secrets and now; `ports.ts` hands them on. */
+/** What letting outside AI clients and people in needs from outside: the store, secrets, now and marks; `ports.ts` hands them on. */
 import type { AgentClient, Connection, Grant, IssuedCode, IssuedToken, KeptCode, KeptToken } from '../domain/access.ts';
 
 /** The outside AI clients the copy let in: clients, grants, one-time codes and tokens (codes and tokens as digests). */
@@ -56,4 +56,12 @@ export interface Secrets {
 export interface Moment {
   /** Seconds since the epoch, whole. */
   seconds(): number;
+}
+
+/** The copy's mark of what the state of a sign-in holds, so only a state this copy made leads anywhere. */
+export interface ReturnMarks {
+  /** This copy's mark of the text. */
+  markReturn(text: string): string;
+  /** Whether this is the copy's mark of the text. */
+  isReturnMark(text: string, mark: string): boolean;
 }

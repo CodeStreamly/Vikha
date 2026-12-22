@@ -172,6 +172,8 @@ services:
       TEAM_FILE: /team/config.toml
       CACHE_DIR: /data
       ALLOWED_HOSTS: ${VIKHA_DOMAIN:-vikha-team.local}
+      # The port below as a person opens it: a copy on its own machine is answered there by Google (/auth/back).
+      VIKHA_PORT: ${VIKHA_PORT:-63300}
       DATABASE_URL: postgresql://vikha@db:5432/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       GOOGLE_CALENDAR_TOKEN_FILE: /run/secrets/google-calendar-token.json

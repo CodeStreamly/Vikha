@@ -10,26 +10,31 @@
 import assert from 'node:assert/strict';
 import { inspect } from 'node:util';
 import { test, vi } from 'vitest';
-import type { CopyClient, Exchanged } from '../../src/application/signInPorts.ts';
+import type { Exchanged, KeptClient, SignedIn } from '../../src/application/signInPorts.ts';
 import { GoogleIdentities } from '../../src/infrastructure/google/identities.ts';
-import { CountingSecrets, StoppedMoment } from '../access.ts';
 import {
   FIRST,
   makeClaims,
   makeCopyClient,
   makeGoogle,
+  makeOwnParts,
+  makeSessionPerson,
   MemoryProvider,
   MemorySessions,
   NOW,
   stopTheClock,
 } from '../ownSignIn.ts';
-import { makeAnswer, makeProof } from '../signingIn.ts';
+import { anyone, makeAnswer, makeProof } from '../signingIn.ts';
 
 stopTheClock();
 
 /** What comes of signing in to Acme's copy when the provider says this. */
 function signedInAs(claims: Parameters<typeof makeClaims>[0], client = makeCopyClient()): Promise<Exchanged> {
-  return makeGoogle(new MemoryProvider(makeClaims(claims)), client).google.exchange(makeAnswer(), makeProof());
+  return makeGoogle(new MemoryProvider(makeClaims(claims)), { client }).google.exchange(
+    makeAnswer(),
+    makeProof(),
+    anyone,
+  );
 }
 
 /** Why an answer that failed a check is refused, by the check's code. */
@@ -38,10 +43,10 @@ function unproven(code: string): Exchanged {
 }
 
 /** What the browser is sent to Google with, by this client: the address without its query, and the query. */
-function startedWith(client: CopyClient): readonly [string, Record<string, string>] {
+function startedWith(client: KeptClient): readonly [string, Record<string, string>] {
   const asked = { challenge: 'challenge-1', state: 'state-1', nonce: 'nonce-1' };
   const url = new URL(
-    makeGoogle(undefined, client).google.startUrl('google', 'http://127.0.0.1:63200/auth/back', asked),
+    makeGoogle(undefined, { client }).google.startUrl('google', 'http://127.0.0.1:63200/auth/back', asked),
   );
   return [`${url.origin}${url.pathname}`, Object.fromEntries(url.searchParams)];
 }
@@ -73,7 +78,7 @@ test('a client for any account asks Google for no company', () => {
 
 test('the code is exchanged with its verifier, the client and the address it came to, and the token checked with the key set', async () => {
   const provider = new MemoryProvider();
-  const exchanged = await makeGoogle(provider).google.exchange(makeAnswer(), makeProof());
+  const exchanged = await makeGoogle(provider).google.exchange(makeAnswer(), makeProof(), anyone);
   assert.deepEqual(
     [exchanged, provider.asked],
     [
@@ -101,7 +106,7 @@ test.each([
   ['no state', { state: '' }],
 ])('an answer with %s is refused before the code is spent', async (_what, over) => {
   const provider = new MemoryProvider();
-  const exchanged = await makeGoogle(provider).google.exchange(makeAnswer(over), makeProof());
+  const exchanged = await makeGoogle(provider).google.exchange(makeAnswer(over), makeProof(), anyone);
   assert.deepEqual([exchanged, provider.asked], [unproven('OAUTH_INVALID_RESPONSE'), []]);
 });
 
@@ -119,21 +124,21 @@ test('a token signed by a key that is not Google’s is refused, and no session 
   const provider = new MemoryProvider();
   provider.isForged = true;
   const { google, sessions } = makeGoogle(provider);
-  const exchanged = await google.exchange(makeAnswer(), makeProof());
+  const exchanged = await google.exchange(makeAnswer(), makeProof(), anyone);
   assert.deepEqual([exchanged, sessions.kept.size], [unproven('OAUTH_INVALID_RESPONSE'), 0]);
 });
 
 test('a token naming a key Google does not have is refused', async () => {
   const provider = new MemoryProvider();
   provider.keyId = 'key-9';
-  const exchanged = await makeGoogle(provider).google.exchange(makeAnswer(), makeProof());
+  const exchanged = await makeGoogle(provider).google.exchange(makeAnswer(), makeProof(), anyone);
   assert.deepEqual(exchanged, unproven('OAUTH_KEY_SELECTION_FAILED'));
 });
 
 test('an answer that names nobody (no ID token) is refused', async () => {
   const provider = new MemoryProvider();
   provider.refusal = { status: 200, body: { access_token: 'provider-access', token_type: 'Bearer' } };
-  const exchanged = await makeGoogle(provider).google.exchange(makeAnswer(), makeProof());
+  const exchanged = await makeGoogle(provider).google.exchange(makeAnswer(), makeProof(), anyone);
   assert.deepEqual(exchanged, unproven('OAUTH_INVALID_RESPONSE'));
 });
 
@@ -144,16 +149,16 @@ test('without a sender of its own the adapter asks with the runtime’s fetch, t
     bodies.push(init.body?.toString().split('&')[0] ?? null);
     return provider.fetch(url, init);
   });
-  const parts = { sessions: new MemorySessions(), moment: new StoppedMoment(NOW), secrets: new CountingSecrets() };
-  const exchanged = await new GoogleIdentities(makeCopyClient(), parts).exchange(makeAnswer(), makeProof());
+  const parts = makeOwnParts();
+  const exchanged = await new GoogleIdentities(makeCopyClient(), parts).exchange(makeAnswer(), makeProof(), anyone);
   assert.deepEqual([exchanged, bodies], [FIRST, ['redirect_uri=https%3A%2F%2Fvikha.local%2Fauth%2Fback', null]]);
 });
 
 test('Google not reached is the network’s own error', async () => {
   const lost = new TypeError('fetch failed');
-  const parts = { sessions: new MemorySessions(), moment: new StoppedMoment(NOW), secrets: new CountingSecrets() };
+  const parts = makeOwnParts();
   const google = new GoogleIdentities(makeCopyClient(), parts, () => Promise.reject(lost));
-  await assert.rejects(google.exchange(makeAnswer(), makeProof()), lost);
+  await assert.rejects(google.exchange(makeAnswer(), makeProof(), anyone), lost);
 });
 
 test.each([
@@ -179,12 +184,16 @@ test.each([[false], [undefined]])('an email Google does not vouch for (%s) is re
 
 test('an address known as another account’s is refused with a mark of its own, and the first account still gets in', async () => {
   const { google, sessions } = makeGoogle();
-  await google.exchange(makeAnswer(), makeProof());
-  const parts = { sessions, moment: new StoppedMoment(NOW), secrets: new CountingSecrets() };
+  await google.exchange(makeAnswer(), makeProof(), anyone);
+  const parts = makeOwnParts({ sessions });
   const other = new MemoryProvider(makeClaims({ sub: 'sub-other' }));
-  const refused = await new GoogleIdentities(makeCopyClient(), parts, other.fetch).exchange(makeAnswer(), makeProof());
+  const refused = await new GoogleIdentities(makeCopyClient(), parts, other.fetch).exchange(
+    makeAnswer(),
+    makeProof(),
+    anyone,
+  );
   assert.deepEqual(
-    [refused, (await google.exchange(makeAnswer(), makeProof())).ok],
+    [refused, (await google.exchange(makeAnswer(), makeProof(), anyone)).ok],
     [
       {
         ok: false,
@@ -204,10 +213,10 @@ test("Google's own reason comes back when it refuses the client or the code, in 
     status: 401,
     body: { error: 'invalid_client', error_description: 'The OAuth client was not found.' },
   };
-  const client = await google.exchange(makeAnswer(), makeProof());
+  const client = await google.exchange(makeAnswer(), makeProof(), anyone);
   provider.refusal = { status: 400, body: { error: 'invalid_grant' } };
   assert.deepEqual(
-    [client, await google.exchange(makeAnswer(), makeProof())],
+    [client, await google.exchange(makeAnswer(), makeProof(), anyone)],
     [
       { ok: false, reason: 'The OAuth client was not found.' },
       { ok: false, reason: 'invalid_grant' },
@@ -219,7 +228,7 @@ test('Google failing is an error that names neither the secret nor the code, not
   const provider = new MemoryProvider();
   provider.refusal = { status: 503, body: {} };
   const failed = await makeGoogle(provider)
-    .google.exchange(makeAnswer(), makeProof())
+    .google.exchange(makeAnswer(), makeProof(), anyone)
     .catch((error: unknown) => error);
   const written = inspect(failed, { depth: 9 });
   assert.deepEqual(
@@ -230,4 +239,57 @@ test('Google failing is an error that names neither the secret nor the code, not
     ],
     [['Google could not be asked (OAUTH_RESPONSE_IS_NOT_CONFORM)', 'ClientError'], false, false],
   );
+});
+
+test('a client whose secret the copy can no longer open still starts a sign-in, refuses its answer without asking Google, and keeps its sessions', async () => {
+  const [provider, sessions] = [new MemoryProvider(), new MemorySessions()];
+  const { google: before } = makeGoogle(provider, { sessions });
+  await before.exchange(makeAnswer(), makeProof(), anyone);
+  const asked = provider.asked.length;
+  const { google } = makeGoogle(provider, { sessions, client: { ...makeCopyClient(), secret: () => null } });
+  const [started] = startedWith({ ...makeCopyClient(), secret: () => null });
+  assert.deepEqual(
+    [
+      ...[started, await google.exchange(makeAnswer(), makeProof(), anyone), provider.asked.length - asked],
+      (await google.person('secret-1'))?.id,
+    ],
+    [
+      'https://accounts.google.com/o/oauth2/v2/auth',
+      {
+        ok: false,
+        reason: 'This copy can no longer read the secret of its Google client; ask its owner to enter it again',
+      },
+      0,
+      'sub-dana',
+    ],
+  );
+});
+
+test('a client taken away while the person was at Google gives no session', async () => {
+  const sessions = new MemorySessions();
+  sessions.client = 'client-2';
+  const exchanged = await makeGoogle(undefined, { sessions }).google.exchange(makeAnswer(), makeProof(), anyone);
+  assert.deepEqual(
+    [exchanged, sessions.kept.size],
+    [{ ok: false, reason: 'Signing in with Google changed on this copy meanwhile; start the sign-in again' }, 0],
+  );
+});
+
+test('an address that became another account’s while the copy admitted the person gives no session', async () => {
+  const { google, sessions } = makeGoogle();
+  const exchanged = await google.exchange(makeAnswer(), makeProof(), () => {
+    sessions.accounts.set(makeSessionPerson().email, 'sub-other');
+    return Promise.resolve(null);
+  });
+  assert.equal(exchanged.ok ? null : exchanged.why, 'address of another account');
+});
+
+test('the copy is asked to admit the person as Google proved them, their address in lower case', async () => {
+  const asked: SignedIn[] = [];
+  const { google } = makeGoogle(new MemoryProvider(makeClaims({ email: 'Dana@Acme.example' })));
+  await google.exchange(makeAnswer(), makeProof(), (person) => {
+    asked.push(person);
+    return Promise.resolve(null);
+  });
+  assert.deepEqual(asked, [{ ...makeSessionPerson(), emailVerified: true, ways: ['google'] }]);
 });

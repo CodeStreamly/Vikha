@@ -26,7 +26,7 @@ import { bare, cookie } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-import { chosenSignIn, enteringLines, keptSignIns, leavingLines, slotFor } from './signIns.ts';
+import { chosenSignIn, enteringLines, keptSignIns, leavingLines, signInOf, slotFor } from './signIns.ts';
 
 /** The cookie that keeps the name of the person entered. */
 const WHO = 'vikha_who';
@@ -71,7 +71,7 @@ async function entered(c: Ctx, at: { services: Services; served: ServedWorkspace
 /** A copy without sign-in that answers a public name refuses every request but its health. */
 function localOnly(): MiddlewareHandler<Bound> {
   return async (c, next) => {
-    if (isLocalCopy(c) || c.req.path === '/health') return next();
+    if (signInOf(c) !== null || isLocalCopy(c) || c.req.path === '/health') return next();
     return json(c, 403, { error: NOT_HERE });
   };
 }
@@ -81,15 +81,14 @@ export function forgottenLines(c: Ctx): string[] {
   return [...leavingLines(chosenSignIn(c, keptSignIns(c))?.by ?? null), FORGOTTEN];
 }
 
-/** The way out, and the refusal off the machine, in a copy without sign-in. */
-function withoutSignIn(app: Hono<Bound>): void {
-  app.use(localOnly());
-  app.post('/api/sign-out', (c) => bare(c, { status: 204, cookies: forgottenLines(c) }));
+/** The way out of a copy without sign-in: who entered by name is forgotten. */
+export function leftByName(c: Ctx): Response {
+  return bare(c, { status: 204, cookies: forgottenLines(c) });
 }
 
-/** Entering by name; in a copy without sign-in also its way out and its refusal off the machine. */
+/** Entering by name, and the refusal off its machine of a copy without sign-in. */
 export function whoRoutes(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
-  if (services.signIn === null) withoutSignIn(app);
+  app.use(localOnly());
   app.post('/api/who', (c) => {
     if (!isLocalCopy(c)) return json(c, 404, { error: 'Not Found' });
     const forbidding = NotAllowedError;

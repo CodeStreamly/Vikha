@@ -84,16 +84,16 @@ function makeCalendarEnv(token: string): Record<string, string> {
 
 test('the server starts migrated, its password read from the secret file, answers its health and syncs the tracker on schedule', async () => {
   await withDatabase(async (url) => {
-    const { server, stopped } = await start(makeFullEnv(url, folder()), new KeptReports());
+    const env = makeFullEnv(url, folder());
+    writeFileSync(join(env['STATIC_DIR'] ?? '', 'index.html'), 'Acme page');
+    const { server, stopped } = await start(env, new KeptReports());
     try {
       const address = server.address();
       const port = typeof address === 'object' && address !== null ? address.port : 0;
-      const health: unknown = await (await fetch(`http://127.0.0.1:${String(port)}/health`)).json();
-      assert.ok(typeof health === 'object' && health !== null && 'build' in health);
-      assert.equal(health.build, 'abc1234');
+      const read = async (path: string) => (await fetch(`http://127.0.0.1:${String(port)}${path}`)).text();
+      assert.match([await read('/health'), await read('/')].join(' '), /"build":\s?"abc1234".* Acme page$/u);
       const db = connect(url);
-      assert.deepEqual(await migrate(db), []);
-      assert.deepEqual(await schedulesIn(url), [['tasks-sync', '*/15 * * * *', 'UTC']]);
+      assert.deepEqual([await migrate(db), await schedulesIn(url)], [[], [['tasks-sync', '*/15 * * * *', 'UTC']]]);
       await db.destroy();
     } finally {
       server.closeAllConnections();

@@ -17,6 +17,7 @@ import { bodyAnswered } from './refusals.ts';
 import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { signedInPerson } from './signIn.ts';
+import { signInOf } from './signIns.ts';
 
 /** The largest body taken: 64 KB, a person with every project named. */
 const LIMIT = 64 * 1024;
@@ -26,15 +27,22 @@ async function listed(c: Ctx, services: Services): Promise<Response> {
   return json(c, 200, { members: await services.team.members() });
 }
 
+/** What this answers where the copy has sign-in; not found where it has none. */
+function whereSignedIn(c: Ctx, answer: () => Promise<Response>): Response | Promise<Response> {
+  return signInOf(c) === null ? json(c, 404, { error: 'Not Found' }) : answer();
+}
+
+/** One person's access set as the body says, by the person signed in, and everyone after it. */
+function changed(c: Ctx): Promise<Response> {
+  return bodyAnswered(c, { limit: LIMIT, forbidding: NotAllowedError }, async (text) => {
+    const [member, note] = memberSave(text);
+    await servicesIn(c).team.change(signedInPerson(c).email, member, note);
+    return listed(c, servicesIn(c));
+  });
+}
+
 /** `GET /api/members` and `PUT /api/members`, where sign-in is set up. */
-export function memberRoutes(app: Hono<Bound>, services: Services): void {
-  if (services.signIn === null) return;
-  app.get('/api/members', (c) => listed(c, servicesIn(c)));
-  app.put('/api/members', (c) =>
-    bodyAnswered(c, { limit: LIMIT, forbidding: NotAllowedError }, async (text) => {
-      const [member, note] = memberSave(text);
-      await servicesIn(c).team.change(signedInPerson(c).email, member, note);
-      return listed(c, servicesIn(c));
-    }),
-  );
+export function memberRoutes(app: Hono<Bound>): void {
+  app.get('/api/members', (c) => whereSignedIn(c, () => listed(c, servicesIn(c))));
+  app.put('/api/members', (c) => whereSignedIn(c, () => changed(c)));
 }

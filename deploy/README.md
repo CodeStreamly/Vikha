@@ -34,6 +34,10 @@ Only plain `X.Y.Z` tags count as releases; the server compares them by SemVer (`
   `upgrade.sh` print it. On a machine without OrbStack the app is at `http://127.0.0.1:63300` (`VIKHA_PORT`), bound
   to this machine only. OrbStack's automatic `<service>.vikha.orb.local` names are not addresses of the app.
   Development's address is `https://vikha.local` (`apps/gantt/README.md`).
+- With a Google client of the copy's own, Google answers at one address, registered with that client: on a copy on its
+  own machine `http://127.0.0.1:<VIKHA_PORT>/auth/back` (Google takes no `.local` name), so another `VIKHA_PORT` means
+  registering the new address; on a copy on the internet `https://<VIKHA_DOMAIN>/auth/back`. The sign-in ends at the
+  address it was started from.
 
 ## Install
 

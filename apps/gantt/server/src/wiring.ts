@@ -23,7 +23,9 @@
  *   the first start, read from there after that.
  * - `PAYMENTS_FILE`: the PM's payments file (/finance/payments.json), read only by `import-payments`.
  * - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page. `PORT`: 8080.
- * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated.
+ * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated; the first public one is the
+ *   copy's main address. `VIKHA_PORT`: the port a person opens the copy at on its own machine, `PORT` by default. From
+ *   the two comes the one address registered at Google with the copy's own client (`domain/copyAddress.ts`).
  * - `VIKHA_BUILD`: the short commit the image was built from, answered at /health with the version (version.txt);
  *   `VIKHA_BUILT_AT`: when the image was built, shown in Settings.
  * - `VIKHA_TELEMETRY_ENDPOINT` or the standard `OTEL_EXPORTER_OTLP_*` variables: error reports also go there.
@@ -55,7 +57,16 @@ import { DbChanges, listenerAt } from './infrastructure/database/changes.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbChannel, DbNightLog, DbRates } from './infrastructure/database/stores.ts';
-import { copyOver, namedOver, ownIdentities, ServedCopy, servicesOf, settingsOf, type CopyWide } from './served.ts';
+import {
+  copyOver,
+  hostsOf,
+  namedOver,
+  ownSignIn,
+  ServedCopy,
+  servicesOf,
+  settingsOf,
+  type CopyWide,
+} from './served.ts';
 import { foundUp, JsonPaymentsFile, productVersion } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
 import { repeat } from './infrastructure/repeat.ts';
@@ -162,7 +173,7 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
   const wide = copyWide(given, db, { reporter, workspace: workspaces.first() });
   const named = namedOver(db, workspaces);
   const changes = new DbChanges(() => listenerAt(value(given, 'DATABASE_URL'), passwordOf(given)));
-  const around = { env: given, db, wide, named, feed: changes, identities: await ownIdentities(given, db) };
+  const around = { env: given, db, wide, named, feed: changes, own: await ownSignIn(given, db, reporter) };
   const make = (workspace: CopyWorkspace): Services => servicesOf(around, workspace);
   const served = new ServedCopy(workspaces, make, new DbAgentWorkspaces(db));
   return {
@@ -183,15 +194,11 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
  * when their people press «Refresh», until each workspace gets its own schedule.
  */
 export async function start(env: Env, reporter: ErrorReporter): Promise<Serving> {
-  const hosts = value(env, 'ALLOWED_HOSTS')
-    .split(',')
-    .map((host) => host.trim().toLowerCase())
-    .filter((host) => host !== '');
   const { services, served, db, changes } = await wire(env, reporter);
   await changes.open();
   const boss = await startQueues(value(env, 'DATABASE_URL'), passwordOf(env), reporter);
   await startFollowing(services.workspace, { jobs: new PgBossJobs(boss), reporter });
-  const site = { static: value(env, 'STATIC_DIR', PAGE), hosts: new Set(hosts) };
+  const site = { static: value(env, 'STATIC_DIR', PAGE), hosts: new Set(hostsOf(env)) };
   const server = await serve(served, site, portOf(env));
   const steps = [() => changes.close(), () => boss.stop(), () => db.destroy()];
   const ending = (): void => {

@@ -8,13 +8,15 @@
  * The key is made on the first start (32 random bytes, base64, the file readable by its owner only) and read on
  * every next one; it never enters the database, so a dump of the database holds the tokens sealed. A sealed text
  * is `iv.tag.text`, each base64url: a fresh 12-byte iv per seal, the 16-byte tag that refuses any change. A name a
- * browser keeps is marked with an HMAC-SHA256 under the same key, its input labelled so it never equals another use
- * of the key: a copy installed anew makes a new key, so its marks differ.
+ * browser keeps, and the state of a sign-in, are marked with an HMAC-SHA256 under the same key, each input labelled so
+ * it never equals another use of the key: a copy installed anew makes a new key, so its marks differ.
  */
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { ReturnMarks } from '../application/ports.ts';
 import type { NameMarks } from '../application/signInPorts.ts';
+import { isSameMark } from '../common/sameMark.ts';
 import { isMissing } from './files.ts';
 
 /** The cipher. */
@@ -29,8 +31,11 @@ const IV_BYTES = 12;
 /** The label put before a name the copy marks. */
 const NAME_LABEL = 'vikha name sign-in\u0000';
 
-/** Seals and opens texts with one key, and marks the names a browser keeps. */
-export class Sealer implements NameMarks {
+/** The label put before what the state of a sign-in holds. */
+const RETURN_LABEL = 'vikha sign-in return\u0000';
+
+/** Seals and opens texts with one key, and marks the names a browser keeps and the states of sign-ins. */
+export class Sealer implements NameMarks, ReturnMarks {
   readonly #key: Buffer;
 
   /** Seal with this key; a RangeError unless it is 32 bytes. */
@@ -50,9 +55,22 @@ export class Sealer implements NameMarks {
 
   /** The copy's mark of a name a browser keeps, base64url. */
   mark(name: string): string {
-    return createHmac('sha256', this.#key)
-      .update(NAME_LABEL + name)
-      .digest('base64url');
+    return this.#marked(NAME_LABEL + name);
+  }
+
+  /** The copy's mark of what the state of a sign-in holds, base64url. */
+  markReturn(text: string): string {
+    return this.#marked(RETURN_LABEL + text);
+  }
+
+  /** Whether this is the copy's mark of what the state of a sign-in holds. */
+  isReturnMark(text: string, mark: string): boolean {
+    return isSameMark(mark, this.markReturn(text));
+  }
+
+  /** The HMAC-SHA256 of a labelled text under the key, base64url. */
+  #marked(labelled: string): string {
+    return createHmac('sha256', this.#key).update(labelled).digest('base64url');
   }
 
   /**

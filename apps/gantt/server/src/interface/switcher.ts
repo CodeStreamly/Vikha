@@ -25,6 +25,7 @@ import type { Services, ServedWorkspaces } from './services.ts';
 import { legacyPerson } from './signIn.ts';
 import {
   chosenSignIn,
+  doorsOf,
   enteringLines,
   hasLegacy,
   keptSignIns,
@@ -138,9 +139,8 @@ async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Re
 
 /** The switcher's list, a switch and an add. */
 export function switcherRoutes(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
-  const doors = { signIn: services.signIn, entry: services.entry, names: services.names };
   app.get('/api/workspaces', async (c) => {
-    const { checked, lines } = await holding(c, doors);
+    const { checked, lines } = await holding(c, doorsOf(c, services));
     const open = chosenSignIn(c, keptSignIns(c))?.asked ?? null;
     const rows = await served.switcher.rows(
       checked.map((one) => one.held),
@@ -149,7 +149,9 @@ export function switcherRoutes(app: Hono<Bound>, services: Services, served: Ser
     return withCookies(json(c, 200, { workspaces: rows }), lines);
   });
   app.put('/api/session', (c) =>
-    bodyAnswered(c, { limit: LIMIT, forbidding: null }, (text) => switched(c, { doors, served }, text)),
+    bodyAnswered(c, { limit: LIMIT, forbidding: null }, (text) =>
+      switched(c, { doors: doorsOf(c, services), served }, text),
+    ),
   );
   app.post('/api/workspaces', (c) =>
     bodyAnswered(c, { limit: LIMIT, forbidding: null }, (text) => added(c, served, text)),

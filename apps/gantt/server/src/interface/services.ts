@@ -51,7 +51,13 @@ export interface Services {
   readonly tokens: TokenService;
   /** The connected AI clients: listed, given other rights, disconnected. */
   readonly connections: Connections;
-  /** Signing people in and out; null when the copy has no sign-in set up and is served on its own host names only. */
+  /**
+   * Signing people in and out, as it is set up at each read; null while the copy has no sign-in and is served on its
+   * own host names only.
+   *
+   * @remarks
+   * It may change between two reads, so what decides a request reads what the request came with (`signInOf`).
+   */
   readonly signIn: SignInService | null;
   /** Entering by name and email, where sign-in is not set up. */
   readonly entry: EntryService;

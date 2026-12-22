@@ -17,17 +17,19 @@
  *
  * @security every request - the person comes from a checked session or a local copy's name, never from a cookie's word
  */
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { EntryService } from '../application/entry.ts';
 import type { Carried, SignInService } from '../application/signIn.ts';
 import type { NameMarks, Session, SignedIn } from '../application/signInPorts.ts';
 import { KEPT } from '../common/kept.ts';
+import { isSameMark } from '../common/sameMark.ts';
 import { enteredWith, type KeptSignIn, type SignInWay } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import type { Ctx } from './answering.ts';
 import { cookie, cookieOf, jsonIn } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
+import type { Services } from './services.ts';
 
 /** The cookie that names the workspace a browser has open. */
 export const OPEN = 'vikha_workspace';
@@ -137,10 +139,23 @@ export interface Doors {
   readonly names: NameMarks;
 }
 
-/** Whether the name's mark is this copy's: a name kept from a copy installed before at the address is not. */
-function isMarkedHere(way: { readonly name: string; readonly mark: string }, names: NameMarks): boolean {
-  const [kept, here] = [Buffer.from(way.mark), Buffer.from(names.mark(way.name))];
-  return kept.length === here.length && timingSafeEqual(kept, here);
+/**
+ * The copy's sign-in as it stood when the request came; null when it had none.
+ *
+ * @security a request in flight while sign-in is set up or taken away - one answer for all its guards, so a request
+ * let past one as signed in is never let past the next as nobody
+ *
+ * @throws Error when the route was added before the sign-in was kept: every route that asks for it comes after it.
+ */
+export function signInOf(c: Ctx): SignInService | null {
+  const signIn = c.get('signIn');
+  if (signIn === undefined) throw new Error(`${c.req.path} is not behind the sign-in kept at its start`);
+  return signIn;
+}
+
+/** The doors the request may come through. */
+export function doorsOf(c: Ctx, { entry, names }: Pick<Services, 'entry' | 'names'>): Doors {
+  return { signIn: signInOf(c), entry, names };
 }
 
 /** The person a way names, and the session renewed on the way; null when it names nobody now. */
@@ -150,7 +165,8 @@ export async function personBy(
   doors: Doors,
 ): Promise<{ readonly person: SignedIn; readonly renewed: Session | null } | null> {
   if (way.kind === 'name') {
-    const person = isLocalCopy(c) && isMarkedHere(way, doors.names) ? await doors.entry.signedIn(way.name) : null;
+    const isMarkedHere = isSameMark(way.mark, doors.names.mark(way.name));
+    const person = isLocalCopy(c) && isMarkedHere ? await doors.entry.signedIn(way.name) : null;
     return person === null ? null : { person, renewed: null };
   }
   return doors.signIn === null ? null : doors.signIn.who(way.session);

@@ -43,7 +43,17 @@ the seed's PM (`seed/team/config.toml`): «You» in Settings is Pat, and every c
 server's settings for it are `VIKHA_SIGN_IN_URL` (Auth as the browser reaches it), `VIKHA_SIGN_IN_SERVER_URL` (as the
 server reaches it, if different), `VIKHA_SIGN_IN_KEY` (Auth's publishable key) and `VIKHA_SIGN_IN_WAYS` (`google`), set
 in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy signs in with the Google client it keeps of its own
-(`server/src/infrastructure/google/`), read at start; keeping none, it has no sign-in and is entered by name.
+(`server/src/infrastructure/google/`), asked for at every request, so keeping, replacing or removing it needs no
+restart (`server/src/application/ownSignIn.ts`); keeping none, it has no sign-in and is entered by name. Another client
+or none ends every session the one before it gave. A client whose secret the copy's key cannot open is reported and
+still counts: nobody signs in anew until it is entered again, and the copy stays closed.
+
+Google answers such a copy at one address, registered with its client: `http://127.0.0.1:<VIKHA_PORT>/auth/back` on its
+own machine, `https://<the first public name of ALLOWED_HOSTS>/auth/back` on the internet
+(`server/src/domain/copyAddress.ts`). A sign-in started at another of the copy's addresses carries that address in a
+signed state good for ten minutes, and the registered one sends Google's answer on to it
+(`server/src/application/signInReturns.ts`). An address is somebody's only once they are admitted, and only when Google
+answers for it: `@gmail.com`, or a company account (`server/src/infrastructure/google/claims.ts`).
 
 **Entering a copy on its own machine.** On a local copy, one whose every host name (`ALLOWED_HOSTS`) is local
 (`localhost`, `127.0.0.1`, `[::1]`, names under `.local`, `.localhost` and `.test`), the first visit asks only for a name:

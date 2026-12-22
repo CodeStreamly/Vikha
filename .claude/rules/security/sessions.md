@@ -24,7 +24,15 @@ paths:
 - **Sessions end server side.** Supabase Auth keeps its own. A copy with its own client keeps them in
   `sign_in_sessions`: only the token's SHA-256, and signing out deletes the row. No other token table for people.
 - **Google's `sub` is the person** in a copy with its own client: an address known under another `sub` is refused,
-  signed in or not (`sign_in_accounts`).
+  signed in or not (`sign_in_accounts`). It is bound to an address only once the person is admitted; nothing is kept
+  of anyone refused. The address counts as theirs only where Google answers for it (`@gmail.com`, or a verified one
+  with `hd`) or it is already kept for that `sub`; `email_verified` alone is refused.
+- **What sign-in a copy has is read once per request** (`interface/signIns.ts` → `signInOf`) and every guard asks that
+  one answer: the client changes while the copy runs. Another client, or none, ends every session the old one gave,
+  and a client whose secret cannot be opened is reported and still counts as sign-in: never as a copy without one,
+  whose `/api` is open.
+- **A sign-in's answer goes only to the copy's own addresses**, by a state the copy signed within ten minutes
+  (`application/signInReturns.ts`); any other goes to the page's refusal.
 - No passwords stored by us. The Google client's secret lives in the Supabase configuration, outside git, or, a
   copy's own, sealed in `copy_sign_in`; the server never returns it.
 - The token never reaches the domain or the page's presentation layer and is never logged.
