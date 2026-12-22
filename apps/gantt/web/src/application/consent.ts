@@ -10,11 +10,11 @@
  * person and is no fault of the page; any other failure is also reported.
  */
 import type { ClientConsentProps } from '../../../design-system/index.d.ts';
-import type { ClientRights, ConsentServer, ErrorReporter } from './ports.ts';
+import type { ConsentChoice, ConsentServer, ErrorReporter } from './ports.ts';
 import { RequestRefusedError } from './ports.ts';
 
-/** What ClientConsent shows before the person answers: the client and the workspaces, or why it cannot ask. */
-export type ConsentOpened = Pick<ClientConsentProps, 'client' | 'workspaces' | 'state' | 'why'>;
+/** What ClientConsent shows before the person answers: the client, the workspaces and the one chosen first, or why it cannot ask. */
+export type ConsentOpened = Pick<ClientConsentProps, 'client' | 'workspaces' | 'workspace' | 'state' | 'why'>;
 
 /** The consent server, where the page's failures go, and how the browser is sent back to the client. */
 interface ConsentPorts {
@@ -48,7 +48,7 @@ export async function openConsent(
 ): Promise<ConsentOpened> {
   try {
     const asked = await server.ask(request);
-    return { client: { kind: 'other', name: asked.client }, workspaces: asked.workspaces };
+    return { client: { kind: 'other', name: asked.client }, workspaces: asked.workspaces, workspace: asked.workspace };
   } catch (error: unknown) {
     if (!(error instanceof RequestRefusedError)) reporter.report(error, { action: 'open the consent window' });
     return { client: null, workspaces: [], state: 'failed', why: reasonOf(error) };
@@ -56,15 +56,15 @@ export async function openConsent(
 }
 
 /**
- * Allow the client with these rights, then send the browser back to it with its code.
+ * Allow the client in the workspace chosen, with the rights chosen, then send the browser back to it with its code.
  *
  * @remarks
  * Rejects when the server did not allow it, so ClientConsent says why; the browser goes back to the client only when
  * the refusal names where it waits, so the client hears it too.
  */
-export async function allowClient(ports: ConsentPorts, request: string, rights: ClientRights): Promise<void> {
+export async function allowClient(ports: ConsentPorts, request: string, choice: ConsentChoice): Promise<void> {
   try {
-    ports.go(await ports.server.answer(request, { answer: 'allow', rights }));
+    ports.go(await ports.server.answer(request, { answer: 'allow', ...choice }));
   } catch (error: unknown) {
     handOn(ports, error, 'allow a client');
     throw error;

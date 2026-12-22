@@ -96,9 +96,13 @@ void test('a connection is the Acme Agent connected at 09:00 on 3 Dec 2026, read
   assert.notEqual(makeConnection(), makeConnection());
 });
 
-void test('a consent ask is the Acme Agent asking for the copy at vikha.local, fresh on every call', () => {
-  assert.deepEqual(makeConsentAsk(), { client: 'Acme Agent', workspaces: [{ id: 'copy', name: 'vikha.local' }] });
-  assert.deepEqual(makeConsentAsk({ client: 'Lumen Bot' }).workspaces, [{ id: 'copy', name: 'vikha.local' }]);
+void test('a consent ask is the Acme Agent asking a person of Acme and Lumen Works, the last open, fresh on every call', () => {
+  const both = [
+    { id: 'acme-1', name: 'Acme' },
+    { id: 'lumen-1', name: 'Lumen Works' },
+  ];
+  assert.deepEqual(makeConsentAsk(), { client: 'Acme Agent', workspaces: both, workspace: 'lumen-1' });
+  assert.deepEqual(makeConsentAsk({ client: 'Lumen Bot' }).workspaces, both);
   assert.notEqual(makeConsentAsk().workspaces, makeConsentAsk().workspaces);
 });
 

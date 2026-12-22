@@ -8,7 +8,8 @@
  * A request names its workspace (`interface/requestWorkspace.ts`); it is served only when the person is an active
  * member of it, found as the rights guard finds them, else the person's own first workspace (`Belonging`), else the copy's first, where the rights guard lets in only its
  * members. The copy's first is the one an empty copy's first person gets as a demo, the environment and the team file
- * speak for, and the agents' entry and the background jobs serve until they follow a workspace of their own.
+ * speak for, and the background jobs serve until they follow a workspace of their own. An agent is served from the
+ * workspace its credential is of (`accessPorts.ts`).
  *
  * @security the request's workspace - a person never reaches a workspace they do not belong to
  */

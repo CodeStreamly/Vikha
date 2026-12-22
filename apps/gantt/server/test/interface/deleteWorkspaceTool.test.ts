@@ -18,7 +18,7 @@ test("an agent never deletes the workspace, even with the copy's key and its nam
   assert.deepEqual(
     [answer, copy.isEmpty(), store.wipes],
     [
-      "Nothing was deleted here. The owner deletes the workspace on the copy's page by typing its name: " +
+      `Nothing was deleted here. The owner deletes the workspace "Acme" on the copy's page by typing its name: ` +
         'http://127.0.0.1/workspace/delete',
       false,
       0,

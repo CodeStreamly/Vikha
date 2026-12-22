@@ -6,6 +6,7 @@
  * @remarks
  * The PKCE pair is RFC 7636 Appendix B's. The clock stands still at 15 Jan 2027.
  */
+import { z } from 'zod';
 import { AgentAccess } from '../../src/application/access.ts';
 import { TokenService } from '../../src/application/tokens.ts';
 import type { GrantPerson } from '../../src/domain/access.ts';
@@ -20,6 +21,14 @@ import type { withWorkspace } from './databases.ts';
 export const PAIR = {
   verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
   challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+};
+
+/** What the copy answers a client and the person who allows it: registered, asked, allowed and given its tokens. */
+export const ANSWERS = {
+  registered: z.object({ client_id: z.string() }),
+  shown: z.object({ workspace: z.string() }),
+  allowed: z.object({ redirect: z.string() }),
+  tokens: z.object({ access_token: z.string(), refresh_token: z.string() }),
 };
 
 /** The use cases over the database, a client registered and a code issued for it: the code and the client's id. */

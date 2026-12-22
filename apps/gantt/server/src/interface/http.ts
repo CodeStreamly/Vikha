@@ -86,22 +86,14 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   signInRoutes(app, services, served);
   requestWorkspaceRoutes(app, served);
   switcherRoutes(app, services, served);
-  const routes = [
-    rightsRoutes,
-    memberRoutes,
-    matchRoutes,
-    planRoutes,
-    moneyRoutes,
-    updateRoutes,
-    connectionRoutes,
-    oauthRoutes,
-  ];
+  const routes = [rightsRoutes, memberRoutes, matchRoutes, planRoutes, moneyRoutes, updateRoutes, connectionRoutes];
   routes.forEach((add) => {
     add(app, services);
   });
-  consentRoutes(app, services, site);
+  oauthRoutes(app, served);
+  consentRoutes(app, served, site);
   workspaceRoutes(app, site);
-  mcpRoutes(app, services);
+  mcpRoutes(app, served);
   staticRoutes(app, site);
   app.notFound((c: Ctx) => json(c, 404, { error: 'Not Found' }));
   app.onError((error, c: Ctx) => failed(c, services, { error, status: 500, message: UNEXPECTED }));

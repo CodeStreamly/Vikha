@@ -157,6 +157,11 @@ The copy is also an OAuth 2.1 authorization server for `/mcp` (dynamic registrat
 `src/interface/oauth.ts` and `consent.ts`), so a client added without the header is sent to the copy's consent window:
 `/mcp/authorize` serves the page's `consent.html` (`web/src/consentMain.ts` mounts the design system's ClientConsent),
 which shows the client by the name it registered with and sends the person back to it after «Allow» or «Cancel».
+The window lists the workspaces the person belongs to, the one open on the page chosen first, and the client works in
+the one they allow it in and in no other: its grant and tokens are kept there, so its tools and events answer from that
+workspace whichever is open on the page, and deleting it ends them (`agentReach.ts`, `agentWorkspaces.ts`). A client
+that should work in two workspaces is allowed twice. An agent key is likewise its own workspace's. The copy's updates
+(`read_updates`, `start_update`) are for an agent of the copy's first workspace only.
 Settings → Connections shows the address and the connected clients (`web/src/application/connections.ts`). Anyone
 in the workspace may allow a client: its grant carries the person signed in, and its agent reads and does only what
 that person may now (`src/interface/agentReach.ts`): the plan narrowed as the page narrows it for them, every tool
@@ -237,7 +242,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
                             mcp.ts (/mcp for agents), agentTools.ts, agentRecords.ts and agentAsks.ts (its tools,
                             those a person confirms last), agentAnswers.ts (what they share),
-                            agentKey.ts (the copy's agent key), oauth.ts (the sign-in's discovery, registration
+                            agentKey.ts (a workspace's agent key), oauth.ts (the sign-in's discovery, registration
                             and tokens), consent.ts (/mcp/authorize and the consent window's answers), workspace.ts
                             (/api/workspace, the settings the copy runs on, read and saved with why;
                             /workspace/delete and its post), workspaceBodies.ts (a save's body), pages.ts (the page's

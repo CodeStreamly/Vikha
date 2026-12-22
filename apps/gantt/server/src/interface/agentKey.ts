@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The copy's agent key: issued once and shown once, kept as its SHA-256 only, compared in constant time.
+ * A workspace's agent key: issued once and shown once, kept as its SHA-256 only, compared in constant time.
  *
  * @remarks
- * The key is how the copy's owner lets in an agent that cannot sign in with OAuth: whoever holds it works at `/mcp`
- * with the owner's access, whoever is signed in, and no person is named on what it records. A client allowed on the
+ * The key is how the owner lets in an agent that cannot sign in with OAuth: whoever holds it works at `/mcp` in the
+ * workspace that keeps the key, with its owner's access, whoever is signed in and whichever workspace is open on the
+ * page, and no person is named on what it records. A client allowed on the
  * consent page works with the access of the person who allowed it instead (`agentReach.ts`).
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';

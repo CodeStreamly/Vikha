@@ -7,9 +7,9 @@
  *
  * @remarks
  * Runs after the session guard and before the rights guard, which then finds the person in that workspace. A request
- * nobody signed in for (the page's files, the session's own route, the agents' entry), a request to what acts on the
- * whole copy (its updates, the agents' consent window) and every request of a copy without sign-in are served from the
- * copy's first workspace. A person who does not belong to the workspace asked for is served their own, never that
+ * nobody signed in for (the page's files, the session's own route), a request to what acts on the whole copy (its
+ * updates) and every request of a copy without sign-in that names nobody are served from the copy's first workspace.
+ * An agent's call is served from the workspace its credential is of (`mcp.ts`), whatever is found here. A person who does not belong to the workspace asked for is served their own, never that
  * one.
  *
  * @security the request's workspace - a cookie never opens a workspace its person does not belong to
@@ -22,13 +22,12 @@ import { keptBy, type Bound, type Ctx } from './answering.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 
 /**
- * What acts on the whole copy, never on one workspace: its updates, and the agents' entry with its consent window.
+ * What acts on the whole copy, never on one workspace: its updates.
  *
  * @remarks
- * The agents' entry serves the copy's first workspace until it follows each workspace (#245). A person reaches what
- * is here, and is given rights over it, as a member of the copy's first.
+ * A person reaches what is here, and is given rights over it, as a member of the copy's first workspace.
  */
-const COPY_WIDE = /^\/(api\/updates(\/|$)|mcp(\/|$))/;
+const COPY_WIDE = /^\/api\/updates(\/|$)/;
 
 /** The services of the request's workspace, kept for the routes. */
 function servedFrom(served: ServedWorkspaces): MiddlewareHandler<Bound> {
@@ -96,5 +95,6 @@ class OneWorkspace implements SwitcherWorkspaces {
 /** The copy as one workspace: what serves a copy that holds only these services. */
 export function oneWorkspace(services: Services): ServedWorkspaces {
   const switcher = new WorkspaceSwitcher(new OneWorkspace(services));
-  return { first: () => services, forPerson: () => Promise.resolve(services), switcher };
+  const only = (): Promise<Services> => Promise.resolve(services);
+  return { first: () => services, forPerson: only, forCredential: only, registry: only, switcher };
 }

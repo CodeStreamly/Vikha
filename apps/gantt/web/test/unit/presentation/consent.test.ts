@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import type { ClientConsentProps } from '../../../../design-system/index.d.ts';
 import type { ConsentOpened } from '../../../src/application/consent.ts';
 import { mountConsent, type ConsentHost } from '../../../src/presentation/consent.ts';
+import { makeWorkspaces } from '../../connecting.ts';
 import { keptProps, LIGHT_RU, makeSeen, mountedWith, type Look, type Seen as MountSeen } from '../../mounting.ts';
 
 const REQUEST = '?response_type=code&client_id=client-1&state=state-1';
@@ -30,8 +31,8 @@ function makeDeps(window: ConsentHost, seen: Seen, opened: ConsentOpened): Param
       seen.asked.push(`open ${request}`);
       return Promise.resolve(opened);
     },
-    allow: (request, rights) => {
-      seen.asked.push(`allow ${rights} ${request}`);
+    allow: (request, { workspace, rights }) => {
+      seen.asked.push(`allow ${rights} in ${String(workspace)} ${request}`);
       return Promise.resolve();
     },
     cancel: (request) => {
@@ -41,26 +42,27 @@ function makeDeps(window: ConsentHost, seen: Seen, opened: ConsentOpened): Param
   };
 }
 
-/** The Acme Agent asking to work in the copy at vikha.local. */
+/** The Acme Agent asking a person of two workspaces, Lumen Works open on the page. */
 const ACME: ConsentOpened = {
   client: { kind: 'other', name: 'Acme Agent' },
-  workspaces: [{ id: 'copy', name: 'vikha.local' }],
+  workspaces: makeWorkspaces(),
+  workspace: 'lumen-1',
 };
 
-void test('the window shows what the server says about the request in its address', async () => {
+void test('AC6: the window shows what the server says about the request in its address', async () => {
   const seen: Seen = makeSeen();
   await mountConsent(makeDeps(makeWindow(seen), seen, ACME));
   assert.deepEqual(
-    [seen.asked, seen.props[0]?.client, seen.props[0]?.workspaces],
-    [[`open ${REQUEST}`], { kind: 'other', name: 'Acme Agent' }, [{ id: 'copy', name: 'vikha.local' }]],
+    [seen.asked, seen.props[0]?.client, seen.props[0]?.workspaces, seen.props[0]?.workspace],
+    [[`open ${REQUEST}`], { kind: 'other', name: 'Acme Agent' }, makeWorkspaces(), 'lumen-1'],
   );
 });
 
-void test('Allow hands the same request and the rights chosen on', async () => {
+void test('AC6: Allow hands the same request, the workspace and the rights chosen on', async () => {
   const seen: Seen = makeSeen();
   await mountConsent(makeDeps(makeWindow(seen), seen, ACME));
-  await seen.props[0]?.onAllow({ workspace: 'copy', rights: 'propose' });
-  assert.deepEqual(seen.asked, [`open ${REQUEST}`, `allow propose ${REQUEST}`]);
+  await seen.props[0]?.onAllow({ workspace: 'acme-1', rights: 'propose' });
+  assert.deepEqual(seen.asked, [`open ${REQUEST}`, `allow propose in acme-1 ${REQUEST}`]);
 });
 
 void test('Cancel hands the same request on', async () => {

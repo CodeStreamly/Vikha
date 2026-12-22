@@ -18,6 +18,7 @@ import { TeamAccess } from '../../src/application/teamAccess.ts';
 import type { CopyWorkspace } from '../../src/application/workspace.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { makeApp } from '../../src/interface/http.ts';
+import { oneWorkspace } from '../../src/interface/requestWorkspace.ts';
 import type { Services, ServedWorkspaces } from '../../src/interface/services.ts';
 import { openNamedCopy, type NamedMemoryCopy } from '../naming.ts';
 import { folder, KeptReports, services } from '../serving.ts';
@@ -42,6 +43,7 @@ async function copyOnHosts(wipeFailure: Error | null = null): Promise<(kept?: Re
   named.first.store.wipeFailure = wipeFailure;
   const make = (held: CopyWorkspace): Services => makeServicesOf(base, named, held);
   const served: ServedWorkspaces = {
+    ...oneWorkspace(base),
     first: () => make(named.workspaces.first()),
     forPerson: async (email, asked) => make(await named.workspaces.forPerson(email, asked)),
     switcher: new WorkspaceSwitcher(named.workspaces),

@@ -39,7 +39,7 @@ import { makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspa
 import { PAIR } from './agentGrants.ts';
 
 /** The copy's MCP entry as the tests reach it. */
-export const COPY_ENTRY = 'http://127.0.0.1/mcp';
+const COPY_ENTRY = 'http://127.0.0.1/mcp';
 
 /** What only Quillbrook holds, in lower case: an answer to the copy's person that holds any of it leaked. */
 export const QUILLBROOK_MARKS = ['quillbrook', '424242', '515151', '717171'] as const;
@@ -47,14 +47,12 @@ export const QUILLBROOK_MARKS = ['quillbrook', '424242', '515151', '717171'] as 
 /** Quillbrook's own agent key. */
 const QUILLBROOK_KEY = 'quillbrook-key';
 
-/** Quillbrook as planted: its id, its agent key, and its client's id, grant and tokens. */
+/** Quillbrook as planted: its id, its agent key, and its client's id and grant. */
 export interface Planted {
   readonly id: string;
   readonly key: string;
   readonly client: string;
   readonly grant: string;
-  readonly access: string;
-  readonly refresh: string;
 }
 
 /** The fixtures' payments file as Quillbrook's: each payment its client's, its title and 424,242 of its currency. */
@@ -108,9 +106,9 @@ async function quillbrookAgents(db: Kysely<Database>, scope: Scope): Promise<Omi
   const redirect = await access.allow(await access.check(ask, COPY_ENTRY), 'propose', person);
   const code = new URL(redirect).searchParams.get('code') ?? '';
   const exchange = makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier, resource: COPY_ENTRY });
-  const given = await new TokenService(parts).exchange(exchange);
+  await new TokenService(parts).exchange(exchange);
   const grant = (await stores.access.connections())[0]?.grant ?? '';
-  return { key: QUILLBROOK_KEY, client, grant, access: given.access, refresh: given.refresh };
+  return { key: QUILLBROOK_KEY, client, grant };
 }
 
 /** Plant Quillbrook beside the copy's workspace: a row in every workspace table, under the copy's ids. */

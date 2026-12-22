@@ -49,6 +49,8 @@ import { RateService } from './application/rates.ts';
 import { following } from './application/following.ts';
 import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
 import { UpdateService } from './application/updates.ts';
+import type { CopyWorkspace } from './application/workspace.ts';
+import { DbAgentWorkspaces } from './infrastructure/database/agentWorkspaces.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbChannel, DbNightLog, DbRates } from './infrastructure/database/stores.ts';
@@ -156,7 +158,8 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
   const workspaces = await copyOver(given, db);
   const wide = copyWide(given, db, { reporter, workspace: workspaces.first() });
   const named = namedOver(db, workspaces);
-  const served = new ServedCopy(workspaces, (workspace) => servicesOf({ env: given, db, wide, named }, workspace));
+  const make = (workspace: CopyWorkspace): Services => servicesOf({ env: given, db, wide, named }, workspace);
+  const served = new ServedCopy(workspaces, make, new DbAgentWorkspaces(db));
   return {
     services: served.first(),
     served,

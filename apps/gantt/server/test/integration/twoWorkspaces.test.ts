@@ -3,7 +3,7 @@
 /**
  * Nothing of one workspace reaches a person of another (#244): Acme's copy, wired by its composition root over a real
  * PostgreSQL, serves its person and agent through every HTTP route and MCP tool while Quillbrook Studio sits in the
- * same database under the same ids; no answer holds anything of Quillbrook's, its credentials open nothing, its rows
+ * same database under the same ids; no answer holds anything of Quillbrook's, its rows
  * stay as they were, Acme's writes land in Acme and Acme's delete leaves Quillbrook whole.
  *
  * @remarks
@@ -118,10 +118,9 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'PUT /api/updates/channel': 422 },
     ...{ 'POST /api/updates': 422, 'PUT /api/members': 200, 'PUT /api/match': 422, 'PUT /api/workspace': 200 },
     ...{ 'POST /mcp/register': 201, 'POST /mcp/consent': 200, 'POST /mcp/token': 200 },
-    ...{ "GET /mcp/consent of Quillbrook's client": 401, "POST /mcp/token with Quillbrook's refresh token": 401 },
+    ...{ "GET /mcp/consent of Quillbrook's client": 401 },
     ...{ "PUT Quillbrook's grant": 404, "DELETE Quillbrook's grant": 404 },
     ...{ 'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}': 200 },
-    ...{ "tools/list with Quillbrook's key": 401, "tools/list with Quillbrook's token": 401 },
     ...{ 'POST /api/sign-out': 204, 'POST /api/workspace/delete': 204 },
     ...{ 'POST /api/workspaces': 201, 'PUT /api/session to Quillbrook': 403 },
   };

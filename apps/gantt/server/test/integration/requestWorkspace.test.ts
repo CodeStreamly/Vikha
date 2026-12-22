@@ -10,66 +10,19 @@
  * copy kept them in); Quillbrook has none, so a plan without Acme's tasks is Quillbrook's.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember } from '@vikha/domain';
 import { sql } from 'kysely';
 import { test } from 'vitest';
-import { z } from 'zod';
-import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
-import { posted, toCopy } from '../authorizing.ts';
-import { makeEmail } from '../factories.ts';
-import { cookieHeader, cookiesSet } from '../signingIn.ts';
-import { seedAcme, wiredCopy, type WiredCopy } from './acmeCopy.ts';
-import { withMigrated } from './databases.ts';
-import { plantQuillbrook, QUILLBROOK_MARKS } from './quillbrook.ts';
+import { toCopy } from '../authorizing.ts';
+import { asking, joinQuillbrook, withEntered, type Answer, type Entered } from './enteredCopy.ts';
+import { QUILLBROOK_MARKS } from './quillbrook.ts';
 
 /** How long one run may take: a database made, migrated, filled and called a few times. */
 const RUN = 60_000;
 
 /** An Acme task's key: in Acme's task copy only. */
 const ACME_TASK = '"AC-1"';
-
-/** The person entered, as `POST /api/who` answers. */
-const ENTERED = z.object({ person: z.object({ email: z.string() }) });
-
-/** Acme's copy with Quillbrook beside it, and its person entered by name: their cookie and email. */
-interface Entered {
-  readonly copy: WiredCopy;
-  /** The two workspaces' ids. */
-  readonly ids: { readonly acme: string; readonly quillbrook: string };
-  readonly cookie: string;
-  readonly email: string;
-}
-
-/** What a request answered: its status and its body. */
-interface Answer {
-  readonly status: number;
-  readonly body: string;
-}
-
-/** Plant Quillbrook beside the wired copy and enter Acme by name. */
-async function entered(copy: WiredCopy): Promise<Entered> {
-  const acme = copy.services.workspace.held()?.id ?? '';
-  await seedAcme(copy.db, acme);
-  const quillbrook = (await plantQuillbrook(copy.db)).id;
-  const answer = await copy.app.fetch(posted('/api/who', { name: 'Dana' }));
-  const cookie = cookieHeader(cookiesSet(answer.headers.get('set-cookie') ?? ''));
-  const { email } = ENTERED.parse(await answer.json()).person;
-  return { copy, ids: { acme, quillbrook }, cookie, email };
-}
-
-/**
- * Send the request as the person entered, their browser asking for this workspace: its `vikha_workspace` cookie
- * replaced (none: the one entering set, if any).
- */
-async function asking(on: Entered, workspace: string | null, request: Request): Promise<Answer> {
-  const headers = new Headers(request.headers);
-  const others = on.cookie.split('; ').filter((pair) => !pair.startsWith('vikha_workspace='));
-  headers.set('Cookie', workspace === null ? on.cookie : [...others, `vikha_workspace=${workspace}`].join('; '));
-  const answer = await on.copy.app.fetch(new Request(request, { headers }));
-  return { status: answer.status, body: await answer.text() };
-}
 
 /** A JSON PUT to the copy. */
 function put(path: string, value: unknown): Request {
@@ -88,24 +41,6 @@ async function mottos(on: Entered): Promise<Record<string, unknown>> {
   const read = async (id: string): Promise<unknown> =>
     (await workspaceStores(on.copy.db, scopeFor(id)).settings.read())?.settings ?? null;
   return { acme: await read(on.ids.acme), quillbrook: await read(on.ids.quillbrook) };
-}
-
-/** One run over a throwaway database with Acme entered, the copy's own connections closed after it. */
-function withEntered<T>(body: (on: Entered) => Promise<T>): Promise<T> {
-  return withMigrated(async (_db, url) => {
-    const copy = await wiredCopy(url);
-    try {
-      return await body(await entered(copy));
-    } finally {
-      await copy.db.destroy();
-    }
-  });
-}
-
-/** The person kept in Quillbrook as a manager in this state, as Quillbrook's owner keeps them. */
-async function joinQuillbrook(on: Entered, state: 'active' | 'invited' | 'left'): Promise<void> {
-  const member = workspaceMember({ email: on.email, person: null, role: 'manager', state });
-  await new DbMembers(on.copy.db).keep(on.ids.quillbrook, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });
 }
 
 /** The person put on Quillbrook's team by their email, with no member's row: the rights guard lets them in. */

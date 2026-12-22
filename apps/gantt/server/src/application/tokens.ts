@@ -24,7 +24,7 @@ import { isOurResource, type AccessParts, type Sent } from './access.ts';
 export type TokenAsk = Sent<'clientId' | 'code' | 'redirectUri' | 'verifier' | 'refreshToken' | 'resource'>;
 
 /** The tokens handed to a client: the access token and how long it works, the refresh token, the scope. */
-interface Tokens {
+export interface Tokens {
   readonly access: string;
   readonly refresh: string;
   readonly expiresIn: number;
@@ -32,7 +32,7 @@ interface Tokens {
 }
 
 /** An access token found good: its grant, when it stops working, and its digest, by which it is checked again. */
-interface Verified {
+export interface Verified {
   readonly grant: Grant;
   readonly expiresAt: number;
   readonly digest: string;

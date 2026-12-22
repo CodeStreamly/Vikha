@@ -145,6 +145,7 @@ test('the way back stops while two workspaces hold the same id, and keeps the ro
     const [acme, lumen] = await twoWorkspaces(db);
     await workspaceStores(db, scopeFor(acme)).settings.keep('{"currency":"EUR"}', null);
     await workspaceStores(db, scopeFor(lumen)).settings.keep('{"currency":"USD"}', null);
+    for (const file of newerThan(REQUIRED)) await rollBack(db, file);
     await assert.rejects(rollBack(db, REQUIRED), {
       message: 'two workspaces hold the same id in settings; the keys on the id alone could not keep both',
     });

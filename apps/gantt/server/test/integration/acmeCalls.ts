@@ -15,8 +15,8 @@ import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest,
 import { makeFee } from '../support.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
 import { ACME_KEY, type AcmeBrowser } from './acmeCopy.ts';
-import { PAIR } from './agentGrants.ts';
-import { COPY_ENTRY, type Planted } from './quillbrook.ts';
+import { ANSWERS, PAIR } from './agentGrants.ts';
+import type { Planted } from './quillbrook.ts';
 
 /** The route of a payment's receipts. */
 const PAYMENT = 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}';
@@ -45,12 +45,6 @@ const READS: readonly (readonly [string, string])[] = [
   ['GET /auth/start/:way{[a-z_]{1,32}}', '/auth/start/google'],
   ['GET /auth/back', '/auth/back'],
 ];
-
-/** A client as registration answers it. */
-const REGISTERED = z.object({ client_id: z.string() });
-
-/** The consent's answer: where the person goes, the code on it. */
-const ALLOWED = z.object({ redirect: z.string() });
 
 /** The connected clients as Settings lists them. */
 const CONNECTED = z.object({ clients: z.array(z.object({ id: z.string() })) });
@@ -115,16 +109,19 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/workspaces', posted('/api/workspaces', { name: 'Acme Annex' }));
 }
 
-/** Register Acme's client, allow it and exchange its code; then ask with Quillbrook's client and refresh token. */
+/** Register Acme's client, allow it and exchange its code; then ask with Quillbrook's client. */
 export async function connectEverything(browser: AcmeBrowser, quillbrook: Planted): Promise<void> {
   const registration = { client_name: 'Acme Agent', redirect_uris: [CALLBACK] };
   const registered = await browser.send('POST /mcp/register', posted('/mcp/register', registration));
-  const client = REGISTERED.parse(JSON.parse(registered)).client_id;
+  const client = ANSWERS.registered.parse(JSON.parse(registered)).client_id;
   const query = authorizeQuery({ client_id: client, code_challenge: PAIR.challenge });
   await browser.send('GET /mcp/authorize', toCopy(`/mcp/authorize?${query}`));
-  await browser.send('GET /mcp/consent', toCopy(`/mcp/consent?${query}`));
-  const answer = { request: query, answer: 'allow', rights: 'propose' };
-  const allowed = ALLOWED.parse(JSON.parse(await browser.send('POST /mcp/consent', posted('/mcp/consent', answer))));
+  const shown = await browser.send('GET /mcp/consent', toCopy(`/mcp/consent?${query}`));
+  const { workspace } = ANSWERS.shown.parse(JSON.parse(shown));
+  const answer = { request: query, answer: 'allow', rights: 'propose', workspace };
+  const allowed = ANSWERS.allowed.parse(
+    JSON.parse(await browser.send('POST /mcp/consent', posted('/mcp/consent', answer))),
+  );
   const code = new URL(allowed.redirect).searchParams.get('code') ?? '';
   await browser.send(
     'POST /mcp/token',
@@ -132,9 +129,6 @@ export async function connectEverything(browser: AcmeBrowser, quillbrook: Plante
   );
   const theirs = authorizeQuery({ client_id: quillbrook.client, code_challenge: PAIR.challenge });
   await browser.send('GET /mcp/consent', toCopy(`/mcp/consent?${theirs}`), "GET /mcp/consent of Quillbrook's client");
-  const refresh = { grant_type: 'refresh_token', client_id: quillbrook.client, refresh_token: quillbrook.refresh };
-  const refreshing = tokenRequest({ ...refresh, resource: COPY_ENTRY });
-  await browser.send('POST /mcp/token', refreshing, "POST /mcp/token with Quillbrook's refresh token");
 }
 
 /** List the connected clients, change and disconnect Quillbrook's by its grant, change Acme's own, ask to open Quillbrook. */
@@ -172,12 +166,10 @@ function messageOf(body: string): unknown {
   return JSON.parse(body.startsWith('{') ? body : (/^data: (.+)$/mu.exec(body)?.[1] ?? ''));
 }
 
-/** List the tools and call each with Acme's key, then try Quillbrook's key and token; the tools listed, by name. */
-export async function callEveryTool(browser: AcmeBrowser, quillbrook: Planted): Promise<string[]> {
+/** List the tools and call each with Acme's key; the tools listed, by name. */
+export async function callEveryTool(browser: AcmeBrowser): Promise<string[]> {
   const listed = await browser.send('ALL /mcp', toolsWith(ACME_KEY), 'tools/list');
   for (const [name, args] of toolCalls()) await browser.send('ALL /mcp', callWith(ACME_KEY, name, args), name);
-  await browser.send('ALL /mcp', toolsWith(quillbrook.key), "tools/list with Quillbrook's key");
-  await browser.send('ALL /mcp', toolsWith(quillbrook.access), "tools/list with Quillbrook's token");
   return LISTED.parse(messageOf(listed))
     .result.tools.map((tool) => tool.name)
     .sort();

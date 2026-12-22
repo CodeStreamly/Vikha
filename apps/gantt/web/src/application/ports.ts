@@ -164,14 +164,24 @@ export interface ConnectionsStore {
   revoke(id: string): Promise<readonly Connection[]>;
 }
 
-/** What the consent window shows for a client's request: the client's own name and the workspaces it may work in. */
+/**
+ * What the consent window shows for a client's request: the client's own name, the workspaces it may be allowed in and
+ * the one of them open on the page, chosen first (null when none is).
+ */
 export interface ConsentAsk {
   readonly client: string;
   readonly workspaces: { id: string; name: string }[];
+  readonly workspace: string | null;
 }
 
-/** The person's answer in the consent window: Allow with the rights chosen, or Cancel. */
-export type ConsentAnswer = { readonly answer: 'allow'; readonly rights: ClientRights } | { readonly answer: 'cancel' };
+/** What the person chose for a client they allow: the workspace it works in (null: none was named), its rights there. */
+export interface ConsentChoice {
+  readonly workspace: string | null;
+  readonly rights: ClientRights;
+}
+
+/** The person's answer in the consent window: Allow with what they chose, or Cancel. */
+export type ConsentAnswer = ({ readonly answer: 'allow' } & ConsentChoice) | { readonly answer: 'cancel' };
 
 /**
  * The copy's authorization server as the consent window reaches it, for one client's request (the query string the

@@ -5,7 +5,7 @@ import type { AgentClient, Connection, Grant, IssuedCode, IssuedToken, KeptCode,
 
 /** The outside AI clients the copy let in: clients, grants, one-time codes and tokens (codes and tokens as digests). */
 export interface AgentAccessStore {
-  /** Keep a client that registered. */
+  /** Keep a client that registered; one kept already stays as it is. */
   addClient(client: AgentClient): Promise<void>;
   /** The client with this id; null when none registered with it. */
   client(id: string): Promise<AgentClient | null>;
@@ -27,6 +27,17 @@ export interface AgentAccessStore {
   setRights(id: string, rights: Connection['rights']): Promise<boolean>;
   /** A token of the grant called the MCP entry at this moment. */
   used(id: string, at: number): Promise<void>;
+}
+
+/** What an agent holds: the workspace's agent key, a token of a grant, or a one-time code. */
+export type CredentialKind = 'key' | 'token' | 'code';
+
+/** Which of the copy's workspaces the agents' credentials are of. */
+export interface AgentWorkspaces {
+  /** The id of the workspace the credential kept as this digest is of; null when none is kept. */
+  of(kind: CredentialKind, digest: string): Promise<string | null>;
+  /** The id of the copy's oldest workspace, whoever made it; null when the copy holds none. */
+  oldest(): Promise<string | null>;
 }
 
 /** Unguessable values and their one-way digests. */

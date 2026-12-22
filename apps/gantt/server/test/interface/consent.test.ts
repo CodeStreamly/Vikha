@@ -88,11 +88,11 @@ test('a build without the consent page says so', async () => {
   ]);
 });
 
-test('the window is told the client’s name and the copy as the one workspace', async () => {
+test('AC6: the window is told the client’s name and the workspace it would work in', async () => {
   const { fetch } = await registeredApp();
   assert.deepEqual(await read(await fetch(toCopy(`/mcp/consent?${authorizeQuery()}`))), [
     200,
-    { client: { name: 'Acme Agent' }, workspaces: [{ id: 'copy', name: '127.0.0.1' }] },
+    { client: { name: 'Acme Agent' }, workspaces: [{ id: 'workspace-1', name: 'Acme' }], workspace: 'workspace-1' },
   ]);
 });
 
@@ -110,6 +110,16 @@ test('Allow sends the person back with a one-time code and the state', async () 
     200,
     { redirect: `${CALLBACK}?code=secret-1&state=state-1` },
   ]);
+});
+
+test.each([
+  [{ workspace: 'workspace-1' }, 200, { redirect: `${CALLBACK}?code=secret-1&state=state-1` }],
+  [{ workspace: null }, 200, { redirect: `${CALLBACK}?code=secret-1&state=state-1` }],
+  [{ workspace: 'quill-1' }, 403, { error: 'You are not in this workspace', redirect: null }],
+])('AC6: Allow in the workspace of %j answers %i', async (over, status, body) => {
+  const { fetch } = await registeredApp();
+  const answer = { request: authorizeQuery(), answer: 'allow', rights: 'read', ...over };
+  assert.deepEqual(await read(await fetch(posted('/mcp/consent', answer))), [status, body]);
 });
 
 test('Cancel sends the person back with access_denied and the state', async () => {

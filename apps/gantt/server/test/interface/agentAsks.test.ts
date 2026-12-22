@@ -72,7 +72,7 @@ const CANNOT_ASK =
 
 /** What the agent reads once the delete page was offered or given. */
 const GIVEN =
-  "Nothing was deleted here. The owner deletes the workspace on the copy's page by typing its name: " +
+  `Nothing was deleted here. The owner deletes the workspace "Acme" on the copy's page by typing its name: ` +
   'http://127.0.0.1/workspace/delete';
 
 test('an update starts once the person says yes in the form the client shows', async () => {
@@ -157,7 +157,7 @@ test("a client that opens links opens the copy's delete page for its person, and
       [
         {
           mode: 'url',
-          message: "Delete the workspace for good? Its owner confirms it on the copy's page by typing its name.",
+          message: `Delete the workspace "Acme" for good? Its owner confirms it on the copy's page by typing its name.`,
           url: 'http://127.0.0.1/workspace/delete',
         },
       ],

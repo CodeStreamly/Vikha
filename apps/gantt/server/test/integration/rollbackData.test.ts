@@ -127,3 +127,33 @@ test('a grant that names nobody keeps its rights through the rollback of the gra
     assert.deepEqual(rows, [{ rights: 'read' }]);
   });
 }, 120_000);
+
+/** The migration that keys a client's registration by its workspace. */
+const PER_WORKSPACE = '20261221213817_agent_clients_per_workspace.sql';
+
+test('a connected client and its grant stay through the key by workspace, its rollback and the key again', async () => {
+  await withMigrated(async (db) => {
+    await keepGrant(db, makeEmail());
+    for (const file of newerThan(PER_WORKSPACE)) await rollBack(db, file);
+    await rollBack(db, PER_WORKSPACE);
+    await runFile(db, join(MIGRATIONS, PER_WORKSPACE));
+    const { rows } = await sql<{ name: string; rights: string }>`select c.name, g.rights from agent_grants g
+      join agent_clients c on c.id = g.agent_client_id and c.workspace_id = g.workspace_id`.execute(db);
+    assert.deepEqual(rows, [{ name: 'Acme Agent', rights: 'read' }]);
+  });
+}, 120_000);
+
+test('the rollback of the key by workspace stops while two workspaces keep one client, and both stay', async () => {
+  await withMigrated(async (db) => {
+    await keepGrant(db, makeEmail());
+    await sql`with lumen as (insert into workspaces (name) values ('Lumen Works') returning id)
+      insert into agent_clients (id, name, redirect_uris, workspace_id)
+      select c.id, c.name, c.redirect_uris, lumen.id from agent_clients c, lumen`.execute(db);
+    for (const file of newerThan(PER_WORKSPACE)) await rollBack(db, file);
+    await assert.rejects(rollBack(db, PER_WORKSPACE), {
+      message: 'two workspaces keep the same 1 AI client(s); the key on the id alone could not keep both',
+    });
+    const { rows } = await sql<{ name: string }>`select name from agent_clients`.execute(db);
+    assert.deepEqual(rows, [{ name: 'Acme Agent' }, { name: 'Acme Agent' }]);
+  });
+}, 120_000);

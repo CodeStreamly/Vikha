@@ -139,7 +139,8 @@ test('what the client of a member records is in her name, whoever it says it act
 test('a member may answer the consent window: what it asks is shown to her, not refused', async () => {
   const client = await danasClient('read');
   const asked = await read(await client.fetch(fromDana(toCopy(`/mcp/consent?${authorizeQuery()}`))));
-  assert.deepEqual(asked, [200, { client: { name: 'Acme Agent' }, workspaces: [{ id: 'copy', name: '127.0.0.1' }] }]);
+  const workspaces = [{ id: 'workspace-1', name: 'Acme' }];
+  assert.deepEqual(asked, [200, { client: { name: 'Acme Agent' }, workspaces, workspace: 'workspace-1' }]);
 });
 
 test('a client allowed by one who may not see the chart reads no plan and pulls none', async () => {

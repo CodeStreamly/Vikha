@@ -140,11 +140,13 @@ export class AgentAccess {
   }
 
   /**
-   * The person allowed the client these rights: a one-time code is kept, naming them (none on a copy without
-   * sign-in), and the address that hands it over given.
+   * The person allowed the client these rights in this workspace: the workspace keeps the client, unless it does
+   * already, and a one-time code naming the person (none on a copy without sign-in); the address that hands the code
+   * over is given.
    */
   async allow(asked: Asked, rights: AgentRights, person: GrantPerson | null): Promise<string> {
     const { secrets, store, moment } = this.#parts;
+    await store.addClient(asked.client);
     const code = secrets.secret();
     await store.keepCode({
       digest: secrets.digest(code),

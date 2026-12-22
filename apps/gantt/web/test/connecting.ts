@@ -53,9 +53,17 @@ export function fakeConnections(
   };
 }
 
-/** What the consent window's server is asked about the Acme Agent at vikha.local; `over` changes some of it. */
+/** The workspaces the person may allow a client in: Acme and Lumen Works. */
+export function makeWorkspaces(): ConsentAsk['workspaces'] {
+  return [
+    { id: 'acme-1', name: 'Acme' },
+    { id: 'lumen-1', name: 'Lumen Works' },
+  ];
+}
+
+/** What the consent window's server is asked about the Acme Agent by a person of two workspaces, Lumen Works open; `over` changes some of it. */
 export function makeConsentAsk(over: Partial<ConsentAsk> = {}): ConsentAsk {
-  return { client: 'Acme Agent', workspaces: [{ id: 'copy', name: 'vikha.local' }], ...over };
+  return { client: 'Acme Agent', workspaces: makeWorkspaces(), workspace: 'lumen-1', ...over };
 }
 
 /** A fake ConsentServer: `ask` answers `asked`, an answer goes back to the Acme Agent's callback; either may fail. */

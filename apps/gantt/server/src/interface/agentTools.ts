@@ -42,6 +42,8 @@ interface ToolSpec<S extends z.ZodObject> {
   readonly description: string;
   readonly hints: Hints;
   readonly need?: Need;
+  /** Whether it acts on the whole copy, so only an agent of the copy's first workspace may run it. */
+  readonly isCopyWide?: boolean;
   readonly input: S;
   readonly run: (services: Services, sent: z.infer<S>, caller: Caller) => Promise<unknown>;
 }
@@ -80,7 +82,7 @@ async function refreshed(services: Services, _sent: unknown, caller: Caller): Pr
 
 /** A tool that takes nothing and only reads. */
 function reading(
-  named: Pick<ToolSpec<typeof NOTHING>, 'name' | 'title' | 'description' | 'need'>,
+  named: Pick<ToolSpec<typeof NOTHING>, 'name' | 'title' | 'description' | 'need' | 'isCopyWide'>,
   run: (services: Services, caller: Caller) => Promise<unknown>,
 ): Registering {
   return tool({ ...named, hints: READS, input: NOTHING, run: (services, _sent, caller) => run(services, caller) });
@@ -146,6 +148,7 @@ const TOOLS: readonly Registering[] = [
       name: 'read_updates',
       title: 'Read the version and the updates',
       description: 'The running version, the newest release and how the copy updates.',
+      isCopyWide: true,
     },
     (services) => services.updates.status(),
   ),

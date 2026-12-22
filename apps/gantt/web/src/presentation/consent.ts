@@ -11,7 +11,7 @@
 import type { ReactElement } from 'react';
 import type { ClientConsentProps } from '../../../design-system/index.d.ts';
 import type { ConsentOpened } from '../application/consent.ts';
-import type { ClientRights } from '../application/ports.ts';
+import type { ConsentChoice } from '../application/ports.ts';
 import type { Host } from './ganttPage.ts';
 import { inViewersLook, type LookHost } from './viewersLook.ts';
 
@@ -27,7 +27,7 @@ export interface ConsentHost extends LookHost {
 interface ConsentDeps {
   readonly window: ConsentHost;
   readonly open: (request: string) => Promise<ConsentOpened>;
-  readonly allow: (request: string, rights: ClientRights) => Promise<void>;
+  readonly allow: (request: string, choice: ConsentChoice) => Promise<void>;
   readonly cancel: (request: string) => Promise<void>;
 }
 
@@ -43,7 +43,7 @@ export async function mountConsent(deps: ConsentDeps): Promise<void> {
   const request = location.search;
   const props: ClientConsentProps = {
     ...(await deps.open(request)),
-    onAllow: ({ rights }) => deps.allow(request, rights),
+    onAllow: ({ workspace, rights }) => deps.allow(request, { workspace, rights }),
     onCancel: () => {
       void deps.cancel(request);
     },

@@ -5,9 +5,10 @@
  * consent window's ConsentServer.
  *
  * @remarks
- * `GET /mcp/consent?<the request>` answers `{client: {name}, workspaces: [{id, name}]}`, or refuses with 400 or 401
- * and `{error, error_description}`; `POST /mcp/consent` with `{request, answer, rights}` answers `{redirect}`, or
- * refuses with 400 and `{error, redirect}`. A refusal is a {@link RequestRefusedError} with what the server says and,
+ * `GET /mcp/consent?<the request>` answers `{client: {name}, workspaces: [{id, name}], workspace}`, or refuses with
+ * 400 or 401 and `{error, error_description}`; `POST /mcp/consent` with `{request, answer, rights, workspace}` answers
+ * `{redirect}`, or refuses with 400 and `{error, redirect}`. Either answers 403 `{error}` to a person who is not in the
+ * workspace. A refusal is a {@link RequestRefusedError} with what the server says and,
  * when it names one, where the client waits.
  */
 import { RequestRefusedError } from '../application/ports.ts';
@@ -15,8 +16,8 @@ import type { ConsentAnswer, ConsentAsk, ConsentServer } from '../application/po
 import { fieldOf, jsonRequest, namedOf, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
-/** The statuses of a request the server refuses: a bad one, and one from a client it does not know. */
-const REFUSED = new Set([400, 401]);
+/** The statuses of a request the server refuses: a bad one, one from a client it does not know, and one of a person not in the workspace. */
+const REFUSED = new Set([400, 401, 403]);
 
 /** The body of a reply, read as JSON; rejects with the status, and why it could not be read, when it is not JSON. */
 async function bodyOf(reply: Reply): Promise<unknown> {
@@ -45,7 +46,9 @@ function askOf(body: unknown): ConsentAsk | null {
   if (typeof name !== 'string' || !Array.isArray(listed)) return null;
   const all: readonly unknown[] = listed;
   const workspaces = all.flatMap((w) => namedOf(w) ?? []);
-  return workspaces.length === all.length ? { client: name, workspaces } : null;
+  const open = fieldOf(body, 'workspace');
+  const workspace = typeof open === 'string' ? open : null;
+  return workspaces.length === all.length ? { client: name, workspaces, workspace } : null;
 }
 
 /** GET asks what to show for the request; POST gives the person's answer. */

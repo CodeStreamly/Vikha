@@ -12,6 +12,7 @@
  */
 import type { WorkspaceMember } from '@vikha/domain';
 import type { Kysely } from 'kysely';
+import type { AgentWorkspaces, CredentialKind } from './application/accessPorts.ts';
 import { agentAccessOver } from './application/connections.ts';
 import { CopyWorkspaces } from './application/copyWorkspaces.ts';
 import { EntryService, type NamedCopy } from './application/entry.ts';
@@ -150,12 +151,14 @@ export function servicesOf({ env, db, wide, named }: Around, workspace: CopyWork
 export class ServedCopy implements ServedWorkspaces {
   readonly #workspaces: CopyWorkspaces;
   readonly #make: (workspace: CopyWorkspace) => Services;
+  readonly #agents: AgentWorkspaces;
   readonly switcher: WorkspaceSwitcher;
 
-  /** Over these workspaces, each one's services made this way. */
-  constructor(workspaces: CopyWorkspaces, make: (workspace: CopyWorkspace) => Services) {
+  /** Over these workspaces, each one's services made this way, and which of them each agent's credential is of. */
+  constructor(workspaces: CopyWorkspaces, make: (workspace: CopyWorkspace) => Services, agents: AgentWorkspaces) {
     this.#workspaces = workspaces;
     this.#make = make;
+    this.#agents = agents;
     this.switcher = new WorkspaceSwitcher(workspaces);
   }
 
@@ -167,6 +170,23 @@ export class ServedCopy implements ServedWorkspaces {
   /** The services of the workspace a person's request is served from (`CopyWorkspaces.forPerson`). */
   async forPerson(email: string, asked: string | null): Promise<Services> {
     return this.#make(await this.#workspaces.forPerson(email, asked));
+  }
+
+  /** The services of the workspace the agent's credential is of; null when no workspace keeps it. */
+  async forCredential(kind: CredentialKind, digest: string): Promise<Services | null> {
+    return this.#of(await this.#agents.of(kind, digest));
+  }
+
+  /** The services of the workspace AI clients register in: the copy's first, else its oldest. */
+  async registry(): Promise<Services> {
+    const first = this.first();
+    return first.workspace.isEmpty() ? ((await this.#of(await this.#agents.oldest())) ?? first) : first;
+  }
+
+  /** The services of the workspace with this id; null for none. */
+  async #of(id: string | null): Promise<Services | null> {
+    const held = id === null ? null : await this.#workspaces.of(id);
+    return held === null ? null : this.#make(held);
   }
 }
 

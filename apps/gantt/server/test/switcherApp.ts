@@ -9,6 +9,7 @@ import { WorkspaceSwitcher } from '../src/application/switcher.ts';
 import { nameEmail } from '../src/domain/enteredNames.ts';
 import type { Membership } from '../src/application/workspacePorts.ts';
 import { makeApp } from '../src/interface/http.ts';
+import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
 import type { Services } from '../src/interface/services.ts';
 import { makeKeptWorkspace, openCopy } from './copying.ts';
 import { MemoryWorkspaces } from './memoryWorkspaces.ts';
@@ -56,7 +57,7 @@ export async function browserOn(
   );
   const quill = { ...acme, workspace: copy };
   const served = {
-    first: () => first,
+    ...oneWorkspace(first),
     forPerson: (_: string, asked: string | null) => Promise.resolve(asked === 'quill-1' ? quill : acme),
     switcher: new WorkspaceSwitcher(workspaces),
   };

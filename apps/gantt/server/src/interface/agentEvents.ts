@@ -12,7 +12,7 @@
  * address a client names. A cursor the copy did not give starts the follower from now, told as a gap (`truncated`).
  * A subscription is keyed by the principal of the credential the route verified; one that arrives without it is
  * refused. Every check reads that credential again with the person behind it (`agentReach.ts`): its events are those
- * the person may see now, and a revoked grant, an expired token, a replaced key or a person no longer in the workspace
+ * of the credential's workspace that the person may see now, and a revoked grant, an expired token, a replaced key or a person no longer in the workspace
  * ends a push stream at its next check with the SDK's `forbidden`, and a poll lease at its next poll.
  * The SDK marks the extension experimental: its API may change in a minor release.
  */
@@ -23,12 +23,11 @@ import {
   type EventContext,
   type EventResult,
 } from '@modelcontextprotocol/server/ext/events';
-import type { ServerContext } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { EventsMark } from '../domain/eventsMark.ts';
 import type { PlanEventName } from '../domain/planEvents.ts';
-import { reachOfPrincipal } from './agentReach.ts';
-import type { Services } from './services.ts';
+import { openedBy, principalIn } from './agentReach.ts';
+import type { ServedWorkspaces } from './services.ts';
 
 /** Why a stream or a lease whose credential no longer holds is ended. */
 const ENDED =
@@ -115,16 +114,16 @@ function verifiedOnly(ctx: EventContext): void {
 
 /** What happened of this kind since the cursor, as the SDK hands it on. */
 async function checked(
-  services: Services,
+  served: ServedWorkspaces,
   name: PlanEventName,
   at: [CheckContext, string | null],
 ): Promise<EventResult> {
   const [ctx, cursor] = at;
-  const reach = await reachOfPrincipal(services, ctx.principal);
-  if (reach === null) throw new EventsError('forbidden', ENDED);
+  const opened = await openedBy(served, ctx.principal);
+  if (opened === null) throw new EventsError('forbidden', ENDED);
   const read = cursor === null ? null : markIn(cursor);
-  const ask = { access: reach.access, most: ctx.maxEvents };
-  const page = await services.planEvents.since(name, read ?? null, ask);
+  const ask = { access: opened.reach.access, most: ctx.maxEvents };
+  const page = await opened.services.planEvents.since(name, read ?? null, ask);
   return {
     events: page.events.map((event) => ({ eventId: event.id, timestamp: event.at, data: { ...event.data } })),
     cursor: cursorOf(page.mark),
@@ -133,25 +132,19 @@ async function checked(
   };
 }
 
-/** The principal the route put on the verified credential; null without one. */
-function principalOf(ctx: ServerContext): string | null {
-  const principal = ctx.http?.authInfo?.extra?.['principal'];
-  return typeof principal === 'string' ? principal : null;
-}
-
 /**
  * The plan's events, offered to every server of the process: by poll and by push, each subscription keyed by the
  * credential that holds it; what the SDK cannot answer with (an event it drops) goes to `onerror`.
  */
-export function planEventsExtension(services: Services, onerror: (error: Error) => void): EventsExtension {
-  const events = new EventsExtension({ getPrincipal: principalOf, onerror });
+export function planEventsExtension(served: ServedWorkspaces, onerror: (error: Error) => void): EventsExtension {
+  const events = new EventsExtension({ getPrincipal: (ctx) => principalIn(ctx.http?.authInfo), onerror });
   for (const { name, description, payload } of EVENTS) {
     events.registerEvent(name, {
       description,
       inputSchema: z.object({}),
       payloadSchema: payload,
       onSubscribe: verifiedOnly,
-      check: (ctx, _args, cursor) => checked(services, name, [ctx, cursor]),
+      check: (ctx, _args, cursor) => checked(served, name, [ctx, cursor]),
     });
   }
   return events;

@@ -96,17 +96,15 @@ interface ConnectionRow {
 /** The clients, grants, codes and tokens in the database. */
 export class DbAgentAccess extends WorkspaceStore implements AgentAccessStore {
   /**
-   * Keep a client that registered.
+   * Keep a client that registered; one the workspace keeps already stays as it is.
    *
    * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
    */
   async addClient(client: AgentClient): Promise<void> {
-    const uris = [...client.redirectUris];
-    const kept = this.db
-      .insertInto('agent_clients')
-      .values({ id: client.id, name: client.name, redirect_uris: uris, workspace_id: this.scope })
-      .execute();
-    await withinWorkspace(kept);
+    const kept = sql`INSERT INTO agent_clients (id, name, redirect_uris, workspace_id)
+      VALUES (${client.id}::uuid, ${client.name}, ${[...client.redirectUris]}::text[], ${this.scope})
+      ON CONFLICT (workspace_id, id) DO NOTHING`;
+    await withinWorkspace(kept.execute(this.db));
   }
 
   /** The client with this id; null when none, or when the id is no UUID. */

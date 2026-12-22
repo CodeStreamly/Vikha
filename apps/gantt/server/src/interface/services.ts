@@ -4,6 +4,7 @@
  * What the HTTP server answers with: the use cases, the settings, the product's version and build, the reporter.
  */
 import type { AgentAccess } from '../application/access.ts';
+import type { CredentialKind } from '../application/accessPorts.ts';
 import type { CostsService, PaymentsService } from '../application/money.ts';
 import type { AgentKeys, ErrorReporter, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
@@ -39,7 +40,7 @@ export interface Services {
   /** The short commit the server was built from; empty when not built from one. */
   readonly build: string;
   readonly reporter: ErrorReporter;
-  /** The copy's agent key, which `/mcp` asks for. */
+  /** The workspace's agent key, which `/mcp` asks for. */
   readonly agentKeys: AgentKeys;
   /** Outside AI clients: registration, the request a person allows or cancels. */
   readonly access: AgentAccess;
@@ -63,13 +64,25 @@ export interface Services {
 
 /** The services of each workspace the copy serves, as a request reaches them. */
 export interface ServedWorkspaces {
-  /** The services of the copy's first workspace: a request nobody signed in for, the agents' entry, the background. */
+  /** The services of the copy's first workspace: a request nobody signed in for, the background. */
   first(): Services;
   /**
    * The services of the workspace a person's request asks for (its id, null for none) when they are an active member
    * of it; else of their own first workspace, else of the copy's first.
    */
   forPerson(email: string, asked: string | null): Promise<Services>;
+  /**
+   * The services of the workspace an agent's credential is of, by the SHA-256 it is kept as; null when none keeps it.
+   *
+   * @remarks
+   * Whether the credential still works is for those services to say.
+   */
+  forCredential(kind: CredentialKind, digest: string): Promise<Services | null>;
+  /**
+   * The services of the workspace AI clients register in, before a person allows one in a workspace of theirs: the
+   * copy's first, else its oldest.
+   */
+  registry(): Promise<Services>;
   /** The switcher over the copy's workspaces: the rows a browser's sign-ins list, a switch, a new workspace. */
   readonly switcher: WorkspaceSwitcher;
 }

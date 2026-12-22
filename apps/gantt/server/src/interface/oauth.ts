@@ -8,17 +8,19 @@
  * The copy's address is the one the request came to: `http` on this machine (127.0.0.1, localhost), `https` on any
  * other allowed host, which the copy is served on behind its proxy. The SDK builds the protected-resource document
  * and checks the issuer; the authorization server is the copy's own (the SDK's v1 server helpers are frozen for
- * Express only). Answers follow RFC 6749 §5.2 and RFC 7591 §3.2: `{error, error_description}`, never cached.
+ * Express only). A client registers with the copy; its tokens come from the workspace it was allowed in, the one its
+ * code or refresh token is of. Answers follow RFC 6749 §5.2 and RFC 7591 §3.2: `{error, error_description}`, never cached.
  */
 import { buildOAuthProtectedResourceMetadata, type OAuthMetadata } from '@modelcontextprotocol/server';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { AccessRefused, AGENT_RIGHTS } from '../domain/access.ts';
 import { RefusedError } from '../domain/recording.ts';
-import type { TokenAsk } from '../application/tokens.ts';
+import type { TokenAsk, Tokens } from '../application/tokens.ts';
 import { json, siteOrigin, withBody, type Bound, type Ctx } from './answering.ts';
+import { keyDigest } from './agentKey.ts';
 import { firstLine, isMalformed } from './bodies.ts';
-import type { Services } from './services.ts';
+import type { ServedWorkspaces, Services } from './services.ts';
 
 /** The largest registration or token request taken: 16 KB. */
 const LIMIT = 16 * 1024;
@@ -65,10 +67,11 @@ const REGISTRATION = z.object({
 });
 
 /** Register the client the body describes: 201 with what was registered, or 400 with why not. */
-async function register(c: Ctx, services: Services, text: string): Promise<Response> {
+async function register(c: Ctx, served: ServedWorkspaces, text: string): Promise<Response> {
   try {
     const sent = REGISTRATION.parse(JSON.parse(text));
-    const client = await services.access.register({ name: sent.client_name ?? '', redirectUris: sent.redirect_uris });
+    const { access } = await served.registry();
+    const client = await access.register({ name: sent.client_name ?? '', redirectUris: sent.redirect_uris });
     return json(c, 201, {
       client_id: client.id,
       client_name: client.name,
@@ -110,13 +113,30 @@ function tokenAskOf(form: URLSearchParams): TokenAsk {
   });
 }
 
+/**
+ * The services of the workspace the code or the refresh token sent is of; those clients register in when no workspace
+ * keeps it, which then refuse it.
+ */
+async function issuerOf(served: ServedWorkspaces, grantType: string | null, ask: TokenAsk): Promise<Services> {
+  const isRefresh = grantType === 'refresh_token';
+  const sent = isRefresh ? ask.refreshToken : ask.code;
+  const found = sent === undefined ? null : await served.forCredential(isRefresh ? 'token' : 'code', keyDigest(sent));
+  return found ?? (await served.registry());
+}
+
+/** The tokens the request asks these services for; null for a grant type the copy does not offer. */
+async function givenBy(services: Services, grantType: string | null, ask: TokenAsk): Promise<Tokens | null> {
+  if (grantType === 'authorization_code') return services.tokens.exchange(ask);
+  return grantType === 'refresh_token' ? services.tokens.refresh(ask) : null;
+}
+
 /** Answer a token request's form: the tokens, or the OAuth error. */
-async function token(c: Ctx, services: Services, form: URLSearchParams): Promise<Response> {
+async function token(c: Ctx, served: ServedWorkspaces, form: URLSearchParams): Promise<Response> {
   const grantType = form.get('grant_type');
   const ask = tokenAskOf(form);
   try {
-    if (grantType === 'authorization_code') return tokensAnswer(c, await services.tokens.exchange(ask));
-    if (grantType === 'refresh_token') return tokensAnswer(c, await services.tokens.refresh(ask));
+    const tokens = await givenBy(await issuerOf(served, grantType, ask), grantType, ask);
+    if (tokens !== null) return tokensAnswer(c, tokens);
     return refused(c, 'unsupported_grant_type', 'Only authorization_code and refresh_token are offered');
   } catch (error: unknown) {
     if (error instanceof AccessRefused) return refused(c, error.code, error.message);
@@ -125,7 +145,7 @@ async function token(c: Ctx, services: Services, form: URLSearchParams): Promise
 }
 
 /** The token answer of RFC 6749 §5.1. */
-function tokensAnswer(c: Ctx, tokens: Awaited<ReturnType<Services['tokens']['exchange']>>): Response {
+function tokensAnswer(c: Ctx, tokens: Tokens): Response {
   return json(c, 200, {
     access_token: tokens.access,
     token_type: 'Bearer',
@@ -143,14 +163,14 @@ async function formOf(c: Ctx): Promise<URLSearchParams | null> {
 }
 
 /** The discovery documents, `/mcp/register` and `/mcp/token`. */
-export function oauthRoutes(app: Hono<Bound>, services: Services): void {
+export function oauthRoutes(app: Hono<Bound>, served: ServedWorkspaces): void {
   app.get('/.well-known/oauth-protected-resource', (c) => json(c, 200, resourceMetadata(c)));
   app.get('/.well-known/oauth-protected-resource/mcp', (c) => json(c, 200, resourceMetadata(c)));
   app.get('/.well-known/oauth-authorization-server', (c) => json(c, 200, serverMetadata(siteOrigin(c))));
-  app.post('/mcp/register', (c) => withBody(c, LIMIT, (text) => register(c, services, text)));
+  app.post('/mcp/register', (c) => withBody(c, LIMIT, (text) => register(c, served, text)));
   app.post('/mcp/token', async (c) => {
     const form = await formOf(c);
     if (form === null) return refused(c, 'invalid_request', 'A form body of at most 16 KB is expected');
-    return token(c, services, form);
+    return token(c, served, form);
   });
 }

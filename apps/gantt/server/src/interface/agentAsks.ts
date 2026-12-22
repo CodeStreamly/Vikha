@@ -111,24 +111,30 @@ function deletePage(caller: Caller): URL {
   return new URL('/workspace/delete', caller.entry);
 }
 
+/** The workspace the agent works in, by its name: the one it asks to delete, whichever is open on the page. */
+function asksToDelete(services: Services): string {
+  return `the workspace "${services.workspace.held()?.name ?? ''}"`;
+}
+
 /** What the agent is told: the workspace is deleted on that page and nothing was deleted here. */
-function deleteTold(caller: Caller): Answer {
+function deleteTold(services: Services, caller: Caller): Answer {
   return told(
-    "Nothing was deleted here. The owner deletes the workspace on the copy's page by typing its name: " +
+    `Nothing was deleted here. The owner deletes ${asksToDelete(services)} on the copy's page by typing its name: ` +
       deletePage(caller).href,
   );
 }
 
 /** Open the delete page in the person's browser when the client can, else give its link. */
-function remove(caller: Caller, ctx: ServerContext): Answer | InputRequiredResult {
+function remove(services: Services, caller: Caller, ctx: ServerContext): Answer | InputRequiredResult {
   const { inputResponses, envelope } = ctx.mcpReq;
   const isAsked = inputResponse(inputResponses, CONFIRM).kind !== 'missing';
   const canOpen = askingOf(envelope).isUrl;
   if (isAsked || !canOpen) {
     heard('delete_workspace', isAsked ? 'the page was offered' : 'the link was given');
-    return deleteTold(caller);
+    return deleteTold(services, caller);
   }
-  const message = "Delete the workspace for good? Its owner confirms it on the copy's page by typing its name.";
+  const question = `Delete ${asksToDelete(services)} for good?`;
+  const message = `${question} Its owner confirms it on the copy's page by typing its name.`;
   return inputRequired({
     inputRequests: { [CONFIRM]: inputRequired.elicitUrl({ message, url: deletePage(caller).href }) },
   });
@@ -137,7 +143,7 @@ function remove(caller: Caller, ctx: ServerContext): Answer | InputRequiredResul
 /** `start_update`: the update Settings starts, once the person says yes. */
 function startUpdate(server: McpServer, services: Services, caller: Caller): void {
   const hints = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
-  const refused = refusedFor({ hints, need: { area: 'settings', level: 'edit' } }, caller);
+  const refused = refusedFor({ hints, isCopyWide: true, need: { area: 'settings', level: 'edit' } }, caller);
   const config = {
     title: 'Update the copy to a newer version',
     description:
@@ -152,7 +158,7 @@ function startUpdate(server: McpServer, services: Services, caller: Caller): voi
 }
 
 /** `delete_workspace`: for the owner only, and it deletes nothing itself. */
-function deleteWorkspace(server: McpServer, _services: Services, caller: Caller): void {
+function deleteWorkspace(server: McpServer, services: Services, caller: Caller): void {
   const hints = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
   const refused = refusedFor({ hints, isOwnersOnly: true }, caller);
   const config = {
@@ -165,7 +171,7 @@ function deleteWorkspace(server: McpServer, _services: Services, caller: Caller)
     annotations: hints,
   };
   server.registerTool('delete_workspace', config, (_sent, ctx) =>
-    refused === null ? remove(caller, ctx) : refusal(refused),
+    refused === null ? remove(services, caller, ctx) : refusal(refused),
   );
 }
 

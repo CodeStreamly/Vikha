@@ -119,6 +119,16 @@ export class WorkspaceSwitcher {
     return null;
   }
 
+  /** Every workspace the person is an active member of: the ones they own first, each group the oldest first. */
+  async memberships(email: string): Promise<Membership[]> {
+    const found: Membership[] = [];
+    for (const id of await this.#workspaces.allOf(email)) {
+      const membership = await this.#workspaces.memberIn(id, email);
+      if (membership !== null) found.push(membership);
+    }
+    return found;
+  }
+
   /**
    * A new empty workspace with this name, owned by the person.
    *

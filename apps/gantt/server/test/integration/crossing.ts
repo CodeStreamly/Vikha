@@ -73,7 +73,7 @@ async function crossing(db: Kysely<Database>, copy: WiredCopy): Promise<Crossing
   await writeEverything(browser);
   await connectEverything(browser, quillbrook);
   await manageConnections(browser, quillbrook);
-  const tools = await callEveryTool(browser, quillbrook);
+  const tools = await callEveryTool(browser);
   const held = await acmeHeld(db, acme);
   await leaveForGood(browser);
   return {

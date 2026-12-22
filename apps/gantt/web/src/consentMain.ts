@@ -26,7 +26,7 @@ const ports = {
 void mountConsent({
   window,
   open: (request) => openConsent(server, request, reporter),
-  allow: (request, rights) => allowClient(ports, request, rights),
+  allow: (request, choice) => allowClient(ports, request, choice),
   cancel: (request) => cancelClient(ports, request),
 }).catch((error: unknown) => {
   reporter.report(error, { action: 'open the consent window' });

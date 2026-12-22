@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The agent's entry: MCP over stateless Streamable HTTP at `/mcp`, behind the copy's agent key or a token its own
- * authorization server issued.
+ * The agent's entry: MCP over stateless Streamable HTTP at `/mcp`, behind a workspace's agent key or a token the copy's
+ * own authorization server issued.
  *
  * @remarks
  * Each request gets a fresh server from {@link agentServer} (MCP 2026-07-28, and the 2025 revision served the same
@@ -14,8 +14,11 @@
  * every tool that records, and one allowed by a person without the money right reads no money. The copy's agent key
  * stays the owner's access.
  *
- * The entry serves the copy's first workspace (`ServedWorkspaces.first`): its key, its grants and its plan, until the
- * entry follows the workspace each grant was made in (#245).
+ * Every call is served from the workspace its credential is of (`agentReach.ts`): the one a person allowed the client
+ * in, or the one the key was issued for. Neither the workspace open on the page nor anything else in the request
+ * changes it, and a deleted workspace takes its credentials with it.
+ *
+ * @security every call of an agent - it reaches the workspace its credential is of, as its person may there now
  */
 import {
   bearerAuthChallengeResponse,
@@ -28,15 +31,16 @@ import {
   type OAuthTokenVerifier,
 } from '@modelcontextprotocol/server';
 import type { Hono } from 'hono';
+import type { Verified } from '../application/tokens.ts';
 import { scopeOf, type AgentRights } from '../domain/access.ts';
 import { planEventsExtension } from './agentEvents.ts';
-import { hasAgentKey } from './agentKey.ts';
+import { hasAgentKey, keyDigest } from './agentKey.ts';
 import type { Caller } from './agentAnswers.ts';
-import { keyPrincipal, OWNERS, reachOfGrant, tokenPrincipal, type Reach } from './agentReach.ts';
+import { keyPrincipal, openedBy, principalIn, tokenPrincipal, type Opened } from './agentReach.ts';
 import { agentServer } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { resourceOf } from './oauth.ts';
-import type { Services } from './services.ts';
+import type { ServedWorkspaces, Services } from './services.ts';
 
 /** The client the copy's key stands for. */
 const KEY_CLIENT = 'agent-key';
@@ -53,57 +57,56 @@ const WHY = "An agent connects through the copy's sign-in, or with its key (the 
 const LEFT =
   'The person who allowed this client is not in the workspace, or was never recorded: someone in it allows the client again';
 
+/** The grant of the access token as the workspace that keeps it verifies it; null for one that does not work. */
+function verifiedBy(services: Services, token: string, resource: URL): Promise<Verified | null> {
+  return services.tokens.verify(token, resource.href);
+}
+
+/** The holder of the workspace's agent key: the owner's, which never expires (a new key replaces it). */
+function keyHolder(token: string, resource: URL): AuthInfo {
+  const extra = { principal: keyPrincipal(token) };
+  const expiresAt = Number.MAX_SAFE_INTEGER;
+  return { token, clientId: KEY_CLIENT, scopes: scopesOf('propose'), expiresAt, resource, extra };
+}
+
 /**
- * Whoever holds the token; a grant's reach handed to `found`.
+ * Whoever holds the token, a workspace's agent key or an access token of a grant.
  *
  * @remarks
- * The copy's key is the owner's (it never expires, a new key replaces it), the reach the caller starts from; a grant's
- * access token reaches as its person may now. The principal the plan's events key a subscription by, and check it
- * with again, rides in `extra`.
+ * The principal rides in `extra`: the route finds the workspace and the reach by it, and the plan's events key a
+ * subscription by it and check it with again.
  */
-function verifierFor(services: Services, resource: URL, found: (reach: Reach) => void): OAuthTokenVerifier {
+function verifierFor(served: ServedWorkspaces, resource: URL): OAuthTokenVerifier {
   return {
     verifyAccessToken: async (token: string): Promise<AuthInfo> => {
-      if (await hasAgentKey(`Bearer ${token}`, services.agentKeys)) {
-        const extra = { principal: keyPrincipal(token) };
-        return {
-          token,
-          clientId: KEY_CLIENT,
-          scopes: scopesOf('propose'),
-          expiresAt: Number.MAX_SAFE_INTEGER,
-          resource,
-          extra,
-        };
-      }
-      const verified = await services.tokens.verify(token, resource.href);
+      const digest = keyDigest(token);
+      const keyed = await served.forCredential('key', digest);
+      if (keyed !== null && (await hasAgentKey(`Bearer ${token}`, keyed.agentKeys))) return keyHolder(token, resource);
+      const granted = await served.forCredential('token', digest);
+      const verified = granted === null ? null : await verifiedBy(granted, token, resource);
       if (verified === null) throw new OAuthError(OAuthErrorCode.InvalidToken, WHY);
-      const { grant, expiresAt, digest } = verified;
-      const reach = await reachOfGrant(services, grant);
-      if (reach === null) throw new OAuthError(OAuthErrorCode.InvalidToken, LEFT);
-      found(reach);
-      const extra = { principal: tokenPrincipal(digest) };
+      const { grant, expiresAt } = verified;
+      const extra = { principal: tokenPrincipal(verified.digest) };
       return { token, clientId: grant.client, scopes: scopesOf(grant.rights), expiresAt, resource, extra };
     },
   };
 }
 
-/** The verified caller and their reach, or the SDK's challenge answer, with the request's id on it. */
-async function caller(c: Ctx, services: Services): Promise<[AuthInfo, Reach] | Response> {
+/** The verified caller with the workspace opened to them, or the SDK's challenge answer, with the request's id on it. */
+async function caller(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, Opened] | Response> {
   const resource = resourceOf(c);
   const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(resource);
   const header = c.req.header('Authorization');
   try {
     if (header !== undefined && !/^Bearer \S+$/u.test(header)) throw new OAuthError(OAuthErrorCode.InvalidToken, WHY);
-    let reach: Reach = OWNERS;
-    const verifier = verifierFor(services, resource, (seen) => {
-      reach = seen;
-    });
     const verified = await verifyBearerToken(header ?? null, {
-      verifier,
+      verifier: verifierFor(served, resource),
       expectedResource: resource,
       resourceMetadataUrl,
     });
-    return [verified, reach];
+    const opened = await openedBy(served, principalIn(verified));
+    if (opened === null) throw new OAuthError(OAuthErrorCode.InvalidToken, LEFT);
+    return [verified, opened];
   } catch (error: unknown) {
     if (!(error instanceof OAuthError)) throw error;
     const answer = bearerAuthChallengeResponse(error, { resourceMetadataUrl });
@@ -113,21 +116,27 @@ async function caller(c: Ctx, services: Services): Promise<[AuthInfo, Reach] | R
   }
 }
 
+/** Whether these services are of the copy's first workspace, the one the copy's updates are run from. */
+function isOfFirst(served: ServedWorkspaces, { services }: Opened): boolean {
+  return services.workspace.held()?.id === served.first().workspace.held()?.id;
+}
+
 /**
- * Who calls: their rights, whether they hold the copy's own key (which only its owner can issue), the entry they
- * reached, and the access and person they act with.
+ * Who calls: their rights, whether they hold the workspace's own key (which only its owner can issue), whether they
+ * work in the copy's first workspace, the entry they reached, and the access and person they act with.
  */
-function callerOf([authInfo, reach]: [AuthInfo, Reach], entry: URL): Caller {
+function callerOf(served: ServedWorkspaces, [authInfo, opened]: [AuthInfo, Opened], entry: URL): Caller {
   return {
     mayPropose: authInfo.scopes.includes('propose'),
     isOwner: authInfo.clientId === KEY_CLIENT,
+    isInFirst: isOfFirst(served, opened),
     entry,
-    ...reach,
+    ...opened.reach,
   };
 }
 
 /**
- * `/mcp`, for an agent holding the copy's key or a token of a grant.
+ * `/mcp`, for an agent holding a workspace's key or a token of a grant.
  *
  * @remarks
  * A handler is made for each request, around the caller the route verified, so the tools read who calls from it and
@@ -136,16 +145,17 @@ function callerOf([authInfo, reach]: [AuthInfo, Reach], entry: URL): Caller {
  * leases and push streams between requests, and keys each subscription by the verified client's principal, handed to
  * it in `authInfo`.
  */
-export function mcpRoutes(app: Hono<Bound>, services: Services): void {
+export function mcpRoutes(app: Hono<Bound>, served: ServedWorkspaces): void {
   const onerror = (error: Error): void => {
-    services.reporter.report(error, { source: 'mcp' });
+    served.first().reporter.report(error, { source: 'mcp' });
   };
-  const events = planEventsExtension(services, onerror);
+  const events = planEventsExtension(served, onerror);
   app.all('/mcp', async (c) => {
-    const verified = await caller(c, services);
+    const verified = await caller(c, served);
     if (verified instanceof Response) return verified;
-    const agent = callerOf(verified, resourceOf(c));
+    const [authInfo, { services }] = verified;
+    const agent = callerOf(served, verified, resourceOf(c));
     const handler = createMcpHandler(() => agentServer(services, agent, [events]), { onerror });
-    return handler.fetch(c.req.raw, { authInfo: verified[0] });
+    return handler.fetch(c.req.raw, { authInfo });
   });
 }
