@@ -26,7 +26,6 @@
 # jscpd_files.py): jscpd drops a file it cannot take without a word, and a clean scan would hide it.
 #
 # The semantic duplicate scan runs only where its embedding model is (pnpm exec jscpd --semantic-download, 548 MB).
-#
 # `image` builds the production image and runs it against a throwaway PostgreSQL until /health answers (Docker).
 # `restore` loads the newest dump of VIKHA_BACKUPS into a throwaway PostgreSQL and counts its tables
 # (scripts/checks/restore_check.sh; Docker); it skips, saying why, where no dump folder is set or Docker is down.
@@ -56,6 +55,7 @@ STAGES=(
   "docs-site|.|uv run python scripts/checks/docs_site.py"
   "open-core|.|uv run python scripts/checks/open_core.py"
   "licence-headers|.|uv run python scripts/checks/licence_headers.py"
+  "footprint|.|uv run python scripts/checks/footprint.py check"
   "ruff|.|uv run ruff check apps packages scripts && echo \"\$(uv run ruff check --show-files apps packages scripts | wc -l | tr -d ' ') files checked\""
   "format:python|.|uv run ruff format --check apps packages scripts"
   "format:prettier|.|pnpm run format"
@@ -93,7 +93,7 @@ STAGES=(
 )
 # The stages that read text: what a change of documents only can turn red (scripts/checks/docs_run.py).
 DOCS=(catalog unicode english known-issues rules assertions size swallowed content dev-env vendor-names hooks docs-site
-  open-core licence-headers format:prettier test:scripts)
+  open-core licence-headers footprint format:prettier test:scripts)
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
 # Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.
 PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"

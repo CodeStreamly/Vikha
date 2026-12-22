@@ -36,6 +36,18 @@ in a spreadsheet, and joins them by hand every week. Vikha joins them for you:
 - **Yours to host.** Open source (AGPL-3.0): run it with Docker on your own machine or server, or use the hosted
   Vikha once it exists.
 
+## How light a copy is
+
+[//]: # 'footprint-start'
+
+Not measured yet: the next release measures a copy and fills this in.
+
+[//]: # 'footprint-end'
+
+The other services are the updater behind the update button, the daily dumps and the one that hands the app the copy's
+files. Each release measures these numbers on its own pull request and fails when one of them jumps:
+[`scripts/checks/footprint.sh`](scripts/checks/footprint.sh) measures any machine the same way.
+
 ## Quick start
 
 Vikha runs today as a local server and its page, on PostgreSQL from a local [Supabase](https://supabase.com) stack.
