@@ -7,7 +7,8 @@
  * The planted server lives in a temporary folder with the server's `tsconfig.json` and a configuration that extends the
  * server's own `.dependency-cruiser.cjs` (and so dependency-cruiser's recommended-strict preset); its `node_modules`
  * points at the server's, so npm packages resolve as they do here, and its `package.json` names each kind of
- * dependency. The command is the one the stage runs, with a JSON report.
+ * dependency. The command is the one the stage runs, with a JSON report: a whole process of its own, so the test waits
+ * for it as long as the tests that run every migration do.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -90,4 +91,4 @@ test('each dependency rule refuses the violation planted for it, and an unreache
     'peer-deps-used src/interface/answers.ts',
     'test-runs-product-code test/shared.test.ts',
   ]);
-});
+}, 120_000);
