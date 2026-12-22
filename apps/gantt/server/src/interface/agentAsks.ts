@@ -25,6 +25,7 @@ import {
   type ServerContext,
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import type { Entered } from '../application/workspacePorts.ts';
 import { answered, refusal, refusedFor, told, type Answer, type Caller, type Registering } from './agentAnswers.ts';
 import { logLine } from './log.ts';
 import type { Services } from './services.ts';
@@ -106,37 +107,44 @@ async function update(services: Services, version: string, ctx: ServerContext): 
   return answered(services, () => services.updates.start(version));
 }
 
-/** Where the copy's owner deletes the workspace: its own page, at the address the agent reached it on. */
-function deletePage(caller: Caller): URL {
-  return new URL('/workspace/delete', caller.entry);
+/**
+ * Where the owner deletes the agent's workspace: the copy's own page, at the address the agent reached it on.
+ *
+ * @remarks
+ * The link names the workspace, so the page opens that one whichever is open in the person's browser.
+ */
+function deletePage(held: Entered, caller: Caller): string {
+  const page = new URL('/workspace/delete', caller.entry);
+  page.searchParams.set('workspace', held.id);
+  return page.href;
 }
 
-/** The workspace the agent works in, by its name: the one it asks to delete, whichever is open on the page. */
-function asksToDelete(services: Services): string {
-  return `the workspace "${services.workspace.held()?.name ?? ''}"`;
-}
+/** What the agent is told once the workspace was deleted. */
+const NONE_HELD = 'There is no workspace to delete: it was deleted already.';
 
 /** What the agent is told: the workspace is deleted on that page and nothing was deleted here. */
-function deleteTold(services: Services, caller: Caller): Answer {
+function deleteTold(held: Entered, caller: Caller): Answer {
   return told(
-    `Nothing was deleted here. The owner deletes ${asksToDelete(services)} on the copy's page by typing its name: ` +
-      deletePage(caller).href,
+    `Nothing was deleted here. The owner deletes the workspace "${held.name}" on the copy's page by typing its name: ` +
+      deletePage(held, caller),
   );
 }
 
 /** Open the delete page in the person's browser when the client can, else give its link. */
 function remove(services: Services, caller: Caller, ctx: ServerContext): Answer | InputRequiredResult {
+  const held = services.workspace.held();
+  if (held === null) return told(NONE_HELD);
   const { inputResponses, envelope } = ctx.mcpReq;
   const isAsked = inputResponse(inputResponses, CONFIRM).kind !== 'missing';
   const canOpen = askingOf(envelope).isUrl;
   if (isAsked || !canOpen) {
     heard('delete_workspace', isAsked ? 'the page was offered' : 'the link was given');
-    return deleteTold(services, caller);
+    return deleteTold(held, caller);
   }
-  const question = `Delete ${asksToDelete(services)} for good?`;
+  const question = `Delete the workspace "${held.name}" for good?`;
   const message = `${question} Its owner confirms it on the copy's page by typing its name.`;
   return inputRequired({
-    inputRequests: { [CONFIRM]: inputRequired.elicitUrl({ message, url: deletePage(caller).href }) },
+    inputRequests: { [CONFIRM]: inputRequired.elicitUrl({ message, url: deletePage(held, caller) }) },
   });
 }
 

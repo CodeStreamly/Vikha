@@ -13,6 +13,7 @@ import { moveToHttps } from './application/secureAddress.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
 import { httpSession } from './infrastructure/httpSession.ts';
 import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
+import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
 import { mountDelete } from './presentation/workspaceDelete.ts';
@@ -22,17 +23,20 @@ listenUncaught(window, reporter);
 const ports = {
   session: httpSession((input, init) => window.fetch(input, init)),
   workspace: httpWorkspace((input, init) => window.fetch(input, init)),
+  workspaces: httpWorkspaces((input, init) => window.fetch(input, init)),
   reporter,
   go: (url: string) => {
     window.location.assign(url);
   },
 };
 
+/** The workspace the link names (`?workspace=<id>`); null when it names none. */
+const asked = new URL(window.location.href).searchParams.get('workspace');
 const probe = httpsProbe((input, init) => window.fetch(input, init));
 
 void mountDelete({
   window,
-  open: async () => !(await moveToHttps({ location: window.location, probe, reporter })) && openDelete(ports),
+  open: async () => !(await moveToHttps({ location: window.location, probe, reporter })) && openDelete(ports, asked),
   remove: (name) => deleteWorkspace(ports, name),
   leave: () => {
     ports.go(START);

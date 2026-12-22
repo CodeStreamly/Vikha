@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { app, CALLED, tool } from '../agent.ts';
 import { allowedOver, authorizingApp, callWith, exchangeFields, readCall, tokenRequest } from '../authorizing.ts';
-import { openKeptCopy } from '../copying.ts';
+import { openCopy, openKeptCopy } from '../copying.ts';
 
 test("an agent never deletes the workspace, even with the copy's key and its name", async () => {
   const { copy, store } = await openKeptCopy();
@@ -19,10 +19,18 @@ test("an agent never deletes the workspace, even with the copy's key and its nam
     [answer, copy.isEmpty(), store.wipes],
     [
       `Nothing was deleted here. The owner deletes the workspace "Acme" on the copy's page by typing its name: ` +
-        'http://127.0.0.1/workspace/delete',
+        'http://127.0.0.1/workspace/delete?workspace=workspace-1',
       false,
       0,
     ],
+  );
+});
+
+test('an agent asking to delete a workspace already deleted is told there is none, and gets no link', async () => {
+  const { copy } = await openCopy();
+  assert.equal(
+    await tool(await app(undefined, { workspace: copy }), 'delete_workspace'),
+    'There is no workspace to delete: it was deleted already.',
   );
 });
 

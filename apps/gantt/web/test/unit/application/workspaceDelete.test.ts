@@ -27,31 +27,48 @@ function fakeWorkspace(failure: Error | null = null): WorkspaceServer & { readon
   return { names, remove: call };
 }
 
-void test('a person signed in gets the form and goes nowhere', async () => {
-  const went: string[] = [];
+/** The switch to another workspace, or its refusal; the ids it was asked for. */
+function fakeSwitch(failure: Error | null = null): { open: (id: string) => Promise<void>; readonly opened: string[] } {
+  const { names, call } = fakeNamedCall(failure);
+  return { opened: names, open: call };
+}
+
+void test('a person signed in gets the form, the workspace the link names opened first; a link that names none opens nothing', async () => {
   const session = fakeSession({ person: makeSignedInPerson(), ways: ['google'], names: [] });
-  assert.deepEqual(
-    [await openDelete({ session, reporter: reporter(), go: (url) => went.push(url) }), went],
-    [true, []],
-  );
+  const [workspaces, went] = [fakeSwitch(), [] as string[]];
+  const ports = { session, workspaces, reporter: reporter(), go: (url: string) => went.push(url) };
+  const shown = [await openDelete(ports, 'lumen-1'), await openDelete(ports, ''), await openDelete(ports, null)];
+  assert.deepEqual([shown, workspaces.opened, went], [[true, true, true], ['lumen-1'], []]);
+});
+
+void test('a workspace the person cannot open gets no form: reported, and they are sent to the start', async () => {
+  const session = fakeSession({ person: makeSignedInPerson(), ways: ['google'], names: [] });
+  const workspaces = fakeSwitch(new Error('No sign-in of this browser belongs to that workspace'));
+  const [went, seen] = [[] as string[], reporter()];
+  const isShown = await openDelete({ session, workspaces, reporter: seen, go: (url) => went.push(url) }, 'lumen-1');
+  const report = ['No sign-in of this browser belongs to that workspace', { action: 'open the workspace to delete' }];
+  assert.deepEqual([isShown, went, seen.reports], [false, ['/'], [report]]);
 });
 
 void test('a person not signed in gets no form and is sent to the start, which asks them to sign in', async () => {
   const went: string[] = [];
   const session = fakeSession({ person: null, ways: ['google'], names: [] });
   assert.deepEqual(
-    [await openDelete({ session, reporter: reporter(), go: (url) => went.push(url) }), went],
+    [
+      await openDelete({ session, workspaces: fakeSwitch(), reporter: reporter(), go: (url) => went.push(url) }, null),
+      went,
+    ],
     [false, ['/']],
   );
 });
 
 void test('a session that cannot be read is reported and the person is sent to the start', async () => {
   const [went, seen] = [[] as string[], reporter()];
-  const isLetIn = await openDelete({
-    session: fakeSession(new Error('HTTP 502')),
-    reporter: seen,
-    go: (url) => went.push(url),
-  });
+  const session = fakeSession(new Error('HTTP 502'));
+  const isLetIn = await openDelete(
+    { session, workspaces: fakeSwitch(), reporter: seen, go: (url) => went.push(url) },
+    'lumen-1',
+  );
   assert.deepEqual([isLetIn, went, seen.reports], [false, ['/'], [['HTTP 502', { action: 'read the session' }]]]);
 });
 
