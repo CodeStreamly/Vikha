@@ -28,11 +28,17 @@ const AGAIN = 'Reload the page and enter your change again.';
 /**
  * Refuse a save opened on version `seen` of a record whose log is `log`.
  *
- * @throws ConflictError naming each change made since (when, who, what), oldest first.
+ * @remarks
+ * What changed is told only of money received: any other line may name a project the person saving does not see, and
+ * the history they reload tells what they may know.
+ *
+ * @throws ConflictError naming each change made since (when and who, for money received also what), oldest first.
  */
 export function unchangedSince(log: readonly LogEntry<string>[], seen: number, noun: string): void {
   if (log.length === seen) return;
-  const since = log.slice(seen).map((e) => `${e.at} ${e.by} - ${e.summary}`);
+  const since = log.slice(seen).map(({ at, by, action, summary }) => {
+    return action.startsWith('receipt.') ? `${at} ${by} - ${summary}` : `${at} ${by}`;
+  });
   const what = since.length === 0 ? '' : `: ${since.join('; ')}`;
   throw new ConflictError(`This ${noun} changed since you opened it${what}. ${AGAIN}`);
 }

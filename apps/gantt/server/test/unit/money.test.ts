@@ -161,7 +161,7 @@ test('a procurement edited or deleted from the log it was opened with, after ano
   const added = await money.save(makeFee(), costChange('cost.add'), 'all');
   await money.save(makeFee({ id: 'CO-001', amount: 350, log: added.log }), costChange('cost.edit'), 'all');
   const refusal = new ConflictError(
-    'This procurement changed since you opened it: 2026-12-03T14:05 dev-1 - cost.edit. ' +
+    'This procurement changed since you opened it: 2026-12-03T14:05 dev-1. ' +
       'Reload the page and enter your change again.',
   );
   await assert.rejects(money.save(makeFee({ id: 'CO-001', log: added.log }), costChange('cost.edit'), 'all'), refusal);

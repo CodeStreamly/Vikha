@@ -61,7 +61,7 @@ test.each([
     logOf('cost.add', 'cost.delete', 'cost.edit'),
     1,
     new ConflictError(
-      'This procurement changed since you opened it: 2026-12-03T14:05 dev-1 - cost.edit. ' +
+      'This procurement changed since you opened it: 2026-12-03T14:05 dev-1. ' +
         'Reload the page and enter your change again.',
     ),
   ],

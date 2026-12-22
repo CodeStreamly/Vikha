@@ -72,6 +72,16 @@ test('a receipt keeps its words while the payment was elsewhere, and hides no mo
   ]);
 });
 
+test('a line not told keeps only who and when, without the reason given for it', () => {
+  const access: Access = { ...ROLE_TEMPLATES.owner, projects: ['site'] };
+  const line = { ...makeTermsLine('app', 0), comment: 'Moved from Lumen Works' };
+  const plan = makeEmptyPlan({ payments: [makePlanPayment({ log: [line] })] });
+  const { at, by, action } = line;
+  assert.deepEqual(planSeen(plan, makeViewer(access)).payments?.[0]?.log, [
+    { at, by, action, summary: 'Payment changed', comment: '' },
+  ]);
+});
+
 test('a payment with no history yet is given none', () => {
   const access: Access = { ...ROLE_TEMPLATES.owner, projects: ['site'] };
   const plan = makeEmptyPlan({ payments: [makePlanPayment()] });

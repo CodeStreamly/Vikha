@@ -25,6 +25,9 @@ function costChange(action: CostAction): CostChange {
   return { action, by: 'dev-1', comment: 'paid together', summary: action };
 }
 
+/** The change that moved a procurement to the website, in the page's words. */
+const MOVED: CostChange = { ...costChange('cost.edit'), summary: 'project: Acme → Website' };
+
 /** The books of the website and the app, and the procurements in them. */
 async function sharedBooks(): Promise<readonly [Books, MemoryCosts]> {
   const [store, payments] = [new MemoryCosts(), await loadedPayments()];
@@ -82,5 +85,26 @@ test('a fee deleted and restored by one who does not see all its payments answer
   assert.deepEqual(
     [gone.payments, back.payments, (await store.get('CO-001'))?.payments],
     [['PL-1'], ['PL-1'], ['PL-1', 'PL-2', 'PL-3', 'PL-5']],
+  );
+});
+
+test('a procurement’s history tells its words to one who sees every project, to anyone else only who and when', async () => {
+  const [costs, , fee] = await sharedFee();
+  const edited = await costs.save({ ...fee, payments: ['PL-1'] }, MOVED, WEBSITE);
+  const whole = await costs.save(edited, costChange('cost.edit'), 'all');
+  const line = { at: CLOCK.minute(), by: 'dev-1', summary: 'Procurement changed', comment: '' };
+  assert.deepEqual(
+    [edited.log, whole.log.map(({ summary, comment }) => [summary, comment])],
+    [
+      [
+        { ...line, action: 'cost.add' },
+        { ...line, action: 'cost.edit' },
+      ],
+      [
+        ['cost.add', 'paid together'],
+        ['project: Acme → Website', 'paid together'],
+        ['cost.edit', 'paid together'],
+      ],
+    ],
   );
 });

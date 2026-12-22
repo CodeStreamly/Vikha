@@ -14,7 +14,8 @@
  * the time off area no day away leaves. The notes about payments name them, so they go only with the money of every
  * project, and a note about time off only with the time off area. The history starts with the tasks seen (today when
  * there is none); for one limited to some projects the payments are as of the last change of one they see, of no time
- * when none changed.
+ * when none changed. A line of a payment's or a procurement's history that may name another project says only who and
+ * when.
  *
  * @security every plan sent - an invoice task leaves only with the money area; a day away says why only to one who
  * may edit time off and to the person themselves
@@ -25,6 +26,7 @@ import {
   type GanttCost,
   type GanttPayment,
   type GanttPlan,
+  type LogEntry,
   type PaymentLogEntry,
   type TimeOffEntry,
 } from '@vikha/domain';
@@ -86,10 +88,15 @@ function inProjects(plan: GanttPlan, projects: readonly string[]): GanttPlan {
     const paid = new Set(payments?.map(({ id }) => id));
     narrowed.costs = plan.costs
       .filter((cost) => cost.project === null || isSeen(cost.project))
-      .map((cost) => costAmong(cost, paid));
+      .map((cost) => costAmong(cost, projects, paid));
   }
   if (plan.unplaced !== undefined) narrowed.unplaced = [];
   return narrowed;
+}
+
+/** A line of a history its reader may not know the words of: who and when, and that there was a change. */
+function untold<A extends string>({ at, by, action }: LogEntry<A>, summary: string): LogEntry<A> {
+  return { at, by, action, summary, comment: '' };
 }
 
 /**
@@ -99,10 +106,9 @@ function inProjects(plan: GanttPlan, projects: readonly string[]): GanttPlan {
 function historyAmong({ log = [], project }: GanttPayment, projects: Access['projects']): PaymentLogEntry[] {
   return log.map((line, at) => {
     if (!line.action.startsWith('payment.')) return line;
-    const { before, ...entry } = line;
     const next = log.slice(at + 1).find((later) => later.before !== undefined);
-    const named = [before?.project ?? project, next?.before?.project ?? project];
-    return named.every((one) => isProjectReached(projects, one)) ? line : { ...entry, summary: 'Payment changed' };
+    const named = [line.before?.project ?? project, next?.before?.project ?? project];
+    return named.every((one) => isProjectReached(projects, one)) ? line : untold(line, 'Payment changed');
   });
 }
 
@@ -117,9 +123,17 @@ export function paymentAmong(
   return log === undefined ? named : { ...named, log: historyAmong(payment, projects) };
 }
 
-/** The procurement naming only these payments among those a fee is paid for. */
-export function costAmong(cost: GanttCost, payments: ReadonlySet<string>): GanttCost {
-  return cost.payments === undefined ? cost : { ...cost, payments: cost.payments.filter((id) => payments.has(id)) };
+/**
+ * The procurement naming only these payments among those a fee is paid for.
+ *
+ * @remarks
+ * A line of its history is the page's own words, which may name the project it was moved from or a payment of another
+ * one, and nothing beside them says so: one who does not see every project reads of each line only who and when.
+ */
+export function costAmong(cost: GanttCost, projects: Access['projects'], payments: ReadonlySet<string>): GanttCost {
+  const log = projects === 'all' ? cost.log : cost.log.map((line) => untold(line, 'Procurement changed'));
+  const named = { ...cost, log };
+  return cost.payments === undefined ? named : { ...named, payments: cost.payments.filter((id) => payments.has(id)) };
 }
 
 /** The plan with only these of its people, each with their days away. */

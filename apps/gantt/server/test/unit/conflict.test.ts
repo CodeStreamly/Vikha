@@ -39,11 +39,24 @@ test('a save on an older version is refused naming each change made since, who m
 test('every change since is named, oldest first', () => {
   assert.throws(
     () => {
-      unchangedSince(makeLog(), 0, 'procurement');
+      unchangedSince(makeLog(), 0, 'payment');
     },
     {
       message:
-        'This procurement changed since you opened it: 2026-12-03T14:05 dev-1 - Received; 2026-12-03T15:10 pm-1 - Fixed the rate. Reload the page and enter your change again.',
+        'This payment changed since you opened it: 2026-12-03T14:05 dev-1 - Received; 2026-12-03T15:10 pm-1 - Fixed the rate. Reload the page and enter your change again.',
+    },
+  );
+});
+
+test('a change of the payment itself is named by who and when alone: its words may name a project not everyone sees', () => {
+  const moved = makeLogEntry('payment.edit', { summary: 'Payment changed: project Acme → Lumen Works' });
+  assert.throws(
+    () => {
+      unchangedSince([moved], 0, 'payment');
+    },
+    {
+      message:
+        'This payment changed since you opened it: 2026-12-03T14:05 dev-1. Reload the page and enter your change again.',
     },
   );
 });

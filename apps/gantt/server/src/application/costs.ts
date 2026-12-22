@@ -49,7 +49,7 @@ export class CostsService {
     await this.#reached(cost, projects);
     const { plan } = await this.#books.plans.last();
     const payments = await this.#paymentsSeen(plan, projects);
-    if (change.action === 'cost.restore') return costAmong(await this.#restore(cost, change), payments);
+    if (change.action === 'cost.restore') return costAmong(await this.#restore(cost, change), projects, payments);
     const known = {
       people: new Set(plan.people.map((p) => p.id)),
       projects: new Set(plan.projects.map((p) => p.id)),
@@ -65,7 +65,7 @@ export class CostsService {
         ? { ...kept, log: await this.#store.remove({ id, seen }, entry) }
         : await this.#keep(withPayments(kept, held?.payments, payments), entry, seen);
     await this.#books.plans.reloadPayments();
-    return costAmong(saved, payments);
+    return costAmong(saved, projects, payments);
   }
 
   /** The procurement kept with this entry in its log, a new one under the next id. */

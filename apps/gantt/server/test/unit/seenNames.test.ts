@@ -109,6 +109,16 @@ test('a seen task and payment name only seen tasks, a seen fee only seen payment
   );
 });
 
+test('a seen procurement’s history says who and when alone to one limited to the site, and all to one who is not', () => {
+  const line = makeLogEntry('cost.edit', { summary: 'project: App → Site', comment: 'the app pays no more' });
+  const plan = makeEmptyPlan({ costs: [makePlanCost({ log: [line] })] });
+  const logFor = (access: Access): unknown => planSeen(plan, makeViewer(access, null)).costs?.[0]?.log;
+  assert.deepEqual(
+    [logFor(SITE), logFor(ROLE_TEMPLATES.owner)],
+    [[{ ...line, summary: 'Procurement changed', comment: '' }], [line]],
+  );
+});
+
 test('a fee of a plan with no payments yet names none', () => {
   const plan = makeNamingPlan();
   delete plan.payments;
