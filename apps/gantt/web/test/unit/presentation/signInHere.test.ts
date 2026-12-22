@@ -16,18 +16,21 @@ interface Asked {
   readonly steps: string[];
 }
 
-/** The page mounted for nobody signed in to a copy that offers these ways and keeps these names. */
-function askedOn(ways: readonly string[], names: readonly string[] = []): Asked {
+/** The delete page's query, its workspace named. */
+const LUMEN = '?workspace=lumen-1';
+
+/** The page mounted at this query for nobody signed in to a copy that offers these ways and keeps these names. */
+function askedOn(ways: readonly string[], names: readonly string[] = [], search = LUMEN): Asked {
   const [seen, steps] = [makeSeen<SignInProps>(), [] as string[]];
   const session: PageSession = { person: null, ways, names };
   const window = {
     ...mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }),
     location: {
-      ...{ pathname: '/workspace/delete', search: '?workspace=lumen-1' },
+      ...{ pathname: '/workspace/delete', search },
       assign: (url: string) => steps.push(`go ${url}`),
       reload: () => steps.push('reload'),
     },
-    history: { replaceState: () => steps.push('rewritten') },
+    history: { replaceState: (_state: null, _unused: string, url: string) => steps.push(`rewrite ${url}`) },
   };
   mountSignInHere(window, session, (name) => {
     steps.push(`enter ${name}`);
@@ -68,4 +71,9 @@ void test('the names entered in the copy are listed here as on its start', () =>
     props?.workspaces?.map((one) => one.name),
     ['Omar'],
   );
+});
+
+void test('beside the name, a sign-in that came back refused shows its reason and leaves the workspace named', () => {
+  const { props, steps } = askedOn(['google', 'name'], ['Omar'], `${LUMEN}&signIn=The%20person%20cancelled`);
+  assert.deepEqual([props?.error, steps], ['The person cancelled', ['rewrite /workspace/delete?workspace=lumen-1']]);
 });

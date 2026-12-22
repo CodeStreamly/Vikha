@@ -19,8 +19,8 @@ type SignInHost = PageHost<{ readonly SignIn: (props: SignInProps) => ReactEleme
 /** The page's path and query. */
 type PageAddress = Pick<Location, 'pathname' | 'search'>;
 
-/** The address's parts the screen reads and cleans. */
-interface Address {
+/** The address's parts a sign-in screen reads and cleans. */
+export interface Address {
   readonly location: PageAddress & { assign(url: string): void };
   readonly history: { replaceState(state: null, unused: string, url: string): void };
 }
@@ -42,7 +42,7 @@ export function startOf(way: string, page = START): string {
 }
 
 /** The reason a sign-in came back with, taken out of the address; null when it came back with none. */
-function takeRefusal(address: Address): string | null {
+export function takeRefusal(address: Address): string | null {
   const reason = new URLSearchParams(address.location.search).get('signIn');
   if (reason !== null) address.history.replaceState(null, '', pageOf(address.location));
   return reason;

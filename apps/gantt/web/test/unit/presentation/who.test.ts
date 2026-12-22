@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The first visit to a copy on its own machine: the design system's SignIn with the name way, and Google beside it when
- * the copy offers it, in the viewer's language and theme; entering goes on, a refusal is SignIn's to show.
+ * the copy offers it, in the viewer's language and theme; entering goes on, a refusal is SignIn's to show, and the
+ * reason a sign-in came back with is shown once and taken out of the address.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -10,17 +11,27 @@ import type { SignInProps, SignInWay } from '../../../../design-system/index.d.t
 import { mountWho } from '../../../src/presentation/who.ts';
 import { keptProps, LOOKS, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
 
-/** What the first visit did: SignIn's props, the names it entered under, and where it went on to. */
+/** What the first visit did: SignIn's props, the names it entered under, where it went on to, the addresses rewritten. */
 interface Visit {
   readonly seen: Seen<SignInProps>;
   readonly entered: string[];
   readonly onward: string[];
+  readonly rewritten: string[];
 }
 
-/** The copy's names entered before, and the viewer's look when it is not the default. */
+/** The copy's names entered before, the viewer's look when it is not the default, and the address's query if any. */
 interface Kept {
   readonly names?: readonly string[];
   readonly look?: Look | undefined;
+  readonly search?: string;
+}
+
+/** The copy's start with this query, each address it is rewritten to written to `rewritten`. */
+function makeAddress(rewritten: string[], search = ''): Pick<Parameters<typeof mountWho>[0], 'location' | 'history'> {
+  return {
+    location: { pathname: '/', search, assign: () => undefined },
+    history: { replaceState: (_state, unused, url) => rewritten.push(`${unused}${url}`) },
+  };
 }
 
 /**
@@ -28,20 +39,24 @@ interface Kept {
  * keeping `kept.names` entered before.
  */
 function makeVisit(reason: string | null, offered: readonly string[] = [], kept: Kept = {}): Visit {
-  const { names = [], look } = kept;
-  const [seen, entered, onward]: [Seen<SignInProps>, string[], string[]] = [makeSeen<SignInProps>(), [], []];
+  const { names = [], look, search } = kept;
+  const visit: Visit = { seen: makeSeen<SignInProps>(), entered: [], onward: [], rewritten: [] };
+  const { seen, entered, onward, rewritten } = visit;
   const window = mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, look === undefined ? {} : { look });
-  mountWho(window, {
-    enter: (name) => {
-      entered.push(name);
-      return Promise.resolve(reason);
+  mountWho(
+    { ...window, ...makeAddress(rewritten, search) },
+    {
+      enter: (name) => {
+        entered.push(name);
+        return Promise.resolve(reason);
+      },
+      entered: () => onward.push('chart'),
+      ways: offered,
+      names,
+      start: (way) => onward.push(way),
     },
-    entered: () => onward.push('chart'),
-    ways: offered,
-    names,
-    start: (way) => onward.push(way),
-  });
-  return { seen, entered, onward };
+  );
+  return visit;
 }
 
 /** The ways SignIn was last given, by id. */
@@ -114,13 +129,16 @@ void test('a page without #root is refused', () => {
   const seen = makeSeen<SignInProps>();
   const window = mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, { hasRoot: false });
   assert.throws(() => {
-    mountWho(window, {
-      enter: () => Promise.resolve(null),
-      entered: () => undefined,
-      ways: [],
-      names: [],
-      start: () => undefined,
-    });
+    mountWho(
+      { ...window, ...makeAddress([]) },
+      {
+        enter: () => Promise.resolve(null),
+        entered: () => undefined,
+        ways: [],
+        names: [],
+        start: () => undefined,
+      },
+    );
   }, /The page has no #root/u);
 });
 
@@ -191,4 +209,28 @@ void test('#379 AC1: the list keeps the language switch, and a language chosen d
   const visit = makeListVisit();
   lastProps(visit)?.onLang?.('en');
   assert.deepEqual([visit.seen.saved, lastProps(visit)?.lang, lastProps(visit)?.workspaces?.length], [['en'], 'en', 2]);
+});
+
+/** The address's query of a sign-in with Google the person cancelled. */
+const CANCELLED = '?signIn=The%20person%20cancelled';
+
+void test('a sign-in that came back refused shows its reason over the field and leaves the address clean', () => {
+  const visit = makeVisit(null, ['google'], { search: CANCELLED });
+  assert.deepEqual(
+    [lastProps(visit)?.error, idsOf(visit), visit.rewritten],
+    ['The person cancelled', ['name', 'google'], ['/']],
+  );
+});
+
+void test('with names kept, a refused sign-in shows its reason over the field too, since the list shows none', () => {
+  const visit = makeVisit(null, ['google'], { names: ['Omar'], search: CANCELLED });
+  assert.deepEqual(
+    [visit.seen.props.length, lastProps(visit)?.error, lastProps(visit)?.workspaces, idsOf(visit), visit.rewritten],
+    [1, 'The person cancelled', undefined, ['name', 'google'], ['/']],
+  );
+});
+
+void test('a visit that no sign-in came back to shows no reason and leaves the address as it is', () => {
+  const visit = makeVisit(null, ['google'], { search: '?lang=en' });
+  assert.deepEqual([lastProps(visit)?.error, visit.rewritten], [undefined, []]);
 });

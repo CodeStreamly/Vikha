@@ -91,7 +91,8 @@ without Google sign-in answers there nothing but a refusal (its `/health` apart)
 Google only (`server/src/interface/hosts.ts`). The screen is the design system's SignIn: the names entered in the copy
 so far (`names` in the session's answer, the first entered first) as its list, one picked entering under it and «New
 workspace» opening the field; with no name yet, its `name` way, and its `google` way beside it when set up
-(`web/src/presentation/who.ts`). The cookies are `Secure`, so a browser drops them over `http://`: a page opened there
+(`web/src/presentation/who.ts`). A Google sign-in refused or cancelled comes back to the field, which shows the reason
+once. The cookies are `Secure`, so a browser drops them over `http://`: a page opened there
 moves to the same address over `https://` once the copy answers it (`web/src/application/secureAddress.ts`; never on
 `localhost` and `127.0.0.1`), and where there is no https, or the browser is Safari on `localhost`, entering says why.
 
