@@ -33,43 +33,58 @@ function fakeSwitch(failure: Error | null = null): { open: (id: string) => Promi
   return { opened: names, open: call };
 }
 
+/** What opening the page did: where it sent the browser, whom it asked to sign in, what it reported. */
+interface Opening {
+  readonly went: string[];
+  readonly asked: PageSession[];
+  readonly seen: ReturnType<typeof reporter>;
+  readonly ports: Parameters<typeof openDelete>[0];
+}
+
+/** The page opened by whoever this session names, able to switch as `workspaces` answers. */
+function makeOpening(session: PageSession | Error, workspaces = fakeSwitch()): Opening {
+  const [went, asked, seen] = [[] as string[], [] as PageSession[], reporter()];
+  const ports = {
+    session: fakeSession(session),
+    workspaces,
+    reporter: seen,
+    go: (url: string) => went.push(url),
+    askToSignIn: (signedOut: PageSession) => asked.push(signedOut),
+  };
+  return { went, asked, seen, ports };
+}
+
+/** Dana signed in. */
+const SIGNED_IN: PageSession = { person: makeSignedInPerson(), ways: ['google'], names: [] };
+
 void test('a person signed in gets the form, the workspace the link names opened first; a link that names none opens nothing', async () => {
-  const session = fakeSession({ person: makeSignedInPerson(), ways: ['google'], names: [] });
-  const [workspaces, went] = [fakeSwitch(), [] as string[]];
-  const ports = { session, workspaces, reporter: reporter(), go: (url: string) => went.push(url) };
+  const workspaces = fakeSwitch();
+  const { ports, went, asked } = makeOpening(SIGNED_IN, workspaces);
   const shown = [await openDelete(ports, 'lumen-1'), await openDelete(ports, ''), await openDelete(ports, null)];
-  assert.deepEqual([shown, workspaces.opened, went], [[true, true, true], ['lumen-1'], []]);
+  assert.deepEqual([shown, workspaces.opened, went, asked], [[true, true, true], ['lumen-1'], [], []]);
 });
 
 void test('a workspace the person cannot open gets no form: reported, and they are sent to the start', async () => {
-  const session = fakeSession({ person: makeSignedInPerson(), ways: ['google'], names: [] });
-  const workspaces = fakeSwitch(new Error('No sign-in of this browser belongs to that workspace'));
-  const [went, seen] = [[] as string[], reporter()];
-  const isShown = await openDelete({ session, workspaces, reporter: seen, go: (url) => went.push(url) }, 'lumen-1');
+  const refusal = new Error('No sign-in of this browser belongs to that workspace');
+  const { ports, went, asked, seen } = makeOpening(SIGNED_IN, fakeSwitch(refusal));
+  const isShown = await openDelete(ports, 'lumen-1');
   const report = ['No sign-in of this browser belongs to that workspace', { action: 'open the workspace to delete' }];
-  assert.deepEqual([isShown, went, seen.reports], [false, ['/'], [report]]);
+  assert.deepEqual([isShown, went, asked, seen.reports], [false, ['/'], [], [report]]);
 });
 
-void test('a person not signed in gets no form and is sent to the start, which asks them to sign in', async () => {
-  const went: string[] = [];
-  const session = fakeSession({ person: null, ways: ['google'], names: [] });
-  assert.deepEqual(
-    [
-      await openDelete({ session, workspaces: fakeSwitch(), reporter: reporter(), go: (url) => went.push(url) }, null),
-      went,
-    ],
-    [false, ['/']],
-  );
+void test('a person not signed in gets no form and is asked to sign in on this page, sent nowhere', async () => {
+  const signedOut = { person: null, ways: ['google', 'name'], names: ['Omar'] };
+  const { ports, went, asked } = makeOpening(signedOut);
+  assert.deepEqual([await openDelete(ports, 'lumen-1'), went, asked], [false, [], [signedOut]]);
 });
 
 void test('a session that cannot be read is reported and the person is sent to the start', async () => {
-  const [went, seen] = [[] as string[], reporter()];
-  const session = fakeSession(new Error('HTTP 502'));
-  const isLetIn = await openDelete(
-    { session, workspaces: fakeSwitch(), reporter: seen, go: (url) => went.push(url) },
-    'lumen-1',
+  const { ports, went, asked, seen } = makeOpening(new Error('HTTP 502'));
+  const isLetIn = await openDelete(ports, 'lumen-1');
+  assert.deepEqual(
+    [isLetIn, went, asked, seen.reports],
+    [false, ['/'], [], [['HTTP 502', { action: 'read the session' }]]],
   );
-  assert.deepEqual([isLetIn, went, seen.reports], [false, ['/'], [['HTTP 502', { action: 'read the session' }]]]);
 });
 
 void test('the workspace named is deleted, then the browser goes to the copy’s start', async () => {

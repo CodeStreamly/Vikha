@@ -5,8 +5,9 @@
  *
  * @remarks
  * A way is the server's word for how a copy signs in (`/auth/start/<way>`); each of SignIn's buttons starts its
- * way there. A sign-in that failed comes back to
- * `/?signIn=<reason>`: the reason is shown once and taken out of the address, so a reload does not show it again.
+ * way there. The start names the page the person is on, unless it is the copy's own start, and the sign-in ends on it.
+ * One that failed comes back there with `signIn=<reason>` in the query: the reason is shown once and taken out of the
+ * address, so a reload does not show it again.
  */
 import type { ReactElement } from 'react';
 import type { SignInProps, SignInWay } from '../../../design-system/index.d.ts';
@@ -15,19 +16,35 @@ import { renderWithLanguage, type PageHost } from './viewersLook.ts';
 /** The part of the window the sign-in screen mounts into: `#root`, the viewer's look, React and SignIn. */
 type SignInHost = PageHost<{ readonly SignIn: (props: SignInProps) => ReactElement }>;
 
+/** The page's path and query. */
+type PageAddress = Pick<Location, 'pathname' | 'search'>;
+
 /** The address's parts the screen reads and cleans. */
 interface Address {
-  readonly location: { readonly search: string; assign(url: string): void };
+  readonly location: PageAddress & { assign(url: string): void };
   readonly history: { replaceState(state: null, unused: string, url: string): void };
 }
 
-/** The server's address that starts signing in this way. */
-export const startOf = (way: string): string => `/auth/start/${encodeURIComponent(way)}`;
+/** The copy's start, where a sign-in ends unless it names another page. */
+const START = '/';
+
+/** The page of the copy the person is on, without the reason a sign-in came back with. */
+export function pageOf({ pathname, search }: PageAddress): string {
+  const query = new URLSearchParams(search);
+  query.delete('signIn');
+  return query.size === 0 ? pathname : `${pathname}?${query.toString()}`;
+}
+
+/** The server's address that starts signing in this way, to end on this page. */
+export function startOf(way: string, page = START): string {
+  const start = `/auth/start/${encodeURIComponent(way)}`;
+  return page === START ? start : `${start}?page=${encodeURIComponent(page)}`;
+}
 
 /** The reason a sign-in came back with, taken out of the address; null when it came back with none. */
 function takeRefusal(address: Address): string | null {
   const reason = new URLSearchParams(address.location.search).get('signIn');
-  if (reason !== null) address.history.replaceState(null, '', '/');
+  if (reason !== null) address.history.replaceState(null, '', pageOf(address.location));
   return reason;
 }
 
@@ -60,11 +77,8 @@ export function waysOf(offered: readonly string[], actions: WayActions): SignInW
   return [...byName, ...google];
 }
 
-/** SignIn's props: the Google way sent to its start at the server, and the reason the last sign-in failed. */
-function signInProps(refusal: string | null, go: (url: string) => void): SignInProps {
-  const start = (way: string): void => {
-    go(startOf(way));
-  };
+/** SignIn's props: the Google way, started as `start` does, and the reason the last sign-in failed. */
+function signInProps(refusal: string | null, start: WayActions['start']): SignInProps {
   return { ways: waysOf(['google'], { start, enter: null }), error: refusal };
 }
 
@@ -72,8 +86,8 @@ function signInProps(refusal: string | null, go: (url: string) => void): SignInP
 export function mountSignIn(window: SignInHost & Address): void {
   const host = window.document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
-  const props = signInProps(takeRefusal(window), (url) => {
-    window.location.assign(url);
+  const props = signInProps(takeRefusal(window), (way) => {
+    window.location.assign(startOf(way, pageOf(window.location)));
   });
   renderWithLanguage(window, window.ReactDOM.createRoot(host), (choice) =>
     window.React.createElement(window.Vikha.SignIn, { ...props, ...choice }),

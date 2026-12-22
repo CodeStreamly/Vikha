@@ -157,7 +157,9 @@ copy without sign-in the name entered is forgotten). It
 is the only way: an agent never deletes the workspace. The copy is then empty and stays empty after a restart or an
 upgrade, until the next person signs in and gets a fresh demo. Nothing in the chart links to the page yet (the design
 system has no control for it); the agent's `delete_workspace` gives or opens it with its workspace in the link
-(`?workspace=<id>`), and the page opens that workspace first. The page, like the consent window, is
+(`?workspace=<id>`), and the page opens that workspace first. A person not signed in signs in on the page itself and is
+back on it, its workspace still named (`server/src/domain/returnPage.ts` lists the pages a sign-in may end on; any
+other address ends on the start). The page, like the consent window, is
 drawn in the viewer's own language and theme, as kept in this browser (`presentation/viewersLook.ts`); its own words,
 in English, Russian and Ukrainian, are in `presentation/pageWords.ts` until the design system holds them.
 The development copy runs on this demo too (`scripts/seed.sh`, above).
@@ -329,7 +331,8 @@ web/src/                    the page (TypeScript)
   infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts,
                             httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
-                            mounts DecideForm; viewersLook.ts draws those two in the viewer's language and theme;
+                            mounts DecideForm, signInHere.ts the ways in for a person not signed in there;
+                            viewersLook.ts draws those pages in the viewer's language and theme;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time
   index.html, main.ts       the page and its composition root
   consent.html, consentMain.ts  the consent window /mcp/authorize serves, and its composition root

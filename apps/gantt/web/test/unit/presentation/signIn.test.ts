@@ -19,12 +19,14 @@ interface Seen extends Drawn<SignInProps> {
   readonly rewritten: string[];
 }
 
-/** A window at the address whose query is `search`, with `#root` when `hasRoot`, what it does written to `seen`. */
-function makeWindow(search: string, seen: Seen, hasRoot = true): Parameters<typeof mountSignIn>[0] {
+/** A window at this page of the copy, with `#root` when `hasRoot`, what it does written to `seen`. */
+function makeWindow(page: string, seen: Seen, hasRoot = true): Parameters<typeof mountSignIn>[0] {
   const window = mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, { hasRoot, look: EN_DARK });
+  const { pathname, search } = new URL(page, 'https://vikha.local');
   return {
     ...window,
     location: {
+      pathname,
       search,
       assign: (url) => {
         seen.went.push(url);
@@ -43,7 +45,7 @@ const makeSeen = (): Seen => ({ ...makeSeenOf<SignInProps>(), went: [], rewritte
 
 void test('SignIn is given the Google way alone, whose button starts it at the server', async () => {
   const seen = makeSeen();
-  mountSignIn(makeWindow('', seen));
+  mountSignIn(makeWindow('/', seen));
   const ways = seen.props[0]?.ways ?? [];
   const google = ways.find((way) => way.id === 'google');
   await (google === undefined ? undefined : google.onStart());
@@ -55,29 +57,51 @@ void test('SignIn is given the Google way alone, whose button starts it at the s
 
 void test('a sign-in that came back refused shows its reason and leaves the address clean', () => {
   const seen = makeSeen();
-  mountSignIn(makeWindow('?signIn=The%20person%20cancelled', seen));
+  mountSignIn(makeWindow('/?signIn=The%20person%20cancelled', seen));
   assert.deepEqual([seen.props[0]?.error, seen.rewritten], ['The person cancelled', ['/']]);
 });
 
 void test("#332 AC1: SignIn is drawn in the viewer's language and theme, given it for the switch at the top", () => {
   const seen = makeSeen();
-  mountSignIn(makeWindow('', seen));
+  mountSignIn(makeWindow('/', seen));
   assert.deepEqual([seen.props[0]?.lang, seen.attributes], ['en', ['lang=en', 'data-theme=dark']]);
 });
 
 void test('#332 AC5: a language chosen is kept in this browser and the page is drawn in it at once', () => {
   const seen = makeSeen();
-  mountSignIn(makeWindow('', seen));
+  mountSignIn(makeWindow('/', seen));
   seen.props[0]?.onLang?.('ru');
   assert.deepEqual([seen.saved, seen.rendered.length, seen.props[1]?.lang], [['ru'], 2, 'ru']);
 });
 
 void test('a page without #root is refused', () => {
   assert.throws(() => {
-    mountSignIn(makeWindow('', makeSeen(), false));
+    mountSignIn(makeWindow('/', makeSeen(), false));
   }, /The page has no #root/u);
 });
 
 void test("a way's start is its own path, the way's name escaped", () => {
   assert.equal(startOf('a b'), '/auth/start/a%20b');
+});
+
+void test('a way started from another page of the copy names it, its query whole, so the sign-in ends there', () => {
+  assert.equal(
+    startOf('google', '/workspace/delete?workspace=lumen-1'),
+    '/auth/start/google?page=%2Fworkspace%2Fdelete%3Fworkspace%3Dlumen-1',
+  );
+});
+
+void test('a sign-in refused on another page shows its reason there, stays on it, and starts again from it', async () => {
+  const seen = makeSeen();
+  mountSignIn(makeWindow('/workspace/delete?workspace=lumen-1&signIn=The%20person%20cancelled', seen));
+  const google = seen.props[0]?.ways?.find((way) => way.id === 'google');
+  await google?.onStart();
+  assert.deepEqual(
+    [seen.props[0]?.error, seen.rewritten, seen.went],
+    [
+      'The person cancelled',
+      ['/workspace/delete?workspace=lumen-1'],
+      ['/auth/start/google?page=%2Fworkspace%2Fdelete%3Fworkspace%3Dlumen-1'],
+    ],
+  );
 });

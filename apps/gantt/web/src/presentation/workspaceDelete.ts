@@ -28,8 +28,6 @@ interface DeleteDeps {
  * @knownIssue design - the workspace's delete is DecideForm with words of the page's own (a multi-line field for a
  * one-line name, no workspace named before the person types it, the copy's start shown after), not a window the
  * designer drew; the design's answer (WorkspaceDeletePage) is built next (#266)
- * @knownIssue sign-in - a person who signs in from here lands on the copy's start, not back on this page: the
- * sign-in always returns to `/` (#311)
  */
 export async function mountDelete(deps: DeleteDeps): Promise<void> {
   const { React, ReactDOM, Vikha } = deps.window;

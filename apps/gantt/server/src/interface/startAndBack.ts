@@ -6,16 +6,19 @@
  *
  * @remarks
  * With the copy's own client the provider answers at one address (`application/signInReturns.ts`), which sends the
- * answer on, as it came, to the one the sign-in began at, where the browser's cookie is. A refused or cancelled sign-in
- * goes back to the page as `/?signIn=<reason>`, which the page shows on its sign-in screen. The tokens never reach the
- * page, a log line or an error report.
+ * answer on, as it came, to the one the sign-in began at, where the browser's cookie is. A sign-in ends on the page of
+ * the copy it started from, which the start names (`?page=/workspace/delete`) and the cookie keeps; on the copy's start
+ * when it names none, or one it may not end on (`domain/returnPage.ts`). A refused or cancelled one goes back there with
+ * `signIn=<reason>` in the query, which the page shows on its sign-in screen. The tokens never reach the page, a log
+ * line or an error report.
  */
 import type { Hono } from 'hono';
 import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
+import { returnPage, START } from '../domain/returnPage.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
-import { begunLine, begunProof, NO_BEGUN } from './begunSignIn.ts';
+import { begunLine, begunSignIn, NO_BEGUN } from './begunSignIn.ts';
 import { bare, cookieOf } from './cookies.ts';
 import { entering } from './leftSignIns.ts';
 import type { ServedWorkspaces } from './services.ts';
@@ -37,12 +40,18 @@ function sentTo(c: Ctx, location: string, cookies: readonly string[]): Response 
   return bare(c, { status: 302, cookies, location });
 }
 
-/** The page, told why the sign-in did not happen. */
-function refused(c: Ctx, reason: string): Response {
-  return sentTo(c, `/?signIn=${encodeURIComponent(reason)}`, [NO_BEGUN]);
+/** The page the browser's sign-in ends on: the copy's start when it began none. */
+function endOf(c: Ctx): string {
+  return begunSignIn(c)?.page ?? START;
 }
 
-/** The account's session kept, the workspace it is served entered with it and opened, the begun sign-in dropped. */
+/** The page the sign-in started from, told why it did not happen. */
+function refused(c: Ctx, reason: string): Response {
+  const page = endOf(c);
+  return sentTo(c, `${page}${page.includes('?') ? '&' : '?'}signIn=${encodeURIComponent(reason)}`, [NO_BEGUN]);
+}
+
+/** The account's session kept, the workspace it is served entered with it and opened, back on the page it started from. */
 async function signedInto(
   c: Ctx,
   served: ServedWorkspaces,
@@ -54,7 +63,7 @@ async function signedInto(
   const way = { kind: 'account', session, email: person.email } as const;
   const signIn: KeptSignIn = { slot: slotFor('account', person.id), at: nowOf(c), way, entered: [] };
   const entered = workspace === null ? null : { id: workspace.id, name: workspace.name };
-  return sentTo(c, '/', [...(await entering(c, reporter, { signIn, workspace: entered })), NO_BEGUN]);
+  return sentTo(c, endOf(c), [...(await entering(c, reporter, { signIn, workspace: entered })), NO_BEGUN]);
 }
 
 /** The address the request's sign-in is answered at. */
@@ -64,11 +73,11 @@ function backHere(c: Ctx): string {
 
 /** The answer that came to this address, for the sign-in this browser began here: its session kept, or why not. */
 async function answered(c: Ctx, signIn: SignInService, served: ServedWorkspaces): Promise<Response> {
-  const [code, proof] = [c.req.query('code'), begunProof(c)];
+  const [code, begun] = [c.req.query('code'), begunSignIn(c)];
   const error = c.req.query('error_description') ?? c.req.query('error');
   if (error !== undefined) return refused(c, error);
-  if (code === undefined || proof === null) return refused(c, EXPIRED);
-  const finished = await signIn.finish({ code, state: c.req.query('state') ?? '', back: backHere(c) }, proof);
+  if (code === undefined || begun === null) return refused(c, EXPIRED);
+  const finished = await signIn.finish({ code, state: c.req.query('state') ?? '', back: backHere(c) }, begun.proof);
   return finished.ok ? signedInto(c, served, finished) : refused(c, finished.reason);
 }
 
@@ -87,7 +96,9 @@ function sentOn(c: Ctx, to: string): Response {
 export function startAndBack(app: Hono<Bound>, served: ServedWorkspaces): void {
   app.get('/auth/start/:way{[a-z_]{1,32}}', (c) => {
     const begun = signInOf(c)?.begin(c.req.param('way'), backHere(c)) ?? null;
-    return begun === null ? notFound(c) : sentTo(c, begun.url, [begunLine(begun.proof)]);
+    if (begun === null) return notFound(c);
+    const page = returnPage(c.req.query('page') ?? START, siteOrigin(c));
+    return sentTo(c, begun.url, [begunLine({ proof: begun.proof, page })]);
   });
   app.get('/auth/back', (c) => {
     const signIn = signInOf(c);

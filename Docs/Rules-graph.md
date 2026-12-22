@@ -97,6 +97,7 @@ flowchart LR
     security_scope["scope"]
     security_secrets["secrets"]
     security_sessions["sessions"]
+    security_sign_in_ends["sign-in-ends"]
     security_the_page["the-page"]
   end
   subgraph dir_tests ["tests"]
@@ -163,6 +164,7 @@ flowchart LR
   product_what_vikha_is --> architecture_connectors
   security_scope --> product_later_not_now
   security_scope --> security_sessions
+  security_sessions --> security_sign_in_ends
   tests_coverage --> tests_every_assertion_can_fail
   tests_coverage --> tests_mutation
   tests_scope --> architecture_tests

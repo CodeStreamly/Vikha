@@ -1,0 +1,16 @@
+---
+paths:
+  - 'apps/*/server/src/interface/**'
+  - 'apps/*/server/src/application/**'
+  - 'apps/*/server/src/domain/**'
+  - 'apps/*/web/src/presentation/**'
+---
+
+# A sign-in ends only on this copy, on a page it lists
+
+- **A sign-in's answer goes only to the copy's own addresses**, by a state the copy signed within ten minutes
+  (`application/signInReturns.ts`); any other goes to the page's refusal.
+- **A sign-in ends only on a page of this copy**: the one it started from, when `domain/returnPage.ts` lists it,
+  checked as it starts and again as it ends; anything else ends on the start.
+- A page is listed there only when opening it does nothing but show it: never one that sends the browser on or changes
+  something on a GET.

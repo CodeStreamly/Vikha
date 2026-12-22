@@ -1,0 +1,126 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The page a sign-in started from: the answer ends there, signed in or refused, whichever server signs the copy's
+ * people in, and an address that is not one of the copy's pages ends on its start.
+ *
+ * @remarks
+ * Called without a socket, as the router answers. With the copy's own client the provider answers at
+ * `http://127.0.0.1:63300/auth/back`; with a sign-in server the answer comes to where the sign-in began.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { doorOf, SignInService } from '../../src/application/signIn.ts';
+import { makeApp } from '../../src/interface/http.ts';
+import { CountingSecrets } from '../access.ts';
+import { openChangingCopy } from '../changingSignIn.ts';
+import { makeCopyClient, stopTheClock } from '../ownSignIn.ts';
+import { folder, KeptReports, services } from '../serving.ts';
+import { cookieHeader, makeProof, MemoryIdentities } from '../signingIn.ts';
+
+stopTheClock();
+
+/** Where the copy is opened. */
+const HERE = 'https://vikha.local';
+
+/** The delete page as an agent's link opens it. */
+const PAGE = '/workspace/delete?workspace=lumen-1';
+
+/** How a copy answers a request at this address with this Cookie header. */
+type Send = (sent: { readonly url: string; readonly cookie?: string }) => Promise<Response>;
+
+/** A copy whose people a sign-in server signs in: Dana, with the code `code-1`. */
+async function serverCopy(): Promise<Send> {
+  const root = folder();
+  const over = await services(root, new KeptReports());
+  const door = doorOf(over.workspace, () => Promise.resolve(false));
+  const signIn = new SignInService(new MemoryIdentities(), new CountingSecrets(), door);
+  const app = makeApp({ ...over, signIn }, { static: root, hosts: new Set(['vikha.local']) });
+  return async ({ url, cookie = '' }) =>
+    app.fetch(new Request(url, { headers: { Host: 'vikha.local', Cookie: cookie } }));
+}
+
+/** The start of a sign-in from this page (none: it says none). */
+function startFrom(page?: string): string {
+  return `${HERE}/auth/start/google${page === undefined ? '' : `?page=${encodeURIComponent(page)}`}`;
+}
+
+/** Where the browser is sent once this answer comes back to a sign-in started from this page. */
+async function endedOn(send: Send, page: string | undefined, answer: string): Promise<string | null> {
+  const cookie = cookieHeader((await send({ url: startFrom(page) })).headers.getSetCookie());
+  return (await send({ url: `${HERE}/auth/back?${answer}`, cookie })).headers.get('location');
+}
+
+/** The cookie of a begun sign-in that names this page. */
+function begunOn(page: string): string {
+  return `vikha_verifier=${Buffer.from(JSON.stringify({ ...makeProof(), page })).toString('base64url')}`;
+}
+
+test('with a sign-in server, a person who signs in from the delete page is back on it, its workspace still named', async () => {
+  const send = await serverCopy();
+  assert.equal(await endedOn(send, PAGE, 'code=code-1'), PAGE);
+});
+
+test("with the copy's own client, a person who signs in from the delete page is back on it through the registered address", async () => {
+  const { send } = await openChangingCopy(makeCopyClient());
+  const started = await send({ url: startFrom(PAGE) });
+  const to = new URL(started.headers.get('location') ?? '');
+  const query = new URLSearchParams({ code: 'code-1', state: to.searchParams.get('state') ?? '' });
+  const sentOn = await send({ url: `http://127.0.0.1:63300/auth/back?${query.toString()}` });
+  const back = await send({
+    url: sentOn.headers.get('location') ?? '',
+    cookie: cookieHeader(started.headers.getSetCookie()),
+  });
+  assert.deepEqual(
+    [
+      back.headers.get('location'),
+      to.href.includes('delete'),
+      (sentOn.headers.get('location') ?? '').includes('delete'),
+    ],
+    [PAGE, false, false],
+  );
+});
+
+test('a sign-in started from the start, or from no page of the copy, ends on the start and keeps no page', async () => {
+  const pages = [undefined, '/', 'https://evil.example/workspace/delete', '//evil.example', '/auth/start/google'];
+  const ended = await Promise.all(
+    pages.map(async (page) => {
+      const started = await (await serverCopy())({ url: startFrom(page) });
+      return [await endedOn(await serverCopy(), page, 'code=code-1'), cookieHeader(started.headers.getSetCookie())];
+    }),
+  );
+  const plain = ['/', `vikha_verifier=${Buffer.from(JSON.stringify(makeProof())).toString('base64url')}`];
+  assert.deepEqual(ended, [plain, plain, plain, plain, plain]);
+});
+
+test('a page changed in the cookie to one of another site is refused where it is used', async () => {
+  const pages = ['https://evil.example/', '//evil.example', String.raw`/\evil.example`, '/auth/start/google', ''];
+  const answers = await Promise.all(
+    pages.map(async (page) => (await serverCopy())({ url: `${HERE}/auth/back?code=code-1`, cookie: begunOn(page) })),
+  );
+  assert.deepEqual(
+    answers.map((answer) => answer.headers.get('location')),
+    ['/', '/', '/', '/', '/'],
+  );
+});
+
+test('a sign-in the person cancelled goes back with its reason to the page it started from', async () => {
+  const cancelled = 'error=access_denied&error_description=The+person+cancelled';
+  const send = await serverCopy();
+  assert.deepEqual(
+    [
+      await endedOn(send, PAGE, cancelled),
+      await endedOn(send, '/workspace/delete', cancelled),
+      await endedOn(send, undefined, cancelled),
+    ],
+    [
+      `${PAGE}&signIn=The%20person%20cancelled`,
+      '/workspace/delete?signIn=The%20person%20cancelled',
+      '/?signIn=The%20person%20cancelled',
+    ],
+  );
+});
+
+test('a code the server refuses goes back with its reason to the page the sign-in started from', async () => {
+  assert.equal(await endedOn(await serverCopy(), PAGE, 'code=code-9'), `${PAGE}&signIn=The%20code%20is%20not%20valid`);
+});
