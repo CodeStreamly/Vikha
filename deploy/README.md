@@ -112,7 +112,8 @@ The owner switches the channel in Settings → Updates, which keeps who chose it
 offers the newest release. `VIKHA_CHANNEL=stable` or `edge` in `.env` decides it over the page's choice: Settings then
 shows the switch disabled, «Set in the copy's settings». `bash upgrade.sh edge-<short commit>` installs an edge build
 by command: its bundle comes from its updater image, and its plan takes every upgrade file newer than the copy's
-version (each step still runs only where its own check holds).
+version (each step still runs only where its own check holds). An edge build stays in the registry for a month at least,
+and the newest ones however old (`.github/workflows/edge-cleanup.yml`); released versions stay for good.
 
 The machine must be awake in those hours: a copy that is off or asleep from 02:00 to 05:00 does not update that
 night. On a Mac, keep it plugged in and turn on «Prevent automatic sleeping on power adapter when the display is off»

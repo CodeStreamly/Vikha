@@ -1,0 +1,57 @@
+# The image registry's clean-up (#380): edge.yml publishes a build of every commit, and this removes those no copy may
+# still need. scripts/checks/edge_builds.py says which and why; a released version's tags and `edge` are never touched.
+#
+# It only lists what it would remove, on a token that cannot delete, until the repository variable
+# EDGE_CLEANUP_DELETES is `true` (Settings → Secrets and variables → Actions → Variables). A deleted version can be
+# restored by hand for 30 days (the package's settings → Manage versions), then never.
+name: edge-cleanup
+
+on:
+  schedule:
+    - cron: '41 1,13 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: edge-cleanup
+  cancel-in-progress: false
+
+env:
+  # The newest builds always kept; the days every build is kept, as long as a copy keeps its dumps (scripts/backups.sh),
+  # so a copy brought back from its folder still finds the image its .env names; the most builds one run removes, some
+  # 420 deletes of the 1,000 calls an hour a job's token has.
+  NEWEST: '50'
+  DAYS: '30'
+  AT_MOST: '30'
+
+jobs:
+  list:
+    if: ${{ vars.EDGE_CLEANUP_DELETES != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read # to list the package's versions
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/checks/edge_cleanup.py list "${NEWEST}" "${DAYS}" "${AT_MOST}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  remove:
+    if: ${{ vars.EDGE_CLEANUP_DELETES == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write # to delete the package's versions
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/checks/edge_cleanup.py remove "${NEWEST}" "${DAYS}" "${AT_MOST}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

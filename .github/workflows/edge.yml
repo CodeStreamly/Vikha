@@ -9,6 +9,7 @@
 # imageBuilds.ts) and installs `edge-<short commit>`, so the tags are set last and in this order: the updater, the
 # night mark, the build, then `edge`. Fail closed: a build past a breaking change, or any failure here, leaves no
 # night mark, and that build waits for Settings' button.
+# Old builds are removed by edge-cleanup.yml.
 #
 # One build at a time, the newest push winning: a run still going when the next commit lands is cancelled, so `edge`
 # only ever moves forward along main.
