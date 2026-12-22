@@ -14,7 +14,7 @@ VERSION = "20261218125027_workspace_members"
 DROP = "drop table if exists public.things;\n"
 
 
-def make_copy(root: Path, team: str = "./seed/team", rollback: str | None = DROP) -> Path:
+def make_copy(root: Path, team: str = "./.workspace/team", rollback: str | None = DROP) -> Path:
     """A repository root holding the gantt app's env file, its password and, unless None, the rollback of VERSION."""
     gantt = root / "apps/gantt"
     (gantt / "supabase/rollbacks").mkdir(parents=True)
@@ -63,10 +63,15 @@ def test_the_rollback_and_the_history_line_run_in_one_call_as_the_apps_role(
 @pytest.mark.parametrize(
     "case",
     [
-        ("workspace_members", "./seed/team", "x", "`workspace_members` is not a migration's version"),
-        (f"{VERSION}; drop", "./seed/team", "x", "is not a migration's version"),
-        (VERSION, "/Users/pm/acme/team", "x", "VIKHA_TEAM=/Users/pm/acme/team, not ./seed/team"),
-        (VERSION, "./seed/team", None, f"the rollback {{root}}/apps/gantt/supabase/rollbacks/{VERSION}.sql is missing"),
+        ("workspace_members", "./.workspace/team", "x", "`workspace_members` is not a migration's version"),
+        (f"{VERSION}; drop", "./.workspace/team", "x", "is not a migration's version"),
+        (VERSION, "/Users/pm/acme/team", "x", "VIKHA_TEAM=/Users/pm/acme/team, not ./.workspace/team"),
+        (
+            VERSION,
+            "./.workspace/team",
+            None,
+            f"the rollback {{root}}/apps/gantt/supabase/rollbacks/{VERSION}.sql is missing",
+        ),
     ],
 )
 def test_a_wrong_version_a_team_copy_or_no_rollback_is_refused_before_docker_runs(

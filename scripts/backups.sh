@@ -33,7 +33,7 @@ backups_folder() {
   fi
   # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function cannot fail
   value="$(env_value VIKHA_BACKUPS "${root}/apps/gantt/.env")"
-  # A relative folder is read from apps/gantt, as compose.yaml there reads it (the seeded development's ./.workspace).
+  # A relative folder is read from apps/gantt, as compose.yaml there reads it (development's ./.workspace).
   if [[ -n "${value}" && "${value}" != /* ]]; then value="${root}/apps/gantt/${value}"; fi
   printf '%s\n' "${value}"
 }

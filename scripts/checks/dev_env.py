@@ -3,11 +3,10 @@
 """Development runs on the invented workspace only (VK-54): stage `dev-env`.
 
 `apps/gantt/.env` is the development copy's: its folders (secrets, team, finance, backups) must lie inside
-`apps/gantt/seed/` or `apps/gantt/.workspace/`, so no team's real data reaches development. A team's own data lives in
-its install, run from a released image (`deploy/README.md`). Paths are judged with `..` resolved and symlinks
-followed; an `export` before a key is read past. In a worktree, the main copy's workspace counts too:
-`scripts/worktree_create.sh` points the worktree's `.env` at it; the worktree's seed stays its own. No `.env` (a
-fresh clone, CI) has nothing to check.
+`apps/gantt/.workspace/`, so no team's real data reaches development. A team's own data lives in its install, run from a
+released image (`deploy/README.md`). Paths are judged with `..` resolved and symlinks followed; an `export` before a
+key is read past. In a worktree, the main copy's workspace counts too: `scripts/worktree_create.sh` points the
+worktree's `.env` at it. No `.env` (a fresh clone, CI) has nothing to check.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from pathlib import Path
 from repo import ROOT, git, report
 
 FOLDERS = ("VIKHA_SECRETS", "VIKHA_TEAM", "VIKHA_FINANCE", "VIKHA_BACKUPS")
-ALLOWED = ("seed", ".workspace")
+WORKSPACE = ".workspace"
 
 
 def settings(text: str) -> dict[str, str]:
@@ -34,19 +33,17 @@ def settings(text: str) -> dict[str, str]:
 
 
 def outside(text: str, gantt: Path, main_gantt: Path | None = None) -> list[str]:
-    """Each folder setting of the env text that lands outside the seed and the workspace of `gantt` (and, in a
-    worktree, the workspace of the main copy's `main_gantt`, where `scripts/worktree_create.sh` points it), links
-    followed on both sides (VK-63 point 6)."""
+    """Each folder setting of the env text that lands outside the workspace of `gantt` (and, in a worktree, the
+    workspace of the main copy's `main_gantt`, where `scripts/worktree_create.sh` points it), links followed on both
+    sides (VK-63 point 6)."""
     found = []
-    allowed = [os.path.realpath(gantt / a) for a in ALLOWED]
-    if main_gantt is not None:
-        allowed.append(os.path.realpath(main_gantt / ".workspace"))
+    allowed = [os.path.realpath(one / WORKSPACE) for one in (gantt, main_gantt) if one is not None]
     for key, value in settings(text).items():
         if key not in FOLDERS or not value:
             continue
         target = os.path.realpath(posixpath.join(str(gantt), value))
         if not any(target == a or target.startswith(f"{a}/") for a in allowed):
-            found.append(f"apps/gantt/.env: {key}={value} is outside apps/gantt/seed and apps/gantt/.workspace")
+            found.append(f"apps/gantt/.env: {key}={value} is outside apps/gantt/.workspace")
     return found
 
 

@@ -45,12 +45,13 @@ You need Docker (or OrbStack), the [Supabase CLI](https://supabase.com/docs/guid
 ```sh
 git clone https://github.com/CodeStreamly/Vikha.git && cd Vikha
 bash scripts/setup.sh                 # once: dependencies and the git hooks
-cp apps/gantt/.env.example apps/gantt/.env   # once: development's settings, on the invented workspace
-bash scripts/seed.sh                  # the database, its role, the server and the page; the invented data in
+cp apps/gantt/.env.example apps/gantt/.env   # once: development's settings
+bash scripts/seed.sh                  # the database, its role, the server and the page
 open https://vikha.local
 ```
 
-Development runs only on invented data (Acme, Lumen Works, Nadia, Omar: `apps/gantt/seed/`). A team that uses Vikha
+Development runs only on invented data: the demo studio every new copy opens on, made for the first person to sign in.
+`scripts/seed.sh` run again starts it over, after asking. A team that uses Vikha
 runs its own copy from a released image, with its own database, secrets and dumps, in a folder of its own:
 [`deploy/README.md`](deploy/README.md). `apps/gantt/README.md` explains every setting, where the data lives and how
 backups work. A first-run wizard that replaces `.env` with settings in the app is on the roadmap (VK-2).

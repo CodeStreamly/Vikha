@@ -15,8 +15,8 @@ from tasks_pull import FOLDERS, TASKS
 DS = ROOT / "apps/gantt/design-system"
 # keys of the PM's payments file and of money records: none of them may sit in a tracked file
 MONEY_KEYS = re.compile(r'"(received_usd|amount_usd|paid_when_received_share|rates_to_usd)"\s*:\s*[\d{]')
-# invented on purpose: the tests' fixtures, and the seed development runs on (Acme, Lumen Works)
-INVENTED = ("apps/gantt/server/test/fixtures/", "apps/gantt/seed/")
+# invented on purpose: the tests' fixtures, and the example of a copy's payments file (Acme, Lumen Works)
+INVENTED = ("apps/gantt/server/test/fixtures/", "deploy/examples/payments.json")
 TEXT = (".json", ".js", ".ts", ".py", ".md", ".toml", ".csv", ".txt")
 
 

@@ -159,7 +159,7 @@ first="${WORK}/first"
 unpack "${first}" "${RUNS}"
 (cd "${first}" && bash install.sh)
 name_address "${first}"
-install -m 600 apps/gantt/seed/team/config.toml "${first}/team/config.toml"
+install -m 600 deploy/examples/config.toml"${first}/team/config.toml"
 # The images are only on this machine: `compose pull`, which upgrade.sh runs, skips a service that is never pulled.
 printf 'services:\n  gantt:\n    pull_policy: never\n  updater:\n    pull_policy: never\n' > "${first}/compose.override.yaml"
 (cd "${first}" && docker compose up -d)
@@ -167,7 +167,7 @@ wait_for "${RUNS}"
 app_reads "${first}" team/config.toml
 # Edited and added while the copy runs, only the person's to read, as install.sh leaves the two folders.
 printf '\n# edited after the start\n' >> "${first}/team/config.toml"
-install -m 600 apps/gantt/seed/finance/payments.json "${first}/finance/payments.json"
+install -m 600 deploy/examples/payments.json"${first}/finance/payments.json"
 app_reads "${first}" team/config.toml
 app_reads "${first}" finance/payments.json
 (cd "${first}" && docker compose exec -T gantt node src/main.ts import-payments)

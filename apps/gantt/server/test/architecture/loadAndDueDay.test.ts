@@ -28,9 +28,12 @@ import {
   type Settings,
   type WeekLoad,
 } from '@vikha/domain';
+import { buildPlan } from '../../src/domain/plan.ts';
+import { teamFrom } from '../../src/domain/team.ts';
+import { STUDIO } from '../../src/infrastructure/demo/content.ts';
+import { workOn } from '../../src/infrastructure/demo/work.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
-import { buildSeedPlan } from '../seeding.ts';
-import { REPOSITORY } from '../support.ts';
+import { REPOSITORY, sources } from '../support.ts';
 
 /** The design system's bundle, as vendored. */
 const BUNDLE = readFileSync(new URL('apps/gantt/design-system/bundle.js', REPOSITORY), 'utf8');
@@ -219,8 +222,15 @@ test.prop([plans, rules], { numRuns: 400 })(
   },
 );
 
-test('on the seed’s plan every person’s week is the design system’s, by the weekly norm and by hours a month', () => {
-  const plan = buildSeedPlan();
+/** The demo studio's plan on Friday 18 Dec 2026, as the server builds it from its invented tracker and team. */
+function buildStudioPlan(): GanttPlan {
+  const today = '2026-12-18';
+  return buildPlan(sources({ tasks: workOn(today), team: teamFrom(STUDIO.team(today)), timeOff: [], today }));
+}
+
+test('on the demo’s plan every person’s week is the design system’s, by the weekly norm and by hours a month', () => {
+  const plan = buildStudioPlan();
+  assert.equal(plan.people.length, 6);
   const byMonth = loadRulesOf({ people: Object.fromEntries(plan.people.map(({ id }) => [id, { hours: 120 }])) });
   assert.deepEqual(
     [ourWeeks(plan, loadRulesOf(null)), ourWeeks(plan, byMonth)],

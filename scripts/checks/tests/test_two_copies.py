@@ -52,4 +52,4 @@ def test_the_copy_runs_a_released_image_and_builds_nothing() -> None:
 def test_development_reads_only_folders_inside_apps_gantt() -> None:
     example = (ROOT / "apps/gantt/.env.example").read_text(encoding="utf-8")
     folders = firsts(re.compile(r"^VIKHA_(?:SECRETS|TEAM|FINANCE|BACKUPS)=(.*)$", re.MULTILINE), example)
-    assert folders == ["./.workspace/secrets", "./seed/team", "./seed/finance", "./.workspace/backups"]
+    assert folders == ["./.workspace/secrets", "./.workspace/team", "./.workspace/finance", "./.workspace/backups"]

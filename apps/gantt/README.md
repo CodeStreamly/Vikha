@@ -12,35 +12,48 @@ for scripts and checks. It is never deployed: the plan holds the PM's money. A t
 
 ## Start it
 
-Development, on the invented workspace (`seed/`: Acme and Lumen Works, Nadia, Omar and Pat; a Jira cache, the team
-file and a payments file), from the repository root:
+Development, on the demo studio every new copy opens on (invented; "The demo workspace" below), from the repository
+root:
 
 ```
-cp apps/gantt/.env.example apps/gantt/.env   # once: development's .env points at seed/ and .workspace/, no company folder
-bash scripts/seed.sh                         # the steps below, then the seed's Jira cache and payments in
-open https://vikha.local
+cp apps/gantt/.env.example apps/gantt/.env   # once: development's .env points at .workspace/, no company folder
+bash scripts/seed.sh                         # the steps below, on an empty database
+open https://vikha.local                     # sign in: the first person in gets the demo and owns it
 ```
 
-`scripts/seed.sh` runs only where `.env` is the seeded one (`VIKHA_TEAM=./seed/team`), and does, from `apps/gantt`:
+`scripts/seed.sh` runs only where `.env` is development's (`VIKHA_TEAM=./.workspace/team`) and Docker is this
+machine's, and does, from `apps/gantt`:
 
 ```
 mkdir -p .secrets && openssl rand -base64 32 | tr -d '\n' > .secrets/db_password   # once: the database password
 supabase start --workdir .          # once: the database, local Supabase (it comes back with OrbStack)
 bash supabase/app-role.sh           # once per new stack: the app's role `vikha` with that password
 docker compose up -d --build
-docker compose exec gantt node src/main.ts import-payments               # the payments file in
 ```
+
+**Starting the demo over.** When the database already holds the app's tables, `scripts/seed.sh` shows how many rows
+each has and deletes nothing until `replace` is typed. Then it stops the app, writes a dump
+(`$VIKHA_BACKUPS/gantt-<date>-<time>-before-seed.dump`), drops everything the role `vikha` owns and the task copies in
+the app's volume, and starts the app empty for the next first sign-in. To start the app with its data as it is, use
+`docker compose up -d` instead. The dump goes back in four steps from the repository's root: `docker compose -f
+apps/gantt/compose.yaml stop`, `supabase db reset --workdir apps/gantt`, `touch` that dump, so it is the newest, and
+`bash scripts/restore.sh`.
+
+**A checkout from before the demo** (its `.env` says `VIKHA_TEAM=./seed/team`) still starts with `docker compose up -d`
+and keeps its workspace: the database holds the team, the payments and its settings, and the task copy is in the app's
+volume. `scripts/seed.sh` and the stage `dev-env` name the lines to change: `VIKHA_TEAM=./.workspace/team` and
+`VIKHA_FINANCE=./.workspace/finance`. The old workspace then still opens, until `scripts/seed.sh` replaces it.
 
 **Signing in.** The page opens on the sign-in screen and shows nothing else until somebody signs in. «Sign in with
 Google» goes through the local Supabase stack's Auth (`supabase/config.jsonc` → `auth.external.google`; the client's
 secret is `VIKHA_GOOGLE_SIGN_IN_SECRET` in `supabase/.env.local`, which git ignores). The server keeps the session in
 `HttpOnly` cookies, asks Auth who the person is on every request (so «Sign out» holds at once), takes everything the account gives (the
 full name, the photo, whether the email is verified, a company account's domain), and matches the person to the team
-by an email the provider has verified. Only the team gets in: an account whose verified email is not in the team file
+by an email the provider has verified. Only the team gets in: an account whose verified email is not in the team
 is sent back to the sign-in screen with the reason, its session ended at once, and a session of someone taken off the
-team opens nothing. Development signs in with CodeStreamly's test account, **info@codestreamly.com**, which is Pat,
-the seed's PM (`seed/team/config.toml`): «You» in Settings is Pat, and every change is recorded as Pat's. The
-server's settings for it are `VIKHA_SIGN_IN_URL` (Auth as the browser reaches it), `VIKHA_SIGN_IN_SERVER_URL` (as the
+team opens nothing. In development the first Google account to sign in after
+`scripts/seed.sh` owns the demo, in its PM's seat, and every change is recorded as that person's. The
+server's settings for sign-in are `VIKHA_SIGN_IN_URL` (Auth as the browser reaches it), `VIKHA_SIGN_IN_SERVER_URL` (as the
 server reaches it, if different), `VIKHA_SIGN_IN_KEY` (Auth's publishable key) and `VIKHA_SIGN_IN_WAYS` (`google`), set
 in `compose.yaml`; without `VIKHA_SIGN_IN_URL` a copy signs in with the Google client it keeps of its own
 (`server/src/infrastructure/google/`), asked for at every request, so keeping, replacing or removing it needs no
@@ -144,8 +157,7 @@ system has no control for it); the agent's `delete_workspace` gives or opens it 
 (`?workspace=<id>`), and the page opens that workspace first. The page, like the consent window, is
 drawn in the viewer's own language and theme, as kept in this browser (`presentation/viewersLook.ts`); its own words,
 in English, Russian and Ukrainian, are in `presentation/pageWords.ts` until the design system holds them.
-The development copy still runs on the seed through `.env.example` and `scripts/seed.sh` as above; to try the demo
-instead, point `VIKHA_TEAM` at an empty folder and leave the tracker settings out of `.env`, on a fresh database.
+The development copy runs on this demo too (`scripts/seed.sh`, above).
 
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`: MCP over stateless Streamable HTTP,
 with tools over the same use cases as the page (read the plan, the payments, the procurements, a rate and the
@@ -217,7 +229,7 @@ and nothing else; Supabase's schemas (auth, storage, ...) stay Supabase's, and o
 `anon` and `authenticated` get, so the Data API serves none of them. The schema is our migrations
 (`supabase/migrations`, made by `supabase migration new`), applied by the app at start; the CLI's own apply and seed are off.
 `supabase stop --workdir .` stops the stack and keeps the data. `supabase db reset --workdir apps/gantt` and
-`supabase stop --no-backup --workdir apps/gantt` (from the repository's root) wipe it; `bash scripts/seed.sh` loads the invented data again. Development runs on the invented workspace only; a team's own
+`supabase stop --no-backup --workdir apps/gantt` (from the repository's root) wipe it; `bash scripts/seed.sh` then starts the demo again. Development runs on the invented demo only; a team's own
 data lives in its install (`deploy/README.md`). Older volumes from before the split (`supabase_db_vikha`, the plain
 PostgreSQL 18 volume `vikha_gantt-db`) stay until the owner removes them.
 

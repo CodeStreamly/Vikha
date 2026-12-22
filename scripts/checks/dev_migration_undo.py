@@ -11,7 +11,7 @@ the migration's line from `schema_migrations`, in one transaction. The app appli
 start.
 
 Only the development stack is touched: the container `supabase_db_vikha-dev`, and only where `apps/gantt/.env` is the
-seeded development one (`VIKHA_TEAM=./seed/team`, as `scripts/seed.sh` checks). The SQL runs as `vikha` with its
+development one (`VIKHA_TEAM=./.workspace/team`, as `scripts/seed.sh` checks). The SQL runs as `vikha` with its
 password (`apps/gantt/.secrets/db_password`, passed in the environment, never on a command line). The rollback file is
 the agent's to write, so it gets no more than the app itself has: psql takes it with `-c` behind a comment line, so
 the string never starts with a backslash and psql sends it whole to the server, where a backslash command is no
@@ -36,7 +36,7 @@ from tasks_board import TIMEOUT
 
 CONTAINER = "supabase_db_vikha-dev"
 VERSION = re.compile(r"\d{14}_[a-z0-9_]+")
-SEEDED_TEAM = "./seed/team"
+DEVELOPMENT_TEAM = "./.workspace/team"
 KEPT = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")
 
 Run = Callable[[list[str], str], tuple[bool, str]]
@@ -71,8 +71,8 @@ def statement(root: Path, version: str) -> str:
         raise RefusedError(message)
     gantt = root / "apps/gantt"
     team = settings(plain_text(gantt / ".env", "the env file")).get("VIKHA_TEAM")
-    if team != SEEDED_TEAM:
-        message = f"apps/gantt/.env has VIKHA_TEAM={team}, not {SEEDED_TEAM}: this is not the development copy"
+    if team != DEVELOPMENT_TEAM:
+        message = f"apps/gantt/.env has VIKHA_TEAM={team}, not {DEVELOPMENT_TEAM}: this is not the development copy"
         raise RefusedError(message)
     undo = plain_text(gantt / f"supabase/rollbacks/{version}.sql", "the rollback")
     head = f"-- dev_migration_undo {version}\n"  # psql runs a -c string that starts with a backslash as its own command

@@ -19,5 +19,5 @@ paths:
 - **A migration still being written** may change after the running app applied it, and the development database
   keeps the old shape. `.venv/bin/python scripts/checks/dev_migration_undo.py <version>` runs its rollback and takes
   it out of `schema_migrations` in one transaction, as the app's role. It works only on the development stack, where
-  `apps/gantt/.env` is the seeded one. The app applies the migration again at its next start (a change to a server
+  `apps/gantt/.env` is development's. The app applies the migration again at its next start (a change to a server
   file restarts it).

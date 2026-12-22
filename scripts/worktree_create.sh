@@ -13,7 +13,7 @@
 # worktree-<name>, from HEAD), then runs `bash scripts/setup.sh` in it: the hooks need the repository's .venv and the
 # packages their node_modules, and fail closed until they are there. The git-ignored apps/gantt/.env is copied, its
 # folders in the git-ignored .workspace pointed at the main copy's (a worktree has none, so the restore stage would
-# find no dumps); tracked folders such as seed/ stay the worktree's own. The last line of stdout is the path, as the
+# find no dumps); a folder set elsewhere stays as written. The last line of stdout is the path, as the
 # hook contract asks; everything else goes to stderr. Its pair, scripts/worktree_remove.sh, removes a worktree once its branch is merged.
 #
 #   echo '{"name": "vk-38"}' | bash scripts/worktree_create.sh

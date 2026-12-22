@@ -1,6 +1,6 @@
 # A team's own copy of Vikha
 
-This repository is where Vikha is developed, on invented data only (`bash scripts/seed.sh`). A team that uses Vikha
+This repository is where Vikha is developed, on the invented demo studio only (`bash scripts/seed.sh`). A team that uses Vikha
 runs its own copy: a released image, its own PostgreSQL, its own secrets and dumps, in a folder of its own outside
 this repository. Nothing in the copy's folder is code from a checkout; nothing in this repository is the team's data.
 
@@ -76,8 +76,8 @@ it cannot copy is said in `docker compose logs folder-copy`, and the app keeps t
 | `compose.override.yaml` | the team's own settings of the containers, when it has any (Update, below); no update changes it           |
 | `.env`                  | the release the copy runs, the updater's three lines, and the workspace's settings (`.env.example`)        |
 | `secrets/`              | `db_password`, `db_admin_password`, `updater_secret`, `confluence.env`, `workspace.key` (seals the tokens) |
-| `team/config.toml`      | the people, their norms and the time zone (`apps/gantt/seed/team/config.toml` shows the shape)             |
-| `finance/`              | `payments.json`, read once by `import-payments` (`apps/gantt/seed/finance/payments.json` shows it)         |
+| `team/config.toml`      | the people, their norms and the time zone (`deploy/examples/config.toml` shows the shape)                  |
+| `finance/`              | `payments.json`, read once by `import-payments` (`deploy/examples/payments.json` shows it)                 |
 | `backups/`              | the dumps: `gantt-<date>.dump` daily, `gantt-<date>-<time>-stop.dump` at a stop, 30 days kept              |
 
 **Moving the folder.** The containers keep the absolute paths of their bind mounts (`secrets/`, `backups/`), and

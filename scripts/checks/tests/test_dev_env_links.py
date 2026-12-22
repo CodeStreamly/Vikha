@@ -11,7 +11,7 @@ from dev_env import main_copy, outside
 from gitrepo import new_repo, run_git
 
 GANTT = Path("/work/vikha/apps/gantt")
-TAIL = "is outside apps/gantt/seed and apps/gantt/.workspace"
+TAIL = "is outside apps/gantt/.workspace"
 
 
 def test_an_exported_folder_is_read() -> None:
@@ -20,8 +20,8 @@ def test_an_exported_folder_is_read() -> None:
     ]
 
 
-def test_an_exported_folder_inside_the_seed_passes() -> None:
-    assert outside("export VIKHA_TEAM=./seed/team\n", GANTT) == []
+def test_an_exported_folder_inside_the_workspace_passes() -> None:
+    assert outside("export VIKHA_TEAM=./.workspace/team\n", GANTT) == []
 
 
 def test_a_link_in_the_workspace_that_leads_out_is_named(tmp_path: Path) -> None:
@@ -44,20 +44,13 @@ WORKTREE_GANTT = Path("/work/vikha/.claude/worktrees/w1/apps/gantt")
 
 def test_a_worktree_may_use_the_main_copy_s_workspace() -> None:
     # scripts/worktree_create.sh points a worktree's .env at the main copy's .workspace
-    env = "VIKHA_BACKUPS=/work/vikha/apps/gantt/.workspace/backups\nVIKHA_TEAM=./seed/team\n"
+    env = "VIKHA_BACKUPS=/work/vikha/apps/gantt/.workspace/backups\nVIKHA_TEAM=./.workspace/team\n"
     assert outside(env, WORKTREE_GANTT, GANTT) == []
 
 
 def test_a_worktree_folder_outside_both_copies_is_named() -> None:
     assert outside("VIKHA_TEAM=/work/vikha/apps/gantt/team\n", WORKTREE_GANTT, GANTT) == [
         f"apps/gantt/.env: VIKHA_TEAM=/work/vikha/apps/gantt/team {TAIL}"
-    ]
-
-
-def test_a_worktree_may_not_use_the_main_copy_s_seed() -> None:
-    # only the git-ignored workspace is pointed at the main copy; tracked seed stays the worktree's own
-    assert outside("VIKHA_TEAM=/work/vikha/apps/gantt/seed/team\n", WORKTREE_GANTT, GANTT) == [
-        f"apps/gantt/.env: VIKHA_TEAM=/work/vikha/apps/gantt/seed/team {TAIL}"
     ]
 
 

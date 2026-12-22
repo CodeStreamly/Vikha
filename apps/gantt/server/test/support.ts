@@ -31,7 +31,7 @@ import { TomlTeamFile } from '../src/infrastructure/files.ts';
 import { ITEM, parsed, PAYMENTS } from '../src/infrastructure/parse.ts';
 
 /**
- * The repository's root, as git names it, for a test that reads a file outside the server (the seed, the page).
+ * The repository's root, as git names it, for a test that reads a file outside the server (the page, the examples).
  *
  * @remarks
  * Not a relative path: Stryker runs the tests in a copy of the server inside the repository, from which a relative

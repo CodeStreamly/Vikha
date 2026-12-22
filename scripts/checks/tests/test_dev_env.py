@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Development runs on the invented workspace only (VK-54): scripts/checks/dev_env.py.
 
-A dev `.env` whose folders point outside `apps/gantt/seed/` and `apps/gantt/.workspace/` would load a team's real
-data into development; the check names each such folder. The `.env` texts here are written out by hand.
+A dev `.env` whose folders point outside `apps/gantt/.workspace/` would load a team's real data into development; the
+check names each such folder. The `.env` texts here are written out by hand.
 """
 
 from __future__ import annotations
@@ -16,25 +16,22 @@ from repo import ROOT
 GANTT = Path("/work/vikha/apps/gantt")
 
 
-def test_the_example_file_points_only_at_the_seed_and_the_workspace() -> None:
+def test_the_example_file_points_only_at_the_workspace() -> None:
     text = (ROOT / "apps/gantt/.env.example").read_text(encoding="utf-8")
     assert outside(text, ROOT / "apps/gantt") == []
 
 
 def test_a_folder_in_a_team_s_own_tree_is_named() -> None:
-    text = "VIKHA_TEAM=./seed/team\nVIKHA_FINANCE=/Users/dana/acme/finance\n"
+    text = "VIKHA_TEAM=./.workspace/team\nVIKHA_FINANCE=/Users/dana/acme/finance\n"
     assert outside(text, GANTT) == [
-        "apps/gantt/.env: VIKHA_FINANCE=/Users/dana/acme/finance is outside apps/gantt/seed and apps/gantt/.workspace"
+        "apps/gantt/.env: VIKHA_FINANCE=/Users/dana/acme/finance is outside apps/gantt/.workspace"
     ]
 
 
 def test_a_relative_folder_that_climbs_out_is_named() -> None:
     text = "VIKHA_BACKUPS=./.workspace/../../acme/backups\n"
     assert outside(text, GANTT) == [
-        (
-            "apps/gantt/.env: VIKHA_BACKUPS=./.workspace/../../acme/backups is outside apps/gantt/seed and "
-            "apps/gantt/.workspace"
-        )
+        "apps/gantt/.env: VIKHA_BACKUPS=./.workspace/../../acme/backups is outside apps/gantt/.workspace"
     ]
 
 
@@ -43,10 +40,11 @@ def test_quotes_comments_and_other_keys_are_read_past() -> None:
     assert outside(text, GANTT) == []
 
 
-def test_a_folder_named_like_the_seed_but_beside_it_is_named() -> None:
-    text = "VIKHA_TEAM=./seed-real/team\n"
+def test_a_folder_named_like_the_workspace_but_beside_it_and_the_retired_seed_are_named() -> None:
+    text = "VIKHA_TEAM=./.workspace-real/team\nVIKHA_FINANCE=./seed/finance\n"
     assert outside(text, GANTT) == [
-        "apps/gantt/.env: VIKHA_TEAM=./seed-real/team is outside apps/gantt/seed and apps/gantt/.workspace"
+        "apps/gantt/.env: VIKHA_TEAM=./.workspace-real/team is outside apps/gantt/.workspace",
+        "apps/gantt/.env: VIKHA_FINANCE=./seed/finance is outside apps/gantt/.workspace",
     ]
 
 

@@ -1,6 +1,4 @@
-# The invented workspace development runs on (VK-40): no real person, company or client. Read by the chart as
-# TEAM_FILE; apps/gantt/.env.example points VIKHA_TEAM here. Pat, the PM, is played by CodeStreamly's test account:
-# whoever signs in with info@codestreamly.com is Pat in this workspace.
+# An example of a copy's team/config.toml (deploy/README.md): invented people, no real person, company or client.
 timezone = "Europe/Lisbon"
 not_checked = ["Pat"]
 
@@ -21,4 +19,4 @@ email = "omar@acme.example"
 [[person]]
 name = "Pat"
 account = "acct-pat"
-email = "info@codestreamly.com"
+email = "pat@acme.example"

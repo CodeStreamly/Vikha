@@ -12,9 +12,7 @@ from gitrepo import new_repo, run_git
 from repo import ROOT
 
 SCRIPT = ROOT / "scripts/worktree_create.sh"
-MAIN_ENV = (
-    "VIKHA_TEAM=./seed/team\nVIKHA_BACKUPS=./.workspace/backups\nVIKHA_SECRETS=./.workspace/secrets\nPORT=63200\n"
-)
+MAIN_ENV = "VIKHA_TEAM=./.workspace/team\nVIKHA_BACKUPS=./.workspace/backups\nVIKHA_SECRETS=./web/secrets\nPORT=63200\n"
 
 
 def repo_with_env(where: Path) -> Path:
@@ -42,9 +40,9 @@ def test_workspace_folders_point_at_the_main_copy_and_tracked_ones_stay_relative
     env = (repo / ".claude/worktrees/vk-9/apps/gantt/.env").read_text()
     assert (done.returncode, done.stdout.strip()) == (0, str(repo / ".claude/worktrees/vk-9"))
     assert env == (
-        "VIKHA_TEAM=./seed/team\n"
+        f"VIKHA_TEAM={repo}/apps/gantt/.workspace/team\n"
         f"VIKHA_BACKUPS={repo}/apps/gantt/.workspace/backups\n"
-        f"VIKHA_SECRETS={repo}/apps/gantt/.workspace/secrets\n"
+        "VIKHA_SECRETS=./web/secrets\n"
         "PORT=63200\n"
     )
 
