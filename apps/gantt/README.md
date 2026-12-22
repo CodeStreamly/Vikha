@@ -128,7 +128,8 @@ tracker and no team file, or one whose workspace was deleted) lets in the first 
 offers with an email the provider has verified. That person becomes the owner of a new workspace «Demo»: an invented
 studio (`server/src/infrastructure/demo/`), six people with the PM's seat taken by the newcomer, that started on
 1 January 2026: its whole life to today and six months ahead. A new project starts every month or two for an invented
-client (names from Faker, seeded per month), its milestones and tasks from the pools in `pools.json`, with hours
+client (names from Faker, seeded per month), its milestones, each blocking the next, and tasks from the pools in
+`pools.json`, with hours
 logged on working days, an advance and a payment per milestone (some paid late, some in two parts), the studio's tools,
 each project's contractor and subscriptions, one referral fee, and everyone's time off with the rush the week before
 it. The studio is one fixed timeline: the same day always tells the same story, and a later day only adds to it. Its
@@ -228,10 +229,15 @@ everything. `/api/connections` lists the connected
 clients (when connected, last used, rights, who allowed it), changes their rights and disconnects one (`connections.ts`): a change
 holds from the client's next call, with the tokens it already has.
 
+A task names the tasks it blocks (`blocks`) and those that block it (`blockedBy`, absent when none does), both from the
+tracker's own links and whatever the other task's status. A blocker the plan does not hold is named by its key alone,
+only to one who sees every project and the money: the server cannot tell whose it is. The page's task window lists the
+blockers that are on the plan; an agent reads them all.
+
 The plan leaves the server as the person asking may see it, on the page and to an agent alike
 (`server/src/domain/seen.ts`). One limited to some projects gets the records of those, the people these records name
-and themselves; a parent, an epic, a blocked task, a payment's milestone or a fee's payment they do not see is not
-named. An invoice task is money: without the money area it is not on the plan, nor its hours, its key on another task
+and themselves; a parent, an epic, a blocked task, a blocker, a payment's milestone or a fee's payment they do not see
+is not named. An invoice task is money: without the money area it is not on the plan, nor its hours, its key on another task
 or a person only such tasks name; the workspace's own people stay. The plan's own dates count only what is seen: its
 history starts with the first of those tasks (today when there is none), and for one limited to some projects the
 payments are as of the last change of one of theirs, of no time when none changed. Who is away and when goes to

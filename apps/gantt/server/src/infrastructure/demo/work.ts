@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The demo studio's work as its tracker shows it on a day: every project that starts within six months of it, each
- * task done, under way or to do by that day, and the hours logged on the working days before it.
+ * task done, under way or to do by that day, each milestone blocking the next, and the hours logged on the working days
+ * before it.
  *
  * @remarks
  * The week before someone's time off they hand their work over on the project under way, a week and a half of work
@@ -110,10 +111,11 @@ function taskOn(
 /** A project's epics and tasks as the tracker answers them on the day, its hand-overs under no epic. */
 function projectOn(project: DemoProject, more: readonly DemoTask[], on: Parameters<typeof taskOn>[2]): SourcedTask[] {
   const seat = studioFile().seat;
-  const epics = project.milestones.flatMap((milestone) => {
+  const epics = project.milestones.flatMap((milestone, at) => {
     const shape = { key: milestone.key, type: 'epic' as const, title: milestone.title, parent: null, assignee: seat };
     const item = itemOf({ ...shape, estimate: null }, { ...milestone, status: statusOn(milestone, on.today) });
-    const epic = { item, project: project.name, people: [], logged: [] };
+    const blocks = project.milestones.slice(at + 1, at + 2).map(({ key }) => key);
+    const epic = { item: { ...item, blocks }, project: project.name, people: [], logged: [] };
     return [epic, ...milestone.tasks.map((task) => taskOn(task, milestone.key, on))];
   });
   const handed = more.map((task) => ({ ...taskOn(task, null, on), project: project.name }));

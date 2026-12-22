@@ -109,10 +109,13 @@ function blockedSince(raw: RawItem): string | null {
   return since;
 }
 
-/** The keys this item blocks (an outward «Blocks» link), sorted. */
-function blocks(fields: RawFields): string[] {
+/** The keys at this end of the item's «Blocks» links, sorted: outward those it blocks, inward those that block it. */
+function linked(fields: RawFields, end: 'outwardIssue' | 'inwardIssue'): string[] {
   return (fields.issuelinks ?? [])
-    .flatMap((link) => (link.type?.name === 'Blocks' && link.outwardIssue ? [link.outwardIssue.key] : []))
+    .flatMap((link) => {
+      const other = link[end];
+      return link.type?.name === 'Blocks' && other ? [other.key] : [];
+    })
     .sort(byText);
 }
 
@@ -123,7 +126,7 @@ function status(found: Basics, statuses: Readonly<Record<string, TaskStatus>>): 
   return [name, own(CATEGORIES, category) ?? 'todo'];
 }
 
-/** What blocks a Blocked item: since when, and the newest comment. */
+/** What a Blocked item says of it: since when, and the newest comment. */
 function blocked(item: GanttItem, raw: RawItem): GanttItem {
   const out = { ...item };
   const since = blockedSince(raw);
@@ -133,11 +136,13 @@ function blocked(item: GanttItem, raw: RawItem): GanttItem {
   return out;
 }
 
-/** The marks an item carries beside its fields: LOE, invoice, and what blocks it. */
+/** The marks an item carries beside its fields: LOE, invoice, the items that block it, and since when and why. */
 function marks(item: GanttItem, raw: RawItem): GanttItem {
   const out = { ...item };
   if (item.type === 'epic' && LOE_MARK.test(item.title)) out.loe = true;
   if (item.labels.includes('invoice')) out.invoice = true;
+  const blockers = linked(raw.fields ?? {}, 'inwardIssue');
+  if (blockers.length > 0) out.blockedBy = blockers;
   return item.status === 'Blocked' ? blocked(out, raw) : out;
 }
 
@@ -163,7 +168,7 @@ export function itemOf(raw: RawItem, shape: TrackerShape = USUAL_SHAPE): GanttIt
       assignee: found.assignee,
       estimate: isSubtask ? hours(fields.timeoriginalestimate) : null,
       spent: isSubtask ? hours(fields.timespent) : null,
-      blocks: blocks(fields),
+      blocks: linked(fields, 'outwardIssue'),
       created: day(fields.created),
       closed: cat === 'done' ? day(fields.resolutiondate) : null,
       history: history(raw, shape.fields.start),

@@ -47,6 +47,8 @@ export interface GanttItem {
   estimate: number | null;
   spent: number | null;
   blocks: string[];
+  /** The keys of the items that block it, whatever their status, one the plan does not hold by its key alone; absent when none does. */
+  blockedBy?: string[];
   created: IsoDate | null;
   closed: IsoDate | null;
   history: DateChange[];

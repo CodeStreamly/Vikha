@@ -6,8 +6,8 @@
  * @remarks
  * A record is kept when it meets every filter given; within one filter any of its values will do. One that has
  * nothing a filter asks about never meets it: a payment has no person and no status, a task without dates is in no
- * period. A task is judged by itself, so a parent does not come with its children, nor they with it: the kept task
- * still names it.
+ * period. A task is judged by itself, so a parent does not come with its children, nor they with it, nor a task with
+ * those that block it: the kept task still names them.
  *
  * A period includes both its days, and either end may be open. A record is in it when any of its days are: a task
  * from its start to its due day (the one it has, when it has one), a payment on the day it is expected and each day

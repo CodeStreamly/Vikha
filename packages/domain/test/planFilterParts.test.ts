@@ -70,6 +70,15 @@ test('a project comes with its hours, everyone its records name, and the days aw
   assert.deepEqual(leftOut, { items: 1, payments: 0, costs: 1 });
 });
 
+test('a kept task still names what blocks it, left out by the filter or outside the plan', () => {
+  const items = [makeWork({ blockedBy: ['AC-2', 'ZZ-1'] }), makeWork({ key: 'AC-2' })];
+  const { plan } = filterPlan(makePlan({ items }), { task: 'AC-1' }, TODAY);
+  assert.deepEqual(
+    plan.items.map(({ key, blockedBy }) => [key, blockedBy]),
+    [['AC-1', ['AC-2', 'ZZ-1']]],
+  );
+});
+
 test('a period keeps only the days away in it', () => {
   const { plan } = filterPlan(makeWholePlan(), { projects: ['site'], to: '2026-12-31' }, TODAY);
   assert.deepEqual(described(plan)[3], [['dana', '2026-12-09']]);

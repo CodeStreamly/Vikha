@@ -5,9 +5,11 @@
  *
  * @remarks
  * An item's project is the one the task names, else its parent chain's; its epic is the nearest epic up the chain. Only
- * items with a project are drawn; a link to an item not drawn is dropped. Projects come by priority, 10 first, then by
- * name. Hours logged are every worklog on the drawn items, however long ago, by its author, on the day it started: earned
- * value counts every task done since its work began, so its actual hours must count as far back.
+ * items with a project are drawn. What an item blocks is named only among the items read; what blocks it (`blockedBy`)
+ * comes from those same links, and from the source's word on the item itself for a blocker not read, kept by its key
+ * alone. Projects come by priority, 10 first, then by name. Hours logged are every worklog on the drawn items, however
+ * long ago, by its author, on the day it started: earned value counts every task done since its work began, so its
+ * actual hours must count as far back.
  * Nothing here reads the network, the disk or the clock: the same input always gives the same plan.
  */
 import { roundHalfEven, type GanttItem, type GanttPlan, type GanttProject, type Worklog } from '@vikha/domain';
@@ -72,6 +74,17 @@ function placed(tasks: readonly SourcedTask[]): readonly [Map<string, GanttItem>
   return [items, names];
 }
 
+/** The items, each naming those that block it: every item read whose links hold it, and those not read its source names. */
+function withBlockers(items: ReadonlyMap<string, GanttItem>): GanttItem[] {
+  const links = [...items.values()].flatMap(({ key, blocks }) => blocks.map((held) => ({ held, key })));
+  const byHeld = Map.groupBy(links, ({ held }) => held);
+  return [...items.values()].map(({ blockedBy: told = [], ...item }) => {
+    const read = (byHeld.get(item.key) ?? []).map(({ key }) => key);
+    const blockers = new Set([...told.filter((key) => !items.has(key)), ...read]);
+    return blockers.size === 0 ? item : { ...item, blockedBy: [...blockers].sort(byText) };
+  });
+}
+
 /** An item's key in its source's order: the number after the dash counts, so 9 comes before 10. */
 function keyOrder(item: GanttItem): readonly [string, number] {
   const [prefix = '', number = ''] = item.key.split(/-(.*)/su);
@@ -110,7 +123,7 @@ function projects(
 /** The plan without payments (they are attached by the caller) and without the page's own index. */
 export function buildPlan(src: Sources): GanttPlan {
   const [items, names] = placed(src.tasks);
-  const all = [...items.values()];
+  const all = withBlockers(items);
   const everyone = people(src.team, src.tasks);
   const drawn = all.filter((it) => it.project);
   return {

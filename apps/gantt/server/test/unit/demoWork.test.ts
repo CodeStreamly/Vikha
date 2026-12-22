@@ -45,6 +45,19 @@ test('a done task as the tracker answers it: made a week before it starts, close
   );
 });
 
+test("each milestone blocks its project's next one, and the last none", () => {
+  const first = workOn(TODAY).filter(({ item }) => item.type === 'epic' && /^DEMO-1\d\d$/u.test(item.key));
+  assert.deepEqual(
+    first.map(({ item }) => [item.key, item.blocks]),
+    [
+      ['DEMO-101', ['DEMO-106']],
+      ['DEMO-106', ['DEMO-111']],
+      ['DEMO-111', ['DEMO-118']],
+      ['DEMO-118', []],
+    ],
+  );
+});
+
 test('a task is to do the day before its first day and under way on it', () => {
   const status = (day: string): string | undefined =>
     workOn(day).find((task) => task.item.key === 'DEMO-801')?.item.status;

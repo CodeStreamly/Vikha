@@ -97,8 +97,8 @@ export const READINGS: readonly Registering[] = [
       'The plan as the chart draws it, and its problems (notes). The whole plan is long: name only what the question ' +
       'needs. A project: projects. One task: task. The person’s own tasks: mine. A colleague’s: people. A month or ' +
       'week: from and to. What is late: overdue. Filters given together must all hold; a parent does not come with ' +
-      'its children. Payments and procurements come with a project or a period, not with a filter of tasks. The ' +
-      'answer’s filter says what was applied, how much was left out and what is not known.',
+      'its children. A task’s blockedBy names the tasks that block it. Payments and procurements come with a project ' +
+      'or a period, not with a filter of tasks. The answer’s filter says what was applied, how much was left out and what is not known.',
     run: planFor,
   }),
   tool({

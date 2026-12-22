@@ -60,6 +60,8 @@ function makeBlockedSubtask(): RawItem {
         { type: { name: 'Blocks' }, outwardIssue: { key: 'AC-5' } },
         { type: { name: 'Relates' }, outwardIssue: { key: 'AC-7' } },
         { type: { name: 'Blocks' }, inwardIssue: { key: 'AC-8' } },
+        { type: { name: 'Blocks' }, inwardIssue: { key: 'AC-6' } },
+        { type: { name: 'Relates' }, inwardIssue: { key: 'AC-3' } },
       ],
       comment: { comments: [{ body: 'first' }, { body: 'waiting for the client' }] },
     },
@@ -86,6 +88,7 @@ test('a blocked sub-task: its hours, sorted links and labels, date changes and t
     estimate: 1.5,
     spent: 1,
     blocks: ['AC-5', 'AC-9'],
+    blockedBy: ['AC-6', 'AC-8'],
     created: '2026-02-27',
     closed: null,
     history: [
@@ -108,6 +111,15 @@ test('a Blocked item whose last change of status unblocked it has no day blocked
   assert.equal(item.blockedSince, undefined);
   assert.equal(item.blockedNote, undefined);
   assert.equal(item.invoice, undefined);
+});
+
+test('AC3: an item of no blocking link does not say it is blocked by any', () => {
+  const issuelinks = [{ type: { name: 'Blocks' }, outwardIssue: { key: 'AC-9' } }];
+  const read = [itemOf({ key: 'AC-3' }), itemOf({ key: 'AC-4', fields: makeFields({ issuelinks }) })];
+  assert.deepEqual(
+    read.map((item) => 'blockedBy' in item),
+    [false, false],
+  );
 });
 
 test('a task in progress has no hours, no closing day and none of the marks', () => {

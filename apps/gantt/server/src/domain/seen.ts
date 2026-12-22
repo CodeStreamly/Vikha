@@ -7,8 +7,8 @@
  * As the design system's `GanttAccess.apply` narrows it: one limited to some projects gets only their items, payments
  * and procurements (and the procurements of no project), and no receivable the chart could not place; the hours of an
  * item not seen go with it. What stays names only what the person sees: a parent, epic or invoice task not seen is
- * null, a blocked task or a fee's payment not seen is left out of its list, a payment's history names no project not
- * seen, and of the people only those the seen records name, and the person themselves, are there, with their days away.
+ * null, a blocked task, a blocker or a fee's payment not seen is left out of its list, a payment's history names no
+ * project not seen, and of the people only those the seen records name, and the person themselves, are there, with their days away.
  * Without the money area no payment, procurement, rate or receivable leaves, and no invoice task: its hours, its key on
  * another task and whoever the tasks name on invoice ones alone go with it, the workspace's own people stay. Without
  * the time off area no day away leaves. The notes about payments name them, so they go only with the money of every
@@ -16,6 +16,9 @@
  * there is none); for one limited to some projects the payments are as of the last change of one they see, of no time
  * when none changed. A line of a payment's or a procurement's history that may name another project says only who and
  * when.
+ *
+ * A blocker the plan does not hold is named only to one who sees every project and the money area: whose it is, or
+ * whether it is an invoice task, is not known here. A task left with no blocker to name does not say it had one.
  *
  * @security every plan sent - an invoice task leaves only with the money area; a day away says why only to one who
  * may edit time off and to the person themselves
@@ -49,12 +52,16 @@ export interface Viewer {
 
 /** The plan's tasks as they name one another among these keys alone. */
 function linkedAmong(items: GanttPlan['items'], keys: ReadonlySet<string>): GanttPlan['items'] {
-  return items.map((item) => ({
-    ...item,
-    parent: keyAmong(keys, item.parent),
-    epic: keyAmong(keys, item.epic),
-    blocks: item.blocks.filter((key) => keys.has(key)),
-  }));
+  return items.map(({ blockedBy, ...item }) => {
+    const blockers = blockedBy?.filter((key) => keys.has(key)) ?? [];
+    return {
+      ...item,
+      parent: keyAmong(keys, item.parent),
+      epic: keyAmong(keys, item.epic),
+      blocks: item.blocks.filter((key) => keys.has(key)),
+      ...(blockers.length === 0 ? {} : { blockedBy: blockers }),
+    };
+  });
 }
 
 /** The task's key when it is among these; null when it is not, or there is none. */

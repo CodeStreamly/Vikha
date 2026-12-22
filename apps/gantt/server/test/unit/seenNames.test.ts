@@ -119,6 +119,41 @@ test('a seen procurement’s history says who and when alone to one limited to t
   );
 });
 
+/** What the site's task says blocks it, seen so: a task of the site, its invoice task, one of the app, one the plan lacks. */
+function blockersFor(access: Access, blockedBy = ['AC-3', 'AC-7', 'AC-9', 'ZZ-1']): unknown {
+  const items = [
+    makeMilestone({ blockedBy }),
+    makeMilestone({ key: 'AC-3' }),
+    makeMilestone({ key: 'AC-7', invoice: true }),
+    makeMilestone({ key: 'AC-9', project: 'app' }),
+  ];
+  const [item] = planSeen(makeEmptyPlan({ items }), makeViewer(access, null)).items;
+  return item !== undefined && 'blockedBy' in item ? item.blockedBy : 'not told';
+}
+
+test('AC1: a blocker is named only to one who sees it, and one outside the plan only to one who sees everything', () => {
+  assert.deepEqual(
+    [ROLE_TEMPLATES.owner, SITE, ROLE_TEMPLATES.member, NO_MONEY].map((access) => blockersFor(access)),
+    [['AC-3', 'AC-7', 'AC-9', 'ZZ-1'], ['AC-3', 'AC-7'], ['AC-3', 'AC-9'], ['AC-3']],
+  );
+});
+
+test('AC1: a task whose every blocker is not seen does not say that anything blocks it', () => {
+  assert.deepEqual([blockersFor(SITE, ['AC-9']), blockersFor(SITE, ['ZZ-1'])], ['not told', 'not told']);
+});
+
+test('AC1: a task that nothing blocks does not say that anything blocks it', () => {
+  const { items } = planSeen(makeNamingPlan(), makeViewer(SITE, null));
+  assert.deepEqual(
+    items.map((item) => [item.key, 'blockedBy' in item]),
+    [
+      ['AC-1', false],
+      ['AC-2', false],
+      ['AC-3', false],
+    ],
+  );
+});
+
 test('a fee of a plan with no payments yet names none', () => {
   const plan = makeNamingPlan();
   delete plan.payments;
