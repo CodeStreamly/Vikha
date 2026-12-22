@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What keeping the copy's workspace needs from outside: the database's workspaces and the files beside them; `ports.ts` hands them on. */
 import type { AccessRole, GanttCost, GanttReceipt, WorkspaceMember } from '@vikha/domain';
+import type { Newcomer } from '../domain/demo.ts';
 import type { RawPaymentsDoc } from '../domain/raw.ts';
 import type { TeamToml } from '../domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
@@ -14,10 +15,20 @@ export interface Workspaces {
   byId(id: string): Promise<Workspace | null>;
   /** Whether the copy has ever held a workspace, the deleted ones included. */
   hadOne(): Promise<boolean>;
-  /** Keep the draft as the copy's first workspace and mark the copy as having had one; null when it holds one already. */
+  /** Whether no workspace of the copy has this address. */
+  isAddressFree(address: string): Promise<boolean>;
+  /**
+   * Keep the draft as the copy's first workspace, its address made from its name, and mark the copy as having had one;
+   * null when it holds one already.
+   */
   keepFirst(draft: WorkspaceDraft): Promise<Workspace | null>;
-  /** Keep the draft as another workspace beside the copy's, which has had one already: the workspace kept. */
-  keepBeside(draft: WorkspaceDraft): Promise<Workspace>;
+  /**
+   * Keep the draft as another workspace beside the copy's, which has had one already, at this address (null: one made
+   * from its name): the workspace kept.
+   *
+   * @throws AddressTakenError when another workspace has the address.
+   */
+  keepBeside(draft: WorkspaceDraft, address: string | null): Promise<Workspace>;
   /** Keep this team in the workspace, in place of the one it holds. */
   keepTeam(id: string, team: TeamToml): Promise<void>;
   /** Keep the day a demo workspace was last caught up to, `YYYY-MM-DD`. */
@@ -63,8 +74,24 @@ export interface Entered {
   readonly name: string;
 }
 
-/** A workspace a person is in, as the switcher shows it: its id, its name now and their role there. */
-export interface Membership extends Entered {
+/** A workspace as the copy holds it now: its id, its name and its own part of its address. */
+export interface Addressed extends Entered {
+  readonly address: string;
+}
+
+/** The name and the address a workspace is asked for with; a null address is made from the name. */
+export interface AskedName {
+  readonly name: string;
+  readonly address: string | null;
+}
+
+/** What a person asks a new workspace to be: its name, its address, and whether it starts from the example or empty. */
+export interface AskedWorkspace extends AskedName {
+  readonly start: 'example' | 'empty';
+}
+
+/** A workspace a person is in, as the switcher shows it: its id, name and address now and their role there. */
+export interface Membership extends Addressed {
   readonly role: AccessRole;
 }
 
@@ -74,12 +101,15 @@ export interface SwitcherWorkspaces {
   memberIn(id: string, email: string): Promise<Membership | null>;
   /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
   allOf(email: string): Promise<readonly string[]>;
+  /** Whether a new workspace may have this address: it may be one, is not kept for Vikha, and no workspace has it. */
+  isFree(address: string): Promise<boolean>;
   /**
-   * A new empty workspace with this name, owned by this email, beside the copy's others.
+   * A new workspace as asked, owned by its maker, beside the copy's others.
    *
-   * @throws RefusedError when the name is not one, or the copy holds no workspace yet.
+   * @throws RefusedError when the name or the address is not one, or the copy holds no workspace yet;
+   * AddressTakenError when the address is another workspace's or kept for Vikha.
    */
-  make(owner: string, name: string): Promise<Entered>;
+  make(maker: Newcomer, asked: AskedWorkspace): Promise<Addressed>;
 }
 
 /** A procurement of the demo, its project named by name (the plan gives its id). */

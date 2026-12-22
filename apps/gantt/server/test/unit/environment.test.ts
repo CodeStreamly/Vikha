@@ -49,7 +49,7 @@ test('an environment that sets nothing drafts a workspace that connects to nothi
 });
 
 test('the kept workspace fills every value the environment leaves unset or empty', () => {
-  const env = envWith({ JIRA_PROJECT: '', PORT: '8080' }, { id: 'w-1', ...makeWorkspaceDraft() });
+  const env = envWith({ JIRA_PROJECT: '', PORT: '8080' }, { id: 'w-1', address: 'acme', ...makeWorkspaceDraft() });
   assert.deepEqual(env, {
     PORT: '8080',
     ATLASSIAN_SITE: 'https://acme.example',
@@ -64,7 +64,7 @@ test('the kept workspace fills every value the environment leaves unset or empty
 
 test('a value the environment sets wins over the kept one, the older names included', () => {
   const given = { JIRA_PROJECT: 'LUMEN', CONFLUENCE_EMAIL: makeEmail('ops'), CONFLUENCE_TOKEN: 'token-9' };
-  const env = envWith(given, { id: 'w-1', ...makeWorkspaceDraft() });
+  const env = envWith(given, { id: 'w-1', address: 'acme', ...makeWorkspaceDraft() });
   assert.deepEqual(
     [env['JIRA_PROJECT'], env['ATLASSIAN_EMAIL'], env['ATLASSIAN_API_TOKEN']],
     ['LUMEN', 'ops@acme.example', 'token-9'],
@@ -78,7 +78,7 @@ test('a site, a priorities page and a calendar the environment sets win over the
     TIME_OFF_CALENDAR_ID: 'lumen-off',
     TIME_OFF_ICS_URL: 'https://cal.example/lumen.ics',
   };
-  const env = envWith(given, { id: 'w-1', ...makeWorkspaceDraft() });
+  const env = envWith(given, { id: 'w-1', address: 'acme', ...makeWorkspaceDraft() });
   assert.deepEqual(
     [env['ATLASSIAN_SITE'], env['PRIORITIES_PAGE_ID'], env['TIME_OFF_CALENDAR_ID'], env['TIME_OFF_ICS_URL']],
     ['https://lumen.example', '7', 'lumen-off', 'https://cal.example/lumen.ics'],
@@ -104,10 +104,14 @@ test("a workspace drafted from the environment, or one that does not say, runs w
   const given = { ...makeWorkspaceEnv({ JIRA_PROJECT: 'LUMEN' }), PORT: '8080' };
   const workspace = {
     id: 'w-1',
+    address: 'acme',
     ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ origin: 'environment' }) }),
   };
   assert.deepEqual(
-    [envFor(given, workspace)['JIRA_PROJECT'], envFor(given, { id: 'w-1', ...makeWorkspaceDraft() })['JIRA_PROJECT']],
+    [
+      envFor(given, workspace)['JIRA_PROJECT'],
+      envFor(given, { id: 'w-1', address: 'acme', ...makeWorkspaceDraft() })['JIRA_PROJECT'],
+    ],
     ['LUMEN', 'LUMEN'],
   );
 });
@@ -120,7 +124,7 @@ test("a demo runs with its own settings only: none of the environment's tracker,
   assert.deepEqual(
     envFor(
       { ...given, TIME_OFF_ICS_URL: 'https://cal.example/x.ics' },
-      { id: 'w-2', ...makeWorkspaceDraft({ settings, secrets }) },
+      { id: 'w-2', address: 'demo', ...makeWorkspaceDraft({ settings, secrets }) },
     ),
     {
       PORT: '8080',
@@ -147,7 +151,11 @@ test("an empty copy runs with none of the environment's names of a workspace's s
 test("the tracker's shape is the workspace's, and the usual one in an empty copy", () => {
   const fields = { project: 'customfield_1', start: 'customfield_2' };
   const tracker = { ...makeWorkspaceSettings().tracker, fields };
-  const workspace = { id: 'w-1', ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ tracker }) }) };
+  const workspace = {
+    id: 'w-1',
+    address: 'acme',
+    ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ tracker }) }),
+  };
   assert.deepEqual([shapeFor(workspace).fields, shapeFor(null)], [fields, USUAL_SHAPE]);
 });
 

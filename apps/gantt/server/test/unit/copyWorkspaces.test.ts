@@ -13,13 +13,19 @@ import type { CopyWorkspace } from '../../src/application/workspace.ts';
 import { TeamAccess } from '../../src/application/teamAccess.ts';
 import type { Workspace } from '../../src/domain/workspace.ts';
 import { makeEmail } from '../factories.ts';
-import { makeKeptWorkspace, MemoryMembers, openCopy, openKeptCopy } from '../copying.ts';
+import { makeKeptWorkspace, makeNewcomer, MemoryMembers, openCopy, openKeptCopy } from '../copying.ts';
 import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
+import { makeAsked } from '../switching.ts';
 
 /** Quillbrook, kept beside the copy's first, owned by Nadia, with the fixtures' team (Dana on it, by her email). */
 function makeQuillbrook(): Workspace {
   const kept = makeKeptWorkspace({ name: 'Quillbrook' });
-  return { ...kept, id: 'quillbrook-1', settings: { ...kept.settings, owner: makeEmail('nadia') } };
+  return {
+    ...kept,
+    id: 'quillbrook-1',
+    address: 'quillbrook',
+    settings: { ...kept.settings, owner: makeEmail('nadia') },
+  };
 }
 
 /** Each person's own first workspace, by email. */
@@ -179,12 +185,17 @@ test("AC1: a person's place in a workspace is read from its own team: active mem
     workspaces.memberIn('gone-1', makeEmail('omar')),
     workspaces.allOf(makeEmail('omar')),
   ]);
-  assert.deepEqual(places, [{ id: 'quillbrook-1', name: 'Quillbrook', role: 'manager' }, null, null, ['quillbrook-1']]);
+  assert.deepEqual(places, [
+    { id: 'quillbrook-1', name: 'Quillbrook', address: 'quillbrook', role: 'manager' },
+    null,
+    null,
+    ['quillbrook-1'],
+  ]);
 });
 
 test('AC4: «Add» keeps an empty workspace beside the others, owned by its maker, who is its owner on opening it', async () => {
   const { workspaces, store } = await makeCopy();
-  const made = await workspaces.make(makeEmail('Omar'), '  Studio ');
+  const made = await workspaces.make(makeNewcomer({ email: makeEmail('Omar') }), makeAsked({ name: '  Studio ' }));
   assert.deepEqual(
     [
       made,
@@ -192,9 +203,9 @@ test('AC4: «Add» keeps an empty workspace beside the others, owned by its make
       await workspaces.memberIn('made-1', makeEmail('omar')),
     ],
     [
-      { id: 'made-1', name: 'Studio' },
+      { id: 'made-1', name: 'Studio', address: 'studio' },
       [['omar@acme.example', 'made']],
-      { id: 'made-1', name: 'Studio', role: 'owner' },
+      { id: 'made-1', name: 'Studio', address: 'studio', role: 'owner' },
     ],
   );
 });
@@ -203,12 +214,14 @@ test('AC4: «Add» with a name that is not one, or in a copy that holds no works
   const { workspaces, store } = await makeCopy();
   const empty = await makeCopy(0, (await openCopy()).copy);
   const refusals = await Promise.all([
-    workspaces.make(makeEmail(), '   ').catch((error: unknown) => (error instanceof Error ? error.message : null)),
     workspaces
-      .make(makeEmail(), 'x'.repeat(201))
+      .make(makeNewcomer(), makeAsked({ name: '   ' }))
+      .catch((error: unknown) => (error instanceof Error ? error.message : null)),
+    workspaces
+      .make(makeNewcomer(), makeAsked({ name: 'x'.repeat(201) }))
       .catch((error: unknown) => (error instanceof Error ? error.message : null)),
     empty.workspaces
-      .make(makeEmail(), 'Studio')
+      .make(makeNewcomer(), makeAsked())
       .catch((error: unknown) => (error instanceof Error ? error.message : null)),
   ]);
   assert.deepEqual(

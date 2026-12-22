@@ -43,6 +43,7 @@ const ROUTES = [
   'GET /api/workspace',
   'GET /api/workspace/problems',
   'GET /api/workspaces',
+  'GET /api/workspaces/address',
   'GET /auth/back',
   'GET /auth/start/:way{[a-z_]{1,32}}',
   'GET /health',

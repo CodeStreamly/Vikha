@@ -3,7 +3,7 @@
 /**
  * The workspace switcher (#245): every workspace a browser entered, each under the sign-in it entered with, the
  * person's role there and which one is open; a switch to another, allowed only through a sign-in that belongs to it;
- * and a new empty workspace made for the person, as its owner.
+ * and a new workspace made for the person, as its owner, at an address of its own (#385).
  *
  * @remarks
  * A browser keeps several sign-ins (a name typed on a local copy, an account), each with the workspaces entered with
@@ -17,7 +17,7 @@
  * @security every switch - a workspace is entered only through a sign-in whose person is an active member of it
  */
 import type { Session, SignedIn } from './signInPorts.ts';
-import type { Entered, Membership, SwitcherWorkspaces } from './workspacePorts.ts';
+import type { Addressed, AskedWorkspace, Entered, Membership, SwitcherWorkspaces } from './workspacePorts.ts';
 
 /** How a browser is signed in: a name typed on a local copy, or an account's session with its email. */
 export type SignInWay =
@@ -64,10 +64,12 @@ export interface HeldSignIn {
   readonly entered: readonly Entered[];
 }
 
-/** One row of the switcher: the workspace, the address it is entered with, the role there (null: ran out). */
+/** One row of the switcher: the workspace, the email it is entered with, the role there (null: ran out). */
 interface SwitcherRow {
   readonly id: string;
   readonly name: string;
+  /** The workspace's own part of its address; null when the sign-in ran out: a browser remembers only the name. */
+  readonly address: string | null;
   /** The address the person signs in with there; null when they entered by name. */
   readonly email: string | null;
   readonly role: Membership['role'] | null;
@@ -130,13 +132,19 @@ export class WorkspaceSwitcher {
     return found;
   }
 
+  /** Whether a new workspace may have this address; why not is never told. */
+  isFree(address: string): Promise<boolean> {
+    return this.#workspaces.isFree(address);
+  }
+
   /**
-   * A new empty workspace with this name, owned by the person.
+   * A new workspace as asked, owned by the person.
    *
-   * @throws RefusedError when the name is not one, or the copy holds no workspace yet.
+   * @throws RefusedError when the name or the address is not one, or the copy holds no workspace yet;
+   * AddressTakenError when the address is not available.
    */
-  add(person: SignedIn, name: string): Promise<Entered> {
-    return this.#workspaces.make(person.email, name);
+  add({ id, email, name }: SignedIn, asked: AskedWorkspace): Promise<Addressed> {
+    return this.#workspaces.make({ id, email, name }, asked);
   }
 
   /** The rows of the workspaces the sign-in entered, not listed yet: by their names then once it ran out. */
@@ -146,8 +154,9 @@ export class WorkspaceSwitcher {
       listing.seen.add(entered.id);
       const email = signIn.person?.email;
       if (email === undefined) {
-        const isOpen = entered.id === listing.open;
-        listing.rows.push({ ...entered, email: signIn.email, role: null, current: isOpen, expired: true });
+        const { id, name } = entered;
+        const ranOut = { address: null, email: signIn.email, role: null, expired: true };
+        listing.rows.push({ id, name, ...ranOut, current: id === listing.open });
       } else {
         this.#listed(listing, signIn.email, await this.#workspaces.memberIn(entered.id, email));
       }
@@ -165,10 +174,9 @@ export class WorkspaceSwitcher {
     }
   }
 
-  /** The row of a workspace the live sign-in's person is in, under its address; none when they are not. */
-  #listed(listing: Listing, address: string | null, membership: Membership | null): void {
+  /** The row of a workspace the live sign-in's person is in, under its email; none when they are not. */
+  #listed(listing: Listing, email: string | null, membership: Membership | null): void {
     if (membership === null) return;
-    const { id, name, role } = membership;
-    listing.rows.push({ id, name, email: address, role, current: id === listing.open, expired: false });
+    listing.rows.push({ ...membership, email, current: membership.id === listing.open, expired: false });
   }
 }

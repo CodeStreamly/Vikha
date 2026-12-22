@@ -39,6 +39,12 @@ async function servedName(browser: Browser): Promise<readonly [number, unknown]>
   return [status, nameIn(answer)];
 }
 
+/** A row as the browser is answered it: Acme, under the name entered, its owner's, not open. */
+function makeRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  const row = { id: 'workspace-1', name: 'Acme', address: 'acme', email: null, role: 'owner' };
+  return { ...row, current: false, expired: false, ...over };
+}
+
 test('AC1: two names entered list both workspaces, each under its name, with the role there, the open one marked', async () => {
   const browser = await browserOn();
   await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
@@ -46,8 +52,16 @@ test('AC1: two names entered list both workspaces, each under its name, with the
   await browser({ method: 'POST', path: '/api/who', body: { name: 'Omar' } });
   assert.deepEqual(await listed(browser), {
     workspaces: [
-      { id: 'workspace-1', name: 'Acme', email: null, role: 'owner', current: true, expired: false },
-      { id: 'quill-1', name: 'Quillbrook', email: null, role: 'member', current: false, expired: false },
+      { id: 'workspace-1', name: 'Acme', address: 'acme', email: null, role: 'owner', current: true, expired: false },
+      {
+        id: 'quill-1',
+        name: 'Quillbrook',
+        address: 'quillbrook',
+        email: null,
+        role: 'member',
+        current: false,
+        expired: false,
+      },
     ],
   });
 });
@@ -90,7 +104,15 @@ test('AC3: a Google sign-in that ran out keeps its workspace listed by its name,
     [
       {
         workspaces: [
-          { id: 'lumen-1', name: 'Lumen Works', email: makeEmail('omar'), role: null, current: true, expired: true },
+          {
+            id: 'lumen-1',
+            name: 'Lumen Works',
+            address: null,
+            email: makeEmail('omar'),
+            role: null,
+            current: true,
+            expired: true,
+          },
         ],
       },
       403,
@@ -121,13 +143,13 @@ test('AC4: «Add» makes an empty workspace owned by the person and opens it, st
   assert.deepEqual(
     [added, session, await listed(browser)],
     [
-      [201, { workspace: { id: 'made-1', name: 'Studio' } }, [OLA, 'vikha_workspace']],
+      [201, { workspace: { id: 'made-1', name: 'Studio', address: 'made' } }, [OLA, 'vikha_workspace']],
       200,
       {
         workspaces: [
-          { id: 'workspace-1', name: 'Acme', email: null, role: 'owner', current: false, expired: false },
-          { id: 'made-1', name: 'Studio', email: null, role: 'owner', current: true, expired: false },
-          { id: 'quill-1', name: 'Quillbrook', email: null, role: 'member', current: false, expired: false },
+          makeRow(),
+          makeRow({ id: 'made-1', name: 'Studio', address: 'made', current: true }),
+          makeRow({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member' }),
         ],
       },
     ],

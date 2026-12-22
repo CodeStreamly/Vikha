@@ -5,6 +5,7 @@ import type { Workspaces } from '../src/application/ports.ts';
 import type { Belonging, WorkspaceEntry } from '../src/application/workspacePorts.ts';
 import type { TeamToml } from '../src/domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../src/domain/workspace.ts';
+import { addressChoice, AddressTakenError, freeAddress } from '../src/domain/workspaceAddress.ts';
 
 /** The copy's workspaces in memory, and its mark: its first, and the ones made beside it, oldest first. */
 export class MemoryWorkspaces implements Workspaces {
@@ -35,11 +36,18 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve([this.kept, ...this.beside].find((held) => held?.id === id) ?? null);
   }
 
-  /** The draft kept beside the first, with the next id. */
-  keepBeside(draft: WorkspaceDraft): Promise<Workspace> {
-    const made = { id: `made-${String(this.beside.length + 1)}`, ...draft };
+  /** The draft kept beside the first, with the next id, at this address or one made from its name. */
+  async keepBeside(draft: WorkspaceDraft, given: string | null): Promise<Workspace> {
+    const address = given ?? freeAddress(addressChoice(draft.name), this.#addresses());
+    if (!(await this.isAddressFree(address))) throw new AddressTakenError();
+    const made = { id: `made-${String(this.beside.length + 1)}`, address, ...draft };
     this.beside.push(made);
-    return Promise.resolve(made);
+    return made;
+  }
+
+  /** Whether none held has this address. */
+  isAddressFree(address: string): Promise<boolean> {
+    return Promise.resolve(!this.#addresses().has(address));
   }
 
   /** Whether the copy is marked. */
@@ -50,7 +58,7 @@ export class MemoryWorkspaces implements Workspaces {
   /** The draft kept, with the next id, unless one is held. */
   keepFirst(draft: WorkspaceDraft): Promise<Workspace | null> {
     if (this.kept !== null) return Promise.resolve(null);
-    this.kept = { id: 'workspace-2', ...draft };
+    this.kept = { id: 'workspace-2', address: freeAddress(addressChoice(draft.name), new Set()), ...draft };
     this.isMarked = true;
     return Promise.resolve(this.kept);
   }
@@ -86,6 +94,11 @@ export class MemoryWorkspaces implements Workspaces {
     this.kept = null;
     this.wipes += 1;
     return Promise.resolve();
+  }
+
+  /** The addresses of every workspace held. */
+  #addresses(): Set<string> {
+    return new Set([this.kept, ...this.beside].flatMap((held) => (held === null ? [] : [held.address])));
   }
 
   /** The settings of the workspace with this id changed, the first or one beside it. */

@@ -27,7 +27,7 @@ import { whileAcmeIsKept, withMigrated } from './databases.ts';
 async function keptFirst(store: DbWorkspaces, draft: WorkspaceDraft = makeWorkspaceDraft()): Promise<Workspace> {
   const kept = await store.keepFirst(draft);
   assert.notEqual(kept, null);
-  return kept ?? { id: '', ...draft };
+  return kept ?? { id: '', address: '', ...draft };
 }
 
 test('the first workspace is kept once; a later start reads it back over a new connection', async () => {
@@ -40,7 +40,7 @@ test('the first workspace is kept once; a later start reads it back over a new c
     const { rows } = await sql<{ count: string }>`SELECT count(*)::text AS count FROM workspaces`.execute(db);
     assert.deepEqual(
       [second, read, { ...kept, id: '' }, rows],
-      [null, kept, { ...makeWorkspaceDraft(), id: '' }, [{ count: '1' }]],
+      [null, kept, { ...makeWorkspaceDraft(), id: '', address: 'acme' }, [{ count: '1' }]],
     );
   });
 });
@@ -182,7 +182,7 @@ test("a workspace a person made is never the copy's first, also once the first w
   await withMigrated(async (db, url) => {
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
     const first = await keptFirst(store);
-    await store.keepBeside(madeDraft({ owner: makeEmail('omar'), name: 'Lumen Works' }));
+    await store.keepBeside(madeDraft({ owner: makeEmail('omar'), name: 'Lumen Works' }), null);
     const whileHeld = (await store.first())?.name;
     await store.wipe(first.id);
     const again = connect(url);

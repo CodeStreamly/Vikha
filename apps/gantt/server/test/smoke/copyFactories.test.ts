@@ -40,7 +40,11 @@ test("the kept workspace is Acme's draft with the seed's team, fresh on every ca
   assert.deepEqual(
     [kept, kept.settings === makeKeptWorkspace().settings, makeKeptWorkspace({ name: 'Lumen Works' })],
     [
-      { id: 'workspace-1', ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ team: makeSeedTeam() }) }) },
+      {
+        id: 'workspace-1',
+        address: 'acme',
+        ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ team: makeSeedTeam() }) }),
+      },
       false,
       { ...kept, name: 'Lumen Works' },
     ],

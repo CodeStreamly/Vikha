@@ -185,7 +185,7 @@ test('its owner deletes the workspace by name: its data and tasks go, the copy i
 test("once the copy's first is deleted it holds none, and the workspaces beside it stay as they were", async () => {
   const { copy, store, said } = await openCopy();
   await copy.welcome(makeNewcomer());
-  const studio = await store.keepBeside(makeWorkspaceDraft({ name: 'Studio' }));
+  const studio = await store.keepBeside(makeWorkspaceDraft({ name: 'Studio' }), null);
   await copy.remove({ by: { email: makeEmail('pat') }, name: 'Demo' });
   assert.deepEqual([copy.held(), store.beside, said], [null, [studio], ['Workspace workspace-2 deleted by its owner']]);
 });

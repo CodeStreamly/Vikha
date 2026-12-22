@@ -50,13 +50,15 @@ test('AC5: a switch to a workspace the app does not serve is 403', async () => {
   assert.equal(status, 403);
 });
 
-test('AC4: «Add» is refused where the app serves one workspace, and nothing else is listed', async () => {
+test('AC4: «Add» is refused where the app serves one workspace, no address is free there, and nothing else is listed', async () => {
   const browser = await olaOnAcme();
+  const free = await browser({ path: '/api/workspaces/address?address=studio' });
   const added = await browser({ method: 'POST', path: '/api/workspaces', body: { name: 'Studio' } });
   const [, answer] = await browser({ path: '/api/workspaces' });
   assert.deepEqual(
-    [added, answer],
+    [free, added, answer],
     [
+      [200, { ok: false }, []],
       [422, { error: 'This copy serves one workspace' }, []],
       {
         workspaces: [ACME_ROW],

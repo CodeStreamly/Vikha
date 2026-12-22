@@ -19,7 +19,10 @@ import { browsing, makeMembership, MemorySwitcherWorkspaces, type Browser } from
 
 /** Where the people entered by name belong: Acme's owner and a member of Quillbrook. */
 function makeNamedMemberships(): Membership[] {
-  return [makeMembership({ id: 'workspace-1' }), makeMembership({ id: 'quill-1', name: 'Quillbrook', role: 'member' })];
+  return [
+    makeMembership({ id: 'workspace-1' }),
+    makeMembership({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member' }),
+  ];
 }
 
 /** Who else belongs where, beside the local person, and what the workspace a request is served differs in. */

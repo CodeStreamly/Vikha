@@ -12,7 +12,15 @@
 import type { HeldSignIn, KeptSignIn, SignInWay } from '../src/application/switcher.ts';
 import { Sealer } from '../src/infrastructure/sealing.ts';
 import { signInLine, slotFor } from '../src/interface/signIns.ts';
-import type { Entered, Membership, SwitcherWorkspaces } from '../src/application/workspacePorts.ts';
+import type {
+  Addressed,
+  AskedWorkspace,
+  Entered,
+  Membership,
+  SwitcherWorkspaces,
+} from '../src/application/workspacePorts.ts';
+import type { Newcomer } from '../src/domain/demo.ts';
+import { AddressTakenError } from '../src/domain/workspaceAddress.ts';
 import { makeSignedIn } from './signingIn.ts';
 import { makeKey } from './workspaces.ts';
 
@@ -23,7 +31,12 @@ export function makeEntered(over: Partial<Entered> = {}): Entered {
 
 /** Dana's place in Acme: its owner. */
 export function makeMembership(over: Partial<Membership> = {}): Membership {
-  return { id: 'acme-1', name: 'Acme', role: 'owner', ...over };
+  return { id: 'acme-1', name: 'Acme', address: 'acme', role: 'owner', ...over };
+}
+
+/** A new workspace as a person asks for it: Studio, empty, at an address made from its name. */
+export function makeAsked(over: Partial<AskedWorkspace> = {}): AskedWorkspace {
+  return { name: 'Studio', address: null, start: 'empty', ...over };
 }
 
 /** Dana's Google sign-in, live, that entered Acme. */
@@ -51,8 +64,10 @@ export function makeKeptSignIn(over: Partial<KeptSignIn> = {}): KeptSignIn {
 export class MemorySwitcherWorkspaces implements SwitcherWorkspaces {
   /** Each email's memberships, the own first first. */
   readonly memberships = new Map<string, Membership[]>();
-  /** The workspaces made: by whom and with what name. */
-  readonly made: (readonly [string, string])[] = [];
+  /** The workspaces made: by whom, by email, and as they were asked. */
+  readonly made: (readonly [string, AskedWorkspace])[] = [];
+  /** The address another person takes: free to whoever asks, taken by the time a workspace is made. */
+  raced: string | null = null;
 
   /** Over these memberships by email. */
   constructor(memberships: Readonly<Record<string, readonly Membership[]>> = {}) {
@@ -69,11 +84,17 @@ export class MemorySwitcherWorkspaces implements SwitcherWorkspaces {
     return Promise.resolve((this.memberships.get(email) ?? []).map((membership) => membership.id));
   }
 
-  /** A new workspace with the next id, its maker its owner. */
-  make(owner: string, name: string): Promise<Entered> {
-    this.made.push([owner, name]);
-    const made = { id: `made-${String(this.made.length)}`, name };
-    this.memberships.set(owner, [...(this.memberships.get(owner) ?? []), { ...made, role: 'owner' }]);
+  /** Whether nobody's workspace has this address. */
+  isFree(address: string): Promise<boolean> {
+    return Promise.resolve([...this.memberships.values()].flat().every((membership) => membership.address !== address));
+  }
+
+  /** A new workspace with the next id, its maker its owner, at the address asked for or `made`. */
+  make({ email }: Newcomer, asked: AskedWorkspace): Promise<Addressed> {
+    if (asked.address !== null && asked.address === this.raced) return Promise.reject(new AddressTakenError());
+    this.made.push([email, asked]);
+    const made = { id: `made-${String(this.made.length)}`, name: asked.name, address: asked.address ?? 'made' };
+    this.memberships.set(email, [...(this.memberships.get(email) ?? []), { ...made, role: 'owner' }]);
     return Promise.resolve(made);
   }
 }

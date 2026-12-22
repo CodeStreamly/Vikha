@@ -16,13 +16,22 @@
 import { Serial, type WorkspaceMember } from '@vikha/domain';
 import type { Newcomer } from '../domain/demo.ts';
 import { RefusedError } from '../domain/recording.ts';
-import { madeDraft, type Workspace } from '../domain/workspace.ts';
+import { givenName, madeDraft, type Workspace } from '../domain/workspace.ts';
+import { givenAddress, isAddress, isReserved } from '../domain/workspaceAddress.ts';
 import type { CopyWorkspace } from './workspace.ts';
-import type { Belonging, Entered, Membership, SwitcherWorkspaces, Workspaces } from './workspacePorts.ts';
+import type {
+  Addressed,
+  AskedName,
+  AskedWorkspace,
+  Belonging,
+  Membership,
+  SwitcherWorkspaces,
+  Workspaces,
+} from './workspacePorts.ts';
 
 /** What opening a workspace beside the copy's first needs: where it is read, who belongs, how it is held. */
 interface Opening {
-  readonly store: Pick<Workspaces, 'byId' | 'keepBeside'>;
+  readonly store: Pick<Workspaces, 'byId' | 'isAddressFree' | 'keepBeside'>;
   readonly belonging: Belonging;
   /** The workspace held (none: one a demo is made in), its parts made as a workspace beside the copy's first. */
   readonly open: (workspace: Workspace | null) => Promise<CopyWorkspace>;
@@ -87,7 +96,8 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     const workspace = held?.held() ?? null;
     if (held === null || workspace === null) return null;
     const member = await this.#opening.memberOf(held, email);
-    return member?.state === 'active' ? { id, name: workspace.name, role: member.role } : null;
+    if (member?.state !== 'active') return null;
+    return { id, name: workspace.name, address: workspace.address, role: member.role };
   }
 
   /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
@@ -103,11 +113,18 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     return this.#welcoming.run(async () => {
       await this.#first.enter(newcomer.email);
       if ((await this.belongs(newcomer.email)) || (await this.#first.welcome(newcomer))) return;
-      const made = await this.#opening.open(null);
-      await made.welcome(newcomer);
-      const id = made.held()?.id;
-      if (id !== undefined) this.#others.set(id, Promise.resolve(made));
+      await this.#demo(newcomer);
     });
+  }
+
+  /** A demo beside the copy's others, its maker its owner, held with its parts: named and addressed as asked. */
+  async #demo(maker: Newcomer, asked?: AskedName): Promise<Workspace> {
+    const made = await this.#opening.open(null);
+    await made.welcome(maker, asked);
+    const kept = made.held();
+    if (kept === null) throw new Error('A demo was made and is not held');
+    this.#others.set(kept.id, Promise.resolve(made));
+    return kept;
   }
 
   /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
@@ -115,15 +132,27 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     return this.#opening.belonging.allOf(email);
   }
 
+  /** Whether a new workspace may have this address; why not is never told. */
+  async isFree(address: string): Promise<boolean> {
+    return isAddress(address) && !isReserved(address) && (await this.#opening.store.isAddressFree(address));
+  }
+
   /**
-   * A new empty workspace with this name, owned by this email, beside the copy's others; opened on its first request.
+   * A new workspace as asked, owned by its maker, beside the copy's others: the demo, or an empty one, opened on its
+   * first request.
    *
-   * @throws RefusedError when the name is not one, or the copy holds no workspace yet: its first person gets the demo.
+   * @throws RefusedError when the name or the address is not one, or the copy holds no workspace yet: its first person
+   * gets the demo; AddressTakenError when the address is another workspace's or kept for Vikha.
    */
-  async make(owner: string, name: string): Promise<Entered> {
+  async make(maker: Newcomer, asked: AskedWorkspace): Promise<Addressed> {
     if (this.#first.isEmpty()) throw new RefusedError('This copy holds no workspace yet: sign in to make one');
-    const kept = await this.#opening.store.keepBeside(madeDraft({ owner, name }));
-    return { id: kept.id, name: kept.name };
+    const name = givenName(asked.name);
+    const address = asked.address === null ? null : givenAddress(asked.address);
+    const kept =
+      asked.start === 'example'
+        ? await this.#demo(maker, { name, address })
+        : await this.#opening.store.keepBeside(madeDraft({ owner: maker.email, name }), address);
+    return { id: kept.id, name: kept.name, address: kept.address };
   }
 
   /**

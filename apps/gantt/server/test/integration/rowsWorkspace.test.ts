@@ -58,7 +58,7 @@ test('a copy that held no workspace keeps its rows unnamed by this migration', a
 
 test('the way back keeps the rows of one workspace, and stops while the copy holds two', async () => {
   await withMigrated(async (db) => {
-    await sql`insert into workspaces (name) values ('Acme')`.execute(db);
+    await sql`insert into workspaces (name, address) values ('Acme', 'acme')`.execute(db);
     await new DbAgentKeys(db, COPY_WORKSPACE).keep(DIGEST);
     for (const file of newerThan(NAMED)) await rollBack(db, file);
     await rollBack(db, NAMED);

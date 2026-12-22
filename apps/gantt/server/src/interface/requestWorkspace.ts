@@ -16,7 +16,7 @@
  */
 import type { Hono, MiddlewareHandler } from 'hono';
 import { WorkspaceSwitcher } from '../application/switcher.ts';
-import type { Entered, Membership, SwitcherWorkspaces } from '../application/workspacePorts.ts';
+import type { Membership, SwitcherWorkspaces } from '../application/workspacePorts.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { keptBy, type Bound, type Ctx } from './answering.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
@@ -68,7 +68,8 @@ class OneWorkspace implements SwitcherWorkspaces {
     const workspace = this.#services.workspace.held();
     if (workspace?.id !== id) return null;
     const member = await this.#services.team.memberOf(email);
-    return member?.state === 'active' ? { id, name: workspace.name, role: member.role } : null;
+    if (member?.state !== 'active') return null;
+    return { id, name: workspace.name, address: workspace.address, role: member.role };
   }
 
   /**
@@ -82,12 +83,17 @@ class OneWorkspace implements SwitcherWorkspaces {
     return Promise.resolve(held.map((one) => one.id));
   }
 
+  /** No address is free for a workspace that is never made. */
+  isFree(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
+
   /**
    * No workspace is made beside the one held.
    *
    * @throws RefusedError always.
    */
-  make(): Promise<Entered> {
+  make(): Promise<never> {
     return Promise.reject(new RefusedError('This copy serves one workspace'));
   }
 }

@@ -11,11 +11,13 @@ import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
 import { AI, AUTOMATIONS, PROBLEMS, TRACKER_STATUSES } from '../../common/workspaceSettings.ts';
 import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
+import { AddressTakenError } from '../../domain/workspaceAddress.ts';
 import { TEAM } from '../parse.ts';
 import { changing } from './changes.ts';
-import { isWorkspaceId, overTables, scopeFor, type Db } from './queries.ts';
+import { isWorkspaceId, overTables, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
 import { SealedStore } from './sealedStore.ts';
+import { madeAddress } from './workspaceAddresses.ts';
 
 /** A workspace's settings as kept. */
 const SETTINGS = z.object({
@@ -72,6 +74,7 @@ const NO_SECRETS: WorkspaceSecrets = { trackerToken: '', timeOffAddress: '' };
 interface Row {
   readonly id: string;
   readonly name: string;
+  readonly address: string;
   readonly settings: unknown;
   readonly secrets: string | null;
 }
@@ -82,7 +85,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
   async first(): Promise<Workspace | null> {
     const row = await this.db
       .selectFrom('workspaces')
-      .select(['id', 'name', 'settings', 'secrets'])
+      .select(['id', 'name', 'address', 'settings', 'secrets'])
       .where((eb) => sql<SqlBool>`${eb.ref('settings')}->>'origin' is distinct from ${'made'}`)
       .orderBy('created_at')
       .orderBy('id')
@@ -95,7 +98,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     if (!isWorkspaceId(id)) return null;
     const row = await this.db
       .selectFrom('workspaces')
-      .select(['id', 'name', 'settings', 'secrets'])
+      .select(['id', 'name', 'address', 'settings', 'secrets'])
       .where('id', '=', id)
       .executeTakeFirst();
     return row === undefined ? null : this.#read(row);
@@ -106,15 +109,9 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     return (await this.db.selectFrom('copy_marks').select('id').executeTakeFirst()) !== undefined;
   }
 
-  /**
-   * Keep the draft as the first workspace and mark the copy; null when it holds one already.
-   *
-   * @remarks
-   * Two callers take turns on a transaction-level advisory lock, so the second finds the first's workspace.
-   */
-  async keepFirst(draft: WorkspaceDraft): Promise<Workspace | null> {
-    return await this.db.transaction().execute(async (trx) => {
-      await sql`SELECT pg_advisory_xact_lock(hashtext('workspaces'))`.execute(trx);
+  /** Keep the draft as the first workspace and mark the copy; null when it holds one already. */
+  keepFirst(draft: WorkspaceDraft): Promise<Workspace | null> {
+    return this.#inTurn(async (trx) => {
       const held = await trx.selectFrom('workspaces').select('id').executeTakeFirst();
       if (held !== undefined) return null;
       await trx
@@ -122,13 +119,27 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
         .defaultValues()
         .onConflict((on) => on.doNothing())
         .execute();
-      return await this.#keep(trx, draft);
+      return await this.#keep(trx, draft, null);
     });
   }
 
   /** Keep the draft beside the copy's workspaces, which marked the copy already: the workspace kept. */
-  keepBeside(draft: WorkspaceDraft): Promise<Workspace> {
-    return this.#keep(this.db, draft);
+  keepBeside(draft: WorkspaceDraft, address: string | null): Promise<Workspace> {
+    return this.#inTurn((trx) => this.#keep(trx, draft, address));
+  }
+
+  /** Whether no workspace has this address. */
+  async isAddressFree(address: string): Promise<boolean> {
+    const query = this.db.selectFrom('workspaces').select('id').where('address', '=', address);
+    return (await query.executeTakeFirst()) === undefined;
+  }
+
+  /** Keep a workspace after the callers before this one: a transaction-level advisory lock, so each sees the last's. */
+  #inTurn<T>(keep: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
+    return this.db.transaction().execute(async (trx) => {
+      await sql`SELECT pg_advisory_xact_lock(hashtext('workspaces'))`.execute(trx);
+      return await keep(trx);
+    });
   }
 
   /** Keep this email, lower case, as the workspace's owner. */
@@ -197,14 +208,22 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     return isNone ? null : this.sealer.seal(JSON.stringify(secrets));
   }
 
-  /** Keep the draft, which no page shows yet; it is the workspace with its new id. */
-  async #keep(db: Db, draft: WorkspaceDraft): Promise<Workspace> {
-    const { id } = await db
+  /**
+   * Keep the draft, which no page shows yet, at the address given or made from its name: the workspace kept.
+   *
+   * @throws AddressTakenError when another workspace has the address: its unique key decides.
+   */
+  async #keep(trx: Transaction<Database>, draft: WorkspaceDraft, given: string | null): Promise<Workspace> {
+    const { name, settings, secrets } = draft;
+    const address = given ?? (await madeAddress(trx, name));
+    const row = await trx
       .insertInto('workspaces')
-      .values({ name: draft.name, settings: JSON.stringify(draft.settings), secrets: this.#sealed(draft.secrets) })
+      .values({ name, address, settings: JSON.stringify(settings), secrets: this.#sealed(secrets) })
+      .onConflict((on) => on.column('address').doNothing())
       .returning('id')
-      .executeTakeFirstOrThrow();
-    return { id, ...draft };
+      .executeTakeFirst();
+    if (row === undefined) throw new AddressTakenError();
+    return { id: row.id, address, ...draft };
   }
 
   /**
@@ -226,6 +245,6 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
   /** The workspace a row holds, its settings validated and its tokens opened. */
   #read(row: Row): Workspace {
     const secrets = row.secrets === null ? NO_SECRETS : SECRETS.parse(JSON.parse(this.#opened(row.secrets)));
-    return { id: row.id, name: row.name, settings: SETTINGS.parse(row.settings), secrets };
+    return { id: row.id, name: row.name, address: row.address, settings: SETTINGS.parse(row.settings), secrets };
   }
 }

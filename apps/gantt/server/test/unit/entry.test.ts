@@ -19,6 +19,7 @@ import type { EntryService } from '../../src/application/entry.ts';
 import type { KeptName } from '../../src/application/signInPorts.ts';
 import { MemoryEnteredNames, makeEntry, openNamedCopy, type NamedMemoryCopy } from '../naming.ts';
 import { makePersonNamed } from '../signingIn.ts';
+import { makeAsked } from '../switching.ts';
 
 /** The address an older version gave a local copy's one person. */
 function makeOlderAddress(): string {
@@ -183,7 +184,7 @@ test('a name that still belongs to a workspace stays on the list when it is to b
   const named = await openNamedCopy();
   const entry = named.entryIn(named.first.copy);
   const ola = await entry.enter('Ola');
-  await named.workspaces.make(ola.email, 'Lumen Works');
+  await named.workspaces.make(makeNewcomer({ email: ola.email }), makeAsked({ name: 'Lumen Works' }));
   await named.first.copy.remove({ by: ola, name: 'Demo' });
   await entry.forget(ola.email);
   assert.deepEqual([await entry.known(), (await entry.viewer('Ola'))?.email], [['Ola'], nameEmail('Ola')]);

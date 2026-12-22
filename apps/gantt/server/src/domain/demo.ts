@@ -12,7 +12,7 @@
 import type { TeamToml } from './team.ts';
 import { originOf, type WorkspaceDraft, type WorkspaceSettings } from './workspace.ts';
 
-/** The demo workspace's name. */
+/** The name of a demo nobody named. */
 export const DEMO_NAME = 'Demo';
 
 /** The first person to come into an empty copy: their id at the sign-in server, email and name. */
@@ -22,8 +22,9 @@ export interface Newcomer {
   readonly name: string;
 }
 
-/** Where the demo starts: the day it is made, and the id of the PM's seat the newcomer takes. */
+/** Where the demo starts: its name, the day it is made, and the id of the PM's seat the newcomer takes. */
 interface DemoStart {
+  readonly name: string;
   readonly made: string;
   readonly seat: string;
 }
@@ -58,7 +59,7 @@ export function demoDraft(seed: TeamToml, newcomer: Newcomer, start: DemoStart):
     madeOn: start.made,
     caughtUpTo: start.made,
   };
-  return { name: DEMO_NAME, settings, secrets: { trackerToken: '', timeOffAddress: '' } };
+  return { name: start.name, settings, secrets: { trackerToken: '', timeOffAddress: '' } };
 }
 
 /**

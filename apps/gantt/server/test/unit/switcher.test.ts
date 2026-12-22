@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The workspace switcher (#245): the rows a browser's sign-ins list, which sign-in opens a workspace, a new empty
- * workspace, and a workspace entered with one sign-in only.
+ * The workspace switcher (#245): the rows a browser's sign-ins list, which sign-in opens a workspace, a new workspace
+ * and whether its address is free, and a workspace entered with one sign-in only.
  *
  * @remarks
  * Dana entered Acme by name; Omar's Google account entered Lumen Works. The copy's workspaces are in memory.
@@ -13,6 +13,7 @@ import { enteredWith, WorkspaceSwitcher, type HeldSignIn } from '../../src/appli
 import { makeEmail } from '../factories.ts';
 import { makeSignedIn } from '../signingIn.ts';
 import {
+  makeAsked,
   makeEntered,
   makeHeldSignIn,
   makeKeptSignIn,
@@ -24,11 +25,17 @@ import {
 /** Lumen Works as Omar entered it. */
 const LUMEN = makeEntered({ id: 'lumen-1', name: 'Lumen Works' });
 
+/** Omar's place in Lumen Works: a member. */
+const IN_LUMEN = makeMembership({ ...LUMEN, address: 'lumen-works', role: 'member' });
+
 /** Dana owns Acme and manages Quillbrook; Omar is a member of Lumen. */
 function makeCopy(): MemorySwitcherWorkspaces {
   return new MemorySwitcherWorkspaces({
-    [makeEmail('dana')]: [makeMembership(), makeMembership({ id: 'quill-1', name: 'Quillbrook', role: 'manager' })],
-    [makeEmail('omar')]: [makeMembership({ ...LUMEN, role: 'member' })],
+    [makeEmail('dana')]: [
+      makeMembership(),
+      makeMembership({ id: 'quill-1', name: 'Quillbrook', address: 'quill', role: 'manager' }),
+    ],
+    [makeEmail('omar')]: [IN_LUMEN],
   });
 }
 
@@ -44,9 +51,25 @@ function makeBrowser(omarRanOut = false) {
 test('AC1: two sign-ins list their workspaces, each with its name, the sign-in, the role there and the open one', async () => {
   const rows = await new WorkspaceSwitcher(makeCopy()).rows(makeBrowser(), 'lumen-1');
   assert.deepEqual(rows, [
-    { id: 'acme-1', name: 'Acme', email: null, role: 'owner', current: false, expired: false },
-    { id: 'lumen-1', name: 'Lumen Works', email: 'omar@acme.example', role: 'member', current: true, expired: false },
-    { id: 'quill-1', name: 'Quillbrook', email: null, role: 'manager', current: false, expired: false },
+    { id: 'acme-1', name: 'Acme', address: 'acme', email: null, role: 'owner', current: false, expired: false },
+    {
+      id: 'lumen-1',
+      name: 'Lumen Works',
+      address: 'lumen-works',
+      email: 'omar@acme.example',
+      role: 'member',
+      current: true,
+      expired: false,
+    },
+    {
+      id: 'quill-1',
+      name: 'Quillbrook',
+      address: 'quill',
+      email: null,
+      role: 'manager',
+      current: false,
+      expired: false,
+    },
   ]);
 });
 
@@ -55,6 +78,7 @@ test('AC3: a sign-in that ran out keeps its rows by the names they had, with no 
   assert.deepEqual(rows[1], {
     id: 'lumen-1',
     name: 'Lumen Works',
+    address: null,
     email: 'omar@acme.example',
     role: null,
     current: true,
@@ -74,7 +98,7 @@ test('a workspace its person no longer belongs to is not listed, nor named', asy
 
 test('a workspace two sign-ins reach is listed once, under the sign-in that entered it', async () => {
   const copy = makeCopy();
-  copy.memberships.set(makeEmail('omar'), [makeMembership({ ...LUMEN, role: 'member' }), makeMembership()]);
+  copy.memberships.set(makeEmail('omar'), [IN_LUMEN, makeMembership()]);
   const rows = await new WorkspaceSwitcher(copy).rows(makeBrowser(), null);
   assert.deepEqual(
     rows.map((row) => [row.id, row.email]),
@@ -97,8 +121,8 @@ test('AC5: a workspace no live sign-in of the browser belongs to is entered by n
   assert.deepEqual(entered, [
     null,
     null,
-    { at: 1, workspace: { id: 'lumen-1', name: 'Lumen Works', role: 'member' } },
-    { at: 0, workspace: { id: 'quill-1', name: 'Quillbrook', role: 'manager' } },
+    { at: 1, workspace: { id: 'lumen-1', name: 'Lumen Works', address: 'lumen-works', role: 'member' } },
+    { at: 0, workspace: { id: 'quill-1', name: 'Quillbrook', address: 'quill', role: 'manager' } },
   ]);
 });
 
@@ -109,10 +133,19 @@ test('AC5: a workspace entered with a sign-in whose person left it is not entere
   assert.equal(await new WorkspaceSwitcher(copy).enteredBy(browser, 'acme-1'), null);
 });
 
-test('AC4: «Add» makes an empty workspace owned by the person, by the name they gave', async () => {
+test('AC4: «Add» makes a workspace owned by the person as they asked for it', async () => {
   const copy = makeCopy();
-  const made = await new WorkspaceSwitcher(copy).add(makeSignedIn(), 'Studio');
-  assert.deepEqual([made, copy.made], [{ id: 'made-1', name: 'Studio' }, [[makeEmail('dana'), 'Studio']]]);
+  const asked = makeAsked({ address: 'studio', start: 'example' });
+  const made = await new WorkspaceSwitcher(copy).add(makeSignedIn(), asked);
+  assert.deepEqual(
+    [made, copy.made],
+    [{ id: 'made-1', name: 'Studio', address: 'studio' }, [[makeEmail('dana'), asked]]],
+  );
+});
+
+test('AC6: an address one of the workspaces has is not free, another is', async () => {
+  const switcher = new WorkspaceSwitcher(makeCopy());
+  assert.deepEqual([await switcher.isFree('quill'), await switcher.isFree('studio')], [false, true]);
 });
 
 test('a workspace entered with another sign-in moves to it, and a sign-in left with none is dropped', () => {
@@ -191,7 +224,7 @@ test('AC2: a workspace is opened through the sign-in that entered it among other
   const browser = [makeHeldSignIn(), makeHeldSignIn({ person: omar, entered: [makeEntered({ id: 'gone-1' }), LUMEN] })];
   assert.deepEqual(await new WorkspaceSwitcher(copy).enteredBy(browser, 'lumen-1'), {
     at: 1,
-    workspace: { id: 'lumen-1', name: 'Lumen Works', role: 'member' },
+    workspace: { id: 'lumen-1', name: 'Lumen Works', address: 'lumen-works', role: 'member' },
   });
 });
 

@@ -42,7 +42,10 @@ test('a save is read back over a new store, its token sealed, and its history sa
     const ai = { on: false, provider: 'anthropic' as const, effort: 'high' as const };
     const problems = { to: 'email', email: makeEmail('help') } as const;
     const change = makeWorkspaceChange({ token: 'token-2', ai, automations: [makeAutomation()], problems });
-    await store.keepChange(changedWorkspace(kept ?? { id: '', ...makeWorkspaceDraft() }, change, {}), makeEntry());
+    await store.keepChange(
+      changedWorkspace(kept ?? { id: '', address: '', ...makeWorkspaceDraft() }, change, {}),
+      makeEntry(),
+    );
     const read = await new DbWorkspaces(db, new Sealer(makeKey())).first();
     const { name, secrets, settings } = read ?? makeWorkspaceDraft();
     assert.deepEqual(
@@ -61,7 +64,7 @@ test('a save is read back over a new store, its token sealed, and its history sa
 test('who a person said they are in the tracker is read back over a new store, nobody said kept as nobody', async () => {
   await withMigrated(async (db) => {
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
-    const kept = (await store.keepFirst(makeWorkspaceDraft())) ?? { id: '', ...makeWorkspaceDraft() };
+    const kept = (await store.keepFirst(makeWorkspaceDraft())) ?? { id: '', address: '', ...makeWorkspaceDraft() };
     const matched = withMatch(withMatch(kept, makeEmail('pat'), 'pm-1'), makeEmail('omar'), null);
     await store.keepChange(matched, { ...makeEntry(), summary: 'Matched to Pat in Jira' });
     const read = await new DbWorkspaces(db, new Sealer(makeKey())).first();
@@ -74,7 +77,11 @@ test('a wipe takes the history of the settings with the workspace', async () => 
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
     const kept = await store.keepFirst(makeWorkspaceDraft());
     await store.keepChange(
-      changedWorkspace(kept ?? { id: '', ...makeWorkspaceDraft() }, makeWorkspaceChange({ token: 'token-2' }), {}),
+      changedWorkspace(
+        kept ?? { id: '', address: '', ...makeWorkspaceDraft() },
+        makeWorkspaceChange({ token: 'token-2' }),
+        {},
+      ),
       makeEntry(),
     );
     await store.wipe(kept?.id ?? '');

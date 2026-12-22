@@ -100,21 +100,33 @@ export interface WorkspaceDraft {
 export interface Workspace extends WorkspaceDraft {
   /** Its id. */
   readonly id: string;
+  /** Its own part of its address, unique in the copy (`workspaceAddress.ts`). */
+  readonly address: string;
 }
 
 /** What a person names a workspace they make: 1 to 200 characters, its ends trimmed. */
 const NAME_LIMIT = 200;
 
 /**
- * An empty workspace a person makes, as its owner: connected to nothing, with nobody on its team.
+ * The name a person gave the workspace they make, its ends trimmed.
  *
- * @throws RefusedError when the name, trimmed, is empty or longer than {@link NAME_LIMIT}.
+ * @throws RefusedError when it is then empty or longer than {@link NAME_LIMIT}.
  */
-export function madeDraft(made: { readonly owner: string; readonly name: string }): WorkspaceDraft {
-  const name = made.name.trim();
+export function givenName(text: string): string {
+  const name = text.trim();
   if (name === '' || name.length > NAME_LIMIT) {
     throw new RefusedError(`A workspace's name is 1 to ${String(NAME_LIMIT)} characters`);
   }
+  return name;
+}
+
+/**
+ * An empty workspace a person makes, as its owner: connected to nothing, with nobody on its team.
+ *
+ * @throws RefusedError when the name is not one ({@link givenName}).
+ */
+export function madeDraft(made: { readonly owner: string; readonly name: string }): WorkspaceDraft {
+  const name = givenName(made.name);
   const tracker = { site: '', project: '', email: '', prioritiesPage: '' };
   const settings = { tracker, timeOff: { calendarId: '' }, origin: 'made' as const, owner: made.owner.toLowerCase() };
   return { name, settings, secrets: { trackerToken: '', timeOffAddress: '' } };

@@ -52,6 +52,7 @@ export function makeNewcomer(over: Partial<Newcomer> = {}): Newcomer {
 export function makeKeptWorkspace(over: Partial<WorkspaceDraft> = {}): Workspace {
   return {
     id: 'workspace-1',
+    address: 'acme',
     ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ team: makeSeedTeam() }) }),
     ...over,
   };

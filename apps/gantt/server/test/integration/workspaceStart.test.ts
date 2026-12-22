@@ -154,7 +154,7 @@ test("a demo's team is the one it keeps: the team file and the environment's tra
     const root = folder();
     const empty = await settle({ TEAM_FILE: join(root, 'none.toml'), CACHE_DIR: root }, db);
     const demo = await empty.store.keepFirst(
-      demoDraft(makeTeamToml(), makeNewcomer(), { made: '2026-12-18', seat: 'pm-1' }),
+      demoDraft(makeTeamToml(), makeNewcomer(), { name: 'Demo', made: '2026-12-18', seat: 'pm-1' }),
     );
     const env = { ...makeWorkspaceEnv(), TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root };
     const restarted = await settle(env, db);

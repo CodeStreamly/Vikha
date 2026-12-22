@@ -49,7 +49,7 @@ function writesIn(db: Kysely<Database>, id: string): Write[] {
     makeLogEntry(action, { comment: 'bank' });
   const received = makeLogEntry('receipt.add', { comment: 'bank' });
   const entry = { by: makeEmail(), comment: '', summary: 'Renamed' };
-  const renamed = { id, ...makeWorkspaceDraft({ name: 'Acme Works' }) };
+  const renamed = { id, address: 'acme', ...makeWorkspaceDraft({ name: 'Acme Works' }) };
   return [
     ['owner', () => workspaces.keepOwner(id, makeEmail())],
     ['team', () => workspaces.keepTeam(id, makeTeamToml())],

@@ -166,15 +166,15 @@ export function withWorkspace<T>(body: (db: Kysely<Database>, url: string, id: s
   return withMigrated(async (db, url) => {
     const { rows } = await sql<{
       id: string;
-    }>`insert into workspaces (name) values ('Acme') returning id::text`.execute(db);
+    }>`insert into workspaces (name, address) values ('Acme', 'acme') returning id::text`.execute(db);
     return body(db, url, rows[0]?.id ?? '');
   });
 }
 
 /** Two workspaces in the database, Acme's then Lumen Works', by id. */
 export async function twoWorkspaces(db: Kysely<Database>): Promise<[string, string]> {
-  const { rows } = await sql<{ id: string }>`insert into workspaces (name, created_at)
-    values ('Acme', '2026-12-01'), ('Lumen Works', '2026-12-02') returning id::text`.execute(db);
+  const { rows } = await sql<{ id: string }>`insert into workspaces (name, address, created_at)
+    values ('Acme', 'acme', '2026-12-01'), ('Lumen Works', 'lumen-works', '2026-12-02') returning id::text`.execute(db);
   const [acme, lumen] = rows.map((row) => row.id);
   assert.ok(acme !== undefined && lumen !== undefined);
   return [acme, lumen];
@@ -244,7 +244,9 @@ export async function whileAcmeIsKept<T>(
   return await db.transaction().execute(async (trx) => {
     await sql`SELECT pg_advisory_xact_lock(hashtext('workspaces'))`.execute(trx);
     const settings = JSON.stringify(makeWorkspaceSettings());
-    await sql`INSERT INTO workspaces (name, settings) VALUES ('Acme', ${settings}::jsonb)`.execute(trx);
+    await sql`INSERT INTO workspaces (name, address, settings) VALUES ('Acme', 'acme', ${settings}::jsonb)`.execute(
+      trx,
+    );
     const done = call().finally(() => {
       isOver = true;
     });

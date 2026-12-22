@@ -87,6 +87,7 @@ function makeAcmeSave(): Record<string, unknown> {
 export async function readEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/who', posted('/api/who', { name: 'Dana' }));
   for (const [route, path] of READS) await browser.send(route, toCopy(path));
+  await browser.send('GET /api/workspaces/address', toCopy('/api/workspaces/address?address=acme'));
   await browser.follow('GET /api/changes', toCopy('/api/changes'));
 }
 

@@ -155,7 +155,7 @@ test('settings saved before their version existed are read at version 1', async 
     await withDatabase(async (url) => {
       const db = connect(url);
       await migrate(db, before);
-      await sql`with acme as (insert into workspaces (name) values ('Acme') returning id)
+      await sql`with acme as (insert into workspaces (name, address) values ('Acme', 'acme') returning id)
         insert into settings (id, value, workspace_id) select 1, '{"blockedLimit": 7}', id from acme`.execute(db);
       const applied = await migrate(db);
       const kept = await new DbSettings(db, COPY_WORKSPACE).read();

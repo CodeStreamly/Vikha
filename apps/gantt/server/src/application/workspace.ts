@@ -12,7 +12,7 @@
  * delete removes the workspace and all its data for good. A save of its settings is kept with who made it and why,
  * and its parts are made again over it. One change at a time: two first sign-ins make one demo.
  */
-import { behindDay, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
+import { behindDay, DEMO_NAME, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
 import { catchUpDemo, demoProblems, fillDemo } from './demo.ts';
 import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
@@ -21,7 +21,7 @@ import { deletable, roleIn, type Deleter, type Workspace, type WorkspaceRole } f
 import { settingsSaved, type WorkspaceEdit } from '../domain/workspaceChange.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
-import type { WorkspaceEntry } from './workspacePorts.ts';
+import type { AskedName, WorkspaceEntry } from './workspacePorts.ts';
 import { Serial, type WorkspaceChange } from '@vikha/domain';
 
 /** The copy's workspace, its parts, and what changes it. */
@@ -148,16 +148,16 @@ export class CopyWorkspace implements EntryDoor {
    *
    * @remarks
    * Made today, in the PM's seat of the invented studio, as the copy's first, or beside its others where this holds
-   * one of them (#379); its parts are made over it, then its payments, procurements and members put in through their
+   * one of them (#379), then by the name and the address its maker asked for (#385); its parts are made over it, then its payments, procurements and members put in through their
    * use cases, placed against its plan.
    */
-  welcome(newcomer: Newcomer): Promise<boolean> {
+  welcome(newcomer: Newcomer, asked: AskedName = { name: DEMO_NAME, address: null }): Promise<boolean> {
     return this.#line.run(async () => {
       if (this.#workspace !== null) return false;
-      const { store, demo } = this.#deps;
+      const { store, demo, isBeside } = this.#deps;
       const made = this.#parts.clock.today();
-      const draft = demoDraft(demo.team(made), newcomer, { made, seat: demo.seat });
-      const kept = this.#deps.isBeside === true ? await store.keepBeside(draft) : await store.keepFirst(draft);
+      const draft = demoDraft(demo.team(made), newcomer, { name: asked.name, made, seat: demo.seat });
+      const kept = isBeside === true ? await store.keepBeside(draft, asked.address) : await store.keepFirst(draft);
       if (kept === null) {
         await this.#become(await store.first());
         return false;

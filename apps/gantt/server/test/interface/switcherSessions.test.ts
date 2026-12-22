@@ -26,7 +26,7 @@ import { makeEntered, makeKeptSignIn, makeMembership, type Answer, type Browser,
 const DANA_IN = {
   [makeEmail()]: [
     makeMembership({ id: 'workspace-1' }),
-    makeMembership({ id: 'quill-1', name: 'Quillbrook', role: 'member' }),
+    makeMembership({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member' }),
   ],
 };
 
@@ -111,7 +111,7 @@ test('AC2, AC4: an account whose session ran out is renewed on a switch or «Add
     [await throughRenewed(TO_QUILLBROOK), await throughRenewed(ADD_STUDIO)],
     [
       [[200, { workspace: { id: 'quill-1', name: 'Quillbrook' } }, kept], 200, makeEmail()],
-      [[201, { workspace: { id: 'made-1', name: 'Studio' } }, kept], 200, makeEmail()],
+      [[201, { workspace: { id: 'made-1', name: 'Studio', address: 'made' } }, kept], 200, makeEmail()],
     ],
   );
 });
@@ -120,8 +120,24 @@ test('AC1: the session a browser kept before it kept several lists its workspace
   const browser = await danaBrowser({ vikha_access: 'access-1' }, true);
   assert.deepEqual(await listed(browser), {
     workspaces: [
-      { id: 'workspace-1', name: 'Acme', email: makeEmail(), role: 'owner', current: false, expired: false },
-      { id: 'quill-1', name: 'Quillbrook', email: makeEmail(), role: 'member', current: false, expired: false },
+      {
+        id: 'workspace-1',
+        name: 'Acme',
+        address: 'acme',
+        email: makeEmail(),
+        role: 'owner',
+        current: false,
+        expired: false,
+      },
+      {
+        id: 'quill-1',
+        name: 'Quillbrook',
+        address: 'quillbrook',
+        email: makeEmail(),
+        role: 'member',
+        current: false,
+        expired: false,
+      },
     ],
   });
 });
@@ -139,7 +155,7 @@ test('AC2, AC4: a switch or «Add» through the session kept before, still live,
     [await browser(TO_QUILLBROOK), await browser(ADD_STUDIO)],
     [
       [200, { workspace: { id: 'quill-1', name: 'Quillbrook' } }, ['vikha_workspace']],
-      [201, { workspace: { id: 'made-1', name: 'Studio' } }, ['vikha_workspace']],
+      [201, { workspace: { id: 'made-1', name: 'Studio', address: 'made' } }, ['vikha_workspace']],
     ],
   );
 });
@@ -160,7 +176,14 @@ test('AC4: «Add» through the session kept before, renewed on the way, keeps it
   const [again] = await browser({ path: '/api/session' });
   assert.deepEqual(
     [added, again],
-    [[201, { workspace: { id: 'made-1', name: 'Studio' } }, ['vikha_access', 'vikha_refresh', 'vikha_workspace']], 200],
+    [
+      [
+        201,
+        { workspace: { id: 'made-1', name: 'Studio', address: 'made' } },
+        ['vikha_access', 'vikha_refresh', 'vikha_workspace'],
+      ],
+      200,
+    ],
   );
 });
 

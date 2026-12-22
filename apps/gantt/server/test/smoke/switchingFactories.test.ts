@@ -8,15 +8,15 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { enteredWith } from '../../src/application/switcher.ts';
 import { makeSignedIn } from '../signingIn.ts';
-import { makeEntered, makeHeldSignIn, makeKeptSignIn, makeMembership } from '../switching.ts';
+import { makeAsked, makeEntered, makeHeldSignIn, makeKeptSignIn, makeMembership } from '../switching.ts';
 
 test('a workspace entered is Acme, and a membership is Dana owning it', () => {
   assert.deepEqual(
     [makeEntered(), makeMembership(), makeMembership({ role: 'member' })],
     [
       { id: 'acme-1', name: 'Acme' },
-      { id: 'acme-1', name: 'Acme', role: 'owner' },
-      { id: 'acme-1', name: 'Acme', role: 'member' },
+      { id: 'acme-1', name: 'Acme', address: 'acme', role: 'owner' },
+      { id: 'acme-1', name: 'Acme', address: 'acme', role: 'member' },
     ],
   );
 });
@@ -43,6 +43,16 @@ test('a kept sign-in is the name Dana with Acme, fresh on every call, and the sw
       },
       false,
       { kept: [kept], dropped: [] },
+    ],
+  );
+});
+
+test('a workspace asked for is Studio, empty, with no address chosen, and an override changes only its field', () => {
+  assert.deepEqual(
+    [makeAsked(), makeAsked({ start: 'example' })],
+    [
+      { name: 'Studio', address: null, start: 'empty' },
+      { name: 'Studio', address: null, start: 'example' },
     ],
   );
 });

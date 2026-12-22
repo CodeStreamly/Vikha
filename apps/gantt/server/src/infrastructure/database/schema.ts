@@ -36,6 +36,7 @@ interface SettingsTable {
 interface WorkspacesTable {
   id: Generated<string>;
   name: string;
+  address: string;
   settings: Json;
   secrets: string | null;
   created_at: Defaulted<string>;

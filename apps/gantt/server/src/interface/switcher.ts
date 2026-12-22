@@ -2,16 +2,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace switcher over HTTP (#245): `GET /api/workspaces` lists every workspace the browser entered, each with
- * its name, the address it is entered with (null: by name), the person's role there, whether it is the one open and whether its
- * sign-in ran out; `PUT /api/session` with `{"workspace": "<id>"}` opens another; `POST /api/workspaces` with
- * `{"name": "..."}` makes an empty workspace owned by the person and opens it, without signing out.
+ * its name, its own part of its address (`acme`; null: the sign-in ran out), the email it is entered with (null: by
+ * name), the person's role there, whether it is the one open and whether its sign-in ran out; `PUT /api/session` with
+ * `{"workspace": "<id>"}` opens another; `GET /api/workspaces/address?address=acme` answers whether a new workspace may
+ * have the address; `POST /api/workspaces` with `{"name": "...", "address": "acme", "start": "example"}` makes a
+ * workspace owned by the person and opens it, without signing out.
  *
  * @remarks
+ * An add with no `address` gets one made from its name; with no `start`, or `empty`, the workspace starts empty, and
+ * with `example` as the invented studio's demo.
+ *
  * The list needs no live session, so a browser whose sign-ins all ran out still lists them, each leading to signing
  * in again; a workspace whose sign-in ran out shows only the name the browser was told when it entered it. Answers:
  * the list 200 `{"workspaces": [...]}`; a switch 200 `{"workspace": {"id", "name"}}`, 400 a malformed body, 403 a
- * workspace no live sign-in of this browser belongs to, with nothing set; an add 201 `{"workspace": {"id", "name"}}`,
- * 400 a malformed body, 401 nobody signed in or entered, 422 a name that is not one or a copy that holds none.
+ * workspace no live sign-in of this browser belongs to, with nothing set; whether an address is free 200
+ * `{"ok": true}` or `{"ok": false}` (one that may not be an address, taken or kept for Vikha: never which), 400 with no
+ * address asked about, 401 nobody signed in or entered; an add 201 `{"workspace": {"id", "name", "address"}}`, 400 a
+ * malformed body, 401 nobody signed in or entered, 409 `{"error", "field": "address"}` an address that is not
+ * available, also when it was taken since it was asked about, 422 a name or an address that is not one, or a copy that
+ * holds none.
  *
  * @security every switch - a workspace opens only through a sign-in, checked now, whose person is an active member of it
  */
@@ -19,6 +28,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { HeldSignIn, KeptSignIn, SignInWay } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
+import { AddressTakenError } from '../domain/workspaceAddress.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
@@ -44,8 +54,14 @@ const LIMIT = 1024;
 /** What a switch sends: the workspace to open. */
 const SWITCH = z.object({ workspace: z.string().min(1).max(64) }).strict();
 
-/** What an add sends: the new workspace's name. */
-const ADD = z.object({ name: z.string().min(1).max(200) }).strict();
+/** What an add sends: the new workspace's name, its address when the person chose one, and what it starts from. */
+const ADD = z
+  .object({
+    name: z.string().min(1).max(200),
+    address: z.string().nullable().default(null),
+    start: z.enum(['example', 'empty']).default('empty'),
+  })
+  .strict();
 
 /** A browser's sign-in checked now: as kept (null: the session kept before), and as the switcher meets it. */
 interface Checked {
@@ -127,17 +143,33 @@ function cameThrough(c: Ctx): { readonly by: KeptSignIn | null; readonly lines: 
   return { by: { ...came, way: renewedWay(came.way, renewed) }, lines: [] };
 }
 
-/** `POST /api/workspaces`: an empty workspace made for the person, opened through the sign-in they came through. */
+/** `GET /api/workspaces/address`: whether a new workspace may have the address, never why not. */
+async function addressAsked(c: Ctx, served: ServedWorkspaces): Promise<Response> {
+  if (c.get('signedIn') === undefined) return json(c, 401, { error: 'Enter first' });
+  const address = c.req.query('address');
+  if (address === undefined) return json(c, 400, { error: 'Say which address: ?address=acme' });
+  return json(c, 200, { ok: await served.switcher.isFree(address) });
+}
+
+/**
+ * `POST /api/workspaces`: a workspace made for the person as asked, opened through the sign-in they came through; 409
+ * naming the field when its address is not available.
+ */
 async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Response> {
   const person = c.get('signedIn');
   if (person === undefined) return json(c, 401, { error: 'Enter first' });
-  const { name } = ADD.parse(JSON.parse(text));
-  const workspace = await served.switcher.add(person, name);
-  const { by, lines } = cameThrough(c);
-  return withCookies(json(c, 201, { workspace }), [...lines, ...openedLines(by, workspace)]);
+  try {
+    const workspace = await served.switcher.add(person, ADD.parse(JSON.parse(text)));
+    const { by, lines } = cameThrough(c);
+    const opened = openedLines(by, { id: workspace.id, name: workspace.name });
+    return withCookies(json(c, 201, { workspace }), [...lines, ...opened]);
+  } catch (error: unknown) {
+    if (error instanceof AddressTakenError) return json(c, 409, { error: error.message, field: 'address' });
+    throw error;
+  }
 }
 
-/** The switcher's list, a switch and an add. */
+/** The switcher's list, a switch, whether an address is free and an add. */
 export function switcherRoutes(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
   app.get('/api/workspaces', async (c) => {
     const { checked, lines } = await holding(c, doorsOf(c, services));
@@ -148,6 +180,7 @@ export function switcherRoutes(app: Hono<Bound>, services: Services, served: Ser
     );
     return withCookies(json(c, 200, { workspaces: rows }), lines);
   });
+  app.get('/api/workspaces/address', (c) => addressAsked(c, served));
   app.put('/api/session', (c) =>
     bodyAnswered(c, { limit: LIMIT, forbidding: null }, (text) =>
       switched(c, { doors: doorsOf(c, services), served }, text),

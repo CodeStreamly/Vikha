@@ -62,7 +62,9 @@ test("the copy's mark rolls back while the copy holds its workspace, and stops o
 
 test("a copy upgraded with its workspace is marked as having had one, from the workspace's first day", async () => {
   await withMigrated(async (db) => {
-    await sql`insert into workspaces (name, created_at) values ('Acme', '2026-12-01T09:00:00Z')`.execute(db);
+    await sql`insert into workspaces (name, address, created_at) values ('Acme', 'acme', '2026-12-01T09:00:00Z')`.execute(
+      db,
+    );
     for (const file of newerThan('20261218092407')) await rollBack(db, file);
     await runFile(db, join(MIGRATIONS, '20261218092408_copy_marks.sql'));
     const { rows } = await sql<{ at: string }>`select first_workspace_at::text as at from copy_marks`.execute(db);
@@ -81,7 +83,7 @@ test('a copy upgraded with no workspace is not marked, so its first start may st
 
 test('the rollback of the settings’ history stops while a change is kept in it, and the change stays', async () => {
   await withMigrated(async (db) => {
-    await sql`with kept as (insert into workspaces (name) values ('Acme') returning id)
+    await sql`with kept as (insert into workspaces (name, address) values ('Acme', 'acme') returning id)
       insert into workspace_log (workspace_id, by_person, action, summary)
       select id, ${makeEmail('nadia')}, 'workspace.edit', 'Name: Acme' from kept`.execute(db);
     for (const file of newerThan('20261218214634_workspace_log.sql')) await rollBack(db, file);
@@ -96,9 +98,9 @@ test('the rollback of the settings’ history stops while a change is kept in it
 /** Keep the Acme Agent with one grant in the workspace Acme, allowed by Dana or by nobody. */
 async function keepGrant(db: Kysely<Database>, email: string | null): Promise<void> {
   const client = randomUUID();
-  const { rows } = await sql<{ id: string }>`insert into workspaces (name) values ('Acme') returning id::text`.execute(
-    db,
-  );
+  const { rows } = await sql<{
+    id: string;
+  }>`insert into workspaces (name, address) values ('Acme', 'acme') returning id::text`.execute(db);
   const workspace = rows[0]?.id ?? '';
   await sql`insert into agent_clients (id, name, redirect_uris, workspace_id)
     values (${client}::uuid, 'Acme Agent', array['http://localhost:4100/callback'], ${workspace}::uuid)`.execute(db);
@@ -146,7 +148,7 @@ test('a connected client and its grant stay through the key by workspace, its ro
 test('the rollback of the key by workspace stops while two workspaces keep one client, and both stay', async () => {
   await withMigrated(async (db) => {
     await keepGrant(db, makeEmail());
-    await sql`with lumen as (insert into workspaces (name) values ('Lumen Works') returning id)
+    await sql`with lumen as (insert into workspaces (name, address) values ('Lumen Works', 'lumen-works') returning id)
       insert into agent_clients (id, name, redirect_uris, workspace_id)
       select c.id, c.name, c.redirect_uris, lumen.id from agent_clients c, lumen`.execute(db);
     for (const file of newerThan(PER_WORKSPACE)) await rollBack(db, file);
