@@ -147,13 +147,19 @@ export class SupabaseIdentities implements Identities {
     return this.#auth.ways;
   }
 
-  /** The server's authorize address for the provider, with the PKCE challenge and the way back. */
+  /**
+   * The server's authorize address for the provider, with the PKCE challenge and the way back.
+   *
+   * @remarks
+   * `prompt` goes on to the provider, which then asks which account to sign in with (`google/identities.ts`).
+   */
   startUrl(way: string, back: string, { challenge }: SignInAsked): string {
     const query = new URLSearchParams({
       provider: way,
       redirect_to: back,
       code_challenge: challenge,
       code_challenge_method: 's256',
+      prompt: 'select_account',
     });
     return `${this.#auth.browser}/authorize?${query.toString()}`;
   }

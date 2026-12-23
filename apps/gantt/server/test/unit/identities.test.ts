@@ -28,7 +28,7 @@ test('the authorize address names the provider, the way back and the s256 challe
   });
   assert.equal(
     url,
-    'http://127.0.0.1:63221/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fvikha.local%2Fauth%2Fback&code_challenge=challenge-1&code_challenge_method=s256',
+    'http://127.0.0.1:63221/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fvikha.local%2Fauth%2Fback&code_challenge=challenge-1&code_challenge_method=s256&prompt=select_account',
   );
 });
 

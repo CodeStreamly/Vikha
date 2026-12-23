@@ -55,7 +55,7 @@ test('the one way a copy with its own client offers is google', () => {
   assert.deepEqual(makeGoogle().google.ways(), ['google']);
 });
 
-test("the browser goes to Google with the client, the PKCE challenge, state, nonce, the three scopes and the company's domain, never the secret", () => {
+test("the browser goes to Google with the client, the PKCE challenge, state, nonce, the three scopes, the ask which account and the company's domain, never the secret", () => {
   assert.deepEqual(startedWith(makeCopyClient()), [
     'https://accounts.google.com/o/oauth2/v2/auth',
     {
@@ -63,6 +63,7 @@ test("the browser goes to Google with the client, the PKCE challenge, state, non
       response_type: 'code',
       redirect_uri: 'http://127.0.0.1:63200/auth/back',
       scope: 'openid email profile',
+      prompt: 'select_account',
       code_challenge: 'challenge-1',
       code_challenge_method: 'S256',
       state: 'state-1',

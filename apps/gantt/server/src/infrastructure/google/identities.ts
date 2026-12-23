@@ -136,12 +136,16 @@ export class GoogleIdentities implements Identities {
     return [WAY];
   }
 
-  /** Google's sign-in page for this client, told the company when only its accounts may sign in. */
+  /**
+   * Google's sign-in page for this client, told the company when only its accounts may sign in; it asks which account,
+   * since unasked it answers with the one it knows and no other could sign in.
+   */
   startUrl(_way: string, back: string, { challenge, state, nonce }: SignInAsked): string {
     const { audience } = this.#client;
     return buildAuthorizationUrl(this.#config, {
       redirect_uri: back,
       scope: 'openid email profile',
+      prompt: 'select_account',
       code_challenge: challenge,
       code_challenge_method: 'S256',
       state,
