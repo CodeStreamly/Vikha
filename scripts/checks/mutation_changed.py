@@ -20,7 +20,6 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
@@ -141,6 +140,11 @@ def stryker(args: list[str]) -> int:
     return done.returncode
 
 
+def written(file: Path) -> int | None:
+    """When the file was last written, in nanoseconds; None when there is none."""
+    return file.stat().st_mtime_ns if file.is_file() else None
+
+
 def check(config_path: Path) -> list[str]:
     """What fails a change's lines under one Stryker config: a mutant that survives or no test runs, or no report."""
     config = CONFIG.validate_json(config_path.read_text())
@@ -160,10 +164,12 @@ def check(config_path: Path) -> list[str]:
     if config["testRunner"] != "command":  # the command runner names no tests, so a changed test would go unseen
         incremental = f"reports/mutation/stryker-changed-{config_path.stem}.json"  # beside the reports git ignores
         run += ["--incremental", "--incrementalFile", incremental]
-    started = time.time()
-    code = stryker(run)
     result = Path(config["jsonReporter"]["fileName"])
-    if not result.is_file() or result.stat().st_mtime < started:
+    # the report's own stamp before and after, never the clock: a file system stamps a file a tick behind the clock,
+    # so a report written at once after the clock was read can look older than the run that wrote it
+    before = written(result)
+    code = stryker(run)
+    if written(result) in (None, before):
         if code == 0:
             print(f"{config_path.name}: no mutant on the changed lines")
             return []
