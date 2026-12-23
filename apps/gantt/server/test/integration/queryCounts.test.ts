@@ -80,7 +80,7 @@ test('AC2: the payments are read in the same number of queries for one payment a
   });
 });
 
-test('AC2: the procurements and their ids are read in the same number of queries for one and for twenty', async () => {
+test('AC2: the procurements, their ids and their projects are read in the same number of queries for one and for twenty', async () => {
   await withWorkspace(async (db) => {
     const store = new DbCosts(db, COPY_WORKSPACE);
     const read = (): Promise<number> =>
@@ -88,13 +88,14 @@ test('AC2: the procurements and their ids are read in the same number of queries
         const counted = new DbCosts(counting, COPY_WORKSPACE);
         await counted.all();
         await counted.ids();
+        await counted.projectIds();
       });
     const keep = (n: number): Promise<unknown> =>
       store.keep(makeStoredTool({ id: `CO-${String(n).padStart(3, '0')}` }), ADDED, 0);
     await keep(1);
     const one = await read();
     for (let n = 2; n <= 20; n += 1) await keep(n);
-    assert.deepEqual([one, await read()], [4, 4]);
+    assert.deepEqual([one, await read()], [5, 5]);
   });
 });
 

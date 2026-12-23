@@ -20,8 +20,9 @@ import {
   type ProjectChanging,
 } from '../src/domain/changingProjects.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
-import type { KnownProject, ProjectStep, SeenProject } from '../src/domain/projects.ts';
+import type { KnownProject, ProjectStep } from '../src/domain/projects.ts';
 import { FieldRefusedError, RefusedError } from '../src/domain/recording.ts';
+import type { SeenProject } from '../src/domain/sourcedProjects.ts';
 import type { StoredPayment } from '../src/domain/stored.ts';
 import type { SourcedTask } from '../src/domain/tasks.ts';
 import { makePlanSources } from './moneyServices.ts';

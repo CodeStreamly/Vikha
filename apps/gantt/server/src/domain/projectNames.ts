@@ -1,13 +1,23 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What two project names are compared by, and the id a name reads as.
+ * What two project names are compared by, the id a name reads as, and whether a project may keep the name it leaves.
  *
  * @remarks
  * Names and codes are compared by their letters and digits of any script, the case ignored. An id is made of Latin
  * letters and digits alone, so two names that are not one name may read as one id.
  */
+import type { FormerName } from '@vikha/domain';
 import { filled } from './values.ts';
+
+/** A project by all it is told by: its id on the chart, its name now, its code and the names it had. */
+export interface NamedProject {
+  readonly id: string;
+  readonly name: string;
+  /** Its short code, when it was given one. */
+  readonly code?: string;
+  readonly formerNames: readonly FormerName[];
+}
 
 /** The id of a project whose name has no Latin letter and no digit. */
 const NAMELESS = 'none';
@@ -41,4 +51,34 @@ function keyOf(name: string): string {
 /** Whether the two are one name, or one code. */
 export function isSameName(one: string, other: string): boolean {
   return keyOf(one) === keyOf(other);
+}
+
+/** Whether one of these is this name. */
+export function isAmong(names: readonly FormerName[], said: string): boolean {
+  return names.some(({ name }) => isSameName(name, said));
+}
+
+/** Whether the project is called this, by its name or its code, or was. */
+export function isCalled({ name, code, formerNames }: NamedProject, said: string): boolean {
+  return isSameName(name, said) || (code !== undefined && isSameName(code, said)) || isAmong(formerNames, said);
+}
+
+/** The ids payments and procurements may have been kept under when the project had its former names. */
+export function idsBefore({ formerNames }: NamedProject): string[] {
+  return formerNames.flatMap(({ name }) => idRead(name) ?? []);
+}
+
+/** Every id the project's payments and procurements may be kept under: its own, and those its former names give. */
+export function idsOf(project: NamedProject): readonly string[] {
+  return [project.id, ...idsBefore(project)];
+}
+
+/**
+ * Whether the project may keep, among the names it had, one it leaves: no other is or was called so, and the id the
+ * name reads as, if any, is one the project already has, or one no other has.
+ */
+export function canKeepName(project: NamedProject, left: string, others: readonly NamedProject[]): boolean {
+  if (others.some((other) => isCalled(other, left))) return false;
+  const id = idRead(left) ?? project.id;
+  return idsOf(project).includes(id) || !others.some((other) => idsOf(other).includes(id));
 }

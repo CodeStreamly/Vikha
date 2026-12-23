@@ -84,6 +84,8 @@ export interface CostsStore {
   get(id: string): Promise<StoredCost | null>;
   /** Every id ever given in the workspace, deleted ones included, so an id is never given twice there. */
   ids(): Promise<string[]>;
+  /** The id of each project a procurement is kept under, once, deleted procurements included. */
+  projectIds(): Promise<string[]>;
   /**
    * Insert or replace the procurement (its id set) and add the entry to its log, in one transaction.
    *

@@ -97,12 +97,12 @@ export function paymentMoved(payment: StoredPayment, now: (project: string | nul
 }
 
 /**
- * The project ids these are kept under, as they are kept; those a payment had before a change of its terms too, as its
- * log is read by them.
+ * The project ids records are kept under, as they are kept: those of these payments, the ones a payment had before a
+ * change of its terms too, as its log is read by them, and these of the procurements.
  */
-export function idsKeptUnder(payments: readonly StoredPayment[], costs: readonly StoredCost[]): ReadonlySet<string> {
+export function idsKeptUnder(payments: readonly StoredPayment[], bought: readonly string[]): ReadonlySet<string> {
   const terms = payments.flatMap(({ project, log }) => [{ project }, ...log.flatMap(({ before }) => before ?? [])]);
-  return new Set([...terms, ...costs].flatMap(({ project }) => project ?? []));
+  return new Set([...terms.flatMap(({ project }) => project ?? []), ...bought]);
 }
 
 /**

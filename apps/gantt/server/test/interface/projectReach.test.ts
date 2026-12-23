@@ -8,14 +8,21 @@
  * Dana signs in (`test/grantPeople.ts`), Nadia owning the copy.
  */
 import assert from 'node:assert/strict';
-import type { AccessRole, GanttProject, MemberAccess } from '@vikha/domain';
+import type { AccessRole, CostAction, GanttProject, MemberAccess } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { posted, read, toCopy } from '../authorizing.ts';
 import { termsOf } from '../../src/domain/stored.ts';
 import { makeLogEntry, makeStoredTool } from '../factories.ts';
 import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
-import { keptUnderId, makeProjectChange, renamingCopy, tasksBesideLumen, type Renaming } from '../projects.ts';
+import {
+  keptUnderId,
+  makeKnown,
+  makeProjectChange,
+  renamingCopy,
+  tasksBesideLumen,
+  type Renaming,
+} from '../projects.ts';
 
 /** Dana's client over this copy, Dana given this access over her role's: a manager's unless given. */
 function clientOf(copy: Renaming, access: MemberAccess, role: AccessRole = 'manager'): Promise<DanasClient> {
@@ -176,8 +183,29 @@ test('a manager of some projects gives theirs no name that reads as the id of an
       await named(await beside(), ['acmewebsite', 'lumenworks'], { formerNames }),
       await named(await beside(), undefined, { formerNames }),
     ],
-    [refused('name', 'another project'), refused('formerNames', '«Lumen Works»'), [200, [['Acme — Website', name]]]],
+    [
+      refused('name', 'another project'),
+      refused('formerNames', '«Lumen Works»'),
+      [200, [['Acme — Website', name], ['Lumen Works']]],
+    ],
   );
+});
+
+test('a manager of some projects gives theirs no name read as another’s, which keeps its own once renamed', async () => {
+  const garden = { id: 't-2', name: 'Garden' };
+  const copy = await renamingCopy([makeKnown(), makeKnown({ id: 'acmewebsite2', name: 'Garden', sources: [garden] })]);
+  copy.tracker.tasks = tasksBesideLumen().map((task) =>
+    task.item.key === 'AC-6' ? { ...task, project: 'Garden', origin: { id: 't-2', readAs: 'Garden' } } : task,
+  );
+  const error = '«Garden \u00e9» would share its address with another project';
+  assert.deepEqual(await named(copy, ['acmewebsite'], { formerNames: [{ name: 'Garden \u00e9' }] }), [
+    422,
+    { error, field: 'formerNames' },
+    [['Acme — Website'], ['Garden']],
+  ]);
+  const opened = { id: 'acmewebsite2', seen: 0, projects: 'all' } as const;
+  const renamed = await copy.naming.change(opened, { name: 'Yard' }, makeProjectChange());
+  assert.deepEqual([renamed.name, renamed.formerNames], ['Yard', [{ name: 'Garden', until: '2026-12-03' }]]);
 });
 
 test('a manager of some projects gives theirs no name that payments or procurements are kept under', async () => {
@@ -196,4 +224,20 @@ test('a manager of some projects gives theirs no name that payments or procureme
   assert.deepEqual(await named(paid, undefined, asked), [200, [['Acme — Website', 'Old Garden']]]);
   const { plan } = await paid.plans.last();
   assert.equal(plan.payments?.find(({ id }) => id === 'PL-5')?.project, 'acmewebsite');
+});
+
+test('nor one a deleted procurement is kept under, which is restored to the project it was of', async () => {
+  const copy = await renamingCopy();
+  const added = makeLogEntry<CostAction>('cost.add');
+  await copy.procurements.keep(makeStoredTool({ project: 'oldgarden' }), added, 0);
+  await copy.procurements.remove({ id: 'CO-002', seen: 1 }, makeLogEntry('cost.delete'));
+  const error = '«Old Garden» would share its address with another project';
+  assert.deepEqual(await named(copy, ['acmewebsite'], { formerNames: [{ name: 'Old Garden' }] }), [
+    422,
+    { error, field: 'formerNames' },
+    [['Acme — Website']],
+  ]);
+  const tool = { ...makeStoredTool({ project: 'oldgarden' }), amount: 30, currency: 'USD', log: [added] };
+  const restore = { action: 'cost.restore', by: 'dev-1', comment: '', summary: 'cost.restore' } as const;
+  assert.equal((await copy.costs.save(tool, restore, 'all')).project, 'oldgarden');
 });

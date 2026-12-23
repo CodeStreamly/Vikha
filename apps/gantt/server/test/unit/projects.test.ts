@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import type { GanttProject } from '@vikha/domain';
 import { test } from 'vitest';
 import { isSameName } from '../../src/domain/projectNames.ts';
-import { projectNamed, projectNow, projectOf, projectsSeen, recognized } from '../../src/domain/projects.ts';
+import { projectNamed, projectNow, projectOf, recognized } from '../../src/domain/projects.ts';
+import { projectsSeen } from '../../src/domain/sourcedProjects.ts';
 import { sourcedTasks } from '../support.ts';
 import { makeKnown, makeLumen, makeSeen, originTasks } from '../projects.ts';
 
@@ -61,14 +62,14 @@ test('a project whose source says the same, or is not in the tasks, is the very 
   assert.deepEqual([next.length, next[0] === known, next[1] === gone], [2, true, true]);
 });
 
-test('AC1: two projects that swap their names stay themselves', () => {
+test('AC1: two projects that swap their names stay themselves, neither keeping the name the other now has', () => {
   const app = makeKnown({ id: 'app', name: 'App', sources: [{ id: 't-2', name: 'App' }] });
   const seen = [makeSeen({ name: 'App' }), makeSeen({ id: 't-2' })];
   assert.deepEqual(
-    recognized([makeKnown(), app], seen, TODAY).map(({ id, name, formerNames }) => [id, name, formerNames[0]?.name]),
+    recognized([makeKnown(), app], seen, TODAY).map(({ id, name, formerNames }) => [id, name, formerNames]),
     [
-      ['acmewebsite', 'App', 'Acme — Website'],
-      ['app', 'Acme — Website', 'App'],
+      ['acmewebsite', 'App', []],
+      ['app', 'Acme — Website', []],
     ],
   );
 });

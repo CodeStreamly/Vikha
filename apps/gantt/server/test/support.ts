@@ -230,11 +230,15 @@ export class MemoryCosts extends MemoryStore<StoredCost> implements CostsStore {
     return Promise.resolve([...this.logs.keys()]);
   }
 
+  /** The project id each procurement is kept under, deleted ones too. */
+  projectIds(): Promise<string[]> {
+    return Promise.resolve([...this.stored.values(), ...this.gone.values()].flatMap(({ project }) => project ?? []));
+  }
+
   /** Keep a procurement and log the entry, when it is still at version `seen`. */
   async keep(cost: StoredCost, entry: LogEntry<CostAction>, seen: number): Promise<StoredCost> {
     const id = cost.id ?? '';
-    const log = this.#logged({ id, seen }, entry);
-    const kept = { ...cost, log };
+    const kept = { ...cost, log: this.#logged({ id, seen }, entry) };
     this.stored.set(id, kept);
     return kept;
   }

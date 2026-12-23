@@ -145,6 +145,18 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
     return rows.rows.map((r) => r.id);
   }
 
+  /** The id of each project a procurement is kept under, once, deleted procurements included. */
+  async projectIds(): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('costs')
+      .select('project')
+      .distinct()
+      .where('workspace_id', '=', this.scope)
+      .orderBy('project')
+      .execute();
+    return rows.flatMap(({ project }) => project ?? []);
+  }
+
   /**
    * Insert or replace the procurement and log the change, in one transaction, when it is still at version `seen`.
    *

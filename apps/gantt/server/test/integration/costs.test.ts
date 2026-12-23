@@ -73,6 +73,18 @@ test('a deleted fee is kept aside with its payments and log, and restored under 
   });
 });
 
+test('each project a procurement is kept under is told once, a deleted one’s too, and none for one of no project', async () => {
+  await withWorkspace(async (db) => {
+    await new DbPayments(db, COPY_WORKSPACE).load(importedDoc(), '2026-12-01T10:00');
+    const store = new DbCosts(db, COPY_WORKSPACE);
+    assert.deepEqual(await store.projectIds(), []);
+    const tools = [TOOL, { ...TOOL, id: 'CO-003' }, { ...TOOL, id: 'CO-004', project: 'oldgarden' }];
+    for (const cost of [FEE, ...tools]) await store.keep(cost, ADDED, 0);
+    await store.remove({ id: 'CO-004', seen: 1 }, { ...ADDED, action: 'cost.delete', at: '2026-12-04T22:00' });
+    assert.deepEqual(await store.projectIds(), ['alpha', 'oldgarden']);
+  });
+});
+
 test('the schema refuses a fee paid monthly', async () => {
   await withWorkspace(async (db) => {
     const insert = sql`INSERT INTO costs (id, kind, title, amount, currency, billing, from_day, workspace_id)

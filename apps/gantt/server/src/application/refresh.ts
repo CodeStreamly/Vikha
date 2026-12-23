@@ -104,14 +104,15 @@ export class PlanService {
    * the save answers.
    *
    * @remarks
-   * The save is handed the project ids payments and procurements are kept under, as they are kept, read right before it.
+   * The save is handed the project ids payments and procurements, deleted ones included, are kept under, as they are
+   * kept, read right before it.
    *
    * Whoever reads the plan meanwhile waits for it, so nobody told of the change is given the plan from before it.
    */
   rebuiltAfter<T>(save: (keptUnder: ReadonlySet<string>) => Promise<T>): Promise<T> {
     return this.#line.run(async () => {
       const { payments, costs } = this.#src;
-      const saved = await save(idsKeptUnder(await payments.all(), (await costs?.all()) ?? []));
+      const saved = await save(idsKeptUnder(await payments.all(), (await costs?.projectIds()) ?? []));
       if (this.#last !== null) this.#last = await this.#drawn(this.#last.away);
       return saved;
     });

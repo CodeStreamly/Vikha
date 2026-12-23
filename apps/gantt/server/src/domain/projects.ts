@@ -15,68 +15,31 @@
  * something else than it did.
  *
  * A payment or a procurement is kept under a project's id. One under the id of a project of the plan is that
- * project's, whatever the others are or were called.
+ * project's, whatever the others are or were called; a project of its name alone is kept as one of its own once a
+ * former name of another gives its id.
  */
-import type { FormerName, GanttProject, IsoDate, LogEntry, ProjectAction, ProjectNaming } from '@vikha/domain';
-import { idRead, isSameName, slug } from './projectNames.ts';
+import type { GanttProject, IsoDate, LogEntry, ProjectAction, ProjectNaming } from '@vikha/domain';
+import { canKeepName, idsBefore, idsOf, isAmong, isSameName, slug, type NamedProject } from './projectNames.ts';
+import type { ProjectSource, SeenProject } from './sourcedProjects.ts';
 import type { SourcedTask } from './tasks.ts';
 import { filled } from './values.ts';
-
-/** A project as its source names it: the source's id for it, and the name it had there when last read. */
-interface ProjectSource {
-  readonly id: string;
-  readonly name: string;
-}
 
 /** A line of a project's history, with what the project was called before it. */
 export interface ProjectStep extends LogEntry<ProjectAction> {
   readonly before: ProjectNaming;
 }
 
-/** A project the workspace knows: its id on the chart, its name now, its sources, and the names it had. */
-export interface KnownProject {
-  readonly id: string;
-  readonly name: string;
+/** A project the workspace knows: what it is told by, its sources and its history. */
+export interface KnownProject extends NamedProject {
   readonly sources: readonly ProjectSource[];
-  readonly formerNames: readonly FormerName[];
-  /** Its short code, when it was given one. */
-  readonly code?: string;
   /** What people changed of the above in Vikha, oldest first; absent when nobody did. */
   readonly log?: readonly ProjectStep[];
-}
-
-/** A project the tasks name: its source as it is now, and the other names tasks were read with. */
-export interface SeenProject extends ProjectSource {
-  readonly earlier: readonly string[];
 }
 
 /** The only one of these; null when there is none, or more than one. */
 function onlyOne<T>(found: readonly T[]): T | null {
   const [first] = found;
   return first === undefined || found.length > 1 ? null : first;
-}
-
-/** The ids payments and procurements may have been kept under when the project had its former names. */
-function idsBefore({ formerNames }: Pick<KnownProject, 'formerNames'>): string[] {
-  return formerNames.flatMap(({ name }) => idRead(name) ?? []);
-}
-
-/** Every id the project's payments and procurements may be kept under: its own, and those its former names give. */
-export function idsOf(project: KnownProject): readonly string[] {
-  return [project.id, ...idsBefore(project)];
-}
-
-/** The projects the tasks name with their source's id, each once, in the tasks' order. */
-export function projectsSeen(tasks: readonly SourcedTask[]): SeenProject[] {
-  const seen = new Map<string, SeenProject>();
-  for (const { project, origin } of tasks) {
-    const name = filled(project);
-    if (origin === undefined || name === null) continue;
-    const { earlier } = seen.get(origin.id) ?? { earlier: [] };
-    const isKnown = [name, ...earlier].some((one) => isSameName(one, origin.readAs));
-    seen.set(origin.id, { id: origin.id, name, earlier: isKnown ? earlier : [...earlier, origin.readAs] });
-  }
-  return [...seen.values()];
 }
 
 /** The project with these names among those it had until this day, but for its name now and those it had already. */
@@ -101,6 +64,24 @@ function readAgain(project: KnownProject, names: ReadonlyMap<string, string>, to
     const sources = held.sources.map((one) => (one.id === source.id ? { ...one, name } : one));
     return { ...named(held, name, today), sources };
   }, project);
+}
+
+/**
+ * The projects after their sources were read again, each without a name it left that it may not keep beside the others
+ * as they are called now: the names left in one read are weighed together.
+ */
+function allReadAgain(
+  known: readonly KnownProject[],
+  names: ReadonlyMap<string, string>,
+  today: IsoDate,
+): readonly KnownProject[] {
+  const read = known.map((held) => ({ held, now: readAgain(held, names, today) }));
+  return read.map(({ held, now }) => {
+    if (now === held) return held;
+    const others = read.flatMap((one) => (one.now === now ? [] : [one.now]));
+    const isKept = (name: string): boolean => isAmong(held.formerNames, name) || canKeepName(held, name, others);
+    return { ...now, formerNames: now.formerNames.filter(({ name }) => isKept(name)) };
+  });
 }
 
 /** An id no project has or had: made from the name, with a number after it when it is taken. */
@@ -132,23 +113,21 @@ function firstNamed(known: readonly KnownProject[], name: string): KnownProject 
 
 /**
  * The projects with this one's source on the only project the task source called so, else on the one of no source that
- * got its id from the name, else on a new project.
+ * got its id from the name, else on a new project; the names it was read with that the project may keep are among those
+ * it had.
  */
 function withSource(known: readonly KnownProject[], seen: SeenProject, today: IsoDate): readonly KnownProject[] {
   const { id, name, earlier } = seen;
-  const source = { id, name };
   const same =
     givenName(known, name) ??
     firstNamed(
       known.filter(({ sources }) => sources.length === 0),
       name,
     );
-  if (same === null) {
-    const made = { id: freeId(name, known), name, sources: [source], formerNames: [] };
-    return [...known, withFormer(made, earlier, today)];
-  }
-  const joined = withFormer({ ...same, sources: [...same.sources, source] }, earlier, today);
-  return known.map((project) => (project === same ? joined : project));
+  const held: KnownProject = same ?? { id: freeId(name, known), name, sources: [], formerNames: [] };
+  const left = earlier.filter((one) => canKeepName(held, one, known));
+  const joined = withFormer({ ...held, sources: [...held.sources, { id, name }] }, left, today);
+  return same === null ? [...known, joined] : known.map((project) => (project === same ? joined : project));
 }
 
 /**
@@ -167,10 +146,7 @@ export function recognized(
   const held = new Set(known.flatMap(({ sources }) => sources.map(({ id }) => id)));
   return seen
     .filter(({ id }) => !held.has(id))
-    .reduce<readonly KnownProject[]>(
-      (all, one) => withSource(all, one, today),
-      known.map((project) => readAgain(project, names, today)),
-    );
+    .reduce<readonly KnownProject[]>((all, one) => withSource(all, one, today), allReadAgain(known, names, today));
 }
 
 /** A project that is only its name, as the tasks of a source with no ids name it. */
@@ -206,6 +182,22 @@ export function projectNow(known: readonly KnownProject[], kept: string | null):
 export function knownWith(known: readonly KnownProject[], shown: readonly GanttProject[]): readonly KnownProject[] {
   const held = new Set(known.map(({ id }) => id));
   return [...known, ...shown.filter(({ id }) => !held.has(id)).map(onlyNamed)];
+}
+
+/**
+ * The projects known, and those these tasks name by the name alone whose id a former name of a known one gives.
+ *
+ * @remarks
+ * Kept from then on, such a project has its id for its own, so what is kept under the id stays its own when the tasks
+ * no longer name it. Without such a former name nothing else brings what is kept under the id, and none is added.
+ */
+export function withNamedAlone(known: readonly KnownProject[], tasks: readonly SourcedTask[]): readonly KnownProject[] {
+  const given = new Set(known.flatMap(idsBefore));
+  const of = projectOf(known);
+  const alone = tasks
+    .flatMap((task) => of(task) ?? [])
+    .filter((project) => given.has(project.id) && !known.includes(project));
+  return [...known, ...new Map(alone.map((project) => [project.id, project])).values()];
 }
 
 /** What a project of the chart says of itself: what it is called, the names it had and its history. */

@@ -330,14 +330,17 @@ The first open pulls the whole Jira project (a minute or two); after that each o
 
 A project renamed in Jira stays the same project: Vikha knows it by the id of its option in the «Project» field, which a
 rename keeps, so its payments, procurements and access stay on it and the old name joins its former names with the day
-Vikha saw the change (`server/src/domain/projects.ts`).
+Vikha saw the change (`server/src/domain/projects.ts`). Renamed in Jira or in Vikha, a project does not keep an old name
+that another project has or had, or that reads as the id of another or as one a former name of another gives; the
+history of a change made in Vikha tells the old name either way.
 A tracker that gives no such id leaves the name as the only thing a project is known by. A project Jira sends for the
 first time, and a task that comes with no id, join the project Jira itself called so or, among those with no id from
 Jira, the one that had the name before anyone changed it in Vikha. A name typed in Vikha brings neither.
 
 A payment or a procurement is kept under a project's id. One under the id of a project of the plan stays that project's,
 whatever the others are or were called; one under an id no project has is of the only project with a former name that
-reads as that id (its Latin letters and digits).
+reads as that id (its Latin letters and digits). A project known by its name alone is kept as one of its own once a
+former name of another gives its id, so its records stay its own when no task names it any more.
 
 A project is also renamed in Vikha, given a short code and former names by hand (`POST /api/projects/<id>`,
 `server/src/domain/changingProjects.ts`), by one who may edit the chart or the workspace's settings and sees the
@@ -345,9 +348,9 @@ project: the owner any, a manager those opened to them. The name given in Vikha 
 project something else. Each change is a line of the project's history with who, when and why, and is put back from it;
 the history goes only to those who may see the settings or make such a change. A name or a code that another project has
 or had is refused. One who does not see every project is also refused a name that reads as the id of another project, as
-one a former name of another gives, or as one that payments or procurements are kept under and their project does not
-have (`server/src/domain/projectClaims.ts`). A payments file and an agent name a project by its name, code or a former
-name.
+one a former name of another gives, or as one their project does not have and the name of another now reads as, or
+payments or procurements, deleted ones included, are kept under (`server/src/domain/projectClaims.ts`). A payments file
+and an agent name a project by its name, code or a former name.
 
 A payment under a name no project has waits off the chart under that name, never placed by a guess from its client,
 until someone who may edit the money assigns it; the assignment is a line of the payment's history. Assigned with

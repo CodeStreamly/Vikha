@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { ProjectChanging } from '../../src/domain/changingProjects.ts';
+import type { KnownProject } from '../../src/domain/projects.ts';
 import { makeKnown, makeLumen, makeProjectStep, refusal } from '../projects.ts';
 
 /** One who sees the website alone. */
@@ -14,6 +15,14 @@ const WEBSITE = { projects: ['acmewebsite'] } as const;
 
 /** Another name than «Lumen Works», read as its id. */
 const LIKE_LUMEN = 'Lumen Works \u00e9';
+
+/** Another name than «Garden», read as the id it reads as. */
+const LIKE_GARDEN = 'Garden \u00e9';
+
+/** A project called «Garden» now, under an id its name does not read as. */
+function makeGarden(name = 'Garden'): KnownProject {
+  return makeKnown({ id: 'acmewebsite2', name, sources: [{ id: 't-2', name }] });
+}
 
 /** The website alone seen, with records kept under its own id and under `oldgarden`, which no project has. */
 function makeRecordsKept(): Pick<ProjectChanging, 'projects' | 'keptUnder'> {
@@ -42,6 +51,43 @@ test('nor one that reads as an id a former name of another gives, though it is a
     [
       ['name', '«Lumen \u00e9» would share its address with another project'],
       ['name', '«Acme Website \u00e9» would share its address with another project'],
+    ],
+  );
+});
+
+test('nor one that reads as the id the name of another now reads as, whatever id that one has', () => {
+  const beside = { ...WEBSITE, others: [makeGarden()] };
+  const both = { ...beside, projects: ['acmewebsite', 'acmewebsite2'] };
+  const refused = `«${LIKE_GARDEN}» would share its address with`;
+  assert.deepEqual(
+    [
+      refusal({ name: LIKE_GARDEN }, beside),
+      refusal({ formerNames: [LIKE_GARDEN] }, beside),
+      refusal({ formerNames: [LIKE_GARDEN] }, both),
+      refusal({ formerNames: [LIKE_GARDEN] }, { others: [makeGarden()] }),
+      refusal({ formerNames: ['Yard'] }, beside),
+    ],
+    [
+      ['name', `${refused} another project`],
+      ['formerNames', `${refused} another project`],
+      ['formerNames', `${refused} «Garden»`],
+      [null, 'kept'],
+      [null, 'kept'],
+    ],
+  );
+});
+
+test('a name that reads as an id the project already has may be given, though the name of another reads as it', () => {
+  const held = makeKnown({ formerNames: [{ name: 'Garden \u00f6', until: null }] });
+  const website = { ...WEBSITE, others: [makeGarden('Acme Website \u00f6')] };
+  assert.deepEqual(
+    [
+      refusal({ name: 'Acme Website \u00e9' }, website),
+      refusal({ name: LIKE_GARDEN }, { ...WEBSITE, held, others: [makeGarden()] }),
+    ],
+    [
+      [null, 'kept'],
+      [null, 'kept'],
     ],
   );
 });
@@ -83,7 +129,7 @@ test('one who sees some projects gives theirs no name that records are kept unde
   );
 });
 
-test('a name that reads as an id the project already has, by itself or by a former name, is taken', () => {
+test('a name that reads as an id the project already has, by itself or by a former name, may be given', () => {
   const held = makeKnown({ formerNames: [{ name: 'Old Garden', until: null }] });
   assert.deepEqual(
     [
@@ -97,7 +143,7 @@ test('a name that reads as an id the project already has, by itself or by a form
   );
 });
 
-test('a name no record is kept under, one of no Latin letter and a code are taken by one who sees some projects', () => {
+test('one who sees some projects may give a name no record is kept under, one of no Latin letter and any code', () => {
   const nameless = makeLumen({ id: 'none', name: 'Αυλή' });
   const kept = { ...WEBSITE, keptUnder: new Set(['none', 'oldgarden']), others: [nameless] };
   assert.deepEqual(
