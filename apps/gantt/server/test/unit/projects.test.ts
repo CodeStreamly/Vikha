@@ -7,14 +7,8 @@
 import assert from 'node:assert/strict';
 import type { GanttProject } from '@vikha/domain';
 import { test } from 'vitest';
-import {
-  isSameName,
-  projectNamed,
-  projectNow,
-  projectOf,
-  projectsSeen,
-  recognized,
-} from '../../src/domain/projects.ts';
+import { isSameName } from '../../src/domain/projectNames.ts';
+import { projectNamed, projectNow, projectOf, projectsSeen, recognized } from '../../src/domain/projects.ts';
 import { sourcedTasks } from '../support.ts';
 import { makeKnown, makeLumen, makeSeen, originTasks } from '../projects.ts';
 
@@ -85,7 +79,7 @@ test('AC1: a project met first after its rename has the name its tasks were read
   ]);
 });
 
-test('a source not known yet joins the only project named so now, with the names it was read with', () => {
+test('a source not known yet joins the only project whose source is called so, with the names it was read with', () => {
   assert.deepEqual(recognized([makeKnown()], [makeSeen({ id: 't-9', earlier: ['Acme Old'] })], TODAY), [
     makeKnown({
       sources: ['t-1', 't-9'].map((id) => ({ id, name: 'Acme — Website' })),
@@ -152,7 +146,7 @@ test('a task with an empty project name tells of none', () => {
   assert.deepEqual([projectsSeen(tasks), tasks.map(projectOf([makeKnown()]))], [[], [null]]);
 });
 
-test('a task is of the project of its source, else of the one named so now, else of its name alone', () => {
+test('a task is of the project of its source, else of the one its tracker called so, else of its name alone', () => {
   const app = makeKnown({ id: 'app', name: 'App', sources: [] });
   const of = projectOf([makeRenamed(), app]);
   const [named] = originTasks('Whatever');

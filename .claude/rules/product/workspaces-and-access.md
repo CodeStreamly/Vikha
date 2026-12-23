@@ -35,5 +35,6 @@ paths:
 - Access is **flexible, per person**: a role is only a template; rights are set per area (tasks, chart, load, time
   off, money, people, settings), per project, view or edit. Two developers may see different things.
 - **A workspace has several managers, each with their own projects**: a manager renames only the projects opened to
-  them, the owner any (#129).
+  them, the owner any (#129). One who sees only some projects gives theirs no name that reads as the id of another
+  project, or as one payments or procurements are kept under.
 - **The server sends only what a person may see.** Hiding in the page is never enough.

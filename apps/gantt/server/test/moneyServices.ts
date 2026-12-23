@@ -6,7 +6,8 @@
 import type { GanttReceipt, PaymentTerms, ReceiptAction, ReceiptChange, TermsAction, TermsChange } from '@vikha/domain';
 import { PaymentsService } from '../src/application/money.ts';
 import type { CostsStore } from '../src/application/ports.ts';
-import { PlanService, type PlanSources } from '../src/application/refresh.ts';
+import type { PlanSources } from '../src/application/planSources.ts';
+import { PlanService } from '../src/application/refresh.ts';
 import { receiptShown } from '../src/domain/stored.ts';
 import type { MemoryPayments } from './support.ts';
 import { CLOCK, loadedPayments, sourcedTasks, team } from './support.ts';

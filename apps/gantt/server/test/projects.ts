@@ -13,9 +13,16 @@ import { PaymentsService } from '../src/application/money.ts';
 import { ProjectsService } from '../src/application/projectChanges.ts';
 import type { Opened, ProjectsStore } from '../src/application/ports.ts';
 import { PlanService } from '../src/application/refresh.ts';
-import type { ChangedProject } from '../src/domain/changingProjects.ts';
+import {
+  changedProject,
+  type ChangedProject,
+  type NamingAsked,
+  type ProjectChanging,
+} from '../src/domain/changingProjects.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import type { KnownProject, ProjectStep, SeenProject } from '../src/domain/projects.ts';
+import { FieldRefusedError, RefusedError } from '../src/domain/recording.ts';
+import type { StoredPayment } from '../src/domain/stored.ts';
 import type { SourcedTask } from '../src/domain/tasks.ts';
 import { makePlanSources } from './moneyServices.ts';
 import { CLOCK, loadedPayments, MemoryCosts, sourcedTasks, type MemoryPayments } from './support.ts';
@@ -41,6 +48,34 @@ export function makeProjectChange(
   return { action, by: 'pm-1', comment: 'the client asked', summary: 'told by the page', ...over };
 }
 
+/** The change by pm-1 on 3 Dec 2026 of one who sees every project, no record kept; any of it may be given. */
+export function makeChanging(over: Partial<ProjectChanging> = {}): ProjectChanging {
+  const now = { today: '2026-12-03', at: '2026-12-03T14:05' };
+  const person = { people: new Set(['pm-1']), projects: 'all' } as const;
+  return { change: makeProjectChange(), ...person, keptUnder: new Set(), ...now, ...over };
+}
+
+/** What a change is refused over: the website beside Lumen Works, by one who sees every project, unless given. */
+type Refusing = Partial<ProjectChanging> & {
+  readonly held?: KnownProject;
+  readonly others?: readonly KnownProject[];
+};
+
+/** The refusal of this change: its field (null: of the whole form) and its words; «kept» when it is taken. */
+export function refusal(
+  asked: NamingAsked,
+  { held = makeKnown(), others = [makeLumen()], ...over }: Refusing = {},
+): readonly [string | null, string] {
+  try {
+    changedProject([held, others], asked, makeChanging(over));
+  } catch (error: unknown) {
+    if (error instanceof FieldRefusedError) return [error.field, error.message];
+    if (error instanceof RefusedError) return [null, error.message];
+    throw error;
+  }
+  return [null, 'kept'];
+}
+
 /** The line that says the website was called «Acme Draft» till this change; any of it may be given. */
 export function makeProjectStep(over: Partial<ProjectStep> = {}): ProjectStep {
   const before = { name: 'Acme Draft', code: null, formerNames: [] };
@@ -56,6 +91,13 @@ export function makeSeen(over: Partial<SeenProject> = {}): SeenProject {
 export function originTasks(name: string, readAs = 'Acme — Website'): SourcedTask[] {
   return sourcedTasks().map((task) =>
     task.project === null ? task : { ...task, project: name, origin: { id: 't-1', readAs } },
+  );
+}
+
+/** The website's tasks from the tracker that gives it an id, and one of Lumen Works, which it names by the name alone. */
+export function tasksBesideLumen(): SourcedTask[] {
+  return originTasks('Acme — Website').map((task) =>
+    task.item.key === 'AC-6' ? { ...task, project: 'Lumen Works' } : task,
   );
 }
 
@@ -116,6 +158,17 @@ export interface Renaming {
   readonly procurements: MemoryCosts;
   readonly projects: MemoryProjects;
   readonly naming: ProjectsService;
+}
+
+/** Keep this payment of the copy under another project id, any other field of it given otherwise. */
+export async function keptUnderId(
+  { payments }: Pick<Renaming, 'payments'>,
+  id: string,
+  project: string,
+  over: Partial<StoredPayment> = {},
+): Promise<void> {
+  const held = await payments.get(id);
+  if (held !== null) payments.stored.set(id, { ...held, project, ...over });
 }
 
 /** The fixtures' payments over the tasks of `originTasks`, on 3 Dec 2026, with these projects known. */

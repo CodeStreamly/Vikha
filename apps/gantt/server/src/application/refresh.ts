@@ -12,39 +12,14 @@
 import type { GanttPlan } from '@vikha/domain';
 import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
-import { projectNow, type KnownProject } from '../domain/projects.ts';
+import { knownWith, projectNow, type KnownProject } from '../domain/projects.ts';
 import type { Built } from '../domain/seen.ts';
 import { pullFailureWords, type PullFailure } from '../domain/pullFailure.ts';
-import { costShown, paymentMoved } from '../domain/stored.ts';
+import { costShown, idsKeptUnder, paymentMoved } from '../domain/stored.ts';
 import { TIME_OFF_NOTE, type TimeOff } from '../domain/timeOff.ts';
-import type {
-  Clock,
-  CostsStore,
-  PaymentsStore,
-  Priorities,
-  ProjectsStore,
-  TaskSource,
-  TeamSource,
-  TimeOffCalendar,
-} from './ports.ts';
+import type { PlanSources } from './planSources.ts';
 import { projectsLearned } from './projects.ts';
 import { Serial } from '@vikha/domain';
-
-/** Where the plan comes from: the tasks, the team, our database, the clock, and the sources it can do without. */
-export interface PlanSources {
-  readonly tasks: TaskSource;
-  readonly team: TeamSource;
-  readonly payments: PaymentsStore;
-  readonly clock: Clock;
-  readonly priorities?: Priorities | null;
-  readonly calendar?: TimeOffCalendar | null;
-  readonly costs?: CostsStore | null;
-  /** The projects known by their source's ids; without it a project is its name. */
-  readonly projects?: ProjectsStore | null;
-  readonly taskUrlBase?: string;
-  /** Tells whoever follows the workspace that its tasks were pulled again. */
-  readonly tell?: () => Promise<void>;
-}
 
 /** The message of anything thrown, as Python's `str(exc)` gives it. */
 export function messageOf(error: unknown): string {
@@ -129,11 +104,14 @@ export class PlanService {
    * the save answers.
    *
    * @remarks
+   * The save is handed the project ids payments and procurements are kept under, as they are kept, read right before it.
+   *
    * Whoever reads the plan meanwhile waits for it, so nobody told of the change is given the plan from before it.
    */
-  rebuiltAfter<T>(save: () => Promise<T>): Promise<T> {
+  rebuiltAfter<T>(save: (keptUnder: ReadonlySet<string>) => Promise<T>): Promise<T> {
     return this.#line.run(async () => {
-      const saved = await save();
+      const { payments, costs } = this.#src;
+      const saved = await save(idsKeptUnder(await payments.all(), (await costs?.all()) ?? []));
       if (this.#last !== null) this.#last = await this.#drawn(this.#last.away);
       return saved;
     });
@@ -159,7 +137,7 @@ export class PlanService {
 
   /** The project of the last plan a record kept under this one is of now: itself, or the one that had its name. */
   projectNow(kept: string | null): string | null {
-    return projectNow(this.#known, kept);
+    return projectNow(knownWith(this.#known, this.#last?.plan.projects ?? []), kept);
   }
 
   /** The built plan with the payments read again. */
@@ -231,7 +209,8 @@ export class PlanService {
     delete plan.unplaced;
     delete plan.finance;
     delete plan.paymentsAsOf;
-    const now = (kept: string | null): string | null => this.projectNow(kept);
+    const known = knownWith(this.#known, plan.projects);
+    const now = (kept: string | null): string | null => projectNow(known, kept);
     if (store) plan.costs = (await store.all()).map((cost) => costShown({ ...cost, project: now(cost.project) }));
     const finance = await payments.finance();
     if (finance === null) return { plan, notes: [`${PAYMENTS_NOTE}none imported yet; the chart shows no payments`] };

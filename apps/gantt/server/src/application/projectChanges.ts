@@ -41,8 +41,10 @@ export class ProjectsService {
     if (!plan.projects.some(({ id }) => id === opened.id)) throw new NotFoundError(opened.id);
     const people = new Set(plan.people.map(({ id }) => id));
     const at = { change, people, projects: opened.projects, today: clock.today(), at: clock.minute() };
-    const saved = await plans.rebuiltAfter(() =>
-      store.change(opened, (known) => changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, at)),
+    const saved = await plans.rebuiltAfter((keptUnder) =>
+      store.change(opened, (known) =>
+        changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, { ...at, keptUnder }),
+      ),
     );
     return projectShown(saved);
   }

@@ -13,7 +13,15 @@ import type { RawPayment } from '../../src/domain/raw.ts';
 import { termsOf } from '../../src/domain/stored.ts';
 import { makeLogEntry, makeStoredTool } from '../factories.ts';
 import { receiptChange, termsChange } from '../moneyServices.ts';
-import { makeKnown, originTasks, renamingCopy, type Renaming } from '../projects.ts';
+import {
+  keptUnderId,
+  makeKnown,
+  makeProjectChange,
+  originTasks,
+  renamingCopy,
+  tasksBesideLumen,
+  type Renaming,
+} from '../projects.ts';
 import { paymentsDoc, sourcedTasks, sources } from '../support.ts';
 
 /** Everything of the plan that names a project: the projects, then the payments' and the procurements' ones. */
@@ -109,6 +117,24 @@ test('AC1: one who sees the renamed project changes, deletes and restores its pr
   await costs.save(tool, change('cost.delete'), ['acmeshop']);
   const back = await costs.save(tool, change('cost.restore'), ['acmeshop']);
   assert.deepEqual([held?.project, back.project], ['acmewebsite', 'acmeshop']);
+});
+
+test('a project known by its name alone keeps its records when another gets a former name that reads as its id', async () => {
+  const copy = await renamingCopy();
+  copy.tracker.tasks = tasksBesideLumen();
+  await copy.procurements.keep(makeStoredTool({ project: 'lumenworks' }), makeLogEntry<CostAction>('cost.add'), 0);
+  await keptUnderId(copy, 'PL-5', 'lumenworks');
+  const opened = { id: 'acmewebsite', seen: 0, projects: 'all' } as const;
+  await copy.naming.change(opened, { formerNames: ['Lumen Works \u00e9'] }, makeProjectChange());
+  const { plan } = await copy.plans.last();
+  assert.deepEqual(
+    [plan.payments?.find(({ id }) => id === 'PL-5')?.project, plan.costs?.map(({ project }) => project)],
+    ['lumenworks', ['lumenworks']],
+  );
+  const received = [{ date: '2026-12-02', amount: 10 }];
+  const saving = { id: 'PL-5', seen: 0, projects: ['lumenworks'] };
+  const saved = await copy.money.save(saving, received, receiptChange('receipt.edit'));
+  assert.equal(saved.project, 'lumenworks');
 });
 
 test('the projects are written once while the tasks tell nothing new, and never without a source', async () => {

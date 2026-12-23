@@ -97,6 +97,15 @@ export function paymentMoved(payment: StoredPayment, now: (project: string | nul
 }
 
 /**
+ * The project ids these are kept under, as they are kept; those a payment had before a change of its terms too, as its
+ * log is read by them.
+ */
+export function idsKeptUnder(payments: readonly StoredPayment[], costs: readonly StoredCost[]): ReadonlySet<string> {
+  const terms = payments.flatMap(({ project, log }) => [{ project }, ...log.flatMap(({ before }) => before ?? [])]);
+  return new Set([...terms, ...costs].flatMap(({ project }) => project ?? []));
+}
+
+/**
  * A line of a payment's log as the chart reads it, at its place in the log.
  *
  * @remarks

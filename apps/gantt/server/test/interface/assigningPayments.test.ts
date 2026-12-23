@@ -13,12 +13,15 @@ import { z } from 'zod';
 import { posted, read } from '../authorizing.ts';
 import { danasClient, fromDana } from '../grantPeople.ts';
 import { termsChange } from '../moneyServices.ts';
-import { renamingCopy, type Renaming } from '../projects.ts';
+import { keptUnderId, renamingCopy, type Renaming } from '../projects.ts';
 
-/** The copy Dana saves in, and her save of the payment with this body: assigned to the website, its name remembered. */
+/**
+ * The copy Dana saves in, and her save with this body of the payment filed under «Unknown», unless another is given:
+ * assigned to the website, its name remembered.
+ */
 interface Assigning {
   readonly copy: Renaming;
-  readonly save: (over?: Readonly<Record<string, unknown>>) => Promise<[number, unknown]>;
+  readonly save: (over?: Readonly<Record<string, unknown>>, id?: string) => Promise<[number, unknown]>;
 }
 
 /** Dana in this role, with this access over it. */
@@ -27,8 +30,8 @@ async function assigning(role: AccessRole, access: MemberAccess = {}): Promise<A
   const dana = await danasClient('read', { dana: { role, access }, swapped: { plan: copy.plans, money: copy.money } });
   const payment = { project: 'acmewebsite', dueByContract: '2027-01-15' };
   const body = { payment, remember: true, seen: 0, change: termsChange('payment.assign') };
-  const save: Assigning['save'] = async (over = {}) =>
-    read(await dana.fetch(fromDana(posted('/api/payments/PL-3', { ...body, ...over }))));
+  const save: Assigning['save'] = async (over = {}, id = 'PL-3') =>
+    read(await dana.fetch(fromDana(posted(`/api/payments/${id}`, { ...body, ...over }))));
   return { copy, save };
 }
 
@@ -76,6 +79,26 @@ test('AC7: a manager does not reach a payment under a name nobody has when only 
   const { copy, save } = await assigning('manager', { projects: ['acmewebsite'] });
   assert.deepEqual(await save(), [404, { error: 'no payment PL-3 on the chart' }]);
   assert.deepEqual(await kept(copy), [0, []]);
+});
+
+test('a manager of some projects is refused a name to remember that payments are kept under, the payment as it was', async () => {
+  const answered = async (access: MemberAccess): Promise<unknown[]> => {
+    const { copy, save } = await assigning('manager', access);
+    await keptUnderId(copy, 'PL-2', 'oldgarden');
+    await keptUnderId(copy, 'PL-5', 'acmewebsite', { label: 'Old Garden' });
+    const [status, answer] = await save({}, 'PL-5');
+    const held = await copy.payments.get('PL-5');
+    const names = copy.projects.known.flatMap(({ formerNames }) => formerNames.map(({ name }) => name));
+    return [status, status === 200 ? null : answer, held?.dueByContract, held?.log.length, names];
+  };
+  const error = '«Old Garden» would share its address with another project';
+  assert.deepEqual(
+    [await answered({ projects: ['acmewebsite'] }), await answered({})],
+    [
+      [422, { error, field: 'formerNames' }, '2026-03-05', 0, []],
+      [200, null, '2027-01-15', 1, ['Old Garden']],
+    ],
+  );
 });
 
 test('AC6: a name is remembered only by an assignment: with any other change the save is malformed', async () => {

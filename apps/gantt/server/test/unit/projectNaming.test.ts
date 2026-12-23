@@ -10,14 +10,14 @@ import { ConflictError } from '../../src/domain/conflict.ts';
 import { NotFoundError } from '../../src/application/money.ts';
 import type { NamingAsked } from '../../src/domain/changingProjects.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
-import { knownWith, projectNamed, projectOf, projectShown, recognized } from '../../src/domain/projects.ts';
+import { knownWith, projectNamed, projectOf, projectShown } from '../../src/domain/projects.ts';
 import {
   makeKnown,
   makeLumen,
   makeProjectChange,
-  makeSeen,
   originTasks,
   renamingCopy,
+  tasksBesideLumen,
   type Renaming,
 } from '../projects.ts';
 import { makePlanSources } from '../moneyServices.ts';
@@ -165,10 +165,17 @@ test('AC4: a line that names no project finds none, a project that has no name n
   );
 });
 
-test('a project with a source of its own is not joined by another that has its first name', () => {
-  const renamed = makeKnown({ name: 'Acme Shop' });
-  const [first, second] = recognized([renamed], [makeSeen({ id: 't-9' })], '2026-12-03');
-  assert.deepEqual([first, second?.id], [renamed, 'acmewebsite2']);
+test('a project the tracker names as another was renamed to in Vikha is on the plan beside it', async () => {
+  const copy = await renamingCopy();
+  await change(copy, { name: 'Lumen Works' });
+  copy.tracker.tasks = tasksBesideLumen().map((task) =>
+    task.project === 'Lumen Works' ? { ...task, origin: { id: 't-9', readAs: 'Lumen Works' } } : task,
+  );
+  await copy.plans.refresh();
+  assert.deepEqual(await named(copy), [
+    ['acmewebsite', 'Lumen Works', ['Acme — Website']],
+    ['lumenworks', 'Lumen Works', []],
+  ]);
 });
 
 test('a task that names a renamed project by its first name alone, with no source, is on that project', () => {

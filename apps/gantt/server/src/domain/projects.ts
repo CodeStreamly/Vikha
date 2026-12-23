@@ -5,16 +5,20 @@
  *
  * @remarks
  * A task source may name a project with an id of its own that stays through a rename. A project whose source is known
- * is the same project whatever it is called now. A source not known yet is a project's own when that project alone has
- * its name now; a name a project only had before never makes the two one, since that would be a guess. Without a
- * source's id a project is its name, as nothing else tells it from another.
+ * is the same project whatever it is called now. A source not known yet, and a task with no source's id, is of the
+ * project the task source itself called so: by the name of one of its sources or, for a project of no source, by the
+ * name it had before anyone changed it in Vikha. A name typed in Vikha, or one a project only had before, never makes
+ * the two one, since that would be a guess. Without a source's id a project is its name, as nothing else tells it from
+ * another.
  *
  * A project may also be renamed and given a code in Vikha: that name stays until the source itself calls the project
  * something else than it did.
  *
- * Names and codes are compared by their letters and digits of any script, the case ignored.
+ * A payment or a procurement is kept under a project's id. One under the id of a project of the plan is that
+ * project's, whatever the others are or were called.
  */
 import type { FormerName, GanttProject, IsoDate, LogEntry, ProjectAction, ProjectNaming } from '@vikha/domain';
+import { idRead, isSameName, slug } from './projectNames.ts';
 import type { SourcedTask } from './tasks.ts';
 import { filled } from './values.ts';
 
@@ -46,34 +50,6 @@ export interface SeenProject extends ProjectSource {
   readonly earlier: readonly string[];
 }
 
-/** The id of a project whose name has no Latin letter and no digit. */
-const NAMELESS = 'none';
-
-/**
- * A project's first id, in the page's address: «Acme — Website» is `acmewebsite`.
- *
- * @remarks
- * Letters and digits only: the design system reads the address with `#/<view>/<[a-z0-9]+>`, so a «-» would lose the
- * project.
- */
-export function slug(name: string): string {
-  return filled(name.toLowerCase().replace(/[^a-z0-9]/g, '')) ?? NAMELESS;
-}
-
-/** What two names are compared by; a name of signs alone is compared as it is. */
-function keyOf(name: string): string {
-  const letters = name
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}]/gu, '');
-  return filled(letters) ?? name.trim();
-}
-
-/** Whether the two are one name, or one code. */
-export function isSameName(one: string, other: string): boolean {
-  return keyOf(one) === keyOf(other);
-}
-
 /** The only one of these; null when there is none, or more than one. */
 function onlyOne<T>(found: readonly T[]): T | null {
   const [first] = found;
@@ -82,7 +58,12 @@ function onlyOne<T>(found: readonly T[]): T | null {
 
 /** The ids payments and procurements may have been kept under when the project had its former names. */
 function idsBefore({ formerNames }: Pick<KnownProject, 'formerNames'>): string[] {
-  return formerNames.map(({ name }) => slug(name)).filter((id) => id !== NAMELESS);
+  return formerNames.flatMap(({ name }) => idRead(name) ?? []);
+}
+
+/** Every id the project's payments and procurements may be kept under: its own, and those its former names give. */
+export function idsOf(project: KnownProject): readonly string[] {
+  return [project.id, ...idsBefore(project)];
 }
 
 /** The projects the tasks name with their source's id, each once, in the tasks' order. */
@@ -124,11 +105,24 @@ function readAgain(project: KnownProject, names: ReadonlyMap<string, string>, to
 
 /** An id no project has or had: made from the name, with a number after it when it is taken. */
 function freeId(name: string, known: readonly KnownProject[]): string {
-  const taken = new Set(known.flatMap((project) => [project.id, ...idsBefore(project)]));
+  const taken = new Set(known.flatMap(idsOf));
   const first = slug(name);
   let id = first;
   for (let next = 2; taken.has(id); next += 1) id = `${first}${String(next)}`;
   return id;
+}
+
+/**
+ * The names the task source gave the project: its sources' names, or for one of no source the name it had before
+ * anyone changed it in Vikha.
+ */
+function givenNames({ name, sources, log = [] }: KnownProject): readonly string[] {
+  return sources.length > 0 ? sources.map((source) => source.name) : [log[0]?.before.name ?? name];
+}
+
+/** The only project the task source called so; null when there is none, or more than one. */
+function givenName(known: readonly KnownProject[], name: string): KnownProject | null {
+  return onlyOne(known.filter((project) => givenNames(project).some((given) => isSameName(given, name))));
 }
 
 /** The project that got its id from this name, whatever it is called now. */
@@ -137,14 +131,14 @@ function firstNamed(known: readonly KnownProject[], name: string): KnownProject 
 }
 
 /**
- * The projects with this one's source on the only project named so now, else on the one of no source named so when it
- * was first changed in Vikha, else on a new project.
+ * The projects with this one's source on the only project the task source called so, else on the one of no source that
+ * got its id from the name, else on a new project.
  */
 function withSource(known: readonly KnownProject[], seen: SeenProject, today: IsoDate): readonly KnownProject[] {
   const { id, name, earlier } = seen;
   const source = { id, name };
   const same =
-    onlyOne(known.filter((project) => isSameName(project.name, name))) ??
+    givenName(known, name) ??
     firstNamed(
       known.filter(({ sources }) => sources.length === 0),
       name,
@@ -185,8 +179,8 @@ function onlyNamed({ id, name }: Pick<KnownProject, 'id' | 'name'>): KnownProjec
 }
 
 /**
- * The project a task names: a known one by its source, else by its name now, else the one that got its id from the
- * name, whatever it is called now, else one that is only its name.
+ * The project a task names: a known one by its source, else the only one the task source called so, else the one that
+ * got its id from the name, whatever it is called now, else one that is only its name.
  */
 export function projectOf(known: readonly KnownProject[]): (task: SourcedTask) => KnownProject | null {
   const bySource = new Map(known.flatMap((project) => project.sources.map(({ id }) => [id, project])));
@@ -194,14 +188,14 @@ export function projectOf(known: readonly KnownProject[]): (task: SourcedTask) =
     const name = filled(project);
     if (name === null) return null;
     const sourced = origin === undefined ? undefined : bySource.get(origin.id);
-    const found = sourced ?? onlyOne(known.filter((project) => isSameName(project.name, name)));
+    const found = sourced ?? givenName(known, name);
     return found ?? firstNamed(known, name) ?? onlyNamed({ id: slug(name), name });
   };
 }
 
 /**
- * Where a record kept under this project id belongs now: the project whose former name gave the id, when it is no
- * project's own; the id as it is when none or several had such a name.
+ * Where a record kept under this project id belongs among these, the kept and the plan's: the project whose former
+ * name gave the id, when it is no project's own; the id as it is when none or several had such a name.
  */
 export function projectNow(known: readonly KnownProject[], kept: string | null): string | null {
   if (kept === null || known.some(({ id }) => id === kept)) return kept;

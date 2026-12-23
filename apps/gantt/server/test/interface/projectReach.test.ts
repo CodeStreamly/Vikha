@@ -12,16 +12,19 @@ import type { AccessRole, GanttProject, MemberAccess } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { posted, read, toCopy } from '../authorizing.ts';
+import { termsOf } from '../../src/domain/stored.ts';
+import { makeLogEntry, makeStoredTool } from '../factories.ts';
 import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
-import { ProjectsService } from '../../src/application/projectChanges.ts';
-import { makeProjectChange, renamingCopy } from '../projects.ts';
-import { CLOCK } from '../support.ts';
+import { keptUnderId, makeProjectChange, renamingCopy, tasksBesideLumen, type Renaming } from '../projects.ts';
+
+/** Dana's client over this copy, Dana given this access over her role's: a manager's unless given. */
+function clientOf(copy: Renaming, access: MemberAccess, role: AccessRole = 'manager'): Promise<DanasClient> {
+  return danasClient('read', { dana: { access, role }, swapped: { plan: copy.plans, projects: copy.naming } });
+}
 
 /** Dana's client, Dana given this access over her role's: a member's unless given. */
 async function client(access: MemberAccess, role: AccessRole = 'member'): Promise<DanasClient> {
-  const { plans, projects: store } = await renamingCopy();
-  const projects = new ProjectsService({ store, plans, clock: CLOCK });
-  return danasClient('read', { dana: { access, role }, swapped: { plan: plans, projects } });
+  return clientOf(await renamingCopy(), access, role);
 }
 
 /** The rename a page sends, any of it given otherwise. */
@@ -145,4 +148,52 @@ test('the former names come with or without their days', async () => {
       ],
     ],
   );
+});
+
+/** What a manager of these projects is answered on this change of the website's names, and what is kept after it. */
+async function named(copy: Renaming, projects: MemberAccess['projects'], project: unknown): Promise<unknown[]> {
+  const dana = await clientOf(copy, projects === undefined ? {} : { projects });
+  const [status, answer] = await saved(dana, makeRename({ project }));
+  const names = copy.projects.known.map(({ name, formerNames }) => [name, ...formerNames.map((one) => one.name)]);
+  return status === 200 ? [status, names] : [status, answer, names];
+}
+
+test('a manager of some projects gives theirs no name that reads as the id of another, and nothing is kept', async () => {
+  const beside = async (): Promise<Renaming> => {
+    const copy = await renamingCopy();
+    copy.tracker.tasks = tasksBesideLumen();
+    return copy;
+  };
+  const [name, formerNames] = ['Lumen Works \u00e9', [{ name: 'Lumen Works \u00e9' }]];
+  const refused = (field: string, whose: string): unknown[] => [
+    422,
+    { error: `«${name}» would share its address with ${whose}`, field },
+    [['Acme — Website']],
+  ];
+  assert.deepEqual(
+    [
+      await named(await beside(), ['acmewebsite'], { name }),
+      await named(await beside(), ['acmewebsite', 'lumenworks'], { formerNames }),
+      await named(await beside(), undefined, { formerNames }),
+    ],
+    [refused('name', 'another project'), refused('formerNames', '«Lumen Works»'), [200, [['Acme — Website', name]]]],
+  );
+});
+
+test('a manager of some projects gives theirs no name that payments or procurements are kept under', async () => {
+  const [paid, bought, moved] = [await renamingCopy(), await renamingCopy(), await renamingCopy()];
+  await keptUnderId(paid, 'PL-5', 'oldgarden');
+  await bought.procurements.keep(makeStoredTool({ project: 'oldgarden' }), makeLogEntry('cost.add'), 0);
+  const held = await moved.payments.get('PL-5');
+  assert.ok(held !== null);
+  const before = { ...termsOf(held), project: 'oldgarden' };
+  await keptUnderId(moved, 'PL-5', 'acmewebsite', { log: [{ ...makeLogEntry('payment.edit'), before }] });
+  const asked = { formerNames: [{ name: 'Old Garden' }] };
+  const error = '«Old Garden» would share its address with another project';
+  const refused = [422, { error, field: 'formerNames' }, [['Acme — Website']]];
+  const answers = await Promise.all([paid, bought, moved].map((copy) => named(copy, ['acmewebsite'], asked)));
+  assert.deepEqual(answers, [refused, refused, refused]);
+  assert.deepEqual(await named(paid, undefined, asked), [200, [['Acme — Website', 'Old Garden']]]);
+  const { plan } = await paid.plans.last();
+  assert.equal(plan.payments?.find(({ id }) => id === 'PL-5')?.project, 'acmewebsite');
 });

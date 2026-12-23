@@ -9,10 +9,10 @@ import { pickedOut, remembered, type Remembering } from '../../src/domain/changi
 import { FieldRefusedError, RefusedError } from '../../src/domain/recording.ts';
 import { makeKnown, makeLumen } from '../projects.ts';
 
-/** Remembering by pm-1 on 3 Dec 2026, who sees every project unless told otherwise. */
+/** Remembering by pm-1 on 3 Dec 2026, who sees every project, no record kept, unless told otherwise. */
 function makeRemembering(over: Partial<Remembering> = {}): Remembering {
   const now = { today: '2026-12-03', at: '2026-12-03T14:05' };
-  return { by: 'pm-1', people: new Set(['pm-1']), projects: 'all', ...now, ...over };
+  return { by: 'pm-1', people: new Set(['pm-1']), projects: 'all', keptUnder: new Set(), ...now, ...over };
 }
 
 test('AC6: a name to remember that a project not seen has is refused without naming that project', () => {

@@ -7,6 +7,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import {
+  keptUnderId,
+  makeChanging,
   makeKnown,
   makeLumen,
   makeProjectChange,
@@ -14,7 +16,9 @@ import {
   makeSeen,
   MemoryProjects,
   originTasks,
+  refusal,
   renamingCopy,
+  tasksBesideLumen,
 } from '../projects.ts';
 
 test('a known project and a seen one are the website by its source, fresh on every call', () => {
@@ -50,6 +54,31 @@ test('a line of a history is that change, with the draft’s name before it', ()
   const before = { name: 'Acme Draft', code: null, formerNames: [] };
   assert.deepEqual(makeProjectStep(), { ...makeProjectChange(), at: '2026-12-03T14:05', before });
   assert.equal(makeProjectStep({ by: 'dev-1' }).by, 'dev-1');
+});
+
+test('a change is one of who sees every project, no record kept, and is refused for its field or taken', () => {
+  assert.deepEqual(makeChanging(), {
+    ...{ change: makeProjectChange(), people: new Set(['pm-1']), projects: 'all', keptUnder: new Set() },
+    ...{ today: '2026-12-03', at: '2026-12-03T14:05' },
+  });
+  assert.deepEqual(makeChanging({ projects: [] }).projects, []);
+  assert.deepEqual(
+    [refusal({ code: '-' })[0], refusal({}), refusal({ code: 'AW' })],
+    ['code', [null, 'Nothing to change: the project is already called so.'], [null, 'kept']],
+  );
+});
+
+test('a task of Lumen Works comes with no source beside the website’s; a payment is kept under the id given', async () => {
+  const copy = await renamingCopy();
+  await keptUnderId(copy, 'PL-5', 'lumenworks', { label: 'Lumen' });
+  const held = await copy.payments.get('PL-5');
+  assert.deepEqual(
+    [
+      tasksBesideLumen().flatMap(({ project, origin }) => (project === 'Lumen Works' ? [origin ?? null] : [])),
+      [held?.project, held?.label, held?.title],
+    ],
+    [[null], ['lumenworks', 'Lumen', 'Old one']],
+  );
 });
 
 test('a task of no project gets no source; the others are named and read as given', () => {

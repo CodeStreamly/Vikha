@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { PaymentsStore, TaskSource } from '../../src/application/ports.ts';
-import { messageOf, PlanService, type PlanSources } from '../../src/application/refresh.ts';
+import type { PlanSources } from '../../src/application/planSources.ts';
+import { messageOf, PlanService } from '../../src/application/refresh.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { Team } from '../../src/domain/team.ts';
 import { makeLogEntry, makeMember, makeTimeOff } from '../factories.ts';

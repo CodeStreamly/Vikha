@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { DateChange, GanttItem, GanttPlan } from '@vikha/domain';
 import { buildPlan, type Sources } from '../../src/domain/plan.ts';
-import { slug } from '../../src/domain/projects.ts';
+import { slug } from '../../src/domain/projectNames.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { RawItem } from '../../src/infrastructure/atlassian/raw.ts';
 import { taskOf } from '../../src/infrastructure/atlassian/tasks.ts';

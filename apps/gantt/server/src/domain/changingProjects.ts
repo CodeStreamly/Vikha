@@ -9,12 +9,14 @@
  * or a code another project has, or a name it had, is refused; one the project itself already has or had is not asked
  * about again, so two projects that came from their sources under one name can still be changed.
  *
- * @security one who sees only some projects - a refusal names the project that holds a name only to one who sees it
+ * @security one who sees only some projects - gives theirs no name that reads as an id another project has or its
+ * former names give, nor one payments or procurements are kept under (`projectClaims.ts`)
  */
-import type { Access, FormerName, IsoDate, ProjectChange, ProjectNaming } from '@vikha/domain';
-import { isSameName, type KnownProject, type ProjectStep } from './projects.ts';
+import type { FormerName, IsoDate, ProjectChange, ProjectNaming } from '@vikha/domain';
+import { claimProblem, isAmong, isCalled, type Claim, type ClaimedBeside } from './projectClaims.ts';
+import { isSameName } from './projectNames.ts';
+import type { KnownProject, ProjectStep } from './projects.ts';
 import { FieldRefusedError, logged, reasonProblem, RefusedError } from './recording.ts';
-import { isProjectReached } from './seen.ts';
 import { filled } from './values.ts';
 
 /** The longest name a project takes. */
@@ -34,11 +36,13 @@ export type NamingAsked =
   | { readonly name?: string; readonly code?: string | null; readonly formerNames?: readonly string[] }
   | { readonly step: number };
 
-/** A change of a project and what it is checked against: the plan's people, the projects its person sees, and now. */
-export interface ProjectChanging {
+/**
+ * A change of a project and what it is checked against: the plan's people, the projects its person sees, the ids
+ * records are kept under, and now.
+ */
+export interface ProjectChanging extends Pick<ClaimedBeside, 'projects' | 'keptUnder'> {
   readonly change: ProjectChange;
   readonly people: ReadonlySet<string>;
-  readonly projects: Access['projects'];
   readonly today: IsoDate;
   /** Now to the minute, as the line of the history is marked. */
   readonly at: string;
@@ -50,20 +54,9 @@ export interface ChangedProject {
   readonly step: ProjectStep;
 }
 
-/** A name or a code the project would newly have, and the field it was sent in. */
-interface Claim {
-  readonly field: keyof ProjectNaming;
-  readonly said: string;
-}
-
 /** What the project is called now. */
 function namingOf({ name, code, formerNames }: KnownProject): ProjectNaming {
   return { name, code: code ?? null, formerNames: [...formerNames] };
-}
-
-/** Whether one of these is this name. */
-function isAmong(names: readonly FormerName[], said: string): boolean {
-  return names.some(({ name }) => isSameName(name, said));
 }
 
 /**
@@ -125,27 +118,15 @@ function shapeProblem({ field, said }: Claim): string | null {
   return said === '' || said.length > MAX_NAME ? 'a name takes 1 to 200 characters' : null;
 }
 
-/** Whether the project is called this, by its name or its code, or was. */
-function isCalled({ name, code, formerNames }: KnownProject, said: string): boolean {
-  return isSameName(name, said) || (code !== undefined && isSameName(code, said)) || isAmong(formerNames, said);
-}
-
-/** Why the name or the code is taken by one of these projects; null when it is free. */
-function takenProblem({ said }: Claim, others: readonly KnownProject[], projects: Access['projects']): string | null {
-  const holders = others.filter((other) => isCalled(other, said));
-  if (holders.length === 0) return null;
-  const seen = holders.find(({ id }) => isProjectReached(projects, id));
-  return seen === undefined ? `«${said}» is taken by another project` : `«${said}» is taken by «${seen.name}»`;
-}
-
 /**
  * Refuse a naming the project cannot take.
  *
  * @throws FieldRefusedError naming the field.
  */
-function checked(held: KnownProject, next: ProjectNaming, taken: (claim: Claim) => string | null): void {
+function checked(next: ProjectNaming, beside: ClaimedBeside): void {
+  const { held } = beside;
   for (const claim of claimsOf(held, next)) {
-    const problem = shapeProblem(claim) ?? taken(claim);
+    const problem = shapeProblem(claim) ?? claimProblem(claim, beside);
     if (problem !== null) throw new FieldRefusedError(claim.field, problem);
   }
   if (next.formerNames.length > Math.max(MAX_FORMER, held.formerNames.length)) {
@@ -216,11 +197,11 @@ export function changedProject(
   asked: NamingAsked,
   changing: ProjectChanging,
 ): ChangedProject {
-  const { change, people, projects, today, at } = changing;
+  const { change, people, projects, keptUnder, today, at } = changing;
   const problem = reasonProblem(change, people);
   if (problem !== null) throw new RefusedError(problem);
   const [next, heading] = askedOf(held, asked, today);
-  checked(held, next, (claim) => takenProblem(claim, others, projects));
+  checked(next, { held, others, projects, keptUnder });
   const before = namingOf(held);
   const changes = changesOf(before, next);
   if (changes.length === 0) throw new RefusedError('Nothing to change: the project is already called so.');

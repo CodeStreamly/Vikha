@@ -136,9 +136,9 @@ export class PaymentsService {
     const { terms, step } = assignment;
     const people = new Set(plan.people.map((p) => p.id));
     const by = { by: step.by, people, projects: opened.projects, today: clock.today(), at: step.at };
-    return plans.rebuiltAfter(() =>
+    return plans.rebuiltAfter((keptUnder) =>
       payments.keepAssigned(opened, assignment, (known) =>
-        remembered(pickedOut(knownWith(known, plan.projects), terms.project), name, by),
+        remembered(pickedOut(knownWith(known, plan.projects), terms.project), name, { ...by, keptUnder }),
       ),
     );
   }

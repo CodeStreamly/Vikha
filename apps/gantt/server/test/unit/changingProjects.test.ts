@@ -5,16 +5,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { changedProject, type NamingAsked, type ProjectChanging } from '../../src/domain/changingProjects.ts';
+import { changedProject, type NamingAsked } from '../../src/domain/changingProjects.ts';
 import type { KnownProject } from '../../src/domain/projects.ts';
-import { FieldRefusedError, RefusedError } from '../../src/domain/recording.ts';
-import { makeKnown, makeLumen, makeProjectChange } from '../projects.ts';
-
-/** The change by pm-1 on 3 Dec 2026 of one who sees every project; any of it may be given. */
-function makeChanging(over: Partial<ProjectChanging> = {}): ProjectChanging {
-  const now = { today: '2026-12-03', at: '2026-12-03T14:05' };
-  return { change: makeProjectChange(), people: new Set(['pm-1']), projects: 'all', ...now, ...over };
-}
+import { makeChanging, makeKnown, makeLumen, makeProjectChange, refusal } from '../projects.ts';
 
 /** The website after this change, beside Lumen Works unless others are given. */
 function changed(
@@ -28,28 +21,6 @@ function changed(
 /** What the history says of this change. */
 function told(asked: NamingAsked, held = makeKnown()): string {
   return changedProject([held, []], asked, makeChanging()).step.summary;
-}
-
-/** The refusal of this change: its field (null: of the whole form) and its words. */
-function refusal(
-  asked: NamingAsked,
-  {
-    held = makeKnown(),
-    others = [makeLumen()],
-    ...over
-  }: Partial<ProjectChanging> & {
-    held?: KnownProject;
-    others?: readonly KnownProject[];
-  } = {},
-): readonly [string | null, string] {
-  try {
-    changedProject([held, others], asked, makeChanging(over));
-  } catch (error: unknown) {
-    if (error instanceof FieldRefusedError) return [error.field, error.message];
-    if (error instanceof RefusedError) return [null, error.message];
-    throw error;
-  }
-  return [null, 'kept'];
 }
 
 test('AC2: a renamed project keeps its id and its source, and its old name among those it had till today', () => {
