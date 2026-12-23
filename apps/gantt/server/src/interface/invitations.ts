@@ -5,7 +5,8 @@
  * 201 `{"member", "person": null, "link", "expires"}`, the link shown this once; `POST /api/invitations/read` with
  * `{"token"}` answers what the link opens, 200 `{"workspace": {"name"}, "name", "email", "role", "by", "expires"}`,
  * and keeps it in the browser for the sign-in that follows, so `{}` reads the one kept; `POST /api/invitations/accept`
- * lets the person signed in join with the one kept and opens the workspace, 200 `{"workspace": {"id", "name"}}`.
+ * lets the person signed in join with the one kept and opens the workspace, 200 `{"workspace": {"id", "name"}}`;
+ * `GET /invite` is the page the link opens, the copy's own.
  *
  * @remarks
  * Only where sign-in is set up: 404 without it. Somebody not signed in joins by signing in from the invitation's page
@@ -18,21 +19,25 @@
  */
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { InvitationRefused, invitationLink, type InvitationRefusal } from '../domain/invitation.ts';
+import { INVITE_PAGE, InvitationRefused, invitationLink, type InvitationRefusal } from '../domain/invitation.ts';
 import { NotAllowedError } from '../domain/members.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { read } from './bodies.ts';
 import { inviteKept, inviteLine, NO_INVITE } from './inviteCookie.ts';
 import { whereSignedIn } from './members.ts';
+import { ownPage } from './pages.ts';
 import { originOf } from './places.ts';
 import { bodyAnswered } from './refusals.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import type { Services } from './services.ts';
+import type { Services, Site } from './services.ts';
 import { signedInPerson } from './signIn.ts';
 import { openedThrough, withCookies } from './switcher.ts';
 
 /** The largest body taken: 4 KB. */
 const LIMIT = 4 * 1024;
+
+/** The copy's own page, which shows the invitation at its address. */
+const PAGE = { path: '/index.html', what: 'page for an invitation' };
 
 /** Whom an invitation is for. */
 const INVITE = z
@@ -111,10 +116,11 @@ function accepted(c: Ctx, { invitations }: Services): Promise<Response> {
 }
 
 /**
- * Reading an invitation and joining with it: before the request's workspace is found, since whoever joins is not in it
- * yet, and at its address would be refused there.
+ * The invitation's page, reading one and joining with it: before the request's workspace is found, since whoever joins
+ * is not in it yet, and at its address would be refused there.
  */
-export function joiningRoutes(app: Hono<Bound>, services: Services): void {
+export function joiningRoutes(app: Hono<Bound>, services: Services, site: Site): void {
+  app.get(INVITE_PAGE, (c) => ownPage(c, site, PAGE));
   app.post('/api/invitations/read', (c) => whereSignedIn(c, () => opened(c, services)));
   app.post('/api/invitations/accept', (c) => whereSignedIn(c, () => accepted(c, services)));
 }

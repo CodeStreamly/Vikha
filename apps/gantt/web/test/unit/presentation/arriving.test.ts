@@ -11,15 +11,16 @@ import { arrive } from '../../../src/presentation/arriving.ts';
 import { makeSignedInPerson } from '../../signingIn.ts';
 
 /** The steps taken when somebody with this session opens the start with this query. */
-function arrivedAt(session: PageSession, search = ''): string[] {
+function arrivedAt(session: PageSession, search = '', pathname = '/'): string[] {
   const steps: string[] = [];
   const address = {
-    location: { pathname: '/', search, assign: (url: string) => steps.push(`go ${url}`) },
+    location: { pathname, search, assign: (url: string) => steps.push(`go ${url}`) },
     history: { replaceState: (_state: null, _unused: string, url: string) => steps.push(`rewrite ${url}`) },
   };
   arrive(address, session, {
     sayWho: ({ names }) => steps.push(`name ${names.join()}`),
     signIn: () => steps.push('sign in'),
+    invite: ({ person }) => steps.push(`invitation for ${person?.name ?? 'nobody'}`),
     open: ({ person }) => steps.push(`open for ${person?.name ?? 'nobody'}`),
   });
   return steps;
@@ -52,5 +53,15 @@ void test('a screen that shows the reason is left to take it out of the address 
       arrivedAt({ person: null, ways: ['google'], names: [] }, REFUSED),
     ],
     [['name Omar'], ['sign in']],
+  );
+});
+
+void test("AC2: an invitation's page shows the invitation to whoever opens it, its address left for it to read", () => {
+  assert.deepEqual(
+    [
+      arrivedAt({ person: null, ways: ['google', 'name'], names: ['Omar'] }, REFUSED, '/invite'),
+      arrivedAt({ person: makeSignedInPerson(), ways: ['google'], names: [] }, REFUSED, '/invite'),
+    ],
+    [['invitation for nobody'], ['invitation for Dana Reyes']],
   );
 });

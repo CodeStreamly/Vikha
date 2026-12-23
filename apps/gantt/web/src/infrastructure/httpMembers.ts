@@ -61,7 +61,7 @@ function accessOf(value: unknown): MemberAccess | null {
 }
 
 /** The member a value holds, when every field is there with its type. */
-function memberOf(value: unknown): WorkspaceMember | null {
+export function memberOf(value: unknown): WorkspaceMember | null {
   const [email, person] = [fieldOf(value, 'email'), fieldOf(value, 'person')];
   const [role, state] = [oneOf(ROLES, fieldOf(value, 'role')), oneOf(STATES, fieldOf(value, 'state'))];
   const access = accessOf(fieldOf(value, 'access'));

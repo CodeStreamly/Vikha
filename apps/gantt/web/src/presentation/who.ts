@@ -10,13 +10,11 @@
  * SignIn keeps the name typed, the busy state and the refusal itself. The reason a sign-in with Google came back with is
  * shown once and taken out of the address (`signIn.ts`).
  */
-import type { ReactElement } from 'react';
-import type { SignInProps, Workspace } from '../../../design-system/index.d.ts';
-import { takeRefusal, waysOf, type Address } from './signIn.ts';
-import { renderWithLanguage, type PageHost } from './viewersLook.ts';
+import type { Workspace } from '../../../design-system/index.d.ts';
+import { drawingSignIn, takeRefusal, waysOf, type Address, type DrawSignIn, type SignInHost } from './signIn.ts';
 
 /** The part of the window the first visit mounts into: `#root`, the viewer's look, React, SignIn and the address. */
-type WhoHost = PageHost<{ readonly SignIn: (props: SignInProps) => ReactElement }> & Address;
+type WhoHost = SignInHost & Address;
 
 /** What the first visit needs: how to enter (null once entered, else the reason), what follows, the ways to sign in. */
 interface WhoDeps {
@@ -41,11 +39,8 @@ async function enterOrRefuse(deps: WhoDeps, name: string): Promise<void> {
   deps.entered();
 }
 
-/** Where the screen is drawn: SignIn drawn into the root, in the viewer's look, with its language switch. */
-type Draw = (props: SignInProps) => void;
-
 /** The field to type a name in, with Google beside it when offered, under the reason the last entry or sign-in failed if any. */
-function drawField(draw: Draw, deps: WhoDeps, error: string | null = null): void {
+function drawField(draw: DrawSignIn, deps: WhoDeps, error: string | null = null): void {
   const ways = waysOf(deps.ways, { start: deps.start, enter: (name) => enterOrRefuse(deps, name) });
   draw(error === null ? { ways } : { ways, error });
 }
@@ -61,7 +56,7 @@ const nameRow = (name: string): Workspace => ({ id: name, name, logo: null, emai
  * workspace to open», «Yours», «New workspace» standing for «Another name»), and Google shows only after «New
  * workspace» (#379)
  */
-function drawNames(draw: Draw, deps: WhoDeps): void {
+function drawNames(draw: DrawSignIn, deps: WhoDeps): void {
   const onPick = (name: string): void => {
     void deps.enter(name).then((reason) => {
       if (reason === null) deps.entered();
@@ -84,14 +79,7 @@ function drawNames(draw: Draw, deps: WhoDeps): void {
  * After a sign-in that came back refused it is the field in either case, since SignIn shows no reason over its list.
  */
 export function mountWho(window: WhoHost, deps: WhoDeps): void {
-  const host = window.document.getElementById('root');
-  if (host === null) throw new Error('The page has no #root');
-  const root = window.ReactDOM.createRoot(host);
-  const draw: Draw = (props) => {
-    renderWithLanguage(window, root, (choice) =>
-      window.React.createElement(window.Vikha.SignIn, { ...props, ...choice }),
-    );
-  };
+  const draw = drawingSignIn(window);
   const refusal = takeRefusal(window);
   if (refusal !== null || deps.names.length === 0) drawField(draw, deps, refusal);
   else drawNames(draw, deps);

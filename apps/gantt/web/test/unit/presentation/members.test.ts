@@ -34,6 +34,16 @@ void test('the members go into the data GanttApp draws, with the save that chang
   assert.deepEqual([props.data?.members, saved], [[makeMember()], [makeMember()]]);
 });
 
+void test('AC1: «Invite» goes to GanttApp with the members, and not without them', () => {
+  const onMemberSave = (): Promise<WorkspaceMember> => Promise.reject(new Error('unused'));
+  const onInvite = () => Promise.reject(new Error('unused'));
+  const given = [[makeMember()], null].map((members) => withMembers(makeProps(), { members, onMemberSave, onInvite }));
+  assert.deepEqual(
+    given.map((props) => props.onInvite),
+    [onInvite, undefined],
+  );
+});
+
 void test('members the server could not give, or props with no plan yet, are left as they were', () => {
   const props = makeProps();
   const { data: _plan, ...bare } = makeProps();

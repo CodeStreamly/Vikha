@@ -100,6 +100,24 @@ export function keptProps<P>(name: string, kept: P[]): (props: P) => ReactElemen
   };
 }
 
+/** The window's address at this page, everywhere it goes and is rewritten to kept in `steps`. */
+export function makeAddress(
+  steps: string[],
+  page: { readonly pathname: string; readonly search: string },
+): {
+  readonly location: { pathname: string; search: string; assign(url: string): void; reload(): void };
+  readonly history: { replaceState(state: null, unused: string, url: string): void };
+} {
+  return {
+    location: {
+      ...page,
+      assign: (url: string) => steps.push(`go ${url}`),
+      reload: () => steps.push('reload'),
+    },
+    history: { replaceState: (_state: null, _unused: string, url: string) => steps.push(`rewrite ${url}`) },
+  };
+}
+
 /** How the window is set up: the viewer's look, and whether it has `#root`. */
 interface Setup {
   readonly look?: Look;

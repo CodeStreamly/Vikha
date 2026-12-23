@@ -18,13 +18,13 @@ interface Expected {
  * The expected kind is the server's answer to the person (a refusal, a stale save), shown where they are, and no
  * fault of the page.
  */
-export async function reportedUnless(
+export async function reportedUnless<T>(
   reporter: ErrorReporter,
   expected: Expected,
-  work: () => Promise<unknown>,
-): Promise<void> {
+  work: () => Promise<T>,
+): Promise<T> {
   try {
-    await work();
+    return await work();
   } catch (error: unknown) {
     if (!(error instanceof expected.kind)) reporter.report(error, { action: expected.action });
     throw error;

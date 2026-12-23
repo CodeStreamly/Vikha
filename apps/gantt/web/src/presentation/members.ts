@@ -9,6 +9,8 @@ import type { ErrorReporter } from '../application/ports.ts';
 export interface TeamState {
   readonly members: WorkspaceMember[] | null;
   readonly onMemberSave: NonNullable<GanttAppProps['onMemberSave']>;
+  /** «Invite»: the person invited, with the link to send them. */
+  readonly onInvite?: NonNullable<GanttAppProps['onInvite']>;
 }
 
 /**
@@ -21,7 +23,8 @@ export interface TeamState {
  */
 export function withMembers(props: GanttAppProps, team: TeamState): GanttAppProps {
   if (team.members === null || props.data === undefined) return props;
-  return { ...props, data: { ...props.data, members: team.members }, onMemberSave: team.onMemberSave };
+  const { members, ...changes } = team;
+  return { ...props, ...changes, data: { ...props.data, members } };
 }
 
 /** The refresh whose plan has the members the host has then, so a refresh takes nobody's access off the page. */

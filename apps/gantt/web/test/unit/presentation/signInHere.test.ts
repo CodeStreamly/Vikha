@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import type { SignInProps, SignInWay } from '../../../../design-system/index.d.ts';
 import type { PageSession } from '../../../src/application/session.ts';
 import { mountSignInHere } from '../../../src/presentation/signInHere.ts';
-import { keptProps, makeSeen, mountedWith } from '../../mounting.ts';
+import { keptProps, makeAddress, makeSeen, mountedWith } from '../../mounting.ts';
 
 /** What the page did: SignIn's props as last drawn, and each step it took. */
 interface Asked {
@@ -32,12 +32,7 @@ function askedOn(
   const [seen, steps] = [makeSeen<SignInProps>(), [] as string[]];
   const window = {
     ...mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }),
-    location: {
-      ...{ pathname: '/workspace/delete', search },
-      assign: (url: string) => steps.push(`go ${url}`),
-      reload: () => steps.push('reload'),
-    },
-    history: { replaceState: (_state: null, _unused: string, url: string) => steps.push(`rewrite ${url}`) },
+    ...makeAddress(steps, { pathname: '/workspace/delete', search }),
   };
   const enter = (name: string): Promise<null> => {
     steps.push(`enter ${name}`);

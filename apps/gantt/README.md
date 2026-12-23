@@ -139,7 +139,10 @@ it has one, with its token in the fragment, so no server or log sees it; the pag
 the sign-in. The person joins by signing in from that page (`/auth/start/google?page=/invite`) or, signed in already,
 at once (`POST /api/invitations/accept`), with the role kept for them in «Team and access» at that moment. A used,
 replaced or expired link and another address are refused with a sentence and a fixed reason
-(`server/src/interface/invitations.ts`). A copy without sign-in has no invitations.
+(`server/src/interface/invitations.ts`). A copy without sign-in has no invitations. `/invite` is the copy's own page
+(`index.html`), which takes the token out of its address before it asks the server anything and shows the design
+system's SignIn: the invitation, or the one workspace to pick when the invited address is signed in already
+(`web/src/presentation/invitation.ts`).
 
 **What others change shows by itself.** An open page follows the server's stream of changes (`GET /api/changes`,
 Server-Sent Events), which says only that something this person sees changed. The page then reads the plan as last
@@ -394,14 +397,16 @@ web/src/                    the page (TypeScript)
                             changes.ts (following what others change), rereading.ts and again.ts (the page read again after one),
                             problems.ts (where problems go, for every member),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
-                            signInPage.ts (the page a sign-in ends on), workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
+                            signInPage.ts (the page a sign-in ends on), invitation.ts (inviting by a link, joining with it),
+                            workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
                             setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
                             server, the parts the page keeps)
   infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpEntry.ts,
-                            httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts and workspaceAnswer.ts (the server)
+                            httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts DecideForm, signInHere.ts the ways in for a person not signed in on either;
-                            arriving.ts picks the start's screen: the name, the sign-in or the copy;
+                            invitation.ts SignIn at /invite; arriving.ts picks the page's screen: an invitation, the
+                            name, the sign-in or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time
   index.html, main.ts       the page and its composition root

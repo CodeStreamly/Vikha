@@ -26,7 +26,7 @@ const PAYMENT = 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}';
 const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
 
 /** The windows at an address of their own that only show themselves. */
-const WINDOWS = ['/workspace/delete', '/connect'];
+const WINDOWS = ['/workspace/delete', '/connect', '/invite'];
 
 /** What every GET reads before anything is written: its route and the path asked. */
 const READS: readonly (readonly [string, string])[] = [

@@ -11,7 +11,8 @@ paths:
 
 - **The link's token is never in an address a server reads, a log or a report**: it is the link's fragment
   (`domain/invitation.ts` → `invitationLink`, the only place a link is made), goes to the server in a body, waits for
-  the sign-in in an `HttpOnly` cookie, and is kept only as its SHA-256.
+  the sign-in in an `HttpOnly` cookie, and is kept only as its SHA-256. The page takes it out of its address before it
+  asks anything, and keeps it nowhere.
 - **Holding the link proves nothing.** Whoever joins has signed in by a way the copy offers, with the invited address
   verified; a name typed on a local copy is no proof.
 - **Joining is a POST or a finished sign-in, never a GET that opens the link**: a mail scanner that opens it uses

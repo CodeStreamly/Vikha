@@ -35,14 +35,17 @@ import { openSetup } from './presentation/workspaceSetup.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
 import { arrive } from './presentation/arriving.ts';
+import { mountInvitation } from './presentation/invitation.ts';
+import { inviting } from './application/invitation.ts';
+import { httpInvitations } from './infrastructure/httpInvitations.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
+import { mountSignInHere } from './presentation/signInHere.ts';
 import { readSession, signOut, type PageSession } from './application/session.ts';
 import { httpSession } from './infrastructure/httpSession.ts';
 import { moveToHttps } from './application/secureAddress.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
 import { httpWho } from './infrastructure/httpWho.ts';
-import { enterAs, readsMembers, signInWays } from './application/who.ts';
-import { mountWho } from './presentation/who.ts';
+import { enterAs, readsMembers } from './application/who.ts';
 import { httpMatch } from './infrastructure/httpMatch.ts';
 import { mustMatch, readMatch, skipMatch, type MatchOffer } from './application/match.ts';
 import { matchProps, mountMatch } from './presentation/match.ts';
@@ -89,6 +92,7 @@ const following: Following = {
 };
 const sessions = httpSession(fetchHere);
 const matches = httpMatch(fetchHere);
+const invitations = { server: httpInvitations(fetchHere), reporter };
 
 /** Keep a match (null: nobody), then reload; a refusal goes back to TrackerMatch, which shows it. */
 const keepMatch = (person: string | null): Promise<void> => matches.keep(person).then(reloadHere);
@@ -154,10 +158,9 @@ function follow({ readOver, ...opened }: OpenedParts, started: PageState): void 
 
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
 function openPlan(session: PageSession, entered: Entered): void {
-  const clients = openClients(connections, reporter, () => {
-    redraw();
-  });
+  const clients = openClients(connections, reporter, switcherWiring.redraw);
   const team = new MembersKeeper(members, session.person);
+  const today = new Date().toISOString().slice(0, 10);
   const [people, setup] = [openTeam(team, reporter, readsMembers(session)), openSetup(setups, reporter)];
   const draw = mountPage({
     signedIn: signedInHere(session, entered),
@@ -166,8 +169,8 @@ function openPlan(session: PageSession, entered: Entered): void {
     connections: clients.props,
     workspace: setup.props,
     problems: () => problems.shown(),
-    team: people.state,
-    today: new Date().toISOString().slice(0, 10),
+    team: () => ({ ...people.state(), onInvite: inviting(invitations, today) }),
+    today,
     clock: () => new Date(),
     onRefresh: () => refresh(source),
     /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
@@ -200,13 +203,7 @@ function openPlan(session: PageSession, entered: Entered): void {
 /** Entering a copy on its own machine: a name of the copy's, another typed, or Google; then the chart opens again. */
 function sayWho(session: PageSession): void {
   const who = httpWho(fetchHere);
-  mountWho(window, {
-    enter: (name) => enterAs({ who, sessions, reporter }, name),
-    entered: reloadHere,
-    ways: signInWays(session),
-    names: session.names,
-    start: switcherWiring.start,
-  });
+  mountSignInHere(window, session, { enter: (name) => enterAs({ who, sessions, reporter }, name) });
 }
 
 /** Right after entering, «Which of these is you?» once, when the copy pulls a tracker; else the plan. */
@@ -228,6 +225,7 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
   arrive(window, session, {
     sayWho,
     signIn: mountSignIn,
+    invite: (invited) => void mountInvitation(window, invited, invitations),
     open: (entered) => void openEntered(entered),
   });
 });
