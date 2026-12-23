@@ -9,8 +9,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { NotConnectedError, type TaskSource } from '../../application/ports.ts';
+import { NotConnectedError, type PullState, type TaskSource } from '../../application/ports.ts';
 import { byText } from '../../domain/days.ts';
+import { PULL_FAILURES } from '../../domain/pullFailure.ts';
 import type { SourcedTask } from '../../domain/tasks.ts';
 import { ITEM, parsed } from '../parse.ts';
 import type { RawItem } from './raw.ts';
@@ -19,7 +20,7 @@ import { taskOf } from './tasks.ts';
 
 /**
  * What the last pull left: when, each item's «updated» stamp, how much it fetched and removed, the cache schema and
- * the fields it asked for (a change of either fetches every item again).
+ * the fields it asked for (a change of either fetches every item again); and why the pulls since it failed.
  */
 const STATE = z.object({
   asOf: z.string().optional(),
@@ -28,6 +29,7 @@ const STATE = z.object({
   removed: z.number().int().optional(),
   schema: z.number().int().optional(),
   fields: z.string().optional(),
+  failure: z.enum(PULL_FAILURES).optional(),
 });
 
 /** The state of the cache. */
@@ -84,7 +86,7 @@ export class JiraCache {
 }
 
 /** What the chart reads from the cache on disk, whether or not it can pull from Jira. */
-export class CachedItems implements Omit<TaskSource, 'pull'> {
+export class CachedItems implements Omit<TaskSource, 'pull' | 'pullState'> {
   protected readonly cache: JiraCache;
   readonly #shape: TrackerShape;
 
@@ -113,5 +115,10 @@ export class NoCredentials extends CachedItems implements TaskSource {
   /** Refused: there is no account to pull with. */
   pull(): Promise<void> {
     return Promise.reject(new NotConnectedError(NO_ACCOUNT));
+  }
+
+  /** None: nothing is pulled, so what the cache holds never goes stale. */
+  pullState(): Promise<PullState | null> {
+    return Promise.resolve(null);
   }
 }

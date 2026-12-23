@@ -24,7 +24,7 @@ const systemResolve: Resolve = async (hostname) =>
   (await lookup(hostname, { all: true, order: 'verbatim' })).map(({ address }) => address);
 
 /** A request the tracker's address would send inside the copy's own network, or not over https. */
-class PrivateAddressError extends Error {
+export class PrivateAddressError extends Error {
   /** The error's name, as reports show it. */
   override readonly name = 'PrivateAddressError';
 }

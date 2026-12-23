@@ -45,6 +45,11 @@ test('the stderr line is JSON and scrubbed', () => {
   assert.match(String(line['time']), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00$/u);
 });
 
+test('a report of an error says what caused it, scrubbed too', () => {
+  const line = lineOf(new Error('the tracker did not answer', { cause: raised() }), {});
+  assert.equal(line['message'], 'the tracker did not answer, caused by: refused [money] for [email]');
+});
+
 test('the frames name the functions, innermost last', () => {
   const names = frames(raised()).map((frame) => frame.split(' in ').at(-1));
   assert.deepEqual(names.slice(-2), ['raised', 'refuse']);

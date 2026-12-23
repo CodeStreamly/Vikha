@@ -17,6 +17,7 @@ export { PROBLEM_RULES, type Problem, type ProblemRule } from './problem.ts';
 export { keptProblems } from './problemFilter.ts';
 export { problemsOf } from './problems.ts';
 export { problemSettingsOf } from './problemSettings.ts';
+export type * from './planSync.ts';
 export { filterPlan, isFiltering, type LeftOut, type PlanFilter } from './planFilter.ts';
 export type * from './settings.ts';
 export { Serial } from './serial.ts';

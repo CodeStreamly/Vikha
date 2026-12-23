@@ -4,6 +4,7 @@
 import type { CostAction, LogEntry, NightRun } from '@vikha/domain';
 import type { KeptSettings } from '../domain/conflict.ts';
 import type { RawPaymentsDoc } from '../domain/raw.ts';
+import type { PullFailure } from '../domain/pullFailure.ts';
 import type { StoredCost } from '../domain/stored.ts';
 import type { SourcedTask } from '../domain/tasks.ts';
 import type { Team } from '../domain/team.ts';
@@ -13,6 +14,7 @@ import type { Opened } from './paymentPorts.ts';
 
 export type { AgentAccessStore, Moment, ReturnMarks, Secrets } from './accessPorts.ts';
 export type { ChangeFeed } from './changePorts.ts';
+export type { PullFailure } from '../domain/pullFailure.ts';
 export type { Opened, PaymentsStore, PaymentStep, TermsStep } from './paymentPorts.ts';
 export type { CopyClients, EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { BuildFeed, ChannelStore } from './updatePorts.ts';
@@ -31,6 +33,11 @@ export type {
 /** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */
 export class NotConnectedError extends Error {}
 
+/** How the pulls of a task source go: why the last one failed, null when it did not. */
+export interface PullState {
+  readonly failure: PullFailure | null;
+}
+
 /** The chart's copy of the team's task source. */
 export interface TaskSource {
   /** Fetch what changed in the source since the last pull; rejects when it cannot be read, with NotConnectedError when none is set. */
@@ -39,6 +46,8 @@ export interface TaskSource {
   tasks(): Promise<SourcedTask[]>;
   /** When the source was last pulled, `2026-12-03T19:40` in the team's time; empty before the first pull. */
   pulledAt(): Promise<string>;
+  /** How its pulls go, kept with the tasks; null when nothing can go stale: no source is set, or it is an invented one. */
+  pullState(): Promise<PullState | null>;
 }
 
 /** The page that ranks the projects. */

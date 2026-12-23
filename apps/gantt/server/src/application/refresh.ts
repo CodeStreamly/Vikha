@@ -7,12 +7,13 @@
  * Payments, procurements and fees come from our database; a receipt or a procurement saved puts them into the last
  * plan again without pulling the tasks. A source other than the task source that cannot be read does not cost the
  * plan: the plan is built without it and the reason is listed in `notes`. The task source failing on a pull is an error: the caller keeps the last
- * plan and the page says the refresh failed.
+ * plan and the page says the refresh failed; why it failed is on the plan (`sync`) until a pull works again.
  */
 import type { GanttPlan } from '@vikha/domain';
 import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
 import type { Built } from '../domain/seen.ts';
+import { pullFailureWords, type PullFailure } from '../domain/pullFailure.ts';
 import { costShown } from '../domain/stored.ts';
 import { TIME_OFF_NOTE, type TimeOff } from '../domain/timeOff.ts';
 import type { Clock, CostsStore, PaymentsStore, Priorities, TaskSource, TeamSource, TimeOffCalendar } from './ports.ts';
@@ -42,6 +43,8 @@ export class PlanService {
   readonly #src: PlanSources;
   #priorities: Record<string, number> = {};
   #last: Built | null = null;
+  /** The time zone the last build's times are in. */
+  #timezone = '';
   readonly #line = new Serial();
   #opening: () => Promise<void> = () => Promise.resolve();
 
@@ -63,17 +66,29 @@ export class PlanService {
     await this.#opening();
     return this.#line.run(async () => {
       this.#last = this.#last === null ? await this.#build(false) : await this.#repaid(this.#last);
-      return this.#last;
+      return this.#synced(this.#last);
     });
   }
 
-  /** Pull the task source and build again, then tell whoever follows the workspace. */
+  /**
+   * Pull the task source and build again, then tell whoever follows the workspace; a pull that fails for another
+   * reason than the one before tells them too.
+   *
+   * @throws an Error saying why the source could not be read in Vikha's own words, its `cause` what the source said.
+   */
   async refresh(): Promise<Built> {
     await this.#opening();
     return this.#line.run(async () => {
-      this.#last = await this.#build(true);
+      const before = await this.#failure();
+      try {
+        this.#last = await this.#build(true);
+      } catch (error) {
+        const failure = await this.#failure();
+        if (failure !== before) await this.#src.tell?.();
+        throw failure === null ? error : new Error(pullFailureWords(failure), { cause: error });
+      }
       await this.#src.tell?.();
-      return this.#last;
+      return this.#synced(this.#last);
     });
   }
 
@@ -87,6 +102,19 @@ export class PlanService {
   /** When the task source was last pulled. */
   pulledAt(): Promise<string> {
     return this.#src.tasks.pulledAt();
+  }
+
+  /** Why the last pull failed; null when it did not. */
+  async #failure(): Promise<PullFailure | null> {
+    return (await this.#src.tasks.pullState())?.failure ?? null;
+  }
+
+  /** The built plan saying how the pulls go, where there is a task source to pull. */
+  async #synced({ plan, notes }: Built): Promise<Built> {
+    const state = await this.#src.tasks.pullState();
+    if (state === null) return { plan, notes };
+    const error = state.failure === null ? {} : { error: pullFailureWords(state.failure) };
+    return { plan: { ...plan, sync: { timezone: this.#timezone, ...error } }, notes };
   }
 
   /** The built plan with the payments read again. */
@@ -127,10 +155,12 @@ export class PlanService {
       await this.#readPriorities(notes);
     }
     const timeOff = await this.#events(notes);
-    const { tasks, team, clock } = this.#src;
+    const { tasks, team: people, clock } = this.#src;
+    const team = await people.read();
+    this.#timezone = team.timezone;
     const plan = buildPlan({
       tasks: await tasks.tasks(),
-      team: await team.read(),
+      team,
       timeOff,
       priorities: this.#priorities,
       today: clock.today(),

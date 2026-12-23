@@ -1,0 +1,69 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/** What GanttApp is told of how fresh the tasks are (#128): as the plan opened, a refresh since it, and the next plan. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Opened, Refreshed } from '../../../src/application/loadPlan.ts';
+import type { PulledPlan } from '../../../src/application/ports.ts';
+import { prepare } from '../../../src/domain/plan.ts';
+import { watchingFreshness } from '../../../src/presentation/freshness.ts';
+import { plan } from '../../fixtures.ts';
+
+/** The page opened on the last plan, whose pulls go this way. */
+function makeOpened(sync?: PulledPlan['sync']): Opened {
+  return { plan: { ...plan(), ...(sync && { sync }) }, strip: 'refreshFailed', state: 'ready' };
+}
+
+/** How the pulls go after a failure. */
+const FAILED = { timezone: 'Europe/Kyiv', error: 'the access token has expired or was revoked' };
+
+/** The watch at 20:00 UTC on 3 Dec 2026, and a refresh through it that brings this. */
+function makeWatch() {
+  const watch = watchingFreshness(() => new Date('2026-12-03T20:00:00Z'));
+  const refresh = (sync?: PulledPlan['sync']): Promise<Refreshed> =>
+    watch.refreshing(() => Promise.resolve({ data: prepare(plan()), ...(sync && { sync }) }))();
+  return { props: watch.props, refreshing: watch.refreshing, refresh };
+}
+
+void test("AC1: the time now is on the clock the plan's times are written by, whatever zone the viewer is in", () => {
+  const { props } = makeWatch();
+  assert.deepEqual(
+    ['Europe/Kyiv', 'America/New_York'].map((timezone) => props(makeOpened({ timezone })).now),
+    ['2026-12-03T22:00', '2026-12-03T15:00'],
+  );
+});
+
+void test('AC2: the reason of the last failure goes to GanttApp as the server said it; none is null', () => {
+  const { props } = makeWatch();
+  assert.deepEqual(
+    [props(makeOpened(FAILED)).syncError, props(makeOpened({ timezone: 'UTC' })).syncError],
+    ['the access token has expired or was revoked', null],
+  );
+});
+
+void test('AC4: a refresh that brings fresh data takes the reason away on the next draw; one that fails keeps it', async () => {
+  const { props, refresh, refreshing } = makeWatch();
+  const opened = makeOpened(FAILED);
+  props(opened);
+  await assert.rejects(refreshing(() => Promise.reject(new Error('Tracker down')))(), /Tracker down/u);
+  const afterFailure = props(opened).syncError;
+  await refresh({ timezone: 'Europe/Kyiv' });
+  assert.deepEqual(
+    [afterFailure, props(opened).syncError, props(opened).syncError],
+    ['the access token has expired or was revoked', null, null],
+  );
+});
+
+void test('AC4: a plan opened again after a refresh is the newer word: its failure is told', async () => {
+  const { props, refresh } = makeWatch();
+  props(makeOpened(FAILED));
+  await refresh({ timezone: 'Europe/Kyiv' });
+  const later = makeOpened({ timezone: 'UTC', error: 'the tracker did not answer' });
+  assert.equal(props(later).syncError, 'the tracker did not answer');
+});
+
+void test('AC5: with no tracker, while loading and with no plan, GanttApp is told no time, so nothing is stale', () => {
+  const { props } = makeWatch();
+  const error: Opened = { plan: null, strip: '', state: 'error', code: null };
+  assert.deepEqual([props(makeOpened()), props('loading'), props(error)], [{}, {}, {}]);
+});

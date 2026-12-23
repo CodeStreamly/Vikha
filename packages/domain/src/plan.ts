@@ -11,6 +11,7 @@
  */
 
 import type { GanttCharter } from './charter.ts';
+import type { PlanSync } from './planSync.ts';
 
 /** An ISO day, `2026-12-01`. */
 export type IsoDate = string;
@@ -229,6 +230,7 @@ export interface UnplacedPayment {
 export interface GanttPlan {
   today: IsoDate;
   asOf: string;
+  sync?: PlanSync;
   historyStart: IsoDate;
   /** The address a task's key is appended to, to open it in its source; empty when there is none. */
   taskUrlBase: string;

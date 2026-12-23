@@ -10,7 +10,7 @@
  * today is always the real one. A person is named by their id, so the chart shows the team's own names
  * (`domain/people.ts`).
  */
-import type { Priorities, TaskSource } from '../../application/ports.ts';
+import type { Priorities, PullState, TaskSource } from '../../application/ports.ts';
 import type { SourcedTask } from '../../domain/tasks.ts';
 import { ranksOn, workOn } from './work.ts';
 
@@ -44,6 +44,11 @@ export class DemoTracker implements TaskSource, Priorities {
   /** Now: it is read whenever it is asked. */
   pulledAt(): Promise<string> {
     return Promise.resolve(this.#clock.minute());
+  }
+
+  /** None: invented tasks never go stale. */
+  pullState(): Promise<PullState | null> {
+    return Promise.resolve(null);
   }
 
   /** The projects under way and ahead, the latest started first. */

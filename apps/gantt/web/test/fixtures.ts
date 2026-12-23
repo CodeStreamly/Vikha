@@ -4,7 +4,7 @@
  * The page's test data and fakes, all invented: no client data.
  */
 import type { GanttCost, GanttPayment, PaymentLogEntry } from '../../design-system/index.d.ts';
-import type { ErrorReporter, ReportContext, PlanSource, SharedSettings } from '../src/application/ports.ts';
+import type { ErrorReporter, ReportContext, PlanSource, PulledPlan, SharedSettings } from '../src/application/ports.ts';
 import type { ServerPlan } from '../src/domain/plan.ts';
 import type { ServerUpdates } from '@vikha/domain';
 
@@ -43,11 +43,11 @@ export function plan(items: string[] = ['DEMO-1', 'DEMO-2']): ServerPlan {
 
 /** A PlanSource whose answers are given: a plan, or an error. */
 export function source(
-  refreshAnswer: ServerPlan | Error,
-  lastAnswer: ServerPlan | Error,
+  refreshAnswer: PulledPlan | Error,
+  lastAnswer: PulledPlan | Error,
 ): PlanSource & { calls: string[] } {
   const calls: string[] = [];
-  const answer = async (name: string, a: ServerPlan | Error): Promise<ServerPlan> => {
+  const answer = async (name: string, a: PulledPlan | Error): Promise<PulledPlan> => {
     calls.push(name);
     if (a instanceof Error) throw a;
     return a;

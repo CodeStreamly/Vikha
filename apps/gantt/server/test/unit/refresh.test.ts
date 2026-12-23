@@ -47,6 +47,11 @@ class FakeTasks implements TaskSource {
   pulledAt(): Promise<string> {
     return Promise.resolve('2026-12-03T19:40');
   }
+
+  /** Nothing said of its pulls. */
+  pullState(): Promise<null> {
+    return Promise.resolve(null);
+  }
 }
 
 /** A source that fails. */

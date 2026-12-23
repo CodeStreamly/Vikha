@@ -1,0 +1,39 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * How fresh the tasks are, as GanttApp is told it: the time now on the clock the plan's times are written by, and why
+ * the last pull failed.
+ *
+ * @remarks
+ * GanttApp counts the age, holds it to the workspace's threshold and draws the strip itself.
+ */
+import type { GanttAppProps } from '../../../design-system/index.d.ts';
+import type { Opened, Refreshed } from '../application/loadPlan.ts';
+import { minuteIn } from '../domain/wallClock.ts';
+
+/** What is known of the pulls while the page is open. */
+interface FreshnessWatch {
+  /** The refresh, how the pulls go heard from each plan it brings. */
+  readonly refreshing: (refresh: () => Promise<Refreshed>) => () => Promise<Refreshed>;
+  /** The time now and the last failure at this draw; neither where nothing can go stale (no tracker, the demo). */
+  readonly props: (opened: Opened | 'loading') => Pick<GanttAppProps, 'now' | 'syncError'>;
+}
+
+/** Watch how the pulls go: as the plan opened last says, or a refresh since it. */
+export function watchingFreshness(clock: () => Date): FreshnessWatch {
+  let shown: Opened | 'loading' = 'loading';
+  let refreshed: Refreshed | null = null;
+  return {
+    refreshing: (refresh) => async () => {
+      refreshed = await refresh();
+      return refreshed;
+    },
+    props: (opened) => {
+      if (opened !== shown) refreshed = null;
+      shown = opened;
+      const plan = opened === 'loading' ? null : opened.plan;
+      const { sync } = refreshed ?? plan ?? {};
+      return sync === undefined ? {} : { now: minuteIn(clock(), sync.timezone), syncError: sync.error ?? null };
+    },
+  };
+}

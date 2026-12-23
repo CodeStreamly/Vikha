@@ -17,6 +17,7 @@ export function makePlanSources(payments: MemoryPayments, costs: CostsStore | nu
     pull: () => Promise.resolve(),
     tasks: () => Promise.resolve(sourcedTasks()),
     pulledAt: () => Promise.resolve('2026-12-03T19:40'),
+    pullState: () => Promise.resolve(null),
   };
   return { tasks, team: { read: () => Promise.resolve(team()) }, payments, clock: CLOCK, costs };
 }

@@ -183,6 +183,7 @@ function openPlan(session: PageSession, entered: Entered): void {
     problems: () => problems.shown(),
     team: people.state,
     today: new Date().toISOString().slice(0, 10),
+    clock: () => new Date(),
     onRefresh: () => refresh(source),
     /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
     onSettings: (reported) => keepSettings({ keeper, reporter }, reported),

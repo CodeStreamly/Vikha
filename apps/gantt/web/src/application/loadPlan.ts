@@ -9,9 +9,8 @@
  */
 import type { GanttLoadResult } from '../../../design-system/index.d.ts';
 import { prepare } from '../domain/plan.ts';
-import type { ServerPlan } from '../domain/plan.ts';
 import { orReported } from './fallback.ts';
-import { NotConnectedError, ServerFailureError, type ErrorReporter, type PlanSource } from './ports.ts';
+import { NotConnectedError, ServerFailureError, type ErrorReporter, type PlanSource, type PulledPlan } from './ports.ts';
 
 /** The strip above the chart: none, or the notice that the pull failed and the last plan is shown. */
 type Strip = '' | 'refreshFailed';
@@ -24,17 +23,20 @@ type Strip = '' | 'refreshFailed';
  * `connected` is false when the pull found no task source connected.
  */
 export type Opened = { readonly connected?: false } & (
-  | { readonly plan: ServerPlan; readonly strip: Strip; readonly state: 'ready' | 'empty' }
+  | { readonly plan: PulledPlan; readonly strip: Strip; readonly state: 'ready' | 'empty' }
   | { readonly plan: null; readonly strip: ''; readonly state: 'error'; readonly code: string | null }
 );
 
+/** What a refresh gives GanttApp, with how the pulls go. */
+export type Refreshed = GanttLoadResult & Pick<PulledPlan, 'sync'>;
+
 /** What the pull gave: the new plan, or why there is none. */
 interface Pulled {
-  readonly plan: ServerPlan | null;
+  readonly plan: PulledPlan | null;
   readonly error: unknown;
 }
 
-function stateOf(plan: ServerPlan): 'ready' | 'empty' {
+function stateOf(plan: PulledPlan): 'ready' | 'empty' {
   return plan.items.length > 0 ? 'ready' : 'empty';
 }
 
@@ -69,7 +71,7 @@ export async function open(source: PlanSource, reporter: ErrorReporter): Promise
 /**
  * The chart over the plan read again: the strip and «no tracker» stay while nobody pulled since the page opened.
  */
-export function openedAgain(before: Opened, plan: ServerPlan): Opened {
+export function openedAgain(before: Opened, plan: PulledPlan): Opened {
   const isPulled = before.plan !== null && before.plan.asOf !== plan.asOf;
   const unconnected = before.connected === false && !isPulled ? { connected: false as const } : {};
   return { plan, strip: isPulled ? '' : before.strip, state: stateOf(plan), ...unconnected };
@@ -82,6 +84,7 @@ export function openedAgain(before: Opened, plan: ServerPlan): Opened {
  * The plan carries its own times (`asOf`, `paymentsAsOf`). Rejects when the pull fails, so GanttApp keeps the plan it
  * has; with no task source connected, with a {@link NotConnectedError}, which GanttApp says calmly.
  */
-export async function refresh(source: PlanSource): Promise<GanttLoadResult> {
-  return { data: prepare(await source.refresh()) };
+export async function refresh(source: PlanSource): Promise<Refreshed> {
+  const { sync, ...plan } = await source.refresh();
+  return { data: prepare(plan), ...(sync && { sync }) };
 }

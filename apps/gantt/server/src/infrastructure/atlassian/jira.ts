@@ -8,10 +8,11 @@
  * its worklogs, and kept in the cache folder one file per item, so a pull after the first takes a few seconds.
  */
 import type { z } from 'zod';
-import type { TaskSource } from '../../application/ports.ts';
+import type { PullState, TaskSource } from '../../application/ports.ts';
 import { nonZero } from '../../domain/values.ts';
 import { CHANGELOG_PAGE, ITEM, parsed, SEARCH_PAGE, WORKLOG_PAGE } from '../parse.ts';
 import { CachedItems, type JiraCache } from './cache.ts';
+import { failureOf } from './failure.ts';
 import { trackerFields } from './issues.ts';
 import { USUAL_SHAPE, type TrackerShape } from './shape.ts';
 import type { RawHistory, RawItem, RawWorklog } from './raw.ts';
@@ -156,8 +157,23 @@ export class JiraMirror extends CachedItems implements TaskSource {
     this.#minute = minute;
   }
 
-  /** Fetch what changed since the last pull, forget what was removed, and say so on stderr. */
+  /** Fetch what changed since the last pull; a failure is kept in the cache, beside when it was last pulled. */
   async pull(): Promise<void> {
+    try {
+      await this.#fetch();
+    } catch (error: unknown) {
+      this.cache.writeState({ ...this.cache.state(), failure: failureOf(error) });
+      throw error;
+    }
+  }
+
+  /** Why the last pull failed, as the cache keeps it. */
+  pullState(): Promise<PullState | null> {
+    return Promise.resolve({ failure: this.cache.state().failure ?? null });
+  }
+
+  /** Fetch what changed since the last pull, forget what was removed, and say so on stderr. */
+  async #fetch(): Promise<void> {
     const index = await this.#api.index();
     const state = this.cache.state();
     const fields = trackerFields(this.#api.shape).join(',');

@@ -49,6 +49,7 @@ const unused = (): Promise<never> => Promise.reject(new Error('unused'));
 export function makePropDeps(heard: unknown[] = []): PropDeps {
   return {
     today: '2026-12-03',
+    clock: () => new Date('2026-12-03T18:00:00Z'),
     problems: () => ({ to: 'github' }),
     onRefresh: unused,
     onSettings: (s) => {

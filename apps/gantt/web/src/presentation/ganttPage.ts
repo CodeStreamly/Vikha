@@ -14,19 +14,15 @@
  */
 import { SUPPORT } from '../domain/support.ts';
 import type { ReactElement } from 'react';
-import type {
-  GanttAppProps,
-  GanttLoadResult,
-  GanttSettingsShape,
-  SignInProps,
-} from '../../../design-system/index.d.ts';
+import type { GanttAppProps, GanttSettingsShape, SignInProps } from '../../../design-system/index.d.ts';
 import { refreshing, withMembers, type TeamState } from './members.ts';
 import { keepingPlan } from './keptPlan.ts';
 import { whoProps, type SignedInHere } from './signedIn.ts';
 import type { SharedSettings } from '../application/ports.ts';
-import type { Opened } from '../application/loadPlan.ts';
+import type { Opened, Refreshed } from '../application/loadPlan.ts';
 import { DOMAIN_RULES } from '../application/rules.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
+import { watchingFreshness } from './freshness.ts';
 import { watchingTracker } from './tracker.ts';
 import type { VersionProps } from './versionProps.ts';
 import { helpProps, type HelpDeps } from './helpProps.ts';
@@ -61,7 +57,8 @@ interface PageDeps extends HelpDeps {
   /** «Team and access», as it stands at each draw (presentation/members.ts). */
   readonly team: () => TeamState;
   readonly today: string;
-  readonly onRefresh: () => Promise<GanttLoadResult>;
+  readonly clock: () => Date;
+  readonly onRefresh: () => Promise<Refreshed>;
   /**
    * Hears every settings change, as the shared part the host keeps.
    *
@@ -132,11 +129,13 @@ export function mountPage(
   const root = ReactDOM.createRoot(host);
   const kept = keepingPlan();
   const tracker = watchingTracker();
-  const onRefresh = tracker.refreshing(refreshing(deps));
+  const freshness = watchingFreshness(deps.clock);
+  const onRefresh = tracker.refreshing(refreshing({ ...deps, onRefresh: freshness.refreshing(deps.onRefresh) }));
   const wired: PropDeps = { ...deps, onRefresh, share: (s) => Vikha.GanttSettings.shared(s) };
   return function draw(opened, settings) {
     const props: GanttAppProps = {
       ...appProps(opened, wired, settings),
+      ...freshness.props(opened),
       ...deps.versionProps(),
       ...deps.connections(),
       ...tracker.props(opened, deps.workspace(), () => {

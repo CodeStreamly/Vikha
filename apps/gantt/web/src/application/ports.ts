@@ -6,7 +6,7 @@
  * @remarks
  * Infrastructure implements these ports.
  */
-import type { GanttCost, IsoDate, WorkspaceChange, WorkspaceMember, WorkspaceView, WorkspaceWhy } from '@vikha/domain';
+import type { GanttCost, IsoDate, PlanSync, WorkspaceChange, WorkspaceMember, WorkspaceView, WorkspaceWhy } from '@vikha/domain';
 import type {
   CostChange,
   GanttSettingsShape,
@@ -18,12 +18,15 @@ import type {
 import type { ServerPlan } from '../domain/plan.ts';
 import type { KeptSetup } from './setupParts.ts';
 
+/** The plan, and how the pulls of its tasks go: no `sync` where nothing can go stale (no tracker, the demo). */
+export type PulledPlan = ServerPlan & { readonly sync?: PlanSync };
+
 /** The plan, built by the server from the tasks. */
 export interface PlanSource {
   /** Pull the tasks and build the plan again; rejects when the pull fails. */
-  refresh(): Promise<ServerPlan>;
+  refresh(): Promise<PulledPlan>;
   /** The plan as last built, without pulling; rejects when the server cannot be reached. */
-  last(): Promise<ServerPlan>;
+  last(): Promise<PulledPlan>;
 }
 
 /** The settings kept for everyone: all but the viewer's own language and theme (GanttSettings.shared). */

@@ -98,7 +98,8 @@ export const READINGS: readonly Registering[] = [
       'given together must all hold; a parent does not come with its children. A task’s blockedBy names the tasks ' +
       'that block it. Payments and procurements come with a project or a period, not with a filter of tasks, and a ' +
       'problem with the task or payment it is about. The answer’s filter says what was applied, how much was left ' +
-      'out and what is not known.',
+      'out and what is not known. asOf says when the tasks were read, in the time zone of sync; sync.error, when ' +
+      'there, says why reading them again failed.',
     run: planFor,
   }),
   tool({

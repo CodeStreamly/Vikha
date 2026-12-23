@@ -172,6 +172,7 @@ function tasksOf(workspace: Workspace | null): TaskSource {
     pull: () => (isDemo ? Promise.resolve() : Promise.reject(new Error('No tracker account'))),
     tasks: () => Promise.resolve(isDemo ? sourcedTasks() : []),
     pulledAt: () => Promise.resolve(isDemo ? '2026-12-03T19:40' : ''),
+    pullState: () => Promise.resolve(null),
   };
 }
 

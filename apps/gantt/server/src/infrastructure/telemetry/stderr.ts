@@ -15,9 +15,10 @@ export function errorName(error: unknown): string {
   return error instanceof Error ? error.constructor.name : 'Error';
 }
 
-/** The message of anything thrown, as text. */
+/** The message of anything thrown, as text, with that of what caused it. */
 export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  if (!(error instanceof Error)) return String(error);
+  return error.cause === undefined ? error.message : `${error.message}, caused by: ${errorText(error.cause)}`;
 }
 
 /**

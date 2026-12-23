@@ -115,3 +115,10 @@ void test('a page that opened with an error shows the plan once there is one, st
     ],
   );
 });
+
+void test('AC4: a refresh says how the pulls go now, beside the plan it brings; one with nothing to say is silent', async () => {
+  const unused = new Error('unused');
+  const fresh = await refresh(source({ ...plan(), sync: { timezone: 'Europe/Kyiv' } }, unused));
+  const silent = await refresh(source(plan(), unused));
+  assert.deepEqual([fresh.sync, 'sync' in silent], [{ timezone: 'Europe/Kyiv' }, false]);
+});

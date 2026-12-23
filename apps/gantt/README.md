@@ -312,6 +312,10 @@ With the tracker's account set, the server also pulls it every fifteen minutes, 
 (a fresh install shows its plan without a «Refresh»), as a job in a
 pg-boss queue in the app's own PostgreSQL: a failed pull is tried again up to five times, a minute and then longer
 apart, and one that fails every time is reported.
+Why the last pull failed is kept with the tasks (`state.json` of the task copy) as a kind of failure, never the tracker's
+own words, and leaves on the plan as `sync` (`server/src/domain/pullFailure.ts`), for an agent too. Once the tasks are
+older than the threshold in Settings, GanttApp draws a strip over every screen with their time, their age and that
+reason; a workspace with no tracker, and the demo, have no `sync` and no strip.
 `docker compose logs -f` shows what was pulled and every payment that could not be placed. Nothing has to stay open:
 the containers read the chart's code from this checkout and pick up changes by themselves (the server restarts under
 `node --watch`, the page rebuilds under esbuild's watch); `up -d --build` again only when a lock file changes.
