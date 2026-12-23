@@ -152,7 +152,7 @@ export function fee(over: Partial<GanttCost> = {}): GanttCost {
     title: 'Referral fee',
     vendor: '',
     project: null,
-    payments: ['PL-044'],
+    payments: ['PL-1'],
     amount: 300,
     currency: 'USD',
     billing: 'once',

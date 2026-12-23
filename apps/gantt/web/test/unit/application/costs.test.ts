@@ -9,7 +9,7 @@ import type { CostChange, GanttCost } from '../../../../design-system/index.d.ts
 import { saveCost } from '../../../src/application/costs.ts';
 import { fee as feeCost } from '../../fixtures.ts';
 
-const fee: GanttCost = feeCost({ project: 'abe', payments: ['PL-050'], amount: 3762, from: '2026-05-01' });
+const fee: GanttCost = feeCost({ project: 'acme', payments: ['PL-1'], amount: 250, from: '2026-03-01' });
 const change: CostChange = { action: 'cost.add', by: 'dev-1', comment: 'Payments 2026', summary: 'Added' };
 
 void test('a procurement goes to the store with its change; the kept one comes back', async () => {

@@ -39,7 +39,7 @@ void test('a fee is a new referral fee of 300 USD paid once for one payment', ()
   const cost = fee();
   assert.deepEqual(
     [cost.id, cost.kind, cost.amount, cost.currency, cost.billing, cost.payments, cost.owner],
-    [null, 'fee', 300, 'USD', 'once', ['PL-044'], null],
+    [null, 'fee', 300, 'USD', 'once', ['PL-1'], null],
   );
 });
 
