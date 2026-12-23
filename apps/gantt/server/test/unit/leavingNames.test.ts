@@ -153,6 +153,32 @@ test('a name left is kept beside others when it reads as an id the project alrea
   );
 });
 
+/** The names the project had once one who sees it alone calls it «Garden» beside these, records kept under these ids. */
+function leftToOne(held: KnownProject, others: readonly KnownProject[], kept: readonly string[] = []): string[] {
+  const changing = makeChanging({ projects: [held.id], keptUnder: new Set(kept) });
+  return changedProject([held, others], { name: 'Garden' }, changing).project.formerNames.map(({ name }) => name);
+}
+
+test('one who sees only some projects leaves theirs only an old name they could give it by hand', () => {
+  const [works, own] = [makeCalled('Works'), makeCalled('Works', { id: 'works' })];
+  const alike = makeKnown({ id: 'yard', name: 'Works \u00e9', sources: [] });
+  assert.deepEqual(
+    [
+      leftToOne(works, []),
+      leftToOne(works, [], ['works']),
+      leftToOne(works, [alike]),
+      leftToOne(own, [alike], ['works']),
+    ],
+    [['Works'], [], [], ['Works']],
+  );
+});
+
+test('one who sees every project leaves it an old name that reads as an id records are kept under', () => {
+  const changing = makeChanging({ keptUnder: new Set(['works']) });
+  const { project } = changedProject([makeCalled('Works'), []], { name: 'Garden' }, changing);
+  assert.deepEqual(project.formerNames, [{ name: 'Works', until: TODAY }]);
+});
+
 test('a renamed project keeps the names it had before, though another is or was called so', () => {
   const formerNames = ['Lumen', 'Lumen Works'].map((name) => ({ name, until: null }));
   assert.deepEqual(left(makeCalled('Yard', { formerNames }), [makeLumen()]), [

@@ -331,8 +331,9 @@ The first open pulls the whole Jira project (a minute or two); after that each o
 A project renamed in Jira stays the same project: Vikha knows it by the id of its option in the «Project» field, which a
 rename keeps, so its payments, procurements and access stay on it and the old name joins its former names with the day
 Vikha saw the change (`server/src/domain/projects.ts`). Renamed in Jira or in Vikha, a project does not keep an old name
-that another project has or had, or that reads as the id of another or as one a former name of another gives; the
-history of a change made in Vikha tells the old name either way.
+that another project has or had, or that reads as the id of another or as one a former name of another gives; renamed
+in Vikha by one who sees only some projects, it keeps only an old name that person could give it by hand; the history
+of a change made in Vikha tells the old name either way.
 A tracker that gives no such id leaves the name as the only thing a project is known by. A project Jira sends for the
 first time, and a task that comes with no id, join the project Jira itself called so or, among those with no id from
 Jira, the one that had the name before anyone changed it in Vikha. A name typed in Vikha brings neither.

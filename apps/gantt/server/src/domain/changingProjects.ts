@@ -6,12 +6,14 @@
  * @remarks
  * What was before is read from the project as kept and what changed is told by the server, never taken from the page.
  * A renamed project keeps its old name among those it had, so a record under that name still finds it, unless another
- * project has or had the name or the id it reads as; the history says the old name either way. A name or a code another
+ * project has or had the name or the id it reads as, or its person may not give it that name; the history says the old
+ * name either way. A name or a code another
  * project has, or a name it had, is refused; one the project itself already has or had is not asked about again, so two
  * projects that came from their sources under one name can still be changed.
  *
  * @security one who sees only some projects - gives theirs no name that reads as an id another project has, its former
- * names give or its name now reads as, nor one payments or procurements are kept under (`projectClaims.ts`)
+ * names give or its name now reads as, nor one payments or procurements are kept under (`projectClaims.ts`); the name
+ * a project leaves is held to the same
  */
 import type { FormerName, IsoDate, ProjectChange, ProjectNaming } from '@vikha/domain';
 import { claimProblem, type Claim, type ClaimedBeside } from './projectClaims.ts';
@@ -63,9 +65,12 @@ function namingOf({ name, code, formerNames }: KnownProject): ProjectNaming {
   return { name, code: code ?? null, formerNames: [...formerNames] };
 }
 
-/** The name a renamed project leaves, with today; none when it may not keep it beside the others. */
-function leftBy([held, others]: PickedOut, today: IsoDate): FormerName[] {
-  return canKeepName(held, held.name, others) ? [{ name: held.name, until: today }] : [];
+/** The name a renamed project leaves, with today; none when it may not keep it beside the others, or by its person. */
+function leftBy(beside: ClaimedBeside, today: IsoDate): FormerName[] {
+  const { held, others } = beside;
+  const isKept =
+    canKeepName(held, held.name, others) && claimProblem({ field: 'formerNames', said: held.name }, beside) === null;
+  return isKept ? [{ name: held.name, until: today }] : [];
 }
 
 /** The names the project had once it is called `name`: these, but for its name now, and the one it leaves if renamed. */
@@ -94,8 +99,8 @@ function lineBefore(held: KnownProject, step: number): ProjectStep {
 }
 
 /** What the project is to be called, whole, and the words its summary starts with. */
-function askedOf(among: PickedOut, asked: NamingAsked, today: IsoDate): readonly [ProjectNaming, string] {
-  const [held] = among;
+function askedOf(beside: ClaimedBeside, asked: NamingAsked, today: IsoDate): readonly [ProjectNaming, string] {
+  const { held } = beside;
   if ('step' in asked) {
     const { at, before } = lineBefore(held, asked.step);
     return [before, `Restored as before ${at.replace('T', ' ')}`];
@@ -104,7 +109,7 @@ function askedOf(among: PickedOut, asked: NamingAsked, today: IsoDate): readonly
   const name = (asked.name ?? now.name).trim();
   const code = asked.code === undefined ? now.code : filled(asked.code?.trim().toUpperCase());
   const formerNames = asked.formerNames === undefined ? now.formerNames : saidOf(held, asked.formerNames);
-  const former = formerOf(held.name, { name, code, formerNames }, leftBy(among, today));
+  const former = formerOf(held.name, { name, code, formerNames }, leftBy(beside, today));
   return [{ name, code, formerNames: former }, 'Project changed'];
 }
 
@@ -201,8 +206,9 @@ export function changedProject(among: PickedOut, asked: NamingAsked, changing: P
   const { change, people, projects, keptUnder, today, at } = changing;
   const problem = reasonProblem(change, people);
   if (problem !== null) throw new RefusedError(problem);
-  const [next, heading] = askedOf(among, asked, today);
-  checked(next, { held, others, projects, keptUnder });
+  const beside = { held, others, projects, keptUnder };
+  const [next, heading] = askedOf(beside, asked, today);
+  checked(next, beside);
   const before = namingOf(held);
   const changes = changesOf(before, next);
   if (changes.length === 0) throw new RefusedError('Nothing to change: the project is already called so.');
