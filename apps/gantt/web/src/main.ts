@@ -61,12 +61,9 @@ const source = httpPlanSource(fetchHere);
 const settings = httpSettings(fetchHere);
 const payments = httpPayments(fetchHere);
 const keeper = new SettingsKeeper(settings);
-const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), {
-  settings: keeper,
-  reporter,
-});
+const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), { settings: keeper, reporter });
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
-const team = new MembersKeeper(httpMembers(fetchHere));
+const members = httpMembers(fetchHere);
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), `${window.location.origin}/mcp`);
 /** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
 const VERSION_CHECK_MS = 300_000;
@@ -175,6 +172,7 @@ function follow(opened: OpenedParts, started: PageState): void {
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
 function openPlan(session: PageSession, entered: Entered): void {
   const clients = openClients();
+  const team = new MembersKeeper(members, session.person);
   const [people, setup] = [openTeam(team, reporter, readsMembers(session)), openSetup(setups, reporter)];
   const draw = mountPage({
     signedIn: signedInHere(session, entered),

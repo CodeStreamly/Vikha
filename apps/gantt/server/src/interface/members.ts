@@ -7,9 +7,12 @@
  * @remarks
  * Only where sign-in is set up: without it nobody signs in, so nobody has access of their own. The rights guard lets
  * a person see the list with the people area and change it with its edit (`rights.ts`); the use case holds the rules
- * again (`domain/members.ts`). Answers: 200, 400 a malformed body, 403 not allowed, 422 no workspace.
+ * again (`domain/members.ts`). One with no card on the team is listed by their email, `person` null; an owner off the
+ * team who entered by name has neither, and is left out. Answers: 200, 400 a malformed body, 403 not allowed, 422 no workspace.
  */
+import type { WorkspaceMember } from '@vikha/domain';
 import type { Hono } from 'hono';
+import { mailboxOf } from '../domain/enteredNames.ts';
 import { NotAllowedError } from '../domain/members.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { memberSave } from './bodies.ts';
@@ -22,9 +25,14 @@ import { signInOf } from './signIns.ts';
 /** The largest body taken: 64 KB, a person with every project named. */
 const LIMIT = 64 * 1024;
 
+/** Whether a member has something to be shown by: a place on the team, or an address that is somebody's mailbox (#377). */
+function isShown({ person, email }: WorkspaceMember): boolean {
+  return person !== null || mailboxOf(email) !== null;
+}
+
 /** Everyone in the workspace, as the page draws them. */
 async function listed(c: Ctx, services: Services): Promise<Response> {
-  return json(c, 200, { members: await services.team.members() });
+  return json(c, 200, { members: (await services.team.members()).filter(isShown) });
 }
 
 /** What this answers where the copy has sign-in; not found where it has none. */

@@ -52,6 +52,9 @@ export function signsIn(session: PageSession): boolean {
  * view; without a list the workspace is its owner's alone. So an owner with no place there, as in every new workspace
  * before its tracker is connected, gets no list and sees all of it. On a copy with no sign-in whoever enters is the
  * owner.
+ *
+ * @knownIssue design - an owner off the team is offered no «Team and access»: GanttApp finds the person looking only
+ * by their place on the team (#457)
  */
 export function readsMembers(session: PageSession): boolean {
   const { person } = session;

@@ -29,7 +29,7 @@ function fakeMembers(kept: ServerMember[], fails = false): MembersStore & { save
   };
 }
 
-void test('members are shown by their place on the team; one off the team is not shown', async () => {
+void test('AC1: members are shown by their place on the team; one off the team by their email', async () => {
   const store = fakeMembers([
     makeServerMember({ email: 'nadia@acme.example', person: 'pm-1', role: 'owner' }),
     makeServerMember(),
@@ -38,6 +38,7 @@ void test('members are shown by their place on the team; one off the team is not
   assert.deepEqual(await new MembersKeeper(store).read(), [
     { person: 'pm-1', role: 'owner', access: {}, state: 'active' },
     { person: 'dev-1', role: 'member', access: {}, state: 'active' },
+    { person: null, email: 'omar@acme.example', role: 'member', access: {}, state: 'invited' },
   ]);
 });
 
