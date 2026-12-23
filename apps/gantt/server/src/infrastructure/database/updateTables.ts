@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The copy's own tables, no workspace's, as the migrations make them, typed for Kysely: its updates and its sign-in.
+ * The copy's own tables, no workspace's, as the migrations make them, typed for Kysely: its updates and its sign-in;
+ * and the invitations, a workspace's.
  *
  * @remarks
  * The last update started at night and the update channel chosen; the copy's own sign-in client, the accounts that
  * signed in and their sessions; `schema.ts` joins them into the database.
  */
-import type { ColumnType } from 'kysely';
+import type { ColumnType, Generated } from 'kysely';
 
 /** A column the database fills unless given. */
 type Defaulted<T> = ColumnType<T, T | undefined, T>;
@@ -75,4 +76,26 @@ export interface SignInTables {
   copy_sign_in: CopySignInTable;
   sign_in_accounts: SignInAccountsTable;
   sign_in_sessions: SignInSessionsTable;
+}
+
+/** One link sent to one address into one workspace. */
+interface WorkspaceInvitationsTable {
+  id: Generated<string>;
+  workspace_id: string;
+  /** The SHA-256 of the link's token, in hex. */
+  token_hash: string;
+  email: string;
+  name: string;
+  invited_by: string;
+  invited_by_name: string;
+  expires_at: string;
+  used_at: string | null;
+  withdrawn_at: string | null;
+  created_at: Defaulted<string>;
+  updated_at: string | null;
+}
+
+/** The tables of the invitations. */
+export interface InvitationTables {
+  workspace_invitations: WorkspaceInvitationsTable;
 }

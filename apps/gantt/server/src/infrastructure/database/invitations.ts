@@ -1,0 +1,143 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The invitations into the workspaces in the database, each by the SHA-256 of its token.
+ *
+ * @remarks
+ * Sending and joining both lock the invited member's row first, so of a new link and a join with the old one, or of
+ * two joins at once, one goes first and the other reads what it left (Read Committed gives each statement what was
+ * committed before it). A moment crosses the port as seconds since the epoch and is kept as timestamptz.
+ */
+import {
+  sql,
+  type Kysely,
+  type RawBuilder,
+  type Transaction,
+  type UpdateQueryBuilder,
+  type UpdateResult,
+} from 'kysely';
+import { z } from 'zod';
+import { InvitationService } from '../../application/invitations.ts';
+import type { InvitationsStore, SentInvitation } from '../../application/ports.ts';
+import type { TeamAccess } from '../../application/teamAccess.ts';
+import type { KeptInvitation } from '../../domain/invitation.ts';
+import { NodeSecrets, SystemMoment } from '../secrets.ts';
+import { tellChanged } from './changes.ts';
+import { keptRow, MEMBER_ROW, memberRow } from './members.ts';
+import { DbStore, scopeFor } from './queries.ts';
+import type { Database } from './schema.ts';
+
+/** An invitation's row as read, with its workspace and its member's email, role and state. */
+const ROW = MEMBER_ROW.pick({ email: true, role: true, state: true }).extend({
+  isUsed: z.boolean(),
+  isWithdrawn: z.boolean(),
+  expiresAt: z.number(),
+  workspace: z.object({ id: z.string(), name: z.string() }),
+  name: z.string(),
+  by: z.string(),
+});
+
+/** Whether nobody joined with the invitation of the row and none took its place. */
+const IS_OPEN = sql<boolean>`used_at IS NULL AND withdrawn_at IS NULL`;
+
+/** Whether the member of the row is the one the invitation with this digest is for. */
+function invitedBy(digest: string): RawBuilder<boolean> {
+  return sql<boolean>`(workspace_id, email) = (SELECT i.workspace_id, i.email FROM workspace_invitations AS i
+    WHERE i.token_hash = ${digest})`;
+}
+
+/** This second of the epoch as the database's moment. */
+function momentAt(seconds: number): RawBuilder<string> {
+  return sql<string>`to_timestamp(${seconds})`;
+}
+
+/** The open invitations' update that ends them this way, now. */
+function ending(
+  trx: Transaction<Database>,
+  by: 'used_at' | 'withdrawn_at',
+): UpdateQueryBuilder<Database, 'workspace_invitations', 'workspace_invitations', UpdateResult> {
+  const now = sql<string>`now()`;
+  return trx
+    .updateTable('workspace_invitations')
+    .set({ [by]: now, updated_at: now })
+    .where(IS_OPEN);
+}
+
+/** The invitations of the workspaces in the database. */
+export class DbInvitations extends DbStore implements InvitationsStore {
+  /** Keep the invited member and the invitation, the one open before withdrawn: false when they are in by now. */
+  send(workspace: string, sent: SentInvitation): Promise<boolean> {
+    const { member, by } = sent.change;
+    return this.db.transaction().execute(async (trx) => {
+      const invited = { ...memberRow(workspace, sent.change), invited_at: sql<string>`now()` };
+      if (!(await keptRow(trx, invited, sql<boolean>`workspace_members.state <> 'active'`))) return false;
+      await ending(trx, 'withdrawn_at')
+        .where('workspace_id', '=', workspace)
+        .where('email', '=', member.email)
+        .execute();
+      const row = { workspace_id: workspace, token_hash: sent.digest, email: member.email, name: sent.name };
+      const from = { invited_by: by, invited_by_name: sent.byName, expires_at: momentAt(sent.expiresAt) };
+      await trx
+        .insertInto('workspace_invitations')
+        .values({ ...row, ...from })
+        .execute();
+      await tellChanged({ db: trx, scope: scopeFor(workspace) });
+      return true;
+    });
+  }
+
+  /** The invitation with this digest; null when none is kept. */
+  async withDigest(digest: string): Promise<KeptInvitation | null> {
+    const found = await this.db
+      .selectFrom('workspace_invitations as i')
+      .innerJoin('workspaces as w', 'w.id', 'i.workspace_id')
+      .innerJoin('workspace_members as m', (on) =>
+        on.onRef('m.workspace_id', '=', 'i.workspace_id').onRef('m.email', '=', 'i.email'),
+      )
+      .select(['i.email', 'i.name', 'i.invited_by_name as by', 'm.role', 'm.state'])
+      .select([
+        sql`json_build_object('id', w.id, 'name', w.name)`.as('workspace'),
+        sql<number>`extract(epoch FROM i.expires_at)::float8`.as('expiresAt'),
+        sql<boolean>`i.used_at IS NOT NULL`.as('isUsed'),
+        sql<boolean>`i.withdrawn_at IS NOT NULL`.as('isWithdrawn'),
+      ])
+      .where('i.token_hash', '=', digest)
+      .executeTakeFirst();
+    return found === undefined ? null : ROW.parse(found);
+  }
+
+  /** Use the invitation up and let its member in, both at once: false, and nothing changed, when it is not open. */
+  redeem(digest: string, now: number): Promise<boolean> {
+    return this.db.transaction().execute(async (trx) => {
+      const member = await trx
+        .selectFrom('workspace_members')
+        .select(['id', 'workspace_id', 'email'])
+        .where(invitedBy(digest))
+        .where('state', '=', 'invited')
+        .forUpdate()
+        .executeTakeFirst();
+      if (member === undefined) return false;
+      const used = await ending(trx, 'used_at')
+        .where('token_hash', '=', digest)
+        .where('expires_at', '>', momentAt(now))
+        .returning('id')
+        .executeTakeFirst();
+      if (used === undefined) return false;
+      const joined = { joined_at: sql<string>`now()`, updated_at: sql<string>`now()` };
+      await trx
+        .updateTable('workspace_members')
+        .set({ state: 'active', ...joined, changed_by: member.email, change_note: 'Joined by an invitation' })
+        .where('id', '=', member.id)
+        .where('workspace_id', '=', member.workspace_id)
+        .execute();
+      await tellChanged({ db: trx, scope: scopeFor(member.workspace_id) });
+      return true;
+    });
+  }
+}
+
+/** Inviting into the workspace this team is of, and joining any, over the database. */
+export function invitationsOver(db: Kysely<Database>, team: TeamAccess): InvitationService {
+  const [secrets, moment] = [new NodeSecrets(), new SystemMoment()];
+  return new InvitationService({ team, store: new DbInvitations(db), secrets, moment });
+}

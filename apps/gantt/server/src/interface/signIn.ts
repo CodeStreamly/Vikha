@@ -58,9 +58,12 @@ interface Found {
   readonly name: string | null;
 }
 
+/** The routes answered with no session, besides the session's own: the switcher's list, and what an invitation opens. */
+const OPEN_ROUTES = ['GET /api/workspaces', 'POST /api/invitations/read'];
+
 /**
- * Does this request need a session: every `/api` route but the one that says who is signed in and the switcher's
- * list, and the consent?
+ * Does this request need a session: every `/api` route but the one that says who is signed in, the switcher's list
+ * and what an invitation's link opens, and the consent?
  *
  * @remarks
  * Entering by name (`/api/who`) is added before this guard, so it never meets it. It is asked of the path as the
@@ -68,7 +71,7 @@ interface Found {
  */
 function isClosed(c: Ctx): boolean {
   const path = c.req.path;
-  const isOpen = path === '/api/session' || (path === '/api/workspaces' && c.req.method === 'GET');
+  const isOpen = path === '/api/session' || OPEN_ROUTES.includes(`${c.req.method} ${path}`);
   return (path.startsWith('/api/') && !isOpen) || path === '/mcp/consent';
 }
 

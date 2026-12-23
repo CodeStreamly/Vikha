@@ -19,6 +19,7 @@ import { firstLine } from './bodies.ts';
 import { changeRoutes } from './changes.ts';
 import { connectionRoutes } from './connections.ts';
 import { consentRoutes } from './consent.ts';
+import { invitationRoutes, joiningRoutes } from './invitations.ts';
 import { mcpRoutes } from './mcp.ts';
 import { moneyRoutes } from './money.ts';
 import { oauthRoutes } from './oauth.ts';
@@ -85,9 +86,10 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   app.use(localCopy(listed));
   placeRoutes(app, hosts, served);
   signInRoutes(app, services, served);
+  joiningRoutes(app, services);
   requestWorkspaceRoutes(app, served);
   switcherRoutes(app, services, served);
-  const reads = [rightsRoutes, memberRoutes, matchRoutes, planRoutes, changeRoutes];
+  const reads = [rightsRoutes, memberRoutes, invitationRoutes, matchRoutes, planRoutes, changeRoutes];
   const routes = [...reads, moneyRoutes, updateRoutes, connectionRoutes];
   routes.forEach((add) => {
     add(app, services);

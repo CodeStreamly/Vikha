@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { test } from 'vitest';
 import type { Bound } from '../../src/interface/answering.ts';
 import { cookie, cookieIn, cookiesAfter, sentCookies } from '../../src/interface/cookies.ts';
+import { inviteLine, NO_INVITE } from '../../src/interface/inviteCookie.ts';
 
 /** The header sent and the one after an answer that sets `open` and drops `kept`, for a request with these headers. */
 async function headersFor(headers: Record<string, string>): Promise<readonly string[]> {
@@ -29,6 +30,16 @@ test('after an answer its cookies come before the ones sent, so what it set or d
       'open=one; kept=yes; theme=dark',
       'open=two; kept=; open=one; kept=yes; theme=dark',
       ['two', '', 'dark', undefined],
+    ],
+  );
+});
+
+test('an opened invitation is kept for an hour for the whole copy, closed to scripts, and dropped the same way', () => {
+  assert.deepEqual(
+    [inviteLine('secret-1'), NO_INVITE],
+    [
+      'vikha_invite=secret-1; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax',
+      'vikha_invite=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
     ],
   );
 });

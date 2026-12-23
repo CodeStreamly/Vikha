@@ -9,7 +9,7 @@
  * one after another. GanttApp follows a later `mcp`, so the page is drawn without waiting for the clients.
  */
 import type { McpClient, McpState } from '../../../design-system/index.d.ts';
-import { orReported } from './fallback.ts';
+import { NoAccessError } from './noAccess.ts';
 import type { ClientRights, Connection, ConnectionsStore, ErrorReporter } from './ports.ts';
 import { Serial } from '@vikha/domain';
 
@@ -100,16 +100,26 @@ export class ConnectionsKeeper {
   }
 }
 
-/** The clients to open Settings with, or null once a failure to read them is reported: no Connections part then. */
-export function openConnections(keeper: ConnectionsKeeper, reporter: ErrorReporter): Promise<McpState | null> {
-  return orReported(() => keeper.read(), reporter, { action: 'read the connected clients' });
+/**
+ * The clients to open Settings with; null, so no Connections part, when they cannot be read.
+ *
+ * @remarks
+ * A failure is reported. A refusal is not: most people may not see the clients, and the page asks for everyone.
+ */
+export async function openConnections(keeper: ConnectionsKeeper, reporter: ErrorReporter): Promise<McpState | null> {
+  try {
+    return await keeper.read();
+  } catch (error: unknown) {
+    if (!(error instanceof NoAccessError)) reporter.report(error, { action: 'read the connected clients' });
+    return null;
+  }
 }
 
 /**
  * A draw that waits for `opened`, each state drawn in the order it came.
  *
  * @remarks
- * `opened` never rejects (a failure is already reported, as {@link orReported} does).
+ * `opened` never rejects (a failure is already reported).
  */
 export function drawnAfter<A extends unknown[]>(
   opened: Promise<unknown>,

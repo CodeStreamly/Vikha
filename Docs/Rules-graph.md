@@ -94,6 +94,7 @@ flowchart LR
   end
   subgraph dir_security ["security"]
     security_every_endpoint["every-endpoint"]
+    security_invitations["invitations"]
     security_row_level_security["row-level-security"]
     security_scope["scope"]
     security_secrets["secrets"]
@@ -166,6 +167,7 @@ flowchart LR
   product_what_vikha_is --> architecture_connectors
   security_scope --> product_later_not_now
   security_scope --> security_sessions
+  security_sessions --> security_invitations
   security_sessions --> security_sign_in_ends
   tests_coverage --> tests_every_assertion_can_fail
   tests_coverage --> tests_mutation

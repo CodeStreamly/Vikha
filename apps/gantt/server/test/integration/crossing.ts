@@ -15,6 +15,7 @@ import {
   connectEverything,
   leaveForGood,
   manageConnections,
+  inviteEverything,
   readEverything,
   toolCalls,
   writeEverything,
@@ -71,6 +72,7 @@ async function crossing(db: Kysely<Database>, copy: WiredCopy): Promise<Crossing
   const browser = new AcmeBrowser(copy.app);
   await readEverything(browser);
   await writeEverything(browser);
+  await inviteEverything(browser);
   await connectEverything(browser, quillbrook);
   await manageConnections(browser, quillbrook);
   const tools = await callEveryTool(browser);

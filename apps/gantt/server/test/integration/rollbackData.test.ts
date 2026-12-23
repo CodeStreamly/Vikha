@@ -95,6 +95,19 @@ test('the rollback of the settings’ history stops while a change is kept in it
   });
 }, 120_000);
 
+test('the rollback of the invitations stops while one is kept, and the link sent stays', async () => {
+  await withWorkspace(async (db, _url, id) => {
+    await sql`insert into workspace_invitations (workspace_id, token_hash, email, name, invited_by, invited_by_name, expires_at)
+      values (${id}::uuid, ${'a'.repeat(64)}, ${makeEmail('omar')}, 'Omar', ${makeEmail()}, 'Dana', now())`.execute(db);
+    for (const file of newerThan('20261222182353_workspace_invitations.sql')) await rollBack(db, file);
+    await assert.rejects(rollBack(db, '20261222182353_workspace_invitations.sql'), {
+      message: 'workspace_invitations holds 1 row(s); the links sent would stop working',
+    });
+    const { rows } = await sql<{ name: string }>`select name from workspace_invitations`.execute(db);
+    assert.deepEqual(rows, [{ name: 'Omar' }]);
+  });
+}, 120_000);
+
 /** Keep the Acme Agent with one grant in the workspace Acme, allowed by Dana or by nobody. */
 async function keepGrant(db: Kysely<Database>, email: string | null): Promise<void> {
   const client = randomUUID();

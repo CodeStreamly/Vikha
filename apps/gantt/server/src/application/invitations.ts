@@ -1,0 +1,131 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Inviting a person into the workspace by a link, and joining with it: only the invited address, once, in time.
+ *
+ * @remarks
+ * Sending is the held workspace's; opening and joining are the copy's, since a link names its workspace itself. The
+ * rules are `domain/invitation.ts`.
+ *
+ * @security joining a workspace - the token is made here, handed out once in the link and kept only as its digest
+ */
+import type { WorkspaceMember } from '@vikha/domain';
+import {
+  alreadyIn,
+  INVITED_FOR,
+  invitedMember,
+  InvitationRefused,
+  openInvitation,
+  type Invitation,
+  type Invitee,
+} from '../domain/invitation.ts';
+import { RefusedError } from '../domain/recording.ts';
+import type { InvitationsStore, Moment, Secrets } from './ports.ts';
+import type { Entrance, NotSignedIn, SignedIn } from './signInPorts.ts';
+import type { TeamAccess } from './teamAccess.ts';
+
+/** What inviting works over. */
+interface InvitationParts {
+  readonly team: Pick<TeamAccess, 'held'>;
+  readonly store: InvitationsStore;
+  readonly secrets: Pick<Secrets, 'secret' | 'digest'>;
+  readonly moment: Moment;
+}
+
+/** An invitation just sent: the member as kept, their workspace's address, the token of the link, the second it runs out at. */
+interface Sent {
+  readonly member: WorkspaceMember;
+  readonly address: string;
+  readonly token: string;
+  readonly expiresAt: number;
+}
+
+/** The way into the copy an open invitation is, and the id of the workspace it leads to. */
+interface InvitedIn extends Entrance {
+  readonly ok: true;
+  readonly workspace: string;
+}
+
+/** What the invitation answers somebody who signs in, or why it does not let them in. */
+async function toldBy<T>(asked: Promise<T>): Promise<T | NotSignedIn> {
+  try {
+    return await asked;
+  } catch (error: unknown) {
+    if (error instanceof InvitationRefused) return { ok: false, reason: error.message, invitation: error.why };
+    throw error;
+  }
+}
+
+/** The invitations of the held workspace, and the links of the whole copy. */
+export class InvitationService {
+  readonly #parts: InvitationParts;
+
+  /** Over the held workspace's team, the store, the secrets and the clock. */
+  constructor(parts: InvitationParts) {
+    this.#parts = parts;
+  }
+
+  /**
+   * Invite the person as the asker, by their email and name; an earlier link of theirs stops working.
+   *
+   * @throws NotAllowedError when the asker may not give that access; RefusedError when the person is in already or the
+   * copy holds no workspace.
+   */
+  async invite(asker: Pick<SignedIn, 'email' | 'name'>, invitee: Invitee): Promise<Sent> {
+    const { team, store, secrets, moment } = this.#parts;
+    const held = await team.held();
+    if (held === null) throw new RefusedError('The copy holds no workspace');
+    const member = invitedMember(held.roster, asker.email, invitee);
+    const [token, expiresAt] = [secrets.secret(), moment.seconds() + INVITED_FOR];
+    const change = { member, by: asker.email.toLowerCase(), note: 'Invited by a link' };
+    const digest = secrets.digest(token);
+    const sent = { digest, name: invitee.name, byName: asker.name, expiresAt, change };
+    if (!(await store.send(held.id, sent))) throw alreadyIn();
+    return { member, address: held.address, token, expiresAt };
+  }
+
+  /**
+   * The invitation this token opens; opening uses nothing up.
+   *
+   * @throws InvitationRefused when it lets nobody in.
+   */
+  async open(token: string): Promise<Invitation> {
+    const { store, secrets, moment } = this.#parts;
+    return openInvitation(await store.withDigest(secrets.digest(token)), moment.seconds());
+  }
+
+  /**
+   * Let the person with this proven address into the invitation's workspace, using the invitation up.
+   *
+   * @throws InvitationRefused when it lets nobody in, or not this address; nothing is used up then.
+   */
+  async join(token: string, email: string): Promise<Invitation> {
+    const invitation = await this.#openFor(token, email);
+    const { store, secrets, moment } = this.#parts;
+    if (await store.redeem(secrets.digest(token), moment.seconds())) return invitation;
+    await this.open(token);
+    throw new InvitationRefused('used');
+  }
+
+  /**
+   * The way into the copy this invitation is, for somebody signing in, or why it is none: they are asked for the
+   * invited address first, and the invitation is used up once they have a session.
+   */
+  entrance(token: string): Promise<InvitedIn | NotSignedIn> {
+    return toldBy(
+      this.open(token).then(({ workspace }) => ({
+        ok: true,
+        workspace: workspace.id,
+        admits: (person) => toldBy(this.#openFor(token, person.email).then(() => null)),
+        enters: (person) => toldBy(this.join(token, person.email).then(() => null)),
+      })),
+    );
+  }
+
+  /** The open invitation, when it is for this address, any case. */
+  async #openFor(token: string, email: string): Promise<Invitation> {
+    const invitation = await this.open(token);
+    if (invitation.email !== email.toLowerCase()) throw new InvitationRefused('address');
+    return invitation;
+  }
+}

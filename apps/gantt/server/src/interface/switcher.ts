@@ -110,7 +110,7 @@ async function holding(c: Ctx, doors: Doors): Promise<Holding> {
 }
 
 /** An answer with these cookies set, the last line for each cookie only. */
-function withCookies(answer: Response, lines: readonly string[]): Response {
+export function withCookies(answer: Response, lines: readonly string[]): Response {
   for (const line of lastPerName(lines)) answer.headers.append('Set-Cookie', line);
   return answer;
 }
@@ -149,6 +149,12 @@ function cameThrough(c: Ctx): { readonly by: KeptSignIn | null; readonly lines: 
   return { by: { ...came, way: renewedWay(came.way, renewed) }, lines: [] };
 }
 
+/** The lines that open a workspace the person just came into, through the sign-in the request came through. */
+export function openedThrough(c: Ctx, workspace: Entered): string[] {
+  const { by, lines } = cameThrough(c);
+  return [...lines, ...openedLines(by, workspace)];
+}
+
 /** `GET /api/workspaces/address`: whether a new workspace may have the address, never why not. */
 async function addressAsked(c: Ctx, served: ServedWorkspaces): Promise<Response> {
   if (c.get('signedIn') === undefined) return json(c, 401, { error: 'Enter first' });
@@ -166,9 +172,8 @@ async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Re
   if (person === undefined) return json(c, 401, { error: 'Enter first' });
   try {
     const workspace = await served.switcher.add(person, ADD.parse(JSON.parse(text)));
-    const { by, lines } = cameThrough(c);
-    const opened = openedLines(by, { id: workspace.id, name: workspace.name });
-    return withCookies(json(c, 201, { workspace, ...urlField(c, workspace.address) }), [...lines, ...opened]);
+    const opened = openedThrough(c, { id: workspace.id, name: workspace.name });
+    return withCookies(json(c, 201, { workspace, ...urlField(c, workspace.address) }), opened);
   } catch (error: unknown) {
     if (error instanceof AddressTakenError) return json(c, 409, { error: error.message, field: 'address' });
     throw error;

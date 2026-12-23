@@ -131,6 +131,16 @@ copy (`server/src/domain/workspaceAddress.ts`): made from its name unless `POST 
 also ask for the example instead of an empty start; `GET /api/workspaces/address` says whether one is free. A pick
 shows the workspace opening until the page reloads; the page's side is `web/src/presentation/signedIn.ts` and `web/src/presentation/switcher.ts`.
 
+**Inviting a person.** Whoever may edit the team invites a person by name, e-mail and role (`POST /api/invitations`);
+the answer is a link, shown this once, which they send themselves. It works seven days (`INVITED_FOR` in
+`server/src/domain/invitation.ts`) and once, only for the address it was made for; inviting the same address again
+replaces it, and marking the person as left closes it. The link opens `/invite`, at the workspace's own address where
+it has one, with its token in the fragment, so no server or log sees it; the page reads what it opens (`POST /api/invitations/read`), which the browser then keeps for
+the sign-in. The person joins by signing in from that page (`/auth/start/google?page=/invite`) or, signed in already,
+at once (`POST /api/invitations/accept`), with the role kept for them in «Team and access» at that moment. A used,
+replaced or expired link and another address are refused with a sentence and a fixed reason
+(`server/src/interface/invitations.ts`). A copy without sign-in has no invitations.
+
 **What others change shows by itself.** An open page follows the server's stream of changes (`GET /api/changes`,
 Server-Sent Events), which says only that something this person sees changed. The page then reads the plan as last
 built, the settings, the members, the workspace and where problems go again and shows them without a reload; it never
@@ -158,7 +168,7 @@ agent call, each logged. The demo keeps the day it was caught up to; read on a l
 became known, the money received and the procurements booked since, and a member who sees chosen projects gets those
 that started meanwhile beside the ones the owner left them, through those use cases; nothing in it is changed or
 deleted. A team's own workspace is never caught up. It reads no tracker, team file or calendar. From then
-on only the owner and the team
+on only the owner, the team and whoever they invite
 get in. A copy whose workspace came from `.env` and the team file has no owner until the first member signs in, who
 becomes it. A person with the settings' edit right changes in the workspace's settings window its name, the
 tracker (site, account, project, priorities page, fields, statuses, a token typed or left as set, kept sealed and
@@ -362,6 +372,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             /api/payments/<id>, /api/costs, /api/rates, /api/errors), updates.ts (/api/updates),
                             changes.ts (/api/changes, the stream that tells an open page something changed),
                             connections.ts (/api/connections, the connected AI clients),
+                            invitations.ts (/api/invitations, a person invited by a link and joining with it),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
                             mcp.ts (/mcp for agents), agentTools.ts, agentPlan.ts, agentRecords.ts, agentAsks.ts (its tools,
                             those a person confirms last), agentToolSpec.ts, agentAnswers.ts (what they share),

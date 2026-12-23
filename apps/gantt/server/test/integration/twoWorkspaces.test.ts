@@ -54,6 +54,9 @@ const ROUTES = [
   'GET /workspace/delete',
   'POST /api/costs',
   'POST /api/errors',
+  'POST /api/invitations',
+  'POST /api/invitations/accept',
+  'POST /api/invitations/read',
   'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}',
   'POST /api/refresh',
   'POST /api/sign-out',
@@ -107,6 +110,7 @@ const TABLES = [
   'payments',
   'receipts',
   'settings',
+  'workspace_invitations',
   'workspace_log',
   'workspace_members',
 ];
@@ -123,6 +127,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'POST /api/costs': 200, 'POST /api/refresh': 409, 'POST /api/errors': 202, 'POST /api/updates/check': 502 },
     ...{ 'PUT /api/updates/channel': 422 },
     ...{ 'POST /api/updates': 422, 'PUT /api/members': 200, 'PUT /api/match': 422, 'PUT /api/workspace': 200 },
+    ...{ 'POST /api/invitations': 201, 'POST /api/invitations/read': 200, 'POST /api/invitations/accept': 403 },
     ...{ 'POST /mcp/register': 201, 'POST /mcp/consent': 200, 'POST /mcp/token': 200 },
     ...{ "GET /mcp/consent of Quillbrook's client": 401 },
     ...{ "PUT Quillbrook's grant": 404, "DELETE Quillbrook's grant": 404 },
@@ -162,7 +167,7 @@ test(
       received: ['100.00', '1000.00', '150.00'],
       costs: ['CO-001', 'CO-002'],
       settings: { motto: 'Acme motto' },
-      members: ['omar@acme.example'],
+      members: ['lee@acme.example', 'omar@acme.example'],
     });
     assert.deepEqual(run.left, ['Acme Annex', 'Quillbrook Studio']);
   },

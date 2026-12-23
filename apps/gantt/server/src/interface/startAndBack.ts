@@ -11,21 +11,31 @@
  * when it names none, or one it may not end on (`domain/returnPage.ts`). A refused or cancelled one goes back there with
  * `signIn=<reason>` in the query, which the page shows on its sign-in screen. The tokens never reach the page, a log
  * line or an error report.
+ *
+ * One begun on an invitation's page lets its person in by the invitation the browser keeps (`invitations.ts`), and ends
+ * on the start with its workspace open; a refused one goes back to that page, `reason=<why>` beside the sentence when
+ * it is the invitation that refused.
  */
 import type { Hono } from 'hono';
+import type { InvitationService } from '../application/invitations.ts';
 import type { SignInService } from '../application/signIn.ts';
-import type { Session, SignedIn } from '../application/signInPorts.ts';
+import type { Entrance, Finished, NotSignedIn, Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
+import { INVITE_PAGE } from '../domain/invitation.ts';
 import { returnPage, START } from '../domain/returnPage.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { begunLine, begunSignIn, NO_BEGUN } from './begunSignIn.ts';
 import { bare, cookieOf } from './cookies.ts';
+import { inviteKept, NO_INVITE } from './inviteCookie.ts';
 import { entering } from './leftSignIns.ts';
 import type { ServedWorkspaces } from './services.ts';
 import { nowOf, OPEN, signInOf, slotFor } from './signIns.ts';
 
 /** Told to a person whose sign-in ran out, or is not one this copy or browser began. */
 const EXPIRED = 'The sign-in expired; start it again';
+
+/** Told to a person whose invitation the browser keeps no more. */
+const OPEN_AGAIN = 'Open the invitation link again, then sign in';
 
 /** What a provider's answer carries: the code and the state, or why there is none. */
 const ANSWERED: readonly string[] = ['code', 'state', 'error', 'error_description'];
@@ -46,35 +56,76 @@ function endOf(c: Ctx): string {
 }
 
 /** The page the sign-in started from, told why it did not happen. */
-function refused(c: Ctx, reason: string): Response {
+function refused(c: Ctx, reason: string, why?: NotSignedIn['invitation']): Response {
   const page = endOf(c);
-  return sentTo(c, `${page}${page.includes('?') ? '&' : '?'}signIn=${encodeURIComponent(reason)}`, [NO_BEGUN]);
+  const told = `signIn=${encodeURIComponent(reason)}${why === undefined ? '' : `&reason=${why}`}`;
+  return sentTo(c, `${page}${page.includes('?') ? '&' : '?'}${told}`, [NO_BEGUN]);
+}
+
+/** A sign-in the copy let in, and where it ends: the workspace asked for, the page, and the cookies dropped there. */
+interface Coming {
+  readonly person: SignedIn;
+  readonly session: Session;
+  readonly asked: string | null;
+  readonly page: string;
+  readonly dropped: readonly string[];
 }
 
 /**
- * The account's session kept, the workspace it is served entered with it and opened, back on the page it started from.
+ * The account's session kept, the workspace it is served entered with it and opened, on the page it ends on.
  *
  * @remarks
- * At a workspace's address that workspace is entered, or none when the person is not in it: the page is then told so.
+ * Where the workspace at the address is asked for, that one is entered, or none when the person is not in it: the
+ * page is then told so.
  */
-async function signedInto(
-  c: Ctx,
-  served: ServedWorkspaces,
-  finished: { readonly person: SignedIn; readonly session: Session },
-): Promise<Response> {
-  const { person, session } = finished;
+async function signedInto(c: Ctx, served: ServedWorkspaces, coming: Coming): Promise<Response> {
+  const { person, session, asked, page, dropped } = coming;
+  const { workspace: copy, reporter } = await served.forPerson(person.email, asked);
   const at = c.get('at');
-  const { workspace: copy, reporter } = await served.forPerson(person.email, at?.id ?? cookieOf(c, OPEN) ?? null);
-  const workspace = at === undefined ? copy.held() : await served.switcher.memberIn(at.id, person.email);
+  const isHere = at?.id === asked;
+  const workspace = isHere ? await served.switcher.memberIn(at.id, person.email) : copy.held();
   const way = { kind: 'account', session, email: person.email } as const;
   const signIn: KeptSignIn = { slot: slotFor('account', person.id), at: nowOf(c), way, entered: [] };
   const entered = workspace === null ? null : { id: workspace.id, name: workspace.name };
-  return sentTo(c, endOf(c), [...(await entering(c, reporter, { signIn, workspace: entered })), NO_BEGUN]);
+  return sentTo(c, page, [...(await entering(c, reporter, { signIn, workspace: entered })), ...dropped]);
 }
 
 /** The address the request's sign-in is answered at. */
 function backHere(c: Ctx): string {
   return `${siteOrigin(c)}/auth/back`;
+}
+
+/** The browser's sign-in finished by this entrance; by the copy's own admission without one. */
+type Finish = (entrance: Entrance | null) => Promise<Finished>;
+
+/** Whether the sign-in began on an invitation's page, whatever its query. */
+function isInvitePage(page: string): boolean {
+  return page.split('?')[0] === INVITE_PAGE;
+}
+
+/** The way in the invitation with this token is, or why it is none. */
+function entranceBy(invitations: InvitationService, token: string): ReturnType<InvitationService['entrance']> {
+  return invitations.entrance(token);
+}
+
+/** The sign-in finished by the invitation the browser keeps: its workspace opened on the start, or why not. */
+async function joined(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise<Response> {
+  const token = inviteKept(c);
+  if (token === null) return refused(c, OPEN_AGAIN);
+  const entrance = await entranceBy(served.first().invitations, token);
+  if (!entrance.ok) return refused(c, entrance.reason, entrance.invitation);
+  const finished = await finish(entrance);
+  if (!finished.ok) return refused(c, finished.reason, finished.invitation);
+  const dropped = [NO_BEGUN, NO_INVITE];
+  return signedInto(c, served, { ...finished, asked: entrance.workspace, page: START, dropped });
+}
+
+/** The sign-in of somebody in the copy finished: the workspace asked for opened on the page it started from, or why not. */
+async function cameIn(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise<Response> {
+  const finished = await finish(null);
+  if (!finished.ok) return refused(c, finished.reason);
+  const asked = c.get('at')?.id ?? cookieOf(c, OPEN) ?? null;
+  return signedInto(c, served, { ...finished, asked, page: endOf(c), dropped: [NO_BEGUN] });
 }
 
 /** The answer that came to this address, for the sign-in this browser began here: its session kept, or why not. */
@@ -83,8 +134,9 @@ async function answered(c: Ctx, signIn: SignInService, served: ServedWorkspaces)
   const error = c.req.query('error_description') ?? c.req.query('error');
   if (error !== undefined) return refused(c, error);
   if (code === undefined || begun === null) return refused(c, EXPIRED);
-  const finished = await signIn.finish({ code, state: c.req.query('state') ?? '', back: backHere(c) }, begun.proof);
-  return finished.ok ? signedInto(c, served, finished) : refused(c, finished.reason);
+  const answer = { code, state: c.req.query('state') ?? '', back: backHere(c) };
+  const finish: Finish = (entrance) => signIn.finish(answer, begun.proof, entrance);
+  return isInvitePage(begun.page) ? joined(c, served, finish) : cameIn(c, served, finish);
 }
 
 /** The answer sent on, as the provider gave it, to the address its sign-in began at. */

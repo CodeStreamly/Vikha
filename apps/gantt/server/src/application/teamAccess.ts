@@ -21,9 +21,10 @@ interface HeldWorkspace {
   team(): Promise<Team>;
 }
 
-/** A workspace's id with everyone its access is read from. */
+/** A workspace's id and address with everyone its access is read from. */
 interface Held {
   readonly id: string;
+  readonly address: string;
   readonly roster: Roster;
 }
 
@@ -40,13 +41,13 @@ export class TeamAccess {
 
   /** Who the person signing in with this email is in the workspace; null in an empty copy or for a stranger. */
   async memberOf(email: string): Promise<WorkspaceMember | null> {
-    const held = await this.#held();
+    const held = await this.held();
     return held === null ? null : memberFor(held.roster, email);
   }
 
   /** Everyone «Team and access» lists; nobody in an empty copy. */
   async members(): Promise<WorkspaceMember[]> {
-    const held = await this.#held();
+    const held = await this.held();
     return held === null ? [] : rosterMembers(held.roster);
   }
 
@@ -56,7 +57,7 @@ export class TeamAccess {
    * @throws NotAllowedError when the asker may not make the change; RefusedError when the copy holds no workspace.
    */
   async change(by: string, member: WorkspaceMember, note: string): Promise<WorkspaceMember> {
-    const held = await this.#held();
+    const held = await this.held();
     if (held === null) throw new RefusedError('The copy holds no workspace');
     const kept = changeMember(held.roster, by, member);
     await this.#store.keep(held.id, { member: kept, by: by.toLowerCase(), note });
@@ -64,10 +65,11 @@ export class TeamAccess {
   }
 
   /** The workspace held now with its owner, team and kept members; null in an empty copy. */
-  async #held(): Promise<Held | null> {
+  async held(): Promise<Held | null> {
     const workspace = this.#copy.held();
     if (workspace === null) return null;
     const [team, kept] = [await this.#copy.team(), await this.#store.kept(workspace.id)];
-    return { id: workspace.id, roster: { owner: workspace.settings.owner ?? null, team, kept } };
+    const { id, address } = workspace;
+    return { id, address, roster: { owner: workspace.settings.owner ?? null, team, kept } };
   }
 }

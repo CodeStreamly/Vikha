@@ -4,6 +4,7 @@
 import type { SignInReturns } from './signInReturns.ts';
 import type { Newcomer } from '../domain/demo.ts';
 import type { Team } from '../domain/team.ts';
+import type { InvitationRefusal } from '../domain/invitation.ts';
 import type { WorkspaceRole } from '../domain/workspace.ts';
 
 /** A signed-in session: the tokens the sign-in server gave, never shown to the page. */
@@ -57,12 +58,14 @@ export interface SignInAnswer {
 
 /**
  * Why there is no session: `reason` is for the person; `why` marks a refusal the copy's owner can lift, an address
- * known as another account's or one the provider does not answer for.
+ * known as another account's or one the provider does not answer for; `invitation` why the one they came with lets
+ * them in no more, or not them.
  */
 export interface NotSignedIn {
   readonly ok: false;
   readonly reason: string;
   readonly why?: 'address of another account' | 'address not vouched for';
+  readonly invitation?: InvitationRefusal;
 }
 
 /** What came of a sign-in: a session, or the reason there is none. */
@@ -73,6 +76,15 @@ export type Finished = { readonly ok: true; readonly session: Session; readonly 
 
 /** The copy's own word on a person the provider proved: why they may not come in; null when they are admitted. */
 export type Admission = (person: SignedIn) => Promise<NotSignedIn | null>;
+
+/**
+ * A way into the copy for somebody who belongs nowhere in it yet: `admits` is asked before anything is kept of them,
+ * `enters` lets them in once they have a session.
+ */
+export interface Entrance {
+  readonly admits: Admission;
+  readonly enters: Admission;
+}
 
 /**
  * The copy's sign-in server and the ways it is set up to sign a person in.

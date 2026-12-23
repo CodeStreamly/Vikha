@@ -48,6 +48,11 @@ export function urlField(c: Ctx, address: string | null): { readonly url?: strin
   return url === null ? {} : { url };
 }
 
+/** The origin this workspace is reached at: its own address where one is offered, else the one the request came at. */
+export function originOf(c: Ctx, address: string): string {
+  return workspaceUrl(c, address) ?? siteOrigin(c);
+}
+
 /** The refusal of a person signed in who is not in the workspace at the address. */
 export function notMember(c: Ctx, more: Readonly<Record<string, unknown>> = {}): Response {
   return json(c, 403, { error: 'You are not in the workspace at this address', reason: 'not-a-member', ...more });
@@ -63,7 +68,7 @@ export function isOfAnother(c: Ctx, services: Services): boolean {
 function isCrossing(c: Ctx, hosts: CopyHosts): boolean {
   const origin = c.req.header('Origin');
   if (c.req.method === 'GET' || origin === undefined) return false;
-  const [from, to] = [hostOf(origin), hostOf(c.req.header('Host') ?? '')];
+  const [from, to] = [hostOf(origin), hostOf(c.req.header('Host'))];
   return from !== to && [from, to].some((host) => (hosts.placeOf(host)?.address ?? null) !== null);
 }
 
@@ -71,7 +76,7 @@ function isCrossing(c: Ctx, hosts: CopyHosts): boolean {
 function placed(hosts: CopyHosts): MiddlewareHandler<Bound> {
   return async (c, next) => {
     if (isCrossing(c, hosts)) return json(c, 403, { error: ELSEWHERE });
-    c.set('place', hosts.placeOf(hostOf(c.req.header('Host') ?? '')));
+    c.set('place', hosts.placeOf(hostOf(c.req.header('Host'))));
     return next();
   };
 }
@@ -79,11 +84,11 @@ function placed(hosts: CopyHosts): MiddlewareHandler<Bound> {
 /** A request at a workspace's address learns which workspace it is, or is told there is none. */
 function addressed(served: ServedWorkspaces): MiddlewareHandler<Bound> {
   return async (c, next) => {
-    const { base, address } = c.get('place') ?? { base: '', address: null };
-    if (address === null || !OF_WORKSPACE.test(c.req.path)) return next();
-    const at = await served.at(address);
+    const place = c.get('place') ?? null;
+    if (place === null || place.address === null || !OF_WORKSPACE.test(c.req.path)) return next();
+    const at = await served.at(place.address);
     if (at === null) {
-      const home = originAt(c, base);
+      const home = originAt(c, place.base);
       return json(c, 404, { error: 'There is no workspace at this address', reason: 'no-workspace', home });
     }
     c.set('at', at);

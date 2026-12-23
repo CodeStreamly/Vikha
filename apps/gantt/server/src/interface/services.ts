@@ -14,6 +14,7 @@ import type { PlanEventsService } from '../application/planEvents.ts';
 import type { PlanService } from '../application/refresh.ts';
 import type { TokenService } from '../application/tokens.ts';
 import type { Connections } from '../application/connections.ts';
+import type { InvitationService } from '../application/invitations.ts';
 import type { EntryService } from '../application/entry.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { NameMarks } from '../application/signInPorts.ts';
@@ -69,6 +70,8 @@ export interface Services {
   readonly moment: Moment;
   /** Who each person is in the workspace, and the changes to their access. */
   readonly team: TeamAccess;
+  /** Inviting people into the workspace, and joining any of the copy's by a link. */
+  readonly invitations: InvitationService;
   /** Who the person who entered is among the tracker's people. */
   readonly match: TrackerMatchService;
   /** The copy's workspace these are of: whether it holds one, and its delete. */

@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { makeAgentCost, makeAgentReceipt, makeEmail, CALLBACK } from '../factories.ts';
+import { makeInvitee } from '../inviting.ts';
 import { TOOLS } from '../agent.ts';
 import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest, toolsWith } from '../authorizing.ts';
 import { makeFee } from '../support.ts';
@@ -79,6 +80,9 @@ function makeOmarInvite(): Record<string, unknown> {
   return { member, note: 'Invited' };
 }
 
+/** The answer to an invitation sent: its link. */
+const SENT = z.object({ link: z.url() });
+
 /** Acme renamed, with no tracker or calendar and the team's own time zone, so nothing the copy runs on moves. */
 function makeAcmeSave(): Record<string, unknown> {
   const tracker = { site: '', email: '', project: '', prioritiesPage: '', fields: null, statuses: null };
@@ -114,6 +118,15 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('PUT /api/workspace', sent('PUT', '/api/workspace', makeAcmeSave()));
   await browser.send('DELETE /api/workspace/example', toCopy('/api/workspace/example', { method: 'DELETE' }));
   await browser.send('POST /api/workspaces', posted('/api/workspaces', { name: 'Acme Annex' }));
+}
+
+/** Invite Lee, whom Quillbrook invited too, open his link, and be refused by it: whoever entered by name proves no address. */
+export async function inviteEverything(browser: AcmeBrowser): Promise<void> {
+  const lee = makeInvitee({ name: 'Lee', email: makeEmail('lee') });
+  const { link } = SENT.parse(JSON.parse(await browser.send('POST /api/invitations', posted('/api/invitations', lee))));
+  const token = new URL(link).hash.slice(1);
+  await browser.send('POST /api/invitations/read', posted('/api/invitations/read', { token }));
+  await browser.send('POST /api/invitations/accept', toCopy('/api/invitations/accept', { method: 'POST' }));
 }
 
 /** Register Acme's client, allow it and exchange its code; then ask with Quillbrook's client. */

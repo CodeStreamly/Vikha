@@ -7,12 +7,13 @@
  * address that does something when it is opened
  */
 import { CONSENT_PAGE, isPageKept } from '@vikha/domain';
+import { INVITE_PAGE } from './invitation.ts';
 
 /** The copy's start, where a sign-in ends unless it started from another page. */
 export const START = '/';
 
 /** The pages besides the start that a sign-in may start from: each only shows itself when it is opened. */
-const PAGES = new Set(['/workspace/delete', CONSENT_PAGE]);
+const PAGES = new Set(['/workspace/delete', CONSENT_PAGE, INVITE_PAGE]);
 
 /**
  * The page asked for, when it is one of the copy's at this origin; else the start.

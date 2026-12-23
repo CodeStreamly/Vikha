@@ -43,6 +43,7 @@ const NEEDS: readonly Need[] = [
   { method: '*', path: /^\/api\/connections(\/|$)/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/members$/, area: 'people', level: 'view' },
   { method: 'PUT', path: /^\/api\/members$/, area: 'people', level: 'edit' },
+  { method: 'POST', path: /^\/api\/invitations$/, area: 'people', level: 'edit' },
 ];
 
 /** The answer to a person who is not in the workspace. */

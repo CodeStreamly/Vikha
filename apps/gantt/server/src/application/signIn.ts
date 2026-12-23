@@ -7,7 +7,17 @@
 import { memberByEmail } from '../domain/team.ts';
 import type { WorkspaceRole } from '../domain/workspace.ts';
 import type { Identities, Secrets } from './ports.ts';
-import type { Door, Finished, NotSignedIn, Session, SignedIn, SignInAnswer, SignInProof } from './signInPorts.ts';
+import type {
+  Admission,
+  Door,
+  Entrance,
+  Finished,
+  NotSignedIn,
+  Session,
+  SignedIn,
+  SignInAnswer,
+  SignInProof,
+} from './signInPorts.ts';
 
 /** A sign-in begun: where the browser goes, and the proof it keeps until its answer comes back. */
 interface Begun {
@@ -125,17 +135,29 @@ export class SignInService {
    *
    * @remarks
    * Anyone with an account at the provider can come back with a code; a person whose verified email belongs nowhere
-   * in the copy gets no session: one already made is ended at once and the reason goes back to the page.
+   * in the copy gets no session: one already made is ended at once and the reason goes back to the page. Somebody who
+   * comes by an `entrance` (an invitation) is let in by it alone, never as a member besides.
    */
-  async finish(answer: SignInAnswer, proof: SignInProof): Promise<Finished> {
+  async finish(answer: SignInAnswer, proof: SignInProof, entrance: Entrance | null = null): Promise<Finished> {
+    const { admits, enters } = this.#by(entrance);
     const came = { ...answer, back: this.#answered(answer.back) };
-    const exchanged = await this.#identities.exchange(came, proof, (person) => this.#refusal(person));
+    const exchanged = await this.#identities.exchange(came, proof, admits);
     if (!exchanged.ok) return exchanged;
     const person = await this.#identities.person(exchanged.session.access);
-    const refusal = person === null ? null : await this.#refusal(person);
+    const refusal = person === null ? null : await enters(person);
     if (person !== null && refusal === null) return { ...exchanged, person };
     await this.#identities.end(exchanged.session.access);
     return refusal ?? notAdmitted('This account');
+  }
+
+  /** The entrance a person comes in by, on an address vouched for only; without one, the copy's own word, twice. */
+  #by(entrance: Entrance | null): Entrance {
+    const own: Admission = (person) => this.#refusal(person);
+    if (entrance === null) return { admits: own, enters: own };
+    const vouched = (word: Admission): Admission => {
+      return (person) => (this.#vouched(person) ? word(person) : Promise.resolve(notAdmitted(person.email)));
+    };
+    return { admits: vouched(entrance.admits), enters: vouched(entrance.enters) };
   }
 
   /** Why this person may not come in; null when they are the first into an empty copy, or belong to it. */

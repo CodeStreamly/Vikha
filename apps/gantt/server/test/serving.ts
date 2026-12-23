@@ -43,6 +43,7 @@ import {
 } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver, StoppedMoment } from './access.ts';
+import { invitationsIn } from './inviting.ts';
 import { followedOver } from './changing.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
 import { SignInService } from '../src/application/signIn.ts';
@@ -121,7 +122,8 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
   const settings = new MemorySettings();
-  const [members, agents] = [new TeamAccess(workspace, new MemoryMembers()), accessOver()];
+  const store = new MemoryMembers();
+  const [members, agents] = [new TeamAccess(workspace, store), accessOver()];
   return {
     plan: plans,
     planEvents: new PlanEventsService({ plans, copy: workspace, clock: CLOCK, settings }),
@@ -138,6 +140,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     signIn: null,
     workspace,
     team: members,
+    invitations: invitationsIn(members, store),
     changes: followedOver({ workspace, plan: plans, settings, team: members, connections: agents.connections }).changes,
     entry: makeEntry(workspace),
     names: new Sealer(makeKey()),

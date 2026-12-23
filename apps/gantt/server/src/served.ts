@@ -30,6 +30,7 @@ import type { Workspace } from './domain/workspace.ts';
 import { portOf, sealerOf, settle, value, type Env } from './environment.ts';
 import { DbBelonging } from './infrastructure/database/belonging.ts';
 import { DbEnteredNames } from './infrastructure/database/enteredNames.ts';
+import { invitationsOver } from './infrastructure/database/invitations.ts';
 import { DbMembers } from './infrastructure/database/members.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
@@ -159,6 +160,7 @@ export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, w
       return signInFor(env, door, ownIn.identities());
     },
     team,
+    invitations: invitationsOver(db, team),
     entry: new EntryService(workspace, named),
     match: new TrackerMatchService(workspace),
     workspace,

@@ -39,6 +39,8 @@ const REFUSED: readonly (readonly [string, string])[] = [
   ['a page under the page', '/workspace/delete/more'],
   ['a page longer than one is', `/workspace/delete?workspace=${'a'.repeat(2021)}`],
   ['a page under the consent window', '/connect/more?client_id=c'],
+  ["what an invitation's page asks of the server", '/api/invitations/accept'],
+  ['a page under the invitation’s', '/invite/more'],
   ['a page that starts as the consent window does', '/connections'],
   ["a client's request longer than a page is", `/connect?state=${'a'.repeat(2034)}`],
 ];
@@ -62,6 +64,13 @@ test("the consent window's own address is ended on with a client's request whole
   const request = '/connect?client_id=c&redirect_uri=https%3A%2F%2Fagent.acme.example%2Fcb&state=s-1';
   const longest = `/connect?state=${'a'.repeat(2033)}`;
   assert.deepEqual([returnPage(request, HERE), returnPage(longest, HERE)], [request, longest]);
+});
+
+test("an invitation's page is ended on, told why its sign-in was refused or not", () => {
+  assert.deepEqual(
+    [returnPage('/invite', HERE), returnPage('/invite?signIn=no', HERE)],
+    ['/invite', '/invite?signIn=no'],
+  );
 });
 
 test('a copy on its own machine ends on its page too, at its own port', () => {

@@ -1,0 +1,125 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Invitations over HTTP (#246): `POST /api/invitations` with `{"name", "email", "role"}` invites a person and answers
+ * 201 `{"member", "person": null, "link", "expires"}`, the link shown this once; `POST /api/invitations/read` with
+ * `{"token"}` answers what the link opens, 200 `{"workspace": {"name"}, "name", "email", "role", "by", "expires"}`,
+ * and keeps it in the browser for the sign-in that follows, so `{}` reads the one kept; `POST /api/invitations/accept`
+ * lets the person signed in join with the one kept and opens the workspace, 200 `{"workspace": {"id", "name"}}`.
+ *
+ * @remarks
+ * Only where sign-in is set up: 404 without it. Somebody not signed in joins by signing in from the invitation's page
+ * (`/auth/start/<way>?page=/invite`, `startAndBack.ts`). Inviting: 400 a malformed body, 403 not allowed, 422 the
+ * person is in already. An invitation that lets nobody in answers `{"error", "reason"}`: 404 `unknown`, 410 `used`,
+ * `withdrawn` or `expired`, 403 `address` (it is for another address).
+ *
+ * @security reading an invitation, open to anyone who holds its token - the token comes in a body, never in an address,
+ * so no log holds it, and joining takes a person proven to have the invited address
+ */
+import type { Hono } from 'hono';
+import { z } from 'zod';
+import { InvitationRefused, invitationLink, type InvitationRefusal } from '../domain/invitation.ts';
+import { NotAllowedError } from '../domain/members.ts';
+import { json, type Bound, type Ctx } from './answering.ts';
+import { read } from './bodies.ts';
+import { inviteKept, inviteLine, NO_INVITE } from './inviteCookie.ts';
+import { whereSignedIn } from './members.ts';
+import { originOf } from './places.ts';
+import { bodyAnswered } from './refusals.ts';
+import { servicesIn } from './requestWorkspace.ts';
+import type { Services } from './services.ts';
+import { signedInPerson } from './signIn.ts';
+import { openedThrough, withCookies } from './switcher.ts';
+
+/** The largest body taken: 4 KB. */
+const LIMIT = 4 * 1024;
+
+/** Whom an invitation is for. */
+const INVITE = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    email: z.email().max(320),
+    role: z.enum(['manager', 'member', 'finance', 'client']),
+  })
+  .strict();
+
+/** The link's token; none reads the invitation the browser keeps. */
+const READ = z.object({ token: z.string().min(1).max(200).optional() }).strict();
+
+/** The status each refusal is answered with. */
+const STATUS: Readonly<Record<InvitationRefusal, number>> = {
+  unknown: 404,
+  used: 410,
+  withdrawn: 410,
+  expired: 410,
+  address: 403,
+};
+
+/** This second of the epoch as the page reads a moment. */
+function momentOf(seconds: number): string {
+  return new Date(seconds * 1000).toISOString();
+}
+
+/** The answer over an invitation, or why it lets nobody in: the browser keeps only one that may still let somebody in. */
+async function orRefused(c: Ctx, answer: () => Promise<Response>): Promise<Response> {
+  try {
+    return await answer();
+  } catch (error: unknown) {
+    if (!(error instanceof InvitationRefused)) throw error;
+    const refused = json(c, STATUS[error.why], { error: error.message, reason: error.why });
+    return withCookies(refused, error.why === 'address' ? [] : [NO_INVITE]);
+  }
+}
+
+/** The token of the invitation the browser keeps. */
+function keptToken(c: Ctx): string {
+  const token = inviteKept(c);
+  if (token === null) throw new InvitationRefused('unknown');
+  return token;
+}
+
+/** The person invited by the one signed in, and their link. */
+function invited(c: Ctx): Promise<Response> {
+  return bodyAnswered(c, { limit: LIMIT, forbidding: NotAllowedError }, async (text) => {
+    const sent = await servicesIn(c).invitations.invite(signedInPerson(c), read(INVITE, text));
+    const link = invitationLink(originOf(c, sent.address), sent.token);
+    return json(c, 201, { member: sent.member, person: null, link, expires: momentOf(sent.expiresAt) });
+  });
+}
+
+/** What the link opens, kept in the browser from now on. */
+function opened(c: Ctx, { invitations }: Services): Promise<Response> {
+  return bodyAnswered(c, { limit: LIMIT, forbidding: null }, (text) => {
+    const given = read(READ, text).token;
+    return orRefused(c, async () => {
+      const token = given ?? keptToken(c);
+      const { workspace, name, email, role, by, expiresAt } = await invitations.open(token);
+      const shown = { workspace: { name: workspace.name }, name, email, role, by, expires: momentOf(expiresAt) };
+      return withCookies(json(c, 200, shown), [inviteLine(token)]);
+    });
+  });
+}
+
+/** The person signed in let in by the invitation the browser keeps, its workspace opened. */
+function accepted(c: Ctx, { invitations }: Services): Promise<Response> {
+  return orRefused(c, async () => {
+    const token = keptToken(c);
+    if (c.get('signedInBy')?.way.kind === 'name') throw new InvitationRefused('address');
+    const { workspace } = await invitations.join(token, signedInPerson(c).email);
+    return withCookies(json(c, 200, { workspace }), [...openedThrough(c, workspace), NO_INVITE]);
+  });
+}
+
+/**
+ * Reading an invitation and joining with it: before the request's workspace is found, since whoever joins is not in it
+ * yet, and at its address would be refused there.
+ */
+export function joiningRoutes(app: Hono<Bound>, services: Services): void {
+  app.post('/api/invitations/read', (c) => whereSignedIn(c, () => opened(c, services)));
+  app.post('/api/invitations/accept', (c) => whereSignedIn(c, () => accepted(c, services)));
+}
+
+/** Inviting a person, behind the rights guard. */
+export function invitationRoutes(app: Hono<Bound>): void {
+  app.post('/api/invitations', (c) => whereSignedIn(c, () => invited(c)));
+}

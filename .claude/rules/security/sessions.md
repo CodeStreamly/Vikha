@@ -15,10 +15,10 @@ paths:
   They reach the copy's host, and its workspaces' where it has them (`interface/wideCookies.ts`), never a wider domain.
 - **Only the team gets in.** A session is kept only for an account signed in through a way the copy offers whose
   verified email is in the copy's team; anyone else's is ended at once (`application/signIn.ts`), and the guard
-  re-checks it on every request, on the path as the router matches it (`c.req.path`). The one exception is a copy
-  with no workspace: its first person in, by an offered way and a verified email, becomes the owner of a new demo
-  workspace (`application/workspace.ts`), and only its team gets in after that. Password sign-up is off in the
-  Auth configuration (`supabase/config.jsonc` → `auth.email.enabled`).
+  re-checks it on every request, on the path as the router matches it (`c.req.path`). Two come in besides: whoever an
+  open invitation names (`security/invitations.md`), and, in a copy with no workspace, the first person in, who owns
+  its new demo workspace (`application/workspace.ts`); both by an offered way and a verified email. Password sign-up
+  is off in the Auth configuration (`supabase/config.jsonc` → `auth.email.enabled`).
 - **The person comes from a verified token, never from input.** The token is checked on every request with the Auth
   server (`getUser`) or, in a copy with its own Google client, against its kept session; a token that is merely
   present proves nothing.

@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ConnectionsKeeper, drawnAfter, openConnections } from '../../../src/application/connections.ts';
+import { NoAccessError } from '../../../src/application/noAccess.ts';
 import type { Connection } from '../../../src/application/ports.ts';
 import type { McpState } from '../../../../design-system/index.d.ts';
 import { reporter } from '../../fixtures.ts';
@@ -143,6 +144,13 @@ void test('a list the server cannot give is reported and opens as none, so Setti
   const keeper = new ConnectionsKeeper(fakeConnections([], new Error('HTTP 502')), URL);
   assert.equal(await openConnections(keeper, seen), null);
   assert.deepEqual(seen.reports, [['HTTP 502', { action: 'read the connected clients' }]]);
+});
+
+void test('a person who may not see the clients gets no Connections part, and nothing is reported', async () => {
+  const seen = reporter();
+  const refused = new NoAccessError('You may not edit the settings of this workspace');
+  const keeper = new ConnectionsKeeper(fakeConnections([], refused), URL);
+  assert.deepEqual([await openConnections(keeper, seen), seen.reports], [null, []]);
 });
 
 void test('the page is drawn only once what it opens with is in, each state in the order it came', async () => {

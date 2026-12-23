@@ -15,6 +15,7 @@ import { AgentAccess } from '../../src/application/access.ts';
 import { TokenService } from '../../src/application/tokens.ts';
 import type { RawPaymentsDoc } from '../../src/domain/raw.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
+import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { scopeFor, type Scope } from '../../src/infrastructure/database/queries.ts';
@@ -113,6 +114,15 @@ async function quillbrookAgents(db: Kysely<Database>, scope: Scope): Promise<Omi
   return { key: QUILLBROOK_KEY, client, grant };
 }
 
+/** Lee invited into Quillbrook as finance, by the address Acme invites him by. */
+async function quillbrookInvitation(db: Kysely<Database>, id: string): Promise<void> {
+  const member = workspaceMember({ email: makeEmail('lee'), person: null, role: 'finance', state: 'invited' });
+  const change = { member, by: makeEmail('zora'), note: 'Quillbrook hire' };
+  const names = { name: 'Lee Quillbrook', byName: 'Zora Quillbrook' };
+  const sent = { ...names, digest: keyDigest('quillbrook-invitation'), expiresAt: 4_000_000_000, change };
+  await new DbInvitations(db).send(id, sent);
+}
+
 /** Plant Quillbrook beside the copy's workspace: a row in every workspace table, under the copy's ids. */
 export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   const id = await quillbrookRow(db);
@@ -121,6 +131,7 @@ export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   const agents = await quillbrookAgents(db, scope);
   const member = workspaceMember({ email: makeEmail('omar'), person: 'quillbrook-1', role: 'manager' });
   await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });
+  await quillbrookInvitation(db, id);
   return { id, ...agents };
 }
 

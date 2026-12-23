@@ -36,7 +36,7 @@ async function listed(c: Ctx, services: Services): Promise<Response> {
 }
 
 /** What this answers where the copy has sign-in; not found where it has none. */
-function whereSignedIn(c: Ctx, answer: () => Promise<Response>): Response | Promise<Response> {
+export function whereSignedIn(c: Ctx, answer: () => Promise<Response>): Response | Promise<Response> {
   return signInOf(c) === null ? json(c, 404, { error: 'Not Found' }) : answer();
 }
 

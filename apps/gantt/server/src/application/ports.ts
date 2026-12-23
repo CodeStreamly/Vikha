@@ -17,6 +17,7 @@ export type { ChangeFeed } from './changePorts.ts';
 export type { PullFailure } from '../domain/pullFailure.ts';
 export type { Opened, PaymentsStore, PaymentStep, TermsStep } from './paymentPorts.ts';
 export type { CopyClients, EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
+export type { InvitationsStore, SentInvitation } from './invitationPorts.ts';
 export type { BuildFeed, ChannelStore } from './updatePorts.ts';
 export type {
   DemoContent,
