@@ -12,6 +12,8 @@
  * `signIn=<reason>` in the query, which the page shows on its sign-in screen. The tokens never reach the page, a log
  * line or an error report.
  *
+ * On a copy on its own machine anyone's account comes in and has a workspace of its own, as by a name (`who.ts`).
+ *
  * One begun on an invitation's page lets its person in by the invitation the browser keeps (`invitations.ts`), and ends
  * on the start with its workspace open; a refused one goes back to that page, `reason=<why>` beside the sentence when
  * it is the invitation that refused.
@@ -26,9 +28,10 @@ import { returnPage, START } from '../domain/returnPage.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { begunLine, begunSignIn, NO_BEGUN } from './begunSignIn.ts';
 import { bare, cookieOf } from './cookies.ts';
+import { isLocalCopy } from './hosts.ts';
 import { inviteKept, NO_INVITE } from './inviteCookie.ts';
 import { entering } from './leftSignIns.ts';
-import type { ServedWorkspaces } from './services.ts';
+import type { ServedWorkspaces, Services } from './services.ts';
 import { nowOf, OPEN, signInOf, slotFor } from './signIns.ts';
 
 /** Told to a person whose sign-in ran out, or is not one this copy or browser began. */
@@ -120,9 +123,19 @@ async function joined(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise
   return signedInto(c, served, { ...finished, asked: entrance.workspace, page: START, dropped });
 }
 
-/** The sign-in of somebody in the copy finished: the workspace asked for opened on the page it started from, or why not. */
+/**
+ * The way in for an account on the copy's own machine: anyone's, as entering by a name is (#379).
+ *
+ * @security an account nobody added - none on a copy that answers a public name, nor at a workspace's own address,
+ * where only the copy's people come in
+ */
+function ownMachine(c: Ctx, services: Services): Entrance | null {
+  return isLocalCopy(c) && c.get('at') === undefined ? services.entry.entrance() : null;
+}
+
+/** The sign-in finished on the copy: the workspace asked for opened on the page it started from, or why not. */
 async function cameIn(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise<Response> {
-  const finished = await finish(null);
+  const finished = await finish(ownMachine(c, served.first()));
   if (!finished.ok) return refused(c, finished.reason);
   const asked = c.get('at')?.id ?? cookieOf(c, OPEN) ?? null;
   return signedInto(c, served, { ...finished, asked, page: endOf(c), dropped: [NO_BEGUN] });

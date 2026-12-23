@@ -97,6 +97,10 @@ new name owns a workspace of its own, the copy's first when the copy is empty or
 beside the others, and a name is served only the workspaces it is in. The copy keeps every name entered (the table
 `entered_names`) and `GET /api/session` lists them, as first spelt, to a browser not signed in, on a local copy only.
 A name leaves the list when its owner deletes its last workspace; typed again, it gets a new demo.
+A Google account is met there as a name is: one that belongs to no workspace of the copy comes in and owns a new one
+(`server/src/interface/startAndBack.ts`), so several people, or one with several accounts, share the machine and keep
+their data apart. At a workspace's own address, and on a copy that answers any public name, an account nobody added is
+refused.
 A copy an older version entered by name knew its one person as `owner@vikha.localhost`: the first name entered after
 the update takes that address, and with it that workspace. The server keeps the
 name in an `HttpOnly` cookie (`server/src/interface/who.ts`: `POST /api/who`; `GET /api/session` names the person;

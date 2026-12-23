@@ -13,12 +13,14 @@
  * its owner. An older version knew a local copy's one person by `owner@vikha.localhost`: the first name entered into
  * a copy whose workspace that address holds takes the address, so its workspace stays reachable. On the chart a name
  * is the tracker person it said it is (`trackerMatch.ts`), else whom the team names by its address.
+ *
+ * An account that signs in on the copy's own machine is met as a name is: one that belongs nowhere gets a workspace.
  */
 import { nameEmail, nameKey } from '../domain/enteredNames.ts';
 import type { Newcomer } from '../domain/demo.ts';
 import { personOnChart } from '../domain/trackerMatch.ts';
 import type { Workspace, WorkspaceRole } from '../domain/workspace.ts';
-import type { Door, EnteredNames, KeptName, SignedIn } from './signInPorts.ts';
+import type { Door, EnteredNames, Entrance, KeptName, SignedIn } from './signInPorts.ts';
 
 /** The address an older version gave a local copy's one person: the first name entered into its copy takes it. */
 const OLDER_EMAIL = 'owner@vikha.localhost';
@@ -66,6 +68,17 @@ export class EntryService {
     const kept = await this.#kept(name);
     await this.#copy.welcome({ id: kept.email, email: kept.email, name: kept.name });
     return kept;
+  }
+
+  /** The way into a copy on its own machine for an account that signs in: anyone, as by a name, with a workspace. */
+  entrance(): Entrance {
+    return {
+      admits: () => Promise.resolve(null),
+      enters: async ({ id, email, name }) => {
+        await this.#copy.welcome({ id, email, name });
+        return null;
+      },
+    };
   }
 
   /** The person by this name, as the page is told; null when they belong to no workspace (any more). */
