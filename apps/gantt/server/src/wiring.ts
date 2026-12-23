@@ -142,7 +142,12 @@ function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: 
   return new UpdateService(running, feed, { updater, log, isOnByCopy, settings, times, clock, channel, builds });
 }
 
-/** What the copy shares across its workspaces: the version, the rates and updates over its first workspace's clock. */
+/**
+ * What the copy shares across its workspaces: the version, the rates and updates over its first workspace's clock.
+ *
+ * @knownIssue updates - the night updates switch is read from the first workspace's settings alone, so one turned
+ * off in another workspace of the copy changes nothing (#544)
+ */
 function copyWide(env: Env, db: Kysely<Database>, around: Pick<Services, 'reporter' | 'workspace'>): CopyWide {
   const { reporter, workspace } = around;
   const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
