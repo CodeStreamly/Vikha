@@ -4,10 +4,11 @@
 
 A change is breaking when the diff adds a name to an `.env.example` that already existed (a new example file, such
 as one for another way to run Vikha, adds no setting anyone already running it must set), adds a migration line
-that drops, renames or changes the type of something, or removes an HTTP route or an MCP tool (a route string or a
-`registerTool` name that the diff removes and does not add back). `commit_message.py` asks such a change for `!` or
-a `BREAKING CHANGE:` footer, and any breaking commit for its upgrade file (`adds_upgrade_file`). Standard library
-only, like the commit-msg hook that imports it.
+that drops, renames or changes the type of something (the words of a `comment on` are no statement, and a constraint
+put back under its name is no drop), or removes an HTTP route or an MCP tool (a route string, with its method or
+without, or a `registerTool` name that the diff removes and does not add back). `commit_message.py` asks such a
+change for `!` or a `BREAKING CHANGE:` footer, and any breaking commit for its upgrade file (`adds_upgrade_file`).
+Standard library only, like the commit-msg hook that imports it.
 """
 
 from __future__ import annotations
@@ -18,9 +19,12 @@ from dataclasses import dataclass, field
 ENV_NAME = re.compile(r"^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=")
 DESTRUCTIVE = re.compile(r"\bDROP\b|\bRENAME\b|\bALTER\b.*\bTYPE\b", re.IGNORECASE)
 DROPS_CONSTRAINT = re.compile(r"alter\s+table\s+([\w.]+)\s+drop\s+constraint\s+(\w+)\s*;", re.IGNORECASE)
+DROP_CLAUSE = re.compile(r"drop\s+constraint\s+(\w+)\s*[,;]", re.IGNORECASE)  # one clause of a longer `alter table`
+ALTERS = re.compile(r"\s*alter\s+table\s", re.IGNORECASE)
+COMMENT_TEXT = re.compile(r"(\bcomment\s+on\b[^;'\n]*\bis\s+)'(?:[^'\n]|'')*'", re.IGNORECASE)
 DOLLAR = re.compile(r"\$(?:[A-Za-z_]\w*)?\$")  # PostgreSQL's dollar quote: `$$` or `$tag$`
 DEFINES = re.compile(r"\b(?:FUNCTION|PROCEDURE)\b", re.IGNORECASE)
-ROUTE = re.compile(r"""["'](/(?:api|mcp|health|v\d+)(?:/[^"'\s]*)?)["']""")
+ROUTE = re.compile(r"""["'](?:[A-Z]+ )?(/(?:api|mcp|health|v\d+)(?:/[^"'\s]*)?)["']""")  # `'/api/x'`, `'GET /api/x'`
 TOOL = re.compile(r"""(?:registerTool|\.tool)\(\s*["']([\w.-]+)["']""")
 SOURCE = (".py", ".ts", ".tsx", ".mts", ".js", ".mjs")
 UPGRADE_FILE = re.compile(r"deploy/upgrades/[^/]+\.json")
@@ -87,17 +91,37 @@ def executed(sql: str) -> str:
     return "".join([*kept, sql[at:]])
 
 
-def put_back(statement: str, sql: str) -> bool:
-    """Whether the statement only drops a constraint that the same migration adds again under its name and table.
+def spoken(line: str) -> str:
+    """A migration's line as it runs: without its line comment, and with the words of a `comment on` left out."""
+    return COMMENT_TEXT.sub(r"\1''", line.split("--", maxsplit=1)[0])
 
-    A check widened to allow a new value is dropped and added again in one file: nothing a self-hoster has is lost
-    and nobody acts. A statement that drops anything more, or a constraint not added back on its table, stays breaking.
+
+def put_back(line: str, statement: str, sql: str) -> bool:
+    """Whether the line only drops a constraint that the same migration adds again under its name and table.
+
+    A check widened to allow a new value is dropped and added again in one file, by a statement of its own or as a
+    clause of the `alter table` that adds it back: nothing a self-hoster has is lost and nobody acts. A line that
+    drops anything more, or a constraint not added back on its table, stays breaking.
     """
-    dropped = DROPS_CONSTRAINT.fullmatch(statement.strip())
-    if dropped is None:
+    alone = DROPS_CONSTRAINT.fullmatch(line.strip())
+    if alone is not None:
+        table, name = (re.escape(part) for part in alone.groups())
+        return re.search(rf"\balter\s+table\s+{table}\s+add\s+constraint\s+{name}\b", sql, re.IGNORECASE) is not None
+    clause = DROP_CLAUSE.fullmatch(line.strip())
+    if clause is None or ALTERS.match(statement) is None:
         return False
-    table, name = (re.escape(part) for part in dropped.groups())
-    return re.search(rf"\balter\s+table\s+{table}\s+add\s+constraint\s+{name}\b", sql, re.IGNORECASE) is not None
+    return re.search(rf"\badd\s+constraint\s+{re.escape(clause.group(1))}\b", statement, re.IGNORECASE) is not None
+
+
+def dropped_by(path: str, added: list[str]) -> list[str]:
+    """The lines a migration runs as it applies that drop, rename or retype something, each named with its file."""
+    sql = executed("\n".join(spoken(line) for line in added))
+    return [
+        f"{path}: `{line.strip()}`"
+        for statement in sql.replace(";", ";\0").split("\0")  # each statement, with the `;` that ends it
+        for line in statement.splitlines()
+        if DESTRUCTIVE.search(line) and not put_back(line, statement, sql)
+    ]
 
 
 def breaking_reasons(diff: str) -> list[str]:
@@ -111,10 +135,7 @@ def breaking_reasons(diff: str) -> list[str]:
             removed = {m.group(1) for line in change.removed if (m := ENV_NAME.match(line))}
             reasons += [f"{path} adds the setting {name}" for name in sorted(added - removed)]
         if "/migrations/" in f"/{path}" and path.endswith(".sql"):
-            sql = executed("\n".join(line.split("--")[0] for line in change.added))
-            reasons += [
-                f"{path}: `{s.strip()}`" for s in sql.splitlines() if DESTRUCTIVE.search(s) and not put_back(s, sql)
-            ]
+            reasons += dropped_by(path, change.added)
         if is_source(path):
             for pattern in (ROUTE, TOOL):
                 gone |= {m.group(1) for line in change.removed for m in pattern.finditer(line)}
