@@ -9,10 +9,12 @@
  * notifications over in the order they were committed, so once that one is heard, the write's own have been.
  */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { Socket } from 'node:net';
 import { workspaceMember, type CostAction } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
 import { test, vi } from 'vitest';
+import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { changing, DbChanges, listenerAt, tellChanged } from '../../src/infrastructure/database/changes.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
@@ -25,7 +27,15 @@ import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { wire } from '../../src/wiring.ts';
 import { EventReader } from '../changing.ts';
 import { makeNewcomer } from '../copying.ts';
-import { makeEmail, makeLogEntry, makeReceipt, makeStoredFee } from '../factories.ts';
+import {
+  CALLBACK,
+  makeEmail,
+  makeGrant,
+  makeIssuedCode,
+  makeLogEntry,
+  makeReceipt,
+  makeStoredFee,
+} from '../factories.ts';
 import { folder, KeptReports, servedUntilStopped } from '../serving.ts';
 import { cookieHeader, cookiesSet } from '../signingIn.ts';
 import { FIXTURES, importedDoc } from '../support.ts';
@@ -33,17 +43,33 @@ import { makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
 import { twoWorkspaces, withDatabase, withMigrated } from './databases.ts';
 import { heldBy, workspaceTables } from './quillbrook.ts';
 
-/** The workspace tables no page's plan, settings or people are read from: a write in them tells nothing. */
-const SILENT = ['agent_clients', 'agent_codes', 'agent_grants', 'agent_key', 'agent_tokens'];
+/** The workspace table nothing a page shows is read from: a write in it tells nothing. */
+const SILENT = ['agent_key'];
 
 /** A write in a workspace, by what it does. */
 type Write = readonly [string, () => Promise<unknown>];
+
+/** Let a client in as its code is exchanged, its registering and its code telling nothing themselves; the grant's id. */
+async function letIn(agents: DbAgentAccess): Promise<string> {
+  const [client, grant] = [randomUUID(), randomUUID()];
+  await agents.addClient({ id: client, name: 'Acme Agent', redirectUris: [CALLBACK] });
+  await agents.keepCode(makeIssuedCode({ client }));
+  const token = { digest: 'b'.repeat(64), grant, kind: 'access', expiresAt: 1_800_003_600 } as const;
+  await agents.redeem('a'.repeat(64), makeGrant({ id: grant, client }), [token]);
+  return grant;
+}
+
+/** The id of the one client let in. */
+async function grantIn(agents: DbAgentAccess): Promise<string> {
+  return (await agents.connections())[0]?.grant ?? '';
+}
 
 /** Every write the stores make of what a page shows of the workspace, in an order in which each one can be made. */
 function writesIn(db: Kysely<Database>, id: string): Write[] {
   const scope = scopeFor(id);
   const [payments, costs] = [new DbPayments(db, scope), new DbCosts(db, scope)];
   const [settings, workspaces] = [new DbSettings(db, scope), new DbWorkspaces(db, new Sealer(makeKey()))];
+  const agents = new DbAgentAccess(db, scope);
   const member = workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'member' });
   const step = (action: CostAction): ReturnType<typeof makeLogEntry<CostAction>> =>
     makeLogEntry(action, { comment: 'bank' });
@@ -62,6 +88,9 @@ function writesIn(db: Kysely<Database>, id: string): Write[] {
     ['cost', () => costs.keep(makeStoredFee(), step('cost.add'), 0)],
     ['cost deleted', () => costs.remove({ id: 'CO-001', seen: 1 }, step('cost.delete'))],
     ['cost restored', () => costs.restore({ id: 'CO-001', seen: 2 }, step('cost.restore'))],
+    ['client let in', () => letIn(agents)],
+    ['client’s rights', async () => agents.setRights(await grantIn(agents), 'propose')],
+    ['client disconnected', async () => agents.revokeGrant(await grantIn(agents))],
     ['wiped', () => workspaces.wipe(id)],
   ];
 }
@@ -135,6 +164,17 @@ test('AC3: a write in one workspace tells no other', async () => {
       const [acme, lumen] = await twoWorkspaces(db);
       const write = (): Promise<unknown> => new DbSettings(db, scopeFor(lumen)).keep('{"motto": "Ours"}', null);
       assert.equal(await timesTold({ db, changes }, [acme, lumen], write), 0);
+    });
+  });
+});
+
+test('AC3: a call a client makes tells nothing', async () => {
+  await withMigrated(async (db, url) => {
+    await whileHearing(url, async (changes) => {
+      const ids = await twoWorkspaces(db);
+      const agents = new DbAgentAccess(db, scopeFor(ids[0]));
+      const grant = await letIn(agents);
+      assert.equal(await timesTold({ db, changes }, ids, () => agents.used(grant, 1_800_000_600)), 0);
     });
   });
 });

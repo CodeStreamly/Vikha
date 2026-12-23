@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { httpConnections } from '../../src/infrastructure/httpConnections.ts';
-import { fakeServer } from '../fixtures.ts';
+import { fakeServer, makeEmail } from '../fixtures.ts';
 import { makeConnection } from '../connecting.ts';
 
 void test('list is GET /api/connections; change is PUT with the rights; revoke is DELETE; each answers the clients', async () => {
@@ -43,7 +43,17 @@ void test('a client used once keeps its last use, a field the page does not read
   await assert.rejects(httpConnections(fakeServer(200, { clients: 'none' }).fetchFn).list(), /HTTP 200/u);
 });
 
+void test('who allowed a client is read by their name; none when the server names nobody or leaves it out', async () => {
+  const { allowedBy: _nobody, ...unnamed } = makeConnection();
+  const clients = [{ ...unnamed, allowedBy: { name: 'Dana', email: makeEmail() } }, makeConnection(), unnamed];
+  const listed = await httpConnections(fakeServer(200, { clients }).fetchFn).list();
+  assert.deepEqual(
+    listed.map((client) => client.allowedBy),
+    ['Dana', null, null],
+  );
+});
+
 void test("the server's refusal is the rejection", async () => {
-  const s = fakeServer(404, { error: 'no connected client grant-9' });
-  await assert.rejects(httpConnections(s.fetchFn).change('grant-9', 'read'), /no connected client grant-9/u);
+  const s = fakeServer(404, { error: 'This client is not connected any more' });
+  await assert.rejects(httpConnections(s.fetchFn).change('grant-9', 'read'), /This client is not connected any more/u);
 });

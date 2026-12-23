@@ -6,13 +6,14 @@
  *
  * @remarks
  * What is digested is narrowed as each route narrows its answer: the plan to what the person may see (`seen.ts`), the
- * workspace's settings to the settings area, the members to the people area; the shared settings and where problems go
- * are everyone's in the workspace. The keys are put in one order, so the same things read back from the database in
- * another order make the same mark.
+ * workspace's settings to the settings area, the members to the people area, the connected AI clients to those who may
+ * edit the settings; the shared settings and where problems go are everyone's in the workspace. The keys are put in one
+ * order, so the same things read back from the database in another order make the same mark.
  *
  * @security every follower - what a person may not see never changes their mark, so it cannot tell them of it
  */
 import type { WorkspaceMember, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
+import type { Connection } from './access.ts';
 import type { KeptSettings } from './conflict.ts';
 import { byText } from './days.ts';
 import { builtSeen, type Built, type Viewer } from './seen.ts';
@@ -27,6 +28,13 @@ export interface Shown {
   /** Where problems go: the one part of the workspace's settings every member sees. */
   readonly problems: WorkspaceProblems;
   readonly members: readonly WorkspaceMember[];
+  /** The AI clients let in, as the store lists them. */
+  readonly connections: readonly Connection[];
+}
+
+/** What of a client moves the mark: not its last call, or every call would read each open page again, nor who allowed it. */
+function clientSeen({ grant, name, rights }: Connection): Pick<Connection, 'grant' | 'name' | 'rights'> {
+  return { grant, name, rights };
 }
 
 /** The value with an object's keys in order; anything else as it is. */
@@ -37,12 +45,13 @@ function inOrder(_key: string, value: unknown): unknown {
 
 /** The mark of what the viewer sees of the workspace: `<their access>.<what they see>`, each digested. */
 export function seenMark(shown: Shown, viewer: Viewer, digest: (text: string) => string): string {
-  const { name, built, settings, workspace, problems, members } = shown;
+  const { name, built, settings, workspace, problems, members, connections } = shown;
   const { access } = viewer;
   const seen = {
     ...{ name, settings, problems, built: builtSeen(built, viewer) },
     workspace: access.areas.settings === 'none' ? null : workspace,
     members: access.areas.people === 'none' ? null : members,
+    connections: access.areas.settings === 'edit' ? connections.map(clientSeen) : null,
   };
   return [access, seen].map((part) => digest(JSON.stringify(part, inOrder))).join('.');
 }

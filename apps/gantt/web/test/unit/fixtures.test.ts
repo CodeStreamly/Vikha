@@ -81,13 +81,14 @@ void test('a person signed in is Dana, dev-1 in the team and its owner, and an o
   assert.notEqual(makeSignedInPerson(), makeSignedInPerson());
 });
 
-void test('a connection is the Acme Agent connected at 09:00 on 3 Dec 2026, read only, never used', () => {
+void test('a connection is the Acme Agent connected at 09:00 on 3 Dec 2026, read only, never used, allowed by nobody', () => {
   assert.deepEqual(makeConnection(), {
     id: 'grant-1',
     name: 'Acme Agent',
     connectedAt: '2026-12-03T09:00:00.000Z',
     lastUsedAt: null,
     rights: 'read',
+    allowedBy: null,
   });
   assert.deepEqual(
     [makeConnection({ rights: 'propose' }).rights, makeConnection({ rights: 'propose' }).id],

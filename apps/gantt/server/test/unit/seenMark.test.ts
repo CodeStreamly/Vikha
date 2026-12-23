@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, workspaceMember, type Access, type SettingValue } from '@vikha/domain';
 import { test } from 'vitest';
 import { seenMark, type Shown } from '../../src/domain/seenMark.ts';
-import { makeEmail, makeLogEntry } from '../factories.ts';
+import { makeConnection, makeEmail, makeLogEntry } from '../factories.ts';
 import {
   makeDayAway,
   makeEmptyPlan,
@@ -27,6 +27,7 @@ function makeShown(over: Partial<Shown> = {}): Shown {
     workspace: null,
     problems: { to: 'github' },
     members: [],
+    connections: [],
     ...over,
   };
 }
@@ -130,6 +131,29 @@ test('a change in another project leaves the mark of one limited to the site as 
 test('AC4: the first half of the mark is the access alone, the second what is seen with it', () => {
   const digest = (text: string): string => `<${String(text.includes('"chart"'))}:${String(text.includes('"plan"'))}>`;
   assert.equal(seenMark(makeShown(), makeViewer(ROLE_TEMPLATES.member), digest), '<true:false>.<false:true>');
+});
+
+test('AC6: a client let in moves the mark of those who may edit the settings, and of nobody else', () => {
+  const viewing: Access = { ...ROLE_TEMPLATES.manager, areas: { ...ROLE_TEMPLATES.manager.areas, settings: 'view' } };
+  const connections = [makeConnection()];
+  assert.deepEqual(
+    [movedFor({ connections }), markOf({ connections }, viewing) === markOf({}, viewing)],
+    [['owner'], true],
+  );
+});
+
+test('AC3: a client’s rights and name move the mark; each call it makes, and who allowed it, do not', () => {
+  const moves = (over: Partial<Shown['connections'][number]>): boolean =>
+    markOf({ connections: [makeConnection(over)] }) !== markOf({ connections: [makeConnection()] });
+  assert.deepEqual(
+    {
+      rights: moves({ rights: 'propose' }),
+      name: moves({ name: 'Lumen Agent' }),
+      used: moves({ lastUsedAt: 1_800_000_600 }),
+      person: moves({ person: { email: makeEmail(), name: 'Dana' } }),
+    },
+    { rights: true, name: true, used: false, person: false },
+  );
 });
 
 test('the same things read back with their keys in another order make the same mark; a list in another order does not', () => {

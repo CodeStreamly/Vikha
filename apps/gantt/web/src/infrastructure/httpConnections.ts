@@ -12,6 +12,12 @@ import type { ClientRights, Connection, ConnectionsStore } from '../application/
 import { fieldOf, jsonRequest, listedIn, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
+/** The name of who allowed the client a value holds; null when the server names nobody, or not to this person. */
+function allowedByOf(value: unknown): string | null {
+  const name = fieldOf(fieldOf(value, 'allowedBy'), 'name');
+  return typeof name === 'string' ? name : null;
+}
+
 /** The client a value holds, when every field is there with its type. */
 function connectionOf(value: unknown): Connection | null {
   const [id, name, connectedAt, lastUsedAt, rights] = ['id', 'name', 'connectedAt', 'lastUsedAt', 'rights'].map((key) =>
@@ -19,7 +25,8 @@ function connectionOf(value: unknown): Connection | null {
   );
   const isTimed = typeof connectedAt === 'string' && (typeof lastUsedAt === 'string' || lastUsedAt === null);
   if (typeof id !== 'string' || typeof name !== 'string' || !isTimed) return null;
-  return rights === 'read' || rights === 'propose' ? { id, name, connectedAt, lastUsedAt, rights } : null;
+  if (rights !== 'read' && rights !== 'propose') return null;
+  return { id, name, connectedAt, lastUsedAt, rights, allowedBy: allowedByOf(value) };
 }
 
 /** The clients of a reply, each with only the fields the page reads; rejects with the server's reason, or the status when the answer is not one. */

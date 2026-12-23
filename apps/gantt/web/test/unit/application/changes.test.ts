@@ -202,3 +202,29 @@ void test('AC5: a machine that slept opens a stream at the next look; one a litt
   slept.pass(2000);
   assert.deepEqual([late.steps, slept.steps], [[], ['close', 'open']]);
 });
+
+void test('AC3: what shows over an open window is read at each new mark, while the rest waits for the window to close', async () => {
+  const page = await makeFollowedUpToDate();
+  const before = page.over.count;
+  page.openWindow();
+  await page.tell({ kind: 'changed', mark: 'a.2' });
+  await page.answer();
+  await page.tell({ kind: 'changed', mark: 'a.3' });
+  await page.tell({ kind: 'now', mark: 'a.3' });
+  assert.deepEqual([page.over.count - before, page.steps.includes('show')], [2, false]);
+});
+
+void test('AC3: a failed read of what shows over a window is reported, and the next mark reads it again', async () => {
+  const page = await makeFollowedUpToDate();
+  page.over.failure = new Error('HTTP 502');
+  await page.tell({ kind: 'changed', mark: 'a.2' });
+  page.over.failure = null;
+  await page.tell({ kind: 'changed', mark: 'a.3' });
+  assert.deepEqual([page.reports, page.over.count], [[['HTTP 502', { action: 'read what changed' }]], 3]);
+});
+
+void test('AC6: a mark of other rights loads the page again and reads nothing over a window', async () => {
+  const page = await makeFollowedUpToDate();
+  await page.tell({ kind: 'changed', mark: 'b.1' });
+  assert.deepEqual([page.over.count, page.steps], [1, ['close', 'reload']]);
+});

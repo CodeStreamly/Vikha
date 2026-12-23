@@ -7,6 +7,7 @@
  * A moment crosses the port as seconds since the epoch and is kept as timestamptz (`to_timestamp`, `extract(epoch)`).
  * Redeeming a code and rotating a refresh token are one conditional UPDATE each, so of two racing requests the
  * second finds the row changed (Read Committed re-checks the WHERE on the row the first wrote) and keeps nothing.
+ * A client let in, given other rights or disconnected tells the workspace's open pages (`changes.ts`); its calls do not.
  */
 import { sql, type RawBuilder } from 'kysely';
 import type { AgentAccessStore } from '../../application/ports.ts';
@@ -20,6 +21,7 @@ import type {
   KeptCode,
   KeptToken,
 } from '../../domain/access.ts';
+import { changing } from './changes.ts';
 import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
 
 /** Keep the tokens of a grant in `db`, in the workspace, in one statement. */
@@ -149,7 +151,7 @@ export class DbAgentAccess extends WorkspaceStore implements AgentAccessStore {
 
   /** Start the grant and keep its tokens unless the code was redeemed already: false then, nothing kept. */
   async redeem(code: string, grant: Grant, tokens: readonly IssuedToken[]): Promise<boolean> {
-    return this.db.transaction().execute(async (trx) => {
+    return changing(this.in(), async (trx) => {
       await sql`INSERT INTO agent_grants (id, agent_client_id, rights, resource, created_at, person_email, person_name,
           workspace_id)
         VALUES (${grant.id}::uuid, ${grant.client}::uuid, ${grant.rights}, ${grant.resource},
@@ -228,8 +230,10 @@ export class DbAgentAccess extends WorkspaceStore implements AgentAccessStore {
   /** Set this on the live grant of this id; false when there is none, or the id is no UUID. */
   async #changeLive(id: string, set: RawBuilder<unknown>): Promise<boolean> {
     if (!isUuid(id)) return false;
-    const changed = await sql`UPDATE agent_grants SET ${set}, updated_at = now()
-      WHERE id = ${id}::uuid AND revoked_at IS NULL AND workspace_id = ${this.scope}`.execute(this.db);
+    const changed = await changing(this.in(), (trx) =>
+      sql`UPDATE agent_grants SET ${set}, updated_at = now()
+        WHERE id = ${id}::uuid AND revoked_at IS NULL AND workspace_id = ${this.scope}`.execute(trx),
+    );
     return changed.numAffectedRows === 1n;
   }
 }

@@ -44,11 +44,12 @@ export class MemoryFeed implements ChangeFeed {
 
 /** The marks over these services, and the feed that tells them. */
 export function followedOver(
-  over: Pick<Services, 'workspace' | 'plan' | 'settings' | 'team'>,
+  over: Pick<Services, 'workspace' | 'plan' | 'settings' | 'team' | 'connections'>,
   feed = new MemoryFeed(),
 ): { readonly changes: ChangesService; readonly feed: MemoryFeed } {
-  const { workspace, plan: plans, settings, team } = over;
-  return { changes: new ChangesService({ workspace, plans, settings, team, feed, secrets: new NodeSecrets() }), feed };
+  const { workspace, plan: plans, settings, team, connections } = over;
+  const sources = { workspace, plans, settings, team, connections, feed, secrets: new NodeSecrets() };
+  return { changes: new ChangesService(sources), feed };
 }
 
 /** The fields of an event of a stream, by name. */

@@ -11,7 +11,8 @@ import { test, vi } from 'vitest';
 import type { Built } from '../../src/domain/seen.ts';
 import { followedOver, MemoryFeed } from '../changing.ts';
 import { openKeptCopy } from '../copying.ts';
-import { makeEmail } from '../factories.ts';
+import { makeAccess } from '../access.ts';
+import { makeAuthorizationAsk, makeEmail, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
 import { makeEmptyPlan } from '../planning.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 
@@ -64,6 +65,28 @@ test('a change of the workspace heard before this server holds it is read once i
   const now = await after.next();
   stop.abort();
   assert.equal((await told).value, now.value);
+});
+
+test('AC3: a client let in, given other rights and disconnected each give another mark; its calls give none', async () => {
+  const [feed, { access, tokens, connections }] = [new MemoryFeed(), makeAccess()];
+  const { changes } = followedOver({ ...(await services(folder(), new KeptReports())), connections }, feed);
+  const stop = new AbortController();
+  const now = async (): Promise<string | null | undefined> =>
+    (await changes.marks(OWNER, stop.signal).next()).value ?? null;
+  const marks = [await now()];
+  await access.register(makeRegistration());
+  await access.allow(await access.check(makeAuthorizationAsk(), RESOURCE), 'read', null);
+  await tokens.exchange(makeTokenAsk());
+  marks.push(await now());
+  await tokens.verify('secret-2', RESOURCE);
+  marks.push(await now());
+  await connections.change('client-2', 'propose');
+  marks.push(await now());
+  await connections.revoke('client-2');
+  marks.push(await now());
+  stop.abort();
+  const [none, letIn, called, proposing, gone] = marks;
+  assert.deepEqual([letIn === called, gone === none, new Set([none, letIn, proposing]).size], [true, true, 3]);
 });
 
 test('one who stopped before the first mark is told nothing and hears no more', async () => {

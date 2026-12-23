@@ -13,16 +13,18 @@ import { test } from 'vitest';
 import type { Fetch } from '../agent.ts';
 import {
   allowedOver,
+  authorizeQuery,
   authorizingApp,
   callWith,
   exchangeFields,
   isErrorOf,
+  posted,
   read,
   readCall,
   toCopy,
   tokenRequest,
 } from '../authorizing.ts';
-import { makeAgentCost } from '../factories.ts';
+import { CALLBACK, makeAgentCost } from '../factories.ts';
 import { Connections } from '../../src/application/connections.ts';
 import type { Connection } from '../../src/domain/access.ts';
 import { makeAccess } from '../access.ts';
@@ -65,6 +67,24 @@ test('the connected clients are listed with their name, when they were connected
   ]);
 });
 
+test('AC1: a client is listed by the name it registered with, whatever it is', async () => {
+  const { fetch } = await authorizingApp();
+  await fetch(posted('/mcp/register', { client_name: '<b>Lumen</b> Agent', redirect_uris: [CALLBACK] }));
+  await fetch(posted('/mcp/consent', { request: authorizeQuery(), answer: 'allow', rights: 'read' }));
+  await fetch(tokenRequest(exchangeFields()));
+  assert.deepEqual(await read(await fetch(toCopy('/api/connections'))), [
+    200,
+    { clients: [{ ...LISTED, name: '<b>Lumen</b> Agent', rights: 'read' }] },
+  ]);
+});
+
+test('AC1: a client whose name is over 200 characters is not registered', async () => {
+  const { fetch } = await authorizingApp();
+  const named = (length: number): Promise<Response> =>
+    fetch(posted('/mcp/register', { client_name: 'a'.repeat(length), redirect_uris: [CALLBACK] }));
+  assert.deepEqual([(await named(200)).status, (await named(201)).status], [201, 400]);
+});
+
 test('a client given the right to propose records through /mcp with the token it already has, and shows when it last did', async () => {
   const fetch = await connectedApp();
   const changed = await read(await fetch(toConnection('PUT', 'client-2', { rights: 'propose' })));
@@ -83,7 +103,7 @@ test('a disconnected client leaves the list and its token is refused at /mcp at 
   assert.deepEqual([removed, (await fetch(callWith('secret-2', 'read_plan'))).status], [[200, { clients: [] }], 401]);
 });
 
-test('an unknown client is answered 404, and rights that are no right 400', async () => {
+test('AC4: an unknown client is answered 404 with a reason a person reads, and rights that are no right 400', async () => {
   const fetch = await connectedApp();
   assert.deepEqual(
     [
@@ -92,8 +112,8 @@ test('an unknown client is answered 404, and rights that are no right 400', asyn
       await read(await fetch(toConnection('PUT', 'client-2', { rights: 'admin' }))),
     ],
     [
-      [404, { error: 'no connected client client-9' }],
-      [404, { error: 'no connected client client-9' }],
+      [404, { error: 'This client is not connected any more' }],
+      [404, { error: 'This client is not connected any more' }],
       [
         400,
         {

@@ -7,8 +7,7 @@
  * Bundled into `dist/host.js`.
  */
 import { saveCost } from './application/costs.ts';
-import { ConnectionsKeeper, drawnAfter, openConnections } from './application/connections.ts';
-import type { GanttAppProps, McpState } from '../../design-system/index.d.ts';
+import { ConnectionsKeeper, drawnAfter } from './application/connections.ts';
 import { httpConnections } from './infrastructure/httpConnections.ts';
 import { httpMembers } from './infrastructure/httpMembers.ts';
 import { MembersKeeper } from './application/members.ts';
@@ -17,7 +16,7 @@ import { ChangesFollower } from './application/changes.ts';
 import { rereading, type PageState } from './application/rereading.ts';
 import { httpChanges } from './infrastructure/httpChanges.ts';
 import { presenceIn, pulseIn, windowsIn } from './presentation/watching.ts';
-import { connectionProps } from './presentation/connections.ts';
+import { openClients } from './presentation/connections.ts';
 import { open, refresh } from './application/loadPlan.ts';
 import { officialRate, savePayment } from './application/payments.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
@@ -99,25 +98,6 @@ const signOutHere = (): void => {
   void signOut(sessions, reporter, reloadHere);
 };
 
-/**
- * Settings → Connections for this page: the clients as last read or saved, and when the first read is done.
- *
- * @remarks
- * GanttApp reads `mcp` once, when it mounts, so the page waits for `opened` before its first draw.
- */
-function openClients(): { opened: Promise<void>; props: () => Pick<GanttAppProps, 'mcp' | 'onMcpSave'> } {
-  let mcp: McpState | null = null;
-  const onMcpSave = (next: McpState): Promise<McpState> =>
-    connections.save(next).then((saved) => {
-      mcp = saved;
-      return saved;
-    });
-  const opened = openConnections(connections, reporter).then((read) => {
-    mcp = read;
-  });
-  return { opened, props: () => connectionProps(mcp, onMcpSave) };
-}
-
 /** What a person does from «Updates», over the last answer about versions. */
 const onUpdates = updateActions(following, () => versions.updates);
 
@@ -153,17 +133,20 @@ function signedInHere(session: PageSession, entered: Entered): SignedInHere | nu
   return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker, switcher };
 }
 
-/** The parts only the page opened for a person has; the rest are the page's own keepers. */
-type OpenedParts = Pick<Parameters<typeof rereading>[0], 'team' | 'workspaces' | 'draw'>;
+/** The parts only the page opened for a person has, and what it shows even over an open window; the rest are the page's own keepers. */
+type OpenedParts = Pick<Parameters<typeof rereading>[0], 'team' | 'workspaces' | 'draw'> & {
+  readonly readOver: () => Promise<void>;
+};
 
 /** Keep the page, once drawn, up with what others change, from the state it started in. */
-function follow(opened: OpenedParts, started: PageState): void {
+function follow({ readOver, ...opened }: OpenedParts, started: PageState): void {
   new ChangesFollower({
     stream: httpChanges(window.EventSource),
     presence: presenceIn(window),
     pulse: pulseIn(window),
     windows: windowsIn(window),
     read: rereading({ plan: source, settings: keeper, setup: setups, problems, ...opened }, started),
+    readOver,
     reload: reloadHere,
     reporter,
   }).start();
@@ -171,7 +154,9 @@ function follow(opened: OpenedParts, started: PageState): void {
 
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
 function openPlan(session: PageSession, entered: Entered): void {
-  const clients = openClients();
+  const clients = openClients(connections, reporter, () => {
+    redraw();
+  });
   const team = new MembersKeeper(members, session.person);
   const [people, setup] = [openTeam(team, reporter, readsMembers(session)), openSetup(setups, reporter)];
   const draw = mountPage({
@@ -191,16 +176,16 @@ function openPlan(session: PageSession, entered: Entered): void {
     getRate: officialRate(payments, reporter),
     onCostSave: (cost, change) => saveCost(payments, cost, change),
   });
-  redraw = () => {
-    draw(...last);
-  };
-  const ready = Promise.all([clients.opened, people.opened, setup.opened, problems.open(reporter)]);
+  const ready = Promise.all([people.opened, setup.opened, problems.open(reporter)]);
   const show = drawnAfter(ready, (...state: Parameters<typeof draw>) => {
     last = state;
     draw(...state);
+    redraw = () => {
+      draw(...last);
+    };
   });
   void Promise.all([startPage({ keeper, reporter }, () => open(source, reporter), show), ready]).then(([state]) => {
-    follow({ team: people, workspaces: entered.workspaces, draw: show }, state);
+    follow({ team: people, workspaces: entered.workspaces, draw: show, readOver: clients.again }, state);
   });
   /** Read the server's versions again and draw them. */
   const readVersions = (): Promise<void> =>

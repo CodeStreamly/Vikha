@@ -149,6 +149,8 @@ export interface Connection {
   /** When it last called the copy, an ISO time; null until it calls. */
   readonly lastUsedAt: string | null;
   readonly rights: ClientRights;
+  /** The name of the person who allowed it; null when the server names nobody. */
+  readonly allowedBy: string | null;
 }
 
 /** The AI clients connected to the copy, kept by the server; each call resolves to the clients after it. */

@@ -129,6 +129,7 @@ export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, w
   const settings = settingsOf(db, workspace);
   const team = new TeamAccess(workspace, new DbMembers(db));
   const plans = { last: () => workspace.parts().plans.last() };
+  const connections = { list: () => own().connections.list() };
   const door = doorOf(workspace, (email) => named.belongs(email));
   return {
     ...wide,
@@ -136,7 +137,7 @@ export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, w
       return workspace.parts().plans;
     },
     planEvents: planEventsOver(workspace, settings),
-    changes: new ChangesService({ workspace, plans, settings, team, feed, secrets: new NodeSecrets() }),
+    changes: new ChangesService({ workspace, plans, settings, team, connections, feed, secrets: new NodeSecrets() }),
     get money() {
       return workspace.parts().money;
     },

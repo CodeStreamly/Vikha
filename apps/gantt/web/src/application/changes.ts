@@ -63,6 +63,8 @@ interface FollowerPorts {
   readonly windows: OpenWindows;
   /** Read the page's parts again; rejects with a {@link NoAccessError} when the person may see them no more. */
   readonly read: () => Promise<ReadAgain>;
+  /** Read again and show at once what may change under an open window: nothing a person types into. */
+  readonly readOver: () => Promise<void>;
   readonly reload: () => void;
   readonly reporter: ErrorReporter;
 }
@@ -86,8 +88,8 @@ function accessOf(mark: string): string | undefined {
  *
  * @remarks
  * One read runs at a time; changes told meanwhile are read together once after it. What was read is not shown over an
- * open window, where the person may be typing: it is read again once the window is closed. A read that fails is
- * reported, and the next change, or the next stream opened, tries again.
+ * open window, where the person may be typing: it is read again once the window is closed; only what `readOver` reads
+ * is shown over one, at each new mark. A read that fails is reported, and the next change, or the next stream opened, tries again.
  *
  * @security one who left the workspace or lost rights - the page loads again at once, even over an open window
  */
@@ -168,7 +170,17 @@ export class ChangesFollower {
       this.#reload();
       return;
     }
+    if (before !== mark) void this.#showOver();
     if (!this.#isReading) void this.#catchUp();
+  }
+
+  /** Show what may change under an open window as it is now. */
+  async #showOver(): Promise<void> {
+    try {
+      await this.#ports.readOver();
+    } catch (error: unknown) {
+      this.#failed(error);
+    }
   }
 
   /**

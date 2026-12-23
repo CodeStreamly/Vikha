@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clientKind, ConnectionsKeeper, drawnAfter, openConnections } from '../../../src/application/connections.ts';
+import { ConnectionsKeeper, drawnAfter, openConnections } from '../../../src/application/connections.ts';
 import type { Connection } from '../../../src/application/ports.ts';
 import type { McpState } from '../../../../design-system/index.d.ts';
 import { reporter } from '../../fixtures.ts';
@@ -25,15 +25,16 @@ async function savedAs(
   return { store, after: await keeper.save({ ...before, clients: next(before.clients) }) };
 }
 
-void test('the clients are shown with the address, the name the client gave as its account, and its times', async () => {
-  const store = fakeConnections([makeConnection({ lastUsedAt: '2026-12-04T10:00:00.000Z', rights: 'propose' })]);
-  assert.deepEqual(await new ConnectionsKeeper(store, URL).read(), {
+void test('the clients are shown with the address, who allowed them as their account, their times and rights', async () => {
+  const used = makeConnection({ lastUsedAt: '2026-12-04T10:00:00.000Z', rights: 'propose', allowedBy: 'Dana' });
+  assert.deepEqual(await new ConnectionsKeeper(fakeConnections([used]), URL).read(), {
     url: 'https://vikha.acme.example/mcp',
     clients: [
       {
         id: 'grant-1',
-        client: 'code',
-        account: 'Acme Agent',
+        client: 'other',
+        name: 'Acme Agent',
+        account: 'Dana',
         at: '2026-12-03T09:00:00.000Z',
         last: '2026-12-04T10:00:00.000Z',
         rights: 'propose',
@@ -42,10 +43,13 @@ void test('the clients are shown with the address, the name the client gave as i
   });
 });
 
-void test('the kind of client is read from the name it gave: ChatGPT, Claude, else an agent in code', () => {
+void test('AC1: every client goes by the name it registered with, none vouched for as a known one, nor by whom when the server names nobody', async () => {
+  const names = ['Claude', 'ChatGPT', 'Claude Code (vikha)', 'Lumen Agent'];
+  const store = fakeConnections(names.map((name, i) => makeConnection({ id: `grant-${String(i)}`, name })));
+  const { clients } = await new ConnectionsKeeper(store, URL).read();
   assert.deepEqual(
-    ['ChatGPT', 'OpenAI connector', 'Claude', 'claude.ai', 'Claude Code (vikha)', 'Cursor', ''].map(clientKind),
-    ['chatgpt', 'chatgpt', 'claude', 'claude', 'code', 'code', 'code'],
+    clients.map((c) => [c.client, c.name, c.account]),
+    names.map((name) => ['other', name, '']),
   );
 });
 
@@ -85,12 +89,52 @@ void test('a state with nothing changed calls nothing, and a second save starts 
   assert.deepEqual(store.calls, ['list', 'revoke grant-1']);
 });
 
+void test('AC5: two rows changed one right after the other each keep their change, though each state shows only its own', async () => {
+  const store = fakeConnections([makeConnection(), makeConnection({ id: 'grant-2' })]);
+  const keeper = new ConnectionsKeeper(store, URL);
+  const before = await keeper.read();
+  const proposing = (id: string): McpState => ({
+    ...before,
+    clients: before.clients.map((c) => (c.id === id ? { ...c, rights: 'propose' as const } : c)),
+  });
+  const [, after] = await Promise.all([keeper.save(proposing('grant-1')), keeper.save(proposing('grant-2'))]);
+  assert.deepEqual(
+    [store.calls, after.clients.map((c) => c.rights)],
+    [
+      ['list', 'change grant-1 propose', 'change grant-2 propose'],
+      ['propose', 'propose'],
+    ],
+  );
+});
+
+void test('AC5: a client let in while a change waits is not disconnected by it', async () => {
+  const clients = [makeConnection()];
+  const store = fakeConnections(clients);
+  const keeper = new ConnectionsKeeper({ ...store, list: () => Promise.resolve([...clients]) }, URL);
+  const before = await keeper.read();
+  clients.push(makeConnection({ id: 'grant-2' }));
+  const read = keeper.read();
+  await keeper.save({ ...before, clients: before.clients.map((c) => ({ ...c, rights: 'propose' })) });
+  assert.deepEqual([(await read).clients.length, store.calls], [2, ['change grant-1 propose']]);
+});
+
+void test('AC4: a change of a client disconnected meanwhile is asked of the server, which says why it is refused', async () => {
+  const store = fakeConnections([makeConnection()], new Error('This client is not connected any more'), 'changes');
+  const keeper = new ConnectionsKeeper(store, URL);
+  const before = await keeper.read();
+  const next = { ...before, clients: before.clients.map((c) => ({ ...c, rights: 'propose' as const })) };
+  store.list = () => Promise.resolve([]);
+  const read = keeper.read();
+  await assert.rejects(keeper.save(next), /This client is not connected any more/u);
+  assert.deepEqual((await read).clients, []);
+});
+
 void test('a refused change rejects, so GanttApp keeps showing the clients as they were, and the next save tries it again', async () => {
-  const store = fakeConnections([makeConnection()], new Error('no connected client grant-1'), 'changes');
+  const store = fakeConnections([makeConnection()], new Error('This client is not connected any more'), 'changes');
   const keeper = new ConnectionsKeeper(store, URL);
   await keeper.read();
-  await assert.rejects(keeper.save({ url: URL, clients: [] }), /no connected client grant-1/u);
-  await assert.rejects(keeper.save({ url: URL, clients: [] }), /no connected client grant-1/u);
+  await assert.rejects(keeper.save({ url: URL, clients: [] }), /This client is not connected any more/u);
+  await assert.rejects(keeper.save({ url: URL, clients: [] }), /This client is not connected any more/u);
   assert.deepEqual(store.calls, ['list', 'revoke grant-1', 'revoke grant-1']);
 });
 
@@ -101,7 +145,7 @@ void test('a list the server cannot give is reported and opens as none, so Setti
   assert.deepEqual(seen.reports, [['HTTP 502', { action: 'read the connected clients' }]]);
 });
 
-void test('the page is drawn only once the clients are in, each state in the order it came', async () => {
+void test('the page is drawn only once what it opens with is in, each state in the order it came', async () => {
   const drawn: string[] = [];
   let open = (): void => undefined;
   const opened = new Promise<void>((resolve) => {

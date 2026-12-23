@@ -13,7 +13,7 @@ import type {
   ConsentServer,
 } from '../src/application/ports.ts';
 
-/** The Acme Agent, connected at 09:00 on 3 Dec 2026, read only, never used; `over` changes some of it. */
+/** The Acme Agent, connected at 09:00 on 3 Dec 2026, read only, never used, allowed by nobody; `over` changes some of it. */
 export function makeConnection(over: Partial<Connection> = {}): Connection {
   return {
     id: 'grant-1',
@@ -21,6 +21,7 @@ export function makeConnection(over: Partial<Connection> = {}): Connection {
     connectedAt: '2026-12-03T09:00:00.000Z',
     lastUsedAt: null,
     rights: 'read',
+    allowedBy: null,
     ...over,
   };
 }

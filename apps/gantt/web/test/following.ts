@@ -42,6 +42,11 @@ function makeBrowser() {
 function makeServer(steps: string[]) {
   const reads: ((end: ReadEnd) => void)[] = [];
   const heard: { told: (told: Told) => void } = { told: () => undefined };
+  const over: { count: number; failure: Error | null } = { count: 0, failure: null };
+  const readOver = (): Promise<void> => {
+    over.count += 1;
+    return over.failure === null ? Promise.resolve() : Promise.reject(over.failure);
+  };
   const stream = {
     open: (listener: (told: Told) => void) => {
       steps.push('open');
@@ -59,7 +64,7 @@ function makeServer(steps: string[]) {
       });
     });
   };
-  return { reads, heard, ports: { stream, read, reload: () => void steps.push('reload') } };
+  return { reads, heard, over, ports: { stream, read, readOver, reload: () => void steps.push('reload') } };
 }
 
 /** An open page that follows, with no window open over it, and what a test works it with. */
@@ -70,6 +75,9 @@ class FollowedPage {
   readonly reports = this.#reported.reports;
   readonly #browser = makeBrowser();
   readonly #server = makeServer(this.steps);
+
+  /** How many times what shows over an open window was read, and the failure the next reads of it reject with. */
+  readonly over = this.#server.over;
 
   /** The page starts following, shown or hidden. */
   constructor(isShown: boolean) {

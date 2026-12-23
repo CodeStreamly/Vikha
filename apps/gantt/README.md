@@ -137,8 +137,10 @@ built, the settings, the members, the workspace and where problems go again and 
 pulls the tracker for it (`web/src/application/changes.ts`, `web/src/application/rereading.ts`). While a window is open over the page
 nothing under it changes: the page catches up once it is closed. When the person's rights change, they leave, or
 another workspace is opened in another tab, the page loads again at once. A hidden tab holds no stream and catches up
-when shown, so many tabs do not use up the browser's connections. The connected AI clients in Settings show after a
-reload.
+when shown, so many tabs do not use up the browser's connections. The connected AI clients are the one part shown at
+once even while Settings is open: nobody types there, and the person who added a client looks for it. One let in, given
+other rights or disconnected is told to those who may edit the settings, nobody else; a client's calls tell nothing, so
+«last used» is as of the last read.
 
 **The demo workspace and deleting a workspace.** A copy with no workspace (a new install whose `.env` names no
 tracker and no team file, or one whose workspace was deleted) lets in the first person who signs in by a way it
@@ -257,7 +259,9 @@ the one they allow it in and in no other: its grant and tokens are kept there, s
 workspace whichever is open on the page, and deleting it ends them (`agentReach.ts`, `agentWorkspaces.ts`). A client
 that should work in two workspaces is allowed twice. An agent key is likewise its own workspace's. The copy's updates
 (`read_updates`, `start_update`) are for an agent of the copy's first workspace only.
-Settings → Connections shows the address and the connected clients (`web/src/application/connections.ts`). Anyone
+Settings → Connections shows the address and the connected clients (`web/src/application/connections.ts`), each by the
+name it registered with (at most 200 characters, never checked, so none is shown as a known client) and who allowed it;
+the page opens without waiting for them. A refused change says why under its row. Anyone
 in the workspace may allow a client: its grant carries the person signed in, and its agent reads and does only what
 that person may now (`src/interface/agentReach.ts`): the plan narrowed as the page narrows it for them, every tool
 beyond their rights refused, a change to their rights holding from the next call, and their leaving stopping the

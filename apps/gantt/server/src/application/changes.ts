@@ -11,6 +11,7 @@
 import type { Access } from '@vikha/domain';
 import { seenMark } from '../domain/seenMark.ts';
 import { viewerOf } from './author.ts';
+import type { Connections } from './connections.ts';
 import type { ChangeFeed, Secrets, SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { TeamAccess } from './teamAccess.ts';
@@ -23,6 +24,7 @@ interface ChangeSources {
   readonly plans: Pick<PlanService, 'last'>;
   readonly settings: Pick<SettingsStore, 'read'>;
   readonly team: Pick<TeamAccess, 'members'>;
+  readonly connections: Pick<Connections, 'list'>;
   readonly feed: ChangeFeed;
   readonly secrets: Pick<Secrets, 'digest'>;
 }
@@ -88,7 +90,7 @@ export class ChangesService {
    * mark waits until it does.
    */
   async #mark({ access, email }: Pick<Follower, 'access' | 'email'>): Promise<string | null> {
-    const { workspace, plans, settings, team, secrets } = this.#sources;
+    const { workspace, plans, settings, team, connections, secrets } = this.#sources;
     await workspace.settled();
     const [allowed, held] = [await access(), workspace.held()];
     if (allowed === null || held === null) return null;
@@ -99,6 +101,7 @@ export class ChangesService {
       workspace: await workspaceView(workspace, allowed),
       problems: problemsIn(workspace),
       members: await team.members(),
+      connections: await connections.list(),
     };
     return seenMark(shown, await viewerOf(workspace, { access: allowed, email }), (text) => secrets.digest(text));
   }

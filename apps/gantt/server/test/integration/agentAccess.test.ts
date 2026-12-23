@@ -17,6 +17,7 @@ import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
 import { StoppedMoment } from '../access.ts';
 import {
   CALLBACK,
+  makeConnection,
   makeGrant,
   makeGrantPerson,
   makeIssuedCode,
@@ -165,14 +166,7 @@ test('a refresh token turns once and an access token never; a refused turn keeps
 
 /** The Acme Agent's grant as the connections list it: allowed by nobody, used once, with the rights to propose. */
 function makeListedGrant(grant: string): Connection {
-  return {
-    grant,
-    name: 'Acme Agent',
-    connectedAt: 1_800_000_000,
-    lastUsedAt: 1_800_000_000,
-    rights: 'propose',
-    person: null,
-  };
+  return makeConnection({ grant, lastUsedAt: 1_800_000_000, rights: 'propose' });
 }
 
 test('a connected client is listed, used, given other rights and disconnected; a revoked or unknown grant changes nothing', async () => {

@@ -23,6 +23,9 @@ import { accessIn } from './rights.ts';
 /** A grant's id in a path: a UUID in the copy, any short id in tests. */
 const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
 
+/** Why a change of a client that was disconnected meanwhile, or never let in, is refused, as the page shows it. */
+const NOT_CONNECTED = 'This client is not connected any more';
+
 /** A moment in seconds as an ISO time. */
 function isoOf(seconds: number): string {
   return new Date(seconds * 1000).toISOString();
@@ -54,7 +57,7 @@ async function changed(c: Ctx, services: Services, change: () => Promise<void>):
     return json(c, 200, { clients: clients.map((client) => shown(client, isPersonSeen)) });
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: invalid('change of rights', error) });
-    if (error instanceof NotFoundError) return json(c, 404, { error: `no connected client ${error.message}` });
+    if (error instanceof NotFoundError) return json(c, 404, { error: NOT_CONNECTED });
     throw error;
   }
 }

@@ -11,7 +11,7 @@
 import { moneyOf, type LogEntry } from '@vikha/domain';
 import type { AuthorizationAsk, Registration } from '../src/application/access.ts';
 import type { TokenAsk } from '../src/application/tokens.ts';
-import type { Grant, GrantPerson, IssuedCode, IssuedToken } from '../src/domain/access.ts';
+import type { Connection, Grant, GrantPerson, IssuedCode, IssuedToken } from '../src/domain/access.ts';
 import type { StoredCost, StoredReceipt } from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
 import type { TimeOff } from '../src/domain/timeOff.ts';
@@ -207,6 +207,19 @@ export function makeGrant(over: Partial<Grant> = {}): Grant {
     rights: 'read',
     resource: RESOURCE,
     connectedAt: 1_800_000_000,
+    person: null,
+    ...over,
+  };
+}
+
+/** The first client's read-only grant as Settings lists it, never used, allowed by nobody. */
+export function makeConnection(over: Partial<Connection> = {}): Connection {
+  return {
+    grant: 'client-2',
+    name: 'Acme Agent',
+    connectedAt: 1_800_000_000,
+    lastUsedAt: null,
+    rights: 'read',
     person: null,
     ...over,
   };
