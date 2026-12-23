@@ -35,6 +35,7 @@ import {
 } from '@vikha/domain';
 import { PAYMENTS_NOTE } from './placing.ts';
 import { historyStartOf, paymentsChanged } from './planDates.ts';
+import { withRuledParts } from './seenFields.ts';
 import { TIME_OFF_NOTE } from './timeOff.ts';
 
 /** A plan, and what could not be read or placed while building it. */
@@ -201,7 +202,7 @@ export function planSeen(plan: GanttPlan, viewer: Viewer): GanttPlan {
   const paid = areas.money === 'none' ? withoutMoney(placed, viewer) : placed;
   const peopled = projects === 'all' ? paid : withPeopleNamed(paid, viewer.person);
   const historyStart = historyStartOf(peopled.items, plan.today);
-  return { ...peopled, historyStart, timeOff: daysSeen(peopled.timeOff, viewer) };
+  return withRuledParts({ ...peopled, historyStart, timeOff: daysSeen(peopled.timeOff, viewer) });
 }
 
 /** The built plan and its notes as the viewer may see them. */
