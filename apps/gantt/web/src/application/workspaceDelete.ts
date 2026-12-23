@@ -14,7 +14,6 @@ import { orReported } from './fallback.ts';
 import { mustSignIn, readSession, type PageSession, type SessionSource } from './session.ts';
 import { RequestRefusedError, type ErrorReporter, type WorkspaceServer } from './ports.ts';
 import { reportedUnless } from './reporting.ts';
-import type { WorkspaceSource } from './workspaces.ts';
 
 /** Where a person goes from this page: the copy's start, which says what is wrong, or shows the empty copy's next step. */
 export const START = '/';
@@ -32,7 +31,7 @@ interface DeletePorts {
  * into the copy shown on the page itself.
  */
 interface OpeningPorts extends Omit<DeletePorts, 'workspace'> {
-  readonly workspaces: Pick<WorkspaceSource, 'open'>;
+  readonly workspaces: { open(id: string): Promise<unknown> };
   readonly askToSignIn: (session: PageSession) => void;
 }
 

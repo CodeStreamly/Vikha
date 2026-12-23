@@ -15,9 +15,13 @@
  * took it: a copy installed anew at the address asks again (#371). A name kept in `vikha_who` before a browser kept several
  * sign-ins carries no mark and is no sign-in; signing out still drops it. Answers of `POST /api/who`: 200 with the person, 400 a body that is not a name, 403 a copy with no
  * workspace for the name, 404 not local.
+ *
+ * At a workspace's own address (`places.ts`) only a name already in that workspace enters, into it: any other gets
+ * 403, and nothing is kept or made for it.
  */
 import type { Hono, MiddlewareHandler } from 'hono';
 import { NAME_WAY } from '../application/entry.ts';
+import type { KeptName } from '../application/signInPorts.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { NotAllowedError } from '../domain/members.ts';
@@ -51,13 +55,28 @@ export function toldOf<P extends { readonly email: string }>(person: P): Omit<P,
   return { ...person, email: mailboxOf(person.email) };
 }
 
+/** The person entering by this name: at a workspace's address only one already in it, elsewhere anyone. */
+async function enteredAs(
+  c: Ctx,
+  { services, served }: { services: Services; served: ServedWorkspaces },
+  name: string,
+): Promise<KeptName> {
+  const at = c.get('at');
+  if (at === undefined) return services.entry.enter(name);
+  const known = await services.entry.viewer(name);
+  if (known === null || (await served.switcher.memberIn(at.id, known.email)) === null) {
+    throw new NotAllowedError('This name is not in the workspace at this address');
+  }
+  return known;
+}
+
 /**
  * The person entered, kept, with a workspace of their own (#379), the one they are served from kept under their name
  * and opened; 400 for a body that is not a name, 403 when the copy has no workspace for them.
  */
 async function entered(c: Ctx, at: { services: Services; served: ServedWorkspaces }, text: string): Promise<Response> {
-  const { name, email } = await at.services.entry.enter(whoEnters(text));
-  const own = await at.served.forPerson(email, null);
+  const { name, email } = await enteredAs(c, at, whoEnters(text));
+  const own = await at.served.forPerson(email, c.get('at')?.id ?? null);
   const person = await own.entry.viewer(name);
   if (person === null) throw new NotAllowedError('This copy has no workspace for this name');
   const workspace = own.workspace.held();

@@ -16,7 +16,7 @@
  *
  * Every call is served from the workspace its credential is of (`agentReach.ts`): the one a person allowed the client
  * in, or the one the key was issued for. Neither the workspace open on the page nor anything else in the request
- * changes it, and a deleted workspace takes its credentials with it.
+ * changes it, save that at a workspace's own address (`places.ts`) a credential of another is refused; a deleted workspace takes its credentials with it.
  *
  * @security every call of an agent - it reaches the workspace its credential is of, as its person may there now
  */
@@ -40,6 +40,7 @@ import { keyPrincipal, openedBy, principalIn, tokenPrincipal, type OpenedWorkspa
 import { agentServer } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { resourceOf } from './oauth.ts';
+import { isOfAnother } from './places.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
 
 /** The client the copy's key stands for. */
@@ -56,6 +57,9 @@ const WHY = "An agent connects through the copy's sign-in, or with its key (the 
 /** Why a token of a grant whose person is no longer in the workspace is refused. */
 const LEFT =
   'The person who allowed this client is not in the workspace, or was never recorded: someone in it allows the client again';
+
+/** Why a credential of one workspace is refused at the address of another. */
+const ANOTHER = "This credential is of another workspace: use that one's address, or the copy's own";
 
 /** The grant of the access token as the workspace that keeps it verifies it; null for one that does not work. */
 function verifiedBy(services: Services, token: string, resource: URL): Promise<Verified | null> {
@@ -106,6 +110,7 @@ async function caller(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, Open
     });
     const opened = await openedBy(served, principalIn(verified));
     if (opened === null) throw new OAuthError(OAuthErrorCode.InvalidToken, LEFT);
+    if (isOfAnother(c, opened.services)) throw new OAuthError(OAuthErrorCode.InvalidToken, ANOTHER);
     return [verified, opened];
   } catch (error: unknown) {
     if (!(error instanceof OAuthError)) throw error;

@@ -14,6 +14,8 @@ import type { Context, MiddlewareHandler } from 'hono';
 import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
+import type { Addressed } from '../application/workspacePorts.ts';
+import type { CopyHosts, Place } from '../domain/copyHosts.ts';
 import type { Services } from './services.ts';
 import { requestId } from './bodies.ts';
 import { logLine } from './log.ts';
@@ -23,6 +25,11 @@ import { logLine } from './log.ts';
  * person its session names once the guard checked it, the browser's
  * sign-in it came through (null: the session kept before) and the workspace it asks for, the services of the workspace
  * it is served from, the person's access there.
+ *
+ * @remarks
+ * Where workspaces have host names (#385): where the request came (`places.ts`), the workspace at that address, the
+ * cookies the copy reads (`wideCookies.ts`), the sign-in found for that workspace with whether its person is in it, and
+ * the lines that keep the sessions renewed on the way to it (`addressedPerson.ts`).
  */
 export interface Bound {
   Variables: {
@@ -36,6 +43,11 @@ export interface Bound {
     asked?: string | null;
     services?: Services;
     access?: Access;
+    place?: Place | null;
+    at?: Addressed;
+    cookies?: string;
+    chosen?: { readonly by: KeptSignIn; readonly asked: string; readonly isIn: boolean };
+    passed?: readonly string[];
   };
 }
 
@@ -93,9 +105,9 @@ export function json(c: Ctx, status: number, value: unknown): Response {
 }
 
 /** The host name of a Host or Origin header's value, lower case; empty when it names none. */
-export function hostOf(value: string): string {
-  const url = value.includes('://') ? value : `http://${value}`;
-  return URL.canParse(url) ? new URL(url).hostname.toLowerCase() : '';
+export function hostOf(value: string | undefined): string {
+  const url = value?.includes('://') === false ? `http://${value}` : value;
+  return url === undefined || !URL.canParse(url) ? '' : new URL(url).hostname.toLowerCase();
 }
 
 /** The host names a copy is reached on over plain HTTP: this machine only. */
@@ -108,14 +120,14 @@ export function siteOrigin(c: Ctx): string {
 }
 
 /** Whether the request comes from a host the server answers. */
-function allowed(c: Ctx, hosts: ReadonlySet<string>): boolean {
+function allowed(c: Ctx, hosts: Pick<CopyHosts, 'has'>): boolean {
   const origin = c.req.header('Origin');
   const isForeign = c.req.method !== 'GET' && origin !== undefined && !hosts.has(hostOf(origin));
-  return hosts.has(hostOf(c.req.header('Host') ?? '')) && !isForeign;
+  return hosts.has(hostOf(c.req.header('Host'))) && !isForeign;
 }
 
 /** The request's id, the methods answered, the hosts allowed, and one log line per answer (none for /health). */
-export function answering(hosts: ReadonlySet<string>): MiddlewareHandler<Bound> {
+export function answering(hosts: Pick<CopyHosts, 'has'>): MiddlewareHandler<Bound> {
   return async (c, next) => {
     c.set('requestId', requestId(c.req.header('X-Request-Id')));
     if (!METHODS.has(c.req.method)) {

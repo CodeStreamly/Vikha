@@ -21,9 +21,9 @@ export function cookieIn(header: string, name: string): string | undefined {
   return pair?.slice(name.length + 1);
 }
 
-/** The request's Cookie header; empty when it sends none. */
+/** The request's cookies as the copy reads them (`wideCookies.ts`); empty when it sends none. */
 export function sentCookies(c: Ctx): string {
-  return c.req.header('Cookie') ?? '';
+  return c.get('cookies') ?? c.req.header('Cookie') ?? '';
 }
 
 /** The value of the request's cookie of this name; undefined when it sends none. */

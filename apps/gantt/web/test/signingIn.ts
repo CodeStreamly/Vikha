@@ -93,17 +93,18 @@ export function makeTwoWorkspaceRows(): WorkspaceRow[] {
 
 /**
  * A fake of the server's switcher: its list (an Error refuses it), and every switch and add answered alike (null: done;
- * an Error: refused), each kept in `steps`.
+ * an Error: refused), at this address (null: none), each kept in `steps`.
  */
 export function fakeWorkspaceSource(
   list: readonly WorkspaceRow[] | Error = [],
   refusal: Error | null = null,
+  url: string | null = null,
 ): { readonly source: WorkspaceSource; readonly steps: string[] } {
   const { names: steps, call: act } = fakeNamedCall(refusal);
   const source: WorkspaceSource = {
     list: () => (list instanceof Error ? Promise.reject(list) : Promise.resolve(list)),
-    open: (id) => act(`open ${id}`),
-    add: (name) => act(`add ${name}`),
+    open: (id) => act(`open ${id}`).then(() => url),
+    add: (name) => act(`add ${name}`).then(() => url),
   };
   return { source, steps };
 }

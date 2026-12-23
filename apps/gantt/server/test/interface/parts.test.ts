@@ -56,9 +56,10 @@ test('each kind of page file has its content type', () => {
 });
 
 test('the host a header names', () => {
-  assert.deepEqual(['LOCALHOST:63200', 'https://Vikha.local', 'http://[', ''].map(hostOf), [
+  assert.deepEqual(['LOCALHOST:63200', 'https://Vikha.local', 'http://[', '', undefined].map(hostOf), [
     'localhost',
     'vikha.local',
+    '',
     '',
     '',
   ]);

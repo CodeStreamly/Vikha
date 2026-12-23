@@ -94,6 +94,12 @@ export interface Addressed extends Entered {
   readonly address: string;
 }
 
+/** Which workspace has an address. */
+export interface WorkspaceAddresses {
+  /** The id of the workspace with this address; null when none has it. */
+  idAt(address: string): Promise<string | null>;
+}
+
 /** The name and the address a workspace is asked for with; a null address is made from the name. */
 export interface AskedName {
   readonly name: string;

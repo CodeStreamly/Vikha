@@ -53,7 +53,7 @@ void test('a list with a row the page cannot read, or no list at all, is refused
 
 void test('AC2: a switch is PUT /api/session naming the workspace, done when the server says it opened it', async () => {
   const s = server(200, OPENED);
-  await httpWorkspaces(s.fetchFn).open('ws-2');
+  assert.equal(await httpWorkspaces(s.fetchFn).open('ws-2'), null);
   assert.deepEqual(s.calls, ['PUT /api/session {"workspace":"ws-2"}']);
 });
 
@@ -61,6 +61,19 @@ void test('AC4: an add is POST /api/workspaces with the name, done when the serv
   const s = server(201, OPENED);
   await httpWorkspaces(s.fetchFn).add('New workspace');
   assert.deepEqual(s.calls, ['POST /api/workspaces {"name":"New workspace"}']);
+});
+
+void test('#385 AC2: the address the opened workspace has is read, and one that is no https address refuses the answer', async () => {
+  const url = 'https://lumen.vikha.local';
+  const opened = [
+    await httpWorkspaces(server(200, { ...OPENED, url }).fetchFn).open('ws-2'),
+    await httpWorkspaces(server(201, { ...OPENED, url }).fetchFn).add('Lumen Works'),
+  ];
+  const wrong = [7, null, 'javascript:0', 'http://lumen.vikha.local'];
+  const outcomes = await outcomesOf(wrong, (said) =>
+    httpWorkspaces(server(200, { ...OPENED, url: said }).fetchFn).open('ws-2'),
+  );
+  assert.deepEqual([opened, outcomes], [[url, url], wrong.map(() => 'HTTP 200')]);
 });
 
 void test('a switch or an add the server refuses, or answers without the workspace, rejects with why', async () => {

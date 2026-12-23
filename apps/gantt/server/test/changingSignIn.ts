@@ -33,8 +33,11 @@ interface ChangingCopy {
   readonly feed: MemoryFeed;
 }
 
-/** The copy that answers this host name beside its machine's, keeping this client (none by default). */
-export async function openChangingCopy(client: KeptClient | null = null, host = 'vikha.local'): Promise<ChangingCopy> {
+/** The copy that answers these host names beside its machine's, keeping this client (none by default). */
+export async function openChangingCopy(
+  client: KeptClient | null = null,
+  ...hosts: readonly string[]
+): Promise<ChangingCopy> {
   const [root, sessions, { copy: workspace, door, members }] = [folder(), new MemorySessions(), await openKeptCopy()];
   const own = await OwnSignIn.open(
     new MemoryClients(client),
@@ -50,7 +53,7 @@ export async function openChangingCopy(client: KeptClient | null = null, host = 
       return identities === null ? null : new SignInService(identities, new CountingSecrets(), door);
     },
   };
-  const app = makeApp(running, { static: root, hosts: new Set([host]) });
+  const app = makeApp(running, { static: root, hosts: new Set(hosts.length === 0 ? ['vikha.local'] : hosts) });
   const send = async ({ url, cookie = '', body }: Sent): Promise<Response> => {
     const text = body === undefined ? null : JSON.stringify(body);
     const headers = {

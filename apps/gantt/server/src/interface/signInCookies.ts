@@ -11,13 +11,13 @@ import { KEPT } from '../common/kept.ts';
 import { cookie, jsonIn } from './cookies.ts';
 
 /** The longest Set-Cookie line every browser stores, in bytes: a longer one is refused whole, and the sign-in lost. */
-const LONGEST = 4096;
+export const LONGEST = 4096;
 
 /** The most workspaces entered a cookie keeps. */
 const MOST_ENTERED = 50;
 
 /** The start of a kept sign-in's cookie's name. */
-const PREFIX = 'vikha_in_';
+export const PREFIX = 'vikha_in_';
 
 /**
  * A kept sign-in's cookie in a Cookie header: its slot (`n` or `a` and twenty hex digits), the second it was made at
@@ -75,19 +75,19 @@ export function signInsIn(header: string): KeptSignIn[] {
 }
 
 /**
- * The Set-Cookie line that keeps this sign-in, no longer than a browser stores.
+ * The Set-Cookie line that keeps this sign-in, no longer than a browser stores (or than told).
  *
  * @remarks
  * Past that the workspaces entered first are forgotten, never the open one. A forgotten one is still listed while the
  * person belongs to it: the list is only what the browser remembers, also once the sign-in ran out.
  */
-export function signInLine(signIn: KeptSignIn, open?: string): string {
+export function signInLine(signIn: KeptSignIn, open?: string, longest = LONGEST): string {
   const { way, entered } = signIn;
   const value = Buffer.from(JSON.stringify({ way, entered })).toString('base64url');
   const line = cookie(nameOf(signIn), value, { path: '/', seconds: KEPT });
   const first = entered.findIndex(({ id }) => id !== open);
-  if (first < 0 || (line.length <= LONGEST && entered.length <= MOST_ENTERED)) return line;
-  return signInLine({ ...signIn, entered: entered.toSpliced(first, 1) }, open);
+  if (first < 0 || (line.length <= longest && entered.length <= MOST_ENTERED)) return line;
+  return signInLine({ ...signIn, entered: entered.toSpliced(first, 1) }, open, longest);
 }
 
 /** The Set-Cookie line that drops this sign-in. */

@@ -12,13 +12,16 @@
  * An agent's call is served from the workspace its credential is of (`mcp.ts`), whatever is found here. A person who does not belong to the workspace asked for is served their own, never that
  * one.
  *
+ * At a workspace's own address (`places.ts`) nothing else is served: a person who is not in it is refused there.
+ *
  * @security the request's workspace - a cookie never opens a workspace its person does not belong to
  */
 import type { Hono, MiddlewareHandler } from 'hono';
 import { WorkspaceSwitcher } from '../application/switcher.ts';
-import type { Membership, SwitcherWorkspaces } from '../application/workspacePorts.ts';
+import type { Addressed, Membership, SwitcherWorkspaces } from '../application/workspacePorts.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { keptBy, type Bound, type Ctx } from './answering.ts';
+import { isOfAnother, notMember } from './places.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 
 /**
@@ -29,13 +32,24 @@ import type { Services, ServedWorkspaces } from './services.ts';
  */
 const COPY_WIDE = /^\/api\/updates(\/|$)/;
 
+/**
+ * Whether the person asks at the address of a workspace they are not in, or of another than these services hold (null:
+ * the copy's own, whichever address it is asked at).
+ */
+function isRefusedAt(c: Ctx, services: Services | null): boolean {
+  if (c.get('at') === undefined) return false;
+  return c.get('chosen')?.isIn !== true || (services !== null && isOfAnother(c, services));
+}
+
 /** The services of the request's workspace, kept for the routes. */
 function servedFrom(served: ServedWorkspaces): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const person = c.get('signedIn');
     const isOwn = person !== undefined && !COPY_WIDE.test(c.req.path);
-    c.set('services', isOwn ? await served.forPerson(person.email, c.get('asked') ?? null) : served.first());
-    await next();
+    const services = isOwn ? await served.forPerson(person.email, c.get('asked') ?? null) : served.first();
+    if (person !== undefined && isRefusedAt(c, isOwn ? services : null)) return notMember(c);
+    c.set('services', services);
+    return next();
   };
 }
 
@@ -102,5 +116,9 @@ class OneWorkspace implements SwitcherWorkspaces {
 export function oneWorkspace(services: Services): ServedWorkspaces {
   const switcher = new WorkspaceSwitcher(new OneWorkspace(services));
   const only = (): Promise<Services> => Promise.resolve(services);
-  return { first: () => services, forPerson: only, forCredential: only, registry: only, switcher };
+  const at = (address: string): Promise<Addressed | null> => {
+    const held = services.workspace.held();
+    return Promise.resolve(held?.address === address ? { id: held.id, name: held.name, address } : null);
+  };
+  return { first: () => services, forPerson: only, at, forCredential: only, registry: only, switcher };
 }

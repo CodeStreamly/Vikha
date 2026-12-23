@@ -208,10 +208,10 @@ export function makeUnvouched(email: string): NotSignedIn {
   };
 }
 
-/** The answers of a local copy opened at `https://vikha.local` and at port 63300 of its machine, timed by this clock. */
+/** The answers of a local copy opened at `https://vikha.local`, its workspaces under it, and at port 63300 of its machine, timed by this clock. */
 export function makeReturns(
   moment = new StoppedMoment(NOW),
-  hosts: readonly string[] = ['vikha.local'],
+  hosts: readonly string[] = ['vikha.local', '*.vikha.local'],
 ): SignInReturns {
   return new SignInReturns(returnAddresses(hosts, '63300'), new Sealer(makeKey()), moment);
 }

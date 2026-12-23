@@ -126,6 +126,11 @@ export class WorkspaceSwitcher {
     return null;
   }
 
+  /** The person's place in this workspace; null when they are no active member of it, or there is none. */
+  memberIn(id: string, email: string): Promise<Membership | null> {
+    return this.#workspaces.memberIn(id, email);
+  }
+
   /** Every workspace the person is an active member of: the ones they own first, each group the oldest first. */
   async memberships(email: string): Promise<Membership[]> {
     const found: Membership[] = [];

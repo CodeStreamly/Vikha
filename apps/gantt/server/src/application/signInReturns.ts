@@ -11,7 +11,7 @@
  * @security the registered address, open to anyone - an answer goes on only to one of the copy's own addresses, and
  * only by a state this copy marked within ten minutes
  */
-import type { ReturnAddresses } from '../domain/copyAddress.ts';
+import { isReturn, type ReturnAddresses } from '../domain/copyAddress.ts';
 import type { Moment, ReturnMarks } from './accessPorts.ts';
 
 /** How long a begun sign-in waits for its answer, in seconds. */
@@ -50,7 +50,7 @@ export class SignInReturns {
     const held = state.slice(0, cut);
     if (!this.#marks.isReturnMark(held, state.slice(cut + 1))) return null;
     const [back, begunAt] = held.split(PART);
-    if (this.#moment.seconds() - Number(begunAt) > WAITS) return null;
-    return this.#addresses.own.find((address) => address === back) ?? null;
+    if (back === undefined || this.#moment.seconds() - Number(begunAt) > WAITS) return null;
+    return isReturn(this.#addresses, back) ? back : null;
   }
 }

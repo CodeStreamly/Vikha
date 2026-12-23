@@ -26,9 +26,11 @@ import type { Services, Site } from './services.ts';
 import { matchRoutes } from './match.ts';
 import { memberRoutes } from './members.ts';
 import { askerIn, rightsRoutes } from './rights.ts';
+import { CopyHosts } from '../domain/copyHosts.ts';
 import { signInRoutes } from './signIn.ts';
 import { switcherRoutes } from './switcher.ts';
 import { pageText } from './pages.ts';
+import { placeRoutes } from './places.ts';
 import { contentType, staticFile } from './static.ts';
 import { updateRoutes } from './updates.ts';
 import { workspaceRoutes } from './workspace.ts';
@@ -77,9 +79,11 @@ function staticRoutes(app: Hono<Bound>, site: Site): void {
  */
 export function makeApp(services: Services, site: Site, served = oneWorkspace(services)): Hono<Bound> {
   const app = new Hono<Bound>();
-  const hosts = new Set(['127.0.0.1', 'localhost', ...site.hosts]);
+  const listed = new Set(['127.0.0.1', 'localhost', ...site.hosts]);
+  const hosts = new CopyHosts(listed);
   app.use(answering(hosts));
-  app.use(localCopy(hosts));
+  app.use(localCopy(listed));
+  placeRoutes(app, hosts, served);
   signInRoutes(app, services, served);
   requestWorkspaceRoutes(app, served);
   switcherRoutes(app, services, served);

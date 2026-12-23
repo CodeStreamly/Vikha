@@ -3,7 +3,7 @@
 /**
  * The workspace switcher over HTTP (#245): `GET /api/workspaces` lists every workspace the browser entered, each with
  * its name, its own part of its address (`acme`; null: the sign-in ran out), the email it is entered with (null: by
- * name), the person's role there, whether it is the one open and whether its sign-in ran out; `PUT /api/session` with
+ * name), the person's role there, the `url` it opens at where the copy offers one (`places.ts`), whether it is the one open and whether its sign-in ran out; `PUT /api/session` with
  * `{"workspace": "<id>"}` opens another; `GET /api/workspaces/address?address=acme` answers whether a new workspace may
  * have the address; `POST /api/workspaces` with `{"name": "...", "address": "acme", "start": "example"}` makes a
  * workspace owned by the person and opens it, without signing out.
@@ -11,6 +11,9 @@
  * @remarks
  * An add with no `address` gets one made from its name; with no `start`, or `empty`, the workspace starts empty, and
  * with `example` as the invented studio's demo.
+ *
+ * A switch and an add answer the `url` too: where there is one the page goes on to it, since a workspace's address
+ * shows that workspace whatever is opened from it.
  *
  * The list needs no live session, so a browser whose sign-ins all ran out still lists them, each leading to signing
  * in again; a workspace whose sign-in ran out shows only the name the browser was told when it entered it. Answers:
@@ -31,6 +34,7 @@ import type { Entered } from '../application/workspacePorts.ts';
 import { AddressTakenError } from '../domain/workspaceAddress.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { cookieOf } from './cookies.ts';
+import { urlField } from './places.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { legacyPerson } from './signIn.ts';
@@ -131,7 +135,7 @@ async function switched(c: Ctx, at: { doors: Doors; served: ServedWorkspaces }, 
   );
   if (found === null) return json(c, 403, { error: 'No sign-in of this browser belongs to that workspace' });
   const workspace = { id, name: found.workspace.name };
-  const answer = json(c, 200, { workspace });
+  const answer = json(c, 200, { workspace, ...urlField(c, found.workspace.address) });
   return withCookies(answer, [...lines, ...openedLines(checked[found.at]?.kept ?? null, workspace)]);
 }
 
@@ -164,7 +168,7 @@ async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Re
     const workspace = await served.switcher.add(person, ADD.parse(JSON.parse(text)));
     const { by, lines } = cameThrough(c);
     const opened = openedLines(by, { id: workspace.id, name: workspace.name });
-    return withCookies(json(c, 201, { workspace }), [...lines, ...opened]);
+    return withCookies(json(c, 201, { workspace, ...urlField(c, workspace.address) }), [...lines, ...opened]);
   } catch (error: unknown) {
     if (error instanceof AddressTakenError) return json(c, 409, { error: error.message, field: 'address' });
     throw error;
@@ -180,7 +184,10 @@ export function switcherRoutes(app: Hono<Bound>, services: Services, served: Ser
       checked.map((one) => one.held),
       open,
     );
-    return withCookies(json(c, 200, { workspaces: rows }), lines);
+    return withCookies(
+      json(c, 200, { workspaces: rows.map((row) => ({ ...row, ...urlField(c, row.address) })) }),
+      lines,
+    );
   });
   app.get('/api/workspaces/address', (c) => addressAsked(c, served));
   app.put('/api/session', (c) =>

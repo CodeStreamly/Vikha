@@ -99,6 +99,7 @@
           "apps/gantt/server/src/updateEnvironment.ts",
           "apps/gantt/server/src/parts.ts",
           "apps/gantt/server/src/served.ts",
+          "apps/gantt/server/src/servedCopy.ts",
           "apps/gantt/server/src/staleImage.ts"
         ]
       },

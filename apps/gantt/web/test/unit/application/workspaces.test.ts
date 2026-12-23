@@ -15,12 +15,20 @@ import {
 import { reporter } from '../../fixtures.ts';
 import { fakeWorkspaceSource, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
-/** A switcher over a server answering so (null: done), its steps, the page's reloads and new starts among them, and its reports. */
-function makeSwitching(refusal: Error | null) {
-  const { source, steps } = fakeWorkspaceSource([], refusal);
+/**
+ * A switcher over a server answering so (null: done), each workspace at this address (null: none), its steps, the page's
+ * reloads and goings among them, and its reports.
+ */
+function makeSwitching(refusal: Error | null, url: string | null = null) {
+  const { source, steps } = fakeWorkspaceSource([], refusal, url);
   const heard = reporter();
   return {
-    at: { source, reporter: heard, reload: () => steps.push('reload'), restart: () => steps.push('start') },
+    at: {
+      source,
+      reporter: heard,
+      reload: () => steps.push('reload'),
+      go: (to: string) => steps.push(`go ${to}`),
+    },
     steps,
     reports: heard.reports,
   };
@@ -39,7 +47,15 @@ void test('AC2 and #358: a switch reloads the page where it is; an add opens the
   const { at, steps, reports } = makeSwitching(null);
   const didReload = await switchWorkspace(at, 'ws-2');
   await addWorkspace(at, 'Lumen Works');
-  assert.deepEqual([didReload, steps, reports], [true, ['open ws-2', 'reload', 'add Lumen Works', 'start'], []]);
+  assert.deepEqual([didReload, steps, reports], [true, ['open ws-2', 'reload', 'add Lumen Works', 'go /'], []]);
+});
+
+void test('#385 AC2: where workspaces have addresses, a switch and an add go to the one opened, and reload nothing', async () => {
+  const { at, steps } = makeSwitching(null, 'https://lumen.vikha.local');
+  const isOpened = await switchWorkspace(at, 'ws-2');
+  await addWorkspace(at, 'Lumen Works');
+  const gone = 'go https://lumen.vikha.local';
+  assert.deepEqual([isOpened, steps], [true, ['open ws-2', gone, 'add Lumen Works', gone]]);
 });
 
 void test('a switch the server refuses is reported, and the page stays where it is', async () => {

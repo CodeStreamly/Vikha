@@ -5,6 +5,8 @@
  * the copy's own client may come.
  */
 
+import { CopyHosts } from './copyHosts.ts';
+
 /** The names of the machine itself. */
 const OWN = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -16,10 +18,27 @@ export function isLocalHost(host: string): boolean {
   return OWN.has(host) || ENDINGS.some((ending) => host.endsWith(ending));
 }
 
-/** Where answers to a sign-in come: the one address registered at the provider, and every address the copy is opened at. */
+/**
+ * Where answers to a sign-in come: the one address registered at the provider, every address the copy is opened at,
+ * and its host names, whose workspaces' names are its own too (#385).
+ */
 export interface ReturnAddresses {
   readonly registered: string;
   readonly own: readonly string[];
+  readonly hosts: CopyHosts;
+}
+
+/** The address answers come to at this origin. */
+function backAt(origin: string): string {
+  return `${origin}/auth/back`;
+}
+
+/** Whether answers may come to this address: one of the copy's own, or of its workspaces' names, over https. */
+export function isReturn({ own, hosts }: ReturnAddresses, address: string): boolean {
+  if (own.includes(address)) return true;
+  if (!URL.canParse(address)) return false;
+  const { hostname } = new URL(address);
+  return hosts.placeOf(hostname) !== null && address === backAt(`https://${hostname}`);
 }
 
 /**
@@ -29,11 +48,11 @@ export interface ReturnAddresses {
  * A provider takes no `.local` name, so a copy on its own machine registers 127.0.0.1; one on the internet registers
  * the first of its names that is public. Every name but the machine's own is reached over https at its usual port.
  */
-export function returnAddresses(hosts: readonly string[], port: string): ReturnAddresses {
-  const back = (origin: string): string => `${origin}/auth/back`;
-  const here = back(new URL(`http://127.0.0.1:${port}`).origin);
-  const named = back(new URL(`http://localhost:${port}`).origin);
-  const main = hosts.find((host) => !isLocalHost(host));
-  const registered = main === undefined ? here : back(`https://${main}`);
-  return { registered, own: [here, named, ...hosts.map((host) => back(`https://${host}`))] };
+export function returnAddresses(listed: readonly string[], port: string): ReturnAddresses {
+  const hosts = new CopyHosts(listed);
+  const here = backAt(new URL(`http://127.0.0.1:${port}`).origin);
+  const named = backAt(new URL(`http://localhost:${port}`).origin);
+  const main = hosts.names.find((host) => !isLocalHost(host));
+  const registered = main === undefined ? here : backAt(`https://${main}`);
+  return { registered, own: [here, named, ...hosts.names.map((host) => backAt(`https://${host}`))], hosts };
 }

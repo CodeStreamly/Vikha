@@ -130,8 +130,8 @@ const switcherWiring = {
     source: httpWorkspaces(fetchHere),
     reporter,
     reload: reloadHere,
-    restart: () => {
-      window.location.assign('/');
+    go: (url: string): void => {
+      window.location.assign(url);
     },
   },
   start: (way: string): void => {

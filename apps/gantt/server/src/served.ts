@@ -12,7 +12,6 @@
  */
 import type { WorkspaceMember } from '@vikha/domain';
 import type { Kysely } from 'kysely';
-import type { AgentWorkspaces, CredentialKind } from './application/accessPorts.ts';
 import { agentAccessOver } from './application/connections.ts';
 import { ChangesService } from './application/changes.ts';
 import { CopyWorkspaces } from './application/copyWorkspaces.ts';
@@ -21,7 +20,6 @@ import { planEventsOver } from './application/planEvents.ts';
 import type { OwnSignIn } from './application/ownSignIn.ts';
 import type { ChangeFeed, ErrorReporter, Identities, SettingsStore } from './application/ports.ts';
 import { doorOf, SignInService } from './application/signIn.ts';
-import { WorkspaceSwitcher } from './application/switcher.ts';
 import type { Door } from './application/signInPorts.ts';
 import { TeamAccess } from './application/teamAccess.ts';
 import { TrackerMatchService } from './application/trackerMatch.ts';
@@ -41,7 +39,7 @@ import { ownSignInOver } from './infrastructure/ownSignIn.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
 import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
 import { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
-import type { Services, ServedWorkspaces } from './interface/services.ts';
+import type { Services } from './interface/services.ts';
 import { logLine } from './interface/log.ts';
 import { partsFor, tasksRoot } from './parts.ts';
 
@@ -59,7 +57,7 @@ export function signInAuth(env: Env): SupabaseAuth | null {
   return { browser, server, key: value(env, 'VIKHA_SIGN_IN_KEY'), ways: ways.filter((way) => way !== '') };
 }
 
-/** The host names the copy answers besides its own machine's (`ALLOWED_HOSTS`), in lower case. */
+/** The host names and patterns the copy answers besides its own machine's (`ALLOWED_HOSTS`), in lower case. */
 export function hostsOf(env: Env): string[] {
   const hosts = value(env, 'ALLOWED_HOSTS').split(',');
   return hosts.map((host) => host.trim().toLowerCase()).filter((host) => host !== '');
@@ -164,55 +162,6 @@ export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, w
     match: new TrackerMatchService(workspace),
     workspace,
   };
-}
-
-/**
- * The services of each workspace the copy serves, made for each request.
- *
- * @remarks
- * Services keep no state of their own (the workspace held, its parts and the database keep it), so the ones made for
- * one request act as any made for another.
- */
-export class ServedCopy implements ServedWorkspaces {
-  readonly #workspaces: CopyWorkspaces;
-  readonly #make: (workspace: CopyWorkspace) => Services;
-  readonly #agents: AgentWorkspaces;
-  readonly switcher: WorkspaceSwitcher;
-
-  /** Over these workspaces, each one's services made this way, and which of them each agent's credential is of. */
-  constructor(workspaces: CopyWorkspaces, make: (workspace: CopyWorkspace) => Services, agents: AgentWorkspaces) {
-    this.#workspaces = workspaces;
-    this.#make = make;
-    this.#agents = agents;
-    this.switcher = new WorkspaceSwitcher(workspaces);
-  }
-
-  /** The services of the copy's first workspace. */
-  first(): Services {
-    return this.#make(this.#workspaces.first());
-  }
-
-  /** The services of the workspace a person's request is served from (`CopyWorkspaces.forPerson`). */
-  async forPerson(email: string, asked: string | null): Promise<Services> {
-    return this.#make(await this.#workspaces.forPerson(email, asked));
-  }
-
-  /** The services of the workspace the agent's credential is of; null when no workspace keeps it. */
-  async forCredential(kind: CredentialKind, digest: string): Promise<Services | null> {
-    return this.#of(await this.#agents.of(kind, digest));
-  }
-
-  /** The services of the workspace AI clients register in: the copy's first, else its oldest. */
-  async registry(): Promise<Services> {
-    const first = this.first();
-    return first.workspace.isEmpty() ? ((await this.#of(await this.#agents.oldest())) ?? first) : first;
-  }
-
-  /** The services of the workspace with this id; null for none. */
-  async #of(id: string | null): Promise<Services | null> {
-    const held = id === null ? null : await this.#workspaces.of(id);
-    return held === null ? null : this.#make(held);
-  }
 }
 
 /**

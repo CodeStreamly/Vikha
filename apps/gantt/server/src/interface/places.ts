@@ -1,0 +1,99 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The workspaces' addresses over HTTP (#385): which workspace a request's host name is of, and the refusals there.
+ *
+ * @remarks
+ * A copy whose settings give it every name under its own (`domain/copyHosts.ts`) serves each workspace at its address.
+ * Everything the server answers there but the page's files and `/health` is of that workspace or refused: 404
+ * `{"error", "reason": "no-workspace", "home"}` when no workspace has the address, `home` the copy's own address;
+ * 403 `{"error", "reason": "not-a-member"}` for a person signed in who is not in it, who is told nothing more. The page's
+ * files come at any address, so the page can say so.
+ *
+ * @security every request at a workspace's address - it is served from that workspace or not at all
+ */
+import type { Hono, MiddlewareHandler } from 'hono';
+import type { CopyHosts } from '../domain/copyHosts.ts';
+import { hostOf, json, siteOrigin, type Bound, type Ctx } from './answering.ts';
+import type { Services, ServedWorkspaces } from './services.ts';
+import { hasLegacy } from './signIns.ts';
+import { wideCookies } from './wideCookies.ts';
+
+/** What is answered from a workspace, or for one: all but the page's files and the copy's health. */
+const OF_WORKSPACE = /^\/(api|auth|mcp|\.well-known)(\/|$)/u;
+
+/** The answer where a write came from the page of another address. */
+const ELSEWHERE = 'This request came from another address';
+
+/** The copy's origin with this host name in place of the request's. */
+function originAt(c: Ctx, host: string): string {
+  const url = new URL(siteOrigin(c));
+  url.hostname = host;
+  return url.origin;
+}
+
+/**
+ * The address a workspace opens at; null when it is not offered: the request came by a name with no workspaces' names
+ * under it (the machine's own, a copy without the setting), or with a session no other address gets, the one a
+ * browser kept before it kept several.
+ */
+function workspaceUrl(c: Ctx, address: string): string | null {
+  const place = c.get('place') ?? null;
+  return place === null || hasLegacy(c) ? null : originAt(c, `${address}.${place.base}`);
+}
+
+/** The address as a field of an answer: none when it is not offered. */
+export function urlField(c: Ctx, address: string | null): { readonly url?: string } {
+  const url = address === null ? null : workspaceUrl(c, address);
+  return url === null ? {} : { url };
+}
+
+/** The refusal of a person signed in who is not in the workspace at the address. */
+export function notMember(c: Ctx, more: Readonly<Record<string, unknown>> = {}): Response {
+  return json(c, 403, { error: 'You are not in the workspace at this address', reason: 'not-a-member', ...more });
+}
+
+/** Whether these services are of another workspace than the one whose address the request came at. */
+export function isOfAnother(c: Ctx, services: Services): boolean {
+  const at = c.get('at');
+  return at !== undefined && services.workspace.held()?.id !== at.id;
+}
+
+/** Whether a write at a workspace's address, or from the page of one, comes from another host name than it goes to. */
+function isCrossing(c: Ctx, hosts: CopyHosts): boolean {
+  const origin = c.req.header('Origin');
+  if (c.req.method === 'GET' || origin === undefined) return false;
+  const [from, to] = [hostOf(origin), hostOf(c.req.header('Host') ?? '')];
+  return from !== to && [from, to].some((host) => (hosts.placeOf(host)?.address ?? null) !== null);
+}
+
+/** Every request learns where it came, and one across addresses is refused. */
+function placed(hosts: CopyHosts): MiddlewareHandler<Bound> {
+  return async (c, next) => {
+    if (isCrossing(c, hosts)) return json(c, 403, { error: ELSEWHERE });
+    c.set('place', hosts.placeOf(hostOf(c.req.header('Host') ?? '')));
+    return next();
+  };
+}
+
+/** A request at a workspace's address learns which workspace it is, or is told there is none. */
+function addressed(served: ServedWorkspaces): MiddlewareHandler<Bound> {
+  return async (c, next) => {
+    const { base, address } = c.get('place') ?? { base: '', address: null };
+    if (address === null || !OF_WORKSPACE.test(c.req.path)) return next();
+    const at = await served.at(address);
+    if (at === null) {
+      const home = originAt(c, base);
+      return json(c, 404, { error: 'There is no workspace at this address', reason: 'no-workspace', home });
+    }
+    c.set('at', at);
+    return next();
+  };
+}
+
+/** Every request after this knows the workspace whose address it came at, if any, and its browser's sign-ins. */
+export function placeRoutes(app: Hono<Bound>, hosts: CopyHosts, served: ServedWorkspaces): void {
+  app.use(placed(hosts));
+  app.use(addressed(served));
+  app.use(wideCookies());
+}

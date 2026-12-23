@@ -22,6 +22,7 @@ import type { TeamAccess } from '../application/teamAccess.ts';
 import type { TrackerMatchService } from '../application/trackerMatch.ts';
 import type { UpdateService } from '../application/updates.ts';
 import type { CopyWorkspace } from '../application/workspace.ts';
+import type { Addressed } from '../application/workspacePorts.ts';
 
 /**
  * The use cases and stores of one workspace the routes call, the product's version and build, and the reporter of
@@ -83,6 +84,8 @@ export interface ServedWorkspaces {
    * of it; else of their own first workspace, else of the copy's first.
    */
   forPerson(email: string, asked: string | null): Promise<Services>;
+  /** The workspace at this address, one label of a host name; null when no workspace has it. */
+  at(address: string): Promise<Addressed | null>;
   /**
    * The services of the workspace an agent's credential is of, by the SHA-256 it is kept as; null when none keeps it.
    *
@@ -99,7 +102,7 @@ export interface ServedWorkspaces {
   readonly switcher: WorkspaceSwitcher;
 }
 
-/** The page's folder, and the host names answered besides 127.0.0.1 and localhost. */
+/** The page's folder, and the host names and patterns answered besides 127.0.0.1 and localhost (`domain/copyHosts.ts`). */
 export interface Site {
   readonly static: string;
   readonly hosts: ReadonlySet<string>;

@@ -12,6 +12,7 @@ paths:
 # The session lives in HttpOnly cookies the page never reads
 
 - **The session lives in `HttpOnly; Secure; SameSite=Lax` cookies** set by the server; the page never holds a token.
+  They reach the copy's host, and its workspaces' where it has them (`interface/wideCookies.ts`), never a wider domain.
 - **Only the team gets in.** A session is kept only for an account signed in through a way the copy offers whose
   verified email is in the copy's team; anyone else's is ended at once (`application/signIn.ts`), and the guard
   re-checks it on every request, on the path as the router matches it (`c.req.path`). The one exception is a copy

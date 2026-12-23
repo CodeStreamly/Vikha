@@ -16,6 +16,7 @@ import type { Hono, MiddlewareHandler } from 'hono';
 import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
+import { openedLines, personAt } from './addressedPerson.ts';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
 import { bare, cookie, cookieOf } from './cookies.ts';
 import { keptWithinBound } from './leftSignIns.ts';
@@ -34,6 +35,7 @@ import {
   type Doors,
 } from './signIns.ts';
 import { isLocalCopy } from './hosts.ts';
+import { notMember } from './places.ts';
 import { startAndBack } from './startAndBack.ts';
 import { FORGOTTEN, leftByName, toldOf, waysHere, whoRoutes } from './who.ts';
 
@@ -76,14 +78,24 @@ export async function legacyPerson(c: Ctx, doors: Doors, asked: string | null): 
   return known === null ? null : { ...known, by: null, asked, name: null };
 }
 
+/** The name typed for this sign-in; null for an account's. */
+function nameIn({ way }: KeptSignIn): string | null {
+  return way.kind === 'name' ? way.name : null;
+}
+
 /** Who the request comes from, through the sign-in it is served through; null when it names nobody now. */
-async function requestPerson(c: Ctx, doors: Doors): Promise<Found | null> {
+async function requestPerson(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Found | null> {
+  const at = c.get('at');
+  if (at !== undefined) {
+    const met = await personAt(c, at, { doors, served });
+    return met === null ? null : { ...met, asked: at.id, name: nameIn(met.by) };
+  }
   const chosen = chosenSignIn(c, keptSignIns(c));
   if (chosen === null) return null;
   const { by, asked } = chosen;
   if (by === null) return legacyPerson(c, doors, asked);
   const known = await personBy(c, by.way, doors);
-  return known === null ? null : { ...known, by, asked, name: by.way.kind === 'name' ? by.way.name : null };
+  return known === null ? null : { ...known, by, asked, name: nameIn(by) };
 }
 
 /**
@@ -91,14 +103,15 @@ async function requestPerson(c: Ctx, doors: Doors): Promise<Found | null> {
  *
  * @remarks
  * A renewed session goes back in the answer's cookies. On a copy without sign-in the person entered by name is found,
- * and nobody is still let through.
+ * and nobody is still let through, but never at a workspace's address: what is served there is that workspace's.
  */
-function sessionGuard(services: Services): MiddlewareHandler<Bound> {
+function sessionGuard(services: Services, served: ServedWorkspaces): MiddlewareHandler<Bound> {
   return async (c, next) => {
     if (!isClosed(c)) return next();
     const doors = doorsOf(c, services);
-    const found = await requestPerson(c, doors);
-    if (found === null) return doors.signIn === null ? next() : json(c, 401, { error: SIGN_IN_FIRST });
+    const found = await requestPerson(c, doors, served);
+    const isOpen = doors.signIn === null && c.get('at') === undefined;
+    if (found === null) return isOpen ? next() : json(c, 401, { error: SIGN_IN_FIRST });
     c.set('signedIn', found.person);
     c.set('renewed', found.renewed);
     c.set('signedInBy', found.by);
@@ -171,12 +184,12 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     const doors = doorsOf(c, services);
     const { error, ways } = offered(c, doors.signIn);
     const about = { ways, empty: services.workspace.isEmpty() };
-    const found = await requestPerson(c, doors);
+    const found = await requestPerson(c, doors, served);
+    if (c.get('chosen')?.isIn === false) return notMember(c, { ways });
     const person = found === null ? null : await viewerIn(found, served);
     if (found === null || person === null) return json(c, 401, { error, ...about, ...(await namesHere(c, services)) });
     const answer = json(c, 200, { person, ...about });
-    const lines = found.renewed === null ? [] : renewedLines(found.by, found.renewed, cookieOf(c, OPEN));
-    for (const line of lines) answer.headers.append('Set-Cookie', line);
+    for (const line of openedLines(c, found)) answer.headers.append('Set-Cookie', line);
     return answer;
   });
 }
@@ -194,7 +207,7 @@ export function signInRoutes(app: Hono<Bound>, services: Services, served: Serve
   app.use(keptWithinBound(services.reporter));
   whoRoutes(app, services, served);
   sessionRoute(app, services, served);
-  app.use(sessionGuard(services));
+  app.use(sessionGuard(services, served));
   startAndBack(app, served);
   app.post('/api/sign-out', async (c) => {
     const signIn = signInOf(c);

@@ -7,7 +7,7 @@
 import { EntryService } from '../src/application/entry.ts';
 import { WorkspaceSwitcher } from '../src/application/switcher.ts';
 import { nameEmail } from '../src/domain/enteredNames.ts';
-import type { Membership } from '../src/application/workspacePorts.ts';
+import type { Addressed, Membership } from '../src/application/workspacePorts.ts';
 import { makeApp } from '../src/interface/http.ts';
 import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
 import type { Services } from '../src/interface/services.ts';
@@ -25,21 +25,26 @@ function makeNamedMemberships(): Membership[] {
   ];
 }
 
-/** Who else belongs where, beside the local person, and what the workspace a request is served differs in. */
-interface Around {
+/** Who else belongs where, beside the local person, what the workspace a request is served differs in, the hosts. */
+export interface Around {
   readonly others?: Readonly<Record<string, readonly Membership[]>>;
   readonly served?: Partial<Services>;
+  /** The host names and patterns answered besides the machine's own; none by default. */
+  readonly hosts?: readonly string[];
 }
 
-/**
- * The app over Acme and Quillbrook as the copy's workspaces, and a browser on it holding these cookies; the local
- * person and the others belong where the memberships say.
- */
-export async function browserOn(
+/** The workspaces by their addresses; nobody is in Lumen Works. */
+const ADDRESSED: readonly Addressed[] = [
+  { id: 'workspace-1', name: 'Acme', address: 'acme' },
+  { id: 'quill-1', name: 'Quillbrook', address: 'quillbrook' },
+  { id: 'lumen-1', name: 'Lumen Works', address: 'lumen' },
+];
+
+/** The app over Acme and Quillbrook as {@link browserOn} browses it, and its page's folder. */
+export async function switcherApp(
   over: Partial<Services> = {},
-  kept: Readonly<Record<string, string>> = {},
   around: Around = {},
-): Promise<Browser> {
+): Promise<{ readonly app: ReturnType<typeof makeApp>; readonly root: string }> {
   const root = folder();
   const base = await services(root, new KeptReports());
   await base.workspace.enter(nameEmail('Ola'));
@@ -62,9 +67,22 @@ export async function browserOn(
   const served = {
     ...oneWorkspace(first),
     forPerson: (_: string, asked: string | null) => Promise.resolve(asked === 'quill-1' ? quill : acme),
+    at: (address: string) => Promise.resolve(ADDRESSED.find((one) => one.address === address) ?? null),
     switcher: new WorkspaceSwitcher(workspaces),
   };
-  return browsing(makeApp(first, { static: root, hosts: new Set() }, served), kept);
+  return { app: makeApp(first, { static: root, hosts: new Set(around.hosts) }, served), root };
+}
+
+/**
+ * The app over Acme and Quillbrook as the copy's workspaces, and a browser on it holding these cookies; the local
+ * person and the others belong where the memberships say.
+ */
+export async function browserOn(
+  over: Partial<Services> = {},
+  kept: Readonly<Record<string, string>> = {},
+  around: Around = {},
+): Promise<Browser> {
+  return browsing((await switcherApp(over, around)).app, kept);
 }
 
 /** The switcher's rows as the browser is answered. */

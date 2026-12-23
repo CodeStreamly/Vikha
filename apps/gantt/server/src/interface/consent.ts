@@ -99,10 +99,14 @@ function refusedAtAuthorize(c: Ctx, refusal: AccessRefused): Response {
   return answer;
 }
 
-/** The workspaces the client may be allowed in: the person's own, or the copy's first where a request names nobody. */
+/** The workspaces the client may be allowed in: the person's own, at a workspace's address that one alone, or the copy's first where a request names nobody. */
 async function choicesOf(c: Ctx, served: ServedWorkspaces): Promise<readonly Entered[]> {
   const person = c.get('signedIn');
-  if (person !== undefined) return served.switcher.memberships(person.email);
+  const at = c.get('at');
+  if (person !== undefined) {
+    const theirs = await served.switcher.memberships(person.email);
+    return at === undefined ? theirs : theirs.filter(({ id }) => id === at.id);
+  }
   return [served.first().workspace.held()].filter((held) => held !== null);
 }
 

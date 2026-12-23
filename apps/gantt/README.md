@@ -71,6 +71,22 @@ signed state good for ten minutes, and the registered one sends Google's answer 
 (`server/src/application/signInReturns.ts`). An address is somebody's only once they are admitted, and only when Google
 answers for it: `@gmail.com`, or a company account (`server/src/infrastructure/google/claims.ts`).
 
+**Each workspace at its own address (#385).** A copy that lists `*.` before a name it also lists
+(`ALLOWED_HOSTS=vikha.local,*.vikha.local`, `server/src/domain/copyHosts.ts`) serves each workspace at its address
+under that name, `https://acme.vikha.local`, whatever is open elsewhere; the name must reach the copy, with a
+certificate. Without the pattern no address is offered and the copy is as before.
+
+- Everything the server answers there is of that workspace (`server/src/interface/places.ts`). Nobody signed in gets
+  401; a person not in it 403 `{"error", "reason": "not-a-member"}`; an address no workspace has 404
+  `{"error", "reason": "no-workspace", "home"}`. The page's files and `/health` come at any address.
+- `GET /api/workspaces` gives each row the `url` it opens at, `PUT /api/session` and `POST /api/workspaces` the `url` of
+  the one opened; the field is left out where no address is offered.
+- The browser's sign-ins are then kept for the copy's name and every name under it
+  (`server/src/interface/wideCookies.ts`), so a workspace opens at its address with no new sign-in. A sign-in kept
+  before is moved when the copy's own address is next opened. Taking the pattern away again asks everyone to sign in.
+- Google still answers at the one registered address, which sends the answer on to the workspace's.
+- An agent's credential works at its own workspace's address and at the copy's own, never at another workspace's.
+
 **Entering a copy on its own machine.** On a local copy, one whose every host name (`ALLOWED_HOSTS`) is local
 (`localhost`, `127.0.0.1`, `[::1]`, names under `.local`, `.localhost` and `.test`), the first visit asks only for a name:
 the person types it and is in; there is no password and nobody is invited, the machine is the lock. With Google

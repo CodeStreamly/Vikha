@@ -116,7 +116,7 @@ function makeSwitcherWorld(refusal: Error | null = null) {
     source,
     reporter: reporter(),
     reload: () => steps.push('reload'),
-    restart: () => steps.push('start'),
+    go: (url: string) => steps.push(`go ${url}`),
   };
   const start = (way: string): void => void steps.push(`start ${way}`);
   const redraw = (): void => void steps.push('redraw');
@@ -135,7 +135,7 @@ void test('AC2: picking a workspace opens it at the server, then the page reload
 void test('#358: «Add» makes a workspace under the name typed, then the page opens it from its start', async () => {
   const world = makeSwitcherWorld();
   await switcherOf(() => null, world.at).onAdd('Lumen Works');
-  assert.deepEqual(world.steps, ['add Lumen Works', 'start']);
+  assert.deepEqual(world.steps, ['add Lumen Works', 'go /']);
 });
 
 void test('#358: an add the server refuses rejects with its reason, for the window that asked the name, the page kept', async () => {

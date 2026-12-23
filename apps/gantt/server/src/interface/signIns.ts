@@ -33,7 +33,7 @@ import { cookie, cookieOf, sentCookies } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
 import type { Services } from './services.ts';
 import { byNewest, pastBound } from './signInBound.ts';
-import { droppedLine, roomOf, signInLine, signInsIn } from './signInCookies.ts';
+import { droppedLine, nameOf, roomOf, signInLine, signInsIn } from './signInCookies.ts';
 
 /** The cookie that names the workspace a browser has open. */
 export const OPEN = 'vikha_workspace';
@@ -73,7 +73,7 @@ export function lastOfEach(c: Ctx, signIns: readonly KeptSignIn[]): KeptSignIn[]
 export function keptSignIns(c: Ctx): KeptSignIn[] {
   const last = lastOfEach(c, signInsIn(sentCookies(c)));
   const by = chosenSignIn(c, last)?.by ?? null;
-  const over = pastBound(last, { now: nowOf(c), roomOf, isInUse: (one) => one === by });
+  const over = pastBound(last, { now: nowOf(c), roomOf, isInUse: (one) => by !== null && nameOf(one) === nameOf(by) });
   return last.filter((one) => !over.includes(one));
 }
 
@@ -88,14 +88,30 @@ interface Chosen {
   readonly asked: string | null;
 }
 
+/** The workspace open where the request came: the one whose address it is, else the one the browser keeps as open. */
+function openIn(c: Ctx): string | null {
+  return c.get('at')?.id ?? cookieOf(c, OPEN) ?? null;
+}
+
 /** Whether the browser sends a session kept the way it was before it kept several. */
 export function hasLegacy(c: Ctx): boolean {
   return ['vikha_access', 'vikha_refresh'].some((name) => (cookieOf(c, name) ?? '') !== '');
 }
 
-/** The sign-in the request goes through, and the workspace it asks for; null when the browser keeps none. */
+/**
+ * The sign-in the request goes through, and the workspace it asks for; null when the browser keeps none.
+ *
+ * @remarks
+ * At a workspace's address it asks for that workspace, whichever is open elsewhere, through the sign-in found for it
+ * (`addressedPerson.ts`).
+ */
 export function chosenSignIn(c: Ctx, kept: readonly KeptSignIn[]): Chosen | null {
-  const open = cookieOf(c, OPEN) ?? null;
+  return c.get('chosen') ?? chosenAmong(c, kept);
+}
+
+/** The sign-in of these that entered the open workspace, else the session kept before, else the first. */
+function chosenAmong(c: Ctx, kept: readonly KeptSignIn[]): Chosen | null {
+  const open = openIn(c);
   const by = kept.find((signIn) => signIn.entered.some((entered) => entered.id === open));
   if (by !== undefined) return { by, asked: open };
   if (hasLegacy(c)) return { by: null, asked: open };

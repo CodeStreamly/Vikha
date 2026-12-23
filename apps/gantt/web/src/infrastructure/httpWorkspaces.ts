@@ -6,8 +6,9 @@
  *
  * @remarks
  * The list answers 200 `{"workspaces": [...]}`, refused whole when it holds a row the page cannot read; a switch
- * answers 200 and an add 201 with `{"workspace": {"id", "name"}}`, the workspace opened; any refusal (400, 401, 403,
- * 422) rejects with the server's `error`.
+ * answers 200 and an add 201 with `{"workspace": {"id", "name"}, "url"}`, the workspace opened and the address it opens
+ * at, `url` only where the copy gives its workspaces addresses (#385); any refusal (400, 401, 403, 422) rejects with the
+ * server's `error`.
  */
 import type { WorkspaceRow, WorkspaceSource } from '../application/workspaces.ts';
 import { ROLES } from './httpMembers.ts';
@@ -29,9 +30,22 @@ function rowOf(value: unknown): WorkspaceRow | null {
   return { ...named, email, role, current, expired };
 }
 
-/** Done when the reply says which workspace it opened; else rejects with the server's reason or the status. */
-async function opened(reply: Reply): Promise<void> {
-  await answered(reply, (answer): answer is object => namedOf(fieldOf(answer, 'workspace')) !== null);
+/**
+ * The address of the workspace the reply says it opened, null when it gives none; rejects with the server's reason or
+ * the status when it names no workspace.
+ */
+async function opened(reply: Reply): Promise<string | null> {
+  const answer = await answered(
+    reply,
+    (said): said is object => namedOf(fieldOf(said, 'workspace')) !== null && isAddressOrNone(fieldOf(said, 'url')),
+  );
+  const url = fieldOf(answer, 'url');
+  return typeof url === 'string' ? url : null;
+}
+
+/** Whether this is an address the page may go to, over https, or none. */
+function isAddressOrNone(value: unknown): boolean {
+  return value === undefined || (typeof value === 'string' && value.startsWith('https://'));
 }
 
 /** GET /api/workspaces lists, PUT /api/session switches, POST /api/workspaces adds. */

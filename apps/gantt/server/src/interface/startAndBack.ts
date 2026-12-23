@@ -51,15 +51,21 @@ function refused(c: Ctx, reason: string): Response {
   return sentTo(c, `${page}${page.includes('?') ? '&' : '?'}signIn=${encodeURIComponent(reason)}`, [NO_BEGUN]);
 }
 
-/** The account's session kept, the workspace it is served entered with it and opened, back on the page it started from. */
+/**
+ * The account's session kept, the workspace it is served entered with it and opened, back on the page it started from.
+ *
+ * @remarks
+ * At a workspace's address that workspace is entered, or none when the person is not in it: the page is then told so.
+ */
 async function signedInto(
   c: Ctx,
   served: ServedWorkspaces,
   finished: { readonly person: SignedIn; readonly session: Session },
 ): Promise<Response> {
   const { person, session } = finished;
-  const { workspace: copy, reporter } = await served.forPerson(person.email, cookieOf(c, OPEN) ?? null);
-  const workspace = copy.held();
+  const at = c.get('at');
+  const { workspace: copy, reporter } = await served.forPerson(person.email, at?.id ?? cookieOf(c, OPEN) ?? null);
+  const workspace = at === undefined ? copy.held() : await served.switcher.memberIn(at.id, person.email);
   const way = { kind: 'account', session, email: person.email } as const;
   const signIn: KeptSignIn = { slot: slotFor('account', person.id), at: nowOf(c), way, entered: [] };
   const entered = workspace === null ? null : { id: workspace.id, name: workspace.name };

@@ -24,7 +24,8 @@
  * - `PAYMENTS_FILE`: the PM's payments file (/finance/payments.json), read only by `import-payments`.
  * - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page. `PORT`: 8080.
  * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated; the first public one is the
- *   copy's main address. `VIKHA_PORT`: the port a person opens the copy at on its own machine, `PORT` by default. From
+ *   copy's main address. `*.` before one of them (`vikha.local,*.vikha.local`) opens each workspace at its own
+ *   address under it (`domain/copyHosts.ts`), where every such name reaches this copy. `VIKHA_PORT`: the port a person opens the copy at on its own machine, `PORT` by default. From
  *   the two comes the one address registered at Google with the copy's own client (`domain/copyAddress.ts`).
  * - `VIKHA_BUILD`: the short commit the image was built from, answered at /health with the version (version.txt);
  *   `VIKHA_BUILT_AT`: when the image was built, shown in Settings.
@@ -56,17 +57,10 @@ import { DbAgentWorkspaces } from './infrastructure/database/agentWorkspaces.ts'
 import { DbChanges, listenerAt } from './infrastructure/database/changes.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
+import { DbWorkspaceAddresses } from './infrastructure/database/workspaceAddresses.ts';
 import { DbChannel, DbNightLog, DbRates } from './infrastructure/database/stores.ts';
-import {
-  copyOver,
-  hostsOf,
-  namedOver,
-  ownSignIn,
-  ServedCopy,
-  servicesOf,
-  settingsOf,
-  type CopyWide,
-} from './served.ts';
+import { copyOver, hostsOf, namedOver, ownSignIn, servicesOf, settingsOf, type CopyWide } from './served.ts';
+import { ServedCopy } from './servedCopy.ts';
 import { foundUp, JsonPaymentsFile, productVersion } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
 import { SystemMoment } from './infrastructure/secrets.ts';
@@ -177,7 +171,8 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
   const changes = new DbChanges(() => listenerAt(value(given, 'DATABASE_URL'), passwordOf(given)));
   const around = { env: given, db, wide, named, feed: changes, own: await ownSignIn(given, db, reporter) };
   const make = (workspace: CopyWorkspace): Services => servicesOf(around, workspace);
-  const served = new ServedCopy(workspaces, make, new DbAgentWorkspaces(db));
+  const found = { agents: new DbAgentWorkspaces(db), addresses: new DbWorkspaceAddresses(db) };
+  const served = new ServedCopy(workspaces, make, found);
   return {
     services: served.first(),
     served,
