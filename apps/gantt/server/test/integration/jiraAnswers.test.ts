@@ -33,7 +33,7 @@ test('the index ends on a page without issues or a next page, and an item withou
       : answer({ issues: [{ key: 'AC-1', fields: {} }], nextPageToken: 'p2' }),
   );
   const index = await new JiraApi(account, 'AC').index();
-  assert.deepEqual(Object.fromEntries(index), { 'AC-1': '' });
+  assert.deepEqual(Object.fromEntries(index.stamps), { 'AC-1': '' });
 });
 
 test('an item without fields or history is kept with empty ones and no worklogs', async () => {

@@ -3,6 +3,7 @@
 /** Who a plan names: each place a record of it holds a person, and nobody only the list of people or a day away does. */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import type { GanttProject } from '../src/project.ts';
 import { peopleNamed } from '../src/peopleNamed.ts';
 import {
   makeCost,
@@ -16,17 +17,24 @@ import {
   makeWorklog,
 } from './plans.ts';
 
+/** The site, called «App» till Renata renamed it. */
+function makeSite(): GanttProject {
+  const before = { name: 'App', code: null, formerNames: [], step: 0 };
+  const log = [{ ...makeLogged('project.edit', 'renamer'), before }];
+  return { ...{ id: 'site', name: 'Site', priority: 1 }, team: ['member'], log };
+}
+
 test('a plan names its projects’ teams, assignees, owners and whoever logged hours or changed anything', () => {
   const plan = makePlan({
     people: [makePerson({ id: 'idle' })],
     timeOff: [makeTimeOff({ person: 'away' })],
-    projects: [{ id: 'site', name: 'Site', priority: 1, team: ['member'] }],
+    projects: [makeSite()],
     items: [makeWork({ assignee: 'assignee', history: [makeMoved('mover')] })],
     worklogs: [makeWorklog({ person: 'logger' })],
     payments: [makePayment({ log: [makeLogged('receipt.add', 'receiver')] }), makePayment()],
     costs: [makeCost({ owner: 'owner', log: [makeLogged('cost.add', 'buyer')] })],
   });
-  const named = ['member', 'assignee', 'mover', 'logger', 'owner', 'receiver', 'buyer'];
+  const named = ['member', 'assignee', 'mover', 'logger', 'owner', 'receiver', 'buyer', 'renamer'];
   assert.deepEqual([...peopleNamed(plan)], named);
 });
 

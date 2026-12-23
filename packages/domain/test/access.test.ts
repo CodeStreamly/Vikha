@@ -11,6 +11,7 @@ import {
   ACCESS_AREAS,
   accessOf,
   canDo,
+  mayNameProjects,
   reachesNoFurther,
   seesProject,
   workspaceMember,
@@ -101,6 +102,19 @@ test('a person limited to some projects sees only those; a client sees none unti
   assert.deepEqual(
     [seesProject(makeMember('client'), 'site'), seesProject(makeMember('client', { projects: ['site'] }), 'site')],
     [false, true],
+  );
+});
+
+test('the projects are named by one who may edit the chart or the settings: the owner and a manager by their templates', () => {
+  const roles = ['owner', 'manager', 'member', 'finance', 'client'] as const;
+  assert.deepEqual(
+    roles.filter((role) => mayNameProjects(accessOf(makeMember(role)))),
+    ['owner', 'manager'],
+  );
+  const byHand = [{ settings: 'edit' }, { chart: 'edit' }, { settings: 'view', chart: 'view' }] as const;
+  assert.deepEqual(
+    byHand.map((areas) => mayNameProjects(accessOf(makeMember('member', { areas })))),
+    [true, true, false],
   );
 });
 

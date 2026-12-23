@@ -38,6 +38,15 @@ test('a client that matches no project of the plan labels the payment and places
   assert.deepEqual([payment?.project, payment?.label], [null, 'Zeta Labs']);
 });
 
+test('a row that names no project goes by its client, whose name may be longer or shorter than the project’s', () => {
+  const clients = ['Acme — Website Ltd', ' ACME ', 'Website', ' '];
+  const { payments } = importedDoc({ payments: clients.map((client, at) => ({ id: `PL-${String(at)}`, client })) });
+  assert.deepEqual(
+    payments.map(({ project }) => project),
+    ['acmewebsite', 'acmewebsite', null, null],
+  );
+});
+
 test('money in a currency with no planning rate is counted one to one, has no rate, and is ordered by day', () => {
   const invoices = [
     { date: '2026-12-20', received_usd: 40 },

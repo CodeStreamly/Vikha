@@ -7,7 +7,6 @@
  * Domain layer: pure functions over the design system's types (its `index.d.ts`, the published contract). No
  * network, no DOM, no clock except where the caller passes «today».
  */
-import type { PlanSync } from '@vikha/domain';
 import type { GanttDataShape, GanttItem, GanttWarning } from '../../../design-system/index.d.ts';
 
 /**
@@ -29,9 +28,6 @@ export interface PlanProblems {
  * item may have no project (null), which the design system's GanttItem does not allow yet.
  */
 export type ServerPlan = Omit<GanttDataShape, 'byKey'> & Partial<PlanProblems>;
-
-/** The plan, and how the pulls of its tasks go: no `sync` where nothing can go stale (no tracker connected, the demo). */
-export type PulledPlan = ServerPlan & { readonly sync?: PlanSync };
 
 /** The server's plan, indexed by item key, as GanttApp takes it; its problems stay on it for GanttApp's checks. */
 export function prepare(plan: ServerPlan): GanttDataShape & Partial<PlanProblems> {

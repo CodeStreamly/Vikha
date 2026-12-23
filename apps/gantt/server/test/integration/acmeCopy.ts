@@ -16,6 +16,7 @@ import type { Kysely } from 'kysely';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbRates, workspaceStores } from '../../src/infrastructure/database/stores.ts';
@@ -94,7 +95,7 @@ export async function seedAcme(db: Kysely<Database>, id: string): Promise<void> 
   await Promise.all(days.flatMap((day) => [rates.put(day, 'EUR', 48.12), rates.put(day, 'USD', 41.5)]));
 }
 
-/** What Acme holds after the calls: the first payment's receipts, its procurements, its settings and its people. */
+/** What Acme holds after the calls: the first payment's receipts, its procurements, its settings, its people and its projects. */
 export async function acmeHeld(db: Kysely<Database>, id: string): Promise<Record<string, unknown>> {
   const payment = await new DbPayments(db, scopeFor(id)).get('PL-1');
   const settings = await workspaceStores(db, scopeFor(id)).settings.read();
@@ -102,6 +103,7 @@ export async function acmeHeld(db: Kysely<Database>, id: string): Promise<Record
     received: (payment?.received ?? []).map((receipt) => decimal(receipt.amount)).sort(),
     costs: await new DbCosts(db, scopeFor(id)).ids(),
     settings: settings?.settings ?? null,
+    projects: (await new DbProjects(db, scopeFor(id)).all()).map((project) => project.name),
     members: (await new DbMembers(db).kept(id)).map((member) => member.email),
   };
 }
@@ -114,10 +116,13 @@ export interface Called {
   readonly body: string;
 }
 
-/** A browser on the copy's own machine: it keeps the cookie of the person who entered by name, and every answer. */
+/** The routes whose cookies the browser keeps. */
+const KEEPING: ReadonlySet<string> = new Set(['POST /api/who', 'POST /api/invitations/read']);
+
+/** A browser on the copy's own machine: it keeps the cookies of the person who entered by name and of the invitation opened, and every answer. */
 export class AcmeBrowser {
   readonly answers: Called[] = [];
-  #cookie = '';
+  readonly #cookies: string[] = [];
   readonly #app: Hono<Bound>;
 
   /** A browser on this app. */
@@ -130,7 +135,7 @@ export class AcmeBrowser {
     const answer = await this.#asked(request);
     const body = await answer.text();
     this.answers.push({ route, label, status: answer.status, body });
-    if (route === 'POST /api/who') this.#cookie = cookieHeader(cookiesSet(answer.headers.get('set-cookie') ?? ''));
+    if (KEEPING.has(route)) this.#cookies.push(...cookiesSet(answer.headers.get('set-cookie') ?? ''));
     return body;
   }
 
@@ -146,7 +151,8 @@ export class AcmeBrowser {
   /** The app's answer to the request with the person's cookie. */
   async #asked(request: Request): Promise<Response> {
     const headers = new Headers(request.headers);
-    if (this.#cookie !== '') headers.set('Cookie', this.#cookie);
+    const kept = cookieHeader(this.#cookies);
+    if (kept !== '') headers.set('Cookie', kept);
     return this.#app.fetch(new Request(request, { headers }));
   }
 }

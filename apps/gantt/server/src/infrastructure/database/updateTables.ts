@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The copy's own tables, no workspace's, as the migrations make them, typed for Kysely: its updates and its sign-in;
- * and the invitations, a workspace's.
+ * The tables of the copy's updates and sign-in, and of the projects a workspace knows and the invitations into it, as
+ * the migrations make them, typed for Kysely.
  *
  * @remarks
- * The last update started at night and the update channel chosen; the copy's own sign-in client, the accounts that
- * signed in and their sessions; `schema.ts` joins them into the database.
+ * The copy's own, no workspace's: the last update started at night and the update channel chosen; its sign-in client,
+ * the accounts that signed in and their sessions. A workspace's: its projects and their history. `schema.ts` joins them into the
+ * database.
  */
 import type { ColumnType, Generated } from 'kysely';
 
@@ -98,4 +99,41 @@ interface WorkspaceInvitationsTable {
 /** The tables of the invitations. */
 export interface InvitationTables {
   workspace_invitations: WorkspaceInvitationsTable;
+}
+
+/** A jsonb column: any value read (validated by its reader), JSON text written. */
+type Json = ColumnType<unknown, string, string>;
+
+/** One project of a workspace: its id on the chart, its name, its sources and the names it had. */
+interface ProjectsTable {
+  id: Generated<string>;
+  workspace_id: string;
+  project: string;
+  name: string;
+  sources: Json;
+  former_names: Json;
+  code: string | null;
+  created_at: Generated<string>;
+  updated_at: string | null;
+}
+
+/** One change of what a project is called, at its place in the project's history. */
+interface ProjectLogTable {
+  id: Generated<string>;
+  workspace_id: string;
+  project: string;
+  position: number;
+  at: string;
+  by_person: string;
+  action: string;
+  summary: string;
+  comment: string;
+  naming_before: Json;
+  created_at: Generated<string>;
+}
+
+/** The projects' tables by name. */
+export interface ProjectTables {
+  project_log: ProjectLogTable;
+  projects: ProjectsTable;
 }

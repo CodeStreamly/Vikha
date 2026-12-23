@@ -11,10 +11,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
+import type { SourcedTask } from '../../src/domain/tasks.ts';
 import { callWith, posted, read, readCall } from '../authorizing.ts';
 import { makeAgentCost } from '../factories.ts';
 import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
-import { makeFee } from '../support.ts';
+import { makeKnown, originTasks, renamingCopy } from '../projects.ts';
+import { makeFee, sourcedTasks } from '../support.ts';
 
 /** The fixtures' project Dana is kept away from. */
 const WEBSITE = 'acmewebsite';
@@ -35,6 +37,11 @@ async function called(client: DanasClient, args: Readonly<Record<string, unknown
     .object({ result: z.object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })) }) })
     .parse(answer);
   return [result.isError === true, result.content[0]?.text ?? ''];
+}
+
+/** The task as another one of its project: under a key of its own, a root of the plan. */
+function makeOther(task: SourcedTask): SourcedTask {
+  return { ...task, item: { ...task.item, key: 'SH-1', parent: null } };
 }
 
 /** The page's save of a procurement in this project, as Dana. */
@@ -96,4 +103,22 @@ test('a fee names only payments its person sees: another one is refused as if it
     422,
     { error: 'no client payment PL-3 in our database' },
   ]);
+});
+
+test('AC4: an AI client that names a project nobody has is refused, never booked on the whole company', async () => {
+  const client = await danasClient('propose', { dana: { role: 'finance' } });
+  const [isRefused, text] = await called(client, makeAgentCost({ project: 'Lumen Works' }));
+  assert.deepEqual([isRefused, text], [true, 'project Lumen Works is not on the plan']);
+});
+
+test('a name an AI client says is looked for among the projects its person sees, another project’s being no answer', async () => {
+  const shop = sourcedTasks().map((task) => ({ ...task, project: 'Shop' }));
+  const known = [makeKnown({ formerNames: [{ name: 'Shop', until: '2026-11-01' }] })];
+  const { plans, costs, tracker } = await renamingCopy(known);
+  tracker.tasks = [...originTasks('Acme — Website'), ...shop.slice(0, 1).map(makeOther)];
+  const access = { areas: { money: 'edit' as const }, projects: [WEBSITE] };
+  const client = await danasClient('propose', { dana: { role: 'finance', access }, swapped: { plan: plans, costs } });
+  const [isRefused, text] = await called(client, makeAgentCost({ project: 'shop' }));
+  assert.equal(isRefused, false, text);
+  assert.partialDeepStrictEqual(JSON.parse(text), { cost: { project: WEBSITE } });
 });

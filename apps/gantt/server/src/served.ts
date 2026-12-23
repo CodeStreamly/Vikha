@@ -124,26 +124,40 @@ export function namedOver(db: Kysely<Database>, workspaces: CopyWorkspaces): Nam
   };
 }
 
+/** A workspace as following it needs it: held, with its settings and its team, and where its changes are told. */
+interface Followed {
+  readonly workspace: CopyWorkspace;
+  readonly settings: SettingsStore;
+  readonly team: TeamAccess;
+  readonly feed: ChangeFeed;
+}
+
+/** Following what changes in the workspace, over its plan as last built and the connections it holds at each call. */
+function followedOver(own: () => Own, followed: Followed): ChangesService {
+  const plans = { last: () => followed.workspace.parts().plans.last() };
+  const connections = { list: () => own().connections.list() };
+  return new ChangesService({ ...followed, plans, connections, secrets: new NodeSecrets() });
+}
+
 /** The services of one of the copy's workspaces: its plan, money, procurements, stores, team and doors. */
 export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, workspace: CopyWorkspace): Services {
-  const own = heldOwn(db, workspace);
-  const settings = settingsOf(db, workspace);
+  const [own, settings] = [heldOwn(db, workspace), settingsOf(db, workspace)];
   const team = new TeamAccess(workspace, new DbMembers(db));
-  const plans = { last: () => workspace.parts().plans.last() };
-  const connections = { list: () => own().connections.list() };
-  const door = doorOf(workspace, (email) => named.belongs(email));
   return {
     ...wide,
     get plan() {
       return workspace.parts().plans;
     },
     planEvents: planEventsOver(workspace, settings),
-    changes: new ChangesService({ workspace, plans, settings, team, connections, feed, secrets: new NodeSecrets() }),
+    changes: followedOver(own, { workspace, settings, team, feed }),
     get money() {
       return workspace.parts().money;
     },
     get costs() {
       return workspace.parts().costs;
+    },
+    get projects() {
+      return workspace.parts().projects;
     },
     settings,
     agentKeys: { digest: () => own().agentKeys.digest(), keep: (digest) => own().agentKeys.keep(digest) },
@@ -157,7 +171,7 @@ export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, w
       return own().connections;
     },
     get signIn() {
-      return signInFor(env, door, ownIn.identities());
+      return signInFor(env, doorOf(workspace, named.belongs), ownIn.identities());
     },
     team,
     invitations: invitationsOver(db, team),

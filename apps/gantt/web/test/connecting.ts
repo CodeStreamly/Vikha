@@ -4,14 +4,8 @@
  * The page's test data for connecting AI clients, invented: a connected client, and fakes of the connections and the
  * consent window's server.
  */
-import type {
-  ClientRights,
-  ConnectionsStore,
-  Connection,
-  ConsentAnswer,
-  ConsentAsk,
-  ConsentServer,
-} from '../src/application/ports.ts';
+import type { ConsentAnswer, ConsentAsk, ConsentServer } from '../src/application/consent.ts';
+import type { ClientRights, ConnectionsStore, Connection } from '../src/application/ports.ts';
 
 /** The Acme Agent, connected at 09:00 on 3 Dec 2026, read only, never used, allowed by nobody; `over` changes some of it. */
 export function makeConnection(over: Partial<Connection> = {}): Connection {

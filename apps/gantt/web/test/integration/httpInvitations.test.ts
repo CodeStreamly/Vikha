@@ -69,7 +69,7 @@ for (const [status, isOver] of REFUSALS) {
   void test(`AC5: ${String(status)} with its reason is a refusal, after which the link is ${isOver ? 'over' : 'still good'}`, async () => {
     const refusal = await refusalOf(status, { error: 'Not this one', reason: 'any' });
     assert.ok(refusal instanceof InvitationRefusedError);
-    assert.deepEqual([refusal.message, refusal.isOver], ['Not this one', isOver]);
+    assert.deepEqual([String(refusal), refusal.isOver], ['InvitationRefusedError: Not this one', isOver]);
   });
 }
 
@@ -82,6 +82,13 @@ void test('a failure of the server, and a refusal that gives no reason, are no r
       [false, 'Error: HTTP 410'],
     ],
   );
+});
+
+void test('an answer that is no success opens nothing, whatever it carries', async () => {
+  const read = await outcomesOf([300, 500], (status) =>
+    httpInvitations(fakeServer(status, makeRead()).fetchFn).read('token-1'),
+  );
+  assert.deepEqual(read, ['HTTP 300', 'HTTP 500']);
 });
 
 void test('an answer the page cannot read is refused whole', async () => {

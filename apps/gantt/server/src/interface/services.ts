@@ -11,6 +11,7 @@ import type { PaymentsService } from '../application/money.ts';
 import type { AgentKeys, ErrorReporter, Moment, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
 import type { PlanEventsService } from '../application/planEvents.ts';
+import type { ProjectsService } from '../application/projectChanges.ts';
 import type { PlanService } from '../application/refresh.ts';
 import type { TokenService } from '../application/tokens.ts';
 import type { Connections } from '../application/connections.ts';
@@ -74,6 +75,8 @@ export interface Services {
   readonly invitations: InvitationService;
   /** Who the person who entered is among the tracker's people. */
   readonly match: TrackerMatchService;
+  /** What each project is called, and the changes to it. */
+  readonly projects: ProjectsService;
   /** The copy's workspace these are of: whether it holds one, and its delete. */
   readonly workspace: CopyWorkspace;
 }

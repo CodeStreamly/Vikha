@@ -21,6 +21,9 @@ const REQUEST_ID = /^[A-Za-z0-9._-]{8,64}$/u;
 /** A rate's source. */
 export const SOURCE = z.enum(['nbu', 'manual']);
 
+/** The version of a record a save was opened on: the length of its history then. */
+export const SEEN = z.number().int().min(0);
+
 /** Who, why and what: the fields every change has besides its action. */
 export const CHANGE = { by: z.string(), comment: z.string(), summary: z.string() };
 

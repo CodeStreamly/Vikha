@@ -27,6 +27,7 @@ import type {
   TaskSource,
   WorkspaceFiles,
 } from '../src/application/ports.ts';
+import { ProjectsService } from '../src/application/projectChanges.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import type { CopyDeps, Parts } from '../src/application/copyParts.ts';
 import { CopyWorkspace } from '../src/application/workspace.ts';
@@ -36,6 +37,7 @@ import type { Newcomer } from '../src/domain/demo.ts';
 import { teamFrom, type TeamToml } from '../src/domain/team.ts';
 import { originOf, type Workspace, type WorkspaceDraft } from '../src/domain/workspace.ts';
 import type { Fixed } from '../src/domain/workspaceChange.ts';
+import { MemoryProjects } from './projects.ts';
 import { MemoryCosts, MemoryPayments, paymentsDoc, sourcedTasks, teamFile } from './support.ts';
 import { MemoryBelonging, MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { makeWorkspaceDraft, makeWorkspaceSettings } from './workspaces.ts';
@@ -234,7 +236,8 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
     const clock = { today: () => (zone === 'UTC' ? '2026-12-03' : calendar.demo), minute: () => `now in ${zone}` };
     const plans = new PlanService({ tasks: tasksOf(workspace), team, payments, costs, clock });
     const books = { payments, plans, clock };
-    const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books) };
+    const projects = new ProjectsService({ store: new MemoryProjects(), plans, clock });
+    const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books), projects };
     return Promise.resolve({
       plans,
       ...parts,

@@ -4,7 +4,7 @@
  * The plan GanttApp draws, built from the tasks of the task source and the other sources the caller read.
  *
  * @remarks
- * An item's project is the one the task names, else its parent chain's; its epic is the nearest epic up the chain. Only
+ * An item's project is the one the task names (`projects.ts`), else its parent chain's; its epic is the nearest epic up the chain. Only
  * items with a project are drawn. What an item blocks is named only among the items read; what blocks it (`blockedBy`)
  * comes from those same links, and from the source's word on the item itself for a blocker not read, kept by its key
  * alone. Projects come by priority, 10 first, then by name. Hours logged are every worklog on the drawn items, however
@@ -16,16 +16,18 @@ import { roundHalfEven, type GanttItem, type GanttPlan, type GanttProject, type 
 import { byKeys, byText } from './days.ts';
 import { people, timeOff } from './people.ts';
 import { historyStartOf } from './planDates.ts';
+import { projectOf, projectShown, type KnownProject } from './projects.ts';
 import type { SourcedTask } from './tasks.ts';
 import type { Team } from './team.ts';
 import type { TimeOff } from './timeOff.ts';
-import { filled } from './values.ts';
 
 /** Everything a plan is built from, read by the caller. */
 export interface Sources {
   readonly tasks: readonly SourcedTask[];
   readonly team: Team;
   readonly timeOff: readonly TimeOff[];
+  /** The projects the workspace knows, so a renamed one stays itself; none when it keeps none. */
+  readonly known?: readonly KnownProject[];
   /** Project name to priority, 1 to 10, from the priorities page. */
   readonly priorities: Readonly<Record<string, number>>;
   readonly today: string;
@@ -35,43 +37,39 @@ export interface Sources {
   readonly taskUrlBase: string;
 }
 
-/**
- * The project's id in the page's address: «Acme — Website» is `acmewebsite`.
- *
- * @remarks
- * Letters and digits only: the design system reads the address with `#/<view>/<[a-z0-9]+>`, so a «-» would lose the
- * project.
- */
-export function slug(name: string): string {
-  return filled(name.toLowerCase().replace(/[^a-z0-9]+/g, '')) ?? 'none';
+/** A task and the project it names itself. */
+interface Found {
+  readonly task: SourcedTask;
+  readonly own: KnownProject | null;
 }
 
 /** The project and epic an item takes from itself or its parent chain. */
 function walk(
   key: string,
   seen: ReadonlySet<string>,
-  found: ReadonlyMap<string, SourcedTask>,
-): readonly [string | null, string | null] {
-  const task = found.get(key);
-  if (task === undefined || seen.has(key)) return [null, null];
-  const { item, project: own } = task;
-  if (item.type === 'epic') return [own, key];
+  found: ReadonlyMap<string, Found>,
+): readonly [KnownProject | null, string | null] {
+  const at = found.get(key);
+  if (at === undefined || seen.has(key)) return [null, null];
+  const { item } = at.task;
+  if (item.type === 'epic') return [at.own, key];
   const [upProject, upEpic] = item.parent ? walk(item.parent, new Set([...seen, key]), found) : [null, null];
-  return [filled(own) ?? upProject, upEpic];
+  return [at.own ?? upProject, upEpic];
 }
 
-/** Each item with its project and epic; returns the items and the projects' names by id. */
-function placed(tasks: readonly SourcedTask[]): readonly [Map<string, GanttItem>, Map<string, string>] {
-  const found = new Map(tasks.map((task) => [task.item.key, task]));
+/** Each item with its project and epic; returns the items and the projects by id. */
+function placed({ tasks, known = [] }: Sources): readonly [Map<string, GanttItem>, Map<string, KnownProject>] {
+  const own = projectOf(known);
+  const found = new Map(tasks.map((task) => [task.item.key, { task, own: own(task) }]));
   const items = new Map<string, GanttItem>();
-  const names = new Map<string, string>();
-  for (const [key, { item }] of found) {
+  const named = new Map<string, KnownProject>();
+  for (const [key, { task }] of found) {
     const [project, epic] = walk(key, new Set(), found);
-    items.set(key, { ...item, project: project ? slug(project) : null, epic: epic === key ? null : epic });
-    if (project) names.set(slug(project), project);
+    items.set(key, { ...task.item, project: project?.id ?? null, epic: epic === key ? null : epic });
+    if (project) named.set(project.id, project);
   }
   for (const item of items.values()) item.blocks = item.blocks.filter((other) => items.has(other));
-  return [items, names];
+  return [items, named];
 }
 
 /** The items, each naming those that block it: every item read whose links hold it, and those not read its source names. */
@@ -104,25 +102,28 @@ function worklogs(src: Sources, keys: ReadonlySet<string>): Worklog[] {
   return out.sort(byKeys((w) => [w.date, w.key, w.person]));
 }
 
-/** The projects with their priority and team, 10 first, then by name. */
+/** The projects with their priority, by the name now or else a former one, and their team; 10 first, then by name. */
 function projects(
-  names: ReadonlyMap<string, string>,
+  named: ReadonlyMap<string, KnownProject>,
   items: readonly GanttItem[],
   priorities: Sources['priorities'],
 ): GanttProject[] {
   const ranks = new Map(Object.entries(priorities));
-  const rank = (name: string): number => ranks.get(name) ?? 0;
-  return [...names].sort(byKeys(([, name]) => [-rank(name), name])).map(([id, name]) => ({
-    id,
-    name,
-    priority: rank(name),
-    team: [...new Set(items.flatMap((it) => (it.project === id && it.assignee ? [it.assignee] : [])))].sort(byText),
+  const rank = ({ name, formerNames }: KnownProject): number =>
+    [name, ...formerNames.map((former) => former.name)].map((one) => ranks.get(one)).find((one) => one !== undefined) ??
+    0;
+  return [...named.values()].sort(byKeys((project) => [-rank(project), project.name])).map((project) => ({
+    ...projectShown(project),
+    priority: rank(project),
+    team: [...new Set(items.flatMap((it) => (it.project === project.id && it.assignee ? [it.assignee] : [])))].sort(
+      byText,
+    ),
   }));
 }
 
 /** The plan without payments (they are attached by the caller) and without the page's own index. */
 export function buildPlan(src: Sources): GanttPlan {
-  const [items, names] = placed(src.tasks);
+  const [items, named] = placed(src);
   const all = withBlockers(items);
   const everyone = people(src.team, src.tasks);
   const drawn = all.filter((it) => it.project);
@@ -133,7 +134,7 @@ export function buildPlan(src: Sources): GanttPlan {
     taskUrlBase: src.taskUrlBase,
     people: everyone,
     timeOff: timeOff(src.team, everyone, src.timeOff),
-    projects: projects(names, all, src.priorities),
+    projects: projects(named, all, src.priorities),
     items: drawn.sort(byKeys(keyOrder)),
     worklogs: worklogs(src, new Set(drawn.map((it) => it.key))),
   };

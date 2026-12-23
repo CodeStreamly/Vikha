@@ -42,6 +42,18 @@ export class RefusedError extends Error {
   override readonly name = 'RefusedError';
 }
 
+/** A change refused for one field of its form, which the page marks. */
+export class FieldRefusedError extends RefusedError {
+  /** The field's name as the page sent it. */
+  readonly field: string;
+
+  /** The refusal of this field, with the message the form shows. */
+  constructor(field: string, message: string) {
+    super(message);
+    this.field = field;
+  }
+}
+
 /** A change to a payment's receipts, who may make it, and the day it is made. */
 interface Recording {
   readonly change: ReceiptChange;

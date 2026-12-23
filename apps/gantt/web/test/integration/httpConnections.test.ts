@@ -55,5 +55,7 @@ void test('who allowed a client is read by their name; none when the server name
 
 void test("the server's refusal is the rejection", async () => {
   const s = fakeServer(404, { error: 'This client is not connected any more' });
-  await assert.rejects(httpConnections(s.fetchFn).change('grant-9', 'read'), /This client is not connected any more/u);
+  await assert.rejects(httpConnections(s.fetchFn).change('grant-9', 'read'), {
+    message: 'This client is not connected any more',
+  });
 });

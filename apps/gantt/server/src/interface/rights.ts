@@ -11,7 +11,7 @@
  * to it (`domain/seen.ts`). Anyone in the workspace may allow an AI client: its grant carries them, and its agent
  * reads with their access (`agentReach.ts`).
  */
-import { accessOf, canDo, ROLE_TEMPLATES, type Access, type AccessArea } from '@vikha/domain';
+import { accessOf, canDo, mayNameProjects, ROLE_TEMPLATES, type Access, type AccessArea } from '@vikha/domain';
 import type { Asker } from '../application/author.ts';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
@@ -79,6 +79,24 @@ function rightsGuard(): MiddlewareHandler<Bound> {
 export function accessIn(c: Ctx, services: Services): Access {
   const isNobody = services.signIn === null && c.get('signedIn') === undefined;
   return isNobody ? ROLE_TEMPLATES.owner : keptBy(c, 'access', 'the rights guard');
+}
+
+/** A change of what a project is called, by one who may not make it: refused, saying why. */
+export class NamingRefusedError extends Error {}
+
+/**
+ * The access of the person the request comes from, who may change what the projects they see are called.
+ *
+ * @throws NamingRefusedError with this reason when they may not.
+ */
+export function namingAccessIn(
+  c: Ctx,
+  services: Services,
+  reason = 'You may not change what the projects are called',
+): Access {
+  const access = accessIn(c, services);
+  if (!mayNameProjects(access)) throw new NamingRefusedError(reason);
+  return access;
 }
 
 /** Whom the request asks for: their access, and the email they are known by (null: the copy's owner). */

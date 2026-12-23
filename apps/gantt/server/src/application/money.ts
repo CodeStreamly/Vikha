@@ -9,15 +9,17 @@
  * follows a delete brings it back (`domain/restoring.ts`).
  */
 import type { Access, GanttPayment, GanttPlan, GanttReceipt, ReceiptChange, TermsChange } from '@vikha/domain';
+import { pickedOut, remembered } from '../domain/changingProjects.ts';
 import { changedTerms, type TermsAsked } from '../domain/changingTerms.ts';
 import { unchangedSince } from '../domain/conflict.ts';
 import { imported } from '../domain/importing.ts';
+import { knownWith } from '../domain/projects.ts';
 import { shown, whyUnplaced } from '../domain/placing.ts';
 import { logged, record, RefusedError } from '../domain/recording.ts';
 import { receiptsUnchanged, removedReceipt, restoredReceipts } from '../domain/restoring.ts';
 import { isProjectReached, paymentAmong } from '../domain/seen.ts';
-import { termsOf, type StoredPayment, type StoredReceipt } from '../domain/stored.ts';
-import type { Clock, Opened, PaymentStep, PaymentsFile, PaymentsStore } from './ports.ts';
+import { paymentMoved, termsOf, type StoredPayment, type StoredReceipt } from '../domain/stored.ts';
+import type { Assignment, Clock, Opened, PaymentStep, PaymentsFile, PaymentsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
 /** No such payment or procurement, or one the plan does not show. */
@@ -33,8 +35,8 @@ export interface Books {
   readonly clock: Clock;
 }
 
-/** A payment as its person opened it, and the projects they see: one of another project is not found for them. */
-interface OpenedPayment extends Opened {
+/** A record as its person opened it, and the projects they see: one of another project is not found for them. */
+export interface OpenedAmong extends Opened {
   readonly projects: Access['projects'];
 }
 
@@ -56,7 +58,7 @@ export class PaymentsService {
     const doc = await file.read();
     if (doc === null) throw new RefusedError('no payments file to import');
     const { plan } = await this.#books.plans.last();
-    const got = imported(doc, plan.items, new Map(plan.projects.map((p) => [p.id, p.name])));
+    const got = imported(doc, plan);
     const added = await this.#books.payments.load(got, this.#books.clock.minute());
     await this.#books.plans.reloadPayments();
     const gaps = got.gaps.filter((gap) => added.some((id) => gap.startsWith(`${id}:`)));
@@ -69,11 +71,11 @@ export class PaymentsService {
    * @throws NotFoundError (also for a payment of a project its person does not see), RefusedError or ConflictError
    * (its message goes to the form).
    */
-  async save(opened: OpenedPayment, received: readonly GanttReceipt[], change: ReceiptChange): Promise<GanttPayment> {
+  async save(opened: OpenedAmong, received: readonly GanttReceipt[], change: ReceiptChange): Promise<GanttPayment> {
     const { payments, plans, clock } = this.#books;
     const { id } = opened;
-    const stored = await payments.get(id);
     const { plan } = await plans.last();
+    const stored = this.#now(await payments.get(id));
     const reached = plan.projects.filter((p) => isProjectReached(opened.projects, p.id));
     const projects = new Set(reached.map((p) => p.id));
     const byKey = new Map(plan.items.map((item) => [item.key, item]));
@@ -84,22 +86,31 @@ export class PaymentsService {
     const keeping = await this.#keeping(stored, { opened, received: sent, step: logged(change, clock.minute()) });
     const saved = await payments.keepReceipts(keeping.opened, keeping.received, keeping.step);
     await plans.reloadPayments();
-    return answered(saved, plan, opened.projects);
+    return answered(this.#now(saved), plan, opened.projects);
+  }
+
+  /** The payment of the project it is of now, when the one it was kept under was renamed. */
+  #now<Kept extends StoredPayment | null>(payment: Kept): Kept | StoredPayment {
+    return payment === null ? payment : paymentMoved(payment, (kept) => this.#books.plans.projectNow(kept));
   }
 
   /**
    * Change the payment's own terms, or put back those it had before a line of its history, as a new line; one the
    * chart could not place yet takes them too.
    *
+   * @remarks
+   * Asked to remember the name the payment was filed under, the project it goes to keeps that among its former names,
+   * in the same step or not at all.
+   *
    * @throws NotFoundError (also for a payment of a project its person does not see), RefusedError or ConflictError
    * (its message goes to the form).
    */
-  async change(opened: OpenedPayment, asked: TermsAsked, change: TermsChange): Promise<GanttPayment> {
+  async change(opened: OpenedAmong, asked: TermsAsked, change: TermsChange): Promise<GanttPayment> {
     const { payments, plans, clock } = this.#books;
-    const stored = await payments.get(opened.id);
+    const { plan } = await plans.last();
+    const stored = this.#now(await payments.get(opened.id));
     if (stored === null || !isProjectReached(opened.projects, stored.project)) throw new NotFoundError(opened.id);
     unchangedSince(stored.log, opened.seen, 'payment');
-    const { plan } = await plans.last();
     const reached = plan.projects.filter((p) => isProjectReached(opened.projects, p.id));
     const { terms, summary } = changedTerms(stored, asked, {
       change,
@@ -108,9 +119,28 @@ export class PaymentsService {
       currencies: new Set(Object.keys(plan.finance?.rates ?? {})),
     });
     const entry = logged({ ...change, summary }, clock.minute());
-    const saved = await payments.keepTerms(opened, terms, { ...entry, before: termsOf(stored) });
+    const assignment = { terms, step: { ...entry, before: termsOf(stored) } };
+    if ('terms' in asked && asked.remember === true) {
+      const saved = await this.#assigned(opened, assignment, stored.label);
+      return answered(this.#now(saved), plan, opened.projects);
+    }
+    const saved = await payments.keepTerms(opened, terms, assignment.step);
     await plans.reloadPayments();
-    return answered(saved, plan, opened.projects);
+    return answered(this.#now(saved), plan, opened.projects);
+  }
+
+  /** The payment assigned, and this name kept among those its project had, the plan drawn again with both. */
+  async #assigned(opened: OpenedAmong, assignment: Assignment, name: string): Promise<StoredPayment> {
+    const { payments, plans, clock } = this.#books;
+    const { plan } = await plans.last();
+    const { terms, step } = assignment;
+    const people = new Set(plan.people.map((p) => p.id));
+    const by = { by: step.by, people, projects: opened.projects, today: clock.today(), at: step.at };
+    return plans.rebuiltAfter(() =>
+      payments.keepAssigned(opened, assignment, (known) =>
+        remembered(pickedOut(knownWith(known, plan.projects), terms.project), name, by),
+      ),
+    );
   }
 
   /**

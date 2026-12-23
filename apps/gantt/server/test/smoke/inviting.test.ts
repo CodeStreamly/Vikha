@@ -3,7 +3,7 @@
 /** The invitation factories of `test/inviting.ts`: their defaults written out, and an override that changes only its field. */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { makeInvitee, makeInviting, makeKeptInvitation } from '../inviting.ts';
+import { makeInvitee, makeInviting, makeKeptInvitation, makeSentInvitation } from '../inviting.ts';
 
 test('the invitee is Omar Reed as a member, and his invitation into Acme is Dana’s, open until the second 2000', () => {
   const { email, ...shown } = makeKeptInvitation();
@@ -12,6 +12,20 @@ test('the invitee is Omar Reed as a member, and his invitation into Acme is Dana
     ...{ name: 'Omar Reed', role: 'member', workspace: { id: 'workspace-1', name: 'Acme' }, by: 'Dana' },
     ...{ expiresAt: 2000, isUsed: false, isWithdrawn: false, state: 'invited' },
   });
+});
+
+test('an invitation sent is Omar’s as finance from Dana, kept by its token’s digest', () => {
+  const { change, ...sent } = makeSentInvitation('one');
+  assert.deepEqual(
+    [sent, change.by, change.note, change.member.email, change.member.role, change.member.state],
+    [
+      {
+        digest: '7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed',
+        ...{ name: 'Omar Reed', byName: 'Dana', expiresAt: 2_000_000_000 },
+      },
+      ...['dana@acme.example', 'Invited by a link', 'omar@acme.example', 'finance', 'invited'],
+    ],
+  );
 });
 
 test('an override changes only its field', () => {

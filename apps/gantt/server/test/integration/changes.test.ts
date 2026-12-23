@@ -17,10 +17,12 @@ import { test, vi } from 'vitest';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { changing, DbChanges, listenerAt, tellChanged } from '../../src/infrastructure/database/changes.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
+import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
@@ -36,6 +38,8 @@ import {
   makeReceipt,
   makeStoredFee,
 } from '../factories.ts';
+import { digestOf, makeSentInvitation } from '../inviting.ts';
+import { makeKnown, makeProjectStep } from '../projects.ts';
 import { folder, KeptReports, servedUntilStopped } from '../serving.ts';
 import { cookieHeader, cookiesSet } from '../signingIn.ts';
 import { FIXTURES, importedDoc } from '../support.ts';
@@ -62,6 +66,18 @@ async function letIn(agents: DbAgentAccess): Promise<string> {
 /** The id of the one client let in. */
 async function grantIn(agents: DbAgentAccess): Promise<string> {
   return (await agents.connections())[0]?.grant ?? '';
+}
+
+/** The writes of the workspace's projects, and an invitation into it. */
+function namesAndInvitations(db: Kysely<Database>, id: string): Write[] {
+  const projects = new DbProjects(db, scopeFor(id));
+  const changed = { project: makeKnown({ code: 'WEB' }), step: makeProjectStep() };
+  return [
+    ['projects learned', () => projects.keep(() => [makeKnown()])],
+    ['project renamed', () => projects.change({ id: 'acmewebsite', seen: 0 }, () => changed)],
+    ['invitation', () => new DbInvitations(db).send(id, makeSentInvitation('one'))],
+    ['invitation used', () => new DbInvitations(db).redeem(digestOf('one'), 1_900_000_000)],
+  ];
 }
 
 /** Every write the stores make of what a page shows of the workspace, in an order in which each one can be made. */
@@ -91,6 +107,7 @@ function writesIn(db: Kysely<Database>, id: string): Write[] {
     ['client let in', () => letIn(agents)],
     ['client’s rights', async () => agents.setRights(await grantIn(agents), 'propose')],
     ['client disconnected', async () => agents.revokeGrant(await grantIn(agents))],
+    ...namesAndInvitations(db, id),
     ['wiped', () => workspaces.wipe(id)],
   ];
 }
@@ -173,7 +190,8 @@ test('AC3: a call a client makes tells nothing', async () => {
     await whileHearing(url, async (changes) => {
       const ids = await twoWorkspaces(db);
       const agents = new DbAgentAccess(db, scopeFor(ids[0]));
-      const grant = await letIn(agents);
+      let grant = '';
+      await timesTold({ db, changes }, ids, async () => (grant = await letIn(agents)));
       assert.equal(await timesTold({ db, changes }, ids, () => agents.used(grant, 1_800_000_600)), 0);
     });
   });

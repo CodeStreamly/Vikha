@@ -122,7 +122,9 @@ export const ITEM: z.ZodType<RawItem> = z.object({
 
 /** A page of Jira's search: keys and their «updated» stamps. */
 export const SEARCH_PAGE = z.object({
-  issues: z.array(z.object({ key: z.string(), fields: z.object({ updated: z.string().optional() }) })).optional(),
+  issues: z
+    .array(z.object({ key: z.string(), fields: z.object({ updated: z.string().optional() }).catchall(z.unknown()) }))
+    .optional(),
   nextPageToken: z.string().nullable().optional(),
   isLast: LAST,
 });

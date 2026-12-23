@@ -172,3 +172,46 @@ test('the rollback of the key by workspace stops while two workspaces keep one c
     assert.deepEqual(rows, [{ name: 'Acme Agent' }, { name: 'Acme Agent' }]);
   });
 }, 120_000);
+
+/** The migration that keeps the projects a workspace knows. */
+const PROJECTS = '20261222165410_projects.sql';
+
+test('the rollback of the projects stops while a renamed one is kept, and drops those their names make again', async () => {
+  await withMigrated(async (db) => {
+    await sql`with kept as (insert into workspaces (name, address) values ('Acme', 'acme') returning id)
+      insert into projects (workspace_id, project, name, former_names)
+      select id, 'lumenworks', 'Lumen — Works', '[{"name": "Lumen", "until": null}]'::jsonb from kept`.execute(db);
+    for (const file of newerThan(PROJECTS)) await rollBack(db, file);
+    const refused = { message: 'projects holds 1 renamed project(s); their payments would lose them' };
+    await assert.rejects(rollBack(db, PROJECTS), refused);
+    await sql`update projects set former_names = '[]', name = 'Lumen'`.execute(db);
+    await assert.rejects(rollBack(db, PROJECTS), refused);
+    await sql`update projects set name = 'Lumen — Works'`.execute(db);
+    await rollBack(db, PROJECTS);
+    const { rows } = await sql<{ gone: boolean }>`select to_regclass('public.projects') is null as gone`.execute(db);
+    assert.deepEqual(rows, [{ gone: true }]);
+  });
+}, 120_000);
+
+/** The migration that gives projects a code and a history. */
+const PROJECT_CHANGES = '20261222174934_project_changes.sql';
+
+test('the rollback of the projects’ changes stops while a code or a line of a history is kept, then loses nothing', async () => {
+  await withMigrated(async (db) => {
+    await sql`with kept as (insert into workspaces (name, address) values ('Acme', 'acme') returning id)
+      insert into projects (workspace_id, project, name, code) select id, 'app', 'App', 'APP' from kept`.execute(db);
+    for (const file of newerThan(PROJECT_CHANGES)) await rollBack(db, file);
+    const refused = { message: 'projects hold a code or a history; keep this migration while any exists' };
+    await assert.rejects(rollBack(db, PROJECT_CHANGES), refused);
+    await sql`update projects set code = null`.execute(db);
+    await sql`insert into project_log (workspace_id, project, position, at, by_person, action, summary, comment, naming_before)
+      select workspace_id, project, 0, now(), 'pm-1', 'project.edit', 'renamed', 'asked', '{}'::jsonb from projects`.execute(
+      db,
+    );
+    await assert.rejects(rollBack(db, PROJECT_CHANGES), refused);
+    await sql`delete from project_log`.execute(db);
+    await rollBack(db, PROJECT_CHANGES);
+    const { rows } = await sql`select project, name from projects`.execute(db);
+    assert.deepEqual(rows, [{ project: 'app', name: 'App' }]);
+  });
+}, 120_000);

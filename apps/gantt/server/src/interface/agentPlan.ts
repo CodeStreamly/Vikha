@@ -29,7 +29,7 @@ const CHOSEN = z.array(z.string().min(1).max(200)).min(1).max(100);
 
 /** The filters every part of the plan answers to: its projects and a period. */
 const PLACED = {
-  projects: CHOSEN.optional().describe('Projects, each by its id or its name'),
+  projects: CHOSEN.optional().describe('Projects, each by its id, its name, its code or a former name'),
   from: z.iso.date().optional().describe('First day of the period, included; left out: no start'),
   to: z.iso.date().optional().describe('Last day of the period, included; left out: no end'),
 };

@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { makeAgentCost, makeAgentReceipt, makeEmail, CALLBACK } from '../factories.ts';
 import { makeInvitee } from '../inviting.ts';
 import { TOOLS } from '../agent.ts';
+import { makeProjectChange } from '../projects.ts';
 import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest, toolsWith } from '../authorizing.ts';
 import { makeFee } from '../support.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
@@ -90,6 +91,11 @@ function makeAcmeSave(): Record<string, unknown> {
   return { workspace, why: { comment: '', summary: 'Renamed' } };
 }
 
+/** Acme's website renamed, as its page sends it. */
+function makeAcmeRename(): Record<string, unknown> {
+  return { project: { name: 'Acme Shop', code: 'SHOP' }, seen: 0, change: makeProjectChange() };
+}
+
 /** Enter by name as Dana, then read every page and answer that only reads. */
 export async function readEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/who', posted('/api/who', { name: 'Dana' }));
@@ -98,7 +104,7 @@ export async function readEverything(browser: AcmeBrowser): Promise<void> {
   await browser.follow('GET /api/changes', toCopy('/api/changes'));
 }
 
-/** Write as the page does: settings, receipts on the first payment, a fee, a refresh, a report, updates, a person, a match, the workspace, a new one. */
+/** Write as the page does: settings, receipts on the first payment, a fee, a project's name, a refresh, a report, updates, a person, a match, the workspace, a new one. */
 export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send(
     'PUT /api/settings',
@@ -107,6 +113,7 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send(PAYMENT, posted('/api/payments/PL-1', makeAcmeReceipts()));
   const fee = { action: 'cost.add', by: 'dev-1', comment: 'Payments 2026', summary: 'Added 300 USD' };
   await browser.send('POST /api/costs', posted('/api/costs', { cost: makeFee(), change: fee }));
+  await browser.send('POST /api/projects/:id{[a-z0-9]+}', posted('/api/projects/acmewebsite', makeAcmeRename()));
   await browser.send('POST /api/refresh', toCopy('/api/refresh', { method: 'POST' }));
   const report = { error: { name: 'TypeError', message: 'boom', stack: null }, context: {} };
   await browser.send('POST /api/errors', posted('/api/errors', report));

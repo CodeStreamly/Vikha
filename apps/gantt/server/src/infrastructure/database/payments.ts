@@ -6,13 +6,16 @@
 import { decimal, moneyFromDecimal } from '@vikha/domain';
 import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
-import type { Opened, PaymentsStore, PaymentStep, TermsStep } from '../../application/ports.ts';
+import type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from '../../application/ports.ts';
+import type { ChangedProject } from '../../domain/changingProjects.ts';
 import type { Imported } from '../../domain/importing.ts';
+import type { KnownProject } from '../../domain/projects.ts';
 import { REPORTING } from '../../domain/recording.ts';
 import type { StoredFinance, StoredPayment, StoredReceipt, StoredTerms } from '../../domain/stored.ts';
 import { changing } from './changes.ts';
 import { minuteOf } from './connection.ts';
 import { ACTIONS, keepRemoved, removedOn, stepOf, termsColumns, writeTermsStep } from './paymentLog.ts';
+import { writeNaming } from './projects.ts';
 import { ownedRows, OwnerStore, ownersWithLog, withinWorkspace, type Db, type In, type Scope } from './queries.ts';
 import { RATES, receiptOf, receiptRow } from './rows.ts';
 import type { Database, InvoicesTable, PaymentsTable, ReceiptsTable } from './schema.ts';
@@ -145,17 +148,31 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
 
   /** Replace the payment's own terms and log the change with those before it, in one transaction, when nobody changed it since. */
   keepTerms(opened: Opened, terms: StoredTerms, step: TermsStep): Promise<StoredPayment> {
-    const { id } = opened;
+    return this.#changing(opened, (trx) => this.#withTerms(trx, opened.id, { terms, step }));
+  }
+
+  /** Keep the assignment as `keepTerms` does, and the project `naming` makes with its line, in one transaction. */
+  keepAssigned(
+    opened: Opened,
+    assignment: Assignment,
+    naming: (known: readonly KnownProject[]) => ChangedProject | null,
+  ): Promise<StoredPayment> {
     return this.#changing(opened, async (trx) => {
-      await trx
-        .updateTable('payments')
-        .set(termsColumns(terms))
-        .where('id', '=', id)
-        .where('workspace_id', '=', this.scope)
-        .execute();
-      await writeTermsStep(this.in(trx), id, step);
-      return this.kept(trx, id);
+      await writeNaming(this.in(trx), naming);
+      return this.#withTerms(trx, opened.id, assignment);
     });
+  }
+
+  /** Inside the transaction, the payment with these terms and the line of its log. */
+  async #withTerms(trx: Transaction<Database>, id: string, { terms, step }: Assignment): Promise<StoredPayment> {
+    await trx
+      .updateTable('payments')
+      .set(termsColumns(terms))
+      .where('id', '=', id)
+      .where('workspace_id', '=', this.scope)
+      .execute();
+    await writeTermsStep(this.in(trx), id, step);
+    return this.kept(trx, id);
   }
 
   /**

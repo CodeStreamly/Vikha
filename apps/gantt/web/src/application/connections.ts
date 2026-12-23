@@ -91,8 +91,8 @@ export class ConnectionsKeeper {
   /** Ask the server for the change, unless an earlier call left the client so already. */
   async #make({ id, rights }: ClientChange): Promise<void> {
     const now = this.#kept.find((client) => client.id === id)?.rights ?? null;
-    if (rights !== null && now !== rights) this.#kept = await this.#store.change(id, rights);
-    else if (rights === null && now !== null) this.#kept = await this.#store.revoke(id);
+    if (now === rights) return;
+    this.#kept = rights === null ? await this.#store.revoke(id) : await this.#store.change(id, rights);
   }
 
   #state(): McpState {

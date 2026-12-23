@@ -5,7 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { GanttItem, GanttPlan, GanttProject } from '../src/plan.ts';
+import type { GanttItem, GanttPlan } from '../src/plan.ts';
+import type { GanttProject } from '../src/project.ts';
 import type { Problem, ProblemRule } from '../src/problem.ts';
 import type { ProblemSettings } from '../src/problemSettings.ts';
 import { problemsOf } from '../src/problems.ts';

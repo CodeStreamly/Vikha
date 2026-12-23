@@ -13,15 +13,18 @@ import { workspaceMember, type CostAction, type LogEntry } from '@vikha/domain';
 import { sql } from 'kysely';
 import { test } from 'vitest';
 import type { IssuedToken } from '../../src/domain/access.ts';
+import { termsOf } from '../../src/domain/stored.ts';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { DbTeam } from '../../src/infrastructure/database/team.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
 import { makeEmail, makeGrant, makeIssuedToken, makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
+import { makeKnown, makeProjectStep } from '../projects.ts';
 import { importedDoc, storedPayment } from '../support.ts';
 import { makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
 import { issued } from './agentGrants.ts';
@@ -220,6 +223,48 @@ test('AC3: starting a grant and turning its refresh token take the same number o
     const one = await started(1, 1);
     const twenty = await started(2, 21);
     const turns = [await turned(1, one.grant, 22, 22), await turned(2, twenty.grant, 23, 42)];
-    assert.deepEqual([one.count, twenty.count, ...turns], [3, 3, 2, 2]);
+    assert.deepEqual([one.count, twenty.count, ...turns], [4, 4, 2, 2]);
+  });
+});
+
+test('a project is changed in the same number of queries beside one and beside twenty', async () => {
+  await withWorkspace(async (db) => {
+    const run = async (count: number): Promise<number> => {
+      const others = Array.from({ length: count }, (_, n) => makeKnown({ id: `site${String(n)}` }));
+      await new DbProjects(db, COPY_WORKSPACE).keep(() => others);
+      const changed = { project: makeKnown({ id: `new${String(count)}` }), step: makeProjectStep() };
+      const opened = { id: changed.project.id, seen: 0 };
+      return queriesOf(db, (counting) => new DbProjects(counting, COPY_WORKSPACE).change(opened, () => changed));
+    };
+    assert.deepEqual([await run(1), await run(20)], [6, 6]);
+  });
+});
+
+test('assigning a payment with its name remembered among one project and among twenty takes the same number of queries', async () => {
+  await withWorkspace(async (db) => {
+    await new DbPayments(db, COPY_WORKSPACE).load(makePayments(1, 2), '2026-12-01T10:00');
+    const run = async (id: string, count: number): Promise<number> => {
+      const others = Array.from({ length: count }, (_, n) => makeKnown({ id: `site${String(n)}` }));
+      await new DbProjects(db, COPY_WORKSPACE).keep(() => others);
+      const terms = termsOf(storedPayment('PL-1'));
+      const step = { ...makeLogEntry('payment.assign', { summary: 'Assigned', comment: 'annex' }), before: terms };
+      const named = { project: makeKnown({ id: `new${String(count)}` }), step: makeProjectStep() };
+      return queriesOf(db, (counting) =>
+        new DbPayments(counting, COPY_WORKSPACE).keepAssigned({ id, seen: 0 }, { terms, step }, () => named),
+      );
+    };
+    assert.equal(await run('PL-1', 1), await run('PL-2', 20));
+  });
+});
+
+test('the projects are read and kept in the same number of queries for one and for twenty', async () => {
+  await withWorkspace(async (db) => {
+    const run = (count: number): Promise<number> =>
+      queriesOf(db, async (counting) => {
+        const store = new DbProjects(counting, COPY_WORKSPACE);
+        await store.keep(() => Array.from({ length: count }, (_, n) => makeKnown({ id: `site${String(n)}` })));
+        await store.all();
+      });
+    assert.deepEqual([await run(1), await run(20)], [7, 7]);
   });
 });

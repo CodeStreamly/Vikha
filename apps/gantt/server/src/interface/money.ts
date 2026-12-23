@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The routes that write: the settings, money received, a payment's terms, procurements and fees, NBU rates, and the page's reports.
+ * The routes that write: the settings, money received, a payment's terms, procurements and fees, what a project is called, NBU rates, and the page's reports.
  */
 import type { Hono } from 'hono';
 import { isDay } from '../domain/days.ts';
 import { NotFoundError } from '../application/money.ts';
+import { projectSave } from './projectBodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
-import { RefusedError } from '../domain/recording.ts';
+import { FieldRefusedError, RefusedError } from '../domain/recording.ts';
 import { OutOfReachError } from '../domain/seen.ts';
 import { failed, json, withBody, type Ctx, type Bound } from './answering.ts';
 import { costSave, firstLine, invalid, isMalformed, MAX_BODY, MAX_REPORT, pageReport, settingsSave } from './bodies.ts';
@@ -16,14 +17,14 @@ import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
 import { authorOf } from '../application/author.ts';
-import { accessIn } from './rights.ts';
+import { accessIn, namingAccessIn, NamingRefusedError } from './rights.ts';
 
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
 
 /** What a save is of: its answer's key, what a malformed body is not, and what a missing one is. */
 interface Saving {
-  readonly name: 'payment' | 'cost';
+  readonly name: 'payment' | 'cost' | 'project';
   readonly what: string;
   readonly missing: string;
 }
@@ -38,7 +39,13 @@ const REFUSALS = [
   [RefusedError, 422],
   [ConflictError, 409],
   [OutOfReachError, 403],
+  [NamingRefusedError, 403],
 ] as const;
+
+/** The field of the form a refusal is of, when it is of one. */
+function fieldOf(error: Error): { field?: string } {
+  return error instanceof FieldRefusedError ? { field: error.field } : {};
+}
 
 /** The saved thing with 200, or the error the page's form shows for what went wrong. */
 async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>): Promise<Response> {
@@ -47,7 +54,8 @@ async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>)
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: invalid(saving.what, error) });
     const status = REFUSALS.find(([kind]) => error instanceof kind)?.[1];
-    if (status !== undefined && error instanceof Error) return json(c, status, { error: error.message });
+    if (status !== undefined && error instanceof Error)
+      return json(c, status, { error: error.message, ...fieldOf(error) });
     if (error instanceof NotFoundError)
       return json(c, 404, { error: `no ${saving.missing} ${error.message} on the chart` });
     throw error;
@@ -133,12 +141,19 @@ async function authored<C extends { readonly by: string }>(c: Ctx, services: Ser
   return { ...change, by: await authorOf(services.workspace, person?.email ?? null, change.by) };
 }
 
+/** Why an assignment that remembers the name is refused to one who may not name the project. */
+const NOT_REMEMBERED =
+  'Only one who may change what the project is called may remember this name: ' +
+  'assign the payment without remembering it';
+
 /** A payment's receipts or its new terms kept, recorded by the person the request comes from. */
 function savedPayment(c: Ctx, services: Services, id: string): Promise<Response> {
   const saving = { name: 'payment', what: 'receipt or payment change', missing: 'payment' } as const;
   return saved(c, saving, async (text) => {
     const sent = paymentSave(text);
     const opened = { id, seen: sent.seen, projects: accessIn(c, services).projects };
+    if ('asked' in sent && 'terms' in sent.asked && sent.asked.remember === true)
+      namingAccessIn(c, services, NOT_REMEMBERED);
     return 'asked' in sent
       ? services.money.change(opened, sent.asked, await authored(c, services, sent.change))
       : services.money.save(opened, sent.received, await authored(c, services, sent.change));
@@ -155,10 +170,22 @@ async function savedCost(c: Ctx, services: Services): Promise<Response> {
   });
 }
 
-/** The money records a person keeps: a payment's receipts and terms, and the procurements. */
+/** What a project is called kept, recorded by the person the request comes from. */
+function savedProject(c: Ctx, services: Services, id: string): Promise<Response> {
+  const saving = { name: 'project', what: 'project change', missing: 'project' } as const;
+  return saved(c, saving, async (text) => {
+    const { projects } = namingAccessIn(c, services);
+    const { seen, asked, change } = projectSave(text);
+    const opened = { id, seen, projects };
+    return services.projects.change(opened, asked, await authored(c, services, change));
+  });
+}
+
+/** The records a person keeps: a payment's receipts and terms, the procurements, and what a project is called. */
 function recordRoutes(app: Hono<Bound>): void {
   app.post('/api/payments/:id{[A-Za-z0-9._-]{1,64}}', (c) => savedPayment(c, servicesIn(c), c.req.param('id')));
   app.post('/api/costs', (c) => savedCost(c, servicesIn(c)));
+  app.post('/api/projects/:id{[a-z0-9]+}', (c) => savedProject(c, servicesIn(c), c.req.param('id')));
 }
 
 /** The routes that write, and the rates. */

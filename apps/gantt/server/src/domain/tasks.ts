@@ -22,11 +22,22 @@ export interface LoggedTime {
   readonly seconds: number;
 }
 
+/**
+ * The project a task names, as its source knows it: an id that stays when the project is renamed there, unlike any of
+ * another source, and the name the task was last read with.
+ */
+interface ProjectOrigin {
+  readonly id: string;
+  readonly readAs: string;
+}
+
 /** A task: its item (project and epic not yet placed), the project it names, the people it names, its logged time. */
 export interface SourcedTask {
   readonly item: GanttItem;
-  /** The project named on the task itself, or null. */
+  /** The project named on the task itself, by its name now, or null. */
   readonly project: string | null;
+  /** Absent when the source names no project, or gives it no id that stays. */
+  readonly origin?: ProjectOrigin;
   /** The people the task names, as the source lists them: the authors of its changes, then its assignee. */
   readonly people: readonly TaskPerson[];
   readonly logged: readonly LoggedTime[];

@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { DateChange, GanttItem, GanttPlan } from '@vikha/domain';
-import { buildPlan, slug, type Sources } from '../../src/domain/plan.ts';
+import { buildPlan, type Sources } from '../../src/domain/plan.ts';
+import { slug } from '../../src/domain/projects.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { RawItem } from '../../src/infrastructure/atlassian/raw.ts';
 import { taskOf } from '../../src/infrastructure/atlassian/tasks.ts';
@@ -168,6 +169,16 @@ test('projects come with their priority and team', () => {
   assert.deepEqual(planOf()[0].projects, [
     { id: 'acmewebsite', name: 'Acme — Website', priority: 9, team: ['dev-1', 'pm-1'] },
   ]);
+});
+
+test('a project’s team is who has a task of its own, a task of nobody adding none', () => {
+  const app = [...makeTasks('AC-1', { assignee: 'dev-1' }, 'App'), ...makeTasks('AC-2', { assignee: null }, 'App')];
+  const tasks = [...app, ...makeTasks('AC-3', { assignee: 'pm-1' })];
+  const { projects } = planOf(sources({ tasks }))[0];
+  assert.deepEqual(Object.fromEntries(projects.map((one) => [one.name, one.team])), {
+    App: ['dev-1'],
+    Lumen: ['pm-1'],
+  });
 });
 
 test('the same input gives the same plan', () => {

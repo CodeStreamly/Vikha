@@ -47,6 +47,8 @@ const SETTINGS = z.object({
  * rates, the night updates, the queue's, the copy's mark) are not among them.
  */
 const WORKSPACE_TABLES = [
+  'project_log',
+  'projects',
   'workspace_log',
   'cost_log',
   'cost_payments',
@@ -72,10 +74,7 @@ const SECRETS = z.object({ trackerToken: z.string(), timeOffAddress: z.string() 
 const NO_SECRETS: WorkspaceSecrets = { trackerToken: '', timeOffAddress: '' };
 
 /** A row as read. */
-interface Row {
-  readonly id: string;
-  readonly name: string;
-  readonly address: string;
+interface Row extends Pick<Workspace, 'id' | 'name' | 'address'> {
   readonly settings: unknown;
   readonly secrets: string | null;
 }

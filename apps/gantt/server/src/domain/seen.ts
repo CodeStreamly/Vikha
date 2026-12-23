@@ -12,7 +12,8 @@
  * Without the money area no payment, procurement, rate or receivable leaves, and no invoice task: its hours, its key on
  * another task and whoever the tasks name on invoice ones alone go with it, the workspace's own people stay. Without
  * the time off area no day away leaves. The notes about payments name them, so they go only with the money of every
- * project, and a note about time off only with the time off area. The history starts with the tasks seen (today when
+ * project, and a note about time off only with the time off area. Who renamed a project and why goes only with the
+ * settings area, and to one who may rename it. The history starts with the tasks seen (today when
  * there is none); for one limited to some projects the payments are as of the last change of one they see, of no time
  * when none changed. A line of a payment's or a procurement's history that may name another project says only who and
  * when.
@@ -24,6 +25,7 @@
  * may edit time off and to the person themselves
  */
 import {
+  mayNameProjects,
   peopleNamed,
   type Access,
   type GanttCost,
@@ -195,10 +197,22 @@ function withoutMoney(plan: GanttPlan, viewer: Viewer): GanttPlan {
   return withoutInvoiceTasks(seen, viewer);
 }
 
+/** The plan without who changed what its projects are called. */
+function withoutNamings(plan: GanttPlan): GanttPlan {
+  const projects = plan.projects.map((project) => {
+    const named = { ...project };
+    delete named.log;
+    return named;
+  });
+  return { ...plan, projects };
+}
+
 /** The plan as the viewer may see it. */
 export function planSeen(plan: GanttPlan, viewer: Viewer): GanttPlan {
   const { projects, areas } = viewer.access;
-  const placed = projects === 'all' ? plan : inProjects(plan, projects);
+  const isNamingSeen = areas.settings !== 'none' || mayNameProjects(viewer.access);
+  const told = isNamingSeen ? plan : withoutNamings(plan);
+  const placed = projects === 'all' ? told : inProjects(told, projects);
   const paid = areas.money === 'none' ? withoutMoney(placed, viewer) : placed;
   const peopled = projects === 'all' ? paid : withPeopleNamed(paid, viewer.person);
   const historyStart = historyStartOf(peopled.items, plan.today);

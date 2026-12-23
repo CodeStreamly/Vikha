@@ -11,7 +11,7 @@ import { day } from '../../domain/days.ts';
 import type { LoggedTime, SourcedTask, TaskPerson } from '../../domain/tasks.ts';
 import { filled } from '../../domain/values.ts';
 import { itemOf } from './issues.ts';
-import { optionIn, type RawItem, type RawUser } from './raw.ts';
+import { choiceIn, optionIn, type RawItem, type RawUser } from './raw.ts';
 import { USUAL_SHAPE, type TrackerShape } from './shape.ts';
 
 /** Jira's accountType of a person; «app» is a bot, «customer» a service-desk customer. */
@@ -39,11 +39,37 @@ function loggedOf(raw: RawItem): LoggedTime[] {
   }));
 }
 
-/** The task a Jira item is, on a site of this shape. */
-export function taskOf(raw: RawItem, shape: TrackerShape = USUAL_SHAPE): SourcedTask {
+/** The site the items were pulled from, and its projects' names at the last pull by their options' ids. */
+export interface SiteProjects {
+  readonly site: string;
+  readonly names: Readonly<Record<string, string>>;
+}
+
+/**
+ * The project an item names: by its name at the last pull when that is known, since renaming an option leaves the items
+ * that carry it as they were.
+ */
+function projectIn(
+  raw: RawItem,
+  field: string,
+  projects: SiteProjects | null,
+): Pick<SourcedTask, 'project' | 'origin'> {
+  const value = raw.fields?.[field];
+  const choice = choiceIn(value);
+  if (projects === null || choice === null) return { project: optionIn(value) };
+  const origin = { id: `${projects.site} ${choice.id}`, readAs: choice.name };
+  return { project: new Map(Object.entries(projects.names)).get(choice.id) ?? choice.name, origin };
+}
+
+/** The task a Jira item is, on a site of this shape; its project by its name alone before a pull told the names. */
+export function taskOf(
+  raw: RawItem,
+  shape: TrackerShape = USUAL_SHAPE,
+  projects: SiteProjects | null = null,
+): SourcedTask {
   return {
     item: itemOf(raw, shape),
-    project: optionIn(raw.fields?.[shape.fields.project]),
+    ...projectIn(raw, shape.fields.project, projects),
     people: peopleOf(raw),
     logged: loggedOf(raw),
   };

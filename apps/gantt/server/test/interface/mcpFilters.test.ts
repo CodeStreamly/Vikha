@@ -119,7 +119,7 @@ test('the payments of a project, and those of a period, come with how many were 
 
 test('the procurements come by their period and project, with how many were left out', async () => {
   const fetch = await app();
-  await tool(fetch, 'record_cost', makeAgentCost({ project: 'acmewebsite' }));
+  await tool(fetch, 'record_cost', makeAgentCost({ project: 'acme website' }));
   const read = async (ask: object) => {
     const { costs, filter } = z
       .object({ costs: z.array(z.object({ title: z.string() })), filter: FILTER })

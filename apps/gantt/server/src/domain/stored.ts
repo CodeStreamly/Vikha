@@ -88,6 +88,14 @@ export function termsOf({ project, title, amount, dueByContract, termsDays }: St
   return { project, title, amount, dueByContract, termsDays };
 }
 
+/** The payment, and the terms its log keeps, of the projects these ids stand for now. */
+export function paymentMoved(payment: StoredPayment, now: (project: string | null) => string | null): StoredPayment {
+  const log = payment.log.map((step) =>
+    step.before === undefined ? step : { ...step, before: { ...step.before, project: now(step.before.project) } },
+  );
+  return { ...payment, project: now(payment.project), log };
+}
+
 /**
  * A line of a payment's log as the chart reads it, at its place in the log.
  *

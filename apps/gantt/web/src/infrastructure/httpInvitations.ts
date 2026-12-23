@@ -49,10 +49,17 @@ function invitedOf(body: unknown): Invited | null {
   return member === null || typeof link !== 'string' ? null : { member, link };
 }
 
+/** What a reply that is a success says; any other is thrown as the failure it is. */
+async function saidBy(reply: Reply): Promise<unknown> {
+  const body: unknown = await reply.json();
+  if (reply.status >= FAILED) throw failureOf(reply.status, body);
+  return body;
+}
+
 /** What a reply answers, as `take` takes it. */
 async function taken<T>(reply: Reply, take: (body: unknown) => T | null): Promise<T> {
-  const body: unknown = await reply.json();
-  const answer = reply.status < FAILED ? take(body) : null;
+  const body = await saidBy(reply);
+  const answer = take(body);
   if (answer === null) throw failureOf(reply.status, body);
   return answer;
 }
@@ -64,7 +71,7 @@ export function httpInvitations(fetchFn: Fetch<'POST'>): InvitationServer {
     invite: async (person) => taken(await post('/api/invitations', person), invitedOf),
     read: async (token) => taken(await post('/api/invitations/read', token === null ? {} : { token }), invitationOf),
     accept: async () => {
-      await taken(await post('/api/invitations/accept', {}), () => true);
+      await saidBy(await post('/api/invitations/accept', {}));
     },
   };
 }

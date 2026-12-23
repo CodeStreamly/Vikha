@@ -41,6 +41,27 @@ void test('AC1: a change of the payment posts its six terms, over the version it
   ]);
 });
 
+/** What is posted when the window that assigns a payment, or makes this change, hands back this name to remember; null: none. */
+async function assigned(
+  formerName: string | null,
+  action: PaymentChange['action'] = 'payment.assign',
+): Promise<string> {
+  const s = fakeServer(200, { payment });
+  const next = { ...makePayment(), formerName };
+  await httpPayments(s.fetchFn).save(next, { ...edited, action });
+  return s.calls.join('\n');
+}
+
+void test('AC6: an assignment asks to remember the name when its window does, and not when it does not', async () => {
+  const plain = await assigned(null);
+  assert.match(plain, /^POST \/api\/payments\/PL-1 \{"payment":\{.*\},"seen":0,"change":\{"action":"payment\.assign"/u);
+  assert.equal(await assigned('Unknown'), plain.replace('},"seen"', '},"remember":true,"seen"'));
+});
+
+void test('an edit of a payment that carries a name to remember asks for nothing to be remembered', async () => {
+  assert.equal(await assigned('Unknown', 'payment.edit'), await assigned(null, 'payment.edit'));
+});
+
 void test('AC4: a restore posts the place of the line it goes back before, and none of the values', async () => {
   const s = fakeServer(200, { payment });
   const step = { amount: 800, step: 3 };

@@ -126,7 +126,7 @@ void test('AC4: a change of a client disconnected meanwhile is asked of the serv
   const next = { ...before, clients: before.clients.map((c) => ({ ...c, rights: 'propose' as const })) };
   store.list = () => Promise.resolve([]);
   const read = keeper.read();
-  await assert.rejects(keeper.save(next), /This client is not connected any more/u);
+  await assert.rejects(keeper.save(next), { message: 'This client is not connected any more' });
   assert.deepEqual((await read).clients, []);
 });
 
@@ -134,8 +134,8 @@ void test('a refused change rejects, so GanttApp keeps showing the clients as th
   const store = fakeConnections([makeConnection()], new Error('This client is not connected any more'), 'changes');
   const keeper = new ConnectionsKeeper(store, URL);
   await keeper.read();
-  await assert.rejects(keeper.save({ url: URL, clients: [] }), /This client is not connected any more/u);
-  await assert.rejects(keeper.save({ url: URL, clients: [] }), /This client is not connected any more/u);
+  await assert.rejects(keeper.save({ url: URL, clients: [] }), { message: 'This client is not connected any more' });
+  await assert.rejects(keeper.save({ url: URL, clients: [] }), { message: 'This client is not connected any more' });
   assert.deepEqual(store.calls, ['list', 'revoke grant-1', 'revoke grant-1']);
 });
 
@@ -151,6 +151,21 @@ void test('a person who may not see the clients gets no Connections part, and no
   const refused = new NoAccessError('You may not edit the settings of this workspace');
   const keeper = new ConnectionsKeeper(fakeConnections([], refused), URL);
   assert.deepEqual([await openConnections(keeper, seen), seen.reports], [null, []]);
+});
+
+void test('the same change of rights asked twice at once is made once', async () => {
+  const store = fakeConnections([makeConnection()]);
+  const keeper = new ConnectionsKeeper(store, URL);
+  const before = await keeper.read();
+  const next = { ...before, clients: before.clients.map((c) => ({ ...c, rights: 'propose' as const })) };
+  const after = await Promise.all([keeper.save(next), keeper.save(next)]);
+  assert.deepEqual(
+    [store.calls, after],
+    [
+      ['list', 'change grant-1 propose'],
+      [next, next],
+    ],
+  );
 });
 
 void test('the page is drawn only once what it opens with is in, each state in the order it came', async () => {

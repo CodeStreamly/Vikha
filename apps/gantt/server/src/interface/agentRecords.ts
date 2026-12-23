@@ -14,7 +14,8 @@ import type { CostBilling, CostKind, GanttCost, GanttReceipt } from '@vikha/doma
 import { z } from 'zod';
 import { NotFoundError } from '../application/money.ts';
 import { REPORTING } from '../domain/recording.ts';
-import { planSeen } from '../domain/seen.ts';
+import { projectNamed } from '../domain/projects.ts';
+import { isProjectReached, planSeen } from '../domain/seen.ts';
 import { viewerIn, type Reach } from './agentReach.ts';
 import type { Services } from './services.ts';
 
@@ -50,7 +51,10 @@ export const COST = z.object({
   kind: z.enum(['tool', 'contractor', 'other', 'fee']),
   title: z.string().min(1).max(200),
   vendor: z.string().max(200),
-  project: z.string().nullable(),
+  project: z
+    .string()
+    .nullable()
+    .describe('The project by its id, its name, its code or a former name; null for the whole company'),
   amount: z.number().positive(),
   currency: z.string().regex(/^[A-Z]{3}$/u),
   billing: z.enum(['month', 'year', 'once']),
@@ -86,12 +90,25 @@ export async function recordReceipt(services: Services, sent: AgentReceipt, reac
   return { payment: await services.money.save(opened, [...payment.received, receipt], change) };
 }
 
+/** The id of the project an agent names, among those its person sees; as it was sent when it is none of them. */
+async function projectSaid(services: Services, said: string | null, reach: Reach): Promise<string | null> {
+  if (said === null) return null;
+  const { projects } = (await services.plan.last()).plan;
+  return (
+    projectNamed(
+      projects.filter(({ id }) => isProjectReached(reach.access.projects, id)),
+      said,
+    ) ?? said
+  );
+}
+
 /** Record a new procurement. */
 export async function recordCost(services: Services, sent: AgentCost, reach: Reach): Promise<unknown> {
   const kind: CostKind = sent.kind;
   const billing: CostBilling = sent.billing;
+  const project = await projectSaid(services, sent.project, reach);
   const cost: GanttCost = {
-    ...{ id: null, kind, title: sent.title, vendor: sent.vendor, project: sent.project },
+    ...{ id: null, kind, title: sent.title, vendor: sent.vendor, project },
     ...{ amount: sent.amount, currency: sent.currency, billing, from: sent.from },
     ...{ to: null, seats: null, owner: null, note: '', log: [] },
   };

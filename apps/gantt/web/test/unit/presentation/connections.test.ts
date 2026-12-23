@@ -68,7 +68,7 @@ void test('AC4: a refused change rejects with the server’s reason and leaves t
   const { here, drawn } = makeOpened([makeConnection()], new Error('This client is not connected any more'), 'changes');
   await here.opened;
   const save = here.props().onMcpSave?.({ url: URL, clients: [] });
-  await assert.rejects(save ?? Promise.resolve(), /This client is not connected any more/u);
+  await assert.rejects(save ?? Promise.resolve(), { message: 'This client is not connected any more' });
   assert.deepEqual([shownIn(here.props()), drawn.length], [['grant-1 read'], 1]);
 });
 

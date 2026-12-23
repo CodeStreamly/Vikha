@@ -12,7 +12,7 @@
  * when it names one, where the client waits.
  */
 import { RequestRefusedError } from '../application/ports.ts';
-import type { ConsentAnswer, ConsentAsk, ConsentServer } from '../application/ports.ts';
+import type { ConsentAnswer, ConsentAsk, ConsentServer } from '../application/consent.ts';
 import { fieldOf, jsonRequest, namedOf, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 

@@ -20,8 +20,12 @@ const MAX_TITLE = 500;
 /** The longest terms, in days: ten years. */
 const MAX_TERMS = 3650;
 
-/** What the page asks for: the terms it changes, or the place in the log of the line to go back before. */
-export type TermsAsked = { readonly terms: Partial<PaymentTerms> } | { readonly step: number };
+/**
+ * What the page asks for: the terms it changes, and whether the project they give is to remember the name the payment
+ * was filed under; or the place in the log of the line to go back before.
+ */
+export type TermsAsked =
+  { readonly terms: Partial<PaymentTerms>; readonly remember?: boolean } | { readonly step: number };
 
 /** A change of a payment's terms and what it is checked against: the projects its person sees by id, with their names. */
 interface TermsChanging {

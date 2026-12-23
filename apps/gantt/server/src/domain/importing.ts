@@ -13,9 +13,9 @@
  * received in another currency than the contract's is counted at the planning rate and its `rate` is null, so the
  * chart asks for it. A rate from the file is `manual`: the bank's, not the official one.
  */
-import { moneyOf, roundHalfEven, type GanttItem } from '@vikha/domain';
+import { moneyOf, roundHalfEven, type GanttItem, type GanttPlan, type GanttProject } from '@vikha/domain';
 import { byText } from './days.ts';
-import { slug } from './plan.ts';
+import { projectNamed } from './projects.ts';
 import type { RawInvoice, RawPayment, RawPaymentsDoc } from './raw.ts';
 import { REPORTING } from './recording.ts';
 import { filled, nonZero } from './values.ts';
@@ -40,23 +40,27 @@ function projectByKey(p: RawPayment, byKey: ReadonlyMap<string, GanttItem>): str
 }
 
 /** The project whose name starts the client's name, or that the client's name starts; null when none. */
-function projectByClient(client: string, ids: ReadonlyMap<string, string>): string | null {
-  if (client === '') return null;
-  const found = [...ids].find(
-    ([, name]) => name.toLowerCase().startsWith(client) || client.startsWith(name.toLowerCase()),
+function projectByClient(client: string | null, projects: readonly GanttProject[]): string | null {
+  if (client === null) return null;
+  const found = projects.find(
+    ({ name }) => name.toLowerCase().startsWith(client) || client.startsWith(name.toLowerCase()),
   );
-  return found === undefined ? null : found[0];
+  return found?.id ?? null;
 }
 
-/** The chart's project of a payment: from the task it hangs on, else by name, else by the client's name. */
+/**
+ * The chart's project of a payment: from the task it hangs on, else by its name, its code or a former name; by the
+ * client's name only for a row that names no project, so a name nobody has waits for a person to assign it.
+ */
 function projectId(
   p: RawPayment,
   byKey: ReadonlyMap<string, GanttItem>,
-  ids: ReadonlyMap<string, string>,
+  projects: readonly GanttProject[],
 ): string | null {
-  const name = slug((p.project ?? '').trim());
-  const byName = ids.has(name) ? name : null;
-  return projectByKey(p, byKey) ?? byName ?? projectByClient((p.client ?? '').trim().toLowerCase(), ids);
+  const said = (p.project ?? '').trim();
+  const named = projectByKey(p, byKey) ?? projectNamed(projects, said);
+  if (named !== null || said !== '') return named;
+  return projectByClient(filled(p.client?.trim().toLowerCase()), projects);
 }
 
 /** The first day of an invoice's period, or null without one. */
@@ -171,7 +175,7 @@ function emptyBook(doc: RawPaymentsDoc): Imported {
 }
 
 /** The payments file as the database's payments, each placed in a project where one matches. */
-export function imported(doc: RawPaymentsDoc, items: readonly GanttItem[], ids: ReadonlyMap<string, string>): Imported {
+export function imported(doc: RawPaymentsDoc, { items, projects }: Pick<GanttPlan, 'items' | 'projects'>): Imported {
   const byKey = new Map(items.map((item) => [item.key, item]));
   const book = emptyBook(doc);
   for (const p of doc.payments ?? []) {
@@ -180,7 +184,7 @@ export function imported(doc: RawPaymentsDoc, items: readonly GanttItem[], ids: 
       book.gaps.push(`${p.id}: a referral fee we pay, not a receivable; not imported`);
       continue;
     }
-    const project = projectId(p, byKey, ids);
+    const project = projectId(p, byKey, projects);
     if (project === null) {
       book.gaps.push(`${p.id}: no project of the plan matches «${p.project ?? 'None'}»; kept without a project`);
     }

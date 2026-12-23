@@ -12,11 +12,22 @@
 import type { GanttPlan } from '@vikha/domain';
 import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
+import { projectNow, type KnownProject } from '../domain/projects.ts';
 import type { Built } from '../domain/seen.ts';
 import { pullFailureWords, type PullFailure } from '../domain/pullFailure.ts';
-import { costShown } from '../domain/stored.ts';
+import { costShown, paymentMoved } from '../domain/stored.ts';
 import { TIME_OFF_NOTE, type TimeOff } from '../domain/timeOff.ts';
-import type { Clock, CostsStore, PaymentsStore, Priorities, TaskSource, TeamSource, TimeOffCalendar } from './ports.ts';
+import type {
+  Clock,
+  CostsStore,
+  PaymentsStore,
+  Priorities,
+  ProjectsStore,
+  TaskSource,
+  TeamSource,
+  TimeOffCalendar,
+} from './ports.ts';
+import { projectsLearned } from './projects.ts';
 import { Serial } from '@vikha/domain';
 
 /** Where the plan comes from: the tasks, the team, our database, the clock, and the sources it can do without. */
@@ -28,6 +39,8 @@ export interface PlanSources {
   readonly priorities?: Priorities | null;
   readonly calendar?: TimeOffCalendar | null;
   readonly costs?: CostsStore | null;
+  /** The projects known by their source's ids; without it a project is its name. */
+  readonly projects?: ProjectsStore | null;
   readonly taskUrlBase?: string;
   /** Tells whoever follows the workspace that its tasks were pulled again. */
   readonly tell?: () => Promise<void>;
@@ -38,13 +51,25 @@ export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** The days away as last read, and what could not be read beside the tasks then. */
+interface Away {
+  readonly timeOff: readonly TimeOff[];
+  readonly notes: readonly string[];
+}
+
+/** A plan as built, with what it takes to draw it again without reading its sources: the days away and the zone. */
+interface Drawn extends Built {
+  readonly away: Away;
+  /** The time zone the plan's times are in. */
+  readonly timezone: string;
+}
+
 /** The plan as last built and the way to build it again. */
 export class PlanService {
   readonly #src: PlanSources;
   #priorities: Record<string, number> = {};
-  #last: Built | null = null;
-  /** The time zone the last build's times are in. */
-  #timezone = '';
+  #known: readonly KnownProject[] = [];
+  #last: Drawn | null = null;
   readonly #line = new Serial();
   #opening: () => Promise<void> = () => Promise.resolve();
 
@@ -99,6 +124,21 @@ export class PlanService {
     });
   }
 
+  /**
+   * Save a change of the projects, then build the last plan, if there is one, again from the tasks as last pulled; what
+   * the save answers.
+   *
+   * @remarks
+   * Whoever reads the plan meanwhile waits for it, so nobody told of the change is given the plan from before it.
+   */
+  rebuiltAfter<T>(save: () => Promise<T>): Promise<T> {
+    return this.#line.run(async () => {
+      const saved = await save();
+      if (this.#last !== null) this.#last = await this.#drawn(this.#last.away);
+      return saved;
+    });
+  }
+
   /** When the task source was last pulled. */
   pulledAt(): Promise<string> {
     return this.#src.tasks.pulledAt();
@@ -110,18 +150,23 @@ export class PlanService {
   }
 
   /** The built plan saying how the pulls go, where there is a task source to pull. */
-  async #synced({ plan, notes }: Built): Promise<Built> {
+  async #synced({ plan, notes, timezone }: Drawn): Promise<Built> {
     const state = await this.#src.tasks.pullState();
     if (state === null) return { plan, notes };
     const error = state.failure === null ? {} : { error: pullFailureWords(state.failure) };
-    return { plan: { ...plan, sync: { timezone: this.#timezone, ...error } }, notes };
+    return { plan: { ...plan, sync: { timezone, ...error } }, notes };
+  }
+
+  /** The project of the last plan a record kept under this one is of now: itself, or the one that had its name. */
+  projectNow(kept: string | null): string | null {
+    return projectNow(this.#known, kept);
   }
 
   /** The built plan with the payments read again. */
-  async #repaid(built: Built): Promise<Built> {
+  async #repaid(built: Drawn): Promise<Drawn> {
     const notes = built.notes.filter((note) => !note.startsWith(PAYMENTS_NOTE));
     const attached = await this.#attach(built.plan);
-    return { plan: attached.plan, notes: [...notes, ...attached.notes] };
+    return { ...built, plan: attached.plan, notes: [...notes, ...attached.notes] };
   }
 
   /** The priorities read again, or a note why not. */
@@ -136,39 +181,45 @@ export class PlanService {
   }
 
   /** The calendar's events, or none and a note why not. */
-  async #events(notes: string[]): Promise<TimeOff[]> {
+  async #events(): Promise<Away> {
     const { calendar } = this.#src;
-    if (calendar === null || calendar === undefined) return [];
+    if (calendar === null || calendar === undefined) return { timeOff: [], notes: [] };
     try {
-      return await calendar.events();
+      return { timeOff: await calendar.events(), notes: [] };
     } catch (error) {
-      notes.push(`${TIME_OFF_NOTE}${messageOf(error)}`);
-      return [];
+      return { timeOff: [], notes: [`${TIME_OFF_NOTE}${messageOf(error)}`] };
     }
   }
 
   /** The plan from every source, pulling the tasks first when asked. */
-  async #build(pull: boolean): Promise<Built> {
+  async #build(pull: boolean): Promise<Drawn> {
     const notes: string[] = [];
     if (pull) {
       await this.#src.tasks.pull();
       await this.#readPriorities(notes);
     }
-    const timeOff = await this.#events(notes);
-    const { tasks, team: people, clock } = this.#src;
+    const away = await this.#events();
+    return this.#drawn({ timeOff: away.timeOff, notes: [...notes, ...away.notes] });
+  }
+
+  /** The plan from the tasks as last pulled, the projects as known now, and these days away. */
+  async #drawn(away: Away): Promise<Drawn> {
+    const { tasks: source, team: people, clock, projects } = this.#src;
+    const tasks = await source.tasks();
+    this.#known = projects ? await projectsLearned(projects, tasks, clock.today()) : [];
     const team = await people.read();
-    this.#timezone = team.timezone;
     const plan = buildPlan({
-      tasks: await tasks.tasks(),
+      tasks,
+      known: this.#known,
       team,
-      timeOff,
+      timeOff: away.timeOff,
       priorities: this.#priorities,
       today: clock.today(),
-      asOf: await tasks.pulledAt(),
+      asOf: await source.pulledAt(),
       taskUrlBase: this.#src.taskUrlBase ?? '',
     });
     const attached = await this.#attach(plan);
-    return { plan: attached.plan, notes: [...notes, ...attached.notes] };
+    return { plan: attached.plan, notes: [...away.notes, ...attached.notes], away, timezone: team.timezone };
   }
 
   /** The plan with the database's payments, procurements and fees, and the notes about them. */
@@ -180,10 +231,11 @@ export class PlanService {
     delete plan.unplaced;
     delete plan.finance;
     delete plan.paymentsAsOf;
-    if (store) plan.costs = (await store.all()).map(costShown);
+    const now = (kept: string | null): string | null => this.projectNow(kept);
+    if (store) plan.costs = (await store.all()).map((cost) => costShown({ ...cost, project: now(cost.project) }));
     const finance = await payments.finance();
     if (finance === null) return { plan, notes: [`${PAYMENTS_NOTE}none imported yet; the chart shows no payments`] };
-    const stored = await payments.all();
+    const stored = (await payments.all()).map((payment) => paymentMoved(payment, now));
     const got = place(stored, finance, plan);
     const told = new Set([...got.payments, ...got.unplaced].map(({ id }) => id));
     const logs = stored.flatMap(({ id, log }) => (told.has(id) ? log : []));

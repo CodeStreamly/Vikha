@@ -5,12 +5,13 @@
  *
  * @remarks
  * The change's action says what the body carries: `receipt.*` the receipts, `payment.edit` and `payment.assign` the
- * terms changed, `payment.restore` the place in the history (`step`) of the line to go back before.
+ * terms changed, `payment.assign` also `remember` (the project keeps the name the payment was filed under),
+ * `payment.restore` the place in the history (`step`) of the line to go back before.
  */
 import type { GanttReceipt, PaymentTerms, ReceiptChange, TermsChange } from '@vikha/domain';
 import { z } from 'zod';
 import type { TermsAsked } from '../domain/changingTerms.ts';
-import { CHANGE, read, SOURCE } from './bodies.ts';
+import { CHANGE, read, SEEN, SOURCE } from './bodies.ts';
 
 /** A receipt as the page sends it. */
 const RECEIPT: z.ZodType<GanttReceipt> = z.object({
@@ -20,9 +21,6 @@ const RECEIPT: z.ZodType<GanttReceipt> = z.object({
   rate: z.number().nullable().exactOptional(),
   rateSource: SOURCE.exactOptional(),
 });
-
-/** The version of the payment the save was opened on: the length of its history then. */
-const SEEN = z.number().int().min(0);
 
 /** The receipts of a payment and the change that recorded them. */
 const RECEIPTS_SAVE = z.object({
@@ -46,12 +44,18 @@ const TERMS: z.ZodType<Partial<PaymentTerms>> = z.strictObject({
   ...{ amount: NUMBER, termsDays: NUMBER },
 });
 
-/** The terms changed and the change. */
-const TERMS_SAVE = z.object({
-  payment: TERMS,
-  seen: SEEN,
-  change: z.object({ action: z.enum(['payment.edit', 'payment.assign']), ...CHANGE }),
-});
+/** The terms changed and the change; only an assignment remembers the payment's name. */
+const TERMS_SAVE = z
+  .object({
+    payment: TERMS,
+    remember: z.boolean().default(false),
+    seen: SEEN,
+    change: z.object({ action: z.enum(['payment.edit', 'payment.assign']), ...CHANGE }),
+  })
+  .refine((save) => !save.remember || save.change.action === 'payment.assign', {
+    path: ['remember'],
+    error: 'only an assignment remembers the name',
+  });
 
 /** The line of the history to go back before and the change. */
 const RESTORE_SAVE = z.object({
@@ -76,8 +80,8 @@ export function paymentSave(text: string): PaymentSave {
     return { seen, asked: { step }, change };
   }
   if (action.startsWith('payment.')) {
-    const { seen, payment, change } = read(TERMS_SAVE, text);
-    return { seen, asked: { terms: payment }, change };
+    const { seen, change, payment, ...rest } = read(TERMS_SAVE, text);
+    return { seen, asked: { terms: payment, ...rest }, change };
   }
   const { seen, payment, change } = read(RECEIPTS_SAVE, text);
   return { seen, received: payment.received, change };

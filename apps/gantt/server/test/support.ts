@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import type { CostAction, GanttCost, LogEntry } from '@vikha/domain';
 import type {
+  Assignment,
   Clock,
   CostsStore,
   ExchangeRates,
@@ -97,8 +98,7 @@ export function paymentsDoc(): RawPaymentsDoc {
 
 /** A payments file imported onto the fixtures' plan. */
 export function importedDoc(doc: RawPaymentsDoc = paymentsDoc()): Imported {
-  const plan = buildPlan(sources());
-  return imported(doc, plan.items, new Map(plan.projects.map((p) => [p.id, p.name])));
+  return imported(doc, buildPlan(sources()));
 }
 
 /** One imported payment by its id. */
@@ -123,9 +123,14 @@ class MemoryStore<Thing> {
   }
 }
 
+/** What an assignment makes of the projects known. */
+type Naming = Parameters<PaymentsStore['keepAssigned']>[2];
+
 /** Payments in memory. */
 export class MemoryPayments extends MemoryStore<StoredPayment> implements PaymentsStore {
   fin: StoredFinance | null = null;
+  /** Where an assignment remembers a name; nowhere unless set. */
+  names: ((naming: Naming) => Promise<void>) | null = null;
   readonly removedBy = new Map<string, (StoredReceipt | null)[]>();
 
   /** The finance settings kept. */
@@ -144,6 +149,13 @@ export class MemoryPayments extends MemoryStore<StoredPayment> implements Paymen
   /** The payment's own terms replaced and the entry logged with those before it, when nobody changed it since. */
   async keepTerms(opened: Opened, terms: StoredTerms, step: TermsStep): Promise<StoredPayment> {
     return this.#changed(opened, terms, step);
+  }
+
+  /** The project named and the terms replaced, when nobody changed the payment since; neither when either is refused. */
+  async keepAssigned(opened: Opened, { terms, step }: Assignment, naming: Naming): Promise<StoredPayment> {
+    unchangedSince(this.stored.get(opened.id)?.log ?? [], opened.seen, 'payment');
+    await this.names?.(naming);
+    return this.keepTerms(opened, terms, step);
   }
 
   /** The receipt each step of the payment's log removed; null on a step that removed none. */

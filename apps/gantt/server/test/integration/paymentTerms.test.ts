@@ -10,8 +10,11 @@ import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
 import type { TermsStep } from '../../src/application/ports.ts';
 import { termsOf, type StoredTerms } from '../../src/domain/stored.ts';
+import { RefusedError } from '../../src/domain/recording.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { makeLogEntry, makeReceipt } from '../factories.ts';
+import { makeKnown, makeProjectStep } from '../projects.ts';
 import { importedDoc, storedPayment } from '../support.ts';
 import { COPY_WORKSPACE, newerThan, rollBack, withWorkspace } from './databases.ts';
 
@@ -66,6 +69,40 @@ test('AC6: terms saved over an old version are refused and change nothing; so is
     await assert.rejects(store.keepTerms({ id: 'PL-404', seen: 0 }, MOVED, editOf('PL-1')), /no payment PL-404/u);
     const kept = await store.get('PL-1');
     assert.deepEqual([kept?.amount, kept?.log.length], [moneyOf(1000, 'EUR'), 1]);
+  });
+});
+
+test('AC6 of the projects: an assignment and the name remembered with it are kept together, or neither is', async () => {
+  await withWorkspace(async (db) => {
+    const [store, projects] = [new DbPayments(db, COPY_WORKSPACE), new DbProjects(db, COPY_WORKSPACE)];
+    await store.load(importedDoc(), '2026-12-01T10:00');
+    await projects.keep(() => [makeKnown()]);
+    const [opened, kept] = [
+      { id: 'PL-3', seen: 0 },
+      { terms: MOVED, step: editOf('PL-3') },
+    ];
+    const refused = store.keepAssigned(opened, kept, () => {
+      throw new RefusedError('taken');
+    });
+    await assert.rejects(refused, RefusedError);
+    const untouched = [(await store.get('PL-3'))?.log, await projects.all()];
+    const named = makeKnown({ formerNames: [{ name: 'Unknown', until: null }] });
+    const step = makeProjectStep();
+    const saved = await store.keepAssigned(opened, kept, () => ({ project: named, step }));
+    const stale = store.keepAssigned(opened, kept, () => ({ project: makeKnown({ code: 'LATE' }), step }));
+    await assert.rejects(stale, { name: 'ConflictError' });
+    assert.deepEqual(untouched, [[], [makeKnown()]]);
+    assert.deepEqual([saved.log.length, await projects.all()], [1, [{ ...named, log: [step] }]]);
+  });
+});
+
+test('AC6 of the projects: a name the project has already leaves the projects as they are', async () => {
+  await withWorkspace(async (db) => {
+    const store = new DbPayments(db, COPY_WORKSPACE);
+    await store.load(importedDoc(), '2026-12-01T10:00');
+    const kept = { terms: MOVED, step: editOf('PL-3') };
+    const saved = await store.keepAssigned({ id: 'PL-3', seen: 0 }, kept, () => null);
+    assert.deepEqual([saved.project, await new DbProjects(db, COPY_WORKSPACE).all()], ['lumenworks', []]);
   });
 });
 

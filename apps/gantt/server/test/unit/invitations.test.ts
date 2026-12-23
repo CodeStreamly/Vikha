@@ -116,3 +116,14 @@ test('AC3: a failure that is no refusal of the invitation is thrown on, never to
   store.withDigest = () => Promise.reject(new Error('The database is down'));
   await assert.rejects(invitations.entrance('secret-1'), { message: 'The database is down' });
 });
+
+test('AC6: signing in by a link admits the invited address alone, and that uses nothing up', async () => {
+  const { invitations } = await makeInvited();
+  const way = await invitations.entrance('secret-1');
+  assert.ok(way.ok);
+  const [omar, lina] = ['Omar', 'lina'].map((name) => makeSignedIn({ email: makeEmail(name) }));
+  assert.ok(omar !== undefined && lina !== undefined);
+  assert.equal(await way.admits(omar), null);
+  const refused = await way.admits(lina);
+  assert.deepEqual([refused?.invitation, await way.enters(omar)], ['address', null]);
+});

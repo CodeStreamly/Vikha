@@ -139,9 +139,14 @@ test('a payment with no date by contract takes its first invoice day', () => {
   assert.ok(got.gaps.includes("PL-5: no date by contract; the first invoice's date is used"));
 });
 
-test('a project named differently is found by its client', () => {
-  const got = importedDoc(docWith(1, (row) => ({ ...row, project: 'Acme retainer' })));
+test('a row that names no project is found by its client', () => {
+  const got = importedDoc(docWith(1, (row) => ({ ...row, project: ' ' })));
   assert.equal(storedPayment('PL-2', got).project, 'acmewebsite');
+});
+
+test('a row that names no project and hangs on a task is on the task’s project, whoever its client is', () => {
+  const got = importedDoc(docWith(0, (row) => ({ ...row, project: ' ', client: 'Nobody' })));
+  assert.equal(storedPayment('PL-1', got).project, 'acmewebsite');
 });
 
 test('a monthly fee is due by its contract date, not by the milestone', () => {

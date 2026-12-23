@@ -1,0 +1,74 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The factories of `test/projects.ts`: their defaults written out, an override that changes only its field, and a
+ * store that keeps what it is told.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import {
+  makeKnown,
+  makeLumen,
+  makeProjectChange,
+  makeProjectStep,
+  makeSeen,
+  MemoryProjects,
+  originTasks,
+  renamingCopy,
+} from '../projects.ts';
+
+test('a known project and a seen one are the website by its source, fresh on every call', () => {
+  const website = 'Acme — Website';
+  assert.deepEqual(
+    [makeKnown(), makeKnown({ id: 'site' }).id, makeSeen(), makeSeen({ name: 'Site' }).name],
+    [
+      { id: 'acmewebsite', name: website, sources: [{ id: 't-1', name: website }], formerNames: [] },
+      'site',
+      { id: 't-1', name: website, earlier: [] },
+      'Site',
+    ],
+  );
+  assert.notEqual(makeKnown(), makeKnown());
+});
+
+test('Lumen Works has a code and a former name, and a change is the PM’s with a reason', () => {
+  assert.deepEqual(
+    [makeLumen(), makeLumen({ code: 'L' }).code, makeProjectChange(), makeProjectChange('project.restore').action],
+    [
+      {
+        ...{ id: 'lumenworks', name: 'Lumen Works', code: 'LW', sources: [{ id: 't-2', name: 'Lumen Works' }] },
+        formerNames: [{ name: 'Lumen', until: '2026-11-01' }],
+      },
+      'L',
+      { action: 'project.edit', by: 'pm-1', comment: 'the client asked', summary: 'told by the page' },
+      'project.restore',
+    ],
+  );
+});
+
+test('a line of a history is that change, with the draft’s name before it', () => {
+  const before = { name: 'Acme Draft', code: null, formerNames: [] };
+  assert.deepEqual(makeProjectStep(), { ...makeProjectChange(), at: '2026-12-03T14:05', before });
+  assert.equal(makeProjectStep({ by: 'dev-1' }).by, 'dev-1');
+});
+
+test('a task of no project gets no source; the others are named and read as given', () => {
+  assert.deepEqual(
+    originTasks('Lumen Works', 'Lumen').map(({ project, origin }) => [project, origin?.readAs]),
+    [
+      ['Lumen Works', 'Lumen'],
+      ['Lumen Works', 'Lumen'],
+      ['Lumen Works', 'Lumen'],
+      [null, undefined],
+      ['Lumen Works', 'Lumen'],
+      [null, undefined],
+    ],
+  );
+});
+
+test('the store in memory keeps what is learned and counts it; the copy starts with it empty', async () => {
+  const store = new MemoryProjects();
+  await store.keep(() => [makeKnown()]);
+  const copy = await renamingCopy();
+  assert.deepEqual([await store.all(), store.writes, copy.projects.known], [[makeKnown()], 1, []]);
+});

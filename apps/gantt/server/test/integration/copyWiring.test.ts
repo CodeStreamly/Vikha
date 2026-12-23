@@ -7,13 +7,19 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
+import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { STUDIO } from '../../src/infrastructure/demo/content.ts';
+import { WorkspaceFolders } from '../../src/infrastructure/workspaceFolders.ts';
 import { LOG } from '../../src/interface/log.ts';
+import { tasksRoot } from '../../src/parts.ts';
 import { wire } from '../../src/wiring.ts';
 import { makeNewcomer } from '../copying.ts';
+import { makeKnown } from '../projects.ts';
 import { folder, KeptReports } from '../serving.ts';
 import { join } from 'node:path';
-import { FIXTURES } from '../support.ts';
+import { FIXTURES, rawItems } from '../support.ts';
 import { withDatabase } from './databases.ts';
 
 /** The server wired over this database, its first workspace from the fixtures' team file. */
@@ -60,6 +66,33 @@ test("the copy's first workspace runs on what the environment sets: its project,
     const { fixed } = services.workspace.parts();
     await db.destroy();
     assert.deepEqual(fixed, { project: 'AC', prioritiesPage: '42', timezone: 'Europe/Kyiv' });
+  });
+}, 120_000);
+
+/** The fixtures' tasks in the task copy in this folder, as a tracker that gives their project the id 10001 left them. */
+function cacheNamed(folderOf: string): void {
+  const cache = new JiraCache(folderOf);
+  const option = { customfield_10044: { id: '10001', value: 'Acme — Website' } };
+  for (const raw of rawItems()) cache.save({ ...raw, fields: { ...raw.fields, ...option } });
+  cache.writeState({ asOf: '2026-12-03T19:40', projects: { site: 'https://acme.example', names: {} } });
+}
+
+test('a workspace keeps the projects its tracker names once its plan is read; a copy with none only shows them', async () => {
+  await withDatabase(async (url) => {
+    const root = folder();
+    const env = { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url };
+    cacheNamed(tasksRoot(env));
+    const { services, db } = await wire(env, new KeptReports());
+    const held = services.workspace.held();
+    const names = async (): Promise<string[]> => (await services.plan.last()).plan.projects.map(({ name }) => name);
+    const shown = await names();
+    const kept = await new DbProjects(db, scopeFor(held?.id ?? null)).all();
+    await services.workspace.remove({ by: 'copy key', name: held?.name ?? '' });
+    cacheNamed(new WorkspaceFolders(tasksRoot(env)).tasksOf(null));
+    const empty = await names();
+    await db.destroy();
+    const sources = [{ id: 'https://acme.example 10001', name: 'Acme — Website' }];
+    assert.deepEqual([shown, kept, empty], [['Acme — Website'], [makeKnown({ sources })], ['Acme — Website']]);
   });
 }, 120_000);
 

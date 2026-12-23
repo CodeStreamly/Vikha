@@ -8,6 +8,7 @@
  * invented. The defaults are pinned by `plans.test.ts`.
  */
 import type { LoadRules } from '../src/load.ts';
+import type { LogEntry } from '../src/history.ts';
 import type { Problem, ProblemRule } from '../src/problem.ts';
 import type { ProblemSettings } from '../src/problemSettings.ts';
 import type {
@@ -18,7 +19,6 @@ import type {
   GanttPayment,
   GanttPerson,
   GanttPlan,
-  LogEntry,
   TimeOffEntry,
   UnplacedPayment,
   Worklog,

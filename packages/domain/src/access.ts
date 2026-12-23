@@ -133,6 +133,11 @@ export function canDo(member: WorkspaceMember | null, area: AccessArea, need: 'v
   return RANK[accessOf(member).areas[area]] >= RANK[need];
 }
 
+/** Whether one with this access changes what the projects they see are called: one who edits the chart or the settings. */
+export function mayNameProjects({ areas }: Access): boolean {
+  return areas.chart === 'edit' || areas.settings === 'edit';
+}
+
 /** Whether the person sees the project: only one who is in, and only one of their projects. */
 export function seesProject(member: WorkspaceMember | null, project: string): boolean {
   if (member?.state !== 'active') return false;

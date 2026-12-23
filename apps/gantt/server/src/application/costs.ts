@@ -46,8 +46,8 @@ export class CostsService {
    * procurement, as sent or as kept, is of a project out of those its person sees.
    */
   async save(cost: GanttCost, change: CostChange, projects: Access['projects']): Promise<GanttCost> {
-    await this.#reached(cost, projects);
     const { plan } = await this.#books.plans.last();
+    await this.#reached(cost, projects);
     const payments = await this.#paymentsSeen(plan, projects);
     if (change.action === 'cost.restore') return costAmong(await this.#restore(cost, change), projects, payments);
     const known = {
@@ -99,7 +99,7 @@ export class CostsService {
     restorable(held.log, seen, COST_STEPS);
     const kept = await this.#store.restore({ id, seen: seen + 1 }, logged(change, clock.minute()));
     await plans.reloadPayments();
-    return costShown(kept);
+    return costShown({ ...kept, project: plans.projectNow(kept.project) });
   }
 
   /**
@@ -109,7 +109,7 @@ export class CostsService {
    */
   async #reached(cost: GanttCost, projects: Access['projects']): Promise<void> {
     const kept = cost.id === null ? null : ((await this.#store.get(cost.id)) ?? (await this.#store.deleted(cost.id)));
-    const touched = kept === null ? [cost.project] : [cost.project, kept.project];
+    const touched = kept === null ? [cost.project] : [cost.project, this.#books.plans.projectNow(kept.project)];
     if (!touched.every((project) => isProjectReached(projects, project))) throw new OutOfReachError();
   }
 

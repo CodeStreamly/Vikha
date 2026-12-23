@@ -10,8 +10,7 @@
  */
 import type { ReactElement } from 'react';
 import type { ClientConsentProps } from '../../../design-system/index.d.ts';
-import type { ConsentOpened } from '../application/consent.ts';
-import type { ConsentChoice } from '../application/ports.ts';
+import type { ConsentChoice, ConsentOpened } from '../application/consent.ts';
 import type { Host } from './ganttPage.ts';
 import { inViewersLook, type LookHost } from './viewersLook.ts';
 

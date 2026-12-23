@@ -10,7 +10,13 @@
 import type { GanttLoadResult } from '../../../design-system/index.d.ts';
 import { prepare } from '../domain/plan.ts';
 import { orReported } from './fallback.ts';
-import { NotConnectedError, ServerFailureError, type ErrorReporter, type PlanSource, type PulledPlan } from './ports.ts';
+import {
+  NotConnectedError,
+  ServerFailureError,
+  type ErrorReporter,
+  type PlanSource,
+  type PulledPlan,
+} from './ports.ts';
 
 /** The strip above the chart: none, or the notice that the pull failed and the last plan is shown. */
 type Strip = '' | 'refreshFailed';

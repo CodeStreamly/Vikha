@@ -12,12 +12,14 @@ export { loadRulesOf } from './loadRules.ts';
 export { expectedDue, type DueBasis, type ExpectedDue } from './paymentDue.ts';
 export { peopleNamed } from './peopleNamed.ts';
 export type * from './charter.ts';
+export type * from './history.ts';
 export type * from './plan.ts';
 export { PROBLEM_RULES, type Problem, type ProblemRule } from './problem.ts';
 export { keptProblems } from './problemFilter.ts';
 export { problemsOf } from './problems.ts';
 export { problemSettingsOf } from './problemSettings.ts';
 export type * from './planSync.ts';
+export type * from './project.ts';
 export { filterPlan, isFiltering, type LeftOut, type PlanFilter } from './planFilter.ts';
 export type * from './settings.ts';
 export { Serial } from './serial.ts';
@@ -28,6 +30,7 @@ export {
   ACCESS_AREAS,
   accessOf,
   canDo,
+  mayNameProjects,
   reachesNoFurther,
   ROLE_TEMPLATES,
   seesProject,

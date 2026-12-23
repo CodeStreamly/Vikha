@@ -6,7 +6,15 @@
  * @remarks
  * Infrastructure implements these ports.
  */
-import type { GanttCost, IsoDate, PlanSync, WorkspaceChange, WorkspaceMember, WorkspaceView, WorkspaceWhy } from '@vikha/domain';
+import type {
+  GanttCost,
+  IsoDate,
+  PlanSync,
+  WorkspaceChange,
+  WorkspaceMember,
+  WorkspaceView,
+  WorkspaceWhy,
+} from '@vikha/domain';
 import type {
   CostChange,
   GanttSettingsShape,
@@ -161,38 +169,6 @@ export interface ConnectionsStore {
   change(id: string, rights: ClientRights): Promise<readonly Connection[]>;
   /** Disconnect the client: its tokens stop working at once; rejects as `change` does. */
   revoke(id: string): Promise<readonly Connection[]>;
-}
-
-/**
- * What the consent window shows for a client's request: the client's own name, the workspaces it may be allowed in and
- * the one of them open on the page, chosen first (null when none is).
- */
-export interface ConsentAsk {
-  readonly client: string;
-  /** Who is signed in, whose access the client gets: no email when entered by name; null where nobody signs in. */
-  readonly person: { readonly name: string; readonly email: string | null } | null;
-  readonly workspaces: { id: string; name: string }[];
-  readonly workspace: string | null;
-}
-
-/** What the person chose for a client they allow: the workspace it works in (null: none was named), its rights there. */
-export interface ConsentChoice {
-  readonly workspace: string | null;
-  readonly rights: ClientRights;
-}
-
-/** The person's answer in the consent window: Allow with what they chose, or Cancel. */
-export type ConsentAnswer = ({ readonly answer: 'allow' } & ConsentChoice) | { readonly answer: 'cancel' };
-
-/**
- * The copy's authorization server as the consent window reaches it, for one client's request (the query string the
- * client opened the window with).
- */
-export interface ConsentServer {
-  /** What to show for the request; rejects with a {@link RequestRefusedError} when the request is not one to ask. */
-  ask(request: string): Promise<ConsentAsk>;
-  /** Give the person's answer; resolves to where the browser goes next, back to the client. */
-  answer(request: string, answer: ConsentAnswer): Promise<string>;
 }
 
 /** The server refused a client's request (unknown client, a redirect it never registered, a used request): said to the person, not a fault of the page. */

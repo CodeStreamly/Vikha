@@ -9,7 +9,7 @@
  * it is made a day after the copy's, so the copy still serves its own. Its client's tokens are issued for the copy's
  * MCP entry as the tests reach it, so a refusal there is the workspace's, not the resource's.
  */
-import { moneyOf, workspaceMember, type CostAction } from '@vikha/domain';
+import { moneyOf, workspaceMember, type CostAction, type ProjectAction } from '@vikha/domain';
 import { sql, type Kysely, type RawBuilder } from 'kysely';
 import { AgentAccess } from '../../src/application/access.ts';
 import { TokenService } from '../../src/application/tokens.ts';
@@ -18,6 +18,7 @@ import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor, type Scope } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
@@ -35,6 +36,7 @@ import {
   makeStoredFee,
   makeTokenAsk,
 } from '../factories.ts';
+import { makeKnown } from '../projects.ts';
 import { importedDoc, paymentsDoc } from '../support.ts';
 import { makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 import { PAIR } from './agentGrants.ts';
@@ -96,6 +98,17 @@ async function quillbrookMoney(db: Kysely<Database>, scope: Scope): Promise<void
   );
 }
 
+/** Quillbrook's project under the id of the copy's own, renamed in Vikha with its line in the history. */
+async function quillbrookProject(db: Kysely<Database>, scope: Scope): Promise<void> {
+  const before = { name: 'Quillbrook Draft', code: null, formerNames: [] };
+  const step = {
+    ...makeLogEntry<ProjectAction>('project.edit', { summary: 'Quillbrook renamed', comment: 'quillbrook naming' }),
+    before,
+  };
+  const change = { project: makeKnown({ name: 'Quillbrook Site', code: 'QUILLBROOK' }), step };
+  await new DbProjects(db, scope).change({ id: 'acmewebsite', seen: 0 }, () => change);
+}
+
 /** Quillbrook's settings, agent key and a client it allowed, with a code exchanged for tokens on the copy's entry. */
 async function quillbrookAgents(db: Kysely<Database>, scope: Scope): Promise<Omit<Planted, 'id'>> {
   const stores = workspaceStores(db, scope);
@@ -128,6 +141,7 @@ export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   const id = await quillbrookRow(db);
   const scope = scopeFor(id);
   await quillbrookMoney(db, scope);
+  await quillbrookProject(db, scope);
   const agents = await quillbrookAgents(db, scope);
   const member = workspaceMember({ email: makeEmail('omar'), person: 'quillbrook-1', role: 'manager' });
   await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });

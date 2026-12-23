@@ -59,6 +59,7 @@ const ROUTES = [
   'POST /api/invitations/accept',
   'POST /api/invitations/read',
   'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}',
+  'POST /api/projects/:id{[a-z0-9]+}',
   'POST /api/refresh',
   'POST /api/sign-out',
   'POST /api/updates',
@@ -109,6 +110,8 @@ const TABLES = [
   'invoices',
   'payment_log',
   'payments',
+  'project_log',
+  'projects',
   'receipts',
   'settings',
   'workspace_invitations',
@@ -126,7 +129,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'GET /auth/start/:way{[a-z_]{1,32}}': 302, 'GET /auth/back': 302, 'GET /api/connections after': 200 },
     ...{ 'POST /api/who': 200, 'PUT /api/settings': 200, 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}': 200 },
     ...{ 'POST /api/costs': 200, 'POST /api/refresh': 409, 'POST /api/errors': 202, 'POST /api/updates/check': 502 },
-    ...{ 'PUT /api/updates/channel': 422 },
+    ...{ 'PUT /api/updates/channel': 422, 'POST /api/projects/:id{[a-z0-9]+}': 200 },
     ...{ 'POST /api/updates': 422, 'PUT /api/members': 200, 'PUT /api/match': 422, 'PUT /api/workspace': 200 },
     ...{ 'POST /api/invitations': 201, 'POST /api/invitations/read': 200, 'POST /api/invitations/accept': 403 },
     ...{ 'POST /mcp/register': 201, 'POST /mcp/consent': 200, 'POST /mcp/token': 200 },
@@ -169,6 +172,7 @@ test(
       costs: ['CO-001', 'CO-002'],
       settings: { motto: 'Acme motto' },
       members: ['lee@acme.example', 'omar@acme.example'],
+      projects: ['Acme Shop'],
     });
     assert.deepEqual(run.left, ['Acme Annex', 'Quillbrook Studio']);
   },

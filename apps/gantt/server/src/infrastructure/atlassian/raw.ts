@@ -66,6 +66,14 @@ export function optionIn(value: unknown): string | null {
   return textIn(value.value);
 }
 
+/** The chosen option of a single-choice field, by the id it keeps when it is renamed; null without one. */
+export function choiceIn(value: unknown): { readonly id: string; readonly name: string } | null {
+  const name = optionIn(value);
+  if (name === null || typeof value !== 'object' || value === null || !('id' in value)) return null;
+  const id = textIn(value.id);
+  return id === null ? null : { id, name };
+}
+
 /** One field change in an item's history. */
 interface RawChange {
   field?: string | undefined;

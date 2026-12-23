@@ -114,7 +114,7 @@ export function makeAddress(
       assign: (url: string) => steps.push(`go ${url}`),
       reload: () => steps.push('reload'),
     },
-    history: { replaceState: (_state: null, _unused: string, url: string) => steps.push(`rewrite ${url}`) },
+    history: { replaceState: (_state: null, unused: string, url: string) => steps.push(`rewrite ${unused}${url}`) },
   };
 }
 

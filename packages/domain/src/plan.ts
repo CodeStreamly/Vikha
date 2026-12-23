@@ -9,6 +9,8 @@
  * it as `Money` (`money.ts`) and turns it into a number only when it answers. `apps/gantt/web` checks at compile time
  * that every shape here is one the design system accepts.
  */
+import type { Change, LogEntry } from './history.ts';
+import type { GanttProject } from './project.ts';
 
 import type { GanttCharter } from './charter.ts';
 import type { PlanSync } from './planSync.ts';
@@ -79,14 +81,6 @@ export interface TimeOffEntry {
   hours: number | null;
 }
 
-/** A project of the plan. */
-export interface GanttProject {
-  id: string;
-  name: string;
-  priority: number;
-  team: string[];
-}
-
 /** An invoice of a payment. */
 export interface GanttInvoice {
   number: string;
@@ -117,23 +111,6 @@ export type PaymentAction = ReceiptAction | TermsAction;
 
 /** What a procurement window records; `cost.restore` is the «Undo» of a delete. */
 export type CostAction = 'cost.add' | 'cost.edit' | 'cost.delete' | 'cost.restore';
-
-/** One kept change to a payment or a procurement: when, who, what, in words, and why. */
-export interface LogEntry<A extends string> {
-  at: string;
-  by: string;
-  action: A;
-  summary: string;
-  comment: string;
-}
-
-/** What a form sends with a change to a payment or a procurement. */
-export interface Change<A extends string> {
-  action: A;
-  by: string;
-  comment: string;
-  summary: string;
-}
 
 /** The change a receipt form sends. */
 export type ReceiptChange = Change<ReceiptAction>;

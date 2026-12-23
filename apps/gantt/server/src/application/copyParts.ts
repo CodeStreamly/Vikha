@@ -6,17 +6,19 @@ import type { Workspace } from '../domain/workspace.ts';
 import type { CostsService } from './costs.ts';
 import type { PaymentsService } from './money.ts';
 import type { Clock, TeamSource } from './ports.ts';
+import type { ProjectsService } from './projectChanges.ts';
 import type { PlanService } from './refresh.ts';
 import type { Belonging, DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 
 /**
- * What follows the workspace: its plan, money and team, the tracker it pulls (if any), its time zone and clock,
+ * What follows the workspace: its plan, money, projects and team, the tracker it pulls (if any), its time zone and clock,
  * and the settings the copy's environment sets for it.
  */
 export interface Parts {
   readonly plans: PlanService;
   readonly money: PaymentsService;
   readonly costs: CostsService;
+  readonly projects: ProjectsService;
   readonly team: TeamSource;
   /** The connected tracker's name, as the workspace calls it; null when no tracker is set to pull. */
   readonly tracker: string | null;

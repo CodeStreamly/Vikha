@@ -85,7 +85,7 @@ export function receiptColumns(receipt: StoredReceipt): ReceiptColumns {
 }
 
 /** A log entry as the chart reads it, its action one of these. */
-export function entryOf<A extends string>(row: LogRow, actions: readonly [A, ...A[]]): LogEntry<A> {
+export function entryOf<A extends string>(row: EntryColumns, actions: readonly [A, ...A[]]): LogEntry<A> {
   return {
     at: minuteOf(row.at),
     by: row.by_person,

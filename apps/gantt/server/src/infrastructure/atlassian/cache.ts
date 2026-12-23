@@ -20,7 +20,8 @@ import { taskOf } from './tasks.ts';
 
 /**
  * What the last pull left: when, each item's «updated» stamp, how much it fetched and removed, the cache schema and
- * the fields it asked for (a change of either fetches every item again); and why the pulls since it failed.
+ * the fields it asked for (a change of either fetches every item again); the site with its projects' names then; and why
+ * the pulls since it failed.
  */
 const STATE = z.object({
   asOf: z.string().optional(),
@@ -30,6 +31,7 @@ const STATE = z.object({
   schema: z.number().int().optional(),
   fields: z.string().optional(),
   failure: z.enum(PULL_FAILURES).optional(),
+  projects: z.object({ site: z.string(), names: z.record(z.string(), z.string()) }).optional(),
 });
 
 /** The state of the cache. */
@@ -98,7 +100,8 @@ export class CachedItems implements Omit<TaskSource, 'pull' | 'pullState'> {
 
   /** The cached items, as tasks. */
   tasks(): Promise<SourcedTask[]> {
-    return Promise.resolve(this.cache.items().map((raw) => taskOf(raw, this.#shape)));
+    const projects = this.cache.state().projects ?? null;
+    return Promise.resolve(this.cache.items().map((raw) => taskOf(raw, this.#shape, projects)));
   }
 
   /** When the cache was last pulled, `2026-12-03T19:40`; empty before the first pull. */

@@ -212,7 +212,7 @@ client that declares no elicitation, which includes every client of the 2025 pro
 at a time), is told to use Settings or the page, and nothing runs. Each question and its answer is a line in the
 server's log.
 
-The whole plan is long, so `read_plan` takes filters, each optional: `projects` (id or name), `people` (id), `mine`,
+The whole plan is long, so `read_plan` takes filters, each optional: `projects` (id, name, code or a former name), `people` (id), `mine`,
 `task` (key), `from` and `to`, `statuses`, `overdue`, `dueBefore`; `read_payments` takes the projects and the period,
 `read_costs` those and the owners. They run after the person's rights, and what each keeps is one rule for every
 surface (`packages/domain/src/planFilter.ts`). The answer's `filter` says what was applied, how many records were left
@@ -323,6 +323,24 @@ data lives in its install (`deploy/README.md`). Older volumes from before the sp
 PostgreSQL 18 volume `vikha_gantt-db`) stay until the owner removes them.
 
 The first open pulls the whole Jira project (a minute or two); after that each open and each «Refresh» pulls only what changed.
+
+A project renamed in Jira stays the same project: Vikha knows it by the id of its option in the «Project» field, which a
+rename keeps, so its payments, procurements and access stay on it and the old name joins its former names with the day
+Vikha saw the change (`server/src/domain/projects.ts`).
+A tracker that gives no such id leaves the name as the only thing a project is known by.
+
+A project is also renamed in Vikha, given a short code and former names by hand (`POST /api/projects/<id>`,
+`server/src/domain/changingProjects.ts`), by one who may edit the chart or the workspace's settings and sees the
+project: the owner any, a manager those opened to them. The name given in Vikha holds until Jira itself calls the
+project something else. Each change is a line of the project's history with who, when and why, and is put back from it;
+the history goes only to those who may see the settings or make such a change. A name or a code that another project has
+or had is refused. A payments file and an agent name a project by its name, code or a former name.
+
+A payment under a name no project has waits off the chart under that name, never placed by a guess from its client,
+until someone who may edit the money assigns it; the assignment is a line of the payment's history. Assigned with
+`remember`, by one who may also change what the project is called, that name joins the project's former names in the
+same step, and the next payment under it goes to the project by itself.
+
 A workspace with no tracker connected opens on its last plan; an empty one says so and leads to Workspace settings →
 Sources (`web/src/presentation/tracker.ts`). The update channel is chosen in Settings on a copy that has the updater.
 With the tracker's account set, the server also pulls it every fifteen minutes, and once as it starts when it never has

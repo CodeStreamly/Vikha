@@ -19,10 +19,11 @@ import { CostsService } from '../src/application/costs.ts';
 import { PaymentsService, type Books } from '../src/application/money.ts';
 import type { AgentKeys, Clock, ErrorReporter, SettingsStore } from '../src/application/ports.ts';
 import { RateService } from '../src/application/rates.ts';
+import { ProjectsService } from '../src/application/projectChanges.ts';
 import { PlanEventsService } from '../src/application/planEvents.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import { UpdateService } from '../src/application/updates.ts';
-import { JiraCache } from '../src/infrastructure/atlassian/cache.ts';
+import { JiraCache, NoCredentials } from '../src/infrastructure/atlassian/cache.ts';
 import { TomlTeamFile } from '../src/infrastructure/files.ts';
 import { settingsText } from '../src/infrastructure/settings.ts';
 import { serve } from '../src/interface/server.ts';
@@ -30,8 +31,8 @@ import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
 import { main, type Hooked } from '../src/commands.ts';
 import { LOG } from '../src/interface/log.ts';
-import { NoCredentials } from '../src/infrastructure/atlassian/cache.ts';
 import { makeEntry } from './naming.ts';
+import { MemoryProjects } from './projects.ts';
 import {
   FakeNbu,
   FIXTURES,
@@ -42,14 +43,12 @@ import {
   type MemoryPayments,
 } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
-import { accessOver, StoppedMoment } from './access.ts';
+import { accessOver, CountingSecrets, StoppedMoment } from './access.ts';
 import { invitationsIn } from './inviting.ts';
 import { followedOver } from './changing.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
 import { SignInService } from '../src/application/signIn.ts';
-import { TeamAccess as SignedInTeam } from '../src/application/teamAccess.ts';
 import type { CopyWorkspace } from '../src/application/workspace.ts';
-import { CountingSecrets } from './access.ts';
 import { makeSignedIn, MemoryIdentities } from './signingIn.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
 import { TrackerMatchService } from '../src/application/trackerMatch.ts';
@@ -118,7 +117,9 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   cache.writeState({ asOf: '2026-12-03T19:40', updated: {} });
   const [payments, costs] = [kept ?? (await loadedPayments()), new MemoryCosts()];
   const team = new TomlTeamFile(`${FIXTURES}config.toml`);
-  const plans = new PlanService({ tasks: new NoCredentials(cache), team, payments, clock: CLOCK, costs });
+  const projects = new MemoryProjects();
+  const sources = { tasks: new NoCredentials(cache), team, payments, clock: CLOCK, costs, projects };
+  const plans = new PlanService(sources);
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
   const settings = new MemorySettings();
@@ -131,6 +132,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     money: new PaymentsService(books),
     rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),
     costs: new CostsService(costs, books),
+    projects: new ProjectsService({ store: projects, plans, clock: CLOCK }),
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
     version: '1.4.0',
     build: 'abc1234',
@@ -281,12 +283,12 @@ export async function servedUntilStopped(
 }
 
 /** A kept copy with Google sign-in where Dana's session `access-5` is live: the copy, its sign-in and its team. */
-export async function signedInCopy(): Promise<{ copy: CopyWorkspace; signIn: SignInService; team: SignedInTeam }> {
+export async function signedInCopy(): Promise<{ copy: CopyWorkspace; signIn: SignInService; team: TeamAccess }> {
   const identities = new MemoryIdentities();
   identities.live.set('access-5', makeSignedIn());
   const { copy, door } = await openKeptCopy();
   const signIn = new SignInService(identities, new CountingSecrets(), door);
-  return { copy, signIn, team: new SignedInTeam(copy, new MemoryMembers()) };
+  return { copy, signIn, team: new TeamAccess(copy, new MemoryMembers()) };
 }
 
 /** The app over the fixtures' services, on the copy's own machine, entered by name into this copy over its own team. */

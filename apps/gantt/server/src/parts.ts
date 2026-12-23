@@ -26,6 +26,7 @@ import {
 import { CostsService } from './application/costs.ts';
 import { PaymentsService } from './application/money.ts';
 import type { Priorities, TaskSource, TeamSource, TimeOffCalendar } from './application/ports.ts';
+import { ProjectsService } from './application/projectChanges.ts';
 import { PlanService } from './application/refresh.ts';
 import type { Parts } from './application/copyParts.ts';
 import { originOf, type Workspace } from './domain/workspace.ts';
@@ -40,6 +41,7 @@ import { GoogleToken } from './infrastructure/calendar/token.ts';
 import { tellChanged } from './infrastructure/database/changes.ts';
 import { DbCosts } from './infrastructure/database/costs.ts';
 import { DbPayments } from './infrastructure/database/payments.ts';
+import { DbProjects } from './infrastructure/database/projects.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbTeam } from './infrastructure/database/team.ts';
@@ -157,6 +159,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const [tasks, priorities] = taskSources(env, { workspace, folder }, zone);
   const scope = scopeFor(workspace?.id ?? null);
   const payments = new DbPayments(ground.db, scope);
+  const known = new DbProjects(ground.db, scope);
   const plans = new PlanService({
     tasks,
     team,
@@ -165,11 +168,13 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     priorities,
     calendar: timeOffCalendar(env, zone, calendarConsent(env, ground.isFirst)),
     costs: new DbCosts(ground.db, scope),
+    projects: workspace === null ? null : known,
     taskUrlBase: browseBase(siteOf(env)),
     tell: () => tellChanged({ db: ground.db, scope }),
   });
   const books = { payments, plans, clock };
   const money = new PaymentsService(books);
   const costs = new CostsService(new DbCosts(ground.db, scope), books);
-  return { plans, money, costs, team, tracker: trackerOf(env, tasks), zone, clock, fixed };
+  const projects = new ProjectsService({ store: known, plans, clock });
+  return { plans, money, costs, projects, team, tracker: trackerOf(env, tasks), zone, clock, fixed };
 }

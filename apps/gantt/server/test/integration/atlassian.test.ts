@@ -230,8 +230,8 @@ function paged(request: HttpRequest): HttpAnswer {
 }
 
 test('the index follows every page', async () => {
-  const index = await new JiraApi(new FakeSite(paged).fakeAccount(), 'AC').index();
-  assert.deepEqual(Object.fromEntries(index), { 'AC-1': 'a', 'AC-2': 'b' });
+  const { stamps } = await new JiraApi(new FakeSite(paged).fakeAccount(), 'AC').index();
+  assert.deepEqual(Object.fromEntries(stamps), { 'AC-1': 'a', 'AC-2': 'b' });
 });
 
 test('a long history is read page by page', async () => {

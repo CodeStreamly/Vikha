@@ -17,11 +17,43 @@
  */
 import type { ClientConsentProps } from '../../../design-system/index.d.ts';
 import { CONSENT_PAGE, isPageKept } from '@vikha/domain';
-import type { ConsentChoice, ConsentServer, ErrorReporter } from './ports.ts';
+import type { ClientRights, ErrorReporter } from './ports.ts';
 import { RequestRefusedError } from './ports.ts';
 import { mustSignIn, readSession, type PageSession, type SessionSource } from './session.ts';
 import { pageOf } from './signInPage.ts';
 import { signInWays, signsIn } from './who.ts';
+
+/**
+ * What the consent window shows for a client's request: the client's own name, the workspaces it may be allowed in and
+ * the one of them open on the page, chosen first (null when none is).
+ */
+export interface ConsentAsk {
+  readonly client: string;
+  /** Who is signed in, whose access the client gets: no email when entered by name; null where nobody signs in. */
+  readonly person: { readonly name: string; readonly email: string | null } | null;
+  readonly workspaces: { id: string; name: string }[];
+  readonly workspace: string | null;
+}
+
+/** What the person chose for a client they allow: the workspace it works in (null: none was named), its rights there. */
+export interface ConsentChoice {
+  readonly workspace: string | null;
+  readonly rights: ClientRights;
+}
+
+/** The person's answer in the consent window: Allow with what they chose, or Cancel. */
+export type ConsentAnswer = ({ readonly answer: 'allow' } & ConsentChoice) | { readonly answer: 'cancel' };
+
+/**
+ * The copy's authorization server as the consent window reaches it, for one client's request (the query string the
+ * client opened the window with).
+ */
+export interface ConsentServer {
+  /** What to show for the request; rejects with a `RequestRefusedError` when the request is not one to ask. */
+  ask(request: string): Promise<ConsentAsk>;
+  /** Give the person's answer; resolves to where the browser goes next, back to the client. */
+  answer(request: string, answer: ConsentAnswer): Promise<string>;
+}
 
 /** What ClientConsent shows before the person answers: the client, who is signed in, the workspaces and the one chosen first, or why it cannot ask. */
 export type ConsentOpened = Pick<

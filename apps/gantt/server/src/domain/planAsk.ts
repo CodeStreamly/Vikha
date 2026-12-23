@@ -12,10 +12,11 @@
  */
 import { filterPlan, type GanttPlan, type IsoDate, type LeftOut, type PlanFilter } from '@vikha/domain';
 import { PAYMENTS_NOTE } from './placing.ts';
+import { projectNamed } from './projects.ts';
 import { RefusedError } from './recording.ts';
 import type { Built } from './seen.ts';
 
-/** A plan's filter as it is asked: a project by its id or its name in any case, a task's key in any case. */
+/** A plan's filter as it is asked: a project by its id, its name, its code or a former name in any case, a task's key in any case. */
 export interface PlanAsk extends PlanFilter {
   /** The asker's own tasks and procurements, beside those of the people named. */
   readonly mine?: boolean | undefined;
@@ -37,7 +38,7 @@ const ABOUT_PAYMENT = new RegExp(`^${PAYMENTS_NOTE}([\\w.-]+): `, 'u');
 /** Why the asker has no tasks of their own. */
 const NOBODY = 'The person asking is not on the plan, so nothing on it is theirs';
 
-/** Whether two names are the same, their case ignored. */
+/** Whether two keys are the same, their case ignored. */
 function isSame(one: string, other: string): boolean {
   return one.toLowerCase() === other.toLowerCase();
 }
@@ -49,10 +50,10 @@ function notKnown(kind: 'project' | 'person' | 'task', asked: string): string {
 
 /** The projects asked for, by their ids. */
 function projectsAsked(plan: GanttPlan, asked: readonly string[]): Understood {
-  const found = asked.map((one) => plan.projects.find(({ id, name }) => id === one || isSame(name, one)));
+  const found = asked.map((one) => projectNamed(plan.projects, one));
   return {
-    applied: { projects: found.flatMap((project) => (project === undefined ? [] : [project.id])) },
-    unknown: asked.filter((_, at) => found[at] === undefined).map((one) => notKnown('project', one)),
+    applied: { projects: found.filter((id) => id !== null) },
+    unknown: asked.filter((_, at) => found[at] === null).map((one) => notKnown('project', one)),
   };
 }
 

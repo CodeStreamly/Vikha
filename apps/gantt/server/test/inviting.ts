@@ -7,7 +7,8 @@
  * @remarks
  * Pinned by `test/smoke/inviting.test.ts`.
  */
-import type { WorkspaceMember } from '@vikha/domain';
+import { createHash } from 'node:crypto';
+import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { InvitationService } from '../src/application/invitations.ts';
 import type { InvitationsStore, SentInvitation } from '../src/application/ports.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
@@ -30,6 +31,18 @@ export function makeKeptInvitation(over: Partial<KeptInvitation> = {}): KeptInvi
     ...{ isUsed: false, isWithdrawn: false, state: 'invited' },
     ...over,
   };
+}
+
+/** The SHA-256 of a link's token, as an invitation is kept by. */
+export function digestOf(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+/** Omar invited by Dana as finance with this token, till the second 2,000,000,000. */
+export function makeSentInvitation(token: string): SentInvitation {
+  const member = workspaceMember({ email: makeEmail('omar'), person: null, role: 'finance', state: 'invited' });
+  const change = { member, by: makeEmail(), note: 'Invited by a link' };
+  return { digest: digestOf(token), name: 'Omar Reed', byName: 'Dana', expiresAt: 2_000_000_000, change };
 }
 
 /** An invitation in memory: as sent, its workspace, and what became of it. */

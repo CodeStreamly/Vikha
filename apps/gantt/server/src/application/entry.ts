@@ -45,7 +45,7 @@ export interface EntryDoor extends Pick<Door, 'team' | 'roleOf'> {
 export interface NamedCopy {
   readonly names: EnteredNames;
   /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
-  belongs(email: string): Promise<boolean>;
+  readonly belongs: (email: string) => Promise<boolean>;
   /** The newcomer, when they belong to no workspace, gets one as its owner: the copy's first, else a demo beside. */
   welcome(newcomer: Newcomer): Promise<void>;
 }

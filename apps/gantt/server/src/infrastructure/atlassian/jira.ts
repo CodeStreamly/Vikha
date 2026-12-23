@@ -15,8 +15,9 @@ import { CachedItems, type JiraCache } from './cache.ts';
 import { failureOf } from './failure.ts';
 import { trackerFields } from './issues.ts';
 import { USUAL_SHAPE, type TrackerShape } from './shape.ts';
-import type { RawHistory, RawItem, RawWorklog } from './raw.ts';
+import { choiceIn, type RawHistory, type RawItem, type RawWorklog } from './raw.ts';
 import { readText, type Atlassian } from './site.ts';
+import type { SiteProjects } from './tasks.ts';
 
 /** Items fetched at once. */
 const WORKERS = 6;
@@ -62,6 +63,12 @@ async function everyPage<Row>(read: (startAt: number) => Promise<Page<Row>>): Pr
   }
 }
 
+/** What the search tells of every item: key to «updated» stamp, and the names now of the options that name a project. */
+interface SiteIndex {
+  readonly stamps: Map<string, string>;
+  readonly names: Map<string, string>;
+}
+
 /** The project's items, read only. */
 export class JiraApi {
   readonly #account: Atlassian;
@@ -76,9 +83,14 @@ export class JiraApi {
     this.shape = shape;
   }
 
-  /** Key to «updated» stamp, for every item of the project. */
-  async index(): Promise<Map<string, string>> {
-    const found = new Map<string, string>();
+  /** The site with its projects' names, kept for the items read before a rename. */
+  siteWith(names: ReadonlyMap<string, string>): SiteProjects {
+    return { site: this.#account.site, names: Object.fromEntries(names) };
+  }
+
+  /** Every item of the project: its stamp, and the project it names as that is called now. */
+  async index(): Promise<SiteIndex> {
+    const found: SiteIndex = { stamps: new Map(), names: new Map() };
     let token: string | null = null;
     do token = await this.#searchPage(token, found);
     while (token !== null);
@@ -86,18 +98,27 @@ export class JiraApi {
   }
 
   /** One page of the search into `found`; the token of the next page, or null after the last. */
-  async #searchPage(token: string | null, found: Map<string, string>): Promise<string | null> {
+  async #searchPage(token: string | null, found: SiteIndex): Promise<string | null> {
     const search = {
       jql: `project = ${this.#project} ORDER BY key ASC`,
       maxResults: 500,
-      fields: ['updated'],
+      fields: ['updated', this.shape.fields.project],
       ...(token === null ? {} : { nextPageToken: token }),
     };
     const text = await readText(this.#account, { path: '/rest/api/3/search/jql', post: search });
     const page = parsed(SEARCH_PAGE, text);
-    for (const issue of page.issues ?? []) found.set(issue.key, issue.fields.updated ?? '');
+    for (const { key, fields } of page.issues ?? []) {
+      found.stamps.set(key, fields.updated ?? '');
+      this.#nameProject(fields, found);
+    }
     const next = page.nextPageToken ?? '';
     return page.isLast === true || next === '' ? null : next;
+  }
+
+  /** Keep the name now of the option that names the item's project, when it has one. */
+  #nameProject(fields: Readonly<Record<string, unknown>>, { names }: SiteIndex): void {
+    const choice = choiceIn(fields[this.shape.fields.project]);
+    if (choice !== null) names.set(choice.id, choice.name);
   }
 
   /** The item with the fields the chart reads, its whole change history and its worklogs. */
@@ -174,7 +195,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
 
   /** Fetch what changed since the last pull, forget what was removed, and say so on stderr. */
   async #fetch(): Promise<void> {
-    const index = await this.#api.index();
+    const { stamps: index, names } = await this.#api.index();
     const state = this.cache.state();
     const fields = trackerFields(this.#api.shape).join(',');
     const known = state.schema === CACHE_SCHEMA && state.fields === fields ? (state.updated ?? {}) : {};
@@ -191,6 +212,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
       removed: removed.length,
       schema: CACHE_SCHEMA,
       fields,
+      projects: this.#api.siteWith(names),
     });
     process.stderr.write(
       `Jira pulled: ${String(index.size)} items, ${String(changed.length)} fetched, ${String(removed.length)} removed\n`,
