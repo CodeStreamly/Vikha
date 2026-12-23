@@ -68,14 +68,16 @@ export async function danasClient(
   const setDana = (dana: Partial<WorkspaceMember>): Promise<void> =>
     members.keep('workspace-1', { member: makeDana(dana), by: makeEmail('nadia'), note: '' });
   if (over.dana !== undefined) await setDana(over.dana);
-  const { app, identities } = await makeSignedInApp(over.owner ?? makeEmail('nadia'), members, {
+  const { app, identities, memory } = await makeSignedInApp(over.owner ?? makeEmail('nadia'), members, {
     swapped: {
       ...{ access: made.access, tokens: made.tokens, connections: made.connections },
       agentKeys: new MemoryAgentKeys(keyDigest(KEY)),
       ...over.swapped,
     },
   });
-  identities.live.set('access-1', makeSignedIn(over.signedIn));
+  const signedIn = makeSignedIn(over.signedIn);
+  identities.live.set('access-1', signedIn);
+  memory.belonging.theirs.set(signedIn.email.toLowerCase(), ['workspace-1']);
   const fetch: Fetch = async (request) => app.fetch(request);
   await fetch(posted('/mcp/register', { client_name: 'Acme Agent', redirect_uris: [CALLBACK] }));
   await fetch(fromDana(posted('/mcp/consent', { request: authorizeQuery(), answer: 'allow', rights })));

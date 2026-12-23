@@ -6,8 +6,8 @@
  * @remarks
  * `GET /api/connections` answers `{"clients": [...]}`, each with its grant as `id`, its name, when it was connected
  * and last used (ISO times, `lastUsedAt` null until it calls), its rights, and who allowed it (`allowedBy`, their
- * name and email; null for a grant from before grants carried a person, which works with the owner's access until
- * someone allows the client again). `PUT /api/connections/<id>` with
+ * name and email, left out for one who may not see the workspace's people; null for a grant from before grants carried
+ * a person, which works with the owner's access until someone allows the client again). `PUT /api/connections/<id>` with
  * `{"rights": "read" | "propose"}` and `DELETE /api/connections/<id>` answer the list after the change; 404 when no
  * client is connected by that id, 400 for a body that is not a change of rights.
  */
@@ -18,6 +18,7 @@ import { json, withBody, type Bound, type Ctx } from './answering.ts';
 import { invalid, isMalformed, MAX_BODY, rightsChange } from './bodies.ts';
 import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
+import { accessIn } from './rights.ts';
 
 /** A grant's id in a path: a UUID in the copy, any short id in tests. */
 const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
@@ -27,8 +28,12 @@ function isoOf(seconds: number): string {
   return new Date(seconds * 1000).toISOString();
 }
 
-/** A connected client as the page gets it. */
-function shown(client: Connection): Record<string, unknown> {
+/**
+ * A connected client as the page gets it.
+ *
+ * @security one who may see the workspace's people - who allowed the client, by name and email
+ */
+function shown(client: Connection, isPersonSeen: boolean): Record<string, unknown> {
   const lastUsedAt = client.lastUsedAt === null ? null : isoOf(client.lastUsedAt);
   return {
     id: client.grant,
@@ -36,7 +41,7 @@ function shown(client: Connection): Record<string, unknown> {
     connectedAt: isoOf(client.connectedAt),
     lastUsedAt,
     rights: client.rights,
-    allowedBy: client.person,
+    ...(isPersonSeen ? { allowedBy: client.person } : {}),
   };
 }
 
@@ -44,7 +49,9 @@ function shown(client: Connection): Record<string, unknown> {
 async function changed(c: Ctx, services: Services, change: () => Promise<void>): Promise<Response> {
   try {
     await change();
-    return json(c, 200, { clients: (await services.connections.list()).map(shown) });
+    const isPersonSeen = accessIn(c, services).areas.people !== 'none';
+    const clients = await services.connections.list();
+    return json(c, 200, { clients: clients.map((client) => shown(client, isPersonSeen)) });
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: invalid('change of rights', error) });
     if (error instanceof NotFoundError) return json(c, 404, { error: `no connected client ${error.message}` });
