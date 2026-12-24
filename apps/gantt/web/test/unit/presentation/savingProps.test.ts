@@ -1,0 +1,116 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * What GanttApp saves, handed on: each callback gives its store what the window gave it, and answers GanttApp with what
+ * the store kept.
+ *
+ * @remarks
+ * The callbacks for the problems' decisions run over HTTP in `test/integration/httpDecisions.test.ts`.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { GanttCost } from '@vikha/domain';
+import type { ProfileStore } from '../../../src/application/profile.ts';
+import type { SavedTimeOff } from '../../../src/application/timeOff.ts';
+import { savingProps, type SavingProps } from '../../../src/presentation/savingProps.ts';
+import { fee, makePayment, makePaymentLogEntry, reporter } from '../../fixtures.ts';
+
+/** Where GanttApp's callbacks keep what they are given. */
+type Stores = Parameters<typeof savingProps>[0];
+
+/** Who saves, why and in words what. */
+const SAID = { by: 'dev-1', comment: 'as agreed', summary: 's' };
+
+/** The photo Dana put in. */
+const PHOTO = 'data:image/png;base64,iVBORw0KGgoA';
+
+const unused = (): Promise<never> => Promise.reject(new Error('unused'));
+
+/** The stores GanttApp saves to, each refusing what it is asked, save the ones given. */
+function makeStores(over: Partial<Stores>): Stores {
+  return {
+    money: { save: unused, rate: unused, keep: unused },
+    decisions: { check: unused, problem: unused, mark: unused },
+    projects: { rename: unused },
+    timeOff: { save: unused },
+    cards: { save: unused },
+    profile: { picture: unused, keep: unused },
+    reporter: reporter(),
+    ...over,
+  };
+}
+
+/** GanttApp's callbacks over these stores. */
+const saving = (over: Partial<Stores>): SavingProps => savingProps(makeStores(over));
+
+/** Three days Dana asked off, as kept: waiting since 3 Dec 2026. */
+function makeKeptTimeOff(): SavedTimeOff {
+  const days = { id: 'off-1', person: 'dev-1', from: '2026-12-07', to: '2026-12-09', hours: null } as const;
+  const asked = { state: 'asked', asked: '2026-12-03', by: null, source: null } as const;
+  return { ...days, kind: 'leave', note: '', reason: '', ...asked };
+}
+
+/** A store's save that answers this, and everything it was handed, call by call. */
+function fakeSave<T>(kept: T): { readonly handed: unknown[][]; readonly save: (...given: unknown[]) => Promise<T> } {
+  const handed: unknown[][] = [];
+  return {
+    handed,
+    save: (...given) => {
+      handed.push(given);
+      return Promise.resolve(kept);
+    },
+  };
+}
+
+void test('a payment GanttApp saves reaches the money store with its change, and comes back as kept', async () => {
+  const kept = makePayment({ log: [makePaymentLogEntry()] });
+  const { handed, save } = fakeSave(kept);
+  const change = { action: 'receipt.add', ...SAID } as const;
+  const saved = await saving({ money: { save, rate: unused, keep: unused } }).onPaymentSave(makePayment(), change);
+  assert.deepEqual([handed, saved], [[[makePayment(), change]], kept]);
+});
+
+void test('a procurement GanttApp saves reaches the money store with its change, and comes back as kept', async () => {
+  const { handed, save } = fakeSave<GanttCost>({ ...fee(), kind: 'fee', id: 'CO-001', log: [] });
+  const change = { action: 'cost.add', ...SAID } as const;
+  const saved = await saving({ money: { save: unused, rate: unused, keep: save } }).onCostSave(fee(), change);
+  assert.deepEqual([handed, saved], [[[fee(), change]], fee({ id: 'CO-001' })]);
+});
+
+void test('a project GanttApp saves reaches the projects’ store by its id, and comes back whole with what was kept', async () => {
+  const { handed, save } = fakeSave({ name: 'Acme Shop', code: 'SHOP' });
+  const project = { id: 'acme', name: 'Shop', own: true, formerNames: [] };
+  const change = { action: 'project.edit', ...SAID } as const;
+  const saved = await saving({ projects: { rename: save } }).onProjectSave(project, change);
+  assert.deepEqual(handed, [['acme', project, change]]);
+  assert.deepEqual(saved, { id: 'acme', name: 'Acme Shop', code: 'SHOP', own: true, formerNames: [] });
+});
+
+void test('time off GanttApp saves reaches its store with its change, and comes back as kept', async () => {
+  const off = { person: 'dev-1', from: '2026-12-07', to: '2026-12-09' };
+  const { handed, save } = fakeSave(makeKeptTimeOff());
+  const change = { action: 'timeOff.ask', ...SAID } as const;
+  const saved = await saving({ timeOff: { save } }).onTimeOffSave(off, change);
+  assert.deepEqual([handed, saved], [[[off, change]], makeKeptTimeOff()]);
+});
+
+void test('a person’s card GanttApp saves reaches the cards’ store with its change, and comes back as kept', async () => {
+  const person = { id: 'dev-1', name: 'Dana', short: 'D', norm: 40 };
+  const kept = { ...person, leave: { days: 24 } };
+  const { handed, save } = fakeSave(kept);
+  const change = { action: 'person.edit', ...SAID } as const;
+  const saved = await saving({ cards: { save } }).onPersonSave(person, change);
+  assert.deepEqual([handed, saved], [[[person, change]], kept]);
+});
+
+void test('the viewer’s photo taken away reaches the profile store as none, and put back as the picture it was', async () => {
+  const { handed, save } = fakeSave(undefined);
+  const profile: ProfileStore = { picture: () => Promise.resolve(PHOTO), keep: save };
+  const { onProfileSave } = saving({ profile });
+  await onProfileSave('dev-1', { picture: null });
+  await onProfileSave('dev-1', { picture: '/api/people/dev-1/picture?v=a' });
+  assert.deepEqual(handed, [
+    ['dev-1', { picture: null }],
+    ['dev-1', { picture: PHOTO }],
+  ]);
+});
