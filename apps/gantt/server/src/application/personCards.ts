@@ -9,7 +9,7 @@
  * the person as the one asking sees them, since the page puts them in place of its own.
  */
 import type { CardChange, GanttPerson } from '@vikha/domain';
-import { cardShown, changedCard, type CardSent } from '../domain/keepingCards.ts';
+import { changedCard, withCard, type CardSent } from '../domain/keepingCards.ts';
 import { planSeen } from '../domain/seen.ts';
 import { isAgreementSeen, withCardSeen } from '../domain/seenCards.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
@@ -50,5 +50,5 @@ export async function keepCard(
   const people = new Set(plan.people.map((one) => one.id));
   const changing = { change, people, isAgreementSeen: isAgreementSeen(viewer, id), at: clock.minute() };
   const kept = await cards.change({ id, seen }, (held) => changedCard(held, card, changing));
-  return withCardSeen({ ...person, card: cardShown(kept) }, viewer);
+  return withCardSeen(withCard(person, kept), viewer);
 }

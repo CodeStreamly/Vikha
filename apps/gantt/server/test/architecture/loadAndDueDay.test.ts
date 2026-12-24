@@ -53,9 +53,19 @@ function makeDrawnItems() {
 /** An item drawn at random. */
 const item = makeDrawnItems();
 
-/** A person: a weekly norm, and hours a month when Settings sets them. */
+/** The hours of a week's seven days: some not worked, some a part of a day. */
+const weekHours = fc.array(fc.constantFrom(0, 0, 4, 7.5, 8, 8, 24), { minLength: 7, maxLength: 7 });
+
+/** The weeks set for a person, each from a day of its own. */
+const weeks = fc.uniqueArray(fc.record({ from: day, hours: weekHours }), {
+  maxLength: 3,
+  selector: ({ from }) => from,
+});
+
+/** A person: a weekly norm, hours a month when Settings sets them, and the weeks set for them. */
 const person = fc.record({
   norm: fc.constantFrom(0, 32, 36.6, 40),
+  weeks: fc.option(weeks, { nil: undefined }),
   hoursMonth: fc.option(fc.integer({ min: 0, max: 300 }), { nil: undefined }),
 });
 
@@ -85,7 +95,10 @@ function makeDrawnPlans() {
         items: items.map((drawn, place) =>
           makeMilestone({ ...drawn, key: `K-${String(place)}`, parent: parentIn(items, drawn) }),
         ),
-        people: people.map(({ norm }, place) => ({ id: `p${String(place)}`, name: 'Dana', short: 'D', norm })),
+        people: people.map(({ norm, weeks: set }, place) => ({
+          ...{ id: `p${String(place)}`, name: 'Dana', short: 'D', norm },
+          ...(set === undefined ? {} : { weeks: set }),
+        })),
         timeOff: away
           .filter(([, from, , hours]) => hours === null || !isRest(from))
           .map(([who, from, length, hours]) => {

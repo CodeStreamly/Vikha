@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { DemoCard } from '../../src/application/ports.ts';
 import { STUDIO } from '../../src/infrastructure/demo/content.ts';
-import { makeAgreement, makeCardSent, makeKeptCard } from '../cards.ts';
+import { makeAgreement, makeCardFields, makeCardSent, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeNewcomer, openCopy, type MemoryCopy } from '../copying.ts';
 
 /** The copy whose first workspace is the example, its people having these cards. */
@@ -23,7 +23,7 @@ test('AC1 AC2: the demo’s cards are filled in by the PM, the agreement too, an
   const card = { ...makeCardSent(), ...makeAgreement() };
   const { cards } = await withCards({ person: 'dev-1', card });
   const [{ log, ...kept } = makeKeptCard()] = await cards.all();
-  assert.deepEqual(kept, { person: 'dev-1', ...card });
+  assert.deepEqual(kept, { person: 'dev-1', ...makeCardFields() });
   assert.deepEqual(
     log.map(({ by, action, summary, comment }) => [by, action, summary, comment]),
     [['pm-1', 'person.edit', 'Filled in the card', 'Set up with the demo']],
@@ -53,6 +53,13 @@ test('everybody of the studio but the PM has a card with a role, an address, a m
     ...[row('nadia', 'Developer'), row('omar', 'Developer'), row('lee', 'Designer'), row('sofia', 'Designer')],
     row('theo', 'Developer'),
   ]);
+});
+
+test('#424: one of them works four days a week from the next Monday on, and nobody else has a week of their own', () => {
+  const weeksOn = (day: string): unknown =>
+    STUDIO.cards(day).flatMap(({ person, card }) => (card.weeks ?? []).map((week) => [person, week]));
+  const week = (from: string): unknown => [['acct-omar', makeWeek({ from, hours: [8, 8, 8, 8, 0, 0, 0] })]];
+  assert.deepEqual([weeksOn('2026-12-18'), weeksOn('2026-12-21')], [week('2026-12-21'), week('2026-12-28')]);
 });
 
 test('one of them is employed with no end in sight, and one works by an agreement that ends in half a year', () => {

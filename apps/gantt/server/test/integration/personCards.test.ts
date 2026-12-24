@@ -16,7 +16,15 @@ import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
-import { makeAgreement, makeCardChanging, makeCardFields, makeCardSent, makeCardStep, makeKeptCard } from '../cards.ts';
+import {
+  makeAgreement,
+  makeCardChanging,
+  makeCardFields,
+  makeCardSent,
+  makeCardStep,
+  makeKeptCard,
+  makeWeek,
+} from '../cards.ts';
 import { makeKey } from '../workspaces.ts';
 import {
   COPY_WORKSPACE,
@@ -30,6 +38,9 @@ import {
 
 /** The migration that keeps cards and notes. */
 const PERSON_CARDS = '20261223120014_person_cards.sql';
+
+/** The migration that keeps the working weeks. */
+const PERSON_WEEKS = '20261223122017_person_weeks.sql';
 
 /** Pat's change of the card held to these fields. */
 function changedTo(...over: Parameters<typeof makeCardSent>): (held: KeptCard | null) => ChangedCard {
@@ -52,6 +63,17 @@ test('AC1 AC2: a card filled in and changed is read back as it stands, with each
     ];
     assert.deepEqual(agreed, makeKeptCard({ tz: '', log }));
     assert.deepEqual(await store.all(), [agreed]);
+  });
+});
+
+test('#424 AC2: the weeks set for a person are read back in their order, and the history holds what they were', async () => {
+  await withWorkspace(async (db) => {
+    const store = new DbCards(db, COPY_WORKSPACE);
+    const [first, later] = [makeWeek({ hours: [7.5, 7.5, 0, 0, 24, 0.25, 0] }), makeWeek({ from: '2026-12-14' })];
+    await store.change({ id: 'dev-1', seen: 0 }, changedTo({ weeks: [later, first] }));
+    await store.change({ id: 'dev-1', seen: 1 }, changedTo({ weeks: [first] }));
+    const [kept] = await store.all();
+    assert.deepEqual([kept?.weeks, kept?.log[1]?.before], [[first], { weeks: [first, later] }]);
   });
 });
 
@@ -119,6 +141,22 @@ test('one card and twenty are read in the same number of queries', async () => {
     assert.deepEqual([one, await read()], [2, 2]);
   });
 });
+
+test('#424: the rollback of the weeks stops once any was set, then a card is as it was without them', async () => {
+  await withWorkspace(async (db) => {
+    for (const file of newerThan(PERSON_WEEKS)) await rollBack(db, file);
+    const store = new DbCards(db, COPY_WORKSPACE);
+    await store.change({ id: 'dev-1', seen: 0 }, changedTo({ weeks: [makeWeek()] }));
+    await store.change({ id: 'dev-1', seen: 1 }, changedTo({ weeks: [] }));
+    const message = 'person_cards holds a working week somebody set; keep this migration while any was';
+    await assert.rejects(rollBack(db, PERSON_WEEKS), { message });
+    await sql`delete from person_cards`.execute(db);
+    await rollBack(db, PERSON_WEEKS);
+    const { rows } = await sql<{ left: string }>`select count(*)::text as left from information_schema.columns
+      where table_name = 'person_cards' and column_name = 'weeks'`.execute(db);
+    assert.deepEqual(rows, [{ left: '0' }]);
+  });
+}, 120_000);
 
 test('the rollback stops while any card or note is kept, then drops the three tables', async () => {
   await withWorkspace(async (db) => {

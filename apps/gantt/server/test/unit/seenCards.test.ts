@@ -8,23 +8,30 @@
  * Dana (`dev-1`) has a card changed twice: its role by Pat (`pm-1`), then its terms by Lee (`dev-9`).
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type AccessLevel, type GanttPlan, type PersonCard } from '@vikha/domain';
+import {
+  ROLE_TEMPLATES,
+  type Access,
+  type AccessLevel,
+  type GanttPerson,
+  type GanttPlan,
+  type PersonCard,
+} from '@vikha/domain';
 import { test } from 'vitest';
-import { cardShown } from '../../src/domain/keepingCards.ts';
+import { withCard } from '../../src/domain/keepingCards.ts';
 import { planSeen } from '../../src/domain/seen.ts';
-import { makeCardChange, makeCardSent, makeCardStep, makeKeptCard } from '../cards.ts';
+import { makeCardChange, makeCardSent, makeCardStep, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
 
 /** The change of the terms, by Lee, with a reason. */
 const RAISED = makeCardStep({ by: 'dev-9', comment: 'A raise', before: { terms: '' } });
 
-/** Dana's card on the plan. */
-const CARD = cardShown(makeKeptCard({ log: [makeCardStep(), RAISED] }));
+/** Dana's card as kept, with a working week. */
+const KEPT = makeKeptCard({ log: [makeCardStep(), RAISED], weeks: [makeWeek()] });
 
 /** The plan with Dana, Pat and Lee, Dana with her card. */
 function makeCardedPlan(): GanttPlan {
   const { people } = makePeopleAway(['dev-1', 'pm-1', 'dev-9']);
-  return makeEmptyPlan({ people: people.map((one) => (one.id === 'dev-1' ? { ...one, card: CARD } : one)) });
+  return makeEmptyPlan({ people: people.map((one) => (one.id === 'dev-1' ? withCard(one, KEPT) : one)) });
 }
 
 /** A member with these looks at the people and the money. */
@@ -32,10 +39,15 @@ function makeLooking(people: AccessLevel, money: AccessLevel, projects: Access['
   return { projects, areas: { ...ROLE_TEMPLATES.member.areas, people, money } };
 }
 
+/** Dana as one with this access sees them, being this person. */
+function danaSeenBy(access: Access, person: string | null): GanttPerson | undefined {
+  const { people } = planSeen(makeCardedPlan(), { ...makeViewer(access), person });
+  return people.find(({ id }) => id === 'dev-1');
+}
+
 /** Dana's card as one with this access sees it, being this person. */
 function cardSeenBy(access: Access, person: string | null): PersonCard | undefined {
-  const { people } = planSeen(makeCardedPlan(), { ...makeViewer(access), person });
-  return people.find(({ id }) => id === 'dev-1')?.card;
+  return danaSeenBy(access, person)?.card;
 }
 
 test('AC2: one who sees people and money, and the person themself, are sent the whole card', () => {
@@ -44,7 +56,9 @@ test('AC2: one who sees people and money, and the person themself, are sent the 
     cardSeenBy(makeLooking('view', 'none'), 'dev-1'),
     cardSeenBy(makeLooking('none', 'none'), 'dev-1'),
   ];
-  assert.deepEqual(seen, [CARD, CARD, CARD]);
+  const whole = makeCardedPlan().people[0]?.card;
+  assert.equal(whole?.terms, 'By the hour');
+  assert.deepEqual(seen, [whole, whole, whole]);
 });
 
 test('AC1 AC2: a colleague is sent the contacts, and of a change of the agreement only who and when', () => {
@@ -68,4 +82,19 @@ test('AC1: one limited to a project is told the names of who changed the card th
     [named(makeLooking('none', 'none', ['site']), 'dev-1'), named(makeLooking('view', 'none', ['site']), 'pm-1')],
     [['dev-1', 'pm-1', 'dev-9'], ['pm-1']],
   );
+});
+
+test('#424 AC2: the weeks somebody works go to whoever sees people or the load, and to the person, never to a client', () => {
+  const [noLoad, member] = [{ ...ROLE_TEMPLATES.member.areas, load: 'none' } as const, ROLE_TEMPLATES.member];
+  const weeks = [
+    danaSeenBy(member, null),
+    danaSeenBy(ROLE_TEMPLATES.finance, null),
+    danaSeenBy({ projects: 'all', areas: noLoad }, null),
+    danaSeenBy(makeLooking('none', 'none'), null),
+    danaSeenBy({ projects: 'all', areas: { ...noLoad, people: 'none' } }, 'dev-1'),
+    danaSeenBy({ projects: 'all', areas: { ...noLoad, people: 'none' } }, 'pm-1'),
+    danaSeenBy({ ...ROLE_TEMPLATES.client, projects: 'all' }, null),
+  ].map((dana) => dana?.weeks);
+  const set = [makeWeek()];
+  assert.deepEqual(weeks, [set, set, set, set, set, undefined, undefined]);
 });

@@ -12,8 +12,14 @@ import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
 import { entryOf, entryRow, linesBy } from './rows.ts';
 import type { Database } from './schema.ts';
 
-/** What the fields a change gave new values were before: a text each, or no day. */
-const BEFORE = z.partialRecord(z.enum(['role', 'email', 'chat', 'tz', ...AGREEMENT_FIELDS]), z.string().nullable());
+/** The working weeks as a card keeps them. */
+const WEEKS = z.array(z.object({ from: z.iso.date(), hours: z.array(z.number()) }));
+
+/** What the fields a change gave new values were before: a text each, no day, or the weeks. */
+const BEFORE = z.partialRecord(
+  z.enum(['role', 'email', 'chat', 'tz', 'weeks', ...AGREEMENT_FIELDS]),
+  z.union([z.string().nullable(), WEEKS]),
+);
 
 /** A row of a card's history. */
 type LogRow = Pick<
@@ -31,13 +37,14 @@ function stepOf(row: LogRow): CardStep {
 function cardOf(row: Selectable<Database['person_cards']>, log: readonly CardStep[]): KeptCard {
   const { person, role, email, chat, time_zone: tz, contract, terms } = row;
   const days = { contractFrom: row.contract_from, contractTo: row.contract_to };
-  return { person, role, email, chat, tz, contract, ...days, terms, log };
+  return { person, role, email, chat, tz, contract, ...days, terms, weeks: WEEKS.parse(row.weeks), log };
 }
 
 /** The columns of a card as a change leaves it. */
 function cardRow({ card }: ChangedCard): Omit<Insertable<Database['person_cards']>, 'workspace_id' | 'person'> {
   const { role, email, chat, tz, contract, contractFrom, contractTo, terms } = card;
-  return { role, email, chat, time_zone: tz, contract, contract_from: contractFrom, contract_to: contractTo, terms };
+  const days = { contract_from: contractFrom, contract_to: contractTo, weeks: JSON.stringify(card.weeks) };
+  return { role, email, chat, time_zone: tz, contract, ...days, terms };
 }
 
 /** The histories of the workspace's cards (of this person's when one is given), each in order, by the person. */

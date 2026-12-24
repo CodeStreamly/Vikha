@@ -58,13 +58,14 @@ function ofProject(seen: GanttPlan, project: string): GanttPlan {
   };
 }
 
-/** The plan's work as the file holds it, each person with their card, and their email when the settings show it. */
+/** The plan's work as the file holds it, each person with their card and the weeks they work, and their email when the settings show it. */
 function workOf(plan: GanttPlan, team: WorkspaceView['team']): WorkspaceExport['plan'] {
   const { asOf, taskUrlBase, timeOff, items, worklogs } = plan;
   const emails = new Map(team.map(({ id, email }) => [id, email]));
   const people = plan.people.map((person) => ({
     ...withoutPicture(person),
     ...(person.card === undefined ? {} : { card: person.card }),
+    ...(person.weeks === undefined ? {} : { weeks: person.weeks }),
     email: filled(emails.get(person.id)),
   }));
   const projects = plan.projects.map((project) => ({

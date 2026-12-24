@@ -44,11 +44,21 @@ export function mondayOf(day: number): number {
   return day - ((weekday(day) + WEEK - 1) % WEEK);
 }
 
+/** How many days from one to another, both included, are as asked; none when the span ends before it starts. */
+export function countDays(from: number, to: number, isAsked: (day: number) => boolean): number {
+  let count = 0;
+  for (let day = from; day <= to; day++) if (isAsked(day)) count++;
+  return count;
+}
+
+/** Whether a day is one of Monday to Friday. */
+export function isWeekday(day: number): boolean {
+  return !isWeekend(day);
+}
+
 /** Working days from one day to another, both included; a weekend day does not count, nor a span that ends before it starts. */
 export function workingDays(from: number, to: number): number {
-  let count = 0;
-  for (let day = from; day <= to; day++) if (!isWeekend(day)) count++;
-  return count;
+  return countDays(from, to, isWeekday);
 }
 
 /** The first and last day numbers of the month a day is in. */

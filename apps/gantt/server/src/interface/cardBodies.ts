@@ -22,6 +22,12 @@ const FIELD = z.string().max(MAX_FIELD);
 /** A day of the agreement, or none. */
 const DAY = z.iso.date().nullable();
 
+/** A working week: from which day it counts, and the hours of its seven days from Monday. */
+const WEEK = z.strictObject({ from: z.iso.date(), hours: z.array(z.number()).length(7) });
+
+/** The most working weeks a card holds. */
+const MAX_WEEKS = 200;
+
 /** What the card says: the agreement only from one it was sent to. */
 const CARD = z.strictObject({
   role: FIELD,
@@ -32,6 +38,7 @@ const CARD = z.strictObject({
   contractFrom: DAY.exactOptional(),
   contractTo: DAY.exactOptional(),
   terms: z.string().max(MAX_TERMS).exactOptional(),
+  weeks: z.array(WEEK).max(MAX_WEEKS).exactOptional(),
 });
 
 /** A card's save, on the version it was opened at. */

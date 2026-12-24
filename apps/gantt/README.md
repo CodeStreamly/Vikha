@@ -309,6 +309,13 @@ a change to it only who made it and when, and a card they save keeps the agreeme
 in no agent's answer, and neither the person nor the workspace's owner is told of it
 (`server/src/application/personNotes.ts`).
 
+**A person's working week** (`person_cards.weeks`, saved with the card; `server/src/domain/keepingWeeks.ts`) is the hours
+of its seven days and the day it counts from, until the next one's; the weeks before it stay as they were. Capacity, load
+and time off are counted from it (`packages/domain/src/workingWeek.ts`): a day not worked takes nothing when somebody is
+away. Until one is set a person works Monday to Friday, their hours a month from Settings or their weekly norm spread
+over those days, eight a day for a person with neither. The weeks go to whoever sees people or the load, and to the
+person themselves. In the example one person works four days a week.
+
 Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
 are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it
 for them instead of working them out itself, so a milestone's card shows the figures its problem tells

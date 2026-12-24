@@ -16,7 +16,15 @@ import { keepCard } from '../../src/application/personCards.ts';
 import { withRecords } from '../../src/application/planRecords.ts';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { teamFrom } from '../../src/domain/team.ts';
-import { makeAgreement, makeCardChange, makeCardSent, makeCardStep, makeKeptCard, MemoryCards } from '../cards.ts';
+import {
+  makeAgreement,
+  makeCardChange,
+  makeCardFields,
+  makeCardSent,
+  makeCardStep,
+  makeKeptCard,
+  MemoryCards,
+} from '../cards.ts';
 import { makeKeptWorkspace, makeNewcomer, makeSeedTeam, openCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
@@ -76,7 +84,7 @@ test('the cards served are of whichever workspace the copy holds at each call', 
   const { copy, cards } = await openCopy();
   const held = heldPeople(copy).cards;
   await copy.welcome(makeNewcomer());
-  const change = { card: { ...makeCardSent(), ...makeAgreement() }, step: makeCardStep() };
+  const change = { card: makeCardFields(), step: makeCardStep() };
   const kept = await held.change({ id: 'dev-1', seen: 0 }, () => change);
   assert.deepEqual([await held.all(), await cards.all()], [[kept], [kept]]);
 });

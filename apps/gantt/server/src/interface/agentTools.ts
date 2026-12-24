@@ -49,8 +49,9 @@ const TOOLS: readonly Registering[] = [
       name: 'read_people',
       title: 'Read the team',
       description:
-        'Everyone on the plan: id, name, weekly hours, work email, card and time off, without what the person you act ' +
+        'Everyone on the plan: id, name, weekly hours, work email, card, working weeks and time off, without what the person you act ' +
         'for may not see. A card says how a person is reached and what they agreed to, its log who changed it. ' +
+        'Weeks say the hours of each day from Monday, each from its day until the next; before the first: Monday to Friday. ' +
         'Time off takes hours only once approved: its state says so, and days with no state are. The id is what record_receipt and record_cost take as «by».',
       need: PEOPLE,
     },

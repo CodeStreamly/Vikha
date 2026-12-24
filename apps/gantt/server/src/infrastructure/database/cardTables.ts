@@ -18,6 +18,8 @@ interface PersonCardsTable {
   contract_from: string | null;
   contract_to: string | null;
   terms: string;
+  /** The working weeks set for them, as a list in JSON. */
+  weeks: ColumnType<unknown, string, string>;
   created_at: Generated<string>;
   updated_at: string | null;
 }

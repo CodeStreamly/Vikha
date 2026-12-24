@@ -8,7 +8,7 @@ import type { GanttPlan } from '@vikha/domain';
 import { byKeys } from '../domain/days.ts';
 import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
 import { withProfiles } from '../domain/profile.ts';
-import { cardShown } from '../domain/keepingCards.ts';
+import { withCard } from '../domain/keepingCards.ts';
 import type { Built } from '../domain/seen.ts';
 import { costShown, paymentMoved } from '../domain/stored.ts';
 import type { DecisionsStore } from './decisionPorts.ts';
@@ -46,13 +46,13 @@ async function decidedIn(
   };
 }
 
-/** The people the plan is built with, each as they chose to be known and with their card. */
+/** The people the plan is built with, each as they chose to be known, with their card and the weeks they work. */
 async function peopleKnown({ profiles, cards }: RecordSources, built: GanttPlan): Promise<GanttPlan['people']> {
   const people = profiles ? withProfiles(built.people, await profiles.chosen()) : built.people;
-  const kept = new Map(((await cards?.all()) ?? []).map((card) => [card.person, cardShown(card)]));
+  const kept = new Map(((await cards?.all()) ?? []).map((card) => [card.person, card]));
   return people.map((person) => {
     const card = kept.get(person.id);
-    return card === undefined ? person : { ...person, card };
+    return card === undefined ? person : withCard(person, card);
   });
 }
 

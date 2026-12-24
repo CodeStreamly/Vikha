@@ -9,8 +9,8 @@ import { ROLE_TEMPLATES, type Access, type GanttPlan, type WorkspaceExport } fro
 import { test } from 'vitest';
 import { exported, UnknownProjectError } from '../../src/domain/exporting.ts';
 import { makeMovedFrom, makeTwoProjectPlan, makeUnplaced, makeWorkspaceView } from '../exporting.ts';
-import { cardShown } from '../../src/domain/keepingCards.ts';
-import { makeAgreement, makeCardSent, makeKeptCard } from '../cards.ts';
+import { withCard } from '../../src/domain/keepingCards.ts';
+import { makeAgreement, makeCardSent, makeKeptCard, makeWeek } from '../cards.ts';
 import { makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
 
 /** The owner's rights with these areas changed, on these projects. */
@@ -79,7 +79,7 @@ test('AC1: a project carries its code and former names, or says it has none, and
 
 test('#12 AC2: a file names what a colleague agreed to only for one who sees money, a project’s file too', () => {
   const two = makeTwoProjectPlan();
-  const plan = { ...two, people: two.people.map((one) => ({ ...one, card: cardShown(makeKeptCard()) })) };
+  const plan = { ...two, people: two.people.map((one) => withCard(one, makeKeptCard())) };
   const cardOf = (person: string, access: Access, project: string | null = null): unknown =>
     fileOf(access, project, plan).plan.people.find(({ id }) => id === person)?.card;
   const [whole, open] = [
@@ -91,6 +91,14 @@ test('#12 AC2: a file names what a colleague agreed to only for one who sees mon
     [cardOf('pm-1', makeRights({ money: 'none' })), cardOf('pm-1', makeRights({ people: 'none' }))],
     [open, undefined],
   );
+});
+
+test('#424: a file says which weeks each person works, for one who may know', () => {
+  const two = makeTwoProjectPlan();
+  const plan = { ...two, people: two.people.map((one) => withCard(one, makeKeptCard({ weeks: [makeWeek()] }))) };
+  const weeksOf = (access: Access): unknown => fileOf(access, null, plan).plan.people.map(({ weeks }) => weeks);
+  assert.deepEqual(weeksOf(makeRights()), [[makeWeek()], [makeWeek()], [makeWeek()]]);
+  assert.deepEqual(weeksOf(makeRights({ people: 'none', load: 'none' })), [[makeWeek()], undefined, undefined]);
 });
 
 test('#434: a person’s photo stays in the workspace: no file names its address', () => {

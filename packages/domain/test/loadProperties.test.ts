@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
-import { dayNumber, isoDay, mondayOf, workingDays } from '../src/days.ts';
+import { dayNumber, isoDay, isWeekday, mondayOf, workingDays } from '../src/days.ts';
 import { loadOf } from '../src/load.ts';
 import { plannedIn, workOf } from '../src/workload.ts';
 import { makeLoadRules, makePerson, makePlan, makeTimeOff, makeWork } from './plans.ts';
@@ -22,7 +22,7 @@ test.prop([pieces])(
   'a piece of work’s hours, week by week, add up to what is left of it',
   ([from, length, estimate, spent]) => {
     const work = makeWork({ start: isoDay(from), due: isoDay(from + length), estimate, spent });
-    const spreads = workOf([work])('dana');
+    const spreads = workOf([work])('dana', isWeekday);
     let total = 0;
     for (let monday = mondayOf(from); monday <= from + length; monday += 7) total += plannedIn(spreads, monday);
     const left = workingDays(from, from + length) === 0 ? 0 : Math.max(0, estimate - spent);

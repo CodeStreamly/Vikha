@@ -15,7 +15,15 @@ import { z } from 'zod';
 import { withRecords } from '../../src/application/planRecords.ts';
 import type { CardSent, KeptCard } from '../../src/domain/keepingCards.ts';
 import { posted, read, toCopy } from '../authorizing.ts';
-import { makeAgreement, makeCardChange, makeCardSent, makeKeptCard, MemoryCards, MemoryNotes } from '../cards.ts';
+import {
+  makeAgreement,
+  makeCardChange,
+  makeCardSent,
+  makeKeptCard,
+  makeWeek,
+  MemoryCards,
+  MemoryNotes,
+} from '../cards.ts';
 import { makeEmail } from '../factories.ts';
 import { danasClient, fromDana, toldBy, type DanasClient } from '../grantPeople.ts';
 import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
@@ -76,7 +84,7 @@ test('AC1 AC2: one who edits people and sees money keeps the whole card, recorde
   const sent = { ...makeCardSent(), ...makeAgreement() };
   const [status, answer] = await savedBy(dana, 'pm-1', sent);
   const { people } = makePeopleAway(['pm-1']);
-  const person = { ...people[0], card: patsCard(makeAgreement()) };
+  const person = { ...people[0], card: patsCard(makeAgreement()), weeks: [] };
   assert.deepEqual([status, answer], [200, { person }]);
   assert.deepEqual((await peopleOf(dana))[1], person);
 });
@@ -101,6 +109,24 @@ test('AC4: one who only sees people is refused with 403 on a colleague’s card 
   assert.deepEqual([refused.map(([status]) => status), await dana.cards.all()], [[403, 403], []]);
 });
 
+test('#424 AC2: a week set by one who may edit people is on the plan and told to an agent, and may be taken back', async () => {
+  const dana = await carded(makeLooking('edit', 'none'));
+  const weeks = [makeWeek()];
+  const [status] = await savedBy(dana, 'pm-1', { ...makeCardSent(), weeks });
+  assert.deepEqual([status, (await peopleOf(dana))[1]?.weeks], [200, weeks]);
+  const agents = z.object({ people: z.array(z.object({ weeks: z.unknown().optional() })) });
+  assert.deepEqual(agents.parse(JSON.parse(await toldBy(dana, 'read_people'))).people[1]?.weeks, weeks);
+  await savedBy(dana, 'pm-1', { ...makeCardSent(), weeks: [] }, 1);
+  assert.deepEqual((await peopleOf(dana))[1]?.weeks, []);
+});
+
+test('#424 AC5: a week set without the right to edit people is refused with 403, one’s own too', async () => {
+  const dana = await carded(makeLooking('view', 'edit'));
+  const card = { ...makeCardSent(), weeks: [makeWeek()] };
+  const refused = [await savedBy(dana, 'pm-1', card), await savedBy(dana, 'dev-1', card)];
+  assert.deepEqual([refused.map(([status]) => status), await dana.cards.all()], [[403, 403], []]);
+});
+
 test('AC6: a card a colleague changed since it was opened is refused with 409, and stays', async () => {
   const dana = await carded(makeLooking('edit', 'edit'));
   const first = await savedBy(dana, 'pm-1', makeCardSent());
@@ -114,10 +140,13 @@ test('a card that does not fit is refused with its field, and a body of another 
     422,
     { error: 'this is no e-mail address', field: 'email' },
   ]);
-  const wrong = [{ tz: 'Mars/Base' }, { contract: 'partner' }, { contractFrom: '2026-02-30' }, { rate: 90 }];
+  const wrong = [
+    ...[{ tz: 'Mars/Base' }, { contract: 'partner' }, { contractFrom: '2026-02-30' }, { rate: 90 }],
+    ...[{ weeks: [makeWeek({ from: 'Monday' })] }, { weeks: [makeWeek({ hours: [8, 8] })] }],
+  ];
   const answers = await Promise.all(wrong.map((over) => savedBy(dana, 'pm-1', { ...makeCardSent(), ...over })));
   const [nobody] = await savedBy(dana, 'dev-9', makeCardSent());
-  assert.deepEqual([answers.map(([status]) => status), nobody], [[400, 400, 400, 400], 404]);
+  assert.deepEqual([answers.map(([status]) => status), nobody], [[400, 400, 400, 400, 400, 400], 404]);
   assert.deepEqual(await dana.cards.all(), []);
 });
 

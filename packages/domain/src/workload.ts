@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The work a person's load counts: each open, estimated item assigned to them, its remaining hours spread evenly over
- * the working days where it stands.
+ * the days that person works where it stands.
  *
  * @remarks
  * The design system's `GanttRules.placeOf` and the planned half of `weeklyLoad`. An item stands on its own days, else
  * a sub-task on its parent's, else on its milestone's unless the milestone runs without end (level of effort). A
  * parent's own estimate counts only when none of its children carries one, so no hour counts twice.
  */
-import { dayNumber, isWeekend, workingDays } from './days.ts';
+import { countDays, dayNumber, isWeekday } from './days.ts';
 import type { GanttItem, IsoDate } from './plan.ts';
 
 /** What of a plan's item the load reads. */
@@ -18,11 +18,13 @@ export type WorkItem = Pick<
   'key' | 'type' | 'parent' | 'epic' | 'start' | 'due' | 'cat' | 'assignee' | 'estimate' | 'spent' | 'loe' | 'invoice'
 > & { readonly status: string };
 
-/** Hours spread evenly over the working days of a span of day numbers, both ends included. */
+/** Hours spread evenly over the days of a span of day numbers they fall on, both ends included. */
 interface Spread {
   readonly from: number;
   readonly to: number;
   readonly perDay: number;
+  /** Whether hours fall on a day of the span. */
+  readonly isOn: (day: number) => boolean;
 }
 
 /** The plan's items by key, and the keys of the items a child of which carries an estimate. */
@@ -70,37 +72,40 @@ function counts(index: PlanIndex, item: WorkItem, person: string): boolean {
 }
 
 /**
- * A piece of work's remaining hours spread over the working days where it stands; none when it stands nowhere or has
- * no estimate.
+ * A piece of work's remaining hours spread over the days its person works where it stands (`isWorked`), over the
+ * weekdays there when they work on none; none when it stands nowhere or has no estimate.
  *
  * @remarks
- * A span of weekend days only has no working day to spread over: its hours are infinite per day but fall on none.
+ * A span of weekend days only that nobody works has no day to spread over: its hours are infinite per day but fall on
+ * none.
  */
-function spreadOf(index: PlanIndex, item: WorkItem): Spread[] {
+function spreadOf(index: PlanIndex, item: WorkItem, isWorked: (day: number) => boolean): Spread[] {
   const place = placeOf(index, item);
   if (place === null || !item.estimate) return [];
   const [from, to] = [dayNumber(place[0]), dayNumber(place[1])];
   const left = Math.max(0, item.estimate - (item.spent ?? 0));
-  return [{ from, to, perDay: left / workingDays(from, to) }];
+  const isOn = countDays(from, to, isWorked) > 0 ? isWorked : isWeekday;
+  return [{ from, to, perDay: left / countDays(from, to, isOn), isOn }];
 }
 
 /**
- * The work counted in each person's load, by a person's id: read once per plan.
+ * The work counted in each person's load, by a person's id and the days they work: read once per plan.
  *
  * @remarks
  * In the plan's order, so the hours of a week add up in the order the chart adds them.
  */
-export function workOf(items: readonly WorkItem[]): (person: string) => Spread[] {
+export function workOf(items: readonly WorkItem[]): (person: string, isWorked: (day: number) => boolean) => Spread[] {
   const index = indexOf(items);
-  return (person) => items.filter((item) => counts(index, item, person)).flatMap((item) => spreadOf(index, item));
+  return (person, isWorked) =>
+    items.filter((item) => counts(index, item, person)).flatMap((item) => spreadOf(index, item, isWorked));
 }
 
 /** The hours planned in the week from this Monday's day number, summed work by work and day by day. */
 export function plannedIn(spreads: readonly Spread[], monday: number): number {
   let planned = 0;
-  for (const { from, to, perDay } of spreads) {
+  for (const { from, to, perDay, isOn } of spreads) {
     const last = Math.min(to, monday + WEEK_AFTER_MONDAY);
-    for (let day = Math.max(from, monday); day <= last; day++) if (!isWeekend(day)) planned += perDay;
+    for (let day = Math.max(from, monday); day <= last; day++) if (isOn(day)) planned += perDay;
   }
   return planned;
 }

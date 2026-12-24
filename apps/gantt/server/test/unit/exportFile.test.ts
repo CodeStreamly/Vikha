@@ -10,16 +10,16 @@ import { test } from 'vitest';
 import { exported } from '../../src/domain/exporting.ts';
 import { exportRead } from '../../src/interface/exportFile.ts';
 import { makeMovedFrom, makeTwoProjectPlan, makeWorkspaceView } from '../exporting.ts';
-import { cardShown } from '../../src/domain/keepingCards.ts';
-import { makeCardStep, makeKeptCard } from '../cards.ts';
+import { withCard } from '../../src/domain/keepingCards.ts';
+import { makeCardStep, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeLogEntry } from '../factories.ts';
 import { makeDayAway, makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 
-/** The people of the plan of two projects, each with a card changed twice, once in the agreement. */
+/** The people of the plan of two projects, each with a card changed twice, once in the agreement, and a week set. */
 function makeCarded(): GanttPlan['people'] {
   const log = [makeCardStep(), makeCardStep({ before: { terms: '' } })];
-  return makeTwoProjectPlan().people.map((one) => ({ ...one, card: cardShown(makeKeptCard({ log })) }));
+  return makeTwoProjectPlan().people.map((one) => withCard(one, makeKeptCard({ log, weeks: [makeWeek()] })));
 }
 
 /** A plan whose people, task, payment, procurement and time off have every field one may have. */

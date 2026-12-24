@@ -23,7 +23,7 @@ import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
-import { makeAgreement, makeCardSent, makeCardStep } from '../cards.ts';
+import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeDecisionChange } from '../decisions.ts';
 import { makeEmail, makeLogEntry, makeReceipt, makeStoredFee, makeStoredTool } from '../factories.ts';
 import { importedDoc, storedPayment } from '../support.ts';
@@ -66,7 +66,7 @@ async function askLeave(db: Kysely<Database>, id: string, comment: string): Prom
 /** This person's card filled in with this comment, then changed with another. */
 async function fillCard(db: Kysely<Database>, id: string, { person, comment }: Filled): Promise<void> {
   const store = new DbCards(db, scopeFor(id));
-  const card = { ...makeCardSent(), ...makeAgreement() };
+  const card = makeCardFields();
   await store.change({ id: person, seen: 0 }, () => ({ card, step: makeCardStep({ comment }) }));
   await store.change({ id: person, seen: 1 }, () => ({ card, step: makeCardStep({ comment: 'Later' }) }));
 }

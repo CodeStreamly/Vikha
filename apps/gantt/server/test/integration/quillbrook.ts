@@ -41,7 +41,7 @@ import {
   makeStoredFee,
   makeTokenAsk,
 } from '../factories.ts';
-import { makeAgreement, makeCardSent, makeCardStep } from '../cards.ts';
+import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeKnown } from '../projects.ts';
 import { importedDoc, paymentsDoc } from '../support.ts';
@@ -127,7 +127,7 @@ async function quillbrookLeave(db: Kysely<Database>, scope: Scope): Promise<void
 /** The card of Quillbrook's person under the id of the copy's Dana, and a note on them by the address Acme's Dana has. */
 async function quillbrookCard(db: Kysely<Database>, scope: Scope): Promise<void> {
   const step = makeCardStep({ comment: 'quillbrook reason', summary: 'Quillbrook changed' });
-  const card = { ...makeCardSent({ role: 'Quillbrook lead' }), ...makeAgreement({ terms: 'Quillbrook terms' }) };
+  const card = { ...makeCardFields({ terms: 'Quillbrook terms' }), role: 'Quillbrook lead' };
   await new DbCards(db, scope).change({ id: 'dev-1', seen: 0 }, () => ({ card, step }));
   await new DbNotes(db, scope).keep(makeEmail(), 'dev-1', { text: 'Quillbrook note', at: '2026-12-03T14:05' });
 }

@@ -5,14 +5,15 @@
  *
  * @remarks
  * The design system's rule (`GanttRules.weeklyLoad` and its `overNorm` problem), so the server tells an agent what the
- * page shows. What a week holds is `workload.ts`, its norm `capacity.ts`. A week that has ended reads by the hours
+ * page shows. What a week holds is `workload.ts`, its norm `capacity.ts`, the days they work `workingWeek.ts`. A week that has ended reads by the hours
  * logged, this week by the larger of logged and planned, a later week by the plan. Those hours as a whole per cent of
  * the norm are under below `loadUnder`, over above `loadOver`, else within it; a week with no norm is over when it
  * holds hours. A person is over capacity in each week from this one, for `horizonWeeks`, whose load is over.
  */
-import { capacityOf, tenth, type Absence, type Capacity, type Worker } from './capacity.ts';
+import { capacityOf, tenth, type Absence, type Capacity } from './capacity.ts';
 import { dayNumber, isoDay, mondayOf } from './days.ts';
 import type { GanttPerson, GanttPlan, IsoDate, Worklog } from './plan.ts';
+import { workdaysOf, type Worker } from './workingWeek.ts';
 import { assignedPeople, plannedIn, workOf, type WorkItem } from './workload.ts';
 
 /**
@@ -29,7 +30,7 @@ interface LoadPlan extends Pick<GanttPlan, 'today'> {
 
 /** What of a plan the weeks over capacity read: its load and its people, in the plan's order. */
 interface StaffedPlan extends LoadPlan {
-  readonly people: readonly Pick<GanttPerson, 'id' | 'name' | 'norm'>[];
+  readonly people: readonly (Worker & Pick<GanttPerson, 'name'>)[];
 }
 
 /** The load's rules from Settings (`loadRulesOf`): the shares of the norm, how far ahead, the hours a month, who is off. */
@@ -130,9 +131,10 @@ export function loadOf(plan: LoadPlan, rules: LoadRules): (person: Worker) => (m
   const work = workOf(plan.items);
   const thisMonday = mondayOf(dayNumber(plan.today));
   return (person) => {
-    const spreads = work(person.id);
+    const workdays = workdaysOf(person, rules.hoursMonth.get(person.id));
+    const spreads = work(person.id, workdays.isOn);
     const logsIn = logsOf(plan.worklogs ?? [], person.id);
-    const capacityIn = capacityOf(plan.timeOff, person, rules.hoursMonth.get(person.id));
+    const capacityIn = capacityOf(plan.timeOff, person.id, workdays);
     return (monday) => {
       const day = dayNumber(monday);
       const time = timeOf(day, thisMonday);

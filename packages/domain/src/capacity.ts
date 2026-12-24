@@ -1,21 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A person's capacity in a week: their norm in hours, less their days off and the hours of part-day absences.
+ * A person's capacity in a week: the hours of the days they work, less their days off and the hours of part-day
+ * absences.
  *
  * @remarks
  * Only approved time off counts (`timeOff.ts`).
- * The design system's `GanttRules.offDays`, `partOff` and the norm of `weeklyLoad`. The norm is the person's hours a
- * month from Settings, spread over each month's working days (a week across two months takes its share of each), else
- * their weekly norm, forty hours for a person with none. A part-day absence takes its hours from the day it starts (none
- * when they are none or below), two on one day summed, at most a working day (the weekly norm over five).
+ * The design system's `GanttRules.offDays`, `partOff` and the norm of `weeklyLoad`. The days and their hours are the
+ * person's own (`workingWeek.ts`); time off on a day they do not work takes nothing. A part-day absence takes its hours
+ * from the day it starts (none when they are none or below), two on one day summed, at most that working day.
  */
-import { dayNumber, monthOf, workingDays } from './days.ts';
-import type { GanttPerson } from './plan.ts';
+import { dayNumber } from './days.ts';
 import { isTaken, type TimeOffEntry } from './timeOff.ts';
-
-/** What of a person their capacity reads. */
-export type Worker = Pick<GanttPerson, 'id' | 'norm'>;
+import type { Workdays } from './workingWeek.ts';
 
 /** What of the plan's time off a capacity reads; no `hours` is whole days off, as null is, and no `state` is approved. */
 export type Absence = Pick<TimeOffEntry, 'person' | 'from' | 'to'> & Partial<Pick<TimeOffEntry, 'hours' | 'state'>>;
@@ -36,11 +33,8 @@ interface Away {
   readonly hours: ReadonlyMap<number, number>;
 }
 
-/** Working days in a week: Monday to Friday. */
-const WORKDAYS = 5;
-
-/** The weekly norm of a person who has none of their own. */
-const USUAL_NORM = 40;
+/** Days in a week. */
+const WEEK = 7;
 
 /** A figure to a tenth, as the chart rounds it. */
 export function tenth(value: number): number {
@@ -66,58 +60,30 @@ export function wholeDaysOff(timeOff: readonly Absence[], person: string): Reado
   return days;
 }
 
-/** The person's weekly norm in hours: their own, else the usual one. */
-function normOf({ norm }: Worker): number {
-  return norm > 0 ? norm : USUAL_NORM;
-}
-
 /** The person's time away, from the plan's time off. */
-function awayOf(timeOff: readonly Absence[], person: Worker): Away {
+function awayOf(timeOff: readonly Absence[], person: string, workdays: Workdays): Away {
   const hours = new Map<number, number>();
-  const dayHours = normOf(person) / WORKDAYS;
-  for (const { from, hours: away } of takenBy(timeOff, person.id)) {
+  for (const { from, hours: away } of takenBy(timeOff, person)) {
     if (away === undefined || away === null) continue;
     const day = dayNumber(from);
-    hours.set(day, Math.min(dayHours, (hours.get(day) ?? 0) + Math.max(0, away)));
+    hours.set(day, Math.min(workdays.longestOn(day), (hours.get(day) ?? 0) + Math.max(0, away)));
   }
-  return { days: wholeDaysOff(timeOff, person.id), hours };
+  return { days: wholeDaysOff(timeOff, person), hours };
 }
 
-/** The working days of a week off, and the hours of its part-day absences. */
-function awayInWeek(away: Away, monday: number): readonly [number, number] {
-  let [daysOff, partHours] = [0, 0];
-  for (let day = monday; day < monday + WORKDAYS; day++) {
-    if (away.days.has(day)) daysOff++;
-    else partHours += away.hours.get(day) ?? 0;
-  }
-  return [daysOff, partHours];
-}
-
-/** The hours a month spread over the working days of the week not off, each day by its own month. */
-function monthHoursIn(away: Away, monday: number, hoursMonth: number): number {
-  let hours = 0;
-  for (let day = monday; day < monday + WORKDAYS; day++) {
-    if (!away.days.has(day)) hours += hoursMonth / workingDays(...monthOf(day));
-  }
-  return hours;
-}
-
-/**
- * A person's capacity in each week by its Monday's day number, by their hours a month when set (`hoursMonth`), else by
- * their weekly norm.
- */
+/** A person's capacity in each week by its Monday's day number, on their working days. */
 export function capacityOf(
   timeOff: readonly Absence[],
-  person: Worker,
-  hoursMonth: number | undefined,
+  person: string,
+  workdays: Workdays,
 ): (monday: number) => Capacity {
-  const away = awayOf(timeOff, person);
+  const away = awayOf(timeOff, person, workdays);
   return (monday) => {
-    const [offDays, partHours] = awayInWeek(away, monday);
-    const hours =
-      hoursMonth === undefined
-        ? (normOf(person) * (WORKDAYS - offDays)) / WORKDAYS
-        : monthHoursIn(away, monday, hoursMonth);
+    const week = Array.from({ length: WEEK }, (_, place) => monday + place).filter(workdays.isOn);
+    const worked = week.filter((day) => !away.days.has(day));
+    const partHours = worked.reduce((sum, day) => sum + (away.hours.get(day) ?? 0), 0);
+    const hours = worked.reduce((sum, day) => sum + workdays.hoursOn(day), 0);
+    const offDays = week.length - worked.length;
     return { norm: Math.max(0, tenth(hours - partHours)), offDays, offHours: tenth(partHours) };
   };
 }

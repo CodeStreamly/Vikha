@@ -14,7 +14,7 @@ import type { Change, LogEntry } from './history.ts';
 import type { GanttProject } from './project.ts';
 
 import type { GanttCharter } from './charter.ts';
-import type { PersonCard } from './personCard.ts';
+import type { PersonCard, PersonWeek } from './personCard.ts';
 import type { PlanSync } from './planSync.ts';
 import type { TimeOffEntry } from './timeOff.ts';
 
@@ -77,6 +77,8 @@ export interface GanttPerson {
   picture?: string | null;
   /** Their card; absent until something is said of them, and for one who may not see it. */
   card?: PersonCard;
+  /** The working weeks set for them, the earliest first; none: Monday to Friday. */
+  weeks?: PersonWeek[];
 }
 
 /** An invoice of a payment. */

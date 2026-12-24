@@ -10,12 +10,13 @@ interface Kept {
   error?: string;
 }
 
-/** The cards over HTTP: what a card says and the change, over the length of the history it was opened with. */
+/** The cards over HTTP: what a card says, the weeks its person works and the change, over the history it was opened with. */
 export function httpPersonCards(fetchFn: Fetch<'POST'>): CardsStore {
   return {
     save: async (person, { action, by, comment, summary }) => {
       const { log = [], ...said } = person.card ?? {};
-      const card = { ...{ role: '', email: '', chat: '', tz: '' }, ...said };
+      const weeks = person.weeks === undefined ? {} : { weeks: person.weeks };
+      const card = { ...{ role: '', email: '', chat: '', tz: '' }, ...said, ...weeks };
       const sent = jsonRequest('POST', { seen: log.length, card, change: { action, by, comment, summary } });
       const reply = await fetchFn(`/api/people/${encodeURIComponent(person.id)}/card`, sent);
       return { ...person, ...(await answered(reply, holds<Kept>('person'))).person };

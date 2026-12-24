@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The cards of the studio's people but the PM, whose seat its newcomer takes: how each is reached, what they do and, of
- * two, the agreement they work under.
+ * The cards of the studio's people but the PM, whose seat its newcomer takes: how each is reached, what they do, the
+ * agreement two of them work under and the week one of them works.
  */
-import type { CardAgreement } from '@vikha/domain';
+import type { CardAgreement, PersonWeek } from '@vikha/domain';
 import type { DemoCard } from '../../application/ports.ts';
 import { addDays } from '../../domain/days.ts';
+import { mondayFrom } from './calendar.ts';
 import { studioFile } from './sources.ts';
 
 /** A year in days. */
@@ -35,15 +36,20 @@ function agreementsOn(day: string): ReadonlyMap<string, CardAgreement> {
   ]);
 }
 
+/** The working weeks known on this day, by the person: one works four long days from the next Monday on. */
+function weeksOn(day: string): ReadonlyMap<string, PersonWeek[]> {
+  return new Map([['acct-omar', [{ from: mondayFrom(addDays(day, 1)), hours: [8, 8, 8, 8, 0, 0, 0] }]]]);
+}
+
 /** The cards of the studio's people on this day. */
 export function studioCards(day: string): readonly DemoCard[] {
   const { people, seat, timezone } = studioFile();
-  const agreements = agreementsOn(day);
+  const [agreements, weeks] = [agreementsOn(day), weeksOn(day)];
   return people
     .filter(([person]) => person !== seat)
     .map(([person, name, email, , role]) => {
       const chat = `@${(name.split(' ')[0] ?? name).toLowerCase()}`;
       const contacts = { role: role.charAt(0).toUpperCase() + role.slice(1), email, chat, tz: timezone };
-      return { person, card: { ...contacts, ...agreements.get(person) } };
+      return { person, card: { ...contacts, ...agreements.get(person), weeks: weeks.get(person) ?? [] } };
     });
 }

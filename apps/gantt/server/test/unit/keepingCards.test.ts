@@ -6,9 +6,17 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { cardShown, changedCard, type CardSent } from '../../src/domain/keepingCards.ts';
+import { changedCard, withCard, type CardSent } from '../../src/domain/keepingCards.ts';
 import { FieldRefusedError, RefusedError } from '../../src/domain/recording.ts';
-import { makeAgreement, makeCardChange, makeCardChanging, makeCardSent, makeCardStep, makeKeptCard } from '../cards.ts';
+import {
+  makeAgreement,
+  makeCardChange,
+  makeCardChanging,
+  makeCardFields,
+  makeCardSent,
+  makeCardStep,
+  makeKeptCard,
+} from '../cards.ts';
 
 /** No agreement at all. */
 const NO_AGREEMENT = { contract: 'none', contractFrom: null, contractTo: null, terms: '' } as const;
@@ -16,32 +24,32 @@ const NO_AGREEMENT = { contract: 'none', contractFrom: null, contractTo: null, t
 test('AC1: a first card is kept as sent, with no space around it, and what each field was before', () => {
   const changing = makeCardChanging({ change: makeCardChange({ comment: ' Met her ' }) });
   const { card, step } = changedCard(null, makeCardSent({ role: ' Developer ', chat: ' @dana ', email: '' }), changing);
-  assert.deepEqual(card, { ...makeCardSent({ email: '' }), ...NO_AGREEMENT });
+  assert.deepEqual(card, { ...makeCardFields(NO_AGREEMENT), email: '' });
   assert.deepEqual(step, makeCardStep({ comment: 'Met her', before: { role: '', chat: '', tz: '' } }));
 });
 
 test('AC2: one who is sent the agreement changes it, and only what changed is told', () => {
   const sent = { ...makeCardSent(), ...makeAgreement({ contractTo: null, terms: ' By the month ' }) };
   const { card, step } = changedCard(makeKeptCard(), sent, makeCardChanging());
-  assert.deepEqual(card, { ...makeCardSent(), ...makeAgreement({ contractTo: null, terms: 'By the month' }) });
+  assert.deepEqual(card, makeCardFields({ contractTo: null, terms: 'By the month' }));
   assert.deepEqual(step.before, { contractTo: '2026-12-31', terms: 'By the hour' });
 });
 
 test('AC2: the agreement left out by one who is sent it stays as it was', () => {
   const { card } = changedCard(makeKeptCard(), makeCardSent({ role: 'Lead' }), makeCardChanging());
-  assert.deepEqual(card, { ...makeCardSent({ role: 'Lead' }), ...makeAgreement() });
+  assert.deepEqual(card, { ...makeCardFields(), role: 'Lead' });
 });
 
 test('AC2: with no agreement its days are gone, and its terms stay', () => {
   const sent = { ...makeCardSent(), ...makeAgreement({ contract: 'none' }) };
   const { card } = changedCard(makeKeptCard(), sent, makeCardChanging());
-  assert.deepEqual(card, { ...makeCardSent(), ...NO_AGREEMENT, terms: 'By the hour' });
+  assert.deepEqual(card, makeCardFields({ ...NO_AGREEMENT, terms: 'By the hour' }));
 });
 
 test('AC3: whatever one who is not sent the agreement sends of it, it stays and is told in no line', () => {
   const sent = { ...makeCardSent({ role: 'Lead' }), ...makeAgreement({ contract: 'employee', terms: 'Mine' }) };
   const { card, step } = changedCard(makeKeptCard(), sent, makeCardChanging({ isAgreementSeen: false }));
-  assert.deepEqual(card, { ...makeCardSent({ role: 'Lead' }), ...makeAgreement() });
+  assert.deepEqual(card, { ...makeCardFields(), role: 'Lead' });
   assert.deepEqual(step.before, { role: 'Developer' });
 });
 
@@ -84,8 +92,10 @@ test('a card is shown with its history, only a line that tells nothing of the ag
   const [open, closed, both] = [{ role: '' }, { terms: '' }, { role: '', contractFrom: null }];
   const log = [open, closed, both].map((before) => makeCardStep({ before }));
   const line = { ...makeCardChange(), at: makeCardStep().at };
-  assert.deepEqual(cardShown(makeKeptCard({ log })), {
-    ...{ ...makeCardSent(), ...makeAgreement() },
-    log: [{ ...line, money: false }, line, line],
+  const dana = { id: 'dev-1', name: 'Dana', short: 'D', norm: 40 };
+  assert.deepEqual(withCard(dana, makeKeptCard({ log })), {
+    ...dana,
+    card: { ...makeCardSent(), ...makeAgreement(), log: [{ ...line, money: false }, line, line] },
+    weeks: [],
   });
 });

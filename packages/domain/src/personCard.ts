@@ -5,7 +5,7 @@
  *
  * @remarks
  * The contacts are for everyone who sees people. The agreement is for those who see money too and for the person: the
- * server leaves it out of the card of anyone else.
+ * server leaves it out of the card of anyone else. The weeks they work are saved with it (`workingWeek.ts`).
  */
 import type { Change, LogEntry } from './history.ts';
 
@@ -35,6 +35,13 @@ export const AGREEMENT_FIELDS = [
   'contractTo',
   'terms',
 ] as const satisfies readonly (keyof CardAgreement)[];
+
+/** The hours of each day of a person's week, Monday first (0: not worked), from a day until the next week set for them. */
+export interface PersonWeek {
+  /** `YYYY-MM-DD`. */
+  from: string;
+  hours: number[];
+}
 
 /** One change of a card. */
 export interface CardLine extends LogEntry<'person.edit'> {
