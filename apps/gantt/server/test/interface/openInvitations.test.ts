@@ -31,6 +31,8 @@ import {
 
 /** Omar's address. */
 const OMAR = makeEmail('omar');
+/** What somebody who is not signed in is answered. */
+const UNSIGNED = [401, { error: 'Sign in first' }] as const;
 
 /** What the browser is answered about the invitations that wait for it at this address. */
 function waitingAt(browser: HostBrowser, origin = NET): Promise<AnswerAt> {
@@ -40,6 +42,11 @@ function waitingAt(browser: HostBrowser, origin = NET): Promise<AnswerAt> {
 /** Accept the invitation of this workspace for this address. */
 function acceptAt(browser: HostBrowser, workspace = 'workspace-1', email = OMAR, origin = NET): Promise<AnswerAt> {
   return browser.ask(`${origin}/api/invitations/accept-open`, { method: 'POST', body: { workspace, email } });
+}
+
+/** Each answer's status beside its body. */
+function told(answers: readonly AnswerAt[]): unknown[] {
+  return answers.map(({ status, body }) => [status, body]);
 }
 
 /** The names of the workspaces that wait for the browser at this address. */
@@ -129,13 +136,7 @@ test('AC3: a name another copy marked, or one kept on a copy on the internet, is
   holding(machine, HOME, [makeKeptSignIn({ slot, way: elsewhere, entered: [] })]);
   holding(net, NET, [makeKeptSignIn({ slot, way: makeNameWay('Omar'), entered: [] })]);
   const answers = [await waitingAt(machine.browser, HOME), await waitingAt(net.browser)];
-  assert.deepEqual(
-    answers.map(({ status, body }) => [status, body]),
-    [
-      [401, { error: 'Sign in first' }],
-      [401, { error: 'Sign in first' }],
-    ],
-  );
+  assert.deepEqual(told(answers), [UNSIGNED, UNSIGNED]);
 });
 
 test('AC3: an account whose address nobody vouches for is nobody here, whatever its session', async () => {
@@ -150,13 +151,7 @@ test('AC3: somebody not signed in sees no invitation and accepts none', async ()
   const copy = await waitingCopy();
   await invited(copy);
   const answers = [await waitingAt(copy.browser), await acceptAt(copy.browser)];
-  assert.deepEqual(
-    answers.map(({ status, body }) => [status, body]),
-    [
-      [401, { error: 'Sign in first' }],
-      [401, { error: 'Sign in first' }],
-    ],
-  );
+  assert.deepEqual(told(answers), [UNSIGNED, UNSIGNED]);
 });
 
 test('AC3: an accept of one used, of none kept there and of a malformed one is refused with its reason', async () => {

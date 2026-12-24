@@ -20,6 +20,7 @@ FORMS = task_shape.forms()
 SKILLS = Path(__file__).resolve().parents[3] / ".claude/skills"
 HEADING = re.compile(r"(?m)^### (.+)$")
 NOTHING = ["every open task has its shape, label, milestone and epic"]
+UNSAID = ['neither in the feature form nor with a "Done when": #7']
 
 
 def body(labels: tuple[str, ...], criteria: int = 0) -> str:
@@ -79,30 +80,21 @@ def test_ac1_a_guard_or_infrastructure_task_is_in_the_feature_form_or_says_what_
 
 
 @pytest.mark.parametrize(
-    "said",
+    ("text", "told"),
     [
-        "**Done when**:\n- Only its owner sees it.",
-        "### Done when\n\nThe test passes.",
-        "Done when: `pull` names it.",
+        ("**Done when**:\n- Only its owner sees it.", NOTHING),
+        ("### Done when\n\nThe test passes.", NOTHING),
+        ("Done when: `pull` names it.", NOTHING),
+        ("Why it is needed.", UNSAID),
+        ("**Done when.**", UNSAID),
+        ("**Done when.**\n\n### Notes\n\nNothing yet.", UNSAID),
+        ("It is done when the test passes.", UNSAID),
     ],
 )
-def test_ac1_a_done_when_is_read_however_it_is_marked_up(said: str) -> None:
-    assert named(replace(SPRINT, labels=("guard",), body=said)) == NOTHING
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "Why it is needed.",
-        "**Done when.**",
-        "**Done when.**\n\n### Notes\n\nNothing yet.",
-        "It is done when the test passes.",
-    ],
-)
-def test_ac1_a_guard_task_with_no_done_when_or_an_empty_one_is_named(text: str) -> None:
-    assert named(replace(SPRINT, labels=("guard",), body=text)) == [
-        'neither in the feature form nor with a "Done when": #7'
-    ]
+def test_ac1_a_guard_task_is_named_until_it_says_what_it_is_done_when_however_that_is_marked_up(
+    text: str, told: list[str]
+) -> None:
+    assert named(replace(SPRINT, labels=("guard",), body=text)) == told
 
 
 def test_ac1_a_security_hole_needs_only_the_line_naming_its_advisory_and_its_epic() -> None:
