@@ -17,13 +17,17 @@ import { makeSettingsServer } from '../../settingsServer.ts';
 
 /**
  * The settings window of Acme, holding its example, opened by its owner or by a member; the example's delete answers
- * `after`, or fails with it, and the workspace's delete keeps the name it was given in `steps`, or fails with `kept`.
+ * `after`, or fails with it, the workspace's delete keeps the name it was given in `steps`, or fails with `kept`, and
+ * the read of the settings fails with `unread` when there is one.
  */
-async function openedBy(role: 'owner' | 'member', answers: { after?: WorkspaceView | Error; kept?: Error } = {}) {
-  const { after = makeWorkspaceView(), kept } = answers;
+async function openedBy(
+  role: 'owner' | 'member',
+  answers: { after?: WorkspaceView | Error; kept?: Error; unread?: Error } = {},
+) {
+  const { after = makeWorkspaceView(), kept, unread } = answers;
   const [steps, reported]: [string[], ReturnType<typeof reporter>] = [[], reporter()];
   const views = {
-    read: () => Promise.resolve(makeWorkspaceView({ example: true })),
+    read: () => (unread === undefined ? Promise.resolve(makeWorkspaceView({ example: true })) : Promise.reject(unread)),
     save: () => Promise.reject(new Error('unused')),
     clearExample: () => {
       steps.push('clear');
@@ -65,6 +69,11 @@ void test('#386 AC5: an example the server does not delete stays offered with th
     [refused.steps, 'onExampleDelete' in refused.window.props(), refused.reports, failing.reports],
     [['clear'], true, [], [['HTTP 502', { action: 'delete the example' }]]],
   );
+});
+
+void test('#386 AC5: an owner whose settings could not be read is offered the workspace’s delete alone', async () => {
+  const { window, reports } = await openedBy('owner', { unread: new Error('HTTP 502') });
+  assert.deepEqual([Object.keys(window.props()), reports.length], [['onWorkspaceDelete'], 1]);
 });
 
 void test('#381: the owner deletes the workspace from its settings by its name; a refusal is the form’s to say', async () => {

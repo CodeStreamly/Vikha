@@ -124,15 +124,15 @@ void test('AC1: a window the browser holds back is told to the person', async ()
   await assert.rejects(makeConnecting(true).connect(), /The browser did not open the window/u);
 });
 
-/** The page the account comes back to, drawn for a person who reads in this language: its words, and what it did. */
-function cameBack(lang: string): readonly [string[], string[]] {
+/** The page the account comes back to, drawn for a person who reads in this language: its words, what it did, its tones. */
+function cameBack(lang: string): readonly [string[], string[], string[]] {
   const [steps, page]: [string[], ReturnType<typeof makeDrawnPage>] = [[], makeDrawnPage(design, lang)];
   sayCameBack({ ...page.window, BroadcastChannel: makeChannels(steps), close: () => void steps.push('close') });
-  return [page.words(), steps];
+  return [page.words(), steps, page.tones()];
 }
 
-void test('AC1: the page the account comes back to says so, closes itself, and tells in the person’s language where to go', () => {
-  const [[english, steps], [ukrainian]] = [cameBack('en'), cameBack('uk')];
-  assert.deepEqual([english, steps], [['Done: go back to Vikha'], ['say back', 'hang up', 'close']]);
+void test('AC1: the page the account comes back to says so as good news, closes itself, and tells in the person’s language where to go', () => {
+  const [[english, steps, tones], [ukrainian]] = [cameBack('en'), cameBack('uk')];
+  assert.deepEqual([english, steps, tones], [['Done: go back to Vikha'], ['say back', 'hang up', 'close'], ['good']]);
   assert.notDeepEqual(ukrainian, english);
 });

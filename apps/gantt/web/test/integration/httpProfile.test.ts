@@ -6,10 +6,15 @@ import { test } from 'node:test';
 import { httpProfile } from '../../src/infrastructure/httpProfile.ts';
 import { fakeServer } from '../fixtures.ts';
 
-/** The endpoints over a server that answers every request so; its requests go to `calls`. */
-function profileOver(status: number, body: unknown): ReturnType<typeof httpProfile> & { readonly calls: string[] } {
+/** The endpoints over a server that answers every request so, a photo as a PNG or with no type; its requests go to `calls`. */
+function profileOver(
+  status: number,
+  body: unknown,
+  type: string | null = 'image/png',
+): ReturnType<typeof httpProfile> & { readonly calls: string[] } {
   const { calls, fetchFn } = fakeServer(status, body);
-  const picture = { headers: new Headers({ 'Content-Type': 'image/png' }), arrayBuffer: () => Promise.resolve(BYTES) };
+  const headers = new Headers(type === null ? {} : { 'Content-Type': type });
+  const picture = { headers, arrayBuffer: () => Promise.resolve(BYTES) };
   return { calls, ...httpProfile(async (input, init) => ({ ...(await fetchFn(input, init)), ...picture })) };
 }
 
@@ -39,6 +44,16 @@ void test('AC6: the photo is read by its person as a picture, and as none when t
     [await some.picture('a/b'), await none.picture('dev-1'), some.calls],
     ['data:image/png;base64,iVBOR/8=', null, ['GET /api/people/a%2Fb/picture']],
   );
+});
+
+void test('AC9: a change the server does not say it kept is a failure, never taken for kept', async () => {
+  const [unsaid, denied] = [profileOver(200, {}), profileOver(200, { kept: false })];
+  await assert.rejects(unsaid.keep('dev-1', { name: 'Dana Rivers' }), { message: 'HTTP 200' });
+  await assert.rejects(denied.keep('dev-1', { name: 'Dana Rivers' }), { message: 'HTTP 200' });
+});
+
+void test('AC6: a photo the server sends with no type is handed on with none', async () => {
+  assert.equal(await profileOver(200, null, null).picture('dev-1'), 'data:;base64,iVBOR/8=');
 });
 
 void test('AC9: a photo that cannot be read is said so, never taken for none', async () => {

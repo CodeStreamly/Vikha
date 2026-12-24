@@ -62,10 +62,14 @@ export async function openDesignSystem(): Promise<DesignSystem> {
   return browser.Vikha;
 }
 
-/** A page of its own drawn to text: the window it mounts into, and the words a person reads on it, piece by piece. */
+/**
+ * A page of its own drawn to text: the window it mounts into, the words a person reads on it, piece by piece, and the
+ * tone each toned piece is said in.
+ */
 interface DrawnPage {
   readonly window: PageHost<Pick<DesignSystem, 'InvitePage' | 'SignIn' | 'ToneText' | 'useI18n'>>;
   readonly words: () => string[];
+  readonly tones: () => string[];
 }
 
 /** A page drawn to text: its window, the strips above its content, its buttons and its menus' rows, as a person reads them. */
@@ -123,5 +127,6 @@ export function makeDrawnPage(vikha: DesignSystem, lang = 'en'): DrawnPage {
       [...drawn.matchAll(/<(h1|p|span class="vk-tonetext|button)\b.*?<\/(h1|p|span|button)>/gsu)].map(([piece]) =>
         textOf(piece),
       ),
+    tones: () => [...drawn.matchAll(/vk-tonetext--(?<tone>[a-z]+)/gu)].map((piece) => piece.groups?.['tone'] ?? ''),
   };
 }

@@ -75,6 +75,18 @@ void test('AC4: a new address saved opens the page the person is at there; the s
   assert.deepEqual([before, went], [[], ['https://lumen.vikha.local:8443//people?person=dev-1#setup=workspace']]);
 });
 
+/** The server that answers a save with the settings and no address in them. */
+const forgets = (next: WorkspaceSetup): Promise<WorkspaceSetup> => {
+  const { address: _address, ...kept } = next;
+  return Promise.resolve(kept);
+};
+
+void test('AC4: a save answered with no address in it leaves the person where they are', async () => {
+  const { save, went } = opened([AT_ACME], forgets);
+  await save('lumen');
+  assert.deepEqual(went, []);
+});
+
 void test('AC2, AC3: a save the server refuses goes nowhere, and its reason is the settings’ to say', async () => {
   const { save, went } = opened([AT_ACME], () => Promise.reject(new Error('This address is not available')));
   await assert.rejects(save('lumen'), /not available/u);

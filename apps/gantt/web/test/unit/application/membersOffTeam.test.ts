@@ -88,9 +88,11 @@ void test('AC3: a save answered once the card is on the team keeps the row it wa
   );
 });
 
-void test('AC2: one off the team who said who they are in the tracker is listed under that person, who leaves', async () => {
+void test('AC2: one off the team who said who they are in the tracker is listed under that person, who alone leaves', async () => {
   const viewer = { email: makeEmail('Omar'), member: 'dev-1' };
-  assert.deepEqual(await rowsFor(viewer, [makeDana(), makeLina(), makeOmar()]), [
+  const nadia = makeDana({ email: makeEmail('nadia'), person: 'dev-2' });
+  assert.deepEqual(await rowsFor(viewer, [makeDana(), nadia, makeLina(), makeOmar()]), [
+    ['dev-2', undefined, 'member'],
     LINAS,
     ['dev-1', undefined, 'finance'],
   ]);
