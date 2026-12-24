@@ -125,8 +125,8 @@ export interface KeptClient {
   readonly id: string;
   readonly audience: ClientAudience;
   /**
-   * The client's secret, opened at each call, so a client written out or logged holds none; null, which is reported,
-   * when the copy's key no longer opens its seal.
+   * The client's secret, opened at each call, so a client written out or logged holds none; null, which is reported
+   * once, when the copy's key no longer opens its seal.
    */
   secret(): string | null;
 }

@@ -23,13 +23,20 @@ export class ClientStore extends SealedStore {
     this.#reporter = reporter;
   }
 
-  /** The secret in its seal; null, reported, when the copy's key does not open it. */
-  protected opened(sealed: string): string | null {
-    try {
-      return this.sealer.open(sealed);
-    } catch (error: unknown) {
-      this.#reporter.report(error, { source: 'sign-in client' });
-      return null;
-    }
+  /**
+   * What opens the secret in this seal at each call: null when the copy's key does not, which is reported the first time
+   * only, since every use of the client asks for its secret.
+   */
+  protected openerOf(sealed: string): () => string | null {
+    let isReported = false;
+    return () => {
+      try {
+        return this.sealer.open(sealed);
+      } catch (error: unknown) {
+        if (!isReported) this.#reporter.report(error, { source: 'sign-in client' });
+        isReported = true;
+        return null;
+      }
+    };
   }
 }

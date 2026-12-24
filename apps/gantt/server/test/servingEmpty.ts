@@ -24,7 +24,7 @@ import { folder, KeptReports, services } from './serving.ts';
 import { openSettingUp, type SettingUp } from './signInClients.ts';
 
 /** A database that holds nothing and tells of each query. */
-function openDatabase(log: (event: LogEvent) => void): Kysely<Database> {
+export function openDatabase(log: (event: LogEvent) => void): Kysely<Database> {
   const dialect = {
     createAdapter: () => new PostgresAdapter(),
     createDriver: () => new DummyDriver(),

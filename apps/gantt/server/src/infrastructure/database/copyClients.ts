@@ -69,7 +69,7 @@ export class DbCopyClients extends ClientStore implements CopyClients {
       audience: row.audience === null ? { kind: 'anyone' } : { kind: 'company', domain: row.audience },
       set: { by: row.set_by, at: row.at },
       tested: testedOf(row),
-      secret: () => this.opened(row.sealed_secret),
+      secret: this.openerOf(row.sealed_secret),
     };
   }
 

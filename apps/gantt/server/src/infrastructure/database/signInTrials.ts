@@ -28,7 +28,7 @@ export class DbSignInTrials extends ClientStore implements SignInTrials {
       ...{ attempt: row.attempt, id: row.client_id, audience: row.audience },
       set: { by: row.set_by, at: row.at },
       failure: row.failure === null ? null : { kind: row.failure, reason: row.reason },
-      secret: () => this.opened(row.sealed_secret),
+      secret: this.openerOf(row.sealed_secret),
     };
   }
 
