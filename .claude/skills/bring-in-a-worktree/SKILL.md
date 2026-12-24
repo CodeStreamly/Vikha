@@ -10,7 +10,8 @@ On the owner's Mac, the main session hands each task to the `worker` subagent (`
 `scripts/worktree_create.sh`, which makes `.claude/worktrees/<name>` on branch `worktree-<name>` and runs
 `bash scripts/setup.sh` there. A name is never reused before its branch is merged: Claude Code overwrites the
 branch `worktree-<name>` without checking. The main session gives each worker its board issue number in the
-brief; the tie between the work and the issue is the commit footer (every feat, fix or perf commit says
+brief, and the outside facts the work needs (`agents/context7.md`); the tie between the work and the issue is the
+commit footer (every feat, fix or perf commit says
 `Refs #<n>`, the last one `Closes #<n>`; `workflow/commit-messages.md`). In its worktree an agent changes files and
 checks them with the stages' own commands, and never commits, pushes, merges or touches another branch: the gate
 runs only in the main copy (`scripts/checks/sandbox_exit_guard.py`), and so does the app. The main session brings
