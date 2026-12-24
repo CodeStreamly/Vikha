@@ -80,21 +80,21 @@ Not stages: they judge a commit or an edit as it happens. Each is a tested scrip
 
 ## On GitHub
 
-The gate runs on GitHub Actions too, on Linux, on every pull request and every push to `main`
-(`.github/workflows/quality.yml`): every stage `scripts/quality.sh --list` names, the server's database tests on a
-throwaway PostgreSQL 17, and `image` in a job of its own. Left out, each for its reason in the workflow: `restore`
-(no team's dumps), `dup:semantic` (its model), the full `mutation:*` runs and `public-ready`. Linux has no Seatbelt,
-so the stages run unsandboxed there and the run records no green tree: the local run stays what a commit needs; CI
-is the same check where the owner's Mac is not, such as a pull request from a cloud agent.
+The gate is the local run on the owner's Mac: GitHub repeats no stage and no test by itself, and starts by itself
+only what takes a minute or two (`.claude/rules/workflow/github-runs-only-short-work.md`; each workflow's header in
+`.github/workflows/` says what it is for). Two workflows start by hand only (Actions → the workflow → Run workflow):
 
-One check runs only there, since it needs Docker: `.github/workflows/copy-back.yml` brings a copy back from an old
-copy's folder with real containers and a real dump (`scripts/checks/copy_back.sh`), when the bundle, the image, the
-migrations or the workspaces' store change.
+- `quality.yml`, the gate on Linux: the stages its header names, the server's database tests on a throwaway
+  PostgreSQL, and `image` in a job of its own. Linux has no Seatbelt, so the stages run unsandboxed there and the run
+  records no green tree. A pull request is not gated there: its branch is brought into the Mac's copy and gated
+  (`.claude/rules/agents/cloud-sessions.md`).
+- `footprint.yml`, how light a copy is, which only Docker can measure: started on the release's branch as the last
+  step before the release is merged, it measures a new copy (`scripts/checks/footprint.sh`) and commits the numbers
+  onto the release's pull request. On any other branch it only prints them.
 
-How light a copy is can only be measured with Docker too: `.github/workflows/footprint.yml` starts a new copy on the
-release's pull request, enters its demo workspace, waits three minutes, reads its containers over five more
-(`scripts/checks/footprint.sh`) and commits the numbers onto that pull request. The release is merged once that commit
-is at its tip and green. Run by hand on any other branch, the workflow only prints the numbers.
+One check runs only on GitHub, since it needs Docker, and by itself, since it takes two minutes:
+`.github/workflows/copy-back.yml` brings a copy back from an old copy's folder with real containers and a real dump
+(`scripts/checks/copy_back.sh`), when the bundle, the image, the migrations or the workspaces' store change.
 
 The repository is public, so GitHub's own security scanning runs on it at no cost. It is set in the repository's
 Settings → Advanced Security, not in a file, so nothing here can switch it off. An alert there is read like a red

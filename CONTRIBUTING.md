@@ -101,8 +101,9 @@ package.json       the pnpm workspace (the Gantt page, the checks); pnpm-workspa
 - Node: one pnpm workspace; `pnpm install` at the root. Every version, Node and Python, is in one catalog: `catalog:`
   in `pnpm-workspace.yaml`, `[tool.uv] constraint-dependencies` in the root `pyproject.toml`; manifests name
   dependencies without versions.
-- Checks: `bash scripts/quality.sh` runs every test and gate locally, before every push. GitHub Actions runs only
-  the commit-message check and release-please; the tests and gates are not repeated there.
+- Checks: `bash scripts/quality.sh` runs every test and gate locally, before every push. GitHub starts by itself
+  only what takes a minute or two (the commit-message check, release-please, the images); the tests and gates are
+  not repeated there, so a pull request is gated on the maintainer's machine before it is merged.
 - Deploy: none yet. The app runs on its host's own machine.
 
 ## Questions and problems

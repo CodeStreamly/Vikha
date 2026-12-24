@@ -1,20 +1,20 @@
-# The quality gate (scripts/quality.sh) on every pull request and every push to main (#270). The local run on the
-# owner's Mac stays the gate for a commit (it records the green tree the commit gate trusts); this run is the same
-# check where that Mac is not: a cloud agent's pull request, an outside contribution, a commit that skipped the hook.
+# The quality gate (scripts/quality.sh) on Linux, started by hand only (Actions → quality → Run workflow, on the
+# branch to check). The gate is the local run on the owner's Mac: it records the green tree a commit needs, and a
+# pull request from a cloud agent or an outside contributor is brought into the Mac's copy and gated there before
+# it reaches main. GitHub starts by itself only what takes a minute or two (Docs/Quality.md → On GitHub), so this
+# run is for the case a Linux answer is wanted.
 # Nothing here records a green tree: on Linux there is no Seatbelt (sandbox-exec), so the stages run unsandboxed.
 #
-# Every stage `--list` names runs here, so a new stage joins CI by itself, except:
+# Every stage `--list` names runs here, so a new stage joins this run by itself, except:
 #   image             its own job below (Docker build and a throwaway PostgreSQL, a few minutes)
-#   restore           loads a team's newest dump (VIKHA_BACKUPS); CI has no team's dumps
+#   restore           loads a team's newest dump (VIKHA_BACKUPS); a runner has no team's dumps
 #   dup:semantic      needs a 548 MB embedding model; the local gate runs it where the model is
 #   mutation:*        the full mutation runs (`--mutation`), minutes each; the *:mutation-changed stages do run here
 #   public-ready      needs VIKHA_PRIVATE_WORDS, a list that is never in git; run by name before going public
 name: quality
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,7 +23,7 @@ permissions:
 
 concurrency:
   group: quality-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   stages:

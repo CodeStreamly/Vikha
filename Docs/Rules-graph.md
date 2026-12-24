@@ -133,6 +133,7 @@ flowchart LR
   subgraph dir_workflow ["workflow"]
     workflow_commit_messages["commit-messages"]
     workflow_done_means["done-means"]
+    workflow_github_runs_only_short_work["github-runs-only-short-work"]
     workflow_never["never"]
     workflow_pull_request_review["pull-request-review"]
     workflow_session_task_list["session-task-list"]
@@ -203,6 +204,9 @@ flowchart LR
   workflow_done_means --> agents_defects
   workflow_done_means --> agents_gate
   workflow_done_means --> workflow_staged_pull_requests
+  workflow_github_runs_only_short_work --> agents_cloud_sessions
+  workflow_github_runs_only_short_work --> agents_gate
+  workflow_github_runs_only_short_work --> versioning_who_changes_a_version
   workflow_tasks --> agents_defects
   workflow_tasks --> code_documentation_design_marks
   workflow_tasks --> workflow_task_copy
