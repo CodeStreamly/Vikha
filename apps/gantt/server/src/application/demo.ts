@@ -21,15 +21,7 @@ import type { ProfilesService } from './profiles.ts';
 import { decideDemo, type DecidingParts } from './demoDecisions.ts';
 import { cardDemo, type CardingParts } from './demoCards.ts';
 import { askDemo, type AskingParts } from './demoTimeOff.ts';
-
-/** Why the demo's first changes were made, as its history says. */
-const SET_UP = 'Set up with the demo';
-
-/** Why its later changes were made, before the day it was caught up to. */
-const MOVED_ON = 'The demo moved on to ';
-
-/** Matches every reason the demo's own changes are made for ({@link reasonOf}), as PostgreSQL and JavaScript read it. */
-export const EXAMPLE_REASON = `^(${SET_UP}|${MOVED_ON}[0-9]{4}-[0-9]{2}-[0-9]{2})$`;
+import { reasonOf, SET_UP } from './exampleReasons.ts';
 
 /** The parts a demo is put in through: its plan, money, procurements, decisions, time off, cards and profiles. */
 interface DemoParts extends DecidingParts, AskingParts, CardingParts {
@@ -52,11 +44,6 @@ interface DemoFilling {
   readonly team: TeamAccess;
   readonly owner: string;
   readonly made: string;
-}
-
-/** Why the changes over this span were made. */
-function reasonOf(span: DemoSpan): string {
-  return span.after === null ? SET_UP : `${MOVED_ON}${span.upTo}`;
 }
 
 /**

@@ -6,10 +6,11 @@
  */
 import { randomUUID } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
-import type { TakenEventsStore } from '../../application/ports.ts';
+import type { CalendarTaken, TakenEventsStore } from '../../application/ports.ts';
 import type { MovedTimeOff } from '../../domain/keepingTimeOff.ts';
-import type { TakenEvent, TakenIn } from '../../domain/takingIn.ts';
-import { changing } from './changes.ts';
+import type { LinkedEvent, TakenEvent, TakenIn } from '../../domain/takingIn.ts';
+import { tellChanged } from './changes.ts';
+import { minuteOf } from './connection.ts';
 import { withinWorkspace, WorkspaceStore, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
 import { stepRow, timeOffRow } from './timeOff.ts';
@@ -35,44 +36,57 @@ function placed({ event, person, off }: TakenIn): Placed {
 /** The events of one workspace's calendars. */
 export class DbTakenEvents extends WorkspaceStore implements TakenEventsStore {
   /** What was taken in from the calendar of this key; null when it was never read. */
-  async taken(calendar: string): Promise<readonly TakenEvent[] | null> {
+  async taken(calendar: string): Promise<CalendarTaken | null> {
     const { db, scope } = this.in();
-    const own = db.selectFrom('calendars').select('id').where('workspace_id', '=', scope);
+    const own = db.selectFrom('calendars').select(['id', 'read_at']).where('workspace_id', '=', scope);
     const read = await own.where('calendar_key', '=', calendar).executeTakeFirst();
-    return read === undefined ? null : this.#events(db, read.id);
+    if (read === undefined) return null;
+    return { at: read.read_at === null ? null : minuteOf(read.read_at), events: await this.#events(db, read.id) };
   }
 
   /**
-   * Keep that the calendar was read and what was taken in from it now.
+   * Keep that the calendar was read at this minute and what was taken in from it then.
    *
    * @remarks
    * Two servers that read one calendar at once take turns on its row, and the second leaves out what the first took in.
+   * Whoever follows the workspace is told only of what was taken in: a reading that found nothing new changes no page.
    *
    * @throws RefusedError in a copy that holds no workspace.
    */
-  take(calendar: string, found: readonly TakenIn[]): Promise<void> {
-    const kept = changing(this.in(), async (trx) => {
-      const { id } = await trx
-        .insertInto('calendars')
-        .values({ calendar_key: calendar, workspace_id: this.scope })
-        .onConflict((held) => held.columns(['workspace_id', 'calendar_key']).doUpdateSet({ updated_at: sql`now()` }))
-        .returning('id')
-        .executeTakeFirstOrThrow();
+  take(calendar: string, found: readonly TakenIn[], at: string): Promise<void> {
+    const { db, scope } = this.in();
+    const kept = db.transaction().execute(async (trx) => {
+      const id = await this.#read(trx, calendar, at);
       const known = new Set((await this.#events(trx, id)).map(keyOf));
-      await this.#write(trx, id, found.filter((one) => !known.has(keyOf(one))).map(placed));
+      const fresh = found.filter((one) => !known.has(keyOf(one)));
+      if (fresh.length === 0) return;
+      await this.#write(trx, id, fresh.map(placed));
+      await tellChanged({ db: trx, scope });
     });
     return withinWorkspace(kept);
   }
 
+  /** Keep that the calendar was read at this minute; the id of its row, held until the transaction ends. */
+  async #read(trx: Transaction<Database>, calendar: string, at: string): Promise<string> {
+    const { id } = await trx
+      .insertInto('calendars')
+      .values({ calendar_key: calendar, workspace_id: this.scope, read_at: at })
+      .onConflict((held) =>
+        held.columns(['workspace_id', 'calendar_key']).doUpdateSet({ read_at: at, updated_at: sql`now()` }),
+      )
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return id;
+  }
+
   /** The events taken in from the calendar with this id. */
-  #events(db: Db, calendarId: string): Promise<TakenEvent[]> {
-    const own = db.selectFrom('calendar_events').select(['event', 'person']).where('workspace_id', '=', this.scope);
-    return own.where('calendar_id', '=', calendarId).execute();
+  #events(db: Db, calendarId: string): Promise<LinkedEvent[]> {
+    const own = db.selectFrom('calendar_events').where('workspace_id', '=', this.scope);
+    return own.where('calendar_id', '=', calendarId).select(['event', 'person', 'time_off_id as off']).execute();
   }
 
   /** Write the time off that begins with its first step, then the events: one statement a table, however many. */
   async #write(trx: Transaction<Database>, calendarId: string, events: readonly Placed[]): Promise<void> {
-    if (events.length === 0) return;
     const own = { workspace_id: this.scope };
     const begun = events.flatMap(({ id, begun: off }) => (off === null ? [] : [{ id, off }]));
     if (begun.length > 0) {

@@ -10,12 +10,8 @@ import { dayIn } from '../zone.ts';
 /** Milliseconds in an hour. */
 const HOUR_MS = 3_600_000;
 
-/** What an event is about and who made it. */
-interface About {
-  readonly id: string;
-  readonly summary: string;
-  readonly creator: string;
-}
+/** What an event is about, who made it, and which time off Vikha wrote it for, if it did. */
+type About = Pick<TimeOff, 'id' | 'summary' | 'creator' | 'wrote'>;
 
 /** When a timed event starts and ends. */
 interface Span {

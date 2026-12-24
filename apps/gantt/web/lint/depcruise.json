@@ -165,13 +165,13 @@
   "required": [
     {
       "name": "adapter-implements-a-port",
-      "comment": "An adapter of infrastructure/ stands behind a port of application/ports.ts, directly or through a module it builds on. The modules named in pathNot are helpers the adapters share (parsing, HTTP and the public-address check, the zone, the database's schema and queries, a workspace's settings as kept, the calendars' token, lists and spans, how Google is asked, the Atlassian answers' shapes and a site's shape, the key that seals a workspace's tokens, the demo studio's calendar, seeds, files, projects, people and work), not adapters; a new module is held as an adapter until it is named here.",
+      "comment": "An adapter of infrastructure/ stands behind a port of application/ports.ts, directly or through a module it builds on. The modules named in pathNot are helpers the adapters share (parsing, HTTP and the public-address check, the zone, the database's schema and queries, a workspace's settings as kept, the calendars' token, lists, spans and the ids of Vikha's own events, how Google is asked, the Atlassian answers' shapes and a site's shape, the key that seals a workspace's tokens, the demo studio's calendar, seeds, files, projects, people and work), not adapters; a new module is held as an adapter until it is named here.",
       "module": {
         "path": "^src/infrastructure/",
         "pathNot": [
           "^src/infrastructure/(parse|http|publicAddress|zone|settings|sealing)\\.ts$",
           "^src/infrastructure/database/(schema|agentTables|updateTables|decisionTables|timeOffTables|cardTables|keptWorkspace|rows|queries|connection)\\.ts$",
-          "^src/infrastructure/calendar/(token|pages|spans|consent)\\.ts$",
+          "^src/infrastructure/calendar/(token|pages|spans|consent|ownEvents)\\.ts$",
           "^src/infrastructure/google/asking\\.ts$",
           "^src/infrastructure/atlassian/(tasks|site|raw|issues|basics|shape)\\.ts$",
           "^src/infrastructure/demo/(calendar|random|sources|projects|people|work)\\.ts$"

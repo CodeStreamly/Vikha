@@ -106,7 +106,8 @@ test('AC1: a person lets an account in, is offered its calendars, and the one th
   assert.deepEqual(await copy.send(PATH), [200, { account: makeEmail(), calendars: offered }]);
   const saved = await copy.send('/api/workspace', 'PUT', saveOf({ account: makeEmail(), id: 'holidays', again: true }));
   const known = { account: makeEmail(), id: 'holidays', calendars, why: null };
-  assert.deepEqual([saved[0], { ...(calendarOf(saved) as object), syncedAt: '' }], [200, { ...known, syncedAt: '' }]);
+  const exchanged = { syncedAt: '', unwritten: 0 };
+  assert.deepEqual([saved[0], { ...(calendarOf(saved) as object), syncedAt: '' }], [200, { ...known, ...exchanged }]);
   assert.equal(JSON.stringify(saved).includes('key-1'), false);
   assert.deepEqual(await copy.send(PATH), [404, { error: 'No calendar is being connected; start again' }]);
 });

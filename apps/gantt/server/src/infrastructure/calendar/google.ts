@@ -17,12 +17,15 @@
 import { z } from 'zod';
 import type { TimeOffCalendar } from '../../application/ports.ts';
 import type { TimeOff } from '../../domain/timeOff.ts';
+import { writtenFor } from './ownEvents.ts';
 import { everyItem } from './pages.ts';
 import type { GoogleToken } from './token.ts';
 import { allDayOff, timedOff } from './spans.ts';
 
-/** The events of a calendar. */
-const EVENTS = 'https://www.googleapis.com/calendar/v3/calendars/';
+/** The address of the events of the calendar with this id. */
+export function eventsUrl(calendarId: string): string {
+  return `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;
+}
 
 /** Only what the chart reads of each event. */
 const FIELDS = 'items(id,status,summary,creator/email,start,end),nextPageToken';
@@ -44,8 +47,9 @@ type Event = z.infer<typeof EVENT>;
 /** One event as the days it covers, or null when it is cancelled or has neither a day nor a time. */
 function eventOff(event: Event, zone: string): TimeOff | null {
   if (event.status === 'cancelled') return null;
-  const about = { id: event.id, summary: event.summary, creator: event.creator.email.toLowerCase() };
-  const { start, end } = event;
+  const { id, summary, creator, start, end } = event;
+  const wrote = writtenFor(id);
+  const about = { id, summary, creator: creator.email.toLowerCase(), ...(wrote === null ? {} : { wrote }) };
   if (start.dateTime !== undefined && end.dateTime !== undefined) {
     return timedOff(about, { start: new Date(start.dateTime), end: new Date(end.dateTime) }, zone);
   }
@@ -63,7 +67,7 @@ export class GoogleCalendar implements TimeOffCalendar {
   /** The calendar with this id, read with this token and sender, its days in this zone. */
   constructor(calendarId: string, token: GoogleToken, zone: string) {
     this.key = calendarId;
-    this.#url = `${EVENTS}${encodeURIComponent(calendarId)}/events`;
+    this.#url = eventsUrl(calendarId);
     this.#token = token;
     this.#zone = zone;
   }

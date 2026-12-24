@@ -20,7 +20,7 @@ import { EntryService, type NamedCopy } from './application/entry.ts';
 import { planEventsOver } from './application/planEvents.ts';
 import { heldPeople } from './application/heldPeople.ts';
 import type { OwnSignIn } from './application/ownSignIn.ts';
-import type { ChangeFeed, PeopleStores, SettingsStore } from './application/ports.ts';
+import type { ChangeFeed, ErrorReporter, PeopleStores, SettingsStore } from './application/ports.ts';
 import { doorOf } from './application/signIn.ts';
 import { TeamAccess } from './application/teamAccess.ts';
 import { TrackerMatchService } from './application/trackerMatch.ts';
@@ -182,15 +182,21 @@ export function servicesOf(around: Around, workspace: CopyWorkspace): Services {
   };
 }
 
+/** What the copy's workspaces share beside its database: its own sign-in client, and where failures are told. */
+interface CopyHas {
+  readonly own: OwnSignIn;
+  readonly reporter: ErrorReporter;
+}
+
 /**
  * The copy's workspaces over its database: its first settled at the start (`settle`), with the task copy an older copy
  * kept moved into its folder; the others opened as requests name them, the environment speaking for none of them.
  */
-export async function copyOver(given: Env, db: Kysely<Database>, own: OwnSignIn): Promise<CopyWorkspaces> {
+export async function copyOver(given: Env, db: Kysely<Database>, { own, reporter }: CopyHas): Promise<CopyWorkspaces> {
   const { store, workspace } = await settle(given, db);
   const folders = new WorkspaceFolders(tasksRoot(given));
   if (workspace !== null) folders.moveOldTasks(workspace.id);
-  const ground = { env: given, db, store, folders, accounts: accountsOver(given, own) };
+  const ground = { env: given, db, store, folders, accounts: accountsOver(given, own), reporter };
   const belonging = new DbBelonging(db);
   const deps = {
     store,

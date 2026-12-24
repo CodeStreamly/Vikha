@@ -110,7 +110,7 @@ export function makeTeamCalendar(over: Partial<TeamCalendar> = {}): TeamCalendar
     { id: 'team-calendar', name: 'Time off', right: 'write' as const },
     { id: 'holidays', name: 'Holidays', right: 'read' as const },
   ];
-  const read = { syncedAt: '2026-12-03T14:05', why: null };
+  const read = { syncedAt: '2026-12-03T14:05', why: null, unwritten: 0 };
   return { account: 'dana@acme.example', id: 'team-calendar', calendars, ...read, ...over };
 }
 

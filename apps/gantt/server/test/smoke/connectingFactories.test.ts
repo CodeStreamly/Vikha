@@ -28,6 +28,8 @@ test('the service in memory keeps what it was asked, and gives Dana’s account 
   assert.deepEqual([accounts.begun.length, accounts.answered.length], [1, 1]);
   const calendar = accounts.opened('key-1', 'holidays', 'Europe/Kyiv');
   assert.deepEqual([calendar.key, await calendar.events(), accounts.opens.length], ['holidays', [], 1]);
+  const change = { kind: 'remove', event: 'event-1', offs: [] } as const;
+  assert.deepEqual([await calendar.change(change), accounts.changes], [true, [['holidays', change]]]);
   await assert.rejects(accounts.opened('key-1', 'gone', 'Europe/Kyiv').events(), /gone did not answer/);
   accounts.gives = new Error('no network');
   await assert.rejects(accounts.given(makeAnswer(), makeProof()), /no network/);

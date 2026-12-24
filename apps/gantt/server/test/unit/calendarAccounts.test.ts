@@ -149,7 +149,9 @@ test('a client whose secret cannot be opened asks nobody and says what to do', a
   const made = makeAccounts(ALLOWED, [], { ...makeCopyClient(), secret: () => null });
   const reason = 'This copy can no longer read the secret of its Google client; ask its owner to enter it again';
   assert.deepEqual([await given(made), made.provider.asked, made.asked], [failed(reason), [], []]);
-  await assert.rejects(made.accounts.opened('key-1', 'team', 'Europe/Kyiv').events(), { message: reason });
+  const calendar = made.accounts.opened('key-1', 'team', 'Europe/Kyiv');
+  await assert.rejects(calendar.events(), { message: reason });
+  await assert.rejects(calendar.change({ kind: 'remove', event: 'event-1', offs: [] }), { message: reason });
 });
 
 test('a calendar is read with the account’s key and the copy’s client', async () => {

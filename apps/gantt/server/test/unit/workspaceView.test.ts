@@ -73,7 +73,7 @@ test('#427 AC5: the connected calendar is told with its account and when it was 
   const read = await workspaceView(copy, { ...OWNER, email: makeEmail('Dana') });
   const { account, calendars, id } = makeConnected();
   const syncedAt = copy.parts().clock.minute();
-  assert.deepEqual(read?.teamCalendar, { account, id, calendars, syncedAt, why: null });
+  assert.deepEqual(read?.teamCalendar, { account, id, calendars, syncedAt, why: null, unwritten: 0 });
   assert.equal(JSON.stringify(read).includes('key-1'), false);
   connecting.accounts = () => null;
   assert.deepEqual([read.connectsCalendar, (await workspaceView(copy, OWNER))?.connectsCalendar], [true, false]);

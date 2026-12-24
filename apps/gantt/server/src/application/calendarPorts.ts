@@ -30,5 +30,5 @@ export interface CalendarAccounts {
   /** What the account gave for the answer its browser brought, proven by what it was asked with. */
   given(answer: SignInAnswer, proof: SignInProof): Promise<CalendarsGiven>;
   /** The account's calendar with this id, reached with the account's key, its days in this time zone. */
-  opened(key: string, id: string, zone: string): TimeOffCalendar;
+  opened(key: string, id: string, zone: string): Required<TimeOffCalendar>;
 }

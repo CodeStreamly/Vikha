@@ -19,7 +19,7 @@ type Drawn = NonNullable<WorkspaceSetup['teamCalendar']>;
 
 /** The window's calendar over the one held, as the person left it. */
 function drawn(held: TeamCalendar, over: Partial<Drawn> = {}): Drawn {
-  return { on: true, ...held, calendars: [...held.calendars], unwritten: 0, ...over };
+  return { on: true, ...held, calendars: [...held.calendars], ...over };
 }
 
 /** The window's calendar right after Dana's account offered its own. */
@@ -28,8 +28,8 @@ function justOffered(over: Partial<Drawn> = {}): Drawn {
   return drawn(makeTeamCalendar({ account, syncedAt: null }), { calendars: [...calendars], ...over });
 }
 
-void test('AC1: the window shows the calendar connected, its account and when it was read; none is shown as none', () => {
-  const held = makeTeamCalendar({ why: 'down' });
+void test('AC1 AC5: the window shows the calendar connected, when it was read and what it lacks; none is shown as none', () => {
+  const held = makeTeamCalendar({ why: 'down', unwritten: 2 });
   assert.deepEqual([calendarShown(held), calendarShown(null)], [drawn(held), null]);
 });
 

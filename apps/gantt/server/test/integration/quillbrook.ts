@@ -123,7 +123,8 @@ async function quillbrookLeave(db: Kysely<Database>, scope: Scope): Promise<void
   const change = makeTimeOffChange('timeOff.ask', { comment: 'quillbrook reason', summary: 'Quillbrook asked' });
   const step = { ...change, at: '2026-12-03T14:05' };
   const { id } = await new DbTimeOff(db, scope).add({ off: makeKeptTimeOff({ note: 'Quillbrook trip' }), step });
-  await new DbTakenEvents(db, scope).take('quillbrook-calendar', [{ event: 'event-1', person: 'dev-1', off: id }]);
+  const taken = [{ event: 'event-1', person: 'dev-1', off: id }];
+  await new DbTakenEvents(db, scope).take('quillbrook-calendar', taken, '2026-12-03T14:05');
 }
 
 /** The card of Quillbrook's person under the id of the copy's Dana, and a note on them by the address Acme's Dana has. */

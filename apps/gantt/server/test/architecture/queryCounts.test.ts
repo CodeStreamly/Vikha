@@ -5,9 +5,10 @@
  * the database once per row (an N+1) unseen.
  *
  * @remarks
- * A method handles a list when a parameter or its answer is an array, or the imported payments or a team file. It
- * counts as tested when an integration test that counts queries (`queriesOf`) calls it by name and names its class,
- * or a class that extends it. Private (`#`) and protected methods are reached through the public ones.
+ * A method handles a list when a parameter or its answer is an array, or the imported payments, a team file or what
+ * was taken in from a calendar. It counts as tested when an integration test that counts queries (`queriesOf`) calls
+ * it by name and names its class, or a class that extends it. Private (`#`) and protected methods are reached through
+ * the public ones.
  */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -21,7 +22,7 @@ const STORES = join(MIGRATIONS, '../../server/src/infrastructure/database');
 const INTEGRATION = join(MIGRATIONS, '../../server/test/integration');
 
 /** A type that carries many rows though it is no array. */
-const LIST_TYPES = /\[\]|\bImported\b|\bTeamToml\b/u;
+const LIST_TYPES = /\[\]|\bImported\b|\bTeamToml\b|\bCalendarTaken\b/u;
 
 /** A public method of a class: the class, what it extends, the method. */
 interface Method {

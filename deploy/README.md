@@ -200,10 +200,13 @@ settings → Connections → Team calendar, by one who may edit the settings. In
 - set the consent screen's publishing status to «In production», unless its users are «Internal»: Google ends a consent
   given to an app in «Testing» after seven days, and the calendar then has to be connected again.
 
-Disconnecting there forgets the key and keeps the time off; the access itself is taken away in the Google account
+Vikha then writes approved time off into that calendar and takes in what others put there, so the account needs the right
+to make changes to its events; with a calendar it may only read, Vikha only reads it, and the settings say so.
+
+Disconnecting there forgets the key and keeps the time off, and leaves the events Vikha wrote where they are; the access itself is taken away in the Google account
 (myaccount.google.com → Security → third-party connections). What `.env` sets, below, wins over the settings.
 
-With `TIME_OFF_CALENDAR_ID` in `.env`, the app reads the team's time off from that Google calendar with the PM's
+With `TIME_OFF_CALENDAR_ID` in `.env`, the app only reads the team's time off from that Google calendar with the PM's
 consent, given once:
 
 1. In Google Cloud, an OAuth client of the type «Desktop app»; its JSON saved as `secrets/google-oauth-client.json`.

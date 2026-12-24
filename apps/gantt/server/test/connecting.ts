@@ -10,17 +10,19 @@
  */
 import type { AccountCalendar } from '@vikha/domain';
 import { CalendarConnecting } from '../src/application/calendarConnecting.ts';
-import { connectedCalendar, type CalendarSources } from '../src/application/calendarReading.ts';
+import type { CalendarSources } from '../src/application/calendarReading.ts';
+import { connectedCalendar } from '../src/application/connectedCalendar.ts';
 import type { CalendarParts } from '../src/application/copyParts.ts';
 import type { CalendarAccounts, CalendarsGiven, ErrorReporter, TimeOffCalendar } from '../src/application/ports.ts';
 import type { SignInAnswer, SignInAsked, SignInProof } from '../src/application/signInPorts.ts';
 import type { CopyWorkspace } from '../src/application/workspace.ts';
 import { WorkspaceCalendar } from '../src/application/workspaceCalendar.ts';
 import { keptCalendar, type CalendarGrant } from '../src/domain/connectedCalendar.ts';
+import type { EventChange } from '../src/domain/shownTimeOff.ts';
 import type { TimeOff } from '../src/domain/timeOff.ts';
 import type { ConnectedCalendar, Workspace } from '../src/domain/workspace.ts';
 import { CountingSecrets, StoppedMoment } from './access.ts';
-import { MemoryTakenEvents } from './calendars.ts';
+import { makeCalendarSources, MemoryTakenEvents } from './calendars.ts';
 import { makeEmail } from './factories.ts';
 import { makeReturns, NOW } from './ownSignIn.ts';
 import type { MemoryTimeOff } from './timeOff.ts';
@@ -65,6 +67,8 @@ export class MemoryAccounts implements CalendarAccounts {
   ]);
   /** The key, the calendar and the zone of each calendar opened. */
   readonly opens: (readonly [string, string, string])[] = [];
+  /** Each change asked for, with the calendar it was asked of; all are made, and none is seen in the events. */
+  readonly changes: (readonly [string, EventChange])[] = [];
 
   /** Asked with the client of this id. */
   constructor(client = 'client-1') {
@@ -83,13 +87,17 @@ export class MemoryAccounts implements CalendarAccounts {
     return this.gives instanceof Error ? Promise.reject(this.gives) : Promise.resolve(this.gives);
   }
 
-  /** The calendar's events. */
-  opened(key: string, id: string, zone: string): TimeOffCalendar {
+  /** The calendar with this id. */
+  opened(key: string, id: string, zone: string): Required<TimeOffCalendar> {
     this.opens.push([key, id, zone]);
     const events = this.holds.get(id);
     const answered = (): Promise<readonly TimeOff[]> =>
       events === undefined ? Promise.reject(new Error(`${id} did not answer`)) : Promise.resolve(events);
-    return { key: id, events: answered };
+    const change = (asked: EventChange): Promise<boolean> => {
+      this.changes.push([id, asked]);
+      return Promise.resolve(true);
+    };
+    return { key: id, events: answered, change };
   }
 }
 
@@ -110,11 +118,8 @@ export class MemoryConnecting implements CalendarParts {
   sourcesOf(workspace: Workspace | null, zone: string): CalendarSources | null {
     const kept = workspace === null ? null : keptCalendar(workspace);
     if (kept === null) return null;
-    return {
-      calendar: connectedCalendar(kept, () => this.accounts(), zone),
-      taken: this.taken,
-      timeOff: this.#timeOff,
-    };
+    const calendar = connectedCalendar(kept, () => this.accounts(), zone);
+    return { ...makeCalendarSources(calendar, this.#timeOff), taken: this.taken };
   }
 }
 

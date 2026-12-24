@@ -64,7 +64,7 @@ async function teamCalendarOf(
   const { account, id, by } = connected;
   const calendars =
     by === email?.toLowerCase() ? connected.calendars : connected.calendars.filter((one) => one.id === id);
-  return { account, id, calendars, ...((await plans.calendarState()) ?? { syncedAt: null, why: null }) };
+  return { account, id, calendars, ...((await plans.calendarState()) ?? { syncedAt: null, why: null, unwritten: 0 }) };
 }
 
 /** The workspace's settings as the copy runs on them, as this person may see them; null in an empty copy. */

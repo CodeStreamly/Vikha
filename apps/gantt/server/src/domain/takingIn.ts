@@ -8,7 +8,7 @@
  * The events already there when a calendar is first read are approved, so nobody's load changes that day; one that
  * comes later waits for a decision. An event belongs to the people its title names; one naming nobody on the chart
  * belongs to whoever put it there (their `email` in the team), and one of nobody is left alone. The same days of the
- * same person kept already are that time off, not a second one.
+ * same person kept already are that time off, not a second one. What Vikha wrote into a calendar is taken in by none.
  *
  * A calendar does not say why somebody is away, so what comes from it is of the kind `other`, the event's title its
  * note. Part of a day keeps its hours, at most the person's working day, a fifth of their week.
@@ -25,6 +25,11 @@ const WORKING_DAYS = 5;
 export interface TakenEvent {
   readonly event: string;
   readonly person: string;
+}
+
+/** An event taken in before, and the id of the time off it became. */
+export interface LinkedEvent extends TakenEvent {
+  readonly off: string;
 }
 
 /** An event taken in now: the time off that begins with it, or the id of the one kept already for the same days. */
@@ -63,7 +68,7 @@ function ownersOf(event: TimeOff, reading: Reading): readonly GanttPerson[] {
 }
 
 /** The hours the event takes of the person's day; null for whole days, and for more than part of a day may take. */
-function hoursOf({ hours }: TimeOff, { norm }: GanttPerson): number | null {
+export function hoursOf({ hours }: TimeOff, { norm }: GanttPerson): number | null {
   if (hours === null) return null;
   const taken = roundHalfEven(Math.min(hours, norm / WORKING_DAYS), 2);
   return taken > MAX_HOURS ? null : taken;
@@ -104,7 +109,8 @@ function sameKept({ off }: MovedTimeOff, kept: readonly KeptTimeOff[]): KeptTime
 export function takenIn(events: readonly TimeOff[], reading: Reading): TakenIn[] {
   const keyOf = ({ event, person }: TakenEvent): string => JSON.stringify([event, person]);
   const known = new Set((reading.before ?? []).map(keyOf));
-  return events.flatMap((event) =>
+  const others = events.filter(({ wrote }) => wrote === undefined);
+  return others.flatMap((event) =>
     ownersOf(event, reading).flatMap((person): TakenIn[] => {
       const of = { event: event.id, person: person.id };
       const off = begun(event, person, reading);

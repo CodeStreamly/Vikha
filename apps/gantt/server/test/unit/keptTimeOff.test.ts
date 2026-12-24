@@ -21,13 +21,17 @@ import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
 import { makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 
-/** The workspace's time off, its plan showing what is kept. */
-function makeSources(timeOff: MemoryTimeOff): TimeOffSources {
+/** The workspace's time off, its plan showing what is kept; `told` is called when the plan is told that it changed. */
+function makeSources(timeOff: MemoryTimeOff, told: () => void = () => undefined): TimeOffSources {
   const settings = makeWorkspaceSettings({ team: makeSeedTeam(), owner: makeEmail('pat') });
   const copy = { held: () => makeKeptWorkspace({ settings }), team: async () => teamFrom(makeSeedTeam()) };
   const { people } = makePeopleAway(['dev-1', 'pm-1']);
   const last = async () => ({ plan: makeEmptyPlan({ people, timeOff: [...(await timeOff.all())] }), notes: [] });
-  return { plans: { last }, copy, clock: { minute: () => '2026-12-09T14:05' }, timeOff };
+  const timeOffKept = (): Promise<void> => {
+    told();
+    return Promise.resolve();
+  };
+  return { plans: { last, timeOffKept }, copy, clock: { minute: () => '2026-12-09T14:05' }, timeOff };
 }
 
 /** Dana, a member, doing this to the time off with this id (null: it begins). */
@@ -42,6 +46,17 @@ test('AC1 AC6: a member asks today for their own, and takes back days whose last
   const [asked, back] = [await byDana(timeOff, 'timeOff.ask', null), await byDana(timeOff, 'timeOff.withdraw', 'own')];
   assert.deepEqual([asked.state, asked.asked], ['asked', '2026-12-09']);
   assert.deepEqual([back.state, back.log.map(({ at }) => at)], ['withdrawn', ['2026-12-09T14:05']]);
+});
+
+test('#427 AC1: the team’s calendar follows each change once it is kept, and none that was refused', async () => {
+  const [timeOff, told] = [new MemoryTimeOff(), [] as number[]];
+  const sources = makeSources(timeOff, () => told.push(timeOff.kept.size));
+  const asker = { access: ROLE_TEMPLATES.member, email: makeEmail() };
+  const asking = { asker, role: 'member' as const, change: makeTimeOffChange('timeOff.ask') };
+  await keepTimeOff(sources, { id: null, seen: 0, off: makeSentTimeOff() }, asking);
+  const unknown = { id: 'none', seen: 0, off: makeSentTimeOff() };
+  await assert.rejects(keepTimeOff(sources, unknown, asking), NotFoundError);
+  assert.deepEqual(told, [1]);
 });
 
 test('AC5: what a colleague asked for is not found by a member, and neither is what is not kept', async () => {

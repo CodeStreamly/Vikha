@@ -23,9 +23,9 @@ import type { SignInReturns } from '../../application/signInReturns.ts';
 import { askedWith, ownFetch, TOKEN_ENDPOINT, tokensFor, UNREADABLE } from '../google/asking.ts';
 import { CLAIMS } from '../google/claims.ts';
 import { fetchSend, HttpStatusError, type Send } from '../http.ts';
-import { GoogleCalendar } from './google.ts';
 import { everyItem } from './pages.ts';
 import { GoogleToken } from './token.ts';
+import { writtenCalendar } from './written.ts';
 
 /** What an account is asked for beside who it is: its list of calendars, and the events of each. */
 const CALENDAR_SCOPES = [
@@ -148,16 +148,19 @@ export class GoogleAccounts implements CalendarAccounts {
     }
   }
 
-  /** The calendar with this id, read as the account with this key; each reading fails while the client's secret cannot be read. */
-  opened(key: string, id: string, zone: string): TimeOffCalendar {
+  /** The calendar with this id, as the account with this key; it does not answer while the client's secret cannot be read. */
+  opened(key: string, id: string, zone: string): Required<TimeOffCalendar> {
     const secret = this.#kept.secret();
-    if (secret === null) return { key: id, events: () => Promise.reject(new Error(UNREADABLE)) };
+    if (secret === null) {
+      const unread = (): Promise<never> => Promise.reject(new Error(UNREADABLE));
+      return { key: id, events: unread, change: unread };
+    }
     const consent = {
       refresh_token: key,
       client_id: this.client,
       client_secret: secret,
       token_uri: TOKEN_ENDPOINT,
     };
-    return new GoogleCalendar(id, new GoogleToken(consent, this.#send), zone);
+    return writtenCalendar(id, new GoogleToken(consent, this.#send), zone);
   }
 }

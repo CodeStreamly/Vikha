@@ -26,8 +26,16 @@ import {
 import type { WorkspaceHolidays } from '@vikha/domain';
 import { CostsService } from './application/costs.ts';
 import { PaymentsService } from './application/money.ts';
-import { connectedCalendar, type CalendarSources } from './application/calendarReading.ts';
-import type { CalendarAccounts, Priorities, TaskSource, TeamSource, TimeOffCalendar } from './application/ports.ts';
+import type { CalendarSources } from './application/calendarReading.ts';
+import { connectedCalendar } from './application/connectedCalendar.ts';
+import type {
+  CalendarAccounts,
+  ErrorReporter,
+  Priorities,
+  TaskSource,
+  TeamSource,
+  TimeOffCalendar,
+} from './application/ports.ts';
 import { ProfilesService } from './application/profiles.ts';
 import { ProjectsService } from './application/projectChanges.ts';
 import { PlanService } from './application/refresh.ts';
@@ -130,7 +138,9 @@ export function trackerOf(env: Env, tasks: TaskSource): string | null {
 
 /**
  * The copy's environment, its database, its workspaces' store, their task copies and the accounts let in to their
- * calendars with the copy's client as it is now: what every workspace's parts are built over; and whether the environment may speak for the workspace, which only the copy's first may.
+ * calendars with the copy's client as it is now, and where what fails apart from any request is told: what every
+ * workspace's parts are built over; and whether the environment may speak for the workspace, which only the copy's
+ * first may.
  */
 interface Ground {
   readonly env: Env;
@@ -138,6 +148,7 @@ interface Ground {
   readonly store: DbWorkspaces;
   readonly folders: WorkspaceFolders;
   readonly accounts: () => CalendarAccounts | null;
+  readonly reporter: ErrorReporter;
   readonly isFirst: boolean;
 }
 
@@ -182,7 +193,7 @@ interface CalendarPlace extends Pick<CalendarSources, 'taken' | 'timeOff'> {
  * another; none without either, and in a copy that holds no workspace.
  */
 function calendarOf(
-  { isFirst, accounts }: Ground,
+  { isFirst, accounts, reporter }: Ground,
   { env, fixed, workspace }: RunWith,
   { taken, timeOff, zone }: CalendarPlace,
 ): CalendarSources | null {
@@ -190,7 +201,7 @@ function calendarOf(
   const kept = fixed.calendar === undefined ? keptCalendar(workspace) : null;
   const calendar =
     kept === null ? timeOffCalendar(env, zone, calendarConsent(env, isFirst)) : connectedCalendar(kept, accounts, zone);
-  return calendar === null ? null : { calendar, taken, timeOff };
+  return calendar === null ? null : { calendar, taken, timeOff, reporter };
 }
 
 /** The parts of this workspace (none: an empty copy), over the copy's environment and database. */

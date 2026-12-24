@@ -136,8 +136,14 @@ test('a timed event over midnight covers both days whole', async () => {
     }),
   );
   assert.deepEqual(await new GoogleCalendar(CAL, token, 'Europe/Kyiv').events(), [
-    { summary: 'Trip', creator: 'dana.d@acme.example', first: '2026-12-02', last: '2026-12-03', hours: null },
-    { summary: 'Instant', creator: 'dana.d@acme.example', first: '2026-12-05', last: '2026-12-05', hours: 0 },
+    {
+      ...{ id: 'id of Trip', summary: 'Trip', creator: 'dana.d@acme.example' },
+      ...{ first: '2026-12-02', last: '2026-12-03', hours: null },
+    },
+    {
+      ...{ id: 'id of Instant', summary: 'Instant', creator: 'dana.d@acme.example' },
+      ...{ first: '2026-12-05', last: '2026-12-05', hours: 0 },
+    },
   ]);
 });
 

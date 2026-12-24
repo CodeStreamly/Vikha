@@ -38,6 +38,8 @@ export interface TeamCalendar {
   readonly syncedAt: string | null;
   /** Why it is not exchanged with now: `down` while it does not answer; null when it does. */
   readonly why: 'down' | null;
+  /** How much time off the calendar does not show as Vikha keeps it. */
+  readonly unwritten: number;
 }
 
 /** The team's calendar as a save of the settings asks for it. */

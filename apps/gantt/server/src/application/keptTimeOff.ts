@@ -19,7 +19,7 @@ import type { PlanService } from './refresh.ts';
 
 /** What time off is kept with: the plan as last built, the copy that knows who asks, the clock and the store. */
 export interface TimeOffSources {
-  readonly plans: Pick<PlanService, 'last'>;
+  readonly plans: Pick<PlanService, 'last' | 'timeOffKept'>;
   readonly copy: AuthoredCopy;
   readonly clock: Pick<Clock, 'minute'>;
   readonly timeOff: TimeOffStore;
@@ -49,12 +49,19 @@ export function timeOffSources(of: {
 }
 
 /**
- * Keep what this change makes of the time off; returns it with its whole history.
+ * Keep what this change makes of the time off; returns it with its whole history, and the team's calendar follows.
  *
  * @throws NotFoundError for time off or a person the one asking does not see; ConflictError when it changed since it
  * was opened; DecisionRefusedError or RefusedError as `movedTimeOff`.
  */
-export async function keepTimeOff(
+export async function keepTimeOff(sources: TimeOffSources, asked: TimeOffAsked, by: TimeOffBy): Promise<KeptTimeOff> {
+  const kept = await changed(sources, asked, by);
+  void sources.plans.timeOffKept();
+  return kept;
+}
+
+/** Keep the change in the store. */
+async function changed(
   sources: TimeOffSources,
   { id, seen, off }: TimeOffAsked,
   { asker, role, change }: TimeOffBy,

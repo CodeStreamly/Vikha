@@ -13,7 +13,7 @@
  * says so before it asks. A record a person added stays as it is.
  */
 import { dayNumber, isoDay } from '@vikha/domain';
-import { EXAMPLE_REASON } from './demo.ts';
+import { EXAMPLE_REASON } from './exampleReasons.ts';
 import type { DemoContent, WorkspaceEntry } from './workspacePorts.ts';
 
 /** Who deletes the example, today and the day it was caught up to, when it was, `YYYY-MM-DD`. */

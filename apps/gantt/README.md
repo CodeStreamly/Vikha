@@ -306,12 +306,22 @@ decision. It is of the kind "other", its title the note, and `source` says that 
 were taken in is kept (`calendars`, `calendar_events`), so one is never taken in twice, declined ones too, and another
 calendar or none leaves all the time off as it is. Each repeat of a repeating event is an event of its own.
 
+**The team's calendar shows approved time off** (`server/src/domain/shownTimeOff.ts`): Vikha writes an event of whole
+days that says who is away, and for how many hours when it is part of a day, never why; it keeps nobody busy and nobody
+gets a letter about it. The event is changed with its time off and goes when that is taken back; moved, renamed or
+deleted in the calendar, it is written again. An event somebody else put there stays while it says the same as the time
+off taken in from it; once it does not, Vikha's own takes its place, unless somebody in it still waits for a decision or
+was declined. What ended more than 31 days ago, a person no longer on the chart and the time off of the example are left
+out. The calendar is written after each save of time off and each build of the plan (`server/src/application/calendarExchange.ts`),
+and nobody waits for it: while it does not answer, or its account may only read it, the settings say how much time off
+it lacks (`unwritten`), and the next exchange writes it. A calendar the copy's `.env` sets is only read.
+
 **Connecting the team's calendar** is done in the workspace's settings by one who may edit them, in a copy with a Google
 client of its own: a window opens where they choose a Google account and let Vikha in, then they choose one of its
 calendars and save (`server/src/interface/teamCalendar.ts`, `web/src/application/teamCalendar.ts`). Nothing is connected
 before the save, and what was let in and not saved is forgotten after ten minutes. The account's key is kept sealed with
 the workspace's other tokens and never leaves the server. Whoever sees the settings is told which calendar it is, whose
-account and when it was last read; the account's other calendars are shown to whoever connected it, who alone chooses
+account, when it was last read and how much time off it lacks; the account's other calendars are shown to whoever connected it, who alone chooses
 among them. Connecting again puts a new key in place of one that stopped working; disconnecting forgets the key and
 keeps all the time off, and the access itself is taken away in the Google account. A calendar the copy's `.env` sets
 wins and is changed there.
@@ -528,13 +538,14 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             page follows), planReading.ts (the plan and its problems as a person reads them),
                             decisions.ts (deciding about the problems), profiles.ts (a person's own name and photo),
                             keptTimeOff.ts (time off asked for, decided on, changed or withdrawn),
-                            calendarReading.ts (what the team's calendar holds taken into it), calendarConnecting.ts and
+                            calendarReading.ts (what the team's calendar holds taken into it), calendarExchange.ts (the
+                            calendar read, and made to show the time off), connectedCalendar.ts, calendarConnecting.ts and
                             workspaceCalendar.ts (an account let in to its calendars, one of them connected),
                             personCards.ts (a person's card), personNotes.ts (a member's own notes on people),
                             exporting.ts (the workspace or a project as a file)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
                             Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), google/ (a copy's own sign-in),
-                            calendar/ (the team's calendar connected and read), nbu.ts, files.ts (config.toml, the payments file, version.txt),
+                            calendar/ (the team's calendar connected, read and written), nbu.ts, files.ts (config.toml, the payments file, version.txt),
                             parse.ts (zod schemas of what comes from outside), registry.ts (released tags),
                             updaterClient.ts (the app's way to the updater), upgradeScript.ts (upgrade.sh)
   src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set

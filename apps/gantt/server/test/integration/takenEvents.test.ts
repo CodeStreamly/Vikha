@@ -9,6 +9,7 @@ import { sql } from 'kysely';
 import { test } from 'vitest';
 import { RefusedError } from '../../src/domain/recording.ts';
 import type { TakenIn } from '../../src/domain/takingIn.ts';
+import { migrate } from '../../src/infrastructure/database/connection.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
@@ -22,6 +23,9 @@ import {
   withMigrated,
   withWorkspace,
 } from './databases.ts';
+
+/** The migration that keeps when the calendar was read. */
+const READ_AT = '20261223135644_calendar_read_at.sql';
 
 /** The migration that takes the calendar's events in. */
 const FROM_CALENDAR = '20261223130354_time_off_from_calendar.sql';
@@ -38,25 +42,30 @@ function makeTaken(event: string, over: Partial<TakenIn> = {}): TakenIn {
   return { event, person: 'dev-1', off: { off: makeKeptTimeOff({ source: 'calendar' }), step }, ...over };
 }
 
-/** The events with these names, each Dana's. */
-function events(...names: readonly string[]): { event: string; person: string }[] {
-  return names.map((event) => ({ event, person: 'dev-1' }));
+/** The minute the calendar was read at. */
+const AT = '2026-12-03T14:05';
+
+/** The names of the events taken in from the calendar; null when it was never read. */
+async function namesOf(store: DbTakenEvents, key = KEY): Promise<string[] | null> {
+  return (await store.taken(key))?.events.map(({ event }) => event) ?? null;
 }
 
 test('AC2 AC4: a calendar was never read until it is, then what was taken in is kept with its time off and history', async () => {
   await withWorkspace(async (db) => {
     const [store, timeOff] = [new DbTakenEvents(db, COPY_WORKSPACE), new DbTimeOff(db, COPY_WORKSPACE)];
     const before = await store.taken(KEY);
-    await store.take(KEY, []);
+    await store.take(KEY, [], AT);
     const empty = await store.taken(KEY);
     const { id } = await timeOff.add({
       off: makeKeptTimeOff({ from: '2026-12-01' }),
       step: { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-03T14:05' },
     });
-    await store.take(KEY, [makeTaken('a'), makeTaken('b', { off: id })]);
+    await store.take(KEY, [makeTaken('a'), makeTaken('b', { off: id })], '2026-12-03T14:20');
+    const { at, events = [] } = (await store.taken(KEY)) ?? {};
+    assert.deepEqual([before, empty, await store.taken('another')], [null, { at: AT, events: [] }, null]);
     assert.deepEqual(
-      [before, empty, await store.taken(KEY), await store.taken('another')],
-      [null, [], events('a', 'b'), null],
+      [at, events.map(({ event }) => event), events.find(({ event }) => event === 'b')],
+      ['2026-12-03T14:20', ['a', 'b'], { event: 'b', person: 'dev-1', off: id }],
     );
     const kept = (await timeOff.all()).map(({ source, state, log }) => [
       source,
@@ -73,27 +82,43 @@ test('AC2 AC4: a calendar was never read until it is, then what was taken in is 
 test('AC2: of two servers that read one calendar at once, the second leaves out what the first took in', async () => {
   await withWorkspace(async (db) => {
     const store = new DbTakenEvents(db, COPY_WORKSPACE);
-    await Promise.all([store.take(KEY, [makeTaken('a')]), store.take(KEY, [makeTaken('a'), makeTaken('b')])]);
+    const both = [makeTaken('a'), makeTaken('b')];
+    await Promise.all([store.take(KEY, both.slice(0, 1), AT), store.take(KEY, both, AT)]);
     const kept = await new DbTimeOff(db, COPY_WORKSPACE).all();
-    assert.deepEqual([(await store.taken(KEY))?.length, kept.length], [2, 2]);
+    assert.deepEqual([(await namesOf(store))?.length, kept.length], [2, 2]);
   });
 });
+
+test('a calendar read before the minute was kept has none, and gets it at its next reading', async () => {
+  await withWorkspace(async (db) => {
+    const store = new DbTakenEvents(db, COPY_WORKSPACE);
+    await store.take(KEY, [makeTaken('a')], AT);
+    for (const file of [...newerThan(READ_AT), READ_AT]) await rollBack(db, file);
+    await migrate(db);
+    const [before] = [await store.taken(KEY)];
+    await store.take(KEY, [], '2026-12-03T14:20');
+    assert.deepEqual(
+      [before?.at, before?.events.length, (await store.taken(KEY))?.at, await namesOf(store)],
+      [null, 1, '2026-12-03T14:20', ['a']],
+    );
+  });
+}, 120_000);
 
 test('two workspaces that read one calendar take it in apart, and neither can point at the other’s time off', async () => {
   await withMigrated(async (db) => {
     const [acme, lumen] = await twoWorkspaces(db);
     const [ours, theirs] = [new DbTakenEvents(db, scopeFor(acme)), new DbTakenEvents(db, scopeFor(lumen))];
-    await ours.take(KEY, [makeTaken('a')]);
+    await ours.take(KEY, [makeTaken('a')], AT);
     const [kept] = await new DbTimeOff(db, scopeFor(acme)).all();
-    assert.deepEqual([await ours.taken(KEY), await theirs.taken(KEY)], [events('a'), null]);
-    await assert.rejects(theirs.take(KEY, [makeTaken('a', { off: kept?.id ?? '' })]), /foreign key/u);
+    assert.deepEqual([await namesOf(ours), await namesOf(theirs)], [['a'], null]);
+    await assert.rejects(theirs.take(KEY, [makeTaken('a', { off: kept?.id ?? '' })], AT), /foreign key/u);
     assert.equal(await theirs.taken(KEY), null);
   });
 });
 
 test('a copy that holds no workspace takes nothing in', async () => {
   await withMigrated(async (db) => {
-    await assert.rejects(new DbTakenEvents(db, scopeFor(null)).take(KEY, [makeTaken('a')]), RefusedError);
+    await assert.rejects(new DbTakenEvents(db, scopeFor(null)).take(KEY, [makeTaken('a')], AT), RefusedError);
   });
 });
 
@@ -101,7 +126,7 @@ test('one event and twenty are taken in and read in the same number of queries',
   await withWorkspace(async (db) => {
     const run = async (...names: readonly string[]): Promise<number[]> => {
       const found = names.map((name) => makeTaken(name));
-      const write = await queriesOf(db, (counting) => new DbTakenEvents(counting, COPY_WORKSPACE).take(KEY, found));
+      const write = await queriesOf(db, (counting) => new DbTakenEvents(counting, COPY_WORKSPACE).take(KEY, found, AT));
       const read = await queriesOf(db, (counting) => new DbTakenEvents(counting, COPY_WORKSPACE).taken(KEY));
       return [write, read];
     };
@@ -113,7 +138,7 @@ test('one event and twenty are taken in and read in the same number of queries',
 test('the rollback stops once a calendar was read, and puts the rules of who decided back when none was', async () => {
   await withWorkspace(async (db) => {
     for (const file of newerThan(FROM_CALENDAR)) await rollBack(db, file);
-    await new DbTakenEvents(db, COPY_WORKSPACE).take(KEY, []);
+    await sql`insert into calendars (workspace_id, calendar_key) values (${COPY_WORKSPACE}, ${KEY})`.execute(db);
     const message = 'time off was taken in from a calendar; keep this migration while any was';
     await assert.rejects(rollBack(db, FROM_CALENDAR), { message });
     await sql`delete from calendars`.execute(db);

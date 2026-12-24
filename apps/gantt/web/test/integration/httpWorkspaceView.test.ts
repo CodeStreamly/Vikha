@@ -56,7 +56,7 @@ void test('#427 AC1: the team’s calendar is read as the server holds it, and w
   const read = (workspace: unknown) => httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read();
   const held = [
     makeWorkspaceView({ teamCalendar: makeTeamCalendar(), connectsCalendar: true }),
-    makeWorkspaceView({ teamCalendar: makeTeamCalendar({ syncedAt: null, why: 'down' }) }),
+    makeWorkspaceView({ teamCalendar: makeTeamCalendar({ syncedAt: null, why: 'down', unwritten: 2 }) }),
   ];
   assert.deepEqual(await Promise.all(held.map(read)), held);
   const broken = [
@@ -65,11 +65,12 @@ void test('#427 AC1: the team’s calendar is read as the server holds it, and w
     { teamCalendar: { ...makeTeamCalendar(), calendars: [{ id: 'team-calendar', name: 'Time off' }] } },
     { teamCalendar: { ...makeTeamCalendar(), syncedAt: 7 } },
     { teamCalendar: { ...makeTeamCalendar(), why: 'asleep' } },
+    { teamCalendar: { ...makeTeamCalendar(), unwritten: 'two' } },
     { teamCalendar: 'none' },
     { connectsCalendar: 'yes' },
   ];
   const answers = broken.map((part) => ({ ...makeWorkspaceView(), ...part }));
-  assert.deepEqual(await outcomesOf(answers, read), Array<string>(7).fill('HTTP 200'));
+  assert.deepEqual(await outcomesOf(answers, read), Array<string>(8).fill('HTTP 200'));
 });
 
 void test("the server's other refusals are the rejection", async () => {

@@ -168,9 +168,9 @@ test('the same things read back with their keys in another order make the same m
   assert.notEqual(markOf(kept(['a', 'b'])), markOf(kept(['b', 'a'])));
 });
 
-test('#427: a reading of the team’s calendar moves no mark, and one that stops answering moves those of the settings', () => {
-  const connected = (syncedAt: string | null, why: 'down' | null): Partial<Shown> => {
-    const teamCalendar = { ...{ account: makeEmail(), id: 'team-calendar', calendars: [] }, syncedAt, why };
+test('#427: a reading of the team’s calendar moves no mark; one that stops answering, or lacks time off, moves those of the settings', () => {
+  const connected = (syncedAt: string | null, why: 'down' | null, unwritten = 0): Partial<Shown> => {
+    const teamCalendar = { ...{ account: makeEmail(), id: 'team-calendar', calendars: [] }, syncedAt, why, unwritten };
     return { workspace: { ...makeView(), teamCalendar } };
   };
   const [read, later, down] = [
@@ -179,6 +179,9 @@ test('#427: a reading of the team’s calendar moves no mark, and one that stops
     connected(null, 'down'),
   ];
   assert.equal(markOf(read), markOf(later));
-  assert.notEqual(markOf(read), markOf(down));
-  assert.notEqual(markOf(read), markOf({ workspace: makeView() }));
+  const moved = [down, connected('2026-12-03T14:05', null, 1), { workspace: makeView() }];
+  assert.deepEqual(
+    moved.map((shown) => markOf(shown) === markOf(read)),
+    [false, false, false],
+  );
 });

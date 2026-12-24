@@ -173,7 +173,7 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
   if (value(given, 'DATABASE_URL') === '') throw new Error('DATABASE_URL is not set');
   const db = await database(given);
   const own = await ownSignIn(given, db, reporter);
-  const workspaces = await copyOver(given, db, own);
+  const workspaces = await copyOver(given, db, { own, reporter });
   const wide = copyWide(given, db, { reporter, workspace: workspaces.first() });
   const named = namedOver(db, workspaces);
   const changes = new DbChanges(() => listenerAt(value(given, 'DATABASE_URL'), passwordOf(given)));

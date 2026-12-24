@@ -15,7 +15,8 @@ import { buildPlan } from '../domain/plan.ts';
 import { knownWith, projectNow, type KnownProject } from '../domain/projects.ts';
 import type { Built } from '../domain/seen.ts';
 import { pullFailureWords } from '../domain/pullFailure.ts';
-import { readCalendar, stateAfter, takeIn, type CalendarRead, type CalendarState } from './calendarReading.ts';
+import { CalendarExchange, type CalendarState } from './calendarExchange.ts';
+import { NOT_READ, takeIn, type CalendarRead } from './calendarReading.ts';
 import { withRecords } from './planRecords.ts';
 import { projectsLearned } from './projects.ts';
 import { Serial } from '@vikha/domain';
@@ -42,14 +43,15 @@ export class PlanService {
   readonly #src: PlanSources;
   #priorities: Record<string, number> = {};
   #known: readonly KnownProject[] = [];
+  readonly #calendar: CalendarExchange | null;
   #last: Drawn | null = null;
-  #calendar: CalendarState | null = null;
   readonly #line = new Serial();
   #opening: () => Promise<void> = () => Promise.resolve();
 
   /** A service over these sources; nothing is read yet. */
   constructor(sources: PlanSources) {
     this.#src = sources;
+    this.#calendar = sources.calendar ? new CalendarExchange(sources.calendar, sources.clock) : null;
   }
 
   /**
@@ -123,10 +125,14 @@ export class PlanService {
     return this.#last?.named ?? [];
   }
 
-  /** How the team's calendar was last read, read now when it was not yet; null without one. */
+  /** How the exchange with the team's calendar stands; null without one. */
   async calendarState(): Promise<CalendarState | null> {
-    if (this.#calendar === null) await this.#line.run(() => this.#readAway());
-    return this.#calendar;
+    return (await this.#calendar?.state()) ?? null;
+  }
+
+  /** The time off kept changed: ends once the team's calendar shows it, or it is known why not. */
+  async timeOffKept(): Promise<void> {
+    await this.#calendar?.write(this.#last?.plan.people ?? []);
   }
 
   /** When the task source was last pulled. */
@@ -171,23 +177,17 @@ export class PlanService {
     }
   }
 
-  /** What the team's calendar holds now, how the reading went kept. */
-  async #readAway(): Promise<CalendarRead> {
-    const { calendar, clock } = this.#src;
-    const away = await readCalendar(calendar);
-    if (calendar) this.#calendar = stateAfter(away, this.#calendar, clock.minute());
-    return away;
-  }
-
-  /** The plan from every source, pulling the tasks first when asked. */
+  /** The plan from every source, pulling the tasks first when asked; the team's calendar is written after it. */
   async #build(pull: boolean): Promise<Drawn> {
     const notes: string[] = [];
     if (pull) {
       await this.#src.tasks.pull();
       await this.#readPriorities(notes);
     }
-    const away = await this.#readAway();
-    return this.#drawn({ events: away.events, notes: [...notes, ...away.notes] });
+    const away = (await this.#calendar?.read()) ?? NOT_READ;
+    const drawn = await this.#drawn({ ...away, notes: [...notes, ...away.notes] });
+    void this.#calendar?.write(drawn.plan.people);
+    return drawn;
   }
 
   /** The plan from the tasks as last pulled and the projects as known now, once what the calendar holds is taken in. */
@@ -205,9 +205,7 @@ export class PlanService {
       asOf: await source.pulledAt(),
       taskUrlBase: this.#src.taskUrlBase ?? '',
     });
-    if (calendar && away.events !== null) {
-      await takeIn(calendar, away.events, { team, people: plan.people, tasks: source, clock });
-    }
+    if (calendar) await takeIn(calendar, away, { team, people: plan.people, tasks: source });
     const attached = await this.#attach(plan);
     const notes = [...away.notes, ...attached.notes];
     return { plan: attached.plan, notes, away, named: plan.people, timezone: team.timezone };

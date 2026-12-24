@@ -25,13 +25,25 @@ export function offeredCalendarsOf(value: unknown): OfferedCalendars | null {
   return account === null || calendars === null ? null : { account, calendars };
 }
 
+/** Why the calendar a value holds does not answer, null when it does; undefined when the value does not say. */
+function whyOf(value: unknown): TeamCalendar['why'] | undefined {
+  const why = fieldOf(value, 'why');
+  return why === null || why === 'down' ? why : undefined;
+}
+
+/** How the exchange with the calendar a value holds stands; null when the value does not say. */
+function stateOf(value: unknown): Pick<TeamCalendar, 'syncedAt' | 'why' | 'unwritten'> | null {
+  const [syncedAt, why, unwritten] = [fieldOf(value, 'syncedAt'), whyOf(value), fieldOf(value, 'unwritten')];
+  const isSaid = isTextOrNull(syncedAt) && why !== undefined && typeof unwritten === 'number';
+  return isSaid ? { syncedAt, why, unwritten } : null;
+}
+
 /** The connected calendar a value holds, null for none; undefined when it is not one. */
 export function teamCalendarOf(value: unknown): TeamCalendar | null | undefined {
   if (value === null) return null;
   const [account, id] = [textOf(value, 'account'), textOf(value, 'id')];
   const calendars = everyOf(fieldOf(value, 'calendars'), calendarOf);
-  const [syncedAt, why] = [fieldOf(value, 'syncedAt'), fieldOf(value, 'why')];
-  if (account === null || id === null || calendars === null) return undefined;
-  if (!isTextOrNull(syncedAt) || (why !== null && why !== 'down')) return undefined;
-  return { account, id, calendars, syncedAt, why };
+  const state = stateOf(value);
+  if (account === null || id === null || calendars === null || state === null) return undefined;
+  return { account, id, calendars, ...state };
 }

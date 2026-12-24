@@ -49,6 +49,8 @@ interface CalendarsTable {
   id: Generated<string>;
   workspace_id: string;
   calendar_key: string;
+  /** When it last answered, in the team's time; null when that was before it was kept. */
+  read_at: string | null;
   created_at: Generated<string>;
   updated_at: string | null;
 }

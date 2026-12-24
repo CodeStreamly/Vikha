@@ -23,6 +23,8 @@ export interface TimeOff {
   readonly creator: string;
   /** For an event inside one day, how long it lasts; null for whole days. */
   readonly hours: number | null;
+  /** The id of the time off Vikha wrote it for, this workspace's or another's; absent when Vikha did not write it. */
+  readonly wrote?: string;
 }
 
 /** A regular expression that matches the text literally. */

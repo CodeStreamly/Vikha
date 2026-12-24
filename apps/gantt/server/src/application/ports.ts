@@ -18,7 +18,7 @@ export type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from '
 export type { ProjectsStore } from './projectPorts.ts';
 export type { CopyClients, EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { InvitationsStore, SentInvitation } from './invitationPorts.ts';
-export type { TakenEventsStore, TimeOffCalendar, TimeOffStore } from './timeOffPorts.ts';
+export type { CalendarTaken, TakenEventsStore, TimeOffCalendar, TimeOffStore } from './timeOffPorts.ts';
 export type { CardsStore, NotesStore, PeopleStores, PersonNote } from './peoplePorts.ts';
 export type { BuildFeed, ChannelStore } from './updatePorts.ts';
 export type {

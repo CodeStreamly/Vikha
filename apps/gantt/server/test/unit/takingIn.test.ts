@@ -63,6 +63,11 @@ test('AC4: what a calendar held when it was first read is approved, with nobody 
   assert.deepEqual([found?.step.action, found?.step.summary], ['timeOff.add', 'Was in the team calendar already']);
 });
 
+test('AC1: an event Vikha wrote is taken in by no workspace, at the first reading and later', () => {
+  const own = makeTimeOff({ summary: 'Danka — away', wrote: 'some-time-off' });
+  assert.deepEqual([begunWith([own]), begunWith([own], { before: null })], [[], []]);
+});
+
 test('AC2: an event taken in for a person is not taken in again, moved or renamed since too', () => {
   const before = [{ event: 'event-1', person: 'dev-1' }];
   const moved = makeTimeOff({ first: '2026-12-01', summary: 'Danka and Pat' });

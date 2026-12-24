@@ -12,7 +12,7 @@ type SetupCalendar = WorkspaceSetup['teamCalendar'];
 
 /** The connected calendar as the window shows it; none when none is connected. */
 export function calendarShown(held: TeamCalendar | null): NonNullable<SetupCalendar> | null {
-  return held === null ? null : { on: true, ...held, calendars: [...held.calendars], unwritten: 0 };
+  return held === null ? null : { on: true, ...held, calendars: [...held.calendars] };
 }
 
 /** Which calendar of which account a setup has connected, all that a save of it can change; null when none. */
@@ -59,5 +59,5 @@ export function calendarAsked(
 export function calendarAfter(held: TeamCalendar | null, asked: TeamCalendarAsked | 'off' | null): TeamCalendar | null {
   if (asked === null) return held;
   if (asked === 'off') return null;
-  return { account: asked.account, id: asked.id, calendars: [], syncedAt: null, why: null };
+  return { account: asked.account, id: asked.id, calendars: [], syncedAt: null, why: null, unwritten: 0 };
 }
