@@ -3,7 +3,15 @@
 /**
  * Which version a copy may be updated to: only a published release newer than the one it runs.
  */
-import { isNewer, isRelease, type NightRun, type NightShown, type UpdateShown, type UpdateStep } from '@vikha/domain';
+import {
+  isNewer,
+  isRelease,
+  type NightRun,
+  type NightShown,
+  type Settings,
+  type UpdateShown,
+  type UpdateStep,
+} from '@vikha/domain';
 import { addDays } from './days.ts';
 
 /** Where an update stands, as the updater reports it. */
@@ -182,6 +190,11 @@ export const AUTO_UPDATE = 'autoUpdate';
 /** Whether night updates are on: the copy's own word (null: none), else the shared setting `autoUpdate`, else on. */
 export function isNightOn(isOnByCopy: boolean | null, autoUpdate: unknown): boolean {
   return isOnByCopy ?? autoUpdate !== false;
+}
+
+/** Whether these shared settings, kept in place of the ones before, turn the night updates on or off. */
+export function turnsNight(before: Settings, asked: Settings): boolean {
+  return isNightOn(null, before[AUTO_UPDATE]) !== isNightOn(null, asked[AUTO_UPDATE]);
 }
 
 /**

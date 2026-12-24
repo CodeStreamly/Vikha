@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The factories of letting AI clients in (`test/factories.ts`): each one's defaults written out, a fresh object on
+ * The factories of letting AI clients in (`test/factories.ts`, a caller's in `test/agent.ts`): each one's defaults written out, a fresh object on
  * every call, an override that changes only its field, and the PKCE shapes the domain accepts.
  */
 import assert from 'node:assert/strict';
+import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { isChallenge, isVerifier, redirectProblem } from '../../src/domain/access.ts';
+import { makeCaller } from '../agent.ts';
 import {
   makeAuthorizationAsk,
   makeGrant,
@@ -104,4 +106,17 @@ test('the person who allowed a client is Dana by her email and name, fresh each 
     [makeGrantPerson(), makeGrantPerson() === makeGrantPerson(), makeGrantPerson({ name: 'Dana Reyes' })],
     [{ email: 'dana@acme.example', name: 'Dana' }, false, { email: 'dana@acme.example', name: 'Dana Reyes' }],
   );
+});
+
+test('a caller holds the key of the copy’s first workspace as its owner, unless a test changes a field', async () => {
+  const { ownsCopy, entry, ...rest } = makeCaller();
+  assert.deepEqual(
+    [await ownsCopy(), entry.href, rest],
+    [
+      true,
+      'http://127.0.0.1/mcp',
+      { mayPropose: true, isOwner: true, isInFirst: true, access: ROLE_TEMPLATES.owner, person: null },
+    ],
+  );
+  assert.deepEqual([makeCaller({ isInFirst: false }).isInFirst, makeCaller().entry === entry], [false, false]);
 });

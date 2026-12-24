@@ -6,9 +6,8 @@
  * on; the owner kept; the workspace deleted.
  *
  * @remarks
- * The copy holds each of its workspaces in one of these (`copyWorkspaces.ts`); the copy's first holds one or none.
- * With none, the first person who signs in gets the demo (`demo.ts`), as its owner. A save of its settings is kept with
- * who made it and why, and its parts are made again over it. One change at a time: two first sign-ins make one demo.
+ * The copy holds each of its workspaces in one of these (`copyWorkspaces.ts`), its first one or none. A save is kept
+ * with who made it and why, and the parts are made again over it. One change at a time: two first sign-ins make one demo.
  */
 import { behindDay, DEMO_NAME, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
 import { exampleCleared } from '../domain/example.ts';
@@ -102,6 +101,11 @@ export class CopyWorkspace implements EntryDoor {
     return this.#workspace;
   }
 
+  /** The workspace held now as its store has it at this moment; null when there is none. */
+  async stored(): Promise<Workspace | null> {
+    return this.#workspace === null ? null : this.#deps.store.byId(this.#workspace.id);
+  }
+
   /** Resolves once a change being kept now, if any, is held with its parts made again. */
   settled(): Promise<void> {
     return this.#line.run(() => Promise.resolve());
@@ -170,10 +174,9 @@ export class CopyWorkspace implements EntryDoor {
   /** The kept demo held once its owner chose where problems go, then filled; a plan read meanwhile waits on no catch-up. */
   async #filled(kept: Workspace, by: { readonly made: string; readonly owner: string }): Promise<void> {
     const { demo, members } = this.#deps;
-    const team = new TeamAccess(this, members);
     await this.#catching(async () => {
       await this.#edited(kept, ...demoProblems(by.owner));
-      await fillDemo({ parts: this.parts(), content: demo, team, ...by });
+      await fillDemo({ parts: this.parts(), content: demo, team: new TeamAccess(this, members), ...by });
     });
   }
 
@@ -202,9 +205,7 @@ export class CopyWorkspace implements EntryDoor {
   /**
    * Keep the workspace's settings as a save from its window by this person sets them, logged with who and why, and hold it.
    *
-   * @throws RefusedError when there is no workspace, or the change sets what the copy's environment sets;
-   * NotOwnerError when someone but the owner points time off at another calendar or gives another address;
-   * AddressTakenError when the address is another workspace's or kept for Vikha.
+   * @throws RefusedError when none is held; AddressTakenError when another has the address; what {@link settingsSaved} throws.
    */
   change(change: WorkspaceChange, entry: WorkspaceEntry, saver: SettingsSaver): Promise<Workspace> {
     return this.edit(settingsSaved(change, entry.by, saver), entry);
@@ -225,8 +226,7 @@ export class CopyWorkspace implements EntryDoor {
    * @throws NotOwnerError when someone else asks; RefusedError when it holds no example.
    */
   async clearExample(by: string): Promise<Workspace> {
-    const { caughtUpTo } = this.#workspace?.settings ?? {};
-    const leaving = { by, today: this.#parts.clock.today(), caughtUpTo };
+    const leaving = { by, today: this.#parts.clock.today(), caughtUpTo: this.#workspace?.settings.caughtUpTo };
     return this.edit(exampleCleared(by), exampleLeaving(this.#deps.demo, leaving));
   }
 

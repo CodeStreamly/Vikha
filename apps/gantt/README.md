@@ -273,7 +273,7 @@ sign-in, an invitation or a member's rights. A field added to a record is in no 
 with tools over the same use cases as the page (read the plan, the team, the payments, the procurements, a rate
 and the updates; refresh the plan, record money received or a procurement, decide about a problem). Two tools wait on a person, never on the agent
 alone (`src/interface/agentAsks.ts`): `start_update` asks the person in the client's own form (MCP elicitation) and
-starts the update only on their yes; `delete_workspace`, with the copy's own key, deletes nothing and opens the page
+starts the update only on their yes, on a copy on a server only when that person is the copy's owner; `delete_workspace`, with the copy's own key, deletes nothing and opens the page
 `/workspace/delete` in the person's browser when the client can (elicitation's url mode), else gives its link. A
 client that declares no elicitation, which includes every client of the 2025 protocol (the copy serves it one request
 at a time), is told to use Settings or the page, and nothing runs. Each question and its answer is a line in the
@@ -447,7 +447,8 @@ The window lists the workspaces the person belongs to, the one open on the page 
 the one they allow it in and in no other: its grant and tokens are kept there, so its tools and events answer from that
 workspace whichever is open on the page, and deleting it ends them (`agentReach.ts`, `agentWorkspaces.ts`). A client
 that should work in two workspaces is allowed twice. An agent key is likewise its own workspace's. The copy's updates
-(`read_updates`, `start_update`) are for an agent of the copy's first workspace only.
+(`read_updates`, `start_update`) are for an agent of the copy's first workspace only, and on a copy on a server
+`start_update` is for a client its owner allowed there: a key names no person, so it starts none.
 Settings → Connections shows the address and the connected clients (`web/src/application/connections.ts`), each by the
 name it registered with (at most 200 characters, never checked, so none is shown as a known client) and who allowed it;
 the page opens without waiting for them. A refused change says why under its row. Anyone
@@ -458,8 +459,8 @@ client at once, an open event stream included. History says «Agent on behalf of
 (`allowedBy` null on `/api/connections`) works with the owner's access on a copy without sign-in, its one person; on a
 copy with sign-in it was made before grants carried a person, and it is refused until someone allows the client
 again. A client allowed to read only sees every tool and is refused each one that
-records. The key stands for the copy's owner: it works with the owner's access whoever is signed in, and may do
-everything. `/api/connections` lists the connected
+records. The key stands for its workspace's owner: it works with the owner's access whoever is signed in, and may do
+everything there but start an update of a copy on a server. `/api/connections` lists the connected
 clients (when connected, last used, rights, who allowed it), changes their rights and disconnects one (`connections.ts`): a change
 holds from the client's next call, with the tokens it already has.
 
@@ -536,6 +537,18 @@ until someone who may edit the money assigns it; the assignment is a line of the
 `remember`, by one who may also change what the project is called, that name joins the project's former names in the
 same step, and the next payment under it goes to the project by itself.
 
+**What the whole copy shares is its owner's.** On a copy on a server (one that answers a public name,
+`server/src/interface/hosts.ts`) the copy's owner is the owner of its first workspace, asked of the database at each
+request (`server/src/domain/copyOwner.ts`), so a new owner of that workspace is the copy's owner from the next one. Only
+they start an update (`POST /api/updates`), ask for new releases now (`POST /api/updates/check`) and change the channel
+(`PUT /api/updates/channel`). Everybody else, an administrator of the first workspace and the owner of another one
+included, gets 403 with a sentence that names the action, «Only the owner of this copy starts an update», and nothing is
+changed. The night updates follow the switch in the first workspace's settings, so there it is the copy's owner's as
+well: a save by anyone else that turns it (`PUT /api/settings`) gets 403 and keeps nothing, and one that leaves it as it
+is is saved. Who may read `GET /api/updates` does not depend on it. On
+a copy on its own machine whoever may edit the first workspace's settings does all of this. The commands of whoever runs
+the server ask nobody.
+
 A workspace with no tracker connected opens on its last plan; an empty one says so and leads to Workspace settings →
 Sources (`web/src/presentation/tracker.ts`). The update channel is chosen in Settings on a copy that has the updater.
 With the tracker's account set, the server also pulls it every fifteen minutes, and once as it starts when it never has
@@ -585,7 +598,8 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             calendar read, and made to show the time off), connectedCalendar.ts, calendarConnecting.ts and
                             workspaceCalendar.ts (an account let in to its calendars, one of them connected),
                             personCards.ts (a person's card), personNotes.ts (a member's own notes on people),
-                            exporting.ts (the workspace or a project as a file)
+                            exporting.ts (the workspace or a project as a file),
+                            copyOwner.ts (whether a person is the copy's owner)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
                             Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), google/ (a copy's own sign-in),
                             calendar/ (the team's calendar connected, read and written), nbu.ts, files.ts (config.toml, the payments file, version.txt),
@@ -604,6 +618,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             invitations.ts (/api/invitations, a person invited by a link and joining with it),
                             openInvitations.ts (the invitations that wait for the browser's accounts, one accepted),
                             exports.ts (/api/export), exportFile.ts (the exported file as it is read),
+                            rights.ts (what each route needs), copyOwner.ts (what only the copy's owner may),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
                             mcp.ts (/mcp for agents), agentTools.ts, agentPlan.ts, agentRecords.ts, agentDecisions.ts, agentAsks.ts
                             (its tools, those a person confirms last), agentToolSpec.ts, agentAnswers.ts (what they share),

@@ -10,7 +10,8 @@
  * not a published release, not newer), and 502 when the registry or the updater could not be asked;
  * `PUT /api/updates/channel` with `{"channel": "stable" | "edge"}` keeps the copy's channel with who chose it and
  * answers `{"channel": ...}`, 400 for a body that is not one, 422 when the copy's `.env` decides it or it has no
- * updater (#374).
+ * updater (#374). The three that write answer 403 to one who may not (`rights.ts`): on a server, to everybody but the
+ * copy's owner.
  */
 import type { Hono } from 'hono';
 import type { ErrorReporter } from '../application/ports.ts';
@@ -46,7 +47,8 @@ export async function startAnswer(
 /**
  * The channel the body names kept, by the person the request comes from (200), or why not (400, 422).
  *
- * @security settings edit - who chose is the caller as the server knows them, never a name the body gives.
+ * @security the copy's owner on a server, settings edit on its own machine (`rights.ts`) - who chose is the caller as
+ * the server knows them, never a name the body gives.
  */
 async function channelAnswer(c: Ctx, services: Services, text: string): Promise<Response> {
   const by = askingPerson(c, services)?.name ?? "the copy's owner";

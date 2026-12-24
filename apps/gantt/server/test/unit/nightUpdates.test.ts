@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { IDLE, isNight, nightTarget } from '../../src/domain/updates.ts';
+import { IDLE, isNight, nightTarget, turnsNight } from '../../src/domain/updates.ts';
 import { makeNight } from '../nightFakes.ts';
 import { FakeUpdater, progressOf } from '../updating.ts';
 
@@ -101,4 +101,12 @@ test('a night start is kept with its version and minute, and a night that starts
   const idle = makeNight({ minute: '2026-12-17T14:00' });
   await idle.night.tick();
   assert.deepEqual([started.log.runs, idle.log.runs], [[{ version: '1.6.0', at: '2026-12-17T03:10' }], []]);
+});
+
+test('settings turn the night updates when the switch says another thing after them, one left out being on', () => {
+  const [on, off, none] = [{ autoUpdate: true }, { autoUpdate: false }, { blockedLimit: 3 }];
+  assert.deepEqual(
+    [turnsNight(none, off), turnsNight(off, on), turnsNight(off, none), turnsNight(none, on), turnsNight(off, off)],
+    [true, true, true, false, false],
+  );
 });

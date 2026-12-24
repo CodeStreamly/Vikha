@@ -10,7 +10,8 @@
  * person does it instead, and nothing runs. That includes every 2025-era client here, since the copy serves that era
  * one request at a time and such a request carries no capabilities.
  *
- * `start_update` asks for a yes in a form, and starts the update only on it. `delete_workspace` never deletes: the
+ * `start_update` asks for a yes in a form, and starts the update only on it; on a server only for the copy's owner, who
+ * is asked for at the question and again at the yes. `delete_workspace` never deletes: the
  * workspace is deleted on the copy's own page, by its owner signed in, typing its name; the tool opens that page in
  * the person's browser when the client can (url mode), else gives the link. Each question and its answer is a line
  * in the server's log: the copy keeps no history of these two actions anywhere else.
@@ -26,7 +27,18 @@ import {
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { Entered } from '../application/workspacePorts.ts';
-import { answered, refusal, refusedFor, told, type Answer, type Caller, type Registering } from './agentAnswers.ts';
+import { copyOwnersOnly } from '../domain/copyOwner.ts';
+import { NotOwnerError } from '../domain/workspace.ts';
+import {
+  answered,
+  refusal,
+  refusedFor,
+  settled,
+  told,
+  type Answer,
+  type Caller,
+  type Registering,
+} from './agentAnswers.ts';
 import { logLine } from './log.ts';
 import type { Services } from './services.ts';
 
@@ -70,6 +82,12 @@ const YES = z.object({ confirm: z.literal(true) });
 /** What an update names: the version to go to. */
 const UPDATE = z.object({ version: z.string().regex(/^[0-9]+\.[0-9]+\.[0-9]+$/u) });
 
+/** An update as an agent asks for it: the version, and the call that asks. */
+interface Asked {
+  readonly version: string;
+  readonly ctx: ServerContext;
+}
+
 /** The question an update asks. */
 function updateQuestion(version: string): InputRequiredResult {
   return inputRequired({
@@ -88,8 +106,14 @@ function updateQuestion(version: string): InputRequiredResult {
   });
 }
 
-/** Ask for a yes, then start the update; anything but a yes changes nothing. */
-async function update(services: Services, version: string, ctx: ServerContext): Promise<Answer | InputRequiredResult> {
+/**
+ * Ask for a yes, then start the update; anything but a yes changes nothing.
+ *
+ * @security the copy's owner - asked on every call, so the yes of one who is the owner no more starts nothing
+ */
+async function update(services: Services, caller: Caller, asked: Asked): Promise<Answer | InputRequiredResult> {
+  if (!(await caller.ownsCopy())) throw new NotOwnerError(copyOwnersOnly('starts an update'));
+  const { version, ctx } = asked;
   const { inputResponses, envelope } = ctx.mcpReq;
   const said = inputResponse(inputResponses, CONFIRM);
   if (said.kind === 'missing') {
@@ -161,7 +185,7 @@ function startUpdate(server: McpServer, services: Services, caller: Caller): voi
     annotations: hints,
   };
   server.registerTool('start_update', config, async ({ version }, ctx) =>
-    refused === null ? update(services, version, ctx) : refusal(refused),
+    refused === null ? settled(services, () => update(services, caller, { version, ctx })) : refusal(refused),
   );
 }
 

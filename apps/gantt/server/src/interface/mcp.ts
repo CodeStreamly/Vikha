@@ -39,6 +39,7 @@ import type { Caller } from './agentAnswers.ts';
 import { keyPrincipal, openedBy, principalIn, tokenPrincipal, type OpenedWorkspace } from './agentReach.ts';
 import { agentServer } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
+import { isOwnerOfCopy } from './copyOwner.ts';
 import { resourceOf } from './oauth.ts';
 import { isOfAnother } from './places.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
@@ -128,15 +129,22 @@ function isOfFirst(served: ServedWorkspaces, { services }: OpenedWorkspace): boo
 
 /**
  * Who calls: their rights, whether they hold the workspace's own key (which only its owner can issue), whether they
- * work in the copy's first workspace, the entry they reached, and the access and person they act with.
+ * work in the copy's first workspace, whether their person is the copy's owner, the entry they reached, and the access
+ * and person they act with.
+ *
+ * @remarks
+ * A key carries no person, so on a server its holder is never the copy's owner.
  */
-function callerOf(served: ServedWorkspaces, [authInfo, opened]: [AuthInfo, OpenedWorkspace], entry: URL): Caller {
+function callerOf(c: Ctx, served: ServedWorkspaces, [authInfo, opened]: [AuthInfo, OpenedWorkspace]): Caller {
+  const { reach } = opened;
+  const asking = { email: reach.person?.email ?? null, isAllowedHere: true };
   return {
     mayPropose: authInfo.scopes.includes('propose'),
     isOwner: authInfo.clientId === KEY_CLIENT,
     isInFirst: isOfFirst(served, opened),
-    entry,
-    ...opened.reach,
+    ownsCopy: () => isOwnerOfCopy(c, served.first(), asking),
+    entry: resourceOf(c),
+    ...reach,
   };
 }
 
@@ -159,7 +167,7 @@ export function mcpRoutes(app: Hono<Bound>, served: ServedWorkspaces): void {
     const verified = await caller(c, served);
     if (verified instanceof Response) return verified;
     const [authInfo, { services }] = verified;
-    const agent = callerOf(served, verified, resourceOf(c));
+    const agent = callerOf(c, served, verified);
     const handler = createMcpHandler(() => agentServer(services, agent, [events]), { onerror });
     return handler.fetch(c.req.raw, { authInfo });
   });

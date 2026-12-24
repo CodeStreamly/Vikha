@@ -1,0 +1,119 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A copy two companies share, over one store in memory and without a socket: Acme, its first workspace, and Lumen Works
+ * beside it, each request served from the workspace of the person who sends it.
+ *
+ * @remarks
+ * Nadia owns Acme, where Omar is an administrator (a manager who edits the settings too) and Dana, on the team, a
+ * member; Lee owns Lumen Works. Each is signed in with a session named after them. The copy answers a public name, so it
+ * is a copy on a server, unless a test gives it a local one.
+ */
+import { workspaceMember } from '@vikha/domain';
+import { doorOf, SignInService } from '../src/application/signIn.ts';
+import type { SettingsStore } from '../src/application/ports.ts';
+import { TeamAccess } from '../src/application/teamAccess.ts';
+import { UpdateService } from '../src/application/updates.ts';
+import type { CopyWorkspace } from '../src/application/workspace.ts';
+import type { Workspace } from '../src/domain/workspace.ts';
+import { makeApp } from '../src/interface/http.ts';
+import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
+import type { Services } from '../src/interface/services.ts';
+import { CountingSecrets } from './access.ts';
+import { KeptChannel } from './channelFakes.ts';
+import { calendarOver } from './connecting.ts';
+import { makeKeptWorkspace, makeSeedTeam } from './copying.ts';
+import { makeEmail } from './factories.ts';
+import { MemoryWorkspaces } from './memoryWorkspaces.ts';
+import { openNamedCopy } from './naming.ts';
+import { folder, KeptReports, services } from './serving.ts';
+import { makeSignedIn, MemoryIdentities, NOBODY } from './signingIn.ts';
+import { buttonOf, FakeReleases, FakeUpdater, RUNNING } from './updating.ts';
+import { makeWorkspaceSettings } from './workspaces.ts';
+
+/** The public name a copy on a server answers. */
+export const SERVER = 'vikha.acme.example';
+
+/** The local name a copy on its own machine answers. */
+export const MACHINE = 'vikha.local';
+
+/** Who signs in, by the name their session and their email start with. */
+type Who = 'nadia' | 'omar' | 'dana' | 'lee';
+
+/** A request by one of them: its status and its JSON body. */
+type SendAs = (who: Who, what: readonly [method: string, path: string], body?: unknown) => Promise<[number, unknown]>;
+
+/** The copy the two companies share: requests to it, its workspaces' store, Acme's settings, and what its updates touch. */
+interface SharedCopy {
+  readonly send: SendAs;
+  readonly store: MemoryWorkspaces;
+  readonly settings: SettingsStore;
+  readonly updater: FakeUpdater;
+  readonly releases: FakeReleases;
+  readonly channels: KeptChannel;
+}
+
+/** Acme as Nadia owns it, or as another does once the store names them. */
+export function makeAcme(owner = 'nadia'): Workspace {
+  return makeKeptWorkspace({
+    settings: makeWorkspaceSettings({ team: makeSeedTeam(), owner: makeEmail(owner) }),
+  });
+}
+
+/** Lumen Works, Lee's, with nobody else in it. */
+function makeLumen(): Workspace {
+  const settings = makeWorkspaceSettings({ owner: makeEmail('lee') });
+  return { ...makeKeptWorkspace({ name: 'Lumen Works', settings }), id: 'lumen-1', address: 'lumen' };
+}
+
+/** The sign-in server where each of them has a live session, `<name>-1`. */
+function everyoneSignedIn(): MemoryIdentities {
+  const identities = new MemoryIdentities();
+  for (const name of ['nadia', 'omar', 'dana', 'lee'] satisfies Who[]) {
+    identities.live.set(`${name}-1`, makeSignedIn({ id: name, email: makeEmail(name), name }));
+  }
+  return identities;
+}
+
+/** Requests to this app at this host by each of them, signed in. */
+function sendingTo(app: ReturnType<typeof makeApp>, host: string): SendAs {
+  return async (who, [method, path], body) => {
+    const text = body === undefined ? null : JSON.stringify(body);
+    const length = text === null ? {} : { 'Content-Type': 'application/json', 'Content-Length': String(text.length) };
+    const headers = { Host: host, Cookie: `vikha_access=${who}-1`, ...length };
+    const answer = await app.fetch(new Request(`https://${host}${path}`, { method, headers, body: text }));
+    return [answer.status, await answer.json()];
+  };
+}
+
+/** The copy answering this host: on a server unless the host is local. */
+export async function sharedCopy(host = SERVER): Promise<SharedCopy> {
+  const store = new MemoryWorkspaces(makeAcme());
+  store.beside.push(makeLumen());
+  const { workspaces, first } = await openNamedCopy(store);
+  const omar = workspaceMember({
+    ...{ email: makeEmail('omar'), person: null, role: 'manager' },
+    access: { areas: { settings: 'edit' } },
+  });
+  await first.members.keep('workspace-1', { member: omar, by: makeEmail('nadia'), note: '' });
+  const door = doorOf(first.copy, { ...NOBODY, belongs: () => Promise.resolve(true) });
+  const signIn = new SignInService(everyoneSignedIn(), new CountingSecrets(), door);
+  const [updater, releases, channels] = [new FakeUpdater(), new FakeReleases(), new KeptChannel()];
+  const updates = new UpdateService(RUNNING, releases, buttonOf(updater, { channels }));
+  const [root, reports] = [folder(), new KeptReports()];
+  const over = async (workspace: CopyWorkspace): Promise<Services> => {
+    const own = {
+      workspace,
+      team: new TeamAccess(workspace, first.members),
+      calendar: calendarOver(workspace, reports),
+    };
+    return { ...(await services(root, reports)), ...own, updates, signIn };
+  };
+  const acme = await over(workspaces.first());
+  const forPerson = async (email: string, asked: string | null): Promise<Services> => {
+    const held = await workspaces.forPerson(email, asked);
+    return held === workspaces.first() ? acme : over(held);
+  };
+  const app = makeApp(acme, { static: root, hosts: new Set([host]) }, { ...oneWorkspace(acme), forPerson });
+  return { send: sendingTo(app, host), store, settings: acme.settings, updater, releases, channels };
+}

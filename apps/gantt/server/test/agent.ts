@@ -7,7 +7,9 @@
  * The key `k3y` is the one the copy keeps (as its SHA-256 only) unless a test gives another.
  */
 import { z } from 'zod';
+import type { Caller } from '../src/interface/agentAnswers.ts';
 import { keyDigest } from '../src/interface/agentKey.ts';
+import { OWNERS } from '../src/interface/agentReach.ts';
 import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
 import { folder, KeptReports, MemoryAgentKeys, services } from './serving.ts';
@@ -15,6 +17,12 @@ import type { MemoryPayments } from './support.ts';
 
 /** The key the copy keeps in these tests. */
 export const KEY = 'k3y';
+
+/** Who calls a server of tools made without the route: the holder of the key of the copy's first workspace, its owner. */
+export function makeCaller(over: Partial<Caller> = {}): Caller {
+  const [entry, ownsCopy] = [new URL('http://127.0.0.1/mcp'), () => Promise.resolve(true)];
+  return { mayPropose: true, isOwner: true, isInFirst: true, ownsCopy, entry, ...OWNERS, ...over };
+}
 
 /** A JSON-RPC answer with a result. */
 const RESULT = z.object({ result: z.record(z.string(), z.unknown()) });

@@ -44,10 +44,15 @@ export function refusal(message: string): Answer {
 /** The refusals the page would show, answered to an agent with their message. */
 const READABLE = [NotFoundError, RefusedError, ConflictError, NotOwnerError, OutOfReachError, DecisionRefusedError];
 
-/** Run the use case; a refusal the page would show is a tool error with its message, the rest is reported. */
-export async function answered(services: Services, work: () => Promise<unknown>): Promise<Answer> {
+/** Run the use case and show what it gives; an error of it is answered as {@link settled} answers one. */
+export function answered(services: Services, work: () => Promise<unknown>): Promise<Answer> {
+  return settled(services, async () => shown(await work()));
+}
+
+/** Run what makes the tool's answer; a refusal the page would show is a tool error with its message, the rest is reported. */
+export async function settled<T>(services: Services, work: () => Promise<T>): Promise<T | Answer> {
   try {
-    return shown(await work());
+    return await work();
   } catch (error: unknown) {
     if (error instanceof Error && READABLE.some((kind) => error instanceof kind)) {
       return refusal(error.message);
@@ -73,6 +78,8 @@ export interface Caller extends Reach {
   readonly mayPropose: boolean;
   readonly isOwner: boolean;
   readonly isInFirst: boolean;
+  /** Whether the person they act for is the copy's owner, asked of the store when a tool changes what the copy shares. */
+  readonly ownsCopy: () => Promise<boolean>;
   readonly entry: URL;
 }
 

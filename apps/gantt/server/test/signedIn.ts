@@ -25,16 +25,18 @@ interface Changed {
   readonly swapped?: Partial<Services>;
   /** The page's folder: an empty one unless a test gives one. */
   readonly root?: string;
+  /** The host names answered besides this machine's: a public one makes it a copy on a server; none by default. */
+  readonly hosts?: readonly string[];
 }
 
 /**
  * The app over a copy owned by this email, its members as kept, Dana signed in with `access-1`, its environment
- * setting `fixed`, these services swapped in and its page in `root`.
+ * setting `fixed`, these services swapped in, its page in `root` and answering `hosts`.
  */
 export async function makeSignedInApp(
   owner: string,
   members = new MemoryMembers(),
-  { fixed = {}, swapped = {}, root = folder() }: Changed = {},
+  { fixed = {}, swapped = {}, root = folder(), hosts = [] }: Changed = {},
 ): Promise<SignedInApp> {
   const [memory, identities] = [await openKeptCopy({}, fixed), new MemoryIdentities()];
   identities.live.set('access-1', makeSignedIn());
@@ -43,7 +45,7 @@ export async function makeSignedInApp(
   const team = new TeamAccess(memory.copy, members);
   const reports = new KeptReports();
   const over = { workspace: memory.copy, calendar: calendarOver(memory.copy, reports), signIn, team, ...swapped };
-  const app = makeApp({ ...(await services(root, reports)), ...over }, { static: root, hosts: new Set() });
+  const app = makeApp({ ...(await services(root, reports)), ...over }, { static: root, hosts: new Set(hosts) });
   return { memory, identities, app };
 }
 

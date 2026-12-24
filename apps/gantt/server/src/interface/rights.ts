@@ -10,6 +10,9 @@
  * its own (#379). A request of such a copy that names nobody is its owner's, as before people signed in. The routes read the access found here (`accessIn`); the plan goes out narrowed
  * to it (`domain/seen.ts`). Anyone in the workspace may allow an AI client: its grant carries them, and its agent
  * reads with their access (`agentReach.ts`).
+ *
+ * A route that changes what the whole copy shares (`copys`) needs its right in the copy's first workspace on every
+ * copy, and on a server the copy's owner besides (`domain/copyOwner.ts`): everybody else is told whose it is.
  */
 import {
   accessOf,
@@ -19,10 +22,14 @@ import {
   type Access,
   type AccessArea,
   type AccessRole,
+  type WorkspaceMember,
 } from '@vikha/domain';
 import type { Asker } from '../application/author.ts';
+import { copyOwnersOnly } from '../domain/copyOwner.ts';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
+import { isOwnerOfCopy } from './copyOwner.ts';
+import { isLocalCopy } from './hosts.ts';
 import { askingPerson } from './signIn.ts';
 import type { Services } from './services.ts';
 import { signInOf } from './signIns.ts';
@@ -34,7 +41,12 @@ interface Need {
   readonly path: RegExp;
   readonly area: AccessArea;
   readonly level: 'view' | 'edit';
+  /** What it does to the whole copy, as its refusal names it; absent for a route of one workspace. */
+  readonly copys?: string;
 }
+
+/** The right a change to the whole copy takes in its first workspace. */
+const COPYS = { area: 'settings', level: 'edit' } as const;
 
 /** What each route needs; a closed route not named here needs only to be in the workspace. */
 const NEEDS: readonly Need[] = [
@@ -54,8 +66,9 @@ const NEEDS: readonly Need[] = [
   { method: '*', path: /^\/api\/workspace\/calendar$/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/rates$/, area: 'money', level: 'view' },
   { method: 'POST', path: /^\/api\/(payments\/|costs$)/, area: 'money', level: 'edit' },
-  { method: 'POST', path: /^\/api\/updates(\/check)?$/, area: 'settings', level: 'edit' },
-  { method: 'PUT', path: /^\/api\/updates\/channel$/, area: 'settings', level: 'edit' },
+  { method: 'POST', path: /^\/api\/updates$/, ...COPYS, copys: 'starts an update' },
+  { method: 'POST', path: /^\/api\/updates\/check$/, ...COPYS, copys: 'asks for new releases' },
+  { method: 'PUT', path: /^\/api\/updates\/channel$/, ...COPYS, copys: 'changes the update channel' },
   { method: '*', path: /^\/api\/connections(\/|$)/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/members$/, area: 'people', level: 'view' },
   { method: 'PUT', path: /^\/api\/members$/, area: 'people', level: 'edit' },
@@ -70,19 +83,43 @@ function needOf(c: Ctx): Need | undefined {
   return NEEDS.find((need) => (need.method === '*' || need.method === c.req.method) && need.path.test(c.req.path));
 }
 
+/** Why the person's rights in the workspace the request is served from do not let them; null when they do. */
+function refusedHere(member: WorkspaceMember | null, need: Need | undefined): string | null {
+  if (member?.state !== 'active') return NOT_IN;
+  if (need === undefined || canDo(member, need.area, need.level)) return null;
+  return `You may not ${need.level} the ${need.area} of this workspace`;
+}
+
+/** What a route of the whole copy is judged by: why the person's rights refuse it (null: they do not), what it does. */
+interface Judged {
+  readonly here: string | null;
+  readonly does: string;
+}
+
+/**
+ * Why a route of the whole copy is refused; null when it is not.
+ *
+ * @security a change to what the whole copy shares - what the person's rights say is the answer on the copy's own
+ * machine; on a server the copy's owner alone passes, and a request that names nobody never does
+ */
+async function refusedCopyWide(c: Ctx, first: Services, { here, does }: Judged): Promise<string | null> {
+  const email = c.get('signedIn')?.email ?? null;
+  if (here === null && (await isOwnerOfCopy(c, first, { email, isAllowedHere: true }))) return null;
+  return (isLocalCopy(c) ? here : null) ?? copyOwnersOnly(does);
+}
+
 /** The person's member found, their access kept for the routes, and a route they may not reach refused. */
-function rightsGuard(): MiddlewareHandler<Bound> {
+function rightsGuard(first: Services): MiddlewareHandler<Bound> {
   return async (c, next) => {
-    const person = c.get('signedIn');
-    if (person === undefined) return next();
-    const member = await servicesIn(c).team.memberOf(person.email);
-    if (member?.state !== 'active') return json(c, 403, { error: NOT_IN });
-    const need = needOf(c);
-    if (need !== undefined && !canDo(member, need.area, need.level)) {
-      return json(c, 403, { error: `You may not ${need.level} the ${need.area} of this workspace` });
+    const [person, need] = [c.get('signedIn'), needOf(c)];
+    const member = person === undefined ? null : await servicesIn(c).team.memberOf(person.email);
+    const here = person === undefined ? null : refusedHere(member, need);
+    const refused = need?.copys === undefined ? here : await refusedCopyWide(c, first, { here, does: need.copys });
+    if (refused !== null) return json(c, 403, { error: refused });
+    if (member !== null) {
+      c.set('access', accessOf(member));
+      c.set('role', member.role);
     }
-    c.set('access', accessOf(member));
-    c.set('role', member.role);
     return next();
   };
 }
@@ -152,9 +189,12 @@ export async function accessNow(c: Ctx, services: Services): Promise<Access | nu
 }
 
 /**
- * The rights guard on every request; it lets through a request that names nobody: one nobody signed in for, and on a
- * copy without sign-in one nobody entered by name.
+ * The rights guard on every request, `first` the services of the copy's first workspace.
+ *
+ * @remarks
+ * It lets through a request that names nobody (one nobody signed in for, and on a copy without sign-in one nobody
+ * entered by name), but on a server never to what the whole copy shares.
  */
-export function rightsRoutes(app: Hono<Bound>): void {
-  app.use(rightsGuard());
+export function rightsRoutes(app: Hono<Bound>, first: Services): void {
+  app.use(rightsGuard(first));
 }

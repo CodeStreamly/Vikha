@@ -10,10 +10,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { planEventsExtension } from '../../src/interface/agentEvents.ts';
-import { OWNERS } from '../../src/interface/agentReach.ts';
 import { agentServer } from '../../src/interface/agentTools.ts';
 import { oneWorkspace } from '../../src/interface/requestWorkspace.ts';
-import { app, tool } from '../agent.ts';
+import { app, makeCaller, tool } from '../agent.ts';
 import { openKeptCopy } from '../copying.ts';
 import { eventsClient } from '../asking.ts';
 import { firstOf, startNow } from '../following.ts';
@@ -96,13 +95,7 @@ test('a cursor the copy did not give starts from now and is told as a gap', asyn
 test('a subscription that reaches the events without the client the route verified is refused', async () => {
   const served = await services(folder(), new KeptReports());
   const events = planEventsExtension(oneWorkspace(served), () => undefined);
-  const caller = {
-    mayPropose: false,
-    isOwner: false,
-    isInFirst: true,
-    entry: new URL('http://127.0.0.1/mcp'),
-    ...OWNERS,
-  };
+  const caller = makeCaller({ mayPropose: false, isOwner: false });
   const handler = createMcpHandler(() => agentServer(served, caller, [events]));
   const following = await eventsClient((request) => handler.fetch(request));
   await assert.rejects(following.subscribe({ name: 'milestone.late', delivery: 'poll' }), {

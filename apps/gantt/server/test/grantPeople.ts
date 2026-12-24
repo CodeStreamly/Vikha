@@ -26,14 +26,16 @@ import {
 } from './authorizing.ts';
 import { MemoryMembers } from './copying.ts';
 import { CALLBACK, makeEmail } from './factories.ts';
+import type { MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { folder, KeptReports, MemoryAgentKeys, services } from './serving.ts';
 import type { SignedIn } from '../src/application/signInPorts.ts';
 import { makeSignedInApp } from './signedIn.ts';
 import { makeSignedIn } from './signingIn.ts';
 
-/** The app, the access parts behind it, and Dana's member record as the owner keeps it. */
+/** The app, the access parts behind it, the store of its workspace, and Dana's member record as the owner keeps it. */
 export type DanasClient = ReturnType<typeof makeAccess> & {
   readonly fetch: Fetch;
+  readonly workspaces: MemoryWorkspaces;
   readonly members: MemoryMembers;
   /** Keep Dana's member record as the owner, Nadia, sets it. */
   readonly setDana: (over: Partial<WorkspaceMember>) => Promise<void>;
@@ -53,7 +55,7 @@ export function fromDana(request: Request): Request {
 
 /**
  * The app over a copy owned by this email (Nadia's unless given), Dana kept as `dana` says and signed in as
- * `signedIn` says, these services swapped in, her client let in with these rights.
+ * `signedIn` says, these services swapped in, answering these hosts too, her client let in with these rights.
  */
 export async function danasClient(
   rights: 'read' | 'propose',
@@ -62,6 +64,7 @@ export async function danasClient(
     readonly dana?: Partial<WorkspaceMember>;
     readonly signedIn?: Partial<SignedIn>;
     readonly swapped?: Partial<Services>;
+    readonly hosts?: readonly string[];
   } = {},
 ): Promise<DanasClient> {
   const [made, members] = [makeAccess(), new MemoryMembers()];
@@ -74,6 +77,7 @@ export async function danasClient(
       agentKeys: new MemoryAgentKeys(keyDigest(KEY)),
       ...over.swapped,
     },
+    ...(over.hosts === undefined ? {} : { hosts: over.hosts }),
   });
   const signedIn = makeSignedIn(over.signedIn);
   identities.live.set('access-1', signedIn);
@@ -82,7 +86,7 @@ export async function danasClient(
   await fetch(posted('/mcp/register', { client_name: 'Acme Agent', redirect_uris: [CALLBACK] }));
   await fetch(fromDana(posted('/mcp/consent', { request: authorizeQuery(), answer: 'allow', rights })));
   await fetch(tokenRequest(exchangeFields()));
-  return { ...made, fetch, members, setDana };
+  return { ...made, fetch, workspaces: memory.store, members, setDana };
 }
 
 /** Dana's client over this plan, Dana kept as `dana` says; a pull brings the same plan. */

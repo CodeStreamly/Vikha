@@ -11,9 +11,11 @@ import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
 import { FieldRefusedError, RefusedError } from '../domain/recording.ts';
 import { OutOfReachError } from '../domain/seen.ts';
+import { NotOwnerError } from '../domain/workspace.ts';
 import { failed, json, withBody, type Ctx, type Bound } from './answering.ts';
 import { costSave, firstLine, invalid, isMalformed, MAX_BODY, MAX_REPORT, pageReport, settingsSave } from './bodies.ts';
 import { paymentSave } from './paymentBodies.ts';
+import { canSetNight } from './copyOwner.ts';
 import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
@@ -66,8 +68,8 @@ async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>)
 }
 
 /**
- * The work's answer with 200; 409 with the message when it was sent over a version no longer kept; 400 with the
- * reason when `refused` names one for the error; any other error goes on.
+ * The work's answer with 200; 409 with the message when it was sent over a version no longer kept; 403 with it when it
+ * is another's to make; 400 with the reason when `refused` names one for the error; any other error goes on.
  */
 async function refusing(
   c: Ctx,
@@ -78,6 +80,7 @@ async function refusing(
     return json(c, 200, await work());
   } catch (error: unknown) {
     if (error instanceof ConflictError) return json(c, 409, { error: error.message });
+    if (error instanceof NotOwnerError) return json(c, 403, { error: error.message });
     const reason = refused(error);
     if (reason === null) throw error;
     return json(c, 400, { error: reason });
@@ -112,13 +115,21 @@ function settingsOf(c: Ctx, services: Services): readonly [SettingsSources, Aske
   return [{ settings, plans: plan, copy: workspace }, askerIn(c, services)];
 }
 
-/** The settings, kept for everyone over the version the page read; answered with their new version, or 400 with why not. */
-function settingsKept(c: Ctx, services: Services): Promise<Response> {
+/**
+ * The settings, kept for everyone over the version the page read; answered with their new version, or 400 with why not.
+ *
+ * @security settings edit - in the copy's first workspace (`first`) on a server, the switch of the copy's night updates
+ * is the copy's owner's alone (403).
+ */
+function settingsKept(c: Ctx, services: Services, first: Services): Promise<Response> {
   const refused = (error: unknown): string | null =>
     isMalformed(error) || error instanceof RangeError || error instanceof RefusedError ? firstLine(error) : null;
-  return withBody(c, MAX_BODY, (text) =>
-    refusing(c, async () => ({ ...(await keepSettings(...settingsOf(c, services), settingsSave(text))) }), refused),
-  );
+  const kept = async (text: string): Promise<Record<string, unknown>> => {
+    const [sources, asker] = settingsOf(c, services);
+    const saver = { ...asker, canSetNight: await canSetNight(c, first) };
+    return { ...(await keepSettings(sources, saver, settingsSave(text))) };
+  };
+  return withBody(c, MAX_BODY, (text) => refusing(c, () => kept(text), refused));
 }
 
 /** The settings kept, as the person may see them, and their version; both null before anyone saved any. */
@@ -198,10 +209,10 @@ function recordRoutes(app: Hono<Bound>): void {
   app.post('/api/projects/:id{[a-z0-9]+}', (c) => savedProject(c, servicesIn(c), c.req.param('id')));
 }
 
-/** The routes that write, and the rates. */
+/** The routes that write, and the rates; `services` are the copy's first workspace's. */
 export function moneyRoutes(app: Hono<Bound>, services: Services): void {
   app.get('/api/settings', (c) => settingsRead(c, servicesIn(c)));
-  app.put('/api/settings', (c) => settingsKept(c, servicesIn(c)));
+  app.put('/api/settings', (c) => settingsKept(c, servicesIn(c), services));
   recordRoutes(app);
   app.get('/api/rates', (c) => rate(c, services));
   app.post('/api/errors', (c) => pageError(c, services));
