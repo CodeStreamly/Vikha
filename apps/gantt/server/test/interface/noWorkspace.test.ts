@@ -238,6 +238,33 @@ test('on the internet a copy that holds a workspace, its first deleted, tells an
   assert.partialDeepStrictEqual(body, { reason: 'no-workspace', add: false });
 });
 
+/** What a browser nobody signed in with is told of whether the copy is empty: as it is made, Acme deleted, and both. */
+async function toldEmpty(on: 'net' | 'machine', origin: string): Promise<unknown[]> {
+  const [whole, beside, none] = [await waitingCopy({ on }), await waitingCopy({ on }), await waitingCopy({ on })];
+  await deleted(beside, 'acme');
+  await deleted(none, 'both');
+  const answers = [await sessionAt(whole, origin), await sessionAt(beside, origin), await sessionAt(none, origin)];
+  return answers.map(({ status, body }) => [status, body]);
+}
+
+test('on the internet a signed-out browser is told the copy is empty only when it holds no workspace', async () => {
+  const told = { error: 'Sign in first', ways: ['google'] };
+  const [held, empty] = [
+    [401, { ...told, empty: false }],
+    [401, { ...told, empty: true }],
+  ];
+  assert.deepEqual(await toldEmpty('net', NET), [held, held, empty]);
+});
+
+test('on its own machine a signed-out browser is told the copy is empty while its first workspace is none', async () => {
+  const told = { error: 'Sign in first', ways: ['google', 'name'], names: [] };
+  const [held, empty] = [
+    [401, { ...told, empty: false }],
+    [401, { ...told, empty: true }],
+  ];
+  assert.deepEqual(await toldEmpty('machine', HOME), [held, empty, empty]);
+});
+
 test('on its own machine a copy with no workspace at all tells an account it is in none and may make one', async () => {
   const copy = await waitingCopy({ on: 'machine' });
   await deleted(copy, 'both');

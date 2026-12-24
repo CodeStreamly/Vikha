@@ -17,7 +17,7 @@ import type { Hono, MiddlewareHandler } from 'hono';
 import { photoOfEntered } from '../application/profiles.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { SignedIn } from '../application/signInPorts.ts';
-import { answeredInNone } from './accountInNone.ts';
+import { answeredInNone, isSaidEmpty } from './accountInNone.ts';
 import { firstOpened, openedLines } from './addressedPerson.ts';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
 import { bare, cookie, cookieOf } from './cookies.ts';
@@ -197,7 +197,7 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     const { found, outside } = await personOrAccount(c, doors, served);
     if (c.get('chosen')?.isIn === false) return notMember(c, { ways, email: accountOf(found) });
     const names = await namesHere(c, services);
-    const about = { ways, empty: services.workspace.isEmpty(), ...names };
+    const about = { ways, empty: await isSaidEmpty(c, served), ...names };
     const nobody = { error, ...about };
     if (outside !== null) {
       const asking = { outside, offers: { ways, ...names }, nobody };

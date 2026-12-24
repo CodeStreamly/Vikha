@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What the session answers an account in no workspace of the copy (#388): who it is, the ways in, whether it may make a
- * workspace here, and on a server that the copy is not its own.
+ * workspace here, and on a server that the copy is not its own; and whether the session says the copy is empty.
  *
  * @remarks
  * On a server a copy with no workspace at all answers it as it answers nobody: signing in again makes the copy's first
@@ -31,6 +31,16 @@ interface Asking {
  */
 async function holdsNone(served: ServedWorkspaces): Promise<boolean> {
   return (await served.registry()).workspace.isEmpty();
+}
+
+/**
+ * Whether the session says the copy is empty, where the page tells that whoever signs in first owns it.
+ *
+ * @remarks
+ * On a server it is while the copy holds no workspace at all; on its own machine, while its first holds none.
+ */
+export async function isSaidEmpty(c: Ctx, served: ServedWorkspaces): Promise<boolean> {
+  return isLocalCopy(c) ? served.first().workspace.isEmpty() : holdsNone(served);
 }
 
 /** The session's answer to an account in no workspace: 403 saying so; 401 where signing in makes the first one. */
