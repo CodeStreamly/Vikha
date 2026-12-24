@@ -134,14 +134,18 @@ async function connectedCards(db: Kysely<Database>): Promise<DbCards> {
 test('AC6: of two who fill in one card at once, the second is told that it changed', async () => {
   await withWorkspace(async (db) => {
     const store = await connectedCards(db);
-    const both = await Promise.allSettled([
-      store.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Lead' })),
-      store.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Head' })),
+    const told = (change: Promise<unknown>): Promise<string> =>
+      change.then(
+        () => 'changed',
+        (refusal: unknown) => String(refusal),
+      );
+    const both = await Promise.all([
+      told(store.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Lead' }))),
+      told(store.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Head' }))),
     ]);
-    const refusals = both.flatMap((one) => (one.status === 'rejected' ? [String(one.reason)] : []));
     const why =
       'This card changed since you opened it: 2026-12-03T14:05 pm-1. Reload the page and enter your change again.';
-    assert.deepEqual(refusals, [`ConflictError: ${why}`]);
+    assert.deepEqual(both.toSorted(), [`ConflictError: ${why}`, 'changed']);
     assert.equal((await store.all())[0]?.log.length, 1);
   });
 });

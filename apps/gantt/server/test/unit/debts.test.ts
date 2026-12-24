@@ -43,21 +43,23 @@ test('#444 AC4: who said that the money has not come, and when, is in the histor
   assert.deepEqual([said?.notCome, said?.log], [{ date: '2026-12-03', by: 'dev-1' }, [line]]);
 });
 
-test('#444 AC4: taken back, the payment is as before, both lines in its history', async () => {
-  const [, back] = await saidOf(makeOut(), makeSaying('payment.notCome'), makeSaying('payment.unsaid'));
+/** Asserts that nothing is said of the payment any more, both sayings in its history. */
+function assertTakenBack(back: GanttPayment | undefined): void {
   assert.deepEqual(
     [back !== undefined && 'notCome' in back, back?.log?.map(({ action }) => action)],
     [false, ['payment.notCome', 'payment.unsaid']],
   );
+}
+
+test('#444 AC4: taken back, the payment is as before, both lines in its history', async () => {
+  const [, back] = await saidOf(makeOut(), makeSaying('payment.notCome'), makeSaying('payment.unsaid'));
+  assertTakenBack(back);
 });
 
 test('what was said is taken back also once the money came', async () => {
   const log = [makeLogEntry('payment.notCome', { by: 'pm-1' })];
   const [back] = await saidOf({ ...storedPayment('PL-2'), log }, makeSaying('payment.unsaid'));
-  assert.deepEqual(
-    [back !== undefined && 'notCome' in back, back?.log?.map(({ action }) => action)],
-    [false, ['payment.notCome', 'payment.unsaid']],
-  );
+  assertTakenBack(back);
 });
 
 test('only the last of what was said counts, whatever else happened to the payment since', () => {

@@ -37,6 +37,7 @@ test('AC3: a day off by the country’s list, or added already, is refused; one 
   const [epiphany, eve] = [makeDayOff({ date: '2027-01-06' }), makeDayOff()];
   const taken = { name: 'RefusedError', message: '2027-01-06 is a day off already' };
   assert.throws(() => saved({ own: [eve, epiphany] }), taken);
+  assert.throws(() => saved({ own: [epiphany] }), taken);
   assert.throws(() => saved({ own: [eve, eve] }), { message: '2026-12-31 is a day off already' });
   assert.deepEqual(saved({ own: [epiphany], off: ['2027-01-06'] }).own, [epiphany]);
   assert.deepEqual(saved({ own: [epiphany], country: 'none' }).own, [epiphany]);

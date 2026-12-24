@@ -31,6 +31,13 @@ function bothAway(): KeptTimeOff[] {
   return [dana, { ...dana, id: 'pats', person: 'pm-1' }];
 }
 
+/** Dana's leave and Pat's, Dana's approved a minute after the calendar last answered. */
+function approvedSince(): KeptTimeOff[] {
+  const [dana, ...others] = bothAway();
+  const later = makeKeptTimeOff({ ...dana, log: [makeLogEntry('timeOff.approve', { at: '2026-12-02T18:01' })] });
+  return [later, ...others];
+}
+
 /** An exchange with the calendar over this time off; `isRead`: the calendar was read before. */
 async function exchanging(
   calendar: TimeOffCalendar,
@@ -107,9 +114,7 @@ test('AC5: what was written before the calendar stopped answering is not counted
 test('AC5: a calendar that cannot be read is not written; what changed since it last answered is counted', async () => {
   const calendar = new MemoryCalendar();
   calendar.isDown = true;
-  const [dana, ...others] = bothAway();
-  const later = makeKeptTimeOff({ ...dana, log: [makeLogEntry('timeOff.approve', { at: '2026-12-02T18:01' })] });
-  const exchange = await exchanging(calendar, { kept: [later, ...others] });
+  const exchange = await exchanging(calendar, { kept: approvedSince() });
   await exchange.write(makeReading().people);
   assert.deepEqual(
     [calendar.asked, await exchange.state()],
@@ -139,9 +144,7 @@ test('AC4: a calendar nothing was taken in from yet is not written', async () =>
 test('a calendar Vikha only ever reads is not read again to be written, and lacks nothing', async () => {
   let reads = 0;
   const calendar = { ...makeCalendar(), events: () => ((reads += 1), Promise.reject(new Error('down'))) };
-  const [dana, ...others] = bothAway();
-  const later = makeKeptTimeOff({ ...dana, log: [makeLogEntry('timeOff.approve', { at: '2026-12-02T18:01' })] });
-  const exchange = await exchanging(calendar, { kept: [later, ...others] });
+  const exchange = await exchanging(calendar, { kept: approvedSince() });
   await exchange.write(makeReading().people);
   assert.equal(reads, 0);
   assert.deepEqual(await exchange.state(), { syncedAt: '2026-12-02T18:00', why: 'down', unwritten: 0 });
