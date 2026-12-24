@@ -1,20 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Whose card a person sees and how much of it, and whose working weeks.
+ * Whose card a person sees and how much of it, and whose working weeks and countries.
  *
  * @remarks
  * A card goes to whoever sees people, and a person's own always to them. The agreement goes only to one who sees people
  * and money and to the person: anyone else gets no field of it, and of a line of the history that touched it only who
- * and when. The line itself stays, since a card's version is the length of its history. The weeks somebody works go to
- * whoever sees people, to one who sees the load, which is counted from them, and to the person.
+ * and when. The line itself stays, since a card's version is the length of its history. The weeks somebody works and the
+ * countries whose public holidays are theirs go to whoever sees people, to one who sees the load, which is counted from
+ * them, and to the person.
  *
  * @security every plan and list of people sent - what a person agreed to leaves only to them and to those who see money
  */
 import { AGREEMENT_FIELDS, type Access, type CardLine, type GanttPerson, type PersonCard } from '@vikha/domain';
 
 /** Who looks: their access, and who they are on the plan (null: nobody). */
-interface Looking {
+export interface Looking {
   readonly access: Access;
   readonly person: string | null;
 }
@@ -30,8 +31,8 @@ function isCardSeen({ access, person }: Looking, whose: string): boolean {
   return person === whose || access.areas.people !== 'none';
 }
 
-/** Whether the one who looks is sent the weeks this person works. */
-function isWeekSeen({ access, person }: Looking, whose: string): boolean {
+/** Whether the one who looks is sent the weeks this person works and the countries set for them. */
+function areDaysSeen({ access, person }: Looking, whose: string): boolean {
   const { people, load } = access.areas;
   return person === whose || people !== 'none' || load !== 'none';
 }
@@ -49,9 +50,17 @@ function openCard(card: PersonCard): PersonCard {
   return open;
 }
 
-/** The person with their card and their weeks as far as the one who looks may see them. */
-export function withCardSeen({ card, weeks, ...known }: GanttPerson, looking: Looking): GanttPerson {
-  const person = weeks !== undefined && isWeekSeen(looking, known.id) ? { ...known, weeks } : known;
+/** The person with nothing of the days they work. */
+function withoutDays(person: GanttPerson): GanttPerson {
+  const known = { ...person };
+  delete known.weeks;
+  delete known.countries;
+  return known;
+}
+
+/** The person with their card, their weeks and their countries as far as the one who looks may see them. */
+export function withCardSeen({ card, ...known }: GanttPerson, looking: Looking): GanttPerson {
+  const person = areDaysSeen(looking, known.id) ? known : withoutDays(known);
   if (card === undefined || !isCardSeen(looking, person.id)) return person;
   return { ...person, card: isAgreementSeen(looking, person.id) ? card : openCard(card) };
 }

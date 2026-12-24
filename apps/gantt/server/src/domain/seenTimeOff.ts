@@ -11,13 +11,8 @@
  * @security every plan and list of people sent - why somebody is away, and what they asked for, leaves only to them
  *   and to those who decide
  */
-import { isTaken, type Access, type TimeOffEntry } from '@vikha/domain';
-
-/** Who looks: their access, and who they are on the plan (null: nobody). */
-interface Looking {
-  readonly access: Access;
-  readonly person: string | null;
-}
+import { isTaken, type TimeOffEntry } from '@vikha/domain';
+import type { Looking } from './seenCards.ts';
 
 /** Whether the one who looks has this person's time off whole: one who may edit time off, and the person themselves. */
 export function isTimeOffWhole({ access, person }: Looking, away: string): boolean {

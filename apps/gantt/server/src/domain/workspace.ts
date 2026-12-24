@@ -9,7 +9,7 @@
  * Its settings and tokens are kept in the database, the tokens encrypted; a value the copy's environment sets wins
  * over the kept one in a workspace drafted from the environment, and in no other.
  */
-import type { TaskStatus, WorkspaceAi, WorkspaceAutomation, WorkspaceProblems } from '@vikha/domain';
+import type { TaskStatus, WorkspaceAi, WorkspaceAutomation, WorkspaceHolidays, WorkspaceProblems } from '@vikha/domain';
 import { RefusedError } from './recording.ts';
 import type { TeamToml } from './team.ts';
 
@@ -76,6 +76,8 @@ export interface WorkspaceSettings {
   readonly matches?: TrackerMatches | undefined;
   /** Where a person's problems go; absent until the owner chooses, which sends them to Vikha's developers. */
   readonly problems?: WorkspaceProblems | undefined;
+  /** Its country's public holidays and what it changed of them; absent until they are first saved. */
+  readonly holidays?: WorkspaceHolidays | undefined;
   /** The icon as a picture's `data:` address; absent while it has none. */
   readonly logo?: string | undefined;
 }

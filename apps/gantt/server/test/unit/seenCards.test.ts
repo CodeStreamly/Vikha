@@ -19,14 +19,14 @@ import {
 import { test } from 'vitest';
 import { withCard } from '../../src/domain/keepingCards.ts';
 import { planSeen } from '../../src/domain/seen.ts';
-import { makeCardChange, makeCardSent, makeCardStep, makeKeptCard, makeWeek } from '../cards.ts';
+import { makeCardChange, makeCardSent, makeCardStep, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
 
 /** The change of the terms, by Lee, with a reason. */
 const RAISED = makeCardStep({ by: 'dev-9', comment: 'A raise', before: { terms: '' } });
 
-/** Dana's card as kept, with a working week. */
-const KEPT = makeKeptCard({ log: [makeCardStep(), RAISED], weeks: [makeWeek()] });
+/** Dana's card as kept, with a working week and a country. */
+const KEPT = makeKeptCard({ log: [makeCardStep(), RAISED], weeks: [makeWeek()], countries: [makeCountry()] });
 
 /** The plan with Dana, Pat and Lee, Dana with her card. */
 function makeCardedPlan(): GanttPlan {
@@ -84,9 +84,9 @@ test('AC1: one limited to a project is told the names of who changed the card th
   );
 });
 
-test('#424 AC2: the weeks somebody works go to whoever sees people or the load, and to the person, never to a client', () => {
+test('#424 AC2, #425: the weeks and the countries of somebody go to whoever sees people or the load, and to the person, never to a client', () => {
   const [noLoad, member] = [{ ...ROLE_TEMPLATES.member.areas, load: 'none' } as const, ROLE_TEMPLATES.member];
-  const weeks = [
+  const days = [
     danaSeenBy(member, null),
     danaSeenBy(ROLE_TEMPLATES.finance, null),
     danaSeenBy({ projects: 'all', areas: noLoad }, null),
@@ -94,7 +94,10 @@ test('#424 AC2: the weeks somebody works go to whoever sees people or the load, 
     danaSeenBy({ projects: 'all', areas: { ...noLoad, people: 'none' } }, 'dev-1'),
     danaSeenBy({ projects: 'all', areas: { ...noLoad, people: 'none' } }, 'pm-1'),
     danaSeenBy({ ...ROLE_TEMPLATES.client, projects: 'all' }, null),
-  ].map((dana) => dana?.weeks);
-  const set = [makeWeek()];
-  assert.deepEqual(weeks, [set, set, set, set, set, undefined, undefined]);
+  ].map((dana) => [dana?.weeks, dana?.countries]);
+  const [set, unset] = [
+    [[makeWeek()], [makeCountry()]],
+    [undefined, undefined],
+  ];
+  assert.deepEqual(days, [set, set, set, set, set, unset, unset]);
 });

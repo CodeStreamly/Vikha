@@ -10,7 +10,7 @@
  * manager. The copy without sign-in is entered by name on `localhost`, as Ola.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember, type WorkspaceChange, type WorkspaceMember } from '@vikha/domain';
+import { workspaceMember, type WorkspaceChange, type WorkspaceHolidays, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
@@ -18,7 +18,7 @@ import { namedCopyApp } from '../serving.ts';
 import { makeNameCookie } from '../switching.ts';
 import { makeEntry } from '../naming.ts';
 import { asDana, makeSignedInApp } from '../signedIn.ts';
-import { makeIcon, makeWorkspaceChange, makeWorkspaceSettings } from '../workspaces.ts';
+import { makeIcon, makeWorkspaceChange, makeWorkspaceHolidays, makeWorkspaceSettings } from '../workspaces.ts';
 
 /** Dana as a manager of Nadia's workspace, her rights changed by hand as given: her requests. */
 async function asManager(access: WorkspaceMember['access']): ReturnType<typeof asDana> {
@@ -54,6 +54,27 @@ test('the owner’s save is kept, logged as theirs with why, and read back as th
   assert.deepEqual(
     [memory.store.log, memory.store.kept?.secrets.trackerToken],
     [[{ by: makeEmail(), comment: 'Moved', summary: 'Name: Acme → Lumen Works' }], 'token-2'],
+  );
+});
+
+test('#425 AC3: the country, a day worked on and a day added are kept and read back; a day off added again is refused', async () => {
+  const send = await asDana(makeEmail());
+  const saved = (over: Partial<WorkspaceHolidays>): ReturnType<typeof send> => {
+    const holidays = makeWorkspaceHolidays(over);
+    return send('/api/workspace', 'PUT', saveOf(makeWorkspaceChange({ token: 'token-2', holidays })));
+  };
+  const [status, body] = await saved({});
+  assert.deepEqual([status, partOf(body, 'holidays')], [200, makeWorkspaceHolidays()]);
+  const taken = await saved({ own: [{ date: '2026-12-25', name: 'Office closed' }] });
+  assert.deepEqual(taken, [422, { error: '2026-12-25 is a day off already' }]);
+  const wrong: Partial<WorkspaceHolidays>[] = [
+    ...[{ country: 'FR' }, { off: ['2026-02-30'] }, { off: ['2126-01-01'] }],
+    ...[{ own: [{ date: '2026-12-31', name: ' ' }] }, { own: [{ date: 'Monday', name: 'x' }] }],
+  ];
+  const answers = await Promise.all(wrong.map((over) => saved(over)));
+  assert.deepEqual(
+    answers.map(([refused]) => refused),
+    [400, 400, 400, 400, 400],
   );
 });
 

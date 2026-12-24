@@ -19,6 +19,7 @@ import {
   makeAgreement,
   makeCardChange,
   makeCardSent,
+  makeCountry,
   makeKeptCard,
   makeWeek,
   MemoryCards,
@@ -84,7 +85,7 @@ test('AC1 AC2: one who edits people and sees money keeps the whole card, recorde
   const sent = { ...makeCardSent(), ...makeAgreement() };
   const [status, answer] = await savedBy(dana, 'pm-1', sent);
   const { people } = makePeopleAway(['pm-1']);
-  const person = { ...people[0], card: patsCard(makeAgreement()), weeks: [] };
+  const person = { ...people[0], card: patsCard(makeAgreement()), weeks: [], countries: [] };
   assert.deepEqual([status, answer], [200, { person }]);
   assert.deepEqual((await peopleOf(dana))[1], person);
 });
@@ -120,6 +121,18 @@ test('#424 AC2: a week set by one who may edit people is on the plan and told to
   assert.deepEqual((await peopleOf(dana))[1]?.weeks, []);
 });
 
+test('#425 AC5: a country set by one who may edit people is on the plan and told to an agent; without that right, 403', async () => {
+  const [dana, looking] = [await carded(makeLooking('edit', 'none')), await carded(makeLooking('view', 'edit'))];
+  const countries = [makeCountry(), makeCountry({ from: '2027-01-04', country: null })];
+  const card = { ...makeCardSent(), countries };
+  const [status] = await savedBy(dana, 'pm-1', card);
+  const agents = z.object({ people: z.array(z.object({ countries: z.unknown().optional() })) });
+  const told = agents.parse(JSON.parse(await toldBy(dana, 'read_people'))).people[1]?.countries;
+  assert.deepEqual([status, (await peopleOf(dana))[1]?.countries, told], [200, countries, countries]);
+  const [refused] = await savedBy(looking, 'dev-1', card);
+  assert.deepEqual([refused, await looking.cards.all()], [403, []]);
+});
+
 test('#424 AC5: a week set without the right to edit people is refused with 403, one’s own too', async () => {
   const dana = await carded(makeLooking('view', 'edit'));
   const card = { ...makeCardSent(), weeks: [makeWeek()] };
@@ -143,10 +156,11 @@ test('a card that does not fit is refused with its field, and a body of another 
   const wrong = [
     ...[{ tz: 'Mars/Base' }, { contract: 'partner' }, { contractFrom: '2026-02-30' }, { rate: 90 }],
     ...[{ weeks: [makeWeek({ from: 'Monday' })] }, { weeks: [makeWeek({ hours: [8, 8] })] }],
+    ...[{ countries: [{ from: 'Monday', country: 'PL' }] }, { countries: [{ from: '2026-12-07', country: 'FR' }] }],
   ];
   const answers = await Promise.all(wrong.map((over) => savedBy(dana, 'pm-1', { ...makeCardSent(), ...over })));
   const [nobody] = await savedBy(dana, 'dev-9', makeCardSent());
-  assert.deepEqual([answers.map(([status]) => status), nobody], [[400, 400, 400, 400, 400, 400], 404]);
+  assert.deepEqual([answers.map(([status]) => status), nobody], [[400, 400, 400, 400, 400, 400, 400, 400], 404]);
   assert.deepEqual(await dana.cards.all(), []);
 });
 

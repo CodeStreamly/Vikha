@@ -6,7 +6,7 @@
  * @remarks
  * Pinned by `test/smoke/workspaceFactories.test.ts`.
  */
-import type { WorkspaceAutomation, WorkspaceChange } from '@vikha/domain';
+import type { WorkspaceAutomation, WorkspaceChange, WorkspaceHolidays } from '@vikha/domain';
 import type { TeamToml } from '../src/domain/team.ts';
 import type { Fixed } from '../src/domain/workspaceChange.ts';
 import type { WorkspaceDraft, WorkspaceSecrets, WorkspaceSettings } from '../src/domain/workspace.ts';
@@ -59,8 +59,13 @@ export function makeIcon(filler = 0): string {
   return `data:image/png;base64,iVBORw0KGgo${'A'.repeat(filler)}`;
 }
 
+/** Poland's public holidays, Epiphany of 2027 worked on and the Saturday before it off for everyone. */
+export function makeWorkspaceHolidays(over: Partial<WorkspaceHolidays> = {}): WorkspaceHolidays {
+  return { country: 'PL', off: ['2027-01-06'], own: [{ date: '2027-01-02', name: 'Bridge day' }], ...over };
+}
+
 /**
- * A save that moves Acme's settings to Lumen Works: its tracker, calendar and Warsaw's time; no token, AI,
+ * A save that moves Acme's settings to Lumen Works: its tracker, calendar and Warsaw's time, Poland's holidays; no token, AI,
  * automation, icon or new address, its problems going to Vikha's developers.
  */
 export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
@@ -71,6 +76,7 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
     token: null,
     calendar: 'time-off@lumen.example',
     timezone: 'Europe/Warsaw',
+    holidays: makeWorkspaceHolidays(),
     ai: null,
     automations: [],
     problems: { to: 'github' },

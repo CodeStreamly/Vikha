@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A save of the workspace's settings from its window: the name, the icon, the address, the tracker and its token, the
- * calendar, the time zone, the AI, the automations and where problems go, made into the workspace kept next.
+ * calendar, the time zone, the public holidays, the AI, the automations and where problems go, made into the workspace
+ * kept next.
  *
  * @remarks
  * In a workspace drafted from the copy's environment, a value the environment (or its team file, for the time zone)
@@ -22,6 +23,7 @@ import {
   type WorkspaceChange,
   type WorkspaceProblems,
 } from '@vikha/domain';
+import { holidaysIn, holidaysSaved } from './holidaysSaved.ts';
 import { RefusedError } from './recording.ts';
 import { automationsAsked } from './settingsSeen.ts';
 import { givenAddress } from './workspaceAddress.ts';
@@ -69,6 +71,7 @@ function settingsOf(change: WorkspaceChange, kept: WorkspaceSettings, fixed: Fix
     team,
     ...(change.ai === null ? {} : { ai: change.ai }),
     automations: change.automations,
+    holidays: holidaysSaved(change.holidays, holidaysIn(kept.holidays)),
     problems: change.problems,
   };
 }
@@ -104,7 +107,7 @@ function movesTheToken(held: Workspace, change: WorkspaceChange, fixed: Fixed): 
  * The workspace as the change makes it.
  *
  * @throws RefusedError naming the parts when the change sets one otherwise than the copy's environment does, and
- * when it turns the AI on, and when it would send the token set to another tracker.
+ * when it turns the AI on, when it would send the token set to another tracker, and when it adds a day off already.
  */
 export function changedWorkspace(held: Workspace, change: WorkspaceChange, fixed: Fixed): Workspace {
   const touched = touchedFixed(change, fixed);

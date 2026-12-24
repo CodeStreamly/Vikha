@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The cards of the studio's people but the PM, whose seat its newcomer takes: how each is reached, what they do, the
- * agreement two of them work under and the week one of them works.
+ * agreement two of them work under, the week one of them works and the country another one works from.
  */
-import type { CardAgreement, PersonWeek } from '@vikha/domain';
+import type { CardAgreement, PersonCountry, PersonWeek } from '@vikha/domain';
 import type { DemoCard } from '../../application/ports.ts';
 import { addDays } from '../../domain/days.ts';
 import { mondayFrom } from './calendar.ts';
@@ -41,15 +41,21 @@ function weeksOn(day: string): ReadonlyMap<string, PersonWeek[]> {
   return new Map([['acct-omar', [{ from: mondayFrom(addDays(day, 1)), hours: [8, 8, 8, 8, 0, 0, 0] }]]]);
 }
 
+/** The countries known on this day, by the person: one has worked from Poland for a year. */
+function countriesOn(day: string): ReadonlyMap<string, PersonCountry[]> {
+  return new Map([['acct-lee', [{ from: addDays(day, -YEAR), country: 'PL' }]]]);
+}
+
 /** The cards of the studio's people on this day. */
 export function studioCards(day: string): readonly DemoCard[] {
   const { people, seat, timezone } = studioFile();
-  const [agreements, weeks] = [agreementsOn(day), weeksOn(day)];
+  const [agreements, weeks, countries] = [agreementsOn(day), weeksOn(day), countriesOn(day)];
   return people
     .filter(([person]) => person !== seat)
     .map(([person, name, email, , role]) => {
       const chat = `@${(name.split(' ')[0] ?? name).toLowerCase()}`;
       const contacts = { role: role.charAt(0).toUpperCase() + role.slice(1), email, chat, tz: timezone };
-      return { person, card: { ...contacts, ...agreements.get(person), weeks: weeks.get(person) ?? [] } };
+      const days = { weeks: weeks.get(person) ?? [], countries: countries.get(person) ?? [] };
+      return { person, card: { ...contacts, ...agreements.get(person), ...days } };
     });
 }

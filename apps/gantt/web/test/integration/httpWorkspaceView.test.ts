@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { httpWorkspaceView } from '../../src/infrastructure/httpWorkspaceView.ts';
 import { outcomesOf } from '../calls.ts';
 import { fakeServer, makeEmail } from '../fixtures.ts';
-import { makeWorkspaceChange, makeWorkspaceView } from '../settingUp.ts';
+import { makeWorkspaceChange, makeWorkspaceHolidays, makeWorkspaceView } from '../settingUp.ts';
 
 void test('read is GET /api/workspace and answers the workspace as the server sends it', async () => {
   const fields = { project: 'customfield_1', start: 'customfield_2' };
@@ -42,10 +42,14 @@ void test('a field the page does not read is left out; a workspace it cannot rea
     ['tracker', { ...tracker, statuses: { Doing: 'Somewhere' } }],
     ['tracker', null],
     ['example', 'yes'],
+    ['holidays', { ...makeWorkspaceHolidays(), country: null }],
+    ['holidays', { ...makeWorkspaceHolidays(), off: [7] }],
+    ['holidays', { ...makeWorkspaceHolidays(), own: [{ date: '2026-12-31' }] }],
+    ['holidays', { ...makeWorkspaceHolidays(), own: [{ name: 'Office closed' }] }],
   ];
   const answers = [...broken.map(([part, value]) => ({ ...makeWorkspaceView(), [part]: value })), 'none'];
   const read = (workspace: unknown) => httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read();
-  assert.deepEqual(await outcomesOf(answers, read), Array<string>(12).fill('HTTP 200'));
+  assert.deepEqual(await outcomesOf(answers, read), Array<string>(16).fill('HTTP 200'));
 });
 
 void test("the server's other refusals are the rejection", async () => {

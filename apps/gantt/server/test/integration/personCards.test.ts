@@ -22,6 +22,7 @@ import {
   makeCardFields,
   makeCardSent,
   makeCardStep,
+  makeCountry,
   makeKeptCard,
   makeWeek,
 } from '../cards.ts';
@@ -41,6 +42,9 @@ const PERSON_CARDS = '20261223120014_person_cards.sql';
 
 /** The migration that keeps the working weeks. */
 const PERSON_WEEKS = '20261223122017_person_weeks.sql';
+
+/** The migration that keeps the countries. */
+const PUBLIC_HOLIDAYS = '20261223123746_public_holidays.sql';
 
 /** Pat's change of the card held to these fields. */
 function changedTo(...over: Parameters<typeof makeCardSent>): (held: KeptCard | null) => ChangedCard {
@@ -74,6 +78,17 @@ test('#424 AC2: the weeks set for a person are read back in their order, and the
     await store.change({ id: 'dev-1', seen: 1 }, changedTo({ weeks: [first] }));
     const [kept] = await store.all();
     assert.deepEqual([kept?.weeks, kept?.log[1]?.before], [[first], { weeks: [first, later] }]);
+  });
+});
+
+test('#425 AC5: the countries set for a person are read back in their order, and the history holds what they were', async () => {
+  await withWorkspace(async (db) => {
+    const store = new DbCards(db, COPY_WORKSPACE);
+    const [first, later] = [makeCountry(), makeCountry({ from: '2027-01-04', country: null })];
+    await store.change({ id: 'dev-1', seen: 0 }, changedTo({ countries: [later, first] }));
+    await store.change({ id: 'dev-1', seen: 1 }, changedTo({ countries: [first] }));
+    const [kept] = await store.all();
+    assert.deepEqual([kept?.countries, kept?.log[1]?.before], [[first], { countries: [first, later] }]);
   });
 });
 
@@ -141,6 +156,18 @@ test('one card and twenty are read in the same number of queries', async () => {
     assert.deepEqual([one, await read()], [2, 2]);
   });
 });
+
+test('#425: the rollback of the countries stops once any was set, one taken back since too', async () => {
+  await withWorkspace(async (db) => {
+    for (const file of newerThan(PUBLIC_HOLIDAYS)) await rollBack(db, file);
+    const store = new DbCards(db, COPY_WORKSPACE);
+    await store.change({ id: 'dev-1', seen: 0 }, changedTo({ countries: [makeCountry()] }));
+    const message = 'person_cards holds a country somebody set; keep this migration while any was';
+    await assert.rejects(rollBack(db, PUBLIC_HOLIDAYS), { message });
+    await store.change({ id: 'dev-1', seen: 1 }, changedTo({ countries: [] }));
+    await assert.rejects(rollBack(db, PUBLIC_HOLIDAYS), { message });
+  });
+}, 120_000);
 
 test('#424: the rollback of the weeks stops once any was set, then a card is as it was without them', async () => {
   await withWorkspace(async (db) => {

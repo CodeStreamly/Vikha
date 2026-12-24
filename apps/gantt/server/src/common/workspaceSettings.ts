@@ -3,7 +3,7 @@
 /**
  * The workspace's settings as zod reads them, the same where the page sends them (`interface/workspaceBodies.ts`)
  * and where the database keeps them (`infrastructure/database/workspaces.ts`): the tracker's fields and statuses,
- * the icon, the AI, the automations and where problems go.
+ * the icon, the AI, the automations, the public holidays and where problems go.
  *
  * @remarks
  * It imports nothing of the server or the shared domain, as everything in `common/`; where a reading becomes a
@@ -52,6 +52,21 @@ const AUTOMATION = z
 
 /** The automations, at most a hundred. */
 export const AUTOMATIONS = z.array(AUTOMATION).max(100);
+
+/** The countries whose public holidays Vikha knows, as the shared domain's `HOLIDAY_COUNTRIES` lists them, or none. */
+export const COUNTRIES = ['UA', 'PL', 'DE', 'GB', 'US', 'none'] as const;
+
+/** A day of public holidays: before 2100, since Easter is counted up to 2099. */
+const HOLIDAY = z.iso.date().refine((date) => date < '2100', 'a day before 2100');
+
+/** The workspace's country, the listed days it works on and the days off it adds, a few hundred of each at most. */
+export const HOLIDAYS = z
+  .object({
+    country: z.enum(COUNTRIES),
+    off: z.array(HOLIDAY).max(400),
+    own: z.array(z.object({ date: HOLIDAY, name: z.string().trim().min(1).max(200) }).strict()).max(400),
+  })
+  .strict();
 
 /** Whether a team's form is a web address on https with no login in it. */
 function isFormAddress(link: string): boolean {

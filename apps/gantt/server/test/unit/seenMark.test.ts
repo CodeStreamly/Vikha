@@ -9,7 +9,7 @@ import { ROLE_TEMPLATES, workspaceMember, type Access, type SettingValue } from 
 import { test } from 'vitest';
 import { seenMark, type Shown } from '../../src/domain/seenMark.ts';
 import { makeConnection, makeEmail, makeLogEntry } from '../factories.ts';
-import { makeIcon } from '../workspaces.ts';
+import { makeIcon, makeWorkspaceHolidays } from '../workspaces.ts';
 import {
   makeDayAway,
   makeEmptyPlan,
@@ -45,8 +45,9 @@ function makeView(name = 'Acme'): NonNullable<Shown['workspace']> {
     fields: null,
     statuses: null,
   };
+  const holidays = makeWorkspaceHolidays();
   const rest = { calendar: '', timezone: 'UTC', team: [], ai: null, automations: [], fixed: [], example: false };
-  return { name, logo: null, address: 'acme', tracker, ...rest, problems: { to: 'github' } };
+  return { name, logo: null, address: 'acme', tracker, holidays, ...rest, problems: { to: 'github' } };
 }
 
 /** The mark with its digest left out: the texts themselves. */

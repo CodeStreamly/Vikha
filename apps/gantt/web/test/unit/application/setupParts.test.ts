@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import type { WorkspaceView } from '@vikha/domain';
 import { changeOf } from '../../../src/application/setupChange.ts';
 import { fixedTouched, keptOf, keptSetupOf, setupOf, unkeptParts } from '../../../src/application/setupParts.ts';
-import { makeAutomation, makeIcon, makeKeptSetup, makeWorkspaceView } from '../../settingUp.ts';
+import { makeAutomation, makeIcon, makeKeptSetup, makeWorkspaceHolidays, makeWorkspaceView } from '../../settingUp.ts';
 
 void test('the window shows the copy’s real values, its own parts at their defaults until someone keeps them', () => {
   const tracker = {
@@ -31,7 +31,8 @@ void test('the window shows the copy’s real values, its own parts at their def
     priorities: '42',
     tz: 'Europe/Kyiv',
     currency: 'USD',
-    holidays: 'none',
+    holidays: 'PL',
+    daysOff: { off: ['2027-01-06'], own: [{ date: '2027-01-02', name: 'Bridge day' }] },
     github: { on: false, repos: [] },
     ai: { on: false, provider: 'anthropic' },
     automations: [],
@@ -53,20 +54,17 @@ void test('a tracker with no project, its usual fields and statuses shows none o
 
 void test('the parts the page keeps are shown over the defaults', () => {
   const shown = setupOf(makeWorkspaceView(), makeKeptSetup({ logKeep: '90', fireflies: { on: false } }));
-  assert.deepEqual(
-    [shown.currency, shown.holidays, shown.logKeep, shown.fireflies, shown.name],
-    ['EUR', 'PL', '90', { on: false }, 'Acme'],
-  );
+  assert.deepEqual([shown.currency, shown.logKeep, shown.fireflies, shown.name], ['EUR', '90', { on: false }, 'Acme']);
 });
 
 void test('a save keeps only the page’s own parts', () => {
   const next = { ...setupOf(makeWorkspaceView(), null), currency: 'EUR', logKeep: 'forever' as const, name: 'Lumen' };
-  assert.deepEqual(keptOf(next), { currency: 'EUR', holidays: 'none', logKeep: 'forever' });
+  assert.deepEqual(keptOf(next), { currency: 'EUR', logKeep: 'forever' });
 });
 
 void test('a save that changes only the page’s own parts, or nothing, leaves nothing unkept', () => {
   const shown = setupOf(makeWorkspaceView(), null);
-  const changed = { ...shown, currency: 'EUR', holidays: 'PL', fireflies: { on: false }, logKeep: '1095' as const };
+  const changed = { ...shown, currency: 'EUR', fireflies: { on: false }, logKeep: '1095' as const };
   assert.deepEqual([unkeptParts(shown, makeWorkspaceView()), unkeptParts(changed, makeWorkspaceView())], [[], []]);
 });
 
@@ -108,6 +106,24 @@ void test('a change to the name, the tracker, its token, the time zone and the a
   );
 });
 
+void test('#425 AC3: another country, a day worked on and a day added are asked of the server, and nothing is left unkept', () => {
+  const view = makeWorkspaceView();
+  const daysOff = {
+    off: ['2026-12-25'],
+    own: [{ date: '2026-12-31', name: { ru: 'R', uk: 'U', en: 'Office closed' } }],
+  };
+  const next = { ...setupOf(view, null), holidays: 'DE', daysOff };
+  const own = [{ date: '2026-12-31', name: 'Office closed' }];
+  assert.deepEqual(changeOf(next, view).holidays, { country: 'DE', off: ['2026-12-25'], own });
+  assert.deepEqual(unkeptParts({ ...next, daysOff: { ...daysOff, own } }, view), []);
+});
+
+void test('#425: a setup that says nothing of the days off asks for them as the workspace holds them', () => {
+  const view = makeWorkspaceView();
+  const { daysOff: _daysOff, ...next } = setupOf(view, null);
+  assert.deepEqual(changeOf(next, view).holidays, makeWorkspaceHolidays());
+});
+
 void test('the team, the AI turned on, a status in the backlog and a due field are named as not kept, in order', () => {
   const shown = setupOf(makeWorkspaceView(), null);
   const next = {
@@ -132,19 +148,13 @@ void test('a part the environment sets is touched only when the save sets it oth
 
 void test('the kept part read back from the shared settings takes only what it knows', () => {
   const read = [
-    keptSetupOf({ ...makeKeptSetup(), token: 'x' }),
-    keptSetupOf({ currency: 7, holidays: null, logKeep: 'ever', fireflies: { on: 'yes' } }),
+    keptSetupOf({ ...makeKeptSetup(), token: 'x', holidays: 'UA' }),
+    keptSetupOf({ currency: 7, logKeep: 'ever', fireflies: { on: 'yes' } }),
     keptSetupOf('none'),
     keptSetupOf(undefined),
     keptSetupOf(null),
   ];
-  assert.deepEqual(read, [
-    { currency: 'EUR', holidays: 'PL', logKeep: '365', fireflies: { on: true } },
-    {},
-    null,
-    null,
-    null,
-  ]);
+  assert.deepEqual(read, [{ currency: 'EUR', logKeep: '365', fireflies: { on: true } }, {}, null, null, null]);
 });
 
 /** The copy's settings with no tracker account at all, unless told a part of one. */

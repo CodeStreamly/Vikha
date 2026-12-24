@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A person's capacity in a week: the hours of the days they work, less their days off and the hours of part-day
- * absences.
+ * absences and their public holidays.
  *
  * @remarks
  * Only approved time off counts (`timeOff.ts`).
  * The design system's `GanttRules.offDays`, `partOff` and the norm of `weeklyLoad`. The days and their hours are the
  * person's own (`workingWeek.ts`); time off on a day they do not work takes nothing. A part-day absence takes its hours
- * from the day it starts (none when they are none or below), two on one day summed, at most that working day.
+ * from the day it starts (none when they are none or below), two on one day summed, at most that working day. A public
+ * holiday inside time off is one day off (`holidays.ts`).
  */
 import { dayNumber } from './days.ts';
 import { isTaken, type TimeOffEntry } from './timeOff.ts';
@@ -21,7 +22,7 @@ export type Absence = Pick<TimeOffEntry, 'person' | 'from' | 'to'> & Partial<Pic
 export interface Capacity {
   /** The week's norm in hours, to a tenth and never below zero. */
   readonly norm: number;
-  /** Working days off as a whole. */
+  /** Working days off as a whole, public holidays among them. */
   readonly offDays: number;
   /** Hours away on part of a day, to a tenth. */
   readonly offHours: number;
@@ -31,6 +32,12 @@ export interface Capacity {
 interface Away {
   readonly days: ReadonlySet<number>;
   readonly hours: ReadonlyMap<number, number>;
+}
+
+/** What takes a person's working days from them: the plan's time off, and which days are holidays for them. */
+interface DaysOff {
+  readonly timeOff: readonly Absence[];
+  readonly isHoliday: (day: number) => boolean;
 }
 
 /** Days in a week. */
@@ -73,14 +80,14 @@ function awayOf(timeOff: readonly Absence[], person: string, workdays: Workdays)
 
 /** A person's capacity in each week by its Monday's day number, on their working days. */
 export function capacityOf(
-  timeOff: readonly Absence[],
+  { timeOff, isHoliday }: DaysOff,
   person: string,
   workdays: Workdays,
 ): (monday: number) => Capacity {
   const away = awayOf(timeOff, person, workdays);
   return (monday) => {
     const week = Array.from({ length: WEEK }, (_, place) => monday + place).filter(workdays.isOn);
-    const worked = week.filter((day) => !away.days.has(day));
+    const worked = week.filter((day) => !away.days.has(day) && !isHoliday(day));
     const partHours = worked.reduce((sum, day) => sum + (away.hours.get(day) ?? 0), 0);
     const hours = worked.reduce((sum, day) => sum + workdays.hoursOn(day), 0);
     const offDays = week.length - worked.length;

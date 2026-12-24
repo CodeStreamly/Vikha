@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The page's test data for the workspace's settings window, invented: Acme's workspace as the server answers it. */
-import type { WorkspaceChange, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
+import type { WorkspaceChange, WorkspaceHolidays, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
 import type { GanttAutomation } from '../../design-system/index.d.ts';
 import type { ProblemsSource } from '../src/application/problems.ts';
 import type { KeptSetup } from '../src/application/setupParts.ts';
@@ -35,6 +35,7 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     },
     calendar: 'time-off@acme.example',
     timezone: 'Europe/Kyiv',
+    holidays: makeWorkspaceHolidays(),
     team: [{ id: 'dev-1', name: 'Dana', email: 'dana@acme.example' }],
     ai: null,
     automations: [],
@@ -47,14 +48,19 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
   };
 }
 
+/** Poland's public holidays, Epiphany of 2027 worked on and the Saturday before it off for everyone. */
+export function makeWorkspaceHolidays(over: Partial<WorkspaceHolidays> = {}): WorkspaceHolidays {
+  return { country: 'PL', off: ['2027-01-06'], own: [{ date: '2027-01-02', name: 'Bridge day' }], ...over };
+}
+
 /** An icon as the settings page cuts it: a picture's address. */
 export function makeIcon(): string {
   return 'data:image/png;base64,iVBORw0KGgo=';
 }
 
-/** The parts of the setup the page keeps, each set: euros, Poland's holidays, a year of log, Fireflies on. */
+/** The parts of the setup the page keeps, each set: euros, a year of log, Fireflies on. */
 export function makeKeptSetup(over: KeptSetup = {}): KeptSetup {
-  return { currency: 'EUR', holidays: 'PL', logKeep: '365', fireflies: { on: true }, ...over };
+  return { currency: 'EUR', logKeep: '365', fireflies: { on: true }, ...over };
 }
 
 /** A daily digest in the app for every project, switched on; `over` changes some of it. */
@@ -84,6 +90,7 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
     tracker,
     token: null,
     timezone: 'Europe/Warsaw',
+    holidays: makeWorkspaceHolidays(),
     ...kept,
     ...over,
   };

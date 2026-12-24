@@ -5,9 +5,9 @@
  *
  * @remarks
  * The server keeps and runs on the name, the icon, the address, the tracker, its fields and statuses, the calendar, the priorities page, the
- * time zone, the AI's settings and the automations (`setupChange.ts`); the window shows them as they are, and a part
+ * time zone, the public holidays, the AI's settings and the automations (`setupChange.ts`); the window shows them as they are, and a part
  * the copy's environment sets as the environment sets it, refused when a save sets it otherwise. The page keeps for
- * everyone, in the shared settings, the parts the server does not run on: the currency, the holidays' country, how
+ * everyone, in the shared settings, the parts the server does not run on: the currency, how
  * long the log keeps, whether people may connect a transcript source. Any other change is not kept, and a save that
  * makes one is refused with the parts named, rather than shown as saved and lost.
  *
@@ -23,7 +23,7 @@ import { changeOf, columnsOf, projectsOf, viewAfter } from './setupChange.ts';
 import { problemsAsked, problemsShown } from './setupProblems.ts';
 
 /** The parts of the setup the page keeps itself, in the shared settings. */
-export type KeptSetup = Partial<Pick<WorkspaceSetup, 'currency' | 'holidays' | 'logKeep' | 'fireflies'>>;
+export type KeptSetup = Partial<Pick<WorkspaceSetup, 'currency' | 'logKeep' | 'fireflies'>>;
 
 /** How long the log may keep its entries. */
 const LOG_KEEPS: readonly NonNullable<WorkspaceSetup['logKeep']>[] = ['90', '365', '1095', 'forever'];
@@ -58,7 +58,8 @@ export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceS
     priorities: tracker.prioritiesPage,
     tz: view.timezone,
     currency: 'USD',
-    holidays: 'none',
+    holidays: view.holidays.country,
+    daysOff: { off: [...view.holidays.off], own: [...view.holidays.own] },
     github: { on: false, repos: [] },
     ai: view.ai ?? { on: false, provider: 'anthropic' },
     automations: [...view.automations],
@@ -71,7 +72,6 @@ export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceS
 export function keptOf(next: WorkspaceSetup): KeptSetup {
   return {
     currency: next.currency,
-    holidays: next.holidays,
     ...(next.logKeep === undefined ? {} : { logKeep: next.logKeep }),
     ...(next.fireflies === undefined ? {} : { fireflies: { on: next.fireflies.on } }),
   };
@@ -114,16 +114,11 @@ function partOf(value: unknown, key: string): unknown {
 /** The kept part as read back from the shared settings, each field only when it is what the page keeps; null: none. */
 export function keptSetupOf(value: unknown): KeptSetup | null {
   if (typeof value !== 'object' || value === null) return null;
-  const [currency, holidays, logKeep] = [
-    partOf(value, 'currency'),
-    partOf(value, 'holidays'),
-    partOf(value, 'logKeep'),
-  ];
+  const [currency, logKeep] = [partOf(value, 'currency'), partOf(value, 'logKeep')];
   const on = partOf(partOf(value, 'fireflies'), 'on');
   const keep = LOG_KEEPS.find((one) => one === logKeep);
   return {
     ...(typeof currency === 'string' ? { currency } : {}),
-    ...(typeof holidays === 'string' ? { holidays } : {}),
     ...(keep === undefined ? {} : { logKeep: keep }),
     ...(typeof on === 'boolean' ? { fireflies: { on } } : {}),
   };

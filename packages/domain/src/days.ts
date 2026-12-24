@@ -7,7 +7,9 @@
  * The design system's `GanttDates` counts the same way, so a week or a span of working days is the same on the server
  * and on the page. A day is ISO text (`2026-12-01`) at the edges and a whole number inside a rule.
  */
-import type { IsoDate } from './plan.ts';
+
+/** An ISO day, `2026-12-01`. */
+export type IsoDate = string;
 
 /** Milliseconds in a day. */
 const DAY_MS = 86_400_000;

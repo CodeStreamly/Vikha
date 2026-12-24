@@ -13,21 +13,15 @@
 import type { TaskStatus, WorkspaceChange, WorkspacePerson, WorkspaceTracker, WorkspaceView } from '@vikha/domain';
 import { RequestRefusedError, type WorkspaceViews } from '../application/ports.ts';
 import { AddressTakenError } from '../application/workspaces.ts';
-import { answered, everyOf, fieldOf, isTextOrNull, jsonRequest, readRequest } from './serverAnswer.ts';
+import { answered, everyOf, fieldOf, isTextOrNull, jsonRequest, readRequest, textOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
-import { aiOf, automationsOf, fixedOf, problemsOf } from './workspaceAnswer.ts';
+import { aiOf, automationsOf, fixedOf, holidaysOf, problemsOf } from './workspaceAnswer.ts';
 
 /** The answer of one who may not see the settings. */
 const NOT_YOURS = 403;
 
 /** The chart's statuses a tracker's status may be read as. */
 const STATUSES: readonly TaskStatus[] = ['To Do', 'In Progress', 'In Review', 'Blocked', 'Done', 'Canceled'];
-
-/** The text a value holds under the key, or null when it is missing or not a text. */
-function textOf(value: unknown, key: string): string | null {
-  const text = fieldOf(value, key);
-  return typeof text === 'string' ? text : null;
-}
 
 /** The statuses a value maps, null for none; undefined when it is not a map to the chart's statuses. */
 function statusesOf(value: unknown): WorkspaceTracker['statuses'] | undefined {
@@ -70,21 +64,27 @@ function teamOf(value: unknown): WorkspacePerson[] | null {
 }
 
 /** What a value holds besides the tracker and the team. */
-type Extras = Pick<WorkspaceView, 'logo' | 'address' | 'ai' | 'automations' | 'problems' | 'fixed' | 'example'>;
+type Extras = Omit<WorkspaceView, 'name' | 'tracker' | 'calendar' | 'timezone' | 'team'>;
+
+/** The icon, the address and the public holidays, as a value holds them; undefined when it does not. */
+function ownOf(value: unknown): Pick<Extras, 'logo' | 'address' | 'holidays'> | undefined {
+  const [logo, address] = [fieldOf(value, 'logo'), textOf(value, 'address')];
+  const holidays = holidaysOf(fieldOf(value, 'holidays'));
+  return !isTextOrNull(logo) || address === null || holidays === null ? undefined : { logo, address, holidays };
+}
 
 /**
- * The icon, the address, the AI, the automations, where problems go, what the environment sets and whether the example is there, as a value
- * holds them; undefined when it does not.
+ * What is the workspace's own, the AI, the automations, where problems go, what the environment sets and whether the
+ * example is there, as a value holds them; undefined when it does not.
  */
 function extrasOf(value: unknown): Extras | undefined {
   const [ai, automations] = [aiOf(fieldOf(value, 'ai')), automationsOf(fieldOf(value, 'automations'))];
   const [problems, fixed] = [problemsOf(fieldOf(value, 'problems')), fixedOf(fieldOf(value, 'fixed'))];
-  const [logo, address, example] = [fieldOf(value, 'logo'), textOf(value, 'address'), fieldOf(value, 'example')];
-  if (address === null) return undefined;
-  if (ai === undefined || automations === null || fixed === null || !isTextOrNull(logo)) return undefined;
+  const [own, example] = [ownOf(value), fieldOf(value, 'example')];
+  if (own === undefined || ai === undefined || automations === null || fixed === null) return undefined;
   return problems === null || typeof example !== 'boolean'
     ? undefined
-    : { logo, address, ai, automations, problems, fixed, example };
+    : { ...own, ai, automations, problems, fixed, example };
 }
 
 /** The workspace a value holds, null for none; undefined when it is not one. */

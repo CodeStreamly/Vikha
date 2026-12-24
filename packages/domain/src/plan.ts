@@ -12,14 +12,14 @@
 import type { CheckDecision, Dismissal, ItemMarks } from './decisions.ts';
 import type { Change, LogEntry } from './history.ts';
 import type { GanttProject } from './project.ts';
-
 import type { GanttCharter } from './charter.ts';
-import type { PersonCard, PersonWeek } from './personCard.ts';
+import type { IsoDate } from './days.ts';
+import type { PublicHolidays } from './holidays.ts';
+import type { PersonCard, PersonCountry, PersonWeek } from './personCard.ts';
 import type { PlanSync } from './planSync.ts';
 import type { TimeOffEntry } from './timeOff.ts';
 
-/** An ISO day, `2026-12-01`. */
-export type IsoDate = string;
+export type { IsoDate };
 
 /** The kinds of task the chart draws. */
 export type ItemType = 'epic' | 'story' | 'task' | 'bug' | 'subtask';
@@ -79,6 +79,8 @@ export interface GanttPerson {
   card?: PersonCard;
   /** The working weeks set for them, the earliest first; none: Monday to Friday. */
   weeks?: PersonWeek[];
+  /** Whose public holidays are theirs, the earliest first; none: the workspace's. */
+  countries?: PersonCountry[];
 }
 
 /** An invoice of a payment. */
@@ -242,4 +244,6 @@ export interface GanttPlan {
   checks?: CheckDecision[];
   dismissed?: Dismissal[];
   marks?: ItemMarks;
+  /** The public holidays: each country's, the workspace's country and what it changed. */
+  holidays?: PublicHolidays;
 }

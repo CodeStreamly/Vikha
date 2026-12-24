@@ -8,7 +8,7 @@ import { sql, type RawBuilder, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { Workspaces } from '../../application/ports.ts';
 import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
-import { AI, AUTOMATIONS, LOGO, PROBLEMS, TRACKER_STATUSES } from '../../common/workspaceSettings.ts';
+import { AI, AUTOMATIONS, HOLIDAYS, LOGO, PROBLEMS, TRACKER_STATUSES } from '../../common/workspaceSettings.ts';
 import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { AddressTakenError } from '../../domain/workspaceAddress.ts';
@@ -39,7 +39,7 @@ const SETTINGS = z.object({
   ai: AI.optional(),
   automations: AUTOMATIONS.optional(),
   matches: z.record(z.string(), z.string().nullable()).optional(),
-  problems: PROBLEMS.optional(),
+  ...{ problems: PROBLEMS.optional(), holidays: HOLIDAYS.optional() },
   logo: LOGO.optional(),
 });
 

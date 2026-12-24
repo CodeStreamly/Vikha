@@ -1,17 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The workspace's AI, automations, where problems go and the settings its environment sets, as the server answers them
+ * The workspace's AI, automations, public holidays, where problems go and the settings its environment sets, as the server answers them
  * (`apps/gantt/server/src/common/workspaceSettings.ts`), narrowed from `unknown`; `httpWorkspaceView.ts` reads the rest.
  */
 import {
   FIXED_PARTS,
   type FixedPart,
+  type PublicHoliday,
   type WorkspaceAi,
   type WorkspaceAutomation,
+  type WorkspaceHolidays,
   type WorkspaceProblems,
 } from '@vikha/domain';
-import { everyOf, fieldOf, oneOf } from './serverAnswer.ts';
+import { everyOf, fieldOf, oneOf, textOf } from './serverAnswer.ts';
 
 /** The value under the key as `read` takes it; undefined when it is absent, null when `read` does not take it. */
 function pickOf<T>(value: unknown, key: string, read: (given: unknown) => T | null): T | null | undefined {
@@ -107,4 +109,18 @@ export function problemsOf(value: unknown): WorkspaceProblems | null {
   if (to === 'link') return typeof link === 'string' ? { to, link } : null;
   if (to === 'email') return typeof email === 'string' ? { to, email } : null;
   return to === null ? null : { to };
+}
+
+/** A day off a value holds, when it has a date and a name. */
+function dayOffOf(value: unknown): PublicHoliday | null {
+  const [date, name] = [textOf(value, 'date'), textOf(value, 'name')];
+  return date === null || name === null ? null : { date, name };
+}
+
+/** The public holidays a value holds: the country, the days worked on and the days added; null when it does not. */
+export function holidaysOf(value: unknown): WorkspaceHolidays | null {
+  const country = textOf(value, 'country');
+  const off = everyOf(fieldOf(value, 'off'), (date) => (typeof date === 'string' ? date : null));
+  const own = everyOf(fieldOf(value, 'own'), dayOffOf);
+  return country === null || off === null || own === null ? null : { country, off, own };
 }

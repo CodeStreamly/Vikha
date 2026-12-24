@@ -23,6 +23,7 @@ import {
   value,
   type Env,
 } from './environment.ts';
+import type { WorkspaceHolidays } from '@vikha/domain';
 import { CostsService } from './application/costs.ts';
 import { PaymentsService } from './application/money.ts';
 import type { Priorities, TaskSource, TeamSource, TimeOffCalendar } from './application/ports.ts';
@@ -30,6 +31,7 @@ import { ProfilesService } from './application/profiles.ts';
 import { ProjectsService } from './application/projectChanges.ts';
 import { PlanService } from './application/refresh.ts';
 import type { Parts } from './application/copyParts.ts';
+import { holidaysIn } from './domain/holidaysSaved.ts';
 import { originOf, type Workspace } from './domain/workspace.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
 import type { TrackerShape } from './infrastructure/atlassian/shape.ts';
@@ -156,6 +158,11 @@ function runWith({ env: given, db, store, isFirst }: Ground, workspace: Workspac
   return { env: envWith(copyEnv(given), workspace), team: new DbTeam(db, workspace.id), fixed: {} };
 }
 
+/** The public holidays the plan is counted with: what the workspace keeps, null in an empty copy. */
+function holidaysOf(workspace: Workspace | null): WorkspaceHolidays | null {
+  return workspace === null ? null : holidaysIn(workspace.settings.holidays);
+}
+
 /** The parts of this workspace (none: an empty copy), over the copy's environment and database. */
 export async function partsFor(ground: Ground, workspace: Workspace | null): Promise<Parts> {
   const { env, team, fixed } = runWith(ground, workspace);
@@ -183,6 +190,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     timeOff,
     cards,
     profiles,
+    holidays: holidaysOf(workspace),
     taskUrlBase: browseBase(siteOf(env)),
     tell: () => tellChanged({ db: ground.db, scope }),
   });

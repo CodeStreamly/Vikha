@@ -5,8 +5,8 @@
  * each, from a day on (`@vikha/domain`, `workingWeek.ts`).
  */
 import type { PersonWeek } from '@vikha/domain';
-import { byKeys } from './days.ts';
 import { FieldRefusedError } from './recording.ts';
+import { inTurn } from './setInTurn.ts';
 
 /** Days in a week. */
 const WEEK = 7;
@@ -31,9 +31,8 @@ function isRepeated({ hours }: PersonWeek, before: PersonWeek | undefined): bool
  */
 export function weeksOf(sent: readonly PersonWeek[]): PersonWeek[] {
   if (!sent.every(isWeek)) throw new FieldRefusedError('week', 'the hours of a day are from none to 24');
-  const weeks = sent.map(({ from, hours }) => ({ from, hours })).sort(byKeys(({ from }) => [from]));
-  if (new Set(weeks.map(({ from }) => from)).size < weeks.length) {
-    throw new FieldRefusedError('weekFrom', 'two weeks cannot count from one day');
-  }
-  return weeks.filter((week, place) => !isRepeated(week, weeks[place - 1]));
+  return inTurn(
+    sent.map(({ from, hours }) => ({ from, hours })),
+    { isRepeated, field: 'weekFrom' },
+  );
 }

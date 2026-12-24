@@ -6,14 +6,14 @@
  *
  * @remarks
  * The server keeps the name, the icon, the address, the tracker (its site, account, project, token, priorities page, fields and statuses),
- * the calendar, the time zone, the AI, the automations and where problems go (`setupProblems.ts`). A part the window shows in a shape the server has no word
+ * the calendar, the time zone, the public holidays, the AI, the automations and where problems go (`setupProblems.ts`). A part the window shows in a shape the server has no word
  * for (a status in the backlog's or the waiting column, a due or estimate field, all of the tracker's projects or
  * several, the AI turned on) is left as the
  * server holds it, so the window's setup after the save differs there and the save names it as not kept
  * (`setupParts.ts`).
  */
-import type { TaskStatus, WorkspaceAi, WorkspaceChange, WorkspaceView } from '@vikha/domain';
-import type { GanttTask, WorkspaceSetup } from '../../../design-system/index.d.ts';
+import type { TaskStatus, WorkspaceAi, WorkspaceChange, WorkspaceHolidays, WorkspaceView } from '@vikha/domain';
+import type { GanttTask, PublicHoliday, WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { canonical } from '../domain/canonical.ts';
 import { problemsAsked } from './setupProblems.ts';
 
@@ -92,6 +92,17 @@ function aiOf(ai: WorkspaceSetup['ai'], held: WorkspaceView['ai']): WorkspaceAi 
   };
 }
 
+/** The name of a day off in words; one the design names in several languages, in English. */
+function nameOf({ name }: PublicHoliday): string {
+  return typeof name === 'string' ? name : name.en;
+}
+
+/** The public holidays as set; the days worked on and added as held when the setup says nothing of them. */
+function holidaysOf({ holidays, daysOff }: WorkspaceSetup, held: WorkspaceHolidays): WorkspaceHolidays {
+  const { off, own } = daysOff ?? held;
+  return { country: holidays, off: [...off], own: own.map((day) => ({ date: day.date, name: nameOf(day) })) };
+}
+
 /** The change a saved setup asks of the server, over the settings it was opened with. */
 export function changeOf(next: WorkspaceSetup, view: WorkspaceView): WorkspaceChange {
   const { jira } = next;
@@ -110,6 +121,7 @@ export function changeOf(next: WorkspaceSetup, view: WorkspaceView): WorkspaceCh
     token: jira.token === undefined || jira.token === '' ? null : jira.token,
     calendar: next.calendar,
     timezone: next.tz,
+    holidays: holidaysOf(next, view.holidays),
     ai: aiOf(next.ai, view.ai),
     automations: next.automations ?? [],
     problems: problemsAsked(next.problems),
@@ -127,6 +139,7 @@ export function viewAfter(view: WorkspaceView, change: WorkspaceChange): Workspa
     tracker: { ...tracker, ...change.tracker, tokenSet: tracker.tokenSet || change.token !== null },
     calendar: change.calendar,
     timezone: change.timezone,
+    holidays: change.holidays,
     ai: change.ai,
     automations: change.automations,
     problems: change.problems,

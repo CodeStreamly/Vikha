@@ -11,7 +11,14 @@
  */
 import { CONTRACT_KINDS, TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_STATES, type WorkspaceExport } from '@vikha/domain';
 import { z } from 'zod';
-import { AI, AUTOMATIONS, TASK_STATUSES, TRACKER_FIELDS, TRACKER_STATUSES } from '../common/workspaceSettings.ts';
+import {
+  AI,
+  AUTOMATIONS,
+  HOLIDAYS,
+  TASK_STATUSES,
+  TRACKER_FIELDS,
+  TRACKER_STATUSES,
+} from '../common/workspaceSettings.ts';
 import { COST, read } from './bodies.ts';
 import { RECEIPT } from './paymentBodies.ts';
 
@@ -49,6 +56,7 @@ const PERSON = z.object({
   ...{ id: SAID, name: SAID, short: SAID, norm: z.number(), email: TEXT },
   card: CARD.exactOptional(),
   weeks: z.array(z.object({ from: SAID, hours: z.array(z.number()) })).exactOptional(),
+  countries: z.array(z.object({ from: SAID, country: TEXT })).exactOptional(),
 });
 
 /** Days away; those kept in Vikha with where they stand, why and their history. */
@@ -169,6 +177,7 @@ const SETTINGS = z.object({
   }),
   ai: AI.strip().nullable(),
   automations: z.array(AUTOMATIONS.element.strip()),
+  holidays: HOLIDAYS.extend({ own: z.array(HOLIDAYS.shape.own.element.strip()) }).strip(),
 });
 
 /** The file. */

@@ -9,9 +9,9 @@ import { askedOf, FIXED_PARTS, type WorkspaceChange } from '../src/workspace.ts'
 function makeChange(token: string | null): WorkspaceChange {
   const tracker = { site: 'https://lumen.example', email: 'pm@lumen.example', project: 'LUMEN', prioritiesPage: '7' };
   const parts = { calendar: 'time-off@lumen.example', timezone: 'Europe/Warsaw', ai: null, automations: [] };
-  const problems = { to: 'github' } as const;
+  const [problems, holidays] = [{ to: 'github' } as const, { country: 'PL', off: [], own: [] }];
   const named = { name: 'Lumen Works', logo: null, address: null };
-  return { ...named, tracker: { ...tracker, fields: null, statuses: null }, token, problems, ...parts };
+  return { ...named, tracker: { ...tracker, fields: null, statuses: null }, token, problems, holidays, ...parts };
 }
 
 test('a save asks each part the environment may set for its own value, in the window’s order', () => {

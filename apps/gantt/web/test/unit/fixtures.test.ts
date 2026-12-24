@@ -148,7 +148,7 @@ void test('a save renames Acme to Lumen Works in Warsaw’s time, its tracker as
 });
 
 void test('the kept setup is euros, Poland, a year of log and Fireflies on; an automation a daily digest in the app', () => {
-  assert.deepEqual(makeKeptSetup(), { currency: 'EUR', holidays: 'PL', logKeep: '365', fireflies: { on: true } });
+  assert.deepEqual(makeKeptSetup(), { currency: 'EUR', logKeep: '365', fireflies: { on: true } });
   assert.deepEqual(makeKeptSetup({ currency: 'USD' }).currency, 'USD');
   assert.deepEqual(
     [makeAutomation().trigger, makeAutomation().action, makeAutomation().channel, makeAutomation({ on: false }).on],

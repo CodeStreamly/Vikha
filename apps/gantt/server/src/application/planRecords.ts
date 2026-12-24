@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What our database keeps of a plan put into it: the payments, the procurements, what was decided about its problems,
- * the time off kept in Vikha, its people's cards and what they chose to be known by.
+ * the time off kept in Vikha, its people's cards, what they chose to be known by and the public holidays.
  */
-import type { GanttPlan } from '@vikha/domain';
+import type { GanttPlan, WorkspaceHolidays } from '@vikha/domain';
 import { byKeys } from '../domain/days.ts';
 import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
+import { holidayLists } from '../domain/publicHolidays.ts';
 import { withProfiles } from '../domain/profile.ts';
 import { withCard } from '../domain/keepingCards.ts';
 import type { Built } from '../domain/seen.ts';
@@ -27,6 +28,8 @@ export interface RecordSources {
   readonly cards?: CardsStore | null;
   /** What people chose to be known by; without it everybody is as the tracker and the team name them. */
   readonly profiles?: Pick<ProfilesService, 'chosen'> | null;
+  /** What the workspace says of public holidays; without it nobody has any. */
+  readonly holidays?: WorkspaceHolidays | null;
 }
 
 /** The project of the plan a record kept under this one is of now. */
@@ -46,7 +49,7 @@ async function decidedIn(
   };
 }
 
-/** The people the plan is built with, each as they chose to be known, with their card and the weeks they work. */
+/** The people the plan is built with, each as they chose to be known, with their card, their weeks and countries. */
 async function peopleKnown({ profiles, cards }: RecordSources, built: GanttPlan): Promise<GanttPlan['people']> {
   const people = profiles ? withProfiles(built.people, await profiles.chosen()) : built.people;
   const kept = new Map(((await cards?.all()) ?? []).map((card) => [card.person, card]));
@@ -82,6 +85,7 @@ export async function withRecords(built: GanttPlan, sources: RecordSources, now:
   delete plan.unplaced;
   delete plan.finance;
   delete plan.paymentsAsOf;
+  if (sources.holidays) plan.holidays = { ...sources.holidays, lists: holidayLists(plan.today) };
   if (store) plan.costs = (await store.all()).map((cost) => costShown({ ...cost, project: now(cost.project) }));
   const finance = await payments.finance();
   if (finance === null) return { plan, notes: [`${PAYMENTS_NOTE}none imported yet; the chart shows no payments`] };

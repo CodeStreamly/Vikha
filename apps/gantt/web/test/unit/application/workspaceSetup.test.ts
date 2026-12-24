@@ -76,7 +76,7 @@ void test('the shared settings open without the workspace’s part, which the wi
   assert.deepEqual(await new SettingsKeeper(storeAt4({ ...makeShared(), workspace: {} }).s).read(), makeShared());
   assert.deepEqual(
     [shown?.name, shown?.currency, shown?.holidays, settingsKeeper.workspace()],
-    ['Acme', 'EUR', 'none', { currency: 'EUR' }],
+    ['Acme', 'EUR', 'PL', { currency: 'EUR' }],
   );
 });
 
@@ -89,7 +89,7 @@ void test('a save of the page’s parts alone keeps them beside the shared setti
   const { keeper, saved, sent } = await opened(makeWorkspaceView(), makeShared());
   const next = { ...shownBy(keeper), currency: 'EUR' };
   const after = await keeper.save(next, WHY);
-  assert.deepEqual(saved, [[{ ...makeShared(), workspace: { currency: 'EUR', holidays: 'none' } }, 4]]);
+  assert.deepEqual(saved, [[{ ...makeShared(), workspace: { currency: 'EUR' } }, 4]]);
   assert.deepEqual([after.currency, keeper.shown()?.currency, sent], ['EUR', 'EUR', []]);
 });
 
@@ -103,10 +103,10 @@ void test('a save of what the copy runs on is sent with why, and the window show
 void test('a later change of GanttApp’s settings keeps the workspace’s part it carries', async () => {
   const { settingsKeeper, saved } = await opened(makeWorkspaceView(), {
     ...makeShared(),
-    workspace: { holidays: 'PL' },
+    workspace: { currency: 'EUR' },
   });
   await settingsKeeper.keep(makeShared({ blockedLimit: 9 }));
-  assert.deepEqual(saved, [[{ ...makeShared({ blockedLimit: 9 }), workspace: { holidays: 'PL' } }, 4]]);
+  assert.deepEqual(saved, [[{ ...makeShared({ blockedLimit: 9 }), workspace: { currency: 'EUR' } }, 4]]);
 });
 
 void test('a change Vikha does not keep is refused, naming the parts, and nothing is sent or reported', async () => {

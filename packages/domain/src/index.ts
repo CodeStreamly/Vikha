@@ -12,6 +12,8 @@ export { earnedFiguresOf, type EarnedFigures } from './earnedFigures.ts';
 export type { ValueScope } from './earnedWork.ts';
 export { loadOf, overCapacity, type LoadRules, type LoadTone, type OverCapacity, type WeekLoad } from './load.ts';
 export { loadRulesOf } from './loadRules.ts';
+export { HOLIDAY_COUNTRIES, NO_HOLIDAYS } from './holidays.ts';
+export type { PublicHoliday, PublicHolidays, WorkspaceHolidays } from './holidays.ts';
 export { isOverdue } from './overdue.ts';
 export { expectedDue, lateSince, type DueBasis, type ExpectedDue } from './paymentDue.ts';
 export { peopleNamed } from './peopleNamed.ts';

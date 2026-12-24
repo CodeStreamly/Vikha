@@ -316,6 +316,17 @@ away. Until one is set a person works Monday to Friday, their hours a month from
 over those days, eight a day for a person with neither. The weeks go to whoever sees people or the load, and to the
 person themselves. In the example one person works four days a week.
 
+**Public holidays** come from the law of each country Vikha knows (Ukraine, Poland, Germany, Great Britain, the United
+States), worked out by `server/src/domain/publicHolidays.ts` with no outside service, so a copy with no internet has them
+too; a day only a part of a country keeps is left out, and Great Britain's are those of England and Wales. A person has the holidays of their own country from the day it was
+set (`person_cards.countries`, saved with the card), else of the workspace's, chosen in its settings
+(`workspaces.settings.holidays`) with the listed days it works on and the days off it adds, which count for everyone
+(`packages/domain/src/holidays.ts`). Under martial law Ukraine's holidays are working days; its list still names them, and a
+workspace that works on them says so in the settings. A holiday on a day the person works is taken from their capacity,
+once when they are away too. Whoever sees people, the load or the settings and everyone on the plan is sent the lists;
+a client gets only the days the workspace itself is off (`server/src/domain/seenHolidays.ts`). In the example one person
+works from Poland.
+
 Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
 are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it
 for them instead of working them out itself, so a milestone's card shows the figures its problem tells

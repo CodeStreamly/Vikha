@@ -10,7 +10,7 @@
 import type { GanttPlan, LogEntry, UnplacedPayment, WorkspaceView } from '@vikha/domain';
 import { makeEmail } from './factories.ts';
 import { makeEmptyPlan, makeMilestone, makePeopleAway, makePlanCost, makePlanPayment } from './planning.ts';
-import { makeAutomation } from './workspaces.ts';
+import { makeAutomation, makeWorkspaceHolidays } from './workspaces.ts';
 
 /** Acme's settings as its owner reads them: Trackly's address with a token set, one automation, Dana on the team. */
 export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceView {
@@ -22,6 +22,7 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     tracker: { ...tracker, tokenSet: true, fields: null, statuses: null },
     calendar: 'time-off@acme.example',
     timezone: 'Europe/Kyiv',
+    holidays: makeWorkspaceHolidays(),
     team: [
       { id: 'dev-1', name: 'Dana', email: makeEmail() },
       { id: 'pm-1', name: 'Pat', email: '' },

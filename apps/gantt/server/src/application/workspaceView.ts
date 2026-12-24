@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace's settings as the copy runs on them, for its settings window: its name, tracker, calendar, time zone,
- * team, AI, automations and where problems go (Vikha's developers on GitHub until the owner chooses), which every
+ * public holidays, team, AI, automations and where problems go (Vikha's developers on GitHub until the owner chooses), which every
  * member reads on its own too.
  *
  * @remarks
@@ -12,6 +12,7 @@
  */
 import { FIXED_PARTS, type Access, type WorkspaceProblems, type WorkspaceView } from '@vikha/domain';
 import { holdsExample } from '../domain/example.ts';
+import { holidaysIn } from '../domain/holidaysSaved.ts';
 import { automationsSeen } from '../domain/settingsSeen.ts';
 import type { Team } from '../domain/team.ts';
 import type { Workspace } from '../domain/workspace.ts';
@@ -48,7 +49,7 @@ export async function workspaceView(copy: HeldCopy, access: Access): Promise<Wor
   const workspace = copy.held();
   if (workspace === null) return null;
   const { fixed } = copy.parts();
-  const { logo, timeOff, ai, automations } = workspace.settings;
+  const { logo, timeOff, ai, automations, holidays } = workspace.settings;
   const team = await copy.team();
   return {
     name: workspace.name,
@@ -57,6 +58,7 @@ export async function workspaceView(copy: HeldCopy, access: Access): Promise<Wor
     tracker: trackerOf(workspace, fixed),
     calendar: fixed.calendar ?? timeOff.calendarId,
     timezone: team.timezone,
+    holidays: holidaysIn(holidays),
     team: access.areas.people === 'none' ? [] : team.members.map(({ id, name, email }) => ({ id, name, email })),
     ai: ai ?? null,
     automations: automationsSeen(automations ?? [], access.projects),

@@ -7,7 +7,7 @@
  * @remarks
  * The defaults are pinned by `test/smoke/cardFactories.test.ts`.
  */
-import type { CardAgreement, CardChange, PersonWeek } from '@vikha/domain';
+import type { CardAgreement, CardChange, PersonCountry, PersonWeek } from '@vikha/domain';
 import type { CardsStore, NotesStore, Opened, PersonNote } from '../src/application/ports.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import type { CardChanging, CardSent, CardStep, ChangedCard, KeptCard } from '../src/domain/keepingCards.ts';
@@ -25,6 +25,11 @@ export function makeAgreement(over: Partial<CardAgreement> = {}): CardAgreement 
   };
 }
 
+/** Poland's public holidays from Monday 7 Dec 2026 on. */
+export function makeCountry(over: Partial<PersonCountry> = {}): PersonCountry {
+  return { from: '2026-12-07', country: 'PL', ...over };
+}
+
 /** A working week from Monday 7 Dec 2026 on: four long days, from Monday to Thursday. */
 export function makeWeek(over: Partial<PersonWeek> = {}): PersonWeek {
   return { from: '2026-12-07', hours: [10, 10, 10, 10, 0, 0, 0], ...over };
@@ -35,9 +40,9 @@ export function makeCardSent(over: Partial<CardSent> = {}): CardSent {
   return { role: 'Developer', email: makeEmail(), chat: '@dana', tz: 'Europe/Kyiv', ...over };
 }
 
-/** What Dana's card says, her agreement too, no working week set. */
+/** What Dana's card says, her agreement too, no working week or country set. */
 export function makeCardFields(over: Partial<CardAgreement> = {}): ChangedCard['card'] {
-  return { ...makeCardSent(), ...makeAgreement(over), weeks: [] };
+  return { ...makeCardSent(), ...makeAgreement(over), weeks: [], countries: [] };
 }
 
 /** Dana's card as kept, with her agreement and no line of its history. */

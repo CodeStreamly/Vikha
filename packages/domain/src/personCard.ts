@@ -5,7 +5,8 @@
  *
  * @remarks
  * The contacts are for everyone who sees people. The agreement is for those who see money too and for the person: the
- * server leaves it out of the card of anyone else. The weeks they work are saved with it (`workingWeek.ts`).
+ * server leaves it out of the card of anyone else. The weeks they work (`workingWeek.ts`) and the
+ * country whose public holidays are theirs (`holidays.ts`) are saved with it.
  */
 import type { Change, LogEntry } from './history.ts';
 
@@ -41,6 +42,13 @@ export interface PersonWeek {
   /** `YYYY-MM-DD`. */
   from: string;
   hours: number[];
+}
+
+/** The country whose public holidays are a person's days off from a day until the next one set; null: the workspace's. */
+export interface PersonCountry {
+  /** `YYYY-MM-DD`. */
+  from: string;
+  country: string | null;
 }
 
 /** One change of a card. */

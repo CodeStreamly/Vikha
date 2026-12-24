@@ -24,7 +24,10 @@ interface DesignSystem
     readonly DEFAULTS: { readonly staleHours: number };
     readonly BOUNDS: { readonly staleHours: readonly [number, number] };
   };
-  readonly GanttSetup: { readonly steps: (source: 'jira' | 'vikha') => string[] };
+  readonly GanttSetup: {
+    readonly steps: (source: 'jira' | 'vikha') => string[];
+    readonly COUNTRIES: readonly string[];
+  };
 }
 
 /** The bundle's address: beside this package, wherever a copy of the package's tests runs inside it. */

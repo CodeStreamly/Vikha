@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { DemoCard } from '../../src/application/ports.ts';
 import { STUDIO } from '../../src/infrastructure/demo/content.ts';
-import { makeAgreement, makeCardFields, makeCardSent, makeKeptCard, makeWeek } from '../cards.ts';
+import { makeAgreement, makeCardFields, makeCardSent, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeNewcomer, openCopy, type MemoryCopy } from '../copying.ts';
 
 /** The copy whose first workspace is the example, its people having these cards. */
@@ -60,6 +60,13 @@ test('#424: one of them works four days a week from the next Monday on, and nobo
     STUDIO.cards(day).flatMap(({ person, card }) => (card.weeks ?? []).map((week) => [person, week]));
   const week = (from: string): unknown => [['acct-omar', makeWeek({ from, hours: [8, 8, 8, 8, 0, 0, 0] })]];
   assert.deepEqual([weeksOn('2026-12-18'), weeksOn('2026-12-21')], [week('2026-12-21'), week('2026-12-28')]);
+});
+
+test('#425: one of them has worked from Poland for a year, and nobody else has a country of their own', () => {
+  const countries = STUDIO.cards('2026-12-18').flatMap(({ person, card }) =>
+    (card.countries ?? []).map((country) => [person, country]),
+  );
+  assert.deepEqual(countries, [['acct-lee', makeCountry({ from: '2025-12-18' })]]);
 });
 
 test('one of them is employed with no end in sight, and one works by an agreement that ends in half a year', () => {

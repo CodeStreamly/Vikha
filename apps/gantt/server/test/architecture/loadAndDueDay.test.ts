@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A person's load and a payment's expected day in `@vikha/domain` are the design system's, for every plan: the week's
- * planned and logged hours and where they went, its time off, norm, share and tone, the weeks over capacity, the expected day and its basis, and
+ * planned and logged hours and where they went, its time off and public holidays, norm, share and tone, the weeks over capacity, the expected day and its basis, and
  * the load's settings made safe, all as the page computes them, so an agent is told what the page shows.
  *
  * @remarks
@@ -62,10 +62,32 @@ const weeks = fc.uniqueArray(fc.record({ from: day, hours: weekHours }), {
   selector: ({ from }) => from,
 });
 
-/** A person: a weekly norm, hours a month when Settings sets them, and the weeks set for them. */
+/** A country's code, or `none`: no public holidays. */
+const code = fc.constantFrom('UA', 'PL', 'none');
+
+/** Whose public holidays are a person's, each from a day of its own; null: the workspace's. */
+const countries = fc.uniqueArray(fc.record({ from: day, country: fc.option(code, { nil: null }) }), {
+  maxLength: 3,
+  selector: ({ from }) => from,
+});
+
+/** Days with a name. */
+const named = fc.array(
+  day.map((date) => ({ date, name: 'A day' })),
+  { maxLength: 6 },
+);
+
+/** The public holidays of two countries, the workspace's own, and what it changed. */
+const holidays = fc.record({
+  country: code,
+  lists: fc.record({ UA: named, PL: named }),
+  off: fc.array(day, { maxLength: 3 }),
+  own: named,
+});
+
+/** A person: a weekly norm, hours a month when Settings sets them, the weeks set for them and their countries. */
 const person = fc.record({
-  norm: fc.constantFrom(0, 32, 36.6, 40),
-  weeks: fc.option(weeks, { nil: undefined }),
+  known: fc.record({ norm: fc.constantFrom(0, 32, 36.6, 40), weeks, countries }, { requiredKeys: ['norm'] }),
   hoursMonth: fc.option(fc.integer({ min: 0, max: 300 }), { nil: undefined }),
 });
 
@@ -88,17 +110,15 @@ function makeDrawnPlans() {
         },
       ),
       logs: fc.array(fc.tuple(fc.nat({ max: 2 }), day, tenths(9)), { maxLength: 8 }),
+      listed: fc.record({ holidays }, { requiredKeys: [] }),
     })
-    .map(({ today, items, people, away, logs }) => ({
+    .map(({ today, items, people, away, logs, listed }) => ({
       plan: makeEmptyPlan({
-        today,
+        ...{ today, ...listed },
         items: items.map((drawn, place) =>
           makeMilestone({ ...drawn, key: `K-${String(place)}`, parent: parentIn(items, drawn) }),
         ),
-        people: people.map(({ norm, weeks: set }, place) => ({
-          ...{ id: `p${String(place)}`, name: 'Dana', short: 'D', norm },
-          ...(set === undefined ? {} : { weeks: set }),
-        })),
+        people: people.map(({ known }, place) => ({ id: `p${String(place)}`, name: 'Dana', short: 'D', ...known })),
         timeOff: away
           .filter(([, from, , hours]) => hours === null || !isRest(from))
           .map(([who, from, length, hours]) => {

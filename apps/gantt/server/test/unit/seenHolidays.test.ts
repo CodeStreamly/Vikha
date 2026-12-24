@@ -1,0 +1,78 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Who is sent the public holidays (#425): each country's list to whoever sees people, the load or the settings and to a
+ * person of the plan; a client only the days the workspace itself is off; an agent the lists of the countries in use.
+ */
+import assert from 'node:assert/strict';
+import { ROLE_TEMPLATES, type Access, type GanttPlan, type PublicHolidays } from '@vikha/domain';
+import { test } from 'vitest';
+import { leftToAct } from '../../src/application/planReading.ts';
+import { withRecords } from '../../src/application/planRecords.ts';
+import { planSeen } from '../../src/domain/seen.ts';
+import { makeCountry, makeKeptCard, MemoryCards } from '../cards.ts';
+import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
+import { MemoryPayments } from '../support.ts';
+import { makeWorkspaceHolidays } from '../workspaces.ts';
+
+/** The plan of a workspace in Poland on 3 Dec 2026, Dana on it from Germany. */
+async function planned(): Promise<GanttPlan> {
+  const cards = new MemoryCards(makeKeptCard({ person: 'dana', countries: [makeCountry({ country: 'DE' })] }));
+  const sources = { payments: new MemoryPayments(), cards, holidays: makeWorkspaceHolidays() };
+  return (await withRecords(makeEmptyPlan(makePeopleAway(['dana'])), sources, (project) => project)).plan;
+}
+
+/** The public holidays sent to one with this access. */
+async function sentTo(access: Access, person: string | null = null): Promise<PublicHolidays | undefined> {
+  return planSeen(await planned(), makeViewer({ ...access, projects: 'all' }, person)).holidays;
+}
+
+/** A client's rights with a view of this area too. */
+function clientWith(...areas: (keyof Access['areas'])[]): Access {
+  const { client } = ROLE_TEMPLATES;
+  return { ...client, areas: { ...client.areas, ...Object.fromEntries(areas.map((area) => [area, 'view'])) } };
+}
+
+test('AC1 AC3: the plan holds each country’s list with the workspace’s country and what it changed', async () => {
+  const { lists, ...said } = (await planned()).holidays ?? { lists: {} };
+  assert.deepEqual([said, Object.keys(lists)], [makeWorkspaceHolidays(), ['UA', 'PL', 'DE', 'GB', 'US']]);
+});
+
+test('whoever sees people, the load or the settings, and a person of the plan, is sent them whole', async () => {
+  const whole = (await planned()).holidays;
+  const sent = await Promise.all([
+    ...[ROLE_TEMPLATES.owner, ROLE_TEMPLATES.manager, ROLE_TEMPLATES.member, ROLE_TEMPLATES.finance].map((access) =>
+      sentTo(access),
+    ),
+    ...[clientWith('people'), clientWith('load'), clientWith('settings')].map((access) => sentTo(access)),
+    sentTo(ROLE_TEMPLATES.client, 'dana'),
+  ]);
+  assert.deepEqual(
+    sent,
+    Array.from(sent, () => whole),
+  );
+});
+
+test('a client is sent only the days the workspace itself is off, with nothing said of any country', async () => {
+  const sent = await sentTo(clientWith('money', 'timeOff'));
+  const winter = sent?.own.filter(({ date }) => date > '2026-12-20' && date < '2027-02-01');
+  assert.deepEqual(
+    { ...sent, own: winter },
+    {
+      ...{ country: 'none', lists: {}, off: [] },
+      own: [
+        { date: '2026-12-24', name: 'Christmas Eve' },
+        { date: '2026-12-25', name: 'Christmas Day' },
+        { date: '2026-12-26', name: 'Second Day of Christmas' },
+        { date: '2027-01-01', name: "New Year's Day" },
+        { date: '2027-01-02', name: 'Bridge day' },
+      ],
+    },
+  );
+});
+
+test('an agent reads the lists only of the countries the workspace and its people have', async () => {
+  const plan = await planned();
+  const { holidays } = leftToAct({ plan, notes: [], problems: [] }).plan;
+  assert.deepEqual([Object.keys(holidays?.lists ?? {}), holidays?.own], [['PL', 'DE'], plan.holidays?.own]);
+});

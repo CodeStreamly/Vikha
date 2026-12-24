@@ -10,6 +10,7 @@
  * the file until it is named by the server's reader too (`server/src/interface/exportFile.ts`), and one that a reader
  * of this version could not do without makes a new version.
  */
+import type { WorkspaceHolidays } from './holidays.ts';
 import type {
   GanttCost,
   GanttFinance,
@@ -62,6 +63,7 @@ export interface ExportedSettings {
   tracker: Pick<WorkspaceTracker, 'site' | 'project' | 'prioritiesPage' | 'fields' | 'statuses'>;
   ai: WorkspaceAi | null;
   automations: readonly WorkspaceAutomation[];
+  holidays: WorkspaceHolidays;
 }
 
 /** The exported file. */

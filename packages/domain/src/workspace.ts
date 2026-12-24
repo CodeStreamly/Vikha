@@ -8,6 +8,7 @@
  * No token is in it: the tracker's only as whether one is set, the calendar's secret address not at all. A save
  * from the window sends a {@link WorkspaceChange} (`PUT /api/workspace`).
  */
+import type { WorkspaceHolidays } from './holidays.ts';
 import type { TaskStatus } from './plan.ts';
 
 /** A person of the team as the settings list them; the email is empty when none is known. */
@@ -88,6 +89,8 @@ export interface WorkspaceView {
   readonly calendar: string;
   /** The time zone the team's days are counted in. */
   readonly timezone: string;
+  /** Its country's public holidays, and what it changed of them. */
+  readonly holidays: WorkspaceHolidays;
   readonly team: readonly WorkspacePerson[];
   /** The AI's settings; null until they are first saved. */
   readonly ai: WorkspaceAi | null;
@@ -115,6 +118,7 @@ export interface WorkspaceChange {
   readonly token: string | null;
   readonly calendar: string;
   readonly timezone: string;
+  readonly holidays: WorkspaceHolidays;
   readonly ai: WorkspaceAi | null;
   readonly automations: readonly WorkspaceAutomation[];
   readonly problems: WorkspaceProblems;

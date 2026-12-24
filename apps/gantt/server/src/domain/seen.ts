@@ -11,7 +11,7 @@
  * project not seen, and of the people only those the seen records name, and the person themselves, are there, with their days away.
  * Without the money area no payment, procurement, rate or receivable leaves, and no invoice task: its hours, its key on
  * another task and whoever the tasks name on invoice ones alone go with it, the workspace's own people stay. Whose days
- * away leave, and how much of them: `seenTimeOff.ts`; whose card: `seenCards.ts`; nobody's hours without the load area (`seenHours.ts`). The notes about payments name them, so they go only with the money of every
+ * away leave, and how much of them: `seenTimeOff.ts`; whose card: `seenCards.ts`; how much of the public holidays: `seenHolidays.ts`; nobody's hours without the load area (`seenHours.ts`). The notes about payments name them, so they go only with the money of every
  * project, and a note about time off only with the time off area. Who renamed a project and why goes only with the
  * settings area, and to one who may rename it. The history starts with the tasks seen (today when
  * there is none); for one limited to some projects the payments are as of the last change of one they see, of no time
@@ -38,6 +38,7 @@ import { historyStartOf, paymentsChanged } from './planDates.ts';
 import { cardAuthorsOf, withCardSeen } from './seenCards.ts';
 import { withDecisionsSeen } from './seenDecisions.ts';
 import { withRuledParts } from './seenFields.ts';
+import { withHolidaysSeen } from './seenHolidays.ts';
 import { hoursUntold } from './seenHours.ts';
 import { decidersOf, timeOffSeen } from './seenTimeOff.ts';
 import { TIME_OFF_NOTE } from './timeOff.ts';
@@ -220,7 +221,8 @@ export function planSeen(plan: GanttPlan, viewer: Viewer): GanttPlan {
   const peopled = projects === 'all' ? decided : withPeopleNamed(decided, viewer);
   const historyStart = historyStartOf(peopled.items, plan.today);
   const people = peopled.people.map((one) => withCardSeen(one, viewer));
-  return withRuledParts({ ...peopled, people, historyStart, timeOff: timeOffSeen(peopled.timeOff, viewer) });
+  const dated = { ...peopled, people, historyStart, timeOff: timeOffSeen(peopled.timeOff, viewer) };
+  return withRuledParts(withHolidaysSeen(dated, viewer));
 }
 
 /** The built plan and its notes as the viewer may see them. */

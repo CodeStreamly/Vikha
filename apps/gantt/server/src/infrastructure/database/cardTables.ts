@@ -20,6 +20,8 @@ interface PersonCardsTable {
   terms: string;
   /** The working weeks set for them, as a list in JSON. */
   weeks: ColumnType<unknown, string, string>;
+  /** The countries set for them, as a list in JSON. */
+  countries: ColumnType<unknown, string, string>;
   created_at: Generated<string>;
   updated_at: string | null;
 }

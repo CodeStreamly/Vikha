@@ -7,6 +7,7 @@
 import { CONTRACT_KINDS, type CardChange } from '@vikha/domain';
 import { z } from 'zod';
 import type { CardAsked } from '../application/personCards.ts';
+import { COUNTRIES } from '../common/workspaceSettings.ts';
 import { changeBy, read, SEEN } from './bodies.ts';
 import { ZONE } from './workspaceBodies.ts';
 
@@ -25,8 +26,11 @@ const DAY = z.iso.date().nullable();
 /** A working week: from which day it counts, and the hours of its seven days from Monday. */
 const WEEK = z.strictObject({ from: z.iso.date(), hours: z.array(z.number()).length(7) });
 
-/** The most working weeks a card holds. */
-const MAX_WEEKS = 200;
+/** Whose public holidays count from this day: a country's, none, or the workspace's (null). */
+const LAND = z.strictObject({ from: z.iso.date(), country: z.enum(COUNTRIES).nullable() });
+
+/** The most working weeks, and the most countries, a card holds. */
+const MAX_SET = 200;
 
 /** What the card says: the agreement only from one it was sent to. */
 const CARD = z.strictObject({
@@ -38,7 +42,8 @@ const CARD = z.strictObject({
   contractFrom: DAY.exactOptional(),
   contractTo: DAY.exactOptional(),
   terms: z.string().max(MAX_TERMS).exactOptional(),
-  weeks: z.array(WEEK).max(MAX_WEEKS).exactOptional(),
+  weeks: z.array(WEEK).max(MAX_SET).exactOptional(),
+  countries: z.array(LAND).max(MAX_SET).exactOptional(),
 });
 
 /** A card's save, on the version it was opened at. */

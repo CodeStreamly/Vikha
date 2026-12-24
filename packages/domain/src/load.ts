@@ -5,13 +5,15 @@
  *
  * @remarks
  * The design system's rule (`GanttRules.weeklyLoad` and its `overNorm` problem), so the server tells an agent what the
- * page shows. What a week holds is `workload.ts`, its norm `capacity.ts`, the days they work `workingWeek.ts`. A week that has ended reads by the hours
- * logged, this week by the larger of logged and planned, a later week by the plan. Those hours as a whole per cent of
+ * page shows. What a week holds is `workload.ts`, its norm `capacity.ts`, the days they work `workingWeek.ts`, their
+ * public holidays `holidays.ts`. A week that has ended reads by the hours logged, this week by the larger of logged and
+ * planned, a later week by the plan. Those hours as a whole per cent of
  * the norm are under below `loadUnder`, over above `loadOver`, else within it; a week with no norm is over when it
  * holds hours. A person is over capacity in each week from this one, for `horizonWeeks`, whose load is over.
  */
 import { capacityOf, tenth, type Absence, type Capacity } from './capacity.ts';
 import { dayNumber, isoDay, mondayOf } from './days.ts';
+import { holidayFor, type HolidayDays } from './holidays.ts';
 import type { GanttPerson, GanttPlan, IsoDate, Worklog } from './plan.ts';
 import { workdaysOf, type Worker } from './workingWeek.ts';
 import { assignedPeople, plannedIn, workOf, type WorkItem } from './workload.ts';
@@ -25,12 +27,16 @@ import { assignedPeople, plannedIn, workOf, type WorkItem } from './workload.ts'
 interface LoadPlan extends Pick<GanttPlan, 'today'> {
   readonly items: readonly WorkItem[];
   readonly timeOff: readonly Absence[];
+  readonly holidays?: HolidayDays;
   readonly worklogs?: readonly Worklog[];
 }
 
+/** What of a person their load reads: the days they work, and whose public holidays are theirs. */
+type Loaded = Worker & Pick<GanttPerson, 'countries'>;
+
 /** What of a plan the weeks over capacity read: its load and its people, in the plan's order. */
 interface StaffedPlan extends LoadPlan {
-  readonly people: readonly (Worker & Pick<GanttPerson, 'name'>)[];
+  readonly people: readonly (Loaded & Pick<GanttPerson, 'name'>)[];
 }
 
 /** The load's rules from Settings (`loadRulesOf`): the shares of the norm, how far ahead, the hours a month, who is off. */
@@ -127,14 +133,15 @@ function hoursOf(time: WeekTime, planned: number, logged: number): number {
 }
 
 /** A person's load in the week from a Monday, under these rules: read once per plan and person, then week by week. */
-export function loadOf(plan: LoadPlan, rules: LoadRules): (person: Worker) => (monday: IsoDate) => WeekLoad {
+export function loadOf(plan: LoadPlan, rules: LoadRules): (person: Loaded) => (monday: IsoDate) => WeekLoad {
   const work = workOf(plan.items);
   const thisMonday = mondayOf(dayNumber(plan.today));
   return (person) => {
     const workdays = workdaysOf(person, rules.hoursMonth.get(person.id));
     const spreads = work(person.id, workdays.isOn);
     const logsIn = logsOf(plan.worklogs ?? [], person.id);
-    const capacityIn = capacityOf(plan.timeOff, person.id, workdays);
+    const isHoliday = holidayFor(plan.holidays, person.countries);
+    const capacityIn = capacityOf({ timeOff: plan.timeOff, isHoliday }, person.id, workdays);
     return (monday) => {
       const day = dayNumber(monday);
       const time = timeOf(day, thisMonday);

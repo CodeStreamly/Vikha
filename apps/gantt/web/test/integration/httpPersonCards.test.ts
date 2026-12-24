@@ -58,6 +58,16 @@ void test('#424 AC2: the weeks a person works are posted with the card, an empti
   assert.deepEqual(server.calls, [posted({ ...CONTACTS, weeks }, 1), posted({ ...CONTACTS, weeks: [] }, 1)]);
 });
 
+void test('#425 AC5: the countries set for a person are posted with the card, the workspace’s chosen again too', async () => {
+  const server = fakeServer(200, { person: makePat() });
+  const countries = [
+    { from: '2026-12-07', country: 'PL' },
+    { from: '2027-01-04', country: null },
+  ];
+  await httpPersonCards(server.fetchFn).save(makePat({ countries }), CHANGE);
+  assert.deepEqual(server.calls, [posted({ ...CONTACTS, countries }, 1)]);
+});
+
 void test('AC4 AC6: a refusal is said with the server’s reason, one over a newer history as a conflict', async () => {
   const refused = (status: number, error: string): Promise<WindowPerson> =>
     httpPersonCards(fakeServer(status, { error }).fetchFn).save(makePat(), CHANGE);
