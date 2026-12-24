@@ -44,8 +44,11 @@ import type { Services } from './interface/services.ts';
 import { logLine } from './interface/log.ts';
 import { partsFor, tasksRoot } from './parts.ts';
 
-/** What every workspace's services share: the product's version and build, the rates, the updates, the reporter. */
-export type CopyWide = Pick<Services, 'version' | 'build' | 'rates' | 'updates' | 'reporter' | 'names' | 'moment'>;
+/** What every workspace's services share: the version and build, the rates, updates, reporter and sign-in's setup. */
+export type CopyWide = Pick<
+  Services,
+  'version' | 'build' | 'rates' | 'updates' | 'reporter' | 'names' | 'moment' | 'signInSetup'
+>;
 
 /** A workspace's own stores: its settings, its agent key, and its agents' access with its use cases. */
 type Own = Pick<Services, 'settings' | 'agentKeys' | 'access' | 'tokens' | 'connections'>;

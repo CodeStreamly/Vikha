@@ -59,7 +59,7 @@ import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbWorkspaceAddresses } from './infrastructure/database/workspaceAddresses.ts';
 import { DbChannel, DbNightLog, DbRates } from './infrastructure/database/stores.ts';
-import { hostsOf, ownSignIn } from './copySignIn.ts';
+import { hostsOf, ownSignIn, signInSetupFor } from './copySignIn.ts';
 import { copyOver, namedOver, servicesOf, settingsOf, type CopyWide } from './served.ts';
 import { ServedCopy } from './servedCopy.ts';
 import { foundUp, JsonPaymentsFile, productVersion } from './infrastructure/files.ts';
@@ -145,13 +145,18 @@ function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: 
 }
 
 /**
- * What the copy shares across its workspaces: the version, the rates and updates over its first workspace's clock.
+ * What the copy shares across its workspaces: the version, its sign-in's setup, the rates and updates over its first
+ * workspace's clock.
  *
  * @knownIssue updates - the night updates switch is read from the first workspace's settings alone, so one turned
  * off in another workspace of the copy changes nothing (#544)
  */
-function copyWide(env: Env, db: Kysely<Database>, around: Pick<Services, 'reporter' | 'workspace'>): CopyWide {
-  const { reporter, workspace } = around;
+function copyWide(
+  env: Env,
+  db: Kysely<Database>,
+  around: Pick<Services, 'reporter' | 'workspace' | 'signInSetup'>,
+): CopyWide {
+  const { reporter, workspace, signInSetup } = around;
   const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
   const settings = settingsOf(db, workspace);
   const clock = heldClock(workspace);
@@ -159,7 +164,7 @@ function copyWide(env: Env, db: Kysely<Database>, around: Pick<Services, 'report
   const night = { clock, zoned: following(workspace), settings, log, channels, reporter };
   const rates = new RateService(new NbuApi(), new DbRates(db), clock);
   const updates = updatesFor(env, copy, night);
-  return { ...copy, reporter, rates, updates, names: sealerOf(env), moment: new SystemMoment() };
+  return { ...copy, reporter, rates, updates, names: sealerOf(env), moment: new SystemMoment(), signInSetup };
 }
 
 /**
@@ -174,7 +179,8 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
   const db = await database(given);
   const own = await ownSignIn(given, db, reporter);
   const workspaces = await copyOver(given, db, { own, reporter });
-  const wide = copyWide(given, db, { reporter, workspace: workspaces.first() });
+  const signInSetup = signInSetupFor(given, db, { own, reporter });
+  const wide = copyWide(given, db, { reporter, workspace: workspaces.first(), signInSetup });
   const named = namedOver(db, workspaces);
   const changes = new DbChanges(() => listenerAt(value(given, 'DATABASE_URL'), passwordOf(given)));
   const connecting = new CalendarConnecting({ secrets: new NodeSecrets(), moment: new SystemMoment(), reporter });

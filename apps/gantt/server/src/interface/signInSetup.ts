@@ -1,0 +1,127 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Setting up the copy's own Google sign-in from Settings (#237): `GET /api/copy/sign-in` answers how it stands
+ * (`CopySignIn` of `@vikha/domain`), and each change answers the same after it.
+ *
+ * @remarks
+ * `PUT /api/copy/sign-in` with `{"clientId", "secret", "audience": "company" | "anyone"}` puts the client on trial,
+ * where it signs nobody in, and asks Google whether it knows it; a null secret keeps the one kept for this very client,
+ * 400 when there is none, as for a body that is not one. `DELETE /api/copy/sign-in/trial` forgets the client on trial;
+ * `DELETE /api/copy/sign-in` the one in use too, whose sessions end. Each change is a line in the history of the
+ * workspace the request is served from, on a server of the copy's first.
+ *
+ * Where the copy's environment names a sign-in server the copy keeps no client, and every route answers 404.
+ *
+ * @security the copy's owner - on its own machine the owner of the workspace the request is served from, on a server
+ * the owner of its first workspace; anybody else 403, the read too, and so is a request that names nobody: an agent's
+ * key reaches none of it. The client's secret is in no answer.
+ */
+import type { CopySignIn, CopySignInSave } from '@vikha/domain';
+import type { Hono } from 'hono';
+import { z } from 'zod';
+import type { SignInSetup } from '../application/signInSetup.ts';
+import type { SignedIn } from '../application/signInPorts.ts';
+import { copyOwnersOnly } from '../domain/copyOwner.ts';
+import { json, type Bound, type Ctx } from './answering.ts';
+import { MAX_BODY, read } from './bodies.ts';
+import { isOwnerOfCopy } from './copyOwner.ts';
+import { isLocalCopy } from './hosts.ts';
+import { bodyAnswered } from './refusals.ts';
+import { servicesIn } from './requestWorkspace.ts';
+import type { Services } from './services.ts';
+
+/** An id or a secret as it is copied from the provider's page, the spaces around it dropped. */
+const COPIED = z.string().trim().min(1).max(300);
+
+/** The client as Settings sends it. */
+const SAVE: z.ZodType<CopySignInSave> = z
+  .object({ clientId: COPIED, secret: COPIED.nullable(), audience: z.enum(['company', 'anyone']) })
+  .strict();
+
+/** The answer to a save that brings no secret where none is kept for its client. */
+const NO_SECRET = 'Type the secret of this client: none is kept for it';
+
+/** One who may set the sign-in up, and what it is set up with. */
+interface Setting {
+  readonly setup: SignInSetup;
+  readonly person: SignedIn;
+}
+
+/** The person the request comes from, when they are the copy's owner; null otherwise. */
+async function ownerAsking(c: Ctx, first: Services): Promise<SignedIn | null> {
+  const person = c.get('signedIn') ?? null;
+  const isAllowedHere = person !== null && c.get('role') === 'owner';
+  return (await isOwnerOfCopy(c, first, { email: person?.email ?? null, isAllowedHere })) ? person : null;
+}
+
+/** What `use` answers for the copy's owner; 404 where the copy keeps no client of its own, 403 to anybody else. */
+async function forOwner(c: Ctx, first: Services, use: (setting: Setting) => Promise<Response>): Promise<Response> {
+  const setup = first.signInSetup;
+  if (setup === null) return json(c, 404, { error: 'Not Found' });
+  const person = await ownerAsking(c, first);
+  if (person === null) return json(c, 403, { error: copyOwnersOnly('sets up its Google sign-in') });
+  return use({ setup, person });
+}
+
+/** How the copy's sign-in stands, as the one who asks reads it. */
+function viewOf(c: Ctx, setup: SignInSetup): Promise<CopySignIn> {
+  return setup.view({ isOnOwnMachine: isLocalCopy(c), isByName: c.get('signedInBy')?.way.kind === 'name' });
+}
+
+/** The change written into the history of the workspace it is of: the one served, on a server the copy's first. */
+async function written(c: Ctx, first: Services, { by, what }: { by: SignedIn; what: string }): Promise<void> {
+  const { workspace } = isLocalCopy(c) ? servicesIn(c) : first;
+  const entry = { by: by.email.toLowerCase(), comment: '', summary: `Google sign-in: ${what}` };
+  await workspace.edit((held) => held, entry);
+}
+
+/** `PUT /api/copy/sign-in`: the client put on trial, answered with how the sign-in stands after it. */
+function saved(c: Ctx, first: Services, { setup, person }: Setting): Promise<Response> {
+  return bodyAnswered(c, { limit: MAX_BODY, forbidding: null }, async (text) => {
+    if (!(await setup.save(read(SAVE, text), person.name))) return json(c, 400, { error: NO_SECRET });
+    await written(c, first, { by: person, what: 'client saved' });
+    return json(c, 200, await viewOf(c, setup));
+  });
+}
+
+/** What a delete forgets: how, whether there is anything to forget now, and its line in the history. */
+interface Forgetting {
+  readonly forget: (setup: SignInSetup) => Promise<void>;
+  readonly isKept: (now: CopySignIn) => boolean;
+  readonly what: string;
+}
+
+/** The client on trial forgotten. */
+const DROP: Forgetting = {
+  forget: (setup) => setup.drop(),
+  isKept: ({ state }) => state === 'saved' || state === 'failed',
+  what: 'trial dropped',
+};
+
+/** The client in use forgotten, with the one on trial. */
+const REMOVE: Forgetting = {
+  forget: (setup) => setup.remove(),
+  isKept: ({ state }) => state !== 'none',
+  what: 'removed',
+};
+
+/** A delete's answer: how the sign-in stands after it; nothing is written where there was nothing to forget. */
+function forgetting(first: Services, { forget, isKept, what }: Forgetting): (c: Ctx) => Promise<Response> {
+  return (c) =>
+    forOwner(c, first, async ({ setup, person }) => {
+      if (isKept(await viewOf(c, setup))) {
+        await forget(setup);
+        await written(c, first, { by: person, what });
+      }
+      return json(c, 200, await viewOf(c, setup));
+    });
+}
+
+/** The routes that set up the copy's own sign-in, `first` the services of the copy's first workspace. */
+export function signInSetupRoutes(app: Hono<Bound>, first: Services): void {
+  app.get('/api/copy/sign-in', (c) => forOwner(c, first, async ({ setup }) => json(c, 200, await viewOf(c, setup))));
+  app.put('/api/copy/sign-in', (c) => forOwner(c, first, (setting) => saved(c, first, setting)));
+  app.delete('/api/copy/sign-in/trial', forgetting(first, DROP));
+  app.delete('/api/copy/sign-in', forgetting(first, REMOVE));
+}

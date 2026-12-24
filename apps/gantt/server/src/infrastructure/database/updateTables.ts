@@ -9,6 +9,7 @@
  * the accounts that signed in and their sessions. A workspace's: its projects and their history. `schema.ts` joins them into the
  * database.
  */
+import type { SignInAudience, TrialFailureKind } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
 
 /** A column the database fills unless given. */
@@ -46,6 +47,29 @@ interface CopySignInTable {
   /** The company whose accounts alone may sign in; null for any account. */
   audience: string | null;
   set_by: string;
+  set_at: Defaulted<string>;
+  /** Who passed its trial, as their account names them, and when: all three or none. */
+  tested_name: string | null;
+  tested_email: string | null;
+  tested_at: string | null;
+  created_at: Defaulted<string>;
+  updated_at: Defaulted<string>;
+}
+
+/** The copy's sign-in client on trial, one row. */
+interface SignInTrialsTable {
+  id: number;
+  /** This save's own id. */
+  attempt: Defaulted<string>;
+  client_id: string;
+  /** The secret, sealed with the copy's key. */
+  sealed_secret: string;
+  audience: SignInAudience;
+  set_by: string;
+  set_at: Defaulted<string>;
+  /** How its last trial failed; null when none did. */
+  failure: TrialFailureKind | null;
+  reason: Defaulted<string>;
   created_at: Defaulted<string>;
   updated_at: Defaulted<string>;
 }
@@ -75,6 +99,7 @@ interface SignInSessionsTable {
 /** The copy's sign-in tables by name. */
 export interface SignInTables {
   copy_sign_in: CopySignInTable;
+  sign_in_trials: SignInTrialsTable;
   sign_in_accounts: SignInAccountsTable;
   sign_in_sessions: SignInSessionsTable;
 }

@@ -171,6 +171,7 @@ flowchart LR
   product_what_vikha_is --> architecture_connectors
   security_account_in_none --> security_invitations
   security_account_in_none --> security_sign_in_ends
+  security_every_endpoint --> product_copy_administrators
   security_every_endpoint --> security_account_in_none
   security_scope --> product_later_not_now
   security_scope --> security_sessions

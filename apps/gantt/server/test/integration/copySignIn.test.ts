@@ -12,10 +12,8 @@ import { join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { BegunSession } from '../../src/application/signInPorts.ts';
-import { DbCopyClients } from '../../src/infrastructure/database/copyClients.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbSignInSessions } from '../../src/infrastructure/database/signInSessions.ts';
-import { Sealer } from '../../src/infrastructure/sealing.ts';
 import type { OwnSignIn } from '../../src/application/ownSignIn.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import { ownSignIn } from '../../src/copySignIn.ts';
@@ -23,9 +21,11 @@ import { wire } from '../../src/wiring.ts';
 import { makeEmail } from '../factories.ts';
 import { makeCopyClient, makeSessionPerson, NOW } from '../ownSignIn.ts';
 import { folder, KeptReports } from '../serving.ts';
+import { makePassing } from '../signInClients.ts';
 import { FIXTURES } from '../support.ts';
 import { makeKey } from '../workspaces.ts';
 import { newerThan, rollBack, withDatabase, withMigrated } from './databases.ts';
+import { clientsOver, takenIntoUse, tried } from './ownClients.ts';
 
 /** The migration that made the tables. */
 const MADE = '20261222090013_copy_sign_in.sql';
@@ -43,15 +43,9 @@ function makeOwnSession(over: Parameters<typeof makeSessionPerson>[0] = {}, ends
   return { person: makeSessionPerson(over), endsAt, client: 'client-1' };
 }
 
-/** The clients of a copy with this key, and where a secret it cannot open is reported. */
-function clientsOver(db: Kysely<Database>, key = makeKey()): readonly [DbCopyClients, KeptReports] {
-  const reports = new KeptReports();
-  return [new DbCopyClients(db, new Sealer(key), reports), reports];
-}
-
 /** The sessions of a copy that keeps `client-1`. */
 async function openSessions(db: Kysely<Database>): Promise<DbSignInSessions> {
-  await clientsOver(db)[0].keep(makeCopyClient(), makeEmail());
+  await takenIntoUse(clientsOver(db));
   return new DbSignInSessions(db);
 }
 
@@ -66,36 +60,34 @@ async function digests(db: Kysely<Database>): Promise<string[]> {
   return rows.map((row) => row.token_hash);
 }
 
-test('the client is kept once, the last one set, with who set it, its secret only sealed', async () => {
+test('the client in use is one, the last that passed, with who set it, its secret only sealed', async () => {
   await withMigrated(async (db) => {
-    const [clients] = clientsOver(db);
-    const none = await clients.kept();
-    await clients.keep(makeCopyClient(), makeEmail());
-    const first = await clients.kept();
-    const next = makeCopyClient({ id: 'client-2', audience: { kind: 'anyone' }, secret: () => 'client-secret-2' });
-    await clients.keep(next, makeEmail('omar'));
-    const kept = await clients.kept();
+    const over = clientsOver(db);
+    const none = await over.clients.kept();
+    const first = await takenIntoUse(over);
+    await takenIntoUse(
+      over,
+      makeCopyClient({ id: 'client-2', audience: { kind: 'anyone' }, secret: () => 'client-secret-2' }),
+    );
+    const kept = await over.clients.kept();
     const { rows } = await sql<{ row: string }>`select copy_sign_in::text as row from copy_sign_in`.execute(db);
-    const written = rows.map((row) => row.row).join('\n');
+    const written = [JSON.stringify(kept), ...rows.map((row) => row.row)].join('\n');
     assert.deepEqual(
-      [none, first?.id, first?.audience, kept?.id, kept?.audience, kept?.secret(), JSON.stringify(kept)],
+      [none, first?.id, first?.audience, kept?.id, kept?.audience, kept?.secret()],
       [
-        ...[null, 'client-1', { kind: 'company', domain: 'acme.example' }, 'client-2', { kind: 'anyone' }],
-        ...['client-secret-2', '{"id":"client-2","audience":{"kind":"anyone"}}'],
+        ...[null, 'client-1', { kind: 'company', domain: 'acme.example' }],
+        ...['client-2', { kind: 'anyone' }, 'client-secret-2'],
       ],
     );
-    assert.deepEqual(
-      [rows.length, written.includes('omar@acme.example'), written.includes('client-secret')],
-      [1, true, false],
-    );
+    assert.deepEqual([rows.length, kept?.set.by, written.includes('client-secret')], [1, 'Dana Reyes', false]);
   });
 }, 60_000);
 
 test('a company is kept in lower case, as Google names it', async () => {
   await withMigrated(async (db) => {
-    const [clients] = clientsOver(db);
-    await clients.keep(makeCopyClient({ audience: { kind: 'company', domain: 'Acme.Example' } }), makeEmail());
-    assert.deepEqual((await clients.kept())?.audience, { kind: 'company', domain: 'acme.example' });
+    const over = clientsOver(db);
+    await takenIntoUse(over, makeCopyClient({ audience: { kind: 'company', domain: 'Acme.Example' } }));
+    assert.deepEqual((await over.clients.kept())?.audience, { kind: 'company', domain: 'acme.example' });
   });
 }, 60_000);
 
@@ -191,19 +183,19 @@ test('a session the database refuses for another reason is an error, not an addr
 
 test('another client, or none, ends every session the one before it gave; a new secret or audience ends none; accounts stay', async () => {
   await withMigrated(async (db) => {
-    const [clients] = clientsOver(db);
+    const over = clientsOver(db);
     const sessions = await openSessions(db);
     await sessions.begin(makeDigest(1), makeOwnSession(), NOW);
     const audience = { kind: 'anyone' } as const;
-    await clients.keep(makeCopyClient({ audience, secret: () => 'client-secret-2' }), makeEmail());
+    await takenIntoUse(over, makeCopyClient({ audience, secret: () => 'client-secret-2' }));
     const same = await digests(db);
-    await clients.keep(makeCopyClient({ id: 'client-2' }), makeEmail());
+    await takenIntoUse(over, makeCopyClient({ id: 'client-2' }));
     const another = await digests(db);
     const second = { ...makeOwnSession(), client: 'client-2' };
     const begun = await sessions.begin(makeDigest(2), second, NOW);
-    await clients.remove();
+    await over.clients.remove();
     assert.deepEqual(
-      [same, another, begun, await digests(db), await clients.kept(), await sessions.accountWith(makeEmail())],
+      [same, another, begun, await digests(db), await over.clients.kept(), await sessions.accountWith(makeEmail())],
       [[makeDigest(1)], [], 'begun', [], null, 'sub-dana'],
     );
   });
@@ -213,7 +205,7 @@ test('a session of a client that is not the one kept does not begin, and keeps n
   await withMigrated(async (db) => {
     const sessions = await openSessions(db);
     const other = await sessions.begin(makeDigest(1), { ...makeOwnSession(), client: 'client-2' }, NOW);
-    await clientsOver(db)[0].remove();
+    await clientsOver(db).clients.remove();
     const none = await sessions.begin(makeDigest(1), makeOwnSession(), NOW);
     assert.deepEqual(
       [other, none, await digests(db), await sessions.accountWith(makeEmail())],
@@ -226,15 +218,15 @@ test('sessions beginning while the client is removed leave none behind, whicheve
   await withMigrated(async (db) => {
     const sessions = await openSessions(db);
     const begins = [1, 2, 3, 4].map((n) => sessions.begin(makeDigest(n), makeOwnSession(), NOW));
-    await Promise.all([...begins, clientsOver(db)[0].remove()]);
+    await Promise.all([...begins, clientsOver(db).clients.remove()]);
     assert.deepEqual(await digests(db), []);
   });
 }, 60_000);
 
 test('a secret another key sealed is reported and none, and the client still counts as kept', async () => {
   await withMigrated(async (db) => {
-    await clientsOver(db)[0].keep(makeCopyClient(), makeEmail());
-    const [clients, reports] = clientsOver(db, makeKey(9));
+    await takenIntoUse(clientsOver(db));
+    const { clients, reports } = clientsOver(db, makeKey(9));
     const kept = await clients.kept();
     assert.deepEqual(
       [kept?.id, kept?.secret(), reports.reports.map(([error, about]) => [error instanceof Error, about])],
@@ -248,7 +240,8 @@ test('a running copy signs in with the client of its own once it keeps one, answ
     const env = { VIKHA_KEY_FILE: join(mkdtempSync(join(tmpdir(), 'vikha-key-')), 'workspace.key') };
     const local = await ownSignIn({ ...env, VIKHA_PORT: '63300' }, db, new KeptReports());
     const before = local.identities();
-    await local.keep(makeCopyClient(), makeEmail());
+    const { attempt } = await tried(clientsOver(db), makeCopyClient());
+    await local.keep(attempt, makePassing());
     const online = await ownSignIn({ ...env, ALLOWED_HOSTS: ' Plan.Acme.example ,' }, db, new KeptReports());
     const byDefault = await ownSignIn(env, db, new KeptReports());
     const url = new URL(local.identities()?.startUrl('google', 'http://127.0.0.1/auth/back', ASKED) ?? '');
@@ -267,7 +260,7 @@ test('a server whose key no longer opens its client starts, reports it, and stay
     const root = folder();
     const env = { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url };
     const first = await wire(env, new KeptReports());
-    await clientsOver(first.db, makeKey(9))[0].keep(makeCopyClient(), makeEmail());
+    await takenIntoUse(clientsOver(first.db, makeKey(9)));
     await first.db.destroy();
     const reports = new KeptReports();
     const { services, served, db } = await wire(env, reports);
@@ -281,12 +274,14 @@ test('a server whose key no longer opens its client starts, reports it, and stay
 test('the tables roll back while nothing is kept, and the rollback stops while a client or an account is', async () => {
   await withMigrated(async (db) => {
     for (const file of newerThan(MADE)) await rollBack(db, file);
-    const sessions = await openSessions(db);
+    await sql`insert into copy_sign_in (id, client_id, sealed_secret, audience, set_by)
+      values (1, 'client-1', 'a.b.c', 'acme.example', 'Dana')`.execute(db);
+    const sessions = new DbSignInSessions(db);
     await assert.rejects(rollBack(db, MADE), {
       message: "copy_sign_in keeps the copy's own sign-in client; its secret would be lost",
     });
     await sessions.begin(makeDigest(1), makeOwnSession(), NOW);
-    await clientsOver(db)[0].remove();
+    await db.deleteFrom('copy_sign_in').execute();
     await assert.rejects(rollBack(db, MADE), {
       message: 'sign_in_accounts keeps whose each address is; another account could come with it',
     });

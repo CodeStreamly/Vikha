@@ -118,35 +118,17 @@ export interface Identities {
 }
 
 /** Who may sign in with the copy's own client: the accounts of one company, by its domain, or any account. */
-type SignInAudience = { readonly kind: 'company'; readonly domain: string } | { readonly kind: 'anyone' };
+type ClientAudience = { readonly kind: 'company'; readonly domain: string } | { readonly kind: 'anyone' };
 
-/** The copy's own client at the provider that signs its people in. */
-export interface CopyClient {
+/** The copy's own client at the provider that signs its people in, as it is kept. */
+export interface KeptClient {
   readonly id: string;
-  readonly audience: SignInAudience;
-  /** The client's secret, opened at each call: a client written out or logged holds none. */
-  secret(): string;
-}
-
-/** The copy's own client as kept: its secret null when the copy's key no longer opens its seal, which is reported. */
-export interface KeptClient extends Omit<CopyClient, 'secret'> {
-  /** The client's secret, opened at each call; null when it cannot be. */
-  secret(): string | null;
-}
-
-/** Where the copy keeps its own client: one, or none while sign-in with it is off. */
-export interface CopyClients {
-  /** The client kept; null when none is. */
-  kept(): Promise<KeptClient | null>;
+  readonly audience: ClientAudience;
   /**
-   * Keep this client in place of the one kept, saying who set it, and give it as kept.
-   *
-   * @remarks
-   * Every session the client before it gave ends, unless it is the same client with another secret or audience.
+   * The client's secret, opened at each call, so a client written out or logged holds none; null, which is reported,
+   * when the copy's key no longer opens its seal.
    */
-  keep(client: CopyClient, by: string): Promise<KeptClient>;
-  /** Keep none: every session the client gave ends; whose each address is stays known. */
-  remove(): Promise<void>;
+  secret(): string | null;
 }
 
 /** An account as a session of the copy's own keeps it: its id at the provider is the person, its email may change. */

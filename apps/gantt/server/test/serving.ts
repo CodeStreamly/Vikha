@@ -123,7 +123,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     reporter,
     agentKeys: new MemoryAgentKeys(),
     ...agents,
-    signIn: null,
+    ...{ signIn: null, signInSetup: null },
     workspace,
     team: members,
     invitations: invitationsIn(members, store),

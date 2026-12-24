@@ -52,11 +52,16 @@ const UNPROVEN: readonly (string | undefined)[] = [
 export const ownFetch: CustomFetch = (url, options) => fetch(url, { ...options, body: options.body ?? null });
 
 /** Google as it is asked with this client and this `fetch`, every signature checked. */
-export function askedWith(client: KeptClient, fetcher: CustomFetch): Configuration {
+export function askedWith(client: Pick<KeptClient, 'id' | 'secret'>, fetcher: CustomFetch): Configuration {
   const config = new Configuration(GOOGLE, client.id, client.secret() ?? undefined);
   config[customFetch] = fetcher;
   enableNonRepudiationChecks(config);
   return config;
+}
+
+/** Google's own sentence in its refusal, or its code when it says none. */
+export function saidIn(refusal: ResponseBodyError): string {
+  return refusal.error_description ?? refusal.error;
 }
 
 /**
@@ -65,7 +70,7 @@ export function askedWith(client: KeptClient, fetcher: CustomFetch): Configurati
  * @throws Error when Google could not be asked, naming the library's code; any other error as it came.
  */
 function refusalOf(error: unknown): NotSignedIn {
-  if (error instanceof ResponseBodyError) return { ok: false, reason: error.error_description ?? error.error };
+  if (error instanceof ResponseBodyError) return { ok: false, reason: saidIn(error) };
   if (!(error instanceof ClientError)) throw error;
   const code = String(error.code);
   if (!UNPROVEN.includes(code)) throw new Error(`Google could not be asked (${code})`, { cause: error });
@@ -75,22 +80,30 @@ function refusalOf(error: unknown): NotSignedIn {
 /** The tokens Google gives for a code, with what it signs in them. */
 type Tokens = TokenEndpointResponse & TokenEndpointResponseHelpers;
 
+/**
+ * What Google gives for the answer a browser brought back, every check passed.
+ *
+ * @throws ResponseBodyError when Google refuses it; ClientError when its own answer fails a check or never came.
+ */
+export function granted(config: Configuration, answer: SignInAnswer, proof: SignInProof): Promise<Tokens> {
+  const came = new URL(answer.back);
+  came.searchParams.set('code', answer.code);
+  came.searchParams.set('state', answer.state);
+  return authorizationCodeGrant(config, came, {
+    pkceCodeVerifier: proof.verifier,
+    expectedState: proof.state,
+    expectedNonce: proof.nonce,
+  });
+}
+
 /** What Google gives for the answer a browser brought back, every check passed; else why not. */
 export async function tokensFor(
   config: Configuration,
   answer: SignInAnswer,
   proof: SignInProof,
 ): Promise<{ readonly ok: true; readonly tokens: Tokens } | NotSignedIn> {
-  const came = new URL(answer.back);
-  came.searchParams.set('code', answer.code);
-  came.searchParams.set('state', answer.state);
   try {
-    const tokens = await authorizationCodeGrant(config, came, {
-      pkceCodeVerifier: proof.verifier,
-      expectedState: proof.state,
-      expectedNonce: proof.nonce,
-    });
-    return { ok: true, tokens };
+    return { ok: true, tokens: await granted(config, answer, proof) };
   } catch (error: unknown) {
     return refusalOf(error);
   }

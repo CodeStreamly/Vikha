@@ -9,7 +9,8 @@
  * through this one. Changes go one after the other, so what is held is always the last one kept.
  */
 import type { CalendarAccounts, CopyClients, Identities } from './ports.ts';
-import type { CopyClient, KeptClient } from './signInPorts.ts';
+import type { KeptClient } from './signInPorts.ts';
+import type { ClientInUse, PassingAccount } from './signInTrialPorts.ts';
 
 /** What a copy does with a client of its own: signs people in, and asks accounts for their calendars. */
 interface ClientUses {
@@ -17,18 +18,23 @@ interface ClientUses {
   readonly calendars: CalendarAccounts;
 }
 
+/** The client in use, and what the copy does with it. */
+interface Held extends ClientUses {
+  readonly client: ClientInUse;
+}
+
 /** The copy's own client, held while the copy runs. */
 export class OwnSignIn {
   readonly #clients: CopyClients;
   readonly #usesOf: (client: KeptClient) => ClientUses;
-  #held: ClientUses | null;
-  #last: Promise<void> = Promise.resolve();
+  #held: Held | null;
+  #last: Promise<unknown> = Promise.resolve();
 
   /** Over the clients kept, each one used this way; this one kept already (null: none). */
-  private constructor(clients: CopyClients, usesOf: (client: KeptClient) => ClientUses, kept: KeptClient | null) {
+  private constructor(clients: CopyClients, usesOf: (client: KeptClient) => ClientUses, kept: ClientInUse | null) {
     this.#clients = clients;
     this.#usesOf = usesOf;
-    this.#held = kept === null ? null : usesOf(kept);
+    this.#held = kept === null ? null : { client: kept, ...usesOf(kept) };
   }
 
   /** What the copy keeps now, used this way. */
@@ -46,10 +52,15 @@ export class OwnSignIn {
     return this.#held?.calendars ?? null;
   }
 
-  /** Keep this client in place of the one kept, saying who set it: the next sign-in is with it. */
-  keep(client: CopyClient, by: string): Promise<void> {
+  /**
+   * Take the client of this trial, passed by this account, into use in place of the one kept: the next sign-in is with
+   * it; false, and nothing changed, when that trial is no longer the one kept.
+   */
+  keep(attempt: string, by: PassingAccount): Promise<boolean> {
     return this.#next(async () => {
-      this.#held = this.#usesOf(await this.#clients.keep(client, by));
+      const client = await this.#clients.keep(attempt, by);
+      if (client !== null) this.#held = { client, ...this.#usesOf(client) };
+      return client !== null;
     });
   }
 
@@ -66,9 +77,15 @@ export class OwnSignIn {
     });
   }
 
+  /** The client in use now; null while none is. */
+  inUse(): ClientInUse | null {
+    return this.#held?.client ?? null;
+  }
+
   /** The change made after the one before it, however that one ended: its own caller is told. */
-  #next(change: () => Promise<void>): Promise<void> {
-    this.#last = this.#last.then(change, change);
-    return this.#last;
+  #next<T>(change: () => Promise<T>): Promise<T> {
+    const made = this.#last.then(change, change);
+    this.#last = made;
+    return made;
   }
 }

@@ -9,10 +9,11 @@ import type { OwnSignIn } from './application/ownSignIn.ts';
 import type { CalendarAccounts, ErrorReporter, Identities } from './application/ports.ts';
 import { SignInService } from './application/signIn.ts';
 import type { Door } from './application/signInPorts.ts';
+import type { SignInSetup } from './application/signInSetup.ts';
 import { returnAddresses } from './domain/copyAddress.ts';
 import { portOf, sealerOf, value, type Env } from './environment.ts';
 import type { Database } from './infrastructure/database/schema.ts';
-import { ownSignInOver } from './infrastructure/ownSignIn.ts';
+import { ownSignInOver, signInSetupOver } from './infrastructure/ownSignIn.ts';
 import { NodeSecrets } from './infrastructure/secrets.ts';
 import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
 
@@ -33,10 +34,24 @@ export function hostsOf(env: Env): string[] {
   return hosts.map((host) => host.trim().toLowerCase()).filter((host) => host !== '');
 }
 
-/** Signing in with the client the copy keeps of its own, on its machine at `VIKHA_PORT` (the port it listens on by default). */
-export function ownSignIn(env: Env, db: Kysely<Database>, reporter: ErrorReporter): Promise<OwnSignIn> {
+/** What the copy brings to a client of its own: on its machine it is answered at `VIKHA_PORT` (its port by default). */
+function ownParts(env: Env, reporter: ErrorReporter): Parameters<typeof ownSignInOver>[1] {
   const addresses = returnAddresses(hostsOf(env), value(env, 'VIKHA_PORT', String(portOf(env))));
-  return ownSignInOver(db, { sealer: sealerOf(env), reporter, addresses });
+  return { sealer: sealerOf(env), reporter, addresses };
+}
+
+/** Signing in with the client the copy keeps of its own. */
+export function ownSignIn(env: Env, db: Kysely<Database>, reporter: ErrorReporter): Promise<OwnSignIn> {
+  return ownSignInOver(db, ownParts(env, reporter));
+}
+
+/** Setting up the client the copy keeps of its own, this one in use; null where a sign-in server signs people in. */
+export function signInSetupFor(
+  env: Env,
+  db: Kysely<Database>,
+  { own, reporter }: { readonly own: OwnSignIn; readonly reporter: ErrorReporter },
+): SignInSetup | null {
+  return signInAuth(env) === null ? signInSetupOver(db, ownParts(env, reporter), own) : null;
 }
 
 /**

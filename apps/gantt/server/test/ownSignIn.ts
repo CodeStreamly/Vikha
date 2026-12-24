@@ -9,16 +9,16 @@
  */
 import { afterEach, beforeEach, vi } from 'vitest';
 import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose';
-import type { CopyClients, SignInSessions } from '../src/application/ports.ts';
+import type { SignInSessions } from '../src/application/ports.ts';
 import type {
   Beginning,
   BegunSession,
   KeptClient,
-  CopyClient,
   NotSignedIn,
   OwnSession,
   SessionPerson,
 } from '../src/application/signInPorts.ts';
+import type { ClientInUse } from '../src/application/signInTrialPorts.ts';
 import { GoogleIdentities } from '../src/infrastructure/google/identities.ts';
 import { SignInReturns } from '../src/application/signInReturns.ts';
 import { returnAddresses } from '../src/domain/copyAddress.ts';
@@ -40,11 +40,13 @@ export function stopTheClock(): void {
   });
 }
 
-/** The copy's own client, for Acme's accounts only. */
-export function makeCopyClient(overrides: Partial<CopyClient> = {}): CopyClient {
+/** The copy's own client in use, for Acme's accounts only: Dana set it, and her account passed its trial, at `NOW`. */
+export function makeCopyClient(overrides: Partial<ClientInUse> = {}): ClientInUse {
   return {
     id: 'client-1',
     audience: { kind: 'company', domain: 'acme.example' },
+    set: { by: 'Dana', at: '2027-01-15T08:00:00Z' },
+    tested: { name: 'Dana Reyes', email: 'dana@acme.example', at: '2027-01-15T08:00:00Z' },
     secret: () => 'client-secret-1',
     ...overrides,
   };
@@ -166,36 +168,6 @@ export class MemorySessions implements SignInSessions {
   end(digest: string): Promise<void> {
     this.kept.delete(digest);
     return Promise.resolve();
-  }
-}
-
-/** The copy's client in memory. */
-export class MemoryClients implements CopyClients {
-  client: KeptClient | null;
-  /** What every change waits for. */
-  until: Promise<undefined> = Promise.resolve(undefined);
-
-  /** Keeping this client, or none. */
-  constructor(client: KeptClient | null = null) {
-    this.client = client;
-  }
-
-  /** The client kept. */
-  kept(): Promise<KeptClient | null> {
-    return Promise.resolve(this.client);
-  }
-
-  /** Keep this one. */
-  async keep(client: CopyClient): Promise<KeptClient> {
-    await this.until;
-    this.client = client;
-    return client;
-  }
-
-  /** Keep none. */
-  async remove(): Promise<void> {
-    await this.until;
-    this.client = null;
   }
 }
 

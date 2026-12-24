@@ -71,11 +71,16 @@ test('an answer brings code-1 with its proof’s state; an override changes only
   assert.notEqual(makeAnswer(), makeAnswer());
 });
 
-test("the copy's own client is Acme's, its secret apart from what is written out", () => {
+test("the copy's own client is Acme's, set and tried by Dana, its secret apart from what is written out", () => {
   const client = makeCopyClient();
+  const at = '2027-01-15T08:00:00Z';
+  const written = {
+    ...{ id: 'client-1', audience: { kind: 'company', domain: 'acme.example' } },
+    ...{ set: { by: 'Dana', at }, tested: { name: 'Dana Reyes', email: makeEmail(), at } },
+  };
   assert.deepEqual(
-    [JSON.stringify(client), client.secret(), makeCopyClient({ id: 'client-2' }).id],
-    ['{"id":"client-1","audience":{"kind":"company","domain":"acme.example"}}', 'client-secret-1', 'client-2'],
+    [JSON.parse(JSON.stringify(client)), client.secret(), makeCopyClient({ id: 'client-2' }).id],
+    [written, 'client-secret-1', 'client-2'],
   );
 });
 

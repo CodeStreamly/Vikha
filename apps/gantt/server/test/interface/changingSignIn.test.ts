@@ -11,8 +11,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { EventReader } from '../changing.ts';
 import { openChangingCopy } from '../changingSignIn.ts';
-import { makeEmail } from '../factories.ts';
 import { makeCopyClient, stopTheClock } from '../ownSignIn.ts';
+import { takeIntoUse } from '../signInClients.ts';
 import { cookieHeader } from '../signingIn.ts';
 
 stopTheClock();
@@ -32,9 +32,9 @@ async function answersNobody(send: Awaited<ReturnType<typeof openChangingCopy>>[
 }
 
 test('a client kept closes the running copy at once and starts sign-ins with it; removed, the copy is as it was', async () => {
-  const { send, own } = await openChangingCopy();
+  const { send, own, trials } = await openChangingCopy();
   const before = await answersNobody(send);
-  await own.keep(makeCopyClient(), makeEmail());
+  await takeIntoUse(own, trials);
   const during = await answersNobody(send);
   await own.remove();
   const open = [200, 404, 404, 404, { error: 'Enter first', ways: ['name'], empty: false, names: [] }];
@@ -43,8 +43,8 @@ test('a client kept closes the running copy at once and starts sign-ins with it;
 });
 
 test('a client replaced by another is the one the next sign-in goes to Google with', async () => {
-  const { send, own } = await openChangingCopy(makeCopyClient());
-  await own.keep(makeCopyClient({ id: 'client-2' }), makeEmail());
+  const { send, own, trials } = await openChangingCopy(makeCopyClient());
+  await takeIntoUse(own, trials, makeCopyClient({ id: 'client-2' }));
   const started = await send({ url: `${HERE}/auth/start/google` });
   assert.equal(new URL(started.headers.get('location') ?? '').searchParams.get('client_id'), 'client-2');
 });
@@ -80,10 +80,10 @@ test('a client whose secret cannot be opened leaves a local copy closed to nobod
 });
 
 test('a stream nobody signed in for ends once the copy has sign-in', async () => {
-  const { send, own, feed } = await openChangingCopy();
+  const { send, own, trials, feed } = await openChangingCopy();
   const events = new EventReader(await send({ url: `${HERE}/api/changes` }));
   const first = await events.next();
-  await own.keep(makeCopyClient(), makeEmail());
+  await takeIntoUse(own, trials);
   feed.tell('workspace-1');
   assert.deepEqual([first?.['event'], (await events.next())?.['event']], ['now', 'gone']);
 });

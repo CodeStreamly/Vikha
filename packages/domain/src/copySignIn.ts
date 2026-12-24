@@ -1,0 +1,77 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The sign-in client a copy keeps of its own, as the server answers it (`GET /api/copy/sign-in`) and Settings shows it
+ * (#237).
+ *
+ * @remarks
+ * Two clients at most: the one in use, which signs people in, and the one on trial, which signs nobody in until a
+ * sign-in with it passes. A client's secret is in no answer; its id is not secret.
+ */
+
+/** Who may sign in with the client: the accounts of the company whose account passed the trial, or any account. */
+export type SignInAudience = 'company' | 'anyone';
+
+/**
+ * How the client shown stands: the one on trial while there is one, else the one in use.
+ *
+ * @remarks
+ * On trial: `saved`, kept and not tried, or its trial not answered; `failed`, its last trial failed. In use: `on`, or
+ * `unreadable` when the copy's key no longer opens its secret, so nobody new gets in until it is entered again.
+ */
+export type CopySignInState = 'none' | 'saved' | 'on' | 'failed' | 'unreadable';
+
+/**
+ * Why a trial failed: the person cancelled it at the provider; the provider refused the client's id or secret; only a
+ * company's accounts may sign in and the account is of none; the provider does not vouch for the account's address;
+ * the person is signed in with another account; or anything else.
+ */
+export type TrialFailureKind = 'cancelled' | 'wrongSecret' | 'otherCompany' | 'unaccepted' | 'otherAccount' | 'failed';
+
+/** How the last trial of a client failed. */
+export interface TrialFailure {
+  readonly kind: TrialFailureKind;
+  /** The provider's own sentence, or the copy's, in English; empty when there is none. */
+  readonly reason: string;
+}
+
+/** Who passed the trial of the client in use. */
+export interface PassedTrial {
+  readonly name: string;
+  readonly email: string;
+  /** The company sign-in is closed to; null when anyone may sign in. */
+  readonly domain: string | null;
+  /** When, ISO 8601 with its zone. */
+  readonly at: string;
+}
+
+/** The copy's own sign-in as Settings shows it to who may set it up. */
+export interface CopySignIn {
+  readonly state: CopySignInState;
+  /** The id of the client shown; null for `none`, as each field of that client is. */
+  readonly clientId: string | null;
+  readonly audience: SignInAudience | null;
+  /** The one address the copy registers with the provider, whichever client it keeps. */
+  readonly redirect: string;
+  /** The name of who saved the client shown; their address when they have none. */
+  readonly setBy: string | null;
+  /** When they did, ISO 8601 with its zone. */
+  readonly setAt: string | null;
+  /** Who passed the trial of the client in use, beside another on trial too; null while none is in use. */
+  readonly tested: PassedTrial | null;
+  /** Why the last trial of the client shown failed; null unless it did. */
+  readonly failure: TrialFailure | null;
+  /** The client that signs people in now; null while none does. */
+  readonly inUse: { readonly clientId: string; readonly audience: SignInAudience } | null;
+  /** Whether the account that passes the trial becomes the account of the owner of the workspace open. */
+  readonly willLinkOwner: boolean;
+  /** The other ways into the copy: by a name, on its own machine only; through a company's own sign-in. */
+  readonly otherWays: { readonly byName: boolean; readonly company: boolean };
+}
+
+/** The client as the owner sends it (`PUT /api/copy/sign-in`): its secret null to keep the one kept for this id. */
+export interface CopySignInSave {
+  readonly clientId: string;
+  readonly secret: string | null;
+  readonly audience: SignInAudience;
+}

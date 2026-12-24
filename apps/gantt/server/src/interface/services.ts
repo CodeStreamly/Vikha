@@ -26,6 +26,7 @@ import type { Connections } from '../application/connections.ts';
 import type { InvitationService } from '../application/invitations.ts';
 import type { EntryService } from '../application/entry.ts';
 import type { SignInService } from '../application/signIn.ts';
+import type { SignInSetup } from '../application/signInSetup.ts';
 import type { NameMarks } from '../application/signInPorts.ts';
 import type { WorkspaceSwitcher } from '../application/switcher.ts';
 import type { TeamAccess } from '../application/teamAccess.ts';
@@ -72,6 +73,8 @@ export interface Services extends PeopleStores {
    * It may change between two reads, so what decides a request reads what the request came with (`signInOf`).
    */
   readonly signIn: SignInService | null;
+  /** Setting up the sign-in the copy keeps of its own; null where a sign-in server signs people in. */
+  readonly signInSetup: SignInSetup | null;
   /** Entering by name and email, where sign-in is not set up. */
   readonly entry: EntryService;
   /** The copy's marks of the names its browsers keep, so a name holds only in the copy that took it. */
