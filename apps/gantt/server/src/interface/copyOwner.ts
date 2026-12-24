@@ -24,6 +24,22 @@ export function isOwnerOfCopy(c: Ctx, first: Pick<Services, 'workspace'>, asking
 }
 
 /**
+ * What the session tells a person of the copy's owner: `copyOwner: false` on a server when they are not, nothing
+ * otherwise, `first` being the copy's first workspace's services.
+ *
+ * @remarks
+ * On the copy's own machine nobody is told anything: what they may do is their rights in the workspace they are in.
+ */
+export async function toldOfOwner(
+  c: Ctx,
+  first: Pick<Services, 'workspace'>,
+  email: string,
+): Promise<{ readonly copyOwner?: false }> {
+  if (isLocalCopy(c)) return {};
+  return (await isOwnerOfCopy(c, first, { email, isAllowedHere: false })) ? {} : { copyOwner: false };
+}
+
+/**
  * Whether one who may edit the settings of the workspace the request is served from may turn the copy's night updates
  * on or off there, `first` being the copy's first workspace's services.
  *

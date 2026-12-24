@@ -11,7 +11,13 @@
  */
 import type { ErrorReporter } from '../application/ports.ts';
 import type { ProfileStore } from '../application/profile.ts';
-import type { OwnSession, PageSession, SignedInPerson, WaitingSession } from '../application/session.ts';
+import {
+  canManageCopy,
+  type OwnSession,
+  type PageSession,
+  type SignedInPerson,
+  type WaitingSession,
+} from '../application/session.ts';
 import {
   readInvitations,
   type WaitingInvitation,
@@ -58,14 +64,23 @@ interface Asides {
 /** What the list shows: whose it is, their workspaces and invitations. */
 type Listed = Pick<Parameters<typeof mountPick>[1], 'whose' | 'rows' | 'invitations'>;
 
-/** The pages of this window. */
+/**
+ * The pages of this window.
+ *
+ * @knownIssue design - a person who is not the copy's owner is not told who installs updates and makes workspaces
+ * (#472)
+ */
 export function asidesOf(window: AsidesHost, { workspaces, invited, store, enter }: AsidesDeps): Asides {
   const read = (): Promise<readonly WorkspaceRow[] | null> => readWorkspaces(workspaces.source, workspaces.reporter);
   const waiting = async (session: PageSession): Promise<readonly WaitingInvitation[]> =>
     signsIn(session) ? readInvitations(invited, workspaces.reporter) : [];
   const list = (session: PageSession, listed: Listed): Promise<void> =>
     mountPick(window, { ...workspaces, invited, session, enter, ...listed });
-  const own = ({ person: { name, email } }: OwnSession): Listed['whose'] => ({ name, email, canAdd: true });
+  const own = ({ person: { name, email }, ...session }: OwnSession): Listed['whose'] => ({
+    name,
+    email,
+    canAdd: canManageCopy(session),
+  });
   return {
     make: async (person) => {
       mountSteps(window, { ...workspaces, person, rows: await read() });

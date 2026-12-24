@@ -43,7 +43,7 @@ import { inviting } from './application/invitation.ts';
 import { httpInvitations } from './infrastructure/httpInvitations.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
 import { mountSignInHere } from './presentation/signInHere.ts';
-import { readSession, signOut, type PageSession } from './application/session.ts';
+import { canManageCopy, readSession, signOut, type PageSession } from './application/session.ts';
 import { httpEntry } from './infrastructure/httpEntry.ts';
 import { moveToHttps } from './application/secureAddress.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
@@ -149,7 +149,7 @@ interface Entered extends Pick<SignedInHere, 'refusal'> {
 function signedInHere(session: PageSession, entered: Entered): SignedInHere | null {
   if (session.person === null) return null;
   const tracker = matchProps(entered.offer, keepMatch);
-  const switcher = switcherOf(() => entered.workspaces.rows(), { ...switcherWiring, ways: session.ways });
+  const switcher = switcherOf(() => entered.workspaces.rows(), { ...switcherWiring, session });
   const { refusal } = entered;
   return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker, switcher, refusal };
 }
@@ -182,7 +182,7 @@ function openPlan(session: PageSession, entered: Entered): void {
   const draw = mountPage({
     signedIn: signedInHere(session, entered),
     window,
-    versionProps: () => versionProps(versions.shown(), VIKHA_PAGE, versions.actions),
+    versionProps: () => versionProps(versions.shown(), VIKHA_PAGE, canManageCopy(session) ? versions.actions : null),
     connections: clients.props,
     workspace: () => withAddress(setup.props(), { ...workspaces, rows: entered.workspaces.rows(), window, go: goTo }),
     problems: () => problems.shown(),

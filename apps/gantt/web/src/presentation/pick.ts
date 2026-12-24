@@ -91,7 +91,7 @@ function listProps(
   const start = (way: string): void => {
     go(startOf(way));
   };
-  const signInAgain = againOf({ ways: deps.session.ways, start }) ?? onOther;
+  const signInAgain = againOf({ session: deps.session, start }) ?? onOther;
   const ranOut = new Set(rows.filter((row) => row.expired).map((row) => row.id));
   return {
     workspaces: rows.map(workspaceOf),

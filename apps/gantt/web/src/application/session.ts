@@ -51,7 +51,7 @@ export interface WaitingAccount {
  * `home` is there only when no workspace has the address opened: the copy's own address, where the start page is;
  * `isEmpty` only when the copy has no workspace yet, so whoever enters first owns it; `outsider` only when whoever
  * asks is signed in but not in the workspace at the address; `waiting` only when they are in no workspace at all, asked
- * at the copy's own address.
+ * at the copy's own address; `isCopyOwner` only on a copy on a server, to whoever is not its owner.
  */
 export interface PageSession {
   readonly person: SignedInPerson | null;
@@ -61,6 +61,7 @@ export interface PageSession {
   readonly isEmpty?: true;
   readonly outsider?: Outsider;
   readonly waiting?: WaitingAccount;
+  readonly isCopyOwner?: false;
 }
 
 /** The session of somebody who is signed in, or entered by name. */
@@ -92,6 +93,16 @@ const NO_SIGN_IN: PageSession = { person: null, ways: [], names: [] };
  */
 export async function readSession(source: SessionSource, reporter: ErrorReporter): Promise<PageSession> {
   return (await orReported(() => source.read(), reporter, { action: 'read the session' })) ?? NO_SIGN_IN;
+}
+
+/**
+ * Whether the page offers what only the copy's owner does: updating the copy and making a workspace.
+ *
+ * @remarks
+ * The server refuses everybody else, whatever the page offers.
+ */
+export function canManageCopy({ isCopyOwner }: Pick<PageSession, 'isCopyOwner'>): boolean {
+  return isCopyOwner !== false;
 }
 
 /** Whether the page shows the sign-in instead of the plan: nobody is signed in and the copy signs in somehow. */

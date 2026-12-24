@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What acts on the whole copy, its updates: on a server it is served from the copy's first workspace, whichever workspace
- * the person's request would be served from, on its own machine from the person's; the agents' consent window follows
- * the person's workspace on both.
+ * What acts on the whole copy, its updates: on a server it is served from the copy's first workspace, whichever
+ * workspace the person's request would be served from, on its own machine from the person's; the agents' consent window
+ * follows the person's workspace on both.
  *
  * @remarks
  * Called without a socket. The copy holds two workspaces: its first, owned by Nadia, where Dana is a manager, and
@@ -97,7 +97,7 @@ async function danasUpdates(fetch: (request: Request) => Promise<Response>): Pro
   return answers;
 }
 
-test('on a server a manager of the first workspace who owns another reads the updates and changes nothing', async () => {
+test('on a server a manager of the first workspace who owns another only reads the updates', async () => {
   const [read, ...changes] = await danasUpdates(await twoWorkspacesApp({}, [SERVER]));
   assert.equal(read?.[0], 200);
   assert.deepEqual(changes, [
@@ -122,7 +122,7 @@ async function firstDeleted(): Promise<Services> {
   return { ...base, workspace: copy, team: new TeamAccess(copy, first.members) };
 }
 
-test('on a server whose first workspace was deleted the owner of a demo beside it gets 403 for the updates', async () => {
+test('on a server whose first workspace was deleted the owner of a demo beside it reaches no updates', async () => {
   const none = await firstDeleted();
   assert.deepEqual(await danasUpdates(await twoWorkspacesApp({ first: () => none }, [SERVER])), [
     [403, { error: 'You are not in this workspace' }],
@@ -131,7 +131,7 @@ test('on a server whose first workspace was deleted the owner of a demo beside i
   ]);
 });
 
-test('on its own machine whose first workspace was deleted the owner of a demo beside it reaches the updates', async () => {
+test('on its own machine the owner of a demo reaches the updates once the first workspace was deleted', async () => {
   const none = await firstDeleted();
   const [read, checked, started] = await danasUpdates(await twoWorkspacesApp({ first: () => none }));
   assert.deepEqual([read?.[0], checked?.[0]], [200, 200]);

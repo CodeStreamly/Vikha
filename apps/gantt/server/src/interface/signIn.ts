@@ -21,6 +21,7 @@ import { answeredInNone } from './accountInNone.ts';
 import { firstOpened, openedLines } from './addressedPerson.ts';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
 import { bare, cookie, cookieOf } from './cookies.ts';
+import { toldOfOwner } from './copyOwner.ts';
 import { keptWithinBound } from './leftSignIns.ts';
 import { personOrAccount, requestPerson, type Found } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
@@ -185,8 +186,9 @@ function toldFor(c: Ctx, found: Found, answer: Response): Response {
 
 /**
  * Who is signed in, their role in the workspace open, the ways, and whether the copy is empty; on a copy on its own
- * machine also the names it was entered by; to an account in no workspace, that it is in none; to a person not in the
- * workspace at the address, the ways and the account they came with, and nothing of the workspace.
+ * machine also the names it was entered by, on a server that the copy is not the person's own; to an account in no
+ * workspace, that it is in none; to a person not in the workspace at the address, the ways and the account they came
+ * with, and nothing of the workspace.
  */
 function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
   app.get('/api/session', async (c) => {
@@ -204,7 +206,8 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     const person = found === null ? null : await viewerIn(found, served);
     if (found === null || person === null) return json(c, 401, nobody);
     await cameInto(served, firstOpened(c), found.person.email);
-    return toldFor(c, found, json(c, 200, { person, ...about }));
+    const owning = await toldOfOwner(c, served.first(), found.person.email);
+    return toldFor(c, found, json(c, 200, { person, ...about, ...owning }));
   });
 }
 

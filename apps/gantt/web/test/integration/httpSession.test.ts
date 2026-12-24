@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { PageSession } from '../../src/application/session.ts';
 import { httpSession } from '../../src/infrastructure/httpSession.ts';
 import { fakeServer, makeEmail } from '../fixtures.ts';
 import { makeSignedInPerson } from '../signingIn.ts';
@@ -195,6 +196,36 @@ void test('#388 AC4: an account in no workspace the server does not name in full
 
 void test('#388 AC4: an account in none is told so by a 403 alone, never at an address no workspace has', async () => {
   assert.equal(await readOutcome(404, makeInNone()), 'The session could not be read: HTTP 404');
+});
+
+/** The session read from an answer with this status and body, where an account signs in. */
+function answered(status: number, body: object): Promise<PageSession> {
+  return httpSession(fakeServer(status, { ways: ['google'], ...body }).fetchFn).read();
+}
+
+void test('whoever is not the copy’s owner is read as told so, in a workspace or in none', async () => {
+  const person = makeSignedInPerson();
+  const inNone = { reason: 'no-workspace', account: { name: 'Omar', email: makeEmail('omar') }, add: false };
+  assert.deepEqual(
+    [
+      (await answered(200, { person, copyOwner: false })).isCopyOwner,
+      (await answered(403, { ...inNone, copyOwner: false })).isCopyOwner,
+    ],
+    [false, false],
+  );
+});
+
+void test('an answer that says nothing of the copy’s owner, or not plainly, is read as saying nothing', async () => {
+  const person = makeSignedInPerson();
+  const said = await Promise.all(
+    [{}, { copyOwner: true }, { copyOwner: null }, { copyOwner: 'false' }, { copyOwner: 0 }].map((owner) =>
+      answered(200, { person, ...owner }),
+    ),
+  );
+  assert.deepEqual(
+    said.map((session) => 'isCopyOwner' in session),
+    [false, false, false, false, false],
+  );
 });
 
 void test('#385 AC4: a refusal for another reason is no session, and is told by its status', async () => {

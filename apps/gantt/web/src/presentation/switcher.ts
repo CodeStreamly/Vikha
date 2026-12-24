@@ -4,6 +4,7 @@
  * The workspace switcher's actions: a pick done at the server, the workspace shown opening meanwhile, «Add», and the way
  * back into a workspace whose sign-in ran out.
  */
+import { canManageCopy, type PageSession } from '../application/session.ts';
 import { switchWorkspace, type Switching, type WorkspaceRow } from '../application/workspaces.ts';
 
 /** The switcher as the page offers it: the workspaces read, and what a pick, «Add» and a sign-in that ran out do. */
@@ -13,16 +14,17 @@ export interface SwitcherHere {
   /** The workspace being opened; null when none is. */
   readonly opening: () => string | null;
   readonly onSwitch: (id: string) => void;
-  /** Open the steps of making a workspace (presentation/workspaceSteps.ts). */
-  readonly onAdd: () => void;
+  /** Open the steps of making a workspace (presentation/workspaceSteps.ts); null for whoever makes none here. */
+  readonly onAdd: (() => void) | null;
   /** Sign in again for a workspace whose sign-in ran out; null when the copy offers no account to sign in with. */
   readonly onSignIn: ((id: string) => void) | null;
 }
 
-/** What the switcher is wired to: switching at the server, the copy's ways to sign in, starting a way, «Add». */
+/** What the switcher is wired to: switching at the server, whose page it is, starting a way to sign in, «Add». */
 interface SwitcherDeps {
   readonly switching: Switching;
-  readonly ways: readonly string[];
+  /** The ways the copy signs in by, and whether the person is told the copy is not their own. */
+  readonly session: Pick<PageSession, 'ways' | 'isCopyOwner'>;
   readonly start: (way: string) => void;
   readonly add: () => void;
   /** Draw the page again, so the switcher shows a workspace opening or stopping. */
@@ -30,8 +32,8 @@ interface SwitcherDeps {
 }
 
 /** Signing in again for a workspace whose sign-in ran out: the account's way, when the copy offers it; else none. */
-export function againOf(at: Pick<SwitcherDeps, 'ways' | 'start'>): ((id: string) => void) | null {
-  if (!at.ways.includes('google')) return null;
+export function againOf(at: Pick<SwitcherDeps, 'session' | 'start'>): ((id: string) => void) | null {
+  if (!at.session.ways.includes('google')) return null;
   return () => {
     at.start('google');
   };
@@ -61,7 +63,7 @@ export function switcherOf(rows: () => readonly WorkspaceRow[] | null, at: Switc
         if (!didReload) show(null);
       });
     },
-    onAdd: at.add,
+    onAdd: canManageCopy(at.session) ? at.add : null,
     onSignIn: againOf(at),
   };
 }

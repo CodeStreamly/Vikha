@@ -21,6 +21,7 @@ import { connectionRoutes } from './connections.ts';
 import { consentRoutes } from './consent.ts';
 import { exportRoutes } from './exports.ts';
 import { invitationRoutes, joiningRoutes } from './invitations.ts';
+import { makingGuard } from './makingWorkspaces.ts';
 import { mcpRoutes } from './mcp.ts';
 import { cardRoutes } from './cards.ts';
 import { decisionRoutes } from './decisions.ts';
@@ -96,6 +97,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   joiningRoutes(app, served, site);
   openInvitationRoutes(app, services, served);
   requestWorkspaceRoutes(app, served);
+  makingGuard(app, served);
   switcherRoutes(app, services, served);
   const reads = [rightsRoutes, memberRoutes, invitationRoutes, matchRoutes, planRoutes, changeRoutes, exportRoutes];
   const own = [decisionRoutes, timeOffRoutes, cardRoutes, profileRoutes];

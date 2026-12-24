@@ -72,8 +72,8 @@ export interface Hints {
 
 /**
  * Who calls: whether they may record changes, whether they hold the workspace's own key (its owner's), whether what the
- * whole copy shares is reached from the workspace they work in, the copy's MCP entry as they reached it, which the copy's
- * own links are built from, and the access and person they act with.
+ * whole copy shares is reached from the workspace they work in, the copy's MCP entry as they reached it, which the
+ * copy's own links are built from, and the access and person they act with.
  */
 export interface Caller extends Reach {
   readonly mayPropose: boolean;

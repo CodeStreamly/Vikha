@@ -7,8 +7,8 @@
  *
  * @remarks
  * Runs after the session guard and before the rights guard, which then finds the person in that workspace. A request
- * nobody signed in for (the page's files, the session's own route), on a server a request to what acts on the whole copy
- * (its updates), and every request of a copy without sign-in that names nobody are served from the copy's first
+ * nobody signed in for (the page's files, the session's own route), on a server a request to what acts on the whole
+ * copy (its updates), and every request of a copy without sign-in that names nobody are served from the copy's first
  * workspace. An agent's call is served from the workspace its credential is of (`mcp.ts`), whatever is found here. A
  * person who does not belong to the workspace asked for is served their own, never that one.
  *

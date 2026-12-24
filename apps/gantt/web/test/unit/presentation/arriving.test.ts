@@ -64,6 +64,20 @@ void test('#386: a person who is in gets the steps of making a workspace at thei
   );
 });
 
+void test('whoever is not the copy’s owner gets its start in place of the steps, at its address', () => {
+  const session: PageSession = { person: makeSignedInPerson(), ways: ['google'], names: [], isCopyOwner: false };
+  assert.deepEqual(
+    [arrivedAt(session, '?new=workspace'), arrivedAt(session, '?new=person'), arrivedAt(session, '?pick=workspace')],
+    [['rewrite /', 'open for Dana Reyes'], ['first visit of Dana Reyes'], ['workspaces of Dana Reyes']],
+  );
+});
+
+void test('a sign-in refused on the way to the steps is told at the start they lead to', () => {
+  const session: PageSession = { person: makeSignedInPerson(), ways: ['google'], names: [], isCopyOwner: false };
+  const steps = arrivedAt(session, `${REFUSED}&new=workspace`);
+  assert.deepEqual(steps.slice(-2), ['rewrite /', 'open for Dana Reyes, saying The person cancelled']);
+});
+
 void test('#393 AC1: a person who just joined is asked how their teammates see them, and nobody else is', () => {
   const [visit, ways] = ['?new=person', ['google', 'name']];
   assert.deepEqual(

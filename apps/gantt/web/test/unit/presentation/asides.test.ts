@@ -117,6 +117,21 @@ void test('AC3: a copy where nobody signs in with an account is asked for no inv
   assert.deepEqual([picked.map(({ invitations }) => invitations), steps], [[[]], []]);
 });
 
+void test('whoever is not the copy’s owner is offered no workspace to make in the list, wherever shown', async () => {
+  const [owner, other] = [makeAsides(makeUnopened()), makeAsides(makeUnopened())];
+  await owner.asides.pick(makeDanas());
+  await owner.asides.choose(makeDanas(), makeUnopened());
+  await other.asides.pick({ ...makeDanas(), isCopyOwner: false });
+  await other.asides.choose({ ...makeDanas(), isCopyOwner: false }, makeUnopened());
+  assert.deepEqual(
+    [owner, other].map(({ picked }) => picked.map((props) => 'onNew' in props)),
+    [
+      [true, true],
+      [false, false],
+    ],
+  );
+});
+
 void test('AC3: an account in no workspace is shown its invitations, its workspaces never asked for', async () => {
   const { asides, picked, reports } = makeAsides(new Error('HTTP 401'), [makeWaitingInvitation()]);
   const waiting = { name: 'Omar', email: makeEmail('omar'), canAdd: false };

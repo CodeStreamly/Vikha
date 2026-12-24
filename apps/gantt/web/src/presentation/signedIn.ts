@@ -77,7 +77,11 @@ function listed(signedIn: SignedInHere): Pick<GanttAppProps, 'workspaces' | 'wor
  *
  * @remarks
  * The author is named only when the host knows them, so GanttApp asks otherwise. Their own row is how it offers what they
- * may do, on the team or off it. A refused sign-in they came back from is its one message over the plan.
+ * may do, on the team or off it. A refused sign-in they came back from is its one message over the plan. «Add» is given
+ * only to whoever makes workspaces here.
+ *
+ * @knownIssue design - a person who is not the copy's owner is not told who installs updates and makes workspaces
+ * (#472)
  */
 export function whoProps(
   signedIn: SignedInHere | null,
@@ -107,7 +111,7 @@ export function whoProps(
     ...listed(signedIn),
     switching: opening(),
     onWorkspace: onSwitch,
-    onAddWorkspace: onAdd,
+    ...(onAdd === null ? {} : { onAddWorkspace: onAdd }),
     ...(onSignIn === null ? {} : { onSignIn }),
     ...signedIn.tracker,
     ...(signedIn.refusal === null ? {} : { notice: { id: 'signIn', text: signedIn.refusal, kind: 'failed' } }),

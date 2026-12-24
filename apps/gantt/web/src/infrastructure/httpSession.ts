@@ -10,7 +10,8 @@
  * first; a missing field is none. At an address no workspace has it answers 404 with `reason: "no-workspace"` and
  * `home`, the copy's own address; to a person not in the workspace at the address, 403 with `reason: "not-a-member"`,
  * the ways and `email`, their account's; to an account in no workspace, 403 with `reason: "no-workspace"`, the ways,
- * `account` (`name` and `email`) and `add`, whether it may make a workspace.
+ * `account` (`name` and `email`) and `add`, whether it may make a workspace. On a copy on a server whoever is not its
+ * owner is also told `copyOwner: false`, in a workspace or in none.
  */
 import type {
   Outsider,
@@ -116,6 +117,11 @@ function asideOf(reply: Reply, body: unknown): Pick<PageSession, 'isEmpty' | 'ou
   return fieldOf(body, 'empty') === true ? { isEmpty: true } : {};
 }
 
+/** That the person or the account is not the copy's owner, when the answer says so; nothing otherwise. */
+function ownerOf(body: unknown): Pick<PageSession, 'isCopyOwner'> {
+  return fieldOf(body, 'copyOwner') === false ? { isCopyOwner: false } : {};
+}
+
 /**
  * The person and the ways an answer names.
  *
@@ -129,7 +135,7 @@ function enteredOf(reply: Reply, body: unknown): PageSession {
   if (!isKnown || ways === null || names === null) {
     throw new Error(`The session could not be read: HTTP ${String(reply.status)}`);
   }
-  return { person, ways, names, ...asideOf(reply, body) };
+  return { person, ways, names, ...asideOf(reply, body), ...ownerOf(body) };
 }
 
 /** The session the reply says; rejects with the status on any other answer, and on a body that is not JSON. */

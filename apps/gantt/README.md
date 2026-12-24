@@ -130,7 +130,7 @@ cookies, as for anybody signed in. A copy on the internet that holds no workspac
 nobody, 401 with `"empty": true`: signing in again makes the copy's first workspace, owned by that account. With no
 invitation, as after it is taken out of its last workspace, the list says that it is in none and offers «Use another
 account». `add` says whether it may make a workspace: on a copy on its own machine only, where «Create a workspace» is
-offered too.
+offered too; on a copy on a server the answer also says `"copyOwner": false`, as to anybody but the copy's owner.
 
 **Entering a copy on its own machine.** On a local copy, one whose every host name (`ALLOWED_HOSTS`) is local
 (`localhost`, `127.0.0.1`, `[::1]`, names under `.local`, `.localhost` and `.test`), the first visit asks only for a name:
@@ -187,7 +187,9 @@ person is seen in it (asked only of one with an account), then the example or an
 (`POST /api/workspaces`); leaving before it makes nothing and goes back to the view the person was at. Each workspace
 keeps an address of its own, unique in the copy (`server/src/domain/workspaceAddress.ts`): made from its name unless
 `POST /api/workspaces` gives one; `GET /api/workspaces/address` says whether one is free, and one taken meanwhile
-sends the person back to it. The switcher shows the open workspace's address, where the copy gives it one, and copies
+sends the person back to it. On a copy on a server only the copy's owner makes workspaces (below): anybody else gets 403
+from both, «Only the owner of this copy makes a workspace», and nothing is made
+(`server/src/interface/makingWorkspaces.ts`). The switcher shows the open workspace's address, where the copy gives it one, and copies
 it as a full link (#392); each row shows the workspace's icon, which its settings change with its name (a square
 PNG, JPEG or WebP picture, kept with the settings, #387). A pick shows the workspace opening until the page reloads; the page's side is
 `web/src/presentation/signedIn.ts` and `web/src/presentation/switcher.ts`.
@@ -563,10 +565,17 @@ they start an update (`POST /api/updates`), ask for new releases now (`POST /api
 included, gets 403 with a sentence that names the action, «Only the owner of this copy starts an update», and nothing is
 changed. The night updates follow the switch in the first workspace's settings, so there it is the copy's owner's as
 well: a save by anyone else that turns it (`PUT /api/settings`) gets 403 and keeps nothing, and one that leaves it as it
-is is saved. Who may read `GET /api/updates` does not depend on it. On
-a copy on its own machine every workspace manages the copy: whoever is in one, whichever it is, reads the updates there,
-and whoever may edit its settings starts an update, asks for new releases and changes the channel of the one copy; so
-does an AI client that works in it (`read_updates`, `start_update`). The commands of whoever runs the server ask nobody.
+is is saved. Who may read `GET /api/updates` does not depend on it. Only the copy's owner makes workspaces there too
+(`POST /api/workspaces`, `GET /api/workspaces/address`).
+
+On a copy on a server `GET /api/session` tells everybody but the copy's owner `"copyOwner": false`; the owner's answer
+has no such field. The page then offers nothing to do about the updates, no «New workspace» and no «Create a workspace»,
+and the address of the steps opens the copy's start.
+
+On a copy on its own machine nobody gets that field, whoever is in makes another workspace, and every workspace manages
+the copy: whoever is in one, whichever it is, reads the updates there, and whoever may edit its settings starts an
+update, asks for new releases and changes the channel of the one copy; so does an AI client that works in it
+(`read_updates`, `start_update`). The commands of whoever runs the server ask nobody.
 
 A workspace with no tracker connected opens on its last plan; an empty one says so and leads to Workspace settings →
 Sources (`web/src/presentation/tracker.ts`). The update channel is chosen in Settings on a copy that has the updater.

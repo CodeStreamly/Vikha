@@ -98,7 +98,7 @@ test('AC4: on the internet the session names an account in none and the ways in,
   const { status, body } = await sessionAt(copy);
   const told = { error: 'This account is in no workspace', reason: 'no-workspace' };
   const account = { name: 'Omar', email: makeEmail('omar') };
-  assert.deepEqual([status, body], [403, { ...told, account, ways: ['google'], add: false }]);
+  assert.deepEqual([status, body], [403, { ...told, account, ways: ['google'], add: false, copyOwner: false }]);
 });
 
 test('AC4: on its own machine the session offers it to make one, and tells the names the copy keeps', async () => {

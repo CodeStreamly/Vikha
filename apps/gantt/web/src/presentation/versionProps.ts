@@ -21,8 +21,20 @@ export type VersionProps = Required<
   Pick<GanttAppProps, 'version' | 'onUpdate' | 'onUpdateCheck' | 'onUpdateChannel' | 'available'>
 >;
 
+/** The props of what a person does about the updates. */
+type ActionProps = Pick<VersionProps, 'onUpdate' | 'onUpdateCheck' | 'onUpdateChannel'>;
+
+/** Nothing to do about them: they are not read yet, or not for this person. */
+const NOTHING_TO_DO: ActionProps = { onUpdate: null, onUpdateCheck: null, onUpdateChannel: null };
+
+/** The actions as GanttApp takes them, the update itself only when one is offered. */
+function actionProps({ onUpdate, onCheck, onChannel }: UpdateActions, isOffered: boolean): ActionProps {
+  return { onUpdate: isOffered ? onUpdate : null, onUpdateCheck: onCheck, onUpdateChannel: onChannel };
+}
+
 /**
- * The version props for the server's answer (null before it is read), the page as it was built and its actions.
+ * The version props for the server's answer (null before it is read), the page as it was built and its actions; null
+ * for whoever the copy's updates are not for, who are shown the version and nothing to do.
  *
  * @remarks
  * `version.current` is the page's own version, the one GanttApp shows in «About Vikha» and compares `available`
@@ -30,16 +42,16 @@ export type VersionProps = Required<
  * and date beside it are the page's too, so «About Vikha» never puts one version's number beside another's commit;
  * a page built without a stamp (development) shows the server's.
  */
-export function versionProps(updates: ServerUpdates | null, page: PageBuild, actions: UpdateActions): VersionProps {
-  if (updates === null) {
-    return { version: null, onUpdate: null, onUpdateCheck: null, onUpdateChannel: null, available: null };
-  }
+export function versionProps(
+  updates: ServerUpdates | null,
+  page: PageBuild,
+  actions: UpdateActions | null,
+): VersionProps {
+  if (updates === null) return { version: null, ...NOTHING_TO_DO, available: null };
   const isOffered = updates.by === 'button' && updates.latest !== null && updates.latest !== undefined;
   return {
     version: { ...shownVersion(updates), ...ownStamp(page, updates.current) },
-    onUpdate: isOffered ? actions.onUpdate : null,
-    onUpdateCheck: actions.onCheck,
-    onUpdateChannel: actions.onChannel,
+    ...(actions === null ? NOTHING_TO_DO : actionProps(actions, isOffered)),
     available: availableOver(page.version, updates),
   };
 }

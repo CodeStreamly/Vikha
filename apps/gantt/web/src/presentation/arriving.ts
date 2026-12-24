@@ -7,10 +7,13 @@
  * their workspaces, the steps of making one and the first visit to one joined, each at its address, or the copy itself.
  *
  * @remarks
+ * Whoever makes no workspace here, not being the copy's owner on a server, gets the copy in place of the steps.
+ *
  * A sign-in started from the workspace switcher and refused comes back to a person who is still in: the copy opens and
  * says the reason once, as the sign-in screens do.
  */
 import {
+  canManageCopy,
   mustSignIn,
   type OwnSession,
   type PageSession,
@@ -21,7 +24,7 @@ import { mustSayWho } from '../application/who.ts';
 import { isFirstVisit } from './firstVisit.ts';
 import { INVITE_PAGE } from './invitation.ts';
 import { isPicking } from './pick.ts';
-import { takeRefusal, type Address } from './signIn.ts';
+import { START, takeRefusal, type Address } from './signIn.ts';
 import { isMakingWorkspace } from './workspaceSteps.ts';
 
 /** The screens of the copy's page, each mounted for the session. */
@@ -42,13 +45,26 @@ interface Screens<W> {
   readonly open: (session: PageSession, refusal: string | null) => void;
 }
 
-/** The page the address asks for in place of the copy; null when it asks for none, or nobody is in. */
-function asideOf<W>(session: PageSession, search: string, screens: Screens<W>): (() => void) | null {
-  const { person } = session;
+/** The copy opened at its start in place of the page asked for, saying why a sign-in that ended there was refused. */
+function openStart<W extends Address>(window: W, session: PageSession, screens: Screens<W>): void {
+  const refusal = takeRefusal(window);
+  window.history.replaceState(null, '', START);
+  screens.open(session, refusal);
+}
+
+/**
+ * The page the address asks for in place of the copy; null when it asks for none, or nobody is in.
+ *
+ * @remarks
+ * The steps of making a workspace are only for whoever makes one here; anybody else gets the start.
+ */
+function asideOf<W extends Address>(window: W, session: PageSession, screens: Screens<W>): (() => void) | null {
+  const [{ person }, { search }] = [session, window.location];
   if (person === null) return null;
   if (isMakingWorkspace(search)) {
     return () => {
-      screens.make(person);
+      if (canManageCopy(session)) screens.make(person);
+      else openStart(window, session, screens);
     };
   }
   if (isFirstVisit(search)) {
@@ -64,7 +80,7 @@ function asideOf<W>(session: PageSession, search: string, screens: Screens<W>): 
 
 /** Show the screen this session arrives at; the copy opens at an address without a refused sign-in's reason. */
 export function arrive<W extends Address>(window: W, session: PageSession, screens: Screens<W>): void {
-  const [aside, { waiting }] = [asideOf(session, window.location.search, screens), session];
+  const [aside, { waiting }] = [asideOf(window, session, screens), session];
   if (session.home !== undefined) screens.nowhere(window, session.home);
   else if (window.location.pathname === INVITE_PAGE) screens.invite(session);
   else if (waiting !== undefined) screens.wait({ ...session, waiting });

@@ -50,6 +50,12 @@ void test('no button for a copy updated by command or with nothing newer', () =>
   assert.equal(versionProps(silent, built('1.4.0'), actions).onUpdate, null);
 });
 
+void test('whoever the update is not for sees the version and what is newer, and is given no action', () => {
+  const { version, available, ...given } = versionProps(serverUpdates({ current: '1.4.1' }), built('1.4.0'), null);
+  assert.deepEqual([version?.latest?.version, available?.version], ['1.5.0', '1.4.1']);
+  assert.deepEqual(given, { onUpdate: null, onUpdateCheck: null, onUpdateChannel: null });
+});
+
 void test('a server running a newer version than the page offers the reload; an unknown page version does not', () => {
   const newer = serverUpdates({ current: '1.5.0', notesUrl: 'https://example.test/notes/1.5.0' });
   assert.deepEqual(versionProps(newer, built('1.4.0'), actions).available, {

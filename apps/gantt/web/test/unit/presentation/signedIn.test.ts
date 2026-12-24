@@ -162,7 +162,7 @@ function makeSwitcherWorld(refusal: Error | null = null) {
   const start = (way: string): void => void steps.push(`start ${way}`);
   const redraw = (): void => void steps.push('redraw');
   const add = (): void => void steps.push('steps');
-  return { steps, at: { switching, ways: [], start, add, redraw } };
+  return { steps, at: { switching, session: { ways: [] }, start, add, redraw } };
 }
 
 void test('AC2: picking a workspace opens it at the server, then the page reloads onto it', async () => {
@@ -176,15 +176,22 @@ void test('AC2: picking a workspace opens it at the server, then the page reload
 
 void test('#386 AC1: «Add» opens the steps of making a workspace, and makes none itself', () => {
   const world = makeSwitcherWorld();
-  switcherOf(() => null, world.at).onAdd();
+  switcherOf(() => null, world.at).onAdd?.();
   assert.deepEqual(world.steps, ['steps']);
+});
+
+void test('whoever is not the copy’s owner is offered no «Add» in the switcher', () => {
+  const { at, steps } = makeSwitcherWorld();
+  const switcher = switcherOf(() => null, { ...at, session: { ways: [], isCopyOwner: false } });
+  whoProps(makeSignedInHere({ switcher: switcherOf(() => null, at) })).onAddWorkspace?.();
+  assert.deepEqual([steps, 'onAddWorkspace' in whoProps(makeSignedInHere({ switcher }))], [['steps'], false]);
 });
 
 void test('AC3: a sign-in that ran out leads to signing in with the account again, where the copy offers it', () => {
   const world = makeSwitcherWorld();
   const [withAccount, byNameOnly] = [
-    switcherOf(() => null, { ...world.at, ways: ['name', 'google'] }),
-    switcherOf(() => null, { ...world.at, ways: ['name'] }),
+    switcherOf(() => null, { ...world.at, session: { ways: ['name', 'google'] } }),
+    switcherOf(() => null, { ...world.at, session: { ways: ['name'] } }),
   ];
   withAccount.onSignIn?.('ws-3');
   assert.deepEqual([world.steps, byNameOnly.onSignIn], [['start google'], null]);

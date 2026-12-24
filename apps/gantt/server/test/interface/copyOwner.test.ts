@@ -123,7 +123,7 @@ for (const [who, name, why] of [
   });
 }
 
-test('on its own machine the copy’s updates are read from any workspace of the copy, by those in it alone', async () => {
+test('on its own machine the copy’s updates are read from any workspace, by those in it alone', async () => {
   const { send } = await sharedCopy(MACHINE);
   const read = (who: Parameters<typeof send>[0]) => send(who, ['GET', '/api/updates']);
   const [nadias, danas, lees, olas] = [await read('nadia'), await read('dana'), await read('lee'), await read('ola')];

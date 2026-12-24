@@ -123,7 +123,7 @@ async function withFirstDeleted(url: string): Promise<void> {
   await db.destroy();
 }
 
-test('a copy whose first was deleted starts with none, whatever its team file gives: the owner of a demo beside it opens their plan and gets 403 for the copy’s updates', async () => {
+test('a copy whose first was deleted starts with none; a demo’s owner reaches their plan and the updates', async () => {
   await withDatabase(async (url) => {
     await withFirstDeleted(url);
     const { services, app, db } = await wiredCopy(url);
@@ -135,14 +135,13 @@ test('a copy whose first was deleted starts with none, whatever its team file gi
     await browser.send('POST /api/updates', posted('/api/updates', { version: '9.9.9' }));
     const held = await db.selectFrom('workspaces').select('name').execute();
     await db.destroy();
-    const notIn = '{"error":"You are not in this workspace"}';
     assert.deepEqual(
       [services.workspace.held(), held, browser.answers.map((answer) => answer.status)],
-      [null, [{ name: 'Demo' }], [200, 200, 403, 403, 403]],
+      [null, [{ name: 'Demo' }], [200, 200, 200, 502, 422]],
     );
-    assert.deepEqual(
-      browser.answers.slice(2).map((answer) => answer.body.trim()),
-      [notIn, notIn, notIn],
+    assert.equal(
+      browser.answers.at(-1)?.body.trim(),
+      '{"error":"this copy is updated by command, in its folder: bash upgrade.sh 9.9.9"}',
     );
   });
 }, 120_000);
