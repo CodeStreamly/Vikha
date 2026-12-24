@@ -70,7 +70,10 @@ const DANA = 'vikha_in_a7fd12a9bcb204ffd22cd';
 /** The cookie Ola's name is kept in, entered at the stopped clock's second. */
 const OLA = 'vikha_in_n914029106ccb977bde0e_1800000000';
 
-/** What signing in again sets: the account's cookie before dropped, its cookie now, the workspace opened, the begun sign-in dropped. */
+/**
+ * What signing in again sets: the account's cookie before dropped, its cookie now, the workspace opened, the begun
+ * sign-in dropped.
+ */
 const SIGNED_IN = [DANA, `${DANA}_1800000000`, 'vikha_workspace', 'vikha_verifier'];
 
 test('signing in again with an account ends the session it had, and the one just made opens the copy', async () => {
@@ -81,7 +84,7 @@ test('signing in again with an account ends the session it had, and the one just
   assert.deepEqual([answer, identities.ended, status], [[302, null, SIGNED_IN], ['access-0'], 200]);
 });
 
-test('#388: signing in again to choose a workspace ends the session it had and drops its cookie, and opens none', async () => {
+test('#388: signing in again to choose a workspace ends the session before, drops its cookie, opens none', async () => {
   const identities = makeLive();
   const danaIn = ['workspace-1', 'quill-1'].map((id) => makeMembership({ id }));
   const { browser } = await browserKeeping(identities, [makeAccount()], { danaIn });
@@ -89,7 +92,7 @@ test('#388: signing in again to choose a workspace ends the session it had and d
   assert.deepEqual([await signIn(browser), identities.ended], [[302, null, opensNone], ['access-0']]);
 });
 
-test('a session replaced after its access token ran out is renewed to be ended, so its refresh token works no more', async () => {
+test('a session replaced once its access token ran out is renewed to end, so its refresh token is dead', async () => {
   const identities = new MemoryIdentities();
   const { browser } = await browserKeeping(identities, [makeAccount()]);
   await signIn(browser);
@@ -143,7 +146,7 @@ test('another account that keeps a workspace of its own keeps its session', asyn
   assert.deepEqual([identities.ended, identities.live.has('access-0')], [[], true]);
 });
 
-test('an account left with no workspace, since a name entered its only one, leaves the browser and is ended', async () => {
+test('an account left with no workspace, as a name entered its only one, leaves the browser and ends', async () => {
   const identities = makeLive();
   const { browser } = await browserKeeping(identities, [makeAccount()]);
   const [status, , set] = await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });

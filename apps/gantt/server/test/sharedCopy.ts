@@ -10,7 +10,8 @@
  * is a copy on a server, unless a test gives it a local one.
  */
 import { workspaceMember } from '@vikha/domain';
-import { doorOf, SignInService } from '../src/application/signIn.ts';
+import { SignInService } from '../src/application/signIn.ts';
+import { doorOf } from '../src/application/signInDoor.ts';
 import type { SettingsStore } from '../src/application/ports.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
 import { UpdateService } from '../src/application/updates.ts';

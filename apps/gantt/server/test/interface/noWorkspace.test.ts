@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { makeEmail } from '../factories.ts';
 import { HOME, openAt, said, type AnswerAt } from '../hostBrowser.ts';
-import { makeSignedIn } from '../signingIn.ts';
+import { makeSession, makeSignedIn } from '../signingIn.ts';
 import { signInAt } from '../visiting.ts';
 import { heldAs, holding, invited, makeOmar, NET, waitingCopy } from '../waiting.ts';
 
@@ -29,11 +29,15 @@ function sessionAt({ browser }: Copy, origin = NET): Promise<AnswerAt> {
   return browser.ask(`${origin}/api/session`);
 }
 
-/** The `/api` routes the app registers that this browser gets past at this address, as `METHOD path`. */
-async function pastAt(copy: Copy, origin: string): Promise<string[]> {
+/**
+ * The `/api` routes the app registers that this browser gets past at this address, as `METHOD path`, each one asked for
+ * once the browser holds what `hold` gives it, so a route that ends a session leaves the next one asked as itself.
+ */
+async function pastAt(copy: Copy, origin: string, hold: () => void = () => undefined): Promise<string[]> {
   const routes = copy.app.routes.filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/'));
   const past: string[] = [];
   for (const { method, path } of routes) {
+    hold();
     const { status } = await copy.browser.ask(`${origin}${path.replaceAll(/:\w+(\{[^/]+\})?/gu, 'x1')}`, { method });
     if (status !== 401) past.push(`${method} ${path}`);
   }
@@ -44,14 +48,42 @@ async function pastAt(copy: Copy, origin: string): Promise<string[]> {
 async function openToOmar(on: 'net' | 'machine', origin: string): Promise<string[]> {
   const [nobodys, omars] = [await waitingCopy({ on }), await waitingCopy({ on })];
   const anyones = await pastAt(nobodys, origin);
-  omarHeld(omars, origin);
-  return (await pastAt(omars, origin)).filter((route) => !anyones.includes(route));
+  const his = await pastAt(omars, origin, () => {
+    omarHeld(omars, origin);
+  });
+  return his.filter((route) => !anyones.includes(route));
 }
 
 /** What an account in no workspace may ask for as itself, wherever the copy is. */
-const ACCOUNTS = ['GET /api/invitations', 'GET /api/session', 'POST /api/invitations/accept-open'];
+const ACCOUNTS = [
+  'GET /api/invitations',
+  'GET /api/session',
+  'POST /api/invitations/accept-open',
+  'POST /api/sign-out',
+];
 
-test('AC4: on the internet an account in no workspace gets past its session and its invitations, and no other route', async () => {
+/** Omar's session in the browser at this address, its access token run out and good for one renewal. */
+function omarsRunOut(copy: Copy, origin = NET): void {
+  omarHeld(copy, origin);
+  copy.identities.live.delete('access-person-2');
+  copy.identities.renewals.set('refresh-person-2', makeSession({ access: 'access-2', refresh: 'refresh-2' }));
+}
+
+/** Acme deleted by Dana, its owner, and with `both` Quillbrook by Nadia, so the copy holds no workspace at all. */
+async function deleted({ named }: Copy, which: 'acme' | 'both'): Promise<void> {
+  await named.first.copy.remove({ by: { email: makeEmail() }, name: 'Acme' });
+  if (which === 'both') {
+    const beside = await named.workspaces.of('quill-1');
+    await beside?.remove({ by: { email: makeEmail('nadia') }, name: 'Quillbrook' });
+  }
+}
+
+/** Sign out at the copy's own address: the status. */
+async function signedOutAt({ browser }: Copy, origin = NET): Promise<number> {
+  return (await browser.ask(`${origin}/api/sign-out`, { method: 'POST' })).status;
+}
+
+test('AC4: on the internet an account in no workspace gets past what is its own, and no other route', async () => {
   assert.deepEqual(await openToOmar('net', NET), ACCOUNTS);
 });
 
@@ -60,7 +92,7 @@ test('AC4: on its own machine it gets past the two routes that make a workspace 
   assert.deepEqual(await openToOmar('machine', HOME), [...ACCOUNTS, ...making].sort());
 });
 
-test('AC4: the session names an account in no workspace, with the ways in, and offers none to make on the internet', async () => {
+test('AC4: on the internet the session names an account in none and the ways in, and offers none to make', async () => {
   const copy = await waitingCopy();
   omarHeld(copy);
   const { status, body } = await sessionAt(copy);
@@ -99,7 +131,7 @@ test('AC4: an account nobody vouches for is nobody, never one in no workspace', 
   assert.equal((await sessionAt(copy)).status, 401);
 });
 
-test('AC4: the browser is answered for its sign-in that is in a workspace while that one is the one in use', async () => {
+test('AC4: the browser is answered for its sign-in that is in a workspace while that one is in use', async () => {
   const copy = await waitingCopy();
   holding(copy, NET, [heldAs(copy, makeSignedIn()), heldAs(copy, makeOmar(), { entered: [] })], 'workspace-1');
   const session = await sessionAt(copy);
@@ -114,7 +146,7 @@ test('AC4: at a workspace’s own address an account in no workspace is nobody, 
   assert.deepEqual([status, body], [401, { error: 'Sign in first', ways: ['google'], empty: false }]);
 });
 
-test('AC3: an account in no workspace ends its sign-in on the start of the copy’s own address, wherever it began', async () => {
+test('AC3: an account in none ends its sign-in on the start of the copy’s own address, wherever it began', async () => {
   const [deleting, atAcme] = [await waitingCopy(), await waitingCopy()];
   await Promise.all([deleting, atAcme].map((copy) => invited(copy)));
   const ends = [
@@ -151,4 +183,78 @@ test('AC4: on the internet an account in no workspace makes none', async () => {
   omarHeld(copy);
   const made = await copy.browser.ask(`${NET}/api/workspaces`, { method: 'POST', body: { name: 'Studio' } });
   assert.deepEqual([made.status, copy.named.first.store.beside.map(({ name }) => name)], [401, ['Quillbrook']]);
+});
+
+test('AC4: signing out ends the session of an account in none at the server and takes its cookies', async () => {
+  const copy = await waitingCopy();
+  omarHeld(copy);
+  const before = [copy.identities.live.has('access-person-2'), copy.browser.names('vikha.acme.example').length];
+  const status = await signedOutAt(copy);
+  const after = [copy.identities.live.has('access-person-2'), copy.browser.names('vikha.acme.example').length];
+  assert.deepEqual([before, status, after], [[true, 1], 204, [false, 0]]);
+  assert.deepEqual(copy.identities.ended, ['access-person-2']);
+});
+
+test('AC4: signing out ends the session of an account in no workspace as it was renewed on the way', async () => {
+  const copy = await waitingCopy();
+  omarsRunOut(copy);
+  assert.deepEqual([await signedOutAt(copy), copy.identities.ended], [204, ['access-2']]);
+  assert.deepEqual([copy.identities.live.size, copy.browser.names('vikha.acme.example')], [0, []]);
+});
+
+test('AC4: at a workspace’s own address an account in none is nobody to sign out, and stays signed in', async () => {
+  const copy = await waitingCopy();
+  await invited(copy);
+  await signInAt(copy.browser, NET);
+  const status = await signedOutAt(copy, 'https://acme.vikha.acme.example');
+  assert.deepEqual([status, copy.identities.ended, said(await sessionAt(copy)).reason], [401, [], 'no-workspace']);
+});
+
+test('on the internet a copy with no workspace asks an account to sign in, which makes the first', async () => {
+  const copy = await waitingCopy();
+  await deleted(copy, 'both');
+  omarHeld(copy);
+  const { status, body } = await sessionAt(copy);
+  assert.deepEqual([status, body], [401, { error: 'Sign in first', ways: ['google'], empty: true }]);
+  await signInAt(copy.browser, NET);
+  const owner = { person: { email: makeEmail('omar'), rights: { role: 'owner' } }, empty: false };
+  assert.partialDeepStrictEqual((await sessionAt(copy)).body, owner);
+});
+
+test('a session renewed on the way is kept where a copy with no workspace at all asks to sign in', async () => {
+  const copy = await waitingCopy();
+  await deleted(copy, 'both');
+  omarsRunOut(copy);
+  assert.equal((await sessionAt(copy)).status, 401);
+  assert.deepEqual([await signedOutAt(copy), copy.identities.ended], [204, ['access-2']]);
+});
+
+test('on the internet a copy that holds a workspace, its first deleted, tells an account it is in none', async () => {
+  const copy = await waitingCopy();
+  await deleted(copy, 'acme');
+  omarHeld(copy);
+  const { status, body } = await sessionAt(copy);
+  assert.equal(status, 403);
+  assert.partialDeepStrictEqual(body, { reason: 'no-workspace', add: false });
+});
+
+test('on its own machine a copy with no workspace at all tells an account it is in none and may make one', async () => {
+  const copy = await waitingCopy({ on: 'machine' });
+  await deleted(copy, 'both');
+  omarHeld(copy, HOME);
+  const { status, body } = await sessionAt(copy, HOME);
+  assert.equal(status, 403);
+  assert.partialDeepStrictEqual(body, { reason: 'no-workspace', add: true });
+});
+
+test('the session checks a token once: of an account in none, of one in a workspace, and one that ended', async () => {
+  const [omars, danas, ended] = [await waitingCopy(), await waitingCopy(), await waitingCopy()];
+  omarHeld(omars);
+  holding(danas, NET, [heldAs(danas, makeSignedIn())], 'workspace-1');
+  omarHeld(ended);
+  ended.identities.live.clear();
+  const statuses = [await sessionAt(omars), await sessionAt(danas), await sessionAt(ended)].map(({ status }) => status);
+  assert.deepEqual(statuses, [403, 200, 401]);
+  const checked = [omars, danas, ended].map(({ identities }) => identities.checked);
+  assert.deepEqual(checked, [['access-person-2'], ['access-person-1'], ['access-person-2']]);
 });

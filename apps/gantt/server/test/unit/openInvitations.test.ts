@@ -29,7 +29,7 @@ async function waitingFor({ invitations }: Awaited<ReturnType<typeof makeInvitin
   return (await invitations.openTo(email)).map(({ workspace }) => workspace.name);
 }
 
-test('AC3: an open invitation waits for its address, in any case, with its workspace, the icon and who invited', async () => {
+test('AC3: an open invitation waits for its address, in any case, with its workspace, icon and sender', async () => {
   const { invitations, store } = await makeInvited();
   store.shown.set('workspace-1', { name: 'Acme', logo: 'data:image/png;base64,QQ==' });
   const workspace = { id: 'workspace-1', name: 'Acme' };
@@ -60,7 +60,7 @@ test('AC3: of an invitation sent twice the newer waits, and none once its person
   assert.deepEqual([twice, await waitingFor(invited)], [['Acme'], []]);
 });
 
-test('AC3: Omar joins by his address, in any case, with the role kept for him, and the invitation waits no more', async () => {
+test('AC3: Omar joins by his address, in any case, with the role kept for him, and uses it up', async () => {
   const invited = await makeInvited();
   const joined = await invited.invitations.joinOpen('workspace-1', makeEmail('Omar'));
   const omar = await invited.team.memberOf(OMAR);

@@ -51,7 +51,7 @@ function liveAs(account: SignedIn): MemoryIdentities {
   return identities;
 }
 
-test('AC4: an account in no workspace is known by its live session, and is nobody to every question of belonging', async () => {
+test('AC4: an account in no workspace is known by its live session, and belongs nowhere', async () => {
   const signIn = await signingInto(liveAs(makeOmar()));
   const [account, member] = [await signIn.account(makeSession()), await signIn.who({ access: 'access-1' })];
   assert.deepEqual([account, member], [{ person: makeOmar(), renewed: null }, null]);
@@ -79,6 +79,21 @@ test('AC4: an account whose access token ran out is known by the session renewed
   assert.deepEqual(await signIn.account(makeSession()), { person: makeOmar(), renewed });
 });
 
+test('AC4: an account is known with whether it is in a workspace by one check of its token', async () => {
+  const [omars, danas] = [liveAs(makeOmar()), liveAs(makeSignedIn())];
+  const omar = await (await signingInto(omars)).standing({ access: 'access-1' });
+  const dana = await (await signingInto(danas)).standing({ access: 'access-1' });
+  assert.deepEqual(omar, { person: makeOmar(), renewed: null, isIn: false });
+  assert.deepEqual(dana, { person: makeSignedIn(), renewed: null, isIn: true });
+  assert.deepEqual([omars.checked, danas.checked], [['access-1'], ['access-1']]);
+});
+
+test('AC4: a session that ended, or whose address nobody vouches for, has no standing', async () => {
+  const [ended, unproven] = [new MemoryIdentities(makeOmar()), liveAs(makeSignedIn({ emailVerified: false }))];
+  const asked = [ended, unproven].map(async (one) => (await signingInto(one)).standing({ access: 'access-1' }));
+  assert.deepEqual(await Promise.all(asked), [null, null]);
+});
+
 test('AC3: an account in no workspace with an open invitation signs in and keeps its session', async () => {
   const identities = new AskingIdentities(makeOmar());
   const signIn = await signingInto(identities, [makeEmail('omar')]);
@@ -86,7 +101,7 @@ test('AC3: an account in no workspace with an open invitation signs in and keeps
   assert.deepEqual([finished.ok, identities.told, identities.ended], [true, [true], []]);
 });
 
-test('AC4: an account in no workspace with no open invitation is refused, by the server that asks first too', async () => {
+test('AC4: an account in no workspace, nor invited, is refused, by the server that asks first too', async () => {
   const identities = new AskingIdentities(makeOmar());
   const finished = await (await signingInto(identities, [makeEmail('lina')])).finish(makeAnswer(), makeProof());
   assert.deepEqual([finished.ok, identities.told, identities.ended], [false, [false], ['access-1']]);

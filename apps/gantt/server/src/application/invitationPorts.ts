@@ -38,7 +38,9 @@ export interface InvitationsStore {
    * Of two calls at once, one lets the member in.
    */
   redeem(digest: string, now: number): Promise<boolean>;
-  /** The invitations to this address (in lower case) open at this second, of whichever workspaces, the last sent first. */
+  /**
+   * The invitations to this address (in lower case) open at this second, of whichever workspaces, the last sent first.
+   */
   openTo(email: string, now: number): Promise<WaitingInvitation[]>;
   /** The last invitation of this workspace to this address (in lower case), open or not; null when none is kept. */
   lastTo(workspace: string, email: string): Promise<KeptInvitation | null>;

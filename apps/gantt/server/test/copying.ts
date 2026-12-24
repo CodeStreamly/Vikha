@@ -32,7 +32,7 @@ import { ProjectsService } from '../src/application/projectChanges.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import type { CopyDeps, Parts } from '../src/application/copyParts.ts';
 import { CopyWorkspace } from '../src/application/workspace.ts';
-import { doorOf } from '../src/application/signIn.ts';
+import { doorOf } from '../src/application/signInDoor.ts';
 import type { Door } from '../src/application/signInPorts.ts';
 import type { Newcomer } from '../src/domain/demo.ts';
 import { teamFrom, type TeamToml } from '../src/domain/team.ts';
@@ -114,9 +114,9 @@ class MemoryStudio implements DemoContent {
   }
 
   /**
-   * What the span adds, unless reading it fails: the fixtures' payments to a demo being made; forty of the hundred-dollar
-   * payment on 2026-12-03 and thirty on 2027-01-04 (and the second part, when set), then the stray receipts; a design
-   * tool and the studio's code hosting from 2026-12-03, and the website's hosting from 2027-01-04.
+   * What the span adds, unless reading it fails: the fixtures' payments to a demo being made; forty of the
+   * hundred-dollar payment on 2026-12-03 and thirty on 2027-01-04 (and the second part, when set), then the stray
+   * receipts; a design tool and the studio's code hosting from 2026-12-03, and the website's hosting from 2027-01-04.
    */
   events(span: DemoSpan): DemoEvents {
     if (this.failure !== null) throw this.failure;

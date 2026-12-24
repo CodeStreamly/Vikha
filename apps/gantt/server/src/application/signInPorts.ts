@@ -174,7 +174,10 @@ export type Beginning = 'begun' | 'address of another account' | 'client gone';
 export interface SignInSessions {
   /** The account this address is known as; null when it is nobody's yet. */
   accountWith(email: string): Promise<string | null>;
-  /** Keep the session, those ended by `now` dropped, unless its address is another account's or its client is not the one kept now. */
+  /**
+   * Keep the session, those ended by `now` dropped, unless its address is another account's or its client is not the
+   * one kept now.
+   */
   begin(digest: string, session: BegunSession, now: number): Promise<Beginning>;
   /** The session with this digest; null when none is kept or it ended by `now`. */
   live(digest: string, now: number): Promise<OwnSession | null>;
@@ -184,7 +187,10 @@ export interface SignInSessions {
   end(digest: string): Promise<void>;
 }
 
-/** The copy as signing in meets it: its first workspace's team, whether it is empty, who belongs or is invited, and who comes in. */
+/**
+ * The copy as signing in meets it: its first workspace's team, whether it is empty, who belongs or is invited, and who
+ * comes in.
+ */
 export interface Door {
   /** The team people are admitted by. */
   team(): Promise<Team>;

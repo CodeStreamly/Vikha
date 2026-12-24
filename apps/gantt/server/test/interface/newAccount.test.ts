@@ -12,7 +12,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { doorOf, SignInService } from '../../src/application/signIn.ts';
+import { SignInService } from '../../src/application/signIn.ts';
+import { doorOf } from '../../src/application/signInDoor.ts';
 import type { SignedIn } from '../../src/application/signInPorts.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { CountingSecrets } from '../access.ts';
@@ -21,7 +22,10 @@ import { HOME, hostBrowser, QUILLBROOK } from '../hostBrowser.ts';
 import { openNamedCopy } from '../naming.ts';
 import { makeSignedIn, MemoryIdentities, NOBODY } from '../signingIn.ts';
 
-/** Where Omar's sign-in at an address of Ola's copy sent the browser, whose the copy's workspaces are, the sessions ended. */
+/**
+ * Where Omar's sign-in at an address of Ola's copy sent the browser, whose the copy's workspaces are, the sessions
+ * ended.
+ */
 interface Came {
   readonly to: string | null;
   readonly owners: readonly unknown[];
@@ -59,7 +63,7 @@ async function omarComes({ account = {}, origin = HOME, hosts, isKnown = false }
 /** The page told that Omar may not come in. */
 const REFUSED = `/?signIn=${encodeURIComponent(`${OMAR} may not sign in to this copy; ask its owner to add you`)}`;
 
-test('an account new to a copy on its own machine comes in, the owner of a workspace of its own beside the others', async () => {
+test('an account new to a copy on its own machine comes in, owning a new workspace beside the others', async () => {
   assert.deepEqual(await omarComes(), { to: '/', owners: [nameEmail('Ola'), OMAR], ended: [] });
 });
 

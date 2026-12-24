@@ -38,6 +38,11 @@ interface Known {
   readonly renewed: Session | null;
 }
 
+/** Who a live session's account is, and whether it is in a workspace of the copy. */
+interface Standing extends Known {
+  readonly isIn: boolean;
+}
+
 /**
  * The person signed in, as the page is told: their name, email and photo, who they are in the team (null when
  * nobody) and their role in the workspace.
@@ -48,24 +53,6 @@ interface Viewer {
   readonly picture: string | null;
   readonly member: string | null;
   readonly role: WorkspaceRole;
-}
-
-/** What signing in asks of the whole copy: who belongs to any of its workspaces, and whom one of them invited. */
-type CopyAsked = Pick<Door, 'belongs' | 'isInvited'>;
-
-/**
- * The copy's door as signing in meets it: the workspace served lets the person in, and who belongs anywhere is asked
- * of the whole copy, as its rights guard asks it, as is who is invited.
- */
-export function doorOf(served: Omit<Door, keyof CopyAsked>, { belongs, isInvited }: CopyAsked): Door {
-  return {
-    team: () => served.team(),
-    isEmpty: () => served.isEmpty(),
-    welcome: (newcomer) => served.welcome(newcomer),
-    ...{ belongs, isInvited },
-    enter: (email) => served.enter(email),
-    roleOf: (email) => served.roleOf(email),
-  };
 }
 
 /** Signing in and out over the copy's sign-in server. */
@@ -121,7 +108,9 @@ export class SignInService {
     return this.#identities.returns?.registered() ?? back;
   }
 
-  /** Where an answer with this state that came to `back` belongs: the address its sign-in began at; null when to none. */
+  /**
+   * Where an answer with this state that came to `back` belongs: the address its sign-in began at; null when to none.
+   */
   belongsAt(state: string | undefined, back: string): string | null {
     const { returns } = this.#identities;
     if (returns === null) return back;
@@ -135,8 +124,8 @@ export class SignInService {
    *
    * @remarks
    * Anyone with an account at the provider can come back with a code; a person whose verified email belongs nowhere
-   * in the copy and is invited nowhere gets no session: one already made is ended at once and the reason goes back to the page. Somebody who
-   * comes by an `entrance` (an invitation) is let in by it alone, never as a member besides.
+   * in the copy and is invited nowhere gets no session: one already made is ended at once and the reason goes back to
+   * the page. Somebody who comes by an `entrance` (an invitation) is let in by it alone, never as a member besides.
    */
   async finish(answer: SignInAnswer, proof: SignInProof, entrance: Entrance | null = null): Promise<Finished> {
     const { admits, enters } = this.#by(entrance);
@@ -187,6 +176,17 @@ export class SignInService {
   async account(carried: Carried): Promise<Known | null> {
     const known = await this.#known(carried);
     return known !== null && this.#vouched(known.person) ? known : null;
+  }
+
+  /**
+   * The account as `account` knows it and whether it is in a workspace as `who` says it, the session's token checked
+   * once for both; null as `account`.
+   *
+   * @security an account in no workspace - it is somebody only where `isIn` holds; the rest may only be told who it is
+   */
+  async standing(carried: Carried): Promise<Standing | null> {
+    const known = await this.account(carried);
+    return known === null ? null : { ...known, isIn: await this.#admits(known.person) };
   }
 
   /** The person the session's tokens name, renewing an expired access token; null when neither opens it. */

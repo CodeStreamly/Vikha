@@ -8,9 +8,9 @@
  * With the copy's own client the provider answers at one address (`application/signInReturns.ts`), which sends the
  * answer on, as it came, to the one the sign-in began at, where the browser's cookie is. A sign-in ends on the page of
  * the copy it started from, which the start names (`?page=/workspace/delete`) and the cookie keeps; on the copy's start
- * when it names none, or one it may not end on (`domain/returnPage.ts`). A refused or cancelled one goes back there with
- * `signIn=<reason>` in the query, which the page shows on its sign-in screen. The tokens never reach the page, a log
- * line or an error report.
+ * when it names none, or one it may not end on (`domain/returnPage.ts`). A refused or cancelled one goes back there
+ * with `signIn=<reason>` in the query, which the page shows on its sign-in screen. The tokens never reach the page, a
+ * log line or an error report.
  *
  * It opens the workspace at the address, else the one the browser had open, else the person's first. A person in more
  * than one, or whom an invitation waits for, whose sign-in ends on the start of the copy's own address, has none

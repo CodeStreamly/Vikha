@@ -16,7 +16,9 @@ import { keptProps, LOOKS, makeAddress, makeSeen, mountedWith, type Look } from 
 import { makeIcon } from '../../settingUp.ts';
 import { fakeWorkspaceSource, makeRanOutRow, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
-/** How the list is opened: whose, the copy's ways in and names, the server's refusal, the address workspaces open at. */
+/**
+ * How the list is opened: whose, the copy's ways in and names, the server's refusal, the address workspaces open at.
+ */
 interface Opening {
   readonly whose?: Partial<Parameters<typeof mountPick>[1]['whose']>;
   readonly invitations?: readonly WaitingInvitation[];
@@ -57,7 +59,7 @@ function makeUnopened(): WorkspaceRow[] {
   return [makeWorkspaceRow({ current: false }), makeWorkspaceRow({ id: 'ws-2', name: 'Lumen Works', current: false })];
 }
 
-void test('AC1: each workspace is listed under its account with its icon, name, address, members and last day there', async () => {
+void test('AC1: each workspace is under its account with its icon, name, address, members and last day', async () => {
   const shown = { logo: makeIcon(), url: 'https://acme.vikha.local', members: 4, lastIn: '2026-12-05' };
   const { props } = await makeList([makeWorkspaceRow({ ...shown, current: false }), makeRanOutRow({ id: 'ws-3' })]);
   assert.deepEqual(
@@ -78,19 +80,19 @@ void test('AC2: a workspace picked is opened at the server, then at its own addr
   assert.deepEqual(steps, ['open ws-2', 'go https://lumen.vikha.local']);
 });
 
-void test('AC2: where workspaces have no address the page opens from its start once the server opened the one picked', async () => {
+void test('AC2: where workspaces have no address the page opens from its start once one is picked', async () => {
   const { props, steps } = await makeList(makeUnopened());
   await props?.onPick?.('ws-2');
   assert.deepEqual(steps, ['open ws-2', 'go /']);
 });
 
-void test('AC2: a pick the server refuses is handed back with its reason, for the list to say above itself', async () => {
+void test('AC2: a pick the server refuses is handed back with its reason, for the list to say above', async () => {
   const { props, steps, reports } = await makeList(makeUnopened(), { refusal: new Error('Enter first') });
   await assert.rejects(Promise.resolve(props?.onPick?.('ws-2')), /^Error: Enter first$/u);
   assert.deepEqual([steps, reports.length], [['open ws-2'], 1]);
 });
 
-void test('AC4: an account in no workspace is named, and offered a workspace of its own and another account', async () => {
+void test('AC4: an account in no workspace is named, and offered its own workspace and another account', async () => {
   const { props, steps } = await makeList([], { whose: { canAdd: true } });
   props?.onOther?.();
   props?.onNew?.();
@@ -105,7 +107,7 @@ void test('AC4: an account that may make no workspace here is not offered one, a
   assert.deepEqual([props?.onNew, typeof props?.onOther], [undefined, 'function']);
 });
 
-void test('AC3: each invitation stands apart from the workspaces, with its icon, who invited and the address it is for', async () => {
+void test('AC3: each invitation stands apart from the workspaces, with its icon, sender and address', async () => {
   const invitations = [makeWaitingInvitation({ logo: makeIcon() }), makeWaitingInvitation({ email: makeEmail() })];
   const { props } = await makeList(makeUnopened(), { invitations });
   const listed = props?.invitations ?? [];
@@ -129,7 +131,7 @@ void test('AC3: an invitation accepted opens the first visit at the workspace’
   assert.deepEqual(steps, ['accept ws-1 for omar@acme.example', 'go https://acme.vikha.local/?new=person']);
 });
 
-void test('AC3: an accept the server refuses is handed back with its reason, for the list to say above itself', async () => {
+void test('AC3: an accept the server refuses is handed back with its reason, for the list to say above', async () => {
   const opening = { invitations: [makeWaitingInvitation()], refusal: new Error('This invitation ran out') };
   const { props, steps, reports } = await makeList([], opening);
   const accepted = Promise.resolve(props?.onAccept?.(props.invitations?.[0]?.id ?? ''));
@@ -148,7 +150,7 @@ void test('AC5: «Create a workspace» opens the steps of making one, and makes 
   assert.deepEqual(steps, ['go /?new=workspace']);
 });
 
-void test('AC6: on one’s own machine each name stands with its workspaces, and no account’s address is told', async () => {
+void test('AC6: on one’s own machine each name stands with its workspaces, no account’s address told', async () => {
   const rows = [makeWorkspaceRow({ email: null, person: 'Ola', current: false }), makeTwoWorkspaceRows()[1]];
   const named = rows.flatMap((row) => row ?? []);
   const { props } = await makeList(named, { whose: { name: 'Ola', email: null }, ways: ['name'] });
@@ -164,20 +166,20 @@ void test('AC6: on one’s own machine each name stands with its workspaces, and
   );
 });
 
-void test('AC1: a workspace whose sign-in ran out leads to signing in with the account again, and opens nothing', async () => {
+void test('AC1: a workspace whose sign-in ran out leads to signing in with it again, and opens nothing', async () => {
   const { props, steps } = await makeList([...makeUnopened(), makeRanOutRow({ id: 'ws-3' })]);
   await props?.onPick?.('ws-3');
   assert.deepEqual(steps, ['go /auth/start/google']);
 });
 
-void test('AC6: a name that no longer holds leads to entering by name, where the copy has no account to sign in with', async () => {
+void test('AC6: a name that no longer holds leads to entering by name, where the copy has no sign-in', async () => {
   const lost = makeRanOutRow({ id: 'ws-3', email: null, person: 'Ola' });
   const { props, steps, last } = await makeList([...makeUnopened(), lost], { ways: ['name'] });
   await props?.onPick?.('ws-3');
   assert.deepEqual([steps, last()?.ways?.map(({ id }) => id)], [['rewrite /'], ['name']]);
 });
 
-void test('AC4: on one’s own machine «Use another account» shows the first visit’s screen, which opens the start once in', async () => {
+void test('AC4: on one’s own machine «Use another account» is the first visit, the start once in', async () => {
   const { props, steps, last } = await makeList(makeUnopened(), { ways: ['google', 'name'] });
   props?.onOther?.();
   const ways = last()?.ways ?? [];
@@ -188,7 +190,7 @@ void test('AC4: on one’s own machine «Use another account» shows the first v
   );
 });
 
-void test('AC4: on one’s own machine «Use another account» lists the names the copy keeps, each to enter by', async () => {
+void test('AC4: on one’s own machine «Use another account» lists the names kept, each to enter by', async () => {
   const { props, steps, last } = await makeList(makeUnopened(), { ways: ['google', 'name'], names: ['Ola', 'Omar'] });
   props?.onOther?.();
   await last()?.onPick?.('Omar');

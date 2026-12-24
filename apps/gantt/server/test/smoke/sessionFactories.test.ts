@@ -17,7 +17,7 @@ const [DANA, OWNERS] = [
   { role: 'owner', access: {}, state: 'active' },
 ];
 
-test("the owner's session is Dana (dev-1) as the owner, Google and the name offered, the copy not empty, no name entered in it, fresh on every call", () => {
+test("the owner's session is Dana's, both ways offered, the copy not empty, no names; fresh on every call", () => {
   assert.deepEqual(
     [makeOwnerSession(), makeOwnerSession() === makeOwnerSession()],
     [
@@ -35,7 +35,7 @@ test("the owner's session is Dana (dev-1) as the owner, Google and the name offe
   );
 });
 
-test('Omar’s account is his own, vouched for by Google; an override changes only its field; fresh on every call', () => {
+test('Omar’s account is his own, vouched for by Google; an override changes only its field; fresh each call', () => {
   assert.deepEqual(makeOmar(), {
     ...{ id: 'person-2', email: 'omar@acme.example', name: 'Omar', picture: null, emailVerified: true },
     ...{ domain: null, ways: ['google'] },
@@ -44,21 +44,21 @@ test('Omar’s account is his own, vouched for by Google; an override changes on
   assert.notEqual(makeOmar(), makeOmar());
 });
 
-test('the person named is Dana (dev-1), the owner, with no photo; an override changes only its field; fresh on every call', () => {
+test('the person named is Dana (dev-1), the owner, no photo; an override changes its field; fresh each call', () => {
   assert.deepEqual(
     [makePersonNamed(), makePersonNamed({ role: 'member' })['role'], makePersonNamed() === makePersonNamed()],
     [{ ...makeViewerNamed(), rights: OWNERS }, 'member', false],
   );
 });
 
-test('a workspace knows Dana as dev-1, its owner, with no photo; an override changes only its field; fresh on every call', () => {
+test('a workspace knows Dana as dev-1, its owner, no photo; an override changes its field; fresh each call', () => {
   assert.deepEqual(
     [makeViewerNamed(), makeViewerNamed({ role: 'member' })['role'], makeViewerNamed() === makeViewerNamed()],
     [{ ...DANA, member: 'dev-1', role: 'owner' }, 'member', false],
   );
 });
 
-test('an answer brings code-1 with the state its proof holds; an override changes only its field; fresh on every call', () => {
+test('an answer brings code-1 with its proof’s state; an override changes only its field; fresh each call', () => {
   assert.deepEqual(
     [makeAnswer(), makeProof(), makeAnswer({ state: '' }), makeProof({ nonce: 'n' }).state],
     [
@@ -79,7 +79,7 @@ test("the copy's own client is Acme's, its secret apart from what is written out
   );
 });
 
-test('the provider signs for client-1 what a session keeps of Dana, good for an hour; an override changes only its field', () => {
+test('the provider signs for client-1 what a session keeps of Dana, for an hour; an override changes its field', () => {
   assert.deepEqual(
     [makeClaims(), makeSessionPerson(), makeClaims({ aud: 'client-9' }).sub, makeSessionPerson({ name: 'D' }).id],
     [
@@ -109,7 +109,7 @@ test('the provider signs for client-1 what a session keeps of Dana, good for an 
   );
 });
 
-test('the answers are a local copy’s at port 63300, opened at vikha.local; what the adapter works with is fresh on every call', () => {
+test('the answers are a local copy’s at port 63300, opened at vikha.local; its parts are fresh each call', () => {
   const back = 'https://vikha.local/auth/back';
   assert.deepEqual(
     [

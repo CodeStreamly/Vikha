@@ -23,8 +23,8 @@ import { makeWaitingInvitation } from '../../inviting.ts';
 import { fakeWorkspaceSource, makeAskedWorkspace, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
 /**
- * A switcher over a server answering so (null: done), each workspace at this address (null: none), its steps, the page's
- * reloads and goings among them, and its reports.
+ * A switcher over a server answering so (null: done), each workspace at this address (null: none), its steps, the
+ * page's reloads and goings among them, and its reports.
  */
 function makeSwitching(refusal: Error | null, url: string | null = null) {
   const { source, steps } = fakeWorkspaceSource([], refusal, url);
@@ -41,7 +41,7 @@ function makeSwitching(refusal: Error | null, url: string | null = null) {
   };
 }
 
-void test('AC1: the switcher lists what the server says; a list that cannot be read is reported, the page going on', async () => {
+void test('AC1: the switcher lists what the server says; one unreadable is reported, the page goes on', async () => {
   const [heard, rows] = [reporter(), makeTwoWorkspaceRows()];
   const read = [
     await readWorkspaces(fakeWorkspaceSource(rows).source, heard),
@@ -50,7 +50,7 @@ void test('AC1: the switcher lists what the server says; a list that cannot be r
   assert.deepEqual([read, heard.reports], [[rows, null], [['HTTP 502', { action: 'read the workspaces' }]]]);
 });
 
-void test('AC2 and #358: a switch reloads the page where it is; an add opens the new workspace from its start, no window kept', async () => {
+void test('AC2 and #358: a switch reloads the page where it is; an add opens the start, no window kept', async () => {
   const { at, steps, reports } = makeSwitching(null);
   const didReload = await switchWorkspace(at, 'ws-2');
   await addWorkspace(at, makeAskedWorkspace());
@@ -60,7 +60,7 @@ void test('AC2 and #358: a switch reloads the page where it is; an add opens the
   );
 });
 
-void test('#385 AC2: where workspaces have addresses, a switch and an add go to the one opened, and reload nothing', async () => {
+void test('#385 AC2: where workspaces have addresses, a switch and an add go there and reload nothing', async () => {
   const { at, steps } = makeSwitching(null, 'https://lumen.vikha.local');
   const isOpened = await switchWorkspace(at, 'ws-2');
   await addWorkspace(at, makeAskedWorkspace());
@@ -84,7 +84,7 @@ void test('#388 AC3: with an invitation waiting one workspace or none is enough 
   );
 });
 
-void test('#388 AC2: a workspace picked opens at the server, then at its address, or from the start where it has none', async () => {
+void test('#388 AC2: a workspace picked opens at the server, then at its address, else from the start', async () => {
   const [placed, plain] = [makeSwitching(null, 'https://lumen.vikha.local'), makeSwitching(null)];
   await pickWorkspace(placed.at, 'ws-2');
   await pickWorkspace(plain.at, 'ws-2');
@@ -94,7 +94,7 @@ void test('#388 AC2: a workspace picked opens at the server, then at its address
   );
 });
 
-void test('#388 AC2: a pick the server refuses rejects with its reason and is reported, and the page stays', async () => {
+void test('#388 AC2: a pick the server refuses rejects with its reason, is reported, and the page stays', async () => {
   const { at, steps, reports } = makeSwitching(new Error('Enter first'));
   await assert.rejects(pickWorkspace(at, 'ws-2'), /^Error: Enter first$/u);
   assert.deepEqual([steps, reports], [['open ws-2'], [['Enter first', { action: 'open the workspace picked' }]]]);
@@ -118,14 +118,14 @@ void test('#358: an add the server refuses rejects with its reason and is report
   );
 });
 
-void test('#386 AC2: an address taken meanwhile rejects naming its field, no fault to report, and the page stays', async () => {
+void test('#386 AC2: an address taken meanwhile rejects naming its field, unreported, and the page stays', async () => {
   const taken = new AddressTakenError('Choose another');
   const { at, steps, reports } = makeSwitching(taken);
   await assert.rejects(addWorkspace(at, makeAskedWorkspace()), taken);
   assert.deepEqual([taken.field, steps, reports], ['address', ['add Lumen Works at lumen-works, empty'], []]);
 });
 
-void test('#386 AC2: an address is said free or not as the server says; a question that fails is reported and rejects', async () => {
+void test('#386 AC2: an address is free or not as the server says; a question that fails is reported', async () => {
   const [answering, failing] = [makeSwitching(null), makeSwitching(new Error('HTTP 502'))];
   const said = [await askAddress(answering.at, 'lumen-works'), await askAddress(answering.at, 'acme')];
   await assert.rejects(askAddress(failing.at, 'acme'), /^Error: HTTP 502$/u);
@@ -135,7 +135,7 @@ void test('#386 AC2: an address is said free or not as the server says; a questi
   );
 });
 
-void test('the workspaces read again are shown once taken up; another one open at the server is seen before that', async () => {
+void test('the workspaces read again show once taken up; another open at the server is seen before', async () => {
   const [rows, renamed] = [makeTwoWorkspaceRows(), makeWorkspaceRow({ name: 'Acme Studio' })];
   const entered = new EnteredWorkspaces(fakeWorkspaceSource([renamed]).source, rows);
   const again = await entered.again();
@@ -153,7 +153,7 @@ void test('a page opened without the workspaces asks for none again and stays wh
   assert.deepEqual([again.isElsewhere, entered.rows()], [false, null]);
 });
 
-void test('#461 AC4: the workspace to go back to is the one open, else one with an address, never one signed out of', () => {
+void test('#461 AC4: the workspace to go back to is the one open, else one with an address, never signed out', () => {
   const away = { current: false, url: 'https://quillbrook.vikha.local' };
   const quillbrook = makeWorkspaceRow({ name: 'Quillbrook', ...away });
   const lists = [

@@ -108,7 +108,7 @@ test('AC2: a person on the team of the workspace their request asks for is serve
   assert.deepEqual([nameOf(asked), nameOf(none)], ['Quillbrook', 'Acme']);
 });
 
-test("AC5: a request asking for a workspace its person is not in is served the person's own, never that one", async () => {
+test("AC5: a request for a workspace its person is not in is served the person's own, never that one", async () => {
   const { workspaces } = await makeCopy();
   const served = [
     await workspaces.forPerson(makeEmail('omar'), 'workspace-1'),
@@ -118,19 +118,19 @@ test("AC5: a request asking for a workspace its person is not in is served the p
   assert.deepEqual(served.map(nameOf), ['Acme', 'Acme', 'Quillbrook']);
 });
 
-test('AC5: a person invited to the workspace their request asks for, and not in yet, is served the copy’s first', async () => {
+test('AC5: a person invited to the workspace they ask for, and not in yet, is served the copy’s first', async () => {
   const { workspaces } = await makeCopy();
   assert.equal(nameOf(await workspaces.forPerson(makeEmail('zora'), 'quillbrook-1')), 'Acme');
 });
 
-test('a workspace beside the first is opened once, however many requests name it, and the first is never opened', async () => {
+test('a workspace beside the first is opened once, however many requests name it; the first, never', async () => {
   const { workspaces, opens } = await makeCopy();
   const both = await Promise.all([workspaces.of('quillbrook-1'), workspaces.of('quillbrook-1')]);
   const first = await workspaces.of('workspace-1');
   assert.deepEqual([both[0] === both[1], opens(), first === workspaces.first()], [true, 1, true]);
 });
 
-test('a workspace the copy does not have is none, and a person who belongs to it is served their next one', async () => {
+test('a workspace the copy does not have is none, and one who belongs to it is served their next one', async () => {
   const { workspaces } = await makeCopy();
   const theirs = new FakeBelonging(new Map([[makeEmail('dana'), 'gone-1']]));
   const store = new MemoryWorkspaces(makeQuillbrook());
@@ -195,7 +195,7 @@ test("AC1: a person's place in a workspace is read from its own team: active mem
   ]);
 });
 
-test('AC4: «Add» keeps an empty workspace beside the others, owned by its maker, who is its owner on opening it', async () => {
+test('AC4: «Add» keeps an empty workspace beside the others, its maker the owner, on opening it too', async () => {
   const { workspaces, store } = await makeCopy();
   const made = await workspaces.make(makeNewcomer({ email: makeEmail('Omar') }), makeAsked({ name: '  Studio ' }));
   assert.deepEqual(
@@ -212,7 +212,7 @@ test('AC4: «Add» keeps an empty workspace beside the others, owned by its make
   );
 });
 
-test('AC4: «Add» with a name that is not one, or in a copy that holds no workspace yet, is refused and keeps nothing', async () => {
+test('AC4: «Add» with a name that is not one, or in a copy with no workspace yet, keeps nothing, refused', async () => {
   const { workspaces, store } = await makeCopy();
   const empty = await openNamedCopy();
   const refusals = await Promise.all([
@@ -239,7 +239,10 @@ test('AC4: «Add» with a name that is not one, or in a copy that holds no works
   );
 });
 
-/** Quillbrook, the copy's first, deleted while Omar's demo is held beside it: the store, and the copy opened again over it. */
+/**
+ * Quillbrook, the copy's first, deleted while Omar's demo is held beside it: the store, and the copy opened again over
+ * it.
+ */
 async function openWithoutFirst() {
   const store = new MemoryWorkspaces(makeQuillbrook());
   const { workspaces } = await openNamedCopy(store);
@@ -248,7 +251,7 @@ async function openWithoutFirst() {
   return { store, reopened: (await openNamedCopy(store)).workspaces };
 }
 
-test('a copy whose first was deleted holds no first when opened again, and serves the others to their owners', async () => {
+test('a copy whose first was deleted has no first when opened again, and serves the others’ owners', async () => {
   const { reopened } = await openWithoutFirst();
   const served = await reopened.forPerson(makeEmail('omar'), null);
   assert.deepEqual(
@@ -257,7 +260,7 @@ test('a copy whose first was deleted holds no first when opened again, and serve
   );
 });
 
-test('a newcomer to a copy whose first was deleted gets a demo beside the others, and the copy still has no first', async () => {
+test('a newcomer to a copy whose first was deleted gets a demo beside the others, never the first', async () => {
   const { store, reopened } = await openWithoutFirst();
   await reopened.welcome(makeNewcomer({ id: 'person-9', email: makeEmail('zora') }));
   assert.deepEqual(
@@ -273,7 +276,7 @@ test("once every workspace was deleted the next newcomer's demo is the copy's fi
   assert.deepEqual([reopened.first().held()?.settings.owner, store.beside], ['zora@acme.example', []]);
 });
 
-test('AC4: «Add» in a copy whose first was deleted makes a workspace for a person of one beside it, and of none', async () => {
+test('AC4: «Add» in a copy whose first was deleted makes one for a person of one beside it, and of none', async () => {
   const { store, reopened } = await openWithoutFirst();
   await reopened.make(makeNewcomer({ email: makeEmail('omar') }), makeAsked());
   await reopened.make(makeNewcomer({ email: makeEmail('zora') }), makeAsked({ name: 'Zora' }));

@@ -30,7 +30,10 @@ interface Kept {
   readonly isWide: boolean;
 }
 
-/** What is asked: the address, and a JSON body, the method, the page it comes from or what is accepted when not a plain read. */
+/**
+ * What is asked: the address, and a JSON body, the method, the page it comes from or what is accepted when not a plain
+ * read.
+ */
 interface AskedAt {
   readonly method?: string;
   readonly body?: unknown;

@@ -46,7 +46,9 @@ function sentSignIns(c: Ctx): KeptSignIn[] {
   return signInsIn(sentCookies(c));
 }
 
-/** The lines that drop the cookies this sign-in takes the place of, their sessions ended with those of the ones `left`. */
+/**
+ * The lines that drop the cookies this sign-in takes the place of, their sessions ended with those of the ones `left`.
+ */
 async function replacing(
   c: Ctx,
   reporter: ErrorReporter,
@@ -92,8 +94,8 @@ export async function entering(
  * person to choose one (#388).
  *
  * @remarks
- * What the browser entered with the same name or account before is forgotten with the sign-in this one replaces: that is
- * how the next request tells a person who has yet to choose (`signIns.ts`).
+ * What the browser entered with the same name or account before is forgotten with the sign-in this one replaces: that
+ * is how the next request tells a person who has yet to choose (`signIns.ts`).
  */
 export async function choosing(c: Ctx, reporter: ErrorReporter, signIn: KeptSignIn): Promise<readonly string[]> {
   const replaced = await replacing(c, reporter, { signIn, left: [] });

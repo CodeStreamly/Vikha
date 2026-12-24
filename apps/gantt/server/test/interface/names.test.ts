@@ -55,7 +55,7 @@ async function entering(browser: () => Browser, name: string): Promise<readonly 
   return [own, status, body];
 }
 
-test('AC2: a name the copy does not have gets a workspace of its own from the demo, that name its owner, and it opens', async () => {
+test('AC2: a name the copy does not have owns a workspace of its own made from the demo, and it opens', async () => {
   const browser = await copyOnHosts();
   await entering(browser, 'Ola');
   const [dana, status, body] = await entering(browser, 'Dana');
@@ -79,7 +79,7 @@ test('AC2: a name the copy does not have gets a workspace of its own from the de
   );
 });
 
-test("AC3: a name never reaches another name's workspace, its plan, money, people or settings, even asked for it", async () => {
+test("AC3: a name asking for another name's workspace never reaches its plan, money, people or settings", async () => {
   const browser = await copyOnHosts();
   await entering(browser, 'Ola');
   await entering(browser, 'Dana');
@@ -110,7 +110,7 @@ async function listedTo(browser: () => Browser): Promise<unknown> {
   return at((await browser()({ path: '/api/session' }))[1], 'names');
 }
 
-test('a name whose owner deletes its workspace leaves the sign-in list, and typed again it gets a new demo', async () => {
+test('a name whose owner deletes its workspace leaves the sign-in list; typed again it gets a new demo', async () => {
   const browser = await copyOnHosts();
   const [ola] = await entering(browser, 'Ola');
   await entering(browser, 'Dana');
@@ -124,7 +124,7 @@ test('a name whose owner deletes its workspace leaves the sign-in list, and type
   );
 });
 
-test('a browser still holding a deleted name is asked to enter, and does not put the name back on the list', async () => {
+test('a browser still holding a deleted name is asked to enter and puts no name back on the list', async () => {
   const browser = await copyOnHosts();
   const [ola] = await entering(browser, 'Ola');
   await entering(browser, 'Dana');

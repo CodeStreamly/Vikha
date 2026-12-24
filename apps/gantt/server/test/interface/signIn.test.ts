@@ -9,7 +9,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { doorOf, SignInService } from '../../src/application/signIn.ts';
+import { SignInService } from '../../src/application/signIn.ts';
+import { doorOf } from '../../src/application/signInDoor.ts';
 import { CountingSecrets } from '../access.ts';
 import { ask, folder, get, KeptReports, running, services } from '../serving.ts';
 import {
@@ -93,7 +94,7 @@ test('without a session every api route answers 401 and the page itself still lo
   assert.deepEqual(answers, [401, 401, 200, 200, 200]);
 });
 
-test('starting sends the browser to the sign-in server with a challenge and keeps its proof in a closed cookie', async () => {
+test('starting sends the browser to the sign-in server with a challenge, its proof in a closed cookie', async () => {
   const started = await signingIn(new MemoryIdentities(), (url) =>
     ask(`${url}/auth/start/google`).then((answer) => ({ ...answer, url })),
   );
@@ -108,7 +109,7 @@ test('starting sends the browser to the sign-in server with a challenge and keep
   );
 });
 
-test('AC1: the answer coming back keeps the account in its own cookie with the workspace it entered, which opens the api and names them', async () => {
+test('AC1: the answer keeps the account in a cookie of its own with the workspace entered: the api opens', async () => {
   const [{ location, cookies }, plan, session] = await signingIn(new MemoryIdentities(), async (url) => {
     const done = await signedIn(url);
     return [
@@ -138,7 +139,7 @@ test('a session cookie is closed to the page, sent only over https and kept for 
   ]);
 });
 
-test('the answer reaches the sign-in server with its state, the address it came to and the proof kept for it', async () => {
+test('the answer reaches the sign-in server with its state, the address it came to and its proof', async () => {
   const identities = new MemoryIdentities();
   const url = await signingIn(identities, async (at) => {
     const headers = { Cookie: BEGUN };
@@ -202,7 +203,7 @@ test('signing out ends the session at the server, clears the cookies, and the ol
   );
 });
 
-test("an expired access token is renewed with the refresh token, and the new pair goes back in the account's cookie", async () => {
+test('an expired access token is renewed with the refresh one, and the new pair goes back in the cookie', async () => {
   assert.deepEqual(await afterExpiry('/api/plan'), [200, [`${DANA_COOKIE}=${DANA_RENEWED}; ${KEPT_30}`]]);
 });
 
@@ -246,7 +247,7 @@ test('the sign-in comes back over https to a named host, and over plain http to 
   );
 });
 
-test('the closed routes say why, the consent needs a session too, and a way not offered is plainly not found', async () => {
+test('the closed routes say why, the consent needs a session too, and a way not offered is not found', async () => {
   const answers = await signingIn(new MemoryIdentities(), async (url) => [
     await get(`${url}/api/plan`),
     await get(`${url}/mcp/consent`, { method: 'POST', body: '{}' }),

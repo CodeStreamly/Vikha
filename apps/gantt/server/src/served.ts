@@ -20,7 +20,7 @@ import { planEventsOver } from './application/planEvents.ts';
 import { heldPeople } from './application/heldPeople.ts';
 import type { OwnSignIn } from './application/ownSignIn.ts';
 import type { ChangeFeed, ErrorReporter, PeopleStores, SettingsStore } from './application/ports.ts';
-import { doorOf } from './application/signIn.ts';
+import { doorOf } from './application/signInDoor.ts';
 import { TeamAccess } from './application/teamAccess.ts';
 import { TrackerMatchService } from './application/trackerMatch.ts';
 import type { Parts } from './application/copyParts.ts';
@@ -72,7 +72,10 @@ export function settingsOf(db: Kysely<Database>, workspace: CopyWorkspace): Sett
   return { read: () => own().settings.read(), keep: (document, seen) => own().settings.keep(document, seen) };
 }
 
-/** What a workspace's services are built over: the environment, the database, what the copy shares, its names, its own sign-in, the calendars being connected. */
+/**
+ * What a workspace's services are built over: the environment, the database, what the copy shares, its names, its own
+ * sign-in, the calendars being connected.
+ */
 interface Around {
   readonly env: Env;
   readonly db: Kysely<Database>;

@@ -165,7 +165,10 @@ export class WorkspaceSwitcher {
     return found;
   }
 
-  /** Whether the person chooses where to go once signed in: an invitation waits for them, or several workspaces are theirs. */
+  /**
+   * Whether the person chooses where to go once signed in: an invitation waits for them, or several workspaces are
+   * theirs.
+   */
   async shouldChoose(email: string, isInvited: boolean): Promise<boolean> {
     return isInvited || (await this.memberships(email)).length > 1;
   }

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The pages opened in place of the copy: the steps of making a workspace, the first visit to one joined and the list to
- * pick one from, each drawn over the person's workspaces as the server lists them; and the list of an account that is in
- * none.
+ * pick one from, each drawn over the person's workspaces as the server lists them; and the list of an account that is
+ * in none.
  *
  * @remarks
  * The invitations are asked for once the workspaces are read, never beside them: both renew the browser's sessions, and
@@ -34,7 +34,9 @@ type AsidesHost = Parameters<typeof mountSteps>[0] &
   Parameters<typeof mountFirstVisit>[0] &
   Parameters<typeof mountPick>[0];
 
-/** What the pages need: the workspaces and invitations at the server, where a name and photo are kept, entering by name. */
+/**
+ * What the pages need: the workspaces and invitations at the server, where a name and photo are kept, entering by name.
+ */
 interface AsidesDeps {
   readonly workspaces: { readonly source: WorkspaceSource; readonly reporter: ErrorReporter };
   readonly invited: WaitingInvitationSource;

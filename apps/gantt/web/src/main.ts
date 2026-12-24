@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The composition root: the session first, then the server as the source of the plan, settings, the workspace's setup, payments, procurements, decisions about problems and the connected AI clients, wired to the page.
+ * The composition root: the session first, then the server as the source of all the page shows and keeps, wired to it.
  *
  * @remarks
  * Bundled into `dist/host.js`.
@@ -119,7 +119,7 @@ const workspaces = { source: httpWorkspaces(fetchHere), reporter };
 const [invited, store] = [httpWaitingInvitations(fetchHere), kept.profile];
 const asides = asidesOf(window, { workspaces, invited, store, enter });
 
-/** The switcher's wiring: a switch at the server then a reload, the steps of an add, signing in again, drawing again. */
+/** The switcher's wiring: a switch at the server then a reload, an add's steps, signing in again, drawing again. */
 const switcherWiring = {
   switching: { ...workspaces, reload: reloadHere, go: goTo },
   add: (): void => {
@@ -133,7 +133,7 @@ const switcherWiring = {
   },
 };
 
-/** What the workspace's owner alone does in its settings: delete it, then the copy's start; the example's delete draws again. */
+/** What the workspace's owner alone does in its settings: delete it, then the copy's start; delete the example. */
 const ownerActs: OwnerActs = {
   remove: (asked) => deleteWorkspace({ workspace: httpWorkspace(fetchHere), reporter, go: goTo }, asked),
   redraw: switcherWiring.redraw,
@@ -145,7 +145,7 @@ interface Entered extends Pick<SignedInHere, 'refusal'> {
   readonly workspaces: EnteredWorkspaces;
 }
 
-/** The person signed in, or entered by name, as the page shows them: here, their way out, who they are in the tracker. */
+/** The person who entered, as the page shows them: here, their way out, who they are in the tracker. */
 function signedInHere(session: PageSession, entered: Entered): SignedInHere | null {
   if (session.person === null) return null;
   const tracker = matchProps(entered.offer, keepMatch);
@@ -154,7 +154,7 @@ function signedInHere(session: PageSession, entered: Entered): SignedInHere | nu
   return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker, switcher, refusal };
 }
 
-/** The parts only the page opened for a person has, and what it shows even over an open window; the rest are the page's own keepers. */
+/** What only the page opened for a person has, and shows even over an open window; the rest is the page's own. */
 type OpenedParts = Pick<Parameters<typeof rereading>[0], 'team' | 'workspaces' | 'draw'> & {
   readonly readOver: () => Promise<void>;
 };

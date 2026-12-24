@@ -45,7 +45,9 @@ function textsOf(body: unknown, field: string): readonly string[] | null {
   return texts.length === listed.length ? texts : null;
 }
 
-/** The names a copy on its own machine keeps: none when the answer has no such field, null when it is no list of texts. */
+/**
+ * The names a copy on its own machine keeps: none when the answer has no such field, null when it is no list of texts.
+ */
 function namesOf(body: unknown): readonly string[] | null {
   return fieldOf(body, 'names') === undefined ? [] : textsOf(body, 'names');
 }
@@ -57,7 +59,8 @@ function roleOf(person: unknown): WorkspaceRole | null {
 }
 
 /**
- * The person, when the answer names them with a name, an email or null, a member id or null, a role, and a photo or null.
+ * The person, when the answer names them with a name, an email or null, a member id or null, a role, and a photo or
+ * null.
  *
  * @remarks
  * Rights the page cannot read are none, so it offers nothing the server may refuse.
@@ -103,8 +106,8 @@ function accountOf(body: unknown): WaitingAccount | null {
 }
 
 /**
- * What the answer adds to the person and the ways: that the copy is empty, that who asks is not in the workspace, or the
- * account in none.
+ * What the answer adds to the person and the ways: that the copy is empty, that who asks is not in the workspace, or
+ * the account in none.
  */
 function asideOf(reply: Reply, body: unknown): Pick<PageSession, 'isEmpty' | 'outsider' | 'waiting'> {
   const [outsider, waiting] = [outsiderOf(reply, body), isInNone(reply, body) ? accountOf(body) : null];

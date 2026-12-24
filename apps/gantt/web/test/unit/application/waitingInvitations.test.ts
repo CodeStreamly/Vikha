@@ -15,7 +15,7 @@ async function accepting(answers: Parameters<typeof fakeWaiting>[0]) {
   return { outcome, steps, reports: heard.reports };
 }
 
-void test('AC3: an invitation accepted opens the first visit, at the workspace’s own address where it has one', async () => {
+void test('AC3: an invitation accepted opens the first visit, at the workspace’s address if it has one', async () => {
   const [placed, plain] = [await accepting({ url: 'https://acme.vikha.local' }), await accepting({})];
   assert.deepEqual(
     [placed.steps, plain.steps],
@@ -36,7 +36,7 @@ void test('AC3: an accept the server refuses is reported and rejects with its re
   );
 });
 
-void test('AC3: the invitations are read as the server lists them; when it does not, that is reported and none wait', async () => {
+void test('AC3: the invitations are read as the server lists them; a failure is reported, and none wait', async () => {
   const [heard, waiting] = [reporter(), [makeWaitingInvitation()]];
   const read = await readInvitations(fakeWaiting({ list: waiting }).source, heard);
   const unread = await readInvitations(fakeWaiting({ list: new Error('HTTP 502') }).source, heard);

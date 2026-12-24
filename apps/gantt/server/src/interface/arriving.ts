@@ -6,8 +6,8 @@
  *
  * @remarks
  * A person in more than one workspace, or whom an invitation waits for, chooses when the sign-in ends on the start of
- * the copy's own address: no workspace is entered or open then and no day is kept, so the page shows the list of theirs. A workspace's own address
- * and any other page have chosen already.
+ * the copy's own address: no workspace is entered or open then and no day is kept, so the page shows the list of
+ * theirs. A workspace's own address and any other page have chosen already.
  */
 import type { ErrorReporter } from '../application/ports.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
@@ -17,7 +17,9 @@ import { choosing, entering } from './leftSignIns.ts';
 import type { ServedWorkspaces } from './services.ts';
 import { cameInto } from './visits.ts';
 
-/** A sign-in just made: whose, as the browser is to keep it, the workspace it would open, whether it ends on the start. */
+/**
+ * A sign-in just made: whose, as the browser is to keep it, the workspace it would open, whether it ends on the start.
+ */
 interface Arrival {
   readonly email: string;
   readonly signIn: KeptSignIn;
@@ -31,7 +33,10 @@ async function isToChoose(served: ServedWorkspaces, { email, signIn }: Arrival):
   return served.switcher.shouldChoose(email, isInvited);
 }
 
-/** The Set-Cookie lines that keep the sign-in: with its workspace open and the day kept, or for its person to choose one. */
+/**
+ * The Set-Cookie lines that keep the sign-in: with its workspace open and the day kept, or for its person to choose
+ * one.
+ */
 export async function arriving(
   c: Ctx,
   { served, reporter }: { readonly served: ServedWorkspaces; readonly reporter: ErrorReporter },

@@ -51,7 +51,7 @@ test('AC3: an account with only an invitation signs in and finds it, with the wo
   assert.deepEqual([to, status, body], ['/', 200, { invitations: [waiting] }]);
 });
 
-test('AC3: accepting lets the account in, opens the workspace, keeps the day, and the invitation waits no more', async () => {
+test('AC3: accepting lets the account in, opens the workspace, keeps the day and uses the invitation up', async () => {
   const copy = await omarWaits();
   copy.named.first.calendar.demo = '2026-12-09';
   const { status, body } = await acceptAt(copy.browser);
@@ -129,7 +129,7 @@ test('AC3: somebody not signed in sees no invitation and accepts none', async ()
   );
 });
 
-test('AC3: an accept of one accepted before, of none kept there and of a malformed one is refused with its reason', async () => {
+test('AC3: an accept of one used, of none kept there and of a malformed one is refused with its reason', async () => {
   const copy = await omarWaits();
   await acceptAt(copy.browser);
   const again = await acceptAt(copy.browser);
@@ -155,7 +155,7 @@ test('AC3: a session renewed while the invitations are read or accepted is kept'
   assert.deepEqual(statuses, [200, 200]);
 });
 
-test('AC3: the workspace opens under the account that accepted, out of any other sign-in that had entered it', async () => {
+test('AC3: the workspace opens under the account that accepted, out of any other sign-in that entered it', async () => {
   const copy = await waitingCopy();
   await invited(copy);
   const dana = heldAs(copy, makeSignedIn());

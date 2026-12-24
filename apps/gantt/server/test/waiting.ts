@@ -9,7 +9,8 @@
  */
 import { workspaceMember } from '@vikha/domain';
 import { InvitationService } from '../src/application/invitations.ts';
-import { doorOf, SignInService } from '../src/application/signIn.ts';
+import { SignInService } from '../src/application/signIn.ts';
+import { doorOf } from '../src/application/signInDoor.ts';
 import type { SignedIn } from '../src/application/signInPorts.ts';
 import type { KeptSignIn } from '../src/application/switcher.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';

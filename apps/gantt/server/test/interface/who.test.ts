@@ -109,7 +109,7 @@ test('a local copy asks who enters, by name only, before anyone has', async () =
   ]);
 });
 
-test('AC1: the name typed is kept in a closed cookie of its own with the workspace it entered, which opens', async () => {
+test('AC1: the name typed is kept in a closed cookie of its own with the workspace entered, which opens', async () => {
   const send = await appOver();
   const [status, entered, cookie] = await send({ path: '/api/who', body: { name: '  Ola Berg ' } });
   const root = folder();
@@ -131,7 +131,7 @@ test('AC1: the name typed is kept in a closed cookie of its own with the workspa
   );
 });
 
-test('#371: a name entered in another copy, installed anew with its own key, is not taken; the session asks for one', async () => {
+test('#371: a name entered in another copy, with its own key, is not taken; the session asks for one', async () => {
   const [before, anew] = [await appOver(), await appOver({ names: new Sealer(makeKey(9)) })];
   const [, , cookie] = await before({ path: '/api/who', body: { name: 'Ola Berg' } });
   assert.deepEqual(
@@ -140,7 +140,7 @@ test('#371: a name entered in another copy, installed anew with its own key, is 
   );
 });
 
-test('#371: a name kept the way a browser kept it before several sign-ins carries no mark, so the session asks', async () => {
+test('#371: a name kept as a browser kept it before several sign-ins has no mark, so the session asks', async () => {
   const send = await appOver();
   assert.deepEqual(await send({ path: '/api/session', cookie: 'vikha_who=T2xh' }), [
     401,
@@ -187,7 +187,7 @@ test('the one person of an empty local copy owns its new demo, in its PM seat', 
   assert.deepEqual([status, body, copy.isEmpty()], [200, { person: makeLocalOwner('Ola Berg', 'pm-1') }, false]);
 });
 
-test('a name entered into a copy whose one workspace is owned by someone else is refused 403 and sets no cookie', async () => {
+test('a name entered into a copy whose one workspace is someone else’s is refused 403, with no cookie', async () => {
   const { copy } = await openKeptCopy();
   await copy.enter(makeEmail());
   const send = await appOver({ workspace: copy, entry: makeEntry(copy) });
@@ -210,7 +210,7 @@ test('a body that is not a name is refused 400 and sets no cookie', async () => 
   );
 });
 
-test('AC5: a copy without sign-in on a public name refuses everything but its health, whatever host is named', async () => {
+test('AC5: a copy without sign-in on a public name refuses all but its health, whatever host is named', async () => {
   const send = await appOver({}, [PUBLIC]);
   const paths = ['/api/session', '/api/plan', '/api/who', '/'];
   const asked = [
@@ -233,13 +233,15 @@ test('a request that names no host is refused before anything is asked of it', a
   assert.deepEqual([answer.status, await answer.json()], [403, { error: 'This server answers only on this machine' }]);
 });
 
-/** The app with Google sign-in set up over a kept copy on these names, Dana signed in with the access token `access-5`. */
+/**
+ * The app with Google sign-in set up over a kept copy on these names, Dana signed in with the access token `access-5`.
+ */
 async function withSignIn(hosts: readonly string[] = LOCAL): Promise<(sent: Sent) => Promise<Read>> {
   const { copy, signIn, team } = await signedInCopy();
   return appOver({ signIn, workspace: copy, entry: makeEntry(copy), team }, hosts);
 }
 
-test('a local copy with sign-in offers the name beside it, and the person entered by name passes the guard', async () => {
+test('a local copy with sign-in offers the name beside it, and one entered by name passes the guard', async () => {
   const send = await withSignIn();
   const before = await send({ path: '/api/session' });
   const [entered, , cookie] = await send({ path: '/api/who', body: { name: 'Ola' } });
@@ -259,7 +261,7 @@ test('a local copy with sign-in offers the name beside it, and the person entere
 /** The cookie a browser would hold had someone entered as Ola: forged, since a public copy never sets it. */
 const FORGED = 'vikha_who=T2xh';
 
-test('AC5: a public copy with sign-in offers only its sign-in, no names, and a forged name opens nothing, even asked as localhost', async () => {
+test('AC5: a public copy offers only its sign-in, and a forged name opens nothing, even as localhost', async () => {
   const send = await withSignIn([PUBLIC]);
   const answers = await Promise.all(
     [PUBLIC, 'localhost'].flatMap((host) => [

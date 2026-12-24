@@ -17,7 +17,7 @@ function switcherWith(ids: readonly string[]): WorkspaceSwitcher {
   );
 }
 
-test('AC1: a person in two workspaces chooses where to go; one in a single workspace, or in none, does not', async () => {
+test('AC1: a person in two workspaces chooses where to go; one in a single one, or in none, does not', async () => {
   const theirs = [['acme-1', 'lumen-1'], ['acme-1'], []];
   const choices = theirs.map((ids) => switcherWith(ids).shouldChoose(makeEmail(), false));
   assert.deepEqual(await Promise.all(choices), [true, false, false]);

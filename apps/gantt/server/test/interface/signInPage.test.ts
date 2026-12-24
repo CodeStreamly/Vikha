@@ -10,7 +10,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { doorOf, SignInService } from '../../src/application/signIn.ts';
+import { SignInService } from '../../src/application/signIn.ts';
+import { doorOf } from '../../src/application/signInDoor.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import { CountingSecrets } from '../access.ts';
 import { authorizeQuery } from '../authorizing.ts';
@@ -57,12 +58,12 @@ function begunOn(page: string): string {
   return `vikha_verifier=${Buffer.from(JSON.stringify({ ...makeProof(), page })).toString('base64url')}`;
 }
 
-test('with a sign-in server, a person who signs in from the delete page is back on it, its workspace still named', async () => {
+test('with a sign-in server, a sign-in from the delete page is back on it, its workspace still named', async () => {
   const send = await serverCopy();
   assert.equal(await endedOn(send, PAGE, 'code=code-1'), PAGE);
 });
 
-test("with the copy's own client, a person who signs in from the delete page is back on it through the registered address", async () => {
+test("with the copy's own client, a sign-in from the delete page is back on it by the registered address", async () => {
   const { send } = await openChangingCopy(makeCopyClient());
   const started = await send({ url: startFrom(PAGE) });
   const to = new URL(started.headers.get('location') ?? '');
@@ -126,7 +127,7 @@ test('a code the server refuses goes back with its reason to the page the sign-i
   assert.equal(await endedOn(await serverCopy(), PAGE, 'code=code-9'), `${PAGE}&signIn=The%20code%20is%20not%20valid`);
 });
 
-test('#433 AC5: a sign-in from a link to a page of the plan ends on that page, its reason before the page when refused', async () => {
+test('#433 AC5: a sign-in from a link to a page of the plan ends on it, a refusal with its reason first', async () => {
   const send = await serverCopy();
   const link = '/#/project?item=prj:p1';
   const cancelled = 'error=access_denied&error_description=Cancelled';
@@ -139,7 +140,7 @@ test('#433 AC5: a sign-in from a link to a page of the plan ends on that page, i
 /** An AI client's request in the consent window, as the window starts a sign-in from it. */
 const REQUEST = `/connect?${authorizeQuery()}`;
 
-test("a person who signs in from the consent window is back on the client's request, whole, and so is one who cancelled", async () => {
+test("a sign-in from the consent window, cancelled too, is back on the client's request, whole", async () => {
   const send = await serverCopy();
   const cancelled = 'error=access_denied&error_description=The+person+cancelled';
   assert.deepEqual(
@@ -148,6 +149,6 @@ test("a person who signs in from the consent window is back on the client's requ
   );
 });
 
-test('the authorization endpoint itself is no page a sign-in ends on: it may send the browser on to a client', async () => {
+test('the authorization endpoint is no page a sign-in ends on: it may send the browser on to a client', async () => {
   assert.equal(await endedOn(await serverCopy(), `/mcp/authorize?${authorizeQuery()}`, 'code=code-1'), '/');
 });

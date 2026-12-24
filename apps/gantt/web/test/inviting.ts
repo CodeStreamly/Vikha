@@ -63,7 +63,10 @@ export function makeWaitingInvitation(over: Partial<WaitingInvitation> = {}): Wa
   return { workspace: { id: 'ws-1', name: 'Acme' }, logo: null, by: 'Dana', email: makeEmail('omar'), ...over };
 }
 
-/** How the fake of the waiting invitations answers: its list (an Error refuses it), an accept's refusal, the address opened. */
+/**
+ * How the fake of the waiting invitations answers: its list (an Error refuses it), an accept's refusal, the address
+ * opened.
+ */
 interface WaitingAnswers {
   readonly list?: readonly WaitingInvitation[] | Error;
   readonly refusal?: Error;

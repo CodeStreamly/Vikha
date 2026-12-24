@@ -4,10 +4,10 @@
  * Who a request comes from: the person of the sign-in it is served through, who is in a workspace of the copy; and,
  * where the copy asks for the account alone, one that is in none (#388).
  *
- * @security an account in no workspace - it is told so and may make a workspace on a copy on its own machine; every
- * other route is asked for with `requestPerson`, to which it is nobody
+ * @security an account in no workspace - it is told so, may sign out, and may make a workspace on a copy on its own
+ * machine; every other route is asked for with `requestPerson`, to which it is nobody
  */
-import type { Carried, SignInService } from '../application/signIn.ts';
+import type { Carried } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
 import { personAt } from './addressedPerson.ts';
@@ -66,29 +66,35 @@ function sessionOf(c: Ctx, by: KeptSignIn | null): Carried | null {
   return by.way.kind === 'account' ? by.way.session : null;
 }
 
-/** The account of the sign-in the request is served through, and whether it is in a workspace; null when it is none. */
-async function accountAsking(
-  c: Ctx,
-  signIn: SignInService,
-): Promise<{ readonly found: Found; readonly isIn: boolean } | null> {
-  const chosen = chosenSignIn(c, keptSignIns(c));
+/** The sign-in the request is served through, and the session of its account. */
+interface Through {
+  readonly by: KeptSignIn | null;
+  readonly asked: string | null;
+  readonly session: Carried;
+}
+
+/** The account's sign-in a request at the copy's own address is served through; null for a name, none, or elsewhere. */
+function accountThrough(c: Ctx): Through | null {
+  const chosen = c.get('at') === undefined ? chosenSignIn(c, keptSignIns(c)) : null;
   const session = chosen === null ? null : sessionOf(c, chosen.by);
-  const known = session === null ? null : await signIn.account(session);
-  if (chosen === null || session === null || known === null) return null;
-  const isIn = (await signIn.who(known.renewed ?? session)) !== null;
-  return { found: { ...known, ...chosen, name: null }, isIn };
+  return chosen === null || session === null ? null : { by: chosen.by, asked: chosen.asked, session };
 }
 
 /**
  * Who the request comes from, an account in no workspace met as well: at the copy's own address only.
  *
  * @remarks
- * The account is asked first and its place in a workspace after, with the session as renewed: `who` renews a session
- * as well and answers nobody for an account in none, which would lose the tokens it was renewed with.
+ * The account's token is checked once, for who it is and for whether it is in a workspace, so a session renewed by the
+ * check is kept for an account in none too.
  */
 export async function personOrAccount(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Met> {
-  const isHere = c.get('at') === undefined && doors.signIn !== null;
-  const account = isHere ? await accountAsking(c, doors.signIn) : null;
-  if (account === null) return { found: await requestPerson(c, doors, served), outside: null };
-  return account.isIn ? { found: account.found, outside: null } : { found: null, outside: account.found };
+  const { signIn } = doors;
+  const through = accountThrough(c);
+  if (signIn === null || through === null) return { found: await requestPerson(c, doors, served), outside: null };
+  const { session, ...chosen } = through;
+  const standing = await signIn.standing(session);
+  if (standing === null) return { found: null, outside: null };
+  const { isIn, ...known } = standing;
+  const account = { ...known, ...chosen, name: null };
+  return isIn ? { found: account, outside: null } : { found: null, outside: account };
 }

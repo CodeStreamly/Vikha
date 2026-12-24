@@ -67,7 +67,7 @@ async function withSignIn(): Promise<(sent: Sent) => Promise<Read>> {
   return appOver({ signIn, ...makeCopyServices(copy), team });
 }
 
-test('nobody entered is told to enter first, and the person entered by name is offered the tracker people', async () => {
+test('nobody entered is told to enter first, and one entered by name is offered the tracker people', async () => {
   const send = await appOver();
   const before = await send({ path: '/api/match' });
   const [, , cookie] = await send({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });

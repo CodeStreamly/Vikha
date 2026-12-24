@@ -59,7 +59,7 @@ function makePeople(count: number): ReturnType<typeof makeTeamToml>['person'] {
   }));
 }
 
-test('AC1: a counted database counts each statement a store sends, raw and inside a transaction, not the transaction itself', async () => {
+test('AC1: a counted database counts each statement sent, raw or in a transaction, not the transaction', async () => {
   await withMigrated(async (db) => {
     const counted = await queriesOf(db, async (counting) => {
       await sql`SELECT 1`.execute(counting);
@@ -168,7 +168,7 @@ test('AC3: keeping a team of one person and of twenty take the same number of qu
   });
 });
 
-test('AC2: deleting a procurement with one step in its log and with twenty takes the same number of queries', async () => {
+test('AC2: deleting a procurement with one step in its log and with twenty takes as many queries', async () => {
   const entry = (action: CostAction): LogEntry<CostAction> => makeLogEntry(action, { summary: 's', comment: 'c' });
   await withWorkspace(async (db) => {
     const store = new DbCosts(db, COPY_WORKSPACE);
@@ -194,7 +194,7 @@ function makeTokens(from: number, to: number, grant: string): IssuedToken[] {
   );
 }
 
-test('AC3: starting a grant and turning its refresh token take the same number of queries for one token and for twenty', async () => {
+test('AC3: starting a grant and turning its refresh token take as many queries for one token as twenty', async () => {
   await withWorkspace(async (db) => {
     const counted = (call: (store: DbAgentAccess) => Promise<unknown>): Promise<number> =>
       queriesOf(db, (counting) => call(new DbAgentAccess(counting, COPY_WORKSPACE)));
@@ -229,7 +229,7 @@ test('a project is changed in the same number of queries beside one and beside t
   });
 });
 
-test('assigning a payment with its name remembered among one project and among twenty takes the same number of queries', async () => {
+test('assigning a payment with its name remembered takes as many queries among one project as twenty', async () => {
   await withWorkspace(async (db) => {
     await new DbPayments(db, COPY_WORKSPACE).load(makePayments(1, 2), '2026-12-01T10:00');
     const run = async (id: string, count: number): Promise<number> => {

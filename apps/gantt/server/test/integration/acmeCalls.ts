@@ -6,7 +6,8 @@
  *
  * @remarks
  * A route is named as the app registers it (`METHOD path`), so the test can hold the routes called against the routes
- * registered. Writes aim at the ids both workspaces hold (the first payment, the first procurement, an email); the person enters by name.
+ * registered. Writes aim at the ids both workspaces hold (the first payment, the first procurement, an email); the
+ * person enters by name.
  */
 import { z } from 'zod';
 import { makeAgentCost, makeAgentReceipt, makeEmail, CALLBACK } from '../factories.ts';
@@ -103,7 +104,9 @@ function makeAcmeRename(): Record<string, unknown> {
   return { project: { name: 'Acme Shop', code: 'SHOP' }, seen: 0, change: makeProjectChange() };
 }
 
-/** Decide as the page does: the website's check for late work, a problem that is not there, a task shared by the team. */
+/**
+ * Decide as the page does: the website's check for late work, a problem that is not there, a task shared by the team.
+ */
 async function decideEverything(browser: AcmeBrowser): Promise<void> {
   const check = { check: { rule: 'overdue', project: 'acmewebsite' }, change: makeDecisionChange('check.off') };
   const problem = { problem: { id: 'overdue:NO-1' }, change: makeDecisionChange('problem.dismiss') };
@@ -133,7 +136,10 @@ export async function readEverything(browser: AcmeBrowser): Promise<void> {
   await browser.follow('GET /api/changes', toCopy('/api/changes'));
 }
 
-/** Write as the page does: settings, receipts on the first payment, a fee, a project's name, her own name, her leave, her card and a note, a refresh, a report, updates, a person, a match, the workspace, a new one. */
+/**
+ * Write as the page does: settings, receipts on the first payment, a fee, a project's name, her own name, her leave,
+ * her card and a note, a refresh, a report, updates, a person, a match, the workspace, a new one.
+ */
 export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send(
     'PUT /api/settings',
@@ -161,7 +167,10 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/workspaces', posted('/api/workspaces', { name: 'Acme Annex' }));
 }
 
-/** Invite Lee, whom Quillbrook invited too, open his link, and be refused by it: whoever entered by name proves no address. */
+/**
+ * Invite Lee, whom Quillbrook invited too, open his link, and be refused by it: whoever entered by name proves no
+ * address.
+ */
 export async function inviteEverything(browser: AcmeBrowser): Promise<void> {
   const lee = makeInvitee({ name: 'Lee', email: makeEmail('lee') });
   const { link } = SENT.parse(JSON.parse(await browser.send('POST /api/invitations', posted('/api/invitations', lee))));
@@ -195,7 +204,10 @@ export async function connectEverything(browser: AcmeBrowser, quillbrook: Plante
   await browser.send('GET /mcp/consent', toCopy(`/mcp/consent?${theirs}`), "GET /mcp/consent of Quillbrook's client");
 }
 
-/** List the connected clients, change and disconnect Quillbrook's by its grant, change Acme's own, ask to open Quillbrook. */
+/**
+ * List the connected clients, change and disconnect Quillbrook's by its grant, change Acme's own, ask to open
+ * Quillbrook.
+ */
 export async function manageConnections(browser: AcmeBrowser, quillbrook: Planted): Promise<void> {
   const listed = await browser.send('GET /api/connections', toCopy('/api/connections'), 'GET /api/connections after');
   const ours = CONNECTED.parse(JSON.parse(listed)).clients[0]?.id ?? '';
@@ -207,7 +219,10 @@ export async function manageConnections(browser: AcmeBrowser, quillbrook: Plante
   await browser.send('PUT /api/session', opening, 'PUT /api/session to Quillbrook');
 }
 
-/** Each tool an agent calls, by name, with what it sends: a receipt on the first payment, a procurement, an update, a delete. */
+/**
+ * Each tool an agent calls, by name, with what it sends: a receipt on the first payment, a procurement, an update, a
+ * delete.
+ */
 export function toolCalls(): (readonly [string, Readonly<Record<string, unknown>>])[] {
   return [
     ['read_plan', {}],

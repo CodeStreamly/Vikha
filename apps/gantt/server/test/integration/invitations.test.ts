@@ -39,7 +39,7 @@ function withInvited(
   });
 }
 
-test('AC1: an invitation is kept by its digest with its member invited, and another workspace has no part in it', async () => {
+test('AC1: an invitation is kept by its digest, its member invited, and in no other workspace', async () => {
   await withInvited(async ({ db, store, ids }) => {
     const { rows } = await sql<{ name: string }>`SELECT name FROM workspaces WHERE id = ${ids[0]}::uuid`.execute(db);
     const workspace = { id: ids[0], name: rows[0]?.name ?? '' };
@@ -133,7 +133,7 @@ test('AC7: somebody in the workspace is not invited: nothing is kept, and they s
   });
 });
 
-test('AC3: an open invitation waits for its address with the workspace, its icon and who sent it, and for no other', async () => {
+test('AC3: an open invitation waits for its address alone, with the workspace, its icon and who sent it', async () => {
   await withInvited(async ({ db, store, ids }) => {
     const logo = 'data:image/png;base64,QQ==';
     await sql`UPDATE workspaces SET settings = settings || ${JSON.stringify({ logo })}::jsonb
@@ -145,7 +145,7 @@ test('AC3: an open invitation waits for its address with the workspace, its icon
   });
 });
 
-test('AC3: an address invited into two workspaces has both waiting, the last sent first, and one it joined no more', async () => {
+test('AC3: an address invited into two workspaces has both waiting, the last sent first, until it joins', async () => {
   await withInvited(async ({ store, ids }) => {
     await store.send(ids[1], makeSentInvitation('two'));
     const waiting = async (): Promise<string[]> =>

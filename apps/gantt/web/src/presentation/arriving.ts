@@ -3,8 +3,8 @@
 /**
  * Where a person who opens the copy's page arrives: at an address no workspace has, the page that says so; an
  * invitation at its own address; the list of their invitations when their account is in no workspace; at the start,
- * entering by name on the copy's own machine, the account's sign-in on the internet; once they are in, the list of their
- * workspaces, the steps of making one and the first visit to one joined, each at its address, or the copy itself.
+ * entering by name on the copy's own machine, the account's sign-in on the internet; once they are in, the list of
+ * their workspaces, the steps of making one and the first visit to one joined, each at its address, or the copy itself.
  *
  * @remarks
  * A sign-in started from the workspace switcher and refused comes back to a person who is still in: the copy opens and

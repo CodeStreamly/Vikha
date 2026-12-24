@@ -5,10 +5,10 @@
  * picks from after signing in (#388), and making a new one.
  *
  * @remarks
- * The server keeps which workspace is open (a cookie), so a switch or an add loads the page again: everything it shows is
- * read again from the workspace opened, nothing of the one before is kept, and a later reload opens it again. Where the
- * copy gives its workspaces addresses (#385) the page goes to the one opened instead, since an address shows its own
- * workspace whatever is opened from it.
+ * The server keeps which workspace is open (a cookie), so a switch or an add loads the page again: everything it shows
+ * is read again from the workspace opened, nothing of the one before is kept, and a later reload opens it again. Where
+ * the copy gives its workspaces addresses (#385) the page goes to the one opened instead, since an address shows its
+ * own workspace whatever is opened from it.
  */
 import type { AccessRole } from '@vikha/domain';
 import { orReported } from './fallback.ts';
@@ -56,19 +56,25 @@ export interface AskedWorkspace {
  * The address asked for is not available: taken, also since it was asked about, or kept for Vikha.
  *
  * @remarks
- * `field` is what the design system's WorkspaceSteps and WorkspaceSettingsPage read to go back to the address and say so
- * there.
+ * `field` is what the design system's WorkspaceSteps and WorkspaceSettingsPage read to go back to the address and say
+ * so there.
  */
 export class AddressTakenError extends RequestRefusedError {
   readonly field = 'address';
   override readonly name = 'AddressTakenError';
 }
 
-/** The server's workspace switcher (`GET` and `POST /api/workspaces`, `PUT /api/session`, `GET /api/workspaces/address`). */
+/**
+ * The server's workspace switcher (`GET` and `POST /api/workspaces`, `PUT /api/session`,
+ * `GET /api/workspaces/address`).
+ */
 export interface WorkspaceSource {
   /** Every workspace the browser entered; rejects when the server cannot be reached or answers something else. */
   list(): Promise<readonly WorkspaceRow[]>;
-  /** Open this workspace, its address when it has one to open at; rejects when the server refuses, a workspace no sign-in of this browser belongs to too. */
+  /**
+   * Open this workspace, its address when it has one to open at; rejects when the server refuses, a workspace no
+   * sign-in of this browser belongs to too.
+   */
   open(id: string): Promise<string | null>;
   /**
    * Make a workspace as asked, owned by the person, and open it as `open` does; rejects with an
@@ -101,7 +107,10 @@ export interface Switching extends Adding {
   readonly reload: () => void;
 }
 
-/** Open another workspace, then go to its address, or reload the page onto it when it has none; false when the server refused and the page stays. */
+/**
+ * Open another workspace, then go to its address, or reload the page onto it when it has none; false when the server
+ * refused and the page stays.
+ */
 export async function switchWorkspace(at: Switching, id: string): Promise<boolean> {
   let url: string | null;
   try {
@@ -115,7 +124,7 @@ export async function switchWorkspace(at: Switching, id: string): Promise<boolea
   return true;
 }
 
-/** Go to the workspace the server opens: its address, else the page's start; its refusal rejects, and the page stays. */
+/** Go to the workspace the server opens: its address, else the start; its refusal rejects, and the page stays. */
 async function goToOpened(at: Pick<Adding, 'go'>, opened: Promise<string | null>): Promise<void> {
   at.go((await opened) ?? START);
 }
@@ -154,7 +163,7 @@ export async function addWorkspace(at: Adding, asked: AskedWorkspace): Promise<v
   );
 }
 
-/** Whether a new workspace may have this address, as the steps ask it; a question that fails is reported and rejects. */
+/** Whether a new workspace may have this address, as the steps ask; a question that fails is reported and rejects. */
 export async function askAddress(at: Asking, address: string): Promise<{ readonly ok: boolean }> {
   return { ok: await reported(at.reporter, 'ask whether an address is free', () => at.source.isFree(address)) };
 }
@@ -185,13 +194,17 @@ export function mustPick(rows: readonly WorkspaceRow[] | null, invitations: read
   return isNoneOpen(rows) && (rows.length > 1 || invitations.length > 0);
 }
 
-/** The person's own workspace among these, to go back to: the one open, else the first they can go to; null for none. */
+/**
+ * The person's own workspace among these, to go back to: the one open, else the first they can go to; null for none.
+ */
 export function ownIn(rows: readonly WorkspaceRow[] | null): WorkspaceRow | null {
   const live = rows?.filter((row) => !row.expired) ?? [];
   return live.find((row) => row.current) ?? live.find((row) => row.url !== null) ?? null;
 }
 
-/** What follows each workspace's own part of its address (`.vikha.local`); null when the copy gives its workspaces none. */
+/**
+ * What follows each workspace's own part of its address (`.vikha.local`); null when the copy gives its workspaces none.
+ */
 export function endingOf(rows: readonly WorkspaceRow[] | null): string | null {
   const url = rows?.find((row) => row.url !== null)?.url ?? null;
   if (url === null) return null;

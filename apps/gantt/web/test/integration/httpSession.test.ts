@@ -97,7 +97,7 @@ void test('a person with no role, or a role the page does not know, is refused',
   assert.deepEqual(refusals, ['The session could not be read: HTTP 200', 'The session could not be read: HTTP 200']);
 });
 
-void test('#361: a Google account’s photo is read with the person, and an answer whose photo is no text is refused', async () => {
+void test('#361: an account’s photo is read with the person; an answer whose photo is no text is refused', async () => {
   const person = makeSignedInPerson({ picture: 'https://photos.acme.example/dana.png' });
   const read = await httpSession(fakeServer(200, { person, ways: ['google'] }).fetchFn).read();
   const refused = await readOutcome(200, { person: { ...person, picture: 7 }, ways: [] });
@@ -134,7 +134,7 @@ void test('#379 AC4: after a sign-out the session lists the copy names again, th
   assert.deepEqual([session.person, session.names], [null, ['Dana Reyes']]);
 });
 
-void test('#385 AC5: at an address no workspace has, the session is nobody’s and names the copy’s own address', async () => {
+void test('#385 AC5: at an address no workspace has, the session is nobody’s, naming the copy’s address', async () => {
   const body = { error: 'There is no workspace at this address', reason: 'no-workspace', home: 'https://vikha.local' };
   const session = await httpSession(fakeServer(404, body).fetchFn).read();
   assert.deepEqual(session, { person: null, ways: [], names: [], home: 'https://vikha.local' });
@@ -153,7 +153,7 @@ void test('#266: a copy with no workspace yet says so with its session, and any 
   assert.deepEqual(read, [{ ...nobody, isEmpty: true }, nobody, nobody]);
 });
 
-void test('#385 AC4: a person who is not in the workspace at the address is nobody there, told as whom and why', async () => {
+void test('#385 AC4: a person not in the workspace at the address is nobody there, told as whom and why', async () => {
   const refused = { error: 'You are not in the workspace at this address', reason: 'not-a-member', ways: ['google'] };
   const bodies = [{ ...refused, email: makeEmail('omar') }, { ...refused, email: null }, refused];
   const read = await Promise.all(bodies.map((body) => httpSession(fakeServer(403, body).fetchFn).read()));
@@ -164,13 +164,15 @@ void test('#385 AC4: a person who is not in the workspace at the address is nobo
   );
 });
 
-/** The server's answer to an account that is in no workspace: Omar's, who may make none here; `over` changes some of it. */
+/**
+ * The server's answer to an account that is in no workspace: Omar's, who may make none here; `over` changes some of it.
+ */
 function makeInNone(over: object = {}): object {
   const told = { error: 'This account is in no workspace', reason: 'no-workspace', add: false };
   return { ...told, account: { name: 'Omar', email: makeEmail('omar') }, ways: ['google'], ...over };
 }
 
-void test('#388 AC4: an account in no workspace is nobody, told who it is and whether it may make a workspace here', async () => {
+void test('#388 AC4: an account in no workspace is nobody, told who it is and whether it may make one', async () => {
   const bodies = [makeInNone(), makeInNone({ add: true, ways: ['google', 'name'], names: ['Ola'] })];
   const read = await Promise.all(bodies.map((body) => httpSession(fakeServer(403, body).fetchFn).read()));
   const waiting = { name: 'Omar', email: makeEmail('omar') };
@@ -191,7 +193,7 @@ void test('#388 AC4: an account in no workspace the server does not name in full
   assert.deepEqual(read, Array<object>(4).fill({ person: null, ways: ['google'], names: [] }));
 });
 
-void test('#388 AC4: an account in no workspace is told so by a 403 alone; at an address no workspace has it is no session', async () => {
+void test('#388 AC4: an account in none is told so by a 403 alone, never at an address no workspace has', async () => {
   assert.equal(await readOutcome(404, makeInNone()), 'The session could not be read: HTTP 404');
 });
 

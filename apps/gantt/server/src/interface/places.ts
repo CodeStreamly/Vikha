@@ -7,8 +7,8 @@
  * A copy whose settings give it every name under its own (`domain/copyHosts.ts`) serves each workspace at its address.
  * Everything the server answers there but the page's files and `/health` is of that workspace or refused: 404
  * `{"error", "reason": "no-workspace", "home"}` when no workspace has the address, `home` the copy's own address;
- * 403 `{"error", "reason": "not-a-member"}` for a person signed in who is not in it, who is told nothing more. The page's
- * files come at any address, so the page can say so.
+ * 403 `{"error", "reason": "not-a-member"}` for a person signed in who is not in it, who is told nothing more. The
+ * page's files come at any address, so the page can say so.
  *
  * An address its workspace left (#387) leads to the workspace until another one takes it: a page asked for there is
  * sent to the same page at the address it has now (302, kept by no cache), and everything else is answered as at that

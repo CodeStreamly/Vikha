@@ -17,6 +17,7 @@ import type { Hono, MiddlewareHandler } from 'hono';
 import { photoOfEntered } from '../application/profiles.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { SignedIn } from '../application/signInPorts.ts';
+import { answeredInNone } from './accountInNone.ts';
 import { firstOpened, openedLines } from './addressedPerson.ts';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
 import { bare, cookie, cookieOf } from './cookies.ts';
@@ -50,6 +51,9 @@ const OPEN_ROUTES = [
   'POST /api/invitations/accept-open',
 ];
 
+/** The route that ends a sign-in, an account's in no workspace too: the session is its own (#388). */
+const OWN_ROUTES = ['POST /api/sign-out'];
+
 /** The routes an account in no workspace may ask for on a copy on its own machine: they make it a workspace (#388). */
 const MAKING_ROUTES = ['POST /api/workspaces', 'GET /api/workspaces/address'];
 
@@ -72,9 +76,14 @@ function isClosed(c: Ctx): boolean {
   return (path.startsWith('/api/') && !isOpen) || path === '/mcp/consent';
 }
 
-/** The person a closed route is asked for by: in a workspace, or an account in none where it may make one here. */
+/**
+ * The person a closed route is asked for by: in a workspace, or an account in none where the route is its own.
+ *
+ * @security an account in no workspace - it signs out, and on a copy on its own machine alone makes a workspace
+ */
 async function closedFor(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Found | null> {
-  if (!isLocalCopy(c) || !isAmong(c, MAKING_ROUTES)) return requestPerson(c, doors, served);
+  const isAccounts = isAmong(c, OWN_ROUTES) || (isLocalCopy(c) && isAmong(c, MAKING_ROUTES));
+  if (!isAccounts) return requestPerson(c, doors, served);
   const { found, outside } = await personOrAccount(c, doors, served);
   return found ?? outside;
 }
@@ -114,7 +123,9 @@ export function signedInPerson(c: Ctx): SignedIn {
   return keptBy(c, 'signedIn', 'the session guard');
 }
 
-/** The person a request comes from: on a copy without sign-in the one entered by name, if any; else the signed-in one. */
+/**
+ * The person a request comes from: on a copy without sign-in the one entered by name, if any; else the signed-in one.
+ */
 export function askingPerson(c: Ctx, services: Services): SignedIn | null {
   return services.signIn === null ? (c.get('signedIn') ?? null) : signedInPerson(c);
 }
@@ -166,13 +177,6 @@ async function namesHere(c: Ctx, services: Services): Promise<{ names?: string[]
   return isLocalCopy(c) ? { names: await services.entry.known() } : {};
 }
 
-/** What an account in no workspace is told (#388): who it is, the ways in, and whether it may make a workspace here. */
-function inNoWorkspace(c: Ctx, { person }: Found, ways: object): Response {
-  const account = { name: person.name, email: person.email };
-  const told = { error: 'This account is in no workspace', reason: 'no-workspace', account };
-  return json(c, 403, { ...told, ...ways, add: isLocalCopy(c) });
-}
-
 /** The answer about this person's session, with the cookies that keep it as renewed and list the workspace opened. */
 function toldFor(c: Ctx, found: Found, answer: Response): Response {
   for (const line of openedLines(c, found)) answer.headers.append('Set-Cookie', line);
@@ -191,10 +195,14 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     const { found, outside } = await personOrAccount(c, doors, served);
     if (c.get('chosen')?.isIn === false) return notMember(c, { ways, email: accountOf(found) });
     const names = await namesHere(c, services);
-    if (outside !== null) return toldFor(c, outside, inNoWorkspace(c, outside, { ways, ...names }));
     const about = { ways, empty: services.workspace.isEmpty(), ...names };
+    const nobody = { error, ...about };
+    if (outside !== null) {
+      const asking = { outside, offers: { ways, ...names }, nobody };
+      return toldFor(c, outside, await answeredInNone(c, served, asking));
+    }
     const person = found === null ? null : await viewerIn(found, served);
-    if (found === null || person === null) return json(c, 401, { error, ...about });
+    if (found === null || person === null) return json(c, 401, nobody);
     await cameInto(served, firstOpened(c), found.person.email);
     return toldFor(c, found, json(c, 200, { person, ...about }));
   });

@@ -6,8 +6,8 @@
  *
  * @remarks
  * The start shows it too, when none of their workspaces is open and there are several or an invitation waits
- * (`mustPick`): the server leaves them all closed at a sign-in that ends there. A pick opens the workspace at the server,
- * then its address. An account in no workspace gets the same list, with its invitations or with nothing.
+ * (`mustPick`): the server leaves them all closed at a sign-in that ends there. A pick opens the workspace at the
+ * server, then its address. An account in no workspace gets the same list, with its invitations or with nothing.
  */
 import type { SignInProps } from '../../../design-system/index.d.ts';
 import type { ErrorReporter } from '../application/ports.ts';
@@ -28,7 +28,10 @@ export const PICK_PAGE = '/?pick=workspace';
 /** The window the list mounts into, and the first visit's screen after it. */
 type PickHost = Parameters<typeof mountSignInHere>[0];
 
-/** Whose the list is: the name and address it says (no address when entered by name), and whether they may make a workspace. */
+/**
+ * Whose the list is: the name and address it says (no address when entered by name), and whether they may make a
+ * workspace.
+ */
 interface Whose extends Pick<WaitingAccount, 'name' | 'canAdd'> {
   readonly email: string | null;
 }
@@ -73,7 +76,10 @@ function askAnother(window: PickHost, { session, enter }: PickDeps, go: Go): voi
   mountSignInHere(window, nobody, { enter, page: START });
 }
 
-/** SignIn's props for the list: the workspaces and invitations, whose they are, a pick at the server, the steps, another account. */
+/**
+ * SignIn's props for the list: the workspaces and invitations, whose they are, a pick at the server, the steps, another
+ * account.
+ */
 function listProps(
   window: PickHost,
   { deps, rows, go }: { deps: PickDeps; rows: readonly WorkspaceRow[]; go: Go },

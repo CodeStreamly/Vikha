@@ -101,7 +101,10 @@ class StoreBelonging extends MemoryBelonging {
   }
 }
 
-/** The copy's workspaces over memory, entering by name, the names and the days people came in kept, and the copy's first. */
+/**
+ * The copy's workspaces over memory, entering by name, the names and the days people came in kept, and the copy's
+ * first.
+ */
 export interface NamedMemoryCopy {
   readonly workspaces: CopyWorkspaces;
   readonly names: MemoryEnteredNames;
@@ -136,11 +139,16 @@ export function servedOver(base: Services, named: NamedMemoryCopy): ServedWorksp
     return { ...base, workspace: held, team, entry: named.entryIn(held), plan: plans, money, costs };
   };
   const { store } = named.first;
+  const oldest = async (): Promise<CopyWorkspace | null> => {
+    const beside = named.workspaces.first().isEmpty() ? store.beside[0] : undefined;
+    return beside === undefined ? null : named.workspaces.of(beside.id);
+  };
   return {
     ...oneWorkspace(base),
     first: () => servicesOf(named.workspaces.first()),
     at: (address) => Promise.resolve([store.kept, ...store.beside].find((one) => one?.address === address) ?? null),
     forPerson: async (email, asked) => servicesOf(await named.workspaces.forPerson(email, asked)),
+    registry: async () => servicesOf((await oldest()) ?? named.workspaces.first()),
     switcher: new WorkspaceSwitcher(named.workspaces),
   };
 }

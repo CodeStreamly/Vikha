@@ -48,7 +48,9 @@ export interface Invitation extends Invitee {
   readonly expiresAt: number;
 }
 
-/** An invitation as kept: also whether somebody joined with it, whether a newer one replaced it, and its member's state. */
+/**
+ * An invitation as kept: also whether somebody joined with it, whether a newer one replaced it, and its member's state.
+ */
 export interface KeptInvitation extends Invitation {
   readonly isUsed: boolean;
   readonly isWithdrawn: boolean;

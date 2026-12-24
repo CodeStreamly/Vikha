@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The invitations' factories in `test/inviting.ts`: their defaults written out, fresh each call, one field overridden. */
+/**
+ * The invitations' factories in `test/inviting.ts`: their defaults written out, fresh each call, one field overridden.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { makeInvitedMember, makeOpenInvitation, makeWaitingInvitation } from '../inviting.ts';

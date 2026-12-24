@@ -50,7 +50,9 @@ export function makeSession(overrides: Partial<Session> = {}): Session {
   return { access: 'access-1', refresh: 'refresh-1', ...overrides };
 }
 
-/** A sign-in server in memory: Dana's code, her live access tokens, the refresh tokens it renews, the sessions ended. */
+/**
+ * A sign-in server in memory: Dana's code, her live access tokens, the refresh tokens it renews, the sessions ended.
+ */
 export class MemoryIdentities implements Identities {
   /** None: each answer comes to the address its sign-in began at. */
   readonly returns = null;
@@ -62,6 +64,8 @@ export class MemoryIdentities implements Identities {
   ]);
   /** The access tokens whose sessions were ended. */
   readonly ended: string[] = [];
+  /** The access tokens it was asked about, one entry a check. */
+  readonly checked: string[] = [];
   /** Each answer a browser brought back, and the proof it was brought with. */
   readonly answered: (readonly [SignInAnswer, SignInProof])[] = [];
   /** What each sign-in was begun with. */
@@ -97,6 +101,7 @@ export class MemoryIdentities implements Identities {
 
   /** Whose live access token this is. */
   person(access: string): Promise<SignedIn | null> {
+    this.checked.push(access);
     return Promise.resolve(this.live.get(access) ?? null);
   }
 
@@ -117,7 +122,9 @@ export class MemoryIdentities implements Identities {
   }
 }
 
-/** What the browser brings back from a sign-in: Dana's code, to the copy's own address, with the state it was sent with. */
+/**
+ * What the browser brings back from a sign-in: Dana's code, to the copy's own address, with the state it was sent with.
+ */
 export function makeAnswer(overrides: Partial<SignInAnswer> = {}): SignInAnswer {
   return { code: 'code-1', state: 'secret-2', back: 'https://vikha.local/auth/back', ...overrides };
 }
@@ -155,8 +162,8 @@ export function makePersonNamed(over: Readonly<Record<string, unknown>> = {}): R
 }
 
 /**
- * The session answer for Dana (dev-1) signed in as the workspace's owner, on the copy's own machine (Google and the name
- * offered), the copy not empty.
+ * The session answer for Dana (dev-1) signed in as the workspace's owner, on the copy's own machine (Google and the
+ * name offered), the copy not empty.
  */
 export function makeOwnerSession(): [number, unknown] {
   return [200, { person: makePersonNamed(), ways: ['google', 'name'], empty: false, names: [] }];

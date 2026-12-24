@@ -5,13 +5,13 @@
  * `PUT /api/session`, `apps/gantt/server/src/interface/switcher.ts`) as the page's WorkspaceSource.
  *
  * @remarks
- * The list answers 200 `{"workspaces": [...]}`, refused whole when it holds a row the page cannot read; a row says whose
- * it is (`email`, or `person` for one entered by name), how many are in it (`members`) and the day the person last signed
- * in there (`lastIn`), each null when not known; a switch
+ * The list answers 200 `{"workspaces": [...]}`, refused whole when it holds a row the page cannot read; a row says
+ * whose it is (`email`, or `person` for one entered by name), how many are in it (`members`) and the day the person
+ * last signed in there (`lastIn`), each null when not known; a switch
  * answers 200 and an add 201 with `{"workspace": {"id", "name"}, "url"}`, the workspace opened and the address it opens
- * at, `url` only where the copy gives its workspaces addresses (#385), as in each row of the list; whether an address is
- * free answers 200 `{"ok": true}` or `{"ok": false}`. An add at an address not available answers 409; any other refusal
- * (400, 401, 403, 422) rejects with the server's `error`.
+ * at, `url` only where the copy gives its workspaces addresses (#385), as in each row of the list; whether an address
+ * is free answers 200 `{"ok": true}` or `{"ok": false}`. An add at an address not available answers 409; any other
+ * refusal (400, 401, 403, 422) rejects with the server's `error`.
  */
 import {
   AddressTakenError,
@@ -46,13 +46,17 @@ function comingsOf(value: unknown): Pick<WorkspaceRow, 'members' | 'lastIn'> | n
   return { members, lastIn };
 }
 
-/** What a row says of its workspace and the person in it, every part of it; null when one part is not as it should be. */
+/**
+ * What a row says of its workspace and the person in it, every part of it; null when one part is not as it should be.
+ */
 function shownOf(value: unknown): Omit<WorkspaceRow, 'role' | 'url' | 'current' | 'expired'> | null {
   const [mark, whose, comings] = [markOf(value), whoseOf(value), comingsOf(value)];
   return mark === null || whose === null || comings === null ? null : { ...mark, ...whose, ...comings };
 }
 
-/** The row, when it shows its workspace, the address it opens at or none, a role the page knows or null, and both flags. */
+/**
+ * The row, when it shows its workspace, the address it opens at or none, a role the page knows or null, and both flags.
+ */
 function rowOf(value: unknown): WorkspaceRow | null {
   const [shown, current, expired] = [shownOf(value), fieldOf(value, 'current'), fieldOf(value, 'expired')];
   const said = fieldOf(value, 'role');
@@ -100,7 +104,10 @@ function isSaid(answer: Partial<AddressAnswer>): answer is AddressAnswer {
   return typeof answer.ok === 'boolean';
 }
 
-/** The address of the workspace the reply says it made and opened, as `openedAt` gives it; one not available rejects as that. */
+/**
+ * The address of the workspace the reply says it made and opened, as `openedAt` gives it; one not available rejects as
+ * that.
+ */
 async function made(reply: Reply): Promise<string | null> {
   if (reply.status !== TAKEN) return openedAt(reply);
   const reason = fieldOf(await reply.json(), 'error');

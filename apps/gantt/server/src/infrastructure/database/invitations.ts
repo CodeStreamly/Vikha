@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The invitations into the workspaces in the database, each by the SHA-256 of its token, or by its workspace and address.
+ * The invitations into the workspaces in the database, each by the SHA-256 of its token, or by its workspace and
+ * address.
  *
  * @remarks
  * Sending and joining both lock the invited member's row first, so of a new link and a join with the old one, or of

@@ -122,11 +122,15 @@ the list to show, whether the person has one workspace or none.
   (`server/src/interface/openInvitations.ts`).
 
 An account in no workspace is let in to the list alone, and only when an invitation waits for it: its sign-in ends on
-the start of the copy's own address, and a route that belongs to a workspace answers it 401. `GET /api/session` answers it there 403
+the start of the copy's own address, and a route that belongs to a workspace answers it 401. `GET /api/session` answers
+it there 403
 `{"error", "reason": "no-workspace", "account": {"name", "email"}, "ways", "add"}`
-(`server/src/interface/requestPerson.ts`). With no invitation, as after it is taken out of its last workspace, the list
-says that it is in none and offers «Use another account». `add` says whether it may make a workspace: on a copy on its
-own machine only, where «Create a workspace» is offered too.
+(`server/src/interface/accountInNone.ts`), and `POST /api/sign-out` there ends its session at the server and takes its
+cookies, as for anybody signed in. A copy on the internet that holds no workspace at all answers it as it answers
+nobody, 401 with `"empty": true`: signing in again makes the copy's first workspace, owned by that account. With no
+invitation, as after it is taken out of its last workspace, the list says that it is in none and offers «Use another
+account». `add` says whether it may make a workspace: on a copy on its own machine only, where «Create a workspace» is
+offered too.
 
 **Entering a copy on its own machine.** On a local copy, one whose every host name (`ALLOWED_HOSTS`) is local
 (`localhost`, `127.0.0.1`, `[::1]`, names under `.local`, `.localhost` and `.test`), the first visit asks only for a name:

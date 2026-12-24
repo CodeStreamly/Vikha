@@ -35,7 +35,10 @@ interface InvitationParts {
   readonly moment: Moment;
 }
 
-/** An invitation just sent: the member as kept, their workspace's address, the token of the link, the second it runs out at. */
+/**
+ * An invitation just sent: the member as kept, their workspace's address, the token of the link, the second it runs out
+ * at.
+ */
 interface Sent {
   readonly member: WorkspaceMember;
   readonly address: string;

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The screen a person arrives at, by who they are and what the copy offers, and what becomes of the reason a sign-in came
- * back with.
+ * The screen a person arrives at, by who they are and what the copy offers, and what becomes of the reason a sign-in
+ * came back with.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -25,7 +25,7 @@ function arrivedAt(session: PageSession, search = '', pathname = '/'): string[] 
 /** The query a refused sign-in comes back to the start with. */
 const REFUSED = '?signIn=The%20person%20cancelled';
 
-void test('nobody yet is asked for a name on their own machine and to sign in on the internet; a person in gets the copy', () => {
+void test('nobody is asked for a name on their own machine, to sign in on the internet; a person gets the copy', () => {
   assert.deepEqual(
     [
       arrivedAt({ person: null, ways: ['google', 'name'], names: ['Omar'] }),
@@ -37,7 +37,7 @@ void test('nobody yet is asked for a name on their own machine and to sign in on
   );
 });
 
-void test('#453: a person already in whose sign-in from the switcher was refused is told why as the copy opens, once', () => {
+void test('#453: a person in whose sign-in from the switcher was refused is told why once, as the copy opens', () => {
   const session = { person: makeSignedInPerson(), ways: ['google', 'name'], names: [] };
   assert.deepEqual(arrivedAt(session, REFUSED), ['rewrite /', 'open for Dana Reyes, saying The person cancelled']);
 });
@@ -52,7 +52,7 @@ void test('a screen that shows the reason is left to take it out of the address 
   );
 });
 
-void test('#386: a person who is in gets the steps of making a workspace at their address, and nobody else does', () => {
+void test('#386: a person who is in gets the steps of making a workspace at their address; nobody else does', () => {
   const [steps, ways] = ['?new=workspace', ['google', 'name']];
   assert.deepEqual(
     [
@@ -88,7 +88,7 @@ void test('#388 AC1: a person who is in gets the list of their workspaces at its
   );
 });
 
-void test('#388 AC4: an account in no workspace gets the list at the start, before any screen that asks to sign in', () => {
+void test('#388 AC4: an account in no workspace gets the list at the start, before any screen to sign in', () => {
   const waiting = { name: 'Omar', email: makeEmail('omar'), canAdd: true };
   const inNone: PageSession = { person: null, ways: ['google', 'name'], names: ['Ola'], waiting };
   assert.deepEqual(
