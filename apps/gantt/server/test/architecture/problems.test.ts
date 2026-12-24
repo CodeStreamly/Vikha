@@ -82,7 +82,7 @@ function milestoneIn(items: readonly { type: string }[], drawn: { type: string; 
   return items[Number(drawn.epic.slice(2))]?.type === 'epic' ? drawn.epic : null;
 }
 
-/** A payment of one of the items or of none, invoiced by a task or by none, with money received or not. */
+/** A payment of an item or of none, invoiced by a task or by none, its money received, said not to have come or neither. */
 function makeDrawnPayments() {
   return fc.record({
     epic: fc.option(key, { nil: null }),
@@ -92,6 +92,7 @@ function makeDrawnPayments() {
     dueByContract: day,
     trigger: fc.constantFrom<('before' | 'after')[]>('before', 'after'),
     invoiced: fc.option(day, { nil: null }),
+    saidOn: fc.option(day, { nil: null }),
     received: fc.array(
       fc.record({ date: day, amount: fc.constantFrom(400, 550, 950), rate: fc.constantFrom(null, 1.1) }),
       {
@@ -145,11 +146,12 @@ function makeDrawnPlans() {
         ),
         worklogs: logs,
         finance: { reporting: 'USD', rates: {}, paidShare: 0.95 },
-        payments: payments.map(({ invoiced, ...drawn }, place) =>
+        payments: payments.map(({ invoiced, saidOn, ...drawn }, place) =>
           makePlanPayment({
             ...drawn,
             id: `P-${String(place)}`,
             invoices: invoiced === null ? [] : [{ number: '7', date: invoiced, amount: 1000 }],
+            ...(saidOn === null ? {} : { notCome: { date: saidOn, by: 'p0' } }),
           }),
         ),
       }),

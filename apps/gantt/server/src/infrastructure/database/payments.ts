@@ -3,7 +3,7 @@
 /**
  * The payments store in the database: the planning rates, the payments with their invoices, receipts and log.
  */
-import { decimal, moneyFromDecimal } from '@vikha/domain';
+import { decimal, moneyFromDecimal, type DebtAction, type LogEntry } from '@vikha/domain';
 import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from '../../application/ports.ts';
@@ -161,6 +161,11 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
       await writeNaming(this.in(trx), naming);
       return this.#withTerms(trx, opened.id, assignment);
     });
+  }
+
+  /** Log what was said of the payment's money, when nobody changed it since it was opened. */
+  keepSaid(opened: Opened, step: LogEntry<DebtAction>): Promise<StoredPayment> {
+    return this.#changing(opened, (trx) => this.logged(trx, opened.id, step));
   }
 
   /** Inside the transaction, the payment with these terms and the line of its log. */

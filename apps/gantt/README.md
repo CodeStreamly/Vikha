@@ -6,6 +6,9 @@ the page records money received (with the NBU rate of the day, an author and a c
 terms: its project, title, amount, currency, date by contract (or none agreed) and terms in days. Such a change asks a
 reason and adds a line to the payment's history saying what changed from what to what; «Restore» on that line puts back
 the values from before it, as a new line. The currency stays while money received is recorded in it.
+A payment whose day has passed is «not confirmed» until somebody says, on its window, that the money has not come: only
+then is it overdue. Who said it and when is a line of the same history, and so is taking it back
+(`server/src/domain/debts.ts`).
 
 **Where it runs:** only on the PM's Mac, in OrbStack, at **https://vikha.local**, the one address to open. The app
 answers no other host name: OrbStack's automatic `<service>.vikha-dev.orb.local` names are not addresses of the app
@@ -245,8 +248,8 @@ of finding its own (`web/src/application/rules.ts`). They are found in the plan 
 tells of what is hidden. A filter does not find them again: it keeps those whose task, payment, project or person and
 week it keeps, and `filter.leftOut.problems` says how many it left out. A project Settings runs without end is asked
 for no milestone's day and no schedule; a missing charter is told only once the plan holds `charters`, which it does not
-while Vikha keeps none. That the rules agree with the design system's own is a test
-(`server/test/architecture/problems.test.ts`).
+while Vikha keeps none. Work that is done or canceled raises nothing about its dates, hours or people. That the rules
+agree with the design system's own is a test (`server/test/architecture/problems.test.ts`).
 
 Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
 are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it

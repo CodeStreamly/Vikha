@@ -49,7 +49,7 @@ const PEOPLE = [
   [
     'one with every area',
     { access: { areas: { money: 'view' } } },
-    ['overdue:AC-1', 'overdue:AC-2', 'overNorm:dev-1:20801', 'payOverdue:P-1'],
+    ['overdue:AC-1', 'overdue:AC-2', 'overNorm:dev-1:20801', 'payUnconfirmed:P-1'],
   ],
   ['one without the money area', { role: 'member' }, ['overdue:AC-1', 'overdue:AC-2', 'overNorm:dev-1:20801']],
   ['one limited to the site', { access: { projects: ['site'] } }, ['overdue:AC-1', 'overNorm:dev-1:20801']],

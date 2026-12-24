@@ -153,12 +153,13 @@ const NOT_REMEMBERED =
   'Only one who may change what the project is called may remember this name: ' +
   'assign the payment without remembering it';
 
-/** A payment's receipts or its new terms kept, recorded by the person the request comes from. */
+/** A payment's receipts, its new terms or what is said of its money kept, recorded by the person the request comes from. */
 function savedPayment(c: Ctx, services: Services, id: string): Promise<Response> {
   const saving = { name: 'payment', what: 'receipt or payment change', missing: 'payment' } as const;
   return saved(c, saving, async (text) => {
     const sent = paymentSave(text);
     const opened = { id, seen: sent.seen, projects: accessIn(c, services).projects };
+    if ('said' in sent) return services.money.say(opened, await authored(c, services, sent.said));
     if ('asked' in sent && 'terms' in sent.asked && sent.asked.remember === true)
       namingAccessIn(c, services, NOT_REMEMBERED);
     return 'asked' in sent

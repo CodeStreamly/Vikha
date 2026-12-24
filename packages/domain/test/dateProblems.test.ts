@@ -109,15 +109,26 @@ test('a sub-task and a task with no start are never before their blocker', () =>
   assert.deepEqual(countsOf([makeWork({ type: 'subtask' }), makeWork({ start: null })], [blocker]), [0, 0]);
 });
 
-test('AC3: a milestone with no due day is noMilestoneDate, done or not', () => {
+test('AC3: a milestone with no due day is noMilestoneDate', () => {
   const problem = {
     ...{ id: 'noMilestoneDate:AC-9', rule: 'noMilestoneDate', msg: 'noMilestoneDate' },
     ...{ key: 'AC-9', project: 'site', args: { ms: 'Launch' } },
   };
-  const none = makeLaunch({ due: null });
+  assert.deepEqual(problemsAmong([makeLaunch({ due: null })]), [problem]);
+});
+
+test('#444 AC1: work and a milestone that are done raise nothing about their days', () => {
+  const done = { cat: 'done', status: 'Done' } as const;
+  const [milestone, parent] = [makeLaunch(), makeWork({ key: 'AC-3', due: '2026-12-08' })];
+  const blocker = makeWork({ key: 'AC-2', blocks: ['AC-1'] });
   assert.deepEqual(
-    [problemsAmong([none]), problemsAmong([{ ...none, cat: 'done', status: 'Done' }])],
-    [[problem], [problem]],
+    [
+      countsOf([makeWork({ epic: 'AC-9', ...done })], [milestone]),
+      countsOf([makeWork({ type: 'subtask', parent: 'AC-3', ...done })], [parent]),
+      countsOf([makeWork(done)], [blocker]),
+      countsOf([makeLaunch({ due: null, ...done })]),
+    ],
+    [[0], [0], [0], [0]],
   );
 });
 

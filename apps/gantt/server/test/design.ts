@@ -44,6 +44,7 @@ runInContext(
     section('const GanttMoney = (function', 'NS.GanttMoney = GanttMoney;'),
     section('const GanttPay = (function', 'NS.GanttPay = GanttPay;'),
     section('const GanttSettings = (function', 'NS.GanttSettings = GanttSettings;'),
+    section('const GanttChecks = (function', 'NS.GanttChecks = GanttChecks;'),
     section('const GanttDomain = (function', 'NS.GanttDomain = GanttDomain;'),
     section('const GanttCharters = (function', 'Object.assign(NS, { GanttCharters });'),
     section('const GanttView = (function', 'NS.GanttView = GanttView;'),

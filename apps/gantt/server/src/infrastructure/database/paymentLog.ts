@@ -23,6 +23,8 @@ export const ACTIONS = [
   'payment.edit',
   'payment.assign',
   'payment.restore',
+  'payment.notCome',
+  'payment.unsaid',
 ] as const;
 
 /** A receipt a delete removed, as its log step keeps it: the receipts row's columns but the payment and the place. */

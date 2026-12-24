@@ -106,8 +106,11 @@ export type ReceiptAction = 'receipt.add' | 'receipt.edit' | 'receipt.delete' | 
 /** What changes a payment's own terms; `payment.assign` puts one off the chart in its place. */
 export type TermsAction = 'payment.edit' | 'payment.assign' | 'payment.restore';
 
+/** What is said of money whose day has passed: that it has not come, and that said taken back. */
+export type DebtAction = 'payment.notCome' | 'payment.unsaid';
+
 /** Every action of a payment's history. */
-export type PaymentAction = ReceiptAction | TermsAction;
+export type PaymentAction = ReceiptAction | TermsAction | DebtAction;
 
 /** What a procurement window records; `cost.restore` is the «Undo» of a delete. */
 export type CostAction = 'cost.add' | 'cost.edit' | 'cost.delete' | 'cost.restore';
@@ -117,6 +120,9 @@ export type ReceiptChange = Change<ReceiptAction>;
 
 /** The change a payment's window sends with new terms. */
 export type TermsChange = Change<TermsAction>;
+
+/** The change that says of a payment whether its money is known not to have come. */
+export type DebtChange = Change<DebtAction>;
 
 /** The change a procurement window sends. */
 export type CostChange = Change<CostAction>;
@@ -144,6 +150,8 @@ export interface GanttPayment extends PaymentTerms {
   invoices: GanttInvoice[];
   received: GanttReceipt[];
   trigger?: 'before' | 'after';
+  /** Who said, and on which day, that the money had not come; absent until somebody does. */
+  notCome?: { date: IsoDate; by: string };
   log?: PaymentLogEntry[];
 }
 

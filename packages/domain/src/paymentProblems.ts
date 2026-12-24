@@ -1,18 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The problems of the payments: overdue, an invoice task on another day than the money is expected, no invoice task at
- * all, and money received with no rate.
+ * The problems of the payments: money not come by its day or not known to have, an invoice task on another day than the
+ * money is expected, no invoice task at all, and money received with no rate.
  *
  * @remarks
  * The design system's `GanttPay.warnings`. Its «accepted and not invoiced» needs the client's acceptance, which no plan
- * holds yet. A payment forecast from its milestone is never overdue: the day that passed is the milestone's, no debt.
+ * holds yet. The `source` a problem of money names is the source of payments the workspace trusts, null while it is Vikha's own.
  */
 import { dayNumber } from './days.ts';
-import { expectedDue } from './paymentDue.ts';
+import { expectedDue, lateSince, receivedOf } from './paymentDue.ts';
 import type { GanttFinance, GanttPayment } from './plan.ts';
 import type { PlanFacts } from './planFacts.ts';
-import { isLater, type Problem, type ProblemRule } from './problem.ts';
+import type { Problem, ProblemRule } from './problem.ts';
 
 /** This payment's problem by this rule, told with these args. */
 function told({ id, task, project }: GanttPayment, rule: ProblemRule, args: Problem['args']): Problem {
@@ -21,24 +21,32 @@ function told({ id, task, project }: GanttPayment, rule: ProblemRule, args: Prob
 }
 
 /** Whether enough of the payment came to count as paid. */
-function isPaid({ amount, received }: GanttPayment, { paidShare }: GanttFinance): boolean {
-  return received.reduce((sum, receipt) => sum + receipt.amount, 0) / amount >= paidShare;
+function isPaid(payment: GanttPayment, { paidShare }: GanttFinance): boolean {
+  return receivedOf(payment) / payment.amount >= paidShare;
 }
 
-/** `payOverdue`: the day it was expected has passed and it is not paid, nor its invoice task done. */
-function payOverdue(payment: GanttPayment, facts: PlanFacts, finance: GanttFinance): Problem[] {
-  const { day, basis } = expectedDue(facts.plan.items, payment);
-  const { today } = facts.plan;
-  if (day === null || basis === 'forecast' || !isLater(today, day)) return [];
-  if (isPaid(payment, finance) || facts.item(payment.task)?.status === 'Done') return [];
-  return [told(payment, 'payOverdue', { n: dayNumber(today) - dayNumber(day), date: day })];
+/**
+ * `payOverdue` or `payUnconfirmed`: its day has passed and the money is still out, known not to have come or not known.
+ *
+ * @remarks
+ * It is a debt only once a person said, on that day or later, that the money had not come: until then nobody knows.
+ */
+function payLate(payment: GanttPayment, { plan }: PlanFacts): Problem[] {
+  const day = lateSince(plan, payment);
+  if (day === null) return [];
+  const { notCome, currency } = payment;
+  const rule = notCome !== undefined && notCome.date >= day ? 'payOverdue' : 'payUnconfirmed';
+  const amount = Math.max(0, payment.amount - receivedOf(payment));
+  const n = dayNumber(plan.today) - dayNumber(day);
+  return [told(payment, rule, { n, date: day, amount, currency, source: null })];
 }
 
-/** `invoiceDate`: its invoice task is due on another day than the money is expected. */
+/** `invoiceDate`: its open invoice task is due on another day than the money is expected. */
 function invoiceDate(payment: GanttPayment, facts: PlanFacts): Problem[] {
-  const due = facts.item(payment.task)?.due ?? null;
+  const task = facts.item(payment.task);
+  const due = task?.due ?? null;
   const expected = expectedDue(facts.plan.items, payment).day;
-  if (due === null || expected === null || due === expected) return [];
+  if (task?.cat === 'done' || due === null || expected === null || due === expected) return [];
   return [told(payment, 'invoiceDate', { due, expected })];
 }
 
@@ -56,7 +64,7 @@ function noRate(payment: GanttPayment, { reporting }: GanttFinance): Problem[] {
   return received
     .filter(({ rate }) => !rate)
     .map(({ date, amount }) => ({
-      ...told(payment, 'noRate', { date, amount, currency }),
+      ...told(payment, 'noRate', { date, amount, currency, source: null }),
       id: `noRate:${id}:${date}`,
     }));
 }
@@ -65,10 +73,9 @@ function noRate(payment: GanttPayment, { reporting }: GanttFinance): Problem[] {
 export function paymentProblems(facts: PlanFacts): Problem[] {
   const { payments = [], finance } = facts.plan;
   if (finance === undefined) return [];
-  return payments.flatMap((payment) => [
-    ...payOverdue(payment, facts, finance),
-    ...invoiceDate(payment, facts),
-    ...noInvoiceTask(payment, facts),
-    ...noRate(payment, finance),
-  ]);
+  return payments.flatMap((payment) => {
+    const isOut = !isPaid(payment, finance);
+    const ofUnpaid = isOut ? [payLate, invoiceDate, noInvoiceTask].flatMap((rule) => rule(payment, facts)) : [];
+    return [...ofUnpaid, ...noRate(payment, finance)];
+  });
 }

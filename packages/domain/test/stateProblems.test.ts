@@ -9,7 +9,7 @@ import type { GanttItem, Worklog } from '../src/plan.ts';
 import { factsOf } from '../src/planFacts.ts';
 import type { Problem } from '../src/problem.ts';
 import { duplicates, stateProblems } from '../src/stateProblems.ts';
-import { makePlan, makeProblem, makeWork, makeWorklog } from './plans.ts';
+import { makePlan, makeWork, makeWorklog } from './plans.ts';
 
 /** The problems of the first of these tasks, on a plan of them all with these hours logged. */
 function problemsAmong(items: readonly [GanttItem, ...GanttItem[]], worklogs: Worklog[] = []): Problem[] {
@@ -57,39 +57,10 @@ test('a sub-task, done or canceled work and work of another milestone do not hol
   );
 });
 
-/** Work that closed on this day. */
-function makeClosed(closed: string | null, over: Partial<GanttItem> = {}): GanttItem {
-  return makeWork({ cat: 'done', status: 'Done', closed, ...over });
-}
-
-test('AC3: work closed in the last thirty days with no hours on it is doneNoHours', () => {
-  assert.deepEqual(problemsAmong([makeClosed('2026-11-03')]), [
-    makeProblem('doneNoHours', { args: { date: '2026-11-03' } }),
-  ]);
-});
-
-test('a milestone, open work, and work closed earlier or on a day nobody knows are not asked for hours', () => {
-  const tasks = [
-    makeClosed('2026-12-01', { type: 'epic' }),
-    makeClosed('2026-12-01', { cat: 'progress' }),
-    makeClosed('2026-11-02'),
-    makeClosed(null),
-  ];
-  assert.deepEqual(
-    tasks.map((task) => problemsAmong([task])),
-    [[], [], [], []],
-  );
-});
-
-test('hours on the work or right under it are enough; hours on other work, or none written, are not', () => {
-  const below = makeBelow({ cat: 'done' });
-  const counts = [
-    [makeWorklog()],
-    [makeWorklog({ key: 'AC-2' })],
-    [makeWorklog({ key: 'AC-7' })],
-    [makeWorklog({ hours: 0 })],
-  ].map((logs) => problemsAmong([makeClosed('2026-12-01'), below], logs).length);
-  assert.deepEqual(counts, [0, 0, 1, 1]);
+test('#444 AC1: closed work is not asked for hours, nor whose they are', () => {
+  const closed = { cat: 'done', status: 'Done', closed: '2026-12-01' } as const;
+  const theirs = makeWorklog({ key: 'AC-2', person: 'omar' });
+  assert.deepEqual([problemsAmong([makeWork(closed)]), problemsAmong([makeBelow(closed)], [theirs])], [[], []]);
 });
 
 test('AC3: a sub-task with most of its hours not its assignee’s is hoursElsewhere, told with who logged the most', () => {

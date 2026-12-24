@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The problems of how the tasks are kept: a status its sub-tasks or milestone contradict, no estimate, no hours, hours
- * of somebody else, or the same work entered twice.
+ * The problems of how the tasks are kept: a status its sub-tasks or milestone contradict, no estimate, hours of
+ * somebody else, or the same work entered twice.
  *
  * @remarks
  * The design system's checks of the same names in `GanttRules.warnings`, on a task that is neither canceled nor an
@@ -13,9 +13,6 @@ import { dayNumber } from './days.ts';
 import type { GanttItem } from './plan.ts';
 import type { PlanFacts } from './planFacts.ts';
 import { itemProblem, type Problem } from './problem.ts';
-
-/** How many days after its closing a task with no hours is still told of. */
-const CLOSED_LATELY_DAYS = 30;
 
 /** How many days apart two tasks of one title are the same work started again, not one entered in parts. */
 const AGAIN_AFTER_DAYS = 7;
@@ -42,19 +39,10 @@ function sumOf(logged: ReadonlyMap<string, number>): number {
   return [...logged.values()].reduce((sum, hours) => sum + hours, 0);
 }
 
-/** `doneNoHours`: it closed lately with no hours logged on it or right under it. */
-function doneNoHours(item: GanttItem, { plan, logged, children }: PlanFacts): Problem[] {
-  const { type, cat, closed, key } = item;
-  if (type === 'epic' || cat !== 'done' || closed === null) return [];
-  if (dayNumber(plan.today) - dayNumber(closed) > CLOSED_LATELY_DAYS) return [];
-  const hasHours = [item, ...children(key)].some((one) => sumOf(logged(one.key)) > 0);
-  return hasHours ? [] : [itemProblem(item, 'doneNoHours', { args: { date: closed } })];
-}
-
-/** `hoursElsewhere`: more than half of a sub-task's hours are not its assignee's; told with who logged the most. */
+/** `hoursElsewhere`: more than half of an open sub-task's hours are not its assignee's; told with who logged the most. */
 function hoursElsewhere(item: GanttItem, { logged }: PlanFacts): Problem[] {
-  const { type, assignee, key } = item;
-  if (type !== 'subtask' || assignee === null) return [];
+  const { type, cat, assignee, key } = item;
+  if (type !== 'subtask' || cat === 'done' || assignee === null) return [];
   const hours = logged(key);
   const total = sumOf(hours);
   const others = total - (hours.get(assignee) ?? 0);
@@ -83,7 +71,7 @@ function noEstimate(item: GanttItem): Problem[] {
 
 /** The problems of how this task is kept. */
 export function stateProblems(item: GanttItem, facts: PlanFacts): Problem[] {
-  const rules = [epicDoneOpen, doneNoHours, hoursElsewhere, parentMismatch, noEstimate];
+  const rules = [epicDoneOpen, hoursElsewhere, parentMismatch, noEstimate];
   return rules.flatMap((rule) => rule(item, facts));
 }
 

@@ -7,8 +7,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { expectedDue } from '../src/paymentDue.ts';
-import { makePayment, makeWork } from './plans.ts';
+import { expectedDue, lateSince } from '../src/paymentDue.ts';
+import { makeFinance, makePayment, makePlan, makeWork } from './plans.ts';
 
 /** The payment's milestone, due 11 Dec 2026, open. */
 const milestone = (): ReturnType<typeof makeWork> => makeWork({ key: 'AC-9', type: 'epic' });
@@ -47,4 +47,24 @@ test('once invoiced, a payment on acceptance is expected its terms after its fir
   });
   const payment = makePayment({ invoices: [invoice('2026-12-09'), invoice('2026-12-02'), invoice('2026-12-05')] });
   assert.deepEqual(expectedDue([milestone()], payment), { day: '2026-12-12', basis: 'invoice' });
+});
+
+test('money is late since its day once that passed and it is still out; paid, due today or forecast it is not', () => {
+  const plan = makePlan({
+    finance: makeFinance(),
+    items: [makeWork({ key: 'AC-9', type: 'epic', due: '2026-11-01' })],
+  });
+  const late = { epic: null, dueByContract: '2026-12-02' };
+  const paid = { received: [{ date: '2026-12-01', amount: 1000, rate: 1 }] };
+  const cases = [
+    late,
+    { ...late, dueByContract: '2026-12-03' },
+    { ...late, ...paid },
+    {},
+    { ...late, dueByContract: null },
+  ];
+  assert.deepEqual(
+    cases.map((over) => lateSince(plan, makePayment(over))),
+    ['2026-12-02', null, null, null, null],
+  );
 });

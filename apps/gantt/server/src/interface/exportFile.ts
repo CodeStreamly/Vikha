@@ -84,6 +84,7 @@ const TERMS = { ...OWED, project: SAID, termsDays: z.number() };
 const PAYMENT_ACTION = z.enum([
   ...(['receipt.add', 'receipt.edit', 'receipt.delete', 'receipt.restore'] as const),
   ...(['payment.edit', 'payment.assign', 'payment.restore'] as const),
+  ...(['payment.notCome', 'payment.unsaid'] as const),
 ]);
 
 /** A payment's history. */

@@ -39,7 +39,7 @@ const hasRate = (answer: Partial<Rate>): answer is Rate => answer.rate !== undef
  * A restore names only the line to go back before: the window hands back the payment with that line's `before` over
  * it, whose `step` is the line's place in the history, and the server puts back the values it kept itself. The window
  * that assigns a payment hands back the name to remember, the one the payment is filed under (null: none): only that
- * it is to be remembered is sent.
+ * it is to be remembered is sent. That the money has not come, or that taken back, is all in the change.
  */
 function changedOf(
   payment: WindowPayment & { step?: number; formerName?: string | null },
@@ -47,6 +47,7 @@ function changedOf(
 ): Record<string, unknown> {
   if (action.startsWith('receipt.')) return { payment: { received: payment.received } };
   if (action === 'payment.restore') return { step: payment.step };
+  if (action === 'payment.notCome' || action === 'payment.unsaid') return {};
   const { project, title, amount, currency, dueByContract, termsDays } = payment;
   const terms = { payment: { project, title, amount, currency, dueByContract, termsDays } };
   const isRemembered = action === 'payment.assign' && (payment.formerName ?? null) !== null;

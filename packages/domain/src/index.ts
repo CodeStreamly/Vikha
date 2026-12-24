@@ -13,7 +13,7 @@ export type { ValueScope } from './earnedWork.ts';
 export { loadOf, overCapacity, type LoadRules, type LoadTone, type OverCapacity, type WeekLoad } from './load.ts';
 export { loadRulesOf } from './loadRules.ts';
 export { isOverdue } from './overdue.ts';
-export { expectedDue, type DueBasis, type ExpectedDue } from './paymentDue.ts';
+export { expectedDue, lateSince, type DueBasis, type ExpectedDue } from './paymentDue.ts';
 export { peopleNamed } from './peopleNamed.ts';
 export type * from './charter.ts';
 export type * from './exported.ts';

@@ -40,28 +40,50 @@ test('a payment expected today or later, of no milestone in the plan, has no pro
   assert.deepEqual([problemsOfOne({ dueByContract: '2026-12-03' }), problemsOfOne({})], [[], []]);
 });
 
-test('AC3: money expected before today and not received is payOverdue, told with the days and its invoice task', () => {
-  const told = { id: 'payOverdue:P-1', rule: 'payOverdue', msg: 'payOverdue', payment: 'P-1' };
-  const late = { ...told, project: 'site', args: { n: 2, date: '2026-12-01' } };
+/** The problem of money expected on 1 Dec, two days ago; `over` changes what it tells. */
+function makeLate(rule: 'payOverdue' | 'payUnconfirmed', over: Partial<Problem['args']> = {}): Problem {
+  const args = { n: 2, date: '2026-12-01', amount: 1000, currency: 'EUR', source: null, ...over };
+  return { id: `${rule}:P-1`, rule, msg: rule, payment: 'P-1', project: 'site', args };
+}
+
+test('#444 AC4: money past its day that nobody said has not come is payUnconfirmed, with what is still out', () => {
   const past = { dueByContract: '2026-12-01' };
   assert.deepEqual(
-    [problemsOfOne(past), problemsOfOne({ ...past, task: 'AC-7' }, [makeInvoiceTask()])],
-    [[late], [{ ...late, key: 'AC-7' }]],
+    [problemsOfOne(past), problemsOfOne({ ...past, task: 'AC-7', ...makeReceived(400) }, [makeInvoiceTask()])],
+    [[makeLate('payUnconfirmed')], [{ ...makeLate('payUnconfirmed', { amount: 600 }), key: 'AC-7' }]],
   );
 });
 
-test('a payment is overdue until the share that counts as paid has come, in one receipt or several', () => {
+test('#444 AC4: it is payOverdue once a person said, on its day or later, that the money has not come', () => {
+  const said = (date: string): Problem[] =>
+    problemsOfOne({ dueByContract: '2026-12-01', notCome: { date, by: 'dana' } });
+  assert.deepEqual(
+    [said('2026-11-30'), said('2026-12-01'), said('2026-12-03')],
+    [[makeLate('payUnconfirmed')], [makeLate('payOverdue')], [makeLate('payOverdue')]],
+  );
+});
+
+test('a payment is out until the share that counts as paid has come, in one receipt or several', () => {
   const past = { dueByContract: '2026-12-01' };
   const twice = { received: [...makeReceived(500).received, ...makeReceived(450).received] };
   assert.deepEqual(
     [makeReceived(949), makeReceived(950), twice].map((got) => rulesOf(problemsOfOne({ ...past, ...got }))),
-    [['payOverdue'], [], []],
+    [['payUnconfirmed'], [], []],
   );
 });
 
-test('a payment whose invoice task is done is not overdue', () => {
+test('#444 AC10: a payment not confirmed is told though its invoice task is done', () => {
   const payment = { dueByContract: '2026-12-01', task: 'AC-7' };
-  assert.deepEqual(problemsOfOne(payment, [makeInvoiceTask({ status: 'Done', cat: 'done' })]), []);
+  const done = makeInvoiceTask({ due: '2026-11-30', status: 'Done', cat: 'done' });
+  assert.deepEqual(rulesOf(problemsOfOne(payment, [done])), ['payUnconfirmed']);
+});
+
+test('a payment paid needs no invoice task, nor the day of the one it has', () => {
+  const paid = makeReceived(1000);
+  assert.deepEqual(
+    [problemsOfOne(paid, [makeLaunch()]), problemsOfOne({ ...paid, task: 'AC-7' }, [makeInvoiceTask()])],
+    [[], []],
+  );
 });
 
 test('a day forecast from the milestone is no debt; the day of an invoice sent is', () => {
@@ -72,7 +94,7 @@ test('a day forecast from the milestone is no debt; the day of an invoice sent i
     problemsOfOne({ task: 'AC-7', invoices }, [makeLaunch(), task]),
     problemsOfOne({ task: 'AC-7' }, [makeLaunch({ due: null }), task]),
   ].map(rulesOf);
-  assert.deepEqual(rules, [[], ['payOverdue'], []]);
+  assert.deepEqual(rules, [[], ['payUnconfirmed'], []]);
 });
 
 test('AC3: an invoice task due on another day than the money is expected is invoiceDate', () => {
@@ -105,8 +127,8 @@ test('AC3: money that came in another currency with no rate is noRate, once for 
   ];
   const told = { rule: 'noRate', msg: 'noRate', payment: 'P-1', project: 'site' };
   assert.deepEqual(problemsOfOne({ currency: 'USD', received }), [
-    { id: 'noRate:P-1:2026-12-01', args: { date: '2026-12-01', amount: 100, currency: 'USD' }, ...told },
-    { id: 'noRate:P-1:2026-12-03', args: { date: '2026-12-03', amount: 300, currency: 'USD' }, ...told },
+    { id: 'noRate:P-1:2026-12-01', args: { date: '2026-12-01', amount: 100, currency: 'USD', source: null }, ...told },
+    { id: 'noRate:P-1:2026-12-03', args: { date: '2026-12-03', amount: 300, currency: 'USD', source: null }, ...told },
   ]);
   assert.deepEqual(problemsOfOne({ received }), []);
 });

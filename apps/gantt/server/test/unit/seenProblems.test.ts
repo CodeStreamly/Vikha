@@ -38,7 +38,7 @@ function makeAccess(areas: Partial<Access['areas']>, projects: Access['projects'
 }
 
 test('AC1: one who sees everything is told every problem', () => {
-  assert.deepEqual(told(ROLE_TEMPLATES.owner), ['overdue:AC-2', 'overNorm:dev-1:20794', 'payOverdue:P-1']);
+  assert.deepEqual(told(ROLE_TEMPLATES.owner), ['overdue:AC-2', 'overNorm:dev-1:20794', 'payUnconfirmed:P-1']);
 });
 
 test('AC1: one limited to the site is told nothing of the app, its task or its payment, nor how many there are', () => {
@@ -52,7 +52,7 @@ test('AC1: one without the money area is told of no payment; one without the loa
       told(makeAccess({ load: 'none' })),
       told(makeAccess({ load: 'view' })).length,
     ],
-    [['overdue:AC-2', 'overNorm:dev-1:20794'], ['overdue:AC-2', 'payOverdue:P-1'], 3],
+    [['overdue:AC-2', 'overNorm:dev-1:20794'], ['overdue:AC-2', 'payUnconfirmed:P-1'], 3],
   );
 });
 

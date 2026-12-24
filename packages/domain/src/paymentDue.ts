@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The day a payment is expected: the day the page draws its coin on and calls it overdue after.
+ * The day a payment is expected, the day the page draws its coin on, and whether its money is late.
  *
  * @remarks
  * The design system's `GanttPay.info` (`expected`, `basis`). A prepayment (`before`) and a payment of no milestone
@@ -11,7 +11,8 @@
  * design system's third basis, the day the client accepted, never applies.
  */
 import { addDays } from './days.ts';
-import type { GanttItem, GanttPayment, IsoDate } from './plan.ts';
+import type { GanttItem, GanttPayment, GanttPlan, IsoDate } from './plan.ts';
+import { isLater } from './problem.ts';
 
 /** What a payment's expected day is counted from: its contract, its first invoice, or a forecast from its milestone. */
 export type DueBasis = 'contract' | 'invoice' | 'forecast';
@@ -52,4 +53,22 @@ export function expectedDue(items: readonly DueItem[], payment: DuePayment): Exp
   if (invoiced !== null) return { day: addDays(invoiced, payment.termsDays), basis: 'invoice' };
   const from = forecastFrom(milestone);
   return { day: from === null ? null : addDays(from, payment.termsDays), basis: 'forecast' };
+}
+
+/** How much of the payment came, in its own currency. */
+export function receivedOf({ received }: Pick<GanttPayment, 'received'>): number {
+  return received.reduce((sum, receipt) => sum + receipt.amount, 0);
+}
+
+/**
+ * The day the payment's money was expected by, once that has passed and it is still out; null while it is not late.
+ *
+ * @remarks
+ * A forecast from its milestone is never late: the day that passed is the milestone's, no debt. Nor is a payment of
+ * which the share that counts as paid has come, or one of a plan that holds no money settings.
+ */
+export function lateSince({ items, today, finance }: GanttPlan, payment: GanttPayment): IsoDate | null {
+  const { day, basis } = expectedDue(items, payment);
+  if (finance === undefined || basis === 'forecast' || !isLater(today, day)) return null;
+  return receivedOf(payment) / payment.amount >= finance.paidShare ? null : day;
 }

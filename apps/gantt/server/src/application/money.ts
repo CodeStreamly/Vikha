@@ -8,10 +8,19 @@
  * so the next page load shows it without pulling the tasks again. A deleted receipt is kept, so the «Undo» that
  * follows a delete brings it back (`domain/restoring.ts`).
  */
-import type { Access, GanttPayment, GanttPlan, GanttReceipt, ReceiptChange, TermsChange } from '@vikha/domain';
+import type {
+  Access,
+  DebtChange,
+  GanttPayment,
+  GanttPlan,
+  GanttReceipt,
+  ReceiptChange,
+  TermsChange,
+} from '@vikha/domain';
 import { pickedOut, remembered } from '../domain/changingProjects.ts';
 import { changedTerms, type TermsAsked } from '../domain/changingTerms.ts';
 import { unchangedSince } from '../domain/conflict.ts';
+import { checkSaid } from '../domain/debts.ts';
 import { imported } from '../domain/importing.ts';
 import { knownWith } from '../domain/projects.ts';
 import { shown, whyUnplaced } from '../domain/placing.ts';
@@ -108,9 +117,7 @@ export class PaymentsService {
   async change(opened: OpenedAmong, asked: TermsAsked, change: TermsChange): Promise<GanttPayment> {
     const { payments, plans, clock } = this.#books;
     const { plan } = await plans.last();
-    const stored = this.#now(await payments.get(opened.id));
-    if (stored === null || !isProjectReached(opened.projects, stored.project)) throw new NotFoundError(opened.id);
-    unchangedSince(stored.log, opened.seen, 'payment');
+    const stored = await this.#held(opened);
     const reached = plan.projects.filter((p) => isProjectReached(opened.projects, p.id));
     const { terms, summary } = changedTerms(stored, asked, {
       change,
@@ -127,6 +134,31 @@ export class PaymentsService {
     const saved = await payments.keepTerms(opened, terms, assignment.step);
     await plans.reloadPayments();
     return answered(this.#now(saved), plan, opened.projects);
+  }
+
+  /**
+   * Keep as a line of the payment's history that its money has not come by its day, or that this is taken back.
+   *
+   * @throws NotFoundError (also for a payment of a project its person does not see), RefusedError or ConflictError
+   * (its message goes to the window).
+   */
+  async say(opened: OpenedAmong, change: DebtChange): Promise<GanttPayment> {
+    const { payments, plans, clock } = this.#books;
+    const { plan } = await plans.last();
+    const stored = await this.#held(opened);
+    const byKey = new Map(plan.items.map((item) => [item.key, item]));
+    checkSaid(shown(stored, byKey), change, { ...plan, today: clock.today() });
+    const saved = await payments.keepSaid(opened, logged(change, clock.minute()));
+    await plans.reloadPayments();
+    return answered(this.#now(saved), plan, opened.projects);
+  }
+
+  /** The payment to change, of a project its person sees, as it was when they opened it. */
+  async #held(opened: OpenedAmong): Promise<StoredPayment> {
+    const stored = this.#now(await this.#books.payments.get(opened.id));
+    if (stored === null || !isProjectReached(opened.projects, stored.project)) throw new NotFoundError(opened.id);
+    unchangedSince(stored.log, opened.seen, 'payment');
+    return stored;
   }
 
   /** The payment assigned, and this name kept among those its project had, the plan drawn again with both. */

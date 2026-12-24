@@ -19,35 +19,36 @@ import type { ProblemSettings } from './problemSettings.ts';
 /** What a rule reads a task against. */
 type Within = readonly [facts: PlanFacts, settings: ProblemSettings];
 
-/** `afterMilestone`: it ends after its milestone does; a milestone of ongoing work has no end. */
+/** `afterMilestone`: open work ends after its milestone does; a milestone of ongoing work has no end. */
 function afterMilestone(item: GanttItem, [facts]: Within): Problem[] {
   const milestone = facts.item(item.epic);
   if (item.type === 'subtask' || milestone === undefined || milestone.loe === true) return [];
-  if (!isLater(item.due, milestone.due)) return [];
+  if (item.cat === 'done' || !isLater(item.due, milestone.due)) return [];
   return [itemProblem(item, 'afterMilestone', { args: { due: item.due, ms: milestone.title, msDue: milestone.due } })];
 }
 
-/** `afterParent`: a sub-task ends after its parent. */
+/** `afterParent`: an open sub-task ends after its parent. */
 function afterParent(item: GanttItem, [facts]: Within): Problem[] {
   const parent = facts.item(item.parent);
-  if (item.type !== 'subtask' || parent === undefined) return [];
+  if (item.type !== 'subtask' || item.cat === 'done' || parent === undefined) return [];
   const args = { due: item.due, parent: parent.key, parentDue: parent.due };
   return isLater(args.due, args.parentDue) ? [itemProblem(item, 'afterParent', { args })] : [];
 }
 
-/** `beforeBlocker`: it starts before a task that blocks it and is still open has ended, once for each. */
+/** `beforeBlocker`: open work starts before a task that blocks it and is still open has ended, once for each. */
 function beforeBlocker(item: GanttItem, [facts]: Within): Problem[] {
   const { start, type } = item;
-  if (start === null || type === 'subtask') return [];
+  if (start === null || type === 'subtask' || item.cat === 'done') return [];
   return facts.blockers(item.key).flatMap(({ key: blocker, due, status, cat }) => {
     if (due === null || due < start || status === 'Canceled' || cat === 'done') return [];
     return [itemProblem(item, 'beforeBlocker', { args: { start, blocker, blockerDue: due } })];
   });
 }
 
-/** `noMilestoneDate`: a milestone, neither of ongoing work nor of a project without end, has no due day. */
+/** `noMilestoneDate`: an open milestone, neither of ongoing work nor of a project without end, has no due day. */
 function noMilestoneDate(item: GanttItem, [, { ongoing }]: Within): Problem[] {
-  if (item.type !== 'epic' || item.loe === true || item.due !== null || ongoing.has(item.project)) return [];
+  if (item.type !== 'epic' || item.cat === 'done' || item.loe === true) return [];
+  if (item.due !== null || ongoing.has(item.project)) return [];
   return [itemProblem(item, 'noMilestoneDate', { args: { ms: item.title } })];
 }
 

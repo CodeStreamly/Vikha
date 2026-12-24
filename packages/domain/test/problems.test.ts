@@ -165,7 +165,7 @@ test('the problems of every kind come in one list', () => {
     'noEstimate',
     'duplicate',
     'overNorm',
-    'payOverdue',
+    'payUnconfirmed',
     'charterMissing',
   ]);
 });
@@ -203,6 +203,6 @@ test('a project with no milestone and nothing left to do goes too, once Settings
     [done, makeLaunch({ cat: 'done' })],
     [done, makeWork({ key: 'AC-2' })],
   ].map((items) => rulesOf({ items, projects, charters: [] }, { isEmptyHidden: true }));
-  const shown = ['doneNoHours', 'charterMissing'];
+  const shown = ['charterMissing'];
   assert.deepEqual([counts, rulesOf({ items: [done], projects, charters: [] })], [[[], [], [], shown, shown], shown]);
 });

@@ -61,13 +61,16 @@ interface Recording {
   readonly today: string;
 }
 
-/** The restores that are the «Undo» of a delete: they ask no reason, their summary says what they undid. */
-const UNDOS: ReadonlySet<string> = new Set(['receipt.restore', 'cost.restore']);
+/** The changes that ask no reason, since their summary says it all: the «Undo» of a delete, and money not come. */
+const SELF_TOLD: ReadonlySet<string> = new Set([
+  ...['receipt.restore', 'cost.restore'],
+  ...['payment.notCome', 'payment.unsaid'],
+]);
 
 /** What is wrong with who makes a change or with why; null when nothing is. */
 export function reasonProblem(change: Change<string>, people: ReadonlySet<string>): string | null {
   if (!people.has(change.by)) return 'who enters it is not a person of the plan';
-  const isReasonMissing = change.comment.trim() === '' && !UNDOS.has(change.action);
+  const isReasonMissing = change.comment.trim() === '' && !SELF_TOLD.has(change.action);
   return isReasonMissing || change.comment.length > MAX_COMMENT
     ? 'a comment is required (up to 2000 characters)'
     : null;

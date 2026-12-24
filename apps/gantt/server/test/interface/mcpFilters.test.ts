@@ -27,7 +27,7 @@ const READ = z.object({ plan: z.object({ items: z.array(z.object({ key: z.string
 const PAGE = z.object({ plan: z.unknown(), notes: z.unknown(), problems: z.array(z.looseObject({ id: z.string() })) });
 
 /** The problems of the fixtures' plan on 4 Dec 2026. */
-const FIXTURE_PROBLEMS = ['blockedLong:AC-3', 'lowEvm:AC-2:lowSpi', 'invoiceDate:PL-1', 'noRate:PL-2:2026-11-01'];
+const FIXTURE_PROBLEMS = ['blockedLong:AC-3', 'lowEvm:AC-2:lowSpi', 'noRate:PL-2:2026-11-01'];
 
 /** The tasks' keys and what the filter did, from the text `read_plan` answers. */
 function readOf(text: string): [string[], z.infer<typeof FILTER>] {
@@ -168,6 +168,6 @@ test('a refresh asked for the summary says when the tasks were read, how many, w
     items: 5,
     sinceLastRead: { added: 0, changed: 0, removed: 0 },
     notes: built.notes,
-    problemCount: 4,
+    problemCount: 3,
   });
 });

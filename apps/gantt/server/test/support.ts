@@ -151,6 +151,11 @@ export class MemoryPayments extends MemoryStore<StoredPayment> implements Paymen
     return this.#changed(opened, terms, step);
   }
 
+  /** What was said of the payment's money logged, when nobody changed it since it was opened. */
+  async keepSaid(opened: Opened, step: StoredStep): Promise<StoredPayment> {
+    return this.#changed(opened, {}, step);
+  }
+
   /** The project named and the terms replaced, when nobody changed the payment since; neither when either is refused. */
   async keepAssigned(opened: Opened, { terms, step }: Assignment, naming: Naming): Promise<StoredPayment> {
     unchangedSince(this.stored.get(opened.id)?.log ?? [], opened.seen, 'payment');
@@ -160,9 +165,8 @@ export class MemoryPayments extends MemoryStore<StoredPayment> implements Paymen
 
   /** The receipt each step of the payment's log removed; null on a step that removed none. */
   removed(id: string): Promise<(StoredReceipt | null)[]> {
-    const steps = this.removedBy.get(id) ?? [];
     const log = this.stored.get(id)?.log ?? [];
-    return Promise.resolve(log.map((_, at) => steps[at] ?? null));
+    return Promise.resolve(log.map((_, at) => this.removedBy.get(id)?.[at] ?? null));
   }
 
   /** The payments not held yet added, and the settings the first time. */

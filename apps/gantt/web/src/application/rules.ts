@@ -7,7 +7,7 @@
  * @remarks
  * A payment's expected day is the shared domain's `expectedDue`, in the design system's shape: its `from` is the day
  * the terms are counted from, the expected day less the payment's terms, and none by contract or with no day. The
- * bundle's payment checks (`payOverdue`, `invoiceDate` and the rest) read that day through the seam, so they count by
+ * bundle's payment checks (`payUnconfirmed`, `invoiceDate` and the rest) read that day through the seam, so they count by
  * it too. A person's weeks are the shared domain's `loadOf`, by the limits GanttApp gives (else the defaults) and the
  * hours a month it puts on a person from Settings. Earned value is in `earnedFigures.ts`.
  *

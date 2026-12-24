@@ -16,6 +16,7 @@ import {
   type GanttPlan,
   type UnplacedPayment,
 } from '@vikha/domain';
+import { notComeOf } from './debts.ts';
 import { invoiceShown, receiptShown, stepShown, type StoredFinance, type StoredPayment } from './stored.ts';
 
 /** The prefix of every note about payments: they go only to one who sees them all (`seen.ts`). */
@@ -45,6 +46,8 @@ export function shown(p: StoredPayment, byKey: ReadonlyMap<string, GanttItem>): 
     invoices: p.invoices.map(invoiceShown),
     received: p.received.map(receiptShown),
   };
+  const notCome = notComeOf(p.log);
+  if (notCome !== null) out.notCome = notCome;
   if (p.log.length > 0) out.log = p.log.map(stepShown);
   return out;
 }

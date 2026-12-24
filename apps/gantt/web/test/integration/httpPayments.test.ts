@@ -72,6 +72,19 @@ void test('AC4: a restore posts the place of the line it goes back before, and n
   ]);
 });
 
+void test('#444 AC4: that the money has not come, or that taken back, posts the change alone', async () => {
+  const s = fakeServer(200, { payment });
+  const said = { by: 'dev-1', comment: '', summary: 's' };
+  const next = makePayment({ notCome: { date: '2026-12-03', by: 'dev-1' } });
+  await httpPayments(s.fetchFn).save(next, { action: 'payment.notCome', ...said });
+  await httpPayments(s.fetchFn).save(makePayment(), { action: 'payment.unsaid', ...said });
+  const [notCome, unsaid] = ['payment.notCome', 'payment.unsaid'].map(
+    (action) =>
+      `POST /api/payments/PL-1 {"seen":0,"change":{"action":"${action}","by":"dev-1","comment":"","summary":"s"}}`,
+  );
+  assert.deepEqual(s.calls, [notCome, unsaid]);
+});
+
 void test('a payment opened with two entries in its log is saved as seen at 2', async () => {
   const s = fakeServer(200, { payment: { ...payment, log: [] } });
   const log = [makePaymentLogEntry(), makePaymentLogEntry('pm-1')];

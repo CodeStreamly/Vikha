@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What the use cases of payments need from outside: the payments kept, with their receipts, their terms and their log. */
-import type { LogEntry, ReceiptAction, TermsAction } from '@vikha/domain';
+import type { DebtAction, LogEntry, ReceiptAction, TermsAction } from '@vikha/domain';
 import type { ChangedProject } from '../domain/changingProjects.ts';
 import type { Imported } from '../domain/importing.ts';
 import type { KnownProject } from '../domain/projects.ts';
@@ -56,6 +56,12 @@ export interface PaymentsStore {
     assignment: Assignment,
     naming: (known: readonly KnownProject[]) => ChangedProject | null,
   ): Promise<StoredPayment>;
+  /**
+   * Add to the payment's log what was said of its money, and change nothing else of it.
+   *
+   * @throws ConflictError when the payment is no longer at the version the save was opened on.
+   */
+  keepSaid(opened: Opened, step: LogEntry<DebtAction>): Promise<StoredPayment>;
   /** The receipt each step of the payment's log removed, in the log's order: null on a step that removed none. */
   removed(id: string): Promise<(StoredReceipt | null)[]>;
   /** Add the imported payments not held yet (by id) and, the first time, the planning rates; returns the ids added. */
