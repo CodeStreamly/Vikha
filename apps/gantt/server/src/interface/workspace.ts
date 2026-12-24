@@ -30,6 +30,7 @@
  */
 import type { Hono } from 'hono';
 import { z } from 'zod';
+import { knownAs } from '../domain/ownerAddresses.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
 import type { SignInService } from '../application/signIn.ts';
 import { problemsIn, workspaceView } from '../application/workspaceView.ts';
@@ -100,8 +101,9 @@ async function deleted(c: Ctx, services: Services, text: string): Promise<Respon
   const person = askingPerson(c, services);
   if (person === null) return json(c, 401, { error: 'Enter first' });
   const { name } = DELETE.parse(JSON.parse(text));
+  const owner = knownAs(services.workspace.held()?.settings ?? {}, person.email);
   await services.workspace.remove({ by: { email: person.email }, name });
-  await services.entry.forget(person.email);
+  await services.entry.forget(owner);
   return leaving(c, services.signIn);
 }
 

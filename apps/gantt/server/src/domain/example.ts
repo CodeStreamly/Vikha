@@ -19,9 +19,10 @@ export function holdsExample(settings: WorkspaceSettings): boolean {
   return originOf(settings) === 'demo';
 }
 
-/** The team with its owner alone, none of the example's time off theirs. */
-function ownerAlone(team: TeamToml, owner: string | undefined): TeamToml {
-  const people = (team.person ?? []).filter((person) => person.email?.toLowerCase() === owner);
+/** The workspace's team with its owner alone, by either of their addresses, none of the example's time off theirs. */
+function ownerAlone(settings: WorkspaceSettings): TeamToml {
+  const { team = {} } = settings;
+  const people = (team.person ?? []).filter(({ email = '' }) => roleIn(settings, email) === 'owner');
   return { ...team, person: people.map((person) => ({ ...person, away: [] })) };
 }
 
@@ -36,8 +37,7 @@ export function exampleCleared(by: string): WorkspaceEdit {
       throw new NotOwnerError("Only the workspace's owner may delete its example");
     }
     if (!holdsExample(held.settings)) throw new RefusedError('This workspace holds no example');
-    const { team = {}, owner } = held.settings;
-    const settings = { ...held.settings, team: ownerAlone(team, owner), origin: 'made' as const };
+    const settings = { ...held.settings, team: ownerAlone(held.settings), origin: 'made' as const };
     delete settings.madeOn;
     delete settings.caughtUpTo;
     delete settings.matches;

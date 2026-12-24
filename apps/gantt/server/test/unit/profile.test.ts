@@ -73,14 +73,14 @@ test('the address of a photo holds any id of the chart', () => {
 
 test('a choice is put on the person the team gives the address, and one nobody has on the chart is left out', () => {
   const kept = [makeProfile({ name: 'Dana R' }), makeProfile({ email: makeEmail('stranger'), name: 'Stranger' })];
-  const chosen = profilesOnChart(kept, { matches: undefined, team: TEAM });
+  const chosen = profilesOnChart(kept, { settings: {}, team: TEAM });
   assert.deepEqual([...chosen], [['dev-1', kept[0]]]);
 });
 
 test('the choice of the address the team gives counts over one who only said they are that person, in either order', () => {
   const said = makeProfile({ email: makeEmail('other'), name: 'Other' });
   const own = makeProfile({ name: 'Dana R' });
-  const on = { matches: { [makeEmail('other')]: 'dev-1' }, team: TEAM };
+  const on = { settings: { matches: { [makeEmail('other')]: 'dev-1' } }, team: TEAM };
   const names = [
     [said, own],
     [own, said],

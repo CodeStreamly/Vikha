@@ -12,7 +12,7 @@ type CopyAsked = Pick<Door, 'belongs' | 'isInvited'>;
  */
 export function doorOf(served: Omit<Door, keyof CopyAsked>, { belongs, isInvited }: CopyAsked): Door {
   return {
-    team: () => served.team(),
+    ...{ held: () => served.held(), team: () => served.team() },
     isEmpty: () => served.isEmpty(),
     welcome: (newcomer) => served.welcome(newcomer),
     ...{ belongs, isInvited },

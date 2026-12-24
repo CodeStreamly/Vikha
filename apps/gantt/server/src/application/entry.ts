@@ -19,7 +19,7 @@
 import { nameEmail, nameKey } from '../domain/enteredNames.ts';
 import type { Newcomer } from '../domain/demo.ts';
 import { personOnChart } from '../domain/trackerMatch.ts';
-import type { Workspace, WorkspaceRole } from '../domain/workspace.ts';
+import type { WorkspaceRole } from '../domain/workspace.ts';
 import type { Door, EnteredNames, Entrance, KeptName, SignedIn } from './signInPorts.ts';
 
 /** The address an older version gave a local copy's one person: the first name entered into its copy takes it. */
@@ -38,10 +38,7 @@ interface Entered {
 }
 
 /** The workspace a request is served from, as entering meets it: the door signing in meets, and what it holds. */
-export interface EntryDoor extends Pick<Door, 'team' | 'roleOf'> {
-  /** The workspace held now; null when it holds none. */
-  held(): Workspace | null;
-}
+export type EntryDoor = Pick<Door, 'team' | 'roleOf' | 'held'>;
 
 /** The copy as entering by name meets it: the names it keeps, who belongs, a workspace for a newcomer. */
 export interface NamedCopy {
@@ -108,7 +105,7 @@ export class EntryService {
   /** The person by this name, in the workspace served: named on the chart as the tracker person they matched. */
   async #named(kept: KeptName): Promise<Entered> {
     const { name, email } = kept;
-    const member = personOnChart(this.#door.held()?.settings.matches, await this.#door.team(), email);
+    const member = personOnChart(this.#door.held()?.settings ?? {}, await this.#door.team(), email);
     return { name, email, picture: null, member, role: this.#door.roleOf(email) };
   }
 

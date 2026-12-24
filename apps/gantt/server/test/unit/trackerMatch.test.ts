@@ -32,7 +32,7 @@ const CASES = [
 test('a match said wins over the team, nobody said falls back to it, and only a person neither names is asked', () => {
   const team = teamFrom(makeSeedTeam());
   const seen = CASES.map(({ matches, email }) => {
-    return [personOnChart(matches, team, email), isUnmatched(matches, team, email)];
+    return [personOnChart({ matches }, team, email), isUnmatched({ matches }, team, email)];
   });
   assert.deepEqual(
     seen,

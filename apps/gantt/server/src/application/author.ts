@@ -35,7 +35,7 @@ function chartPersonOf(copy: AuthoredCopy, team: Team, email: string | null): st
   const settings = copy.held()?.settings;
   const known = email ?? settings?.owner;
   if (settings === undefined || known === undefined) return null;
-  return personOnChart(settings.matches, team, known);
+  return personOnChart(settings, team, known);
 }
 
 /** The asker as the plan is narrowed for them: their access, who the chart names them as, and the team. */

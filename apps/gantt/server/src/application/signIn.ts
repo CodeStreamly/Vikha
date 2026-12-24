@@ -5,6 +5,7 @@
  * with the sign-in server and renewed when its access token has expired.
  */
 import { memberByEmail } from '../domain/team.ts';
+import { personOnChart } from '../domain/trackerMatch.ts';
 import type { WorkspaceRole } from '../domain/workspace.ts';
 import type { Identities, Secrets } from './ports.ts';
 import type {
@@ -18,6 +19,7 @@ import type {
   SignInAnswer,
   SignInProof,
 } from './signInPorts.ts';
+import { proving } from './signInProof.ts';
 import { notAdmitted, unproven } from './signInRefusals.ts';
 
 /** A sign-in begun: where the browser goes, and the proof it keeps until its answer comes back. */
@@ -74,16 +76,15 @@ export class SignInService {
   }
 
   /**
-   * The person as the page is told, found in the team by their email.
+   * The person as the page is told, on the chart as they matched themselves, else as the team names their email.
    *
-   * @remarks
-   * Only an email the provider vouches for names a member, so an account that merely claims a colleague's address is
-   * nobody in the team.
+   * @security an account that merely claims a colleague's address - nobody: only an email vouched for names a member
    */
   async viewer(person: SignedIn): Promise<Viewer> {
-    const member = person.emailVerified ? memberByEmail(await this.#door.team(), person.email) : null;
-    const role = person.emailVerified ? this.#door.roleOf(person.email) : 'member';
-    return { name: person.name, email: person.email, picture: person.picture, member, role };
+    const { name, email, picture } = person;
+    if (!person.emailVerified) return { name, email, picture, member: null, role: 'member' };
+    const member = personOnChart(this.#door.held()?.settings ?? {}, await this.#door.team(), email);
+    return { name, email, picture, member, role: this.#door.roleOf(email) };
   }
 
   /** The ways a person may sign in with. */
@@ -97,10 +98,9 @@ export class SignInService {
    */
   begin(way: string, back: string): Begun | null {
     if (!this.#identities.ways().includes(way)) return null;
-    const [verifier, secret, nonce] = [this.#secrets.secret(), this.#secrets.secret(), this.#secrets.secret()];
-    const state = this.#identities.returns?.state(secret, back) ?? secret;
-    const asked = { challenge: this.#secrets.challenge(verifier), state, nonce };
-    return { url: this.#identities.startUrl(way, this.#answered(back), asked), proof: { verifier, state, nonce } };
+    const { returns } = this.#identities;
+    const { proof, asked } = proving(this.#secrets, (secret) => returns?.state(secret, back) ?? secret);
+    return { url: this.#identities.startUrl(way, this.#answered(back), asked), proof };
   }
 
   /** The address the provider answers a sign-in begun at `back`: the registered one, where there is one. */

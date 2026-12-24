@@ -87,6 +87,18 @@ on its own machine the owner of the workspace the request is served from, on a s
 change is a line in the workspace's history. A copy whose environment names a sign-in server answers them 404
 (`server/src/interface/signInSetup.ts`, `server/src/application/signInSetup.ts`).
 
+`GET /auth/trial?page=<page>` tries the client on trial, for the same person: the browser goes to Google with it, comes
+back through `/auth/back` and ends on `page` with nothing added to its address, whatever came of it; the page reads
+`GET /api/copy/sign-in`. No session begins. Only the browser and the person that began the trial finish it, while they
+may still set the sign-in up and the client is still the one saved then; anything else changes nothing. A trial that
+passes puts its client in use at once, with who passed and when; one that fails keeps why (`failure`) and leaves the
+client in use and its sessions as they are. A person signed in with an account passes with that account alone. One who
+entered by a name passes with any, and it becomes their workspace's owner's account (`ownerAccount` in its settings,
+`server/src/domain/ownerAddresses.ts`): that workspace is entered by the name and by the account, each as its owner,
+also once the client is removed, and also where its team names the account's address already. With no client on trial
+whose secret opens, the route answers 409 (`server/src/interface/signInTrial.ts`,
+`server/src/application/signInTrial.ts`).
+
 **Each workspace at its own address (#385).** A copy that lists `*.` before a name it also lists
 (`ALLOWED_HOSTS=vikha.local,*.vikha.local`, `server/src/domain/copyHosts.ts`) serves each workspace at its address
 under that name, `https://acme.vikha.local`, whatever is open elsewhere; the name must reach the copy, with a
@@ -639,7 +651,8 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             personCards.ts (a person's card), personNotes.ts (a member's own notes on people),
                             exporting.ts (the workspace or a project as a file),
                             copyOwner.ts (whether a person is the copy's owner), signInSetup.ts (the copy's own
-                            Google sign-in set up: a client on trial, the one in use)
+                            Google sign-in set up: a client on trial, the one in use), signInTrial.ts (the client on
+                            trial tried by a sign-in), signInProof.ts (what proves a sign-in's answer)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
                             Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), google/ (a copy's own sign-in),
                             calendar/ (the team's calendar connected, read and written), nbu.ts, files.ts (config.toml, the payments file, version.txt),
@@ -660,6 +673,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             exports.ts (/api/export), exportFile.ts (the exported file as it is read),
                             rights.ts (what each route needs), copyOwner.ts (what only the copy's owner may),
                             signInSetup.ts (/api/copy/sign-in, the copy's own Google sign-in set up),
+                            signInTrial.ts (/auth/trial, its client tried, and the end of it),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
                             mcp.ts (/mcp for agents), agentTools.ts, agentPlan.ts, agentRecords.ts, agentDecisions.ts, agentAsks.ts
                             (its tools, those a person confirms last), agentToolSpec.ts, agentAnswers.ts (what they share),

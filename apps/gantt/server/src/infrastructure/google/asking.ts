@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Google asked with the copy's own client, through `openid-client`: where it is asked, the client as the library holds
- * it, and its answer once every check passed.
+ * it, its sign-in page, and its answer once every check passed.
  *
  * @remarks
  * Google's addresses are its discovery document's (read 2026-12-22), written here so that starting asks nothing. The
@@ -13,6 +13,7 @@
  */
 import {
   authorizationCodeGrant,
+  buildAuthorizationUrl,
   ClientError,
   Configuration,
   customFetch,
@@ -23,7 +24,7 @@ import {
   type TokenEndpointResponse,
   type TokenEndpointResponseHelpers,
 } from 'openid-client';
-import type { KeptClient, NotSignedIn, SignInAnswer, SignInProof } from '../../application/signInPorts.ts';
+import type { KeptClient, NotSignedIn, SignInAnswer, SignInAsked, SignInProof } from '../../application/signInPorts.ts';
 
 /** Where Google gives a token for a code or for a key. */
 export const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -41,7 +42,7 @@ export const UNREADABLE =
   'This copy can no longer read the secret of its Google client; ask its owner to enter it again';
 
 /** The library's codes for an answer that failed a check, as against one that never came. */
-const UNPROVEN: readonly (string | undefined)[] = [
+const UNPROVEN: readonly string[] = [
   'OAUTH_INVALID_RESPONSE',
   'OAUTH_JWT_CLAIM_COMPARISON_FAILED',
   'OAUTH_JWT_TIMESTAMP_CHECK_FAILED',
@@ -59,9 +60,31 @@ export function askedWith(client: Pick<KeptClient, 'id' | 'secret'>, fetcher: Cu
   return config;
 }
 
+/**
+ * Google's sign-in page for this client, its answer coming to `back`; it asks which account, since unasked it answers
+ * with the one it knows and no other could sign in.
+ */
+export function signInPage(config: Configuration, back: string, { challenge, state, nonce }: SignInAsked): URL {
+  return buildAuthorizationUrl(config, {
+    redirect_uri: back,
+    scope: 'openid email profile',
+    prompt: 'select_account',
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    state,
+    nonce,
+  });
+}
+
 /** Google's own sentence in its refusal, or its code when it says none. */
 export function saidIn(refusal: ResponseBodyError): string {
   return refusal.error_description ?? refusal.error;
+}
+
+/** The check Google's answer failed, by the library's code; null for any other error. */
+export function failedCheck(error: unknown): string | null {
+  const code = error instanceof ClientError ? error.code : undefined;
+  return code !== undefined && UNPROVEN.includes(code) ? code : null;
 }
 
 /**
@@ -71,10 +94,12 @@ export function saidIn(refusal: ResponseBodyError): string {
  */
 function refusalOf(error: unknown): NotSignedIn {
   if (error instanceof ResponseBodyError) return { ok: false, reason: saidIn(error) };
+  const check = failedCheck(error);
+  if (check !== null) {
+    return { ok: false, reason: `Google's answer did not pass the checks (${check}); start the sign-in again` };
+  }
   if (!(error instanceof ClientError)) throw error;
-  const code = String(error.code);
-  if (!UNPROVEN.includes(code)) throw new Error(`Google could not be asked (${code})`, { cause: error });
-  return { ok: false, reason: `Google's answer did not pass the checks (${code}); start the sign-in again` };
+  throw new Error(`Google could not be asked (${String(error.code)})`, { cause: error });
 }
 
 /** The tokens Google gives for a code, with what it signs in them. */

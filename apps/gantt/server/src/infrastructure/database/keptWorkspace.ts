@@ -29,6 +29,7 @@ export const SETTINGS: z.ZodType<WorkspaceSettings> = z.object({
   team: TEAM.optional(),
   origin: z.enum(['environment', 'demo', 'made']).optional(),
   owner: z.string().optional(),
+  ownerAccount: z.string().optional(),
   madeOn: z.iso.date().optional(),
   caughtUpTo: z.iso.date().optional(),
   ai: AI.optional(),

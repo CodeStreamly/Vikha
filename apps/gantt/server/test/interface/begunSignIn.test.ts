@@ -9,6 +9,7 @@ import { Hono } from 'hono';
 import { test } from 'vitest';
 import type { Bound } from '../../src/interface/answering.ts';
 import { begunLine, begunSignIn, NO_BEGUN } from '../../src/interface/begunSignIn.ts';
+import { makeEmail } from '../factories.ts';
 import { cookieHeader, makeProof } from '../signingIn.ts';
 
 /** The proof the server reads from a request with this Cookie header. */
@@ -54,9 +55,22 @@ test('the page the sign-in started from is kept beside its proof and read back',
   assert.deepEqual(await readFrom(cookieHeader([line])), { proof: makeProof(), page: '/workspace/delete' });
 });
 
-test('the longest page beside the longest proof is a cookie a browser keeps: no more than 4096 bytes', () => {
+test('the trial of a client is kept beside its proof and page, whole or not at all', async () => {
+  const trial = { attempt: 'attempt-1', by: makeEmail('nadia'), workspace: 'acme-1' };
+  const line = begunLine({ proof: makeProof(), page: '/#/settings', trial });
+  const read = [cookieHeader([line]), valued({ ...makeProof(), trial: { attempt: 'attempt-1' } })].map(readFrom);
+  assert.deepEqual(await Promise.all(read), [{ proof: makeProof(), page: '/#/settings', trial }, null]);
+});
+
+test('the longest page beside the longest proof, a trial’s too, is a cookie a browser keeps: no more than 4096 bytes', () => {
   const state = `https://${'h'.repeat(253)}:65535/auth/back~1800000000~${'s'.repeat(43)}~${'m'.repeat(43)}`;
   const proof = makeProof({ verifier: 'v'.repeat(43), state, nonce: 'n'.repeat(43) });
-  const line = begunLine({ proof, page: `/connect?state=${'a'.repeat(2033)}` });
-  assert.equal(line.length <= 4096, true);
+  const page = `/connect?state=${'a'.repeat(2033)}`;
+  const id = 'i'.repeat(36);
+  const trial = { attempt: id, by: `${'b'.repeat(64)}@${'d'.repeat(189)}`, workspace: id };
+  const lengths = [begunLine({ proof, page }), begunLine({ proof, page, trial })].map((line) => line.length);
+  assert.deepEqual(
+    lengths.map((length) => length <= 4096),
+    [true, true],
+  );
 });

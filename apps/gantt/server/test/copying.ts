@@ -228,8 +228,7 @@ function partsOver({ calendar, connecting, fixed, ...records }: MadeOver, worksp
   const team = { read: () => Promise.resolve(teamFrom(settings)) };
   const zone = workspace === null ? 'UTC' : teamFrom(settings).timezone;
   const clock = { today: () => (zone === 'UTC' ? '2026-12-03' : calendar.demo), minute: () => `now in ${zone}` };
-  const { matches } = workspace?.settings ?? {};
-  const profiles = new ProfilesService({ store: records.profiles, team, matches });
+  const profiles = new ProfilesService({ store: records.profiles, team, settings: workspace?.settings ?? {} });
   const kept = { payments, costs, decisions, timeOff, cards, profiles };
   const away = connecting.sourcesOf(workspace, zone);
   const plans = new PlanService({ tasks: tasksOf(workspace), team, clock, calendar: away, ...kept });

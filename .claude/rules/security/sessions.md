@@ -35,6 +35,6 @@ paths:
   and a client whose secret cannot be opened is reported and still counts as sign-in: never as a copy without one,
   whose `/api` is open.
 - No passwords stored by us. The Google client's secret lives in the Supabase configuration, outside git, or, a copy's
-  own, sealed: in `copy_sign_in` in use, in `sign_in_trials` on trial, where it signs nobody in; the server never
-  returns it. Where a sign-in's answer goes and which page it ends on: `security/sign-in-ends.md`.
+  own, sealed: in `copy_sign_in` in use, in `sign_in_trials` on trial, where a pass begins no session; the server
+  never returns it. Where a sign-in's answer goes and which page it ends on: `security/sign-in-ends.md`.
 - The token never reaches the domain or the page's presentation layer and is never logged.

@@ -9,10 +9,12 @@
  * `test/smoke/signInClients.test.ts`.
  */
 import type { CopySignIn, TrialFailure } from '@vikha/domain';
-import type { OwnSignIn } from '../src/application/ownSignIn.ts';
+import { OwnSignIn } from '../src/application/ownSignIn.ts';
+import type { SignInReturns } from '../src/application/signInReturns.ts';
 import { SignInSetup } from '../src/application/signInSetup.ts';
-import type { KeptClient } from '../src/application/signInPorts.ts';
+import type { KeptClient, SignInAnswer, SignInAsked, SignInProof } from '../src/application/signInPorts.ts';
 import type {
+  CameBack,
   ClientInUse,
   ClientToTry,
   CopyClients,
@@ -21,7 +23,9 @@ import type {
   SignInTrials,
   TrialProvider,
 } from '../src/application/signInTrialPorts.ts';
-import { makeCopyClient, makeReturns } from './ownSignIn.ts';
+import { CountingSecrets } from './access.ts';
+import { MemoryAccounts } from './connecting.ts';
+import { makeCopyClient, makeGoogle, makeReturns } from './ownSignIn.ts';
 import { KeptReports } from './serving.ts';
 
 /** The moment every client is saved and every trial passed: the second the fakes' clock stands at. */
@@ -148,6 +152,10 @@ export class MemoryTrialProvider implements TrialProvider {
   refusal: string | null = null;
   /** What asking it fails with, when it fails. */
   failure: Error | null = null;
+  /** Who comes back from a trial, or how it failed there: Dana, her address vouched for, until a test says. */
+  back: CameBack | TrialFailure = { account: makePassing(), unvouched: null };
+  /** Each code it was asked to exchange, with the client's id and the proof's verifier. */
+  readonly exchanged: (readonly [string, string, string])[] = [];
   /** What happens while it is asked. */
   meanwhile: () => Promise<unknown> = () => Promise.resolve();
   #trial: KeptTrial | null = null;
@@ -159,27 +167,67 @@ export class MemoryTrialProvider implements TrialProvider {
   }
 
   /** What it says of the client. */
-  async refusedClient(): Promise<string | null> {
+  refusedClient(): Promise<string | null> {
     this.asked.push([this.#trial?.id ?? '', this.#trial?.secret() ?? null]);
+    return this.#answered(() => this.refusal);
+  }
+
+  /** Its page for the client, with everything it was asked in the query. */
+  startUrl(asked: SignInAsked): string {
+    const query = new URLSearchParams({ client_id: this.#trial?.id ?? '', ...asked });
+    return `https://provider.example/start?${query.toString()}`;
+  }
+
+  /** Who came back with this code. */
+  came({ code }: Omit<SignInAnswer, 'back'>, { verifier }: SignInProof): Promise<CameBack | TrialFailure> {
+    this.exchanged.push([this.#trial?.id ?? '', code, verifier]);
+    return this.#answered(() => this.back);
+  }
+
+  /** This answer, once what happens meanwhile has, unless asking fails. */
+  async #answered<T>(answer: () => T): Promise<T> {
     await this.meanwhile();
     if (this.failure !== null) throw this.failure;
-    return this.refusal;
+    return answer();
   }
 }
 
-/** Setting up the copy's sign-in over the client it uses, this one on trial and this provider, and what it reported. */
-export function setupOver(
-  own: OwnSignIn,
-  trials: MemoryTrials,
-  provider: MemoryTrialProvider = new MemoryTrialProvider(),
-): { setup: SignInSetup; reports: KeptReports } {
+/** What the sign-in is set up over: the client in use, those on trial, the provider, where its answers come. */
+interface SetOver {
+  readonly own: OwnSignIn;
+  readonly trials: MemoryTrials;
+  readonly provider: MemoryTrialProvider;
+  readonly returns?: SignInReturns;
+}
+
+/** Setting up the copy's sign-in over these, and what it reported. */
+export function setupOver({ own, trials, provider, returns = makeReturns() }: SetOver): {
+  setup: SignInSetup;
+  reports: KeptReports;
+} {
   const reports = new KeptReports();
-  const parts = {
-    own,
-    trials,
-    providerOf: (trial: KeptTrial) => provider.askedWith(trial),
-    returns: makeReturns(),
-    reporter: reports,
-  };
+  const providerOf = (trial: KeptTrial): MemoryTrialProvider => provider.askedWith(trial);
+  const parts = { own, trials, providerOf, returns, secrets: new CountingSecrets(), reporter: reports };
   return { setup: new SignInSetup(parts), reports };
+}
+
+/** A copy whose sign-in is being set up: the use case, its clients, the provider, and what it reported. */
+export interface SettingUp {
+  readonly setup: SignInSetup;
+  readonly own: OwnSignIn;
+  readonly clients: MemoryClients;
+  readonly trials: MemoryTrials;
+  readonly provider: MemoryTrialProvider;
+  readonly reports: KeptReports;
+}
+
+/** A copy that uses this client (none by default), nothing on trial, its answers coming to these addresses. */
+export async function openSettingUp(client: ClientInUse | null = null, returns = makeReturns()): Promise<SettingUp> {
+  const [clients, provider] = [new MemoryClients(client), new MemoryTrialProvider()];
+  const own = await OwnSignIn.open(clients, (kept) => ({
+    identities: makeGoogle(undefined, { client: kept }).google,
+    calendars: new MemoryAccounts(kept.id),
+  }));
+  const { trials } = clients;
+  return { ...setupOver({ own, trials, provider, returns }), own, clients, trials, provider };
 }

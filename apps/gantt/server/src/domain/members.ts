@@ -4,25 +4,28 @@
  * Who a person is in the workspace: its owner, a person whose role or rights were set, a member of the team, or nobody.
  *
  * @remarks
- * The owner is the one the workspace's settings name; a person whose role or rights were set, who was invited or who
+ * The owner is the one the workspace's settings name, by their account's address too; a person whose role or rights were set, who was invited or who
  * left has a kept row; anyone else of the team who can sign in (has an email) is a member. A person is one row, by their
  * email: their place on the team is always the one the team gives that address now, never the one a row was kept with, so
  * a card added or taken away changes the row's name and nothing else. Rights follow from the member by `@vikha/domain`'s
  * rules.
  */
 import { accessOf, canDo, reachesNoFurther, workspaceMember, type WorkspaceMember } from '@vikha/domain';
+import { knownAs, placeOf } from './ownerAddresses.ts';
 import { memberByEmail, type Team } from './team.ts';
 
 /** What a workspace's people are read from: its owner's email (null before one signs in), its team, its kept rows. */
 export interface Roster {
   readonly owner: string | null;
+  /** The address of the owner's account beside their own; absent when they have proved none. */
+  readonly ownerAccount?: string | undefined;
   readonly team: Team;
   readonly kept: readonly WorkspaceMember[];
 }
 
-/** The owner as a member: on the team by their email, or off it. */
+/** The owner as a member: on the team by either of their addresses, or off it. */
 function ownerOf(roster: Roster, email: string): WorkspaceMember {
-  return workspaceMember({ email, person: memberByEmail(roster.team, email), role: 'owner' });
+  return workspaceMember({ email, person: placeOf(roster.team, roster, email), role: 'owner' });
 }
 
 /** The kept row of this lower-case email, on the place its address has on the team now; null without one. */
@@ -33,7 +36,7 @@ function keptRow(roster: Roster, email: string): WorkspaceMember | null {
 
 /** The person signing in with this email, any case: the owner, their kept row, a member of the team, or null. */
 export function memberFor(roster: Roster, email: string): WorkspaceMember | null {
-  const wanted = email.toLowerCase();
+  const wanted = knownAs(roster, email);
   if (roster.owner === wanted) return ownerOf(roster, wanted);
   const person = memberByEmail(roster.team, wanted);
   const onTeam = person === null ? null : workspaceMember({ email: wanted, person, role: 'member' });
@@ -43,9 +46,8 @@ export function memberFor(roster: Roster, email: string): WorkspaceMember | null
 /** Everyone «Team and access» lists, once each: the owner, the team who can sign in, then the kept rows off the team. */
 export function rosterMembers(roster: Roster): WorkspaceMember[] {
   const { owner, team, kept } = roster;
-  const emails = new Set([owner, ...[...team.members, ...kept].map(({ email }) => email)]);
-  return [...emails]
-    .filter((email) => email !== null)
+  const emails = [owner, ...[...team.members, ...kept].map(({ email }) => email)].filter((email) => email !== null);
+  return [...new Set(emails.map((email) => knownAs(roster, email)))]
     .map((email) => memberFor(roster, email))
     .filter((member) => member !== null);
 }
@@ -88,7 +90,8 @@ export function changeMember(roster: Roster, by: string, member: WorkspaceMember
   if (member.role === 'owner') throw new NotAllowedError('The workspace has one owner; nobody is made the owner here');
   const email = member.email.toLowerCase();
   const kept = { ...member, email, person: memberByEmail(roster.team, email) };
-  if (kept.email === roster.owner) throw new NotAllowedError('The owner’s access is all of it and is not changed');
+  if (knownAs(roster, email) === roster.owner)
+    throw new NotAllowedError('The owner’s access is all of it and is not changed');
   refuseBeyond(roster, asker, kept);
   return kept;
 }

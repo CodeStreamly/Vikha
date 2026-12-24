@@ -6,49 +6,14 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { OwnSignIn } from '../../src/application/ownSignIn.ts';
-import type { SignInSetup } from '../../src/application/signInSetup.ts';
-import type { ClientInUse } from '../../src/application/signInTrialPorts.ts';
-import { MemoryAccounts } from '../connecting.ts';
-import { makeCopyClient, makeGoogle } from '../ownSignIn.ts';
-import type { KeptReports } from '../serving.ts';
-import {
-  AT,
-  makeInUse,
-  makeSavedView,
-  makeToTry,
-  makeView,
-  MemoryClients,
-  MemoryTrialProvider,
-  setupOver,
-  type MemoryTrials,
-} from '../signInClients.ts';
+import { makeCopyClient } from '../ownSignIn.ts';
+import { AT, makeInUse, makeSavedView, makeToTry, makeView, openSettingUp as setting } from '../signInClients.ts';
 
 /** Dana, who entered a copy on its own machine by her name. */
 const BY_NAME = { isOnOwnMachine: true, isByName: true };
 
 /** What is saved in most tests: `client-2` for anyone, its secret typed. */
 const SAVE = { clientId: 'client-2', secret: 'client-secret-2', audience: 'anyone' } as const;
-
-/** A copy being set up: the use case, its clients, the provider, and what it reported. */
-interface Setting {
-  readonly setup: SignInSetup;
-  readonly own: OwnSignIn;
-  readonly trials: MemoryTrials;
-  readonly provider: MemoryTrialProvider;
-  readonly reports: KeptReports;
-}
-
-/** A copy that uses this client (none by default), nothing on trial. */
-async function setting(client: ClientInUse | null = null): Promise<Setting> {
-  const [clients, provider] = [new MemoryClients(client), new MemoryTrialProvider()];
-  const own = await OwnSignIn.open(clients, (kept) => ({
-    identities: makeGoogle(undefined, { client: kept }).google,
-    calendars: new MemoryAccounts(kept.id),
-  }));
-  const { trials } = clients;
-  return { ...setupOver(own, trials, provider), own, trials, provider };
-}
 
 /** What it says of who saved the client shown. */
 const SET = { setBy: 'Dana', setAt: AT };

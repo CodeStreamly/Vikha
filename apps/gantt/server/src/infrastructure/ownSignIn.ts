@@ -47,6 +47,7 @@ export function signInSetupOver(
 ): SignInSetup {
   const returns = new SignInReturns(addresses, sealer, new SystemMoment());
   const trials = new DbSignInTrials(db, sealer, reporter);
-  const providerOf = (trial: KeptTrial): GoogleTrial => new GoogleTrial(trial, returns.registered());
-  return new SignInSetup({ own, trials, providerOf, returns, reporter });
+  const over = { registered: returns.registered(), sessions: new DbSignInSessions(db) };
+  const providerOf = (trial: KeptTrial): GoogleTrial => new GoogleTrial(trial, over);
+  return new SignInSetup({ own, trials, providerOf, returns, secrets: new NodeSecrets(), reporter });
 }

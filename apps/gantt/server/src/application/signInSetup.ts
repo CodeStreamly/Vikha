@@ -2,24 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Setting up the copy's own sign-in (#237): a client saved on trial, the one in use changed by nothing but a trial that
- * passed or its removal, and both read as Settings shows them.
+ * passed (`signInTrial.ts`) or its removal, and both read as Settings shows them.
  *
  * @security the client's secret - kept as it comes, sealed by the store, and in nothing that is read back
  */
 import type { CopySignIn, CopySignInSave } from '@vikha/domain';
-import type { OwnSignIn } from './ownSignIn.ts';
-import type { ErrorReporter, SignInTrials } from './ports.ts';
-import type { SignInReturns } from './signInReturns.ts';
-import type { ClientInUse, ClientSet, KeptTrial, TrialProvider } from './signInTrialPorts.ts';
-
-/** What the sign-in is set up over: the client in use, the one on trial, the provider asked, the copy's address. */
-interface SetupParts {
-  readonly own: OwnSignIn;
-  readonly trials: SignInTrials;
-  readonly providerOf: (trial: KeptTrial) => TrialProvider;
-  readonly returns: Pick<SignInReturns, 'registered'>;
-  readonly reporter: ErrorReporter;
-}
+import { SignInTrial, type TrialParts } from './signInTrial.ts';
+import type { ClientInUse, ClientSet, KeptTrial } from './signInTrialPorts.ts';
 
 /** How the one who sets it up reached the copy: on its own machine or on a server, by a name or with an account. */
 interface SetupAsker {
@@ -59,10 +48,13 @@ function used(client: ClientInUse | null): Pick<CopySignIn, 'tested' | 'inUse'> 
 
 /** The copy's own sign-in, set up by who may (`interface/signInSetup.ts`). */
 export class SignInSetup {
-  readonly #parts: SetupParts;
+  /** Trying the client on trial. */
+  readonly trial: SignInTrial;
+  readonly #parts: TrialParts;
 
   /** Over these parts. */
-  constructor(parts: SetupParts) {
+  constructor(parts: TrialParts) {
+    this.trial = new SignInTrial(parts);
     this.#parts = parts;
   }
 

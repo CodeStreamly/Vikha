@@ -15,7 +15,7 @@ import { TeamAccess } from '../src/application/teamAccess.ts';
 import { CopyWorkspace } from '../src/application/workspace.ts';
 import { WorkspaceSwitcher } from '../src/application/switcher.ts';
 import { memberByEmail, teamFrom } from '../src/domain/team.ts';
-import type { Workspace } from '../src/domain/workspace.ts';
+import { roleIn, type Workspace } from '../src/domain/workspace.ts';
 import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
 import type { Services, ServedWorkspaces } from '../src/interface/services.ts';
 import { MemoryMembers, openCopy, type MemoryCopy } from './copying.ts';
@@ -87,7 +87,7 @@ class StoreBelonging extends MemoryBelonging {
   override async allOf(email: string): Promise<string[]> {
     const address = email.toLowerCase();
     const all = [this.#store.kept, ...this.#store.beside].filter((one) => one !== null);
-    const owned = all.filter((one) => one.settings.owner === address);
+    const owned = all.filter((one) => roleIn(one.settings, address) === 'owner');
     const others = all.filter((one) => !owned.includes(one));
     const isIn = await Promise.all(others.map((one) => this.#isNamed(one, address)));
     return [...owned, ...others.filter((_, at) => isIn[at])].map((one) => one.id);

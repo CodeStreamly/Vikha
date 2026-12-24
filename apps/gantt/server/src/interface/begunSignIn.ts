@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The cookie a begun sign-in waits in: its verifier, state and nonce, and the page it started from unless that is the
- * start, sent back only to `/auth`, for ten minutes.
+ * The cookie a begun sign-in waits in: its verifier, state and nonce, the page it started from unless that is the
+ * start, and for the trial of a client which one it is (#237), sent back only to `/auth`, for ten minutes.
  *
  * @security the begun sign-in's proof - it stays in the browser that began it, closed to the page's scripts; the page
  * is checked again as it is read, so a cookie someone else wrote leads to no other site
@@ -20,19 +20,38 @@ const NAME = 'vikha_verifier';
 /** One part of the proof as the cookie holds it. */
 const PART = z.string().min(1).max(2048);
 
-/** The cookie's value, once read. */
-const BEGUN = z.object({ verifier: PART, state: PART, nonce: PART, page: z.string().default(START) }).strict();
+/** Which trial the cookie is of, once read. */
+const TRIAL = z.object({ attempt: PART, by: PART, workspace: PART }).strict();
 
-/** A sign-in begun in the browser: what proves its answer, and the page of the copy it ends on. */
+/** The cookie's value, once read. */
+const BEGUN = z
+  .object({ verifier: PART, state: PART, nonce: PART, page: z.string().default(START), trial: TRIAL.optional() })
+  .strict();
+
+/** The trial of a client: the save it is of, the address of who began it, and the workspace they began it from. */
+export type BegunTrial = z.infer<typeof TRIAL>;
+
+/** A sign-in begun in the browser: what proves its answer, the page of the copy it ends on, the trial it is, if one. */
 interface BegunSignIn {
   readonly proof: SignInProof;
   readonly page: string;
+  readonly trial?: BegunTrial | undefined;
+}
+
+/** A trial begun in the browser. */
+export interface TrialBegun extends BegunSignIn {
+  readonly trial: BegunTrial;
+}
+
+/** Whether what the browser began is the trial of a client. */
+export function isTrial(begun: BegunSignIn): begun is TrialBegun {
+  return begun.trial !== undefined;
 }
 
 /** The Set-Cookie line that keeps the begun sign-in until the answer comes back. */
-export function begunLine({ proof, page }: BegunSignIn): string {
+export function begunLine({ proof, page, trial }: BegunSignIn): string {
   const { verifier, state, nonce } = proof;
-  const kept = { verifier, state, nonce, ...(page === START ? {} : { page }) };
+  const kept = { verifier, state, nonce, ...(page === START ? {} : { page }), trial };
   const value = Buffer.from(JSON.stringify(kept)).toString('base64url');
   return cookie(NAME, value, { path: '/auth', seconds: WAITS });
 }
@@ -46,6 +65,6 @@ export function begunSignIn(c: Ctx): BegunSignIn | null {
   const read = kept === undefined ? null : jsonIn(kept);
   const parsed = read?.ok === true ? BEGUN.safeParse(read.value) : null;
   if (parsed?.success !== true) return null;
-  const { page, ...proof } = parsed.data;
-  return { proof, page: returnPage(page, siteOrigin(c)) };
+  const { page, trial, ...proof } = parsed.data;
+  return { proof, page: returnPage(page, siteOrigin(c)), trial };
 }

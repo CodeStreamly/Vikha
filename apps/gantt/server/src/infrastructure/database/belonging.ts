@@ -4,8 +4,9 @@
  * The workspaces each person belongs to in the database, as the rights guard lets them in.
  *
  * @remarks
- * They own it, as its settings name the owner; their member's row is active; or its team names them by their email
- * with no row that says otherwise. Their own first is the oldest they own, else the oldest of the others.
+ * They own it, as its settings name the owner or the owner's account; their member's row is active; or its team names
+ * them by their email with no row that says otherwise. Their own first is the oldest they own, else the oldest of the
+ * others.
  * An email is compared in lower case, as the owner and the members' rows keep it and the team is read
  * (`domain/members.ts`). An invited member, not in yet, and one who left are not found, on the team or off it, as the
  * rights guard lets neither in.
@@ -15,9 +16,10 @@ import type { Belonging } from '../../application/workspacePorts.ts';
 import { DbStore } from './queries.ts';
 import type { Database } from './schema.ts';
 
-/** Whether the workspace of the row is owned by this email, lower case. */
+/** Whether the workspace of the row is owned by this email, lower case, the owner's own or their account's. */
 function ownedBy(email: string): Expression<SqlBool> {
-  return sql<SqlBool>`coalesce(workspaces.settings->>'owner' = ${email}, false)`;
+  return sql<SqlBool>`(coalesce(workspaces.settings->>'owner' = ${email}, false)
+    OR coalesce(workspaces.settings->>'ownerAccount' = ${email}, false))`;
 }
 
 /** Whether the workspace's team names this email, lower case: its settings' people, when they are a list. */

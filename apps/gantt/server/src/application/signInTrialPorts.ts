@@ -7,7 +7,7 @@
  * @security the client's secret - kept sealed only, opened at each call, so a client written out or logged holds none
  */
 import type { SignInAudience, TrialFailure } from '@vikha/domain';
-import type { KeptClient, SignedIn } from './signInPorts.ts';
+import type { KeptClient, SignedIn, SignInAnswer, SignInAsked, SignInProof } from './signInPorts.ts';
 
 /** Who saved a client, by the name they are shown by, and when, ISO 8601 in UTC. */
 export interface ClientSet {
@@ -80,6 +80,15 @@ export interface SignInTrials {
   drop(): Promise<void>;
 }
 
+/** The account that came back from a trial, and why its address proves nobody; null when the provider vouches for it. */
+export interface CameBack {
+  readonly account: PassingAccount;
+  readonly unvouched: string | null;
+}
+
+/** An answer that is not proven to be to the sign-in it came for: a check of what the provider signed failed. */
+export class UnprovenAnswerError extends Error {}
+
 /** The provider asked with the client on trial. */
 export interface TrialProvider {
   /**
@@ -89,4 +98,13 @@ export interface TrialProvider {
    * @throws Error when the provider could not be asked.
    */
   refusedClient(): Promise<string | null>;
+  /** Where the browser goes to sign in with the client, the answer coming to the address registered with it. */
+  startUrl(asked: SignInAsked): string;
+  /**
+   * The account that came back with this code; how the trial failed when the provider refuses the client or the code.
+   *
+   * @throws UnprovenAnswerError when what it signed is not proven to be to this sign-in; Error when the provider could
+   * not be asked.
+   */
+  came(answer: Omit<SignInAnswer, 'back'>, proof: SignInProof): Promise<CameBack | TrialFailure>;
 }

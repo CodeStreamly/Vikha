@@ -14,6 +14,7 @@ import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { SignInService } from '../src/application/signIn.ts';
 import { doorOf } from '../src/application/signInDoor.ts';
 import type { SettingsStore } from '../src/application/ports.ts';
+import { WorkspaceSwitcher } from '../src/application/switcher.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
 import { UpdateService } from '../src/application/updates.ts';
 import type { CopyWorkspace } from '../src/application/workspace.ts';
@@ -57,14 +58,17 @@ interface TouchedByUpdates {
   readonly channels: KeptChannel;
 }
 
-/** The copy two companies share: requests to it, its workspaces and members, Acme's settings, what its updates touch. */
+/** The copy two companies share: its app and requests to it, its workspaces and members, Acme's settings, what its updates touch. */
 interface SharedCopy extends TouchedByUpdates {
+  readonly app: ReturnType<typeof makeApp>;
   readonly send: SendAs;
   /** The calls of an agent that holds this workspace's key. */
   readonly agentOf: (workspace: 'acme' | 'lumen') => Fetch;
   readonly store: MemoryWorkspaces;
   readonly members: MemoryMembers;
   readonly settings: SettingsStore;
+  readonly identities: MemoryIdentities;
+  readonly first: CopyWorkspace;
 }
 
 /** Acme as Nadia owns it, or as another does once the store names them. */
@@ -84,6 +88,16 @@ function makeLumen(): Workspace {
 export function makeAdministrator(name: Who): WorkspaceMember {
   const access = { areas: { settings: 'edit' } } as const;
   return workspaceMember({ email: makeEmail(name), person: null, role: 'manager', access });
+}
+
+/** The lines written from now on into the histories of this store's workspaces, each with the workspace and by whom. */
+export function linesWritten(store: MemoryWorkspaces): readonly string[] {
+  const [lines, keep] = [[] as string[], store.keepChange.bind(store)];
+  store.keepChange = (workspace, entry) => {
+    lines.push(`${workspace.name}, ${entry.by}: ${entry.summary}`);
+    return keep(workspace, entry);
+  };
+  return lines;
 }
 
 /** The sign-in server where each of them has a live session, `<name>-1`. */
@@ -124,7 +138,8 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
   const { members } = first;
   await members.keep('workspace-1', { member: makeAdministrator('omar'), by: makeEmail('nadia'), note: '' });
   const door = doorOf(first.copy, { ...NOBODY, belongs: () => Promise.resolve(true) });
-  const signIn = new SignInService(everyoneSignedIn(), new CountingSecrets(), door);
+  const identities = everyoneSignedIn();
+  const signIn = new SignInService(identities, new CountingSecrets(), door);
   const [updater, releases, channels] = [new FakeUpdater(), new FakeReleases(), new KeptChannel()];
   const updates = new UpdateService(RUNNING, releases, buttonOf(updater, { channels }));
   const [root, reports] = [folder(), new KeptReports()];
@@ -144,8 +159,9 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
   };
   const forCredential = async (_kind: unknown, digest: string): Promise<Services | null> =>
     digest === keyDigest('lumen-k3y') ? forPerson(makeEmail('lee'), 'lumen-1') : acme;
-  const served = { ...oneWorkspace(acme), forPerson, forCredential };
+  const served = { ...oneWorkspace(acme), forPerson, forCredential, switcher: new WorkspaceSwitcher(workspaces) };
   const app = makeApp(acme, { static: root, hosts: new Set([host]) }, served);
   const agentOf = (workspace: 'acme' | 'lumen'): Fetch => holdingKey(app, `${workspace}-k3y`);
-  return { send: sendingTo(app, host), agentOf, store, members, settings: acme.settings, updater, releases, channels };
+  const touched = { updater, releases, channels, identities, first: first.copy };
+  return { app, send: sendingTo(app, host), agentOf, store, members, settings: acme.settings, ...touched };
 }

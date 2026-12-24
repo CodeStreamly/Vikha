@@ -58,6 +58,9 @@ const OWN_ROUTES = ['POST /api/sign-out'];
 /** The routes an account in no workspace may ask for on a copy on its own machine: they make it a workspace (#388). */
 const MAKING_ROUTES = ['POST /api/workspaces', 'GET /api/workspaces/address'];
 
+/** The closed routes that are not under `/api`: the consent, and the start of the trial of a client. */
+const OUTSIDE_API = ['/mcp/consent', '/auth/trial'];
+
 /** Is this request for one of these routes? */
 function isAmong(c: Ctx, routes: readonly string[]): boolean {
   return routes.includes(`${c.req.method} ${c.req.path}`);
@@ -65,7 +68,7 @@ function isAmong(c: Ctx, routes: readonly string[]): boolean {
 
 /**
  * Does this request need a session: every `/api` route but the one that says who is signed in and those answered with
- * none, and the consent?
+ * none, the consent, and the start of a client's trial?
  *
  * @remarks
  * Entering by name (`/api/who`) is added before this guard, so it never meets it. It is asked of the path as the
@@ -74,7 +77,7 @@ function isAmong(c: Ctx, routes: readonly string[]): boolean {
 function isClosed(c: Ctx): boolean {
   const path = c.req.path;
   const isOpen = path === '/api/session' || isAmong(c, OPEN_ROUTES);
-  return (path.startsWith('/api/') && !isOpen) || path === '/mcp/consent';
+  return (path.startsWith('/api/') && !isOpen) || OUTSIDE_API.includes(path);
 }
 
 /**

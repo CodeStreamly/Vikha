@@ -5,7 +5,7 @@ import type { SignInReturns } from './signInReturns.ts';
 import type { Newcomer } from '../domain/demo.ts';
 import type { Team } from '../domain/team.ts';
 import type { InvitationRefusal } from '../domain/invitation.ts';
-import type { WorkspaceRole } from '../domain/workspace.ts';
+import type { Workspace, WorkspaceRole } from '../domain/workspace.ts';
 
 /** A signed-in session: the tokens the sign-in server gave, never shown to the page. */
 export interface Session {
@@ -174,6 +174,8 @@ export interface SignInSessions {
  * comes in.
  */
 export interface Door {
+  /** The workspace held now; null when it holds none. */
+  held(): Workspace | null;
   /** The team people are admitted by. */
   team(): Promise<Team>;
   /** Whether the copy holds no workspace, so the first person in makes one. */

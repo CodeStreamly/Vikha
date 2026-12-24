@@ -75,5 +75,5 @@ export class MemoryProfiles implements ProfilesStore {
 
 /** The profiles over this store, for the fixtures' team (Dana, dev-1, by her email; Pat, pm-1, with none). */
 export function profilesOver(store: ProfilesStore, matches?: TrackerMatches): ProfilesService {
-  return new ProfilesService({ store, team: teamFile(), matches });
+  return new ProfilesService({ store, team: teamFile(), settings: { matches } });
 }

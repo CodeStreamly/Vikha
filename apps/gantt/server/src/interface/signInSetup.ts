@@ -22,7 +22,9 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { SignInSetup } from '../application/signInSetup.ts';
 import type { SignedIn } from '../application/signInPorts.ts';
+import type { WorkspaceEntry } from '../application/workspacePorts.ts';
 import { copyOwnersOnly } from '../domain/copyOwner.ts';
+import type { Workspace } from '../domain/workspace.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { MAX_BODY, read } from './bodies.ts';
 import { isOwnerOfCopy } from './copyOwner.ts';
@@ -56,7 +58,11 @@ async function ownerAsking(c: Ctx, first: Services): Promise<SignedIn | null> {
 }
 
 /** What `use` answers for the copy's owner; 404 where the copy keeps no client of its own, 403 to anybody else. */
-async function forOwner(c: Ctx, first: Services, use: (setting: Setting) => Promise<Response>): Promise<Response> {
+export async function forOwner(
+  c: Ctx,
+  first: Services,
+  use: (setting: Setting) => Promise<Response>,
+): Promise<Response> {
   const setup = first.signInSetup;
   if (setup === null) return json(c, 404, { error: 'Not Found' });
   const person = await ownerAsking(c, first);
@@ -69,11 +75,20 @@ function viewOf(c: Ctx, setup: SignInSetup): Promise<CopySignIn> {
   return setup.view({ isOnOwnMachine: isLocalCopy(c), isByName: c.get('signedInBy')?.way.kind === 'name' });
 }
 
+/** A change of the copy's sign-in as a line in a workspace's history: by whom, and what they did. */
+export function setupLine({ email }: SignedIn, what: string): WorkspaceEntry {
+  return { by: email.toLowerCase(), comment: '', summary: `Google sign-in: ${what}` };
+}
+
+/** The workspace as held: what a line in its history alone changes of it. */
+export function unchanged(held: Workspace): Workspace {
+  return held;
+}
+
 /** The change written into the history of the workspace it is of: the one served, on a server the copy's first. */
 async function written(c: Ctx, first: Services, { by, what }: { by: SignedIn; what: string }): Promise<void> {
   const { workspace } = isLocalCopy(c) ? servicesIn(c) : first;
-  const entry = { by: by.email.toLowerCase(), comment: '', summary: `Google sign-in: ${what}` };
-  await workspace.edit((held) => held, entry);
+  await workspace.edit(unchanged, setupLine(by, what));
 }
 
 /** `PUT /api/copy/sign-in`: the client put on trial, answered with how the sign-in stands after it. */

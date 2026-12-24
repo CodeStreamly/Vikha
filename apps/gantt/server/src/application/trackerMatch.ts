@@ -98,8 +98,8 @@ export class TrackerMatchService {
   async #offerTo(held: Workspace, email: string, tracker: string): Promise<TrackerMatchOffer> {
     const [team, built] = [await this.#copy.team(), await this.#copy.parts().plans.last()];
     const people = built.plan.people.map(({ id, name }) => ({ id, name }));
-    const { matches } = held.settings;
-    return { tracker, people, current: personOnChart(matches, team, email), asks: isUnmatched(matches, team, email) };
+    const { settings } = held;
+    return { tracker, people, current: personOnChart(settings, team, email), asks: isUnmatched(settings, team, email) };
   }
 
   /**

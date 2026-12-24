@@ -33,13 +33,15 @@ import { FIRST_VISIT, INVITE_PAGE, type InvitationRefusal } from '../domain/invi
 import { returnPage, START, toldOn } from '../domain/returnPage.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { arriving } from './arriving.ts';
-import { begunLine, begunSignIn, NO_BEGUN } from './begunSignIn.ts';
-import { bare, cookieOf } from './cookies.ts';
+import { begunLine, begunSignIn, isTrial, NO_BEGUN } from './begunSignIn.ts';
+import { cookieOf } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
 import { inviteKept, NO_INVITE } from './inviteCookie.ts';
 import { homeStart } from './places.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
+import { backHere, sentTo } from './signInAnswers.ts';
 import { nowOf, OPEN, signInOf, slotFor } from './signIns.ts';
+import { trialAnswered } from './signInTrial.ts';
 
 /** Told to a person whose sign-in ran out, or is not one this copy or browser began. */
 const EXPIRED = 'The sign-in expired; start it again';
@@ -53,11 +55,6 @@ const ANSWERED: readonly string[] = ['code', 'state', 'error', 'error_descriptio
 /** The answer where there is nothing. */
 function notFound(c: Ctx): Response {
   return json(c, 404, { error: 'Not Found' });
-}
-
-/** An answer sending the browser elsewhere, with these cookies set. */
-function sentTo(c: Ctx, location: string, cookies: readonly string[]): Response {
-  return bare(c, { status: 302, cookies, location });
 }
 
 /** The page the browser's sign-in ends on: the copy's start when it began none. */
@@ -116,11 +113,6 @@ async function signedInto(c: Ctx, served: ServedWorkspaces, coming: Coming): Pro
   const isInNone = entered === null && (await served.switcher.memberships(person.email)).length === 0;
   const cookies = [...(await arriving(c, { served, reporter }, arrival)), ...dropped];
   return sentTo(c, isInNone ? homeStart(c) : page, cookies);
-}
-
-/** The address the request's sign-in is answered at. */
-function backHere(c: Ctx): string {
-  return `${siteOrigin(c)}/auth/back`;
 }
 
 /** The browser's sign-in finished by this entrance; by the copy's own admission without one. */
@@ -183,8 +175,16 @@ function sentOn(c: Ctx, to: string): Response {
   return sentTo(c, `${to}?${new URLSearchParams(given).toString()}`, []);
 }
 
+/** The address the request's answer belongs at, a trial's too, which a copy without sign-in has; null when at none. */
+function belongsAt(c: Ctx, signIn: SignInService | null, served: ServedWorkspaces): string | null {
+  const state = c.req.query('state');
+  if (signIn !== null) return signIn.belongsAt(state, backHere(c));
+  return served.first().signInSetup?.trial.belongsAt(state) ?? null;
+}
+
 /**
- * The start and the answer of a sign-in, not found while the copy has none.
+ * The start and the answer of a sign-in, not found while the copy has none; the answer to the trial of a client is
+ * finished apart (`signInTrial.ts`).
  *
  * @security the address the provider answers at, open to anyone - the copy says where an answer belongs, and one that
  * belongs nowhere of its own goes nowhere but to the page's refusal
@@ -197,10 +197,11 @@ export function startAndBack(app: Hono<Bound>, served: ServedWorkspaces): void {
     return sentTo(c, begun.url, [begunLine({ proof: begun.proof, page })]);
   });
   app.get('/auth/back', (c) => {
-    const signIn = signInOf(c);
+    const [signIn, begun] = [signInOf(c), begunSignIn(c)];
+    const to = belongsAt(c, signIn, served);
+    if (to !== null && to !== backHere(c)) return sentOn(c, to);
+    if (begun !== null && isTrial(begun)) return trialAnswered(c, served, begun);
     if (signIn === null) return notFound(c);
-    const to = signIn.belongsAt(c.req.query('state'), backHere(c));
-    if (to === null) return refused(c, EXPIRED);
-    return to === backHere(c) ? answered(c, signIn, served) : sentOn(c, to);
+    return to === null ? refused(c, EXPIRED) : answered(c, signIn, served);
   });
 }

@@ -17,6 +17,7 @@ import type {
   WorkspaceHolidays,
   WorkspaceProblems,
 } from '@vikha/domain';
+import { knownAs, type OwnerAddresses } from './ownerAddresses.ts';
 import { RefusedError } from './recording.ts';
 import type { TeamToml } from './team.ts';
 
@@ -87,6 +88,12 @@ export interface WorkspaceSettings {
   readonly origin?: WorkspaceOrigin | undefined;
   /** Its owner's email, lower case; absent until its first member signs in. */
   readonly owner?: string | undefined;
+  /**
+   * The address of its owner's account, lower case, where they entered it by a name; absent until they prove one.
+   *
+   * @invariant It is the account of the owner named beside it: whatever names another owner drops it.
+   */
+  readonly ownerAccount?: string | undefined;
   /** The day a demo was made, its invented work dated from it; absent in any other workspace. */
   readonly madeOn?: string | undefined;
   /** The last day a demo was caught up to, its studio's days up to it put in; absent in any other workspace. */
@@ -172,9 +179,9 @@ export function originOf(settings: WorkspaceSettings): WorkspaceOrigin {
   return settings.origin ?? 'environment';
 }
 
-/** Whether the email is the workspace's owner's, its case ignored. */
-function isOwnedBy(settings: WorkspaceSettings, email: string): boolean {
-  return settings.owner === email.toLowerCase();
+/** Whether the email is the workspace's owner's, by their account too, its case ignored. */
+function isOwnedBy(settings: OwnerAddresses, email: string): boolean {
+  return settings.owner === knownAs(settings, email);
 }
 
 /** Whether a draft connects to anything: a tracker, a calendar, a token or a team. */

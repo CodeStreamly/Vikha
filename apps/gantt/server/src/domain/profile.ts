@@ -10,8 +10,7 @@
 import type { GanttPerson } from '@vikha/domain';
 import { initialsOf } from './people.ts';
 import { memberByEmail, type Team } from './team.ts';
-import { personOnChart } from './trackerMatch.ts';
-import type { TrackerMatches } from './workspace.ts';
+import { personOnChart, type Matched } from './trackerMatch.ts';
 
 /** The types of photo kept. */
 export const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
@@ -55,7 +54,7 @@ export function shownAddress(photo: string | null): string | null {
 
 /** Who the chart names an address as: what people said they are in the tracker, and the team. */
 export interface OnChart {
-  readonly matches: TrackerMatches | undefined;
+  readonly settings: Matched;
   readonly team: Team;
 }
 
@@ -65,10 +64,10 @@ export interface OnChart {
  * @security the photo and name shown - where two addresses are one person of the chart, the address the team gives them
  *   counts, never the one that only said so
  */
-export function profilesOnChart(kept: readonly Profile[], { matches, team }: OnChart): ReadonlyMap<string, Profile> {
+export function profilesOnChart(kept: readonly Profile[], { settings, team }: OnChart): ReadonlyMap<string, Profile> {
   const chosen = new Map<string, Profile>();
   for (const profile of kept) {
-    const person = personOnChart(matches, team, profile.email);
+    const person = personOnChart(settings, team, profile.email);
     if (person === null) continue;
     if (!chosen.has(person) || memberByEmail(team, profile.email) === person) chosen.set(person, profile);
   }

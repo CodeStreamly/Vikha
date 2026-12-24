@@ -69,7 +69,8 @@ export class TeamAccess {
     const workspace = this.#copy.held();
     if (workspace === null) return null;
     const [team, kept] = [await this.#copy.team(), await this.#store.kept(workspace.id)];
-    const { id, address } = workspace;
-    return { id, address, roster: { owner: workspace.settings.owner ?? null, team, kept } };
+    const { id, address, settings } = workspace;
+    const { owner = null, ownerAccount } = settings;
+    return { id, address, roster: { owner, ownerAccount, team, kept } };
   }
 }

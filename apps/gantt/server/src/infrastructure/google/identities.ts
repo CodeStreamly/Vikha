@@ -15,7 +15,7 @@
  * A client whose secret the copy's key no longer opens still counts as kept: sessions already given are checked as
  * ever, since they need no secret, and nobody new gets in until the secret is entered again.
  */
-import { buildAuthorizationUrl, type Configuration, type CustomFetch } from 'openid-client';
+import type { Configuration, CustomFetch } from 'openid-client';
 import type { Identities, Moment, Secrets, SignInSessions } from '../../application/ports.ts';
 import type {
   Admission,
@@ -29,11 +29,11 @@ import type {
   SignInAsked,
   SignInProof,
 } from '../../application/signInPorts.ts';
-import { unvouched } from '../../application/signInRefusals.ts';
 import type { SignInReturns } from '../../application/signInReturns.ts';
 import { KEPT } from '../../common/kept.ts';
-import { askedWith, ownFetch, tokensFor, UNREADABLE } from './asking.ts';
-import { CLAIMS, isAnsweredFor, personOf, type Claims } from './claims.ts';
+import { askedWith, ownFetch, signInPage, tokensFor, UNREADABLE } from './asking.ts';
+import { CLAIMS, personOf, type Claims } from './claims.ts';
+import { anothers, unprovenAddress } from './vouching.ts';
 
 /** The one way this adapter signs in with. */
 const WAY = 'google';
@@ -55,12 +55,6 @@ interface OwnSignInParts {
 /** The person as signed in with Google, their address proven. */
 function signedIn(person: SessionPerson): SignedIn {
   return { ...person, emailVerified: true, ways: [WAY] };
-}
-
-/** The refusal of an address known as another account's. */
-function anothers(email: string): NotSignedIn {
-  const reason = `${email} is known here as another Google account; ask the owner of this copy to allow this one`;
-  return { ok: false, reason, why: 'address of another account' };
 }
 
 /** Google, asked with the copy's own client. */
@@ -86,22 +80,11 @@ export class GoogleIdentities implements Identities {
     return [WAY];
   }
 
-  /**
-   * Google's sign-in page for this client, told the company when only its accounts may sign in; it asks which account,
-   * since unasked it answers with the one it knows and no other could sign in.
-   */
-  startUrl(_way: string, back: string, { challenge, state, nonce }: SignInAsked): string {
-    const { audience } = this.#client;
-    return buildAuthorizationUrl(this.#config, {
-      redirect_uri: back,
-      scope: 'openid email profile',
-      prompt: 'select_account',
-      code_challenge: challenge,
-      code_challenge_method: 'S256',
-      state,
-      nonce,
-      ...(audience.kind === 'company' ? { hd: audience.domain } : {}),
-    }).toString();
+  /** Google's sign-in page for this client, told the company when only its accounts may sign in. */
+  startUrl(_way: string, back: string, asked: SignInAsked): string {
+    const [{ audience }, page] = [this.#client, signInPage(this.#config, back, asked)];
+    if (audience.kind === 'company') page.searchParams.set('hd', audience.domain);
+    return page.toString();
   }
 
   /**
@@ -116,8 +99,8 @@ export class GoogleIdentities implements Identities {
     const asked = await this.#claimed(answer, proof);
     if ('ok' in asked) return asked;
     const person = personOf(asked);
-    const refusal = this.#refusal(asked) ?? (await this.#unproven(asked)) ?? (await admission(signedIn(person)));
-    return refusal ?? this.#begun(person);
+    const refusal = this.#refusal(asked) ?? (await unprovenAddress(asked, this.#parts.sessions));
+    return refusal ?? (await admission(signedIn(person))) ?? this.#begun(person);
   }
 
   /** What Google signs about who came back, every check passed; else why not. */
@@ -126,22 +109,10 @@ export class GoogleIdentities implements Identities {
     return given.ok ? CLAIMS.parse(given.tokens.claims()) : given;
   }
 
-  /** Why this account may not sign in with the copy's client; null when it may. */
+  /** The refusal of an account that is not of the company whose accounts alone may sign in; null for any other. */
   #refusal(claims: Claims): NotSignedIn | null {
     const company = this.#closedBy(claims.hd ?? null);
-    if (company !== null) return { ok: false, reason: `Only accounts of ${company} may sign in to this copy` };
-    if (claims.email_verified) return null;
-    return unvouched(claims.email, `Google does not vouch for ${claims.email}; verify it there first`);
-  }
-
-  /** Why the address is not proven to be this account's; null when it is known as theirs, or Google answers for it. */
-  async #unproven(claims: Claims): Promise<NotSignedIn | null> {
-    const known = await this.#parts.sessions.accountWith(claims.email);
-    if (known === claims.sub) return null;
-    if (known !== null) return anothers(claims.email);
-    if (isAnsweredFor(claims)) return null;
-    const reason = `Google answers only for Gmail and Google Workspace addresses, so it cannot say that ${claims.email} is yours; sign in with one of those, or ask the owner of this copy to allow this account`;
-    return unvouched(claims.email, reason);
+    return company === null ? null : { ok: false, reason: `Only accounts of ${company} may sign in to this copy` };
   }
 
   /** The company whose accounts alone may sign in, when an account of this domain (null: of none) is not its; else null. */

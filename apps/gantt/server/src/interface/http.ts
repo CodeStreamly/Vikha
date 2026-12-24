@@ -37,6 +37,7 @@ import { askerIn, rightsRoutes } from './rights.ts';
 import { CopyHosts } from '../domain/copyHosts.ts';
 import { signInRoutes } from './signIn.ts';
 import { signInSetupRoutes } from './signInSetup.ts';
+import { signInTrialRoutes } from './signInTrial.ts';
 import { switcherRoutes } from './switcher.ts';
 import { pageText } from './pages.ts';
 import { placeRoutes } from './places.ts';
@@ -102,7 +103,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   switcherRoutes(app, services, served);
   const reads = [rightsRoutes, memberRoutes, invitationRoutes, matchRoutes, planRoutes, changeRoutes, exportRoutes];
   const own = [decisionRoutes, timeOffRoutes, cardRoutes, profileRoutes];
-  const routes = [...reads, moneyRoutes, ...own, updateRoutes, connectionRoutes, signInSetupRoutes];
+  const routes = [...reads, moneyRoutes, ...own, updateRoutes, connectionRoutes, signInSetupRoutes, signInTrialRoutes];
   routes.forEach((add) => {
     add(app, services);
   });

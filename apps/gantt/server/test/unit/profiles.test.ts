@@ -91,6 +91,6 @@ test('one who said who they are in the tracker is known by their choice', async 
 
 test('the team is not read while nobody chose anything', async () => {
   const team = { read: () => Promise.reject(new Error('read')) };
-  const profiles = new ProfilesService({ store: new MemoryProfiles(), team, matches: undefined });
+  const profiles = new ProfilesService({ store: new MemoryProfiles(), team, settings: {} });
   assert.equal((await profiles.chosen()).size, 0);
 });

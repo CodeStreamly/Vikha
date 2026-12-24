@@ -51,6 +51,17 @@ test("a person's own first workspace is the oldest they own, else the oldest the
   });
 });
 
+test("a workspace is its owner's by the account beside their name too, first among theirs, and nobody else's", async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await plantPeople(db);
+    await sql`UPDATE workspaces SET settings = settings || jsonb_build_object('ownerAccount', ${makeEmail('omar')}::text)
+      WHERE id = ${lumen}::uuid`.execute(db);
+    const belonging = new DbBelonging(db);
+    const all = await Promise.all(['nadia', 'Omar', 'zora'].map((name) => belonging.allOf(makeEmail(name))));
+    assert.deepEqual(all, [[lumen, acme], [lumen, acme], []]);
+  });
+});
+
 test('a workspace is read by its id, and an id that is not one reads none without asking the database to cast it', async () => {
   await withMigrated(async (db) => {
     const [, lumen] = await twoWorkspaces(db);

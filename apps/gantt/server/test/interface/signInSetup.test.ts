@@ -11,15 +11,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { OwnSignIn } from '../../src/application/ownSignIn.ts';
 import type { Services } from '../../src/interface/services.ts';
 import { openChangingCopy } from '../changingSignIn.ts';
-import { MemoryAccounts } from '../connecting.ts';
 import { makeEmail } from '../factories.ts';
-import { makeCopyClient, makeGoogle, makeSessionPerson, stopTheClock } from '../ownSignIn.ts';
-import { MACHINE, makeAdministrator, SERVER, sharedCopy } from '../sharedCopy.ts';
+import { makeCopyClient, makeSessionPerson, stopTheClock } from '../ownSignIn.ts';
+import { linesWritten, MACHINE, makeAdministrator, SERVER, sharedCopy } from '../sharedCopy.ts';
 import { cookieHeader } from '../signingIn.ts';
-import { makeSavedView, makeToTry, makeView, MemoryClients, setupOver } from '../signInClients.ts';
+import { makeSavedView, makeToTry, makeView, openSettingUp, type MemoryClients } from '../signInClients.ts';
 
 stopTheClock();
 
@@ -58,13 +56,9 @@ function fieldsOf(view: unknown, ...names: readonly string[]): unknown[] {
 
 /** The setting up of a shared copy, as its services hold it: `client-1` in use, `client-2` on trial. */
 async function sharedSetup(): Promise<{ shared: Pick<Services, 'signInSetup'>; clients: MemoryClients }> {
-  const clients = new MemoryClients(makeCopyClient());
-  const own = await OwnSignIn.open(clients, (client) => ({
-    identities: makeGoogle(undefined, { client }).google,
-    calendars: new MemoryAccounts(client.id),
-  }));
+  const { setup, clients } = await openSettingUp(makeCopyClient());
   await clients.trials.keep(makeToTry(), 'Nadia');
-  return { shared: { signInSetup: setupOver(own, clients.trials).setup }, clients };
+  return { shared: { signInSetup: setup }, clients };
 }
 
 /** The answers to the four routes, asked in order by this person of a copy at this host, and the clients left. */
@@ -209,14 +203,10 @@ test('a copy whose environment names a sign-in server has none of the routes, fo
 });
 
 test('each change is a line in the history of the workspace served, on a server always of the first', async () => {
-  const lines = async (who: 'nadia' | 'lee', host: string): Promise<unknown[]> => {
+  const lines = async (who: 'nadia' | 'lee', host: string): Promise<readonly string[]> => {
     const { shared } = await sharedSetup();
     const { send, store, members } = await sharedCopy(host, shared);
-    const [kept, keep] = [[] as string[], store.keepChange.bind(store)];
-    store.keepChange = (workspace, entry) => {
-      kept.push(`${workspace.name}, ${entry.by}: ${entry.summary}`);
-      return keep(workspace, entry);
-    };
+    const kept = linesWritten(store);
     await members.keep('lumen-1', { member: makeAdministrator('nadia'), by: makeEmail('lee'), note: '' });
     for (const [[method, path], body] of [...ROUTES, ...ROUTES.slice(2)])
       await send(who, [method, path, 'lumen-1'], body);

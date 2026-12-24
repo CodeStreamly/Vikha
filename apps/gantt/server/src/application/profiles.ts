@@ -22,7 +22,7 @@ import type { ProfilesStore } from './profilePorts.ts';
 import type { SignedIn } from './signInPorts.ts';
 
 /** What the profiles are read over: where they are kept, the team, and who said they are who in the tracker. */
-interface ProfileSources extends Pick<OnChart, 'matches'> {
+interface ProfileSources extends Pick<OnChart, 'settings'> {
   readonly store: ProfilesStore;
   readonly team: TeamSource;
 }
@@ -31,16 +31,16 @@ interface ProfileSources extends Pick<OnChart, 'matches'> {
 export class ProfilesService {
   readonly #sources: ProfileSources;
 
-  /** Over this store, for the chart this team and these matches name. */
+  /** Over this store, for the chart this team and these settings name. */
   constructor(sources: ProfileSources) {
     this.#sources = sources;
   }
 
   /** What each person of the chart chose, by the chart's id. */
   async chosen(): Promise<ReadonlyMap<string, Profile>> {
-    const { store, team, matches } = this.#sources;
+    const { store, team, settings } = this.#sources;
     const kept = await store.all();
-    return kept.length === 0 ? new Map() : profilesOnChart(kept, { matches, team: await team.read() });
+    return kept.length === 0 ? new Map() : profilesOnChart(kept, { settings, team: await team.read() });
   }
 
   /** The photo this person of the chart put in; null when they show none of their own. */

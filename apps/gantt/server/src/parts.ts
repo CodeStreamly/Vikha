@@ -218,8 +218,8 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const decisions = new DbDecisions(ground.db, scope);
   const [timeOff, cards] = [new DbTimeOff(ground.db, scope), new DbCards(ground.db, scope)];
   const taken = new DbTakenEvents(ground.db, scope);
-  const { matches } = workspace?.settings ?? {};
-  const profiles = new ProfilesService({ store: new DbProfiles(ground.db, scope), team, matches });
+  const settings = workspace?.settings ?? {};
+  const profiles = new ProfilesService({ store: new DbProfiles(ground.db, scope), team, settings });
   const plans = new PlanService({
     tasks,
     team,
