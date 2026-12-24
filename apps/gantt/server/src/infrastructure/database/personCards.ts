@@ -18,10 +18,13 @@ const WEEKS = z.array(z.object({ from: z.iso.date(), hours: z.array(z.number()) 
 /** The countries as a card keeps them. */
 const COUNTRIES = z.array(z.object({ from: z.iso.date(), country: z.string().nullable() }));
 
-/** What the fields a change gave new values were before: a text each, no day, the weeks or the countries. */
+/** The days of leave a year as a line of the history keeps them. */
+const LEAVE = z.object({ days: z.number() });
+
+/** What the fields a change gave new values were before: a text each, no day, no leave, the weeks, the countries or the leave. */
 const BEFORE = z.partialRecord(
-  z.enum(['role', 'email', 'chat', 'tz', 'weeks', 'countries', ...AGREEMENT_FIELDS]),
-  z.union([z.string().nullable(), WEEKS, COUNTRIES]),
+  z.enum(['role', 'email', 'chat', 'tz', 'weeks', 'countries', 'leave', ...AGREEMENT_FIELDS]),
+  z.union([z.string().nullable(), WEEKS, COUNTRIES, LEAVE]),
 );
 
 /** A row of a card's history. */
@@ -41,7 +44,8 @@ function cardOf(row: Selectable<Database['person_cards']>, log: readonly CardSte
   const { person, role, email, chat, time_zone: tz, contract, terms } = row;
   const days = { contractFrom: row.contract_from, contractTo: row.contract_to };
   const set = { weeks: WEEKS.parse(row.weeks), countries: COUNTRIES.parse(row.countries) };
-  return { person, role, email, chat, tz, contract, ...days, terms, ...set, log };
+  const leave = row.leave_days === null ? null : { days: Number(row.leave_days) };
+  return { person, role, email, chat, tz, contract, ...days, terms, ...set, leave, log };
 }
 
 /** The columns of a card as a change leaves it. */
@@ -49,7 +53,7 @@ function cardRow({ card }: ChangedCard): Omit<Insertable<Database['person_cards'
   const { role, email, chat, tz, contract, contractFrom, contractTo, terms } = card;
   const days = { contract_from: contractFrom, contract_to: contractTo };
   const set = { weeks: JSON.stringify(card.weeks), countries: JSON.stringify(card.countries) };
-  return { role, email, chat, time_zone: tz, contract, ...days, terms, ...set };
+  return { role, email, chat, time_zone: tz, contract, ...days, terms, ...set, leave_days: card.leave?.days ?? null };
 }
 
 /** The histories of the workspace's cards (of this person's when one is given), each in order, by the person. */

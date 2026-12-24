@@ -1,19 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Reading the team: the people of the plan as last built, each as the one asking may see them. */
+import { loadRulesOf } from '@vikha/domain';
 import { peopleSeen, type PersonSeen } from '../domain/peopleSeen.ts';
 import { planSeen } from '../domain/seen.ts';
-import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
-import type { PlanService } from './refresh.ts';
+import { viewerOf, type Asker } from './author.ts';
+import type { ReadingSources } from './planReading.ts';
 
-/** What the team is read from: the plan as last built, and the copy with its workspace and team. */
-interface PeopleSources {
-  readonly plans: Pick<PlanService, 'last'>;
-  readonly copy: AuthoredCopy;
-}
+/** What the team is read from: the plan as last built, the copy with its workspace and team, the shared settings. */
+type PeopleSources = Pick<ReadingSources, 'plans' | 'copy' | 'settings'>;
 
 /** The people of the plan, as the one asking may see them. */
-export async function readPeople({ plans, copy }: PeopleSources, asker: Asker): Promise<PersonSeen[]> {
+export async function readPeople({ plans, copy, settings }: PeopleSources, asker: Asker): Promise<PersonSeen[]> {
   const viewer = await viewerOf(copy, asker);
-  return peopleSeen(planSeen((await plans.last()).plan, viewer), await copy.team(), viewer);
+  const { hoursMonth } = loadRulesOf((await settings.read())?.settings ?? null);
+  return peopleSeen(planSeen((await plans.last()).plan, viewer), { team: await copy.team(), hoursMonth }, viewer);
 }

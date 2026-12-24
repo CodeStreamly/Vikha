@@ -94,18 +94,23 @@ test('#12 AC2: a file names what a colleague agreed to only for one who sees mon
   );
 });
 
-test('#424 #425: a file says which weeks each person works and whose holidays they have, for one who may know', () => {
+test('#424 #425 #426: a file says which weeks each person works, whose holidays and how much leave they have, for one who may know', () => {
   const two = makeTwoProjectPlan();
-  const card = makeKeptCard({ weeks: [makeWeek()], countries: [makeCountry()] });
+  const [leave, noLeave] = [{ days: 24 }, makeRights({ timeOff: 'view' })];
+  const card = makeKeptCard({ weeks: [makeWeek()], countries: [makeCountry()], leave });
   const plan = { ...two, people: two.people.map((one) => withCard(one, card)) };
   const daysOf = (access: Access): unknown =>
-    fileOf(access, null, plan).plan.people.map(({ weeks, countries }) => [weeks, countries]);
-  const [set, unset] = [
-    [[makeWeek()], [makeCountry()]],
-    [undefined, undefined],
-  ];
-  assert.deepEqual(daysOf(makeRights()), [set, set, set]);
-  assert.deepEqual(daysOf(makeRights({ people: 'none', load: 'none' })), [set, unset, unset]);
+    fileOf(access, null, plan).plan.people.map((one) => [one.weeks, one.countries, one.leave]);
+  const days = [[makeWeek()], [makeCountry()]];
+  const [set, own, unset] = [[...days, undefined], [...days, leave], Array.from({ length: 3 }, () => undefined)];
+  assert.deepEqual(
+    [daysOf(makeRights()), daysOf(noLeave)],
+    [
+      [own, own, own],
+      [own, set, set],
+    ],
+  );
+  assert.deepEqual(daysOf(makeRights({ people: 'none', load: 'none', timeOff: 'none' })), [own, unset, unset]);
 });
 
 test('#434: a person’s photo stays in the workspace: no file names its address', () => {

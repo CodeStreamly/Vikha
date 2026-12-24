@@ -32,6 +32,9 @@ const LAND = z.strictObject({ from: z.iso.date(), country: z.enum(COUNTRIES).nul
 /** The most working weeks, and the most countries, a card holds. */
 const MAX_SET = 200;
 
+/** The days of leave a year, or null when they are not counted. */
+const LEAVE = z.strictObject({ days: z.number() }).nullable();
+
 /** What the card says: the agreement only from one it was sent to. */
 const CARD = z.strictObject({
   role: FIELD,
@@ -42,6 +45,7 @@ const CARD = z.strictObject({
   contractFrom: DAY.exactOptional(),
   contractTo: DAY.exactOptional(),
   terms: z.string().max(MAX_TERMS).exactOptional(),
+  leave: LEAVE.exactOptional(),
   weeks: z.array(WEEK).max(MAX_SET).exactOptional(),
   countries: z.array(LAND).max(MAX_SET).exactOptional(),
 });

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The cards of the studio's people but the PM, whose seat its newcomer takes: how each is reached, what they do, the
- * agreement two of them work under, the week one of them works and the country another one works from.
+ * agreement two of them work under, the week one of them works, the country another one works from and the leave each has
+ * a year.
  */
 import type { CardAgreement, PersonCountry, PersonWeek } from '@vikha/domain';
 import type { DemoCard } from '../../application/ports.ts';
@@ -15,6 +16,9 @@ const YEAR = 365;
 
 /** Half a year in days. */
 const HALF_YEAR = 182;
+
+/** The days of leave each of them has a year. */
+const LEAVE = 24;
 
 /** The agreements known on this day, by the person: one that goes on, and one that ends in half a year. */
 function agreementsOn(day: string): ReadonlyMap<string, CardAgreement> {
@@ -55,7 +59,7 @@ export function studioCards(day: string): readonly DemoCard[] {
     .map(([person, name, email, , role]) => {
       const chat = `@${(name.split(' ')[0] ?? name).toLowerCase()}`;
       const contacts = { role: role.charAt(0).toUpperCase() + role.slice(1), email, chat, tz: timezone };
-      const days = { weeks: weeks.get(person) ?? [], countries: countries.get(person) ?? [] };
+      const days = { weeks: weeks.get(person) ?? [], countries: countries.get(person) ?? [], leave: { days: LEAVE } };
       return { person, card: { ...contacts, ...agreements.get(person), ...days } };
     });
 }

@@ -68,6 +68,19 @@ void test('#425 AC5: the countries set for a person are posted with the card, th
   assert.deepEqual(server.calls, [posted({ ...CONTACTS, countries }, 1)]);
 });
 
+void test('#426 AC1: the days of leave a year are posted with the card, cleared ones too, and none when the window has none', async () => {
+  const server = fakeServer(200, { person: makePat() });
+  const store = httpPersonCards(server.fetchFn);
+  await store.save(makePat({ leave: { days: 24 } }), CHANGE);
+  await store.save(makePat({ leave: null }), CHANGE);
+  await store.save(makePat(), CHANGE);
+  assert.deepEqual(server.calls, [
+    posted({ ...CONTACTS, leave: { days: 24 } }, 1),
+    posted({ ...CONTACTS, leave: null }, 1),
+    posted(CONTACTS, 1),
+  ]);
+});
+
 void test('AC4 AC6: a refusal is said with the server’s reason, one over a newer history as a conflict', async () => {
   const refused = (status: number, error: string): Promise<WindowPerson> =>
     httpPersonCards(fakeServer(status, { error }).fetchFn).save(makePat(), CHANGE);

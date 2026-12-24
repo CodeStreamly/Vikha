@@ -15,6 +15,7 @@
 import { McpServer, type ServerExtension } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { readPeople } from '../application/people.ts';
+import { planSources } from '../application/planReading.ts';
 import type { Caller, Need, Registering } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
 import { DECISIONS } from './agentDecisions.ts';
@@ -49,17 +50,15 @@ const TOOLS: readonly Registering[] = [
       name: 'read_people',
       title: 'Read the team',
       description:
-        'Everyone on the plan: id, name, weekly hours, work email, card, working weeks, country and time off, without what the person you act ' +
+        'Everyone on the plan: id, name, weekly hours, work email, card, working weeks, country, leave and time off, without what the person you act ' +
         'for may not see. A card says how a person is reached and what they agreed to, its log who changed it. ' +
         'Weeks say the hours of each day from Monday, each from its day until the next; before the first: Monday to Friday. ' +
         'Countries say whose public holidays are their days off, each from its day until the next; none, or null: the workspace’s, as read_plan gives them. ' +
+        'Leave says the days of leave of this year, and of the next once some are taken: how many, used, waiting for a decision and left; empty: not counted. ' +
         'Time off takes hours only once approved: its state says so, and days with no state are. The id is what record_receipt and record_cost take as «by».',
       need: PEOPLE,
     },
-    async (services, caller) => {
-      const sources = { plans: services.plan, copy: services.workspace };
-      return { people: await readPeople(sources, askerOf(caller)) };
-    },
+    async (services, caller) => ({ people: await readPeople(planSources(services), askerOf(caller)) }),
   ),
   tool({
     ...{ name: 'read_rate', title: 'Read a currency rate in dollars', hints: READS, need: MONEY },

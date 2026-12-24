@@ -327,6 +327,14 @@ once when they are away too. Whoever sees people, the load or the settings and e
 a client gets only the days the workspace itself is off (`server/src/domain/seenHolidays.ts`). In the example one person
 works from Poland.
 
+**Days of leave a year** (`person_cards.leave_days`, saved with the card) are set by one who may edit both people and time
+off, from 0 to 366; anyone else's save of the card leaves them as they were. Nothing else is stored: what is used, waits
+for a decision and is left in a calendar year follows from the leave kept, each day of it that the person works and that
+is no public holiday of theirs, a part of a day as its part (`packages/domain/src/leaveDays.ts`). A request for more than
+is left is said to the person and to whoever decides, and may still be sent and approved. The days a year leave the
+server only to the person and to one who may edit time off, with the weeks and the holidays they are counted from; the
+history of the card says only that they changed. An agent is told the same figures by `read_people`.
+
 Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
 are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it
 for them instead of working them out itself, so a milestone's card shows the figures its problem tells

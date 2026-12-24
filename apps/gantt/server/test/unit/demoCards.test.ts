@@ -69,6 +69,11 @@ test('#425: one of them has worked from Poland for a year, and nobody else has a
   assert.deepEqual(countries, [['acct-lee', makeCountry({ from: '2025-12-18' })]]);
 });
 
+test('#426: each of them has 24 days of leave a year', () => {
+  const leave = STUDIO.cards('2026-12-18').map(({ card }) => card.leave);
+  assert.deepEqual([leave.length, new Set(leave.map((one) => one?.days))], [5, new Set([24])]);
+});
+
 test('one of them is employed with no end in sight, and one works by an agreement that ends in half a year', () => {
   const agreed = STUDIO.cards('2026-12-18')
     .filter(({ card }) => card.contract !== undefined)

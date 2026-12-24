@@ -2,17 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Reading the team through the use case: everyone on the plan by the ids money is recorded under, the work email only
- * with the people area, the days away only with the time off area, and why somebody is away only for one who may edit
- * time off and for the person themselves.
+ * with the people area, the days away only with the time off area, and why somebody is away and what is left of their
+ * leave only for one who may edit time off and for the person themselves.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access } from '@vikha/domain';
+import { ROLE_TEMPLATES, type Access, type GanttPlan, type Settings } from '@vikha/domain';
 import { test } from 'vitest';
 import { readPeople } from '../../src/application/people.ts';
 import { teamFrom } from '../../src/domain/team.ts';
+import { makeLeaveYear } from '../cards.ts';
 import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeEmptyPlan, makeMilestone } from '../planning.ts';
+import { makeKeptTimeOff } from '../timeOff.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 
 /** A member's rights with these areas changed. */
@@ -37,13 +39,15 @@ function makeTeamPlan() {
   });
 }
 
-/** The team as one with this access, known by this email, reads it; Pat owns the copy, matched to their person. */
-function readBy(access: Access, email: string | null) {
+/** The team of this plan as one with this access, known by this email, reads it; Pat owns the copy, matched to their person. */
+function readBy(access: Access, email: string | null, kept: { plan?: GanttPlan; settings?: Settings } = {}) {
   const matches = { [makeEmail('pat')]: 'pm-1' };
-  const settings = makeWorkspaceSettings({ team: makeSeedTeam(), owner: makeEmail('pat'), matches });
-  const copy = { held: () => makeKeptWorkspace({ settings }), team: async () => teamFrom(makeSeedTeam()) };
-  const plans = { last: () => Promise.resolve({ plan: makeTeamPlan(), notes: [] }) };
-  return readPeople({ plans, copy }, { access, email });
+  const workspace = makeWorkspaceSettings({ team: makeSeedTeam(), owner: makeEmail('pat'), matches });
+  const copy = { held: () => makeKeptWorkspace({ settings: workspace }), team: async () => teamFrom(makeSeedTeam()) };
+  const { plan = makeTeamPlan(), settings: shared } = kept;
+  const plans = { last: () => Promise.resolve({ plan, notes: [] }) };
+  const settings = { read: async () => (shared === undefined ? null : { settings: shared, version: 1 }) };
+  return readPeople({ plans, copy, settings }, { access, email });
 }
 
 /** Each person's id with the notes of their days away. */
@@ -103,6 +107,50 @@ test('one who may edit time off reads why everyone is away', async () => {
     ['pm-1', ['Pat - dentist']],
     ['dev-9', []],
   ]);
+});
+
+/** The team's plan, Dana with 24 days of leave a year, two hours of one taken on 7 Dec 2026 and a week asked for; Lee with none set. */
+function makeLeavePlan(): GanttPlan {
+  const plan = makeTeamPlan();
+  const leave = new Map([
+    ['dev-1', { days: 24 }],
+    ['dev-9', null],
+  ]);
+  const part = makeKeptTimeOff({ from: '2026-12-07', to: '2026-12-07', hours: 2, state: 'approved' });
+  const week = makeKeptTimeOff({ id: 'TO-9', from: '2026-12-14', to: '2026-12-18', hours: null, state: 'asked' });
+  const people = plan.people.map((one) => ({
+    ...one,
+    ...(leave.has(one.id) ? { leave: leave.get(one.id) ?? null } : {}),
+  }));
+  return { ...plan, people, timeOff: [part, week] };
+}
+
+/** Each person's id with their leave as it is read. */
+async function leaveRead(access: Access, email: string): Promise<unknown[]> {
+  const people = await readBy(access, email, { plan: makeLeavePlan() });
+  return people.map(({ id, leave }) => [id, leave]);
+}
+
+test('#426 AC1 AC6: one who edits time off reads what is left of everyone’s leave, a person of their own, a colleague of nobody’s', async () => {
+  const danas = [makeLeaveYear({ used: 0.33, waiting: 5, left: 23.67 })];
+  const all = [
+    ['dev-1', danas],
+    ['pm-1', undefined],
+    ['dev-9', []],
+  ];
+  assert.deepEqual(await leaveRead(makeAreas({ timeOff: 'edit' }), makeEmail('lee')), all);
+  const own = [['dev-1', danas], ...['pm-1', 'dev-9'].map((id) => [id, undefined])];
+  assert.deepEqual(await leaveRead(makeAreas(), makeEmail()), own);
+  assert.deepEqual(
+    await leaveRead(makeAreas(), makeEmail('lee')),
+    ['dev-1', 'pm-1', 'dev-9'].map((id) => [id, undefined]),
+  );
+});
+
+test('#426 AC2: a part of a day takes its part of the hours a month Settings gives the person', async () => {
+  const settings = { people: { 'dev-1': { hours: 92 } } };
+  const [dana] = await readBy(ROLE_TEMPLATES.owner, null, { plan: makeLeavePlan(), settings });
+  assert.deepEqual(dana?.leave, [makeLeaveYear({ used: 0.5, waiting: 5, left: 23.5 })]);
 });
 
 test('one limited to a project reads the people its records name, and themselves', async () => {

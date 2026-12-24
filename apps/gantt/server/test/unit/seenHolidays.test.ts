@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Who is sent the public holidays (#425): each country's list to whoever sees people, the load or the settings and to a
- * person of the plan; a client only the days the workspace itself is off; an agent the lists of the countries in use.
+ * Who is sent the public holidays (#425): each country's list to whoever sees people, the load or the settings, edits
+ * time off (#426), or is a person of the plan; a client only the days the workspace itself is off; an agent the lists of
+ * the countries in use.
  */
 import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, type Access, type GanttPlan, type PublicHolidays } from '@vikha/domain';
@@ -38,13 +39,15 @@ test('AC1 AC3: the plan holds each country’s list with the workspace’s count
   assert.deepEqual([said, Object.keys(lists)], [makeWorkspaceHolidays(), ['UA', 'PL', 'DE', 'GB', 'US']]);
 });
 
-test('whoever sees people, the load or the settings, and a person of the plan, is sent them whole', async () => {
+test('whoever sees people, the load or the settings, or edits time off, and a person of the plan, is sent them whole', async () => {
   const whole = (await planned()).holidays;
+  const { areas } = ROLE_TEMPLATES.client;
   const sent = await Promise.all([
     ...[ROLE_TEMPLATES.owner, ROLE_TEMPLATES.manager, ROLE_TEMPLATES.member, ROLE_TEMPLATES.finance].map((access) =>
       sentTo(access),
     ),
     ...[clientWith('people'), clientWith('load'), clientWith('settings')].map((access) => sentTo(access)),
+    sentTo({ ...ROLE_TEMPLATES.client, areas: { ...areas, timeOff: 'edit' } }),
     sentTo(ROLE_TEMPLATES.client, 'dana'),
   ]);
   assert.deepEqual(

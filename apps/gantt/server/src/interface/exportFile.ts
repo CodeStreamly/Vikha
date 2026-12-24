@@ -57,6 +57,7 @@ const PERSON = z.object({
   card: CARD.exactOptional(),
   weeks: z.array(z.object({ from: SAID, hours: z.array(z.number()) })).exactOptional(),
   countries: z.array(z.object({ from: SAID, country: TEXT })).exactOptional(),
+  leave: z.object({ days: z.number() }).nullable().exactOptional(),
 });
 
 /** Days away; those kept in Vikha with where they stand, why and their history. */

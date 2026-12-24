@@ -21,6 +21,7 @@ import {
   makeCardSent,
   makeCountry,
   makeKeptCard,
+  makeLeaveYear,
   makeWeek,
   MemoryCards,
   MemoryNotes,
@@ -44,9 +45,9 @@ async function carded(dana: Partial<WorkspaceMember>, ...kept: readonly KeptCard
   return { ...(await danasClient('propose', { dana, swapped: { plan, cards, notes } })), cards, notes };
 }
 
-/** A member with these looks at the people and the money. */
-function makeLooking(people: AccessLevel, money: AccessLevel): Partial<WorkspaceMember> {
-  return { role: 'member', access: { areas: { people, money } } };
+/** A member with these looks at the people, the money and the time off. */
+function makeLooking(people: AccessLevel, money: AccessLevel, timeOff: AccessLevel = 'view'): Partial<WorkspaceMember> {
+  return { role: 'member', access: { areas: { people, money, timeOff } } };
 }
 
 /** What Dana is answered when she saves this person's card, opened at this length of its history. */
@@ -140,6 +141,40 @@ test('#424 AC5: a week set without the right to edit people is refused with 403,
   assert.deepEqual([refused.map(([status]) => status), await dana.cards.all()], [[403, 403], []]);
 });
 
+test('#426 AC1: days of leave set by one who edits people and time off are on the plan, and an agent is told what is left', async () => {
+  const dana = await carded(makeLooking('edit', 'none', 'edit'));
+  const [status] = await savedBy(dana, 'pm-1', { ...makeCardSent(), leave: { days: 24 } });
+  const agents = z.object({ people: z.array(z.object({ leave: z.unknown().optional() })) });
+  const told = agents.parse(JSON.parse(await toldBy(dana, 'read_people'))).people.map(({ leave }) => leave);
+  assert.deepEqual(
+    [status, (await peopleOf(dana))[1]?.leave, told],
+    [200, { days: 24 }, [undefined, [makeLeaveYear()]]],
+  );
+});
+
+test('#426 AC6: one who edits people but not time off is told no days of leave, and changes none; one’s own neither', async () => {
+  const [pats, danas] = [makeKeptCard({ person: 'pm-1', leave: { days: 24 } }), makeKeptCard({ leave: { days: 20 } })];
+  const dana = await carded(makeLooking('edit', 'none'), pats, danas);
+  assert.deepEqual(
+    (await peopleOf(dana)).map(({ leave }) => leave),
+    [{ days: 20 }, undefined],
+  );
+  const card = { ...makeCardSent({ role: 'Lead' }), leave: { days: 99 } };
+  const saved = [await savedBy(dana, 'pm-1', card), await savedBy(dana, 'dev-1', card)];
+  const shown = z.object({ person: z.object({ leave: z.unknown().optional() }) });
+  assert.deepEqual(
+    saved.map(([status, answer]) => [status, shown.parse(answer).person.leave]),
+    [
+      [200, undefined],
+      [200, { days: 20 }],
+    ],
+  );
+  assert.deepEqual(
+    [dana.cards.kept.get('pm-1')?.leave, dana.cards.kept.get('dev-1')?.leave],
+    [pats.leave, danas.leave],
+  );
+});
+
 test('AC6: a card a colleague changed since it was opened is refused with 409, and stays', async () => {
   const dana = await carded(makeLooking('edit', 'edit'));
   const first = await savedBy(dana, 'pm-1', makeCardSent());
@@ -157,10 +192,11 @@ test('a card that does not fit is refused with its field, and a body of another 
     ...[{ tz: 'Mars/Base' }, { contract: 'partner' }, { contractFrom: '2026-02-30' }, { rate: 90 }],
     ...[{ weeks: [makeWeek({ from: 'Monday' })] }, { weeks: [makeWeek({ hours: [8, 8] })] }],
     ...[{ countries: [{ from: 'Monday', country: 'PL' }] }, { countries: [{ from: '2026-12-07', country: 'FR' }] }],
+    ...[{ leave: 24 }, { leave: { days: '24' } }],
   ];
   const answers = await Promise.all(wrong.map((over) => savedBy(dana, 'pm-1', { ...makeCardSent(), ...over })));
   const [nobody] = await savedBy(dana, 'dev-9', makeCardSent());
-  assert.deepEqual([answers.map(([status]) => status), nobody], [[400, 400, 400, 400, 400, 400, 400, 400], 404]);
+  assert.deepEqual([answers.map(([status]) => status), nobody], [wrong.map(() => 400), 404]);
   assert.deepEqual(await dana.cards.all(), []);
 });
 

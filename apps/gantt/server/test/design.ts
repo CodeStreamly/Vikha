@@ -44,6 +44,7 @@ runInContext(
     section('const GanttTimeOff = (function', 'Object.assign(NS, { GanttTimeOff });'),
     section('const GanttWeek = (function', 'Object.assign(NS, { GanttWeek });'),
     section('const GanttHolidays = (function', 'Object.assign(NS, { GanttHolidays });'),
+    section('const GanttLeave = (function', 'Object.assign(NS, { GanttLeave });'),
     section('const GanttMoney = (function', 'NS.GanttMoney = GanttMoney;'),
     section('const GanttPay = (function', 'NS.GanttPay = GanttPay;'),
     section('const GanttSettings = (function', 'NS.GanttSettings = GanttSettings;'),

@@ -12,7 +12,7 @@
  *   and to those who decide
  */
 import { isTaken, type TimeOffEntry } from '@vikha/domain';
-import type { Looking } from './seenCards.ts';
+import type { Looking } from './looking.ts';
 
 /** Whether the one who looks has this person's time off whole: one who may edit time off, and the person themselves. */
 export function isTimeOffWhole({ access, person }: Looking, away: string): boolean {

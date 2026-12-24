@@ -11,6 +11,7 @@ export { criticalPathOf } from './criticalPath.ts';
 export { earnedFiguresOf, type EarnedFigures } from './earnedFigures.ts';
 export type { ValueScope } from './earnedWork.ts';
 export { loadOf, overCapacity, type LoadRules, type LoadTone, type OverCapacity, type WeekLoad } from './load.ts';
+export { leaveYearsOf, type LeaveYear } from './leaveDays.ts';
 export { loadRulesOf } from './loadRules.ts';
 export { HOLIDAY_COUNTRIES, NO_HOLIDAYS } from './holidays.ts';
 export type { PublicHoliday, PublicHolidays, WorkspaceHolidays } from './holidays.ts';

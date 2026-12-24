@@ -96,6 +96,6 @@ test('a card is shown with its history, only a line that tells nothing of the ag
   assert.deepEqual(withCard(dana, makeKeptCard({ log })), {
     ...dana,
     card: { ...makeCardSent(), ...makeAgreement(), log: [{ ...line, money: false }, line, line] },
-    ...{ weeks: [], countries: [] },
+    ...{ weeks: [], countries: [], leave: null },
   });
 });

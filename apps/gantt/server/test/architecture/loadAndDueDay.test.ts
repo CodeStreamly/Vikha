@@ -29,6 +29,7 @@ import {
   type WeekLoad,
 } from '@vikha/domain';
 import { buildStudioPlan, crossed, day, designed, key, parentIn, someDay, tenths } from '../design.ts';
+import { holidays, person } from '../drawnPeople.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
 
 /** Items of a plan drawn at random: any kind, under any parent or milestone, with or without days, estimate and assignee. */
@@ -52,44 +53,6 @@ function makeDrawnItems() {
 
 /** An item drawn at random. */
 const item = makeDrawnItems();
-
-/** The hours of a week's seven days: some not worked, some a part of a day. */
-const weekHours = fc.array(fc.constantFrom(0, 0, 4, 7.5, 8, 8, 24), { minLength: 7, maxLength: 7 });
-
-/** The weeks set for a person, each from a day of its own. */
-const weeks = fc.uniqueArray(fc.record({ from: day, hours: weekHours }), {
-  maxLength: 3,
-  selector: ({ from }) => from,
-});
-
-/** A country's code, or `none`: no public holidays. */
-const code = fc.constantFrom('UA', 'PL', 'none');
-
-/** Whose public holidays are a person's, each from a day of its own; null: the workspace's. */
-const countries = fc.uniqueArray(fc.record({ from: day, country: fc.option(code, { nil: null }) }), {
-  maxLength: 3,
-  selector: ({ from }) => from,
-});
-
-/** Days with a name. */
-const named = fc.array(
-  day.map((date) => ({ date, name: 'A day' })),
-  { maxLength: 6 },
-);
-
-/** The public holidays of two countries, the workspace's own, and what it changed. */
-const holidays = fc.record({
-  country: code,
-  lists: fc.record({ UA: named, PL: named }),
-  off: fc.array(day, { maxLength: 3 }),
-  own: named,
-});
-
-/** A person: a weekly norm, hours a month when Settings sets them, the weeks set for them and their countries. */
-const person = fc.record({
-  known: fc.record({ norm: fc.constantFrom(0, 32, 36.6, 40), weeks, countries }, { requiredKeys: ['norm'] }),
-  hoursMonth: fc.option(fc.integer({ min: 0, max: 300 }), { nil: undefined }),
-});
 
 /** Whether the day is a Saturday or a Sunday. */
 function isRest(iso: string): boolean {

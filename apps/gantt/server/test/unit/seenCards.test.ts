@@ -25,8 +25,11 @@ import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
 /** The change of the terms, by Lee, with a reason. */
 const RAISED = makeCardStep({ by: 'dev-9', comment: 'A raise', before: { terms: '' } });
 
-/** Dana's card as kept, with a working week and a country. */
-const KEPT = makeKeptCard({ log: [makeCardStep(), RAISED], weeks: [makeWeek()], countries: [makeCountry()] });
+/** The weeks, the countries and the leave set for Dana. */
+const SET = { weeks: [makeWeek()], countries: [makeCountry()], leave: { days: 24 } };
+
+/** Dana's card as kept, with a working week, a country and days of leave. */
+const KEPT = makeKeptCard({ log: [makeCardStep(), RAISED], ...SET });
 
 /** The plan with Dana, Pat and Lee, Dana with her card. */
 function makeCardedPlan(): GanttPlan {
@@ -100,4 +103,31 @@ test('#424 AC2, #425: the weeks and the countries of somebody go to whoever sees
     [undefined, undefined],
   ];
   assert.deepEqual(days, [set, set, set, set, set, unset, unset]);
+});
+
+test('#426 AC6: the days of leave go to the person and to one who edits time off, with the days they are counted from', () => {
+  const { areas } = ROLE_TEMPLATES.client;
+  const kept = (dana: GanttPerson | undefined): unknown => [dana?.leave, dana?.weeks, dana?.countries];
+  const seen = [
+    ...[ROLE_TEMPLATES.owner, ROLE_TEMPLATES.manager].map((access) => danaSeenBy(access, null)),
+    danaSeenBy({ projects: 'all', areas: { ...areas, timeOff: 'edit' } }, 'pm-1'),
+    danaSeenBy({ projects: 'all', areas }, 'dev-1'),
+  ].map(kept);
+  assert.deepEqual(
+    seen,
+    Array.from(seen, () => [SET.leave, SET.weeks, SET.countries]),
+  );
+  const others = [
+    danaSeenBy(ROLE_TEMPLATES.member, 'pm-1'),
+    danaSeenBy(ROLE_TEMPLATES.finance, null),
+    danaSeenBy({ projects: 'all', areas: { ...ROLE_TEMPLATES.owner.areas, timeOff: 'view' } }, 'pm-1'),
+  ];
+  assert.deepEqual(
+    others.map((dana) => [dana !== undefined, dana !== undefined && 'leave' in dana]),
+    [
+      [true, false],
+      [true, false],
+      [true, false],
+    ],
+  );
 });

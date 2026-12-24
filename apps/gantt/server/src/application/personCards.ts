@@ -48,7 +48,8 @@ export async function keepCard(
   const person = planSeen(plan, viewer).people.find((one) => one.id === id);
   if (person === undefined) throw new NotFoundError(id);
   const people = new Set(plan.people.map((one) => one.id));
-  const changing = { change, people, isAgreementSeen: isAgreementSeen(viewer, id), at: clock.minute() };
+  const may = { isAgreementSeen: isAgreementSeen(viewer, id), canSetLeave: viewer.access.areas.timeOff === 'edit' };
+  const changing = { change, people, ...may, at: clock.minute() };
   const kept = await cards.change({ id, seen }, (held) => changedCard(held, card, changing));
   return withCardSeen(withCard(person, kept), viewer);
 }

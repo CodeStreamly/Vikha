@@ -22,6 +22,8 @@ interface PersonCardsTable {
   weeks: ColumnType<unknown, string, string>;
   /** The countries set for them, as a list in JSON. */
   countries: ColumnType<unknown, string, string>;
+  /** Their days of leave a year, as a decimal text; null: not counted. */
+  leave_days: ColumnType<string | null, number | null, number | null>;
   created_at: Generated<string>;
   updated_at: string | null;
 }

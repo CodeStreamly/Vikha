@@ -16,10 +16,11 @@ import { makeLogEntry } from '../factories.ts';
 import { makeDayAway, makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 
-/** The people of the plan of two projects, each with a card changed twice, once in the agreement, a week and a country set. */
+/** The people of the plan of two projects, each with a card changed twice, once in the agreement, a week, a country and leave set. */
 function makeCarded(): GanttPlan['people'] {
   const log = [makeCardStep(), makeCardStep({ before: { terms: '' } })];
-  const card = makeKeptCard({ log, weeks: [makeWeek()], countries: [makeCountry(), makeCountry({ country: null })] });
+  const countries = [makeCountry(), makeCountry({ country: null })];
+  const card = makeKeptCard({ log, countries, weeks: [makeWeek()], leave: { days: 24 } });
   return makeTwoProjectPlan().people.map((one) => withCard(one, card));
 }
 

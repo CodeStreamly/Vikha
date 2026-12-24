@@ -7,7 +7,7 @@
  * @remarks
  * The defaults are pinned by `test/smoke/cardFactories.test.ts`.
  */
-import type { CardAgreement, CardChange, PersonCountry, PersonWeek } from '@vikha/domain';
+import type { CardAgreement, CardChange, LeaveYear, PersonCountry, PersonWeek } from '@vikha/domain';
 import type { CardsStore, NotesStore, Opened, PersonNote } from '../src/application/ports.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import type { CardChanging, CardSent, CardStep, ChangedCard, KeptCard } from '../src/domain/keepingCards.ts';
@@ -35,14 +35,19 @@ export function makeWeek(over: Partial<PersonWeek> = {}): PersonWeek {
   return { from: '2026-12-07', hours: [10, 10, 10, 10, 0, 0, 0], ...over };
 }
 
+/** The leave of 2026 of a person with 24 days a year, nothing of it used or waiting. */
+export function makeLeaveYear(over: Partial<LeaveYear> = {}): LeaveYear {
+  return { year: 2026, days: 24, used: 0, waiting: 0, left: 24, ...over };
+}
+
 /** Dana's card as one who is not sent her agreement sends it. */
 export function makeCardSent(over: Partial<CardSent> = {}): CardSent {
   return { role: 'Developer', email: makeEmail(), chat: '@dana', tz: 'Europe/Kyiv', ...over };
 }
 
-/** What Dana's card says, her agreement too, no working week or country set. */
+/** What Dana's card says, her agreement too, no working week, country or days of leave set. */
 export function makeCardFields(over: Partial<CardAgreement> = {}): ChangedCard['card'] {
-  return { ...makeCardSent(), ...makeAgreement(over), weeks: [], countries: [] };
+  return { ...makeCardSent(), ...makeAgreement(over), weeks: [], countries: [], leave: null };
 }
 
 /** Dana's card as kept, with her agreement and no line of its history. */
@@ -60,10 +65,11 @@ export function makeCardStep(over: Partial<CardStep> = {}): CardStep {
   return { ...makeCardChange(), at: '2026-12-03T14:05', before: { role: '' }, ...over };
 }
 
-/** Pat, who is sent the agreement, changing a card on a plan with Dana and Pat, at 14:05 on 3 Dec 2026. */
+/** Pat, who is sent the agreement and may set the leave, changing a card on a plan with Dana and Pat, at 14:05 on 3 Dec 2026. */
 export function makeCardChanging(over: Partial<CardChanging> = {}): CardChanging {
   const people = new Set(['dev-1', 'pm-1']);
-  return { change: makeCardChange(), people, isAgreementSeen: true, at: '2026-12-03T14:05', ...over };
+  const may = { isAgreementSeen: true, canSetLeave: true };
+  return { change: makeCardChange(), people, ...may, at: '2026-12-03T14:05', ...over };
 }
 
 /** The cards kept in memory, by the person. */

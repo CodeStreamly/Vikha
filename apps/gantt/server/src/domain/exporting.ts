@@ -58,7 +58,7 @@ function ofProject(seen: GanttPlan, project: string): GanttPlan {
   };
 }
 
-/** The plan's work as the file holds it, each person with their card, their weeks and countries, and their email when the settings show it. */
+/** The plan's work as the file holds it, each person with their card, their weeks, countries and days of leave, and their email when the settings show it. */
 function workOf(plan: GanttPlan, team: WorkspaceView['team']): WorkspaceExport['plan'] {
   const { asOf, taskUrlBase, timeOff, items, worklogs } = plan;
   const emails = new Map(team.map(({ id, email }) => [id, email]));
@@ -67,6 +67,7 @@ function workOf(plan: GanttPlan, team: WorkspaceView['team']): WorkspaceExport['
     ...(person.card === undefined ? {} : { card: person.card }),
     ...(person.weeks === undefined ? {} : { weeks: person.weeks }),
     ...(person.countries === undefined ? {} : { countries: person.countries }),
+    ...(person.leave === undefined ? {} : { leave: person.leave }),
     email: filled(emails.get(person.id)),
   }));
   const projects = plan.projects.map((project) => ({

@@ -15,7 +15,7 @@ import type { GanttProject } from './project.ts';
 import type { GanttCharter } from './charter.ts';
 import type { IsoDate } from './days.ts';
 import type { PublicHolidays } from './holidays.ts';
-import type { PersonCard, PersonCountry, PersonWeek } from './personCard.ts';
+import type { PersonCard, PersonSet } from './personCard.ts';
 import type { PlanSync } from './planSync.ts';
 import type { TimeOffEntry } from './timeOff.ts';
 
@@ -68,7 +68,7 @@ export interface GanttItem {
 }
 
 /** A person on the chart, with their weekly norm in hours. */
-export interface GanttPerson {
+export interface GanttPerson extends PersonSet {
   id: string;
   name: string;
   short: string;
@@ -77,10 +77,6 @@ export interface GanttPerson {
   picture?: string | null;
   /** Their card; absent until something is said of them, and for one who may not see it. */
   card?: PersonCard;
-  /** The working weeks set for them, the earliest first; none: Monday to Friday. */
-  weeks?: PersonWeek[];
-  /** Whose public holidays are theirs, the earliest first; none: the workspace's. */
-  countries?: PersonCountry[];
 }
 
 /** An invoice of a payment. */

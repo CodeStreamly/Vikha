@@ -1,24 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Whose card a person sees and how much of it, and whose working weeks and countries.
+ * Whose card a person sees and how much of it, and whose working weeks, countries and days of leave a year.
  *
  * @remarks
  * A card goes to whoever sees people, and a person's own always to them. The agreement goes only to one who sees people
  * and money and to the person: anyone else gets no field of it, and of a line of the history that touched it only who
  * and when. The line itself stays, since a card's version is the length of its history. The weeks somebody works and the
- * countries whose public holidays are theirs go to whoever sees people, to one who sees the load, which is counted from
- * them, and to the person.
+ * countries whose public holidays are theirs go to whoever sees people, to one who sees the load or edits time off, which
+ * are counted from them, and to the person. How many days of leave they have a year goes only to them and to one who
+ * edits time off.
  *
- * @security every plan and list of people sent - what a person agreed to leaves only to them and to those who see money
+ * @security every plan and list of people sent - what a person agreed to leaves only to them and to those who see money,
+ *   and their days of leave only to them and to those who decide on time off
  */
-import { AGREEMENT_FIELDS, type Access, type CardLine, type GanttPerson, type PersonCard } from '@vikha/domain';
-
-/** Who looks: their access, and who they are on the plan (null: nobody). */
-export interface Looking {
-  readonly access: Access;
-  readonly person: string | null;
-}
+import { AGREEMENT_FIELDS, type CardLine, type GanttPerson, type PersonCard } from '@vikha/domain';
+import type { Looking } from './looking.ts';
+import { isTimeOffWhole } from './seenTimeOff.ts';
 
 /** Whether the one who looks is sent what this person agreed to. */
 export function isAgreementSeen({ access, person }: Looking, whose: string): boolean {
@@ -32,9 +30,9 @@ function isCardSeen({ access, person }: Looking, whose: string): boolean {
 }
 
 /** Whether the one who looks is sent the weeks this person works and the countries set for them. */
-function areDaysSeen({ access, person }: Looking, whose: string): boolean {
-  const { people, load } = access.areas;
-  return person === whose || people !== 'none' || load !== 'none';
+function areDaysSeen(looking: Looking, whose: string): boolean {
+  const { people, load } = looking.access.areas;
+  return people !== 'none' || load !== 'none' || isTimeOffWhole(looking, whose);
 }
 
 /** The line for one not sent the agreement: one that touched it says who and when alone. */
@@ -58,8 +56,16 @@ function withoutDays(person: GanttPerson): GanttPerson {
   return known;
 }
 
-/** The person with their card, their weeks and their countries as far as the one who looks may see them. */
-export function withCardSeen({ card, ...known }: GanttPerson, looking: Looking): GanttPerson {
+/** The person with nothing of their days of leave a year. */
+function withoutLeave(person: GanttPerson): GanttPerson {
+  const known = { ...person };
+  delete known.leave;
+  return known;
+}
+
+/** The person with their card, their weeks, countries and days of leave as far as the one who looks may see them. */
+export function withCardSeen({ card, ...rest }: GanttPerson, looking: Looking): GanttPerson {
+  const known = isTimeOffWhole(looking, rest.id) ? rest : withoutLeave(rest);
   const person = areDaysSeen(looking, known.id) ? known : withoutDays(known);
   if (card === undefined || !isCardSeen(looking, person.id)) return person;
   return { ...person, card: isAgreementSeen(looking, person.id) ? card : openCard(card) };
