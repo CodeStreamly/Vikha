@@ -27,7 +27,12 @@ function setOf({ by, at }: ClientSet): Pick<CopySignIn, 'setBy' | 'setAt'> {
   return { setBy: by, setAt: at };
 }
 
-/** The client on trial, as it is shown. */
+/**
+ * The client on trial, as it is shown.
+ *
+ * @knownIssue defect - a client on trial whose secret the copy's key no longer opens is shown as saved or failed,
+ * and its test cannot run (#615)
+ */
 function trialShown({ id, audience, failure, set }: KeptTrial): Shown {
   return { state: failure === null ? 'saved' : 'failed', clientId: id, audience, failure, ...setOf(set) };
 }
