@@ -6,14 +6,11 @@
  * the load's settings made safe, all as the page computes them, so an agent is told what the page shows.
  *
  * @remarks
- * The rules are run from the vendored bundle's own source (`GanttDates`, `GanttIndex`, `GanttRules`, `GanttMoney`,
- * `GanttPay`, `GanttSettings`, and `GanttDomain`, through which the rules read one another) in an empty context, on plans drawn at random: a new design version that changes a
+ * The rules are run from the vendored bundle's own source (`test/design.ts`), on plans drawn at random: a new design version that changes a
  * rule fails here until the shared domain follows it. The plan has no agents' stories (`GanttDelivery`) and no
  * client's acceptance (`GanttAcceptance`): Vikha's plan holds neither, so the bundle runs without them too.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createContext, runInContext } from 'node:vm';
 import { fc, test } from '@fast-check/vitest';
 import {
   addDays,
@@ -28,64 +25,8 @@ import {
   type Settings,
   type WeekLoad,
 } from '@vikha/domain';
-import { buildPlan } from '../../src/domain/plan.ts';
-import { teamFrom } from '../../src/domain/team.ts';
-import { STUDIO } from '../../src/infrastructure/demo/content.ts';
-import { workOn } from '../../src/infrastructure/demo/work.ts';
+import { buildStudioPlan, crossed, day, designed, key, parentIn, someDay, tenths } from '../design.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
-import { REPOSITORY, sources } from '../support.ts';
-
-/** The design system's bundle, as vendored. */
-const BUNDLE = readFileSync(new URL('apps/gantt/design-system/bundle.js', REPOSITORY), 'utf8');
-
-/** The bundle's source from where `start` opens to the end of `end`. */
-function section(start: string, end: string): string {
-  const from = BUNDLE.indexOf(start);
-  return BUNDLE.slice(from, BUNDLE.indexOf(end, from) + end.length);
-}
-
-/** An empty context holding the bundle's rules under `NS`, as the page's bundle holds them. */
-const DESIGN = createContext({ NS: {}, given: '' });
-runInContext(
-  [
-    section('function dayNum(iso)', 'NS.GanttDates = GanttDates;'),
-    section('const GanttIndex = (function', 'NS.GanttIndex = GanttIndex;'),
-    section('const GanttRules = (function', 'NS.GanttRules = GanttRules;'),
-    section('const GanttMoney = (function', 'NS.GanttMoney = GanttMoney;'),
-    section('const GanttPay = (function', 'NS.GanttPay = GanttPay;'),
-    section('const GanttSettings = (function', 'NS.GanttSettings = GanttSettings;'),
-    section('const GanttDomain = (function', 'NS.GanttDomain = GanttDomain;'),
-  ].join('\n'),
-  DESIGN,
-);
-
-/** What the bundle's rules answer to this script, which reads its input as `input` and returns a value. */
-function designed(script: string, input: unknown): unknown {
-  DESIGN['given'] = JSON.stringify(input);
-  const answer: unknown = JSON.parse(
-    String(runInContext(`JSON.stringify((function (input) { ${script} })(JSON.parse(given)))`, DESIGN)),
-  );
-  return answer;
-}
-
-/** A value as it crosses JSON, to compare with what the bundle answers. */
-function crossed(value: unknown): unknown {
-  const text = JSON.stringify(value, (_key, part: unknown): unknown =>
-    part instanceof Map ? Object.fromEntries(new Map<string, unknown>(part)) : part,
-  );
-  const parsed: unknown = JSON.parse(text);
-  return parsed;
-}
-
-/** A day from 9 Nov 2026 to 17 Jan 2027, and one that may be missing. */
-const day = fc.nat({ max: 69 }).map((count) => addDays('2026-11-09', count));
-const someDay = fc.option(day, { nil: null });
-
-/** The key of one of the first six items. */
-const key = fc.nat({ max: 5 }).map((place) => `K-${String(place)}`);
-
-/** Hours to a tenth, up to this many. */
-const tenths = (most: number): fc.Arbitrary<number> => fc.nat({ max: most * 10 }).map((count) => count / 10);
 
 /** Items of a plan drawn at random: any kind, under any parent or milestone, with or without days, estimate and assignee. */
 function makeDrawnItems() {
@@ -108,12 +49,6 @@ function makeDrawnItems() {
 
 /** An item drawn at random. */
 const item = makeDrawnItems();
-
-/** An item's parent when it can be one: a tracker hangs nothing under a sub-task. */
-function parentIn(items: readonly { type: string }[], drawn: { parent: string | null }): string | null {
-  const parent = drawn.parent === null ? undefined : items[Number(drawn.parent.slice(2))];
-  return parent === undefined || parent.type === 'subtask' ? null : drawn.parent;
-}
 
 /** A person: a weekly norm, and hours a month when Settings sets them. */
 const person = fc.record({
@@ -221,12 +156,6 @@ test.prop([plans, rules], { numRuns: 400 })(
     assert.deepEqual(ourWeeks(drawn.plan, load), designedWeeks(drawn.plan, load));
   },
 );
-
-/** The demo studio's plan on Friday 18 Dec 2026, as the server builds it from its invented tracker and team. */
-function buildStudioPlan(): GanttPlan {
-  const today = '2026-12-18';
-  return buildPlan(sources({ tasks: workOn(today), team: teamFrom(STUDIO.team(today)), timeOff: [], today }));
-}
 
 test('on the demo’s plan every person’s week is the design system’s, by the weekly norm and by hours a month', () => {
   const plan = buildStudioPlan();

@@ -12,7 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { Hono } from 'hono';
-import { viewerOf } from '../application/author.ts';
+import { planSources, readPlan, refreshPlan } from '../application/planReading.ts';
 import { NotConnectedError } from '../application/ports.ts';
 import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
 import { firstLine } from './bodies.ts';
@@ -26,7 +26,6 @@ import type { Services, Site } from './services.ts';
 import { matchRoutes } from './match.ts';
 import { memberRoutes } from './members.ts';
 import { askerIn, rightsRoutes } from './rights.ts';
-import { builtSeen, type Built } from '../domain/seen.ts';
 import { signInRoutes } from './signIn.ts';
 import { switcherRoutes } from './switcher.ts';
 import { pageText } from './pages.ts';
@@ -39,11 +38,6 @@ import { oneWorkspace, requestWorkspaceRoutes, servicesIn } from './requestWorks
 /** The answer to what nobody expected. */
 const UNEXPECTED = 'Something went wrong on the server';
 
-/** The built plan and its notes as the person the request comes from may see them. */
-async function builtFor(c: Ctx, services: Services, built: Built): Promise<Built> {
-  return builtSeen(built, await viewerOf(servicesIn(c).workspace, askerIn(c, services)));
-}
-
 /** The plan, the settings, the version, and the page's files. */
 function planRoutes(app: Hono<Bound>, services: Services): void {
   app.get('/health', async (c) => {
@@ -55,14 +49,10 @@ function planRoutes(app: Hono<Bound>, services: Services): void {
     };
     return json(c, 200, health);
   });
-  app.get('/api/plan', async (c) => {
-    const built = await servicesIn(c).plan.last();
-    return json(c, 200, await builtFor(c, services, built));
-  });
+  app.get('/api/plan', async (c) => json(c, 200, await readPlan(planSources(servicesIn(c)), {}, askerIn(c, services))));
   app.post('/api/refresh', async (c) => {
     try {
-      const built = await servicesIn(c).plan.refresh();
-      return json(c, 200, await builtFor(c, services, built));
+      return json(c, 200, await refreshPlan(planSources(servicesIn(c)), askerIn(c, services)));
     } catch (error: unknown) {
       if (error instanceof NotConnectedError) return json(c, 409, { error: error.message, reason: 'not-connected' });
       return failed(c, services, { error, status: 502, message: `The refresh failed: ${firstLine(error)}` });

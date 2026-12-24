@@ -42,6 +42,8 @@ export interface LeftOut {
   readonly payments?: number;
   readonly unplaced?: number;
   readonly costs?: number;
+  /** Of the problems found in the whole plan (`keptProblems`). */
+  readonly problems?: number;
 }
 
 /** A plan with only what the filter keeps, and how much it left out. */
@@ -171,14 +173,19 @@ export function isFiltering(filter: PlanFilter): boolean {
   return Object.values({ ...filter }).some((asked) => asked !== undefined && asked !== false);
 }
 
-/** The plan with only what the filter keeps on this day, and how much was left out. */
-export function filterPlan(plan: GanttPlan, filter: PlanFilter, today: IsoDate): FilteredPlan {
+/** Whether the filter keeps a record, asked on this day. */
+export function keeperOf(filter: PlanFilter, today: IsoDate): (facts: Facts) => boolean {
   const asked = tasksAsked(filter, today);
-  const kept = recordsKept(plan, ({ project, person, days, item }) => {
+  return ({ project, person, days, item }) => {
     const isTaskKept = asked.every((isMet) => item !== null && isMet(item));
     return (
       isWanted(filter.projects, project) && isWanted(filter.people, person) && isInPeriod(filter, days) && isTaskKept
     );
-  });
+  };
+}
+
+/** The plan with only what the filter keeps on this day, and how much was left out. */
+export function filterPlan(plan: GanttPlan, filter: PlanFilter, today: IsoDate): FilteredPlan {
+  const kept = recordsKept(plan, keeperOf(filter, today));
   return { plan: described(kept, filter), leftOut: leftOutOf(plan, kept) };
 }

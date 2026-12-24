@@ -9,19 +9,32 @@ import { test } from 'vitest';
 import { loadOf } from '../src/load.ts';
 import { expectedDue } from '../src/paymentDue.ts';
 import { filterPlan } from '../src/planFilter.ts';
+import { problemsOf } from '../src/problems.ts';
 import {
   makeCost,
+  makeBuilding,
+  makeFinance,
   makeLoadRules,
   makeLogged,
   makeMoved,
   makePayment,
   makePerson,
   makePlan,
+  makeProblem,
+  makeProblemSettings,
   makeTimeOff,
   makeUnplaced,
   makeWork,
   makeWorklog,
 } from './plans.ts';
+
+test('the milestone’s work is 40 hours over ten working days, in progress', () => {
+  const { epic, start, due, estimate, cat } = makeBuilding();
+  assert.deepEqual(
+    [epic, start, due, estimate, cat, makeBuilding({ epic: null }).epic, makeBuilding() === makeBuilding()],
+    ['AC-9', '2026-11-30', '2026-12-11', 40, 'progress', null, false],
+  );
+});
 
 test('the plan is of Thursday 3 Dec 2026 with nothing in it, fresh on every call', () => {
   const plan = makePlan();
@@ -65,6 +78,31 @@ test('Dana works 40 hours a week, is off on 9 Dec 2026 and logged two hours on 1
       { loadUnder: 70, loadOver: 100, horizonWeeks: 6, hoursMonth: new Map<string, number>(), hiddenPeople: [] },
       32,
     ],
+  );
+});
+
+test('the problems’ settings are the defaults, fresh on every call', () => {
+  const settings = makeProblemSettings();
+  assert.deepEqual(
+    [settings, settings === makeProblemSettings(), makeProblemSettings({ blockedLimit: 5 }).blockedLimit],
+    [
+      { blockedLimit: 3, load: makeLoadRules(), hiddenProjects: [], isEmptyHidden: false, ongoing: new Set() },
+      false,
+      5,
+    ],
+  );
+  assert.deepEqual(problemsOf(makePlan(), settings), []);
+});
+
+test('the problem is of the site’s first task and tells nothing more; the finance reports in euros', () => {
+  const problem = makeProblem('overdue');
+  assert.deepEqual(
+    [Object.values(problem), problem === makeProblem('overdue'), makeProblem('overdue', { project: 'app' }).project],
+    [['overdue:AC-1', 'overdue', 'overdue', 'AC-1', 'site', {}], false, 'app'],
+  );
+  assert.deepEqual(
+    [makeFinance(), makeFinance() === makeFinance(), makeFinance({ paidShare: 1 }).paidShare],
+    [{ reporting: 'EUR', rates: {}, paidShare: 0.95 }, false, 1],
   );
 });
 

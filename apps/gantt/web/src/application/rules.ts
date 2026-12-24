@@ -8,14 +8,17 @@
  * A payment's expected day is the shared domain's `expectedDue`, in the design system's shape: its `from` is the day
  * the terms are counted from, the expected day less the payment's terms, and none by contract or with no day. The
  * bundle's payment checks (`payOverdue`, `invoiceDate` and the rest) read that day through the seam, so they count by
- * it too. A person's weeks are the shared domain's `loadOf` and the problem «over the weekly norm» its `overCapacity`,
- * both by the limits GanttApp gives (else the defaults) and the hours a month it puts on a person from Settings.
+ * it too. A person's weeks are the shared domain's `loadOf`, by the limits GanttApp gives (else the defaults) and the
+ * hours a month it puts on a person from Settings.
+ *
+ * The problems are not computed here at all: the server finds them once, for the page and for an agent alike, and sends
+ * them with the plan; each rule's check answers with those of the list that are its own.
  *
  * @invariant a plan the server sends holds no agents' deliveries and no code reviews: the design system's own load adds
  *   the hours those ask of a person, the shared domain's does not, so it learns them before the plan carries any.
  */
-import { addDays, dayNumber, expectedDue, isoDay, loadOf, loadRulesOf, overCapacity } from '@vikha/domain';
-import type { LoadRules, WeekLoad as DomainWeek } from '@vikha/domain';
+import { addDays, dayNumber, expectedDue, isoDay, loadOf, loadRulesOf, PROBLEM_RULES } from '@vikha/domain';
+import type { LoadRules, ProblemRule, WeekLoad as DomainWeek } from '@vikha/domain';
 import type {
   DayNum,
   ExpectedDue,
@@ -26,8 +29,9 @@ import type {
   GanttWarning,
   WeekLoad,
 } from '../../../design-system/index.d.ts';
+import type { PlanProblems } from '../domain/plan.ts';
 
-/** The limits GanttApp hands a load rule: each left out is the default. */
+/** The limits GanttApp hands the load's rule: each left out is the default. */
 type LoadLimits = Partial<Pick<GanttCheckOptions, 'loadUnder' | 'loadOver' | 'horizonWeeks'>>;
 
 /** A payment's expected day, its basis and the day its terms run from, by the shared domain's rule. */
@@ -37,19 +41,12 @@ export function paymentDue(plan: GanttDataShape, payment: GanttPayment): Expecte
   return { day, basis, from };
 }
 
-/** The people switched off in Settings, which GanttApp puts on the plan it draws though its type does not say so. */
-function switchedOff(plan: GanttDataShape): string[] {
-  const kept: unknown = 'hiddenPeople' in plan ? plan.hiddenPeople : [];
-  const hidden: unknown[] = Array.isArray(kept) ? kept : [];
-  return hidden.filter((id) => typeof id === 'string');
-}
-
-/** The load's rules on this plan: these limits, the hours a month its people carry, and who is switched off. */
+/** The load's rules on this plan: these limits and the hours a month its people carry. */
 function rulesOn(plan: GanttDataShape, limits: LoadLimits): LoadRules {
   const hours = plan.people.flatMap(({ id, hoursMonth }) =>
     hoursMonth === undefined ? [] : [[id, hoursMonth] as const],
   );
-  return { ...loadRulesOf({ ...limits }), hoursMonth: new Map(hours), hiddenPeople: switchedOff(plan) };
+  return { ...loadRulesOf({ ...limits }), hoursMonth: new Map(hours) };
 }
 
 /** A week of the shared domain in the design system's shape. */
@@ -75,17 +72,13 @@ export function personWeeks(
 }
 
 /**
- * The problems «over the weekly norm»: a row for each person and week over capacity, by the shared domain's rule.
+ * The problems of this rule among those the server sent with the plan; none on a plan it sent none with.
  *
- * @knownIssue design - GanttApp hands this check a plan without the hours a month from Settings, so it counts by the
- *   weekly norm while People counts by those hours (#403)
+ * @remarks
+ * GanttApp narrows and copies the plan it is given and keeps every field on it, so the list reaches the check with it.
  */
-export function overNorm(plan: GanttDataShape, limits: LoadLimits): GanttWarning[] {
-  return overCapacity(plan, rulesOn(plan, limits)).map(({ person, week, hours, norm }) => {
-    const monday = dayNumber(week);
-    const id = `overNorm:${person}:${String(monday)}`;
-    return { id, rule: 'overNorm', msg: 'overNorm', person, monday, args: { planned: hours, week, norm } };
-  });
+export function problemsOfRule(plan: GanttDataShape & Partial<PlanProblems>, rule: ProblemRule): GanttWarning[] {
+  return (plan.problems ?? []).filter((problem) => problem.rule === rule);
 }
 
 /**
@@ -97,5 +90,5 @@ export function overNorm(plan: GanttDataShape, limits: LoadLimits): GanttWarning
 export const DOMAIN_RULES: GanttRulesHost = {
   expectedDue: paymentDue,
   weeklyLoad: personWeeks,
-  checks: { overNorm },
+  checks: Object.fromEntries(PROBLEM_RULES.map((rule) => [rule, (plan: GanttDataShape) => problemsOfRule(plan, rule)])),
 };

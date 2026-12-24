@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { loadRulesOf } from '../src/loadRules.ts';
-import type { SettingValue } from '../src/plan.ts';
+import type { SettingValue } from '../src/settings.ts';
 
 test('nothing kept is the defaults: six weeks, under below 70 %, over above 100 %', () => {
   assert.deepEqual(loadRulesOf(null), {

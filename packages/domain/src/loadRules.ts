@@ -9,10 +9,10 @@
  * defaults: six weeks ahead, underload below 70 % of the norm, overload above 100 %.
  */
 import type { LoadRules } from './load.ts';
-import type { Settings } from './plan.ts';
+import type { Settings } from './settings.ts';
 
 /** A number setting's default and bounds, both ends included. */
-type Bounded = readonly [fallback: number, lowest: number, highest: number];
+export type Bounded = readonly [fallback: number, lowest: number, highest: number];
 
 /** How many weeks ahead the load is checked: 1 to 26, six by default. */
 const HORIZON_WEEKS: Bounded = [6, 1, 26];
@@ -27,7 +27,7 @@ const LOAD_OVER: Bounded = [100, 100, 200];
 const MOST_HOURS_MONTH = 300;
 
 /** A number setting rounded into its bounds; its default when it is no number. */
-function bounded(value: unknown, [fallback, lowest, highest]: Bounded): number {
+export function bounded(value: unknown, [fallback, lowest, highest]: Bounded): number {
   const rounded = Math.round(Number(value));
   return Number.isFinite(rounded) ? Math.min(highest, Math.max(lowest, rounded)) : fallback;
 }
@@ -50,18 +50,22 @@ function hoursOf(person: unknown): number[] {
   return hours !== null && Number.isInteger(count) && count >= 0 && count <= MOST_HOURS_MONTH ? [count] : [];
 }
 
+/** The texts of a list, whatever else is in it; none of what is no list. */
+export function textsIn(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((one) => typeof one === 'string') : [];
+}
+
 /** The load's rules from the shared settings; the defaults where none are kept. */
 export function loadRulesOf(settings: Settings | null): LoadRules {
   const kept = new Map(Object.entries(settings ?? {}));
   const people = [...fieldsOf(kept.get('people'))].flatMap(([id, person]) =>
     hoursOf(person).map((h) => [id, h] as const),
   );
-  const hidden = kept.get('hiddenPeople');
   return {
     loadUnder: bounded(kept.get('loadUnder'), LOAD_UNDER),
     loadOver: bounded(kept.get('loadOver'), LOAD_OVER),
     horizonWeeks: bounded(kept.get('horizonWeeks'), HORIZON_WEEKS),
     hoursMonth: new Map(people),
-    hiddenPeople: Array.isArray(hidden) ? hidden.filter((id) => typeof id === 'string') : [],
+    hiddenPeople: textsIn(kept.get('hiddenPeople')),
   };
 }

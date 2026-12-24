@@ -45,20 +45,30 @@ export function tenth(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+/** Whether an entry is whole days off, not hours of one day. */
+function isWhole({ hours }: Absence): boolean {
+  return hours === undefined || hours === null;
+}
+
+/** The day numbers of a person's whole days off. */
+export function wholeDaysOff(timeOff: readonly Absence[], person: string): ReadonlySet<number> {
+  const days = new Set<number>();
+  for (const { from, to } of timeOff.filter((away) => away.person === person && isWhole(away))) {
+    for (let day = dayNumber(from); day <= dayNumber(to); day++) days.add(day);
+  }
+  return days;
+}
+
 /** The person's time away, from the plan's time off. */
 function awayOf(timeOff: readonly Absence[], person: Worker): Away {
-  const days = new Set<number>();
   const hours = new Map<number, number>();
   const dayHours = person.norm ? person.norm / WORKDAYS : DAY_HOURS_WITHOUT_NORM;
-  for (const entry of timeOff.filter((away) => away.person === person.id)) {
-    if (entry.hours === undefined || entry.hours === null) {
-      for (let day = dayNumber(entry.from); day <= dayNumber(entry.to); day++) days.add(day);
-    } else {
-      const day = dayNumber(entry.from);
-      hours.set(day, Math.min(dayHours, (hours.get(day) ?? 0) + Math.max(0, entry.hours)));
-    }
+  for (const { from, hours: away } of timeOff.filter((entry) => entry.person === person.id)) {
+    if (away === undefined || away === null) continue;
+    const day = dayNumber(from);
+    hours.set(day, Math.min(dayHours, (hours.get(day) ?? 0) + Math.max(0, away)));
   }
-  return { days, hours };
+  return { days: wholeDaysOff(timeOff, person.id), hours };
 }
 
 /** The working days of a week off, and the hours of its part-day absences. */

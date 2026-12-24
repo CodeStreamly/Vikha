@@ -8,9 +8,12 @@
  * invented. The defaults are pinned by `plans.test.ts`.
  */
 import type { LoadRules } from '../src/load.ts';
+import type { Problem, ProblemRule } from '../src/problem.ts';
+import type { ProblemSettings } from '../src/problemSettings.ts';
 import type {
   DateChange,
   GanttCost,
+  GanttFinance,
   GanttItem,
   GanttPayment,
   GanttPerson,
@@ -40,6 +43,11 @@ export function makeWork(over: Partial<GanttItem> = {}): GanttItem {
   };
 }
 
+/** 40 hours of work of the milestone over ten working days, four of them passed, in progress: 16 hours planned, 8 earned. */
+export function makeBuilding(over: Partial<GanttItem> = {}): GanttItem {
+  return makeWork({ epic: 'AC-9', start: '2026-11-30', due: '2026-12-11', estimate: 40, ...over });
+}
+
 /** Dana, 40 hours a week. */
 export function makePerson(over: Partial<GanttPerson> = {}): GanttPerson {
   return { id: 'dana', name: 'Dana', short: 'D', norm: 40, ...over };
@@ -58,6 +66,28 @@ export function makeWorklog(over: Partial<Worklog> = {}): Worklog {
 /** The load's default rules: underload below 70 %, overload above 100 %, six weeks ahead, nothing else set. */
 export function makeLoadRules(over: Partial<LoadRules> = {}): LoadRules {
   return { loadUnder: 70, loadOver: 100, horizonWeeks: 6, hoursMonth: new Map(), hiddenPeople: [], ...over };
+}
+
+/** The problems' default settings: blocked for three working days at most, the default load, nothing switched off. */
+export function makeProblemSettings(over: Partial<ProblemSettings> = {}): ProblemSettings {
+  return {
+    blockedLimit: 3,
+    load: makeLoadRules(),
+    hiddenProjects: [],
+    isEmptyHidden: false,
+    ongoing: new Set(),
+    ...over,
+  };
+}
+
+/** The problem of this rule on the default work, telling nothing more. */
+export function makeProblem(rule: ProblemRule, over: Partial<Problem> = {}): Problem {
+  return { id: `${rule}:AC-1`, rule, msg: rule, key: 'AC-1', project: 'site', args: {}, ...over };
+}
+
+/** Reports in euros, a payment counted as paid from 95 % of its amount. */
+export function makeFinance(over: Partial<GanttFinance> = {}): GanttFinance {
+  return { reporting: 'EUR', rates: {}, paidShare: 0.95, ...over };
 }
 
 /** A payment of a milestone: 1,000 EUR by contract on 15 Dec 2026, 10 days after the invoice, none sent. */

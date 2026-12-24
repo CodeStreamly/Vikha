@@ -13,8 +13,7 @@ import assert from 'node:assert/strict';
 import type { GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { posted, read, toCopy } from '../authorizing.ts';
-import { danasPlanClient, fromDana, toldBy, type DanasClient } from '../grantPeople.ts';
+import { danasPlanClient, planAnswers, type DanasClient } from '../grantPeople.ts';
 import { makeEmptyPlan, makeMilestone, makePeopleAway, makePlanPayment } from '../planning.ts';
 
 /** What of the plan's answer names a person or a task, and what its days away say. */
@@ -44,13 +43,7 @@ function makeTwoProjects(): GanttPlan {
 
 /** The plan Dana is answered: opened and refreshed on the page, read and refreshed by her client. */
 async function answers(client: DanasClient): Promise<z.infer<typeof NAMING>[]> {
-  const [, opened] = await read(await client.fetch(fromDana(toCopy('/api/plan'))));
-  const [, refreshed] = await read(await client.fetch(fromDana(posted('/api/refresh', {}))));
-  const told: unknown[] = [
-    JSON.parse(await toldBy(client, 'read_plan')),
-    JSON.parse(await toldBy(client, 'refresh_plan')),
-  ];
-  return [opened, refreshed, ...told].map((answer) => z.object({ plan: NAMING }).parse(answer).plan);
+  return (await planAnswers(client)).map((answer) => z.object({ plan: NAMING }).parse(answer).plan);
 }
 
 test('one limited to the site reads its people and tasks alone, from the page and from their client', async () => {

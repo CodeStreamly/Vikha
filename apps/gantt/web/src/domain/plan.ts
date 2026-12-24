@@ -7,19 +7,30 @@
  * Domain layer: pure functions over the design system's types (its `index.d.ts`, the published contract). No
  * network, no DOM, no clock except where the caller passes «today».
  */
-import type { GanttDataShape, GanttItem } from '../../../design-system/index.d.ts';
+import type { GanttDataShape, GanttItem, GanttWarning } from '../../../design-system/index.d.ts';
 
 /**
- * The plan as the server sends it: everything GanttApp reads except the index of items by key.
+ * The plan's problems as the server found them, for this person, by the same rules an agent is told them by.
+ *
+ * @remarks
+ * Their rules are the shared domain's `ProblemRule`; the design system's `RuleId` does not name each of them yet,
+ * though its Problems list draws them all.
+ */
+export interface PlanProblems {
+  readonly problems: readonly GanttWarning[];
+}
+
+/**
+ * The plan as the server sends it: everything GanttApp reads except the index of items by key, and its problems.
  *
  * @remarks
  * Typed by the design system's contract, which GanttApp takes, and not by the shared domain's GanttPlan: the server's
  * item may have no project (null), which the design system's GanttItem does not allow yet.
  */
-export type ServerPlan = Omit<GanttDataShape, 'byKey'>;
+export type ServerPlan = Omit<GanttDataShape, 'byKey'> & Partial<PlanProblems>;
 
-/** The server's plan, indexed by item key, as GanttApp takes it. */
-export function prepare(plan: ServerPlan): GanttDataShape {
+/** The server's plan, indexed by item key, as GanttApp takes it; its problems stay on it for GanttApp's checks. */
+export function prepare(plan: ServerPlan): GanttDataShape & Partial<PlanProblems> {
   const byKey: Record<string, GanttItem> = {};
   for (const item of plan.items) byKey[item.key] = item;
   return { ...plan, byKey };

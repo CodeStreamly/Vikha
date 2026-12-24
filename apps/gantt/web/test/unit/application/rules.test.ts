@@ -2,28 +2,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The domain's rules GanttApp is given, from the shared domain in the design system's shapes: a payment's expected day
- * `{day, basis, from}`, a person's weeks and the problems «over the weekly norm», each the answer the bundle's own
- * `GanttPay.expectedDue`, `GanttRules.weeklyLoad` and `GanttRules.warnings` give on the same plan (each expected value
- * below is the bundle's answer, read from it once by hand).
+ * `{day, basis, from}` and a person's weeks, each the answer the bundle's own `GanttPay.expectedDue` and
+ * `GanttRules.weeklyLoad` give on the same plan (each expected value below is the bundle's answer, read from it once by
+ * hand); and the plan's problems, which are the server's list, never one found on the page.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { PROBLEM_RULES } from '@vikha/domain';
 import type { GanttDataShape, GanttItem, WeekLoad } from '../../../../design-system/index.d.ts';
-import { DOMAIN_RULES, overNorm, paymentDue, personWeeks } from '../../../src/application/rules.ts';
+import { DOMAIN_RULES, paymentDue, personWeeks, problemsOfRule } from '../../../src/application/rules.ts';
 import { prepare } from '../../../src/domain/plan.ts';
+import { makeWarning, problemsListed } from '../../designDomain.ts';
 import { makePayment, plan } from '../../fixtures.ts';
 
 /** A plan of 3 Dec 2026 whose one item is Acme's launch milestone, due 11 Dec 2026 unless `over` says. */
-function planWith(over: Partial<GanttItem> = {}): GanttDataShape {
+function planWith(over: Partial<GanttItem> = {}): ReturnType<typeof prepare> {
   const items = plan(['ACME-1']).items.map((item) => ({ ...item, type: 'epic' as const, due: '2026-12-11', ...over }));
   return prepare({ ...plan(), items });
 }
 
-void test('GanttApp is given the expected day, the weekly load and its problem, the same object at every read', () => {
+void test('GanttApp is given the expected day, the weekly load and a check of every rule the server finds problems by', () => {
   assert.deepEqual(Object.keys(DOMAIN_RULES), ['expectedDue', 'weeklyLoad', 'checks']);
   assert.deepEqual(
-    [DOMAIN_RULES.expectedDue, DOMAIN_RULES.weeklyLoad, DOMAIN_RULES.checks],
-    [paymentDue, personWeeks, { overNorm }],
+    [DOMAIN_RULES.expectedDue, DOMAIN_RULES.weeklyLoad, Object.keys(DOMAIN_RULES.checks ?? {})],
+    [paymentDue, personWeeks, [...PROBLEM_RULES]],
   );
 });
 
@@ -159,20 +161,50 @@ void test('a person the plan does not hold has no weeks', () => {
   assert.deepEqual(personWeeks(makeStaffedPlan(), 'ivo', MONDAYS), []);
 });
 
-void test('a week over the norm is one problem, as the design system says it, within the weeks checked', () => {
-  const args = { planned: 50, week: '2026-12-07', norm: 30 };
-  assert.deepEqual(overNorm(makeStaffedPlan(), {}), [
-    { id: 'overNorm:dana:20794', rule: 'overNorm', msg: 'overNorm', person: 'dana', monday: 20794, args },
-  ]);
-  const limits = [{ horizonWeeks: 2, loadOver: 166 }, { horizonWeeks: 1 }, { loadOver: 167 }];
+void test('a problem is a task of p1 past its due day of 1 Dec 2026, fresh on every call', () => {
+  const { args, ...about } = makeWarning();
   assert.deepEqual(
-    limits.map((given) => overNorm(makeStaffedPlan(), given).length),
-    [1, 0, 0],
+    [about, args, makeWarning() === makeWarning(), makeWarning({ rule: 'dayOff' }).rule],
+    [
+      { id: 'overdue:DEMO-1', rule: 'overdue', msg: 'overdue', key: 'DEMO-1', project: 'p1' },
+      { due: '2026-12-01', status: 'To Do' },
+      false,
+      'dayOff',
+    ],
   );
 });
 
-void test('a person switched off in Settings, whom GanttApp lists on the plan it draws, is no problem', () => {
-  const drawn = (hiddenPeople: unknown): GanttDataShape => Object.assign(makeStaffedPlan(), { hiddenPeople });
-  const counts = [['dana'], ['omar'], [7], null].map((hidden) => overNorm(drawn(hidden), {}).length);
-  assert.deepEqual(counts, [0, 1, 1, 1]);
+void test('AC2: a rule’s problems are those the server sent of it, in their order; none where it sent none', () => {
+  const [late, later] = [makeWarning(), makeWarning({ id: 'overdue:DEMO-2', key: 'DEMO-2' })];
+  const sent = { ...prepare(plan()), problems: [late, makeWarning({ rule: 'dayOff' }), later] };
+  assert.deepEqual(
+    [problemsOfRule(sent, 'overdue'), problemsOfRule(sent, 'noRate'), problemsOfRule(prepare(plan()), 'overdue')],
+    [[late, later], [], []],
+  );
+});
+
+void test('AC2: GanttApp lists exactly the problems the server sent, whatever it would find in the plan by itself', () => {
+  const late = planWith({ type: 'task', due: '2026-12-01' });
+  const sent = [makeWarning({ rule: 'dayOff', id: 'dayOff:DEMO-9' }), makeWarning({ rule: 'overdue', id: 'sent' })];
+  assert.deepEqual(
+    [
+      problemsListed(late, null),
+      problemsListed({ ...late, problems: [] }, DOMAIN_RULES),
+      problemsListed({ ...late, problems: sent }, DOMAIN_RULES),
+    ],
+    [['overdue:ACME-1'], [''], ['sent', 'dayOff:DEMO-9']],
+  );
+});
+
+void test('GanttApp hides a milestone with no day and a charter missing once the server’s list holds neither', () => {
+  const projects = [{ id: 'acme', name: 'Acme', priority: 1, team: [] }];
+  const [milestone, work] = [
+    planWith({ due: null, project: 'acme' }),
+    planWith({ key: 'ACME-2', type: 'task', cat: 'progress', project: 'acme' }),
+  ];
+  const begun = { ...milestone, projects, items: [...milestone.items, ...work.items] };
+  assert.deepEqual(
+    [problemsListed(begun, null), problemsListed({ ...begun, problems: [] }, DOMAIN_RULES)],
+    [['noMilestoneDate:ACME-1', 'charterMissing:acme'], ['']],
+  );
 });
