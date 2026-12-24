@@ -20,7 +20,7 @@ import { CONSENT_PAGE, isPageKept } from '@vikha/domain';
 import type { ClientRights, ErrorReporter } from './ports.ts';
 import { RequestRefusedError } from './ports.ts';
 import { mustSignIn, readSession, type PageSession, type SessionSource } from './session.ts';
-import { pageOf } from './signInPage.ts';
+import { pageAt } from './signInPage.ts';
 import { signInWays, signsIn } from './who.ts';
 
 /**
@@ -106,7 +106,7 @@ export async function openConsent(
   request: string,
 ): Promise<ConsentOpened | null> {
   const session = await readSession(sessions, reporter);
-  const page = pageOf({ pathname: CONSENT_PAGE, search: request, hash: '' });
+  const page = pageAt(CONSENT_PAGE, request);
   const offered = isPageKept(page) ? session : withoutAccounts(session);
   if (signsIn(session) && mustSignIn(offered)) {
     askToSignIn(offered, page);
