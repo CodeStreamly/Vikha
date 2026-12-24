@@ -138,9 +138,16 @@ export interface PaymentTerms {
   termsDays: number;
 }
 
+/** A receipt as a line of its payment's history keeps it, in the currency the payment was in then. */
+export interface LoggedReceipt extends GanttReceipt {
+  currency: string;
+}
+
 /** A line of a payment's history; one that changed its terms carries those before it and its place in the history. */
 export interface PaymentLogEntry extends LogEntry<PaymentAction> {
   before?: PaymentTerms & { step: number };
+  /** On a line that changed one receipt, the receipt as it was and as it became, null where there was none. */
+  receipt?: { before: LoggedReceipt | null; after: LoggedReceipt | null };
 }
 
 /** A payment as the chart draws it. */

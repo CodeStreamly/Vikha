@@ -25,7 +25,7 @@ import { imported } from '../domain/importing.ts';
 import { knownWith } from '../domain/projects.ts';
 import { shown, whyUnplaced } from '../domain/placing.ts';
 import { logged, record, RefusedError } from '../domain/recording.ts';
-import { receiptsUnchanged, removedReceipt, restoredReceipts } from '../domain/restoring.ts';
+import { receiptChanged, receiptsUnchanged, restoredReceipts } from '../domain/restoring.ts';
 import { isProjectReached, paymentAmong } from '../domain/seen.ts';
 import { paymentMoved, termsOf, type StoredPayment, type StoredReceipt } from '../domain/stored.ts';
 import type { Assignment, Clock, Opened, PaymentStep, PaymentsFile, PaymentsStore } from './ports.ts';
@@ -92,8 +92,8 @@ export class PaymentsService {
     receiptsUnchanged(stored.log, opened.seen, change.action);
     const people = new Set(plan.people.map((p) => p.id));
     const sent = record(stored, received, { change, people, today: clock.today() });
-    const keeping = await this.#keeping(stored, { opened, received: sent, step: logged(change, clock.minute()) });
-    const saved = await payments.keepReceipts(keeping.opened, keeping.received, keeping.step);
+    const kept = keeping(stored, { opened, received: sent, step: logged(change, clock.minute()) });
+    const saved = await payments.keepReceipts(kept.opened, kept.received, kept.step);
     await plans.reloadPayments();
     return answered(this.#now(saved), plan, opened.projects);
   }
@@ -174,26 +174,6 @@ export class PaymentsService {
       ),
     );
   }
-
-  /**
-   * What to keep for a change sent on the payment as stored: the version it is kept over, the receipts and the step.
-   *
-   * @remarks
-   * A delete's step keeps the receipt it removed. A restore is sent on the version before the delete, and brings back
-   * the receipt the delete kept, over the version after it.
-   *
-   * @throws RefusedError when a restore has nothing to bring back, or not what was sent.
-   */
-  async #keeping(stored: StoredPayment, sent: Keeping): Promise<Keeping> {
-    const { opened, received, step } = sent;
-    if (step.action === 'receipt.restore') {
-      const removed = (await this.#books.payments.removed(opened.id))[opened.seen] ?? null;
-      const back = restoredReceipts(stored.received, received, removed);
-      return { opened: { id: opened.id, seen: opened.seen + 1 }, received: back, step };
-    }
-    const removed = step.action === 'receipt.delete' ? removedReceipt(stored.received, received) : undefined;
-    return removed === undefined ? sent : { ...sent, step: { ...step, removed } };
-  }
 }
 
 /** The saved payment as this plan shows it to one seeing these projects. */
@@ -211,4 +191,26 @@ interface Keeping {
   readonly opened: Opened;
   readonly received: readonly StoredReceipt[];
   readonly step: PaymentStep;
+}
+
+/**
+ * What to keep for a change sent on the payment as stored: the version it is kept over, the receipts and the step, with
+ * the receipt it changed.
+ *
+ * @remarks
+ * A restore is sent on the version before the delete, and brings back the receipt the delete's step kept, over the
+ * version after it.
+ *
+ * @throws RefusedError when a restore has nothing to bring back, or not what was sent.
+ */
+function keeping(stored: StoredPayment, { opened, received, step }: Keeping): Keeping {
+  if (step.action !== 'receipt.restore') return { opened, received, step: stepOver(stored, received, step) };
+  const back = restoredReceipts(stored.received, received, stored.log[opened.seen]?.receipt?.before ?? null);
+  return { opened: { id: opened.id, seen: opened.seen + 1 }, received: back, step: stepOver(stored, back, step) };
+}
+
+/** The step with the one receipt it changed, when it changed one. */
+function stepOver(stored: StoredPayment, received: readonly StoredReceipt[], step: PaymentStep): PaymentStep {
+  const receipt = receiptChanged(stored.received, received);
+  return receipt === undefined ? step : { ...step, receipt };
 }

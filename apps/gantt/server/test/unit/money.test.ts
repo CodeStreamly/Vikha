@@ -14,6 +14,7 @@ import { PlanService } from '../../src/application/refresh.ts';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
 import { OutOfReachError } from '../../src/domain/seen.ts';
+import { receiptShown } from '../../src/domain/stored.ts';
 import {
   CLOCK,
   FakeNbu,
@@ -71,10 +72,13 @@ test('the import needs the file', async () => {
 
 test('a save logs the change and returns the payment as drawn', async () => {
   const [money] = paymentsService(await loadedPayments());
+  const [gone] = storedPayment('PL-5').received.map(receiptShown);
+  assert.ok(gone);
   const change = { action: 'receipt.delete', by: 'dev-1', comment: 'duplicate', summary: 'Removed 100 $' } as const;
   const saved = await money.save({ id: 'PL-5', seen: 0, projects: 'all' }, [], change);
   assert.deepEqual([saved.received, saved.epic], [[], null]);
-  assert.deepEqual(saved.log, [{ at: '2026-12-03T14:05', ...change }]);
+  const receipt = { before: { ...gone, currency: 'USD' }, after: null };
+  assert.deepEqual(saved.log, [{ at: '2026-12-03T14:05', ...change, receipt }]);
 });
 
 test('a second save of a payment opened before the first is refused naming it, and the first is kept', async () => {

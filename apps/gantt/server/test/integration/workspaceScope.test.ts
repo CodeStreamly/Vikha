@@ -39,7 +39,6 @@ test("one workspace's payments and planning rates are not read or changed throug
     const terms = termsOf(storedPayment('PL-1'));
     const edit = { ...makeLogEntry('payment.edit', { comment: 'ok' }), before: terms };
     await assert.rejects(theirs.keepTerms({ id: 'PL-1', seen: 0 }, terms, edit), /no payment PL-1/);
-    assert.deepEqual(await theirs.removed('PL-1'), []);
     assert.deepEqual((await ours.get('PL-1'))?.received, storedPayment('PL-1').received);
   });
 });

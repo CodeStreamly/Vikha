@@ -87,11 +87,15 @@ const PAYMENT_ACTION = z.enum([
   ...(['payment.notCome', 'payment.unsaid'] as const),
 ]);
 
+/** A receipt as a line of the history keeps it, or none. */
+const LOGGED_RECEIPT = RECEIPT.and(z.object({ currency: SAID })).nullable();
+
 /** A payment's history. */
 const PAYMENT_LOG = z.array(
   z.object({
     ...{ at: SAID, by: SAID, action: PAYMENT_ACTION, summary: SAID, comment: SAID },
     before: z.object({ ...TERMS, step: z.number() }).exactOptional(),
+    receipt: z.object({ before: LOGGED_RECEIPT, after: LOGGED_RECEIPT }).exactOptional(),
   }),
 );
 

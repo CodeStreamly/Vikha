@@ -41,16 +41,18 @@ test('a receipt an agent records is on the page at the NBU rate, logged for its 
   const fetch = await app();
   await tool(fetch, 'record_receipt', makeAgentReceipt());
   const shown = (await pagePayments(fetch)).find((p) => p.id === 'PL-1');
+  const receipt = { date: '2026-12-02', amount: 100, rate: 1.15, rateSource: 'nbu' };
   assert.deepEqual(
     [shown?.received.at(-1), shown?.log?.at(-1)],
     [
-      { date: '2026-12-02', amount: 100, rate: 1.15, rateSource: 'nbu' },
+      receipt,
       {
         at: '2026-12-03T20:15',
         by: 'dev-1',
         action: 'receipt.add',
         summary: 'Agent: received 100 EUR on 2026-12-02',
         comment: 'from the bank statement',
+        receipt: { before: null, after: { ...receipt, currency: 'EUR' } },
       },
     ],
   );

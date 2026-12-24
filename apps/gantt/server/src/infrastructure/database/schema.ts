@@ -142,8 +142,10 @@ interface LogColumns {
 /** The changes to the payments. */
 interface PaymentLogTable extends LogColumns {
   payment_id: string;
-  /** On a receipt.delete step, the receipt it removed as JSON; null on every other step. */
-  removed: ColumnType<unknown, string | null | undefined, string | null>;
+  /** On a step that deleted or changed one receipt, the receipt as it was, as JSON; null on every other step. */
+  removed: ColumnType<unknown, string | null | undefined, never>;
+  /** On a step that added, restored or changed one receipt, the receipt as it became, as JSON; null on every other step. */
+  added: ColumnType<unknown, string | null | undefined, never>;
   /** On a step that changed the payment's terms, those before it as JSON; null on every other step. */
   terms_before: ColumnType<unknown, string | null | undefined, never>;
 }

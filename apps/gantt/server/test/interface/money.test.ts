@@ -44,8 +44,10 @@ test('money received is kept, logged and in the next plan', async () => {
     payment.received.map((r) => r.amount),
     [1000, 150],
   );
+  const added = { date: '2026-12-03', amount: 150, rate: 1.15, rateSource: 'nbu' };
+  const line = { at: '2026-12-03T20:15', by: 'dev-1', action: 'receipt.add', summary: 'Received 150 EUR' };
   assert.deepEqual(payment.log, [
-    { at: '2026-12-03T20:15', by: 'dev-1', action: 'receipt.add', summary: 'Received 150 EUR', comment: 'bank' },
+    { ...line, comment: 'bank', receipt: { before: null, after: { ...added, currency: 'EUR' } } },
   ]);
   assert.equal(plan.paymentsAsOf, '2026-12-03T20:15');
   assert.equal(plan.payments.find((p) => p.id === 'PL-1')?.received.length, 2);

@@ -28,20 +28,6 @@ test('a deleted receipt is restored as it was, and the log shows the delete and 
   );
 });
 
-test('only a delete keeps the receipt it removed; an edit keeps none', async () => {
-  const [money, store, before] = await deletedReceipt();
-  await money.save({ id: 'PL-1', seen: 0, projects: 'all' }, before, receiptChange('receipt.restore'));
-  await money.save(
-    { id: 'PL-1', seen: 2, projects: 'all' },
-    before.map((r) => ({ ...r, amount: r.amount + 1 })),
-    receiptChange('receipt.edit'),
-  );
-  assert.deepEqual(
-    (await store.removed('PL-1')).map((receipt) => receipt === null),
-    [false, true, true],
-  );
-});
-
 test('a receipt restored twice, or never deleted, is refused with why', async () => {
   const [money, , before] = await deletedReceipt();
   await money.save({ id: 'PL-1', seen: 0, projects: 'all' }, before, receiptChange('receipt.restore'));

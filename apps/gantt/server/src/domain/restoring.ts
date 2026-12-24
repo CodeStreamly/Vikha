@@ -13,7 +13,7 @@ import { decimal, type LogEntry } from '@vikha/domain';
 import { unchangedSince } from './conflict.ts';
 import { byText } from './days.ts';
 import { RefusedError } from './recording.ts';
-import type { StoredReceipt } from './stored.ts';
+import type { ChangedReceipt, StoredReceipt } from './stored.ts';
 
 /** The actions of a record's log a restore is checked against, and the word its refusals name it by. */
 interface Steps {
@@ -71,18 +71,25 @@ function keysOf(receipts: readonly StoredReceipt[]): string {
   return JSON.stringify(receipts.map(keyOf).sort(byText));
 }
 
-/** The one receipt a delete removed: the first of `before` that `after` no longer holds, a twin counted once. */
-export function removedReceipt(
-  before: readonly StoredReceipt[],
-  after: readonly StoredReceipt[],
-): StoredReceipt | undefined {
-  const left = after.map(keyOf);
-  return before.find((receipt) => {
+/** The receipts of `these` that `others` do not hold, a twin counted once. */
+function missingIn(others: readonly StoredReceipt[], these: readonly StoredReceipt[]): StoredReceipt[] {
+  const left = others.map(keyOf);
+  return these.filter((receipt) => {
     const at = left.indexOf(keyOf(receipt));
     if (at < 0) return true;
     left.splice(at, 1);
     return false;
   });
+}
+
+/** The one receipt that differs between the payment's receipts before a change and after it; none when more do, or none does. */
+export function receiptChanged(
+  before: readonly StoredReceipt[],
+  after: readonly StoredReceipt[],
+): ChangedReceipt | undefined {
+  const [gone, added] = [missingIn(after, before), missingIn(before, after)];
+  if (gone.length > 1 || added.length > 1 || gone.length + added.length === 0) return undefined;
+  return { before: gone[0] ?? null, after: added[0] ?? null };
 }
 
 /**

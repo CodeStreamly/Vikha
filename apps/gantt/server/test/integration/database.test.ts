@@ -161,25 +161,22 @@ test('a deleted receipt is kept on its step and read back for «Undo», which ne
     const both = [makeReceipt(), gone];
     await store.keepReceipts({ id: 'PL-1', seen: 0 }, both, makeLogEntry('receipt.add', { comment: 'ok' }));
     const deleted = makeLogEntry('receipt.delete', { at: '2026-12-03T14:06', comment: 'twice' });
-    await store.keepReceipts({ id: 'PL-1', seen: 1 }, [makeReceipt()], { ...deleted, removed: gone });
+    const receipt = { before: gone, after: null };
+    await store.keepReceipts({ id: 'PL-1', seen: 1 }, [makeReceipt()], { ...deleted, receipt });
     const back = await store.keepReceipts(
       { id: 'PL-1', seen: 2 },
       both,
       makeLogEntry('receipt.restore', { at: '2026-12-03T14:07' }),
     );
+    assert.deepEqual(back.received, both);
     assert.deepEqual(
-      [back.received, back.log.map((e) => [e.action, e.comment])],
+      back.log.map((e) => [e.action, e.comment, e.receipt]),
       [
-        both,
-        [
-          ['receipt.add', 'ok'],
-          ['receipt.delete', 'twice'],
-          ['receipt.restore', ''],
-        ],
+        ['receipt.add', 'ok', undefined],
+        ['receipt.delete', 'twice', receipt],
+        ['receipt.restore', '', undefined],
       ],
     );
-    assert.deepEqual(await store.removed('PL-1'), [null, gone, null]);
-    assert.deepEqual(await store.removed('PL-404'), []);
   });
 });
 

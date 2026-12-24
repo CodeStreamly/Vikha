@@ -46,9 +46,16 @@ export interface StoredTerms extends Omit<PaymentTerms, 'project' | 'amount' | '
   readonly amount: Money;
 }
 
-/** A line of a payment's log; `before`: the terms it had, on a line that changed them. */
+/** The one receipt a step changed: as it was and as it became, null where there was none. */
+export interface ChangedReceipt {
+  readonly before: StoredReceipt | null;
+  readonly after: StoredReceipt | null;
+}
+
+/** A line of a payment's log; `before`: the terms it had, on a line that changed them; `receipt`: the one it changed. */
 export interface StoredStep extends LogEntry<PaymentAction> {
   readonly before?: StoredTerms;
+  readonly receipt?: ChangedReceipt;
 }
 
 /**
@@ -113,10 +120,19 @@ export function idsKeptUnder(payments: readonly StoredPayment[], bought: readonl
  * the save names the very line. A line from when the payment had no project carries none: there is nothing the chart
  * could draw it back to.
  */
-export function stepShown({ before, ...entry }: StoredStep, step: number): PaymentLogEntry {
-  if (before === undefined || before.project === null) return entry;
+export function stepShown({ before, receipt, ...entry }: StoredStep, step: number): PaymentLogEntry {
+  const line = receipt === undefined ? entry : { ...entry, receipt: changeShown(receipt) };
+  if (before === undefined || before.project === null) return line;
   const { amount, project, ...rest } = before;
-  return { ...entry, before: { ...rest, project, amount: major(amount), currency: amount.currency, step } };
+  return { ...line, before: { ...rest, project, amount: major(amount), currency: amount.currency, step } };
+}
+
+/** The receipt a line changed as the chart reads it, each side in the currency it was in. */
+function changeShown({ before, after }: ChangedReceipt): NonNullable<PaymentLogEntry['receipt']> {
+  const [was, became] = [before, after].map((receipt) =>
+    receipt === null ? null : { ...receiptShown(receipt), currency: receipt.amount.currency },
+  );
+  return { before: was ?? null, after: became ?? null };
 }
 
 /** A receipt as the chart reads it. */

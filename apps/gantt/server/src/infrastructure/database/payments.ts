@@ -11,10 +11,10 @@ import type { ChangedProject } from '../../domain/changingProjects.ts';
 import type { Imported } from '../../domain/importing.ts';
 import type { KnownProject } from '../../domain/projects.ts';
 import { REPORTING } from '../../domain/recording.ts';
-import type { StoredFinance, StoredPayment, StoredReceipt, StoredTerms } from '../../domain/stored.ts';
+import type { StoredFinance, StoredPayment, StoredReceipt, StoredStep, StoredTerms } from '../../domain/stored.ts';
 import { changing } from './changes.ts';
 import { minuteOf } from './connection.ts';
-import { ACTIONS, keepRemoved, removedOn, stepOf, termsColumns, writeTermsStep } from './paymentLog.ts';
+import { ACTIONS, stepOf, termsColumns, writeStep } from './paymentLog.ts';
 import { writeNaming } from './projects.ts';
 import { ownedRows, OwnerStore, ownersWithLog, withinWorkspace, type Db, type In, type Scope } from './queries.ts';
 import { RATES, receiptOf, receiptRow } from './rows.ts';
@@ -136,13 +136,10 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
   /** Replace the payment's receipts and log the change, in one transaction, when nobody changed it since it was opened. */
   keepReceipts(opened: Opened, received: readonly StoredReceipt[], step: PaymentStep): Promise<StoredPayment> {
     const { id } = opened;
-    const { removed, ...entry } = step;
     return this.#changing(opened, async (trx) => {
       await trx.deleteFrom('receipts').where('payment_id', '=', id).where('workspace_id', '=', this.scope).execute();
       await insertReceipts([trx, this.scope], [{ id, received: [...received] }]);
-      const kept = await this.logged(trx, id, entry);
-      if (removed !== undefined) await keepRemoved(this.in(trx), id, removed);
-      return kept;
+      return this.#stepped(trx, id, step);
     });
   }
 
@@ -165,7 +162,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
 
   /** Log what was said of the payment's money, when nobody changed it since it was opened. */
   keepSaid(opened: Opened, step: LogEntry<DebtAction>): Promise<StoredPayment> {
-    return this.#changing(opened, (trx) => this.logged(trx, opened.id, step));
+    return this.#changing(opened, (trx) => this.#stepped(trx, opened.id, step));
   }
 
   /** Inside the transaction, the payment with these terms and the line of its log. */
@@ -176,7 +173,12 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
       .where('id', '=', id)
       .where('workspace_id', '=', this.scope)
       .execute();
-    await writeTermsStep(this.in(trx), id, step);
+    return this.#stepped(trx, id, step);
+  }
+
+  /** Inside the transaction, the payment with this line added to its log. */
+  async #stepped(trx: Transaction<Database>, id: string, step: StoredStep): Promise<StoredPayment> {
+    await writeStep(this.in(trx), id, step);
     return this.kept(trx, id);
   }
 
@@ -198,11 +200,6 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
       await this.unchanged(trx, opened);
       return change(trx);
     });
-  }
-
-  /** The receipt each step of the payment's log removed, in the log's order; null on a step that removed none. */
-  removed(id: string): Promise<(StoredReceipt | null)[]> {
-    return removedOn(this.in(), id);
   }
 
   /**

@@ -1,15 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The log of a payment in the database: its lines, the receipt a delete removed and the terms before a change.
+ * The log of a payment in the database: its lines, the receipt a step changed and the terms before a change.
  *
  * @remarks
  * What a line keeps beside its words is JSON under the names of the columns it was in; an amount is a decimal string.
  */
 import { moneyFromDecimal } from '@vikha/domain';
-import { sql } from 'kysely';
 import { z } from 'zod';
-import type { TermsStep } from '../../application/ports.ts';
 import type { StoredReceipt, StoredStep, StoredTerms } from '../../domain/stored.ts';
 import { moneyColumns, type In } from './queries.ts';
 import { entryOf, entryRow, receiptColumns, receiptOf, type LogRow } from './rows.ts';
@@ -27,10 +25,11 @@ export const ACTIONS = [
   'payment.unsaid',
 ] as const;
 
-/** A receipt a delete removed, as its log step keeps it: the receipts row's columns but the payment and the place. */
-const REMOVED = z.object({
+/** A receipt as a log step keeps it: the receipts row's columns but the payment and the place, and its currency. */
+const RECEIPT = z.object({
   day: z.string(),
   amount: z.string(),
+  currency: z.string(),
   invoice: z.string().nullable(),
   rate: z.string().nullable(),
   rate_source: z.string().nullable(),
@@ -58,41 +57,45 @@ export function termsColumns(terms: StoredTerms): z.infer<typeof BEFORE> {
   };
 }
 
-/** A line of a payment's log, with the terms before it when it changed them. */
+/** A receipt as a log step keeps it; null for none. */
+function receiptKept(receipt: StoredReceipt | null | undefined): string | null {
+  if (receipt === null || receipt === undefined) return null;
+  return JSON.stringify({ ...receiptColumns(receipt), currency: receipt.amount.currency });
+}
+
+/** The receipt a log step kept, in the currency it was in; null for none. */
+function receiptIn(kept: unknown): StoredReceipt | null {
+  if (kept === null) return null;
+  const { currency, ...columns } = RECEIPT.parse(kept);
+  return receiptOf(columns, currency);
+}
+
+/** A line of a payment's log, with the receipt it changed and the terms before it when it changed them. */
 export function stepOf(row: LogRow): StoredStep {
-  const entry = entryOf(row, ACTIONS);
+  const receipt = { before: receiptIn(row.removed), after: receiptIn(row.added) };
+  const isOfReceipt = receipt.before !== null || receipt.after !== null;
+  const entry = { ...entryOf(row, ACTIONS), ...(isOfReceipt ? { receipt } : {}) };
   if (row.terms_before === null) return entry;
   const { amount, currency, due_by_contract, terms_days, ...named } = BEFORE.parse(row.terms_before);
   const before = { ...named, dueByContract: due_by_contract, termsDays: terms_days };
   return { ...entry, before: { ...before, amount: moneyFromDecimal(amount, currency) } };
 }
 
-/** Write a line that changed the payment's terms, with those before it. */
-export async function writeTermsStep({ db, scope }: In, id: string, { before, ...entry }: TermsStep): Promise<void> {
+/** Write a line of the payment's log, with the receipt it changed and the terms before it when it changed them. */
+export async function writeStep(
+  { db, scope }: In,
+  id: string,
+  { before, receipt, ...entry }: StoredStep,
+): Promise<void> {
   await db
     .insertInto('payment_log')
     .values({
       ...entryRow(entry),
       payment_id: id,
-      terms_before: JSON.stringify(termsColumns(before)),
+      terms_before: before === undefined ? null : JSON.stringify(termsColumns(before)),
+      removed: receiptKept(receipt?.before),
+      added: receiptKept(receipt?.after),
       workspace_id: scope,
     })
     .execute();
-}
-
-/** Keep on the payment's last log step, just written under its lock, the receipt that step removed. */
-export async function keepRemoved({ db, scope }: In, id: string, removed: StoredReceipt): Promise<void> {
-  await sql`UPDATE payment_log SET removed = ${JSON.stringify(receiptColumns(removed))}::jsonb
-    WHERE id = (SELECT max(id) FROM payment_log WHERE payment_id = ${id} AND workspace_id = ${scope})`.execute(db);
-}
-
-/** The receipt each step of the payment's log removed, in the log's order; null on a step that removed none. */
-export async function removedOn({ db, scope }: In, id: string): Promise<(StoredReceipt | null)[]> {
-  const rows = await sql<{ removed: unknown; currency: string }>`SELECT l.removed, p.currency
-    FROM payment_log l JOIN payments p ON p.id = l.payment_id AND p.workspace_id = l.workspace_id
-    WHERE l.payment_id = ${id} AND l.workspace_id = ${scope} ORDER BY l.at, l.id`.execute(db);
-  return rows.rows.map((r) => {
-    if (r.removed === null) return null;
-    return receiptOf({ ...REMOVED.parse(r.removed), payment_id: id }, r.currency);
-  });
 }

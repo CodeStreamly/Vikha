@@ -12,8 +12,8 @@ import { RefusedError } from '../../src/domain/recording.ts';
 import {
   COST_STEPS,
   RECEIPT_STEPS,
+  receiptChanged,
   receiptsUnchanged,
-  removedReceipt,
   restorable,
   restoredReceipts,
 } from '../../src/domain/restoring.ts';
@@ -98,19 +98,21 @@ test('a save of receipts is checked against the version sent; a restore as a res
   }, RefusedError);
 });
 
-test('the receipt a delete removed is the one no longer held, a twin counted once', () => {
+test('the receipt a change is of is the one no longer held, the new one, or both; a twin is counted once', () => {
   const twin = makeReceipt();
   const other = makeInvoicedReceipt();
-  assert.deepEqual(removedReceipt([twin, other, twin], [twin, other]), twin);
-  assert.deepEqual(removedReceipt([twin, other], [twin]), other);
-  assert.equal(removedReceipt([twin], [twin]), undefined);
+  assert.deepEqual(receiptChanged([twin, other, twin], [twin, other]), { before: twin, after: null });
+  assert.deepEqual(receiptChanged([twin], [other, twin, twin]), undefined);
+  assert.deepEqual(receiptChanged([twin], [twin, twin]), { before: null, after: twin });
+  assert.deepEqual(receiptChanged([twin, other], [twin, twin]), { before: other, after: twin });
 });
 
 test('an invoice given as null is the same receipt as one with none; a rate asked for is not one with no rate', () => {
   const plain = makeReceipt({ invoice: null });
-  assert.equal(removedReceipt([plain], [makeReceipt()]), undefined);
+  assert.equal(receiptChanged([plain], [makeReceipt()]), undefined);
   const dollars = { date: '2026-12-01', amount: moneyOf(50, 'USD') };
-  assert.deepEqual(removedReceipt([{ ...dollars, rate: null }], [dollars]), { ...dollars, rate: null });
+  const asked = { ...dollars, rate: null };
+  assert.deepEqual(receiptChanged([asked], [dollars]), { before: asked, after: dollars });
 });
 
 test('a restore brings back the kept receipt beside the ones held, by day', () => {

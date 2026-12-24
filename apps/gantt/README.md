@@ -6,6 +6,8 @@ the page records money received (with the NBU rate of the day, an author and a c
 terms: its project, title, amount, currency, date by contract (or none agreed) and terms in days. Such a change asks a
 reason and adds a line to the payment's history saying what changed from what to what; «Restore» on that line puts back
 the values from before it, as a new line. The currency stays while money received is recorded in it.
+A line about money received keeps the receipt as it was and as it became (day, amount, currency, invoice, rate), so the
+history can be told in the reader's language and not only in the words of whoever made the change.
 A payment whose day has passed is «not confirmed» until somebody says, on its window, that the money has not come: only
 then is it overdue. Who said it and when is a line of the same history, and so is taking it back
 (`server/src/domain/debts.ts`).

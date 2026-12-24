@@ -166,20 +166,6 @@ test('AC3: keeping a team of one person and of twenty take the same number of qu
   });
 });
 
-test('AC2: the receipts each step removed are read in the same number of queries for one step and for twenty', async () => {
-  const step = { ...makeLogEntry('receipt.delete', { summary: 'Removed', comment: 'bank' }), removed: makeReceipt() };
-  await withWorkspace(async (db) => {
-    const store = new DbPayments(db, COPY_WORKSPACE);
-    await store.load(makePayments(1, 1), '2026-12-01T10:00');
-    const read = (): Promise<number> =>
-      queriesOf(db, (counting) => new DbPayments(counting, COPY_WORKSPACE).removed('PL-1'));
-    await store.keepReceipts({ id: 'PL-1', seen: 0 }, [], step);
-    const one = await read();
-    for (let seen = 1; seen < 20; seen += 1) await store.keepReceipts({ id: 'PL-1', seen }, [], step);
-    assert.deepEqual([one, await read(), (await store.removed('PL-1')).length], [1, 1, 20]);
-  });
-});
-
 test('AC2: deleting a procurement with one step in its log and with twenty takes the same number of queries', async () => {
   const entry = (action: CostAction): LogEntry<CostAction> => makeLogEntry(action, { summary: 's', comment: 'c' });
   await withWorkspace(async (db) => {

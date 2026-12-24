@@ -118,11 +118,16 @@ export async function ownersWithLog<Row>(at: In, of: Owners, id: string | null):
   return [rows, await logOf(at, of.owner, id)];
 }
 
+/** What a line of a payment's log keeps beside its words; a procurement's keeps nothing. */
+const BESIDE = ['terms_before', 'removed', 'added'] as const;
+
 /** The log of every payment or procurement, or of the one with this id, in order. */
 export async function logOf({ db, scope }: In, owner: Owner, id: string | null): Promise<LogRow[]> {
   const key = sql.ref(`${owner}_id`);
-  const before = owner === 'payment' ? sql.ref('terms_before') : sql`NULL::jsonb AS terms_before`;
-  const result = await sql<LogRow>`SELECT ${key} AS owner, at, by_person, action, summary, comment, ${before}
+  const beside = BESIDE.map((column) =>
+    owner === 'payment' ? sql.ref(column) : sql`NULL::jsonb AS ${sql.ref(column)}`,
+  );
+  const result = await sql<LogRow>`SELECT ${key} AS owner, at, by_person, action, summary, comment, ${sql.join(beside)}
     FROM ${sql.table(`${owner}_log`)} WHERE ${whereOwner(owner, id, scope)} ORDER BY ${key}, at, id`.execute(db);
   return result.rows;
 }

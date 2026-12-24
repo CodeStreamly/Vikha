@@ -131,7 +131,6 @@ export class MemoryPayments extends MemoryStore<StoredPayment> implements Paymen
   fin: StoredFinance | null = null;
   /** Where an assignment remembers a name; nowhere unless set. */
   names: ((naming: Naming) => Promise<void>) | null = null;
-  readonly removedBy = new Map<string, (StoredReceipt | null)[]>();
 
   /** The finance settings kept. */
   finance(): Promise<StoredFinance | null> {
@@ -140,10 +139,7 @@ export class MemoryPayments extends MemoryStore<StoredPayment> implements Paymen
 
   /** The receipts replaced and the entry logged, when nobody changed the payment since it was opened. */
   async keepReceipts(opened: Opened, received: readonly StoredReceipt[], step: PaymentStep): Promise<StoredPayment> {
-    const { removed, ...entry } = step;
-    const next = this.#changed(opened, { received }, entry);
-    this.removedBy.set(opened.id, [...(this.removedBy.get(opened.id) ?? []), removed ?? null]);
-    return next;
+    return this.#changed(opened, { received }, step);
   }
 
   /** The payment's own terms replaced and the entry logged with those before it, when nobody changed it since. */
@@ -161,12 +157,6 @@ export class MemoryPayments extends MemoryStore<StoredPayment> implements Paymen
     unchangedSince(this.stored.get(opened.id)?.log ?? [], opened.seen, 'payment');
     await this.names?.(naming);
     return this.keepTerms(opened, terms, step);
-  }
-
-  /** The receipt each step of the payment's log removed; null on a step that removed none. */
-  removed(id: string): Promise<(StoredReceipt | null)[]> {
-    const log = this.stored.get(id)?.log ?? [];
-    return Promise.resolve(log.map((_, at) => this.removedBy.get(id)?.[at] ?? null));
   }
 
   /** The payments not held yet added, and the settings the first time. */

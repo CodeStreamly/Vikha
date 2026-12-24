@@ -41,6 +41,10 @@ export interface LogRow {
   readonly comment: string;
   /** On a step that changed a payment's terms, those before it as JSON; null on every other. */
   readonly terms_before: unknown;
+  /** On a step that deleted or changed one receipt of a payment, the receipt as it was, as JSON; null on every other. */
+  readonly removed: unknown;
+  /** On a step that added, restored or changed one, the receipt as it became, as JSON; null on every other. */
+  readonly added: unknown;
 }
 
 /** A rate's source as kept, or none. */
@@ -49,7 +53,7 @@ export function sourceOf(text: string | null): { rateSource?: RateSource } {
 }
 
 /** A receipt as the domain keeps it, in its payment's currency. */
-export function receiptOf(row: ReceiptRow, currency: string): StoredReceipt {
+export function receiptOf(row: ReceiptColumns, currency: string): StoredReceipt {
   const rate = row.rate === null ? (row.rate_asked ? { rate: null } : {}) : { rate: Number(row.rate) };
   return {
     date: row.day,
@@ -96,7 +100,7 @@ export function entryOf<A extends string>(row: EntryColumns, actions: readonly [
 }
 
 /** The columns every log has. */
-type EntryColumns = Omit<LogRow, 'owner' | 'terms_before'>;
+type EntryColumns = Omit<LogRow, 'owner' | 'terms_before' | 'removed' | 'added'>;
 
 /** A log entry's columns. */
 export function entryRow<A extends string>(entry: LogEntry<A>): EntryColumns {
