@@ -91,6 +91,12 @@ def test_a_relative_path_is_read_from_the_folder_the_call_runs_in(tmp_path: Path
     assert decide(edit("supabase/migrations/x.sql", "a", "b"), tmp_path) is None  # no folder: the repository's root
 
 
+def test_a_path_in_another_letter_case_is_the_same_file(tmp_path: Path) -> None:
+    migration = str(ROOT / "apps/gantt/Supabase/Migrations/20261217180000_add_notes.sql")
+    assert decide(write(migration, "select 1;"), tmp_path) == guard.REASON
+    assert decide(edit(str(ROOT / "APPS/GANTT/SUPABASE/ROLLBACKS/x.sql"), "a", "b"), tmp_path) == guard.REASON
+
+
 def test_a_question_about_migrations_lets_the_same_agent_write_one(tmp_path: Path) -> None:
     guard.record(asked(), tmp_path, NOW)
     assert decide(write(MIGRATION, "create table notes ();"), tmp_path) is None

@@ -76,13 +76,14 @@ def asked(event: dict[str, Json], store: Path, now: datetime) -> bool:
 
 
 def writes_migration(event: dict[str, Json]) -> bool:
-    """Is the call a write to a migration or a rollback file? A relative path is read from the call's folder."""
+    """Is the call a write to a migration or a rollback file? A relative path is read from the call's folder, and
+    the case of its letters does not count: the disk reads `Supabase/Migrations` as the same folder."""
     tool_input, cwd = event.get("tool_input"), event.get("cwd")
     raw = tool_input.get("file_path") if isinstance(tool_input, dict) else None
     if event.get("tool_name") not in WRITES or not isinstance(raw, str):
         return False
     path = Path(cwd if isinstance(cwd, str) else ROOT) / raw
-    return any(part in path.resolve().as_posix() for part in GUARDED)
+    return any(part in path.resolve().as_posix().casefold() for part in GUARDED)
 
 
 def runs_migration(event: dict[str, Json]) -> bool:
