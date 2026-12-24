@@ -19,6 +19,7 @@ import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
 import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { DbProfiles } from '../../src/infrastructure/database/profiles.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor, type Scope } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -163,6 +164,7 @@ export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   const agents = await quillbrookAgents(db, scope);
   const member = workspaceMember({ email: makeEmail('omar'), person: 'quillbrook-1', role: 'manager' });
   await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });
+  await new DbProfiles(db, scope).keep(makeEmail(), { name: 'Dana Quillbrook' });
   await quillbrookInvitation(db, id);
   return { id, ...agents };
 }

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The demo studio's own files: `studio.json` (its people, tools, members and rates) and `pools.json` (the kinds of
+ * The demo studio's own files: `studio.json` (its people, tools, members, rates and the photos some of them put in, each
+ * a PNG beside it) and `pools.json` (the kinds of
  * project it takes on, each with its milestones, tasks, contractor and subscriptions), read and checked once.
  *
  * @remarks
@@ -50,6 +51,8 @@ const STUDIO_FILE = z.strictObject({
   paidShare: z.number().positive().max(1),
   tools: z.array(TOOL),
   members: z.array(MEMBER),
+  /** The people who put in a photo: email and its file. */
+  photos: z.array(z.tuple([z.string(), z.string().regex(/^[a-z]+\.png$/u)])),
   /** The project whose client came by a referral, and the fee's share of the project's total. */
   referral: z.tuple([z.number().int().positive(), z.number().positive()]),
 });
@@ -92,6 +95,11 @@ const read: { studio?: StudioFile; kinds?: readonly ProjectKind[] } = {};
 /** The JSON file beside this module. */
 function fileBeside(name: string): unknown {
   return JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
+}
+
+/** The photo in this file beside this module. */
+export function photoBeside(name: string): Uint8Array {
+  return readFileSync(new URL(name, import.meta.url));
 }
 
 /** The studio's file, checked. */

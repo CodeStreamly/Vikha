@@ -19,7 +19,7 @@ import { filled } from './values.ts';
 const WORKING_DAYS = 5;
 
 /** A person's initials: the first letters of their first two words, upper case. */
-function short(name: string): string {
+export function initialsOf(name: string): string {
   const words = name
     .replaceAll('.', ' ')
     .split(/\s+/u)
@@ -46,11 +46,11 @@ export function people(team: Team, tasks: readonly SourcedTask[]): GanttPerson[]
   const names = namesOn(tasks);
   const out = team.members.map((member): GanttPerson => {
     const name = displayName(names.get(member.id), member.name);
-    return { id: member.id, name, short: short(name), norm: member.weekHours };
+    return { id: member.id, name, short: initialsOf(name), norm: member.weekHours };
   });
   const known = byId(team);
   const others = [...names].filter(([id]) => !known.has(id)).sort((a, b) => byText(a[1], b[1]));
-  return [...out, ...others.map(([id, name]) => ({ id, name, short: short(name), norm: DEFAULT_WEEK_HOURS }))];
+  return [...out, ...others.map(([id, name]) => ({ id, name, short: initialsOf(name), norm: DEFAULT_WEEK_HOURS }))];
 }
 
 /** Who an event belongs to: the people its title names, else whoever created it. */

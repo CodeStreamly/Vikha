@@ -44,6 +44,11 @@ void test('what is decided about the problems goes through the host: onProblemSa
   assert.deepEqual([p.onProblemSave, p.onMarkSave], [deps.onProblemSave, deps.onMarkSave]);
 });
 
+void test('the viewer’s own name and photo are saved through the host: onProfileSave wired', () => {
+  const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, {});
+  assert.equal(p.onProfileSave, deps.onProfileSave);
+});
+
 void test("the saved settings go in, and a change goes back as its shared part only, without the viewer's dark", async () => {
   const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, { lang: 'en', theme: 'dark' });
   assert.deepEqual(p.settings, { lang: 'en', theme: 'dark' });

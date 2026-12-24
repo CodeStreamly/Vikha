@@ -13,6 +13,7 @@
  * the page, a log line or an error report.
  */
 import type { Hono, MiddlewareHandler } from 'hono';
+import { photoOfEntered } from '../application/profiles.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
@@ -164,9 +165,14 @@ function accountOf(found: Found | null): string | null {
   return found?.name === null ? found.person.email : null;
 }
 
-/** The person as the page is told, in the workspace the request is served from: their role there. */
+/**
+ * The person as the page is told, in the workspace the request is served from: their role there; the photo of the
+ * account they came with is their teammates' to see from now on.
+ */
 async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown> {
   const services = await served.forPerson(found.person.email, found.asked);
+  if (found.name === null)
+    await photoOfEntered({ copy: services.workspace, profiles: services.profiles }, found.person);
   const { entry, signIn } = services;
   const person = await (found.name === null ? signIn?.viewer(found.person) : entry.viewer(found.name));
   return person ? toldOf(person) : null;

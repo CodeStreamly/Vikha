@@ -11,12 +11,13 @@
  * The use case puts each part in through the same use cases the page and an agent call (`application/demo.ts`).
  */
 import type { DemoContent, DemoEvents, DemoMember, DemoSpan } from '../../application/ports.ts';
+import type { Picture } from '../../domain/profile.ts';
 import type { TeamToml } from '../../domain/team.ts';
 import { ahead } from './calendar.ts';
 import { moneyOf, studioTools } from './ledger.ts';
 import { studioTeam } from './people.ts';
 import { projectsUntil } from './projects.ts';
-import { studioFile } from './sources.ts';
+import { photoBeside, studioFile } from './sources.ts';
 
 /** Whether a record of this day falls in the span, the span's days moved by `lead` (six months ahead, or none). */
 function isIn(span: DemoSpan, day: string, lead: (day: string) => string): boolean {
@@ -58,6 +59,11 @@ function members(day: string): readonly DemoMember[] {
   });
 }
 
+/** The photo a person of the studio put in. */
+function photoOf(file: string): Picture {
+  return { type: 'image/png', bytes: photoBeside(file) };
+}
+
 /** The invented studio. */
 export const STUDIO: DemoContent = {
   get seat(): string {
@@ -67,4 +73,7 @@ export const STUDIO: DemoContent = {
   events,
   members,
   decided: { off: 'dayOff', dismissed: 'duplicate' },
+  get photos() {
+    return studioFile().photos.map(([email, file]) => ({ email, picture: photoOf(file) }));
+  },
 };

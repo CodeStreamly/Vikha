@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The tables of what people decided about the problems, each only ever added to. */
-import type { Generated } from 'kysely';
+/** The tables of what people decided about the problems, each only ever added to, and of what they are known by. */
+import type { ColumnType, Generated } from 'kysely';
+import type { Picture } from '../../domain/profile.ts';
 import type { ProjectTables } from './updateTables.ts';
 
 /** A decision: its place among all, who, when, in words and why. */
@@ -41,9 +42,25 @@ interface ItemMarksTable extends DecisionColumns {
   is_on: boolean;
 }
 
-/** The tables of the projects and of what was decided about their problems, by name. */
+/** What one person chose to be known by in one workspace, by the address they sign in with. */
+export interface ProfilesTable {
+  /** The workspace the row belongs to. */
+  workspace_id: string;
+  email: string;
+  name: string | null;
+  picture_choice: ColumnType<'account' | 'none' | 'own', 'account' | 'none' | 'own' | undefined>;
+  picture: Buffer | null;
+  picture_type: Picture['type'] | null;
+  picture_version: string | null;
+  account_picture: string | null;
+  created_at: Generated<string>;
+  updated_at: string | null;
+}
+
+/** The tables of the projects, of what was decided about their problems and of what people chose to be known by, by name. */
 export interface PlanTables extends ProjectTables {
   problem_checks: ProblemChecksTable;
   problem_dismissals: ProblemDismissalsTable;
   item_marks: ItemMarksTable;
+  profiles: ProfilesTable;
 }

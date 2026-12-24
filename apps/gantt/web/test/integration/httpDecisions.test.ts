@@ -21,7 +21,8 @@ function makeChange(action: string): Parameters<SavingProps['onProblemSave']>[1]
 /** GanttApp's callbacks over this server. */
 function saving(server: ReturnType<typeof fakeServer>): SavingProps {
   const [money, decisions] = [httpPayments(server.fetchFn), httpDecisions(server.fetchFn)];
-  return savingProps({ money, decisions, reporter: { report: () => undefined } });
+  const profile = { picture: () => Promise.resolve(null), keep: () => Promise.resolve() };
+  return savingProps({ money, decisions, profile, reporter: { report: () => undefined } });
 }
 
 /** The site's check for late work, as GanttApp hands it over to be switched off. */

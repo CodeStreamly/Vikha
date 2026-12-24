@@ -32,6 +32,7 @@ interface Need {
 const NEEDS: readonly Need[] = [
   { method: 'GET', path: /^\/api\/plan$/, area: 'chart', level: 'view' },
   { method: 'GET', path: /^\/api\/changes$/, area: 'chart', level: 'view' },
+  { method: 'GET', path: /^\/api\/people\//, area: 'chart', level: 'view' },
   { method: 'GET', path: /^\/api\/export$/, area: 'chart', level: 'view' },
   { method: 'POST', path: /^\/api\/refresh$/, area: 'chart', level: 'view' },
   { method: 'POST', path: /^\/api\/problems(\/checks)?$/, area: 'chart', level: 'view' },

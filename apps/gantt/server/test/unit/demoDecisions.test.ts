@@ -16,6 +16,7 @@ import { makeNewcomer, openCopy, type MemoryCopy } from '../copying.ts';
 import { makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { buildStudioPlan } from '../design.ts';
 import { makeEmail } from '../factories.ts';
+import { makePicture } from '../profiles.ts';
 
 /** The copy whose first workspace is the example, which decided about the problems of these rules. */
 async function withExample(decided?: {
@@ -57,6 +58,16 @@ test('#386 AC5: what the example decided goes with it, and what a person decided
   await copy.clearExample(makeEmail('pat'));
   const { checks, dismissed, marks } = await decisions.all();
   assert.deepEqual([checks.map(({ rule }) => rule), dismissed, marks], [['dayOff'], [], {}]);
+});
+
+test('#434: the example’s people put in their photos, all but its owner’s, and they go with it', async () => {
+  const memory = await openCopy();
+  const photos = ['dana', 'pat'].map((name) => ({ email: makeEmail(name), picture: makePicture() }));
+  Object.assign(memory.studio, { photos });
+  await memory.copy.welcome(makeNewcomer());
+  const kept = [...memory.profiles.kept.keys()];
+  await memory.copy.clearExample(makeNewcomer().email);
+  assert.deepEqual([kept, memory.profiles.kept.size], [[makeEmail()], 0]);
 });
 
 test('the studio decides about problems its plan has', () => {

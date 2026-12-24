@@ -19,6 +19,7 @@ import {
   type WorkspaceExport,
   type WorkspaceView,
 } from '@vikha/domain';
+import { withoutPictures } from './profile.ts';
 import { RefusedError } from './recording.ts';
 import { historyAmong, planSeen, type Viewer } from './seen.ts';
 import { filled } from './values.ts';
@@ -61,7 +62,7 @@ function ofProject(seen: GanttPlan, project: string): GanttPlan {
 function workOf(plan: GanttPlan, team: WorkspaceView['team']): WorkspaceExport['plan'] {
   const { asOf, taskUrlBase, timeOff, items, worklogs } = plan;
   const emails = new Map(team.map(({ id, email }) => [id, email]));
-  const people = plan.people.map((person) => ({ ...person, email: filled(emails.get(person.id)) }));
+  const people = withoutPictures(plan.people).map((person) => ({ ...person, email: filled(emails.get(person.id)) }));
   const projects = plan.projects.map((project) => ({
     ...project,
     code: project.code ?? null,

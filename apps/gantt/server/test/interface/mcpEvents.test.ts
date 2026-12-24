@@ -20,7 +20,8 @@ import { firstOf, startNow } from '../following.ts';
 import { makeAgentCost, makeAgentReceipt } from '../factories.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
 import { PlanEventsService } from '../../src/application/planEvents.ts';
-import { folder, KeptReports, MemorySettings, services } from '../serving.ts';
+import { MemorySettings } from '../memorySettings.ts';
+import { folder, KeptReports, services } from '../serving.ts';
 
 test('the events an agent may follow are listed with their delivery by poll and push, no webhook', async () => {
   const events = await eventsClient(await app());

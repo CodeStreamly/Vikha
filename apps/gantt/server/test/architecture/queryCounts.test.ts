@@ -113,6 +113,7 @@ test('every database store method that reads or writes a list has a test countin
     'DbPayments.keepAssigned',
     'DbPayments.keepReceipts',
     'DbPayments.load',
+    'DbProfiles.all',
     'DbProjects.all',
     'DbProjects.change',
     'DbProjects.keep',

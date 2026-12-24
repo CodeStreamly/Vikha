@@ -184,8 +184,8 @@ studio (`server/src/infrastructure/demo/`), six people with the PM's seat taken 
 client (names from Faker, seeded per month), its milestones, each blocking the next, and tasks from the pools in
 `pools.json`, with hours
 logged on working days, an advance and a payment per milestone (some paid late, some in two parts), the studio's tools,
-each project's contractor and subscriptions, one referral fee, and everyone's time off with the rush the week before
-it. The studio is one fixed timeline: the same day always tells the same story, and a later day only adds to it. Its
+each project's contractor and subscriptions, one referral fee, one person's photo, and everyone's time off with the rush
+the week before it. The studio is one fixed timeline: the same day always tells the same story, and a later day only adds to it. Its
 tasks come from an invented tracker that lays the timeline out for the day it is read on («Refresh» works); its
 payments, money received, procurements and members' access are put in through the same use cases the page and an
 agent call, each logged. The demo keeps the day it was caught up to; read on a later day, it gains the payments that
@@ -271,6 +271,17 @@ payment's, the chart for the rest); a check of the whole workspace also needs th
 decisions its reader may see (`checks`, `dismissed`, `marks`; `server/src/domain/seenDecisions.ts`): the page gets
 every problem with them and shows those decided about apart, an agent is told only the ones left to act on
 (`leftToAct` in `server/src/application/planReading.ts`). The example decides about a few of its own, and they go with it.
+
+**A person's own name and photo.** What teammates see of a person in a workspace is that person's to change, nobody
+else's, the owner included (`PUT /api/profile`, `server/src/interface/profiles.ts`): the name, and a photo the page cut to
+its visible square, a PNG, JPEG or WebP of at most 1 MB checked again on the server. They are kept in the workspace by
+the address the person signs in with, and put on the plan in place of the name the tracker and the team give
+(`server/src/domain/profile.ts`), so every screen, the export and an agent name the person so; their account and the
+tracker are never told. The plan carries only the photo's address, `/api/people/<id>/picture` with its version, read by
+one who sees the person; an agent and the export get none. Until they choose, their teammates see the photo of the
+account they sign in with, by its own address, kept when they open the workspace: somebody only named on the team shows
+the first letters of the name, as does one with no photo or who took it away. A photo taken away is gone from the server
+at once, and the page puts it back until it is left (`web/src/application/profile.ts`).
 
 Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
 are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it
@@ -445,7 +456,8 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             updates.ts (the version and the newest release), updating.ts (the updater's run),
                             background.ts (the jobs: the tracker's sync on a schedule), changes.ts (the marks an open
                             page follows), planReading.ts (the plan and its problems as a person reads them),
-                            decisions.ts (deciding about the problems), exporting.ts (the workspace or a project as a file)
+                            decisions.ts (deciding about the problems), profiles.ts (a person's own name and photo),
+                            exporting.ts (the workspace or a project as a file)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
                             Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), google/ (a copy's own sign-in),
                             calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
@@ -455,6 +467,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
   src/interface/            Hono: http.ts (the page, /api/plan, /api/refresh, /health), money.ts (/api/settings,
                             /api/payments/<id>, /api/costs, /api/rates, /api/errors), updates.ts (/api/updates),
                             decisions.ts (/api/problems, its checks and marks: what is decided about the problems),
+                            profiles.ts (/api/profile and /api/people/<id>/picture, a person's own name and photo),
                             changes.ts (/api/changes, the stream that tells an open page something changed),
                             connections.ts (/api/connections, the connected AI clients),
                             invitations.ts (/api/invitations, a person invited by a link and joining with it),
@@ -480,13 +493,14 @@ web/src/                    the page (TypeScript)
                             earnedFigures.ts (its earned value, in the design system's names),
                             changes.ts (following what others change), rereading.ts and again.ts (the page read again after one),
                             problems.ts (where problems go, for every member), decisions.ts (deciding about the problems),
+                            profile.ts (the viewer's own name and photo, one taken away put back),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
                             signInPage.ts (the page a sign-in ends on), invitation.ts (inviting by a link, joining with it),
                             workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
                             setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
                             server, the parts the page keeps)
   infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpEntry.ts,
-                            httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts, httpDecisions.ts and workspaceAnswer.ts (the server)
+                            httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts, httpDecisions.ts, httpProfile.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp, savingProps.ts what it saves through; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts WorkspaceDeletePage, signInHere.ts the ways in for a person not signed in on either;
                             invitation.ts SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps;

@@ -6,8 +6,8 @@
  * @remarks
  * It draws nothing of its own: every element, token and style comes from `window.Vikha` and its stylesheets.
  * GanttApp is mounted once and given each new plan as its `data` (it keeps the route, the open panel, filters and
- * zoom). Settings come from the server (application/settings.ts) and every change goes back to it; money, procurements
- * and what is decided about the problems are saved through presentation/savingProps.ts. The author is the person signed
+ * zoom). Settings come from the server (application/settings.ts) and every change goes back to it; money, procurements,
+ * what is decided about the problems and the viewer's own name and photo are saved through presentation/savingProps.ts. The author is the person signed
  * in, or entered by name on the copy's own machine, found in the team by the server; for a person the team does not
  * list, GanttApp asks once and keeps the answer in this browser. «Help and feedback» comes from
  * presentation/helpProps.ts, rules from application/rules.ts.
@@ -27,7 +27,7 @@ import { watchingTracker } from './tracker.ts';
 import type { VersionProps } from './versionProps.ts';
 import type { openSetup } from './workspaceSetup.ts';
 import { helpProps, type HelpDeps } from './helpProps.ts';
-import type { SavingProps } from './savingProps.ts';
+import { savedThrough, type SavingProps } from './savingProps.ts';
 
 /**
  * The part of the window the page mounts into: `#root`, React, ReactDOM and the design system.
@@ -112,11 +112,7 @@ export function appProps(
           settings,
           onSettings: ({ dark: _dark, ...reported }) => deps.onSettings(deps.share(reported)),
         }),
-    onPaymentSave: deps.onPaymentSave,
-    getRate: deps.getRate,
-    onCostSave: deps.onCostSave,
-    onProblemSave: deps.onProblemSave,
-    onMarkSave: deps.onMarkSave,
+    ...savedThrough(deps),
   };
 }
 

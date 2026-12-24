@@ -139,17 +139,39 @@ function followedOver(own: () => Own, followed: Followed): ChangesService {
   return new ChangesService({ ...followed, plans, connections, secrets: new NodeSecrets() });
 }
 
-/** The services of one of the copy's workspaces: its plan, money, procurements, stores, team and doors. */
-export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, workspace: CopyWorkspace): Services {
+/** The services of a workspace that find what it holds at each call by themselves. */
+type Following = Pick<
+  Services,
+  'planEvents' | 'changes' | 'settings' | 'agentKeys' | 'team' | 'invitations' | 'entry' | 'match' | 'workspace'
+>;
+
+/** The services over the workspace and its own stores, each the same one whatever the workspace holds later. */
+function followingOf({ db, named, feed }: Around, workspace: CopyWorkspace): Following {
   const [own, settings] = [heldOwn(db, workspace), settingsOf(db, workspace)];
   const team = new TeamAccess(workspace, new DbMembers(db));
   return {
+    planEvents: planEventsOver(workspace, settings),
+    changes: followedOver(own, { workspace, settings, team, feed }),
+    settings,
+    agentKeys: { digest: () => own().agentKeys.digest(), keep: (digest) => own().agentKeys.keep(digest) },
+    team,
+    invitations: invitationsOver(db, team),
+    entry: new EntryService(workspace, named),
+    match: new TrackerMatchService(workspace),
+    workspace,
+  };
+}
+
+/** The services of one of the copy's workspaces: its plan, money, procurements, stores, team and doors. */
+export function servicesOf(around: Around, workspace: CopyWorkspace): Services {
+  const { env, db, wide, named, own: ownIn } = around;
+  const own = heldOwn(db, workspace);
+  return {
     ...wide,
+    ...followingOf(around, workspace),
     get plan() {
       return workspace.parts().plans;
     },
-    planEvents: planEventsOver(workspace, settings),
-    changes: followedOver(own, { workspace, settings, team, feed }),
     get money() {
       return workspace.parts().money;
     },
@@ -162,8 +184,9 @@ export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, w
     get decisions() {
       return workspace.parts().decisions;
     },
-    settings,
-    agentKeys: { digest: () => own().agentKeys.digest(), keep: (digest) => own().agentKeys.keep(digest) },
+    get profiles() {
+      return workspace.parts().profiles;
+    },
     get access() {
       return own().access;
     },
@@ -176,11 +199,6 @@ export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, w
     get signIn() {
       return signInFor(env, doorOf(workspace, named.belongs), ownIn.identities());
     },
-    team,
-    invitations: invitationsOver(db, team),
-    entry: new EntryService(workspace, named),
-    match: new TrackerMatchService(workspace),
-    workspace,
   };
 }
 

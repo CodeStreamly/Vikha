@@ -44,6 +44,7 @@ const READS: readonly (readonly [string, string])[] = [
   ['GET /api/workspace/problems', '/api/workspace/problems'],
   ['GET /api/workspaces', '/api/workspaces'],
   ['GET /api/members', '/api/members'],
+  ['GET /api/people/:person/picture', '/api/people/dev-1/picture'],
   ['GET /api/match', '/api/match'],
   ['GET /api/connections', '/api/connections'],
   ...WINDOWS.map((path): readonly [string, string] => [`GET ${path}`, path]),
@@ -116,7 +117,7 @@ export async function readEverything(browser: AcmeBrowser): Promise<void> {
   await browser.follow('GET /api/changes', toCopy('/api/changes'));
 }
 
-/** Write as the page does: settings, receipts on the first payment, a fee, a project's name, a refresh, a report, updates, a person, a match, the workspace, a new one. */
+/** Write as the page does: settings, receipts on the first payment, a fee, a project's name, her own name, a refresh, a report, updates, a person, a match, the workspace, a new one. */
 export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send(
     'PUT /api/settings',
@@ -127,6 +128,7 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/costs', posted('/api/costs', { cost: makeFee(), change: fee }));
   await browser.send('POST /api/projects/:id{[a-z0-9]+}', posted('/api/projects/acmewebsite', makeAcmeRename()));
   await decideEverything(browser);
+  await browser.send('PUT /api/profile', sent('PUT', '/api/profile', { person: null, name: 'Dana Rivers' }));
   await browser.send('POST /api/refresh', toCopy('/api/refresh', { method: 'POST' }));
   const report = { error: { name: 'TypeError', message: 'boom', stack: null }, context: {} };
   await browser.send('POST /api/errors', posted('/api/errors', report));

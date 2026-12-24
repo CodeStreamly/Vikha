@@ -26,6 +26,7 @@ import {
 import { CostsService } from './application/costs.ts';
 import { PaymentsService } from './application/money.ts';
 import type { Priorities, TaskSource, TeamSource, TimeOffCalendar } from './application/ports.ts';
+import { ProfilesService } from './application/profiles.ts';
 import { ProjectsService } from './application/projectChanges.ts';
 import { PlanService } from './application/refresh.ts';
 import type { Parts } from './application/copyParts.ts';
@@ -42,6 +43,7 @@ import { tellChanged } from './infrastructure/database/changes.ts';
 import { DbCosts } from './infrastructure/database/costs.ts';
 import { DbDecisions } from './infrastructure/database/decisions.ts';
 import { DbPayments } from './infrastructure/database/payments.ts';
+import { DbProfiles } from './infrastructure/database/profiles.ts';
 import { DbProjects } from './infrastructure/database/projects.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
@@ -162,6 +164,8 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const payments = new DbPayments(ground.db, scope);
   const known = new DbProjects(ground.db, scope);
   const decisions = new DbDecisions(ground.db, scope);
+  const { matches } = workspace?.settings ?? {};
+  const profiles = new ProfilesService({ store: new DbProfiles(ground.db, scope), team, matches });
   const plans = new PlanService({
     tasks,
     team,
@@ -172,6 +176,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     costs: new DbCosts(ground.db, scope),
     projects: workspace === null ? null : known,
     decisions,
+    profiles,
     taskUrlBase: browseBase(siteOf(env)),
     tell: () => tellChanged({ db: ground.db, scope }),
   });
@@ -179,5 +184,6 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const money = new PaymentsService(books);
   const costs = new CostsService(new DbCosts(ground.db, scope), books);
   const projects = new ProjectsService({ store: known, plans, clock });
-  return { plans, money, costs, projects, decisions, team, tracker: trackerOf(env, tasks), zone, clock, fixed };
+  const kept = { decisions, profiles, team, fixed };
+  return { plans, money, costs, projects, ...kept, tracker: trackerOf(env, tasks), zone, clock };
 }

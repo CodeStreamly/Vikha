@@ -15,6 +15,7 @@ import { itemChanges, type ItemChanges } from '../domain/itemChanges.ts';
 import { builtAsked, type Narrowed, type PlanAsk } from '../domain/planAsk.ts';
 import { builtSeen, planSeen, type Built, type Viewer } from '../domain/seen.ts';
 import { decisionsUntold } from '../domain/seenDecisions.ts';
+import { withoutPictures } from '../domain/profile.ts';
 import { problemsSeen } from '../domain/seenProblems.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
 import { heldClock, type PartsHolder } from './copyParts.ts';
@@ -73,9 +74,10 @@ async function foundFor({ clock, settings }: ReadingSources, built: Built, viewe
   return { ...seen, problems: openProblems(problems, decisionsUntold(built.plan, viewer.access)) };
 }
 
-/** The plan with only the problems left to act on by the decisions it holds: what an agent reads. */
+/** The plan with only the problems left to act on by the decisions it holds, and nobody's photo: what an agent reads. */
 export function leftToAct<Found extends PlanFound>(found: Found): Found {
-  return { ...found, problems: openProblems(found.problems, found.plan) };
+  const plan = { ...found.plan, people: withoutPictures(found.plan.people) };
+  return { ...found, plan, problems: openProblems(found.problems, plan) };
 }
 
 /**

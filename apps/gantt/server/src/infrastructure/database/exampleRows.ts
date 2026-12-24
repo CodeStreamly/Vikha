@@ -7,7 +7,8 @@ import type { In } from './queries.ts';
 
 /**
  * Delete the example's rows of the workspace: its procurements, deleted ones too, with their history; its payments
- * with all they hold; what it decided about its problems; its members; and the planning rates once no payment is left.
+ * with all they hold; what it decided about its problems; its members, with what they chose to be known by; and the
+ * planning rates once no payment is left.
  *
  * @remarks
  * A person's own fee stays and names only the payments that stay. A payment's invoices, receipts and history go by
@@ -31,7 +32,9 @@ export async function deleteExample({ db, scope }: In, gone: ExampleRows): Promi
     await sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${scope} AND by_person = ${by}
       AND comment ~ ${reason}`.execute(db);
   }
-  await sql`DELETE FROM workspace_members WHERE workspace_id = ${scope} AND email = ANY(${members}::text[])`.execute(
-    db,
-  );
+  for (const table of ['workspace_members', 'profiles'] as const) {
+    await sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${scope} AND email = ANY(${members}::text[])`.execute(
+      db,
+    );
+  }
 }

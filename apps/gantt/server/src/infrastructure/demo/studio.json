@@ -7,6 +7,7 @@
     "people": "id, name, email, weekly hours, role",
     "tools": "title, vendor, amount in USD, billing, seats, owner",
     "members": "email, person, role, the kinds of project they see (null: every one)",
+    "photos": "email, the file of the photo they put in",
     "referral": "the project's number, its share of the project's total",
     "effort": "how many times the pools' hours a task of this studio takes"
   },
@@ -33,5 +34,6 @@
     ["nadia@studio.example", "acct-nadia", "manager", null],
     ["omar@studio.example", "acct-omar", "member", ["Mobile app", "Data platform"]]
   ],
+  "photos": [["nadia@studio.example", "nadia.png"]],
   "referral": [3, 0.05]
 }

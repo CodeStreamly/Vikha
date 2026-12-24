@@ -11,6 +11,7 @@ import type { PaymentsService } from '../application/money.ts';
 import type { AgentKeys, DecisionsStore, ErrorReporter, Moment, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
 import type { PlanEventsService } from '../application/planEvents.ts';
+import type { ProfilesService } from '../application/profiles.ts';
 import type { ProjectsService } from '../application/projectChanges.ts';
 import type { PlanService } from '../application/refresh.ts';
 import type { TokenService } from '../application/tokens.ts';
@@ -79,6 +80,8 @@ export interface Services {
   readonly projects: ProjectsService;
   /** What was decided about the plan's problems. */
   readonly decisions: DecisionsStore;
+  /** What its people chose to be known by: their names and photos. */
+  readonly profiles: ProfilesService;
   /** The copy's workspace these are of: whether it holds one, and its delete. */
   readonly workspace: CopyWorkspace;
 }

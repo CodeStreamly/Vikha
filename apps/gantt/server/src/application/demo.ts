@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The demo workspace filled and caught up through the use cases the page and an agent call: its payments imported,
- * the money received recorded, its procurements added, its problems decided about, its members' access set by the owner.
+ * the money received recorded, its procurements added, its problems decided about, its members' access set by the owner,
+ * the photos of its people put in.
  *
  * @remarks
  * Its tasks need no step: the demo's task source is the invented tracker, which lays the studio out for each day it is
@@ -16,6 +17,7 @@ import type { WorkspaceEntry } from './workspacePorts.ts';
 import type { TeamAccess } from './teamAccess.ts';
 import type { CostsService } from './costs.ts';
 import type { PaymentsService } from './money.ts';
+import type { ProfilesService } from './profiles.ts';
 import { decideDemo, type DecidingParts } from './demoDecisions.ts';
 
 /** Why the demo's first changes were made, as its history says. */
@@ -27,8 +29,9 @@ const MOVED_ON = 'The demo moved on to ';
 /** Matches every reason the demo's own changes are made for ({@link reasonOf}), as PostgreSQL and JavaScript read it. */
 export const EXAMPLE_REASON = `^(${SET_UP}|${MOVED_ON}[0-9]{4}-[0-9]{2}-[0-9]{2})$`;
 
-/** The parts a demo is put in through: its plan, money, procurements and decisions. */
+/** The parts a demo is put in through: its plan, money, procurements, decisions and profiles. */
 interface DemoParts extends DecidingParts {
+  readonly profiles: Pick<ProfilesService, 'keep'>;
   readonly money: PaymentsService;
   readonly costs: CostsService;
 }
@@ -156,19 +159,22 @@ async function widenMembers(catching: DemoCatching, admitting: DemoAdmitting): P
 }
 
 /**
- * The demo's life up to the day it was made, what it decided about its problems, then its members, each through its use case; a member the studio names
- * with the owner's email is left out, since the owner is already in.
+ * The demo's life up to the day it was made, what it decided about its problems, then its members and the photos of its
+ * people, each through its use case; whom the studio names with the owner's email is left out, since the owner is
+ * already in and their photo is theirs to choose.
  */
 export async function fillDemo(filling: DemoFilling): Promise<void> {
   const { parts, content, team, owner, made } = filling;
   await catchUpDemo({ parts, content, span: { after: null, upTo: made } }, { team, owner });
   await decideDemo(parts, content, SET_UP);
   const idOf = await projectIds(parts);
-  const others = content.members(made).filter((member) => member.email.toLowerCase() !== owner.toLowerCase());
+  const isOther = ({ email }: { readonly email: string }): boolean => email.toLowerCase() !== owner.toLowerCase();
+  const others = content.members(made).filter(isOther);
   for (const { email, person, role, projects } of others) {
     const access = projects === null ? {} : { projects: projects.flatMap((name) => idOf(name) ?? []) };
     await team.change(owner, workspaceMember({ email, person, role, access }), SET_UP);
   }
+  for (const { email, picture } of content.photos.filter(isOther)) await parts.profiles.keep(email, { picture });
 }
 
 /** Where the demo's problems go, as its owner sets it through the settings' use case: to Vikha's developers on GitHub. */

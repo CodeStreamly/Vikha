@@ -173,6 +173,13 @@ test("each member is a person of the team, under the team's own email; Omar sees
   );
 });
 
+test('#434: the studio’s photo is a small PNG of a person of its team, for the page to show', () => {
+  const emails = (STUDIO.team(TODAY).person ?? []).map((person) => person.email);
+  const told = STUDIO.photos.map(({ email, picture }) => [emails.includes(email), picture.type, picture.bytes.length]);
+  const begins = STUDIO.photos.map(({ picture }) => Buffer.from(picture.bytes).toString('latin1', 1, 4));
+  assert.deepEqual([told, begins], [[[true, 'image/png', 1585]], ['PNG']]);
+});
+
 test('money received on the last day of a span is in it, and not in the span that starts after it', () => {
   const on = (span: DemoSpan): string[] =>
     STUDIO.events(span)

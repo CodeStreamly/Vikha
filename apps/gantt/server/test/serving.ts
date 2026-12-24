@@ -10,14 +10,13 @@ import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { settingsUnchanged, type KeptSettings } from '../src/domain/conflict.ts';
 import { z } from 'zod';
 import { makeWorld } from './factories.ts';
 import { makeKey } from './workspaces.ts';
 import { Sealer } from '../src/infrastructure/sealing.ts';
 import { CostsService } from '../src/application/costs.ts';
 import { PaymentsService, type Books } from '../src/application/money.ts';
-import type { AgentKeys, Clock, ErrorReporter, SettingsStore } from '../src/application/ports.ts';
+import type { AgentKeys, Clock, ErrorReporter } from '../src/application/ports.ts';
 import { RateService } from '../src/application/rates.ts';
 import { ProjectsService } from '../src/application/projectChanges.ts';
 import { PlanEventsService } from '../src/application/planEvents.ts';
@@ -25,7 +24,6 @@ import { PlanService } from '../src/application/refresh.ts';
 import { UpdateService } from '../src/application/updates.ts';
 import { JiraCache, NoCredentials } from '../src/infrastructure/atlassian/cache.ts';
 import { TomlTeamFile } from '../src/infrastructure/files.ts';
-import { settingsText } from '../src/infrastructure/settings.ts';
 import { serve } from '../src/interface/server.ts';
 import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
@@ -33,6 +31,8 @@ import { main, type Hooked } from '../src/commands.ts';
 import { LOG } from '../src/interface/log.ts';
 import { makeEntry } from './naming.ts';
 import { MemoryDecisions } from './decisions.ts';
+import { MemorySettings } from './memorySettings.ts';
+import { MemoryProfiles, profilesOver } from './profiles.ts';
 import { MemoryProjects } from './projects.ts';
 import {
   FakeNbu,
@@ -85,24 +85,6 @@ export class MemoryAgentKeys implements AgentKeys {
   }
 }
 
-/** The settings in memory; the database's are tested in the database tests. */
-export class MemorySettings implements SettingsStore {
-  kept: KeptSettings | null = null;
-
-  /** What was kept with its version, or null. */
-  read(): Promise<KeptSettings | null> {
-    return Promise.resolve(this.kept);
-  }
-
-  /** Keep the document when the kept settings are still at the version it read. */
-  async keep(document: string, seen: number | null): Promise<KeptSettings> {
-    const settings = settingsText(document);
-    settingsUnchanged(this.kept, seen, settings);
-    this.kept = { settings, version: (this.kept?.version ?? 0) + 1 };
-    return this.kept;
-  }
-}
-
 /** The clock of the HTTP tests: 3 Dec 2026, 20:15. */
 const CLOCK: Clock = { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' };
 
@@ -119,7 +101,8 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const [payments, costs] = [kept ?? (await loadedPayments()), new MemoryCosts()];
   const [team, settings] = [new TomlTeamFile(`${FIXTURES}config.toml`), new MemorySettings()];
   const [projects, decisions, tasks] = [new MemoryProjects(), new MemoryDecisions(), new NoCredentials(cache)];
-  const plans = new PlanService({ tasks, team, clock: CLOCK, payments, costs, projects, decisions });
+  const profiles = profilesOver(new MemoryProfiles());
+  const plans = new PlanService({ tasks, team, clock: CLOCK, payments, costs, projects, decisions, profiles });
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
   const [store, agents] = [new MemoryMembers(), accessOver()];
@@ -133,6 +116,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     costs: new CostsService(costs, books),
     projects: new ProjectsService({ store: projects, plans, clock: CLOCK }),
     decisions,
+    profiles,
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
     version: '1.4.0',
     build: 'abc1234',

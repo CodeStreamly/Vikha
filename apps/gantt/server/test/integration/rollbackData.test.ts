@@ -260,3 +260,21 @@ test('the rollback of the decisions stops while one is kept in any of its tables
     assert.deepEqual(rows, [{ gone: true }]);
   });
 }, 120_000);
+
+/** The migration that keeps the names and photos people chose. */
+const PROFILES = '20261223103845_profiles.sql';
+
+test('the rollback of the profiles stops while anybody chose anything, and drops an account’s photo alone', async () => {
+  await withWorkspace(async (db, _url, id) => {
+    for (const file of newerThan(PROFILES)) await rollBack(db, file);
+    await sql`insert into profiles (workspace_id, email, name) values (${id}::uuid, ${makeEmail()}, 'Dana')`.execute(
+      db,
+    );
+    const message = 'profiles holds a name or a photo a person chose; keep this migration while any exists';
+    await assert.rejects(rollBack(db, PROFILES), { message });
+    await sql`update profiles set name = null, account_picture = 'https://photos.example/dana.png'`.execute(db);
+    await rollBack(db, PROFILES);
+    const { rows } = await sql<{ gone: boolean }>`select to_regclass('public.profiles') is null as gone`.execute(db);
+    assert.deepEqual(rows, [{ gone: true }]);
+  });
+}, 120_000);

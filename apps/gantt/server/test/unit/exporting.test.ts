@@ -75,6 +75,16 @@ test('AC1: a project carries its code and former names, or says it has none, and
   );
 });
 
+test('#434: a person’s photo stays in the workspace: no file names its address', () => {
+  const two = makeTwoProjectPlan();
+  const people = two.people.map((person) => ({ ...person, picture: `/api/people/${person.id}/picture?v=a` }));
+  const { plan } = fileOf(makeRights(), null, { ...two, people });
+  assert.deepEqual(
+    [plan.people.map(({ id }) => id), JSON.stringify(plan.people).includes('picture')],
+    [two.people.map(({ id }) => id), false],
+  );
+});
+
 test('AC1: a workspace no payment was ever brought into has empty money, not money withheld', () => {
   const plan = makeTwoProjectPlan();
   delete plan.payments;

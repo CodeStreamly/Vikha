@@ -71,6 +71,8 @@ export interface GanttPerson {
   name: string;
   short: string;
   norm: number;
+  /** The address of the photo they chose for this workspace; null once they took it away, absent until they chose. */
+  picture?: string | null;
 }
 
 /** A day or days away; `hours` is set for part of one day. */

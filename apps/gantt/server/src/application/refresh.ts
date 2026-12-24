@@ -4,8 +4,8 @@
  * Building the plan: pull the task source if asked, read every other source, join them; one build at a time.
  *
  * @remarks
- * Payments, procurements, fees and what was decided about the problems come from our database; one saved puts them
- * into the last plan again without pulling the tasks. A source other than the task source that cannot be read does not cost the
+ * Payments, procurements, fees, what was decided about the problems and what people chose to be known by come from our
+ * database; one saved puts them into the last plan again without pulling the tasks. A source other than the task source that cannot be read does not cost the
  * plan: the plan is built without it and the reason is listed in `notes`. The task source failing on a pull is an error: the caller keeps the last
  * plan and the page says the refresh failed; why it failed is on the plan (`sync`) until a pull works again.
  */
@@ -32,9 +32,13 @@ interface Away {
   readonly notes: readonly string[];
 }
 
-/** A plan as built, with what it takes to draw it again without reading its sources: the days away and the zone. */
+/**
+ * A plan as built, with what it takes to draw it again without reading its sources: the days away, the people as the
+ * tracker and the team name them, and the zone.
+ */
 interface Drawn extends Built {
   readonly away: Away;
+  readonly named: GanttPlan['people'];
   /** The time zone the plan's times are in. */
   readonly timezone: string;
 }
@@ -144,7 +148,7 @@ export class PlanService {
   /** The built plan with the payments read again. */
   async #repaid(built: Drawn): Promise<Drawn> {
     const notes = built.notes.filter((note) => !note.startsWith(PAYMENTS_NOTE));
-    const attached = await this.#attach(built.plan);
+    const attached = await this.#attach({ ...built.plan, people: built.named });
     return { ...built, plan: attached.plan, notes: [...notes, ...attached.notes] };
   }
 
@@ -198,7 +202,8 @@ export class PlanService {
       taskUrlBase: this.#src.taskUrlBase ?? '',
     });
     const attached = await this.#attach(plan);
-    return { plan: attached.plan, notes: [...away.notes, ...attached.notes], away, timezone: team.timezone };
+    const notes = [...away.notes, ...attached.notes];
+    return { plan: attached.plan, notes, away, named: plan.people, timezone: team.timezone };
   }
 
   /** The plan with the database's records as they are now, and the notes about them. */

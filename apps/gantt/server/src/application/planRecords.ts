@@ -1,12 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** What our database keeps of a plan put into it: the payments, the procurements and what was decided about its problems. */
+/**
+ * What our database keeps of a plan put into it: the payments, the procurements, what was decided about its problems and
+ * what its people chose to be known by.
+ */
 import type { GanttPlan } from '@vikha/domain';
 import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
+import { withProfiles } from '../domain/profile.ts';
 import type { Built } from '../domain/seen.ts';
 import { costShown, paymentMoved } from '../domain/stored.ts';
 import type { DecisionsStore } from './decisionPorts.ts';
 import type { CostsStore, PaymentsStore } from './ports.ts';
+import type { ProfilesService } from './profiles.ts';
 
 /** Where the records are read. */
 export interface RecordSources {
@@ -14,6 +19,8 @@ export interface RecordSources {
   readonly costs?: CostsStore | null;
   /** What was decided about the problems; without it every problem found is listed. */
   readonly decisions?: DecisionsStore | null;
+  /** What people chose to be known by; without it everybody is as the tracker and the team name them. */
+  readonly profiles?: Pick<ProfilesService, 'chosen'> | null;
 }
 
 /** The project of the plan a record kept under this one is of now. */
@@ -33,10 +40,19 @@ async function decidedIn(
   };
 }
 
-/** The built plan with the records as they are kept now, in place of those it held, and the notes about its payments. */
+/** The people the plan is built with, each as they chose to be known. */
+async function peopleKnown({ profiles }: RecordSources, built: GanttPlan): Promise<GanttPlan['people']> {
+  return profiles ? withProfiles(built.people, await profiles.chosen()) : built.people;
+}
+
+/**
+ * The built plan with the records as they are kept now, in place of those it held, and the notes about its payments; its
+ * people are to be as the tracker and the team name them, since a choice taken back leaves nothing to undo it by.
+ */
 export async function withRecords(built: GanttPlan, sources: RecordSources, now: ProjectNow): Promise<Built> {
   const { costs: store, payments } = sources;
-  const plan: GanttPlan = { ...built, ...(await decidedIn(sources, now)) };
+  const people = await peopleKnown(sources, built);
+  const plan: GanttPlan = { ...built, people, ...(await decidedIn(sources, now)) };
   delete plan.costs;
   delete plan.payments;
   delete plan.unplaced;

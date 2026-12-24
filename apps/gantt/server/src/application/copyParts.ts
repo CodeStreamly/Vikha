@@ -6,6 +6,7 @@ import type { Workspace } from '../domain/workspace.ts';
 import type { CostsService } from './costs.ts';
 import type { PaymentsService } from './money.ts';
 import type { Clock, DecisionsStore, TeamSource } from './ports.ts';
+import type { ProfilesService } from './profiles.ts';
 import type { ProjectsService } from './projectChanges.ts';
 import type { PlanService } from './refresh.ts';
 import type { Belonging, DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
@@ -21,6 +22,8 @@ export interface Parts {
   readonly projects: ProjectsService;
   /** What was decided about the plan's problems. */
   readonly decisions: DecisionsStore;
+  /** What its people chose to be known by. */
+  readonly profiles: ProfilesService;
   readonly team: TeamSource;
   /** The connected tracker's name, as the workspace calls it; null when no tracker is set to pull. */
   readonly tracker: string | null;

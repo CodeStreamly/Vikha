@@ -3,6 +3,7 @@
 /** What keeping the copy's workspace needs from outside: the database's workspaces and the files beside them; `ports.ts` hands them on. */
 import type { AccessRole, GanttCost, GanttReceipt, ProblemRule, WorkspaceMember } from '@vikha/domain';
 import type { Newcomer } from '../domain/demo.ts';
+import type { Picture } from '../domain/profile.ts';
 import type { RawPayment, RawPaymentsDoc } from '../domain/raw.ts';
 import type { TeamToml } from '../domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
@@ -63,7 +64,7 @@ interface RecordedBy {
 export interface ExampleRows {
   /** Its payments' ids. */
   readonly payments: readonly string[];
-  /** Its members' emails, lower case. */
+  /** Its members' emails, lower case; what they chose to be known by goes with them. */
   readonly members: readonly string[];
   /** Its procurements and what it decided about its problems: who recorded each, and the pattern of the reason they gave. */
   readonly recorded: RecordedBy;
@@ -184,6 +185,8 @@ export interface DemoContent {
   members(day: string): readonly DemoMember[];
   /** The rule of the check the studio switched off, and of the problem it said is not one. */
   readonly decided: { readonly off: ProblemRule; readonly dismissed: ProblemRule };
+  /** The photos its people put in, each by their email. */
+  readonly photos: readonly { readonly email: string; readonly picture: Picture }[];
 }
 
 /** A member's role, rights or state as set, with who set them (their email) and why. */

@@ -26,6 +26,7 @@ import { httpUpdates } from './infrastructure/httpUpdates.ts';
 import { versionProps, type PageBuild } from './presentation/versionProps.ts';
 import { httpPayments } from './infrastructure/httpPayments.ts';
 import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
+import { httpProfile } from './infrastructure/httpProfile.ts';
 import { httpProblems } from './infrastructure/httpProblems.ts';
 import { ProblemsKeeper } from './application/problems.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
@@ -67,6 +68,8 @@ const source = httpPlanSource(fetchHere);
 const settings = httpSettings(fetchHere);
 const keeper = new SettingsKeeper(settings);
 const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), { settings: keeper, reporter });
+/** Where what GanttApp saves is kept: the money, the decisions about the problems, the viewer's name and photo. */
+const kept = { money: httpPayments(fetchHere), decisions: httpDecisions(fetchHere), profile: httpProfile(fetchHere) };
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
 const members = httpMembers(fetchHere);
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), `${window.location.origin}/mcp`);
@@ -187,7 +190,7 @@ function openPlan(session: PageSession, entered: Entered): void {
     onRefresh: () => refresh(source),
     /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
     onSettings: (reported) => keepSettings({ keeper, reporter }, reported),
-    ...savingProps({ money: httpPayments(fetchHere), decisions: httpDecisions(fetchHere), reporter }),
+    ...savingProps({ ...kept, reporter }),
   });
   const ready = Promise.all([people.opened, setup.opened, problems.open(reporter)]);
   const show = drawnAfter(ready, (...state: Parameters<typeof draw>) => {
