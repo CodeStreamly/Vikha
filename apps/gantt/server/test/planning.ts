@@ -63,6 +63,11 @@ export function makeMilestone(over: Partial<GanttItem> = {}): GanttItem {
   return { ...milestone, ...over };
 }
 
+/** A move of a milestone's due day from 1 to 10 Dec 2026, made by Dana on 2 Dec. */
+export function makeMove(over: Partial<DateChange> = {}): DateChange {
+  return { field: 'due', from: '2026-12-01', to: '2026-12-10', by: 'Dana', at: '2026-12-02', ...over };
+}
+
 /** These people on the plan, named by their ids, each away sick on 7 Dec 2026. */
 export function makePeopleAway(ids: readonly string[]): Pick<GanttPlan, 'people' | 'timeOff'> {
   return {
@@ -92,11 +97,6 @@ export function makeInvoicedPlan(over: Partial<GanttPlan> = {}): GanttPlan {
     ],
     ...over,
   });
-}
-
-/** A move of a milestone's due day from 1 to 10 Dec 2026, made by Dana on 2 Dec. */
-export function makeMove(over: Partial<DateChange> = {}): DateChange {
-  return { field: 'due', from: '2026-12-01', to: '2026-12-10', by: 'Dana', at: '2026-12-02', ...over };
 }
 
 /** Payment «Milestone 1» of the site: 1,000 EUR due by contract on 1 Dec 2026, nothing received, no log. */

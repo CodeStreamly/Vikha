@@ -13,6 +13,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import type { AccessArea, AccessLevel } from '@vikha/domain';
 import { NotFoundError } from '../application/money.ts';
 import { ConflictError } from '../domain/conflict.ts';
+import { DecisionRefusedError } from '../domain/deciding.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
 import type { Reach } from './agentReach.ts';
@@ -41,7 +42,7 @@ export function refusal(message: string): Answer {
 }
 
 /** The refusals the page would show, answered to an agent with their message. */
-const READABLE = [NotFoundError, RefusedError, ConflictError, NotOwnerError, OutOfReachError];
+const READABLE = [NotFoundError, RefusedError, ConflictError, NotOwnerError, OutOfReachError, DecisionRefusedError];
 
 /** Run the use case; a refusal the page would show is a tool error with its message, the rest is reported. */
 export async function answered(services: Services, work: () => Promise<unknown>): Promise<Answer> {

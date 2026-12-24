@@ -4,23 +4,23 @@
  * Building the plan: pull the task source if asked, read every other source, join them; one build at a time.
  *
  * @remarks
- * Payments, procurements and fees come from our database; a receipt or a procurement saved puts them into the last
- * plan again without pulling the tasks. A source other than the task source that cannot be read does not cost the
+ * Payments, procurements, fees and what was decided about the problems come from our database; one saved puts them
+ * into the last plan again without pulling the tasks. A source other than the task source that cannot be read does not cost the
  * plan: the plan is built without it and the reason is listed in `notes`. The task source failing on a pull is an error: the caller keeps the last
  * plan and the page says the refresh failed; why it failed is on the plan (`sync`) until a pull works again.
  */
 import type { GanttPlan } from '@vikha/domain';
-import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
+import { PAYMENTS_NOTE } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
 import { knownWith, projectNow, type KnownProject } from '../domain/projects.ts';
 import type { Built } from '../domain/seen.ts';
 import { pullFailureWords, type PullFailure } from '../domain/pullFailure.ts';
-import { costShown, idsKeptUnder, paymentMoved } from '../domain/stored.ts';
-import { TIME_OFF_NOTE, type TimeOff } from '../domain/timeOff.ts';
-import type { PlanSources } from './planSources.ts';
+import type { TimeOff } from '../domain/timeOff.ts';
+import { withRecords } from './planRecords.ts';
 import { projectsLearned } from './projects.ts';
 import { Serial } from '@vikha/domain';
-
+import { idsKeptUnder } from '../domain/stored.ts';
+import type { PlanSources } from './planSources.ts';
 /** The message of anything thrown, as Python's `str(exc)` gives it. */
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -201,28 +201,9 @@ export class PlanService {
     return { plan: attached.plan, notes: [...away.notes, ...attached.notes], away, timezone: team.timezone };
   }
 
-  /** The plan with the database's payments, procurements and fees, and the notes about them. */
-  async #attach(built: GanttPlan): Promise<Built> {
-    const { costs: store, payments } = this.#src;
-    const plan: GanttPlan = { ...built };
-    delete plan.costs;
-    delete plan.payments;
-    delete plan.unplaced;
-    delete plan.finance;
-    delete plan.paymentsAsOf;
-    const known = knownWith(this.#known, plan.projects);
-    const now = (kept: string | null): string | null => projectNow(known, kept);
-    if (store) plan.costs = (await store.all()).map((cost) => costShown({ ...cost, project: now(cost.project) }));
-    const finance = await payments.finance();
-    if (finance === null) return { plan, notes: [`${PAYMENTS_NOTE}none imported yet; the chart shows no payments`] };
-    const stored = (await payments.all()).map((payment) => paymentMoved(payment, now));
-    const got = place(stored, finance, plan);
-    const told = new Set([...got.payments, ...got.unplaced].map(({ id }) => id));
-    const logs = stored.flatMap(({ id, log }) => (told.has(id) ? log : []));
-    const stamps = [finance.since, ...logs.map(({ at }) => at)];
-    const asOf = stamps.reduce((a, b) => (b > a ? b : a));
-    const withPayments: GanttPlan = { ...plan, payments: got.payments, finance: got.finance, paymentsAsOf: asOf };
-    if (got.unplaced.length > 0) withPayments.unplaced = got.unplaced;
-    return { plan: withPayments, notes: got.gaps.map((gap) => `${PAYMENTS_NOTE}${gap}`) };
+  /** The plan with the database's records as they are now, and the notes about them. */
+  #attach(built: GanttPlan): Promise<Built> {
+    const known = knownWith(this.#known, built.projects);
+    return withRecords(built, this.#src, (kept) => projectNow(known, kept));
   }
 }

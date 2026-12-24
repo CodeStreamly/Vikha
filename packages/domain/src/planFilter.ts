@@ -15,8 +15,9 @@
  * is overdue by the rule the page and the problems share (`isOverdue`).
  *
  * What only describes the records follows them: the projects asked for or holding a kept record, the hours logged on
- * the kept tasks (all of them, whatever the period), the people the answer names, and the days away, in the period,
- * of those asked for or holding a kept task. It reads only the plan it is given, so over a plan already narrowed to a
+ * the kept tasks (all of them, whatever the period), what was said of those tasks, what was decided about the problems of
+ * those projects or of the whole workspace, the people the answer names, and the days away, in the period, of those
+ * asked for or holding a kept task. It reads only the plan it is given, so over a plan already narrowed to a
  * person's rights neither the records nor the counts tell of anything beyond them.
  */
 import { isOverdue } from './overdue.ts';
@@ -133,19 +134,31 @@ function recordsKept(plan: GanttPlan, isKept: (facts: Facts) => boolean): GanttP
   if (plan.payments) kept.payments = plan.payments.filter((payment) => isKept(ofPayment(payment, plan.items)));
   if (plan.unplaced) kept.unplaced = plan.unplaced.filter((payment) => isKept(ofUnplaced(payment)));
   if (plan.costs) kept.costs = plan.costs.filter((cost) => isKept(ofCost(cost)));
+  if (plan.marks) kept.marks = Object.fromEntries(Object.entries(plan.marks).filter(([key]) => keys.has(key)));
   return kept;
 }
 
-/** The kept records with the projects, people and days away that describe them. */
+/** What was decided about the problems of these projects, or of the whole workspace, where the plan holds it. */
+function decidedIn({ checks, dismissed, projects }: GanttPlan): Pick<GanttPlan, 'checks' | 'dismissed'> {
+  const ids = new Set<string | null>([null, ...projects.map(({ id }) => id)]);
+  return {
+    ...(checks === undefined ? {} : { checks: checks.filter(({ project }) => ids.has(project)) }),
+    ...(dismissed === undefined ? {} : { dismissed: dismissed.filter(({ project }) => ids.has(project)) }),
+  };
+}
+
+/** The kept records with the projects, their decisions, the people and the days away that describe them. */
 function described(plan: GanttPlan, filter: PlanFilter): GanttPlan {
   const records = [...plan.items, ...(plan.payments ?? []), ...(plan.costs ?? [])];
   const holding = new Set(records.map(({ project }) => project));
   const isAsked = (asked: readonly string[] | undefined, id: string): boolean => asked?.includes(id) === true;
   const projects = plan.projects.filter(({ id }) => isAsked(filter.projects, id) || holding.has(id));
-  const named = peopleNamed({ ...plan, projects });
+  const decided = decidedIn({ ...plan, projects });
+  const named = peopleNamed({ ...plan, ...decided, projects });
   const working = new Set(plan.items.map(({ assignee }) => assignee));
   return {
     ...plan,
+    ...decided,
     projects,
     people: plan.people.filter(({ id }) => isAsked(filter.people, id) || named.has(id)),
     timeOff: plan.timeOff.filter(

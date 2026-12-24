@@ -39,10 +39,10 @@ function sumOf(logged: ReadonlyMap<string, number>): number {
   return [...logged.values()].reduce((sum, hours) => sum + hours, 0);
 }
 
-/** `hoursElsewhere`: more than half of an open sub-task's hours are not its assignee's; told with who logged the most. */
-function hoursElsewhere(item: GanttItem, { logged }: PlanFacts): Problem[] {
+/** `hoursElsewhere`: most of an open sub-task's hours are not its assignee's, nor is it the team's; told with who logged the most. */
+function hoursElsewhere(item: GanttItem, { logged, isMarked }: PlanFacts): Problem[] {
   const { type, cat, assignee, key } = item;
-  if (type !== 'subtask' || cat === 'done' || assignee === null) return [];
+  if (type !== 'subtask' || cat === 'done' || assignee === null || isMarked(item, 'shared')) return [];
   const hours = logged(key);
   const total = sumOf(hours);
   const others = total - (hours.get(assignee) ?? 0);

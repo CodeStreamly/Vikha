@@ -109,6 +109,17 @@ test('a sub-task and a task with no start are never before their blocker', () =>
   assert.deepEqual(countsOf([makeWork({ type: 'subtask' }), makeWork({ start: null })], [blocker]), [0, 0]);
 });
 
+test('#444 AC8: a milestone renamed is told under its present name, and stays the same problem', () => {
+  const told = ['Launch', 'Go live'].map((title) => problemsAmong([makeLaunch({ due: null, title })])[0]);
+  assert.deepEqual(
+    told.map((problem) => [problem?.id, problem?.args]),
+    [
+      ['noMilestoneDate:AC-9', { ms: 'Launch' }],
+      ['noMilestoneDate:AC-9', { ms: 'Go live' }],
+    ],
+  );
+});
+
 test('AC3: a milestone with no due day is noMilestoneDate', () => {
   const problem = {
     ...{ id: 'noMilestoneDate:AC-9', rule: 'noMilestoneDate', msg: 'noMilestoneDate' },
@@ -267,4 +278,15 @@ test('work blocked for as long as allowed, a sub-task, work unblocked, and work 
   ];
   assert.deepEqual(countsOf(tasks), [0, 0, 0, 0]);
   assert.deepEqual(problemsAmong([makeBlocked()], { settings: { blockedLimit: 4 } }), []);
+});
+
+test('#444 AC2: a milestone said to live without a date is not asked for one; any other word of it changes nothing', () => {
+  const undated = makeLaunch({ due: null });
+  const found = [{ noDate: true }, { noDate: false }, { shared: true }].map((said) =>
+    dateProblems(undated, [factsOf(makePlan({ items: [undated], marks: { 'AC-9': said } })), makeProblemSettings()]),
+  );
+  assert.deepEqual(
+    found.map((problems) => problems.map(({ rule }) => rule)),
+    [[], ['noMilestoneDate'], ['noMilestoneDate']],
+  );
 });

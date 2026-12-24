@@ -165,3 +165,16 @@ test('work made within the week, of another title or project, with no day, a mil
   ];
   assert.deepEqual(duplicates([makeMade('AC-1', '2026-11-01'), ...others]), []);
 });
+
+test('#444 AC3: the hours of others on a task said to be the team’s, or right under one, are no problem', () => {
+  const below = makeBelow({ assignee: 'dana' });
+  const items = [below, makeWork()];
+  const worklogs = [makeWorklog({ key: 'AC-2', person: 'omar' })];
+  const told = [{ 'AC-2': { shared: true } }, { 'AC-1': { shared: true } }, { 'AC-1': { noDate: true } }].map((marks) =>
+    stateProblems(below, factsOf(makePlan({ items, worklogs, marks }))),
+  );
+  assert.deepEqual(
+    told.map((problems) => problems.map(({ rule }) => rule)),
+    [[], [], ['hoursElsewhere']],
+  );
+});

@@ -82,8 +82,8 @@ function milestoneIn(items: readonly { type: string }[], drawn: { type: string; 
   return items[Number(drawn.epic.slice(2))]?.type === 'epic' ? drawn.epic : null;
 }
 
-/** A payment of an item or of none, invoiced by a task or by none, its money received, said not to have come or neither. */
-function makeDrawnPayments() {
+/** What a payment is drawn from: an item or none, a task that invoices it or none, and its money. */
+function makeDrawnTerms() {
   return fc.record({
     epic: fc.option(key, { nil: null }),
     task: fc.option(key, { nil: null }),
@@ -102,6 +102,20 @@ function makeDrawnPayments() {
   });
 }
 
+/** Three payments at most, the money of each received, said not to have come or neither. */
+function makeDrawnPayments() {
+  return fc.array(makeDrawnTerms(), { maxLength: 3 }).map((all) =>
+    all.map(({ invoiced, saidOn, ...drawn }, place) =>
+      makePlanPayment({
+        ...drawn,
+        id: `P-${String(place)}`,
+        invoices: invoiced === null ? [] : [{ number: '7', date: invoiced, amount: 1000 }],
+        ...(saidOn === null ? {} : { notCome: { date: saidOn, by: 'p0' } }),
+      }),
+    ),
+  );
+}
+
 /** The projects' charters, one at most for each, at any of their stages; undefined on a plan that keeps none. */
 function makeDrawnCharters() {
   const charter = fc.record({
@@ -109,6 +123,12 @@ function makeDrawnCharters() {
     state: fc.constantFrom<GanttCharter['state']>('draft', 'approved', 'closing', 'closed'),
   });
   return fc.option(fc.uniqueArray(charter, { selector: ({ project }) => project }), { nil: undefined });
+}
+
+/** What people said of the items: a milestone lives without a date, a task is the team's, each at any of them. */
+function makeDrawnMarks() {
+  const said = fc.record({ noDate: fc.boolean(), shared: fc.boolean() }, { requiredKeys: [] });
+  return fc.option(fc.dictionary(key, said, { maxKeys: 4 }), { nil: undefined });
 }
 
 /** Hours somebody logged on one of the items. */
@@ -124,12 +144,13 @@ function makeDrawnPlans() {
       items: fc.array(makeDrawnItems(), { maxLength: 9 }),
       away: fc.array(fc.tuple(fc.constantFrom('p0', 'p1'), day, fc.constantFrom(null, 3)), { maxLength: 4 }),
       logs: fc.array(makeDrawnLogs(), { maxLength: 8 }),
-      payments: fc.array(makeDrawnPayments(), { maxLength: 3 }),
+      payments: makeDrawnPayments(),
       charters: makeDrawnCharters(),
+      marks: makeDrawnMarks(),
     })
-    .map(({ today, items, away, logs, payments, charters }) =>
+    .map(({ today, items, away, logs, payments, charters, marks }) =>
       makeEmptyPlan({
-        ...{ today, ...(charters === undefined ? {} : { charters }) },
+        ...{ today, ...(charters === undefined ? {} : { charters }), ...(marks === undefined ? {} : { marks }) },
         projects: ['site', 'app'].map((id) => ({ id, name: `The ${id}`, priority: 1, team: [] })),
         people: ['p0', 'p1', 'p2'].map((id) => ({ id, name: id, short: id, norm: 40 })),
         timeOff: away.map(([person, from, hours]) => ({ person, from, to: from, note: '', hours })),
@@ -146,14 +167,7 @@ function makeDrawnPlans() {
         ),
         worklogs: logs,
         finance: { reporting: 'USD', rates: {}, paidShare: 0.95 },
-        payments: payments.map(({ invoiced, saidOn, ...drawn }, place) =>
-          makePlanPayment({
-            ...drawn,
-            id: `P-${String(place)}`,
-            invoices: invoiced === null ? [] : [{ number: '7', date: invoiced, amount: 1000 }],
-            ...(saidOn === null ? {} : { notCome: { date: saidOn, by: 'p0' } }),
-          }),
-        ),
+        payments,
       }),
     );
 }

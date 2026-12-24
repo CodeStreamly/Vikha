@@ -6,11 +6,11 @@
  * @remarks
  * It draws nothing of its own: every element, token and style comes from `window.Vikha` and its stylesheets.
  * GanttApp is mounted once and given each new plan as its `data` (it keeps the route, the open panel, filters and
- * zoom). Settings come from the server (application/settings.ts) and every change goes back to it; money received
- * is recorded through `onPaymentSave` and `getRate` (application/payments.ts), procurements and referral fees through
- * `onCostSave` (application/costs.ts). The author is the person signed in, or entered by name on the copy's own
- * machine, found in the team by the server; for a person the team does not list, GanttApp asks once and keeps the
- * answer in this browser. «Help and feedback» comes from presentation/helpProps.ts, rules from application/rules.ts.
+ * zoom). Settings come from the server (application/settings.ts) and every change goes back to it; money, procurements
+ * and what is decided about the problems are saved through presentation/savingProps.ts. The author is the person signed
+ * in, or entered by name on the copy's own machine, found in the team by the server; for a person the team does not
+ * list, GanttApp asks once and keeps the answer in this browser. «Help and feedback» comes from
+ * presentation/helpProps.ts, rules from application/rules.ts.
  */
 import { SUPPORT } from '../domain/support.ts';
 import type { ReactElement } from 'react';
@@ -27,6 +27,7 @@ import { watchingTracker } from './tracker.ts';
 import type { VersionProps } from './versionProps.ts';
 import type { openSetup } from './workspaceSetup.ts';
 import { helpProps, type HelpDeps } from './helpProps.ts';
+import type { SavingProps } from './savingProps.ts';
 
 /**
  * The part of the window the page mounts into: `#root`, React, ReactDOM and the design system.
@@ -47,7 +48,7 @@ export interface Host {
 }
 
 /** What the page needs from the composition root: the window it lives in, today, and the use cases it calls. */
-interface PageDeps extends HelpDeps {
+interface PageDeps extends HelpDeps, SavingProps {
   readonly window: Host;
   /** The version, the update button and the reload offer, as they stand at each draw. */
   readonly versionProps: () => VersionProps;
@@ -68,9 +69,6 @@ interface PageDeps extends HelpDeps {
    * gives, widths), which stay this browser's. The save's promise goes back to GanttApp: a rejection whose `conflict` is true it says with «Reload», any other with «Try again».
    */
   readonly onSettings: (settings: SharedSettings) => Promise<void>;
-  readonly onPaymentSave: NonNullable<GanttAppProps['onPaymentSave']>;
-  readonly getRate: NonNullable<GanttAppProps['getRate']>;
-  readonly onCostSave: NonNullable<GanttAppProps['onCostSave']>;
   /** The person signed in, or entered by name on the copy's own machine; null when the server names nobody. */
   readonly signedIn: SignedInHere | null;
 }
@@ -117,6 +115,8 @@ export function appProps(
     onPaymentSave: deps.onPaymentSave,
     getRate: deps.getRate,
     onCostSave: deps.onCostSave,
+    onProblemSave: deps.onProblemSave,
+    onMarkSave: deps.onMarkSave,
   };
 }
 

@@ -45,10 +45,10 @@ function beforeBlocker(item: GanttItem, [facts]: Within): Problem[] {
   });
 }
 
-/** `noMilestoneDate`: an open milestone, neither of ongoing work nor of a project without end, has no due day. */
-function noMilestoneDate(item: GanttItem, [, { ongoing }]: Within): Problem[] {
+/** `noMilestoneDate`: an open milestone has no due day, and is neither ongoing, of a project without end, nor said to need none. */
+function noMilestoneDate(item: GanttItem, [facts, { ongoing }]: Within): Problem[] {
   if (item.type !== 'epic' || item.cat === 'done' || item.loe === true) return [];
-  if (item.due !== null || ongoing.has(item.project)) return [];
+  if (item.due !== null || ongoing.has(item.project) || facts.isMarked(item, 'noDate')) return [];
   return [itemProblem(item, 'noMilestoneDate', { args: { ms: item.title } })];
 }
 

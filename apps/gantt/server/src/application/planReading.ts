@@ -2,26 +2,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Reading the plan as last built, whole or only what is asked for, and pulling it again with what that changed: the
- * one way to it for the page and for an agent, so both read the same problems.
+ * one way to it for the page and for an agent, so both read the same problems: an agent those left to act on, the page
+ * those decided about too, which it lists apart.
  *
  * @remarks
  * The plan is narrowed to the asker's rights first, its problems are found in what is left, and both are filtered
  * after, so nothing the answer tells, its counts and reasons included, goes beyond those rights. What is late is told
  * on the clock's day, not on the day the plan was built.
  */
-import { isFiltering, keptProblems, type Problem } from '@vikha/domain';
+import { isFiltering, keptProblems, openProblems, type Problem } from '@vikha/domain';
 import { itemChanges, type ItemChanges } from '../domain/itemChanges.ts';
 import { builtAsked, type Narrowed, type PlanAsk } from '../domain/planAsk.ts';
 import { builtSeen, planSeen, type Built, type Viewer } from '../domain/seen.ts';
+import { decisionsUntold } from '../domain/seenDecisions.ts';
 import { problemsSeen } from '../domain/seenProblems.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
-import { heldClock } from './copyParts.ts';
+import { heldClock, type PartsHolder } from './copyParts.ts';
 import type { Clock, SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
-import type { CopyWorkspace } from './workspace.ts';
 
 /** What the plan is read from: the plan as last built, the copy that knows who asks, the team's day, the shared settings. */
-interface ReadingSources {
+export interface ReadingSources {
   readonly plans: Pick<PlanService, 'last'>;
   readonly copy: AuthoredCopy;
   readonly clock: Pick<Clock, 'today'>;
@@ -34,7 +35,7 @@ interface RefreshSources extends ReadingSources {
 }
 
 /** The plan, what could not be read or placed while building it, and its problems. */
-interface PlanFound extends Built {
+export interface PlanFound extends Built {
   readonly problems: readonly Problem[];
 }
 
@@ -55,23 +56,47 @@ interface RefreshSummary {
 /** The sources of one workspace's plan, over whichever workspace the copy holds at each read. */
 export function planSources(of: {
   readonly plan: PlanService;
-  readonly workspace: CopyWorkspace;
+  readonly workspace: AuthoredCopy & PartsHolder;
   readonly settings: SettingsStore;
 }): RefreshSources {
   return { plans: of.plan, copy: of.workspace, clock: heldClock(of.workspace), settings: of.settings };
 }
 
-/** The built plan as the viewer may see it, with the problems found in that. */
+/**
+ * The built plan as the viewer may see it, with the problems found in that, those decided about too: the plan holds the
+ * decisions the viewer is told of, and what any other is about is left out.
+ */
 async function foundFor({ clock, settings }: ReadingSources, built: Built, viewer: Viewer): Promise<PlanFound> {
   const seen = builtSeen(built, viewer);
   const kept = (await settings.read())?.settings ?? null;
-  return { ...seen, problems: problemsSeen(seen.plan, viewer, { today: clock.today(), settings: kept }) };
+  const problems = problemsSeen(seen.plan, viewer, { today: clock.today(), settings: kept });
+  return { ...seen, problems: openProblems(problems, decisionsUntold(built.plan, viewer.access)) };
 }
 
-/** The plan as last built, as the one asking may see it, with only what they ask for; the whole of it for no filter. */
+/** The plan with only the problems left to act on by the decisions it holds: what an agent reads. */
+export function leftToAct<Found extends PlanFound>(found: Found): Found {
+  return { ...found, problems: openProblems(found.problems, found.plan) };
+}
+
+/**
+ * The plan as last built, or as given, as the one asking may see it, with every problem found in it: what the page
+ * reads, which lists those decided about apart by the decisions the plan holds.
+ */
+export async function wholePlan(
+  sources: ReadingSources,
+  asker: Asker,
+  built: Promise<Built> = sources.plans.last(),
+): Promise<PlanFound> {
+  return foundFor(sources, await built, await viewerOf(sources.copy, asker));
+}
+
+/**
+ * The plan as last built, as the one asking may see it, with only what they ask for (the whole of it for no filter) and
+ * the problems left to act on in that.
+ */
 export async function readPlan(sources: ReadingSources, ask: PlanAsk, asker: Asker): Promise<PlanRead> {
   const viewer = await viewerOf(sources.copy, asker);
-  const { problems, ...built } = await foundFor(sources, await sources.plans.last(), viewer);
+  const { problems, ...built } = leftToAct(await foundFor(sources, await sources.plans.last(), viewer));
   if (!isFiltering(ask)) return { ...built, problems };
   const today = sources.clock.today();
   const { filter, ...asked } = builtAsked(built, ask, { me: viewer.person, today });
@@ -80,9 +105,9 @@ export async function readPlan(sources: ReadingSources, ask: PlanAsk, asker: Ask
   return { ...asked, problems: kept, filter: { ...filter, leftOut } };
 }
 
-/** Pull the tasks again: the plan rebuilt and its problems, as the one asking may see them. */
-export async function refreshPlan(sources: RefreshSources, asker: Asker): Promise<PlanFound> {
-  return foundFor(sources, await sources.plans.refresh(), await viewerOf(sources.copy, asker));
+/** Pull the tasks again: the plan rebuilt and every problem found in it, as the one asking may see them. */
+export function refreshPlan(sources: RefreshSources, asker: Asker): Promise<PlanFound> {
+  return wholePlan(sources, asker, sources.plans.refresh());
 }
 
 /** Pull the tasks again and sum up what came, among what the one asking may see. */
@@ -90,7 +115,7 @@ export async function refreshSummary(sources: RefreshSources, asker: Asker): Pro
   const held = await sources.plans.last();
   const pulled = await sources.plans.refresh();
   const viewer = await viewerOf(sources.copy, asker);
-  const { plan, notes, problems } = await foundFor(sources, pulled, viewer);
+  const { plan, notes, problems } = leftToAct(await foundFor(sources, pulled, viewer));
   return {
     readAt: plan.asOf,
     items: plan.items.length,

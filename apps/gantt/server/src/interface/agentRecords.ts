@@ -25,7 +25,7 @@ export function byAgent(reach: Reach): string {
 }
 
 /** On whose behalf, and why: what every change an agent records carries. */
-const AUTHOR = {
+export const AUTHOR = {
   by: z
     .string()
     .min(1)
@@ -91,7 +91,7 @@ export async function recordReceipt(services: Services, sent: AgentReceipt, reac
 }
 
 /** The id of the project an agent names, among those its person sees; as it was sent when it is none of them. */
-async function projectSaid(services: Services, said: string | null, reach: Reach): Promise<string | null> {
+export async function projectSaid(services: Services, said: string | null, reach: Reach): Promise<string | null> {
   if (said === null) return null;
   const { projects } = (await services.plan.last()).plan;
   return (

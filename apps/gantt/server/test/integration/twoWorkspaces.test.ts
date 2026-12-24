@@ -60,6 +60,9 @@ const ROUTES = [
   'POST /api/invitations/accept',
   'POST /api/invitations/read',
   'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}',
+  'POST /api/problems',
+  'POST /api/problems/checks',
+  'POST /api/problems/marks',
   'POST /api/projects/:id{[a-z0-9]+}',
   'POST /api/refresh',
   'POST /api/sign-out',
@@ -83,6 +86,8 @@ const ROUTES = [
 /** Every tool an agent is offered, by name. */
 const TOOL_NAMES = [
   'delete_workspace',
+  'dismiss_problem',
+  'mark_task',
   'match_tracker_person',
   'read_costs',
   'read_payments',
@@ -95,6 +100,7 @@ const TOOL_NAMES = [
   'record_receipt',
   'refresh_plan',
   'start_update',
+  'switch_check',
 ];
 
 /** Every table that holds a workspace's rows. */
@@ -109,8 +115,11 @@ const TABLES = [
   'costs',
   'finance',
   'invoices',
+  'item_marks',
   'payment_log',
   'payments',
+  'problem_checks',
+  'problem_dismissals',
   'project_log',
   'projects',
   'receipts',
@@ -132,6 +141,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'POST /api/who': 200, 'PUT /api/settings': 200, 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}': 200 },
     ...{ 'POST /api/costs': 200, 'POST /api/refresh': 409, 'POST /api/errors': 202, 'POST /api/updates/check': 502 },
     ...{ 'PUT /api/updates/channel': 422, 'POST /api/projects/:id{[a-z0-9]+}': 200 },
+    ...{ 'POST /api/problems': 404, 'POST /api/problems/checks': 200, 'POST /api/problems/marks': 200 },
     ...{ 'POST /api/updates': 422, 'PUT /api/members': 200, 'PUT /api/match': 422, 'PUT /api/workspace': 200 },
     ...{ 'POST /api/invitations': 201, 'POST /api/invitations/read': 200, 'POST /api/invitations/accept': 403 },
     ...{ 'POST /mcp/register': 201, 'POST /mcp/consent': 200, 'POST /mcp/token': 200 },

@@ -119,3 +119,30 @@ test('the plan keeps its own day, reading and rates, and counts no part it does 
     ['2026-12-03', '2026-12-03T09:00', 'USD', { items: 1 }, false, false],
   );
 });
+
+/** The whole plan with a check switched off in each project and in the workspace, a problem of the app's, and marks. */
+function makeDecidedPlan(): GanttPlan {
+  const said = { rule: 'overdue', at: '2026-12-03T14:05', comment: 'agreed' };
+  const checks = [null, 'site', 'app'].map((project) => ({ ...said, project, on: false, by: 'pat' }));
+  const dismissed = [{ ...said, id: 'overdue:AC-2', project: 'app', facts: '', returned: false, by: 'ira' }];
+  const marks = { 'AC-1': { shared: true }, 'AC-2': { shared: true } };
+  return { ...makeWholePlan(), payments: [], costs: [], checks, dismissed, marks };
+}
+
+test('a project comes with what was decided about it and the whole workspace, by whom, and the marks of its tasks', () => {
+  const { plan } = filterPlan(makeDecidedPlan(), { projects: ['site'] }, TODAY);
+  assert.deepEqual(
+    [plan.checks?.map(({ project }) => project), plan.dismissed, plan.marks],
+    [[null, 'site'], [], { 'AC-1': { shared: true } }],
+  );
+  const named = plan.people.map(({ id }) => id);
+  assert.deepEqual([named.includes('pat'), named.includes('ira')], [true, false]);
+});
+
+test('a plan nobody decided about gets no decisions from a filter', () => {
+  const { plan } = filterPlan(makeWholePlan(), { projects: ['site'] }, TODAY);
+  assert.deepEqual(
+    ['checks', 'dismissed', 'marks'].filter((part) => part in plan),
+    [],
+  );
+});

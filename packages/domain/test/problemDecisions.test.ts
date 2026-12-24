@@ -1,0 +1,91 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The problems left to act on (#444): a check switched off for a project or the workspace, a problem said not to be one
+ * until its facts change, and whose word each rule takes.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { PROBLEM_RULES } from '../src/problem.ts';
+import { areaOfRule, factsOfProblem, openProblems } from '../src/problemDecisions.ts';
+import { makeCheck, makeDismissal, makeProblem } from './plans.ts';
+
+test('with nothing decided every problem is left', () => {
+  const problems = [makeProblem('overdue'), makeProblem('noEstimate')];
+  assert.deepEqual([openProblems(problems, {}), openProblems([], { checks: [makeCheck()] })], [problems, []]);
+});
+
+test('AC5: a check switched off for a project leaves the other projects their problems, for the workspace none', () => {
+  const [site, app, none] = ['site', 'app', null].map((project) => makeProblem('overdue', { project }));
+  const other = makeProblem('noEstimate');
+  const problems = [site, app, none, other].filter((one) => one !== undefined);
+  const left = ['site', null].map((project) => openProblems(problems, { checks: [makeCheck({ project })] }));
+  assert.deepEqual(left, [[app, none, other], [other]]);
+});
+
+test('AC5: the last word about a check counts, the later in the list when two are of one minute', () => {
+  const problem = makeProblem('overdue');
+  const [off, on] = [makeCheck(), makeCheck({ on: true })];
+  const older = makeCheck({ on: true, at: '2026-12-01T10:00' });
+  const left = [
+    [off, on],
+    [on, off],
+    [off, older],
+  ].map((checks) => openProblems([problem], { checks }).length);
+  assert.deepEqual(left, [1, 0, 0]);
+});
+
+test('AC5: a check on in a project stays off there while the workspace has it off', () => {
+  const checks = [makeCheck({ project: null }), makeCheck({ on: true })];
+  assert.deepEqual(openProblems([makeProblem('overdue')], { checks }), []);
+});
+
+test('AC6: a problem said not to be one is gone until its facts change, or it is taken back', () => {
+  const [problem, moved] = ['2026-12-01', '2026-12-02'].map((due) => makeProblem('overdue', { args: { due } }));
+  assert.ok(problem !== undefined && moved !== undefined);
+  const said = makeDismissal({ facts: factsOfProblem(problem) });
+  const back = makeDismissal({ facts: said.facts, returned: true });
+  assert.deepEqual(
+    [[said], [said, back], [back, said]].map((dismissed) => openProblems([problem, moved], { dismissed })),
+    [[moved], [problem, moved], [moved]],
+  );
+});
+
+test('AC6: what was said counts for the problem, the rule and the project it names alone', () => {
+  const problem = makeProblem('overdue');
+  const said = makeDismissal({ facts: factsOfProblem(problem) });
+  const others = [{ id: 'overdue:AC-2' }, { rule: 'noEstimate' }, { project: null }].map((over) =>
+    openProblems([problem], { dismissed: [{ ...said, ...over }] }),
+  );
+  assert.deepEqual([openProblems([problem], { dismissed: [said] }), others], [[], [[problem], [problem], [problem]]]);
+});
+
+test('AC6: a person’s week and a project’s charter, of no project or of one, are said not to be problems too', () => {
+  const week = makeProblem('overNorm', { id: 'overNorm:dana:1', args: { planned: 52, norm: 40 } });
+  delete week.project;
+  const said = makeDismissal({ id: week.id, rule: week.rule, project: null, facts: factsOfProblem(week) });
+  assert.deepEqual(openProblems([week], { dismissed: [said] }), []);
+});
+
+test('AC6: the facts are what a problem tells but names, days gone by and small moves of a daily figure', () => {
+  const told = [
+    makeProblem('payOverdue', { args: { n: 4, amount: 1000, currency: 'EUR', title: 'Advance', source: 'Books' } }),
+    makeProblem('dayOff', { args: { n: 2, person: 'dana', date: '2026-12-09' } }),
+    makeProblem('lowEvm', { args: { ms: 'Launch', spi: 0.84, cpi: null, ev: 8, pv: 16, ac: 9, basis: 'hours' } }),
+    makeProblem('overNorm', { args: { planned: 52.5, week: '2026-12-07', norm: 40 } }),
+    makeProblem('blockedLong', { args: { n: 5, limit: 3, note: 'Waiting' } }),
+  ].map(factsOfProblem);
+  assert.deepEqual(told, [
+    'amount=1000;currency=EUR',
+    'date=2026-12-09;n=2;person=dana',
+    'basis=hours;spi=0.8',
+    'norm=40;planned=50;week=2026-12-07',
+    'limit=3',
+  ]);
+});
+
+test('the rules about money take the word of one who edits it, the rest of one who edits the chart', () => {
+  const ofMoney = PROBLEM_RULES.filter((rule) => areaOfRule(rule) === 'money');
+  assert.deepEqual(ofMoney, ['payOverdue', 'payUnconfirmed', 'invoiceDate', 'noInvoiceTask', 'noRate']);
+  assert.equal(areaOfRule('overdue'), 'chart');
+});

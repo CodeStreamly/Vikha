@@ -8,6 +8,7 @@
  * invented. The defaults are pinned by `plans.test.ts`.
  */
 import type { LoadRules } from '../src/load.ts';
+import type { CheckDecision, Dismissal } from '../src/decisions.ts';
 import type { LogEntry } from '../src/history.ts';
 import type { Problem, ProblemRule } from '../src/problem.ts';
 import type { ProblemSettings } from '../src/problemSettings.ts';
@@ -83,6 +84,19 @@ export function makeProblemSettings(over: Partial<ProblemSettings> = {}): Proble
 /** The problem of this rule on the default work, telling nothing more. */
 export function makeProblem(rule: ProblemRule, over: Partial<Problem> = {}): Problem {
   return { id: `${rule}:AC-1`, rule, msg: rule, key: 'AC-1', project: 'site', args: {}, ...over };
+}
+
+/** Who decided about a problem, when and why: Dana, on 3 Dec 2026. */
+const DECIDED = { by: 'dana', at: '2026-12-03T10:00', comment: 'Not our practice' };
+
+/** The check of overdue work, switched off in the site. */
+export function makeCheck(over: Partial<CheckDecision> = {}): CheckDecision {
+  return { rule: 'overdue', project: 'site', on: false, ...DECIDED, ...over };
+}
+
+/** The default work's being overdue said not to be a problem, resting on nothing. */
+export function makeDismissal(over: Partial<Dismissal> = {}): Dismissal {
+  return { id: 'overdue:AC-1', rule: 'overdue', project: 'site', facts: '', returned: false, ...DECIDED, ...over };
 }
 
 /** Reports in euros, a payment counted as paid from 95 % of its amount. */

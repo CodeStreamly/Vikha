@@ -7,7 +7,7 @@ import type { In } from './queries.ts';
 
 /**
  * Delete the example's rows of the workspace: its procurements, deleted ones too, with their history; its payments
- * with all they hold; its members; and the planning rates once no payment is left.
+ * with all they hold; what it decided about its problems; its members; and the planning rates once no payment is left.
  *
  * @remarks
  * A person's own fee stays and names only the payments that stay. A payment's invoices, receipts and history go by
@@ -15,7 +15,7 @@ import type { In } from './queries.ts';
  * found by it are gone.
  */
 export async function deleteExample({ db, scope }: In, gone: ExampleRows): Promise<void> {
-  const { by, reason } = gone.procurements;
+  const { by, reason } = gone.recorded;
   const [payments, members] = [[...gone.payments], [...gone.members]];
   const added = sql`SELECT cost_id FROM cost_log WHERE workspace_id = ${scope} AND action = 'cost.add'
     AND by_person = ${by} AND comment ~ ${reason}`;
@@ -27,6 +27,10 @@ export async function deleteExample({ db, scope }: In, gone: ExampleRows): Promi
   await sql`DELETE FROM payments WHERE workspace_id = ${scope} AND id = ANY(${payments}::text[])`.execute(db);
   await sql`DELETE FROM finance WHERE workspace_id = ${scope}
     AND NOT EXISTS (SELECT 1 FROM payments WHERE workspace_id = ${scope})`.execute(db);
+  for (const table of ['problem_checks', 'problem_dismissals', 'item_marks'] as const) {
+    await sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${scope} AND by_person = ${by}
+      AND comment ~ ${reason}`.execute(db);
+  }
   await sql`DELETE FROM workspace_members WHERE workspace_id = ${scope} AND email = ANY(${members}::text[])`.execute(
     db,
   );

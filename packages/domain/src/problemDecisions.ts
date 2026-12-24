@@ -1,0 +1,95 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The problems left to act on, by what the team decided (`decisions.ts`), as the design system's `GanttChecks` leaves
+ * them on the page: without the checks switched off and the problems said not to be ones.
+ *
+ * @remarks
+ * A problem said not to be one comes back by itself once the facts it rested on change: another date, amount or person.
+ */
+import type { AccessArea } from './access.ts';
+import type { CheckDecision, Dismissal } from './decisions.ts';
+import type { Problem, ProblemRule } from './problem.ts';
+
+/** The rules about money: only one who edits it decides about them. */
+const OF_MONEY = rules('payOverdue', 'payUnconfirmed', 'invoiceDate', 'noInvoiceTask', 'noRate');
+
+/** The rules whose `n` is the days gone by: the same problem a day later. */
+const DAILY = rules('payOverdue', 'payUnconfirmed', 'blockedLong');
+
+/** The rules whose figures move with each day's work: they count by their first digit. */
+const MOVING = rules('lowEvm', 'overNorm');
+
+/** The names and texts a problem tells: a new name is the same problem. */
+const WORDS: ReadonlySet<string> = new Set(['ms', 'title', 'name', 'source', 'text', 'note']);
+
+/** The figures behind the indexes of `lowEvm`, which the indexes tell. */
+const BEHIND_INDEX: ReadonlySet<string> = new Set(['ev', 'pv', 'ac']);
+
+/** These rules, to be asked whether one is among them. */
+function rules(...named: ProblemRule[]): ReadonlySet<string> {
+  return new Set(named);
+}
+
+/** The area of the workspace whose editors decide about the problems of this rule. */
+export function areaOfRule(rule: string): AccessArea {
+  return OF_MONEY.has(rule) ? 'money' : 'chart';
+}
+
+/** Whether what the problem tells under this name is no fact it rests on. */
+function isPassing(rule: ProblemRule, name: string): boolean {
+  if (name === 'n') return DAILY.has(rule);
+  return WORDS.has(name) || (rule === 'lowEvm' && BEHIND_INDEX.has(name));
+}
+
+/** The facts the problem rests on, as one text to compare. */
+export function factsOfProblem({ rule, args }: Problem): string {
+  const told = Object.entries(args).filter(([name, value]) => value !== null && !isPassing(rule, name));
+  return told
+    .map(([name, value]) => {
+      const isRounded = MOVING.has(rule) && typeof value === 'number';
+      return `${name}=${String(isRounded ? Number(value.toPrecision(1)) : value)}`;
+    })
+    .sort()
+    .join(';');
+}
+
+/** The last of these decisions about each thing, by the key each is about. */
+function lastOf<D extends { readonly at: string }>(
+  decisions: readonly D[],
+  keyOf: (one: D) => string,
+): ReadonlyMap<string, D> {
+  const last = new Map<string, D>();
+  for (const one of decisions) {
+    const before = last.get(keyOf(one));
+    if (before === undefined || one.at >= before.at) last.set(keyOf(one), one);
+  }
+  return last;
+}
+
+/** The check of a rule in a project, or (null) in the whole workspace, as one key. */
+function checkKey(rule: string, project: string | null): string {
+  return JSON.stringify([rule, project]);
+}
+
+/** What the team decided: the checks and the problems, each in the order of the decisions. */
+interface Decisions {
+  readonly checks?: readonly CheckDecision[];
+  readonly dismissed?: readonly Dismissal[];
+}
+
+/** The problems left to act on by these decisions. */
+export function openProblems(problems: readonly Problem[], { checks = [], dismissed = [] }: Decisions): Problem[] {
+  const switches = lastOf(checks, ({ rule, project }) => checkKey(rule, project));
+  const isOff = (rule: string, project: string | null): boolean => switches.get(checkKey(rule, project))?.on === false;
+  const said = lastOf(dismissed, ({ id }) => id);
+  const isDismissed = (problem: Problem, project: string | null): boolean => {
+    const last = said.get(problem.id);
+    if (last === undefined || last.returned) return false;
+    return last.rule === problem.rule && last.project === project && last.facts === factsOfProblem(problem);
+  };
+  return problems.filter((problem) => {
+    const { rule, project = null } = problem;
+    return !isOff(rule, null) && !isOff(rule, project) && !isDismissed(problem, project);
+  });
+}

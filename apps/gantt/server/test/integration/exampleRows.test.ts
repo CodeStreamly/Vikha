@@ -3,7 +3,7 @@
 /**
  * The example's rows deleted on a real PostgreSQL, in the transaction that keeps the workspace without it: its
  * payments with all they hold, its procurements with their history (deleted ones too), its members and its planning
- * rates; a person's own rows, and another workspace's, stay.
+ * rates, what it decided about its problems; a person's own rows, and another workspace's, stay.
  */
 import assert from 'node:assert/strict';
 import { workspaceMember, type CostAction } from '@vikha/domain';
@@ -11,12 +11,14 @@ import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { WorkspaceEntry } from '../../src/application/workspacePorts.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
+import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { makeDecisionChange } from '../decisions.ts';
 import { makeEmail, makeLogEntry, makeReceipt, makeStoredFee, makeStoredTool } from '../factories.ts';
 import { importedDoc, storedPayment } from '../support.ts';
 import { makeKey, makeWorkspaceDraft } from '../workspaces.ts';
@@ -28,9 +30,21 @@ const step = (action: CostAction, comment: string): ReturnType<typeof makeLogEnt
 
 /** The change that keeps the workspace without the example, which leaves with these payments. */
 function makeLeaving(payments: readonly string[]): WorkspaceEntry {
-  const procurements = { by: 'acct-pm', reason: '^Set up$' };
-  const gone = { payments, members: [makeEmail('nadia')], procurements };
+  const recorded = { by: 'acct-pm', reason: '^Set up$' };
+  const gone = { payments, members: [makeEmail('nadia')], recorded };
   return { by: makeEmail(), comment: '', summary: 'Deleted the example', gone };
+}
+
+/** A check switched off, a problem said not to be one and a task marked, by the PM's seat for this reason. */
+async function decide(db: Kysely<Database>, id: string, comment: string): Promise<void> {
+  const [store, by] = [new DbDecisions(db, scopeFor(id)), 'acct-pm'];
+  const at = '2026-12-03T14:05';
+  const about = { project: null, rule: 'overdue' };
+  await store.keepCheck({ ...about, entry: { ...makeDecisionChange('check.off' as const, { by, comment }), at } });
+  const dismissing = { ...makeDecisionChange('problem.dismiss' as const, { by, comment }), at };
+  await store.keepProblem({ ...about, id: 'overdue:AC-1', facts: '', entry: dismissing });
+  const marking = { ...makeDecisionChange('item.mark' as const, { by, comment }), at };
+  await store.keepMark({ item: comment, mark: 'shared', isOn: true, entry: marking });
 }
 
 /** The example's rows in the workspace: the fixtures' payments, money received, a tool, one deleted, a member. */
@@ -43,6 +57,7 @@ async function plantExample(db: Kysely<Database>, id: string): Promise<void> {
   await costs.remove({ id: 'CO-102', seen: 1 }, step('cost.delete', 'Not needed'));
   const member = workspaceMember({ email: makeEmail('nadia'), person: 'acct-nadia', role: 'manager' });
   await new DbMembers(db).keep(id, { member, by: makeEmail(), note: 'Set up' });
+  await decide(db, id, 'Set up');
 }
 
 /** A person's own rows beside them: a payment, a fee paid for it and for one of the example's, a member. */
@@ -54,6 +69,7 @@ async function plantOwn(db: Kysely<Database>, id: string): Promise<void> {
   await new DbCosts(db, scopeFor(id)).keep(fee, step('cost.add', 'Ours'), 0);
   const member = workspaceMember({ email: makeEmail('omar'), person: null, role: 'member' });
   await new DbMembers(db).keep(id, { member, by: makeEmail(), note: '' });
+  await decide(db, id, 'Ours');
 }
 
 /** What the workspace holds: its payments, its procurements' ids ever given, its fees' payments, members and rates. */
@@ -92,6 +108,18 @@ test("AC5: the example's rows go and the person's own stay, their fee no longer 
   });
 });
 
+test('AC5: what the example decided about its problems goes, and what a person decided stays', async () => {
+  await withMigrated(async (db) => {
+    const [acme] = await twoWorkspaces(db);
+    await plantExample(db, acme);
+    await plantOwn(db, acme);
+    await clear(db, acme, PAYMENTS);
+    const { checks, dismissed, marks } = await new DbDecisions(db, scopeFor(acme)).all();
+    const reasons = [...checks, ...dismissed].map(({ comment }) => comment);
+    assert.deepEqual([reasons, marks], [['Ours', 'Ours'], { Ours: { shared: true } }]);
+  });
+});
+
 test('AC5: with no payment left the planning rates go too, and another workspace keeps every row', async () => {
   await withMigrated(async (db) => {
     const [acme, lumen] = await twoWorkspaces(db);
@@ -126,6 +154,6 @@ test('AC5: an example of one payment and one of three leave in the same number o
     await plantExample(db, acme);
     const one = await queriesOf(db, (counting) => clear(counting, acme, ['PL-1']));
     const rest = await queriesOf(db, (counting) => clear(counting, acme, PAYMENTS));
-    assert.deepEqual([one, rest], [9, 9]);
+    assert.deepEqual([one, rest], [12, 12]);
   });
 });

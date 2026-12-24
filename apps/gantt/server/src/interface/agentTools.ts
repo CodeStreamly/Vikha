@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { readPeople } from '../application/people.ts';
 import type { Caller, Need, Registering } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
+import { DECISIONS } from './agentDecisions.ts';
 import { READINGS, REFRESH } from './agentPlan.ts';
 import { askerOf } from './agentReach.ts';
 import { byAgent, COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
@@ -107,6 +108,7 @@ const TOOLS: readonly Registering[] = [
     description: 'Adds a procurement, as the procurement window does.',
     run: recordCost,
   }),
+  ...DECISIONS,
   ...ASKS,
 ];
 

@@ -7,6 +7,8 @@
  * Infrastructure implements these ports.
  */
 import type {
+  CheckDecision,
+  Dismissal,
   GanttCost,
   IsoDate,
   PlanSync,
@@ -17,6 +19,7 @@ import type {
 } from '@vikha/domain';
 import type {
   CostChange,
+  GanttAppProps,
   GanttSettingsShape,
   McpClient,
   PaymentChange,
@@ -126,6 +129,27 @@ export interface CostsStore {
    * Resolves to the procurement as kept (its id and log); rejects with the message the window shows.
    */
   keep(cost: WindowCost, change: CostChange): Promise<GanttCost>;
+}
+
+/** A decision as the page sends it with what it is about: what is done, by whom, in words and why. */
+export type DecisionChange = Parameters<NonNullable<GanttAppProps['onProblemSave']>>[1];
+
+/** A mark set on a task or taken off it, as the page sends it. */
+export type MarkedItem = Parameters<NonNullable<GanttAppProps['onMarkSave']>>[0];
+
+/** What people decide about the problems, kept in our database for everybody. */
+export interface DecisionsStore {
+  /**
+   * Switch a check off, on again or keep it, for a project or (null) the whole workspace.
+   *
+   * @remarks
+   * Each resolves to the decision as kept (who, when and why) and rejects with the message the window shows.
+   */
+  check(check: Pick<CheckDecision, 'rule' | 'project'>, change: DecisionChange): Promise<CheckDecision>;
+  /** Say that a problem is not one, by the facts the page read it by, or take that back. */
+  problem(problem: Pick<Dismissal, 'id' | 'facts'>, change: DecisionChange): Promise<Dismissal>;
+  /** Set a mark on a task or take it off. */
+  mark(mark: MarkedItem, change: DecisionChange): Promise<MarkedItem>;
 }
 
 /** What a report says besides the error: where it happened, as short named texts (no money, no secrets). */

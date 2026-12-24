@@ -39,6 +39,11 @@ void test('money received is recorded through the host: onPaymentSave and getRat
   assert.equal(p.onCostSave, deps.onCostSave);
 });
 
+void test('what is decided about the problems goes through the host: onProblemSave and onMarkSave wired', () => {
+  const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, {});
+  assert.deepEqual([p.onProblemSave, p.onMarkSave], [deps.onProblemSave, deps.onMarkSave]);
+});
+
 void test("the saved settings go in, and a change goes back as its shared part only, without the viewer's dark", async () => {
   const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, { lang: 'en', theme: 'dark' });
   assert.deepEqual(p.settings, { lang: 'en', theme: 'dark' });

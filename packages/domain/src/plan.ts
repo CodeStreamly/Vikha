@@ -9,6 +9,7 @@
  * it as `Money` (`money.ts`) and turns it into a number only when it answers. `apps/gantt/web` checks at compile time
  * that every shape here is one the design system accepts.
  */
+import type { CheckDecision, Dismissal, ItemMarks } from './decisions.ts';
 import type { Change, LogEntry } from './history.ts';
 import type { GanttProject } from './project.ts';
 
@@ -231,4 +232,8 @@ export interface GanttPlan {
   costs?: GanttCost[];
   /** The projects' charters; absent while Vikha keeps none. */
   charters?: GanttCharter[];
+  /** What people decided about the problems, in the order they did: the checks, the problems, what is said of a task. */
+  checks?: CheckDecision[];
+  dismissed?: Dismissal[];
+  marks?: ItemMarks;
 }

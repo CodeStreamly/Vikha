@@ -159,6 +159,9 @@ export function servicesOf({ env, db, wide, named, feed, own: ownIn }: Around, w
     get projects() {
       return workspace.parts().projects;
     },
+    get decisions() {
+      return workspace.parts().decisions;
+    },
     settings,
     agentKeys: { digest: () => own().agentKeys.digest(), keep: (digest) => own().agentKeys.keep(digest) },
     get access() {

@@ -14,6 +14,7 @@ import type { Opened } from './paymentPorts.ts';
 
 export type { AgentAccessStore, Moment, ReturnMarks, Secrets } from './accessPorts.ts';
 export type { ChangeFeed } from './changePorts.ts';
+export type { DecisionsStore, KeptDecisions } from './decisionPorts.ts';
 export type { PullFailure } from '../domain/pullFailure.ts';
 export type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from './paymentPorts.ts';
 export type { ProjectsStore } from './projectPorts.ts';

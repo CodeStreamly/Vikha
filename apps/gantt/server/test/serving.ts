@@ -32,6 +32,7 @@ import type { Services } from '../src/interface/services.ts';
 import { main, type Hooked } from '../src/commands.ts';
 import { LOG } from '../src/interface/log.ts';
 import { makeEntry } from './naming.ts';
+import { MemoryDecisions } from './decisions.ts';
 import { MemoryProjects } from './projects.ts';
 import {
   FakeNbu,
@@ -116,15 +117,13 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   for (const raw of rawItems()) cache.save(raw);
   cache.writeState({ asOf: '2026-12-03T19:40', updated: {} });
   const [payments, costs] = [kept ?? (await loadedPayments()), new MemoryCosts()];
-  const team = new TomlTeamFile(`${FIXTURES}config.toml`);
-  const projects = new MemoryProjects();
-  const sources = { tasks: new NoCredentials(cache), team, payments, clock: CLOCK, costs, projects };
-  const plans = new PlanService(sources);
+  const [team, settings] = [new TomlTeamFile(`${FIXTURES}config.toml`), new MemorySettings()];
+  const [projects, decisions, tasks] = [new MemoryProjects(), new MemoryDecisions(), new NoCredentials(cache)];
+  const plans = new PlanService({ tasks, team, clock: CLOCK, payments, costs, projects, decisions });
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
-  const settings = new MemorySettings();
-  const store = new MemoryMembers();
-  const [members, agents] = [new TeamAccess(workspace, store), accessOver()];
+  const [store, agents] = [new MemoryMembers(), accessOver()];
+  const members = new TeamAccess(workspace, store);
   return {
     plan: plans,
     planEvents: new PlanEventsService({ plans, copy: workspace, clock: CLOCK, settings }),
@@ -133,6 +132,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),
     costs: new CostsService(costs, books),
     projects: new ProjectsService({ store: projects, plans, clock: CLOCK }),
+    decisions,
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
     version: '1.4.0',
     build: 'abc1234',

@@ -37,6 +37,7 @@ import type { Newcomer } from '../src/domain/demo.ts';
 import { teamFrom, type TeamToml } from '../src/domain/team.ts';
 import { originOf, type Workspace, type WorkspaceDraft } from '../src/domain/workspace.ts';
 import type { Fixed } from '../src/domain/workspaceChange.ts';
+import { MemoryDecisions } from './decisions.ts';
 import { MemoryProjects } from './projects.ts';
 import { MemoryCosts, MemoryPayments, paymentsDoc, sourcedTasks, teamFile } from './support.ts';
 import { MemoryBelonging, MemoryWorkspaces } from './memoryWorkspaces.ts';
@@ -81,6 +82,8 @@ function isIn(span: DemoSpan, day: string): boolean {
 /** The studio a demo is filled with: the fixtures' team with Pat's seat, their payments, two tools, two members. */
 class MemoryStudio implements DemoContent {
   readonly seat = 'pm-1';
+  /** What it decided about its problems. */
+  readonly decided = { off: 'lowEvm', dismissed: 'blockedLong' } as const;
   /** The days its team was asked for. */
   readonly days: string[] = [];
   /** The spans its events were asked for. */
@@ -184,8 +187,15 @@ function trackerOf(workspace: Workspace | null): string | null {
   return originOf(workspace.settings) === 'demo' || workspace.settings.tracker.site !== '' ? 'Trackly' : null;
 }
 
+/** The records of every workspace of a copy in memory. */
+interface MemoryRecords {
+  readonly payments: MemoryPayments;
+  readonly costs: MemoryCosts;
+  readonly decisions: MemoryDecisions;
+}
+
 /** A copy over memory: its store, folders, studio, members, payments, procurements, the lines it logged, the copy. */
-export interface MemoryCopy {
+export interface MemoryCopy extends MemoryRecords {
   readonly copy: CopyWorkspace;
   /** The demo's today, which a test may move. */
   readonly calendar: { demo: string };
@@ -194,8 +204,6 @@ export interface MemoryCopy {
   readonly studio: MemoryStudio;
   readonly members: MemoryMembers;
   readonly belonging: MemoryBelonging;
-  readonly payments: MemoryPayments;
-  readonly costs: MemoryCosts;
   readonly said: string[];
   /** What the copy is kept with, for one held beside it. */
   readonly deps: CopyDeps;
@@ -203,56 +211,61 @@ export interface MemoryCopy {
   readonly door: Door;
 }
 
-/** Delete the example's money from memory, as the database does (`exampleRows.ts`). */
-function deleteExample(from: { payments: MemoryPayments; costs: MemoryCosts }, gone: ExampleRows): void {
-  const { payments, costs } = from;
-  const { by, reason } = gone.procurements;
+/** Delete the example's records from memory, as the database does (`exampleRows.ts`). */
+function deleteExample({ payments, costs, decisions }: MemoryRecords, gone: ExampleRows): void {
+  const { by, reason } = gone.recorded;
+  decisions.told = decisions.told.filter(
+    ({ entry }) => entry.by !== by || !new RegExp(reason, 'u').test(entry.comment),
+  );
   const added = [...costs.logs].filter(([, log]) => log[0]?.by === by && new RegExp(reason, 'u').test(log[0].comment));
   for (const [id] of added) for (const kept of [costs.stored, costs.gone, costs.logs]) kept.delete(id);
   for (const id of gone.payments) payments.stored.delete(id);
   if (payments.stored.size === 0) payments.fin = null;
 }
 
+/** What the parts of a workspace are made over: the records, the demo's today, and what the environment sets. */
+interface MadeOver extends MemoryRecords {
+  readonly calendar: { readonly demo: string };
+  readonly fixed: Fixed;
+}
+
+/** The parts of this workspace (null: of a copy that holds none) over memory. */
+function partsOver({ payments, costs, decisions, calendar, fixed }: MadeOver, workspace: Workspace | null): Parts {
+  const settings = workspace?.settings.team ?? {};
+  const team = { read: () => Promise.resolve(teamFrom(settings)) };
+  const zone = workspace === null ? 'UTC' : teamFrom(settings).timezone;
+  const clock = { today: () => (zone === 'UTC' ? '2026-12-03' : calendar.demo), minute: () => `now in ${zone}` };
+  const plans = new PlanService({ tasks: tasksOf(workspace), team, payments, costs, decisions, clock });
+  const books = { payments, plans, clock };
+  const projects = new ProjectsService({ store: new MemoryProjects(), plans, clock });
+  const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books), projects, decisions };
+  const own = { team, zone, clock, tracker: trackerOf(workspace), fixed: workspace === null ? {} : fixed };
+  return { plans, ...parts, ...own };
+}
+
 /** The copy opened over memory, holding the store's workspace (none by default), its environment setting these. */
 export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}): Promise<MemoryCopy> {
-  const [folders, payments, costs, studio, members, belonging] = [
+  const records = { payments: new MemoryPayments(), costs: new MemoryCosts(), decisions: new MemoryDecisions() };
+  const [folders, studio, members, belonging] = [
     new MemoryFolders(),
-    new MemoryPayments(),
-    new MemoryCosts(),
     new MemoryStudio(),
     new MemoryMembers(),
     new MemoryBelonging(),
   ] as const;
   store.leave = (id, gone) => {
-    deleteExample({ payments, costs }, gone);
+    deleteExample(records, gone);
     const stay = members.changes.filter((one) => one.workspace !== id || !gone.members.includes(one.member.email));
     members.changes.splice(0, members.changes.length, ...stay);
   };
   const said: string[] = [];
   const calendar = { demo: '2026-12-04' };
-  const partsOf = (workspace: Workspace | null): Promise<Parts> => {
-    const team = { read: () => Promise.resolve(teamFrom(workspace?.settings.team ?? {})) };
-    const zone = workspace === null ? 'UTC' : teamFrom(workspace.settings.team ?? {}).timezone;
-    const clock = { today: () => (zone === 'UTC' ? '2026-12-03' : calendar.demo), minute: () => `now in ${zone}` };
-    const plans = new PlanService({ tasks: tasksOf(workspace), team, payments, costs, clock });
-    const books = { payments, plans, clock };
-    const projects = new ProjectsService({ store: new MemoryProjects(), plans, clock });
-    const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books), projects };
-    return Promise.resolve({
-      plans,
-      ...parts,
-      team,
-      tracker: trackerOf(workspace),
-      zone,
-      clock,
-      fixed: workspace === null ? {} : fixed,
-    });
-  };
+  const partsOf = (workspace: Workspace | null): Promise<Parts> =>
+    Promise.resolve(partsOver({ ...records, calendar, fixed }, workspace));
   const say = (line: string): number => said.push(line);
   const deps = { store, belonging, files: folders, demo: studio, members, partsOf, say };
   const copy = await CopyWorkspace.open(deps, await store.first());
   const door = doorOf(copy, async (email) => (await belonging.firstOf(email)) !== null);
-  return { copy, calendar, store, folders, studio, members, belonging, payments, costs, said, deps, door };
+  return { copy, calendar, store, folders, studio, members, belonging, ...records, said, deps, door };
 }
 
 /** The copy holding a kept workspace with the fixtures' team, which no one owns yet, its environment setting these. */

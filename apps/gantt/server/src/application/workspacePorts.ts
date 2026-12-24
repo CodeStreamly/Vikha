@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What keeping the copy's workspace needs from outside: the database's workspaces and the files beside them; `ports.ts` hands them on. */
-import type { AccessRole, GanttCost, GanttReceipt, WorkspaceMember } from '@vikha/domain';
+import type { AccessRole, GanttCost, GanttReceipt, ProblemRule, WorkspaceMember } from '@vikha/domain';
 import type { Newcomer } from '../domain/demo.ts';
 import type { RawPayment, RawPaymentsDoc } from '../domain/raw.ts';
 import type { TeamToml } from '../domain/team.ts';
@@ -53,14 +53,20 @@ export interface WorkspaceEntry {
   readonly gone?: ExampleRows;
 }
 
+/** Who recorded something, and the pattern of the reason they gave. */
+interface RecordedBy {
+  readonly by: string;
+  readonly reason: string;
+}
+
 /** What tells the records of the example a workspace started from: only these are deleted with it. */
 export interface ExampleRows {
   /** Its payments' ids. */
   readonly payments: readonly string[];
   /** Its members' emails, lower case. */
   readonly members: readonly string[];
-  /** Its procurements: who added each, and the pattern of the reason they gave. */
-  readonly procurements: { readonly by: string; readonly reason: string };
+  /** Its procurements and what it decided about its problems: who recorded each, and the pattern of the reason they gave. */
+  readonly recorded: RecordedBy;
 }
 
 /** The files the workspaces keep outside the database: each one's task copy. */
@@ -176,6 +182,8 @@ export interface DemoContent {
   events(span: DemoSpan): DemoEvents;
   /** Who sees what besides the owner, the projects named as known on the day. */
   members(day: string): readonly DemoMember[];
+  /** The rule of the check the studio switched off, and of the problem it said is not one. */
+  readonly decided: { readonly off: ProblemRule; readonly dismissed: ProblemRule };
 }
 
 /** A member's role, rights or state as set, with who set them (their email) and why. */

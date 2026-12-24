@@ -15,6 +15,7 @@ import { AgentAccess } from '../../src/application/access.ts';
 import { TokenService } from '../../src/application/tokens.ts';
 import type { RawPaymentsDoc } from '../../src/domain/raw.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
+import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
 import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
@@ -36,6 +37,7 @@ import {
   makeStoredFee,
   makeTokenAsk,
 } from '../factories.ts';
+import { makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeKnown } from '../projects.ts';
 import { importedDoc, paymentsDoc } from '../support.ts';
 import { makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
@@ -109,6 +111,21 @@ async function quillbrookProject(db: Kysely<Database>, scope: Scope): Promise<vo
   await new DbProjects(db, scope).change({ id: 'acmewebsite', seen: 0 }, () => change);
 }
 
+/** What Quillbrook decided about the problems, under the ids of the copy's own project and task. */
+async function quillbrookDecisions(db: Kysely<Database>, scope: Scope): Promise<void> {
+  const store = new DbDecisions(db, scope);
+  const change = makeDecisionChange('check.off' as const, {
+    comment: 'quillbrook reason',
+    summary: 'Quillbrook decided',
+  });
+  const entry = { ...change, at: '2026-12-03T14:05' };
+  const { id, rule, facts } = makeDismissed();
+  await store.keepCheck({ rule: 'overdue', project: 'acmewebsite', entry });
+  const problem = { id, rule, facts, project: 'acmewebsite' };
+  await store.keepProblem({ ...problem, entry: { ...entry, action: 'problem.dismiss' } });
+  await store.keepMark({ item: 'AC-1', mark: 'shared', isOn: true, entry: { ...entry, action: 'item.mark' } });
+}
+
 /** Quillbrook's settings, agent key and a client it allowed, with a code exchanged for tokens on the copy's entry. */
 async function quillbrookAgents(db: Kysely<Database>, scope: Scope): Promise<Omit<Planted, 'id'>> {
   const stores = workspaceStores(db, scope);
@@ -142,6 +159,7 @@ export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   const scope = scopeFor(id);
   await quillbrookMoney(db, scope);
   await quillbrookProject(db, scope);
+  await quillbrookDecisions(db, scope);
   const agents = await quillbrookAgents(db, scope);
   const member = workspaceMember({ email: makeEmail('omar'), person: 'quillbrook-1', role: 'manager' });
   await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });

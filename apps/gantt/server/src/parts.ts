@@ -40,6 +40,7 @@ import { IcsCalendar } from './infrastructure/calendar/ics.ts';
 import { GoogleToken } from './infrastructure/calendar/token.ts';
 import { tellChanged } from './infrastructure/database/changes.ts';
 import { DbCosts } from './infrastructure/database/costs.ts';
+import { DbDecisions } from './infrastructure/database/decisions.ts';
 import { DbPayments } from './infrastructure/database/payments.ts';
 import { DbProjects } from './infrastructure/database/projects.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
@@ -160,6 +161,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const scope = scopeFor(workspace?.id ?? null);
   const payments = new DbPayments(ground.db, scope);
   const known = new DbProjects(ground.db, scope);
+  const decisions = new DbDecisions(ground.db, scope);
   const plans = new PlanService({
     tasks,
     team,
@@ -169,6 +171,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     calendar: timeOffCalendar(env, zone, calendarConsent(env, ground.isFirst)),
     costs: new DbCosts(ground.db, scope),
     projects: workspace === null ? null : known,
+    decisions,
     taskUrlBase: browseBase(siteOf(env)),
     tell: () => tellChanged({ db: ground.db, scope }),
   });
@@ -176,5 +179,5 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const money = new PaymentsService(books);
   const costs = new CostsService(new DbCosts(ground.db, scope), books);
   const projects = new ProjectsService({ store: known, plans, clock });
-  return { plans, money, costs, projects, team, tracker: trackerOf(env, tasks), zone, clock, fixed };
+  return { plans, money, costs, projects, decisions, team, tracker: trackerOf(env, tasks), zone, clock, fixed };
 }

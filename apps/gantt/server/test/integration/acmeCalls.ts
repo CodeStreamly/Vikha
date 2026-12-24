@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { makeAgentCost, makeAgentReceipt, makeEmail, CALLBACK } from '../factories.ts';
 import { makeInvitee } from '../inviting.ts';
 import { TOOLS } from '../agent.ts';
+import { makeDecisionChange } from '../decisions.ts';
 import { makeProjectChange } from '../projects.ts';
 import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest, toolsWith } from '../authorizing.ts';
 import { makeFee } from '../support.ts';
@@ -97,6 +98,16 @@ function makeAcmeRename(): Record<string, unknown> {
   return { project: { name: 'Acme Shop', code: 'SHOP' }, seen: 0, change: makeProjectChange() };
 }
 
+/** Decide as the page does: the website's check for late work, a problem that is not there, a task shared by the team. */
+async function decideEverything(browser: AcmeBrowser): Promise<void> {
+  const check = { check: { rule: 'overdue', project: 'acmewebsite' }, change: makeDecisionChange('check.off') };
+  const problem = { problem: { id: 'overdue:NO-1' }, change: makeDecisionChange('problem.dismiss') };
+  const mark = { mark: { key: 'AC-3', mark: 'shared', on: true }, change: makeDecisionChange('item.mark') };
+  await browser.send('POST /api/problems/checks', posted('/api/problems/checks', check));
+  await browser.send('POST /api/problems', posted('/api/problems', problem));
+  await browser.send('POST /api/problems/marks', posted('/api/problems/marks', mark));
+}
+
 /** Enter by name as Dana, then read every page and answer that only reads. */
 export async function readEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/who', posted('/api/who', { name: 'Dana' }));
@@ -115,6 +126,7 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   const fee = { action: 'cost.add', by: 'dev-1', comment: 'Payments 2026', summary: 'Added 300 USD' };
   await browser.send('POST /api/costs', posted('/api/costs', { cost: makeFee(), change: fee }));
   await browser.send('POST /api/projects/:id{[a-z0-9]+}', posted('/api/projects/acmewebsite', makeAcmeRename()));
+  await decideEverything(browser);
   await browser.send('POST /api/refresh', toCopy('/api/refresh', { method: 'POST' }));
   const report = { error: { name: 'TypeError', message: 'boom', stack: null }, context: {} };
   await browser.send('POST /api/errors', posted('/api/errors', report));
@@ -185,6 +197,9 @@ export function toolCalls(): (readonly [string, Readonly<Record<string, unknown>
     ['match_tracker_person', { person: null, comment: '' }],
     ['record_receipt', { ...makeAgentReceipt() }],
     ['record_cost', { ...makeAgentCost() }],
+    ['switch_check', { rule: 'overdue', project: null, to: 'off', by: 'dev-1', comment: 'agreed' }],
+    ['dismiss_problem', { problem: 'overdue:NO-1', by: 'dev-1', comment: 'agreed' }],
+    ['mark_task', { task: 'AC-3', mark: 'shared', by: 'dev-1', comment: 'agreed' }],
     ['start_update', { version: '9.9.9' }],
     ['delete_workspace', {}],
   ];

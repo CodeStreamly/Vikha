@@ -8,6 +8,7 @@ import { isDay } from '../domain/days.ts';
 import { NotFoundError } from '../application/money.ts';
 import { projectSave } from './projectBodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
+import { DecisionRefusedError } from '../domain/deciding.ts';
 import { FieldRefusedError, RefusedError } from '../domain/recording.ts';
 import { OutOfReachError } from '../domain/seen.ts';
 import { failed, json, withBody, type Ctx, type Bound } from './answering.ts';
@@ -25,13 +26,13 @@ const CURRENCY = /^[A-Z]{3,5}$/u;
 
 /** What a save is of: its answer's key, what a malformed body is not, and what a missing one is. */
 interface Saving {
-  readonly name: 'payment' | 'cost' | 'project';
+  readonly name: 'payment' | 'cost' | 'project' | 'check' | 'problem' | 'mark';
   readonly what: string;
   readonly missing: string;
 }
 
 /** Answer a save: the saved thing, or the error the page's form shows (400 malformed, 422 refused, 404, 409 stale). */
-async function saved(c: Ctx, saving: Saving, save: (text: string) => Promise<unknown>): Promise<Response> {
+export async function saved(c: Ctx, saving: Saving, save: (text: string) => Promise<unknown>): Promise<Response> {
   return withBody(c, MAX_BODY, (text) => savedAnswer(c, saving, () => save(text)));
 }
 
@@ -41,6 +42,7 @@ const REFUSALS = [
   [ConflictError, 409],
   [OutOfReachError, 403],
   [NamingRefusedError, 403],
+  [DecisionRefusedError, 403],
 ] as const;
 
 /** The field of the form a refusal is of, when it is of one. */
@@ -143,7 +145,7 @@ function reported(c: Ctx, services: Services, text: string): Response {
  *
  * @security every person - a change's author is the caller as the server knows them, never one the body names.
  */
-async function authored<C extends { readonly by: string }>(c: Ctx, services: Services, change: C): Promise<C> {
+export async function authored<C extends { readonly by: string }>(c: Ctx, services: Services, change: C): Promise<C> {
   const person = askingPerson(c, services);
   return { ...change, by: await authorOf(services.workspace, person?.email ?? null, change.by) };
 }

@@ -12,7 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { Hono } from 'hono';
-import { planSources, readPlan, refreshPlan } from '../application/planReading.ts';
+import { planSources, refreshPlan, wholePlan } from '../application/planReading.ts';
 import { NotConnectedError } from '../application/ports.ts';
 import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
 import { firstLine } from './bodies.ts';
@@ -22,6 +22,7 @@ import { consentRoutes } from './consent.ts';
 import { exportRoutes } from './exports.ts';
 import { invitationRoutes, joiningRoutes } from './invitations.ts';
 import { mcpRoutes } from './mcp.ts';
+import { decisionRoutes } from './decisions.ts';
 import { moneyRoutes } from './money.ts';
 import { oauthRoutes } from './oauth.ts';
 import type { Services, Site } from './services.ts';
@@ -53,7 +54,7 @@ function planRoutes(app: Hono<Bound>, services: Services): void {
     };
     return json(c, 200, health);
   });
-  app.get('/api/plan', async (c) => json(c, 200, await readPlan(planSources(servicesIn(c)), {}, askerIn(c, services))));
+  app.get('/api/plan', async (c) => json(c, 200, await wholePlan(planSources(servicesIn(c)), askerIn(c, services))));
   app.post('/api/refresh', async (c) => {
     try {
       return json(c, 200, await refreshPlan(planSources(servicesIn(c)), askerIn(c, services)));
@@ -91,7 +92,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   requestWorkspaceRoutes(app, served);
   switcherRoutes(app, services, served);
   const reads = [rightsRoutes, memberRoutes, invitationRoutes, matchRoutes, planRoutes, changeRoutes, exportRoutes];
-  const routes = [...reads, moneyRoutes, updateRoutes, connectionRoutes];
+  const routes = [...reads, moneyRoutes, decisionRoutes, updateRoutes, connectionRoutes];
   routes.forEach((add) => {
     add(app, services);
   });

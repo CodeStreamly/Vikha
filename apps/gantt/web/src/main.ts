@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The composition root: the session first, then the server as the source of the plan, settings, the workspace's setup, payments, procurements and the connected AI clients, wired to the page.
+ * The composition root: the session first, then the server as the source of the plan, settings, the workspace's setup, payments, procurements, decisions about problems and the connected AI clients, wired to the page.
  *
  * @remarks
  * Bundled into `dist/host.js`.
  */
-import { saveCost } from './application/costs.ts';
 import { ConnectionsKeeper, drawnAfter } from './application/connections.ts';
 import { httpConnections } from './infrastructure/httpConnections.ts';
 import { httpMembers } from './infrastructure/httpMembers.ts';
@@ -18,7 +17,8 @@ import { httpChanges } from './infrastructure/httpChanges.ts';
 import { presenceIn, pulseIn, windowsIn } from './presentation/watching.ts';
 import { openClients } from './presentation/connections.ts';
 import { open, refresh } from './application/loadPlan.ts';
-import { officialRate, savePayment } from './application/payments.ts';
+import { httpDecisions } from './infrastructure/httpDecisions.ts';
+import { savingProps } from './presentation/savingProps.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
 import { readUpdates, updateActions, type Following } from './application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
@@ -65,7 +65,6 @@ const reporter = serverReporter(fetchHere, consoleLine);
 listenUncaught(window, reporter);
 const source = httpPlanSource(fetchHere);
 const settings = httpSettings(fetchHere);
-const payments = httpPayments(fetchHere);
 const keeper = new SettingsKeeper(settings);
 const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), { settings: keeper, reporter });
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
@@ -188,9 +187,7 @@ function openPlan(session: PageSession, entered: Entered): void {
     onRefresh: () => refresh(source),
     /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
     onSettings: (reported) => keepSettings({ keeper, reporter }, reported),
-    onPaymentSave: (payment, change) => savePayment(payments, payment, change),
-    getRate: officialRate(payments, reporter),
-    onCostSave: (cost, change) => saveCost(payments, cost, change),
+    ...savingProps({ money: httpPayments(fetchHere), decisions: httpDecisions(fetchHere), reporter }),
   });
   const ready = Promise.all([people.opened, setup.opened, problems.open(reporter)]);
   const show = drawnAfter(ready, (...state: Parameters<typeof draw>) => {

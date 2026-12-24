@@ -16,9 +16,7 @@ import {
   type Settings,
 } from '@vikha/domain';
 import type { Viewer } from './seen.ts';
-
-/** The problems that say how much a person works: a week over the norm, and whose hours are on another's task. */
-const OF_LOAD: ReadonlySet<Problem['rule']> = new Set(['overNorm', 'hoursElsewhere']);
+import { isLoadRuleSeen } from './seenHours.ts';
 
 /** The problems on this day of the plan the viewer sees, by the workspace's shared settings (null: none kept). */
 export function problemsSeen(
@@ -27,5 +25,5 @@ export function problemsSeen(
   { today, settings }: { readonly today: IsoDate; readonly settings: Settings | null },
 ): Problem[] {
   const found = problemsOf({ ...seen, today }, problemSettingsOf(settings));
-  return access.areas.load === 'none' ? found.filter(({ rule }) => !OF_LOAD.has(rule)) : found;
+  return found.filter(({ rule }) => isLoadRuleSeen(access, rule));
 }

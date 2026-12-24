@@ -5,7 +5,7 @@ import type { Fixed } from '../domain/workspaceChange.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { CostsService } from './costs.ts';
 import type { PaymentsService } from './money.ts';
-import type { Clock, TeamSource } from './ports.ts';
+import type { Clock, DecisionsStore, TeamSource } from './ports.ts';
 import type { ProjectsService } from './projectChanges.ts';
 import type { PlanService } from './refresh.ts';
 import type { Belonging, DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
@@ -19,6 +19,8 @@ export interface Parts {
   readonly money: PaymentsService;
   readonly costs: CostsService;
   readonly projects: ProjectsService;
+  /** What was decided about the plan's problems. */
+  readonly decisions: DecisionsStore;
   readonly team: TeamSource;
   /** The connected tracker's name, as the workspace calls it; null when no tracker is set to pull. */
   readonly tracker: string | null;
@@ -46,8 +48,14 @@ export interface CopyDeps {
   readonly isBeside?: boolean;
 }
 
+/** What holds the parts over the workspace the copy has now. */
+export interface PartsHolder {
+  /** The parts as they are now. */
+  parts(): Parts;
+}
+
 /** A clock that always reads the time of the workspace the copy's workspace holds now, so a schedule follows a change. */
-export function heldClock(copy: { parts(): Parts }): Clock {
+export function heldClock(copy: PartsHolder): Clock {
   return { today: () => copy.parts().clock.today(), minute: () => copy.parts().clock.minute() };
 }
 

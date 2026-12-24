@@ -229,3 +229,34 @@ test('the rollback of the projects’ changes stops while a code or a line of a 
     assert.deepEqual(rows, [{ project: 'app', name: 'App' }]);
   });
 }, 120_000);
+
+/** The migration that keeps what people decide about the problems. */
+const DECISIONS = '20261223094737_problem_decisions.sql';
+
+test('the rollback of the decisions stops while one is kept in any of its tables, then drops all three', async () => {
+  await withWorkspace(async (db, _url, id) => {
+    for (const file of newerThan(DECISIONS)) await rollBack(db, file);
+    const message =
+      'problem_checks, problem_dismissals or item_marks holds a decision; keep this migration while any exists';
+    const said = sql`${id}::uuid, now(), 'pm-1', 'said', 'agreed'`;
+    const kept = [
+      sql`insert into problem_checks (workspace_id, at, by_person, summary, comment, rule, action)
+        values (${said}, 'overdue', 'check.off')`,
+      sql`insert into problem_dismissals (workspace_id, at, by_person, summary, comment, problem, rule, facts, action)
+        values (${said}, 'overdue:AC-1', 'overdue', '', 'problem.dismiss')`,
+      sql`insert into item_marks (workspace_id, at, by_person, summary, comment, item, mark, is_on)
+        values (${said}, 'AC-1', 'shared', true)`,
+    ];
+    for (const row of kept) {
+      await row.execute(db);
+      await assert.rejects(rollBack(db, DECISIONS), { message });
+      await sql`truncate problem_checks, problem_dismissals, item_marks`.execute(db);
+    }
+    await rollBack(db, DECISIONS);
+    const { rows } = await sql<{ gone: boolean }>`select to_regclass('public.problem_checks') is null
+      and to_regclass('public.problem_dismissals') is null and to_regclass('public.item_marks') is null as gone`.execute(
+      db,
+    );
+    assert.deepEqual(rows, [{ gone: true }]);
+  });
+}, 120_000);

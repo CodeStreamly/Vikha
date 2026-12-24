@@ -61,10 +61,14 @@ interface Recording {
   readonly today: string;
 }
 
-/** The changes that ask no reason, since their summary says it all: the «Undo» of a delete, and money not come. */
+/**
+ * The changes that ask no reason, since their summary says it all: the «Undo» of a delete, money not come, a check
+ * switched, a problem taken back and a mark on a task.
+ */
 const SELF_TOLD: ReadonlySet<string> = new Set([
   ...['receipt.restore', 'cost.restore'],
   ...['payment.notCome', 'payment.unsaid'],
+  ...['check.off', 'check.on', 'check.keep', 'problem.return', 'item.mark'],
 ]);
 
 /** What is wrong with who makes a change or with why; null when nothing is. */

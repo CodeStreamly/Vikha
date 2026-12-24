@@ -34,6 +34,8 @@ const NEEDS: readonly Need[] = [
   { method: 'GET', path: /^\/api\/changes$/, area: 'chart', level: 'view' },
   { method: 'GET', path: /^\/api\/export$/, area: 'chart', level: 'view' },
   { method: 'POST', path: /^\/api\/refresh$/, area: 'chart', level: 'view' },
+  { method: 'POST', path: /^\/api\/problems(\/checks)?$/, area: 'chart', level: 'view' },
+  { method: 'POST', path: /^\/api\/problems\/marks$/, area: 'chart', level: 'edit' },
   { method: 'PUT', path: /^\/api\/settings$/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/workspace$/, area: 'settings', level: 'view' },
   { method: 'PUT', path: /^\/api\/workspace$/, area: 'settings', level: 'edit' },

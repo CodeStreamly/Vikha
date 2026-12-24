@@ -10,7 +10,7 @@
  *
  * @security one without the load area - who logged how much and on which day is told only of themselves
  */
-import type { Worklog } from '@vikha/domain';
+import type { Access, ProblemRule, Worklog } from '@vikha/domain';
 
 /** Nobody of the plan: whose hours those are is not told. */
 const UNTOLD = '';
@@ -30,4 +30,12 @@ export function hoursUntold(worklogs: readonly Worklog[], person: string | null)
     byTask.set(log.key, together(byTask.get(log.key) ?? { ...log, hours: 0 }, log));
   }
   return [...own, ...byTask.values()];
+}
+
+/** The rules of the problems that say how much a person works: a week over the norm, and whose hours are on another's task. */
+const OF_LOAD: ReadonlySet<string> = new Set<ProblemRule>(['overNorm', 'hoursElsewhere']);
+
+/** Whether one with this access is told of the problems of this rule: those about a person's load only with its area. */
+export function isLoadRuleSeen({ areas }: Access, rule: string): boolean {
+  return areas.load !== 'none' || !OF_LOAD.has(rule);
 }

@@ -37,6 +37,7 @@ import {
 } from '@vikha/domain';
 import { PAYMENTS_NOTE } from './placing.ts';
 import { historyStartOf, paymentsChanged } from './planDates.ts';
+import { withDecisionsSeen } from './seenDecisions.ts';
 import { withRuledParts } from './seenFields.ts';
 import { hoursUntold } from './seenHours.ts';
 import { TIME_OFF_NOTE } from './timeOff.ts';
@@ -219,7 +220,8 @@ export function planSeen(plan: GanttPlan, viewer: Viewer): GanttPlan {
   const placed = projects === 'all' ? told : inProjects(told, projects);
   const paid = areas.money === 'none' ? withoutMoney(placed, viewer) : placed;
   const logged = areas.load === 'none' ? { ...paid, worklogs: hoursUntold(paid.worklogs, viewer.person) } : paid;
-  const peopled = projects === 'all' ? logged : withPeopleNamed(logged, viewer.person);
+  const decided = withDecisionsSeen(logged, viewer.access);
+  const peopled = projects === 'all' ? decided : withPeopleNamed(decided, viewer.person);
   const historyStart = historyStartOf(peopled.items, plan.today);
   return withRuledParts({ ...peopled, historyStart, timeOff: daysSeen(peopled.timeOff, viewer) });
 }

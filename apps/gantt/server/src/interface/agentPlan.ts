@@ -11,7 +11,7 @@
  */
 import type { LeftOut, TaskStatus } from '@vikha/domain';
 import { z } from 'zod';
-import { planSources, readPlan, refreshPlan, refreshSummary } from '../application/planReading.ts';
+import { leftToAct, planSources, readPlan, refreshPlan, refreshSummary } from '../application/planReading.ts';
 import { NotConnectedError } from '../application/ports.ts';
 import type { Narrowed, PlanAsk } from '../domain/planAsk.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -80,8 +80,9 @@ async function refreshed(
   { answer }: z.infer<typeof REFRESH_ASK>,
   caller: Caller,
 ): Promise<unknown> {
+  const [sources, asker] = [planSources(services), askerOf(caller)];
   try {
-    return await (answer === 'summary' ? refreshSummary : refreshPlan)(planSources(services), askerOf(caller));
+    return answer === 'summary' ? await refreshSummary(sources, asker) : leftToAct(await refreshPlan(sources, asker));
   } catch (error) {
     if (error instanceof NotConnectedError) throw new RefusedError(error.message);
     services.reporter.report(error, { source: 'mcp' });
@@ -94,8 +95,9 @@ export const READINGS: readonly Registering[] = [
   tool({
     ...{ name: 'read_plan', title: 'Read the plan and its problems', hints: READS, need: CHART, input: PLAN_ASK },
     description:
-      'The plan as the chart draws it; its problems, the very list the page shows for this person, each with its ' +
-      'rule, what it is about and its figures (problems); and what could not be read or placed while building it ' +
+      'The plan as the chart draws it; its problems left to act on, the very list the page shows for this person, each ' +
+      'with its rule, what it is about and its figures (problems), those the team decided about left out (the plan’s ' +
+      'checks, dismissed and marks say who decided and why); and what could not be read or placed while building it ' +
       '(notes). The whole plan is long: name only what the question needs. A project: projects. One task: task. The ' +
       'person’s own tasks: mine. A colleague’s: people. A month or week: from and to. What is late: overdue. Filters ' +
       'given together must all hold; a parent does not come with its children. A task’s blockedBy names the tasks ' +
@@ -133,8 +135,8 @@ export const REFRESH: Registering = tool({
   ...{ name: 'refresh_plan', title: 'Pull the tasks again and rebuild the plan', input: REFRESH_ASK, need: CHART },
   description:
     'Reads the task tracker again, as the page’s Refresh does. answer: summary says in short when the tasks were ' +
-    'read, how many there are, how many were added, changed or removed since the last read, how many problems the ' +
-    'plan has (problemCount) and what could not be read or placed (notes); read_plan then gives what of the plan you ' +
+    'read, how many there are, how many were added, changed or removed since the last read, how many problems are ' +
+    'left to act on (problemCount) and what could not be read or placed (notes); read_plan then gives what of the plan you ' +
     'need. answer: plan gives the whole plan, which is long. Name the one you want: without it the answer is the ' +
     'plan today, and becomes the summary no sooner than two weeks after the release that brought this choice.',
   hints: { ...ADDS, idempotentHint: true, openWorldHint: true },

@@ -66,4 +66,5 @@ export const STUDIO: DemoContent = {
   team,
   events,
   members,
+  decided: { off: 'dayOff', dismissed: 'duplicate' },
 };

@@ -6,8 +6,9 @@
  *
  * @remarks
  * The example's own records are told from a person's by what put them in, never by who: the owner sits in the seat the
- * example's changes are made from. A payment is the example's when the invented studio names its id; a procurement,
- * when it was added for one of the example's reasons; a member, when the studio names their email. Its tasks and
+ * example's changes are made from. A payment is the example's when the invented studio names its id; a procurement and a
+ * decision about a problem, when it was recorded for one of the example's reasons; a member, when the studio names their
+ * email. Its tasks and
  * projects are kept nowhere: they go with the workspace's origin. A record of the example goes with whatever people
  * changed in it: it hangs on projects and people that are no more, and a payment kept could never be deleted. The page
  * says so before it asks. A record a person added stays as it is.
@@ -30,7 +31,7 @@ export function exampleLeaving(content: DemoContent, { by, today, caughtUpTo }: 
   const gone = {
     payments: payments.map(({ id }) => id),
     members: content.members(upTo).map(({ email }) => email.toLowerCase()),
-    procurements: { by: content.seat, reason: EXAMPLE_REASON },
+    recorded: { by: content.seat, reason: EXAMPLE_REASON },
   };
   const summary = 'Deleted the example the workspace started from, with the changes made to it';
   return { by: by.toLowerCase(), comment: '', summary, gone };

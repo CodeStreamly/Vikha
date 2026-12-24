@@ -8,7 +8,7 @@ import type { CredentialKind } from '../application/accessPorts.ts';
 import type { ChangesService } from '../application/changes.ts';
 import type { CostsService } from '../application/costs.ts';
 import type { PaymentsService } from '../application/money.ts';
-import type { AgentKeys, ErrorReporter, Moment, SettingsStore } from '../application/ports.ts';
+import type { AgentKeys, DecisionsStore, ErrorReporter, Moment, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
 import type { PlanEventsService } from '../application/planEvents.ts';
 import type { ProjectsService } from '../application/projectChanges.ts';
@@ -77,6 +77,8 @@ export interface Services {
   readonly match: TrackerMatchService;
   /** What each project is called, and the changes to it. */
   readonly projects: ProjectsService;
+  /** What was decided about the plan's problems. */
+  readonly decisions: DecisionsStore;
   /** The copy's workspace these are of: whether it holds one, and its delete. */
   readonly workspace: CopyWorkspace;
 }

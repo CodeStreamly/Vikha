@@ -27,8 +27,16 @@ export const SEEN = z.number().int().min(0);
 /** Who, why and what: the fields every change has besides its action. */
 export const CHANGE = { by: z.string(), comment: z.string(), summary: z.string() };
 
+/** A change's fields: one of these actions, who, why and what. */
+type ChangeFields<A extends string> = typeof CHANGE & { readonly action: z.ZodEnum<{ [Action in A]: Action }> };
+
+/** A change by one of these actions, with who, why and what. */
+export function changeBy<A extends string>(actions: readonly A[]): z.ZodObject<ChangeFields<A>> {
+  return z.object({ action: z.enum(actions), ...CHANGE });
+}
+
 /** A change to a procurement. */
-const COST_CHANGE = z.object({ action: z.enum(['cost.add', 'cost.edit', 'cost.delete', 'cost.restore']), ...CHANGE });
+const COST_CHANGE = changeBy(['cost.add', 'cost.edit', 'cost.delete', 'cost.restore']);
 
 /** A settings save: the document and the version the page read (null when there was none). */
 const SETTINGS_SAVE = z

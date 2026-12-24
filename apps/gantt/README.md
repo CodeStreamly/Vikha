@@ -229,7 +229,7 @@ sign-in, an invitation or a member's rights. A field added to a record is in no 
 
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`: MCP over stateless Streamable HTTP,
 with tools over the same use cases as the page (read the plan, the team, the payments, the procurements, a rate
-and the updates; refresh the plan, record money received or a procurement). Two tools wait on a person, never on the agent
+and the updates; refresh the plan, record money received or a procurement, decide about a problem). Two tools wait on a person, never on the agent
 alone (`src/interface/agentAsks.ts`): `start_update` asks the person in the client's own form (MCP elicitation) and
 starts the update only on their yes; `delete_workspace`, with the copy's own key, deletes nothing and opens the page
 `/workspace/delete` in the person's browser when the client can (elicitation's url mode), else gives its link. A
@@ -258,6 +258,16 @@ week it keeps, and `filter.leftOut.problems` says how many it left out. A projec
 for no milestone's day and no schedule; a missing charter is told only once the plan holds `charters`, which it does not
 while Vikha keeps none. Work that is done or canceled raises nothing about its dates, hours or people. That the rules
 agree with the design system's own is a test (`server/test/architecture/problems.test.ts`).
+
+What the team decides about them is kept, each decision with who, when and why, and never written over: a check
+switched off, on again or kept, for a project or the whole workspace (`POST /api/problems/checks`, `switch_check`); a
+problem that is not one, or taken back (`POST /api/problems`, `dismiss_problem`), which is listed again once the facts
+it rested on change; and a mark on a task, a milestone that lives without a date or a task the whole team shares
+(`POST /api/problems/marks`, `mark_task`). Whoever may edit the area a problem belongs to decides about it (money for a
+payment's, the chart for the rest); a check of the whole workspace also needs the settings area. The plan carries the
+decisions its reader may see (`checks`, `dismissed`, `marks`; `server/src/domain/seenDecisions.ts`): the page gets
+every problem with them and shows those decided about apart, an agent is told only the ones left to act on
+(`leftToAct` in `server/src/application/planReading.ts`). The example decides about a few of its own, and they go with it.
 
 Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
 are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it
@@ -432,7 +442,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             updates.ts (the version and the newest release), updating.ts (the updater's run),
                             background.ts (the jobs: the tracker's sync on a schedule), changes.ts (the marks an open
                             page follows), planReading.ts (the plan and its problems as a person reads them),
-                            exporting.ts (the workspace or a project as a file)
+                            decisions.ts (deciding about the problems), exporting.ts (the workspace or a project as a file)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
                             Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), google/ (a copy's own sign-in),
                             calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
@@ -441,13 +451,14 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
   src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set
   src/interface/            Hono: http.ts (the page, /api/plan, /api/refresh, /health), money.ts (/api/settings,
                             /api/payments/<id>, /api/costs, /api/rates, /api/errors), updates.ts (/api/updates),
+                            decisions.ts (/api/problems, its checks and marks: what is decided about the problems),
                             changes.ts (/api/changes, the stream that tells an open page something changed),
                             connections.ts (/api/connections, the connected AI clients),
                             invitations.ts (/api/invitations, a person invited by a link and joining with it),
                             exports.ts (/api/export), exportFile.ts (the exported file as it is read),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
-                            mcp.ts (/mcp for agents), agentTools.ts, agentPlan.ts, agentRecords.ts, agentAsks.ts (its tools,
-                            those a person confirms last), agentToolSpec.ts, agentAnswers.ts (what they share),
+                            mcp.ts (/mcp for agents), agentTools.ts, agentPlan.ts, agentRecords.ts, agentDecisions.ts, agentAsks.ts
+                            (its tools, those a person confirms last), agentToolSpec.ts, agentAnswers.ts (what they share),
                             agentKey.ts (a workspace's agent key), oauth.ts (the sign-in's discovery, registration
                             and tokens), consent.ts (/mcp/authorize, /connect and the consent window's answers), workspace.ts
                             (/api/workspace, the settings the copy runs on, read and saved with why;
@@ -465,15 +476,15 @@ web/src/                    the page (TypeScript)
                             rules.ts (the server's problems and the shared domain's rules, as GanttApp takes them),
                             earnedFigures.ts (its earned value, in the design system's names),
                             changes.ts (following what others change), rereading.ts and again.ts (the page read again after one),
-                            problems.ts (where problems go, for every member),
+                            problems.ts (where problems go, for every member), decisions.ts (deciding about the problems),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
                             signInPage.ts (the page a sign-in ends on), invitation.ts (inviting by a link, joining with it),
                             workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
                             setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
                             server, the parts the page keeps)
   infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpEntry.ts,
-                            httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts and workspaceAnswer.ts (the server)
-  presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
+                            httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts, httpDecisions.ts and workspaceAnswer.ts (the server)
+  presentation/ganttPage.ts mounts the design system's GanttApp, savingProps.ts what it saves through; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts WorkspaceDeletePage, signInHere.ts the ways in for a person not signed in on either;
                             invitation.ts SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps;
                             noWorkspace.ts NoWorkspacePage; arriving.ts picks the page's screen: no workspace here, an

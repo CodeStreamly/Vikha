@@ -38,6 +38,13 @@ test('a plan names its projects’ teams, assignees, owners and whoever logged h
   assert.deepEqual([...peopleNamed(plan)], named);
 });
 
+test('a plan names whoever decided about its problems', () => {
+  const said = { rule: 'overdue', project: null, at: '2026-12-03T14:05', comment: 'agreed' };
+  const dismissed = [{ ...said, id: 'overdue:AC-1', facts: '', returned: false, by: 'dismisser' }];
+  const plan = makePlan({ checks: [{ ...said, on: false, by: 'switcher' }], dismissed });
+  assert.deepEqual([...peopleNamed(plan)], ['switcher', 'dismisser']);
+});
+
 test('a plan without money names the people of its work, and an empty one nobody', () => {
   assert.deepEqual([[...peopleNamed(makePlan({ items: [makeWork()] }))], [...peopleNamed(makePlan())]], [['dana'], []]);
 });
