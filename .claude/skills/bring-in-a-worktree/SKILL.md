@@ -9,8 +9,11 @@ On the owner's Mac, the main session hands each task to the `worker` subagent (`
 `isolation: worktree`), which works in its own git worktree. Claude Code names it and calls
 `scripts/worktree_create.sh`, which makes `.claude/worktrees/<name>` on branch `worktree-<name>` and runs
 `bash scripts/setup.sh` there. A name is never reused before its branch is merged: Claude Code overwrites the
-branch `worktree-<name>` without checking. The main session gives each worker its board issue number in the
-brief, and the outside facts the work needs (`agents/context7.md`); the tie between the work and the issue is the
+branch `worktree-<name>` without checking. The brief stands on its own: the task's board issue number, what it
+may change and what it leaves alone, the outside facts the work needs (`agents/context7.md`), and that its report
+follows `.claude/agents/worker.md`; a helper that only reads gets `model: sonnet` and a task that says to change
+nothing (`agents/parallel-work.md`). A worker runs at medium effort, raised for one task only when its result shows
+the need. The tie between the work and the issue is the
 commit footer (every feat, fix or perf commit says
 `Refs #<n>`, the last one `Closes #<n>`; `workflow/commit-messages.md`). In its worktree an agent changes files and
 checks them with the stages' own commands, and never commits, pushes, merges or touches another branch: the gate

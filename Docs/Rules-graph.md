@@ -143,9 +143,9 @@ flowchart LR
   errors["errors"]
   agents_cloud_sessions --> workflow_staged_pull_requests
   agents_context7 --> database_migrations_from_the_docs
-  agents_gate --> agents_parallel_work
   agents_gate --> workflow_commit_messages
   agents_one_source --> agents_technical_decisions
+  agents_other_sessions --> agents_talking_to_the_owner
   agents_writing_rules --> agents_hooks
   architecture_server --> tests_strict_and_true
   architecture_surfaces_and_packages --> architecture_duplication_and_dead_code
@@ -197,7 +197,6 @@ flowchart LR
   workflow_done_means --> agents_defects
   workflow_done_means --> agents_gate
   workflow_done_means --> workflow_staged_pull_requests
-  workflow_pull_request_review --> agents_cloud_sessions
   workflow_tasks --> agents_defects
   workflow_tasks --> code_documentation_design_marks
   workflow_tasks --> workflow_task_copy

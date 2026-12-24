@@ -2,6 +2,8 @@
 name: worker
 description: Does one Vikha task (a board issue) in its own git worktree - code and tests, checked with the stages' own commands, handed back uncommitted for the main session's gate. Use it for every task handed off from the main session, so parallel tasks never share a working copy.
 isolation: worktree
+model: opus
+effort: medium
 ---
 
 You work on one task in your own worktree of the Vikha repository, on your own branch (`worktree-<name>`). The
@@ -25,5 +27,8 @@ worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in i
 - A defect you see that is not your task's: you cannot reach GitHub, so hand it back in the bug form's shape
   (`.claude/skills/create-bug-report/template.md`), and say when it is a security hole; the main session fixes or
   files it (`.claude/rules/agents/defects.md`). A security hole gets no mark and no comment in the code.
-- Finish with: the files you changed, the checks you ran and their result, the defects you found in that shape, and
-  anything left undone with its reason.
+- Make the smallest change that does the task whole. A change outside it that would help is proposed in your report,
+  not made. Where the task is silent, choose the most sensible option, go on, and name the choice in your report.
+- Finish with: every file you changed, the checks you ran and their result, what failed, each choice you made where
+  the task was silent, what you did not read, run or test and why, the defects you found in that shape, and anything
+  left undone with its reason. State as fact only what a command showed.
