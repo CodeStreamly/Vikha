@@ -28,6 +28,7 @@ import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
+import { DbVisits } from '../../src/infrastructure/database/visits.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { NodeSecrets, SystemMoment } from '../../src/infrastructure/secrets.ts';
@@ -191,6 +192,7 @@ export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });
   await new DbProfiles(db, scope).keep(makeEmail(), { name: 'Dana Quillbrook' });
   await quillbrookInvitation(db, id);
+  await new DbVisits(db).keep(id, makeEmail(), '2026-12-03');
   return { id, ...agents };
 }
 

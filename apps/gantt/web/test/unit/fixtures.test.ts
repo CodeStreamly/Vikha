@@ -177,13 +177,14 @@ void test('a match offer is Trackly’s Dana and Pat, nobody matched and asked; 
   );
 });
 
-void test('a workspace row is Acme, open, entered by Dana as its owner; fresh each call, an override its field only', () => {
+void test('a workspace row is Acme, open, entered by Dana as its owner, alone in it and in last on 7 December; fresh each call, an override its field only', () => {
   const row = makeWorkspaceRow();
   const names = { id: 'ws-1', name: 'Acme', logo: null };
+  const comings = { person: null, members: 1, lastIn: '2026-12-07' };
   assert.deepEqual(
     [row, row === makeWorkspaceRow(), makeWorkspaceRow({ current: false })],
     [
-      { ...names, email: 'dana@acme.example', role: 'owner', url: null, current: true, expired: false },
+      { ...names, ...comings, email: 'dana@acme.example', role: 'owner', url: null, current: true, expired: false },
       false,
       { ...makeWorkspaceRow(), current: false },
     ],

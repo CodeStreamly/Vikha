@@ -17,6 +17,13 @@ import { MemoryEnteredNames } from './naming.ts';
 import { folder, KeptReports, services } from './serving.ts';
 import { browsing, makeMembership, MemorySwitcherWorkspaces, type Browser } from './switching.ts';
 
+/** The switcher's app: the app itself, its page's folder, and the workspaces it meets. */
+interface SwitcherApp {
+  readonly app: ReturnType<typeof makeApp>;
+  readonly root: string;
+  readonly workspaces: MemorySwitcherWorkspaces;
+}
+
 /** Where the people entered by name belong: Acme's owner and a member of Quillbrook. */
 function makeNamedMemberships(): Membership[] {
   return [
@@ -50,11 +57,8 @@ function ledTo(address: string): Addressed | null {
   return ADDRESSED.find((one) => one.address === (LEFT.get(address) ?? address)) ?? null;
 }
 
-/** The app over Acme and Quillbrook as {@link browserOn} browses it, and its page's folder. */
-export async function switcherApp(
-  over: Partial<Services> = {},
-  around: Around = {},
-): Promise<{ readonly app: ReturnType<typeof makeApp>; readonly root: string }> {
+/** The app over Acme and Quillbrook as {@link browserOn} browses it, its page's folder and its workspaces. */
+export async function switcherApp(over: Partial<Services> = {}, around: Around = {}): Promise<SwitcherApp> {
   const root = folder();
   const base = await services(root, new KeptReports());
   await base.workspace.enter(nameEmail('Ola'));
@@ -83,7 +87,7 @@ export async function switcherApp(
     at: (address: string) => Promise.resolve(ledTo(address)),
     switcher: new WorkspaceSwitcher(workspaces),
   };
-  return { app: makeApp(first, { static: root, hosts: new Set(around.hosts) }, served), root };
+  return { app: makeApp(first, { static: root, hosts: new Set(around.hosts) }, served), root, workspaces };
 }
 
 /**
@@ -96,6 +100,12 @@ export async function browserOn(
   around: Around = {},
 ): Promise<Browser> {
   return browsing((await switcherApp(over, around)).app, kept);
+}
+
+/** A row as the browser is answered it: Acme, under Ola's name, its owner's, entered today, not open. */
+export function makeListedRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  const row = { id: 'workspace-1', name: 'Acme', address: 'acme', logo: null, email: null, person: 'Ola' };
+  return { ...row, role: 'owner', members: 1, lastIn: '2026-12-07', current: false, expired: false, ...over };
 }
 
 /** The switcher's rows as the browser is answered. */

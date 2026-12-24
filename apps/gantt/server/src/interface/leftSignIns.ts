@@ -11,10 +11,10 @@ import type { ErrorReporter } from '../application/ports.ts';
 import { enteredWith, type KeptSignIn } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import { requestFields, type Bound, type Ctx } from './answering.ts';
-import { cookieIn, cookiesAfter, sentCookies } from './cookies.ts';
+import { cookieIn, cookieOf, cookiesAfter, sentCookies } from './cookies.ts';
 import { MOST, pastBound } from './signInBound.ts';
-import { droppedLine, nameOf, roomOf, signInsIn } from './signInCookies.ts';
-import { chosenSignIn, enteringLines, lastOfEach, nowOf, OPEN, signInOf } from './signIns.ts';
+import { droppedLine, nameOf, roomOf, signInLine, signInsIn } from './signInCookies.ts';
+import { chosenSignIn, enteringLines, lastOfEach, nowOf, OPEN, openLine, signInOf } from './signIns.ts';
 
 /** A sign-in just made, and the workspace it entered; null when it entered none. */
 interface Entering {
@@ -46,19 +46,41 @@ function sentSignIns(c: Ctx): KeptSignIn[] {
   return signInsIn(sentCookies(c));
 }
 
+/** The lines that drop the cookies this sign-in takes the place of, their sessions ended with those of the ones `left`. */
+async function replacing(
+  c: Ctx,
+  reporter: ErrorReporter,
+  { signIn, left }: { readonly signIn: KeptSignIn; readonly left: readonly KeptSignIn[] },
+): Promise<string[]> {
+  const before = sentSignIns(c).filter(({ slot }) => slot === signIn.slot);
+  await endSessions(c, reporter, [...before, ...left]);
+  return before.filter((one) => nameOf(one) !== nameOf(signIn)).map((one) => droppedLine(one));
+}
+
 /** The Set-Cookie lines that keep this sign-in among the browser's own, the sessions it takes the place of ended. */
 export async function entering(
   c: Ctx,
   reporter: ErrorReporter,
   { signIn, workspace }: Entering,
 ): Promise<readonly string[]> {
-  const sent = sentSignIns(c);
-  const held = lastOfEach(c, sent);
+  const held = lastOfEach(c, sentSignIns(c));
   const { dropped } = enteredWith(held, signIn, workspace);
-  const before = sent.filter(({ slot }) => slot === signIn.slot);
-  await endSessions(c, reporter, [...before, ...held.filter(({ slot }) => dropped.includes(slot))]);
-  const replaced = before.filter((one) => nameOf(one) !== nameOf(signIn));
-  return [...replaced.map((one) => droppedLine(one)), ...enteringLines(held, signIn, workspace)];
+  const left = held.filter(({ slot }) => dropped.includes(slot));
+  return [...(await replacing(c, reporter, { signIn, left })), ...enteringLines(held, signIn, workspace)];
+}
+
+/**
+ * The Set-Cookie lines that keep this sign-in, just made and with nothing entered, and leave no workspace open, for its
+ * person to choose one (#388).
+ *
+ * @remarks
+ * What the browser entered with the same name or account before is forgotten with the sign-in this one replaces: that is
+ * how the next request tells a person who has yet to choose (`signIns.ts`).
+ */
+export async function choosing(c: Ctx, reporter: ErrorReporter, signIn: KeptSignIn): Promise<readonly string[]> {
+  const replaced = await replacing(c, reporter, { signIn, left: [] });
+  const closed = cookieOf(c, OPEN) === undefined ? [] : [openLine(null)];
+  return [...replaced, signInLine(signIn), ...closed];
 }
 
 /**

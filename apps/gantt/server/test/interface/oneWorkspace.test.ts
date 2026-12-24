@@ -6,26 +6,34 @@
  * @remarks
  * Called without a socket, by a browser that keeps its cookies. The copy runs on its own machine and holds Acme
  * (`workspace-1`) only; whoever enters by name is its owner. With sign-in set up, a live session `access-1` kept the
- * way a browser kept it before it kept several is let in as belonging to the copy; Acme's team has Dana, not Nadia.
+ * way a browser kept it before it kept several is let in as belonging to the copy; Acme's team has Dana, not Nadia. So
+ * two people are in Acme once Ola entered, Dana alone before; an app of one workspace keeps no day anybody came in.
  */
 import assert from 'node:assert/strict';
+import { workspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
+import { TeamAccess } from '../../src/application/teamAccess.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import { CountingSecrets } from '../access.ts';
-import { openCopy, openKeptCopy } from '../copying.ts';
+import { MemoryMembers, openCopy, openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 import { browsing, makeMembership, type Answer, type Browser } from '../switching.ts';
 
-/** The switcher's one row: Acme, under Ola's name, hers, open. */
-const ACME_ROW = { ...makeMembership({ id: 'workspace-1' }), email: null, current: true, expired: false };
+/** The switcher's one row: Acme, under Ola's name, hers, open, two people in it and no day kept. */
+function makeAcmeRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  const said = { email: null, person: 'Ola', members: 2, lastIn: null };
+  return { ...makeMembership({ id: 'workspace-1' }), ...said, current: true, expired: false, ...over };
+}
 
-/** A browser on the app over Acme alone, Ola entered by name. */
-async function olaOnAcme(): Promise<Browser> {
+/** A browser on the app over Acme alone, whose team keeps these members of its own (none by default), Ola entered by name. */
+async function olaOnAcme(members = new MemoryMembers()): Promise<Browser> {
   const root = folder();
-  const browser = browsing(makeApp(await services(root, new KeptReports()), { static: root, hosts: new Set() }));
+  const acme = await services(root, new KeptReports());
+  const served = { ...acme, team: new TeamAccess(acme.workspace, members) };
+  const browser = browsing(makeApp(served, { static: root, hosts: new Set() }));
   await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
   return browser;
 }
@@ -38,10 +46,18 @@ test('AC1: the one workspace is listed under the name entered, with the role the
     [
       200,
       {
-        workspaces: [ACME_ROW],
+        workspaces: [makeAcmeRow()],
       },
     ],
   );
+});
+
+test('#388 AC1: who is only invited is not among the people of the one workspace', async () => {
+  const members = new MemoryMembers();
+  const zora = workspaceMember({ email: makeEmail('zora'), person: null, role: 'member', state: 'invited' });
+  await members.keep('workspace-1', { member: zora, by: makeEmail(), note: '' });
+  const [, answer] = await (await olaOnAcme(members))({ path: '/api/workspaces' });
+  assert.deepEqual(answer, { workspaces: [makeAcmeRow()] });
 });
 
 test('AC5: a switch to a workspace the app does not serve is 403', async () => {
@@ -61,7 +77,7 @@ test('AC4: «Add» is refused where the app serves one workspace, no address is 
       [200, { ok: false }, []],
       [422, { error: 'This copy serves one workspace' }, []],
       {
-        workspaces: [ACME_ROW],
+        workspaces: [makeAcmeRow()],
       },
     ],
   );
@@ -84,7 +100,7 @@ async function listedFor(over: { readonly empty: boolean; readonly email: string
 test('AC1: the session kept before, which entered nothing, is listed the one workspace when its person is in its team', async () => {
   assert.deepEqual(await listedFor({ empty: false, email: makeEmail() }), [
     200,
-    { workspaces: [{ ...ACME_ROW, email: makeEmail(), role: 'member', current: false }] },
+    { workspaces: [makeAcmeRow({ email: makeEmail(), person: null, role: 'member', members: 1, current: false })] },
     [],
   ]);
 });

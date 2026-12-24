@@ -6,12 +6,15 @@
  *
  * @remarks
  * Called without a socket, as the router answers. The sign-in server is in memory (`test/signingIn.ts`): Dana signs in
- * with `access-1`; the browser kept her account's `access-0` before, live or run out. She enters Acme (`workspace-1`).
+ * with `access-1`; the browser kept her account's `access-0` before, live or run out. She enters Acme (`workspace-1`),
+ * the one workspace of Ola's too, so a sign-in opens it.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { KeptSignIn } from '../../src/application/switcher.ts';
+import type { Membership } from '../../src/application/workspacePorts.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 import type { Services } from '../../src/interface/services.ts';
 import { slotFor } from '../../src/interface/signIns.ts';
 import { CountingSecrets } from '../access.ts';
@@ -20,7 +23,7 @@ import { makeEmail } from '../factories.ts';
 import { KeptReports } from '../serving.ts';
 import { makeSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 import { browserOn } from '../switcherApp.ts';
-import { keptCookie, makeEntered, makeKeptSignIn, type Answer, type Browser } from '../switching.ts';
+import { keptCookie, makeEntered, makeKeptSignIn, makeMembership, type Answer, type Browser } from '../switching.ts';
 
 /** An account's sign-in kept with this session, Acme entered with it: Dana's own by default. */
 function makeAccount(over: Partial<KeptSignIn> = {}, session = makeSession({ access: 'access-0' })): KeptSignIn {
@@ -29,16 +32,23 @@ function makeAccount(over: Partial<KeptSignIn> = {}, session = makeSession({ acc
   return makeKeptSignIn({ slot: slotFor('account', 'person-1'), way, entered, ...over });
 }
 
+/** What the copy differs in, and the workspaces Dana is in as the switcher counts them (none by default). */
+interface CopyWith {
+  readonly over?: Partial<Services>;
+  readonly danaIn?: readonly Membership[];
+}
+
 /** A browser on a copy with sign-in over these identities that keeps these sign-ins, and what the copy reported. */
 async function browserKeeping(
   identities: MemoryIdentities,
   kept: readonly KeptSignIn[],
-  over: Partial<Services> = {},
+  { over = {}, danaIn = [] }: CopyWith = {},
 ): Promise<{ readonly browser: Browser; readonly reports: KeptReports }> {
   const reports = new KeptReports();
   const signIn = new SignInService(identities, new CountingSecrets(), (await openKeptCopy()).door);
   const cookies = Object.fromEntries(kept.map((one) => keptCookie(one)));
-  return { browser: await browserOn({ signIn, reporter: reports, ...over }, cookies), reports };
+  const others = { [nameEmail('Ola')]: [makeMembership({ id: 'workspace-1' })], [makeEmail()]: danaIn };
+  return { browser: await browserOn({ signIn, reporter: reports, ...over }, cookies, { others }), reports };
 }
 
 /** Dana signs in with this code: where she is sent is the page either way; her answer. */
@@ -69,6 +79,14 @@ test('signing in again with an account ends the session it had, and the one just
   const answer = await signIn(browser);
   const [status] = await browser({ path: '/api/session' });
   assert.deepEqual([answer, identities.ended, status], [[302, null, SIGNED_IN], ['access-0'], 200]);
+});
+
+test('#388: signing in again to choose a workspace ends the session it had and drops its cookie, and opens none', async () => {
+  const identities = makeLive();
+  const danaIn = ['workspace-1', 'quill-1'].map((id) => makeMembership({ id }));
+  const { browser } = await browserKeeping(identities, [makeAccount()], { danaIn });
+  const opensNone = SIGNED_IN.filter((name) => name !== 'vikha_workspace');
+  assert.deepEqual([await signIn(browser), identities.ended], [[302, null, opensNone], ['access-0']]);
 });
 
 test('a session replaced after its access token ran out is renewed to be ended, so its refresh token works no more', async () => {
@@ -142,7 +160,7 @@ test('a name entered again in the same second is kept in the same cookie, with n
 });
 
 test('on a copy whose sign-in was taken away, an account left with no workspace only leaves the browser', async () => {
-  const { browser, reports } = await browserKeeping(makeLive(), [makeAccount()], { signIn: null });
+  const { browser, reports } = await browserKeeping(makeLive(), [makeAccount()], { over: { signIn: null } });
   const [status, , set] = await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
   assert.deepEqual([status, set, reports.reports], [200, [OLA, DANA, 'vikha_workspace'], []]);
 });

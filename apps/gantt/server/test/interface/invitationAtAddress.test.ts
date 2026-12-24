@@ -23,12 +23,19 @@ const IN_ACME = makeMembership({ id: 'workspace-1' });
 /** Omar as Google knows him. */
 const OMAR = makeSignedIn({ id: 'person-2', email: makeEmail('omar'), name: 'Omar' });
 
+/** Where Omar is before he signs in: in no workspace of the copy, in Acme, or in Acme and Quillbrook. */
+const OMAR_IN = {
+  elsewhere: [],
+  Acme: [IN_ACME],
+  both: [IN_ACME, makeMembership({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook' })],
+} as const;
+
 /** A browser on Dana's copy, Omar signing in with `code-1`, and inviting into the copy's Acme. */
-async function makeInvitingBrowser(omarIn: 'elsewhere' | 'Acme') {
+async function makeInvitingBrowser(omarIn: keyof typeof OMAR_IN) {
   const { memory, team, invitations } = await makeInviting();
   const identities = new MemoryIdentities(OMAR);
   const signIn = new SignInService(identities, new CountingSecrets(), memory.door);
-  const others = { [makeEmail()]: [IN_ACME], [makeEmail('omar')]: omarIn === 'Acme' ? [IN_ACME] : [] };
+  const others = { [makeEmail()]: [IN_ACME], [makeEmail('omar')]: OMAR_IN[omarIn] };
   const browser = await hostBrowser({ signIn, workspace: memory.copy, team, invitations }, { others });
   return { browser, identities, invitations, memory };
 }
@@ -42,9 +49,12 @@ async function enter(browser: HostBrowser, identities: MemoryIdentities, person:
   await browser.ask(`${HOME}/api/workspaces`);
 }
 
-/** A browser where the invitation's link was opened at this address and Omar, in Acme already, signed in from it. */
-async function signedInFrom(origin: string) {
-  const { browser, invitations } = await makeInvitingBrowser('Acme');
+/**
+ * A browser where the invitation's link was opened at this address and Omar, already in Acme or in Acme and
+ * Quillbrook, signed in from it.
+ */
+async function signedInFrom(origin: string, omarIn: 'Acme' | 'both' = 'Acme') {
+  const { browser, invitations } = await makeInvitingBrowser(omarIn);
   const { token } = await invitations.invite(makeSignedIn(), makeInvitee());
   await browser.ask(`${origin}/api/invitations/read`, { method: 'POST', body: { token } });
   await browser.ask(`${origin}/auth/start/google?page=/invite`);
@@ -76,9 +86,26 @@ test('AC3: somebody signed in who is only in another workspace joins at the addr
   );
 });
 
+test('#388 AC1: joining by an invitation keeps the day the person came into its workspace', async () => {
+  const { browser, identities, invitations, memory } = await makeInvitingBrowser('Acme');
+  memory.belonging.theirs.set(makeEmail('omar'), ['workspace-1']);
+  const { token } = await invitations.invite(makeSignedIn(), makeInvitee());
+  await enter(browser, identities, OMAR);
+  await browser.ask(`${ACME}/api/invitations/read`, { method: 'POST', body: { token } });
+  const before = said(await browser.ask(`${HOME}/api/workspaces`)).workspaces.map((row) => row.lastIn);
+  await browser.ask(`${ACME}/api/invitations/accept`, { method: 'POST' });
+  const after = said(await browser.ask(`${HOME}/api/workspaces`)).workspaces.map((row) => row.lastIn);
+  assert.deepEqual([before, after], [[null], ['2026-12-07']]);
+});
+
 test('AC3: signing in from the link opened at the address ends on the first visit to that workspace', async () => {
   const { browser, to } = await signedInFrom(ACME);
   assert.deepEqual([to, await openAt(browser, ACME)], ['/?new=person', 'Acme']);
+});
+
+test('#388: who signs in from the link at the copy’s own address has its workspace opened, however many are theirs', async () => {
+  const { browser, to } = await signedInFrom(HOME, 'both');
+  assert.deepEqual([to, await openAt(browser, HOME)], ['/?new=person', 'Acme']);
 });
 
 test('AC3: signing in from the link opened at another workspace’s address enters the one the invitation is for', async () => {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A use case's work whose failure is reported, unless it is the kind the person is told about.
+ * A use case's work whose failure is reported, always or unless it is the kind the person is told about.
  */
 import type { ErrorReporter } from './ports.ts';
 
@@ -9,6 +9,16 @@ import type { ErrorReporter } from './ports.ts';
 interface Expected {
   readonly kind: abstract new (...args: never[]) => Error;
   readonly action: string;
+}
+
+/** Do the work; a failure is reported as this action, and rejects. */
+export async function reported<T>(reporter: ErrorReporter, action: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error: unknown) {
+    reporter.report(error, { action });
+    throw error;
+  }
 }
 
 /**

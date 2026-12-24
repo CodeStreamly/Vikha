@@ -14,7 +14,7 @@ import { TeamAccess } from '../../src/application/teamAccess.ts';
 import type { Workspace } from '../../src/domain/workspace.ts';
 import { makeEmail } from '../factories.ts';
 import { makeKeptWorkspace, makeNewcomer, MemoryMembers, openCopy, openKeptCopy } from '../copying.ts';
-import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
+import { makeOpening, MemoryWorkspaces } from '../memoryWorkspaces.ts';
 import { openNamedCopy } from '../naming.ts';
 import { makeAsked } from '../switching.ts';
 
@@ -87,9 +87,10 @@ async function makeCopy(
     }
     return (await openCopy(new MemoryWorkspaces(workspace))).copy;
   };
-  const memberOf = (held: CopyWorkspace, email: string) => new TeamAccess(held, rows).memberOf(email);
+  const teamOf = (beside: CopyWorkspace): TeamAccess => new TeamAccess(beside, rows);
   const store = new MemoryWorkspaces(makeQuillbrook());
-  const workspaces = new CopyWorkspaces(held, { store, belonging: new FakeBelonging(firsts), open, memberOf });
+  const opening = makeOpening({ store, belonging: new FakeBelonging(firsts), open, teamOf });
+  const workspaces = new CopyWorkspaces(held, opening);
   return { workspaces, opens: () => opens, store };
 }
 
@@ -134,8 +135,8 @@ test('a workspace the copy does not have is none, and a person who belongs to it
   const theirs = new FakeBelonging(new Map([[makeEmail('dana'), 'gone-1']]));
   const store = new MemoryWorkspaces(makeQuillbrook());
   const first = workspaces.first();
-  const memberOf = () => Promise.resolve(null);
-  const gone = new CopyWorkspaces(first, { store, belonging: theirs, open: () => Promise.resolve(first), memberOf });
+  const opening = makeOpening({ store, belonging: theirs, open: () => Promise.resolve(first) });
+  const gone = new CopyWorkspaces(first, opening);
   assert.deepEqual(
     [await workspaces.of('gone-1'), nameOf(await gone.forPerson(makeEmail('dana'), 'gone-1'))],
     [null, 'Acme'],
@@ -171,8 +172,8 @@ test('a workspace the copy did not have when named is read again next time, so o
   const store = new MemoryWorkspaces();
   const open = async (workspace: Workspace | null): Promise<CopyWorkspace> =>
     (await openCopy(new MemoryWorkspaces(workspace))).copy;
-  const memberOf = (): Promise<null> => Promise.resolve(null);
-  const workspaces = new CopyWorkspaces(first, { store, belonging: new FakeBelonging(new Map()), open, memberOf });
+  const opening = makeOpening({ store, belonging: new FakeBelonging(new Map()), open });
+  const workspaces = new CopyWorkspaces(first, opening);
   const before = await workspaces.of('quillbrook-1');
   store.kept = makeQuillbrook();
   assert.deepEqual([before, nameOf(await workspaces.of('quillbrook-1'))], [null, 'Quillbrook']);

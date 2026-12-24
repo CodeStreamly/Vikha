@@ -104,9 +104,19 @@ interface WorkspaceFormerAddressesTable {
   created_at: Generated<string>;
 }
 
-/** The tables of the invitations and of the addresses workspaces left. */
+/** The day one person last came into one workspace. */
+interface WorkspaceVisitsTable {
+  workspace_id: string;
+  email: string;
+  last_on: string;
+  created_at: Generated<string>;
+  updated_at: string | null;
+}
+
+/** The tables of the invitations, of who came in when and of the addresses workspaces left. */
 export interface InvitationTables {
   workspace_invitations: WorkspaceInvitationsTable;
+  workspace_visits: WorkspaceVisitsTable;
   workspace_former_addresses: WorkspaceFormerAddressesTable;
 }
 

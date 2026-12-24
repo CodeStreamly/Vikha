@@ -38,12 +38,12 @@ import { mountPage } from './presentation/ganttPage.ts';
 import { lettingIn } from './presentation/accountWindow.ts';
 import { arrive } from './presentation/arriving.ts';
 import { mountInvitation } from './presentation/invitation.ts';
-import { mountFirstVisit } from './presentation/firstVisit.ts';
+import { asidesOf } from './presentation/asides.ts';
 import { inviting } from './application/invitation.ts';
 import { httpInvitations } from './infrastructure/httpInvitations.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
 import { mountSignInHere } from './presentation/signInHere.ts';
-import { readSession, signOut, type PageSession, type SignedInPerson } from './application/session.ts';
+import { readSession, signOut, type PageSession } from './application/session.ts';
 import { httpEntry } from './infrastructure/httpEntry.ts';
 import { moveToHttps } from './application/secureAddress.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
@@ -54,8 +54,8 @@ import { matchProps, mountMatch } from './presentation/match.ts';
 import type { SignedInHere } from './presentation/signedIn.ts';
 import { switcherOf } from './presentation/switcher.ts';
 import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
-import { EnteredWorkspaces, readWorkspaces } from './application/workspaces.ts';
-import { mountSteps, stepsAddress } from './presentation/workspaceSteps.ts';
+import { EnteredWorkspaces, mustPick, readWorkspaces } from './application/workspaces.ts';
+import { stepsAddress } from './presentation/workspaceSteps.ts';
 import { mountNoWorkspace } from './presentation/noWorkspace.ts';
 import { deleteWorkspace } from './application/workspaceDelete.ts';
 import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
@@ -113,6 +113,9 @@ const signOutHere = (): void => {
 
 /** The copy's workspaces at the server, and where a failure to reach them goes. */
 const workspaces = { source: httpWorkspaces(fetchHere), reporter };
+
+/** The pages a person who is in opens in place of the copy. */
+const asides = asidesOf(window, { workspaces, store: kept.profile, enter });
 
 /** The switcher's wiring: a switch at the server then a reload, the steps of an add, signing in again, drawing again. */
 const switcherWiring = {
@@ -210,28 +213,25 @@ function sayWho(session: PageSession): void {
   mountSignInHere(window, session, { enter });
 }
 
-/** Right after entering, «Which of these is you?» once, when the copy pulls a tracker; else the plan. */
+/**
+ * Right after entering: the workspaces to pick one from, when several are the person's and none is open; then «Which of
+ * these is you?» once, when the copy pulls a tracker; else the plan.
+ */
 async function openEntered(session: PageSession, refusal: string | null): Promise<void> {
+  const { person } = session;
   const [offer, rows] =
-    session.person === null
+    person === null
       ? [null, null]
       : await Promise.all([readMatch(matches, reporter), readWorkspaces(workspaces.source, reporter)]);
+  if (person !== null && mustPick(rows)) {
+    await asides.choose({ ...session, person }, rows);
+    return;
+  }
   if (!mustMatch(offer)) {
     openPlan(session, { offer, refusal, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
     return;
   }
   mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });
-}
-
-/** The steps of making a workspace, for the person who is in. */
-async function openSteps(person: SignedInPerson): Promise<void> {
-  mountSteps(window, { person, rows: await readWorkspaces(workspaces.source, reporter), ...workspaces });
-}
-
-/** The first visit to a workspace joined: how the person's teammates will see them. */
-async function openFirstVisit(person: SignedInPerson): Promise<void> {
-  const rows = await readWorkspaces(workspaces.source, reporter);
-  mountFirstVisit(window, { person, rows, store: kept.profile, reporter });
 }
 
 void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), reporter }).then(async (isMoving) => {
@@ -242,8 +242,9 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
     sayWho,
     signIn: mountSignIn,
     invite: (invited) => void mountInvitation(window, invited, { ...invitations, ...workspaces }),
-    make: (person) => void openSteps(person),
-    join: (person) => void openFirstVisit(person),
+    make: (person) => void asides.make(person),
+    join: (person) => void asides.join(person),
+    pick: (picking) => void asides.pick(picking),
     open: (entered, refusal) => void openEntered(entered, refusal),
   });
 });

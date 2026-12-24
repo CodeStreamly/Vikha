@@ -10,14 +10,22 @@
  * it, as Slack does. A sign-in that ran out keeps its rows, by the names they had, and leads to signing in again; a
  * workspace its person no longer belongs to is not shown. A live sign-in also lists the copy's other workspaces its
  * person belongs to, under it, so one invited since is reached without signing in again. Who a sign-in names is found
- * by the caller from its tokens or its name, never from what the browser says.
+ * by the caller from its tokens or its name, never from what the browser says. The day a person last came into a
+ * workspace is kept as they enter it (#388), never as an open page is read again.
  *
  * @perf A row is read per workspace a browser holds, a handful: each one's role comes from its own team and members.
  *
  * @security every switch - a workspace is entered only through a sign-in whose person is an active member of it
  */
 import type { Session, SignedIn } from './signInPorts.ts';
-import type { Addressed, AskedWorkspace, Entered, Membership, SwitcherWorkspaces } from './workspacePorts.ts';
+import type {
+  Addressed,
+  AskedWorkspace,
+  Entered,
+  ListedWorkspace,
+  Membership,
+  SwitcherWorkspaces,
+} from './workspacePorts.ts';
 
 /** How a browser is signed in: a name typed on a local copy, or an account's session with its email. */
 export type SignInWay =
@@ -65,6 +73,8 @@ export interface HeldSignIn {
   readonly person: SignedIn | null;
   /** The account's email; null for a name, which has no address of its own. */
   readonly email: string | null;
+  /** The name entered on the copy's own machine; null for an account. */
+  readonly name: string | null;
   readonly entered: readonly Entered[];
 }
 
@@ -78,7 +88,13 @@ interface SwitcherRow {
   readonly logo: string | null;
   /** The address the person signs in with there; null when they entered by name. */
   readonly email: string | null;
+  /** The name the person entered by; null for an account. */
+  readonly person: string | null;
   readonly role: Membership['role'] | null;
+  /** How many people are in it; null when the sign-in ran out. */
+  readonly members: number | null;
+  /** The day the person last came into it; null when none is kept, or the sign-in ran out. */
+  readonly lastIn: string | null;
   readonly current: boolean;
   readonly expired: boolean;
 }
@@ -111,19 +127,20 @@ export class WorkspaceSwitcher {
   }
 
   /**
-   * Which of the browser's sign-ins enters this workspace: the first that entered it, else the first live one whose
-   * person belongs to it; null when none does, a sign-in that ran out included.
+   * Which of the browser's sign-ins enters this workspace, and its person's email: the first that entered it, else the
+   * first live one whose person belongs to it; null when none does, a sign-in that ran out included.
    */
   async enteredBy(
     held: readonly HeldSignIn[],
     id: string,
-  ): Promise<{ readonly at: number; readonly workspace: Membership } | null> {
+  ): Promise<{ readonly at: number; readonly email: string; readonly workspace: Membership } | null> {
     const entered = held.findIndex((signIn) => signIn.entered.some((workspace) => workspace.id === id));
     const order = entered < 0 ? held.map((_, at) => at) : [entered];
     for (const at of order) {
       const email = held[at]?.person?.email;
-      const workspace = email === undefined ? null : await this.#workspaces.memberIn(id, email);
-      if (workspace !== null) return { at, workspace };
+      if (email === undefined) continue;
+      const workspace = await this.#workspaces.memberIn(id, email);
+      if (workspace !== null) return { at, email, workspace };
     }
     return null;
   }
@@ -131,6 +148,11 @@ export class WorkspaceSwitcher {
   /** The person's place in this workspace; null when they are no active member of it, or there is none. */
   memberIn(id: string, email: string): Promise<Membership | null> {
     return this.#workspaces.memberIn(id, email);
+  }
+
+  /** Keep that the person came into this workspace today. */
+  cameIn(id: string, email: string): Promise<void> {
+    return this.#workspaces.cameIn(id, email);
   }
 
   /** Every workspace the person is an active member of: the ones they own first, each group the oldest first. */
@@ -141,6 +163,11 @@ export class WorkspaceSwitcher {
       if (membership !== null) found.push(membership);
     }
     return found;
+  }
+
+  /** Whether the person chooses where to go once signed in: more than one workspace is theirs. */
+  async shouldChoose(email: string): Promise<boolean> {
+    return (await this.memberships(email)).length > 1;
   }
 
   /** Whether a new workspace may have this address; why not is never told. */
@@ -166,10 +193,11 @@ export class WorkspaceSwitcher {
       const email = signIn.person?.email;
       if (email === undefined) {
         const { id, name } = entered;
-        const ranOut = { address: null, logo: null, email: signIn.email, role: null, expired: true };
-        listing.rows.push({ id, name, ...ranOut, current: id === listing.open });
+        const unknown = { address: null, logo: null, role: null, members: null, lastIn: null };
+        const under = { email: signIn.email, person: signIn.name };
+        listing.rows.push({ id, name, ...unknown, ...under, current: id === listing.open, expired: true });
       } else {
-        this.#listed(listing, signIn.email, await this.#workspaces.memberIn(entered.id, email));
+        this.#listed(listing, signIn, await this.#workspaces.listedFor(entered.id, email));
       }
     }
   }
@@ -181,13 +209,13 @@ export class WorkspaceSwitcher {
     for (const id of await this.#workspaces.allOf(email)) {
       if (listing.seen.has(id)) continue;
       listing.seen.add(id);
-      this.#listed(listing, signIn.email, await this.#workspaces.memberIn(id, email));
+      this.#listed(listing, signIn, await this.#workspaces.listedFor(id, email));
     }
   }
 
-  /** The row of a workspace the live sign-in's person is in, under its email; none when they are not. */
-  #listed(listing: Listing, email: string | null, membership: Membership | null): void {
-    if (membership === null) return;
-    listing.rows.push({ ...membership, email, current: membership.id === listing.open, expired: false });
+  /** The row of a workspace the live sign-in's person is in, under its email or name; none when they are not. */
+  #listed(listing: Listing, { email, name }: HeldSignIn, listed: ListedWorkspace | null): void {
+    if (listed === null) return;
+    listing.rows.push({ ...listed, email, person: name, current: listed.id === listing.open, expired: false });
   }
 }

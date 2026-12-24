@@ -5,7 +5,9 @@
  * `PUT /api/session`, `apps/gantt/server/src/interface/switcher.ts`) as the page's WorkspaceSource.
  *
  * @remarks
- * The list answers 200 `{"workspaces": [...]}`, refused whole when it holds a row the page cannot read; a switch
+ * The list answers 200 `{"workspaces": [...]}`, refused whole when it holds a row the page cannot read; a row says whose
+ * it is (`email`, or `person` for one entered by name), how many are in it (`members`) and the day the person last signed
+ * in there (`lastIn`), each null when not known; a switch
  * answers 200 and an add 201 with `{"workspace": {"id", "name"}, "url"}`, the workspace opened and the address it opens
  * at, `url` only where the copy gives its workspaces addresses (#385), as in each row of the list; whether an address is
  * free answers 200 `{"ok": true}` or `{"ok": false}`. An add at an address not available answers 409; any other refusal
@@ -21,10 +23,33 @@ import { ROLES } from './httpMembers.ts';
 import { answered, fieldOf, isTextOrNull, jsonRequest, listedIn, namedOf, oneOf, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
-/** What a row shows of its workspace: its id and name, its icon and its account's address as text or null; null when not. */
-function shownOf(value: unknown): Pick<WorkspaceRow, 'id' | 'name' | 'logo' | 'email'> | null {
-  const [named, logo, email] = [namedOf(value), fieldOf(value, 'logo'), fieldOf(value, 'email')];
-  return named === null || !isTextOrNull(logo) || !isTextOrNull(email) ? null : { ...named, logo, email };
+/** What a row shows of its workspace: its id and name, its icon as text or null; null when not. */
+function markOf(value: unknown): Pick<WorkspaceRow, 'id' | 'name' | 'logo'> | null {
+  const [named, logo] = [namedOf(value), fieldOf(value, 'logo')];
+  return named === null || !isTextOrNull(logo) ? null : { ...named, logo };
+}
+
+/** Whose a row is: the account's address and the name entered, each as text or null; null when not. */
+function whoseOf(value: unknown): Pick<WorkspaceRow, 'email' | 'person'> | null {
+  const [email, person] = [fieldOf(value, 'email'), fieldOf(value, 'person')];
+  return isTextOrNull(email) && isTextOrNull(person) ? { email, person } : null;
+}
+
+/** A day as the server writes it, `YYYY-MM-DD`. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/u;
+
+/** How many are in a row's workspace and the day the person last came in, each null when not known; null when not. */
+function comingsOf(value: unknown): Pick<WorkspaceRow, 'members' | 'lastIn'> | null {
+  const [members, lastIn] = [fieldOf(value, 'members'), fieldOf(value, 'lastIn')];
+  if (members !== null && typeof members !== 'number') return null;
+  if (!isTextOrNull(lastIn) || (lastIn !== null && !DAY.test(lastIn))) return null;
+  return { members, lastIn };
+}
+
+/** What a row says of its workspace and the person in it, every part of it; null when one part is not as it should be. */
+function shownOf(value: unknown): Omit<WorkspaceRow, 'role' | 'url' | 'current' | 'expired'> | null {
+  const [mark, whose, comings] = [markOf(value), whoseOf(value), comingsOf(value)];
+  return mark === null || whose === null || comings === null ? null : { ...mark, ...whose, ...comings };
 }
 
 /** The row, when it shows its workspace, the address it opens at or none, a role the page knows or null, and both flags. */

@@ -84,8 +84,8 @@ certificate. Without the pattern no address is offered and the copy is as before
 - Everything the server answers there is of that workspace (`server/src/interface/places.ts`). Nobody signed in gets
   401; a person not in it 403 `{"error", "reason": "not-a-member"}`, where the page says which account is not in the
   team and offers another; an address no workspace has 404 `{"error", "reason": "no-workspace", "home"}`, where the page
-  says there is no workspace and leads to `home` (`web/src/presentation/noWorkspace.ts`). The page's files and
-  `/health` come at any address.
+  says there is no workspace and leads to the person's workspaces at `home`
+  (`web/src/presentation/noWorkspace.ts`). The page's files and `/health` come at any address.
 - The workspace's owner gives it another address in its settings (#387); one that is taken, or cannot be an address, is
   refused beside the field, and the page goes on at the new one from where the person was
   (`web/src/presentation/workspaceMove.ts`). The address it left leads to it, to the same page, until another workspace
@@ -93,11 +93,23 @@ certificate. Without the pattern no address is offered and the copy is as before
   agent's connection there works as before. An address made from a name never takes one that was left.
 - `GET /api/workspaces` gives each row the `url` it opens at, `PUT /api/session` and `POST /api/workspaces` the `url` of
   the one opened; the field is left out where no address is offered.
+- A sign-in at a workspace's own address opens that workspace, however many are the person's.
 - The browser's sign-ins are then kept for the copy's name and every name under it
   (`server/src/interface/wideCookies.ts`), so a workspace opens at its address with no new sign-in. A sign-in kept
   before is moved when the copy's own address is next opened. Taking the pattern away again asks everyone to sign in.
 - Google still answers at the one registered address, which sends the answer on to the workspace's.
 - An agent's credential works at its own workspace's address and at the copy's own, never at another workspace's.
+
+**Picking a workspace after signing in (#388).** A person in one workspace has it open once they are in. One in several,
+who signs in or enters by name at the copy's own address and ends on its start, has none opened for them
+(`server/src/interface/arriving.ts`): the page shows the list of their workspaces instead of the plan
+(`web/src/presentation/pick.ts`, the design system's SignIn given them), each under its account, or under its name on
+the copy's own machine, with its icon, address, number of members and the day the person last came in. One picked opens
+at the server (`PUT /api/session`), then at its address; a refusal is said above the list. «Create a workspace» opens
+the steps below; «Use another account» signs in with Google again, or shows the first visit's screen where a name can be
+entered. The list has an address of its own, `/?pick=workspace`, where the only workspace a person has opens at once. An
+account in no workspace never comes to it: its sign-in is refused, or on the copy's own machine gives it one. A sign-in
+that ends on another page, or began on an invitation, opens its workspace as before.
 
 **Entering a copy on its own machine.** On a local copy, one whose every host name (`ALLOWED_HOSTS`) is local
 (`localhost`, `127.0.0.1`, `[::1]`, names under `.local`, `.localhost` and `.test`), the first visit asks only for a name:
@@ -139,7 +151,12 @@ only the copy's owner sets it, logged in the workspace's history, and an agent d
 
 **Switching between workspaces.** The workspace switcher at the top of the side menu lists every workspace this
 browser entered, each with the email it is entered with (none for a name typed) and the person's role
-there, the open one checked (`GET /api/workspaces`, `server/src/interface/switcher.ts`). A sign-in started from it and refused
+there, the open one checked (`GET /api/workspaces`, `server/src/interface/switcher.ts`). Each row also says how many
+active `members` the workspace has, the day the person last came in (`lastIn`, `YYYY-MM-DD`, null when none is kept) and,
+for one entered by name, that name (`person`); one whose sign-in ran out tells none of its members or days. The day is
+kept when a sign-in or a name opens the workspace, at a switch to it, on making or joining it, and when its address is
+opened for the first time (the table `workspace_visits`, `server/src/interface/visits.ts`); an open page read again
+keeps none. A sign-in started from it and refused
 comes back to the open workspace, which says why once. Picking another opens it
 (`PUT /api/session`) and the page loads again from it, so nothing of the one before stays on screen; a reload opens
 the workspace last picked. A row whose sign-in ran out says so and leads to signing in with Google again. «New
@@ -598,8 +615,9 @@ web/src/                    the page (TypeScript)
   presentation/ganttPage.ts mounts the design system's GanttApp, savingProps.ts what it saves through; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts WorkspaceDeletePage, signInHere.ts the ways in for a person not signed in on either;
                             invitation.ts InvitePage or SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps; firstVisit.ts JoinPage;
+                            pick.ts SignIn with the person's workspaces; asides.ts reads those for the three;
                             noWorkspace.ts NoWorkspacePage; arriving.ts picks the page's screen: no workspace here, an
-                            invitation, the name, the sign-in, the steps, the first visit or the copy;
+                            invitation, the name, the sign-in, the steps, the first visit, the list or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;
                             accountWindow.ts opens the window a calendar's account is chosen in;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time

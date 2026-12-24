@@ -3,7 +3,7 @@
 /**
  * The workspace switcher's use cases (#245): the list read (a failure reported, the page going on without it), and a
  * switch or an add that loads the page onto the workspace opened, or stays and reports when the server refuses; whether
- * a new workspace's address is free (#386).
+ * a new workspace's address is free (#386); whether the person picks one first, and a pick (#388).
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -12,7 +12,9 @@ import {
   AddressTakenError,
   askAddress,
   EnteredWorkspaces,
+  mustPick,
   ownIn,
+  pickWorkspace,
   readWorkspaces,
   switchWorkspace,
 } from '../../../src/application/workspaces.ts';
@@ -63,6 +65,30 @@ void test('#385 AC2: where workspaces have addresses, a switch and an add go to 
   await addWorkspace(at, makeAskedWorkspace());
   const gone = 'go https://lumen.vikha.local';
   assert.deepEqual([isOpened, steps], [true, ['open ws-2', gone, 'add Lumen Works at lumen-works, empty', gone]]);
+});
+
+void test('#388 AC1: a person picks first when several workspaces are theirs and none is open, and only then', () => {
+  const none = makeTwoWorkspaceRows().map((row) => ({ ...row, current: false }));
+  assert.deepEqual(
+    [none, makeTwoWorkspaceRows(), none.slice(0, 1), [], null].map((rows) => mustPick(rows)),
+    [true, false, false, false, false],
+  );
+});
+
+void test('#388 AC2: a workspace picked opens at the server, then at its address, or from the start where it has none', async () => {
+  const [placed, plain] = [makeSwitching(null, 'https://lumen.vikha.local'), makeSwitching(null)];
+  await pickWorkspace(placed.at, 'ws-2');
+  await pickWorkspace(plain.at, 'ws-2');
+  assert.deepEqual(
+    [placed.steps, plain.steps, placed.reports],
+    [['open ws-2', 'go https://lumen.vikha.local'], ['open ws-2', 'go /'], []],
+  );
+});
+
+void test('#388 AC2: a pick the server refuses rejects with its reason and is reported, and the page stays', async () => {
+  const { at, steps, reports } = makeSwitching(new Error('Enter first'));
+  await assert.rejects(pickWorkspace(at, 'ws-2'), /^Error: Enter first$/u);
+  assert.deepEqual([steps, reports], [['open ws-2'], [['Enter first', { action: 'open the workspace picked' }]]]);
 });
 
 void test('a switch the server refuses is reported, and the page stays where it is', async () => {

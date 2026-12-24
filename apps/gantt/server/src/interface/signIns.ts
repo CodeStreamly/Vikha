@@ -6,8 +6,8 @@
  * @remarks
  * Each holds its way (a name typed on a local copy, or an account's session) and the workspaces entered with it;
  * `vikha_workspace` names the workspace open. A request is served through the sign-in that entered the open
- * workspace, else through the session a browser kept before (`vikha_access`, `vikha_refresh`), else through the first
- * it keeps. A name holds only with the copy's mark of it, so a copy installed anew does not take another's (#371).
+ * workspace, else, with none open, through the last one that entered none, whose person has yet to choose (#388), else
+ * through the session a browser kept before (`vikha_access`, `vikha_refresh`), else through the first it keeps. A name holds only with the copy's mark of it, so a copy installed anew does not take another's (#371).
  *
  * One slot per name and per account (a hash of it), so signing in with an account again replaces its session and two
  * cookies never hold one refresh token, which the sign-in server would take as stolen once one of them renews it. The
@@ -109,10 +109,19 @@ export function chosenSignIn(c: Ctx, kept: readonly KeptSignIn[]): Chosen | null
   return c.get('chosen') ?? chosenAmong(c, kept);
 }
 
-/** The sign-in of these that entered the open workspace, else the session kept before, else the first. */
+/** The last sign-in made of these whose person has yet to choose a workspace: none is open, and it entered none. */
+function choosingAmong(c: Ctx, kept: readonly KeptSignIn[]): KeptSignIn | undefined {
+  if (openIn(c) !== null) return undefined;
+  return byNewest(kept, nowOf(c)).find(({ entered }) => entered.length === 0);
+}
+
+/**
+ * The sign-in of these that entered the open workspace, else the one whose person has yet to choose, else the session
+ * kept before, else the first.
+ */
 function chosenAmong(c: Ctx, kept: readonly KeptSignIn[]): Chosen | null {
   const open = openIn(c);
-  const by = kept.find((signIn) => signIn.entered.some((entered) => entered.id === open));
+  const by = kept.find((signIn) => signIn.entered.some((entered) => entered.id === open)) ?? choosingAmong(c, kept);
   if (by !== undefined) return { by, asked: open };
   if (hasLegacy(c)) return { by: null, asked: open };
   const [first] = kept;

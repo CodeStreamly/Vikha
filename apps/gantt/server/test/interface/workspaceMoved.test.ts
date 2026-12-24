@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
 import type { WorkspaceChange } from '@vikha/domain';
-import { ACME, enterAt, HOME, hostBrowser, HostBrowser, said, type AnswerAt } from '../hostBrowser.ts';
+import { ACME, type AnswerAt, enterAt, HOME, hostBrowser, HostBrowser, pickAt, said } from '../hostBrowser.ts';
 import { switcherApp } from '../switcherApp.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
 
@@ -25,6 +25,7 @@ const PAGE = 'text/html,application/xhtml+xml,*/*;q=0.8';
 async function savedAt(origin: string, over: Partial<WorkspaceChange>): Promise<AnswerAt> {
   const browser = await hostBrowser();
   await enterAt(browser, HOME);
+  await pickAt(browser, HOME, 'workspace-1');
   const workspace = makeWorkspaceChange({ token: 'token-2', ...over });
   const body = { workspace, why: { comment: '', summary: 'Address: acme to lumen-works' } };
   return browser.ask(`${origin}/api/workspace`, { method: 'PUT', body });

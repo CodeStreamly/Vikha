@@ -71,10 +71,15 @@ export function makeVikha(seen: SignInProps[]): Host['Vikha'] {
   };
 }
 
-/** Acme, the workspace open, entered by Dana's account as its owner; `over` changes some of it. */
+/** Acme, the workspace open, entered by Dana's account as its owner, alone in it and in last on 7 December; `over` changes some of it. */
 export function makeWorkspaceRow(over: Partial<WorkspaceRow> = {}): WorkspaceRow {
   const row = { id: 'ws-1', name: 'Acme', email: makeEmail(), url: null, logo: null, current: true, expired: false };
-  return { ...row, role: 'owner', ...over };
+  return { ...row, person: null, members: 1, lastIn: '2026-12-07', role: 'owner', ...over };
+}
+
+/** Acme as the server lists it once its sign-in ran out: nothing told of it but whose it is; `over` changes some of it. */
+export function makeRanOutRow(over: Partial<WorkspaceRow> = {}): WorkspaceRow {
+  return makeWorkspaceRow({ role: null, members: null, lastIn: null, current: false, expired: true, ...over });
 }
 
 /** The switcher with no list read, whose switch, «Add» and way back in do nothing; `over` changes some of it. */
@@ -89,11 +94,12 @@ export function makeSwitcherHere(over: Partial<SwitcherHere> = {}): SwitcherHere
   };
 }
 
-/** Two workspaces entered: Acme, open, by Dana's account as its owner; Lumen Works by the name Dana, as a member. */
+/** Two workspaces entered: Acme, open, by Dana's account as its owner; Lumen Works by the name Dana, one of its four. */
 export function makeTwoWorkspaceRows(): WorkspaceRow[] {
+  const byName = { email: null, person: 'Dana', members: 4, lastIn: '2026-12-03' };
   return [
     makeWorkspaceRow(),
-    makeWorkspaceRow({ id: 'ws-2', name: 'Lumen Works', email: null, role: 'member', current: false }),
+    makeWorkspaceRow({ id: 'ws-2', name: 'Lumen Works', ...byName, role: 'member', current: false }),
   ];
 }
 
@@ -134,6 +140,7 @@ export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
     invite: ({ person }) => steps.push(`invitation for ${person?.name ?? 'nobody'}`),
     make: ({ name }) => steps.push(`new workspace for ${name}`),
     join: ({ name }) => steps.push(`first visit of ${name}`),
+    pick: ({ person }) => steps.push(`workspaces of ${person.name}`),
     open: ({ person }, refusal) =>
       steps.push(`open for ${person?.name ?? 'nobody'}${refusal === null ? '' : `, saying ${refusal}`}`),
   };

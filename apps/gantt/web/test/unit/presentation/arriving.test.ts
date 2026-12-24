@@ -75,6 +75,18 @@ void test('#393 AC1: a person who just joined is asked how their teammates see t
   );
 });
 
+void test('#388 AC1: a person who is in gets the list of their workspaces at its address, and nobody else does', () => {
+  const [list, ways] = ['?pick=workspace', ['google', 'name']];
+  assert.deepEqual(
+    [
+      arrivedAt({ person: makeSignedInPerson(), ways, names: [] }, list),
+      arrivedAt({ person: null, ways: ['google'], names: [] }, list),
+      arrivedAt({ person: null, ways: [], names: [] }, list),
+    ],
+    [['workspaces of Dana Reyes'], ['sign in'], ['open for nobody']],
+  );
+});
+
 void test("AC2: an invitation's page shows the invitation to whoever opens it, its address left for it to read", () => {
   assert.deepEqual(
     [

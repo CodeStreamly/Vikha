@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The page at an address no workspace has (#385): the design system's NoWorkspacePage, leading to the start page. */
+/** The page at an address no workspace has (#385): the design system's NoWorkspacePage, leading to the person's own workspaces. */
 import type { ReactElement } from 'react';
+import { PICK_PAGE } from './pick.ts';
 import { mountInLook, type PageHost } from './viewersLook.ts';
 
 /** What NoWorkspacePage takes. */
@@ -12,12 +13,15 @@ type NowhereHost = PageHost<{ readonly NoWorkspacePage: (props: NoWorkspaceProps
   readonly location: { readonly host: string; assign(url: string): void };
 };
 
-/** Mount the page into `#root`, in the viewer's language and theme; its button opens `home`, the copy's own address. */
+/**
+ * Mount the page into `#root`, in the viewer's language and theme; its button opens the list of the person's workspaces
+ * at `home`, the copy's own address.
+ */
 export function mountNoWorkspace(window: NowhereHost, home: string): void {
   const props: NoWorkspaceProps = {
     address: window.location.host,
     onHome: () => {
-      window.location.assign(home);
+      window.location.assign(`${home}${PICK_PAGE}`);
     },
   };
   mountInLook(window, () => window.React.createElement(window.Vikha.NoWorkspacePage, props));

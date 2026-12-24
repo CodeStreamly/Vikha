@@ -38,8 +38,11 @@ export interface SignedInHere {
 /** The workspace shown when the list could not be read: the one open, named by the copy's host. */
 const HERE = 'here';
 
-/** A row as the switcher draws it: its icon, who enters it, its full link and the role when known, «Signed out» when it ran out. */
-function workspaceOf(row: WorkspaceRow): Workspace {
+/**
+ * A row as the design system lists it, in the switcher and in the list after signing in: each part only when known,
+ * «Signed out» when its sign-in ran out.
+ */
+export function workspaceOf(row: WorkspaceRow): Workspace {
   return {
     id: row.id,
     name: row.name,
@@ -47,6 +50,9 @@ function workspaceOf(row: WorkspaceRow): Workspace {
     email: row.email,
     ...(row.url === null ? {} : { url: row.url }),
     ...(row.role === null ? {} : { role: row.role }),
+    ...(row.members === null ? {} : { members: row.members }),
+    ...(row.lastIn === null ? {} : { lastIn: row.lastIn }),
+    ...(row.person === null ? {} : { person: row.person }),
     ...(row.expired ? { expired: true } : {}),
   };
 }

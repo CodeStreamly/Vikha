@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The workspace switcher (#245): every workspace this browser entered, opening another, and making a new one.
+ * The workspaces of this browser (#245): every one entered, opening another from the switcher or from the list a person
+ * picks from after signing in (#388), and making a new one.
  *
  * @remarks
  * The server keeps which workspace is open (a cookie), so a switch or an add loads the page again: everything it shows is
@@ -13,20 +14,29 @@ import type { AccessRole } from '@vikha/domain';
 import { orReported } from './fallback.ts';
 import { RequestRefusedError, type ErrorReporter } from './ports.ts';
 import type { SentFace } from './profile.ts';
-import { reportedUnless } from './reporting.ts';
+import { reported, reportedUnless } from './reporting.ts';
 
-/**
- * One workspace the browser entered: its id and name, its icon as a picture's address (null: it has none, or the sign-in ran out), the account's address it is entered with (null: by name), the person's role there (null when the sign-in ran out), the address it opens at (null where the copy gives none, or
- * the sign-in ran out), whether it is the one open, and whether its sign-in ran out.
- */
+/** One workspace the browser entered. */
 export interface WorkspaceRow {
   readonly id: string;
   readonly name: string;
+  /** Its icon as a picture's address; null when it has none, or the sign-in ran out. */
   readonly logo: string | null;
+  /** The account's address it is entered with; null when entered by name. */
   readonly email: string | null;
+  /** The name it is entered by; null for an account. */
+  readonly person: string | null;
+  /** The person's role there; null when the sign-in ran out. */
   readonly role: AccessRole | null;
+  /** The address it opens at; null where the copy gives none, or the sign-in ran out. */
   readonly url: string | null;
+  /** How many people are in it; null when the sign-in ran out. */
+  readonly members: number | null;
+  /** The day the person last signed in there, `YYYY-MM-DD`; null when none is kept, or the sign-in ran out. */
+  readonly lastIn: string | null;
+  /** Whether it is the one open. */
   readonly current: boolean;
+  /** Whether its sign-in ran out. */
   readonly expired: boolean;
 }
 
@@ -104,6 +114,30 @@ export async function switchWorkspace(at: Switching, id: string): Promise<boolea
   return true;
 }
 
+/** Go to the workspace the server opens: its address, else the page's start; its refusal rejects, and the page stays. */
+async function goToOpened(at: Pick<Adding, 'go'>, opened: Promise<string | null>): Promise<void> {
+  at.go((await opened) ?? START);
+}
+
+/** What a pick needs: opening a workspace at the server, going there, and where a failure goes. */
+interface Picking extends Pick<Adding, 'reporter' | 'go'> {
+  readonly source: Pick<WorkspaceSource, 'open'>;
+}
+
+/**
+ * Open the workspace picked after signing in, at its address when it has one, else from the page's start.
+ *
+ * @remarks
+ * The list of workspaces has an address of its own, so the page goes to its start and is never loaded where it is.
+ * Rejects with the server's reason when it was not opened, which the list says; it is reported too.
+ */
+export async function pickWorkspace(at: Picking, id: string): Promise<void> {
+  await goToOpened(
+    at,
+    reported(at.reporter, 'open the workspace picked', () => at.source.open(id)),
+  );
+}
+
 /**
  * Make a workspace of the person's own as asked, then open it from its start, at its address when it has one.
  *
@@ -113,18 +147,15 @@ export async function switchWorkspace(at: Switching, id: string): Promise<boolea
  */
 export async function addWorkspace(at: Adding, asked: AskedWorkspace): Promise<void> {
   const taken = { kind: AddressTakenError, action: 'add a workspace' };
-  const url = await reportedUnless(at.reporter, taken, () => at.source.add(asked));
-  at.go(url ?? START);
+  await goToOpened(
+    at,
+    reportedUnless(at.reporter, taken, () => at.source.add(asked)),
+  );
 }
 
 /** Whether a new workspace may have this address, as the steps ask it; a question that fails is reported and rejects. */
 export async function askAddress(at: Asking, address: string): Promise<{ readonly ok: boolean }> {
-  try {
-    return { ok: await at.source.isFree(address) };
-  } catch (error: unknown) {
-    at.reporter.report(error, { action: 'ask whether an address is free' });
-    throw error;
-  }
+  return { ok: await reported(at.reporter, 'ask whether an address is free', () => at.source.isFree(address)) };
 }
 
 /** The workspaces the browser entered, or null once a failure to read them is reported. */
@@ -138,6 +169,11 @@ export function readWorkspaces(
 /** The id of the workspace open among these; undefined when none is. */
 function openIn(rows: readonly WorkspaceRow[]): string | undefined {
   return rows.find((row) => row.current)?.id;
+}
+
+/** Whether the person picks a workspace before the plan opens: several are theirs, as read, and none of them is open. */
+export function mustPick(rows: readonly WorkspaceRow[] | null): boolean {
+  return rows !== null && rows.length > 1 && openIn(rows) === undefined;
 }
 
 /** The person's own workspace among these, to go back to: the one open, else the first they can go to; null for none. */

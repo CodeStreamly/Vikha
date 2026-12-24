@@ -6,11 +6,10 @@
  *
  * @remarks
  * Called without a socket, as the router answers, by a browser that keeps its cookies between requests. The copy runs
- * on its own machine without sign-in: Ola and Omar enter by name, each a person of their own (#379) who opens their own
- * first workspace on entering, each the owner of Acme (`workspace-1`) and a member of Quillbrook (`quill-1`); Lumen
- * Works is Omar's. The workspaces the switcher meets are in memory (`test/switching.ts`); a request is served
+ * on its own machine without sign-in: Ola and Omar enter by name, each a person of their own (#379), the owner of Acme
+ * (`workspace-1`) and a member of Quillbrook (`quill-1`), so each opens the one they pick (#388); Lumen Works is Omar's. The workspaces the switcher meets are in memory (`test/switching.ts`); a request is served
  * Quillbrook when it asks for it, else Acme. The rows go by the browser's sign-ins in the order of their cookies'
- * slots, Omar's (`n5420...`) before Ola's (`n9140...`).
+ * slots, Omar's (`n5420...`) before Ola's (`n9140...`). One person is in each workspace, and the day is 2026-12-07.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -24,7 +23,7 @@ import { makeEmail } from '../factories.ts';
 import { dataAddress, makePicture, makeProfile, MemoryProfiles, profilesOver } from '../profiles.ts';
 import { KeptReports } from '../serving.ts';
 import { MemoryIdentities } from '../signingIn.ts';
-import { browserOn, listed } from '../switcherApp.ts';
+import { browserOn, listed, makeListedRow } from '../switcherApp.ts';
 import { makeEntered, makeKeptSignIn, type Browser } from '../switching.ts';
 
 /** The cookie Ola's name is kept in. */
@@ -43,17 +42,12 @@ async function servedName(browser: Browser): Promise<readonly [number, unknown]>
   return [status, nameIn(answer)];
 }
 
-/** A row as the browser is answered it: Acme, under the name entered, its owner's, not open. */
-function makeRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
-  const row = { id: 'workspace-1', name: 'Acme', address: 'acme', logo: null, email: null, role: 'owner' };
-  return { ...row, current: false, expired: false, ...over };
-}
-
 test('AC1: two names entered list both workspaces, each under its name, with the role there, the open one marked', async () => {
   const browser = await browserOn();
   await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
   await browser({ method: 'PUT', path: '/api/session', body: { workspace: 'quill-1' } });
   await browser({ method: 'POST', path: '/api/who', body: { name: 'Omar' } });
+  await browser({ method: 'PUT', path: '/api/session', body: { workspace: 'workspace-1' } });
   assert.deepEqual(await listed(browser), {
     workspaces: [
       {
@@ -62,20 +56,14 @@ test('AC1: two names entered list both workspaces, each under its name, with the
         address: 'acme',
         logo: null,
         email: null,
+        person: 'Omar',
         role: 'owner',
+        members: 1,
+        lastIn: '2026-12-07',
         current: true,
         expired: false,
       },
-      {
-        id: 'quill-1',
-        name: 'Quillbrook',
-        address: 'quillbrook',
-        logo: null,
-        email: null,
-        role: 'member',
-        current: false,
-        expired: false,
-      },
+      makeListedRow({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member' }),
     ],
   });
 });
@@ -113,26 +101,9 @@ test('AC3: a Google sign-in that ran out keeps its workspace listed by its name,
   const browser = await browserOn({ signIn }, { [name]: value });
   const listing = await listed(browser);
   const opened = await browser({ method: 'PUT', path: '/api/session', body: { workspace: 'lumen-1' } });
-  assert.deepEqual(
-    [listing, opened[0]],
-    [
-      {
-        workspaces: [
-          {
-            id: 'lumen-1',
-            name: 'Lumen Works',
-            address: null,
-            logo: null,
-            email: makeEmail('omar'),
-            role: null,
-            current: true,
-            expired: true,
-          },
-        ],
-      },
-      403,
-    ],
-  );
+  const said = { ...lumen, email: makeEmail('omar'), current: true, expired: true };
+  const row = makeListedRow({ ...said, address: null, person: null, role: null, members: null, lastIn: null });
+  assert.deepEqual([listing, opened[0]], [{ workspaces: [row] }, 403]);
 });
 
 test('AC5: a switch to a workspace no sign-in of the browser belongs to is 403 and sets nothing', async () => {
@@ -153,6 +124,7 @@ test('AC5: a switch to a workspace no sign-in of the browser belongs to is 403 a
 test('AC4: «Add» makes an empty workspace owned by the person and opens it, still signed in', async () => {
   const browser = await browserOn();
   await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
+  await browser({ method: 'PUT', path: '/api/session', body: { workspace: 'workspace-1' } });
   const added = await browser({ method: 'POST', path: '/api/workspaces', body: { name: 'Studio' } });
   const [session] = await browser({ path: '/api/session' });
   assert.deepEqual(
@@ -162,9 +134,9 @@ test('AC4: «Add» makes an empty workspace owned by the person and opens it, st
       200,
       {
         workspaces: [
-          makeRow(),
-          makeRow({ id: 'made-1', name: 'Studio', address: 'made', current: true }),
-          makeRow({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member' }),
+          makeListedRow(),
+          makeListedRow({ id: 'made-1', name: 'Studio', address: 'made', current: true }),
+          makeListedRow({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member', lastIn: null }),
         ],
       },
     ],

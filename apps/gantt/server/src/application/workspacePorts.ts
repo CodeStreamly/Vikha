@@ -130,10 +130,29 @@ export interface Membership extends Addressed {
   readonly role: AccessRole;
 }
 
+/** A workspace as a person's list shows it: also how many people are in it, and the day they last came into it. */
+export interface ListedWorkspace extends Membership {
+  readonly members: number;
+  /** The day, `YYYY-MM-DD` in the workspace's time zone; null while they never came in since it is kept. */
+  readonly lastIn: string | null;
+}
+
+/** The day each person last came into each workspace, by their email in lower case. */
+export interface Visits {
+  /** The day the person last came into this workspace; null when none is kept. */
+  lastOf(workspace: string, email: string): Promise<string | null>;
+  /** Keep that the person came into this workspace on this day. */
+  keep(workspace: string, email: string, day: string): Promise<void>;
+}
+
 /** The copy's workspaces as the switcher meets them: who is in which, and a new one made. */
 export interface SwitcherWorkspaces {
   /** The workspace with this id and the person's role in it, when they are an active member; null when not, or none. */
   memberIn(id: string, email: string): Promise<Membership | null>;
+  /** The workspace with this id as the person's list shows it; null as in `memberIn`. */
+  listedFor(id: string, email: string): Promise<ListedWorkspace | null>;
+  /** Keep that the person came into this workspace today; nothing when there is none. */
+  cameIn(id: string, email: string): Promise<void>;
   /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
   allOf(email: string): Promise<readonly string[]>;
   /** Whether a new workspace may have this address: it may be one, is not kept for Vikha, and no workspace has it. */

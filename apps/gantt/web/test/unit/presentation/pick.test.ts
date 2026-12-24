@@ -1,0 +1,187 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The list of a person's workspaces after they sign in (#388): what SignIn is given to draw, and where a pick, a new
+ * workspace and another account lead.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { SignInProps } from '../../../../design-system/index.d.ts';
+import type { SignedInPerson } from '../../../src/application/session.ts';
+import type { WorkspaceRow } from '../../../src/application/workspaces.ts';
+import { isPicking, mountPick, PICK_PAGE } from '../../../src/presentation/pick.ts';
+import { reporter } from '../../fixtures.ts';
+import { keptProps, LOOKS, makeAddress, makeSeen, mountedWith, type Look } from '../../mounting.ts';
+import { makeIcon } from '../../settingUp.ts';
+import {
+  fakeWorkspaceSource,
+  makeRanOutRow,
+  makeSignedInPerson,
+  makeTwoWorkspaceRows,
+  makeWorkspaceRow,
+} from '../../signingIn.ts';
+
+/** How the list is opened: whose, the copy's ways in, the server's refusal, the address workspaces open at. */
+interface Opening {
+  readonly person?: Partial<SignedInPerson>;
+  readonly ways?: readonly string[];
+  readonly refusal?: Error;
+  readonly url?: string;
+  readonly search?: string;
+  readonly look?: Look;
+}
+
+/** The list opened over these rows by Dana, on the internet unless the ways say otherwise; what it drew and did. */
+async function makeList(rows: readonly WorkspaceRow[] | null, opening: Opening = {}) {
+  const { person = {}, ways = ['google'], refusal = null, url = null, search = '?pick=workspace', look } = opening;
+  const [{ source, steps }, seen, heard] = [fakeWorkspaceSource([], refusal, url), makeSeen<SignInProps>(), reporter()];
+  const window = {
+    ...mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, look === undefined ? {} : { look }),
+    ...makeAddress(steps, { pathname: '/', search }),
+  };
+  const enter = (name: string): Promise<null> => {
+    steps.push(`enter ${name}`);
+    return Promise.resolve(null);
+  };
+  const session = { person: makeSignedInPerson(person), ways, names: [] };
+  await mountPick(window, { session, rows, source, reporter: heard, enter });
+  return { seen, steps, reports: heard.reports, props: seen.props.at(-1), last: () => seen.props.at(-1) };
+}
+
+/** Two workspaces of Dana's account, none open. */
+function makeUnopened(): WorkspaceRow[] {
+  return [makeWorkspaceRow({ current: false }), makeWorkspaceRow({ id: 'ws-2', name: 'Lumen Works', current: false })];
+}
+
+void test('AC1: each workspace is listed under its account with its icon, name, address, members and last day there', async () => {
+  const shown = { logo: makeIcon(), url: 'https://acme.vikha.local', members: 4, lastIn: '2026-12-05' };
+  const { props } = await makeList([makeWorkspaceRow({ ...shown, current: false }), makeRanOutRow({ id: 'ws-3' })]);
+  assert.deepEqual(
+    [props?.workspaces, props?.account],
+    [
+      [
+        { id: 'ws-1', name: 'Acme', email: 'dana@acme.example', role: 'owner', ...shown },
+        { id: 'ws-3', name: 'Acme', email: 'dana@acme.example', logo: null, expired: true },
+      ],
+      { name: 'Dana Reyes', email: 'dana@acme.example' },
+    ],
+  );
+});
+
+void test('AC2: a workspace picked is opened at the server, then at its own address', async () => {
+  const { props, steps } = await makeList(makeUnopened(), { url: 'https://lumen.vikha.local' });
+  await props?.onPick?.('ws-2');
+  assert.deepEqual(steps, ['open ws-2', 'go https://lumen.vikha.local']);
+});
+
+void test('AC2: where workspaces have no address the page opens from its start once the server opened the one picked', async () => {
+  const { props, steps } = await makeList(makeUnopened());
+  await props?.onPick?.('ws-2');
+  assert.deepEqual(steps, ['open ws-2', 'go /']);
+});
+
+void test('AC2: a pick the server refuses is handed back with its reason, for the list to say above itself', async () => {
+  const { props, steps, reports } = await makeList(makeUnopened(), { refusal: new Error('Enter first') });
+  await assert.rejects(Promise.resolve(props?.onPick?.('ws-2')), /^Error: Enter first$/u);
+  assert.deepEqual([steps, reports.length], [['open ws-2'], 1]);
+});
+
+void test('AC4: an account in no workspace is named, and offered a workspace of its own and another account', async () => {
+  const { props, steps } = await makeList([]);
+  props?.onOther?.();
+  props?.onNew?.();
+  assert.deepEqual(
+    [props?.workspaces, props?.account?.email, steps],
+    [[], 'dana@acme.example', ['go /auth/start/google', 'go /?new=workspace']],
+  );
+});
+
+void test('AC5: «Create a workspace» opens the steps of making one, and makes nothing itself', async () => {
+  const { props, steps } = await makeList(makeUnopened());
+  props?.onNew?.();
+  assert.deepEqual(steps, ['go /?new=workspace']);
+});
+
+void test('AC6: on one’s own machine each name stands with its workspaces, and no account’s address is told', async () => {
+  const rows = [makeWorkspaceRow({ email: null, person: 'Ola', current: false }), makeTwoWorkspaceRows()[1]];
+  const named = rows.flatMap((row) => row ?? []);
+  const { props } = await makeList(named, { person: { name: 'Ola', email: null }, ways: ['name'] });
+  assert.deepEqual(
+    [props?.workspaces?.map(({ person, email }) => [person, email]), props?.account],
+    [
+      [
+        ['Ola', null],
+        ['Dana', null],
+      ],
+      { name: 'Ola' },
+    ],
+  );
+});
+
+void test('AC1: a workspace whose sign-in ran out leads to signing in with the account again, and opens nothing', async () => {
+  const { props, steps } = await makeList([...makeUnopened(), makeRanOutRow({ id: 'ws-3' })]);
+  await props?.onPick?.('ws-3');
+  assert.deepEqual(steps, ['go /auth/start/google']);
+});
+
+void test('AC6: a name that no longer holds leads to entering by name, where the copy has no account to sign in with', async () => {
+  const lost = makeRanOutRow({ id: 'ws-3', email: null, person: 'Ola' });
+  const { props, steps, last } = await makeList([...makeUnopened(), lost], { ways: ['name'] });
+  await props?.onPick?.('ws-3');
+  assert.deepEqual([steps, last()?.ways?.map(({ id }) => id)], [['rewrite /'], ['name']]);
+});
+
+void test('AC4: on one’s own machine «Use another account» shows the first visit’s screen, which opens the start once in', async () => {
+  const { props, steps, last } = await makeList(makeUnopened(), { ways: ['google', 'name'] });
+  props?.onOther?.();
+  const ways = last()?.ways ?? [];
+  for (const way of ways) await (way.id === 'name' ? way.onEnter({ name: 'Omar' }) : way.onStart());
+  assert.deepEqual(
+    [ways.map(({ id }) => id), last()?.workspaces, steps],
+    [['name', 'google'], undefined, ['rewrite /', 'enter Omar', 'reload', 'go /auth/start/google']],
+  );
+});
+
+void test('AC2: the one workspace a person has opens at once, with no list to pick from', async () => {
+  const { seen, steps } = await makeList(makeUnopened().slice(0, 1), { url: 'https://acme.vikha.local' });
+  assert.deepEqual([seen.props, steps], [[], ['open ws-1', 'go https://acme.vikha.local']]);
+});
+
+void test('the one workspace that does not open, or whose sign-in ran out, is listed to pick', async () => {
+  const refused = await makeList(makeUnopened().slice(0, 1), { refusal: new Error('Enter first') });
+  const ranOut = await makeList([makeRanOutRow()]);
+  assert.deepEqual(
+    [refused, ranOut].map(({ props, steps }) => [props?.workspaces?.length, steps]),
+    [
+      [1, ['open ws-1']],
+      [1, []],
+    ],
+  );
+});
+
+void test('workspaces that could not be read leave the start to say what is wrong', async () => {
+  const { seen, steps } = await makeList(null);
+  assert.deepEqual([seen.props, steps], [[], ['go /']]);
+});
+
+void test('the reason another account’s sign-in was refused leaves the address with the list drawn', async () => {
+  const { props, steps } = await makeList(makeUnopened(), { search: '?pick=workspace&signIn=Cancelled' });
+  assert.deepEqual([props?.workspaces?.length, steps], [2, ['rewrite /?pick=workspace']]);
+});
+
+void test('the list has an address of its own', () => {
+  assert.deepEqual([PICK_PAGE.slice(1), '?pick=team', '?new=workspace', ''].map(isPicking), [
+    true,
+    false,
+    false,
+    false,
+  ]);
+});
+
+void test('the list is drawn in the viewer’s language and theme', async () => {
+  const drawn = await Promise.all(LOOKS.map(([look]) => makeList(makeUnopened(), { look })));
+  assert.deepEqual(
+    drawn.map(({ seen }) => seen.attributes),
+    LOOKS.map(([{ lang }, theme]) => [`lang=${lang}`, `data-theme=${theme}`]),
+  );
+});

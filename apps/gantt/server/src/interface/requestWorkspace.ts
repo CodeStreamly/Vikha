@@ -19,7 +19,7 @@
 import type { Hono, MiddlewareHandler } from 'hono';
 import { membershipOf } from '../application/membership.ts';
 import { WorkspaceSwitcher } from '../application/switcher.ts';
-import type { Addressed, Membership, SwitcherWorkspaces } from '../application/workspacePorts.ts';
+import type { Addressed, ListedWorkspace, Membership, SwitcherWorkspaces } from '../application/workspacePorts.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { keptBy, type Bound, type Ctx } from './answering.ts';
 import { isOfAnother, notMember } from './places.ts';
@@ -83,6 +83,19 @@ class OneWorkspace implements SwitcherWorkspaces {
     const workspace = this.#services.workspace.held();
     if (workspace?.id !== id) return null;
     return membershipOf(workspace, await this.#services.team.memberOf(email));
+  }
+
+  /** The workspace held as the person's list shows it; when they came in is not kept here. */
+  async listedFor(id: string, email: string): Promise<ListedWorkspace | null> {
+    const membership = await this.memberIn(id, email);
+    if (membership === null) return null;
+    const people = await this.#services.team.members();
+    return { ...membership, members: people.filter(({ state }) => state === 'active').length, lastIn: null };
+  }
+
+  /** Nothing is kept of who came in when. */
+  cameIn(): Promise<void> {
+    return Promise.resolve();
   }
 
   /**

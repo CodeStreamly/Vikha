@@ -29,9 +29,10 @@ import { ownPage } from './pages.ts';
 import { originOf } from './places.ts';
 import { bodyAnswered } from './refusals.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import type { Services, Site } from './services.ts';
+import type { Services, ServedWorkspaces, Site } from './services.ts';
 import { signedInPerson } from './signIn.ts';
 import { openedThrough, withCookies } from './switcher.ts';
+import { cameInto } from './visits.ts';
 
 /** The largest body taken: 4 KB. */
 const LIMIT = 4 * 1024;
@@ -106,11 +107,13 @@ function opened(c: Ctx, { invitations }: Services): Promise<Response> {
 }
 
 /** The person signed in let in by the invitation the browser keeps, its workspace opened. */
-function accepted(c: Ctx, { invitations }: Services): Promise<Response> {
+function accepted(c: Ctx, { invitations }: Services, served: ServedWorkspaces): Promise<Response> {
   return orRefused(c, async () => {
     const token = keptToken(c);
     if (c.get('signedInBy')?.way.kind === 'name') throw new InvitationRefused('otherAddress');
-    const { workspace } = await invitations.join(token, signedInPerson(c).email);
+    const { email } = signedInPerson(c);
+    const { workspace } = await invitations.join(token, email);
+    await cameInto(served, workspace, email);
     return withCookies(json(c, 200, { workspace }), [...openedThrough(c, workspace), NO_INVITE]);
   });
 }
@@ -119,10 +122,11 @@ function accepted(c: Ctx, { invitations }: Services): Promise<Response> {
  * The invitation's page, reading one and joining with it: before the request's workspace is found, since whoever joins
  * is not in it yet, and at its address would be refused there.
  */
-export function joiningRoutes(app: Hono<Bound>, services: Services, site: Site): void {
+export function joiningRoutes(app: Hono<Bound>, served: ServedWorkspaces, site: Site): void {
+  const services = served.first();
   app.get(INVITE_PAGE, (c) => ownPage(c, site, PAGE));
   app.post('/api/invitations/read', (c) => whereSignedIn(c, () => opened(c, services)));
-  app.post('/api/invitations/accept', (c) => whereSignedIn(c, () => accepted(c, services)));
+  app.post('/api/invitations/accept', (c) => whereSignedIn(c, () => accepted(c, services, served)));
 }
 
 /** Inviting a person, behind the rights guard. */

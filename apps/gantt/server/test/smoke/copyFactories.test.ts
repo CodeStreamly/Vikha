@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The copy factories of `test/copying.ts`: their defaults written out, a fresh object on every call, an override that
- * changes only its field, and the seed team read as the team file's parser reads it.
+ * changes only its field, and the seed team read as the team file's parser reads it; and what the copy's workspaces are
+ * opened with (`test/memoryWorkspaces.ts`).
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { teamFrom } from '../../src/domain/team.ts';
-import { makeKeptWorkspace, makeNewcomer, makeSeedTeam } from '../copying.ts';
+import { makeKeptWorkspace, makeNewcomer, makeSeedTeam, openCopy } from '../copying.ts';
+import { makeEmail } from '../factories.ts';
+import { makeOpening, MemoryVisits } from '../memoryWorkspaces.ts';
 import { makeWorkspaceDraft, makeWorkspaceSettings } from '../workspaces.ts';
 
 test("the seed's team is the fixtures': Dana with her email and Pat without one, in Kyiv's time", () => {
@@ -48,5 +51,21 @@ test("the kept workspace is Acme's draft with the seed's team, fresh on every ca
       false,
       { ...kept, name: 'Lumen Works' },
     ],
+  );
+});
+
+test('the copy’s workspaces are opened with nobody in any team and no day kept, each fresh, unless a test says', async () => {
+  const { store, belonging, copy } = await openCopy();
+  const [visits, open] = [new MemoryVisits(), () => Promise.resolve(copy)];
+  await visits.keep('acme-1', makeEmail(), '2026-12-07');
+  const [plain, said] = [makeOpening({ store, belonging, open }), makeOpening({ store, belonging, open, visits })];
+  const nobody = plain.teamOf(copy);
+  assert.deepEqual(
+    [await nobody.memberOf(makeEmail()), await nobody.members(), plain.visits === said.visits],
+    [null, [], false],
+  );
+  assert.deepEqual(
+    [await plain.visits.lastOf('acme-1', makeEmail()), await said.visits.lastOf('acme-1', makeEmail())],
+    [null, '2026-12-07'],
   );
 });

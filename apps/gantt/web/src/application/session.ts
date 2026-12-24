@@ -52,6 +52,11 @@ export interface PageSession {
   readonly outsider?: Outsider;
 }
 
+/** The session of somebody who is signed in, or entered by name. */
+export interface OwnSession extends PageSession {
+  readonly person: SignedInPerson;
+}
+
 /** The server's sessions (`/api/session`, `/api/sign-out`). */
 export interface SessionSource {
   /** The session; rejects when the server cannot be reached or answers something else. */

@@ -10,7 +10,6 @@
  * copy's task copies sit one folder per workspace; the one a copy kept before that is moved into its first's at the
  * start.
  */
-import type { WorkspaceMember } from '@vikha/domain';
 import type { Kysely } from 'kysely';
 import type { CalendarConnecting } from './application/calendarConnecting.ts';
 import { agentAccessOver } from './application/connections.ts';
@@ -37,6 +36,7 @@ import { DbMembers } from './infrastructure/database/members.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { workspaceStores } from './infrastructure/database/stores.ts';
+import { DbVisits } from './infrastructure/database/visits.ts';
 import { STUDIO } from './infrastructure/demo/content.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
 import { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
@@ -213,7 +213,6 @@ export async function copyOver(given: Env, db: Kysely<Database>, { own, reporter
   const besideParts = (held: Workspace | null): Promise<Parts> => partsFor({ ...ground, isFirst: false }, held);
   const beside = { ...deps, partsOf: besideParts, isBeside: true };
   const open = (opened: Workspace | null): Promise<CopyWorkspace> => CopyWorkspace.open(beside, opened);
-  const memberOf = (held: CopyWorkspace, email: string): Promise<WorkspaceMember | null> =>
-    new TeamAccess(held, deps.members).memberOf(email);
-  return new CopyWorkspaces(first, { store, belonging, open, memberOf });
+  const teamOf = (held: CopyWorkspace): TeamAccess => new TeamAccess(held, deps.members);
+  return new CopyWorkspaces(first, { store, belonging, visits: new DbVisits(db), open, teamOf });
 }

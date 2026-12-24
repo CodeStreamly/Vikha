@@ -25,8 +25,8 @@ test("a held sign-in is Dana's live account with Acme, and an override changes o
   assert.deepEqual(
     [makeHeldSignIn(), makeHeldSignIn({ person: null })],
     [
-      { person: makeSignedIn(), email: 'dana@acme.example', entered: [{ id: 'acme-1', name: 'Acme' }] },
-      { person: null, email: 'dana@acme.example', entered: [{ id: 'acme-1', name: 'Acme' }] },
+      { person: makeSignedIn(), email: 'dana@acme.example', name: null, entered: [{ id: 'acme-1', name: 'Acme' }] },
+      { person: null, email: 'dana@acme.example', name: null, entered: [{ id: 'acme-1', name: 'Acme' }] },
     ],
   );
 });

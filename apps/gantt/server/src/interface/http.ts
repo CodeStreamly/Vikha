@@ -92,7 +92,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   app.use(localCopy(listed));
   placeRoutes(app, hosts, served);
   signInRoutes(app, services, served);
-  joiningRoutes(app, services, site);
+  joiningRoutes(app, served, site);
   requestWorkspaceRoutes(app, served);
   switcherRoutes(app, services, served);
   const reads = [rightsRoutes, memberRoutes, invitationRoutes, matchRoutes, planRoutes, changeRoutes, exportRoutes];

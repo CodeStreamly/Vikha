@@ -194,21 +194,24 @@ export class FakeNbu implements ExchangeRates {
   }
 }
 
-/** NBU rates kept in memory. */
-export class MemoryRates implements RatesCache {
-  readonly kept = new Map<string, number>();
+/** Values kept in memory, each by two keys. */
+export class MemoryPairs<Value> {
+  readonly kept = new Map<string, Value>();
 
-  /** A kept rate, or null. */
-  get(day: string, currency: string): Promise<number | null> {
-    return Promise.resolve(this.kept.get(`${day} ${currency}`) ?? null);
+  /** The value kept for these two, or null. */
+  get(one: string, other: string): Promise<Value | null> {
+    return Promise.resolve(this.kept.get(`${one} ${other}`) ?? null);
   }
 
-  /** Keep a rate. */
-  put(day: string, currency: string, uah: number): Promise<void> {
-    this.kept.set(`${day} ${currency}`, uah);
+  /** Keep the value for these two, over the one kept before. */
+  put(one: string, other: string, value: Value): Promise<void> {
+    this.kept.set(`${one} ${other}`, value);
     return Promise.resolve();
   }
 }
+
+/** NBU rates kept in memory, by the day and the currency. */
+export class MemoryRates extends MemoryPairs<number> implements RatesCache {}
 
 /** Procurements in memory, each with its log. */
 export class MemoryCosts extends MemoryStore<StoredCost> implements CostsStore {

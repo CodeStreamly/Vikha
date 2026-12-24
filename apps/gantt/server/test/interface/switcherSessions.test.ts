@@ -20,7 +20,7 @@ import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
-import { browserOn, listed } from '../switcherApp.ts';
+import { browserOn, listed, makeListedRow } from '../switcherApp.ts';
 import {
   keptCookie,
   makeEntered,
@@ -120,30 +120,26 @@ test('AC2, AC4: an account whose session ran out is renewed on a switch or «Add
 
 test('AC1: the session a browser kept before it kept several lists its workspaces under the account, none open', async () => {
   const browser = await danaBrowser({ vikha_access: 'access-1' }, true);
+  const under = { email: makeEmail(), person: null, lastIn: null, current: false };
   assert.deepEqual(await listed(browser), {
     workspaces: [
-      {
-        id: 'workspace-1',
-        name: 'Acme',
-        address: 'acme',
-        logo: null,
-        email: makeEmail(),
-        role: 'owner',
-        current: false,
-        expired: false,
-      },
-      {
-        id: 'quill-1',
-        name: 'Quillbrook',
-        address: 'quillbrook',
-        logo: null,
-        email: makeEmail(),
-        role: 'member',
-        current: false,
-        expired: false,
-      },
+      makeListedRow(under),
+      makeListedRow({ ...under, id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member' }),
     ],
   });
+});
+
+test('#388: a sign-in whose person has yet to choose serves the browser only while no workspace is open', async () => {
+  const identities = new MemoryIdentities();
+  identities.live.set('access-1', makeSignedIn());
+  identities.live.set('access-8', makeSignedIn({ id: 'person-2', email: makeEmail('omar'), name: 'Omar' }));
+  const [name, value] = keptCookie(makeAccount(DANA_SLOT, 'access-8', []));
+  const named: unknown[] = [];
+  for (const open of [{ vikha_workspace: 'quill-1' }, {}]) {
+    const browser = await signedInBrowser(identities, { vikha_access: 'access-1', [name]: value, ...open });
+    named.push(emailIn((await browser({ path: '/api/session' }))[1]));
+  }
+  assert.deepEqual(named, ['dana@acme.example', 'omar@acme.example']);
 });
 
 test('AC1: the session kept before, carried by its refresh token alone, is renewed where it was kept', async () => {

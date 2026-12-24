@@ -8,12 +8,24 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { KeptSignIn } from '../../src/application/switcher.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { signInLine } from '../../src/interface/signInCookies.ts';
 import { openLine } from '../../src/interface/signIns.ts';
 import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
-import { ACME, enterAt, HOME, hostBrowser, LUMEN, openAt, QUILLBROOK, said, type HostBrowser } from '../hostBrowser.ts';
+import {
+  ACME,
+  enterAt,
+  HOME,
+  hostBrowser,
+  LUMEN,
+  openAt,
+  pickAt,
+  QUILLBROOK,
+  said,
+  type HostBrowser,
+} from '../hostBrowser.ts';
 import { makeSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 import { makeEntered, makeKeptSignIn, makeMembership } from '../switching.ts';
 
@@ -67,7 +79,7 @@ async function statusesOf(browser: HostBrowser): Promise<number[]> {
 }
 
 test('AC2: a sign-in is one cookie, closed to scripts, for the copy’s own name and all under it; what is open stays its own', async () => {
-  const browser = await hostBrowser();
+  const browser = await hostBrowser({}, { others: { [nameEmail('Ola')]: [makeMembership({ id: 'workspace-1' })] } });
   await enterAt(browser, HOME);
   assert.deepEqual(
     browser.set.map((line) => line.replace(/=[^;]*/u, '').replace(/[0-9a-f]{20}_\d+/u, 'X')),
@@ -109,6 +121,7 @@ test('AC6: a sign-in kept before addresses is moved by the list or a switch, onc
   ] as const) {
     const [browser, older] = [await hostBrowser(), await hostBrowser({}, { hosts: ['vikha.local'] })];
     await enterAt(older, HOME);
+    await pickAt(older, HOME, 'workspace-1');
     browser.keep('vikha.local', older.set);
     const body = method === 'PUT' ? { body: { workspace: 'quill-1' } } : {};
     await browser.ask(`${HOME}${path}`, { method, ...body });

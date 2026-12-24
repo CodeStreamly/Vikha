@@ -13,31 +13,35 @@
  *
  * @security the request's workspace - a person never reaches a workspace they do not belong to
  */
-import { Serial, type WorkspaceMember } from '@vikha/domain';
+import { Serial } from '@vikha/domain';
 import type { Newcomer } from '../domain/demo.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { givenName, madeDraft, type Workspace } from '../domain/workspace.ts';
 import { givenAddress, isAddress, isReserved } from '../domain/workspaceAddress.ts';
 import { membershipOf } from './membership.ts';
+import type { TeamAccess } from './teamAccess.ts';
 import type { CopyWorkspace } from './workspace.ts';
 import type {
   Addressed,
   AskedName,
   AskedWorkspace,
   Belonging,
+  ListedWorkspace,
   Membership,
   SwitcherWorkspaces,
+  Visits,
   Workspaces,
 } from './workspacePorts.ts';
 
-/** What opening a workspace beside the copy's first needs: where it is read, who belongs, how it is held. */
+/** What opening a workspace beside the copy's first needs: where it is read, who belongs, who came in when, how it is held. */
 interface Opening {
   readonly store: Pick<Workspaces, 'byId' | 'isAddressFree' | 'keepBeside'>;
   readonly belonging: Belonging;
+  readonly visits: Visits;
   /** The workspace held (none: one a demo is made in), its parts made as a workspace beside the copy's first. */
   readonly open: (workspace: Workspace | null) => Promise<CopyWorkspace>;
-  /** Who the person with this email is in the workspace held, as the rights guard finds them; null for a stranger. */
-  readonly memberOf: (held: CopyWorkspace, email: string) => Promise<WorkspaceMember | null>;
+  /** Who is in the workspace held, as its rights guard finds them. */
+  readonly teamOf: (held: CopyWorkspace) => Pick<TeamAccess, 'memberOf' | 'members'>;
 }
 
 /** The copy's workspaces, each held once with its parts. */
@@ -96,7 +100,22 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     const held = await this.of(id);
     const workspace = held?.held() ?? null;
     if (held === null || workspace === null) return null;
-    return membershipOf(workspace, await this.#opening.memberOf(held, email));
+    return membershipOf(workspace, await this.#opening.teamOf(held).memberOf(email));
+  }
+
+  /** The workspace as the person's list shows it: with how many are in it by now, and the day they last came in. */
+  async listedFor(id: string, email: string): Promise<ListedWorkspace | null> {
+    const [held, membership] = [await this.of(id), await this.memberIn(id, email)];
+    if (held === null || membership === null) return null;
+    const { teamOf, visits } = this.#opening;
+    const [people, lastIn] = await Promise.all([teamOf(held).members(), visits.lastOf(id, email.toLowerCase())]);
+    return { ...membership, members: people.filter(({ state }) => state === 'active').length, lastIn };
+  }
+
+  /** Keep that the person came into the workspace on this day of its own. */
+  async cameIn(id: string, email: string): Promise<void> {
+    const held = await this.of(id);
+    if (held !== null) await this.#opening.visits.keep(id, email.toLowerCase(), held.parts().clock.today());
   }
 
   /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
@@ -166,7 +185,7 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
   async #asked(email: string, asked: string): Promise<CopyWorkspace | null> {
     const held = await this.of(asked);
     if (held === null || held === this.#first) return held;
-    const member = await this.#opening.memberOf(held, email);
+    const member = await this.#opening.teamOf(held).memberOf(email);
     return member?.state === 'active' ? held : null;
   }
 

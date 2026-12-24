@@ -12,6 +12,10 @@
  * `signIn=<reason>` in the query, which the page shows on its sign-in screen. The tokens never reach the page, a log
  * line or an error report.
  *
+ * It opens the workspace at the address, else the one the browser had open, else the person's first. A person in more
+ * than one, whose sign-in ends on the start of the copy's own address, has none opened: the page lists theirs to pick
+ * from (#388, `arriving.ts`).
+ *
  * On a copy on its own machine anyone's account comes in and has a workspace of its own, as by a name (`who.ts`).
  *
  * One begun on an invitation's page lets its person in by the invitation the browser keeps (`invitations.ts`), and ends
@@ -27,11 +31,11 @@ import type { KeptSignIn } from '../application/switcher.ts';
 import { FIRST_VISIT, INVITE_PAGE, type InvitationRefusal } from '../domain/invitation.ts';
 import { returnPage, START, toldOn } from '../domain/returnPage.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
+import { arriving } from './arriving.ts';
 import { begunLine, begunSignIn, NO_BEGUN } from './begunSignIn.ts';
 import { bare, cookieOf } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
 import { inviteKept, NO_INVITE } from './inviteCookie.ts';
-import { entering } from './leftSignIns.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
 import { nowOf, OPEN, signInOf, slotFor } from './signIns.ts';
 
@@ -94,7 +98,7 @@ interface Coming {
  *
  * @remarks
  * Where the workspace at the address is asked for, that one is entered, or none when the person is not in it: the
- * page is then told so.
+ * page is then told so. A person who is to choose their workspace has none opened (`arriving.ts`).
  */
 async function signedInto(c: Ctx, served: ServedWorkspaces, coming: Coming): Promise<Response> {
   const { person, session, asked, page, dropped } = coming;
@@ -105,7 +109,8 @@ async function signedInto(c: Ctx, served: ServedWorkspaces, coming: Coming): Pro
   const way = { kind: 'account', session, email: person.email } as const;
   const signIn: KeptSignIn = { slot: slotFor('account', person.id), at: nowOf(c), way, entered: [] };
   const entered = workspace === null ? null : { id: workspace.id, name: workspace.name };
-  return sentTo(c, page, [...(await entering(c, reporter, { signIn, workspace: entered })), ...dropped]);
+  const arrival = { email: person.email, signIn, workspace: entered, isAtStart: page === START };
+  return sentTo(c, page, [...(await arriving(c, { served, reporter }, arrival)), ...dropped]);
 }
 
 /** The address the request's sign-in is answered at. */

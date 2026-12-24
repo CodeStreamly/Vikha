@@ -45,17 +45,27 @@ export interface AnswerAt {
   readonly to: string | null;
 }
 
+/** A text an answer may leave out, and a list of them. */
+const [TEXT, TEXTS] = [z.string().optional(), z.array(z.string()).optional()];
+
 /** The parts of an answer's body these tests read. */
 const SAID = z.object({
   person: z.object({ name: z.string() }).nullish(),
-  url: z.string().optional(),
+  ways: TEXTS,
+  names: TEXTS,
+  url: TEXT,
+  link: TEXT,
+  reason: TEXT,
   workspace: z.union([z.object({ name: z.string() }), z.string()]).optional(),
-  reason: z.string().optional(),
-  ways: z.array(z.string()).optional(),
-  link: z.string().optional(),
-  names: z.array(z.string()).optional(),
   workspaces: z
-    .array(z.object({ name: z.string(), current: z.boolean().optional(), url: z.string().optional() }))
+    .array(
+      z.object({
+        name: z.string(),
+        current: z.boolean().optional(),
+        url: TEXT,
+        lastIn: z.string().nullish(),
+      }),
+    )
     .default([]),
 });
 
@@ -129,6 +139,11 @@ export async function hostBrowser(over: Partial<Services> = {}, around: Around =
 /** Enter by this name at the address. */
 export async function enterAt(browser: HostBrowser, origin: string, name = 'Ola'): Promise<number> {
   return (await browser.ask(`${origin}/api/who`, { method: 'POST', body: { name } })).status;
+}
+
+/** Pick the workspace with this id at the address, as the switcher and the list of workspaces do. */
+export async function pickAt(browser: HostBrowser, origin: string, workspace: string): Promise<number> {
+  return (await browser.ask(`${origin}/api/session`, { method: 'PUT', body: { workspace } })).status;
 }
 
 /** The name of the workspace the switcher says is open at the address; null when none is. */

@@ -72,13 +72,19 @@ export function openedLines(c: Ctx, found: Pick<Met, 'renewed'> & { readonly by:
   return [...(renewed === null ? [] : renewedLines(by, renewed, cookieOf(c, OPEN))), ...listedHere(c, renewed)];
 }
 
+/** The workspace whose address the browser opened for the first time: none of its sign-ins entered it; null for none. */
+export function firstOpened(c: Ctx): Addressed | null {
+  const at = c.get('at');
+  return at === undefined || keptSignIns(c).some((one) => hasEntered(one, at)) ? null : at;
+}
+
 /**
  * The line that lists the workspace under the sign-in its address was opened with, its session as renewed; none when
  * the browser lists it already, under this sign-in or another.
  */
 function listedHere(c: Ctx, renewed: Session | null): string[] {
-  const [by, at] = [c.get('chosen')?.by, c.get('at')];
-  if (by === undefined || at === undefined || keptSignIns(c).some((one) => hasEntered(one, at))) return [];
+  const [by, at] = [c.get('chosen')?.by, firstOpened(c)];
+  if (by === undefined || at === null) return [];
   const entered = [...by.entered, { id: at.id, name: at.name }];
   return [signInLine({ ...by, way: renewedWay(by.way, renewed), entered }, at.id)];
 }

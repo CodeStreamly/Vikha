@@ -3,8 +3,10 @@
 /**
  * The workspace switcher over HTTP (#245): `GET /api/workspaces` lists every workspace the browser entered, each with
  * its name, its own part of its address (`acme`; null: the sign-in ran out), its icon as a picture's `data:` address
- * (`logo`; null: none, or the sign-in ran out), the email it is entered with (null: by
- * name), the person's role there, the `url` it opens at where the copy offers one (`places.ts`), whether it is the one open and whether its sign-in ran out; `PUT /api/session` with
+ * (`logo`; null: none, or the sign-in ran out), the email it is entered with (null: by name) or the name (`person`;
+ * null: an account), the person's role there, how many people are in it (`members`) and the day the person last came
+ * into it (`lastIn`; null: never), the `url` it opens at where the copy offers one (`places.ts`), whether it is the one
+ * open and whether its sign-in ran out; `PUT /api/session` with
  * `{"workspace": "<id>"}` opens another; `GET /api/workspaces/address?address=acme` answers whether a new workspace may
  * have the address; `POST /api/workspaces` with `{"name": "...", "address": "acme", "start": "example"}` makes a
  * workspace owned by the person and opens it, without signing out; `"person": {"name", "picture"}` beside them is how
@@ -56,6 +58,7 @@ import {
   takenOver,
   type Doors,
 } from './signIns.ts';
+import { cameInto } from './visits.ts';
 
 /** The largest body a switch takes: 1 KB. */
 const LIMIT = 1024;
@@ -88,16 +91,16 @@ interface Holding {
   readonly lines: readonly string[];
 }
 
-/** The address the switcher shows for a sign-in: the account's email; none for a name (#377). */
-function addressOf(way: SignInWay): string | null {
-  return way.kind === 'name' ? null : way.email;
+/** Whose the switcher shows a sign-in to be: the account's email, or the name entered, which has no address (#377). */
+function whoseOf(way: SignInWay): Pick<HeldSignIn, 'email' | 'name'> {
+  return way.kind === 'name' ? { email: null, name: way.name } : { email: way.email, name: null };
 }
 
 /** A kept sign-in checked now: who it names, as kept with its session renewed, and the lines that keep that. */
 async function checked(c: Ctx, doors: Doors, signIn: KeptSignIn): Promise<Holding> {
   const known = await personBy(c, signIn.way, doors);
   const renewed = known?.renewed ?? null;
-  const held = { person: known?.person ?? null, email: addressOf(signIn.way), entered: signIn.entered };
+  const held = { person: known?.person ?? null, ...whoseOf(signIn.way), entered: signIn.entered };
   const lines = renewed === null ? [] : renewedLines(signIn, renewed, cookieOf(c, OPEN));
   return { checked: [{ kept: { ...signIn, way: renewedWay(signIn.way, renewed) }, held }], lines };
 }
@@ -109,7 +112,7 @@ async function holding(c: Ctx, doors: Doors): Promise<Holding> {
   const kept: Holding[] = [];
   if (before !== null) {
     const lines = before.renewed === null ? [] : renewedLines(null, before.renewed);
-    const held = { person: before.person, email: before.person.email, entered: [] };
+    const held = { person: before.person, email: before.person.email, name: null, entered: [] };
     kept.push({ checked: [{ kept: null, held }], lines });
   }
   const all = [...each, ...kept];
@@ -141,9 +144,11 @@ async function switched(c: Ctx, at: { doors: Doors; served: ServedWorkspaces }, 
     id,
   );
   if (found === null) return json(c, 403, { error: 'No sign-in of this browser belongs to that workspace' });
+  const { at: place, email } = found;
   const workspace = { id, name: found.workspace.name };
+  await cameInto(at.served, workspace, email);
   const answer = json(c, 200, { workspace, ...urlField(c, found.workspace.address) });
-  return withCookies(answer, [...lines, ...openedLines(checked[found.at]?.kept ?? null, workspace)]);
+  return withCookies(answer, [...lines, ...openedLines(checked[place]?.kept ?? null, workspace)]);
 }
 
 /**
@@ -195,6 +200,7 @@ async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Re
   const { person: face, ...asked } = ADD.parse(JSON.parse(text));
   const workspace = await served.switcher.add(person, asked);
   if (face !== null) await seenAs(await served.forPerson(person.email, workspace.id), person.email, face);
+  await cameInto(served, workspace, person.email);
   const opened = openedThrough(c, { id: workspace.id, name: workspace.name });
   return withCookies(json(c, 201, { workspace, ...urlField(c, workspace.address) }), opened);
 }

@@ -17,6 +17,7 @@ import type {
   Addressed,
   AskedWorkspace,
   Entered,
+  ListedWorkspace,
   Membership,
   SwitcherWorkspaces,
 } from '../src/application/workspacePorts.ts';
@@ -42,7 +43,7 @@ export function makeAsked(over: Partial<AskedWorkspace> = {}): AskedWorkspace {
 
 /** Dana's Google sign-in, live, that entered Acme. */
 export function makeHeldSignIn(over: Partial<HeldSignIn> = {}): HeldSignIn {
-  return { person: makeSignedIn(), email: 'dana@acme.example', entered: [makeEntered()], ...over };
+  return { person: makeSignedIn(), email: 'dana@acme.example', name: null, entered: [makeEntered()], ...over };
 }
 
 /** A name typed on a local copy, marked by the copy of the test services' key (`makeKey`). */
@@ -68,7 +69,10 @@ export function makeKeptSignIn(over: Partial<KeptSignIn> = {}): KeptSignIn {
   return { slot: 'n-dana', at: 0, way: makeNameWay(), entered: [makeEntered()], ...over };
 }
 
-/** The copy's workspaces in memory: who is in which, by email, and every workspace made, in order. */
+/**
+ * The copy's workspaces in memory: who is in which, by email, every workspace made, in order, and the day each person
+ * last came into each.
+ */
 export class MemorySwitcherWorkspaces implements SwitcherWorkspaces {
   /** Each email's memberships, the own first first. */
   readonly memberships = new Map<string, Membership[]>();
@@ -76,6 +80,14 @@ export class MemorySwitcherWorkspaces implements SwitcherWorkspaces {
   readonly made: (readonly [string, AskedWorkspace])[] = [];
   /** The address another person takes: free to whoever asks, taken by the time a workspace is made. */
   raced: string | null = null;
+  /** How many people each workspace holds, by its id; one where none is said. */
+  readonly sizes = new Map<string, number>();
+  /** The day each person last came into each workspace, by its id and their email. */
+  readonly visits = new Map<string, string>();
+  /** The day it is, which a test may move. */
+  today = '2026-12-07';
+  /** What keeping a day fails with, when it fails. */
+  unkept: Error | null = null;
 
   /** Over these memberships by email. */
   constructor(memberships: Readonly<Record<string, readonly Membership[]>> = {}) {
@@ -85,6 +97,20 @@ export class MemorySwitcherWorkspaces implements SwitcherWorkspaces {
   /** The person's membership of this workspace, if any. */
   memberIn(id: string, email: string): Promise<Membership | null> {
     return Promise.resolve(this.memberships.get(email)?.find((membership) => membership.id === id) ?? null);
+  }
+
+  /** The person's membership as their list shows it: with how many it holds and the day they last came in. */
+  async listedFor(id: string, email: string): Promise<ListedWorkspace | null> {
+    const membership = await this.memberIn(id, email);
+    if (membership === null) return null;
+    return { ...membership, members: this.sizes.get(id) ?? 1, lastIn: this.visits.get(`${id} ${email}`) ?? null };
+  }
+
+  /** Keep that the person came in today, or fail as told. */
+  cameIn(id: string, email: string): Promise<void> {
+    if (this.unkept !== null) return Promise.reject(this.unkept);
+    this.visits.set(`${id} ${email}`, this.today);
+    return Promise.resolve();
   }
 
   /** Every workspace the person is in. */

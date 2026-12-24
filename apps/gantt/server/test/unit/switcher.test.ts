@@ -5,7 +5,8 @@
  * and whether its address is free, and a workspace entered with one sign-in only.
  *
  * @remarks
- * Dana entered Acme by name; Omar's Google account entered Lumen Works. The copy's workspaces are in memory.
+ * Dana entered Acme by name; Omar's Google account entered Lumen Works. The copy's workspaces are in memory, one person
+ * in each, and nobody came into any until a test says so.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -44,14 +45,15 @@ function makeCopy(): MemorySwitcherWorkspaces {
 function makeBrowser(omarRanOut = false) {
   const omar = makeSignedIn({ id: 'person-2', email: makeEmail('omar'), name: 'Omar' });
   return [
-    makeHeldSignIn({ email: null }),
+    makeHeldSignIn({ email: null, name: 'Dana' }),
     makeHeldSignIn({ person: omarRanOut ? null : omar, email: makeEmail('omar'), entered: [LUMEN] }),
   ];
 }
 
 /** The switcher's row of Acme, which Dana entered by name and owns, not the one open; `over` changes some of it. */
 function makeRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
-  return { ...makeMembership(), email: null, current: false, expired: false, ...over };
+  const said = { email: null, person: 'Dana', members: 1, lastIn: null };
+  return { ...makeMembership(), ...said, current: false, expired: false, ...over };
 }
 
 test('AC1: two sign-ins list their workspaces, each with its name, the sign-in, the role there and the open one', async () => {
@@ -63,11 +65,14 @@ test('AC1: two sign-ins list their workspaces, each with its name, the sign-in, 
       address: 'acme',
       logo: null,
       email: null,
+      person: 'Dana',
       role: 'owner',
+      members: 1,
+      lastIn: null,
       current: false,
       expired: false,
     },
-    makeRow({ ...IN_LUMEN, email: 'omar@acme.example', current: true }),
+    makeRow({ ...IN_LUMEN, email: 'omar@acme.example', person: null, current: true }),
     makeRow({ id: 'quill-1', name: 'Quillbrook', address: 'quill', role: 'manager' }),
   ]);
 });
@@ -80,10 +85,41 @@ test('AC3: a sign-in that ran out keeps its rows by the names they had, with no 
     address: null,
     logo: null,
     email: 'omar@acme.example',
+    person: null,
     role: null,
+    members: null,
+    lastIn: null,
     current: true,
     expired: true,
   });
+});
+
+test('#388 AC1: a row says how many people its workspace holds and the day the person last came into it', async () => {
+  const copy = makeCopy();
+  copy.sizes.set('acme-1', 4);
+  const switcher = new WorkspaceSwitcher(copy);
+  await switcher.cameIn('acme-1', makeEmail('dana'));
+  const rows = await switcher.rows(makeBrowser(true), null);
+  assert.deepEqual(
+    rows.map((row) => [row.id, row.members, row.lastIn]),
+    [
+      ['acme-1', 4, '2026-12-07'],
+      ['lumen-1', null, null],
+      ['quill-1', 1, null],
+    ],
+  );
+});
+
+test('#388 AC6: a row of a name carries the name entered and no address, a row of an account its address and no name', async () => {
+  const rows = await new WorkspaceSwitcher(makeCopy()).rows(makeBrowser(), null);
+  assert.deepEqual(
+    rows.map((row) => [row.id, row.person, row.email]),
+    [
+      ['acme-1', 'Dana', null],
+      ['lumen-1', null, 'omar@acme.example'],
+      ['quill-1', 'Dana', null],
+    ],
+  );
 });
 
 test('a workspace its person no longer belongs to is not listed, nor named', async () => {
@@ -121,8 +157,16 @@ test('AC5: a workspace no live sign-in of the browser belongs to is entered by n
   assert.deepEqual(entered, [
     null,
     null,
-    { at: 1, workspace: { id: 'lumen-1', name: 'Lumen Works', address: 'lumen-works', logo: null, role: 'member' } },
-    { at: 0, workspace: { id: 'quill-1', name: 'Quillbrook', address: 'quill', logo: null, role: 'manager' } },
+    {
+      at: 1,
+      email: 'omar@acme.example',
+      workspace: { id: 'lumen-1', name: 'Lumen Works', address: 'lumen-works', logo: null, role: 'member' },
+    },
+    {
+      at: 0,
+      email: 'dana@acme.example',
+      workspace: { id: 'quill-1', name: 'Quillbrook', address: 'quill', logo: null, role: 'manager' },
+    },
   ]);
 });
 
@@ -224,6 +268,7 @@ test('AC2: a workspace is opened through the sign-in that entered it among other
   const browser = [makeHeldSignIn(), makeHeldSignIn({ person: omar, entered: [makeEntered({ id: 'gone-1' }), LUMEN] })];
   assert.deepEqual(await new WorkspaceSwitcher(copy).enteredBy(browser, 'lumen-1'), {
     at: 1,
+    email: 'omar@acme.example',
     workspace: { id: 'lumen-1', name: 'Lumen Works', address: 'lumen-works', logo: null, role: 'member' },
   });
 });

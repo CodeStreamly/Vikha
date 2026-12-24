@@ -14,12 +14,16 @@ import { makeIcon } from '../../settingUp.ts';
 import {
   fakeWorkspaceSource,
   makeMatchOffer,
+  makeRanOutRow,
   makeRights,
   makeSignedInHere,
   makeSwitcherHere,
   makeTwoWorkspaceRows,
   makeWorkspaceRow,
 } from '../../signingIn.ts';
+
+/** What a row says of a workspace the person is alone in, in last on 7 December. */
+const ALONE = { members: 1, lastIn: '2026-12-07' };
 
 void test('AC1: every workspace the browser entered is listed with its name, sign-in and role, the open one current', () => {
   const rows = makeTwoWorkspaceRows();
@@ -29,8 +33,17 @@ void test('AC1: every workspace the browser entered is listed with its name, sig
     [
       'ws-1',
       [
-        { id: 'ws-1', name: 'Acme', logo: null, email: 'dana@acme.example', role: 'owner' },
-        { id: 'ws-2', name: 'Lumen Works', logo: null, email: null, role: 'member' },
+        { id: 'ws-1', name: 'Acme', logo: null, email: 'dana@acme.example', role: 'owner', ...ALONE },
+        {
+          id: 'ws-2',
+          name: 'Lumen Works',
+          logo: null,
+          email: null,
+          person: 'Dana',
+          role: 'member',
+          members: 4,
+          lastIn: '2026-12-03',
+        },
       ],
     ],
   );
@@ -38,13 +51,13 @@ void test('AC1: every workspace the browser entered is listed with its name, sig
 
 void test('AC3: a workspace whose sign-in ran out stays listed, marked so, with no role', () => {
   const rows = [makeWorkspaceRow({ current: false }), makeWorkspaceRow({ id: 'ws-2', role: null, current: true })];
-  const expired = makeWorkspaceRow({ id: 'ws-3', name: 'Lumen Works', role: null, current: false, expired: true });
+  const expired = makeRanOutRow({ id: 'ws-3', name: 'Lumen Works' });
   const props = whoProps(makeSignedInHere({ switcher: makeSwitcherHere({ rows: [...rows, expired] }) }));
   assert.deepEqual(
     [props.workspace, props.workspaces?.[1], props.workspaces?.[2]],
     [
       'ws-2',
-      { id: 'ws-2', name: 'Acme', logo: null, email: 'dana@acme.example' },
+      { id: 'ws-2', name: 'Acme', logo: null, email: 'dana@acme.example', ...ALONE },
       { id: 'ws-3', name: 'Lumen Works', logo: null, email: 'dana@acme.example', expired: true },
     ],
   );
@@ -195,7 +208,7 @@ void test('#359: a switch the server refuses stops showing one opening, drawn ag
 });
 
 void test('#377: a person entered by name is shown with no address, their own row naming them its owner', () => {
-  const rows = [makeWorkspaceRow({ email: null })];
+  const rows = [makeWorkspaceRow({ email: null, person: 'Ola' })];
   const { account, workspaces } = whoProps(
     makeSignedInHere({ name: 'Ola', email: null, switcher: makeSwitcherHere({ rows }) }),
   );
@@ -203,7 +216,7 @@ void test('#377: a person entered by name is shown with no address, their own ro
     [account, workspaces],
     [
       { name: 'Ola', email: null, picture: null },
-      [{ id: 'ws-1', name: 'Acme', logo: null, email: null, role: 'owner' }],
+      [{ id: 'ws-1', name: 'Acme', logo: null, email: null, person: 'Ola', role: 'owner', ...ALONE }],
     ],
   );
 });

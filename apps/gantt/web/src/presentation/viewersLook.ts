@@ -66,15 +66,20 @@ export function inViewersLook(window: LookHost, draw: (lang: Lang) => ReactEleme
 /** What a page is drawn into. */
 export type PageRoot = ReturnType<Host['ReactDOM']['createRoot']>;
 
+/** The root made for each element drawn into, so a later screen renders into it and makes no second one. */
+const roots = new WeakMap<object, PageRoot>();
+
 /**
- * The page's `#root`, to draw into as often as the page changes.
+ * The page's `#root`, to draw into as often as the page changes; the same for every screen of the page.
  *
  * @throws Error when the page has no `#root`.
  */
 export function pageRoot(window: PageHost<object>): PageRoot {
   const root = window.document.getElementById('root');
   if (root === null) throw new Error('The page has no #root');
-  return window.ReactDOM.createRoot(root);
+  const kept = roots.get(root) ?? window.ReactDOM.createRoot(root);
+  roots.set(root, kept);
+  return kept;
 }
 
 /** Mount a page of its own into `#root`, in the viewer's look, once. */

@@ -17,7 +17,7 @@ import { photoOfEntered } from '../application/profiles.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
-import { openedLines, personAt } from './addressedPerson.ts';
+import { firstOpened, openedLines, personAt } from './addressedPerson.ts';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
 import { bare, cookie, cookieOf } from './cookies.ts';
 import { keptWithinBound } from './leftSignIns.ts';
@@ -38,6 +38,7 @@ import {
 import { isLocalCopy } from './hosts.ts';
 import { notMember } from './places.ts';
 import { startAndBack } from './startAndBack.ts';
+import { cameInto } from './visits.ts';
 import { FORGOTTEN, leftByName, toldOf, waysHere, whoRoutes } from './who.ts';
 
 /** The answer to a request without a session. */
@@ -203,6 +204,7 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     if (c.get('chosen')?.isIn === false) return notMember(c, { ways, email: accountOf(found) });
     const person = found === null ? null : await viewerIn(found, served);
     if (found === null || person === null) return json(c, 401, { error, ...about, ...(await namesHere(c, services)) });
+    await cameInto(served, firstOpened(c), found.person.email);
     const answer = json(c, 200, { person, ...about });
     for (const line of openedLines(c, found)) answer.headers.append('Set-Cookie', line);
     return answer;

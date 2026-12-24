@@ -1,11 +1,44 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The copy's workspaces in memory, its mark and the history of their settings, for the copy over memory (`copying.ts`). */
+/**
+ * The copy's workspaces in memory, its mark and the history of their settings, for the copy over memory (`copying.ts`),
+ * and the day each person last came into each (#388).
+ */
+import type { CopyWorkspaces } from '../src/application/copyWorkspaces.ts';
 import type { Workspaces } from '../src/application/ports.ts';
-import type { Belonging, ExampleRows, WorkspaceEntry, WorkspaceFiles } from '../src/application/workspacePorts.ts';
+import type {
+  Belonging,
+  ExampleRows,
+  Visits,
+  WorkspaceEntry,
+  WorkspaceFiles,
+} from '../src/application/workspacePorts.ts';
 import type { TeamToml } from '../src/domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../src/domain/workspace.ts';
 import { addressChoice, AddressTakenError, freeAddress } from '../src/domain/workspaceAddress.ts';
+import { MemoryPairs } from './support.ts';
+
+/** The day each person last came into each workspace, in memory, by the workspace's id and their email. */
+export class MemoryVisits extends MemoryPairs<string> implements Visits {
+  /** The day kept for the person in this workspace. */
+  lastOf(workspace: string, email: string): Promise<string | null> {
+    return this.get(workspace, email);
+  }
+
+  /** Keep the day, over the one kept before. */
+  keep(workspace: string, email: string, day: string): Promise<void> {
+    return this.put(workspace, email, day);
+  }
+}
+
+/** What the copy's workspaces are opened with. */
+type Opening = ConstructorParameters<typeof CopyWorkspaces>[1];
+
+/** What a test opens the copy's workspaces with: its own parts, and unless it says, nobody in any team and no day kept. */
+export function makeOpening(parts: Pick<Opening, 'store' | 'belonging' | 'open'> & Partial<Opening>): Opening {
+  const nobody = { memberOf: () => Promise.resolve(null), members: () => Promise.resolve([]) };
+  return { visits: new MemoryVisits(), teamOf: () => nobody, ...parts };
+}
 
 /** The copy's workspaces in memory, and its mark: its first, and the ones made beside it, oldest first. */
 export class MemoryWorkspaces implements Workspaces {

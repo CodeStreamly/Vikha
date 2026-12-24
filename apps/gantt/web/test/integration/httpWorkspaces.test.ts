@@ -47,6 +47,37 @@ void test('AC3: a workspace whose sign-in ran out is read with no role, marked a
   assert.deepEqual(await httpWorkspaces(server(200, { workspaces: [sent(row)] }).fetchFn).list(), [row]);
 });
 
+void test('#388 AC1: a row says whose it is, how many are in it and when they last came in, each null when not known', async () => {
+  const unknown = makeWorkspaceRow({ id: 'ws-2', person: null, members: null, lastIn: null });
+  const s = server(200, {
+    workspaces: [sent(makeWorkspaceRow({ person: 'Dana', members: 4, lastIn: '2026-12-05' })), sent(unknown)],
+  });
+  const rows = await httpWorkspaces(s.fetchFn).list();
+  assert.deepEqual(
+    rows.map(({ person, members, lastIn }) => [person, members, lastIn]),
+    [
+      ['Dana', 4, '2026-12-05'],
+      [null, null, null],
+    ],
+  );
+});
+
+void test('#388: a list whose row says whose it is, its members or its last day in another shape is refused whole', async () => {
+  const wrong = [
+    { person: 7 },
+    { members: '4' },
+    { members: undefined },
+    { lastIn: 5 },
+    { lastIn: 'yesterday' },
+    { lastIn: '2026-12-05T10:00:00Z' },
+    { lastIn: 'on 2026-12-05' },
+  ];
+  const outcomes = await outcomesOf(wrong, (over) =>
+    httpWorkspaces(server(200, { workspaces: [{ ...sent(makeWorkspaceRow()), ...over }] }).fetchFn).list(),
+  );
+  assert.deepEqual(outcomes, Array<string>(7).fill('HTTP 200'));
+});
+
 void test('a list with a row the page cannot read, or no list at all, is refused whole', async () => {
   const answers: [number, unknown][] = [
     [200, { workspaces: [{ ...sent(makeWorkspaceRow()), role: 'guest' }] }],

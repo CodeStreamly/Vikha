@@ -20,6 +20,7 @@ import {
   HostBrowser,
   LUMEN,
   openAt,
+  pickAt,
   QUILLBROOK,
   said,
   type AnswerAt,
@@ -46,6 +47,7 @@ const CLOSED = [
 test('AC1: an address opens its workspace, whichever was open before, and changes nothing at the others', async () => {
   const browser = await hostBrowser();
   await enterAt(browser, HOME);
+  await pickAt(browser, HOME, 'workspace-1');
   const opened: unknown[] = [];
   for (const origin of [QUILLBROOK, ACME, HOME, QUILLBROOK]) opened.push(await openAt(browser, origin));
   assert.deepEqual(opened, ['Quillbrook', 'Acme', 'Acme', 'Quillbrook']);
@@ -54,6 +56,7 @@ test('AC1: an address opens its workspace, whichever was open before, and change
 test('AC1: what is served at an address is its workspace’s, though another is open at the copy’s own', async () => {
   const browser = await hostBrowser();
   await enterAt(browser, HOME);
+  await pickAt(browser, HOME, 'workspace-1');
   const saved = await browser.ask(`${QUILLBROOK}/api/workspace`);
   assert.deepEqual([saved.status, said(saved).workspace], [200, { name: 'Quillbrook' }]);
 });
@@ -76,6 +79,7 @@ test('AC1: of several sign-ins the one whose person is in the workspace opens it
 test('AC1: a workspace opened at its address is listed by the browser under that sign-in from then on, once', async () => {
   const browser = await hostBrowser();
   await enterAt(browser, HOME);
+  await pickAt(browser, HOME, 'workspace-1');
   await browser.ask(`${QUILLBROOK}/api/session`);
   const [first = '', ...more] = browser.set.slice(-1);
   const value = /^vikha_on_[^=]+=([^;]+)/u.exec(first)?.[1] ?? '';

@@ -10,9 +10,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { CopyWorkspaces } from '../../src/application/copyWorkspaces.ts';
+import type { CopyWorkspace } from '../../src/application/workspace.ts';
 import { makeKeptWorkspace, makeNewcomer, openCopy, openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
-import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
+import { makeOpening, MemoryWorkspaces } from '../memoryWorkspaces.ts';
 import { openNamedCopy, type NamedMemoryCopy } from '../naming.ts';
 import { makeAsked } from '../switching.ts';
 
@@ -114,12 +115,8 @@ test('a newcomer welcomed beside the others gets a demo at an address of its own
 test('an example that was made and is held nowhere is an error, never an answer', async () => {
   const [acme, lost] = [await openKeptCopy(), await openCopy()];
   lost.store.keepFirst = () => Promise.resolve(null);
-  const workspaces = new CopyWorkspaces(acme.copy, {
-    store: acme.store,
-    belonging: acme.belonging,
-    open: () => Promise.resolve(lost.copy),
-    memberOf: () => Promise.resolve(null),
-  });
+  const open = (): Promise<CopyWorkspace> => Promise.resolve(lost.copy);
+  const workspaces = new CopyWorkspaces(acme.copy, makeOpening({ store: acme.store, belonging: acme.belonging, open }));
   await assert.rejects(workspaces.make(makeNewcomer(), makeAsked({ start: 'example' })), {
     message: 'A demo was made and is not held',
   });

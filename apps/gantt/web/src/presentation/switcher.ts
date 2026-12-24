@@ -30,7 +30,7 @@ interface SwitcherDeps {
 }
 
 /** Signing in again for a workspace whose sign-in ran out: the account's way, when the copy offers it; else none. */
-function againOf(at: SwitcherDeps): ((id: string) => void) | null {
+export function againOf(at: Pick<SwitcherDeps, 'ways' | 'start'>): ((id: string) => void) | null {
   if (!at.ways.includes('google')) return null;
   return () => {
     at.start('google');

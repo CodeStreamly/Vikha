@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Entering a copy on its own machine by name over HTTP: `POST /api/who` with `{"name": "..."}` enters as the person
- * by that name, who owns a workspace of their own (#379, `application/entry.ts`), and opens it.
+ * by that name, who owns a workspace of their own (#379, `application/entry.ts`), and opens it; none is opened for one in
+ * more than one workspace, who picks from the page's list (#388, `arriving.ts`).
  *
  * @remarks
  * The session names the person entered, and signing out forgets them. Entering by another name adds the workspace it
@@ -24,12 +25,12 @@ import type { Hono, MiddlewareHandler } from 'hono';
 import { NAME_WAY } from '../application/entry.ts';
 import type { KeptName } from '../application/signInPorts.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
+import { arriving } from './arriving.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { NotAllowedError } from '../domain/members.ts';
 import { whoEnters } from './bodies.ts';
 import { bare, cookie } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
-import { entering } from './leftSignIns.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { chosenSignIn, keptSignIns, leavingLines, nowOf, signInOf, slotFor } from './signIns.ts';
@@ -86,7 +87,8 @@ async function enteredAs(
 
 /**
  * The person entered, kept, with a workspace of their own (#379), the one they are served from kept under their name
- * and opened; 400 for a body that is not a name, 403 when the copy has no workspace for them.
+ * and opened, unless they are to choose one; 400 for a body that is not a name, 403 when the copy has no workspace for
+ * them.
  */
 async function entered(c: Ctx, at: { services: Services; served: ServedWorkspaces }, text: string): Promise<Response> {
   const { name, email } = await enteredAs(c, at, whoEnters(text));
@@ -98,7 +100,8 @@ async function entered(c: Ctx, at: { services: Services; served: ServedWorkspace
   const signIn = { slot: slotFor('name', name), at: nowOf(c), way, entered: [] };
   const opened = workspace === null ? null : { id: workspace.id, name: workspace.name };
   const answer = json(c, 200, { person: await toldOf(own, person) });
-  const lines = await entering(c, own.reporter, { signIn, workspace: opened });
+  const arrival = { email, signIn, workspace: opened, isAtStart: true };
+  const lines = await arriving(c, { served: at.served, reporter: own.reporter }, arrival);
   for (const line of lines) answer.headers.append('Set-Cookie', line);
   return answer;
 }

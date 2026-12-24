@@ -145,6 +145,7 @@ const TABLES = [
   'workspace_invitations',
   'workspace_log',
   'workspace_members',
+  'workspace_visits',
 ];
 
 /** The status of each answer Acme's person and agent got, by what was asked. */

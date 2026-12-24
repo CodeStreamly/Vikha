@@ -16,7 +16,7 @@ import { CopyWorkspace } from '../src/application/workspace.ts';
 import { memberByEmail, teamFrom } from '../src/domain/team.ts';
 import type { Workspace } from '../src/domain/workspace.ts';
 import { MemoryMembers, openCopy, type MemoryCopy } from './copying.ts';
-import { MemoryBelonging, MemoryWorkspaces } from './memoryWorkspaces.ts';
+import { makeOpening, MemoryBelonging, MemoryVisits, MemoryWorkspaces } from './memoryWorkspaces.ts';
 
 /** The names kept in memory, in the order they were entered. */
 export class MemoryEnteredNames implements EnteredNames {
@@ -94,10 +94,11 @@ class StoreBelonging extends MemoryBelonging {
   }
 }
 
-/** The copy's workspaces over memory, entering by name, the names kept, and the copy's first. */
+/** The copy's workspaces over memory, entering by name, the names and the days people came in kept, and the copy's first. */
 export interface NamedMemoryCopy {
   readonly workspaces: CopyWorkspaces;
   readonly names: MemoryEnteredNames;
+  readonly visits: MemoryVisits;
   readonly first: MemoryCopy;
   /** Entering by name, served from this workspace. */
   readonly entryIn: (held: CopyWorkspace) => EntryService;
@@ -109,13 +110,13 @@ export async function openNamedCopy(store = new MemoryWorkspaces()): Promise<Nam
   const belonging = new StoreBelonging(store);
   const open = (workspace: Workspace | null): Promise<CopyWorkspace> =>
     CopyWorkspace.open({ ...first.deps, belonging, isBeside: true }, workspace);
-  const memberOf = (held: CopyWorkspace, email: string) => new TeamAccess(held, first.members).memberOf(email);
-  const workspaces = new CopyWorkspaces(first.copy, { store, belonging, open, memberOf });
-  const names = new MemoryEnteredNames();
+  const teamOf = (held: CopyWorkspace): TeamAccess => new TeamAccess(held, first.members);
+  const [names, visits] = [new MemoryEnteredNames(), new MemoryVisits()];
+  const workspaces = new CopyWorkspaces(first.copy, makeOpening({ store, belonging, open, teamOf, visits }));
   const named: NamedCopy = {
     names,
     belongs: (email) => workspaces.belongs(email),
     welcome: (newcomer) => workspaces.welcome(newcomer),
   };
-  return { workspaces, names, first, entryIn: (held) => new EntryService(held, named) };
+  return { workspaces, names, visits, first, entryIn: (held) => new EntryService(held, named) };
 }
