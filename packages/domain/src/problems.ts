@@ -44,7 +44,7 @@ function lowValue(plan: GanttPlan, items: readonly GanttItem[], { ongoing }: Pro
   const valueOf = earnedValueOf(plan, ongoing);
   const open = items.filter(({ type, loe: isEndless, cat }) => type === 'epic' && isEndless !== true && cat !== 'done');
   return open.flatMap((item) => {
-    const value = valueOf(item.key);
+    const value = valueOf({ milestone: item.key });
     const msg = value === null ? null : lowCase(value);
     if (value === null || msg === null) return [];
     const { planned: pv, earned: ev, actual: ac, spi, cpi } = value;

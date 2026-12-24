@@ -9,7 +9,7 @@
  * the terms are counted from, the expected day less the payment's terms, and none by contract or with no day. The
  * bundle's payment checks (`payOverdue`, `invoiceDate` and the rest) read that day through the seam, so they count by
  * it too. A person's weeks are the shared domain's `loadOf`, by the limits GanttApp gives (else the defaults) and the
- * hours a month it puts on a person from Settings.
+ * hours a month it puts on a person from Settings. Earned value is in `earnedFigures.ts`.
  *
  * The problems are not computed here at all: the server finds them once, for the page and for an agent alike, and sends
  * them with the plan; each rule's check answers with those of the list that are its own.
@@ -17,19 +17,31 @@
  * @invariant a plan the server sends holds no agents' deliveries and no code reviews: the design system's own load adds
  *   the hours those ask of a person, the shared domain's does not, so it learns them before the plan carries any.
  */
-import { addDays, dayNumber, expectedDue, isoDay, loadOf, loadRulesOf, PROBLEM_RULES } from '@vikha/domain';
+import {
+  addDays,
+  criticalPathOf,
+  dayNumber,
+  expectedDue,
+  isOverdue,
+  isoDay,
+  loadOf,
+  loadRulesOf,
+  PROBLEM_RULES,
+} from '@vikha/domain';
 import type { LoadRules, ProblemRule, WeekLoad as DomainWeek } from '@vikha/domain';
 import type {
   DayNum,
   ExpectedDue,
   GanttCheckOptions,
   GanttDataShape,
+  GanttItem,
   GanttPayment,
   GanttRulesHost,
   GanttWarning,
   WeekLoad,
 } from '../../../design-system/index.d.ts';
 import type { PlanProblems } from '../domain/plan.ts';
+import { earnedFigures } from './earnedFigures.ts';
 
 /** The limits GanttApp hands the load's rule: each left out is the default. */
 type LoadLimits = Partial<Pick<GanttCheckOptions, 'loadUnder' | 'loadOver' | 'horizonWeeks'>>;
@@ -71,6 +83,16 @@ export function personWeeks(
   return people.flatMap((person) => mondays.map(isoDay).map(load(person)).map(drawnWeek));
 }
 
+/** The keys on the critical path of a milestone of the plan, by the shared domain's rule. */
+export function criticalTasks(plan: GanttDataShape, milestone: string): Set<string> {
+  return criticalPathOf(plan.items, milestone);
+}
+
+/** Whether the task is overdue on the day the page draws, by the rule its problem is found by. */
+export function isTaskOverdue(plan: GanttDataShape, item: GanttItem): boolean {
+  return isOverdue(item, plan.today);
+}
+
 /**
  * The problems of this rule among those the server sent with the plan; none on a plan it sent none with.
  *
@@ -90,5 +112,8 @@ export function problemsOfRule(plan: GanttDataShape & Partial<PlanProblems>, rul
 export const DOMAIN_RULES: GanttRulesHost = {
   expectedDue: paymentDue,
   weeklyLoad: personWeeks,
+  evm: earnedFigures,
+  criticalPath: criticalTasks,
+  isOverdue: isTaskOverdue,
   checks: Object.fromEntries(PROBLEM_RULES.map((rule) => [rule, (plan: GanttDataShape) => problemsOfRule(plan, rule)])),
 };

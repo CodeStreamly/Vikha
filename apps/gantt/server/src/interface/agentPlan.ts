@@ -44,7 +44,10 @@ const PLAN_ASK = z.object({
   mine: z.boolean().optional().describe('The same for the person you act for'),
   task: z.string().min(1).max(200).optional().describe('One task by its key'),
   statuses: z.array(z.enum(STATUSES)).min(1).optional().describe('Only tasks in these statuses'),
-  overdue: z.boolean().optional().describe('Only tasks past their due day today and not done'),
+  overdue: z
+    .boolean()
+    .optional()
+    .describe('Only tasks overdue today, as the page counts them: not done, canceled, ongoing or a sub-task'),
   dueBefore: z.iso.date().optional().describe('Only tasks due earlier than this day, done ones too'),
 });
 

@@ -13,7 +13,7 @@ import type { Clock, SettingsStore } from '../../src/application/ports.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import { makeKeptWorkspace, makeSeedTeam, openKeptCopy } from '../copying.ts';
 import { makeEmail, makeLogEntry } from '../factories.ts';
-import { makeEmptyPlan, makeInvoicedPlan, makeMilestone, makePlanPayment } from '../planning.ts';
+import { makeEmptyPlan, makeInvoicedPlan, makeMilestone, makeMove, makePlanPayment } from '../planning.ts';
 
 /** The team's clock: 3 Dec 2026, 20:15. */
 const CLOCK: Clock = { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' };
@@ -130,12 +130,14 @@ test('one limited to a project hears of its people over capacity and of themselv
 
 test('one without the money area hears of no invoice milestone', async () => {
   const mark = { day: '2026-12-01', heard: [] };
+  const invoiced = makeInvoicedPlan();
+  const plan = { ...invoiced, items: invoiced.items.map((item) => ({ ...item, history: [makeMove()] })) };
   const heard = async (access: Access): Promise<string[]> =>
-    (
-      await makeService(makeInvoicedPlan()).since('milestone.late', mark, { access, email: null, most: 100 })
-    ).events.map(({ id }) => id);
+    (await makeService(plan).since('milestone.moved', mark, { access, email: null, most: 100 })).events.map(
+      ({ id }) => id.split(':')[1] ?? '',
+    );
   assert.deepEqual(
     [await heard(ROLE_TEMPLATES.member), await heard(ROLE_TEMPLATES.finance)],
-    [[], ['milestone.late:AC-8:2026-12-01']],
+    [['AC-2'], ['AC-2', 'AC-8']],
   );
 });

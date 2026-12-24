@@ -10,6 +10,7 @@
  */
 import { wholeDaysOff } from './capacity.ts';
 import { dayNumber, isoDay, isWeekend, workingDays } from './days.ts';
+import { isOverdue } from './overdue.ts';
 import type { GanttItem } from './plan.ts';
 import type { PlanFacts } from './planFacts.ts';
 import { isLater, itemProblem, type Problem } from './problem.ts';
@@ -50,11 +51,10 @@ function noMilestoneDate(item: GanttItem, [, { ongoing }]: Within): Problem[] {
   return [itemProblem(item, 'noMilestoneDate', { args: { ms: item.title } })];
 }
 
-/** `overdue`: its due day has passed and it is not done; a sub-task's is its parent's to answer for. */
+/** `overdue`: its due day has passed and it is not done (`isOverdue`). */
 function overdue(item: GanttItem, [{ plan }]: Within): Problem[] {
-  const { type, cat, due, status } = item;
-  if (type === 'subtask' || item.loe === true || cat === 'done' || !isLater(plan.today, due)) return [];
-  return [itemProblem(item, 'overdue', { args: { due, status } })];
+  const { due, status } = item;
+  return isOverdue(item, plan.today) ? [itemProblem(item, 'overdue', { args: { due, status } })] : [];
 }
 
 /** Whether a sub-task of the same person carries the days of this task, so their days off are told there. */

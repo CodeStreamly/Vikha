@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A milestone's earned value in hours on Thursday 3 Dec 2026, worked out by hand.
+ * Earned value in hours on Thursday 3 Dec 2026, of a milestone and of every other scope, worked out by hand.
  *
  * @remarks
  * The work's usual days here are the ten working days from Monday 30 Nov to Friday 11 Dec: four have passed.
@@ -9,12 +9,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { earnedValueOf, type EarnedValue } from '../src/earnedValue.ts';
+import type { ValueScope } from '../src/earnedWork.ts';
 import type { GanttItem, GanttPlan } from '../src/plan.ts';
 import { makeBuilding, makePlan, makeWork, makeWorklog } from './plans.ts';
 
 /** The value of the milestone over these tasks. */
 function valueOf(items: GanttItem[], over: Partial<GanttPlan> = {}, ongoing: string[] = []): EarnedValue | null {
-  return earnedValueOf(makePlan({ items, ...over }), new Set(ongoing))('AC-9');
+  return earnedValueOf(makePlan({ items, ...over }), new Set(ongoing))({ milestone: 'AC-9' });
 }
 
 /** The hours planned and earned of this one task, on the plan's day. */
@@ -135,4 +136,30 @@ test('a milestone with nothing estimated under it has no value', () => {
     [valueOf([]), valueOf([makeBuilding({ estimate: null }), makeBuilding({ estimate: 0 })])],
     [null, null],
   );
+});
+
+test('AC1: the value is asked of the company, of projects, of a milestone, or of a task with those right under it', () => {
+  const launch = makeBuilding({ key: 'AC-9', type: 'epic', epic: null, estimate: 100 });
+  const items = [
+    launch,
+    makeBuilding({ estimate: null }),
+    makeBuilding({ key: 'AC-2', type: 'subtask', parent: 'AC-1', estimate: 10 }),
+    makeBuilding({ key: 'AC-3', epic: null, estimate: 20 }),
+    makeBuilding({ key: 'AC-4', project: 'app', estimate: 40 }),
+    makeBuilding({ key: 'AC-5', project: null, epic: null, estimate: 80 }),
+  ];
+  const scopes: ValueScope[] = [
+    ...[{ all: true } as const, { projects: ['site'] }, { projects: ['site', 'app'] }, { milestone: 'AC-9' }],
+    ...[{ task: 'AC-1' }, { task: 'AC-3' }, { task: 'AC-7' }],
+  ];
+  const valueIn = earnedValueOf(makePlan({ items }), new Set());
+  assert.deepEqual(
+    scopes.map((scope) => valueIn(scope)?.planned),
+    [60, 12, 28, 20, 4, 8, undefined],
+  );
+});
+
+test('a plan that brings no hours logged has none spent', () => {
+  const plan = { today: '2026-12-03', items: [makeBuilding()] };
+  assert.equal(earnedValueOf(plan, new Set())({ all: true })?.actual, 0);
 });

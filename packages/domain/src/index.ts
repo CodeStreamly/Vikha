@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The types and rules the server and the page share: the plan's shapes, money, a person's load, a payment's expected
- * day, the plan's problems, who a plan names, a filtered plan, product versions, the page a sign-in comes back to and
- * steps run one after another.
+ * day, earned value, the critical path, what is overdue, the plan's problems, who a plan names, a filtered plan, product
+ * versions, the page a sign-in comes back to and steps run one after another.
  */
 export { decimal, major, money, moneyFromDecimal, moneyOf, roundHalfEven, type Money } from './money.ts';
 export { addDays, dayNumber, isoDay } from './days.ts';
+export { criticalPathOf } from './criticalPath.ts';
+export { earnedFiguresOf, type EarnedFigures } from './earnedFigures.ts';
+export type { ValueScope } from './earnedWork.ts';
 export { loadOf, overCapacity, type LoadRules, type LoadTone, type OverCapacity, type WeekLoad } from './load.ts';
 export { loadRulesOf } from './loadRules.ts';
+export { isOverdue } from './overdue.ts';
 export { expectedDue, type DueBasis, type ExpectedDue } from './paymentDue.ts';
 export { peopleNamed } from './peopleNamed.ts';
 export type * from './charter.ts';

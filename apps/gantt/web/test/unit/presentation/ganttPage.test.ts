@@ -202,7 +202,10 @@ void test('every drawn state carries Connections and the workspace’s settings 
 void test('every draw hands GanttApp the shared domain’s rules, one object from draw to draw', () => {
   const drawn = drawLoadingThenReady();
   const [first, second] = drawn.props.map((p) => p.rules);
-  assert.deepEqual([Object.keys(first ?? {}), first === second], [['expectedDue', 'weeklyLoad', 'checks'], true]);
+  assert.deepEqual(
+    [Object.keys(first ?? {}), first === second],
+    [['expectedDue', 'weeklyLoad', 'evm', 'criticalPath', 'isOverdue', 'checks'], true],
+  );
   assert.equal(first, DOMAIN_RULES);
 });
 

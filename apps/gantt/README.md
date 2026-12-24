@@ -240,11 +240,16 @@ while Vikha keeps none. That the rules agree with the design system's own is a t
 
 An agent on MCP 2026-07-28 can also follow the plan instead of reading it again and again: the copy offers MCP's
 Events extension (`src/interface/agentEvents.ts`, experimental in the SDK), by poll and by push (no webhook). The
-events are `milestone.moved` (a milestone's due day moved, from and to, by whom), `milestone.late` (a milestone not
-done passed its due day), `payment.received` (money recorded on a payment, on the page or by an agent),
+events are `milestone.moved` (a milestone's due day moved, from and to, by whom), `milestone.late` (a milestone
+passed its due day and is overdue as the page counts it), `payment.received` (money recorded on a payment, on the page or by an agent),
 `payment.due` (a payment reached the day it is expected, as the page shows it, with money still owed),
 `procurement.added` and `person.over_capacity` (a person's hours in a week from this one to Settings' horizon are over
 the share of their norm Settings allows, once per person and week). Each is told once, from the cursor the agent
+Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
+are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it
+for them instead of working them out itself, so a milestone's card shows the figures its problem tells
+(`server/test/architecture/earnedValue.test.ts` holds them to the design system's own).
+
 keeps, and read from what the plan already holds (the tasks' history, the payments' and procurements' logs, the
 assignments and worklogs), so nothing new is stored and a restart loses nothing; one that comes to light more than a
 week after its day (a tracker pulled late) is not told. A person's load and a payment's expected day are the shared
@@ -423,8 +428,8 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             windows at their own address)
   src/wiring.ts             the composition root: environment -> adapters -> services -> server
   src/commands.ts, main.ts  serve, updater, import-payments, authorize-calendar, agent-key
-../../packages/domain/      @vikha/domain: the plan's shapes, Money, SemVer, a person's load and the plan's
-                            problems, shared with the page
+../../packages/domain/      @vikha/domain: the plan's shapes, Money, SemVer, a person's load, earned value,
+                            the critical path and the plan's problems, shared with the page
 web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
   application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer),
@@ -444,6 +449,7 @@ web/src/                    the page (TypeScript)
                             name, the sign-in or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time
+                            earnedFigures.ts (its earned value, in the design system's names),
   index.html, main.ts       the page and its composition root
   consent.html, consentMain.ts  the consent window /mcp/authorize and /connect serve, and its composition root
   workspaceDelete.html, workspaceDeleteMain.ts  the workspace's delete /workspace/delete serves, and its root

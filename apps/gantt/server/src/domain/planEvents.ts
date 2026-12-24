@@ -8,12 +8,13 @@
  * Nothing is stored for them: each event is read again from the plan every time, with an id that stays the same for
  * as long as the fact it tells holds, so whoever follows the plan can tell a new event from one it already heard. A
  * milestone is an epic of the plan. A payment comes due on the day it is expected, as the page counts it
- * (`expectedDue`), while money is still owed on it; a milestone is late from the day after its due day while it is not
- * done. A person over capacity in a week, by the load rule the page draws with (`overCapacity`), is told on the day it
- * is found, once for each person and week.
+ * (`expectedDue`), while money is still owed on it; a milestone is late from the day after its due day while it is
+ * overdue by the page's rule (`isOverdue`: not done, canceled or ongoing). A person over capacity in a week, by the
+ * load rule the page draws with (`overCapacity`), is told on the day it is found, once for each person and week.
  */
 import {
   expectedDue,
+  isOverdue,
   major,
   money,
   moneyOf,
@@ -73,10 +74,11 @@ function milestonesMoved(plan: GanttPlan): PlanEvent[] {
   );
 }
 
-/** Each milestone not done that has a due day, on the first day it is late (told once that day has come). */
-function milestonesLate(plan: GanttPlan): PlanEvent[] {
-  return eventsFrom(milestonesOf(plan), ({ key: milestone, title, project, due, cat }) => {
-    if (due === null || cat === 'done') return null;
+/** Each milestone overdue today, on the first day it was late. */
+function milestonesLate(plan: GanttPlan, { today }: PlanReading): PlanEvent[] {
+  return eventsFrom(milestonesOf(plan), (item) => {
+    if (!isOverdue(item, today)) return null;
+    const { key: milestone, title, project, due } = item;
     return { id: `milestone.late:${milestone}:${due}`, at: addDays(due, 1), data: { milestone, title, project, due } };
   });
 }

@@ -12,13 +12,14 @@
  * A period includes both its days, and either end may be open. A record is in it when any of its days are: a task
  * from its start to its due day (the one it has, when it has one), a payment on the day it is expected and each day
  * money came, a procurement on its day when paid once, else from its first day to its last or on without end. A task
- * is overdue from the day after its due day until it is done, as a milestone is late.
+ * is overdue by the rule the page and the problems share (`isOverdue`).
  *
  * What only describes the records follows them: the projects asked for or holding a kept record, the hours logged on
  * the kept tasks (all of them, whatever the period), the people the answer names, and the days away, in the period,
  * of those asked for or holding a kept task. It reads only the plan it is given, so over a plan already narrowed to a
  * person's rights neither the records nor the counts tell of anything beyond them.
  */
+import { isOverdue } from './overdue.ts';
 import { expectedDue } from './paymentDue.ts';
 import { peopleNamed } from './peopleNamed.ts';
 import type { GanttCost, GanttItem, GanttPayment, GanttPlan, IsoDate, TaskStatus, UnplacedPayment } from './plan.ts';
@@ -74,11 +75,6 @@ function isInPeriod({ from, to }: PlanFilter, days: readonly Span[]): boolean {
   return days.some(
     ([first, last]) => (to === undefined || first <= to) && (from === undefined || last === null || last >= from),
   );
-}
-
-/** Whether the task passed its due day, on this day, and is not done. */
-function isOverdue(item: GanttItem, today: IsoDate): boolean {
-  return item.due !== null && item.due < today && item.cat !== 'done';
 }
 
 /** What the filter asks only of a task; a record that is none fails each. */

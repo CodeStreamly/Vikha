@@ -7,15 +7,10 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { loadRulesOf, type DateChange } from '@vikha/domain';
+import { loadRulesOf } from '@vikha/domain';
 import { planEvents } from '../../src/domain/planEvents.ts';
 import { makeLogEntry } from '../factories.ts';
-import { makeEmptyPlan, makeMilestone, makePlanCost, makePlanPayment, makeReading } from '../planning.ts';
-
-/** A move of a milestone's due day from 1 to 10 Dec 2026, made by Dana on 2 Dec. */
-function makeMove(over: Partial<DateChange> = {}): DateChange {
-  return { field: 'due', from: '2026-12-01', to: '2026-12-10', by: 'Dana', at: '2026-12-02', ...over };
-}
+import { makeEmptyPlan, makeMilestone, makeMove, makePlanCost, makePlanPayment, makeReading } from '../planning.ts';
 
 test('a move of a milestone’s due day is an event on the day it was made; a start move or one with no day is none', () => {
   const history = [makeMove(), makeMove({ field: 'start' }), makeMove({ at: null })];
@@ -31,13 +26,15 @@ test('a move of a milestone’s due day is an event on the day it was made; a st
   ]);
 });
 
-test('a milestone is late from the day after its due day, unless it is done or has no due day', () => {
+test('a milestone is late from the day after its due day, unless it is done, canceled, ongoing or has no due day', () => {
   const items = [
     makeMilestone({ key: 'AC-1', due: '2026-12-01' }),
     makeMilestone({ key: 'AC-2', due: '2026-12-02' }),
     makeMilestone({ key: 'AC-3', due: '2026-12-01', cat: 'done' }),
     makeMilestone({ key: 'AC-4', due: null }),
     makeMilestone({ key: 'AC-5', due: '2026-12-03' }),
+    makeMilestone({ key: 'AC-6', due: '2026-12-01', status: 'Canceled' }),
+    makeMilestone({ key: 'AC-7', due: '2026-12-01', loe: true }),
   ];
   const late = planEvents(makeEmptyPlan({ items }), 'milestone.late', makeReading());
   assert.deepEqual(late, [

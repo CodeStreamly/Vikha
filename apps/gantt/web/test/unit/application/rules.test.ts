@@ -4,13 +4,21 @@
  * The domain's rules GanttApp is given, from the shared domain in the design system's shapes: a payment's expected day
  * `{day, basis, from}` and a person's weeks, each the answer the bundle's own `GanttPay.expectedDue` and
  * `GanttRules.weeklyLoad` give on the same plan (each expected value below is the bundle's answer, read from it once by
- * hand); and the plan's problems, which are the server's list, never one found on the page.
+ * hand); a milestone's critical path and whether a task is overdue; and the plan's problems, which are the server's list, never one found on the page.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PROBLEM_RULES } from '@vikha/domain';
 import type { GanttDataShape, GanttItem, WeekLoad } from '../../../../design-system/index.d.ts';
-import { DOMAIN_RULES, paymentDue, personWeeks, problemsOfRule } from '../../../src/application/rules.ts';
+import { earnedFigures } from '../../../src/application/earnedFigures.ts';
+import {
+  criticalTasks,
+  DOMAIN_RULES,
+  isTaskOverdue,
+  paymentDue,
+  personWeeks,
+  problemsOfRule,
+} from '../../../src/application/rules.ts';
 import { prepare } from '../../../src/domain/plan.ts';
 import { makePayment, plan } from '../../fixtures.ts';
 import { makeCheckOptions, makeWarning } from '../../problems.ts';
@@ -21,12 +29,13 @@ function planWith(over: Partial<GanttItem> = {}): ReturnType<typeof prepare> {
   return prepare({ ...plan(), items });
 }
 
-void test('GanttApp is given the expected day, the weekly load and a check of every rule the server finds problems by', () => {
-  assert.deepEqual(Object.keys(DOMAIN_RULES), ['expectedDue', 'weeklyLoad', 'checks']);
-  assert.deepEqual(
-    [DOMAIN_RULES.expectedDue, DOMAIN_RULES.weeklyLoad, Object.keys(DOMAIN_RULES.checks ?? {})],
-    [paymentDue, personWeeks, [...PROBLEM_RULES]],
-  );
+void test('GanttApp is given every rule its seam takes, and a check of every rule the server finds problems by', () => {
+  const { checks = {}, ...rules } = DOMAIN_RULES;
+  assert.deepEqual(rules, {
+    ...{ expectedDue: paymentDue, weeklyLoad: personWeeks, evm: earnedFigures },
+    ...{ criticalPath: criticalTasks, isOverdue: isTaskOverdue },
+  });
+  assert.deepEqual(Object.keys(checks), [...PROBLEM_RULES]);
 });
 
 void test('a payment of no milestone, or of a key the plan lacks, is expected by contract, counted from no day', () => {
@@ -190,4 +199,27 @@ void test('AC2: a rule’s problems are those the server sent of it, in their or
     [[late, later], [], []],
   );
   assert.deepEqual(DOMAIN_RULES.checks?.overdue?.(sent, makeCheckOptions()), [late, later]);
+});
+
+void test('AC4: the critical path of a milestone is the shared domain’s, over the tasks of the plan', () => {
+  const days = { epic: 'ACME-9', start: '2026-12-01' };
+  const [first, second, third] = plan(['ACME-1', 'ACME-2', 'ACME-3']).items;
+  assert.ok(first && second && third);
+  const items = [
+    { ...first, ...days, due: '2026-12-04', blocks: ['ACME-2'] },
+    { ...second, ...days, due: '2026-12-11' },
+    { ...third, ...days, due: '2026-12-10' },
+  ];
+  const drawn = prepare({ ...plan(), items });
+  assert.deepEqual(
+    [criticalTasks(drawn, 'ACME-9'), criticalTasks(drawn, 'ACME-8')],
+    [new Set(['ACME-2', 'ACME-1']), new Set()],
+  );
+});
+
+void test('AC5: a task is overdue on the day of the plan the page draws', () => {
+  const drawn = planWith({ due: '2026-12-02' });
+  const [item] = drawn.items;
+  assert.ok(item);
+  assert.deepEqual([isTaskOverdue(drawn, item), isTaskOverdue({ ...drawn, today: '2026-12-02' }, item)], [true, false]);
 });

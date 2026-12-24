@@ -16,7 +16,7 @@ import { danasPlanClient, fromDana, toldBy, type DanasClient } from '../grantPeo
 import { makeInvoicedPlan } from '../planning.ts';
 
 /** What is asked: the plan as each surface gives it, a refresh in short, the team, and a filter by day. */
-const ASKED = ['opened', 'refreshed', 'read_plan', 'refresh_plan', 'summary', 'read_people', 'overdue'] as const;
+const ASKED = ['opened', 'refreshed', 'read_plan', 'refresh_plan', 'summary', 'read_people', 'by_day'] as const;
 
 /** Every answer Dana gets that is made from the plan, as text, in the order of {@link ASKED}. */
 async function answersTo(client: DanasClient): Promise<string[]> {
@@ -26,7 +26,10 @@ async function answersTo(client: DanasClient): Promise<string[]> {
     ...[JSON.stringify(opened), JSON.stringify(refreshed)],
     ...[await toldBy(client, 'read_plan'), await toldBy(client, 'refresh_plan')],
     await toldBy(client, 'refresh_plan', { answer: 'summary' }),
-    ...[await toldBy(client, 'read_people'), await toldBy(client, 'read_plan', { overdue: true })],
+    ...[
+      await toldBy(client, 'read_people'),
+      await toldBy(client, 'read_plan', { from: '2026-12-01', to: '2026-12-01' }),
+    ],
   ];
 }
 
@@ -42,7 +45,7 @@ test('a member without the money area is answered no invoice task, nor whom only
 
 test('one with the money area is answered them wherever tasks and people are named', async () => {
   const answers = await answersTo(await danasPlanClient(makeInvoicedPlan(), { role: 'finance' }));
-  assert.deepEqual(naming(answers), ['opened', 'refreshed', 'read_plan', 'refresh_plan', 'read_people', 'overdue']);
+  assert.deepEqual(naming(answers), ['opened', 'refreshed', 'read_plan', 'refresh_plan', 'read_people', 'by_day']);
 });
 
 test('a refresh in short and a filter count the tasks without the invoice ones for one without the money area', async () => {
