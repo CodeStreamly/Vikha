@@ -243,6 +243,11 @@ read it, it offers no «Report a problem» rather than guess GitHub (`web/src/ap
 `PUT /api/workspace` with the change and why, the server keeps it with who made it in `workspace_log` and the copy
 runs on it at once (the next refresh reads the new tracker, the chart the new time zone). What the copy's `.env` or
 team file sets is shown as it runs and refused when a save sets it otherwise; the window says to change it there.
+All of it but the automations is the whole workspace's, so only a person who sees every project changes it. A save by one
+limited to some projects sets the automations of theirs and leaves the rest as the window shows it
+(`server/src/domain/settingsRunning.ts`), no token typed; one that changes anything else is refused whole, 403 «Only a
+person who sees every project changes the workspace's settings», and so is their `POST /api/workspace/calendar`, which
+begins connecting the team's calendar.
 The owner deletes the workspace for good, with every setting, payment, procurement, agent connection and the task
 cache, by typing its name in the workspace's settings («Owner and deletion») or on the page `/workspace/delete`
 (`web/src/workspaceDeleteMain.ts` mounts the design system's WorkspaceDeletePage; a person who is not the owner is told
@@ -309,9 +314,10 @@ it rested on change; and a mark on a task, a milestone that lives without a date
 payment's, the chart for the rest); a check of the whole workspace also needs the settings area. That check, and a
 problem of no single project (a person's week over the norm), are decided about only by one who sees every project;
 anybody else is answered 403 «Only a person who sees every project …» and nothing is kept, on the page and through
-their agent alike. The plan carries the decisions its reader may see (`checks`, `dismissed`, `marks`; `server/src/domain/seenDecisions.ts`): the page gets
-every problem with them and shows those decided about apart, an agent is told only the ones left to act on
-(`leftToAct` in `server/src/application/planReading.ts`). The example decides about a few of its own, and they go with it.
+their agent alike. The plan carries the decisions its reader may see (`checks`, `dismissed`, `marks`;
+`server/src/domain/seenDecisions.ts`): the page gets every problem with them and shows those decided about apart, an
+agent is told only the ones left to act on (`leftToAct` in `server/src/application/planReading.ts`). The example decides
+about a few of its own, and they go with it.
 
 **A person's own name and photo.** What teammates see of a person in a workspace is that person's to change, nobody
 else's, the owner included (`PUT /api/profile`, `server/src/interface/profiles.ts`): the name, and a photo the page cut to
@@ -487,7 +493,9 @@ some projects reads the entries of those (their place in the order, whether they
 deadlines, their automations) and of the people the plan shows them; anybody's hours a month but their own need the
 load area. A save by somebody who sees a part of them leaves the rest as it was kept. An automation for every project is
 read by all and changed only by one who sees every project: a save by anybody else that changes, adds or leaves out one
-is refused whole, 403.
+is refused whole, 403. A setting of no project and no person (a check's limit, what a view shows, the currency) is never
+taken from their `PUT /api/settings`: it stays as kept when they leave it out, one not kept yet is not kept from them, and
+a kept one sent otherwise refuses the save whole, 403; a save over a version kept no more is told so first, 409.
 
 Until people sign in, a change an agent records names the person of the plan it acts for, as the page's author does,
 and its summary starts `Agent:`.

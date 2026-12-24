@@ -45,7 +45,7 @@ import { holidaysIn } from './domain/holidaysSaved.ts';
 import { originOf, type Workspace } from './domain/workspace.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
 import type { TrackerShape } from './infrastructure/atlassian/shape.ts';
-import type { Fixed } from './domain/workspaceChange.ts';
+import type { Fixed } from './domain/settingsRunning.ts';
 import { DemoTracker } from './infrastructure/demo/tracker.ts';
 import { TRACKER_NAME, trackerSources } from './infrastructure/atlassian/sources.ts';
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';

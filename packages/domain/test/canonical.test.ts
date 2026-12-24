@@ -16,6 +16,6 @@ test('another value, a key more, another order of a list and an empty value each
   assert.equal(new Set(values.map(canonical)).size, 6);
 });
 
-test('a key that holds nothing reads as one that is not there', () => {
-  assert.equal(canonical({ logo: undefined, name: 'Acme' }), '{"name":"Acme"}');
+test('a list stays a list, and a key that holds nothing reads as one that is not there', () => {
+  assert.equal(canonical({ on: [2, 1], logo: undefined, name: 'Acme' }), '{"name":"Acme","on":[2,1]}');
 });

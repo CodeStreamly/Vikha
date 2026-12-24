@@ -12,12 +12,19 @@
  * that takes the workspace's own key, checked and kept, which the server has no way to do yet. The team's people, the
  * source and the other connectors are not changed here.
  *
+ * Every part but the automations is the whole workspace's. One who does not see every project sends those parts back as
+ * the window shows them, and their save sets the automations alone.
+ *
+ * @security the workspace's settings - changed only by a person who sees every project, whatever their right to them
+ *
  * @knownIssue scope - nothing runs the automations or the AI yet: their settings are kept and shown, and take effect
  * once the parts that run them exist. (#95, #164)
  */
 import {
   askedOf,
+  canonical,
   FIXED_PARTS,
+  USUAL_AI,
   type Access,
   type FixedPart,
   type WorkspaceChange,
@@ -26,12 +33,11 @@ import {
 import { withCalendar, type CalendarGrant } from './connectedCalendar.ts';
 import { holidaysIn, holidaysSaved } from './holidaysSaved.ts';
 import { RefusedError } from './recording.ts';
+import { isProjectReached, OutOfReachError } from './seen.ts';
 import { automationsAsked } from './settingsSeen.ts';
+import { settingsRunning, type Fixed } from './settingsRunning.ts';
 import { givenAddress } from './workspaceAddress.ts';
 import { NotOwnerError, roleIn, type TrackerSettings, type Workspace, type WorkspaceSettings } from './workspace.ts';
-
-/** What the copy's environment sets for the workspace held, by part: the value it runs on. */
-export type Fixed = Readonly<Partial<Record<FixedPart, string>>>;
 
 /** A change of the workspace: the one kept next, made from the one held and what the copy's environment sets. */
 export type WorkspaceEdit = (held: Workspace, fixed: Fixed) => Workspace;
@@ -81,6 +87,32 @@ function settingsOf(change: WorkspaceChange, kept: WorkspaceSettings, fixed: Fix
     holidays: holidaysSaved(change.holidays, holidaysIn(kept.holidays)),
     problems: change.problems,
   };
+}
+
+/** The change with every part but its automations left as the window shows it: no token typed, no calendar chosen. */
+function leftAsShown({ address, ai, automations }: WorkspaceChange, held: Workspace, fixed: Fixed): WorkspaceChange {
+  const running = settingsRunning(held, fixed);
+  return {
+    ...running,
+    ai: ai === null ? null : (running.ai ?? USUAL_AI),
+    address: address === null ? null : held.address,
+    token: null,
+    teamCalendar: null,
+    automations,
+  };
+}
+
+/**
+ * The workspace with the change's automations and the rest of it as held: all that one who does not see every project
+ * sets.
+ *
+ * @throws OutOfReachError when the change does not leave the rest as the window shows it.
+ */
+function automationsSet(held: Workspace, change: WorkspaceChange, fixed: Fixed): Workspace {
+  if (canonical(change) !== canonical(leftAsShown(change, held, fixed))) {
+    throw new OutOfReachError("changes the workspace's settings");
+  }
+  return { ...held, settings: { ...held.settings, automations: change.automations } };
 }
 
 /** Whether the change turns the AI on in a workspace where it is off. */
@@ -151,15 +183,16 @@ export interface SettingsSaver {
  * A save from the workspace's settings window by the person with this email, in lower case, as an edit of the workspace;
  * the automations of a project they do not see stay as they were.
  *
- * @throws OutOfReachError when one who does not see every project changes an automation for every project;
- * NotOwnerError when someone but the owner points time off at another calendar or gives another address;
- * AddressTakenError when the address is kept for Vikha; RefusedError as {@link changedWorkspace} and
+ * @throws OutOfReachError when one who does not see every project changes an automation for every project, or anything
+ * but the automations; NotOwnerError when someone but the owner points time off at another calendar or gives another
+ * address; AddressTakenError when the address is kept for Vikha; RefusedError as {@link changedWorkspace} and
  * {@link withCalendar} do, and when the address may not be one.
  */
 export function settingsSaved(sent: WorkspaceChange, by: string, { projects, given }: SettingsSaver): WorkspaceEdit {
   return (held, fixed) => {
     const automations = automationsAsked(sent.automations, held.settings.automations ?? [], projects);
     const change = { ...sent, automations };
+    if (!isProjectReached(projects, null)) return automationsSet(held, change, fixed);
     if (movesTheCalendar(held, change, fixed) && roleIn(held.settings, by) !== 'owner') {
       throw new NotOwnerError("Only the workspace's owner changes the calendar time off is read from");
     }

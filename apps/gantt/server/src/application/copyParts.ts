@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What the copy's workspace is made of and kept with: the parts over it, and what keeps it (`workspace.ts`). */
-import type { Fixed } from '../domain/workspaceChange.ts';
+import type { Fixed } from '../domain/settingsRunning.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { CostsService } from './costs.ts';
 import type { PaymentsService } from './money.ts';

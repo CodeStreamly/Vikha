@@ -13,7 +13,7 @@ import type { FixedPart } from '@vikha/domain';
 import type { TeamSource } from './application/ports.ts';
 import { teamFrom, type Team, type TeamToml } from './domain/team.ts';
 import { givesAnything, originOf, type Workspace, type WorkspaceDraft } from './domain/workspace.ts';
-import type { Fixed } from './domain/workspaceChange.ts';
+import type { Fixed } from './domain/settingsRunning.ts';
 import type { Kysely } from 'kysely';
 import { shapeOf, USUAL_SHAPE, type TrackerShape } from './infrastructure/atlassian/shape.ts';
 import type { Database } from './infrastructure/database/schema.ts';

@@ -10,9 +10,10 @@
  * `GET /api/workspace` gives the workspace's settings as the copy runs on them, under `workspace` (null in an empty
  * copy), to one who may view the settings (`rights.ts`); the tokens never. `PUT /api/workspace` with
  * `{"workspace": {...}, "why": {"comment", "summary"}}` keeps the settings a save sets, logged with who and why, for
- * one who may edit them, and answers them as the copy now runs on them: 200, 400 a malformed body, 401 nobody signed in or entered, 403 not allowed (the
- * address is its owner's alone), 409 `{"error", "field": "address"}` an address that is not available, 422 no workspace,
- * an address that may not be one, or a setting the copy's environment sets.
+ * one who may edit them, and answers them as the copy now runs on them: 200, 400 a malformed body, 401 nobody signed in or
+ * entered, 403 not allowed (the address is its owner's alone; one who does not see every project sets only the
+ * automations of theirs and leaves the rest as it is shown), 409 `{"error", "field": "address"}` an address that is not
+ * available, 422 no workspace, an address that may not be one, or a setting the copy's environment sets.
  *
  * `DELETE /api/workspace/example`, with no body, deletes the example the workspace started from (`example` in the
  * settings says whether it holds one): everything it brought, with the changes made to it, for good; what people added
@@ -66,7 +67,12 @@ async function viewed(c: Ctx, services: Services): Promise<Response> {
   return json(c, 200, { workspace: await workspaceView(services.workspace, askerIn(c, services)) });
 }
 
-/** `PUT /api/workspace`: the save kept as the person's, answered with the settings after it. */
+/**
+ * `PUT /api/workspace`: the save kept as the person's, answered with the settings after it.
+ *
+ * @knownIssue scope - the save takes no version: one sent after a colleague's change replaces it, and by one limited to
+ * some projects it is refused as a change of theirs (#428)
+ */
 function saved(c: Ctx, services: Services): Promise<Response> {
   return bodyAnswered(c, { limit: SAVE_LIMIT, forbidding: NotOwnerError }, async (text) => {
     const person = askingPerson(c, services);

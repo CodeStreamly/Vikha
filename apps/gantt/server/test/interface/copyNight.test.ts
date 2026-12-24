@@ -9,8 +9,9 @@
  * its administrator, Lee owns Lumen Works.
  */
 import assert from 'node:assert/strict';
-import type { Settings } from '@vikha/domain';
+import { workspaceMember, type Settings } from '@vikha/domain';
 import { test } from 'vitest';
+import { makeEmail } from '../factories.ts';
 import { MACHINE, sharedCopy } from '../sharedCopy.ts';
 
 /** The copy these tests ask, and one of the people who ask it. */
@@ -60,6 +61,34 @@ test('an administrator’s save over a version kept no more is told so, whatever
     [answers.map(([status]) => status), await copy.settings.read()],
     [[409, 409], { settings: { autoUpdate: false }, version: 1 }],
   );
+});
+
+/** The copy with Omar, who edits Acme's settings, limited to the site. */
+async function omarOfTheSite(): Promise<Copy> {
+  const copy = await sharedCopy();
+  const member = workspaceMember({
+    ...{ email: makeEmail('omar'), person: null, role: 'manager' },
+    access: { areas: { settings: 'edit' }, projects: ['site'] },
+  });
+  await copy.send('nadia', ['PUT', '/api/members'], { member, note: '' });
+  return copy;
+}
+
+test('on a server a person limited to the site is told of the switch before the other settings, and one left out stays', async () => {
+  const copy = await omarOfTheSite();
+  const off = { autoUpdate: false, blockedLimit: 3 };
+  await saving(copy, 'nadia', off, null);
+  const on = await saving(copy, 'omar', { autoUpdate: true, blockedLimit: 5 }, 1);
+  const [left] = await saving(copy, 'omar', { priorities: { site: 80 } }, 1);
+  assert.deepEqual([on, left], [NOT_THE_SWITCH, 200]);
+  assert.deepEqual(await copy.settings.read(), { settings: { ...off, priorities: { site: 80 } }, version: 2 });
+});
+
+test('on a server a switch nobody set yet is not set by a person limited to the site', async () => {
+  const copy = await omarOfTheSite();
+  const none = { settings: {}, version: 1 };
+  const answer = await saving(copy, 'omar', { autoUpdate: false }, null);
+  assert.deepEqual([answer, await copy.settings.read()], [[200, none], none]);
 });
 
 test('the switch in another workspace’s settings is its owner’s, on a server too', async () => {

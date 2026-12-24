@@ -16,7 +16,7 @@
  * what a resolution means, several of the tracker's projects and the last day of its key are
  * shown and not saved from the window: the server has no way to keep them yet. (#306)
  */
-import { askedOf, canonical, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
+import { askedOf, canonical, USUAL_AI, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { calendarChosen, calendarShown } from './setupCalendar.ts';
 import { changeOf, columnsOf, projectsOf, viewAfter } from './setupChange.ts';
@@ -62,7 +62,7 @@ export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceS
     holidays: view.holidays.country,
     daysOff: { off: [...view.holidays.off], own: [...view.holidays.own] },
     github: { on: false, repos: [] },
-    ai: view.ai ?? { on: false, provider: 'anthropic' },
+    ai: view.ai ?? USUAL_AI,
     automations: [...view.automations],
     problems: problemsShown(view.problems),
     ...kept,

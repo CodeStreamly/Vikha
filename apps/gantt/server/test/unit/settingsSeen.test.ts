@@ -12,6 +12,8 @@ import { OutOfReachError } from '../../src/domain/seen.ts';
 import {
   automationsAsked,
   automationsSeen,
+  everyonesAsked,
+  isEveryonesLeft,
   settingsAsked,
   settingsSeen,
   sightOf,
@@ -100,6 +102,28 @@ test('a setting sent as another kind than it is kept as is kept as sent', () => 
   const asked = { hiddenProjects: { site: 1 }, priorities: null };
   assert.deepEqual(settingsAsked(asked, kept, sight(['site'], 'view')), asked);
   assert.deepEqual(settingsAsked({ priorities: ['site'] }, kept, sight(['site'], 'view'))['priorities'], ['site']);
+});
+
+test('of the settings of the whole workspace a limited save asks for the kept ones, each left out as it is kept', () => {
+  const asked = { blockedLimit: 5, horizonWeeks: 6, toString: 1, priorities: { site: 80 } };
+  assert.deepEqual(everyonesAsked(asked, { blockedLimit: 3, autoUpdate: false }), {
+    blockedLimit: 5,
+    autoUpdate: false,
+    priorities: { site: 80 },
+  });
+});
+
+test('the settings of the whole workspace are left while each is as kept, whatever the entries of projects and people', () => {
+  const kept = { ...makeShared(), workspace: { currency: 'EUR', logKeep: '1y' } };
+  const asked: Settings[] = [
+    { blockedLimit: 3, workspace: { logKeep: '1y', currency: 'EUR' }, priorities: { site: 1 } },
+    { ...kept, blockedLimit: 5 },
+    { ...kept, workspace: { currency: 'EUR' } },
+  ];
+  assert.deepEqual(
+    asked.map((settings) => isEveryonesLeft(kept, settings)),
+    [true, false, false],
+  );
 });
 
 /** An automation of the site, one of the app and two for every project, as kept. */

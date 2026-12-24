@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The parts the copy's environment may set, in the window's order, and the value a save asks for each. */
+/**
+ * The parts the copy's environment may set, in the window's order, the value a save asks for each, and what stands for
+ * a choice never made.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { askedOf, FIXED_PARTS, type WorkspaceChange } from '../src/workspace.ts';
+import { askedOf, FIXED_PARTS, USUAL_AI, USUAL_PROBLEMS, type WorkspaceChange } from '../src/workspace.ts';
 
 /** A save of Lumen Works's settings, its token typed or left as set. */
 function makeChange(token: string | null): WorkspaceChange {
@@ -24,4 +27,8 @@ test('a save asks each part the environment may set for its own value, in the wi
 
 test('a token left as set asks for none', () => {
   assert.equal(askedOf(makeChange(null), 'token'), null);
+});
+
+test('a workspace that never chose has its AI off and sends its problems to Vikha’s developers on GitHub', () => {
+  assert.deepEqual([USUAL_AI, USUAL_PROBLEMS], [{ on: false, provider: 'anthropic' }, { to: 'github' }]);
 });

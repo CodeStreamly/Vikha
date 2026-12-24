@@ -7,8 +7,8 @@
  * The shared settings name projects (their order, the ones switched off, their deadlines' mode) and people (their
  * order, the ones switched off, their hours a month). One limited to some projects gets the entries of the projects
  * they see and of the people the plan shows them; a person's hours are the load area's, and their own. Every other
- * setting is everyone's. An automation for a project is seen with that project, one for every project by all, and
- * changed only by a person who sees every project.
+ * setting is everyone's. An automation for a project is seen with that project, one for every project by all. What is
+ * everyone's or for every project is read by all and changed only by a person who sees every project.
  *
  * @security everyone in the workspace - what is left out is never lost or set by a save: it stays as it was kept
  */
@@ -84,6 +84,31 @@ export function settingsAsked(asked: Settings, kept: Settings, sight: Sight): Se
   const left = Object.entries(unseen).filter(([key]) => OWNED.has(key));
   const seen = narrowed(asked, sight);
   return { ...seen, ...Object.fromEntries(left.map(([key, value]) => [key, joined(seen[key], value)])) };
+}
+
+/** The settings that are everyone's. */
+function everyones(settings: Settings): Settings {
+  const parts = Object.entries(settings).filter(([key]) => !OWNED.has(key));
+  return Object.fromEntries(parts);
+}
+
+/**
+ * The settings a save asks for, by one who does not see every project: everyone's are the kept ones alone, each as it
+ * was sent, or as kept when it was left out.
+ *
+ * @remarks
+ * The page sends the value it shows for a setting nobody keeps yet beside every change, so one sent and not kept is no
+ * change of theirs: it is not in what they ask for.
+ */
+export function everyonesAsked(asked: Settings, kept: Settings): Settings {
+  const held = everyones(kept);
+  const sent = Object.entries(asked).filter(([key]) => OWNED.has(key) || Object.hasOwn(held, key));
+  return { ...held, ...Object.fromEntries(sent) };
+}
+
+/** Whether these settings hold everyone's just as the kept ones do, in any order. */
+export function isEveryonesLeft(kept: Settings, asked: Settings): boolean {
+  return canonical(everyones(kept)) === canonical(everyones(asked));
 }
 
 /** Whether one seeing these projects sees the automation: one for every project, or for one of theirs. */

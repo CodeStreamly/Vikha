@@ -8,7 +8,8 @@
  */
 import type { WorkspaceAutomation, WorkspaceChange, WorkspaceHolidays } from '@vikha/domain';
 import type { TeamToml } from '../src/domain/team.ts';
-import type { Fixed, SettingsSaver } from '../src/domain/workspaceChange.ts';
+import type { Fixed } from '../src/domain/settingsRunning.ts';
+import type { SettingsSaver } from '../src/domain/workspaceChange.ts';
 import type { WorkspaceDraft, WorkspaceSecrets, WorkspaceSettings } from '../src/domain/workspace.ts';
 
 /** What Acme's workspace connects to: its tracker at acme.example, its time off calendar. */

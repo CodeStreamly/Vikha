@@ -80,7 +80,9 @@ async function refusing(
     return json(c, 200, await work());
   } catch (error: unknown) {
     if (error instanceof ConflictError) return json(c, 409, { error: error.message });
-    if (error instanceof NotOwnerError) return json(c, 403, { error: error.message });
+    if (error instanceof NotOwnerError || error instanceof OutOfReachError) {
+      return json(c, 403, { error: error.message });
+    }
     const reason = refused(error);
     if (reason === null) throw error;
     return json(c, 400, { error: reason });
@@ -118,8 +120,9 @@ function settingsOf(c: Ctx, services: Services): readonly [SettingsSources, Aske
 /**
  * The settings, kept for everyone over the version the page read; answered with their new version, or 400 with why not.
  *
- * @security settings edit - in the copy's first workspace (`first`) on a server, the switch of the copy's night updates
- * is the copy's owner's alone (403).
+ * @security settings edit - a setting that is no project's or person's is changed only by one who sees every project
+ * (403); in the copy's first workspace (`first`) on a server, the switch of the copy's night updates is the copy's
+ * owner's alone (403).
  */
 function settingsKept(c: Ctx, services: Services, first: Services): Promise<Response> {
   const refused = (error: unknown): string | null =>

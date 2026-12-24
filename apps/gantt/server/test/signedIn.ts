@@ -3,7 +3,7 @@
 /** The app with sign-in set up over a copy in memory, Dana signed in with `access-1`, for the interface tests. */
 import { SignInService } from '../src/application/signIn.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
-import type { Fixed } from '../src/domain/workspaceChange.ts';
+import type { Fixed } from '../src/domain/settingsRunning.ts';
 import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
 import { CountingSecrets } from './access.ts';

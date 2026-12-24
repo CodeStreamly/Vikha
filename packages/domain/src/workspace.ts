@@ -48,6 +48,9 @@ export interface WorkspaceAi {
   readonly sessions?: 'team' | 'own';
 }
 
+/** The AI's settings a workspace that never saved any is shown with: off, with none of the rest chosen. */
+export const USUAL_AI: WorkspaceAi = { on: false, provider: 'anthropic' };
+
 /** One of the workspace's automations: when it runs, for which project, what it does and where it says it. */
 export interface WorkspaceAutomation {
   readonly id: string | null;
@@ -74,6 +77,9 @@ export type WorkspaceProblems =
   | { readonly to: 'link'; readonly link: string }
   | { readonly to: 'email'; readonly email: string }
   | { readonly to: 'off' };
+
+/** Where problems go in a workspace whose owner never chose: to Vikha's developers on GitHub. */
+export const USUAL_PROBLEMS: WorkspaceProblems = { to: 'github' };
 
 /** A setting the copy's environment (or its team file) sets for a workspace drafted from it: it wins over the kept one. */
 export type FixedPart = 'site' | 'project' | 'email' | 'token' | 'prioritiesPage' | 'calendar' | 'timezone';

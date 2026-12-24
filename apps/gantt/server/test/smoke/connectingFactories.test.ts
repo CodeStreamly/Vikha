@@ -37,7 +37,8 @@ test('the service in memory keeps what it was asked, and gives Dana’s account 
 
 test('a copy in memory asks no service until a test gives one, and reads only the calendar kept with its key', async () => {
   const { copy, connecting } = await openKeptCopy();
-  assert.equal(calendarOver(copy, new KeptReports()).begin(makeEmail(), 'https://vikha.local/auth/calendar'), null);
+  const beginner = { email: makeEmail(), projects: 'all' } as const;
+  assert.equal(calendarOver(copy, new KeptReports()).begin(beginner, 'https://vikha.local/auth/calendar'), null);
   const timeOff = { calendarId: '', connected: makeConnected() };
   const settings = makeWorkspaceSettings({ timeOff });
   const kept = makeKeptWorkspace({ settings, secrets: makeWorkspaceSecrets({ calendarKey: 'key-1' }) });

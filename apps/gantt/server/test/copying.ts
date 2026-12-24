@@ -37,7 +37,7 @@ import type { Door } from '../src/application/signInPorts.ts';
 import type { Newcomer } from '../src/domain/demo.ts';
 import { teamFrom, type TeamToml } from '../src/domain/team.ts';
 import { originOf, type Workspace, type WorkspaceDraft } from '../src/domain/workspace.ts';
-import type { Fixed } from '../src/domain/workspaceChange.ts';
+import type { Fixed } from '../src/domain/settingsRunning.ts';
 import { deleteExample, makeRecords, type MemoryRecords } from './memoryRecords.ts';
 import { MemoryProjects } from './projects.ts';
 import { paymentsDoc, sourcedTasks, teamFile } from './support.ts';
