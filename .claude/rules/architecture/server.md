@@ -29,7 +29,7 @@ reaches the package's own code (the `required` rule `test-runs-product-code`, `t
   Jira, Confluence, the calendars, the NBU, files, telemetry).
 - `interface/`: HTTP (Hono) and MCP (`/mcp`, the official SDK): parse, call a use case, answer. No rules here.
 - `common/`: what infrastructure and interface share without depending on each other (JSON lines on stderr).
-- `wiring.ts`: the composition root, the only place that reads the environment and wires adapters; `commands.ts`
-  the commands (`serve`, `import-payments`, `authorize-calendar`, `agent-key`); `main.ts` hands the process to them.
+- `wiring.ts`: the composition root, the only place that reads the environment and wires adapters; `commands.ts` the
+  commands (`serve` and those an administrator runs); `main.ts` hands the process to them.
 - Data from outside is validated with zod at the boundary (`infrastructure/parse.ts`, `interface/bodies.ts`).
 - Money is integer minor units (`Money` in `@vikha/domain`); a decimal string only in the database and on the wire.

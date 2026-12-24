@@ -55,7 +55,7 @@ required setting, a manual migration step, a migration that drops, renames or ch
 endpoint or MCP tool. Mark it with `!` and say what to do in a footer:
 
 ```
-feat(VK-8)!: sign-in with Google
+feat(#52)!: sign-in with Google
 
 BREAKING CHANGE: set SUPABASE_AUTH_GOOGLE_CLIENT_ID before upgrading.
 ```

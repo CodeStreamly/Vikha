@@ -15,7 +15,7 @@ paths:
 | Need                  | Use                                                                                                                                                        |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | a valid object        | a factory `make<Thing>()` in the tier's fixtures (`server/test/factories.ts`, `web/test/fixtures.ts`) with valid, minimal defaults and `Partial` overrides |
-| data read from a file | `tests/fixtures/*.json`, `*.toml`: the shape an adapter really receives                                                                                    |
+| data read from a file | `test/fixtures/*.json`, `*.toml`: the shape an adapter really receives                                                                                     |
 | a fake for a port     | a typed fake that satisfies the port (Protocol in Python, the interface in TypeScript); no casts                                                           |
 
 - A factory returns a fresh object on each call; nothing built at import time is shared between tests.

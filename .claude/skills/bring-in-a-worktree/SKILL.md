@@ -6,26 +6,30 @@ description: On the owner's Mac, hand a Vikha task to the worker subagent in its
 # Worktrees on the Mac
 
 On the owner's Mac, the main session hands each task to the `worker` subagent (`.claude/agents/worker.md`,
-`isolation: worktree`), which works in its own git worktree. Claude Code names it and calls
-`scripts/worktree_create.sh`, which makes `.claude/worktrees/<name>` on branch `worktree-<name>` and runs
-`bash scripts/setup.sh` there. A name is never reused before its branch is merged: Claude Code overwrites the
-branch `worktree-<name>` without checking. The brief stands on its own: the task's board issue number, what it
-may change and what it leaves alone, the outside facts the work needs (`agents/context7.md`), and that its report
-follows `.claude/agents/worker.md`; a helper that only reads gets `model: sonnet` and a task that says to change
-nothing (`agents/parallel-work.md`). A worker runs at medium effort, raised for one task only when its result shows
-the need. The tie between the work and the issue is the
-commit footer (every feat, fix or perf commit says
-`Refs #<n>`, the last one `Closes #<n>`; `workflow/commit-messages.md`). In its worktree an agent changes files and
-checks them with the stages' own commands, and never commits, pushes, merges or touches another branch: the gate
-runs only in the main copy (`scripts/checks/sandbox_exit_guard.py`), and so does the app. The main session brings
-the worktree's changes into the main copy (`git -C .claude/worktrees/<name> diff HEAD --binary`, then `git apply`;
-a guard file, `scripts/checks/guarded.py` → `GUARDS`, is left out with `--exclude` and changed with the Edit tool,
-since the sandbox lets no shell command write it),
-runs the gate, commits and pushes them. The worktree then holds uncommitted changes, so Claude Code keeps it
-(`scripts/worktree_remove.sh` removes a worktree only when its branch is merged and nothing in it is uncommitted),
-and the sandbox keeps `.git/worktrees` read-only: the main session removes it with
-`.venv/bin/python scripts/checks/worktree_done.py <name> <commit>...`, which removes the worktree and its branch only
-when every file it changed is in `origin/main` as it is, or was changed or written as it is by one of the commits
-named, the pushed commits that brought the work in with the main session's fixes (each a plain commit made after the
-worktree left `main`; with none named, only files as they are count), and otherwise keeps it and names the files not
-pushed yet.
+`isolation: worktree`), which works in its own git worktree.
+
+1. **The worktree.** Claude Code names it and calls `scripts/worktree_create.sh`, which makes
+   `.claude/worktrees/<name>` on branch `worktree-<name>` and runs `bash scripts/setup.sh` there. A name is never
+   reused before its branch is merged: Claude Code overwrites the branch `worktree-<name>` without checking.
+2. **The brief stands on its own**: the task's board issue number, what it may change and what it leaves alone, the
+   outside facts the work needs (`agents/context7.md`), and that its report follows `.claude/agents/worker.md`. A
+   helper that only reads gets `model: sonnet`, `effort: medium` and a task that says to change nothing
+   (`agents/parallel-work.md`). A worker runs at medium effort, raised for one task only when its result shows the
+   need.
+3. **In its worktree** an agent changes files and checks them with the stages' own commands, and never commits,
+   pushes, merges or touches another branch: the gate runs only in the main copy
+   (`scripts/checks/sandbox_exit_guard.py`), and so does the app. The tie between the work and the issue is the
+   commit footer (every feat, fix or perf commit says `Refs #<n>`, the last one `Closes #<n>`;
+   `workflow/commit-messages.md`).
+4. **Bring it in.** The main session brings the worktree's changes into the main copy
+   (`git -C .claude/worktrees/<name> diff HEAD --binary`, then `git apply`; a guard file,
+   `scripts/checks/guarded.py` → `GUARDS`, is left out with `--exclude` and changed with the Edit tool, since the
+   sandbox lets no shell command write it), runs the gate, commits and pushes them.
+5. **Remove it.** The worktree then holds uncommitted changes, so Claude Code keeps it (`scripts/worktree_remove.sh`
+   removes a worktree only when its branch is merged and nothing in it is uncommitted), and the sandbox keeps
+   `.git/worktrees` read-only: the main session removes it with
+   `.venv/bin/python scripts/checks/worktree_done.py <name> <commit>...`, which removes the worktree and its branch
+   only when every file it changed is in `origin/main` as it is, or was changed or written as it is by one of the
+   commits named, the pushed commits that brought the work in with the main session's fixes (each a plain commit made
+   after the worktree left `main`; with none named, only files as they are count), and otherwise keeps it and names
+   the files not pushed yet.

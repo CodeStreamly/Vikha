@@ -3,8 +3,8 @@
 The owner's plan of 8 Dec 2026 as prose; the tasks that carry it out, and their state, are on the
 [project board](https://github.com/orgs/CodeStreamly/projects/1).
 
-The stack is decided: TypeScript everywhere, Hono, Supabase, MCP 2026-07-28. VK-15 (local
-Supabase) and VK-16 (the TypeScript stack) come first.
+The stack is decided: TypeScript everywhere, Hono, Supabase, MCP 2026-07-28. Local Supabase (#17) and the
+TypeScript stack (#18) are in.
 
 The repository is public under AGPL-3.0 (`Docs/Going-public.md`): an open-source app that anyone deploys
 for their own team, choosing where its database lives. The order (the owner's decision of 8 Dec 2026):
@@ -48,7 +48,7 @@ for their own team, choosing where its database lives. The order (the owner's de
 **Project knowledge.** Vikha keeps its own knowledge per project: decisions, open questions, risks, agreements,
 people and contacts, notes, each with its source (a document, a meeting, a message), when it was taken and who
 brought it in. It connects to nobody's knowledge system: an agent reads whatever source is needed and brings the
-facts in through the MCP tools (VK-13), checking for an existing record first. Confirmed meeting proposals land
+facts in through the MCP tools (#16), checking for an existing record first. Confirmed meeting proposals land
 there too. The project page shows it beside the chart and the tasks. A presales funnel (deals by stage, a won deal
 becoming a project) may come later.
 

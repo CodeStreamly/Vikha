@@ -23,10 +23,10 @@ A change is breaking when **someone who hosts Vikha must do something by hand** 
   dropped and added again under its name on its table in the same file, to widen it, is no drop);
 - a removed or changed HTTP endpoint or MCP tool, or a changed answer an outside client reads.
 
-Mark it: `feat(VK-8)!: ...` and a footer that says what the self-hoster must do:
+Mark it: `feat(#52)!: ...` and a footer that says what the self-hoster must do:
 
 ```
-feat(VK-8)!: sign-in with Google
+feat(#52)!: sign-in with Google
 
 BREAKING CHANGE: set SUPABASE_AUTH_GOOGLE_CLIENT_ID before upgrading.
 ```

@@ -144,6 +144,7 @@ flowchart LR
   agents_cloud_sessions --> workflow_staged_pull_requests
   agents_context7 --> database_migrations_from_the_docs
   agents_gate --> workflow_commit_messages
+  agents_nearby_pattern --> agents_defects
   agents_one_source --> agents_technical_decisions
   agents_other_sessions --> agents_talking_to_the_owner
   agents_writing_rules --> agents_hooks
@@ -155,6 +156,7 @@ flowchart LR
   code_documentation_tags --> agents_defects
   code_documentation_tags --> code_documentation_design_marks
   code_documentation_tags --> code_documentation_tsdoc_syntax
+  code_documentation_tests --> tests_every_assertion_can_fail
   database_migrations_keep_the_data --> workflow_never
   database_migrations --> database_migration_rollbacks
   database_migrations --> database_migrations_from_the_docs
@@ -165,6 +167,8 @@ flowchart LR
   design_when_the_design_lacks_something --> code_documentation_design_marks
   design_when_the_design_lacks_something --> design_take_every_new_version
   design_who_does_what --> design_take_every_new_version
+  naming_identifiers --> naming_by_layer
+  naming_identifiers --> naming_what_holds_each_line
   naming_scope --> database_naming
   product_copy_administrators --> product_own_copy
   product_own_copy --> product_copy_administrators
@@ -187,8 +191,11 @@ flowchart LR
   tests_strict_and_true --> tests_mutation
   tests_test_data --> workflow_never
   tests_test_first --> tests_mutation
+  versioning_commit_messages --> versioning_what_is_a_major_change
+  versioning_commit_messages --> workflow_commit_messages
   versioning_compatibility --> product_releases
   versioning_compatibility --> versioning_what_is_a_major_change
+  versioning_what_carries_a_version --> product_releases
   versioning_what_is_a_major_change --> versioning_compatibility
   versioning_what_is_a_major_change --> versioning_upgrade_files
   workflow_commit_messages --> agents_defects

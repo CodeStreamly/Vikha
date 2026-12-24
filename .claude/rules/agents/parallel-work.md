@@ -13,5 +13,6 @@
 - Work is finished when its result is in (the commit on `main`, the pull request merged, the document accepted by the
   owner), not when it is handed over; its task and its thread stay open until then.
 - A second session that did not write the change is the independent reviewer; the one that wrote it is not.
-- Whoever writes code or judges runs on `opus`; a helper that only reads and returns facts with file and line may
-  run on `sonnet`, its task saying to change nothing. Files name the alias, never a version.
+- Whoever writes code or judges runs on `opus`; a helper that only reads and returns facts with file and line may run
+  on `sonnet` at medium effort, both named in its call, its task saying to change nothing. Files name the alias, never
+  a version.

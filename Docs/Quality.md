@@ -61,7 +61,7 @@ All of it at once: `./scripts/quality.sh` (every stage to the end, then one summ
 
 jscpd's Type-4 scan compares functions by meaning, so it also finds code that only works on the same subject.
 Each pair in the baselines was read (3 Dec 2026, the Gantt's pairs on 4 Dec) and is not a copy. Most of them named
-the Python server and its packages, which VK-16 retired: a fingerprint of code that is gone matches nothing and
+the Python server and its packages, which #18 retired: a fingerprint of code that is gone matches nothing and
 leaves the baseline at the next run with the model, which reads the TypeScript server for the first time. Each new
 pair it finds is read: a real copy is removed, a pair that only looks alike goes into the baseline with its verdict
 here. The aim is an empty baseline: a pair leaves it when the code it names changes.

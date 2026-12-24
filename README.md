@@ -66,7 +66,7 @@ Development runs only on invented data: the demo studio every new copy opens on,
 `scripts/seed.sh` run again starts it over, after asking. A team that uses Vikha
 runs its own copy from a released image, with its own database, secrets and dumps, in a folder of its own:
 [`deploy/README.md`](deploy/README.md). `apps/gantt/README.md` explains every setting, where the data lives and how
-backups work. A first-run wizard that replaces `.env` with settings in the app is on the roadmap (VK-2).
+backups work. A first-run wizard that replaces `.env` with settings in the app is on the roadmap (#386).
 
 ## The stack, in short
 
@@ -74,7 +74,7 @@ TypeScript everywhere: a React page drawn only with the Vikha design system, a H
 types, PostgreSQL through Supabase (Auth, row-level security, Realtime, Queues), and an MCP server (protocol
 2026-07-28) inside the same server. It runs on Vercel with Supabase or, self-hosted, in Docker.
 The server, the page and their shared domain are TypeScript
-since VK-16; a copy's MCP server takes agents with the copy's key
+since #18; a copy's MCP server takes agents with the copy's key
 ([`deploy/INSTALL.md`](deploy/INSTALL.md#connect-an-ai-agent)); the cloud and sign-in are next.
 
 Versions follow SemVer, one version for the server and the page, `0.x` until the first team runs its own copy; releases and
@@ -89,7 +89,7 @@ the plan in words is [`Docs/Direction.md`](Docs/Direction.md).
 ## Plugins
 
 [`plugins/vikha-time`](plugins/vikha-time): a Claude Code plugin that records the time a person works with an agent,
-per task (VK-12). It has its own version and changelog.
+per task (#15). It has its own version and changelog.
 
 ## Support Vikha
 

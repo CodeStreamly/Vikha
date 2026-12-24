@@ -1,6 +1,8 @@
 ---
 paths:
   - 'apps/gantt/web/**/*.ts'
+  - 'apps/gantt/server/**/*.ts'
+  - 'packages/**/*.ts'
   - 'apps/gantt/web/*.mjs'
   - 'plugins/**/*.ts'
   - 'apps/gantt/web/tsdoc.json'
@@ -13,9 +15,8 @@ paths:
 - **Nothing inside a test.** No comment of any kind in the function a `test()` runs: the test name is the spec. What
   a comment would explain goes into the name, or into the header when every test of the file shares it.
 - **Fixtures and helpers** a test file exports (`test/fixtures.ts`) are documented like source exports.
-- **Every test asserts** (`assert`, `assert.*`, `t.assert.*`, or a helper named `assert*`/`expect*`), and an
-  expected value is stated, never folded from the input the code under test received (`items.map(...)` on the
-  expected side of `assert.deepEqual(double(items), ...)`).
+- **Every test asserts**, through `assert`, `assert.*`, `t.assert.*` or a helper named `assert*`/`expect*`; what
+  an assertion must state: `tests/every-assertion-can-fail.md`.
 
 ```ts
 void test('the plan is asked for at once, and nothing is drawn before the settings are in', async () => {

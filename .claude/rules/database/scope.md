@@ -8,7 +8,7 @@ paths:
 # The schema changes only through migrations, and queries go through Kysely
 
 How the schema changes and how a query reaches PostgreSQL. Today it is the Postgres of a local Supabase stack
-(`apps/gantt/supabase`, the Supabase CLI under OrbStack, VK-15): the app connects as its own role `vikha` (no
+(`apps/gantt/supabase`, the Supabase CLI under OrbStack): the app connects as its own role `vikha` (no
 superuser; it owns the tables in `public`; `supabase/app-role.sh`), and Supabase's own schemas stay Supabase's. Next
 it moves to Supabase in the cloud (`product/`); everything here is written to carry over unchanged. The
 development stack holds only the invented demo studio: wiping it (`supabase db reset --workdir apps/gantt`, `supabase stop --no-backup --workdir apps/gantt`; the

@@ -1,6 +1,8 @@
 ---
 paths:
   - 'apps/gantt/web/**/*.ts'
+  - 'apps/gantt/server/**/*.ts'
+  - 'packages/**/*.ts'
   - 'apps/gantt/web/*.mjs'
   - 'plugins/**/*.ts'
   - 'apps/gantt/web/tsdoc.json'

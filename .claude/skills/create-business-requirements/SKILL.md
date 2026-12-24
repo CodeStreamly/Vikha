@@ -43,7 +43,7 @@ Copy this checklist and tick it off:
    ```
 
    The epic: that of the neighbours from step 2, else the open `Epic: <area>`
-   (`gh issue list --repo CodeStreamly/Vikha --state open --search "Epic in:title" --limit 50`). The title says what a
+   (`gh issue list --repo CodeStreamly/Vikha --state open --search "type:Epic" --limit 50`). The title says what a
    person gets, never how it is built. A feature that waits on another gets its `blocked by`
    (`gh issue edit <n> --add-blocked-by <m>`, the skill `move-a-task`).
 

@@ -35,7 +35,7 @@ kept for the record.
      SSO, audit log, advanced rights, support); a commercial licence for companies whose rules forbid AGPL.
 4. The README is written for a stranger: what Vikha is, `docker compose up`, the first-run wizard, where the
    database lives, how to report a problem (`SECURITY.md` for vulnerabilities). Done on 8 Dec 2026 as far as the
-   code allows (no screenshot: real data must never appear in one); the wizard comes with VK-2. `LICENSE`,
+   code allows (no screenshot: real data must never appear in one); the wizard comes with #386. `LICENSE`,
    `CONTRIBUTING.md`, `CLA.md` (signed through CLA assistant on the first pull request), `SECURITY.md` and `CODE_OF_CONDUCT.md` are in place.
 5. Then: GitHub → Settings → Change visibility → Public. With it, in the repository's settings: secret scanning
    with push protection, private vulnerability reporting, the dependency graph and Dependabot alerts on (Dependabot's

@@ -1,6 +1,6 @@
 ---
 name: take-design-version
-description: Bring a new version of the Vikha design system into apps/gantt/design-system - pull the design clone for its change records, take the version's release checked against SHA256SUMS, do each record's «Your side». Use when a new design version is out or a task needs one.
+description: Bring a new version of the Vikha design system into apps/gantt/design-system - pull the design clone for its change records, take the version's release checked against SHA256SUMS, do each version's «For Dev». Use when a new design version is out or a task needs one.
 ---
 
 # Taking a new version of the design system

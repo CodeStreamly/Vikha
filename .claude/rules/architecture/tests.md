@@ -10,7 +10,7 @@ paths:
 
 - Tiers: the server's `test/unit` (pure, fakes for every port), `test/interface` (the HTTP server over fakes),
   `test/integration` (adapters against fakes or a throwaway `gantt_test_*` database on the local Supabase's
-  PostgreSQL), `test/architecture`, `test/smoke`; the page: `test/unit`, `test/integration`.
+  PostgreSQL), `test/architecture`, `test/smoke`; the page: `test/unit`, `test/integration`, `test/lint`, `test/vendor`.
 - Every test asserts. Every file at least 90 % covered, every domain file 100 % (`apps/gantt/web/lint/coverage.json`,
   `tests/coverage.md`); a change's own lines are mutated on every gate, the full mutation floors are in each
   `stryker.config.json` and only go up.

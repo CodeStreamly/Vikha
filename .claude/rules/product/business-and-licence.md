@@ -22,4 +22,4 @@ paths:
   a subscription); CodeStreamly's hosted Vikha is the paid service. Everything outside `ee/` builds and runs with
   that folder deleted, and no feature limit lives in an AGPL file (stage `open-core`). The CLA is a licence, not an assignment: it lets
   CodeStreamly offer a contribution under the commercial licence too, and promises it stays available under
-  AGPL-3.0 (VK-59).
+  AGPL-3.0 (#61).

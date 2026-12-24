@@ -16,6 +16,5 @@ paths:
 
 # Commit messages decide the next version
 
-Conventional Commits, the task's issue as scope: `feat(#52): ...`, `fix(#21): ...`, `docs: ...`, `chore: ...`
-(`.claude/rules/workflow/` lists the types). `feat` makes a minor release, `fix` and `perf` a patch, the rest
-none.
+Which commit type makes which release, its scope and its footers: `workflow/commit-messages.md`. What makes a
+change breaking: `versioning/what-is-a-major-change.md`.
