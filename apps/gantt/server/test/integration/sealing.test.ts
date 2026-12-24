@@ -17,6 +17,15 @@ function freshKeyFile(): string {
   return join(mkdtempSync(join(tmpdir(), 'vikha-key-')), 'workspace.key');
 }
 
+/** Whether an error is the sealer's own refusal to open, the cipher's error its cause. */
+function isUnopened(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.message === 'the sealed text was changed, or sealed with another key' &&
+    error.cause instanceof Error
+  );
+}
+
 test('a sealed text opens with the same key, and does not read as the text', () => {
   const sealer = new Sealer(makeKey());
   const sealed = sealer.seal('token-1');
@@ -28,16 +37,16 @@ test('the same text sealed twice reads differently', () => {
   assert.notEqual(sealer.seal('token-1'), sealer.seal('token-1'));
 });
 
-test('another key cannot open it', () => {
+test("another key cannot open it, and the refusal is the sealer's own with the cipher's as its cause", () => {
   const sealed = new Sealer(makeKey(1)).seal('token-1');
-  assert.throws(() => new Sealer(makeKey(2)).open(sealed), /Unsupported state or unable to authenticate data/);
+  assert.throws(() => new Sealer(makeKey(2)).open(sealed), isUnopened);
 });
 
 test('a sealed text changed by one letter is refused', () => {
   const sealer = new Sealer(makeKey());
   const [iv, tag, text] = sealer.seal('token-1').split('.');
   const changed = `${iv ?? ''}.${tag ?? ''}.${(text ?? '').startsWith('A') ? 'B' : 'A'}${(text ?? '').slice(1)}`;
-  assert.throws(() => sealer.open(changed), /Unsupported state or unable to authenticate data/);
+  assert.throws(() => sealer.open(changed), isUnopened);
 });
 
 test('a sealed text not in three parts is refused', () => {

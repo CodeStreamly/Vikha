@@ -28,6 +28,9 @@ const KEY_BYTES = 32;
 /** An iv's length in bytes, as GCM wants it. */
 const IV_BYTES = 12;
 
+/** What a seal that does not open says: the cipher's own words change with its OpenSSL. */
+const UNOPENED = 'the sealed text was changed, or sealed with another key';
+
 /** The label put before a name the copy marks. */
 const NAME_LABEL = 'vikha name sign-in\u0000';
 
@@ -76,7 +79,8 @@ export class Sealer implements NameMarks, ReturnMarks {
   /**
    * The text a seal holds.
    *
-   * @throws a SyntaxError when it is not `iv.tag.text`; Node's error when another key sealed it or it was changed.
+   * @throws a SyntaxError when it is not `iv.tag.text`; an Error, its cause the cipher's own, when another key sealed
+   * it or it was changed.
    */
   open(sealed: string): string {
     const [iv, tag, text, ...rest] = sealed.split('.');
@@ -85,7 +89,11 @@ export class Sealer implements NameMarks, ReturnMarks {
     }
     const decipher = createDecipheriv(CIPHER, this.#key, Buffer.from(iv, 'base64url'));
     decipher.setAuthTag(Buffer.from(tag, 'base64url'));
-    return Buffer.concat([decipher.update(Buffer.from(text, 'base64url')), decipher.final()]).toString('utf8');
+    try {
+      return Buffer.concat([decipher.update(Buffer.from(text, 'base64url')), decipher.final()]).toString('utf8');
+    } catch (error: unknown) {
+      throw new Error(UNOPENED, { cause: error });
+    }
   }
 }
 

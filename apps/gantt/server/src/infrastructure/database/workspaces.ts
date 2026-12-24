@@ -197,7 +197,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
   /**
    * The workspace's tokens, opened.
    *
-   * @throws Error naming the key file when the tokens were sealed with another key; the cause is the cipher's error.
+   * @throws Error naming the key file when the tokens were sealed with another key; the cause is the sealer's refusal.
    */
   #opened(sealed: string): string {
     try {
