@@ -9,6 +9,10 @@ tree must be one a full green run checked in any copy of the repository (`commit
 sends no tree and passes. Only each ref's tip is judged: the rule is that the tree a push leaves on the remote was
 checked, and one commit per task keeps the commits under it few.
 
+The one exception is a push TO a branch `night/<date>/<name>`, where unfinished work goes each evening
+(`night_push.py`): it needs no green run and is judged by what it would publish (`night_scan.py`). The remote ref
+decides, never the local one's name, so a push to `main` or to any other branch is judged as it always was.
+
 What keeps the gate from being forged is Claude Code's sandbox (`.claude/settings.json` → `sandbox`): an agent's
 commands cannot write the green records, `.githooks/`, `scripts/quality.sh` or git's own hooks and config, and
 cannot reach GitHub; only `bash scripts/quality.sh` (which writes the record), `git push` and `gh` run outside it,
@@ -26,10 +30,12 @@ import sys
 from pathlib import Path
 
 from commit_gate import git, green_tree, shared_trees
+from night_scan import NIGHT, unfit
 from parsing import stdin_text
 from repo import ROOT
 
 DELETED = "0" * 40
+UNCHECKED = "its tree is no tree a full green run of `bash scripts/quality.sh` checked in any copy; run it first"
 
 
 def refused(repo: Path, refs: str) -> list[str]:
@@ -37,21 +43,21 @@ def refused(repo: Path, refs: str) -> list[str]:
     green = {green_tree(repo), *shared_trees(repo)[1]}
     reasons: list[str] = []
     for line in refs.splitlines():
-        words = [*line.split(), "", ""]
-        local_ref, sha = words[0], words[1]
+        # Read from the right: only the local ref may hold a space (`git push origin ':/some words:<branch>'`).
+        local_ref, sha, remote_ref, remote_sha = [*line.rsplit(" ", 3), "", "", ""][:4]
         if not sha or sha == DELETED:
             continue
-        if git(repo, "rev-parse", f"{sha}^{{tree}}") not in green:
-            reasons.append(
-                f"{local_ref}: its tree is no tree a full green run of `bash scripts/quality.sh` checked in any copy"
-            )
+        if NIGHT.fullmatch(remote_ref):
+            reasons += [f"{remote_ref}: {reason}" for reason in unfit(repo, sha, remote_sha)]
+        elif git(repo, "rev-parse", f"{sha}^{{tree}}") not in green:
+            reasons.append(f"{local_ref}: {UNCHECKED}")
     return reasons
 
 
 def main(repo: Path, refs: str) -> int:
     reasons = refused(repo, refs)
     for reason in reasons:
-        print(f"pre-push: {reason}; run it first", file=sys.stderr)
+        print(f"pre-push: {reason}", file=sys.stderr)
     return 1 if reasons else 0
 
 

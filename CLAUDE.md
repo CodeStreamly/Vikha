@@ -12,9 +12,10 @@
 - **Sandbox** (strict): a Bash command cannot write the green records, a guard file (`scripts/checks/guarded.py` →
   `GUARDS`; changed with the Edit tool), `.venv` or `.git/config`, and cannot reach GitHub. The gate runs
   exactly as `bash scripts/quality.sh` (no `cd`, no pipe): the only form that runs outside the sandbox and can record
-  a green run. A push runs only from the main copy. The other commands that run outside the sandbox are
-  `sandbox.excludedCommands` in `.claude/settings.json`, each alone in its call, in exactly that form; each script
-  there says in its docstring what it may touch.
+  a green run. A push runs only from the main copy. Unfinished work goes to GitHub each evening, on branches
+  `night/<date>/<name>`, by `.venv/bin/python scripts/checks/night_push.py`. The other commands that run outside the
+  sandbox are `sandbox.excludedCommands` in `.claude/settings.json`, each alone in its call, in exactly that form;
+  each script there says in its docstring what it may touch.
 - **pnpm** in the sandbox installs only with its store named, per machine, in `.claude/settings.local.json` → `env`:
   `"pnpm_config_store_dir": "<home>/Library/pnpm/store"` (macOS; `~/.local/share/pnpm/store` on Linux).
 - **Rules** in `.claude/rules/` load recursively, one with `paths:` only when matching files are touched, and only a
