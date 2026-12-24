@@ -94,7 +94,7 @@ def downloaded(tag: str, clone: Path, folder: Path) -> tuple[bool, str]:
     got, said = gh("release", "download", tag, "--dir", str(folder))
     if not got:
         return False, f"the release of {tag} was not downloaded: {said}"
-    fetched, said = git(clone, "fetch", "-q", "origin", "tag", tag)
+    fetched, said = git(clone, "fetch", "-q", "--no-recurse-submodules", "origin", "tag", tag)
     if not fetched:
         return False, f"git fetch of the tag {tag} failed: {said}"
     found, commit = git(clone, "rev-parse", "--verify", "-q", f"refs/tags/{tag}^{{commit}}")

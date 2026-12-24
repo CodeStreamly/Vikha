@@ -16,11 +16,10 @@ origin/main made after the worktree left it, so an old or unrelated commit vouch
 the worktree and names the files not in origin/main yet. A locked worktree is kept: an agent may still be working in
 it. Ignored files (installed packages, caches) are no reason to keep one: `bash scripts/setup.sh` makes them again.
 
-The worktree's folder is the sandboxed agent's to write, so nothing in it chooses what runs here: its `.git` file is
-never read (the worktree's git folder is the one under the main copy's `.git/worktrees` that points back at it, and
-the common folder is set to the main copy's `.git`), and git only lists trees, the index and untracked names. The
-files' content is hashed here, as git hashes a blob, so no filter, textconv or external diff of the worktree's
-`.gitattributes` ever runs.
+The worktree's folder is the sandboxed agent's to write, so nothing in it chooses what runs here: git is told the
+worktree's git folder and the main copy's `.git` (`git_copies.py`; one whose folders do not name each other is kept),
+and git only lists trees, the index and untracked names. The files' content is hashed here, as git hashes a blob, so
+no filter, textconv or external diff of the worktree's `.gitattributes` ever runs.
 
     .venv/bin/python scripts/checks/worktree_done.py <name> [<commit that brought its work>...]
 """
@@ -34,6 +33,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from git_copies import Copy, CopyError, copy_of
 from repo import ROOT
 from tasks_board import TIMEOUT
 
@@ -50,15 +50,12 @@ class GitError(Exception):
     """A git call that failed, with what git said."""
 
 
-def git(root: Path, *args: str, place: tuple[Path, Path] | None = None) -> bytes:
-    """What git printed, run on the main copy or, with `place` (git folder, work tree), on a worktree."""
+def git(root: Path, *args: str, copy: Copy | None = None) -> bytes:
+    """What git printed, run on the main copy or, with `copy`, on a worktree."""
     env = {name: os.environ[name] for name in KEPT if name in os.environ}
     env |= {"GIT_CONFIG_NOSYSTEM": "1", "GIT_ATTR_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
-    where = ["-C", str(root)]
-    if place is not None:
-        env["GIT_COMMON_DIR"] = str(root / ".git")
-        where = [f"--git-dir={place[0]}", f"--work-tree={place[1]}", "-C", str(place[1])]
-    call = ["git", *SAFE, *where, *args]
+    env |= {} if copy is None else copy.told()
+    call = ["git", *SAFE, "-C", str(root if copy is None else copy.place), *args]
     try:
         done = subprocess.run(call, capture_output=True, check=False, timeout=TIMEOUT, env=env)  # noqa: S603
     except subprocess.TimeoutExpired as error:
@@ -78,19 +75,10 @@ def listed(root: Path, place: Path) -> tuple[str, bool] | None:
     return None
 
 
-def git_folder(root: Path, place: Path) -> Path | None:
-    """The worktree's git folder under the main copy's `.git/worktrees`: the one whose `gitdir` names `place`."""
-    for folder in sorted((root / ".git/worktrees").iterdir()):
-        pointer = folder / "gitdir"
-        if pointer.is_file() and Path(pointer.read_text().strip()).resolve() == (place / ".git").resolve():
-            return folder
-    return None
-
-
-def tree(root: Path, commit: str, place: tuple[Path, Path] | None = None) -> dict[str, tuple[str, str]]:
+def tree(root: Path, commit: str, copy: Copy | None = None) -> dict[str, tuple[str, str]]:
     """Every file of the commit's tree: its path, mode and object id."""
     files: dict[str, tuple[str, str]] = {}
-    for entry in git(root, "ls-tree", "-r", "-z", commit, place=place).decode().split("\0"):
+    for entry in git(root, "ls-tree", "-r", "-z", commit, copy=copy).decode().split("\0"):
         if entry:
             meta, path = entry.split("\t", 1)
             mode, _, object_id = meta.split(" ")
@@ -148,19 +136,19 @@ def brought_by(root: Path, landed: str, base: str) -> tuple[set[str], set[str]]:
     return paths - {""}, blobs
 
 
-def not_landed(root: Path, place: tuple[Path, Path], landed: tuple[str, ...] = ()) -> list[str]:
+def not_landed(root: Path, copy: Copy, landed: tuple[str, ...] = ()) -> list[str]:
     """Every path the worktree changed since it left origin/main that origin/main does not hold as it is, and that
     no commit in `landed` (which brought the work, with the main session's fixes) changed or wrote as it is."""
     object_format = git(root, "rev-parse", "--show-object-format").decode().strip()
-    base = git(root, "merge-base", "HEAD", TARGET, place=place).decode().strip()
-    before, after = tree(root, base, place), tree(root, TARGET)
+    base = git(root, "merge-base", "HEAD", TARGET, copy=copy).decode().strip()
+    before, after = tree(root, base, copy), tree(root, TARGET)
     brought, written = vouched(root, landed, base)
-    names = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", place=place).decode()
+    names = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", copy=copy).decode()
     missing = []
     for path in sorted(set(before) | {name for name in names.split("\0") if name}):
         if before.get(path, ("", ""))[0] == GITLINK:
             continue
-        now = on_disk(place[1], path, object_format)
+        now = on_disk(copy.place, path, object_format)
         if now in (before.get(path), after.get(path)) or path in brought:
             continue
         if now is None or now[1] not in written:
@@ -172,14 +160,17 @@ def check(root: Path, name: str, landed: tuple[str, ...] = ()) -> tuple[Path, st
     """The worktree's folder and branch once it may be removed; raises GitError saying why it may not."""
     place = root / WORKTREES / name
     found = listed(root, place) if NAME.fullmatch(name) else None
-    folder = git_folder(root, place) if found is not None else None
-    if found is None or folder is None:
+    if found is None:
         raise GitError(f"{name!r} is not a worktree under {WORKTREES}")
     branch, locked = found
     if locked:
         raise GitError(f"{place} is locked (an agent may still work in it)")
-    git(root, "fetch", "-q", "origin")
-    missing = not_landed(root, (folder, place), landed)
+    try:
+        copy = copy_of(place, root)
+    except CopyError as error:
+        raise GitError(f"{place} is not read: {error}") from error
+    git(root, "fetch", "-q", "--no-recurse-submodules", "origin")
+    missing = not_landed(root, copy, landed)
     if missing:
         more = f" and {len(missing) - SHOWN} more" if len(missing) > SHOWN else ""
         raise GitError(f"not in {TARGET} yet: {', '.join(missing[:SHOWN])}{more}")

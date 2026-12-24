@@ -183,7 +183,8 @@ def worktree_diff(repo: Path) -> str:
         text=True,
     )
     base = head.stdout.strip() if head.returncode == 0 else EMPTY_TREE
-    return git(repo, "diff", "--no-color", "--no-ext-diff", "-U0", base, worktree_tree(repo))
+    shape = ["--no-color", "--no-ext-diff", "-U0"]
+    return git(repo, "diff", "--ignore-submodules=all", *shape, base, worktree_tree(repo))
 
 
 def hook(payload: str, root: Path = ROOT) -> str | None:

@@ -12,28 +12,33 @@
 #   echo '{"worktree_path": "/abs/.claude/worktrees/vk-38"}' | bash scripts/worktree_remove.sh
 set -euo pipefail
 
-dir="$(python3 -c 'import json, sys; print(json.load(sys.stdin).get("worktree_path", ""))')"
+dir="$(python3 -I -c 'import json, sys; print(json.load(sys.stdin).get("worktree_path", ""))')"
 if [[ ! -d "${dir}" ]]; then
   exit 0
 fi
-common="$(git -C "${dir}" rev-parse --path-format=absolute --git-common-dir)"
-root="$(dirname "${common}")"
 case "${dir}" in
-  "${root}/.claude/worktrees/"?*) ;;
+  */.claude/worktrees/?*) ;;
   *)
-    echo "worktree_remove: ${dir} is not an agent worktree under ${root}/.claude/worktrees; kept" >&2
+    echo "worktree_remove: ${dir} is not an agent worktree under .claude/worktrees; kept" >&2
     exit 0
     ;;
 esac
-unsaved="$(git -C "${dir}" status --porcelain)"
+root="${dir%/.claude/worktrees/*}"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# git in a copy, told the copy's folders, so nothing written in the worktree names another git folder for it.
+git_in=("${here}/.venv/bin/python" "${here}/scripts/checks/git_copies.py")
+if ! branch="$("${git_in[@]}" "${dir}" branch --show-current)"; then
+  echo "worktree_remove: ${dir} kept" >&2
+  exit 0
+fi
+unsaved="$("${git_in[@]}" "${dir}" status --porcelain --ignore-submodules=all)"
 if [[ -n "${unsaved}" ]]; then
   echo "worktree_remove: ${dir} holds uncommitted work; kept" >&2
   exit 0
 fi
-branch="$(git -C "${dir}" branch --show-current)"
-if ! git -C "${dir}" merge-base --is-ancestor HEAD main; then
+if ! "${git_in[@]}" "${dir}" merge-base --is-ancestor HEAD main; then
   echo "worktree_remove: ${branch} is not merged into main; ${dir} kept for the merge" >&2
   exit 0
 fi
-git -C "${root}" worktree remove "${dir}" >&2
+"${git_in[@]}" "${root}" worktree remove "${dir}" >&2
 echo "worktree_remove: ${dir} removed; its branch stays" >&2

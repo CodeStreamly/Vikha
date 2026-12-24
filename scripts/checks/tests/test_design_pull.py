@@ -9,6 +9,7 @@ from pathlib import Path
 import design_pull
 import pytest
 from gitrepo import new_repo, run_git, write_file
+from programs import another_repository, held_inside
 
 GITHUB = "https://github.com/CodeStreamly/Vikha-design.git"
 
@@ -180,3 +181,32 @@ def test_main_pulls_the_clone_the_rules_name(tmp_path: Path, monkeypatch: pytest
     monkeypatch.setattr(design_pull, "clone_path", lambda: clone)
     assert design_pull.main() == 0
     assert run_git(clone, "rev-parse", "HEAD") == head
+
+
+def test_the_clone_is_fetched_without_another_repository_it_holds(tmp_path: Path) -> None:
+    origin, clone = origin_and_clone(tmp_path)
+    head = push_commit(origin, "main", "new version")
+    ran = held_inside(clone, tmp_path)
+    assert (design_pull.pull(clone), ran.exists()) == (0, False)
+    assert run_git(clone, "rev-parse", "HEAD") == head
+
+
+def test_the_clone_s_own_config_is_read_whatever_its_git_folder_names(tmp_path: Path) -> None:
+    _, clone = origin_and_clone(tmp_path)
+    other, _ = another_repository(tmp_path)
+    write_file(clone, ".git/commondir", f"{other}/.git\n")
+    found, _ = design_pull.git(clone, "config", "--get", "remote.origin.uploadpack")
+    assert found is False
+
+
+@pytest.mark.parametrize("pointer", [".git/commondir", ".git"])
+def test_a_clone_whose_git_folder_names_another_is_left_alone(
+    tmp_path: Path, pointer: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, clone = origin_and_clone(tmp_path)
+    other, ran = another_repository(tmp_path)
+    if pointer == ".git":
+        (clone / ".git").rename(tmp_path / "moved")
+    write_file(clone, pointer, f"{'gitdir: ' if pointer == '.git' else ''}{other}/.git\n")
+    assert (design_pull.pull(clone), ran.exists()) == (1, False)
+    assert capsys.readouterr().err == f"design pull: {clone} is left alone: its git folder names another one\n"

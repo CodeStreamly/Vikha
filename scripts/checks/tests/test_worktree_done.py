@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 import worktree_done
 from gitrepo import new_repo, run_git, write_file
+from programs import another_repository, held_inside
 from worktrees import NAME, land, make_copies
 
 
@@ -173,3 +174,21 @@ def test_the_command_takes_a_name(monkeypatch: pytest.MonkeyPatch, capsys: pytes
     monkeypatch.setattr("sys.argv", ["worktree_done.py"])
     assert worktree_done.main() == 1
     assert "usage" in capsys.readouterr().err
+
+
+def test_the_origin_is_fetched_without_another_repository_the_main_copy_holds(
+    copies: tuple[Path, Path], tmp_path: Path
+) -> None:
+    root, place = copies
+    ran = held_inside(root, tmp_path)
+    assert (worktree_done.remove(root, NAME), place.exists(), ran.exists()) == (0, False, False)
+
+
+def test_a_worktree_whose_git_folder_names_another_is_kept(
+    copies: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, place = copies
+    other, _ = another_repository(tmp_path)
+    write_file(root, f".git/worktrees/{NAME}/commondir", f"{other}/.git\n")
+    assert (worktree_done.remove(root, NAME), place.exists()) == (1, True)
+    assert "its git folder names another one" in capsys.readouterr().err

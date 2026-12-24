@@ -17,6 +17,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from git_copies import CopyError, copy_of
 from owner_words import text_of
 from parsing import Unparsed, context, parse_json, stdin_text
 
@@ -25,11 +26,13 @@ TIMEOUT = 5
 
 
 def git(root: Path, *args: str) -> tuple[bool, str]:
-    """Whether git answered in `root`, and what it said (its output, else why it did not)."""
+    """Whether git answered in the copy at `root`, its folders told (`git_copies.py`), and what it said (its output,
+    else why it did not)."""
     call = ["git", "--no-optional-locks", *args]  # git from PATH with fixed arguments; never takes the index lock
     try:
-        done = subprocess.run(call, cwd=root, capture_output=True, check=False, text=True, timeout=TIMEOUT)  # noqa: S603
-    except (OSError, subprocess.TimeoutExpired) as error:
+        env = copy_of(root).environment()
+        done = subprocess.run(call, cwd=root, capture_output=True, check=False, text=True, timeout=TIMEOUT, env=env)  # noqa: S603
+    except (CopyError, OSError, subprocess.TimeoutExpired) as error:
         return False, f"git did not run: {error}"
     return done.returncode == 0, (done.stdout if done.returncode == 0 else done.stderr).rstrip()
 
@@ -42,7 +45,7 @@ def head(root: Path) -> str:
 
 def changes(root: Path) -> str:
     """`git status --short`, "" when git does not answer."""
-    answered, said = git(root, "status", "--short")
+    answered, said = git(root, "status", "--short", "--ignore-submodules=all")
     return said if answered else ""
 
 

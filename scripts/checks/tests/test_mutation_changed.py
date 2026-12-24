@@ -14,6 +14,7 @@ from pathlib import Path
 import mutation_changed as guard
 import pytest
 from gitrepo import new_repo, run_git, write_file
+from programs import held_inside
 
 
 def make_result(*mutants: tuple[str, int, str]) -> guard.Report:
@@ -232,3 +233,11 @@ def test_a_change_of_types_only_has_no_mutant_and_passes(tmp_path: Path, monkeyp
 
     monkeypatch.setattr(guard, "stryker", empty)
     assert (guard.check(Path("stryker.config.json")), "--allowEmpty" in calls[0]) == ([], True)
+
+
+def test_the_changed_lines_are_read_without_looking_into_another_repository_the_package_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = make_package(tmp_path)
+    ran = held_inside(package, tmp_path)
+    assert (named_and_mutated(package, monkeypatch), ran.exists()) == (ONLY_THE_SECOND_LINE, False)

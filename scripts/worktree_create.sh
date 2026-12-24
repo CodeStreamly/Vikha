@@ -19,15 +19,17 @@
 #   echo '{"name": "vk-38"}' | bash scripts/worktree_create.sh
 set -euo pipefail
 
-name="$(python3 -c 'import json, re, sys; print(re.sub(r"[^a-z0-9-]+", "-", str(json.load(sys.stdin).get("name", "")).lower()).strip("-"))')"
+name="$(python3 -I -c 'import json, re, sys; print(re.sub(r"[^a-z0-9-]+", "-", str(json.load(sys.stdin).get("name", "")).lower()).strip("-"))')"
 if [[ -z "${name}" ]]; then
   echo "worktree_create: the hook input has no usable name" >&2
   exit 1
 fi
-root="$(git rev-parse --show-toplevel)"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="${CLAUDE_PROJECT_DIR:-${here}}"  # the project, wherever the session's own folder is
 dir="${root}/.claude/worktrees/${name}"
 if [[ ! -d "${dir}" ]]; then
-  git -C "${root}" worktree add -b "worktree-${name}" "${dir}" HEAD >&2
+  # git told the copy's folders (scripts/checks/git_copies.py)
+  "${here}/.venv/bin/python" "${here}/scripts/checks/git_copies.py" "${root}" worktree add -b "worktree-${name}" "${dir}" HEAD >&2
 fi
 if [[ -f "${root}/apps/gantt/.env" && ! -f "${dir}/apps/gantt/.env" ]]; then
   sed -E "s#=\./\.workspace/#=${root}/apps/gantt/.workspace/#" "${root}/apps/gantt/.env" >"${dir}/apps/gantt/.env"

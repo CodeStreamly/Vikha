@@ -50,9 +50,10 @@ def clone_path() -> Path:
 
 
 def git(clone: Path, *args: str) -> tuple[bool, str]:
-    """Whether git succeeded in the clone, and what it said (its output, else its error)."""
+    """Whether git, told the clone's own folders, succeeded there, and what it said (its output, else its error)."""
     kept = {name: os.environ[name] for name in KEPT if name in os.environ}
-    env = kept | {"GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
+    told = {"GIT_DIR": str(clone / ".git"), "GIT_COMMON_DIR": str(clone / ".git"), "GIT_WORK_TREE": str(clone)}
+    env = kept | told | {"GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
     call = ["git", *SAFE, "-C", str(clone), *args]
     try:
         done = subprocess.run(call, capture_output=True, check=False, text=True, timeout=TIMEOUT, env=env)  # noqa: S603
@@ -63,6 +64,8 @@ def git(clone: Path, *args: str) -> tuple[bool, str]:
 
 def refusal(clone: Path) -> str | None:
     """Why git must not run in this folder (no clone, another origin, a config beyond a plain clone's), else None."""
+    if (clone / ".git").is_file() or (clone / ".git/commondir").exists():
+        return f"{clone} is left alone: its git folder names another one"
     found, url = git(clone, "config", "--get", "remote.origin.url")
     if not clone.is_dir() or not found:
         return f"no clone of the design repository at {clone}"
@@ -81,7 +84,10 @@ def pull(clone: Path) -> int:
     if refused is not None:
         print(f"design pull: {refused}", file=sys.stderr)
         return 1
-    steps: list[list[str]] = [["fetch", "--prune", "origin"], ["pull", "--ff-only"]]
+    steps = [
+        ["fetch", "--no-recurse-submodules", "--prune", "origin"],
+        ["pull", "--no-recurse-submodules", "--ff-only"],
+    ]
     for step in steps:
         done, said = git(clone, *step)
         if not done:

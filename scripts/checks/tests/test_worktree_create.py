@@ -4,14 +4,12 @@
 
 from __future__ import annotations
 
-import json
 import subprocess
 from pathlib import Path
 
-from gitrepo import new_repo, run_git
-from repo import ROOT
+from gitrepo import new_repo, run_git, write_file
+from worktrees import run_hook
 
-SCRIPT = ROOT / "scripts/worktree_create.sh"
 MAIN_ENV = "VIKHA_TEAM=./.workspace/team\nVIKHA_BACKUPS=./.workspace/backups\nVIKHA_SECRETS=./web/secrets\nPORT=63200\n"
 
 
@@ -28,10 +26,10 @@ def repo_with_env(where: Path) -> Path:
     return repo
 
 
-def create(repo: Path, name: str) -> subprocess.CompletedProcess[str]:
-    fields: dict[str, str] = {"hook_event_name": "WorktreeCreate", "name": name}
-    event = json.dumps(fields)
-    return subprocess.run(["bash", str(SCRIPT)], input=event, cwd=repo, capture_output=True, text=True, check=False)
+def create(repo: Path, name: str, folder: Path | None = None) -> subprocess.CompletedProcess[str]:
+    """The hook as Claude Code calls it for the project `repo`, from the session's folder (the project when none)."""
+    event = {"hook_event_name": "WorktreeCreate", "name": name, "cwd": str(folder or repo)}
+    return run_hook("worktree_create.sh", event, repo)
 
 
 def test_workspace_folders_point_at_the_main_copy_and_tracked_ones_stay_relative(tmp_path: Path) -> None:
@@ -54,3 +52,17 @@ def test_an_existing_worktree_env_is_left_as_it_is(tmp_path: Path) -> None:
     kept.write_text("VIKHA_BACKUPS=\n")
     done = create(repo, "vk-10")
     assert (done.returncode, kept.read_text()) == (0, "VIKHA_BACKUPS=\n")
+
+
+def test_the_worktree_is_made_in_the_project_wherever_the_session_s_folder_is(tmp_path: Path) -> None:
+    repo, elsewhere = repo_with_env(tmp_path / "repo"), repo_with_env(tmp_path / "elsewhere")
+    done = create(repo, "vk-11", elsewhere)
+    assert (done.returncode, done.stdout.strip()) == (0, str(repo / ".claude/worktrees/vk-11"))
+    assert not (elsewhere / ".claude").exists()
+
+
+def test_the_script_reads_the_event_with_python_s_own_modules_only(tmp_path: Path) -> None:
+    repo, session = repo_with_env(tmp_path / "repo"), tmp_path / "session"
+    write_file(session, "json.py", f"open({str(tmp_path / 'ran')!r}, 'w').close()\n")
+    done = create(repo, "vk-12", session)
+    assert (done.returncode, (tmp_path / "ran").exists()) == (0, False)

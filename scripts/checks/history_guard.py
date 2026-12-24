@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 from calls import bash_command, denying, main_of
+from git_copies import CopyError, copy_holding
 from parsing import Json
 from repo import ROOT
 from shell_commands import commands
@@ -75,21 +76,20 @@ def overwritten(sub: str, args: list[str]) -> list[str]:
     return paths
 
 
-def changed(paths: list[str], cwd: Path) -> bool:
-    """Do any of the paths hold changes git has not committed? A folder that does not exist cannot tell: yes."""
-    if not cwd.is_dir():
-        return True
-    done = subprocess.run(  # noqa: S603 - git with fixed arguments and the command's own paths
-        ["git", "status", "--porcelain", "--", *paths],  # noqa: S607 - git from PATH
-        cwd=cwd,
-        capture_output=True,
-        check=False,
-        text=True,
-    )
-    return bool(done.stdout.strip())
+def loss(paths: list[str], cwd: Path, root: Path) -> str | None:
+    """What writing over the paths does to changes git has not committed; None when they hold none. git is asked only
+    in a copy of `root`'s repository, its folders told (`git_copies.py`): elsewhere they may hold some."""
+    named = " ".join(paths)
+    try:
+        copy = copy_holding(cwd, root)
+    except CopyError as error:
+        return f"may overwrite uncommitted changes in {named} (git is not asked in {cwd}: {error})"
+    call = ["git", "status", "--porcelain", "--ignore-submodules=all", "--", *paths]  # git from PATH
+    done = subprocess.run(call, cwd=cwd, capture_output=True, check=False, text=True, env=copy.environment())  # noqa: S603
+    return f"would overwrite uncommitted changes in {named}" if done.stdout.strip() else None
 
 
-def git_reason(words: list[str], cwd: Path) -> str | None:
+def git_reason(words: list[str], cwd: Path, root: Path) -> str | None:
     """Why one git command rewrites history or destroys uncommitted work, or None."""
     sub, args = subcommand(words)
     if sub == "push" and forced(args):
@@ -99,19 +99,16 @@ def git_reason(words: list[str], cwd: Path) -> str | None:
     if rebase or sub in REWRITES or (sub == "commit" and "--amend" in args) or dropped:
         return f"`git {sub}` rewrites history or throws work away; never rewrite history: add a new commit instead"
     paths = overwritten(sub, args)
-    if paths and changed(paths, cwd):
-        return (
-            f"`git {sub}` would overwrite uncommitted changes in {' '.join(paths)}; copy the file first and write "
-            "the copy back (.claude/rules/tests/)"
-        )
+    if paths and (lost := loss(paths, cwd, root)) is not None:
+        return f"`git {sub}` {lost}; copy the file first and write the copy back (.claude/rules/tests/)"
     return None
 
 
-def reason(line: str, cwd: Path) -> str | None:
+def reason(line: str, cwd: Path, root: Path = ROOT) -> str | None:
     """Why the command line rewrites history or throws work away, or None."""
     for command in commands(line, cwd):
         words = command.words
-        why = git_reason(words[words.index("git") + 1 :], command.cwd) if "git" in words else None
+        why = git_reason(words[words.index("git") + 1 :], command.cwd, root) if "git" in words else None
         if why is not None:
             return why
     return None
@@ -122,7 +119,7 @@ def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
     command, cwd = bash_command(event), event.get("cwd")
     if command is None:
         return None
-    return reason(command, Path(cwd) if isinstance(cwd, str) else root)
+    return reason(command, Path(cwd) if isinstance(cwd, str) else root, root)
 
 
 main = main_of(denying(decide), __doc__)

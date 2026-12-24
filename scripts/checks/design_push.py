@@ -57,9 +57,9 @@ def unready(clone: Path, branch: str) -> str | None:
     """Why the clone's branch may not be sent: not on it, something uncommitted, or not built on its origin's main."""
     if git(clone, "symbolic-ref", "--short", "HEAD") != (True, branch):
         return f"{clone} is not on {branch}"
-    if git(clone, "status", "--porcelain", "--untracked-files=all") != (True, ""):
+    if git(clone, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all") != (True, ""):
         return f"{clone} holds changes not committed on {branch}"
-    fetched, said = git(clone, "fetch", "origin")
+    fetched, said = git(clone, "fetch", "--no-recurse-submodules", "origin")
     if not fetched:
         return f"git fetch failed: {said}"
     if not git(clone, "merge-base", "--is-ancestor", "origin/main", "HEAD")[0]:
@@ -171,7 +171,7 @@ def merge(clone: Path, topic: str) -> int:
         return 1
     git(clone, "push", "origin", "--delete", branch)
     git(clone, "checkout", "-q", "main")
-    git(clone, "pull", "-q", "--ff-only", "origin", "main")
+    git(clone, "pull", "-q", "--ff-only", "--no-recurse-submodules", "origin", "main")
     git(clone, "branch", "-q", "-D", branch)
     print(f"{branch} is merged into the design repository's main, and the clone is back on main.")
     return 0

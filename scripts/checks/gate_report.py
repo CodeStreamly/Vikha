@@ -212,7 +212,8 @@ def record(stage: Stage, following: str, view: View) -> None:
 def finish(view: View, ran: tuple[int, int]) -> None:
     """Write report.json and show the closing lines."""
     run = read_run(RUN)
-    data = report(run, git(ROOT, "rev-parse", "HEAD"), len(git(ROOT, "status", "--porcelain").splitlines()))
+    changed = git(ROOT, "status", "--porcelain", "--ignore-submodules=all").splitlines()
+    data = report(run, git(ROOT, "rev-parse", "HEAD"), len(changed))
     (LOGS / "report.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print("\n".join(closing(run, view, ran)))
 

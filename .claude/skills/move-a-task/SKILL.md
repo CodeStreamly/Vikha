@@ -12,10 +12,10 @@ description: Move a Vikha task across the GitHub board - start it, close it with
    each issue the new commits close, with a comment naming the commit (`scripts/checks/closed_issues.py`; GitHub reads
    the footer but leaves the issue open here). The next pull moves the card to Done (`scripts/checks/board_closed.py`:
    the board's _Item closed_ does not answer a close made by the workflow's token). Pull the copy.
-4. **Released**: once a release carries it, a pull after `git fetch origin` moves the card to Released and writes
-   the version into its field `Release` (the first `vikha-v<version>` tag whose commits hold the closing one; for an
-   issue closed by hand, the first release made after its close: `scripts/checks/released.py`). An issue closed as not planned or as a duplicate goes to **Cancelled**, which the
-   board's default view hides.
+4. **Released**: once a release carries it, a pull after `git fetch --no-recurse-submodules origin` moves the card to
+   Released and writes the version into its field `Release` (the first `vikha-v<version>` tag whose commits hold the
+   closing one; for an issue closed by hand, the first release made after its close: `scripts/checks/released.py`). An
+   issue closed as not planned or as a duplicate goes to **Cancelled**, which the board's default view hides.
 
 - **Todo** holds only what can be taken now. **Blocked** is a task that waits on another: the link is the issue's
   `blocked by` (`gh issue edit <n> --add-blocked-by <m>`; a person's step is a task too), and every pull moves the

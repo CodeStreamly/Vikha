@@ -11,9 +11,10 @@ from pathlib import Path
 import calls
 import history_guard as guard
 import pytest
-from gitrepo import new_repo
+from gitrepo import new_repo, write_file
 from hookcalls import call, reason_of
 from parsing import Json
+from programs import another_repository, held_inside, main_and_worktree
 
 
 def bash(command: str, cwd: Path) -> dict[str, Json]:
@@ -56,14 +57,48 @@ def test_a_file_with_changes_is_never_checked_out_over(tmp_path: Path) -> None:
         "git restore -s HEAD~1 a.txt",
         "git restore --worktree a.txt",
     ):
-        reason = guard.decide(bash(command, repo))
+        reason = guard.decide(bash(command, repo), repo)
         assert reason is not None
         assert "would overwrite uncommitted changes in" in reason
-    assert guard.decide(bash("cd missing && git restore a.txt", repo)) is not None
+    assert guard.decide(bash("cd missing && git restore a.txt", repo), repo) is not None
+
+
+UNTOLD = (
+    "`git restore` may overwrite uncommitted changes in a.txt (git is not asked in {folder}: {why}); copy the file "
+    "first and write the copy back (.claude/rules/tests/)"
+)
+NO_COPY = "it is in no copy of this repository"
 
 
 def test_a_folder_that_does_not_exist_counts_as_holding_changes(tmp_path: Path) -> None:
-    assert guard.changed(["a.txt"], tmp_path / "missing") is True
+    repo, missing = new_repo(tmp_path / "repo"), tmp_path / "missing"
+    assert guard.decide(bash("git restore a.txt", missing), repo) == UNTOLD.format(folder=missing, why=NO_COPY)
+
+
+def test_git_is_not_asked_in_another_repository_so_a_file_there_counts_as_changed(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    other, ran = another_repository(tmp_path)
+    assert (guard.decide(bash("git restore a.txt", other), repo), ran.exists()) == (
+        UNTOLD.format(folder=other, why=NO_COPY),
+        False,
+    )
+
+
+def test_a_worktree_whose_git_file_names_another_git_folder_is_not_asked(tmp_path: Path) -> None:
+    main, worktree = main_and_worktree(tmp_path)
+    other, ran = another_repository(tmp_path)
+    write_file(worktree, ".git", f"gitdir: {other}/.git\n")
+    said = guard.decide(bash("git restore a.txt", worktree), main)
+    assert (said, ran.exists()) == (UNTOLD.format(folder=worktree, why="its .git file is not the one git made"), False)
+
+
+def test_a_clean_file_is_restored_without_looking_into_another_repository_the_copy_holds(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    ran = held_inside(repo, tmp_path)
+    (repo / "folder").mkdir()
+    assert guard.decide(bash("git restore a.txt inner", repo), repo) is None
+    assert guard.decide(bash("cd folder && git checkout -- ../a.txt", repo), repo) is None
+    assert not ran.exists()
 
 
 @pytest.mark.parametrize(
@@ -88,7 +123,8 @@ def test_a_folder_that_does_not_exist_counts_as_holding_changes(tmp_path: Path) 
     ],
 )
 def test_ordinary_commands_pass(tmp_path: Path, command: str) -> None:
-    assert guard.decide(bash(command, new_repo(tmp_path / "repo"))) is None
+    repo = new_repo(tmp_path / "repo")
+    assert guard.decide(bash(command, repo), repo) is None
 
 
 def test_other_tools_pass() -> None:

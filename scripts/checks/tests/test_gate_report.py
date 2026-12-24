@@ -9,7 +9,9 @@ from pathlib import Path
 import gate_report
 import pytest
 from gate_report import Stage, View
+from gitrepo import new_repo
 from parsing import parse_json
+from programs import held_inside
 
 PLAIN = View(agent=False, colored=False)
 AGENT = View(agent=True, colored=False)
@@ -204,3 +206,14 @@ def test_the_command_runs_a_whole_report(
     assert isinstance(saved, dict)
     assert (saved["head"], saved["dirty"], saved["passed"]) == ("abc", 2, ["catalog"])
     assert gate_report.main(["gate_report.py", "stage", "x", "no", "1", ""]) == 2
+
+
+def test_the_report_counts_the_changes_without_looking_into_another_repository_the_copy_holds(
+    logs: Path, tmp_path: Path
+) -> None:
+    ran = held_inside(new_repo(tmp_path), tmp_path)
+    assert gate_report.main(["gate_report.py", "start"]) == 0
+    assert gate_report.main(["gate_report.py", "finish", "1", "0"]) == 0
+    saved = parse_json((logs / "report.json").read_text(encoding="utf-8"))
+    assert isinstance(saved, dict)
+    assert (saved["dirty"], ran.exists()) == (3, False)  # .gitmodules, tool.sh and the run's folder

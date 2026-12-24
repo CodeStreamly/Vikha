@@ -26,20 +26,18 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Literal
 
 from commit_gate import git, worktree_tree
+from git_copies import CopyError
 from night_scan import is_ancestor, is_private_list_in_use, unfit
 from repo import ROOT
-from worktree_done import GitError, git_folder
 
 HELD = "refs/remotes/origin"
 SHOWN = 5  # findings named for one piece; the rest are counted
@@ -100,33 +98,13 @@ def copies(root: Path) -> list[tuple[Path, str]]:
     return found
 
 
-def files_of(root: Path, place: Path) -> str:
-    """The copy's files as they are, as git's tree (`commit_gate.worktree_tree`); raises when they may not be read."""
-    folder = root / ".git" if place == root else git_folder(root, place)
-    pointer = place / ".git"
-    named = pointer.read_text().strip().removeprefix("gitdir: ") if pointer.is_file() else ".git"
-    if folder is None or (place / named).resolve() != folder.resolve():
-        raise GitError("its .git file is not the one git made")
-    with TemporaryDirectory() as scratch:
-        index = Path(shutil.copy2(folder / "index", scratch))
-        told = {"GIT_DIR": folder, "GIT_COMMON_DIR": root / ".git", "GIT_WORK_TREE": place, "GIT_INDEX_FILE": index}
-        os.environ.update({name: str(path) for name, path in told.items()})
-        try:
-            if re.search(r"^160000 ", git(place, "ls-files", "-s"), re.MULTILINE):
-                raise GitError("its index holds another repository, whose files would not go with it")
-            return worktree_tree(place)
-        finally:
-            for name in told:
-                del os.environ[name]
-
-
 def work_in(root: Path, place: Path, head: str) -> Work | Outcome | None:
     """What a working copy has that GitHub does not: None when nothing, an outcome when that is known already."""
     name = "main-copy" if place == root else safe(place.name, head)
     try:
-        files = files_of(root, place)
+        files = worktree_tree(place, root)
         committed = git(root, "rev-parse", f"{head}^{{tree}}")
-    except (GitError, OSError, subprocess.CalledProcessError) as error:
+    except (CopyError, OSError, subprocess.CalledProcessError) as error:
         return Outcome("kept", name, f"its files could not be read: {error}")
     if files == committed:
         return None if is_held(root, head) else Work(name, head)

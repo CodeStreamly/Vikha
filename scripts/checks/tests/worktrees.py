@@ -1,14 +1,19 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""What the tests of worktree_done.py share: a main copy whose origin is a bare repository beside it, and one agent
-worktree `agent-1` on its own branch, as Claude Code makes one; and the main copy's pushes."""
+"""What the tests of the worktrees share: a main copy whose origin is a bare repository beside it, and one agent
+worktree `agent-1` on its own branch, as Claude Code makes one; the main copy's pushes; and a worktree script run as
+Claude Code's hook."""
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
 from pathlib import Path
 
 import worktree_done
 from gitrepo import new_repo, run_git, write_file
+from repo import ROOT
 
 NAME = "agent-1"
 
@@ -43,3 +48,10 @@ def land(root: Path, files: dict[str, str | None]) -> str:
     run_git(root, "commit", "-q", "-m", "landed")
     run_git(root, "push", "-q", "origin", "main")
     return run_git(root, "rev-parse", "HEAD").strip()
+
+
+def run_hook(script: str, event: dict[str, str], project: Path) -> subprocess.CompletedProcess[str]:
+    """A worktree script as Claude Code runs it for the project: the event on stdin, in the session's folder (`cwd`)."""
+    call, env = ["bash", str(ROOT / "scripts" / script)], {**os.environ, "CLAUDE_PROJECT_DIR": str(project)}
+    said, folder = json.dumps(event), event["cwd"]
+    return subprocess.run(call, input=said, cwd=folder, env=env, capture_output=True, text=True, check=False)

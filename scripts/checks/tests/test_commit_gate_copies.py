@@ -9,14 +9,8 @@ from pathlib import Path
 
 import commit_gate as gate
 from gitrepo import new_repo, run_git
+from programs import main_and_worktree
 from test_commit_gate import payload
-
-
-def main_and_worktree(tmp_path: Path) -> tuple[Path, Path]:
-    """A repository and one worktree of it, on the branch `side`."""
-    main = new_repo(tmp_path / "main")
-    run_git(main, "worktree", "add", "-q", "-b", "side", str(tmp_path / "wt"))
-    return main, (tmp_path / "wt").resolve()
 
 
 def test_a_commit_written_after_a_heredoc_in_a_green_worktree_passes(tmp_path: Path) -> None:

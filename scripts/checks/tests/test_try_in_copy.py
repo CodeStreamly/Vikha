@@ -3,7 +3,8 @@
 """Trying the working copy in a team's copy: refused for a folder that holds none, the image built from the working
 tree, the copy's `.env` set to run it with nothing else changed, and the copy started again; nothing touched on a failure.
 
-The shell is a fake that records what it was asked and answers as told: no Docker and no git run here.
+The shell is a fake that records what it was asked and answers as told: no Docker runs here, and git only
+where a test asks what a copy's changes are.
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ from pathlib import Path
 
 import pytest
 import try_in_copy
+from gitrepo import new_repo, run_git
+from programs import held_inside
 
 ENV = "VIKHA_VERSION=0.12.2\nVIKHA_DOMAIN=acme.local\n# VIKHA_AUTO_UPDATE=off\n"
 COMPOSE = "name: vikha\nservices: {}\n"
@@ -124,3 +127,10 @@ def test_the_terminal_reads_a_program_s_output_and_runs_one_for_its_exit(tmp_pat
     terminal = try_in_copy.Terminal()
     assert terminal.read(["pwd"], tmp_path) == f"{tmp_path.resolve()}\n"
     assert [terminal.run(["true"], tmp_path), terminal.run(["false"], tmp_path)] == [0, 1]
+
+
+def test_the_commit_is_marked_changed_without_looking_into_another_repository_the_copy_holds(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    ran = held_inside(repo, tmp_path)
+    short = run_git(repo, "rev-parse", "--short", "HEAD")
+    assert (try_in_copy.commit_of(try_in_copy.Terminal(), repo), ran.exists()) == (f"{short}+changes", False)

@@ -23,6 +23,7 @@ from pathlib import Path, PurePosixPath
 
 from commit_gate import ROOT, git, shared_trees, worktree_tree
 from commit_gate import record as gate_record
+from git_copies import CopyError
 
 RUN = Path(".quality-reports") / "green-run"
 DOCUMENT_FOLDERS = (".claude/rules/", "Docs/")
@@ -68,7 +69,7 @@ def changed(repo: Path, tree: str | None = None) -> list[str] | None:
         return None
     try:
         listed = git(repo, "diff-tree", "-r", "--name-only", "--no-renames", start, tree or worktree_tree(repo))
-    except subprocess.CalledProcessError as error:  # the base tree is gone (git pruned it): no run to start from
+    except (CopyError, subprocess.CalledProcessError) as error:  # or git pruned the base tree: no run to start from
         print(f"docs run: git cannot compare with the last green tree, so every stage runs ({error})", file=sys.stderr)
         return None
     paths = [path for path in listed.split("\n") if path]

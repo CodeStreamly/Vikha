@@ -172,7 +172,7 @@ start_tree=""
 if [[ ${full_run} -eq 1 ]]; then
   green_file="${LOGS}/green"
   : > "${green_file}"  # a run that does not end green leaves no green tree behind
-  start_tree=$(trusted scripts/checks/commit_gate.py tree) || start_tree=""
+  start_tree=$(trusted scripts/checks/commit_gate.py tree) || exit 1  # it said why this copy has no fingerprint
 fi
 # The report (scripts/checks/gate_report.py): a line per stage as it ends, a package's stages grouped, the closing
 # line, and .quality-reports/report.json for agents; an agent's terminal shows only what failed.

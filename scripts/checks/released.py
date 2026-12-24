@@ -6,7 +6,8 @@ issue no commit closes (closed by hand, or by a commit from before the footers),
 closed.
 
 A release carries everything on `main` up to its tag (`.claude/rules/versioning/`), so the tags, oldest first, cut
-the history into what each release brought. A tag reaches the local repository with `git fetch origin`.
+the history into what each release brought. A tag reaches the local repository with
+`git fetch --no-recurse-submodules origin`.
 """
 
 from __future__ import annotations

@@ -88,7 +88,7 @@ def builds(version: str, commit: str, built_at: str) -> list[list[str]]:
 def commit_of(shell: Shell, root: Path) -> str:
     """The short commit the working tree grew from, marked `+changes` when it holds uncommitted ones, else `+local`."""
     short = shell.read(["git", "rev-parse", "--short", "HEAD"], root).strip()
-    changed = shell.read(["git", "status", "--porcelain"], root).strip() != ""
+    changed = shell.read(["git", "status", "--porcelain", "--ignore-submodules=all"], root).strip() != ""
     return f"{short}+changes" if changed else f"{short}+{TAG}"
 
 

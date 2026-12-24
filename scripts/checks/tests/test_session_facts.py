@@ -10,8 +10,9 @@ from pathlib import Path
 
 import pytest
 import session_facts
-from gitrepo import new_repo, run_git
+from gitrepo import new_repo, run_git, write_file
 from parsing import Json
+from programs import another_repository, held_inside, main_and_worktree
 from transcripts import added_context
 
 NOW = datetime(2026, 12, 20, 9, 30, 5, tzinfo=UTC)
@@ -90,3 +91,18 @@ def test_ac4_git_that_cannot_run_answers_with_its_reason(tmp_path: Path) -> None
     answered, said = session_facts.git(tmp_path / "gone", "status")
     assert answered is False
     assert said.startswith("git did not run: ")
+
+
+def test_the_changes_are_read_without_looking_into_another_repository_the_copy_holds(tmp_path: Path) -> None:
+    repo = new_repo(tmp_path / "repo")
+    ran = held_inside(repo, tmp_path)
+    assert (session_facts.changes(repo), ran.exists()) == ("?? .gitmodules", False)
+
+
+def test_a_worktree_whose_git_file_names_another_git_folder_has_no_facts(tmp_path: Path) -> None:
+    _, worktree = main_and_worktree(tmp_path)
+    other, ran = another_repository(tmp_path)
+    write_file(worktree, ".git", f"gitdir: {other}/.git\n")
+    assert (session_facts.changes(worktree), ran.exists()) == ("", False)
+    said = "git did not run: git made no copy of a repository there"
+    assert session_facts.git(worktree, "status") == (False, said)

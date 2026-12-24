@@ -11,12 +11,13 @@ copy shares (the main copy's `.git`, which no hook command writes): a worktree's
 lets the main copy push that very tree. A commit is judged only against its own copy's record.
 
 `.claude/settings.json` runs `hook` before every Bash call of an agent (PreToolUse). Each `git commit` / `git push`
-is judged in the copy it runs in, the main copy or any of its worktrees (`git_calls.py` reads the folders a call
-may run in; another repository is not this gate's). For `git commit`, the working tree must still be the green
-one; for `git push`, HEAD's tree must be (or, after a `git commit` in the same copy earlier in the same command, the
-commit's check stands for it: HEAD has not moved yet). A push runs only from the main copy: `git push origin main`
-leaves the sandbox wherever it is typed, and only the main copy's hooks and remote are protected. Anything else
-passes at once. A partial commit (some changes left out) is not caught: its `git add` has not run when the hook looks.
+is judged in the copy it runs in, the main copy or any of its worktrees (`git_calls.py` reads the folders a call may
+run in, `git_copies.py` which copy each is in; another repository is not this gate's). For `git commit`, the working
+tree must still be the green one, and a copy that holds another repository has none; for `git push`, HEAD's tree must
+be (or, after a `git commit` in the same copy earlier in the same command, the commit's check stands for it: HEAD has
+not moved yet). A push runs only from the main copy: `git push origin main` leaves the sandbox wherever it is typed,
+and only the main copy's hooks and remote are protected. Anything else passes at once. A partial commit (some changes
+left out) is not caught: its `git add` has not run when the hook looks.
 
     python scripts/checks/commit_gate.py record    after a green full run (scripts/quality.sh does it)
     python scripts/checks/commit_gate.py check     is the working tree the green one? (exit 0 / 1)
@@ -25,7 +26,6 @@ passes at once. A partial commit (some changes left out) is not caught: its `git
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import subprocess
@@ -35,6 +35,7 @@ from pathlib import Path
 
 import git_calls
 from git_calls import FALLBACK, HERE, OPAQUE, VERB, Places, args_blanked, calls, searched_text_blanked
+from git_copies import CopyError, copy_of, holder, refuse_another_repository
 from guarded import folder_of
 from heredocs import messages_blanked
 from parsing import deny, group, parse_json, stdin_text
@@ -53,9 +54,11 @@ def git(repo: Path, *args: str, env: dict[str, str] | None = None) -> str:
     return subprocess.run(call, cwd=repo, capture_output=True, check=True, text=True, env=env).stdout.strip()  # noqa: S603
 
 
-def worktree_tree(repo: Path) -> str:
-    """The tree object of the working tree as it is: tracked changes, staged or not, and untracked files."""
-    real_index = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-path", "index"))
+def worktree_tree(repo: Path, root: Path | None = None) -> str:
+    """The tree object of the working tree as it is: tracked changes, staged or not, and untracked files. CopyError
+    when `repo` is no copy of `root`'s repository (its own when none is given), or holds another repository."""
+    copy = copy_of(repo, root)
+    real_index = copy.folder / "index"
     with tempfile.TemporaryDirectory() as scratch:
         index = Path(scratch) / "index"
         if real_index.exists():
@@ -63,16 +66,17 @@ def worktree_tree(repo: Path) -> str:
             # git trusts an entry's stat only when the file is older than the index ("racy git"), and a fresh
             # mtime would make it trust a file changed within the same second at the same size.
             shutil.copy2(real_index, index)
-        env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+        refuse_another_repository(copy, index)
+        copy.git("add", "--all", index=index)
+        refuse_another_repository(copy, index)  # one that lay beside is in now
         # The green file itself is no part of what was checked (git ignores the folder; this holds even if not).
-        git(repo, "add", "--all", env=env)
-        git(repo, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", str(GREEN.parent), env=env)
-        return git(repo, "write-tree", env=env)
+        copy.git("rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", str(GREEN.parent), index=index)
+        return copy.git("write-tree", index=index)
 
 
-def head_tree(repo: Path) -> str:
+def head_tree(repo: Path, root: Path | None = None) -> str:
     """The tree object HEAD points at: what a push sends."""
-    return git(repo, "rev-parse", "HEAD^{tree}")
+    return copy_of(repo, root).git("rev-parse", "HEAD^{tree}")
 
 
 def green_tree(repo: Path) -> str | None:
@@ -82,17 +86,16 @@ def green_tree(repo: Path) -> str | None:
     return tree or None  # scripts/quality.sh empties the file when a full run starts
 
 
-def shared_trees(repo: Path) -> tuple[Path, list[str]]:
+def shared_trees(repo: Path, root: Path | None = None) -> tuple[Path, list[str]]:
     """The shared record of green trees, in the git folder every copy shares, and the trees full green runs in any
     copy of the repository checked, newest first."""
-    path = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")) / SHARED
+    path = copy_of(repo, root).common / SHARED
     return path, path.read_text().split() if path.exists() else []
 
 
 def record(repo: Path, expected: str | None = None) -> int:
     """Write the working tree's fingerprint as green, in the copy and in the shared record. With `expected` (the
-    tree when the run began), only if the tree did not change while the run went on: a change made meanwhile was not
-    checked."""
+    tree when the run began), only if the tree is still that one: a change made meanwhile was not checked."""
     tree = worktree_tree(repo)
     if expected is not None and tree != expected:
         print("commit gate: the files changed during the run; nothing recorded, run it again", file=sys.stderr)
@@ -105,15 +108,23 @@ def record(repo: Path, expected: str | None = None) -> int:
     return 0
 
 
-def verdict(repo: Path, action: str) -> str | None:
+def verdict(repo: Path, action: str, root: Path | None = None) -> str | None:
     """Why `action` (commit or push) must wait, or None when the tree it takes is the green one."""
+    try:
+        return unchecked(repo, action, root)
+    except CopyError as error:
+        return error.advised()
+
+
+def unchecked(repo: Path, action: str, root: Path | None) -> str | None:
+    """Why the tree `action` takes was not checked, or None when it is the green one."""
     green = green_tree(repo)
     if action == "push":
-        pushed = head_tree(repo) in {green, *shared_trees(repo)[1]}
+        pushed = head_tree(repo, root) in {green, *shared_trees(repo, root)[1]}
         return None if pushed else "the pushed commit is no tree a full green run checked in any copy; run it first"
     if green is None:
         return "no full green run of `bash scripts/quality.sh` is recorded; run it (every stage, no filter) first"
-    if worktree_tree(repo) != green:
+    if worktree_tree(repo, root) != green:
         return (
             "the files changed since the last full green run of `bash scripts/quality.sh` (or it never covered "
             "them); run it again, every stage, then commit"
@@ -137,23 +148,6 @@ def actions(command: str) -> list[tuple[str, Places]]:
     return [found[at] if at in sure else (both[at][0], (HERE,)) for at in sorted(both) if at not in stored]
 
 
-def repo_of(folder: Path) -> Path | None:
-    """The top folder of the git repository `folder` is in, if any."""
-    if not folder.is_dir():
-        return None
-    call = ["git", "rev-parse", "--show-toplevel"]  # git from PATH with fixed arguments
-    done = subprocess.run(call, cwd=folder, capture_output=True, check=False, text=True)  # noqa: S603
-    return Path(done.stdout.strip()).resolve() if done.returncode == 0 else None
-
-
-def copies(root: Path) -> set[Path]:
-    """The repository's copies: `root` and every working tree git lists for it, the main one included."""
-    call = ["git", "worktree", "list", "--porcelain"]  # git from PATH with fixed arguments
-    done = subprocess.run(call, cwd=root, capture_output=True, check=False, text=True)  # noqa: S603
-    lines = done.stdout.splitlines() if done.returncode == 0 else []
-    return {root.resolve()} | {Path(line.split(" ", 1)[1]).resolve() for line in lines if line.startswith("worktree ")}
-
-
 def bash_call(payload: str) -> tuple[str, Path] | None:
     """A Bash tool call's command and the folder it runs in; None when the payload is not one."""
     call = parse_json(payload)
@@ -170,14 +164,13 @@ def bash_call(payload: str) -> tuple[str, Path] | None:
 def placed(command: str, cwd: Path, root: Path) -> list[tuple[str, list[Path]]]:
     """Each `git commit` / `git push` of the command with the copies of `root`'s repository it may run in: the one its
     folder is in; for a folder the gate cannot read, `root` and the starting folder's copy."""
-    family = copies(root)
     found: list[tuple[str, list[Path]]] = []
     for action, places in actions(command):
         repos: set[Path | None] = set()
         for where in settled(places):
             folder = None if where == HERE else folder_of(where, cwd)
-            repos |= {repo_of(folder)} if folder is not None else {root.resolve(), repo_of(cwd)}
-        found.append((action, sorted(repo for repo in repos if repo is not None and repo in family)))
+            repos |= {holder(folder, root)} if folder is not None else {root.resolve(), holder(cwd, root)}
+        found.append((action, sorted(repo for repo in repos if repo is not None)))
     return found
 
 
@@ -191,7 +184,6 @@ UNCHAINED_HINT = (
     " A `cd` before it is followed by `;` or a newline, so the starting folder counts too: write the message to a"
     " file first and chain the cd with `&&` right before the call."
 )
-
 
 ONLY_MAIN = "commit gate (push): a push runs only from the main copy, never from a worktree or another clone."
 
@@ -214,17 +206,25 @@ def hook(payload: str, root: Path | None = None) -> str | None:
         return None
     committed: set[Path] = set()
     for action, repos in placed(*call, root):
-        if action == "push" and (repos != [root.resolve()] or repo_of(call[1]) != root.resolve()):
+        if action == "push" and (repos != [root.resolve()] or holder(call[1], root) != root.resolve()):
             return ONLY_MAIN
         # A push after a commit in the same copy and command sends that commit, whose tree the commit's check judged.
         for repo in [repo for repo in repos if action == "commit" or repo not in committed]:
-            if (reason := verdict(repo, action)) is not None:
+            if (reason := verdict(repo, action, root)) is not None:
                 return f"commit gate ({action}): {reason}.{UNCHAINED_HINT if unchained(call[0]) else ''}"
             committed |= {repo} if action == "commit" else set()
     return None
 
 
 def main(argv: list[str]) -> int:
+    try:
+        return run(argv)
+    except CopyError as error:
+        print(f"commit gate: {error.advised()}", file=sys.stderr)
+        return 1
+
+
+def run(argv: list[str]) -> int:
     match argv:
         case ["record"]:
             return record(ROOT)

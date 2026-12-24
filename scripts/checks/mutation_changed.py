@@ -151,7 +151,7 @@ def check(config_path: Path) -> list[str]:
     # --default-prefix: a person's diff.noprefix or diff.mnemonicPrefix would hide every `+++ b/` name otherwise
     # --merge-base: once main moves on, a plain diff against it counts the lines this copy still has the old way
     shape = ["-U0", "--no-color", "--default-prefix", "--relative"]
-    ranges = changed_ranges(git("diff", *shape, "--merge-base", BASE, "--", "."))
+    ranges = changed_ranges(git("diff", "--ignore-submodules=all", *shape, "--merge-base", BASE, "--", "."))
     new_files = [f for f in git("ls-files", "--others", "--exclude-standard", "--", ".").splitlines() if f]
     mutate = targets(ranges, new_files, config["mutate"])
     if not mutate:
