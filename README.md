@@ -101,7 +101,7 @@ meetings, a coffee helps spend more of those hours on it:
 ## Contributing
 
 Contributions are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md): how work is
-picked from the tasks, the quality gate (`bash scripts/quality.sh`, every gate in
+picked from the tasks, the quality gate (`bash scripts/quality.sh`, how quality is held:
 [`Docs/Quality.md`](Docs/Quality.md)), the commit format and the contributor licence agreement. Coding agents start
 with [`AGENTS.md`](AGENTS.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report vulnerabilities
 privately as [`SECURITY.md`](SECURITY.md) says.

@@ -1,20 +1,24 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""No `any` and no swallowed error is ever written into our code: refused at the moment of writing, with the reason.
+"""No `any`, no ignore comment and no empty error handler anywhere in our code: the quality stage `content`.
 
-A Claude Code PreToolUse hook on Write, Edit and MultiEdit (`.claude/settings.json`) over `.ts`, `.tsx`, `.mts`,
-`.cts` and `.py` files under `apps/`, `packages/` and `plugins/` (not `vendor/`, not the design system's drop). It
-counts each construct below in the text the call takes out and in the text it puts in, and refuses the call when one
-grows: what was there may stay or go, nothing new comes in.
+It reads the `.ts`, `.tsx`, `.mts`, `.cts` and `.py` files under `SCOPES` (not `vendor/`, not the design system's
+drop, not a `.d.ts`) for:
 
 - TypeScript: the type `any` (`: any`, `as any`, `any[]`, `<any>`), `@ts-ignore`, `@ts-nocheck`; an empty `catch`
   block, and a `.catch()` handler that returns nothing.
 - Python: `Any` (`typing.Any`, `cast(Any, ...)`), `# type: ignore`; an `except` whose whole body is `pass` or `...`.
 
 Comments and string literals are blanked first (a word in prose or in a test's snippet is not code), except for the
-two directives, which live in comments. The gates behind it are ESLint, mypy, type-coverage and
-`scripts/checks/swallowed.py`; this hook only stops the agent at the first keystroke.
+two directives, which live in comments. The stage reads every file git tracks or would track and fails on each
+construct, old code included; ESLint, mypy, type-coverage and `scripts/checks/swallowed.py` hold the same in depth.
 
+`hook` is the same check for one tool call, as a Claude Code PreToolUse hook on Write, Edit and MultiEdit: it counts
+each construct in the text the call takes out and in the text it puts in, and refuses the call when one grows.
+`.claude/settings.json` does not wire it: hooks are few (`.claude/rules/agents/hooks.md`), and the stage holds this.
+
+    uv run python scripts/checks/content_guard.py              the stage: the whole repository
+    uv run python scripts/checks/content_guard.py PATH ...     only these files
     python scripts/checks/content_guard.py hook
 """
 

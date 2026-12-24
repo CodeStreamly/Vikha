@@ -12,7 +12,7 @@ Every rule is one short Markdown file in a folder of `.claude/rules/` (their gra
 work, in this order: `agents/` (how an agent works here), `product/` (decisions the owner already made: build towards
 them, never re-ask them; read the whole folder before a product question), `workflow/`, `design/`, then
 `architecture/` and `code-documentation/` before writing code, and the folder named for what it touches. Then
-`README.md`, `Docs/Quality.md` (every quality gate) and `apps/gantt/README.md` (how the app is run).
+`README.md`, `Docs/Quality.md` (how quality is held) and `apps/gantt/README.md` (how the app is run).
 
 Procedures of several steps are skills, one folder each in `.claude/skills/`: a skill's `SKILL.md` opens with what
 it does and when to use it.

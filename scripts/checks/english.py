@@ -8,8 +8,9 @@ designer's and is left out. Two ways to run it:
 
 - `uv run python scripts/checks/english.py` reads every file git tracks or would track and fails on any Cyrillic
   letter (the quality stage `english`).
-- `english.py hook` is a Claude Code PreToolUse hook on Write, Edit, MultiEdit and NotebookEdit: it reads the tool
-  call from stdin and refuses one that would put Cyrillic into a file of this repository.
+- `english.py hook` is the same check as a Claude Code PreToolUse hook on Write, Edit, MultiEdit and NotebookEdit: it
+  reads the tool call from stdin and refuses one that would put Cyrillic into a file of this repository.
+  `.claude/settings.json` does not wire it: hooks are few (`.claude/rules/agents/hooks.md`), and the stage holds this.
 
 Detection is by Unicode block, written as code points, so this file holds no Cyrillic itself.
 """

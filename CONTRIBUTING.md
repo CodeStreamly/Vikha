@@ -27,8 +27,8 @@ the copy is pulled again with `.venv/bin/python scripts/checks/tasks_pull.py`.
 - **Comments in TypeScript are TSDoc only**, by the rules in
   [`.claude/rules/code-documentation/`](.claude/rules/code-documentation/); the rest of `.claude/rules/` is how
   the code is built (architecture, tests, naming, types, database, security, versions).
-- **The quality gate is green** before every commit: `bash scripts/quality.sh`, every stage (each one and how to run it
-  alone: [`Docs/Quality.md`](Docs/Quality.md)). A gate is never weakened to make a change pass: a floor only goes up,
+- **The quality gate is green** before every commit: `bash scripts/quality.sh`, every stage (what is held and how to
+  run one alone: [`Docs/Quality.md`](Docs/Quality.md)). A gate is never weakened to make a change pass: a floor only goes up,
   a finding is fixed, not silenced.
 - **No real data.** No secrets, no money records, and no names of real companies, clients or people in anything git
   tracks: tests use invented ones (Acme, Nadia, Omar). No screenshots of a real workspace.
