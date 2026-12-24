@@ -13,6 +13,7 @@ import {
   makeKey,
   makeWorkspaceChange,
   makeTeamToml,
+  makeWindowLeft,
   makeWorkspaceDraft,
   makeWorkspaceEnv,
   makeWorkspaceSecrets,
@@ -71,6 +72,19 @@ test('a save moves the workspace to Lumen Works in Warsaw, fresh on every call, 
     ['Lumen Works', 'https://lumen.example', null, 'Europe/Warsaw', false],
   );
   assert.deepEqual(makeWorkspaceChange({ token: 'token-2' }), { ...makeWorkspaceChange(), token: 'token-2' });
+});
+
+test("a window left as it was opened sends Acme's own settings and no token, an override changing only its field", () => {
+  const { tracker, calendar, holidays, ...rest } = makeWindowLeft();
+  assert.deepEqual(
+    [rest.name, tracker, calendar, rest.timezone, holidays, rest.token, rest.address],
+    [
+      'Acme',
+      { ...makeWorkspaceSettings().tracker, fields: null, statuses: null },
+      ...['time-off@acme.example', 'Europe/Kyiv', { country: 'none', off: [], own: [] }, null, null],
+    ],
+  );
+  assert.deepEqual(makeWindowLeft({ name: 'Lumen Works' }), { ...makeWindowLeft(), name: 'Lumen Works' });
 });
 
 test('an automation is a weekly report for every project, and an override changes only its field', () => {

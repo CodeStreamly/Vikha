@@ -84,7 +84,7 @@ async function judged<A extends string>(
 /**
  * Switch a check off, on again, or keep it, for a project or (null) the whole workspace; returns the decision.
  *
- * @throws NotFoundError for a project the person does not see, DecisionRefusedError or RefusedError.
+ * @throws NotFoundError for a project the person does not see, DecisionRefusedError, OutOfReachError or RefusedError.
  */
 export async function decideCheck(
   sources: DecidingSources,
@@ -132,7 +132,7 @@ function problemGone({ plan, problems }: PlanFound, { id }: ProblemAsked): Omit<
  * Say that a problem is not one, with the reason, or take that back; returns the decision.
  *
  * @throws NotFoundError for a problem the person does not see, ConflictError when it changed since they read it,
- * DecisionRefusedError or RefusedError.
+ * DecisionRefusedError, OutOfReachError or RefusedError.
  */
 export async function decideProblem(
   sources: DecidingSources,

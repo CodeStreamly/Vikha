@@ -12,9 +12,15 @@
  * server holds it, so the window's setup after the save differs there and the save names it as not kept
  * (`setupParts.ts`).
  */
-import type { TaskStatus, WorkspaceAi, WorkspaceChange, WorkspaceHolidays, WorkspaceView } from '@vikha/domain';
+import {
+  canonical,
+  type TaskStatus,
+  type WorkspaceAi,
+  type WorkspaceChange,
+  type WorkspaceHolidays,
+  type WorkspaceView,
+} from '@vikha/domain';
 import type { GanttTask, PublicHoliday, WorkspaceSetup } from '../../../design-system/index.d.ts';
-import { canonical } from '../domain/canonical.ts';
 import { calendarAfter, calendarAsked } from './setupCalendar.ts';
 import { problemsAsked } from './setupProblems.ts';
 

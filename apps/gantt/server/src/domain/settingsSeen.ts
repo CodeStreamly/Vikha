@@ -7,12 +7,21 @@
  * The shared settings name projects (their order, the ones switched off, their deadlines' mode) and people (their
  * order, the ones switched off, their hours a month). One limited to some projects gets the entries of the projects
  * they see and of the people the plan shows them; a person's hours are the load area's, and their own. Every other
- * setting is everyone's. An automation for a project is seen with that project, one for every project by all.
+ * setting is everyone's. An automation for a project is seen with that project, one for every project by all, and
+ * changed only by a person who sees every project.
  *
  * @security everyone in the workspace - what is left out is never lost or set by a save: it stays as it was kept
  */
-import type { Access, GanttPlan, Settings, SettingValue, WorkspaceAutomation } from '@vikha/domain';
+import {
+  canonical,
+  type Access,
+  type GanttPlan,
+  type Settings,
+  type SettingValue,
+  type WorkspaceAutomation,
+} from '@vikha/domain';
 import { isProjectReached, type Viewer } from './seen.ts';
+import { refuseUnlessAllSeen } from './wholeWorkspace.ts';
 
 /** Whose an entry of a setting is: a project's, a person's, or a person's with how long they work. */
 type Owned = 'project' | 'person' | 'hours';
@@ -90,11 +99,23 @@ export function automationsSeen(
   return automations.filter((one) => isAutomationSeen(projects, one));
 }
 
-/** The automations a save asks for, by one seeing these projects: the ones they do not see stay as kept, after them. */
+/** The automations for every project, as text to compare: the same ones in the same order read alike. */
+function everyProjects(automations: readonly WorkspaceAutomation[]): string {
+  return canonical(automations.filter(({ project }) => project === null));
+}
+
+/**
+ * The automations a save asks for, by one seeing these projects: the ones they do not see stay as kept, after them.
+ *
+ * @throws OutOfReachError when one who does not see every project sends those for every project otherwise than kept.
+ */
 export function automationsAsked(
   asked: readonly WorkspaceAutomation[],
   kept: readonly WorkspaceAutomation[],
   projects: Access['projects'],
 ): WorkspaceAutomation[] {
+  if (everyProjects(asked) !== everyProjects(kept)) {
+    refuseUnlessAllSeen(projects, 'changes an automation for every project');
+  }
   return [...automationsSeen(asked, projects), ...kept.filter((one) => !isAutomationSeen(projects, one))];
 }

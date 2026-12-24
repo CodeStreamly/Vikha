@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The settings one person sees and saves: the entries of their projects and people alone, everyone's other settings
- * whole; what they do not see stays as it was kept, neither lost by their save nor set by it.
+ * whole; what they do not see stays as it was kept, neither lost by their save nor set by it, and an automation for
+ * every project is changed only by one who sees them all.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type Settings } from '@vikha/domain';
+import { ROLE_TEMPLATES, type Access, type Settings, type WorkspaceAutomation } from '@vikha/domain';
 import { test } from 'vitest';
+import { OutOfReachError } from '../../src/domain/seen.ts';
 import {
   automationsAsked,
   automationsSeen,
@@ -100,10 +102,82 @@ test('a setting sent as another kind than it is kept as is kept as sent', () => 
   assert.deepEqual(settingsAsked({ priorities: ['site'] }, kept, sight(['site'], 'view'))['priorities'], ['site']);
 });
 
-test('one limited to the site sees its automations and those of every project, and their save leaves the rest', () => {
-  const [site, app, every] = ['site', 'app', null].map((project) => makeAutomation({ project }));
-  assert.ok(site !== undefined && app !== undefined && every !== undefined);
-  assert.deepEqual(automationsSeen([site, app, every], ['site']), [site, every]);
-  assert.deepEqual(automationsSeen([site, app, every], 'all'), [site, app, every]);
-  assert.deepEqual(automationsAsked([every, app, app], [site, app], ['site']), [every, app]);
+/** An automation of the site, one of the app and two for every project, as kept. */
+function makeKeptAutomations(): Record<'site' | 'app' | 'every' | 'digest', WorkspaceAutomation> {
+  return {
+    site: makeAutomation({ id: 'site', project: 'site' }),
+    app: makeAutomation({ id: 'app', project: 'app' }),
+    every: makeAutomation({ id: 'every' }),
+    digest: makeAutomation({ id: 'digest', action: 'digest' }),
+  };
+}
+
+/** What a save of these automations by one seeing these projects is refused with, over the ones kept; null: it is not. */
+function refusalOf(asked: readonly WorkspaceAutomation[], projects: Access['projects']): string | null {
+  try {
+    automationsAsked(asked, Object.values(makeKeptAutomations()), projects);
+    return null;
+  } catch (error: unknown) {
+    return error instanceof OutOfReachError ? error.message : String(error);
+  }
+}
+
+test('one limited to the site sees its automations and those for every project, one who sees them all the rest too', () => {
+  const { site, app, every, digest } = makeKeptAutomations();
+  assert.deepEqual(automationsSeen([site, app, every, digest], ['site']), [site, every, digest]);
+  assert.deepEqual(automationsSeen([site, app, every, digest], 'all'), [site, app, every, digest]);
+});
+
+test('a person limited to the site changes, adds and removes its automations, those for every project sent as kept', () => {
+  const { site, app, every, digest } = makeKeptAutomations();
+  const kept = [site, app, every, digest];
+  const [off, more] = [
+    { ...site, on: false },
+    { ...site, id: 'more' },
+  ];
+  const saves = [[every, off, digest, more], [every, digest], kept].map((asked) =>
+    automationsAsked(asked, kept, ['site']),
+  );
+  assert.deepEqual(saves, [
+    [every, off, digest, more, app],
+    [every, digest, app],
+    [site, every, digest, app],
+  ]);
+});
+
+test('a person limited to the site neither changes, leaves out, adds nor reorders an automation for every project', () => {
+  const { site, every, digest } = makeKeptAutomations();
+  const asked = [
+    [site, { ...every, on: false }, digest],
+    [site, every],
+    [site, every, digest, makeAutomation({ id: 'more' })],
+    [site, digest, every],
+    [every, digest, { ...site, project: null }],
+  ];
+  const refused = 'Only a person who sees every project changes an automation for every project';
+  assert.deepEqual(
+    asked.map((automations) => refusalOf(automations, ['site'])),
+    [refused, refused, refused, refused, refused],
+  );
+  assert.deepEqual(
+    asked.map((automations) => refusalOf(automations, 'all')),
+    [null, null, null, null, null],
+  );
+});
+
+test('an automation for every project sent with its fields in another order is the one kept', () => {
+  const { every, digest } = makeKeptAutomations();
+  const { id, ...rest } = every;
+  assert.equal(refusalOf([{ ...rest, id }, digest], ['site']), null);
+});
+
+test('one who sees every project changes, adds and removes the automations of any and of every project', () => {
+  const { site, app, every } = makeKeptAutomations();
+  const asked = [{ ...every, on: false }, app, makeAutomation({ id: 'more' })];
+  assert.deepEqual(automationsAsked(asked, [site, app, every], 'all'), asked);
+});
+
+test('a person limited to the site sets nothing of an automation of the app, which stays as kept', () => {
+  const { site, app } = makeKeptAutomations();
+  assert.deepEqual(automationsAsked([{ ...app, on: false }, site], [site, app], ['site']), [site, app]);
 });

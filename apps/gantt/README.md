@@ -306,8 +306,10 @@ switched off, on again or kept, for a project or the whole workspace (`POST /api
 problem that is not one, or taken back (`POST /api/problems`, `dismiss_problem`), which is listed again once the facts
 it rested on change; and a mark on a task, a milestone that lives without a date or a task the whole team shares
 (`POST /api/problems/marks`, `mark_task`). Whoever may edit the area a problem belongs to decides about it (money for a
-payment's, the chart for the rest); a check of the whole workspace also needs the settings area. The plan carries the
-decisions its reader may see (`checks`, `dismissed`, `marks`; `server/src/domain/seenDecisions.ts`): the page gets
+payment's, the chart for the rest); a check of the whole workspace also needs the settings area. That check, and a
+problem of no single project (a person's week over the norm), are decided about only by one who sees every project;
+anybody else is answered 403 «Only a person who sees every project …» and nothing is kept, on the page and through
+their agent alike. The plan carries the decisions its reader may see (`checks`, `dismissed`, `marks`; `server/src/domain/seenDecisions.ts`): the page gets
 every problem with them and shows those decided about apart, an agent is told only the ones left to act on
 (`leftToAct` in `server/src/application/planReading.ts`). The example decides about a few of its own, and they go with it.
 
@@ -483,7 +485,9 @@ first day logged, of nobody (`person` empty), and only the person's own stay as 
 The shared settings and the automations are narrowed the same way (`server/src/domain/settingsSeen.ts`): one limited to
 some projects reads the entries of those (their place in the order, whether they are hidden, the mode of their
 deadlines, their automations) and of the people the plan shows them; anybody's hours a month but their own need the
-load area. A save by somebody who sees a part of them leaves the rest as it was kept.
+load area. A save by somebody who sees a part of them leaves the rest as it was kept. An automation for every project is
+read by all and changed only by one who sees every project: a save by anybody else that changes, adds or leaves out one
+is refused whole, 403.
 
 Until people sign in, a change an agent records names the person of the plan it acts for, as the page's author does,
 and its summary starts `Agent:`.

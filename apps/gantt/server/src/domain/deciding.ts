@@ -5,8 +5,9 @@
  * that a check leaves it alone.
  *
  * @remarks
- * Each decision is one more line; nothing already decided is changed. Whoever edits a rule's area (`areaOfRule`) decides about its problems, in the projects they see; a check of the whole
- * workspace is its settings'.
+ * Each decision is one more line; nothing already decided is changed. Whoever edits a rule's area (`areaOfRule`)
+ * decides about its problems, in the projects they see; a check of the whole workspace is its settings', and that check
+ * and a problem of no single project are decided about by a person who sees every project.
  *
  * @security one who decides - a decision goes to everybody, so it is taken only from one who may change what it is
  *   about, whatever the page showed them
@@ -24,6 +25,7 @@ import {
   type LogEntry,
 } from '@vikha/domain';
 import { changeProblem, logged, RefusedError } from './recording.ts';
+import { refuseUnlessAllSeen } from './wholeWorkspace.ts';
 
 /** A decision about a check, with its line of the history. */
 export interface CheckDecided extends Pick<CheckDecision, 'rule' | 'project'> {
@@ -89,7 +91,8 @@ function refuseUnlessEditor({ areas }: Access, rule: string): void {
 /**
  * The check of this rule switched off, on again or kept, for a project the person sees or (null) for the workspace.
  *
- * @throws DecisionRefusedError when they may not; RefusedError as {@link entryFor}.
+ * @throws DecisionRefusedError when they may not; OutOfReachError when it is for the workspace and they do not see every
+ * project; RefusedError as {@link entryFor}.
  */
 export function checkDecided(
   { rule, project }: Pick<CheckDecision, 'rule' | 'project'>,
@@ -99,19 +102,24 @@ export function checkDecided(
   if (project === null && deciding.access.areas.settings !== 'edit') {
     throw new DecisionRefusedError('Only one who edits the settings decides about a check of the whole workspace');
   }
+  if (project === null) {
+    refuseUnlessAllSeen(deciding.access.projects, 'decides about a check of the whole workspace');
+  }
   return { rule, project, entry: entryFor(deciding) };
 }
 
 /**
  * The problem said not to be one, by the facts it rests on now, or taken back.
  *
- * @throws DecisionRefusedError when the person may not; RefusedError as {@link entryFor}.
+ * @throws DecisionRefusedError when the person may not; OutOfReachError when it is of no project and they do not see
+ * every one; RefusedError as {@link entryFor}.
  */
 export function problemDecided(
   { id, rule, project, facts }: Pick<Dismissal, 'id' | 'rule' | 'project' | 'facts'>,
   deciding: Deciding<DismissalAction>,
 ): ProblemDecided {
   refuseUnlessEditor(deciding.access, rule);
+  if (project === null) refuseUnlessAllSeen(deciding.access.projects, 'decides about a problem of no single project');
   return { id, rule, project, facts, entry: entryFor(deciding) };
 }
 

@@ -3,10 +3,11 @@
 /**
  * The types and rules the server and the page share: the plan's shapes, money, a person's load, a payment's expected
  * day, earned value, the critical path, what is overdue, the plan's problems, who a plan names, a filtered plan, product
- * versions, the page a sign-in comes back to and steps run one after another.
+ * versions, the page a sign-in comes back to, steps run one after another and a value as text to compare.
  */
 export { decimal, major, money, moneyFromDecimal, moneyOf, roundHalfEven, type Money } from './money.ts';
 export { addDays, dayNumber, isoDay } from './days.ts';
+export { canonical } from './canonical.ts';
 export { criticalPathOf } from './criticalPath.ts';
 export { earnedFiguresOf, type EarnedFigures } from './earnedFigures.ts';
 export type { ValueScope } from './earnedWork.ts';

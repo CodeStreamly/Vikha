@@ -235,11 +235,11 @@ export function builtSeen({ plan, notes }: Built, viewer: Viewer): Built {
   return { plan: planSeen(plan, viewer), notes: seen };
 }
 
-/** A procurement that stands, alone or not, on a project its person may not see: the page and an agent are refused. */
+/** A change of what stands on a project its person may not see, or on no single one: the page and an agent are refused. */
 export class OutOfReachError extends Error {
-  /** The refusal, said the same way to the page and to an agent. */
-  constructor() {
-    super('Only a person who sees every project this procurement stands on may save it');
+  /** The refusal, said the same way to the page and to an agent: what only a person who sees every project does. */
+  constructor(does: string) {
+    super(`Only a person who sees every project ${does}`);
   }
 }
 

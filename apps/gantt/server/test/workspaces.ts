@@ -87,6 +87,19 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
   };
 }
 
+/** A save from the window of Acme's kept workspace with every part left as the window shows it: in Kyiv's time, no holidays. */
+export function makeWindowLeft(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
+  const { tracker, timeOff } = makeWorkspaceSettings();
+  return makeWorkspaceChange({
+    name: 'Acme',
+    tracker: { ...tracker, fields: null, statuses: null },
+    calendar: timeOff.calendarId,
+    timezone: 'Europe/Kyiv',
+    holidays: { country: 'none', off: [], own: [] },
+    ...over,
+  });
+}
+
 /** One who saves the settings: they see every project, and let no account in to its calendars. */
 export function makeSaver(over: Partial<SettingsSaver> = {}): SettingsSaver {
   return { projects: 'all', given: null, ...over };

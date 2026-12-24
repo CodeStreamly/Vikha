@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Who may decide about a problem, and what is kept of the decision: the editor of the rule's area, for a project or,
- * with the settings, the whole workspace; a reason only where a problem is said not to be one.
+ * Who may decide about a problem, and what is kept of the decision: the editor of the rule's area, for a project or, with
+ * the settings and the sight of every project, the whole workspace; a reason only where a problem is said not to be one.
  */
 import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, type Access } from '@vikha/domain';
@@ -17,6 +17,7 @@ import {
   type Deciding,
 } from '../../src/domain/deciding.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
+import { OutOfReachError } from '../../src/domain/seen.ts';
 import { makeCheckDecision, makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeMilestone } from '../planning.ts';
 
@@ -60,6 +61,23 @@ test('AC5: a check of the whole workspace is decided only by one who edits its s
   );
   assert.equal(checkDecided(CHARTER, viewer).project, 'site');
   assert.equal(checkDecided(whole, makeDeciding('check.off')).project, null);
+});
+
+test('a check of the whole workspace is decided only by one who sees every project; of one project, by one who sees it', () => {
+  const limited = makeDeciding('check.off', { access: { ...makeAreas(), projects: ['site', 'app'] } });
+  const refusal = new OutOfReachError('decides about a check of the whole workspace');
+  assert.throws(() => checkDecided({ ...CHARTER, project: null }, limited), refusal);
+  assert.equal(checkDecided(CHARTER, limited).project, 'site');
+});
+
+test('a problem of no project is decided, and taken back, only by one who sees every project', () => {
+  const access = { ...makeAreas(), projects: ['site', 'app'] };
+  const week = makeDismissed({ id: 'overNorm:dev-1:20794', rule: 'overNorm', project: null });
+  const refusal = new OutOfReachError('decides about a problem of no single project');
+  assert.throws(() => problemDecided(week, makeDeciding('problem.dismiss', { access })), refusal);
+  assert.throws(() => problemDecided(week, makeDeciding('problem.return', { access })), refusal);
+  assert.equal(problemDecided(week, makeDeciding('problem.dismiss')).project, null);
+  assert.equal(problemDecided(makeDismissed(), makeDeciding('problem.dismiss', { access })).project, 'site');
 });
 
 test('a problem of the chart is decided by an editor of the chart, one of money by an editor of money', () => {

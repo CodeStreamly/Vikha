@@ -16,8 +16,7 @@ import { reportedUnless } from './reporting.ts';
 import { ConflictError } from './ports.ts';
 import { NoAccessError } from './noAccess.ts';
 import type { ErrorReporter, KeptSettings, SettingsDocument, SettingsStore, SharedSettings } from './ports.ts';
-import { Serial } from '@vikha/domain';
-import { canonical } from '../domain/canonical.ts';
+import { canonical, Serial } from '@vikha/domain';
 import { keptSetupOf, type KeptSetup } from './setupParts.ts';
 
 /** A save refused as stale is someone else's save, told to the person; any other failure is reported. */

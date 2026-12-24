@@ -11,11 +11,10 @@ paths:
 
 # Product decision: workspaces, settings, access
 
-- All workspaces share one database; every table with a workspace's data has `workspace_id`, guarded by row-level
-  security and the use cases. A separate database is a paid option (dedicated hosting, data residency) and the
-  self-hosted case. `.env` keeps only what is needed before the database opens (database, the
-  key that encrypts secrets, port, hosts); everything else is the workspace's settings, set in the app, first by a
-  first-run wizard. An environment value still overrides a setting.
+- All workspaces share one database; each table of a workspace's data has `workspace_id`, guarded by row-level security
+  and the use cases. A separate database is a paid option (dedicated hosting, data residency) or self-hosting. `.env`
+  keeps only what is needed to open the database (database, the key that encrypts secrets, port, hosts); the rest is the
+  workspace's settings, set in the app, first by a wizard. An environment value overrides a setting.
 - **A workspace is a company**: its projects, its people and its settings, at an address of its own (`acme.vikha.local`
   on a local copy, `acme.<Vikha's own domain>` in the hosted Vikha). The owner may change the address; the old one
   leads to the new until another workspace takes it (#385, #387).
@@ -23,10 +22,9 @@ paths:
   and ends with a choice: start from the example (the invented seed data, deleted in one action) or empty (#386).
   Until #386 ships, a new install opens on a **demo workspace** (VK-52).
 - **A person's own settings are apart from the workspace's**: each has its own menu and its own window (#397).
-- **Who owns a copy:** a copy with no workspace (new, or after its workspace was deleted) is claimed by the first
-  person who signs in, as the owner of a fresh demo; a workspace with no owner yet (a copy from before owners) is
-  owned by the first of its team who signs in. The owner deletes the whole workspace for good, by its name; nothing
-  brings it back.
+- **Who owns a copy:** a copy with no workspace (new, or after its workspace was deleted) is claimed by the first person
+  who signs in, as the owner of a fresh demo; a workspace with no owner yet (a copy from before owners) is owned by the
+  first of its team who signs in. The owner deletes the whole workspace for good, by its name; nothing brings it back.
 - One account can belong to several workspaces: its own (owner) and others' (invited), and moves between them in the
   switcher, never by looking for an address. The owner sees everything.
 - **The switcher lists every workspace this browser has entered**, each under its own sign-in (a name on a local
@@ -34,6 +32,8 @@ paths:
   switcher makes a new empty workspace owned by the person, without signing out.
 - Access is **flexible, per person**: a role is only a template; rights are set per area (tasks, chart, load, time
   off, money, people, settings), per project, view or edit. Two developers may see different things.
+- **What belongs to the whole workspace** (a check, an automation, a problem of no single project, its own settings) is
+  changed only by a person who sees every project; one limited to some changes those projects' settings only.
 - **A workspace has several managers, each with their own projects**: a manager renames only the projects opened to
   them, the owner any (#129). One who sees only some projects gives theirs no name that reads as the id of another
   project, or as one payments or procurements are kept under.

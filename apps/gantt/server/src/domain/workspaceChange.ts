@@ -151,7 +151,8 @@ export interface SettingsSaver {
  * A save from the workspace's settings window by the person with this email, in lower case, as an edit of the workspace;
  * the automations of a project they do not see stay as they were.
  *
- * @throws NotOwnerError when someone but the owner points time off at another calendar or gives another address;
+ * @throws OutOfReachError when one who does not see every project changes an automation for every project;
+ * NotOwnerError when someone but the owner points time off at another calendar or gives another address;
  * AddressTakenError when the address is kept for Vikha; RefusedError as {@link changedWorkspace} and
  * {@link withCalendar} do, and when the address may not be one.
  */

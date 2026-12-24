@@ -110,7 +110,9 @@ export class CostsService {
     const kept = cost.id === null ? null : ((await this.#store.get(cost.id)) ?? (await this.#store.deleted(cost.id)));
     const touched = kept === null ? [cost.project] : [cost.project, this.#books.plans.projectNow(kept.project)];
     const isFiledInReach = touched.every((project) => isProjectReached(projects, project));
-    if (!isFiledInReach || kept?.payments?.some((id) => !payments.has(id)) === true) throw new OutOfReachError();
+    if (!isFiledInReach || kept?.payments?.some((id) => !payments.has(id)) === true) {
+      throw new OutOfReachError('this procurement stands on may save it');
+    }
   }
 
   /**

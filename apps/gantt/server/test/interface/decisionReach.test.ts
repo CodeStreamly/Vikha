@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Deciding about the problems from the page: a check switched off, a problem that is not one and a mark on a task, each
- * kept by the person it comes from, seen by the whole team, and refused to one who may not decide or see it.
+ * kept by the person it comes from, seen by the whole team, and refused to one who may not decide or see it: what is of
+ * no single project to one who does not see every project, whichever way they ask.
  *
  * @remarks
  * Dana (`dev-1`) signs in (`test/grantPeople.ts`), Nadia owning the copy. The plan was built on 3 Dec 2026 and the
@@ -14,7 +15,7 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { posted, read, toCopy } from '../authorizing.ts';
 import { makeCheckDecision, makeDecisionChange, makeDismissed, MemoryDecisions } from '../decisions.ts';
-import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
+import { danasClient, fromDana, toldBy, type DanasClient } from '../grantPeople.ts';
 import { makeEmptyPlan, makeMilestone, makePeopleAway } from '../planning.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 
@@ -31,15 +32,24 @@ function makeLate(): GanttPlan {
   });
 }
 
-/** Dana's client over that plan with what was decided put into it, Dana kept as given: a manager unless said. */
+/** The site's late task and Dana's fifty hours on the site in the week of 14 Dec 2026, more than her week holds. */
+function makeOverNorm(): GanttPlan {
+  const task = { type: 'task', cat: 'todo', status: 'To Do' } as const;
+  const week = { start: '2026-12-14', due: '2026-12-18', assignee: 'dev-1', estimate: 50 };
+  const items = [makeMilestone({ type: 'task', due: '2026-12-01' }), makeMilestone({ ...task, key: 'AC-3', ...week })];
+  return makeEmptyPlan({ ...makePeopleAway(['dev-1', 'pm-1']), items });
+}
+
+/** Dana's client over this plan with what was decided put into it, Dana kept as given: a manager unless said. */
 async function deciding(
   dana: Partial<WorkspaceMember> = { role: 'manager', access: { projects: 'all' } },
   decisions = new MemoryDecisions(),
+  made = makeLate,
 ): Promise<DanasClient & { readonly decisions: MemoryDecisions }> {
   const { plan: plans } = await services(folder(), new KeptReports());
   const last = async () => {
     const { checks, dismissed, marks } = await decisions.all();
-    return { plan: { ...makeLate(), checks: [...checks], dismissed: [...dismissed], marks }, notes: [] };
+    return { plan: { ...made(), checks: [...checks], dismissed: [...dismissed], marks }, notes: [] };
   };
   const plan = Object.assign(plans, { last, refresh: last });
   return { ...(await danasClient('propose', { dana, swapped: { plan, decisions } })), decisions };
@@ -157,4 +167,84 @@ test('a decision of another shape is refused before anything is read', async () 
   ];
   const answers = await Promise.all(bodies.map((body) => sent(dana, '/checks', body)));
   assert.deepEqual([answers.map(([status]) => status), dana.decisions.told], [[400, 400, 400], []]);
+});
+
+/** A manager who edits the settings, limited to the site. */
+const OF_THE_SITE = { role: 'manager', access: { projects: ['site'], areas: { settings: 'edit' } } } as const;
+
+/** Dana's week over her norm, which is of no project, as the plan of {@link makeOverNorm} tells it. */
+const WEEK = {
+  id: 'overNorm:dev-1:20801',
+  rule: 'overNorm',
+  project: null,
+  facts: 'norm=40;planned=50;week=2026-12-14',
+};
+
+/** What one who does not see every project is told of a check of the whole workspace, and of a problem of no project. */
+const NOT_THEIRS = [
+  'Only a person who sees every project decides about a check of the whole workspace',
+  'Only a person who sees every project decides about a problem of no single project',
+] as const;
+
+test('a person limited to the site who edits the settings switches no check of the whole workspace off or on', async () => {
+  const dana = await deciding(OF_THE_SITE);
+  const check = { rule: 'overdue', project: null };
+  const answers = [
+    await sent(dana, '/checks', { check, change: makeDecisionChange('check.off') }),
+    await sent(dana, '/checks', { check, change: makeDecisionChange('check.on') }),
+  ];
+  assert.deepEqual([answers, dana.decisions.told], [Array(2).fill([403, { error: NOT_THEIRS[0] }]), []]);
+});
+
+test('a person limited to the site takes no problem of no project off the list, and brings none back', async () => {
+  const [open, gone] = [
+    await deciding(OF_THE_SITE, new MemoryDecisions(), makeOverNorm),
+    await deciding(OF_THE_SITE, new MemoryDecisions({ dismissed: [makeDismissed(WEEK)] }), makeOverNorm),
+  ];
+  const problem = { id: WEEK.id };
+  const answers = [
+    await sent(open, '', { problem, change: makeDecisionChange('problem.dismiss') }),
+    await sent(gone, '', { problem, change: makeDecisionChange('problem.return') }),
+  ];
+  assert.deepEqual(answers, Array(2).fill([403, { error: NOT_THEIRS[1] }]));
+  assert.deepEqual([open.decisions.told, gone.decisions.told], [[], []]);
+});
+
+test('a person limited to the site decides about its checks and its problems', async () => {
+  const dana = await deciding(OF_THE_SITE, new MemoryDecisions(), makeOverNorm);
+  const check = { check: { rule: 'overNorm', project: 'site' }, change: makeDecisionChange('check.off') };
+  const problem = { problem: { id: 'overdue:AC-1' }, change: makeDecisionChange('problem.dismiss') };
+  const statuses = [(await sent(dana, '/checks', check))[0], (await sent(dana, '', problem))[0]];
+  const { checks, dismissed } = await dana.decisions.all();
+  assert.deepEqual(
+    [statuses, [...checks, ...dismissed].map(({ project }) => project)],
+    [
+      [200, 200],
+      ['site', 'site'],
+    ],
+  );
+});
+
+test('one who sees every project and edits the settings decides about a check and a problem of no single project', async () => {
+  const everything = { role: 'manager', access: { areas: { settings: 'edit' } } } as const;
+  const dana = await deciding(everything, new MemoryDecisions(), makeOverNorm);
+  const check = { check: { rule: 'overdue', project: null }, change: makeDecisionChange('check.off') };
+  const problem = { problem: { id: WEEK.id }, change: makeDecisionChange('problem.dismiss') };
+  assert.deepEqual(
+    [await sent(dana, '/checks', check), await sent(dana, '', problem)],
+    [
+      [200, { check: { rule: 'overdue', project: null, on: false, ...DANAS } }],
+      [200, { problem: { ...WEEK, returned: false, ...DANAS } }],
+    ],
+  );
+});
+
+test('an agent of a person limited to the site is refused as they are, and nothing is kept', async () => {
+  const dana = await deciding(OF_THE_SITE, new MemoryDecisions(), makeOverNorm);
+  const why = { by: 'dev-1', comment: 'agreed with the client' };
+  const told = [
+    await toldBy(dana, 'switch_check', { rule: 'overdue', project: null, to: 'off', ...why }),
+    await toldBy(dana, 'dismiss_problem', { problem: WEEK.id, ...why }),
+  ];
+  assert.deepEqual([told, dana.decisions.told], [NOT_THEIRS, []]);
 });

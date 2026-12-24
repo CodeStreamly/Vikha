@@ -249,7 +249,7 @@ test('a procurement is changed, deleted or restored only by one who sees its pro
   const [money] = await costsService();
   const added = await money.save(makeFee({ project: 'acmewebsite' }), costChange('cost.add'), 'all');
   const kept = makeFee({ id: 'CO-001', project: 'acmewebsite', log: added.log });
-  const refusal = new OutOfReachError();
+  const refusal = new OutOfReachError('this procurement stands on may save it');
   const moved = money.save({ ...kept, project: 'elsewhere' }, costChange('cost.edit'), ['elsewhere']);
   await assert.rejects(moved, refusal);
   await assert.rejects(money.save(kept, costChange('cost.delete'), ['elsewhere']), refusal);

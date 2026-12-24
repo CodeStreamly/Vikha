@@ -79,7 +79,8 @@ export const DECISIONS: readonly Registering[] = [
     description:
       'For one project or the whole workspace, as «Checks» on the page does: what a check that is off finds is not ' +
       'listed for anybody. Only for one who edits what the check is about, the chart or the money; for the whole ' +
-      'workspace, its settings too. The plan’s checks hold every decision, by whom, when and why.',
+      'workspace, one who edits its settings too and sees every project. The plan’s checks hold every decision, by ' +
+      'whom, when and why.',
     input: CHECK,
     run: async (services, { rule, project, to, by, comment }, caller) => {
       const said = `check ${rule} ${to}`;
@@ -93,7 +94,8 @@ export const DECISIONS: readonly Registering[] = [
     description:
       'Takes one problem off the list for everybody, with the reason, as «Not a problem» on the page does; it comes ' +
       'back by itself once what it rests on changes (a date, an amount, a person). isProblem: true brings it back at ' +
-      'once. The plan’s dismissed hold every such decision, by whom, when and why.',
+      'once. A problem of no project, as a person’s week over the norm, is decided about only by one who sees every ' +
+      'project. The plan’s dismissed hold every such decision, by whom, when and why.',
     run: async (services, { problem: id, isProblem, by, comment }, caller) => {
       const action = isProblem ? ('problem.return' as const) : ('problem.dismiss' as const);
       const said = `${id} ${isProblem ? 'is a problem after all' : 'is not a problem'}`;

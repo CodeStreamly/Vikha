@@ -9,9 +9,8 @@
  * `PUT /api/settings` take the settings' edit right). The server's parts go to it, logged with who and why; the
  * page's own to the shared settings. The rules of what is kept: `setupParts.ts`, `setupChange.ts`.
  */
-import type { OfferedCalendars, WorkspaceView, WorkspaceWhy } from '@vikha/domain';
+import { canonical, type OfferedCalendars, type WorkspaceView, type WorkspaceWhy } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
-import { canonical } from '../domain/canonical.ts';
 import { LastRead } from './again.ts';
 import { changeOf } from './setupChange.ts';
 import { fixedTouched, keptOf, setupOf, unkeptParts } from './setupParts.ts';

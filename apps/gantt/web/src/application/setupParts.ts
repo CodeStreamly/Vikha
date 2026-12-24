@@ -16,9 +16,8 @@
  * what a resolution means, several of the tracker's projects and the last day of its key are
  * shown and not saved from the window: the server has no way to keep them yet. (#306)
  */
-import { askedOf, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
+import { askedOf, canonical, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
-import { canonical } from '../domain/canonical.ts';
 import { calendarChosen, calendarShown } from './setupCalendar.ts';
 import { changeOf, columnsOf, projectsOf, viewAfter } from './setupChange.ts';
 import { problemsAsked, problemsShown } from './setupProblems.ts';

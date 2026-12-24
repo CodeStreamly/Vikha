@@ -42,6 +42,9 @@ async function sharedBooks(): Promise<readonly [Books, MemoryCosts]> {
   return [{ payments, plans, clock: CLOCK }, store];
 }
 
+/** The refusal of one who does not see every project the procurement stands on. */
+const NOT_SEEN = new OutOfReachError('this procurement stands on may save it');
+
 /** The procurements with a fee of the website for these payments, and the fee. */
 async function sharedFee(payments: string[]): Promise<readonly [CostsService, MemoryCosts, GanttCost]> {
   const [books, store] = await sharedBooks();
@@ -66,7 +69,7 @@ test.each(['PL-2', 'PL-3', 'PL-5'])(
     const [costs, store, fee] = await sharedFee(['PL-1', unseen]);
     const before = await store.get('CO-001');
     const sent = { ...fee, amount: 900, payments: ['PL-1'] };
-    await assert.rejects(costs.save(sent, costChange('cost.edit'), WEBSITE), new OutOfReachError());
+    await assert.rejects(costs.save(sent, costChange('cost.edit'), WEBSITE), NOT_SEEN);
     assert.deepEqual([await store.get('CO-001'), before?.payments], [before, ['PL-1', unseen]]);
   },
 );
@@ -74,7 +77,7 @@ test.each(['PL-2', 'PL-3', 'PL-5'])(
 test('a fee that stands on another project too is not deleted by one who does not see it: it is kept as it was', async () => {
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2']);
   const before = await store.get('CO-001');
-  await assert.rejects(costs.save(fee, costChange('cost.delete'), WEBSITE), new OutOfReachError());
+  await assert.rejects(costs.save(fee, costChange('cost.delete'), WEBSITE), NOT_SEEN);
   assert.deepEqual([await store.get('CO-001'), await store.deleted('CO-001')], [before, null]);
 });
 
@@ -82,7 +85,7 @@ test('a deleted fee that stood on another project too is not restored by one who
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2']);
   await costs.save(fee, costChange('cost.delete'), 'all');
   const gone = await store.deleted('CO-001');
-  await assert.rejects(costs.save(fee, costChange('cost.restore'), WEBSITE), new OutOfReachError());
+  await assert.rejects(costs.save(fee, costChange('cost.restore'), WEBSITE), NOT_SEEN);
   assert.deepEqual([await store.get('CO-001'), await store.deleted('CO-001')], [null, gone]);
 });
 
