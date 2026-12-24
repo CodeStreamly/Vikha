@@ -24,8 +24,8 @@ description: Move a Vikha task across the GitHub board - start it, close it with
   `gh issue comment <n> --body 'Paused: <why>'`, then `tasks_pull.py pause <n>`, which refuses one without it;
   `start <n>` brings it back.
 - **To the designer**: `tasks_pull.py design <n>` sets the card to Elicited, on the board's Design view, where the
-  design session takes it; the designer is never messaged. A screen built before its design:
-  `code-documentation/design-marks.md`.
+  design session takes it. While that session is running, the two may also talk directly; what they settle is written
+  into the issue. A screen built before its design: `code-documentation/design-marks.md`.
 - The board's own automations this relies on (Project 1 → Workflows), kept on: _Item closed_ → Done, _Item added
   to project_ → Todo, _Auto-add sub-issues to project_; _Pull request linked to issue_ → In Progress and _Pull
   request merged_ → Done when a pull request is used. On the Mac a pull request is not needed for a task: one is opened
