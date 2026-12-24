@@ -12,7 +12,7 @@
 import { z } from 'zod';
 
 /** Every status the chart knows, as the shared domain's `TaskStatus` lists them. */
-const TASK_STATUSES = ['To Do', 'In Progress', 'In Review', 'Blocked', 'Done', 'Canceled'] as const;
+export const TASK_STATUSES = ['To Do', 'In Progress', 'In Review', 'Blocked', 'Done', 'Canceled'] as const;
 
 /** The tracker's fields the chart reads, by the tracker's ids. */
 export const TRACKER_FIELDS = z.object({ project: z.string().min(1).max(200), start: z.string().min(1).max(200) });

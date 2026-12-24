@@ -34,6 +34,7 @@ const ROUTES = [
   'GET /.well-known/oauth-protected-resource/mcp',
   'GET /api/changes',
   'GET /api/connections',
+  'GET /api/export',
   'GET /api/match',
   'GET /api/members',
   'GET /api/plan',

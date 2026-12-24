@@ -1,0 +1,58 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * `GET /api/export`: the workspace as a file to keep, or one project of it with `?project=<id>`, holding what the
+ * person asking may see (`domain/exporting.ts`).
+ *
+ * @remarks
+ * For anyone who may see the chart (`rights.ts`): the file tells them nothing the page does not. Answers: 200 with the
+ * file as an attachment, 400 a query that asks for anything else, 403 not allowed, 404 a project not among those the
+ * person sees, 422 a copy that holds no workspace. What is written is read back first (`exportFile.ts`), so no file
+ * leaves that an import could not read, nor any field that has no place in one.
+ */
+import type { Hono } from 'hono';
+import { z } from 'zod';
+import { exportSources, exportWorkspace } from '../application/exporting.ts';
+import { UnknownProjectError } from '../domain/exporting.ts';
+import { RefusedError } from '../domain/recording.ts';
+import { json, type Bound, type Ctx } from './answering.ts';
+import { firstLine } from './bodies.ts';
+import { exportRead } from './exportFile.ts';
+import { servicesIn } from './requestWorkspace.ts';
+import { askerIn } from './rights.ts';
+import type { Services } from './services.ts';
+
+/** What an export asks for: a project by its id, or nothing for the whole workspace; anything else is refused. */
+const ASKED = z.strictObject({
+  project: z
+    .string()
+    .regex(/^[a-z0-9]+$/u, "a project's id")
+    .exactOptional(),
+});
+
+/** The file of the project (null: of the workspace), named by what it is of and the day. */
+async function exportedFile(c: Ctx, services: Services, project: string | null): Promise<Response> {
+  const sources = exportSources(services);
+  const file = await exportWorkspace(sources, project, askerIn(c, services));
+  const answer = json(c, 200, exportRead(JSON.stringify(file)));
+  const name = `vikha-${project ?? 'workspace'}-${sources.clock.today()}.json`;
+  answer.headers.set('Content-Disposition', `attachment; filename="${name}"`);
+  return answer;
+}
+
+/** The export's answer, or why there is none; an error nobody expected goes on, one of the written file included. */
+async function exportAnswered(c: Ctx, services: Services): Promise<Response> {
+  const asked = ASKED.safeParse(c.req.query());
+  if (!asked.success) return json(c, 400, { error: firstLine(asked.error) });
+  try {
+    return await exportedFile(c, services, asked.data.project ?? null);
+  } catch (error: unknown) {
+    if (!(error instanceof RefusedError)) throw error;
+    return json(c, error instanceof UnknownProjectError ? 404 : 422, { error: error.message });
+  }
+}
+
+/** `GET /api/export`. */
+export function exportRoutes(app: Hono<Bound>): void {
+  app.get('/api/export', (c) => exportAnswered(c, servicesIn(c)));
+}

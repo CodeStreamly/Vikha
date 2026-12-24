@@ -206,6 +206,13 @@ procurement and member a person added (such a payment, on a project of the demo,
 another). `GET /api/workspace` says in `example` whether the workspace still holds the demo.
 The development copy runs on this demo too (`scripts/seed.sh`, above).
 
+**A person takes their data out as a file.** `GET /api/export` answers the workspace, or one project with
+`?project=<id>`, as a JSON file whose shape and version are `WorkspaceExport` in `packages/domain/src/exported.ts`.
+Anyone who may see the chart may export; the file holds what the page shows them and nothing more: no money without the
+money area, no project they do not see, no email without the people area, and for nobody a token, a key, the calendar, a
+sign-in, an invitation or a member's rights. A field added to a record is in no file until
+`server/src/interface/exportFile.ts` names it. The page has no control for it yet, and nothing reads a file back (#260).
+
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`: MCP over stateless Streamable HTTP,
 with tools over the same use cases as the page (read the plan, the team, the payments, the procurements, a rate
 and the updates; refresh the plan, record money received or a procurement). Two tools wait on a person, never on the agent
@@ -404,7 +411,8 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             received, a payment's terms, procurements), rates.ts (NBU rates), scrub.ts (what a report may hold),
                             updates.ts (the version and the newest release), updating.ts (the updater's run),
                             background.ts (the jobs: the tracker's sync on a schedule), changes.ts (the marks an open
-                            page follows), planReading.ts (the plan and its problems as a person reads them)
+                            page follows), planReading.ts (the plan and its problems as a person reads them),
+                            exporting.ts (the workspace or a project as a file)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
                             Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), google/ (a copy's own sign-in),
                             calendar/, nbu.ts, files.ts (config.toml, the payments file, version.txt),
@@ -422,6 +430,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             agentKey.ts (a workspace's agent key), oauth.ts (the sign-in's discovery, registration
                             and tokens), consent.ts (/mcp/authorize, /connect and the consent window's answers), workspace.ts
                             (/api/workspace, the settings the copy runs on, read and saved with why;
+                            exports.ts (/api/export), exportFile.ts (the exported file as it is read),
                             /api/workspace/problems, where problems go, for every member;
                             /api/workspace/example, the demo deleted;
                             /workspace/delete and its post), workspaceBodies.ts (a save's body), pages.ts (the page's

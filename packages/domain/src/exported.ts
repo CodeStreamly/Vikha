@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The file a workspace or one of its projects is exported to and imported from: one shape for the server that writes
+ * and reads it and for every surface that shows what is in it.
+ *
+ * @remarks
+ * What the person exporting may not see is null, never an empty list, so an import tells «none» from «not given».
+ * No token, key, sign-in, invitation or right is ever a part of it. A field added to a record it holds is no part of
+ * the file until it is named by the server's reader too (`server/src/interface/exportFile.ts`), and one that a reader
+ * of this version could not do without makes a new version.
+ */
+import type {
+  GanttCost,
+  GanttFinance,
+  GanttItem,
+  GanttPayment,
+  GanttPerson,
+  IsoDate,
+  TimeOffEntry,
+  UnplacedPayment,
+  Worklog,
+} from './plan.ts';
+import type { GanttProject } from './project.ts';
+import type { WorkspaceAi, WorkspaceAutomation, WorkspaceTracker } from './workspace.ts';
+
+/** A person of the plan; the email is null when none is known or the person exporting may not see the people. */
+interface ExportedPerson extends GanttPerson {
+  email: string | null;
+}
+
+/** A project and what it is called: its short code (null: none) and the names it had, each with the day it stopped. */
+interface ExportedProject extends Pick<GanttProject, 'id' | 'name' | 'priority' | 'team'> {
+  code: string | null;
+  formerNames: { name: string; until: IsoDate | null }[];
+}
+
+/** The work: the projects with their tasks and hours, the people and their days away. */
+interface ExportedPlan {
+  /** When the tasks were read from their source, in the team's time; empty before the first reading. */
+  asOf: string;
+  /** The address a task's key is appended to; empty when there is none. */
+  taskUrlBase: string;
+  people: ExportedPerson[];
+  timeOff: TimeOffEntry[];
+  projects: ExportedProject[];
+  items: GanttItem[];
+  worklogs: Worklog[];
+}
+
+/** The money: the payments with what was received, those off the chart, the procurements and the planning rates. */
+export interface ExportedMoney {
+  /** The planning rates; null before any payment was brought in. */
+  finance: GanttFinance | null;
+  payments: GanttPayment[];
+  unplaced: UnplacedPayment[];
+  costs: GanttCost[];
+}
+
+/** The workspace's settings that carry over: how its tracker is read, never its account or its token. */
+export interface ExportedSettings {
+  tracker: Pick<WorkspaceTracker, 'site' | 'project' | 'prioritiesPage' | 'fields' | 'statuses'>;
+  ai: WorkspaceAi | null;
+  automations: readonly WorkspaceAutomation[];
+}
+
+/** The exported file. */
+export interface WorkspaceExport {
+  format: 'vikha-export';
+  /** The version of this shape. */
+  version: 1;
+  /** The version of Vikha that wrote it. */
+  madeBy: string;
+  /** When it was written, to the minute in the workspace's time zone. */
+  madeAt: string;
+  /** The project it is of; null: the whole workspace. */
+  project: string | null;
+  workspace: { name: string; timezone: string };
+  plan: ExportedPlan;
+  /** Null when the person exporting may not see the money. */
+  money: ExportedMoney | null;
+  /** Null in a project's file, and when the person exporting may not see the settings or every project. */
+  settings: ExportedSettings | null;
+}

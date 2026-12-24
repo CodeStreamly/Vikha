@@ -14,7 +14,7 @@ import type { TermsAsked } from '../domain/changingTerms.ts';
 import { CHANGE, read, SEEN, SOURCE } from './bodies.ts';
 
 /** A receipt as the page sends it. */
-const RECEIPT: z.ZodType<GanttReceipt> = z.object({
+export const RECEIPT: z.ZodType<GanttReceipt> = z.object({
   date: z.string(),
   amount: z.number(),
   invoice: z.string().nullable().exactOptional(),

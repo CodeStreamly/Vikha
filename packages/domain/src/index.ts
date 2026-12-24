@@ -16,6 +16,7 @@ export { isOverdue } from './overdue.ts';
 export { expectedDue, type DueBasis, type ExpectedDue } from './paymentDue.ts';
 export { peopleNamed } from './peopleNamed.ts';
 export type * from './charter.ts';
+export type * from './exported.ts';
 export type * from './history.ts';
 export type * from './plan.ts';
 export { PROBLEM_RULES, type Problem, type ProblemRule } from './problem.ts';

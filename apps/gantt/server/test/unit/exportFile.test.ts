@@ -1,0 +1,70 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The exported file read back (#260): every field a record really has is kept, one nobody named is dropped, and a file
+ * of another format or version is refused.
+ */
+import assert from 'node:assert/strict';
+import { ROLE_TEMPLATES, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
+import { test } from 'vitest';
+import { exported } from '../../src/domain/exporting.ts';
+import { exportRead } from '../../src/interface/exportFile.ts';
+import { makeMovedFrom, makeTwoProjectPlan, makeWorkspaceView } from '../exporting.ts';
+import { makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
+
+/** A plan whose task, payment and procurement have every field one may have. */
+function makeFullPlan(): GanttPlan {
+  const moved = { field: 'due', from: null, to: '2026-12-10', by: 'pm-1', at: '2026-12-01' } as const;
+  const receipt = { date: '2026-12-02', amount: 400, invoice: 'A-1', rate: 1.1, rateSource: 'nbu' } as const;
+  const bought = { at: '2026-12-01T10:00', by: 'pm-1', action: 'cost.add', summary: 'Added', comment: 'tool' } as const;
+  return makeTwoProjectPlan({
+    items: [
+      makeMilestone({ loe: true, invoice: true, blockedBy: ['AC-9'], history: [moved], labels: ['launch'] }),
+      makeMilestone({ key: 'AC-2', blockedSince: '2026-12-01', blockedNote: 'Waits for the client' }),
+    ],
+    payments: [
+      makePlanPayment({
+        invoices: [{ number: 'A-1', date: '2026-12-01', amount: 1000 }],
+        received: [receipt],
+        trigger: 'after',
+        log: [makeMovedFrom('app')],
+      }),
+    ],
+    costs: [makePlanCost({ kind: 'fee', payments: ['P-1'], rate: null, rateSource: 'manual', log: [bought] })],
+  });
+}
+
+/** The owner's file of this plan. */
+function fileOf(plan: GanttPlan): WorkspaceExport {
+  const ai = { on: true, provider: 'anthropic', guide: 'Plain words' } as const;
+  const { tracker } = makeWorkspaceView();
+  const fields = { project: 'customfield_1', start: 'customfield_2' };
+  const view = makeWorkspaceView({ ai, tracker: { ...tracker, fields, statuses: { Doing: 'In Progress' } } });
+  return exported({ plan, view, madeBy: '1.4.0', madeAt: '2026-12-03T20:15' }, makeViewer(ROLE_TEMPLATES.owner), null);
+}
+
+test('AC1: the file read back is the file written, every field of every record in it', () => {
+  const file = fileOf(makeFullPlan());
+  assert.deepEqual(exportRead(JSON.stringify(file)), file);
+});
+
+test('AC1: a file with no money and no settings reads back as one', () => {
+  const file = { ...fileOf(makeFullPlan()), money: null, settings: null };
+  assert.deepEqual(exportRead(JSON.stringify(file)), file);
+});
+
+test('AC3: a field nobody named is dropped wherever it was added', () => {
+  const file = fileOf(makeFullPlan());
+  const planted = JSON.stringify(file).replaceAll(
+    /\{(?="(?:id|key|person|name|at|date|number|field|format|asOf|on|finance|reporting|site|tracker)":)/gu,
+    '{"planted":"secret-1",',
+  );
+  assert.equal(planted.split('secret-1').length > 20, true);
+  assert.deepEqual(exportRead(planted), file);
+});
+
+test('AC3: a file of another format or of a later version is not read', () => {
+  const file = fileOf(makeFullPlan());
+  assert.throws(() => exportRead(JSON.stringify({ ...file, format: 'plan' })), /vikha-export/u);
+  assert.throws(() => exportRead(JSON.stringify({ ...file, version: 2 })), /version/u);
+});

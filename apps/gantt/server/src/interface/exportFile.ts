@@ -1,0 +1,159 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The exported file as it is read, field by field: the one definition both an export and an import go through.
+ *
+ * @remarks
+ * A key not named here is dropped, so a field added to a plan's record stays out of the file until it is added here
+ * with its rule for who sees it (`domain/seen.ts`).
+ *
+ * @security one who exports - a field nobody decided on reaches no file
+ */
+import type { WorkspaceExport } from '@vikha/domain';
+import { z } from 'zod';
+import { AI, AUTOMATIONS, TASK_STATUSES, TRACKER_FIELDS, TRACKER_STATUSES } from '../common/workspaceSettings.ts';
+import { COST, read } from './bodies.ts';
+import { RECEIPT } from './paymentBodies.ts';
+
+/** A text that is always there. */
+const SAID = z.string();
+
+/** Texts, none of them too. */
+const TEXTS = z.array(SAID);
+
+/** A text that may be absent, as null. */
+const TEXT = SAID.nullable();
+
+/** A number that may be absent, as null. */
+const NUMBER = z.number().nullable();
+
+/** A person of the plan. */
+const PERSON = z.object({ id: SAID, name: SAID, short: SAID, norm: z.number(), email: TEXT });
+
+/** Days away. */
+const AWAY = z.object({ person: SAID, from: SAID, to: SAID, note: SAID, hours: NUMBER });
+
+/** A project and what it is called. */
+const PROJECT = z.object({
+  id: SAID,
+  name: SAID,
+  priority: z.number(),
+  team: TEXTS,
+  code: TEXT,
+  formerNames: z.array(z.object({ name: SAID, until: TEXT })),
+});
+
+/** A change of a task's day. */
+const DATE_CHANGE = z.object({ field: z.enum(['start', 'due']), from: TEXT, to: TEXT, by: TEXT, at: TEXT });
+
+/** A task. */
+const ITEM = z.object({
+  key: SAID,
+  type: z.enum(['epic', 'story', 'task', 'bug', 'subtask']),
+  title: SAID,
+  ...{ project: TEXT, parent: TEXT, epic: TEXT, start: TEXT, due: TEXT },
+  status: z.enum(TASK_STATUSES),
+  cat: z.enum(['todo', 'progress', 'done']),
+  ...{ assignee: TEXT, estimate: NUMBER, spent: NUMBER },
+  blocks: TEXTS,
+  blockedBy: TEXTS.exactOptional(),
+  ...{ created: TEXT, closed: TEXT },
+  history: z.array(DATE_CHANGE),
+  labels: TEXTS,
+  loe: z.boolean().exactOptional(),
+  invoice: z.boolean().exactOptional(),
+  blockedSince: SAID.exactOptional(),
+  blockedNote: SAID.exactOptional(),
+});
+
+/** Hours logged on a task. */
+const WORKLOG = z.object({ person: SAID, date: SAID, hours: z.number(), key: SAID });
+
+/** What every payment is of, on the chart or off it. */
+const OWED = {
+  title: SAID,
+  amount: z.number(),
+  currency: SAID,
+  dueByContract: TEXT,
+};
+
+/** The terms of a payment on the chart. */
+const TERMS = { ...OWED, project: SAID, termsDays: z.number() };
+
+/** Every action of a payment's history. */
+const PAYMENT_ACTION = z.enum([
+  ...(['receipt.add', 'receipt.edit', 'receipt.delete', 'receipt.restore'] as const),
+  ...(['payment.edit', 'payment.assign', 'payment.restore'] as const),
+]);
+
+/** A payment's history. */
+const PAYMENT_LOG = z.array(
+  z.object({
+    ...{ at: SAID, by: SAID, action: PAYMENT_ACTION, summary: SAID, comment: SAID },
+    before: z.object({ ...TERMS, step: z.number() }).exactOptional(),
+  }),
+);
+
+/** A payment of the plan. */
+const PAYMENT = z.object({
+  id: SAID,
+  ...TERMS,
+  ...{ epic: TEXT, task: TEXT },
+  invoices: z.array(z.object({ number: SAID, date: SAID, amount: z.number() })),
+  received: z.array(RECEIPT),
+  trigger: z.enum(['before', 'after']).exactOptional(),
+  log: PAYMENT_LOG.exactOptional(),
+});
+
+/** A payment the chart cannot place. */
+const UNPLACED = z.object({
+  id: SAID,
+  ...OWED,
+  project: SAID.exactOptional(),
+  label: SAID,
+  received: z.array(RECEIPT),
+  reason: z.enum(['noProject', 'noDate']),
+  log: PAYMENT_LOG.exactOptional(),
+});
+
+/** The money. */
+const MONEY = z.object({
+  finance: z.object({ reporting: SAID, rates: z.record(SAID, z.number()), paidShare: z.number() }).nullable(),
+  payments: z.array(PAYMENT),
+  unplaced: z.array(UNPLACED),
+  costs: z.array(COST),
+});
+
+/** The settings that carry over. */
+const SETTINGS = z.object({
+  tracker: z.object({
+    ...{ site: SAID, project: SAID, prioritiesPage: SAID },
+    fields: TRACKER_FIELDS.nullable(),
+    statuses: TRACKER_STATUSES.nullable(),
+  }),
+  ai: AI.strip().nullable(),
+  automations: z.array(AUTOMATIONS.element.strip()),
+});
+
+/** The file. */
+const EXPORT: z.ZodType<WorkspaceExport> = z.object({
+  format: z.literal('vikha-export'),
+  version: z.literal(1),
+  ...{ madeBy: SAID, madeAt: SAID, project: TEXT },
+  workspace: z.object({ name: SAID, timezone: SAID }),
+  plan: z.object({
+    ...{ asOf: SAID, taskUrlBase: SAID },
+    people: z.array(PERSON),
+    timeOff: z.array(AWAY),
+    projects: z.array(PROJECT),
+    items: z.array(ITEM),
+    worklogs: z.array(WORKLOG),
+  }),
+  money: MONEY.nullable(),
+  settings: SETTINGS.nullable(),
+});
+
+/** The file read from its text, only the fields named here in it; zod's error or a SyntaxError when it is not one. */
+export function exportRead(text: string): WorkspaceExport {
+  return read(EXPORT, text);
+}

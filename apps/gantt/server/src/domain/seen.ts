@@ -113,7 +113,10 @@ function untold<A extends string>({ at, by, action }: LogEntry<A>, summary: stri
  * The payment's history for one seeing these projects: a change of its terms made in, from or to another project says
  * only that there was one, and offers nothing to go back to.
  */
-function historyAmong({ log = [], project }: GanttPayment, projects: Access['projects']): PaymentLogEntry[] {
+export function historyAmong(
+  { log = [], project }: Pick<GanttPayment, 'log' | 'project'>,
+  projects: Access['projects'],
+): PaymentLogEntry[] {
   return log.map((line, at) => {
     if (!line.action.startsWith('payment.')) return line;
     const next = log.slice(at + 1).find((later) => later.before !== undefined);

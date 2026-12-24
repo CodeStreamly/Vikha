@@ -36,7 +36,7 @@ const SETTINGS_SAVE = z
   .strict();
 
 /** A procurement as the window sends it. */
-const COST: z.ZodType<GanttCost> = z.object({
+export const COST: z.ZodType<GanttCost> = z.object({
   id: z.string().nullable(),
   kind: z.enum(['tool', 'contractor', 'other', 'fee']),
   title: z.string(),

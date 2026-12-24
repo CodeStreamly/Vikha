@@ -35,6 +35,7 @@ const READS: readonly (readonly [string, string])[] = [
   ['GET /*', '/'],
   ['GET /api/session', '/api/session'],
   ['GET /api/plan', '/api/plan'],
+  ['GET /api/export', '/api/export'],
   ['GET /api/settings', '/api/settings'],
   ['GET /api/rates', '/api/rates?date=2026-12-02&currency=EUR'],
   ['GET /api/updates', '/api/updates'],
