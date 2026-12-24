@@ -54,7 +54,7 @@ function seenBy(looking: Looking | null, kept: readonly ServerMember[]): readonl
   if (looking === null || own === undefined || own.person === looking.member) return kept;
   const { member } = looking;
   return kept
-    .filter((one) => one === own || one.person === null || one.person !== member)
+    .filter((one) => one.person === null || one.person !== member)
     .map((one) => (one === own ? { ...own, person: member } : one));
 }
 

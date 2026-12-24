@@ -16,12 +16,7 @@ export function httpPersonCards(fetchFn: Fetch<'POST'>): CardsStore {
     save: async (person, { action, by, comment, summary }) => {
       const { log = [], ...said } = person.card ?? {};
       const { weeks, countries, leave } = person;
-      const days = {
-        ...(weeks === undefined ? {} : { weeks }),
-        ...(countries === undefined ? {} : { countries }),
-        ...(leave === undefined ? {} : { leave }),
-      };
-      const card = { ...{ role: '', email: '', chat: '', tz: '' }, ...said, ...days };
+      const card = { ...{ role: '', email: '', chat: '', tz: '' }, ...said, weeks, countries, leave };
       const sent = jsonRequest('POST', { seen: log.length, card, change: { action, by, comment, summary } });
       const reply = await fetchFn(`/api/people/${encodeURIComponent(person.id)}/card`, sent);
       return { ...person, ...(await answered(reply, holds<Kept>('person'))).person };

@@ -33,9 +33,7 @@ async function heldIn<T>(reply: Reply, read: (answer: unknown) => T | null): Pro
     const isRefusal = REFUSED.has(reply.status) && failure instanceof Error;
     throw isRefusal ? new RequestRefusedError(failure.message) : failure;
   });
-  const [value] = held;
-  if (value === undefined) throw new Error('The server said nothing of the calendar');
-  return value;
+  return held.reduce((taken) => taken);
 }
 
 /** The service's page an answer names, over https; null when it names none. */
