@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The secret of a sign-in client read from the database: opened at each call, and reported once for each reading of the
- * client when the copy's key does not open it, however many ask for it.
+ * client when the copy's key does not open it, however many ask for it; and the client its trial is begun with.
  *
  * @remarks
  * The database is a stand-in that answers every query with one row; the real one is in
@@ -14,7 +14,7 @@ import { test } from 'vitest';
 import { returnAddresses } from '../../src/domain/copyAddress.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbSignInTrials } from '../../src/infrastructure/database/signInTrials.ts';
-import { ownSignInOver } from '../../src/infrastructure/ownSignIn.ts';
+import { ownSignInOver, signInSetupOver } from '../../src/infrastructure/ownSignIn.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { KeptReports } from '../serving.ts';
 import { openDatabase } from '../servingEmpty.ts';
@@ -41,11 +41,12 @@ function openOver(row: Record<string, unknown>): Kysely<Database> {
   return openDatabase(() => undefined).withPlugin(answering);
 }
 
-/** A copy that starts with this key over a client in use that `sealedBy` sealed: its sign-in, and what it reported. */
+/** A copy that starts with this key over a client that `sealedBy` sealed: its sign-in, its setup, what it reported. */
 async function startedWith(key: Buffer, sealedBy: Buffer) {
-  const reports = new KeptReports();
+  const [db, reports] = [openOver(makeClientRow(sealedBy)), new KeptReports()];
   const parts = { sealer: new Sealer(key), reporter: reports, addresses: returnAddresses([], '63300') };
-  return { own: await ownSignInOver(openOver(makeClientRow(sealedBy)), parts), reports };
+  const own = await ownSignInOver(db, parts);
+  return { own, setup: signInSetupOver(db, parts, own), reports };
 }
 
 test('a copy whose key does not open its client reports it once at its start, and no more when it is asked for', async () => {
@@ -72,5 +73,15 @@ test('a client on trial that the key does not open is reported once for each tim
       [null, null, null],
       [ABOUT, ABOUT],
     ],
+  );
+});
+
+test('a trial begins at Google with the client kept on trial, to be answered at the one registered address', async () => {
+  const { setup } = await startedWith(makeKey(), makeKey());
+  const begun = await setup.trial.begin('https://vikha.local/auth/back');
+  const { origin, searchParams } = new URL(begun?.url ?? '');
+  assert.deepEqual(
+    [begun?.attempt, origin, searchParams.get('client_id'), searchParams.get('redirect_uri')],
+    ['attempt-1', 'https://accounts.google.com', 'client-1', 'http://127.0.0.1:63300/auth/back'],
   );
 });

@@ -17,6 +17,7 @@ import { danasClient, danasClientOver, fromDana, type DanasClient } from '../gra
 import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
 import { dataAddress, makePicture, makeProfile, MemoryProfiles, profilesOver } from '../profiles.ts';
 import { folder, KeptReports, services } from '../serving.ts';
+import { makeSignedInApp } from '../signedIn.ts';
 
 /** Dana's client over a plan of Dana and Pat, Dana kept as given, over this store. */
 function known(
@@ -90,6 +91,14 @@ test('the account’s photo is kept for teammates once the person opens the work
   const before = store.kept.size;
   await client.fetch(fromDana(toCopy('/api/session')));
   assert.deepEqual([before, await store.all()], [0, [makeProfile({ account: picture })]]);
+});
+
+test('on a copy without sign-in one who entered by no name is told to enter first, and nothing is kept', async () => {
+  const store = new MemoryProfiles();
+  const swapped = { signIn: null, profiles: profilesOver(store) };
+  const { app } = await makeSignedInApp(makeEmail(), undefined, { swapped });
+  const answer = await app.fetch(put({ person: 'dev-1', name: 'Dana Rivers' }));
+  assert.deepEqual([await read(answer), store.kept.size], [[401, { error: 'Enter first' }], 0]);
 });
 
 test('nobody signed in changes nothing', async () => {

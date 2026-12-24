@@ -9,11 +9,14 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { slotFor } from '../../src/interface/signIns.ts';
 import { makeEmail } from '../factories.ts';
 import { enterAt, HOME, openAt, said, type AnswerAt, type HostBrowser } from '../hostBrowser.ts';
 import { makeSession, makeSignedIn } from '../signingIn.ts';
-import { makeEntered } from '../switching.ts';
+import { makeEntered, makeKeptSignIn, makeNameWay } from '../switching.ts';
 import { signInAt } from '../visiting.ts';
+import { makeKey } from '../workspaces.ts';
 import {
   heldAs,
   holding,
@@ -119,6 +122,22 @@ test('AC3: a name entered on the copy’s own machine has no invitation, and acc
   );
 });
 
+test('AC3: a name another copy marked, or one kept on a copy on the internet, is nobody here', async () => {
+  const [machine, net] = [await waitingCopy({ on: 'machine' }), await waitingCopy()];
+  const elsewhere = { kind: 'name', name: 'Omar', mark: new Sealer(makeKey(9)).mark('Omar') } as const;
+  const slot = slotFor('name', 'Omar');
+  holding(machine, HOME, [makeKeptSignIn({ slot, way: elsewhere, entered: [] })]);
+  holding(net, NET, [makeKeptSignIn({ slot, way: makeNameWay('Omar'), entered: [] })]);
+  const answers = [await waitingAt(machine.browser, HOME), await waitingAt(net.browser)];
+  assert.deepEqual(
+    answers.map(({ status, body }) => [status, body]),
+    [
+      [401, { error: 'Sign in first' }],
+      [401, { error: 'Sign in first' }],
+    ],
+  );
+});
+
 test('AC3: an account whose address nobody vouches for is nobody here, whatever its session', async () => {
   const copy = await waitingCopy();
   await invited(copy);
@@ -196,4 +215,14 @@ test('AC3: the workspace opens for whoever accepted in the session a browser kep
   const { status } = await acceptAt(copy.browser);
   const { person } = said(await copy.browser.ask(`${NET}/api/session`));
   assert.deepEqual([status, person?.name, copy.identities.ended], [200, 'Omar', ['access-person-1']]);
+});
+
+test('AC3: the session a browser kept before it kept several stays signed in when it is renewed on the way', async () => {
+  const copy = await waitingCopy();
+  await invited(copy);
+  holdingBefore(copy, makeOmar());
+  copy.browser.keep(new URL(NET).hostname, ['vikha_refresh=refresh-7; Path=/']);
+  copy.identities.live.delete('access-person-2');
+  copy.identities.renewals.set('refresh-7', makeSession({ access: 'access-8', refresh: 'refresh-8' }));
+  assert.deepEqual([await waitingNames(copy.browser), await waitingNames(copy.browser)], [['Acme'], ['Acme']]);
 });

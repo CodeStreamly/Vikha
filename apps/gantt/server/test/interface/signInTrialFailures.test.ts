@@ -141,3 +141,17 @@ test('nothing on trial, or a client whose secret does not open, begins no trial'
   const refused = { error: 'There is no client to try: save its id and its secret first' };
   assert.deepEqual([closed.status, closed.body, none.status, none.body], [409, refused, 409, refused]);
 });
+
+test('a trial begun from no page of Settings ends on the start', async () => {
+  const { browser } = await openOlas();
+  const { to } = await browser.ask(`${HOME}/auth/trial`);
+  const ended = await browser.ask(backWith(new URL(to ?? HOME).searchParams, { error: 'access_denied' }));
+  assert.deepEqual([ended.status, ended.to, await standing(browser, 'state')], [302, '/', ['failed']]);
+});
+
+test('an answer that names no sign-in changes nothing and ends on the page of the browser’s trial', async () => {
+  const olas = await openOlas(makeCopyClient());
+  await begun(olas.browser);
+  assert.equal((await olas.browser.ask(`${HOME}/auth/back?code=code-1`)).to, PAGE);
+  await assertUntouched(olas);
+});

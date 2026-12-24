@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { app, CALLED, result, tool, type Fetch } from '../agent.ts';
+import { MemoryDecisions } from '../decisions.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 
 /** What `read_plan` and `refresh_plan` tell of the problems and the decisions. */
@@ -91,6 +92,21 @@ test('AC2: a milestone an agent marks as living without a date is marked in the 
   assert.deepEqual(
     [answer, (await planned(fetch)).plan.marks],
     [{ mark: { key, mark: 'noDate', on: true } }, { [key]: { noDate: true } }],
+  );
+});
+
+test('AC2: a mark an agent sets and takes off again is told as each in the history', async () => {
+  const decisions = new MemoryDecisions();
+  const fetch = await app(undefined, { decisions });
+  const marked = { task: 'AC-1', mark: 'noDate', ...WHY };
+  await tool(fetch, 'mark_task', marked);
+  const answer: unknown = JSON.parse(await tool(fetch, 'mark_task', { ...marked, on: false }));
+  assert.deepEqual(
+    [answer, decisions.told.map(({ entry }) => entry.summary)],
+    [
+      { mark: { key: 'AC-1', mark: 'noDate', on: false } },
+      ['Agent: AC-1 marked noDate', 'Agent: AC-1 no longer marked noDate'],
+    ],
   );
 });
 

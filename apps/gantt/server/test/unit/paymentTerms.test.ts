@@ -7,10 +7,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
-import { PaymentsService } from '../../src/application/money.ts';
+import { RefusedError } from '../../src/domain/recording.ts';
 import { termsOf } from '../../src/domain/stored.ts';
 import { makeNewTerms, paymentsService, receiptChange, termsChange, twoProjects } from '../moneyServices.ts';
-import { CLOCK, loadedPayments, storedPayment } from '../support.ts';
+import { loadedPayments, storedPayment } from '../support.ts';
 
 /** The first payment opened with no change in its history yet, by one who sees every project. */
 const FIRST = { id: 'PL-1', seen: 0, projects: 'all' } as const;
@@ -128,9 +128,11 @@ test('money received is recorded on a payment of a milestone whose date is not a
 
 test('on a plan without rates the payment changes in all but its currency', async () => {
   const store = await loadedPayments();
-  const [, plans] = paymentsService(store);
-  const { plan } = await plans.last();
-  delete plan.finance;
-  const money = new PaymentsService({ payments: store, plans, clock: CLOCK });
+  store.fin = null;
+  const [money] = paymentsService(store);
   assert.equal((await money.change(FIRST, { terms: { amount: 900 } }, termsChange())).amount, 900);
+  await assert.rejects(
+    money.change({ ...FIRST, seen: 1 }, { terms: { currency: 'USD' } }, termsChange()),
+    new RefusedError('USD is not a currency the plan has a rate for'),
+  );
 });

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The «Undo» of a receipt's delete: it comes back as it was, once, only by a person of the plan, and only the receipt
- * the delete removed.
+ * the delete removed, when the delete's line of the history kept it.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -55,4 +55,29 @@ test('a restore by someone not of the plan, or of another receipt than the delet
     new RefusedError('The receipts sent are not the ones from before the delete. Reload the page.'),
   );
   assert.deepEqual((await store.get('PL-1'))?.received, []);
+});
+
+test('a delete that changed another receipt too keeps none in its line, and its «Undo» is refused', async () => {
+  const store = await loadedPayments();
+  const [money] = paymentsService(store);
+  const paid = { date: '2026-12-02', amount: 1000, rate: 1.15, rateSource: 'manual' } as const;
+  const fee = { date: '2026-12-01', amount: 5, rate: 1.1, rateSource: 'manual' } as const;
+  await money.save({ id: 'PL-1', seen: 0, projects: 'all' }, [fee, paid], receiptChange('receipt.add'));
+  const left = [{ ...fee, amount: 6 }];
+  const after = await money.save({ id: 'PL-1', seen: 1, projects: 'all' }, left, receiptChange('receipt.delete'));
+  await assert.rejects(
+    money.save({ id: 'PL-1', seen: 1, projects: 'all' }, [fee, paid], receiptChange('receipt.restore')),
+    new RefusedError('The deleted receipt was not kept: enter it again.'),
+  );
+  const kept = await store.get('PL-1');
+  assert.deepEqual(
+    [after.received, kept?.log.map((line) => [line.action, line.receipt === undefined])],
+    [
+      left,
+      [
+        ['receipt.add', false],
+        ['receipt.delete', true],
+      ],
+    ],
+  );
 });
