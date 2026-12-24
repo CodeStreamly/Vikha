@@ -6,11 +6,14 @@
  * on the consent page, and each workspace's own agent key.
  *
  * @remarks
- * Acme's tasks are in its task copy and Quillbrook has none, so a plan with Acme's task is Acme's; `Quillbrook launch`
- * is what Quillbrook's payments are for.
+ * Acme's tasks are in its task copy and Quillbrook has none, so a plan with the title of Acme's task, `Site launched`,
+ * is Acme's; a task's key tells nothing, since what Quillbrook decided about its problems names the same one.
+ * `Quillbrook launch` is what Quillbrook's payments are for. The copy is on its own machine; whose agent runs its
+ * updates is asked of the same copy on a server, since on its own machine an agent of any workspace does. The releases
+ * are never asked: their sender refuses, as with no network.
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest } from '../authorizing.ts';
 import { CALLBACK } from '../factories.ts';
 import { eventsClient } from '../asking.ts';
@@ -18,6 +21,8 @@ import { firstOf } from '../following.ts';
 import { ACME_KEY } from './acmeCopy.ts';
 import { ANSWERS, PAIR } from './agentGrants.ts';
 import { asking, joinQuillbrook, withEntered, type Entered } from './enteredCopy.ts';
+
+vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
 
 /** How long one run may take: a database made, migrated, filled and called a few times. */
 const RUN = 60_000;
@@ -47,7 +52,7 @@ async function allowedIn(on: Entered, client: string, at: { workspace: string; o
 async function planOf(on: Entered, credential: string, open: string | null = null): Promise<string | number> {
   const { status, body } = await asking(on, open, callWith(credential, 'read_plan'));
   if (status !== 200) return status;
-  const [isAcme, isQuillbrook] = [body.includes('AC-1'), body.includes('Quillbrook launch')];
+  const [isAcme, isQuillbrook] = [body.includes('Site launched'), body.includes('Quillbrook launch')];
   return isAcme && !isQuillbrook ? 'Acme' : !isAcme && isQuillbrook ? 'Quillbrook' : 'neither';
 }
 
@@ -195,9 +200,11 @@ test(
     const asked = await withEntered(async (on) => {
       const { key } = on.planted;
       const calls = [callWith(key, 'read_updates'), callWith(key, 'start_update', { version: '9.9.9' })];
-      const refused = await Promise.all(calls.map((call) => asking(on, null, call)));
-      const read = await asking(on, null, callWith(ACME_KEY, 'read_updates'));
-      return [...refused, read].map(({ body }) => body.includes("The copy's updates belong to its first workspace"));
+      const answers = await Promise.all(
+        [...calls, callWith(ACME_KEY, 'read_updates')].map(async (call) => on.copy.online.fetch(call)),
+      );
+      const bodies = await Promise.all(answers.map((answer) => answer.text()));
+      return bodies.map((body) => body.includes("The copy's updates belong to its first workspace"));
     });
     assert.deepEqual(asked, [true, true, false]);
   },

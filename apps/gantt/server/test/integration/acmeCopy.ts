@@ -28,6 +28,7 @@ import { wire } from '../../src/wiring.ts';
 import { EventReader } from '../changing.ts';
 import { CONSENT_HTML } from '../authorizing.ts';
 import { folder, KeptReports } from '../serving.ts';
+import { SERVER } from '../sharedCopy.ts';
 import { cookieHeader, cookiesSet } from '../signingIn.ts';
 import { FIXTURES, importedDoc, rawItems } from '../support.ts';
 import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
@@ -63,11 +64,13 @@ function routesOf(app: Hono<Bound>): string[] {
   return app.routes.filter((r) => !(r.method === 'ALL' && r.path === '/*')).map((r) => `${r.method} ${r.path}`);
 }
 
-/** The copy wired: its services, its database, its app, and the routes it registers with sign-in and without. */
+/** The copy wired: its services, its database, its app, the same copy on a server, the routes with sign-in and without. */
 export interface WiredCopy {
   readonly services: Services;
   readonly db: Kysely<Database>;
   readonly app: Hono<Bound>;
+  /** The copy as it answers on a server: under a public name too. */
+  readonly online: Hono<Bound>;
   readonly routes: readonly string[];
 }
 
@@ -77,9 +80,10 @@ export async function wiredCopy(url: string): Promise<WiredCopy> {
   const { services, served, db } = await wire(makeCopyEnv(root, url), new KeptReports());
   const site = { static: root, hosts: new Set<string>() };
   const app = makeApp(services, site, served);
+  const online = makeApp(services, { ...site, hosts: new Set([SERVER]) }, served);
   const local = makeApp({ ...services, signIn: null }, site);
   const routes = [...new Set([...routesOf(app), ...routesOf(local)])].sort();
-  return { services, db, app, routes };
+  return { services, db, app, online, routes };
 }
 
 /**

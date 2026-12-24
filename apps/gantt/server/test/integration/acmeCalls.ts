@@ -16,6 +16,7 @@ import { TOOLS } from '../agent.ts';
 import { makeDecisionChange } from '../decisions.ts';
 import { makeProjectChange } from '../projects.ts';
 import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest, toolsWith } from '../authorizing.ts';
+import { SAVE } from '../signInTrials.ts';
 import { makeFee } from '../support.ts';
 import { makeCardChange, makeCardSent } from '../cards.ts';
 import { makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
@@ -52,12 +53,14 @@ const READS: readonly (readonly [string, string])[] = [
   ['GET /api/notes', '/api/notes'],
   ['GET /api/match', '/api/match'],
   ['GET /api/connections', '/api/connections'],
+  ['GET /api/copy/sign-in', '/api/copy/sign-in'],
   ...WINDOWS.map((path): readonly [string, string] => [`GET ${path}`, path]),
   ['GET /.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource'],
   ['GET /.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource/mcp'],
   ['GET /.well-known/oauth-authorization-server', '/.well-known/oauth-authorization-server'],
   ['GET /auth/start/:way{[a-z_]{1,32}}', '/auth/start/google'],
   ['GET /auth/back', '/auth/back'],
+  ['GET /auth/trial', '/auth/trial'],
 ];
 
 /** The connected clients as Settings lists them. */
@@ -128,6 +131,13 @@ async function keepPeople(browser: AcmeBrowser): Promise<void> {
   await browser.send('PUT /api/notes', sent('PUT', '/api/notes', { person: 'pm-1', text: 'Acme note' }));
 }
 
+/** Set up the copy's own Google sign-in as Settings does: a client saved, its trial dropped, the client removed. */
+async function setUpSignIn(browser: AcmeBrowser): Promise<void> {
+  await browser.send('PUT /api/copy/sign-in', sent('PUT', '/api/copy/sign-in', SAVE));
+  for (const path of ['/api/copy/sign-in/trial', '/api/copy/sign-in'])
+    await browser.send(`DELETE ${path}`, toCopy(path, { method: 'DELETE' }));
+}
+
 /** Enter by name as Dana, then read every page and answer that only reads. */
 export async function readEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/who', posted('/api/who', { name: 'Dana' }));
@@ -138,7 +148,7 @@ export async function readEverything(browser: AcmeBrowser): Promise<void> {
 
 /**
  * Write as the page does: settings, receipts on the first payment, a fee, a project's name, her own name, her leave,
- * her card and a note, a refresh, a report, updates, a person, a match, the workspace, a new one.
+ * her card and a note, a refresh, a report, updates, the copy's sign-in, a person, a match, the workspace, a new one.
  */
 export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send(
@@ -159,6 +169,7 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/updates/check', toCopy('/api/updates/check', { method: 'POST' }));
   await browser.send('POST /api/updates', posted('/api/updates', { version: '9.9.9' }));
   await browser.send('PUT /api/updates/channel', sent('PUT', '/api/updates/channel', { channel: 'edge' }));
+  await setUpSignIn(browser);
   await browser.send('PUT /api/members', sent('PUT', '/api/members', makeOmarInvite()));
   await browser.send('PUT /api/match', sent('PUT', '/api/match', { person: null }));
   await browser.send('POST /api/workspace/calendar', toCopy('/api/workspace/calendar', { method: 'POST' }));

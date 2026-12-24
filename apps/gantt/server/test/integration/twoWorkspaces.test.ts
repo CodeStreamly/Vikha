@@ -8,17 +8,15 @@
  *
  * @remarks
  * Every route the app registers and every tool an agent is offered is written out here, so a new one fails the test
- * until it is called too. The releases and the NBU are never asked: their sender refuses, as with no network.
+ * until it is called too. The releases and the NBU are never asked: their sender refuses, as with no network. The
+ * copy's environment names a sign-in server, so it keeps no Google client of its own and the routes that set one up
+ * answer 404.
  */
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
-import type * as Http from '../../src/infrastructure/http.ts';
 import { crossed } from './crossing.ts';
 
-vi.mock('../../src/infrastructure/http.ts', async (original) => ({
-  ...(await original<typeof Http>()),
-  fetchSend: () => Promise.reject(new Error('no network in this test')),
-}));
+vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
 
 /** How long one run may take: a database made, migrated, filled and called some sixty times. */
 const RUN = 60_000;
@@ -27,6 +25,8 @@ const RUN = 60_000;
 const ROUTES = [
   'ALL /mcp',
   'DELETE /api/connections/:grant{[A-Za-z0-9-]{1,64}}',
+  'DELETE /api/copy/sign-in',
+  'DELETE /api/copy/sign-in/trial',
   'DELETE /api/workspace/example',
   'GET /*',
   'GET /.well-known/oauth-authorization-server',
@@ -34,6 +34,7 @@ const ROUTES = [
   'GET /.well-known/oauth-protected-resource/mcp',
   'GET /api/changes',
   'GET /api/connections',
+  'GET /api/copy/sign-in',
   'GET /api/export',
   'GET /api/invitations',
   'GET /api/match',
@@ -53,6 +54,7 @@ const ROUTES = [
   'GET /auth/back',
   'GET /auth/calendar',
   'GET /auth/start/:way{[a-z_]{1,32}}',
+  'GET /auth/trial',
   'GET /connect',
   'GET /health',
   'GET /invite',
@@ -84,6 +86,7 @@ const ROUTES = [
   'POST /mcp/register',
   'POST /mcp/token',
   'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}',
+  'PUT /api/copy/sign-in',
   'PUT /api/match',
   'PUT /api/members',
   'PUT /api/notes',
@@ -173,6 +176,8 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}': 200 },
     ...{ 'POST /api/sign-out': 204, 'POST /api/workspace/delete': 204, 'DELETE /api/workspace/example': 422 },
     ...{ 'POST /api/workspace/calendar': 409, 'GET /api/workspace/calendar': 404 },
+    ...{ 'GET /api/copy/sign-in': 404, 'GET /auth/trial': 404, 'PUT /api/copy/sign-in': 404 },
+    ...{ 'DELETE /api/copy/sign-in/trial': 404, 'DELETE /api/copy/sign-in': 404 },
     ...{ 'POST /api/workspaces': 201, 'PUT /api/session to Quillbrook': 403 },
   };
 }

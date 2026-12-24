@@ -3,16 +3,21 @@
 /**
  * Which workspace is the copy's first, on a real PostgreSQL: the copy's mark names it, an upgraded copy's mark gets it
  * from what the copy kept, and a copy whose first was deleted starts with none and serves the others.
+ *
+ * @remarks
+ * The releases are never asked: their sender refuses, as with no network.
  */
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { posted, toCopy } from '../authorizing.ts';
 import { AcmeBrowser, wiredCopy } from './acmeCopy.ts';
 import { newerThan, rollBack, runFile, withDatabase, withMigrated } from './databases.ts';
+
+vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
 
 /** The migration that names the first workspace in the copy's mark. */
 const FIRST = '20261222141541_copy_first_workspace.sql';
