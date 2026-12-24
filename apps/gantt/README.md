@@ -245,6 +245,11 @@ for no milestone's day and no schedule; a missing charter is told only once the 
 while Vikha keeps none. That the rules agree with the design system's own is a test
 (`server/test/architecture/problems.test.ts`).
 
+Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
+are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it
+for them instead of working them out itself, so a milestone's card shows the figures its problem tells
+(`server/test/architecture/earnedValue.test.ts` holds them to the design system's own).
+
 An agent on MCP 2026-07-28 can also follow the plan instead of reading it again and again: the copy offers MCP's
 Events extension (`src/interface/agentEvents.ts`, experimental in the SDK), by poll and by push (no webhook). The
 events are `milestone.moved` (a milestone's due day moved, from and to, by whom), `milestone.late` (a milestone
@@ -252,11 +257,6 @@ passed its due day and is overdue as the page counts it), `payment.received` (mo
 `payment.due` (a payment reached the day it is expected, as the page shows it, with money still owed),
 `procurement.added` and `person.over_capacity` (a person's hours in a week from this one to Settings' horizon are over
 the share of their norm Settings allows, once per person and week). Each is told once, from the cursor the agent
-Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
-are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it
-for them instead of working them out itself, so a milestone's card shows the figures its problem tells
-(`server/test/architecture/earnedValue.test.ts` holds them to the design system's own).
-
 keeps, and read from what the plan already holds (the tasks' history, the payments' and procurements' logs, the
 assignments and worklogs), so nothing new is stored and a restart loses nothing; one that comes to light more than a
 week after its day (a tracker pulled late) is not told. A person's load and a payment's expected day are the shared
@@ -316,7 +316,8 @@ or a person only such tasks name; the workspace's own people stay. The plan's ow
 history starts with the first of those tasks (today when there is none), and for one limited to some projects the
 payments are as of the last change of one of theirs, of no time when none changed. Who is away and when goes to
 everyone with the time off area; why (`note`) only to one who may edit time off and to the person themselves, an empty
-text to anyone else.
+text to anyone else. Who logged how many hours and when is the load area's: without it a task's hours are one sum on the
+first day logged, of nobody (`person` empty), and only the person's own stay as logged.
 
 Until people sign in, a change an agent records names the person of the plan it acts for, as the page's author does,
 and its summary starts `Agent:`.
@@ -424,13 +425,13 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             changes.ts (/api/changes, the stream that tells an open page something changed),
                             connections.ts (/api/connections, the connected AI clients),
                             invitations.ts (/api/invitations, a person invited by a link and joining with it),
+                            exports.ts (/api/export), exportFile.ts (the exported file as it is read),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
                             mcp.ts (/mcp for agents), agentTools.ts, agentPlan.ts, agentRecords.ts, agentAsks.ts (its tools,
                             those a person confirms last), agentToolSpec.ts, agentAnswers.ts (what they share),
                             agentKey.ts (a workspace's agent key), oauth.ts (the sign-in's discovery, registration
                             and tokens), consent.ts (/mcp/authorize, /connect and the consent window's answers), workspace.ts
                             (/api/workspace, the settings the copy runs on, read and saved with why;
-                            exports.ts (/api/export), exportFile.ts (the exported file as it is read),
                             /api/workspace/problems, where problems go, for every member;
                             /api/workspace/example, the demo deleted;
                             /workspace/delete and its post), workspaceBodies.ts (a save's body), pages.ts (the page's
@@ -443,6 +444,7 @@ web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
   application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer),
                             rules.ts (the server's problems and the shared domain's rules, as GanttApp takes them),
+                            earnedFigures.ts (its earned value, in the design system's names),
                             changes.ts (following what others change), rereading.ts and again.ts (the page read again after one),
                             problems.ts (where problems go, for every member),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
@@ -458,7 +460,6 @@ web/src/                    the page (TypeScript)
                             name, the sign-in or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time
-                            earnedFigures.ts (its earned value, in the design system's names),
   index.html, main.ts       the page and its composition root
   consent.html, consentMain.ts  the consent window /mcp/authorize and /connect serve, and its composition root
   workspaceDelete.html, workspaceDeleteMain.ts  the workspace's delete /workspace/delete serves, and its root
