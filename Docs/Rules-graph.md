@@ -80,7 +80,7 @@ flowchart LR
   end
   subgraph dir_product ["product"]
     product_business_and_licence["business-and-licence"]
-    product_copy_owner["copy-owner"]
+    product_copy_administrators["copy-administrators"]
     product_later_not_now["later-not-now"]
     product_meetings["meetings"]
     product_own_copy["own-copy"]
@@ -165,8 +165,8 @@ flowchart LR
   design_when_the_design_lacks_something --> design_take_every_new_version
   design_who_does_what --> design_take_every_new_version
   naming_scope --> database_naming
-  product_copy_owner --> product_own_copy
-  product_own_copy --> product_copy_owner
+  product_copy_administrators --> product_own_copy
+  product_own_copy --> product_copy_administrators
   product_releases --> versioning_compatibility
   product_what_vikha_is --> architecture_connectors
   security_account_in_none --> security_invitations

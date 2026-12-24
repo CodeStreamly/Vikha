@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Who makes a workspace (`product/copy-owner.md`): on a server the copy's owner alone, asked for at each request before
+ * Who makes a workspace (`product/copy-administrators.md`): on a server the copy's owner alone, asked for at each request before
  * the routes that make one (`switcher.ts`); on the copy's own machine whoever they let.
  *
  * @security making a workspace - on a server only the copy's owner, whichever workspace they are in; others get 403
