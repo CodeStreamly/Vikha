@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A person's time off: read from the team's calendar, or kept in Vikha, where it is asked for and decided on.
+ * A person's time off: kept in Vikha, where it is asked for and decided on, or a day the team's own list marks away.
  *
  * @remarks
- * Only approved time off takes hours from its person; the rest is shown and counts for nothing. Days read from a
- * calendar carry no state and count as approved.
+ * Only approved time off takes hours from its person; the rest is shown and counts for nothing. Days of the team's own
+ * list carry no state and count as approved.
  */
 import type { Change, LogEntry } from './history.ts';
 
@@ -57,6 +57,8 @@ export interface KeptTimeOff extends TimeOffTerms {
   asked: string;
   /** Who decided last; null while nobody did. */
   by: string | null;
+  /** Where it came from when nobody entered it in Vikha: the team's calendar; null for any other. */
+  source: 'calendar' | null;
   log: LogEntry<TimeOffAction>[];
 }
 

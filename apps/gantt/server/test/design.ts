@@ -94,7 +94,7 @@ export function parentIn(items: readonly { type: string }[], drawn: { parent: st
 /** The demo studio's plan on Friday 18 Dec 2026, as the server builds it from its invented tracker and team. */
 export function buildStudioPlan(): GanttPlan {
   const today = '2026-12-18';
-  return buildPlan(sources({ tasks: workOn(today), team: teamFrom(STUDIO.team(today)), timeOff: [], today }));
+  return buildPlan(sources({ tasks: workOn(today), team: teamFrom(STUDIO.team(today)), today }));
 }
 
 /** The problems as text, sorted, each without a `key` of null. */

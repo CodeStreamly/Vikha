@@ -12,8 +12,7 @@ import { slug } from '../../src/domain/projectNames.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { RawItem } from '../../src/infrastructure/atlassian/raw.ts';
 import { taskOf } from '../../src/infrastructure/atlassian/tasks.ts';
-import type { TimeOff } from '../../src/domain/timeOff.ts';
-import { makeChange, makeEmail, makeTimeOff } from '../factories.ts';
+import { makeChange } from '../factories.ts';
 import { rawItems, sourcedTasks, sources } from '../support.ts';
 
 /** The plan of these sources and its items by key. */
@@ -30,11 +29,6 @@ function itemOf(key: string): GanttItem | undefined {
 /** The fixtures' sources with these Jira items as their tasks. */
 function over(items: readonly RawItem[]): Sources {
   return sources({ tasks: items.map((raw) => taskOf(raw)) });
-}
-
-/** The time off the calendar alone gives, for these events. */
-function calendarOnly(...events: TimeOff[]): GanttPlan['timeOff'] {
-  return planOf(sources({ timeOff: events }))[0].timeOff.filter((entry) => entry.note !== 'Day off');
 }
 
 /** The fixtures' items with one item's history entries added. */
@@ -133,36 +127,10 @@ test('people come from the team file with their Jira names', () => {
   assert.deepEqual(person, { id: 'dev-1', name: 'Dana Developer', short: 'DD', norm: 30 });
 });
 
-test('time off comes from the calendar by alias and from the team file', () => {
+test("the days the team file marks away are the plan's own time off", () => {
   assert.deepEqual(planOf()[0].timeOff, [
-    { person: 'dev-1', from: '2026-12-07', to: '2026-12-08', note: 'Vacation — Danka', hours: null },
     { person: 'dev-1', from: '2026-12-24', to: '2026-12-26', note: 'Day off', hours: null },
   ]);
-});
-
-test('an event whose title names nobody belongs to its creator', () => {
-  const event = makeTimeOff({ summary: 'Appointment with doctor ', creator: makeEmail(), hours: 2 });
-  assert.deepEqual(calendarOnly(event), [
-    { person: 'dev-1', from: '2026-12-02', to: '2026-12-02', note: 'Appointment with doctor', hours: 2 },
-  ]);
-});
-
-test('the title wins over the creator', () => {
-  const event = makeTimeOff({ summary: 'Day off — Pat', creator: makeEmail() });
-  assert.deepEqual(
-    calendarOnly(event).map((entry) => entry.person),
-    ['pm-1'],
-  );
-});
-
-test('an event of nobody on the chart is dropped', () => {
-  const event = makeTimeOff({ summary: 'Dentist', creator: makeEmail('stranger'), hours: 1 });
-  assert.deepEqual(calendarOnly(event), []);
-});
-
-test("part of a day takes at most the person's working day", () => {
-  const event = makeTimeOff({ summary: 'Half day — Danka', hours: 9 });
-  assert.equal(calendarOnly(event)[0]?.hours, 6);
 });
 
 test('projects come with their priority and team', () => {

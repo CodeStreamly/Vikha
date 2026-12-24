@@ -9,8 +9,9 @@ import { test } from 'vitest';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { NotFoundError } from '../../src/application/money.ts';
 import type { NamingAsked } from '../../src/domain/changingProjects.ts';
-import { buildPlan } from '../../src/domain/plan.ts';
 import { knownWith, projectNamed, projectOf, projectShown } from '../../src/domain/projects.ts';
+import { makeCalendar, makeCalendarSources } from '../calendars.ts';
+import { makeTimeOff } from '../factories.ts';
 import {
   makeKnown,
   makeLumen,
@@ -22,7 +23,8 @@ import {
 } from '../projects.ts';
 import { makePlanSources } from '../moneyServices.ts';
 import { PlanService } from '../../src/application/refresh.ts';
-import { MemoryPayments, sourcedTasks, sources } from '../support.ts';
+import { MemoryPayments, sourcedTasks } from '../support.ts';
+import { MemoryTimeOff } from '../timeOff.ts';
 
 /** The website opened at this version by one who sees every project. */
 function makeOpened(seen = 0): Parameters<Renaming['naming']['change']>[0] {
@@ -199,12 +201,11 @@ test('the projects known and shown are each there once', () => {
 test('the plan is built again after a rename with the days away as last read, and a refused one builds nothing', async () => {
   const copy = await renamingCopy();
   let [events, builds] = [0, 0];
-  const calendar = {
-    events: () => {
-      events += 1;
-      return Promise.reject(new Error('the calendar is away'));
-    },
+  const read = (): Promise<never> => {
+    events += 1;
+    return Promise.reject(new Error('the calendar is away'));
   };
+  const calendar = makeCalendarSources({ ...makeCalendar(), events: read });
   const sources = makePlanSources(copy.payments);
   const tasks = {
     ...sources.tasks,
@@ -222,16 +223,16 @@ test('the plan is built again after a rename with the days away as last read, an
 });
 
 test('the days away stay on the plan after a rename, one saved before the plan was ever read too', async () => {
-  const calendar = { events: () => Promise.resolve([...sources().timeOff]) };
-  const daysAfter = async (isRead: boolean): Promise<unknown> => {
-    const plans = new PlanService({ ...makePlanSources(new MemoryPayments()), calendar });
+  const daysAfter = async (isRead: boolean): Promise<string[]> => {
+    const timeOff = new MemoryTimeOff();
+    const calendar = makeCalendarSources(makeCalendar(makeTimeOff()), timeOff);
+    const plans = new PlanService({ ...makePlanSources(new MemoryPayments()), timeOff, calendar });
     if (isRead) await plans.last();
     await plans.rebuiltAfter(() => Promise.resolve('saved'));
-    return (await plans.last()).plan.timeOff;
+    return (await plans.last()).plan.timeOff.map(({ note }) => note);
   };
-  const { timeOff } = buildPlan(sources());
-  assert.ok(timeOff.length > 0);
-  assert.deepEqual([await daysAfter(true), await daysAfter(false)], [timeOff, timeOff]);
+  const days = ['Vacation — Danka', 'Day off'];
+  assert.deepEqual([await daysAfter(true), await daysAfter(false)], [days, days]);
 });
 
 test('whoever reads the plan while a change is saved is given the plan after it', async () => {

@@ -26,7 +26,7 @@ import { allDayOff, timedOff } from './spans.ts';
 const EVENTS = 'https://www.googleapis.com/calendar/v3/calendars/';
 
 /** Only what the chart reads of each event. */
-const FIELDS = 'items(status,summary,creator/email,start,end),nextPageToken';
+const FIELDS = 'items(id,status,summary,creator/email,start,end),nextPageToken';
 
 /** Seconds the calendar is waited for. */
 const TIMEOUT = 20;
@@ -34,29 +34,24 @@ const TIMEOUT = 20;
 /** When an event starts or ends: a day, or a moment. */
 const TIME = z.object({ date: z.string().optional(), dateTime: z.string().optional() });
 
-/** A page of events. */
-const PAGE = z.object({
-  items: z
-    .array(
-      z.object({
-        status: z.string().default('confirmed'),
-        summary: z.string().default(''),
-        creator: z.object({ email: z.string().default('') }).default({ email: '' }),
-        start: TIME,
-        end: TIME,
-      }),
-    )
-    .default([]),
-  nextPageToken: z.string().nullable().optional(),
+/** One event of the API. */
+const EVENT = z.object({
+  ...{ id: z.string(), start: TIME, end: TIME },
+  status: z.string().default('confirmed'),
+  summary: z.string().default(''),
+  creator: z.object({ email: z.string().default('') }).default({ email: '' }),
 });
 
+/** A page of events. */
+const PAGE = z.object({ items: z.array(EVENT).default([]), nextPageToken: z.string().nullable().optional() });
+
 /** One event of the API. */
-type Event = z.infer<typeof PAGE>['items'][number];
+type Event = z.infer<typeof EVENT>;
 
 /** One event as the days it covers, or null when it is cancelled or has neither a day nor a time. */
 function eventOff(event: Event, zone: string): TimeOff | null {
   if (event.status === 'cancelled') return null;
-  const about = { summary: event.summary, creator: event.creator.email.toLowerCase() };
+  const about = { id: event.id, summary: event.summary, creator: event.creator.email.toLowerCase() };
   const { start, end } = event;
   if (start.dateTime !== undefined && end.dateTime !== undefined) {
     return timedOff(about, { start: new Date(start.dateTime), end: new Date(end.dateTime) }, zone);
@@ -67,6 +62,7 @@ function eventOff(event: Event, zone: string): TimeOff | null {
 
 /** The calendar with this id, read as the PM (`GET .../calendars/<id>/events?singleEvents=true`). */
 export class GoogleCalendar implements TimeOffCalendar {
+  readonly key: string;
   readonly #url: string;
   readonly #token: GoogleToken;
   readonly #send: Send;
@@ -74,6 +70,7 @@ export class GoogleCalendar implements TimeOffCalendar {
 
   /** The calendar with this id, read with this token and sender, its days in this zone. */
   constructor(calendarId: string, token: GoogleToken, zone: string) {
+    this.key = calendarId;
     this.#url = `${EVENTS}${encodeURIComponent(calendarId)}/events`;
     this.#token = token;
     this.#send = token.send;

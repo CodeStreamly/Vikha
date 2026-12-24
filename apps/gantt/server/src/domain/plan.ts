@@ -14,18 +14,16 @@
  */
 import { roundHalfEven, type GanttItem, type GanttPlan, type GanttProject, type Worklog } from '@vikha/domain';
 import { byKeys, byText } from './days.ts';
-import { people, timeOff } from './people.ts';
+import { daysAway, people } from './people.ts';
 import { historyStartOf } from './planDates.ts';
 import { projectOf, projectShown, type KnownProject } from './projects.ts';
 import type { SourcedTask } from './tasks.ts';
 import type { Team } from './team.ts';
-import type { TimeOff } from './timeOff.ts';
 
 /** Everything a plan is built from, read by the caller. */
 export interface Sources {
   readonly tasks: readonly SourcedTask[];
   readonly team: Team;
-  readonly timeOff: readonly TimeOff[];
   /** The projects the workspace knows, so a renamed one stays itself; none when it keeps none. */
   readonly known?: readonly KnownProject[];
   /** Project name to priority, 1 to 10, from the priorities page. */
@@ -133,7 +131,7 @@ export function buildPlan(src: Sources): GanttPlan {
     historyStart: historyStartOf(drawn, src.today),
     taskUrlBase: src.taskUrlBase,
     people: everyone,
-    timeOff: timeOff(src.team, everyone, src.timeOff),
+    timeOff: daysAway(src.team, everyone),
     projects: projects(named, all, src.priorities),
     items: drawn.sort(byKeys(keyOrder)),
     worklogs: worklogs(src, new Set(drawn.map((it) => it.key))),

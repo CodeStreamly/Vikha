@@ -11,6 +11,7 @@ import type { PlanSources } from '../../src/application/planSources.ts';
 import { messageOf, PlanService } from '../../src/application/refresh.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { Team } from '../../src/domain/team.ts';
+import { makeCalendar, makeCalendarSources } from '../calendars.ts';
 import { makeLogEntry, makeMember, makeTimeOff } from '../factories.ts';
 import { CLOCK, importedDoc, loadedPayments, MemoryPayments, sourcedTasks } from '../support.ts';
 
@@ -103,7 +104,7 @@ test('other sources failing cost only themselves', async () => {
   const sources = {
     ...planSources(new FakeTasks(sourcedTasks())),
     priorities: { read: down },
-    calendar: { events: down },
+    calendar: makeCalendarSources({ ...makeCalendar(), events: down }),
   };
   const built = await new PlanService(sources).refresh();
   assert.deepEqual(built.plan.items.map((item) => item.key).sort(), ['AC-1', 'AC-2', 'AC-3', 'AC-4', 'AC-5']);
@@ -116,7 +117,8 @@ test('other sources failing cost only themselves', async () => {
 test('a calendar that answers is read once and leaves no note', async () => {
   const sources = planSources(new FakeTasks(sourcedTasks()));
   let reads = 0;
-  const calendar = { events: () => ((reads += 1), Promise.resolve([makeTimeOff()])) };
+  const events = () => ((reads += 1), Promise.resolve([makeTimeOff()]));
+  const calendar = makeCalendarSources({ ...makeCalendar(), events });
   const read = await new PlanService({ ...sources, calendar }).refresh();
   const { notes } = await new PlanService(sources).refresh();
   assert.deepEqual([reads, read.notes], [1, notes]);

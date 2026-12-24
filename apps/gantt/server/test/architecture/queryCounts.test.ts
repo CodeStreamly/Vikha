@@ -118,6 +118,8 @@ test('every database store method that reads or writes a list has a test countin
     'DbProjects.all',
     'DbProjects.change',
     'DbProjects.keep',
+    'DbTakenEvents.take',
+    'DbTakenEvents.taken',
     'DbTimeOff.all',
     'DbWorkspaces.keepTeam',
     'OwnerStore.all',

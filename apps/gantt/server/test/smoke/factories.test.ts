@@ -39,6 +39,7 @@ test('a member is Dana, full time, never away', () => {
 
 test('a time off is one whole day that names Danka', () => {
   assert.deepEqual(makeTimeOff(), {
+    id: 'event-1',
     summary: 'Vacation — Danka',
     first: '2026-12-02',
     last: '2026-12-02',

@@ -116,6 +116,8 @@ const TABLES = [
   'agent_grants',
   'agent_key',
   'agent_tokens',
+  'calendar_events',
+  'calendars',
   'cost_log',
   'cost_payments',
   'costs',

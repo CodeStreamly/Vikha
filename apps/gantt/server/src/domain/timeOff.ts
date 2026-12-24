@@ -14,6 +14,8 @@ export const TIME_OFF_NOTE = 'Time off calendar not read: ';
 
 /** An event of the calendar, first and last day inclusive. */
 export interface TimeOff {
+  /** The event's id in its calendar: the same at every reading, another for each repeat of a repeating one. */
+  readonly id: string;
   readonly summary: string;
   readonly first: string;
   readonly last: string;

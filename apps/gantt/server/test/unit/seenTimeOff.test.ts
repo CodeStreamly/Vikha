@@ -5,8 +5,8 @@
  * a colleague only that somebody is away.
  *
  * @remarks
- * Dana (`dev-1`) has leave approved by Pat (`pm-1`) and more days waiting; Lee (`dev-9`) was declined; the team's
- * calendar says Pat is away.
+ * Dana (`dev-1`) has time off from the team's calendar approved by Pat (`pm-1`) and more days waiting; Lee (`dev-9`) was
+ * declined; the team's list marks Pat away.
  */
 import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, type Access, type AccessLevel, type GanttPlan, type TimeOffEntry } from '@vikha/domain';
@@ -15,9 +15,10 @@ import { planSeen } from '../../src/domain/seen.ts';
 import { makeDayAway, makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 
-/** Dana's approved leave, with the step it was approved by. */
+/** Dana's approved time off, asked for by an event of the team's calendar, with the step it was approved by. */
 const APPROVED = makeKeptTimeOff({
   id: 'approved',
+  source: 'calendar',
   state: 'approved',
   by: 'pm-1',
   log: [{ ...makeTimeOffChange('timeOff.approve', { by: 'pm-1' }), at: '2026-12-03T14:05' }],
@@ -29,7 +30,7 @@ const [WAITING, DECLINED] = [
   makeKeptTimeOff({ id: 'declined', person: 'dev-9', state: 'declined', reason: 'We ship', by: 'pm-1' }),
 ];
 
-/** What the team's calendar says of Pat. */
+/** What the team's list says of Pat. */
 const READ = makeDayAway({ person: 'pm-1', note: 'Pat - dentist' });
 
 /** The plan with all of it. */
@@ -49,7 +50,7 @@ function seenBy(access: Access, person: string | null): TimeOffEntry[] {
   return planSeen(makeAwayPlan(), { ...makeViewer(access), person }).timeOff;
 }
 
-test('AC5: a colleague sees that somebody is away and nothing more, and not what waits or was declined', () => {
+test('AC5: a colleague sees that somebody is away and nothing more, and not what waits, was declined or where it came from', () => {
   const { person, from, to, hours } = APPROVED;
   const kept = { id: 'approved', person, from, to };
   assert.deepEqual(seenBy(makeLooking('view'), null), [

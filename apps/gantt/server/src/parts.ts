@@ -26,6 +26,7 @@ import {
 import type { WorkspaceHolidays } from '@vikha/domain';
 import { CostsService } from './application/costs.ts';
 import { PaymentsService } from './application/money.ts';
+import type { CalendarSources } from './application/calendarReading.ts';
 import type { Priorities, TaskSource, TeamSource, TimeOffCalendar } from './application/ports.ts';
 import { ProfilesService } from './application/profiles.ts';
 import { ProjectsService } from './application/projectChanges.ts';
@@ -49,8 +50,9 @@ import { DbProfiles } from './infrastructure/database/profiles.ts';
 import { DbProjects } from './infrastructure/database/projects.ts';
 import { DbCards } from './infrastructure/database/personCards.ts';
 import { DbNotes } from './infrastructure/database/personNotes.ts';
+import { DbTakenEvents } from './infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from './infrastructure/database/timeOff.ts';
-import { scopeFor } from './infrastructure/database/queries.ts';
+import { scopeFor, type Scope } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbTeam } from './infrastructure/database/team.ts';
 import type { DbWorkspaces } from './infrastructure/database/workspaces.ts';
@@ -163,6 +165,20 @@ function holidaysOf(workspace: Workspace | null): WorkspaceHolidays | null {
   return workspace === null ? null : holidaysIn(workspace.settings.holidays);
 }
 
+/** Where a workspace's calendar is read into: its rows, its time off, its zone, and whether the copy holds it. */
+interface CalendarPlace {
+  readonly scope: Scope;
+  readonly timeOff: DbTimeOff;
+  readonly zone: string;
+  readonly isHeld: boolean;
+}
+
+/** The workspace's calendar with what is taken in from it; none without one, and in a copy that holds no workspace. */
+function calendarOf(ground: Ground, env: Env, { scope, timeOff, zone, isHeld }: CalendarPlace): CalendarSources | null {
+  const calendar = isHeld ? timeOffCalendar(env, zone, calendarConsent(env, ground.isFirst)) : null;
+  return calendar === null ? null : { calendar, taken: new DbTakenEvents(ground.db, scope), timeOff };
+}
+
 /** The parts of this workspace (none: an empty copy), over the copy's environment and database. */
 export async function partsFor(ground: Ground, workspace: Workspace | null): Promise<Parts> {
   const { env, team, fixed } = runWith(ground, workspace);
@@ -183,7 +199,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     payments,
     clock,
     priorities,
-    calendar: timeOffCalendar(env, zone, calendarConsent(env, ground.isFirst)),
+    calendar: calendarOf(ground, env, { zone, scope, timeOff, isHeld: workspace !== null }),
     costs: new DbCosts(ground.db, scope),
     projects: workspace === null ? null : known,
     decisions,

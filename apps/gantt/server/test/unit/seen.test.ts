@@ -92,7 +92,7 @@ test('one who sees all projects and every area sees the whole plan', () => {
     ['p-1', 'p-2'],
     ['c-1', 'c-2', 'c-3'],
     ['p-9'],
-    ['USD', '2026-12-01', 2],
+    ['USD', '2026-12-01', 1],
   ]);
 });
 
@@ -104,7 +104,7 @@ test('one limited to the site sees its items, hours and payments, the costs of n
     ['p-1'],
     ['c-1', 'c-3'],
     [],
-    ['USD', undefined, 2],
+    ['USD', undefined, 1],
   ]);
 });
 
@@ -141,7 +141,7 @@ test('a plan with no money yet, narrowed to the site, still has none', () => {
     undefined,
     undefined,
     undefined,
-    [undefined, undefined, 2],
+    [undefined, undefined, 1],
   ]);
 });
 

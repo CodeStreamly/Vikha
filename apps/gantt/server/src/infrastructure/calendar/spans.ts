@@ -12,6 +12,7 @@ const HOUR_MS = 3_600_000;
 
 /** What an event is about and who made it. */
 interface About {
+  readonly id: string;
   readonly summary: string;
   readonly creator: string;
 }

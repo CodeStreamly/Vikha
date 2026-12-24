@@ -33,7 +33,11 @@ function makeFullPlan(): GanttPlan {
   const bought = { at: '2026-12-01T10:00', by: 'pm-1', action: 'cost.add', summary: 'Added', comment: 'tool' } as const;
   return makeTwoProjectPlan({
     people: makeCarded(),
-    timeOff: [makeDayAway(), makeKeptTimeOff({ log: [asked] }), makeKeptTimeOff({ state: 'approved', by: 'pm-1' })],
+    timeOff: [
+      makeDayAway(),
+      makeKeptTimeOff({ log: [asked] }),
+      makeKeptTimeOff({ state: 'approved', source: 'calendar' }),
+    ],
     items: [
       makeMilestone({ loe: true, invoice: true, blockedBy: ['AC-9'], history: [moved], labels: ['launch'] }),
       makeMilestone({ key: 'AC-2', blockedSince: '2026-12-01', blockedNote: 'Waits for the client' }),

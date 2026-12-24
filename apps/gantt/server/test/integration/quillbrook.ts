@@ -26,6 +26,7 @@ import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor, type Scope } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
+import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
@@ -117,11 +118,12 @@ async function quillbrookProject(db: Kysely<Database>, scope: Scope): Promise<vo
   await new DbProjects(db, scope).change({ id: 'acmewebsite', seen: 0 }, () => change);
 }
 
-/** The leave Quillbrook's person under the id of the copy's Dana asked for. */
+/** The leave Quillbrook's person under the id of the copy's Dana asked for, an event of its calendar beside it. */
 async function quillbrookLeave(db: Kysely<Database>, scope: Scope): Promise<void> {
   const change = makeTimeOffChange('timeOff.ask', { comment: 'quillbrook reason', summary: 'Quillbrook asked' });
   const step = { ...change, at: '2026-12-03T14:05' };
-  await new DbTimeOff(db, scope).add({ off: makeKeptTimeOff({ note: 'Quillbrook trip' }), step });
+  const { id } = await new DbTimeOff(db, scope).add({ off: makeKeptTimeOff({ note: 'Quillbrook trip' }), step });
+  await new DbTakenEvents(db, scope).take('quillbrook-calendar', [{ event: 'event-1', person: 'dev-1', off: id }]);
 }
 
 /** The card of Quillbrook's person under the id of the copy's Dana, and a note on them by the address Acme's Dana has. */

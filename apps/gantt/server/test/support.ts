@@ -79,10 +79,6 @@ export function sources(over: Partial<Sources> = {}): Sources {
   return {
     tasks: sourcedTasks(),
     team: team(),
-    timeOff: [
-      { summary: 'Vacation — Danka', first: '2026-12-07', last: '2026-12-08', creator: '', hours: null },
-      { summary: 'Vacation — Someone', first: '2026-12-09', last: '2026-12-09', creator: '', hours: null },
-    ],
     priorities: { 'Acme — Website': 9 },
     today: '2026-12-03',
     asOf: '2026-12-03T19:40',

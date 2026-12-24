@@ -32,10 +32,10 @@ import { changeProblem, logged, RefusedError } from './recording.ts';
 const MAX_DAYS = 1830;
 
 /** The most hours part of a day may take. */
-const MAX_HOURS = 8;
+export const MAX_HOURS = 8;
 
 /** The longest note or reason. */
-const MAX_TEXT = 2000;
+export const MAX_TEXT = 2000;
 
 /** What a person enters of time off. */
 export interface TimeOffSent extends TimeOffTerms {
@@ -122,7 +122,7 @@ function hoursProblem({ from, to, hours }: TimeOffTerms): string | null {
 }
 
 /** What is wrong with the days, the hours or the note; null when nothing is. */
-function termsProblem(terms: TimeOffTerms): string | null {
+export function termsProblem(terms: TimeOffTerms): string | null {
   const { from, to, note } = terms;
   if (to < from) return 'the last day cannot be before the first';
   if (dayNumber(to) - dayNumber(from) >= MAX_DAYS) return 'time off is five years long at most';
@@ -164,7 +164,7 @@ function begun(sent: TimeOffSent, { change, people, at }: TimeOffMaking): MovedT
   if (!people.has(sent.person)) throw new RefusedError('who is away is not a person of the plan');
   const { to: state } = MOVES[change.action];
   const by = state === 'approved' ? change.by : null;
-  return { person: sent.person, ...termsSent(sent), state, reason: '', asked: dayOf(at), by };
+  return { person: sent.person, ...termsSent(sent), state, reason: '', asked: dayOf(at), by, source: null };
 }
 
 /** Kept time off as the action leaves it; one taken back still says who decided on it. */
@@ -173,7 +173,8 @@ function moved(held: KeptTimeOff, sent: TimeOffSent, { action, by }: TimeOffChan
   const terms = action === 'timeOff.edit' ? termsSent(sent) : termsOf(held);
   const reason = action === 'timeOff.decline' ? reasonOf(sent) : '';
   const decider = action === 'timeOff.withdraw' ? held.by : by;
-  return { person: held.person, ...terms, state, reason, asked: held.asked, by: decider };
+  const { person, asked, source } = held;
+  return { person, ...terms, state, reason, asked, by: decider, source };
 }
 
 /**

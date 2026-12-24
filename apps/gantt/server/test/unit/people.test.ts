@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The people on the chart: their initials, the people the tasks name beyond the team, and whose a calendar event is.
+ * The people on the chart: their initials, the people the tasks name beyond the team, and the days the team's list
+ * marks away.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { people, timeOff } from '../../src/domain/people.ts';
+import { daysAway, people } from '../../src/domain/people.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { Team } from '../../src/domain/team.ts';
-import { makeEmail, makeMember, makeTimeOff } from '../factories.ts';
+import { makeMember } from '../factories.ts';
 import { sourcedTasks } from '../support.ts';
 
 /** A team of these members, counted in Kyiv. */
@@ -42,20 +43,24 @@ test('people the tasks name beyond the team follow it, by name, at the default n
   ]);
 });
 
-test('an event naming nobody is its creator’s, its hours held to their working day', () => {
-  const team = teamOf(makeMember({ weekHours: 30, email: makeEmail() }));
-  const event = makeTimeOff({ summary: ' Dentist ', creator: makeEmail().toUpperCase(), hours: 7 });
-  assert.deepEqual(timeOff(team, people(team, []), [event]), [
-    { person: 'dev-1', from: '2026-12-02', to: '2026-12-02', note: 'Dentist', hours: 6 },
+test("the days the team's list marks away are of the people of the chart, by the first day, then the person", () => {
+  const dana = makeMember({
+    away: [
+      ['2026-12-24', '2026-12-26'],
+      ['2026-12-10', '2026-12-10'],
+    ],
+  });
+  const team = teamOf(dana, makeMember({ id: 'pm-1', away: [['2026-12-10', '2026-12-11']] }));
+  const off = { note: 'Day off', hours: null };
+  const [first, second] = [
+    { person: 'dev-1', from: '2026-12-10', to: '2026-12-10', ...off },
+    { person: 'pm-1', from: '2026-12-10', to: '2026-12-11', ...off },
+  ];
+  const everyone = people(team, naming({ id: 'ext-1', name: 'Ann Lee' }));
+  assert.deepEqual(daysAway(team, everyone), [
+    first,
+    second,
+    { person: 'dev-1', from: '2026-12-24', to: '2026-12-26', ...off },
   ]);
-});
-
-test('an event naming a person outside the team is theirs, and a creator off the chart owns nothing', () => {
-  const team = teamOf(makeMember({ email: makeEmail() }));
-  const everyone = people(team, naming({ id: 'ext-1', name: 'Ann Lee' })).slice(1);
-  const named = makeTimeOff({ summary: 'Off — Ann Lee', hours: 2 });
-  const unnamed = makeTimeOff({ summary: 'Off', creator: makeEmail() });
-  assert.deepEqual(timeOff(team, everyone, [named, unnamed]), [
-    { person: 'ext-1', from: '2026-12-02', to: '2026-12-02', note: 'Off — Ann Lee', hours: 2 },
-  ]);
+  assert.deepEqual(daysAway(team, everyone.slice(1)), [second]);
 });

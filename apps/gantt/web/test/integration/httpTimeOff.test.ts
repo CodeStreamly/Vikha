@@ -21,7 +21,16 @@ const ENTERED: Pick<KeptTimeOff, 'person' | 'from' | 'to' | 'hours' | 'kind' | '
 /** The leave as kept, waiting since 3 Dec 2026, with one line of its history. */
 function makeKept(over: Partial<KeptTimeOff> = {}): KeptTimeOff {
   const asked = { at: '2026-12-03T14:05', by: 'dev-1', action: 'timeOff.ask', summary: 's', comment: '' } as const;
-  return { ...ENTERED, id: 'off-1', state: 'asked', asked: '2026-12-03', by: null, log: [asked], ...over };
+  return {
+    ...ENTERED,
+    id: 'off-1',
+    state: 'asked',
+    asked: '2026-12-03',
+    by: null,
+    source: null,
+    log: [asked],
+    ...over,
+  };
 }
 
 /** The change the window sends. */

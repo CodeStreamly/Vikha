@@ -36,9 +36,10 @@ export function makeMember(over: Partial<Member> = {}): Member {
   return { id: 'dev-1', name: 'Dana', weekHours: 40, aliases: [], email: '', away: [], ...over };
 }
 
-/** A whole day off on 2 Dec 2026 that names Danka, put in by nobody known. */
+/** An event of a whole day on 2 Dec 2026 that names Danka, put in by nobody known. */
 export function makeTimeOff(over: Partial<TimeOff> = {}): TimeOff {
-  return { summary: 'Vacation — Danka', first: '2026-12-02', last: '2026-12-02', creator: '', hours: null, ...over };
+  const day = { first: '2026-12-02', last: '2026-12-02', hours: null };
+  return { id: 'event-1', summary: 'Vacation — Danka', ...day, creator: '', ...over };
 }
 
 /** A change Dana made on 3 Dec 2026 at 14:05, with no comment. */

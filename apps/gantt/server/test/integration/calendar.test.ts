@@ -53,6 +53,7 @@ function makeEvent(
   over: { creator?: string; status?: string } = {},
 ): object {
   return {
+    id: `id of ${summary}`,
     status: over.status ?? 'confirmed',
     summary,
     creator: { email: over.creator ?? makeEmail('Dana.D') },
@@ -86,8 +87,12 @@ function twoPages(): HttpAnswer[] {
 test('events over every page, with their creator and hours', async () => {
   const [token] = tokenWith(...twoPages());
   assert.deepEqual(await new GoogleCalendar(CAL, token, 'Europe/Kyiv').events(), [
-    { summary: 'Day off — Pat', creator: 'dana.d@acme.example', first: '2026-12-02', last: '2026-12-03', hours: null },
     {
+      ...{ id: 'id of Day off — Pat', summary: 'Day off — Pat', creator: 'dana.d@acme.example' },
+      ...{ first: '2026-12-02', last: '2026-12-03', hours: null },
+    },
+    {
+      id: 'id of Appointment with doctor ',
       summary: 'Appointment with doctor ',
       creator: 'dana.d@acme.example',
       first: '2026-12-02',
@@ -99,7 +104,9 @@ test('events over every page, with their creator and hours', async () => {
 
 test('each page is asked with the token, the next page by its token', async () => {
   const [token, asked] = tokenWith(...twoPages());
-  await new GoogleCalendar(CAL, token, 'Europe/Kyiv').events();
+  const calendar = new GoogleCalendar(CAL, token, 'Europe/Kyiv');
+  await calendar.events();
+  assert.equal(calendar.key, CAL);
   const reads = asked.filter((r) => r.method === 'GET').map((r) => new URL(r.url));
   const [first, second] = reads;
   assert.equal(

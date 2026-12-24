@@ -8,7 +8,6 @@ import type { StoredCost } from '../domain/stored.ts';
 import type { SourcedTask } from '../domain/tasks.ts';
 import type { Team } from '../domain/team.ts';
 import type { UpdateProgress } from '../domain/updates.ts';
-import type { TimeOff } from '../domain/timeOff.ts';
 import type { Opened } from './paymentPorts.ts';
 
 export type { AgentAccessStore, Moment, ReturnMarks, Secrets } from './accessPorts.ts';
@@ -18,7 +17,7 @@ export type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from '
 export type { ProjectsStore } from './projectPorts.ts';
 export type { CopyClients, EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { InvitationsStore, SentInvitation } from './invitationPorts.ts';
-export type { TimeOffStore } from './timeOffPorts.ts';
+export type { TakenEventsStore, TimeOffCalendar, TimeOffStore } from './timeOffPorts.ts';
 export type { CardsStore, NotesStore, PeopleStores, PersonNote } from './peoplePorts.ts';
 export type { BuildFeed, ChannelStore } from './updatePorts.ts';
 export type {
@@ -59,12 +58,6 @@ export interface TaskSource {
 export interface Priorities {
   /** Project name to priority, 10 first. */
   read(): Promise<Record<string, number>>;
-}
-
-/** The team's time off calendar. */
-export interface TimeOffCalendar {
-  /** Every event. */
-  events(): Promise<TimeOff[]>;
 }
 
 /** Where the team is kept: its people, their norms and the time zone. */

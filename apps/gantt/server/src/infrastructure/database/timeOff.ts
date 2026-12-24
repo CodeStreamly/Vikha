@@ -18,13 +18,15 @@ type Log = KeptTimeOff['log'];
 function timeOffOf(row: Selectable<Database['time_off']>, log: Log): KeptTimeOff {
   const { id, person, first_day: from, last_day: to, kind, note, state, reason } = row;
   const hours = row.hours === null ? null : Number(row.hours);
-  return { id, person, from, to, hours, kind, note, state, reason, asked: row.asked_on, by: row.decided_by, log };
+  const { asked_on: asked, decided_by: by, source } = row;
+  return { id, person, from, to, hours, kind, note, state, reason, asked, by, source, log };
 }
 
 /** The columns of time off as a change leaves it. */
-function timeOffRow({ off }: MovedTimeOff): Omit<Insertable<Database['time_off']>, 'workspace_id'> {
-  const { person, from, to, hours, kind, note, state, reason, asked, by } = off;
-  return { person, first_day: from, last_day: to, hours, kind, note, state, reason, asked_on: asked, decided_by: by };
+export function timeOffRow({ off }: MovedTimeOff): Omit<Insertable<Database['time_off']>, 'workspace_id'> {
+  const { person, from, to, hours, kind, note, state, reason, asked, by, source } = off;
+  const days = { first_day: from, last_day: to, hours };
+  return { person, ...days, kind, note, state, reason, asked_on: asked, decided_by: by, source };
 }
 
 /** The histories of the workspace's time off (of the one with this id when it is given), each in order, by its id. */
@@ -47,15 +49,20 @@ interface Place {
   readonly position: number;
 }
 
+/** The columns of a step at this place of a time off's history. */
+export function stepRow(place: Place, step: TimeOffStep): Omit<Insertable<Database['time_off_log']>, 'workspace_id'> {
+  const { before, ...entry } = step;
+  return { ...entryRow(entry), ...place, terms_before: before === undefined ? null : JSON.stringify(before) };
+}
+
 /** Add the step at this place of the time off's history; returns it as the plan shows it, without what was before. */
 async function writeStep({ db, scope }: In, place: Place, step: TimeOffStep): Promise<Log[number]> {
-  const { before, ...entry } = step;
-  const terms = before === undefined ? null : JSON.stringify(before);
   await db
     .insertInto('time_off_log')
-    .values({ ...entryRow(entry), ...place, workspace_id: scope, terms_before: terms })
+    .values({ ...stepRow(place, step), workspace_id: scope })
     .execute();
-  return entry;
+  const { at, by, action, summary, comment } = step;
+  return { at, by, action, summary, comment };
 }
 
 /** The time off of one workspace. */

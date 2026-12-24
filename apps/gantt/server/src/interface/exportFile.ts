@@ -69,6 +69,7 @@ const AWAY = z.object({
   reason: SAID.exactOptional(),
   asked: SAID.exactOptional(),
   by: TEXT.exactOptional(),
+  source: z.literal('calendar').nullable().exactOptional(),
   log: z.array(z.object({ ...LINE, action: z.enum(TIME_OFF_ACTIONS) })).exactOptional(),
 });
 

@@ -6,8 +6,12 @@
  * @remarks
  * Only what the chart needs of RFC 5545 is read: the events, their summary, status, start and end. Folded lines
  * are joined; a time with `Z` is UTC, with a TZID in that zone, with neither in the team's zone. The iCal address
- * names no creator.
+ * names no creator. An event is known by its `UID`, which the standard asks of each, with its `RECURRENCE-ID` when it
+ * is one repeat changed apart.
+ *
+ * @security the address is the key to the calendar - the workspace's calendars are told apart by its digest
  */
+import { createHash } from 'node:crypto';
 import type { TimeOffCalendar } from '../../application/ports.ts';
 import type { TimeOff } from '../../domain/timeOff.ts';
 import { body, fetchSend, HTTP_TIMEOUT, withRetries, type HttpAnswer, type Send } from '../http.ts';
@@ -87,12 +91,24 @@ function counts(event: ReadonlyMap<string, Property>): boolean {
   return event.get('STATUS')?.value.toUpperCase() !== 'CANCELLED';
 }
 
+/** The SHA-256 of the text, hex. */
+function digest(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+/** What the event is known by: the digest of its id, which may be of any length; of its start and title without one. */
+function idOf(event: ReadonlyMap<string, Property>): string {
+  const said = (name: string): string => event.get(name)?.value ?? '';
+  const own = said('UID') || `${said('DTSTART')} ${said('SUMMARY')}`;
+  return digest(`${own}\n${said('RECURRENCE-ID')}`);
+}
+
 /** One event as the days it covers, or null when it is cancelled or has no start. */
 function offOf(event: ReadonlyMap<string, Property>, zone: string): TimeOff | null {
   const start = event.get('DTSTART');
   if (!counts(event) || start === undefined) return null;
   const [from, to] = spanOf(event, start, zone);
-  const about = { summary: unescaped(event.get('SUMMARY')?.value ?? ''), creator: '' };
+  const about = { id: idOf(event), summary: unescaped(event.get('SUMMARY')?.value ?? ''), creator: '' };
   if (from instanceof Date) return timedOff(about, { start: from, end: to instanceof Date ? to : from }, zone);
   return typeof from === 'string' ? allDayOff(about, from, sameKind(to, from)) : null;
 }
@@ -106,12 +122,14 @@ export function timeOffEvents(text: string, zone: string): TimeOff[] {
 
 /** The calendar at its secret iCal address. */
 export class IcsCalendar implements TimeOffCalendar {
+  readonly key: string;
   readonly #url: string;
   readonly #zone: string;
   readonly #send: Send;
 
   /** The calendar at this address, read in this zone. */
   constructor(url: string, zone: string, send: Send = fetchSend) {
+    this.key = digest(url);
     this.#url = url;
     this.#zone = zone;
     this.#send = send;

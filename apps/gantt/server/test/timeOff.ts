@@ -20,7 +20,7 @@ export const FIRST_ID = '00000000-0000-4000-8000-000000000001';
 export function makeKeptTimeOff(over: Partial<KeptTimeOff> = {}): KeptTimeOff {
   return {
     ...{ id: FIRST_ID, person: 'dev-1', from: '2026-12-07', to: '2026-12-09', hours: null, kind: 'leave' },
-    ...{ note: 'Trip', state: 'asked', reason: '', asked: '2026-12-03', by: null, log: [] },
+    ...{ note: 'Trip', state: 'asked', reason: '', asked: '2026-12-03', by: null, source: null, log: [] },
     ...over,
   };
 }

@@ -47,6 +47,34 @@ const ICS = [
   'END:VCALENDAR',
 ].join('\r\n');
 
+/** The text's events in Kyiv, each without what it is known by. */
+function readFrom(text: string): object[] {
+  const isOther = ([name]: readonly [string, unknown]): boolean => name !== 'id';
+  return timeOffEvents(text, 'Europe/Kyiv').map((event) => Object.fromEntries(Object.entries(event).filter(isOther)));
+}
+
+/** What the only event of these lines is known by. */
+function idOf(...lines: readonly string[]): string {
+  const [event] = timeOffEvents(
+    ['BEGIN:VEVENT', 'DTSTART;VALUE=DATE:20261203', ...lines, 'END:VEVENT'].join('\n'),
+    'UTC',
+  );
+  return event?.id ?? '';
+}
+
+test('an event is known by its id, moved and renamed too, and one repeat changed apart is another', () => {
+  const own = idOf('UID:1', 'SUMMARY:Dana away');
+  assert.match(own, /^[0-9a-f]{64}$/u);
+  assert.equal(idOf('UID:1', 'SUMMARY:Dana, later'), own);
+  assert.notEqual(idOf('UID:2', 'SUMMARY:Dana away'), own);
+  assert.notEqual(idOf('UID:1', 'SUMMARY:Dana away', 'RECURRENCE-ID;VALUE=DATE:20261203'), own);
+});
+
+test('an event with no id is known by its start and its title', () => {
+  const own = idOf('SUMMARY:Dana away');
+  assert.deepEqual([idOf('SUMMARY:Dana away') === own, idOf('SUMMARY:Pat away') === own], [true, false]);
+});
+
 test('an all-day event ends the day before its end, and a cancelled one is dropped', () => {
   const events = timeOffEvents(ICS, 'Europe/Kyiv');
   assert.deepEqual(events.map((e) => [e.summary, e.first, e.last]).sort(), [
@@ -58,8 +86,8 @@ test('an all-day event ends the day before its end, and a cancelled one is dropp
 });
 
 test('a timed event inside one day has its hours and no creator', () => {
-  const found = timeOffEvents(ICS, 'Europe/Kyiv').find((e) => e.summary === 'Dana away');
-  assert.deepEqual(found, { summary: 'Dana away', creator: '', first: '2026-11-20', last: '2026-11-20', hours: 7 });
+  const about = { creator: '', first: '2026-11-20', last: '2026-11-20', hours: 7 };
+  assert.deepEqual(readFrom(ICS)[2], { summary: 'Dana away', ...about });
 });
 
 test('a timed event over two days covers both as whole days', () => {
@@ -91,16 +119,19 @@ test('folded lines, escapes, zones and events without an end are read', () => {
     'DTSTART:soon',
     'END:VEVENT',
   ].join('\n');
-  assert.deepEqual(timeOffEvents(text, 'Europe/Kyiv'), [
+  assert.deepEqual(readFrom(text), [
     { summary: 'Half day, Dana away', creator: '', first: '2026-12-01', last: '2026-12-01', hours: 4 },
     { summary: 'Floating', creator: '', first: '2026-12-02', last: '2026-12-02', hours: 0 },
     { summary: 'One day', creator: '', first: '2026-12-03', last: '2026-12-03', hours: null },
   ]);
 });
 
-test('the calendar is read from its address', async () => {
+test('the calendar is read from its address, and told from another by a digest of it', async () => {
   const calendar = new IcsCalendar('https://x/a.ics', 'Europe/Kyiv', () => Promise.resolve(answer(ICS)));
   assert.equal((await calendar.events()).length, 4);
+  const other = new IcsCalendar('https://x/b.ics', 'Europe/Kyiv');
+  assert.match(calendar.key, /^[0-9a-f]{64}$/u);
+  assert.notEqual(calendar.key, other.key);
 });
 
 test('a calendar that refuses names the server, and one that cannot be asked only says so', async () => {
@@ -139,7 +170,7 @@ test('an event without a summary, a parameter without a value, a new line escape
     'DTEND;VALUE=DATE:20261210',
     'END:VEVENT',
   ].join('\r\n');
-  assert.deepEqual(timeOffEvents(text, 'Europe/Kyiv'), [
+  assert.deepEqual(readFrom(text), [
     { summary: '', creator: '', first: '2026-12-07', last: '2026-12-07', hours: null },
     { summary: 'Away\nall day', creator: '', first: '2026-12-09', last: '2026-12-09', hours: 0 },
   ]);

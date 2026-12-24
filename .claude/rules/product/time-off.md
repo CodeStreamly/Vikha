@@ -13,7 +13,7 @@ paths:
 
 - **Vikha is the main place of time off**; a connected calendar is one integration of it: Vikha writes approved time
   off there, an event somebody else put there comes in as a request, and where the two differ Vikha is right (#427).
-  Until that ships, the calendar's events are read as they are.
+  Until all of it ships, Vikha only reads the calendar.
 - **A person asks, the PM decides** (whoever has the right to edit time off); what the PM enters is approved at once. A
   request not decided yet is shown as tentative and changes no load. Before deciding the PM sees the work on those
   days; Vikha warns and never moves it (#423).

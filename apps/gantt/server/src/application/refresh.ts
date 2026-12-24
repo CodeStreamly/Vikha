@@ -15,7 +15,7 @@ import { buildPlan } from '../domain/plan.ts';
 import { knownWith, projectNow, type KnownProject } from '../domain/projects.ts';
 import type { Built } from '../domain/seen.ts';
 import { pullFailureWords } from '../domain/pullFailure.ts';
-import type { TimeOff } from '../domain/timeOff.ts';
+import { readCalendar, takeIn, type CalendarRead } from './calendarReading.ts';
 import { withRecords } from './planRecords.ts';
 import { projectsLearned } from './projects.ts';
 import { Serial } from '@vikha/domain';
@@ -26,18 +26,12 @@ export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The days away as last read, and what could not be read beside the tasks then. */
-interface Away {
-  readonly timeOff: readonly TimeOff[];
-  readonly notes: readonly string[];
-}
-
 /**
- * A plan as built, with what it takes to draw it again without reading its sources: the days away, the people as the
- * tracker and the team name them, and the zone.
+ * A plan as built, with what it takes to draw it again without reading its sources: the calendar as last read, with
+ * what could not be read beside the tasks then, the people as the tracker and the team name them, and the zone.
  */
 interface Drawn extends Built {
-  readonly away: Away;
+  readonly away: CalendarRead;
   readonly named: GanttPlan['people'];
   /** The time zone the plan's times are in. */
   readonly timezone: string;
@@ -164,17 +158,6 @@ export class PlanService {
     }
   }
 
-  /** The calendar's events, or none and a note why not. */
-  async #events(): Promise<Away> {
-    const { calendar } = this.#src;
-    if (calendar === null || calendar === undefined) return { timeOff: [], notes: [] };
-    try {
-      return { timeOff: await calendar.events(), notes: [] };
-    } catch (error) {
-      return { timeOff: [], notes: [`${TIME_OFF_NOTE}${messageOf(error)}`] };
-    }
-  }
-
   /** The plan from every source, pulling the tasks first when asked. */
   async #build(pull: boolean): Promise<Drawn> {
     const notes: string[] = [];
@@ -182,13 +165,13 @@ export class PlanService {
       await this.#src.tasks.pull();
       await this.#readPriorities(notes);
     }
-    const away = await this.#events();
-    return this.#drawn({ timeOff: away.timeOff, notes: [...notes, ...away.notes] });
+    const away = await readCalendar(this.#src.calendar);
+    return this.#drawn({ events: away.events, notes: [...notes, ...away.notes] });
   }
 
-  /** The plan from the tasks as last pulled, the projects as known now, and these days away. */
-  async #drawn(away: Away): Promise<Drawn> {
-    const { tasks: source, team: people, clock, projects } = this.#src;
+  /** The plan from the tasks as last pulled and the projects as known now, once what the calendar holds is taken in. */
+  async #drawn(away: CalendarRead): Promise<Drawn> {
+    const { tasks: source, team: people, clock, projects, calendar } = this.#src;
     const tasks = await source.tasks();
     this.#known = projects ? await projectsLearned(projects, tasks, clock.today()) : [];
     const team = await people.read();
@@ -196,12 +179,14 @@ export class PlanService {
       tasks,
       known: this.#known,
       team,
-      timeOff: away.timeOff,
       priorities: this.#priorities,
       today: clock.today(),
       asOf: await source.pulledAt(),
       taskUrlBase: this.#src.taskUrlBase ?? '',
     });
+    if (calendar && away.events !== null) {
+      await takeIn(calendar, away.events, { team, people: plan.people, tasks: source, clock });
+    }
     const attached = await this.#attach(plan);
     const notes = [...away.notes, ...attached.notes];
     return { plan: attached.plan, notes, away, named: plan.people, timezone: team.timezone };

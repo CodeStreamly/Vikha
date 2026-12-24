@@ -219,3 +219,14 @@ test('a change is by a person of the plan and says what it was', () => {
     ],
   );
 });
+
+test('#427: time off from the calendar says so once decided on and changed; what a person enters says nothing', () => {
+  const sent = makeSentTimeOff({ note: 'Later' });
+  const from = (held: KeptTimeOff | null, action: TimeOffAction): unknown =>
+    movedTimeOff(held, sent, makeDeciding(action)).off.source;
+  const [asked, approved] = [makeKeptTimeOff({ source: 'calendar' }), makeApproved({ source: 'calendar' })];
+  assert.deepEqual(
+    [from(asked, 'timeOff.approve'), from(approved, 'timeOff.edit'), from(null, 'timeOff.add')],
+    ['calendar', 'calendar', null],
+  );
+});

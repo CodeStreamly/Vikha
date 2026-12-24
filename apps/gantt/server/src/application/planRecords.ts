@@ -22,7 +22,7 @@ export interface RecordSources {
   readonly costs?: CostsStore | null;
   /** What was decided about the problems; without it every problem found is listed. */
   readonly decisions?: DecisionsStore | null;
-  /** The time off kept in Vikha; without it only what the calendar and the team say is known. */
+  /** The time off kept in Vikha; without it only the days the team's list marks away are known. */
   readonly timeOff?: TimeOffStore | null;
   /** The people's cards; without it nobody has one. */
   readonly cards?: CardsStore | null;

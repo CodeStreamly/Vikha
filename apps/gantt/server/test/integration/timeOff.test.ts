@@ -141,11 +141,12 @@ test('the database itself refuses days out of order, hours of many days and a de
       await refusedBy(db, { state: 'declined', by: 'pm-1' }),
       await refusedBy(db, { state: 'approved' }),
       await refusedBy(db, { by: 'pm-1' }),
+      await refusedBy(db, { state: 'approved', source: 'calendar' }),
     ];
     const byWhom = 'time_off_decided_by_somebody';
     assert.deepEqual(refused, [
       ...['time_off_days_in_order', 'time_off_hours_of_one_day', 'time_off_reason_of_a_decline'],
-      ...[byWhom, byWhom],
+      ...[byWhom, byWhom, 'kept'],
     ]);
   });
 });
