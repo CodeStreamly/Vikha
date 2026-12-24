@@ -203,6 +203,7 @@ flowchart LR
   workflow_done_means --> agents_cloud_sessions
   workflow_done_means --> agents_defects
   workflow_done_means --> agents_gate
+  workflow_done_means --> agents_one_source
   workflow_done_means --> workflow_staged_pull_requests
   workflow_github_runs_only_short_work --> agents_cloud_sessions
   workflow_github_runs_only_short_work --> agents_gate

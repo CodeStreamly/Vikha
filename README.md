@@ -45,7 +45,7 @@ Not measured yet: the next release measures a copy and fills this in.
 [//]: # 'footprint-end'
 
 The other services are the updater behind the update button, the daily dumps and the one that hands the app the copy's
-files. Each release measures these numbers on its own pull request and fails when one of them jumps:
+files. Each release measures these numbers before it is merged, and the measure fails when one of them jumps:
 [`scripts/checks/footprint.sh`](scripts/checks/footprint.sh) measures any machine the same way.
 
 ## Quick start
@@ -65,17 +65,15 @@ open https://vikha.local
 Development runs only on invented data: the demo studio every new copy opens on, made for the first person to sign in.
 `scripts/seed.sh` run again starts it over, after asking. A team that uses Vikha
 runs its own copy from a released image, with its own database, secrets and dumps, in a folder of its own:
-[`deploy/README.md`](deploy/README.md). `apps/gantt/README.md` explains every setting, where the data lives and how
-backups work. A first-run wizard that replaces `.env` with settings in the app is on the roadmap (#386).
+[`deploy/README.md`](deploy/README.md). [`apps/gantt/README.md`](apps/gantt/README.md) says how the app is run in
+development.
 
 ## The stack, in short
 
-TypeScript everywhere: a React page drawn only with the Vikha design system, a Hono server on Node, shared domain
-types, PostgreSQL through Supabase (Auth, row-level security, Realtime, Queues), and an MCP server (protocol
-2026-07-28) inside the same server. It runs on Vercel with Supabase or, self-hosted, in Docker.
-The server, the page and their shared domain are TypeScript
-since #18; a copy's MCP server takes agents with the copy's key
-([`deploy/INSTALL.md`](deploy/INSTALL.md#connect-an-ai-agent)); the cloud and sign-in are next.
+TypeScript everywhere: a page drawn only with the Vikha design system, a Hono server on Node, shared domain types,
+PostgreSQL, and an MCP server for AI agents inside the same server
+([`deploy/INSTALL.md`](deploy/INSTALL.md#connect-an-ai-agent)). A team's copy runs in Docker
+([`deploy/README.md`](deploy/README.md)). The versions in use are the catalog's (`pnpm-workspace.yaml`).
 
 Versions follow SemVer, one version for the server and the page, `0.x` until the first team runs its own copy; releases and
 [`CHANGELOG.md`](CHANGELOG.md) are made by release-please from Conventional Commit messages
@@ -102,7 +100,7 @@ meetings, a coffee helps spend more of those hours on it:
 
 ## Contributing
 
-Contributions are welcome once the repository is public. Read [`CONTRIBUTING.md`](CONTRIBUTING.md): how work is
+Contributions are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md): how work is
 picked from the tasks, the quality gate (`bash scripts/quality.sh`, every gate in
 [`Docs/Quality.md`](Docs/Quality.md)), the commit format and the contributor licence agreement. Coding agents start
 with [`AGENTS.md`](AGENTS.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report vulnerabilities

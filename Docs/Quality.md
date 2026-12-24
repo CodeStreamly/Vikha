@@ -82,7 +82,7 @@ Not stages: they judge a commit or an edit as it happens. Each is a tested scrip
 
 The gate is the local run on the owner's Mac: GitHub repeats no stage and no test by itself, and starts by itself
 only what takes a minute or two (`.claude/rules/workflow/github-runs-only-short-work.md`; each workflow's header in
-`.github/workflows/` says what it is for). Two workflows start by hand only (Actions → the workflow → Run workflow):
+`.github/workflows/` says what it is for). These start by hand only (Actions → the workflow → Run workflow):
 
 - `quality.yml`, the gate on Linux: the stages its header names, the server's database tests on a throwaway
   PostgreSQL, and `image` in a job of its own. Linux has no Seatbelt, so the stages run unsandboxed there and the run
