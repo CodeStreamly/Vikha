@@ -12,7 +12,7 @@ import type { AccessRole } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
 import type { AgentTables } from './agentTables.ts';
 import type { PlanTables } from './decisionTables.ts';
-import type { InvitationTables, SignInTables, UpdateTables } from './updateTables.ts';
+import type { InvitationTables, LogColumns, SignInTables, UpdateTables } from './updateTables.ts';
 
 /** A numeric column: text read, a decimal text or a number written. */
 type Numeric = ColumnType<string, string | number, string | number>;
@@ -125,18 +125,6 @@ export interface ReceiptsTable {
   rate: Numeric | null;
   rate_source: string | null;
   rate_asked: boolean;
-}
-
-/** A change to a payment or a procurement: who, when, what and why. */
-interface LogColumns {
-  /** The workspace the row belongs to. */
-  workspace_id: string;
-  id: Generated<string>;
-  at: string;
-  by_person: string;
-  action: string;
-  summary: string;
-  comment: string;
 }
 
 /** The changes to the payments. */

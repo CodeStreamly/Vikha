@@ -12,6 +12,7 @@
  */
 import type { GanttPerson, KeptTimeOff } from '@vikha/domain';
 import { termsOf, termsProblem, type MovedTimeOff, type TimeOffStep } from './keepingTimeOff.ts';
+import { without } from './recording.ts';
 import { authorOf, isSameTime, ownersOf, saidBy, type LinkedEvent, type Reading } from './takingIn.ts';
 import type { TimeOff } from './timeOff.ts';
 
@@ -31,8 +32,7 @@ interface Request {
 
 /** The time off without its id and its history. */
 function offOf(held: KeptTimeOff): MovedTimeOff['off'] {
-  const { person, from, to, hours, kind, note, state, reason, asked, by, source } = held;
-  return { person, from, to, hours, kind, note, state, reason, asked, by, source };
+  return without(held, ['id', 'log']);
 }
 
 /** The request withdrawn, its events gone; null when its days have passed. */

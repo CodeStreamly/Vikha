@@ -5,7 +5,7 @@
  */
 import type { Hono } from 'hono';
 import { isDay } from '../domain/days.ts';
-import { NotFoundError } from '../application/money.ts';
+import { NotFoundError, type PaymentsService } from '../application/money.ts';
 import { projectSave } from './projectBodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
@@ -175,12 +175,13 @@ function savedPayment(c: Ctx, services: Services, id: string): Promise<Response>
   return saved(c, saving, async (text) => {
     const sent = paymentSave(text);
     const opened = { id, seen: sent.seen, projects: accessIn(c, services).projects };
-    if ('said' in sent) return services.money.say(opened, await authored(c, services, sent.said));
+    const money: PaymentsService = services.money;
+    if ('said' in sent) return money.say(opened, await authored(c, services, sent.said));
     if ('asked' in sent && 'terms' in sent.asked && sent.asked.remember === true)
       namingAccessIn(c, services, NOT_REMEMBERED);
     return 'asked' in sent
-      ? services.money.change(opened, sent.asked, await authored(c, services, sent.change))
-      : services.money.save(opened, sent.received, await authored(c, services, sent.change));
+      ? money.change(opened, sent.asked, await authored(c, services, sent.change))
+      : money.save(opened, sent.received, await authored(c, services, sent.change));
   });
 }
 

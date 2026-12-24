@@ -4,24 +4,19 @@
  * What the invented studio decided about its plan's problems when the demo was made, each through its use case: a check
  * switched off in one project, a problem that is not one, and its task marked as the team's.
  */
-import { ROLE_TEMPLATES, type GanttItem, type Problem, type ProblemRule } from '@vikha/domain';
+import type { GanttItem, Problem, ProblemRule } from '@vikha/domain';
 import type { Asker } from './author.ts';
 import { decideCheck, decideProblem, markItem } from './decisions.ts';
+import { DEMO_ASKER } from './demoSources.ts';
 import { wholePlan } from './planReading.ts';
-import type { Clock, DecisionsStore, DemoContent, TeamSource } from './ports.ts';
-import type { PlanService } from './refresh.ts';
+import type { DemoContent } from './ports.ts';
 
-/** The parts the decisions are made through. */
-export interface DecidingParts {
-  readonly plans: PlanService;
-  readonly decisions: DecisionsStore;
-  readonly clock: Clock;
-  readonly team: TeamSource;
-}
+/** What a decision is judged on and kept in. */
+type DecisionSources = Parameters<typeof decideCheck>[0];
 
 /** What a decision of the demo is made over: where it is judged and kept, by whom and why. */
 interface Deciding {
-  readonly sources: Parameters<typeof decideCheck>[0];
+  readonly sources: DecisionSources;
   readonly asker: Asker;
   readonly said: { readonly by: string; readonly comment: string };
 }
@@ -46,14 +41,18 @@ async function dismiss(
   await markItem(sources, { key: task.key, mark: 'shared', on: true }, { asker, change: marking });
 }
 
-/** Decide about the demo's problems as the PM, for this reason; a rule that found nothing that day is passed over. */
-export async function decideDemo(parts: DecidingParts, content: DemoContent, comment: string): Promise<void> {
-  const { plans, decisions, clock, team } = parts;
-  const copy = { held: () => null, team: () => team.read() };
-  const sources = { plans, decisions, clock, copy, settings: { read: () => Promise.resolve(null) } };
-  const asker = { access: ROLE_TEMPLATES.owner, email: null };
-  const deciding = { sources, asker, said: { by: content.seat, comment } };
-  const { plan, problems } = await wholePlan(sources, asker);
+/**
+ * Decide about the demo's problems as the PM, for this reason, by the settings nobody has changed yet; a rule that found
+ * nothing that day is passed over.
+ */
+export async function decideDemo(
+  read: Omit<DecisionSources, 'settings'>,
+  content: DemoContent,
+  comment: string,
+): Promise<void> {
+  const sources = { ...read, settings: { read: () => Promise.resolve(null) } };
+  const deciding = { sources, asker: DEMO_ASKER, said: { by: content.seat, comment } };
+  const { plan, problems } = await wholePlan(sources, DEMO_ASKER);
   const found = (sought: ProblemRule): Problem | undefined => problems.find(({ rule }) => rule === sought);
   const [off, dismissed] = [found(content.decided.off), found(content.decided.dismissed)];
   if (off !== undefined) await switchOff(deciding, off);

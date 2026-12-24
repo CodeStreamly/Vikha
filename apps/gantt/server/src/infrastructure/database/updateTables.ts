@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The tables of the copy's updates and sign-in, and of the projects a workspace knows and the invitations into it, as
- * the migrations make them, typed for Kysely.
+ * the migrations make them, typed for Kysely; and the columns the tables of a workspace share.
  *
  * @remarks
  * The copy's own, no workspace's: the last update started at night and the update channel chosen; its sign-in client,
@@ -14,6 +14,33 @@ import type { ColumnType, Generated } from 'kysely';
 
 /** A column the database fills unless given. */
 type Defaulted<T> = ColumnType<T, T | undefined, T>;
+
+/** The columns of a row a workspace owns: its id, whose it is and when it was made. */
+export interface OwnedColumns {
+  id: Generated<string>;
+  /** The workspace the row belongs to. */
+  workspace_id: string;
+  created_at: Generated<string>;
+}
+
+/** The columns of a row a workspace owns that changes in place: when it last did, null while it never has. */
+export interface ChangingColumns extends OwnedColumns {
+  updated_at: string | null;
+}
+
+/** The columns of a log's line: who changed what the log is of, when, what and why. */
+export interface LogColumns extends Pick<OwnedColumns, 'id' | 'workspace_id'> {
+  at: string;
+  by_person: string;
+  action: string;
+  summary: string;
+  comment: string;
+}
+
+/** The columns of a line at its place in the history of one thing. */
+export interface HistoryColumns extends LogColumns, OwnedColumns {
+  position: number;
+}
 
 /** The last update the copy started by itself at night, one row. */
 interface NightUpdatesTable {
@@ -105,9 +132,7 @@ export interface SignInTables {
 }
 
 /** One link sent to one address into one workspace. */
-interface WorkspaceInvitationsTable {
-  id: Generated<string>;
-  workspace_id: string;
+interface WorkspaceInvitationsTable extends ChangingColumns {
   /** The SHA-256 of the link's token, in hex. */
   token_hash: string;
   email: string;
@@ -117,16 +142,11 @@ interface WorkspaceInvitationsTable {
   expires_at: string;
   used_at: string | null;
   withdrawn_at: string | null;
-  created_at: Defaulted<string>;
-  updated_at: string | null;
 }
 
 /** One address a workspace had before the one it has now, leading to it until a workspace takes that address. */
-interface WorkspaceFormerAddressesTable {
-  id: Generated<string>;
-  workspace_id: string;
+interface WorkspaceFormerAddressesTable extends OwnedColumns {
   address: string;
-  created_at: Generated<string>;
 }
 
 /** The day one person last came into one workspace. */
@@ -149,31 +169,18 @@ export interface InvitationTables {
 type Json = ColumnType<unknown, string, string>;
 
 /** One project of a workspace: its id on the chart, its name, its sources and the names it had. */
-interface ProjectsTable {
-  id: Generated<string>;
-  workspace_id: string;
+interface ProjectsTable extends ChangingColumns {
   project: string;
   name: string;
   sources: Json;
   former_names: Json;
   code: string | null;
-  created_at: Generated<string>;
-  updated_at: string | null;
 }
 
 /** One change of what a project is called, at its place in the project's history. */
-interface ProjectLogTable {
-  id: Generated<string>;
-  workspace_id: string;
+interface ProjectLogTable extends HistoryColumns {
   project: string;
-  position: number;
-  at: string;
-  by_person: string;
-  action: string;
-  summary: string;
-  comment: string;
   naming_before: Json;
-  created_at: Generated<string>;
 }
 
 /** The projects' tables by name. */

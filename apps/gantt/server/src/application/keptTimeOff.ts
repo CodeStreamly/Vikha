@@ -12,7 +12,7 @@ import type { AccessRole, KeptTimeOff, TimeOffChange } from '@vikha/domain';
 import { movedTimeOff, type MovedTimeOff, type TimeOffSent } from '../domain/keepingTimeOff.ts';
 import { planSeen } from '../domain/seen.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
-import { heldClock, type PartsHolder } from './copyParts.ts';
+import { workspaceSources, type WorkspaceGiven } from './copyParts.ts';
 import { NotFoundError } from './money.ts';
 import type { Clock, TimeOffStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
@@ -40,12 +40,8 @@ interface TimeOffBy {
 }
 
 /** The sources of one workspace's time off, over whichever workspace the copy holds at each. */
-export function timeOffSources(of: {
-  readonly plan: PlanService;
-  readonly workspace: AuthoredCopy & PartsHolder;
-  readonly timeOff: TimeOffStore;
-}): TimeOffSources {
-  return { plans: of.plan, copy: of.workspace, clock: heldClock(of.workspace), timeOff: of.timeOff };
+export function timeOffSources(of: WorkspaceGiven & { readonly timeOff: TimeOffStore }): TimeOffSources {
+  return { ...workspaceSources(of), timeOff: of.timeOff };
 }
 
 /**

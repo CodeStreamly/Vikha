@@ -26,7 +26,7 @@ import {
 } from '@vikha/domain';
 import { countriesOf } from './keepingCountries.ts';
 import { weeksOf } from './keepingWeeks.ts';
-import { changeProblem, FieldRefusedError, logged, RefusedError } from './recording.ts';
+import { changeProblem, FieldRefusedError, logged, RefusedError, without } from './recording.ts';
 
 /** The most days of leave a year. */
 const MOST_LEAVE = 366;
@@ -95,12 +95,6 @@ function daysOf({ weeks, countries, leave }: CardFields): CardDays {
   return { weeks, countries, leave };
 }
 
-/** What a card says, without whose it is and its history. */
-function fieldsOf(kept: KeptCard): CardFields {
-  const { role, email, chat, tz, contract, contractFrom, contractTo, terms, weeks, countries, leave } = kept;
-  return { role, email, chat, tz, contract, contractFrom, contractTo, terms, weeks, countries, leave };
-}
-
 /** The days of leave a year as they are kept: to a tenth, as the window takes them. */
 function leaveOf(leave: PersonLeave | null): PersonLeave | null {
   if (leave === null) return null;
@@ -149,7 +143,7 @@ export function changedCard(held: KeptCard | null, sent: CardSent, changing: Car
   const { change, people, at } = changing;
   const problem = changeProblem(change, people);
   if (problem !== null) throw new RefusedError(problem);
-  const was = held === null ? EMPTY : fieldsOf(held);
+  const was: CardFields = held === null ? EMPTY : without(held, ['person', 'log']);
   const card = said(was, sent, changing);
   checked(card);
   const before = changedOf(was, card);

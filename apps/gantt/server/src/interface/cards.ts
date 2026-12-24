@@ -9,7 +9,7 @@
  * not see, 409 a card changed since it was opened, 422 a card or a note that does not fit.
  */
 import type { Hono } from 'hono';
-import { heldClock } from '../application/copyParts.ts';
+import { workspaceSources } from '../application/copyParts.ts';
 import { keepCard } from '../application/personCards.ts';
 import { keepNote, ownNotes } from '../application/personNotes.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
@@ -26,13 +26,8 @@ const CARD = { name: 'person', what: 'card', missing: 'person' } as const;
 const NOTE = { name: 'note', what: 'note', missing: 'person' } as const;
 
 /** What cards and notes are kept with, in whichever workspace the copy holds. */
-function sourcesOf({
-  plan,
-  workspace,
-  cards,
-  notes,
-}: Services): Parameters<typeof keepCard>[0] & Parameters<typeof keepNote>[0] {
-  return { plans: plan, copy: workspace, clock: heldClock(workspace), cards, notes };
+function sourcesOf(services: Services): Parameters<typeof keepCard>[0] & Parameters<typeof keepNote>[0] {
+  return { ...workspaceSources(services), cards: services.cards, notes: services.notes };
 }
 
 /** The person's card kept as the body says, by the person of the plan the request comes from. */

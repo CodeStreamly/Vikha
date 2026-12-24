@@ -13,21 +13,19 @@
 import { workspaceMember, type GanttReceipt, type WorkspaceMember } from '@vikha/domain';
 import { problemsChosen, type WorkspaceEdit } from '../domain/workspaceChange.ts';
 import type { DemoContent, DemoCost, DemoReceipt, DemoSpan } from './ports.ts';
+import type { ServedParts } from './copyParts.ts';
 import type { WorkspaceEntry } from './workspacePorts.ts';
 import type { TeamAccess } from './teamAccess.ts';
-import type { CostsService } from './costs.ts';
-import type { PaymentsService } from './money.ts';
 import type { ProfilesService } from './profiles.ts';
-import { decideDemo, type DecidingParts } from './demoDecisions.ts';
-import { cardDemo, type CardingParts } from './demoCards.ts';
-import { askDemo, type AskingParts } from './demoTimeOff.ts';
+import { decideDemo } from './demoDecisions.ts';
+import { cardDemo } from './demoCards.ts';
+import { demoSources, type DemoStepParts } from './demoSources.ts';
+import { askDemo } from './demoTimeOff.ts';
 import { reasonOf, SET_UP } from './exampleReasons.ts';
 
 /** The parts a demo is put in through: its plan, money, procurements, decisions, time off, cards and profiles. */
-interface DemoParts extends DecidingParts, AskingParts, CardingParts {
+interface DemoParts extends DemoStepParts, Pick<ServedParts, 'money' | 'costs' | 'decisions' | 'timeOff' | 'cards'> {
   readonly profiles: Pick<ProfilesService, 'keep'>;
-  readonly money: PaymentsService;
-  readonly costs: CostsService;
 }
 
 /** What a catch-up runs over: the parts, the invented studio, and the days it covers. */
@@ -155,9 +153,10 @@ async function widenMembers(catching: DemoCatching, admitting: DemoAdmitting): P
 export async function fillDemo(filling: DemoFilling): Promise<void> {
   const { parts, content, team, owner, made } = filling;
   await catchUpDemo({ parts, content, span: { after: null, upTo: made } }, { team, owner });
-  await decideDemo(parts, content, SET_UP);
-  await askDemo(parts, content, SET_UP);
-  await cardDemo(parts, content, SET_UP);
+  const sources = demoSources(parts);
+  await decideDemo(sources, content, SET_UP);
+  await askDemo(sources, content, SET_UP);
+  await cardDemo(sources, content, SET_UP);
   const idOf = await projectIds(parts);
   const isOther = ({ email }: { readonly email: string }): boolean => email.toLowerCase() !== owner.toLowerCase();
   const others = content.members(made).filter(isOther);

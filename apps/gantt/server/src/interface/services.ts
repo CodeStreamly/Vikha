@@ -6,20 +6,10 @@
 import type { AgentAccess } from '../application/access.ts';
 import type { CredentialKind } from '../application/accessPorts.ts';
 import type { ChangesService } from '../application/changes.ts';
-import type { CostsService } from '../application/costs.ts';
-import type { PaymentsService } from '../application/money.ts';
-import type {
-  AgentKeys,
-  DecisionsStore,
-  ErrorReporter,
-  Moment,
-  PeopleStores,
-  SettingsStore,
-} from '../application/ports.ts';
+import type { ServedParts } from '../application/copyParts.ts';
+import type { AgentKeys, ErrorReporter, Moment, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
 import type { PlanEventsService } from '../application/planEvents.ts';
-import type { ProfilesService } from '../application/profiles.ts';
-import type { ProjectsService } from '../application/projectChanges.ts';
 import type { PlanService } from '../application/refresh.ts';
 import type { TokenService } from '../application/tokens.ts';
 import type { Connections } from '../application/connections.ts';
@@ -37,19 +27,17 @@ import type { WorkspaceCalendar } from '../application/workspaceCalendar.ts';
 import type { Addressed } from '../application/workspacePorts.ts';
 
 /**
- * The use cases and stores of one workspace the routes call, the product's version and build, and the reporter of
- * what fails.
+ * The use cases and stores of one workspace the routes call, its parts served as they are among them, the product's
+ * version and build, and the reporter of what fails.
  */
-export interface Services extends PeopleStores {
+export interface Services extends ServedParts {
   readonly plan: PlanService;
   /** What happened in the plan since a follower's mark: the agents' events. */
   readonly planEvents: PlanEventsService;
   /** The marks of what a person may see, each time it changes: an open page's stream. */
   readonly changes: ChangesService;
   readonly settings: SettingsStore;
-  readonly money: PaymentsService;
   readonly rates: RateService;
-  readonly costs: CostsService;
   /** Versions and updates: the newest release, and the update Settings starts. */
   readonly updates: UpdateService;
   /** The product's version, from version.txt. */
@@ -89,12 +77,6 @@ export interface Services extends PeopleStores {
   readonly match: TrackerMatchService;
   /** Connecting the team's calendar. */
   readonly calendar: WorkspaceCalendar;
-  /** What each project is called, and the changes to it. */
-  readonly projects: ProjectsService;
-  /** What was decided about the plan's problems. */
-  readonly decisions: DecisionsStore;
-  /** What its people chose to be known by: their names and photos. */
-  readonly profiles: ProfilesService;
   /** The copy's workspace these are of: whether it holds one, and its delete. */
   readonly workspace: CopyWorkspace;
 }

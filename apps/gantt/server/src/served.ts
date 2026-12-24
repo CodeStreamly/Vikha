@@ -23,7 +23,7 @@ import type { ChangeFeed, ErrorReporter, PeopleStores, SettingsStore } from './a
 import { doorOf } from './application/signInDoor.ts';
 import { TeamAccess } from './application/teamAccess.ts';
 import { TrackerMatchService } from './application/trackerMatch.ts';
-import type { Parts } from './application/copyParts.ts';
+import { heldParts, type Parts } from './application/copyParts.ts';
 import { CopyWorkspace } from './application/workspace.ts';
 import { WorkspaceCalendar } from './application/workspaceCalendar.ts';
 import type { Workspace } from './domain/workspace.ts';
@@ -50,14 +50,8 @@ export type CopyWide = Pick<
   'version' | 'build' | 'rates' | 'updates' | 'reporter' | 'names' | 'moment' | 'signInSetup'
 >;
 
-/** A workspace's own stores: its settings, its agent key, and its agents' access with its use cases. */
-type Own = Pick<Services, 'settings' | 'agentKeys' | 'access' | 'tokens' | 'connections'>;
-
-/** The stores of the workspace with this id (none: an empty copy). */
-function ownOf(db: Kysely<Database>, id: string | null): Own {
-  const { settings, agentKeys, access: store } = workspaceStores(db, scopeFor(id));
-  return { settings, agentKeys, ...agentAccessOver({ store, secrets: new NodeSecrets(), moment: new SystemMoment() }) };
-}
+/** A workspace's own stores: its settings, its agent key and its agents' access. */
+type Own = ReturnType<typeof workspaceStores>;
 
 /**
  * The stores of the workspace the copy's workspace holds at each call.
@@ -66,7 +60,7 @@ function ownOf(db: Kysely<Database>, id: string | null): Own {
  * Made at each call: they keep no state but the database's, so the stores of a workspace held since are never missed.
  */
 function heldOwn(db: Kysely<Database>, workspace: CopyWorkspace): () => Own {
-  return () => ownOf(db, workspace.held()?.id ?? null);
+  return () => workspaceStores(db, scopeFor(workspace.held()?.id ?? null));
 }
 
 /** The settings of the workspace the copy's workspace holds at each call. */
@@ -106,10 +100,15 @@ interface Followed {
   readonly feed: ChangeFeed;
 }
 
+/** The use cases of the agents' access to the workspace with these stores. */
+function accessServed({ access: store }: Own): Pick<Services, 'access' | 'tokens' | 'connections'> {
+  return agentAccessOver({ store, secrets: new NodeSecrets(), moment: new SystemMoment() });
+}
+
 /** Following what changes in the workspace, over its plan as last built and the connections it holds at each call. */
 function followedOver(own: () => Own, followed: Followed): ChangesService {
-  const plans = { last: () => followed.workspace.parts().plans.last() };
-  const connections = { list: () => own().connections.list() };
+  const { plans } = heldParts(followed.workspace);
+  const connections = { list: () => accessServed(own()).connections.list() };
   return new ChangesService({ ...followed, plans, connections, secrets: new NodeSecrets() });
 }
 
@@ -148,46 +147,41 @@ function followingOf({ db, named, feed, connecting }: Around, workspace: CopyWor
   };
 }
 
-/** The services of one of the copy's workspaces: its plan, money, procurements, stores, team and doors. */
+/** The services that are parts of the workspace held now. */
+function partsServed(
+  workspace: CopyWorkspace,
+): Pick<Services, 'plan' | 'money' | 'costs' | 'projects' | 'decisions' | 'profiles'> {
+  const { plans: plan, money, costs, projects, decisions, profiles } = workspace.parts();
+  return { plan, money, costs, projects, decisions, profiles };
+}
+
+/** A getter for each member of what `now` gives, which reads it from what `now` gives at that moment. */
+function gettersOf(now: () => object): PropertyDescriptorMap {
+  const getters = Object.keys(now()).map((name) => [name, { get: (): unknown => Reflect.get(now(), name) }] as const);
+  return Object.fromEntries(getters);
+}
+
+/**
+ * The services of one of the copy's workspaces: its plan, money, procurements, stores, team and doors.
+ *
+ * @invariant What changes with the workspace held is read at each use, never kept from when the services were made.
+ */
 export function servicesOf(around: Around, workspace: CopyWorkspace): Services {
   const { env, db, wide, named, own: ownIn } = around;
   const own = heldOwn(db, workspace);
+  const [parts, access] = [() => partsServed(workspace), () => accessServed(own())];
   const following = followingOf(around, workspace);
   const isInvited = (email: string): Promise<boolean> => following.invitations.hasOpen(email);
-  return {
+  const services: Services = {
     ...wide,
     ...following,
-    get plan() {
-      return workspace.parts().plans;
-    },
-    get money() {
-      return workspace.parts().money;
-    },
-    get costs() {
-      return workspace.parts().costs;
-    },
-    get projects() {
-      return workspace.parts().projects;
-    },
-    get decisions() {
-      return workspace.parts().decisions;
-    },
-    get profiles() {
-      return workspace.parts().profiles;
-    },
-    get access() {
-      return own().access;
-    },
-    get tokens() {
-      return own().tokens;
-    },
-    get connections() {
-      return own().connections;
-    },
+    ...parts(),
+    ...access(),
     get signIn() {
       return signInFor(env, doorOf(workspace, { belongs: named.belongs, isInvited }), ownIn.identities());
     },
   };
+  return Object.defineProperties(services, { ...gettersOf(parts), ...gettersOf(access) });
 }
 
 /** What the copy's workspaces share beside its database: its own sign-in client, and where failures are told. */

@@ -19,7 +19,7 @@ import { withoutPicture } from '../domain/profile.ts';
 import { withHolidaysInUse } from '../domain/seenHolidays.ts';
 import { problemsSeen } from '../domain/seenProblems.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
-import { heldClock, type PartsHolder } from './copyParts.ts';
+import { workspaceSources, type WorkspaceGiven } from './copyParts.ts';
 import type { Clock, SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
@@ -56,12 +56,8 @@ interface RefreshSummary {
 }
 
 /** The sources of one workspace's plan, over whichever workspace the copy holds at each read. */
-export function planSources(of: {
-  readonly plan: PlanService;
-  readonly workspace: AuthoredCopy & PartsHolder;
-  readonly settings: SettingsStore;
-}): RefreshSources {
-  return { plans: of.plan, copy: of.workspace, clock: heldClock(of.workspace), settings: of.settings };
+export function planSources(of: WorkspaceGiven & { readonly settings: SettingsStore }): RefreshSources {
+  return { ...workspaceSources(of), settings: of.settings };
 }
 
 /**

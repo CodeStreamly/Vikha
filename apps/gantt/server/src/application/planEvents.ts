@@ -14,7 +14,7 @@ import { caughtUp, eventsAfter, type EventsMark, type EventsPage } from '../doma
 import { planEvents, type PlanEventName } from '../domain/planEvents.ts';
 import { planSeen } from '../domain/seen.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
-import { heldClock } from './copyParts.ts';
+import { heldParts } from './copyParts.ts';
 import type { Clock, SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { CopyWorkspace } from './workspace.ts';
@@ -68,6 +68,6 @@ export class PlanEventsService {
  * followed at once; the load's rules from these settings.
  */
 export function planEventsOver(copy: CopyWorkspace, settings: Pick<SettingsStore, 'read'>): PlanEventsService {
-  const plans = { last: () => copy.parts().plans.last() };
-  return new PlanEventsService({ plans, copy, clock: heldClock(copy), settings });
+  const { plans, clock } = heldParts(copy);
+  return new PlanEventsService({ plans, copy, clock, settings });
 }

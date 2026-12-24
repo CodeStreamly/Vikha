@@ -3,6 +3,7 @@
 /** What the copy's workspace is made of and kept with: the parts over it, and what keeps it (`workspace.ts`). */
 import type { Fixed } from '../domain/settingsRunning.ts';
 import type { Workspace } from '../domain/workspace.ts';
+import type { AuthoredCopy } from './author.ts';
 import type { CostsService } from './costs.ts';
 import type { PaymentsService } from './money.ts';
 import type { CalendarAccounts, Clock, DecisionsStore, PeopleStores, TakenEventsStore, TeamSource } from './ports.ts';
@@ -19,18 +20,26 @@ export interface CalendarParts {
 }
 
 /**
- * What follows the workspace: its plan, money, projects and team, what is kept about its people, the tracker it pulls (if any), its time zone and clock,
- * and the settings the copy's environment sets for it.
+ * The parts of the workspace a request is served with as they are (`interface/services.ts`): its money, procurements
+ * and projects, what was decided and what is kept about its people.
  */
-export interface Parts extends PeopleStores {
-  readonly plans: PlanService;
+export interface ServedParts extends PeopleStores {
   readonly money: PaymentsService;
   readonly costs: CostsService;
+  /** What each project is called, and the changes to it. */
   readonly projects: ProjectsService;
   /** What was decided about the plan's problems. */
   readonly decisions: DecisionsStore;
-  /** What its people chose to be known by. */
+  /** What its people chose to be known by: their names and photos. */
   readonly profiles: ProfilesService;
+}
+
+/**
+ * What follows the workspace: the parts served as they are, its plan and team, the tracker it pulls (if any), its time
+ * zone and clock, and the settings the copy's environment sets for it.
+ */
+export interface Parts extends ServedParts {
+  readonly plans: PlanService;
   readonly team: TeamSource;
   /** The connected tracker's name, as the workspace calls it; null when no tracker is set to pull. */
   readonly tracker: string | null;
@@ -65,9 +74,47 @@ export interface PartsHolder {
   parts(): Parts;
 }
 
+/** What is read of the workspace held at each call: its clock, its plan and its time zone. */
+interface HeldParts {
+  readonly clock: Clock;
+  readonly plans: Pick<PlanService, 'last' | 'refresh' | 'pulledAt'>;
+  readonly zone: () => string;
+}
+
+/** The clock, the plan and the zone of whichever workspace the copy holds at each call, so what keeps them follows a change. */
+export function heldParts(copy: PartsHolder): HeldParts {
+  return {
+    clock: { today: () => copy.parts().clock.today(), minute: () => copy.parts().clock.minute() },
+    plans: {
+      last: () => copy.parts().plans.last(),
+      refresh: () => copy.parts().plans.refresh(),
+      pulledAt: () => copy.parts().plans.pulledAt(),
+    },
+    zone: () => copy.parts().zone,
+  };
+}
+
 /** A clock that always reads the time of the workspace the copy's workspace holds now, so a schedule follows a change. */
 export function heldClock(copy: PartsHolder): Clock {
-  return { today: () => copy.parts().clock.today(), minute: () => copy.parts().clock.minute() };
+  return heldParts(copy).clock;
+}
+
+/** What the use cases over one workspace are given: its plan, and the copy that holds it. */
+export interface WorkspaceGiven<Copy extends PartsHolder = AuthoredCopy & PartsHolder> {
+  readonly plan: PlanService;
+  readonly workspace: Copy;
+}
+
+/** What those use cases read: the plan as last built, the copy that knows who asks, and the clock. */
+interface WorkspaceSources<Copy> {
+  readonly plans: PlanService;
+  readonly copy: Copy;
+  readonly clock: Clock;
+}
+
+/** The sources of one workspace's use cases, over whichever workspace the copy holds at each. */
+export function workspaceSources<Copy extends PartsHolder>(of: WorkspaceGiven<Copy>): WorkspaceSources<Copy> {
+  return { plans: of.plan, copy: of.workspace, clock: heldClock(of.workspace) };
 }
 
 /** What hears the parts made again. */

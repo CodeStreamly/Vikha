@@ -143,3 +143,13 @@ export function record(
 export function logged<A extends string>(change: Change<A>, at: string): LogEntry<A> {
   return { at, by: change.by, action: change.action, summary: change.summary.trim(), comment: change.comment.trim() };
 }
+
+/** What a kept thing says, without these of its fields: which one it is, and its history. */
+export function without<Kept extends object, Left extends keyof Kept>(
+  kept: Kept,
+  left: readonly Left[],
+): Omit<Kept, Left> {
+  const said = { ...kept };
+  for (const name of left) Reflect.deleteProperty(said, name);
+  return said;
+}

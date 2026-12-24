@@ -4,17 +4,14 @@
  * The time off the invented studio's people asked for when the demo was made, each through its use case: every one asks
  * for their own, and the PM decides on some of it.
  */
-import { ROLE_TEMPLATES, type KeptTimeOff, type TimeOffAction } from '@vikha/domain';
+import type { KeptTimeOff, TimeOffAction } from '@vikha/domain';
+import { DEMO_ASKER } from './demoSources.ts';
 import { keepTimeOff, type TimeOffAsked, type TimeOffSources } from './keptTimeOff.ts';
-import type { Clock, DemoContent, DemoRequest, TeamSource, TimeOffStore } from './ports.ts';
-import type { PlanService } from './refresh.ts';
+import type { Clock, DemoContent, DemoRequest } from './ports.ts';
 
-/** The parts the time off is asked for through. */
-export interface AskingParts {
-  readonly plans: PlanService;
-  readonly timeOff: TimeOffStore;
+/** What the time off is asked for through: what time off is kept with, the clock saying the day too. */
+interface AskingSources extends TimeOffSources {
   readonly clock: Clock;
-  readonly team: TeamSource;
 }
 
 /** One step of a request: who takes it, what it is, in words. */
@@ -33,14 +30,11 @@ function decisionOn({ decided }: DemoRequest, seat: string): Step | null {
 }
 
 /** Ask for the demo's time off as each person, and decide on it as the PM, for this reason. */
-export async function askDemo(parts: AskingParts, content: DemoContent, comment: string): Promise<void> {
-  const { plans, timeOff, clock, team } = parts;
-  const copy = { held: () => null, team: () => team.read() };
-  const sources: TimeOffSources = { plans, timeOff, clock, copy };
-  const who = { asker: { access: ROLE_TEMPLATES.owner, email: null }, role: 'owner' as const };
+export async function askDemo(sources: AskingSources, content: DemoContent, comment: string): Promise<void> {
+  const who = { asker: DEMO_ASKER, role: 'owner' as const };
   const take = (step: Step, of: TimeOffAsked): Promise<KeptTimeOff> =>
     keepTimeOff(sources, of, { ...who, change: { ...step, comment } });
-  for (const request of content.requests(clock.today())) {
+  for (const request of content.requests(sources.clock.today())) {
     const { off } = request;
     const asking = { by: off.person, action: 'timeOff.ask', summary: 'Asked for time off' } as const;
     const { id, log } = await take(asking, { id: null, seen: 0, off });

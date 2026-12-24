@@ -8,7 +8,7 @@ import type { WorkspaceExport } from '@vikha/domain';
 import { exported } from '../domain/exporting.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { viewerOf, type Asker } from './author.ts';
-import { heldClock } from './copyParts.ts';
+import { workspaceSources, type WorkspaceGiven } from './copyParts.ts';
 import type { Clock } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { CopyWorkspace } from './workspace.ts';
@@ -23,12 +23,8 @@ interface ExportSources {
 }
 
 /** The sources of one workspace's file, over whichever workspace the copy holds at each export. */
-export function exportSources(of: {
-  readonly plan: PlanService;
-  readonly workspace: CopyWorkspace;
-  readonly version: string;
-}): ExportSources {
-  return { plans: of.plan, copy: of.workspace, clock: heldClock(of.workspace), version: of.version };
+export function exportSources(of: WorkspaceGiven<CopyWorkspace> & { readonly version: string }): ExportSources {
+  return { ...workspaceSources(of), version: of.version };
 }
 
 /**
