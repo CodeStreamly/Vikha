@@ -232,9 +232,9 @@ test('a tab that closes is followed no more, and leaves no timer behind', async 
   const open = [followed.feed.followers, vi.getTimerCount()];
   await events.leave();
   await vi.waitFor(() => {
-    assert.equal(followed.feed.followers, 0);
+    assert.deepEqual([followed.feed.followers, vi.getTimerCount()], [0, 0]);
   });
-  assert.deepEqual([open, vi.getTimerCount(), followed.reports.reports], [[1, 2], 0, []]);
+  assert.deepEqual([open, followed.reports.reports], [[1, 2], []]);
 });
 
 test('the streams end when the server is about to close', async () => {
