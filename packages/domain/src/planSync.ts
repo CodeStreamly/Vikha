@@ -7,8 +7,18 @@
  * Absent from a plan that cannot go stale: no task source is connected, or its tasks are invented.
  */
 
-/** How the task source's pulls go: the time zone `asOf` is in, and why the last pull failed, in plain words. */
+/** The kinds of failure to read the task source. */
+export const PULL_FAILURES = ['signIn', 'access', 'missing', 'busy', 'silent', 'unreadable', 'other'] as const;
+
+/** A kind of failure to read the task source. */
+export type PullFailure = (typeof PULL_FAILURES)[number];
+
+/**
+ * How the task source's pulls go: the time zone `asOf` is in, and why the last pull failed, its kind for the page to say
+ * in the person's language and plain English words for whoever has none for the kind.
+ */
 export interface PlanSync {
   timezone: string;
+  failure?: PullFailure;
   error?: string;
 }

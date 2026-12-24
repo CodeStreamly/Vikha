@@ -26,7 +26,7 @@ export { keptProblems } from './problemFilter.ts';
 export { problemsOf } from './problems.ts';
 export { areaOfRule, factsOfProblem, openProblems } from './problemDecisions.ts';
 export { problemSettingsOf } from './problemSettings.ts';
-export type * from './planSync.ts';
+export * from './planSync.ts';
 export type * from './project.ts';
 export { filterPlan, isFiltering, type LeftOut, type PlanFilter } from './planFilter.ts';
 export type * from './settings.ts';
@@ -48,6 +48,7 @@ export {
   type AccessLevel,
   type AccessRole,
   type MemberAccess,
+  type MemberRights,
   type MemberState,
   type ProjectsSeen,
   type WorkspaceMember,

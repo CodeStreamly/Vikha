@@ -58,6 +58,7 @@ export function makePropDeps(heard: unknown[] = []): PropDeps {
     },
     onPaymentSave: unused,
     onCostSave: unused,
+    onProjectSave: unused,
     onProblemSave: unused,
     onMarkSave: unused,
     onProfileSave: unused,

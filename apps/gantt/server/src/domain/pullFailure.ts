@@ -7,13 +7,9 @@
  * may name an address, an account or a person
  */
 
-/** The kinds of failure to read the task source. */
-export const PULL_FAILURES = ['signIn', 'access', 'missing', 'busy', 'silent', 'unreadable', 'other'] as const;
+import type { PullFailure } from '@vikha/domain';
 
-/** A kind of failure to read the task source. */
-export type PullFailure = (typeof PULL_FAILURES)[number];
-
-/** The words of each kind, as the page puts them after «Last error:». */
+/** The words of each kind, for whoever has none of their own for it. */
 const WORDS: Readonly<Record<PullFailure, string>> = {
   signIn: 'the access token has expired or was revoked',
   access: 'the tracker account may not read the project',

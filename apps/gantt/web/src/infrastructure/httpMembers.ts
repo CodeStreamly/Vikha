@@ -14,11 +14,12 @@ import {
   type AccessLevel,
   type AccessRole,
   type MemberAccess,
+  type MemberRights,
   type MemberState,
   type WorkspaceMember,
 } from '@vikha/domain';
 import type { MembersStore } from '../application/ports.ts';
-import { fieldOf, jsonRequest, listedIn, oneOf, readRequest } from './serverAnswer.ts';
+import { fieldOf, isTextOrNull, jsonRequest, listedIn, oneOf, readRequest } from './serverAnswer.ts';
 import type { Fetch } from './serverAnswer.ts';
 
 /** The roles the page knows. */
@@ -60,13 +61,18 @@ function accessOf(value: unknown): MemberAccess | null {
   return { ...(areas === undefined ? {} : { areas }), ...(projects === undefined ? {} : { projects }) };
 }
 
-/** The member a value holds, when every field is there with its type. */
-export function memberOf(value: unknown): WorkspaceMember | null {
-  const [email, person] = [fieldOf(value, 'email'), fieldOf(value, 'person')];
+/** The rights a value holds, when every field is there with its type. */
+export function rightsOf(value: unknown): MemberRights | null {
   const [role, state] = [oneOf(ROLES, fieldOf(value, 'role')), oneOf(STATES, fieldOf(value, 'state'))];
   const access = accessOf(fieldOf(value, 'access'));
-  if (typeof email !== 'string' || !(typeof person === 'string' || person === null)) return null;
-  return role === null || state === null || access === null ? null : { email, person, role, access, state };
+  return role === null || state === null || access === null ? null : { role, access, state };
+}
+
+/** The member a value holds, when every field is there with its type. */
+export function memberOf(value: unknown): WorkspaceMember | null {
+  const [email, person, rights] = [fieldOf(value, 'email'), fieldOf(value, 'person'), rightsOf(value)];
+  if (rights === null || typeof email !== 'string' || !isTextOrNull(person)) return null;
+  return { email, person, ...rights };
 }
 
 /** GET lists the members, PUT sets one's access. */

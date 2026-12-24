@@ -87,10 +87,10 @@ export function openedAgain(before: Opened, plan: PulledPlan): Opened {
  * Refresh (and retry): pull the tasks and hand GanttApp the new plan.
  *
  * @remarks
- * The plan carries its own times (`asOf`, `paymentsAsOf`). Rejects when the pull fails, so GanttApp keeps the plan it
+ * The plan carries its own times (`asOf`, `paymentsAsOf`) and the zone they are in (`sync`). Rejects when the pull fails, so GanttApp keeps the plan it
  * has; with no task source connected, with a {@link NotConnectedError}, which GanttApp says calmly.
  */
 export async function refresh(source: PlanSource): Promise<Refreshed> {
-  const { sync, ...plan } = await source.refresh();
-  return { data: prepare(plan), ...(sync && { sync }) };
+  const plan = await source.refresh();
+  return { data: prepare(plan), ...(plan.sync && { sync: plan.sync }) };
 }

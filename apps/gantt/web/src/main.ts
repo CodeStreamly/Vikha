@@ -17,15 +17,13 @@ import { httpChanges } from './infrastructure/httpChanges.ts';
 import { presenceIn, pulseIn, windowsIn } from './presentation/watching.ts';
 import { openClients } from './presentation/connections.ts';
 import { open, refresh } from './application/loadPlan.ts';
-import { httpDecisions } from './infrastructure/httpDecisions.ts';
 import { savingProps } from './presentation/savingProps.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
 import { VersionWatch } from './application/versionWatch.ts';
 import { httpUpdates } from './infrastructure/httpUpdates.ts';
 import { versionProps } from './presentation/versionProps.ts';
-import { httpPayments } from './infrastructure/httpPayments.ts';
 import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
-import { httpProfile } from './infrastructure/httpProfile.ts';
+import { httpKept } from './infrastructure/httpKept.ts';
 import { httpProblems } from './infrastructure/httpProblems.ts';
 import { ProblemsKeeper } from './application/problems.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
@@ -68,8 +66,7 @@ const source = httpPlanSource(fetchHere);
 const settings = httpSettings(fetchHere);
 const keeper = new SettingsKeeper(settings);
 const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), { settings: keeper, reporter });
-/** Where what GanttApp saves is kept: the money, the decisions about the problems, the viewer's name and photo. */
-const kept = { money: httpPayments(fetchHere), decisions: httpDecisions(fetchHere), profile: httpProfile(fetchHere) };
+const kept = httpKept(fetchHere);
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
 const members = httpMembers(fetchHere);
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), `${window.location.origin}/mcp`);
@@ -132,8 +129,8 @@ const ownerActs: OwnerActs = {
   redraw: switcherWiring.redraw,
 };
 
-/** What the page shows of the person who entered: who they are in the tracker, and the workspaces they entered. */
-interface Entered {
+/** What the page shows of the person who entered: who they are in the tracker, their workspaces, a sign-in refused. */
+interface Entered extends Pick<SignedInHere, 'refusal'> {
   readonly offer: MatchOffer | null;
   readonly workspaces: EnteredWorkspaces;
 }
@@ -143,7 +140,8 @@ function signedInHere(session: PageSession, entered: Entered): SignedInHere | nu
   if (session.person === null) return null;
   const tracker = matchProps(entered.offer, keepMatch);
   const switcher = switcherOf(() => entered.workspaces.rows(), { ...switcherWiring, ways: session.ways });
-  return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker, switcher };
+  const { refusal } = entered;
+  return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker, switcher, refusal };
 }
 
 /** The parts only the page opened for a person has, and what it shows even over an open window; the rest are the page's own keepers. */
@@ -207,13 +205,13 @@ function sayWho(session: PageSession): void {
 }
 
 /** Right after entering, «Which of these is you?» once, when the copy pulls a tracker; else the plan. */
-async function openEntered(session: PageSession): Promise<void> {
+async function openEntered(session: PageSession, refusal: string | null): Promise<void> {
   const [offer, rows] =
     session.person === null
       ? [null, null]
       : await Promise.all([readMatch(matches, reporter), readWorkspaces(workspaces.source, reporter)]);
   if (!mustMatch(offer)) {
-    openPlan(session, { offer, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
+    openPlan(session, { offer, refusal, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
     return;
   }
   mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });
@@ -240,6 +238,6 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
     invite: (invited) => void mountInvitation(window, invited, invitations),
     make: (person) => void openSteps(person),
     join: (person) => void openFirstVisit(person),
-    open: (entered) => void openEntered(entered),
+    open: (entered, refusal) => void openEntered(entered, refusal),
   });
 });

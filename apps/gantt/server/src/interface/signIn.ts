@@ -166,8 +166,8 @@ function accountOf(found: Found | null): string | null {
 }
 
 /**
- * The person as the page is told, in the workspace the request is served from: their role there; the photo of the
- * account they came with is their teammates' to see from now on.
+ * The person as the page is told, in the workspace the request is served from: their role and their own rights there;
+ * the photo of the account they came with is their teammates' to see from now on.
  */
 async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown> {
   const services = await served.forPerson(found.person.email, found.asked);
@@ -175,7 +175,7 @@ async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown
     await photoOfEntered({ copy: services.workspace, profiles: services.profiles }, found.person);
   const { entry, signIn } = services;
   const person = await (found.name === null ? signIn?.viewer(found.person) : entry.viewer(found.name));
-  return person ? toldOf(person) : null;
+  return person ? toldOf(services, person) : null;
 }
 
 /** The ways into the copy the request may use, and what a browser that took none is told. */

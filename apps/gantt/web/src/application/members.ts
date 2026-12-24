@@ -8,7 +8,7 @@
  * no card on it by that email. The keeper remembers the last list the server gave, so a change GanttApp reports is sent
  * for the right email.
  */
-import type { WorkspaceMember as ServerMember } from '@vikha/domain';
+import type { MemberRights, WorkspaceMember as ServerMember } from '@vikha/domain';
 import type { MemberAccess, MemberChange, WorkspaceMember } from '../../../design-system/index.d.ts';
 import { orReported } from './fallback.ts';
 import type { ErrorReporter, MembersStore } from './ports.ts';
@@ -22,31 +22,40 @@ function accessShown({ areas, projects }: ServerMember['access']): MemberAccess 
   };
 }
 
-/** A member as GanttApp shows them: by their place on the team, or by their email while they have none. */
-function shown({ person, email, role, access, state }: ServerMember): WorkspaceMember {
-  return { person, ...(person === null ? { email } : {}), role, access: accessShown(access), state };
-}
-
 /** Who is looking: their address (null: entered by name) and who the page knows them as on the plan (null: nobody). */
 type Looking = Pick<SignedInPerson, 'email' | 'member'>;
 
+/** Rights as GanttApp shows them: under a place on the team, or under an email while there is none. */
+function shownAs({ email, member }: Looking, { role, access, state }: MemberRights): WorkspaceMember {
+  const named = member === null && email !== null ? { email } : {};
+  return { person: member, ...named, role, access: accessShown(access), state };
+}
+
+/** A member as GanttApp shows them. */
+function shown({ person, email, ...rights }: ServerMember): WorkspaceMember {
+  return shownAs({ member: person, email }, rights);
+}
+
+/** The person's own row as GanttApp is handed it, whether or not they may see the others'; null for one with no rights. */
+export function ownRow({ rights, ...looking }: Looking & Pick<SignedInPerson, 'rights'>): WorkspaceMember | null {
+  return rights === null ? null : shownAs(looking, rights);
+}
+
 /**
- * The members as this person's GanttApp is to have them, so it finds their own rights and nobody else's.
+ * The members as this person's GanttApp is to list them: their own row under who the page knows them as, so it is told
+ * from the others'.
  *
  * @remarks
- * GanttApp finds the person looking by who the page knows them as, and takes the first member off the team for one it
- * knows as nobody. So where the team does not have them as that person (no card, a card made since the page opened, a
- * tracker person they said they are), their own row comes first under it, in place of any other row of that person; and
- * for somebody known as nobody whose row is not listed, those off the team are left out.
+ * The team may have them as somebody else: with no card, with a card made since the page opened, or as the tracker's
+ * person they said they are, whose own row then leaves the list.
  */
 function seenBy(looking: Looking | null, kept: readonly ServerMember[]): readonly ServerMember[] {
-  if (looking === null) return kept;
-  const { email, member } = looking;
-  const own = kept.find((one) => one.email === email?.toLowerCase());
-  if (own === undefined) return member === null ? kept.filter(({ person }) => person !== null) : kept;
-  if (member !== null && own.person === member) return kept;
-  const others = kept.filter((one) => one !== own && (one.person === null || one.person !== member));
-  return [{ ...own, person: member }, ...others];
+  const own = kept.find((one) => one.email === looking?.email?.toLowerCase());
+  if (looking === null || own === undefined || own.person === looking.member) return kept;
+  const { member } = looking;
+  return kept
+    .filter((one) => one === own || one.person === null || one.person !== member)
+    .map((one) => (one === own ? { ...own, person: member } : one));
 }
 
 /** The server's record of the member a change is of: by their place on the team, or by their email while they have none. */

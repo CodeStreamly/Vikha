@@ -36,10 +36,10 @@ test('a part-day absence takes its hours from the day it starts, summed on one d
   assert.deepEqual(normsOf([part(3, '2026-12-09'), makeTimeOff()]), [40, 32]);
 });
 
-test('with no weekly norm a part-day absence takes up to eight hours, and the norm stays at zero', () => {
+test('a person with no weekly norm has the usual forty hours, and a part-day absence takes up to eight of them', () => {
   const absent = makeTimeOff({ hours: 9 });
   assert.deepEqual(normsOf([absent], 100, makePerson({ norm: 0 })), [22.2, 13.7]);
-  assert.deepEqual(normsOf([absent], undefined, makePerson({ norm: 0 })), [0, 0]);
+  assert.deepEqual(normsOf([absent], undefined, makePerson({ norm: 0 })), [40, 32]);
 });
 
 test('hours a month spread over the month’s working days, a week across two months taking its share of each', () => {

@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { EventReader, followedOver } from '../changing.ts';
 import { MemoryMembers } from '../copying.ts';
@@ -55,6 +56,21 @@ test('AC1: one who sees the people is sent a member off the team by their email'
           makeRow({ email: makeEmail('omar'), person: null, role: 'finance', state: 'invited' }),
         ],
       },
+    ],
+  );
+});
+
+test('#457: the session says what the person themselves may do, whether they may see the people or not', async () => {
+  const session = z.object({ person: z.object({ rights: z.unknown() }) });
+  const rightsOf = async (dana: WorkspaceMember): Promise<unknown> => {
+    const send = await asDana(makeEmail('nadia'), await makeKept(dana, makeOmar()));
+    return session.parse((await send('/api/session'))[1]).person.rights;
+  };
+  assert.deepEqual(
+    [await rightsOf(makeDana('none')), await rightsOf(makeDana('view'))],
+    [
+      { role: 'member', access: { areas: { people: 'none' } }, state: 'active' },
+      { role: 'member', access: { areas: { people: 'view' } }, state: 'active' },
     ],
   );
 });

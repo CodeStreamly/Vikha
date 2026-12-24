@@ -36,9 +36,9 @@ void test('nobody yet is asked for a name on their own machine and to sign in on
   );
 });
 
-void test('a person already in whose sign-in from the switcher was refused: its reason leaves the address before the copy opens', () => {
+void test('#453: a person already in whose sign-in from the switcher was refused is told why as the copy opens, once', () => {
   const session = { person: makeSignedInPerson(), ways: ['google', 'name'], names: [] };
-  assert.deepEqual(arrivedAt(session, REFUSED), ['rewrite /', 'open for Dana Reyes']);
+  assert.deepEqual(arrivedAt(session, REFUSED), ['rewrite /', 'open for Dana Reyes, saying The person cancelled']);
 });
 
 void test('a screen that shows the reason is left to take it out of the address itself', () => {

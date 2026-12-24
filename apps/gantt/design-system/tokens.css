@@ -230,7 +230,7 @@
   --lh-56: 56px;
   --lh-120: 120px;
   --lh-48: 48px;
-  --bp-min: 960px;
+  --bp-tablet: 960px;
   --bp-narrow: 1180px;
   --bp-compare: 1300px;
   --bp-wide: 1920px;
@@ -274,7 +274,7 @@
   --hit-min: 24px;
   --focus-w: 2px;
   --focus-offset: 2px;
-  --app-min-w: 960px;
+  --app-min-w: 320px;
   --scale-tier-h: 24px;
   --scale-day-h: 36px;
   --grid-head-h: 49px;
@@ -405,6 +405,7 @@
   --fs-13: 13px;
   --fs-14: 14px;
   --fs-15: 15px;
+  --fs-16: 16px;
   --fs-20: 20px;
   --fs-24: 24px;
   --fs-32: 32px;

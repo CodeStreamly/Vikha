@@ -8,6 +8,7 @@
  * set up or not; there the person may sign in with Google instead, when it is. A copy on the internet signs in only
  * (`mustSignIn`). No password: the machine the copy runs on is its lock.
  */
+import { canDo } from '@vikha/domain';
 import type { ErrorReporter } from './ports.ts';
 import type { PageSession, SessionSource } from './session.ts';
 
@@ -44,22 +45,11 @@ export function signsIn(session: PageSession): boolean {
 }
 
 /**
- * Whether the page is drawn with the members' access: when somebody signed in to a copy that has a sign-in, but the
- * owner who is not on the team.
- *
- * @remarks
- * GanttApp finds the viewer among the members by their place on the team and shows one it does not find a client's
- * view; without a list the workspace is its owner's alone. So an owner with no place there, as in every new workspace
- * before its tracker is connected, gets no list and sees all of it. On a copy with no sign-in whoever enters is the
- * owner.
- *
- * @knownIssue design - an owner off the team is offered no «Team and access»: GanttApp finds the person looking only
- * by their place on the team (#457)
+ * Whether the page asks for the workspace's members: when whoever signed in may see the people, on a copy that has a
+ * sign-in (one without has no members to list).
  */
 export function readsMembers(session: PageSession): boolean {
-  const { person } = session;
-  if (person === null || !signsIn(session)) return false;
-  return person.role !== 'owner' || person.member !== null;
+  return signsIn(session) && canDo(session.person?.rights ?? null, 'people');
 }
 
 /** What entering needs: the server's entering, its session, where failures go. */

@@ -12,6 +12,7 @@
  * the ways and `email`, their account's.
  */
 import type { Outsider, PageSession, SessionSource, SignedInPerson, WorkspaceRole } from '../application/session.ts';
+import { rightsOf } from './httpMembers.ts';
 import { fieldOf, isTextOrNull } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
@@ -47,9 +48,15 @@ function roleOf(person: unknown): WorkspaceRole | null {
   return role === 'owner' || role === 'member' ? role : null;
 }
 
-/** The person, when the answer names them with a name, an email or null, a member id or null, a role, and a photo or null. */
+/**
+ * The person, when the answer names them with a name, an email or null, a member id or null, a role, and a photo or null.
+ *
+ * @remarks
+ * Rights the page cannot read are none, so it offers nothing the server may refuse.
+ */
 function personOf(body: unknown): SignedInPerson | null {
   const person = fieldOf(body, 'person');
+  const rights = rightsOf(fieldOf(person, 'rights'));
   const [name, email, member, role, picture] = [
     fieldOf(person, 'name'),
     fieldOf(person, 'email'),
@@ -58,7 +65,7 @@ function personOf(body: unknown): SignedInPerson | null {
     fieldOf(person, 'picture'),
   ];
   if (typeof name !== 'string' || !isTextOrNull(email) || role === null) return null;
-  return isTextOrNull(member) && isTextOrNull(picture) ? { name, email, member, role, picture } : null;
+  return isTextOrNull(member) && isTextOrNull(picture) ? { name, email, member, role, picture, rights } : null;
 }
 
 /** The copy's own address, when the answer says no workspace has the one asked at; else null. */

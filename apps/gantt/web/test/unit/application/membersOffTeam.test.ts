@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Members with no card on the team, on the page: a change of one goes to the server by their address, and the person
- * looking is always found by GanttApp as themselves, on the team or off it, never as somebody else off it.
+ * looking is handed to GanttApp by a row of their own, on the team or off it, and listed as who the page knows them as.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorkspaceMember as ServerMember } from '@vikha/domain';
-import { MembersKeeper } from '../../../src/application/members.ts';
+import { MembersKeeper, ownRow } from '../../../src/application/members.ts';
 import type { MembersStore } from '../../../src/application/ports.ts';
 import { makeEmail } from '../../fixtures.ts';
+import { makeRights } from '../../signingIn.ts';
 
 /** Omar on no card of the team, finance, as the server sends him. */
 function makeOmar(over: Partial<ServerMember> = {}): ServerMember {
@@ -87,36 +88,41 @@ void test('AC3: a save answered once the card is on the team keeps the row it wa
   );
 });
 
-void test('AC2: one off the team looking is the first off it, as GanttApp knows them by nobody', async () => {
-  assert.deepEqual(await rowsFor({ email: makeEmail('Omar'), member: null }, [makeDana(), makeLina(), makeOmar()]), [
-    OMARS,
-    DANAS,
-    LINAS,
-  ]);
-});
-
-void test('AC2: one off the team who said who they are in the tracker has their own rights under that person', async () => {
-  const viewer = { email: makeEmail('omar'), member: 'dev-1' };
+void test('AC2: one off the team who said who they are in the tracker is listed under that person, who leaves', async () => {
+  const viewer = { email: makeEmail('Omar'), member: 'dev-1' };
   assert.deepEqual(await rowsFor(viewer, [makeDana(), makeLina(), makeOmar()]), [
-    ['dev-1', undefined, 'finance'],
     LINAS,
+    ['dev-1', undefined, 'finance'],
   ]);
 });
 
 void test('AC3: one whose card came after they opened the page stays who the page knows them as', async () => {
   const listed = [makeLina(), makeOmar({ person: 'dev-7' })];
-  assert.deepEqual(await rowsFor({ email: makeEmail('omar'), member: null }, listed), [OMARS, LINAS]);
+  assert.deepEqual(await rowsFor({ email: makeEmail('omar'), member: null }, listed), [LINAS, OMARS]);
 });
 
-void test('one on the team looking sees everyone in the server’s order', async () => {
+void test('whoever looks, on the team, off it or with no address, sees everyone in the server’s order', async () => {
   const listed = [makeOmar(), makeDana(), makeLina()];
-  assert.deepEqual(await rowsFor({ email: makeEmail(), member: 'dev-1' }, listed), [OMARS, DANAS, LINAS]);
+  const lookers = [
+    { email: makeEmail(), member: 'dev-1' },
+    { email: makeEmail('omar'), member: null },
+    { email: null, member: null },
+  ];
+  const everyone = [OMARS, DANAS, LINAS];
+  assert.deepEqual(await Promise.all(lookers.map((looker) => rowsFor(looker, listed))), [everyone, everyone, everyone]);
 });
 
-void test('one with no address of their own is never taken for another off the team', async () => {
-  const listed = [makeDana(), makeOmar()];
+void test('#457: one’s own row is under their place on the team or their address, with none, and none without rights', () => {
+  const rights = makeRights({ role: 'finance', access: { areas: { people: 'none' }, projects: ['site'] } });
+  const access = { areas: { people: 'none' }, projects: ['site'] };
+  const row = { person: null, role: 'finance', access, state: 'active' };
   assert.deepEqual(
-    [await rowsFor({ email: null, member: null }, listed), await rowsFor({ email: null, member: 'dev-1' }, listed)],
-    [[DANAS], [DANAS, OMARS]],
+    [
+      ownRow({ email: makeEmail('omar'), member: null, rights }),
+      ownRow({ email: makeEmail('omar'), member: 'dev-7', rights }),
+      ownRow({ email: null, member: null, rights }),
+      ownRow({ email: makeEmail('omar'), member: null, rights: null }),
+    ],
+    [{ ...row, email: makeEmail('omar') }, { ...row, person: 'dev-7' }, row, null],
   );
 });

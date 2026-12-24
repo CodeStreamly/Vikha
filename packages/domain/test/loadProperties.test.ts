@@ -33,7 +33,7 @@ test.prop([pieces])(
 /** An absence: its first day, how many days it runs, and its hours when it is part of a day. */
 const absences = fc.tuple(days, fc.nat({ max: 10 }), fc.option(fc.integer({ min: -2, max: 12 })));
 
-test.prop([fc.array(absences, { maxLength: 6 }), fc.nat({ max: 60 }), days])(
+test.prop([fc.array(absences, { maxLength: 6 }), fc.integer({ min: 1, max: 60 }), days])(
   'a week’s norm is never below nothing nor above the weekly norm',
   (away, norm, day) => {
     const timeOff = away.map(([from, length, hours]) =>

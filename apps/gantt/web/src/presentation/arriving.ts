@@ -7,10 +7,8 @@
  * the copy itself.
  *
  * @remarks
- * A sign-in started from the workspace switcher and refused comes back to a person who is still in. The sign-in screens
- * show its reason; the copy has no part that can, so there the reason only leaves the address.
- *
- * @knownIssue design - a sign-in refused after the workspace switcher is not told to the person (#453)
+ * A sign-in started from the workspace switcher and refused comes back to a person who is still in: the copy opens and
+ * says the reason once, as the sign-in screens do.
  */
 import { mustSignIn, type PageSession, type SignedInPerson } from '../application/session.ts';
 import { mustSayWho } from '../application/who.ts';
@@ -29,7 +27,8 @@ interface Screens<W> {
   readonly make: (person: SignedInPerson) => void;
   /** Who just joined says how their teammates see them; then the copy opens. */
   readonly join: (person: SignedInPerson) => void;
-  readonly open: (session: PageSession) => void;
+  /** The copy itself, saying why the sign-in that ended here was refused; null when none was. */
+  readonly open: (session: PageSession, refusal: string | null) => void;
 }
 
 /** The page the address asks for in place of the copy, for a person who is in; null when it asks for none. */
@@ -46,8 +45,5 @@ export function arrive<W extends Address>(window: W, session: PageSession, scree
   else if (mustSayWho(session)) screens.sayWho(session);
   else if (mustSignIn(session)) screens.signIn(window, session);
   else if (session.person !== null && aside !== null) aside(session.person);
-  else {
-    takeRefusal(window);
-    screens.open(session);
-  }
+  else screens.open(session, takeRefusal(window));
 }

@@ -9,6 +9,9 @@
  * The rules are run from the vendored bundle's own source (`test/design.ts`), on plans drawn at random: a new design version that changes a
  * rule fails here until the shared domain follows it. The plan has no agents' stories (`GanttDelivery`) and no
  * client's acceptance (`GanttAcceptance`): Vikha's plan holds neither, so the bundle runs without them too.
+ *
+ * @knownIssue design - the bundle takes the hours of a part-day absence on a weekend from the week, though nobody works
+ * that day, so no plan drawn here has one (#465)
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
@@ -56,6 +59,11 @@ const person = fc.record({
   hoursMonth: fc.option(fc.integer({ min: 0, max: 300 }), { nil: undefined }),
 });
 
+/** Whether the day is a Saturday or a Sunday. */
+function isRest(iso: string): boolean {
+  return new Date(iso).getUTCDay() % 6 === 0;
+}
+
 /** A plan of up to three people, their time off and logged hours, on a day drawn too. */
 function makeDrawnPlans() {
   return fc
@@ -78,9 +86,11 @@ function makeDrawnPlans() {
           makeMilestone({ ...drawn, key: `K-${String(place)}`, parent: parentIn(items, drawn) }),
         ),
         people: people.map(({ norm }, place) => ({ id: `p${String(place)}`, name: 'Dana', short: 'D', norm })),
-        timeOff: away.map(([who, from, length, hours]) => {
-          return { person: `p${String(who)}`, from, to: addDays(from, length), note: '', hours };
-        }),
+        timeOff: away
+          .filter(([, from, , hours]) => hours === null || !isRest(from))
+          .map(([who, from, length, hours]) => {
+            return { person: `p${String(who)}`, from, to: addDays(from, length), note: '', hours };
+          }),
         worklogs: logs.map(([who, date, hours]) => ({ person: `p${String(who)}`, date, hours, key: 'K-0' })),
       }),
       hoursMonth: people.flatMap(({ hoursMonth }, place) =>

@@ -15,7 +15,14 @@ function makeOpened(sync?: PulledPlan['sync']): Opened {
 }
 
 /** How the pulls go after a failure. */
-const FAILED = { timezone: 'Europe/Kyiv', error: 'the access token has expired or was revoked' };
+const FAILED = {
+  timezone: 'Europe/Kyiv',
+  failure: 'signIn',
+  error: 'the access token has expired or was revoked',
+} as const;
+
+/** The same failure as GanttApp is told it. */
+const WHY = { kind: 'signIn', message: 'the access token has expired or was revoked' };
 
 /** The watch at 20:00 UTC on 3 Dec 2026, and a refresh through it that brings this. */
 function makeWatch() {
@@ -33,11 +40,12 @@ void test("AC1: the time now is on the clock the plan's times are written by, wh
   );
 });
 
-void test('AC2: the reason of the last failure goes to GanttApp as the server said it; none is null', () => {
+void test('AC2: the kind of the last failure goes to GanttApp with the server’s words; none is null', () => {
   const { props } = makeWatch();
+  const unsorted = { timezone: 'UTC', error: 'the tracker did not answer' };
   assert.deepEqual(
-    [props(makeOpened(FAILED)).syncError, props(makeOpened({ timezone: 'UTC' })).syncError],
-    ['the access token has expired or was revoked', null],
+    [FAILED, unsorted, { timezone: 'UTC' }].map((sync) => props(makeOpened(sync)).syncError),
+    [WHY, 'the tracker did not answer', null],
   );
 });
 
@@ -48,10 +56,7 @@ void test('AC4: a refresh that brings fresh data takes the reason away on the ne
   await assert.rejects(refreshing(() => Promise.reject(new Error('Tracker down')))(), /Tracker down/u);
   const afterFailure = props(opened).syncError;
   await refresh({ timezone: 'Europe/Kyiv' });
-  assert.deepEqual(
-    [afterFailure, props(opened).syncError, props(opened).syncError],
-    ['the access token has expired or was revoked', null, null],
-  );
+  assert.deepEqual([afterFailure, props(opened).syncError, props(opened).syncError], [WHY, null, null]);
 });
 
 void test('AC4: a plan opened again after a refresh is the newer word: its failure is told', async () => {

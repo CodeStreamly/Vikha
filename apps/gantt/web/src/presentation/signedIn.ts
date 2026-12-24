@@ -6,6 +6,8 @@
  * tracker.
  */
 import type { GanttAppProps, Workspace } from '../../../design-system/index.d.ts';
+import { ownRow } from '../application/members.ts';
+import type { SignedInPerson } from '../application/session.ts';
 import type { WorkspaceRow } from '../application/workspaces.ts';
 import type { SwitcherHere } from './switcher.ts';
 
@@ -21,12 +23,16 @@ export interface SignedInHere {
   readonly email: string | null;
   /** Their role in the workspace open, as the server says it. */
   readonly role: 'owner' | 'member';
+  /** What they may see and change there. */
+  readonly rights: SignedInPerson['rights'];
   /** Where they are signed in: this copy's host. */
   readonly place: string;
   readonly onSignOut: () => void;
   /** Who they are in the tracker, for their own menu (presentation/match.ts); empty when nothing is offered. */
   readonly tracker: Pick<GanttAppProps, 'match'>;
   readonly switcher: SwitcherHere;
+  /** Why the sign-in they came back from was refused, said once over the plan; null when none was. */
+  readonly refusal: string | null;
 }
 
 /** The workspace shown when the list could not be read: the one open, named by the copy's host. */
@@ -61,14 +67,18 @@ function listed(signedIn: SignedInHere): Pick<GanttAppProps, 'workspaces' | 'wor
 }
 
 /**
- * Who is entering, and the workspace switcher with every workspace the browser entered, the person's role in each:
- * the author only when the host knows them, so GanttApp asks otherwise.
+ * Who is entering, and the workspace switcher with every workspace the browser entered, the person's role in each.
+ *
+ * @remarks
+ * The author is named only when the host knows them, so GanttApp asks otherwise. Their own row is how it offers what they
+ * may do, on the team or off it. A refused sign-in they came back from is its one message over the plan.
  */
 export function whoProps(
   signedIn: SignedInHere | null,
 ): Pick<
   GanttAppProps,
   | 'author'
+  | 'member'
   | 'account'
   | 'onSignOut'
   | 'workspaces'
@@ -79,11 +89,13 @@ export function whoProps(
   | 'onAddWorkspace'
   | 'onSignIn'
   | 'match'
+  | 'notice'
 > {
   if (signedIn === null) return {};
   const { opening, onSwitch, onAdd, onSignIn } = signedIn.switcher;
   return {
     ...(signedIn.member === null ? {} : { author: signedIn.member }),
+    member: ownRow(signedIn),
     account: { name: signedIn.name, email: signedIn.email, picture: signedIn.picture },
     onSignOut: signedIn.onSignOut,
     ...listed(signedIn),
@@ -92,5 +104,6 @@ export function whoProps(
     onAddWorkspace: onAdd,
     ...(onSignIn === null ? {} : { onSignIn }),
     ...signedIn.tracker,
+    ...(signedIn.refusal === null ? {} : { notice: { id: 'signIn', text: signedIn.refusal, kind: 'failed' } }),
   };
 }

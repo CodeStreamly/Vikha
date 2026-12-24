@@ -7,6 +7,7 @@
  * On its own machine a copy also offers the way `name`: on the first visit the person types a name (`who.ts`), and
  * the server names them from then on, as it names a person signed in.
  */
+import type { MemberRights } from '@vikha/domain';
 import { orReported } from './fallback.ts';
 import type { ErrorReporter } from './ports.ts';
 
@@ -15,8 +16,8 @@ export type WorkspaceRole = 'owner' | 'member';
 
 /**
  * The person signed in: their name, email (null when they entered by name), their id in the team (null when the team has nobody with that email),
- * their role in the workspace and their account's photo (null when it has none, or they entered by name), as the
- * server says it.
+ * their role in the workspace, their account's photo (null when it has none, or they entered by name) and what they may
+ * do in the workspace (null when they are in none), as the server says it.
  */
 export interface SignedInPerson {
   readonly name: string;
@@ -24,6 +25,7 @@ export interface SignedInPerson {
   readonly member: string | null;
   readonly role: WorkspaceRole;
   readonly picture: string | null;
+  readonly rights: MemberRights | null;
 }
 
 /** A person signed in, at the address of a workspace they are not in: their account's email, null for a name, and why. */

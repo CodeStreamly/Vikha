@@ -6,8 +6,8 @@
  * @remarks
  * The design system's `GanttRules.offDays`, `partOff` and the norm of `weeklyLoad`. The norm is the person's hours a
  * month from Settings, spread over each month's working days (a week across two months takes its share of each), else
- * their weekly norm. A part-day absence takes its hours from the day it starts (none when they are none or below),
- * two on one day summed, at most a working day (the weekly norm over five, eight hours when the person has none).
+ * their weekly norm, forty hours for a person with none. A part-day absence takes its hours from the day it starts (none
+ * when they are none or below), two on one day summed, at most a working day (the weekly norm over five).
  */
 import { dayNumber, monthOf, workingDays } from './days.ts';
 import type { GanttPerson, TimeOffEntry } from './plan.ts';
@@ -37,8 +37,8 @@ interface Away {
 /** Working days in a week: Monday to Friday. */
 const WORKDAYS = 5;
 
-/** Hours of a working day when a person has no weekly norm. */
-const DAY_HOURS_WITHOUT_NORM = 8;
+/** The weekly norm of a person who has none of their own. */
+const USUAL_NORM = 40;
 
 /** A figure to a tenth, as the chart rounds it. */
 export function tenth(value: number): number {
@@ -59,10 +59,15 @@ export function wholeDaysOff(timeOff: readonly Absence[], person: string): Reado
   return days;
 }
 
+/** The person's weekly norm in hours: their own, else the usual one. */
+function normOf({ norm }: Worker): number {
+  return norm > 0 ? norm : USUAL_NORM;
+}
+
 /** The person's time away, from the plan's time off. */
 function awayOf(timeOff: readonly Absence[], person: Worker): Away {
   const hours = new Map<number, number>();
-  const dayHours = person.norm ? person.norm / WORKDAYS : DAY_HOURS_WITHOUT_NORM;
+  const dayHours = normOf(person) / WORKDAYS;
   for (const { from, hours: away } of timeOff.filter((entry) => entry.person === person.id)) {
     if (away === undefined || away === null) continue;
     const day = dayNumber(from);
@@ -104,7 +109,7 @@ export function capacityOf(
     const [offDays, partHours] = awayInWeek(away, monday);
     const hours =
       hoursMonth === undefined
-        ? (person.norm * (WORKDAYS - offDays)) / WORKDAYS
+        ? (normOf(person) * (WORKDAYS - offDays)) / WORKDAYS
         : monthHoursIn(away, monday, hoursMonth);
     return { norm: Math.max(0, tenth(hours - partHours)), offDays, offHours: tenth(partHours) };
   };

@@ -14,6 +14,7 @@ import { makeIcon } from '../../settingUp.ts';
 import {
   fakeWorkspaceSource,
   makeMatchOffer,
+  makeRights,
   makeSignedInHere,
   makeSwitcherHere,
   makeTwoWorkspaceRows,
@@ -110,6 +111,24 @@ void test('the person who entered carries who they are in the tracker to their o
   const tracker = matchProps(makeMatchOffer({ current: 'pm-1' }), () => Promise.resolve());
   const [matched, unmatched] = [whoProps(makeSignedInHere({ tracker })), whoProps(makeSignedInHere())];
   assert.deepEqual([matched.match?.tracker, matched.match?.current, 'match' in unmatched], ['Trackly', 'pm-1', false]);
+});
+
+void test('#457: whoever entered is handed their own row, on the team or off it, whatever their part in it', () => {
+  const rights = makeRights({ role: 'client', access: { projects: ['site'] } });
+  const [onTeam, offTeam] = ['dev-1', null].map((member) => whoProps(makeSignedInHere({ member, rights })).member);
+  const row = { role: 'client', access: { projects: ['site'] }, state: 'active' };
+  assert.deepEqual(
+    [onTeam, offTeam],
+    [
+      { ...row, person: 'dev-1' },
+      { ...row, person: null, email: makeEmail() },
+    ],
+  );
+});
+
+void test('#453: a sign-in they came back from refused is one failed message over the plan; none, no message', () => {
+  const [refused, fine] = [whoProps(makeSignedInHere({ refusal: 'Cancelled' })), whoProps(makeSignedInHere())];
+  assert.deepEqual([refused.notice, 'notice' in fine], [{ id: 'signIn', text: 'Cancelled', kind: 'failed' }, false]);
 });
 
 void test('with nobody signed in the page names no author, so GanttApp asks, and offers no workspace', () => {

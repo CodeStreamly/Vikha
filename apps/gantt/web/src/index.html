@@ -2,7 +2,10 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <title>Vikha</title>
     <!-- The app's icon: the tab's (favicon.ico, the SVG), the phone's home screen, and installing the page as an app. -->
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -37,7 +40,8 @@
     <script src="ds/bundle.js"></script>
   </head>
   <body>
-    <div id="root" style="height: 100vh"></div>
+    <!-- The height of what a phone leaves between its bars, so the menu at the bottom stays in sight. -->
+    <div id="root" style="height: 100dvh"></div>
     <script src="host.js"></script>
   </body>
 </html>

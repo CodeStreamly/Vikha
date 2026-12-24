@@ -9,12 +9,12 @@
  * plan: the plan is built without it and the reason is listed in `notes`. The task source failing on a pull is an error: the caller keeps the last
  * plan and the page says the refresh failed; why it failed is on the plan (`sync`) until a pull works again.
  */
-import type { GanttPlan } from '@vikha/domain';
+import type { GanttPlan, PullFailure } from '@vikha/domain';
 import { PAYMENTS_NOTE } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
 import { knownWith, projectNow, type KnownProject } from '../domain/projects.ts';
 import type { Built } from '../domain/seen.ts';
-import { pullFailureWords, type PullFailure } from '../domain/pullFailure.ts';
+import { pullFailureWords } from '../domain/pullFailure.ts';
 import type { TimeOff } from '../domain/timeOff.ts';
 import { withRecords } from './planRecords.ts';
 import { projectsLearned } from './projects.ts';
@@ -136,8 +136,9 @@ export class PlanService {
   async #synced({ plan, notes, timezone }: Drawn): Promise<Built> {
     const state = await this.#src.tasks.pullState();
     if (state === null) return { plan, notes };
-    const error = state.failure === null ? {} : { error: pullFailureWords(state.failure) };
-    return { plan: { ...plan, sync: { timezone, ...error } }, notes };
+    const { failure } = state;
+    const failed = failure === null ? {} : { failure, error: pullFailureWords(failure) };
+    return { plan: { ...plan, sync: { timezone, ...failed } }, notes };
   }
 
   /** The project of the last plan a record kept under this one is of now: itself, or the one that had its name. */

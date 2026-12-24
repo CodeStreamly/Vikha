@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fee, makeEmail, makePayment, makePaymentLogEntry, makeShared } from '../fixtures.ts';
-import { makeMatchOffer, makeSignedInPerson, makeWorkspaceRow } from '../signingIn.ts';
+import { makeMatchOffer, makeRights, makeSignedInPerson, makeWorkspaceRow } from '../signingIn.ts';
 import { makeConnection, makeConsentAsk } from '../connecting.ts';
 import { makeAutomation, makeKeptSetup, makeWorkspaceChange, makeWorkspaceView } from '../settingUp.ts';
 
@@ -64,20 +64,16 @@ void test('an override changes only its own field', () => {
 });
 
 void test('a person signed in is Dana, dev-1 in the team and its owner, and an override changes only its field', () => {
-  assert.deepEqual(makeSignedInPerson(), {
-    name: 'Dana Reyes',
-    email: 'dana@acme.example',
-    member: 'dev-1',
-    role: 'owner',
-    picture: null,
-  });
-  assert.deepEqual(makeSignedInPerson({ member: null }), {
-    name: 'Dana Reyes',
-    email: 'dana@acme.example',
-    member: null,
-    role: 'owner',
-    picture: null,
-  });
+  const dana = { name: 'Dana Reyes', email: makeEmail(), picture: null, role: 'owner' };
+  const rights = { role: 'owner', access: {}, state: 'active' };
+  assert.deepEqual(
+    [makeSignedInPerson(), makeSignedInPerson({ member: null }), makeRights({ role: 'member' })],
+    [
+      { ...dana, member: 'dev-1', rights },
+      { ...dana, member: null, rights },
+      { ...rights, role: 'member' },
+    ],
+  );
   assert.notEqual(makeSignedInPerson(), makeSignedInPerson());
 });
 

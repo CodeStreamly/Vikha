@@ -8,7 +8,7 @@
  * The design system's list is the one GanttApp makes: `GanttDomain.warnings` less what Settings switches off
  * (`GanttView.onlyVisible`), by the plan with the projects' deadlines from Settings on it (`designedProblems`), and less
  * the charters missing where the plan keeps none ({@link expectedProblems}). It is compared on plans drawn at random, on the demo studio's and on the fixtures'. The
- * order is not compared, and a problem of no task has no `key` here where the design system writes null.
+ * order is not compared, no part-day absence is drawn on a weekend (`loadAndDueDay.test.ts` says why), and a problem of no task has no `key` here where the design system writes null.
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
@@ -153,7 +153,9 @@ function makeDrawnPlans() {
         ...{ today, ...(charters === undefined ? {} : { charters }), ...(marks === undefined ? {} : { marks }) },
         projects: ['site', 'app'].map((id) => ({ id, name: `The ${id}`, priority: 1, team: [] })),
         people: ['p0', 'p1', 'p2'].map((id) => ({ id, name: id, short: id, norm: 40 })),
-        timeOff: away.map(([person, from, hours]) => ({ person, from, to: from, note: '', hours })),
+        timeOff: away
+          .filter(([, from, hours]) => hours === null || new Date(from).getUTCDay() % 6 !== 0)
+          .map(([person, from, hours]) => ({ person, from, to: from, note: '', hours })),
         items: items.map(({ dates, blockedSince, isEndless, ...drawn }, place) =>
           makeMilestone({
             ...drawn,

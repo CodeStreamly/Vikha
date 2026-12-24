@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The strip a person reads when the tasks are old (#128): the vendored GanttApp itself, drawn with the props the page
- * gives it.
+ * The strip a person reads when the tasks are old (#128, #455, #456): the vendored GanttApp itself, drawn with the
+ * props the page gives it.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -20,13 +20,14 @@ interface Case {
   readonly strip?: '' | 'refreshFailed';
   readonly settings?: object;
   readonly screen?: string;
+  readonly lang?: string;
 }
 
 const design = await openDesignSystem();
 
 /** The strips a person reads in this case. */
 function strips({ now, sync = { timezone: 'Europe/Kyiv' }, strip = '', ...at }: Case): string[] {
-  const { window, strips: read } = makeDrawnWindow(design, at.screen);
+  const { window, strips: read } = makeDrawnWindow(design, at.screen, at.lang);
   const draw = mountPage({ ...makePageDeps(window), clock: () => new Date(now) });
   draw({ plan: { ...plan(), ...(sync && { sync }) }, strip, state: 'ready' }, at.settings ?? {});
   return read();
@@ -51,11 +52,28 @@ void test('AC1: the strip is above the content of every screen', () => {
 });
 
 void test('AC2, AC6: the reason is in the strip, which stands in place of the failed refresh’s', () => {
-  const sync = { timezone: 'Europe/Kyiv', error: 'the access token has expired or was revoked' };
+  const sync = { timezone: 'Europe/Kyiv', failure: 'silent' as const, error: 'the tracker did not answer' };
   assert.deepEqual(strips({ now: '2026-12-03T22:40:00Z', sync, strip: 'refreshFailed' }), [
     'Jira data from 3 Dec, 19:40, 5 hours ago. The sync has stopped: anything on this page may be out of date. ' +
-      'Last error: the access token has expired or was revoked',
+      'Last error: Jira did not answer in time. Vikha will try again by itself.',
   ]);
+});
+
+void test('#456 AC1, AC2: the kind is said in the person’s language; one with no text of its own, in the server’s words', () => {
+  const now = '2026-12-03T22:40:00Z';
+  const failed = { timezone: 'Europe/Kyiv', error: 'the tracker is being moved' };
+  const kinds = [{ ...failed, failure: 'busy' as const }, failed];
+  const said = kinds.map((sync) => strips({ now, sync, lang: 'uk' }).join('').split(': ').slice(-2).join(': '));
+  const [known = '', other = ''] = said.map((text) => text.replaceAll(/[^a-z ]/giu, '').trim());
+  assert.deepEqual([known.split(/ +/u), other.endsWith(failed.error)], [['Jira', 'Vikha'], true]);
+});
+
+void test('#455: the strip shows from the very minute the tasks are as old as the threshold', () => {
+  const minutes = ['2026-12-03T21:39:00Z', '2026-12-03T21:40:00Z'];
+  assert.deepEqual(
+    minutes.map((now) => strips({ now }).length),
+    [0, 1],
+  );
 });
 
 void test('AC3: the threshold is 4 hours, may be set from 1 to 72, and is one of the shared settings', () => {
@@ -70,8 +88,8 @@ void test('AC3: the threshold is 4 hours, may be set from 1 to 72, and is one of
 
 void test("AC3: the workspace's threshold decides: younger tasks show no strip", () => {
   const settings = { ...makeShared(), staleHours: 12 };
-  const counts = ['2026-12-04T05:39:00Z', '2026-12-04T06:40:00Z'].map((now) => strips({ now, settings }).length);
-  assert.deepEqual([strips({ now: '2026-12-03T21:39:00Z' }), counts], [[], [0, 1]]);
+  const counts = ['2026-12-04T05:39:00Z', '2026-12-04T05:40:00Z'].map((now) => strips({ now, settings }).length);
+  assert.deepEqual(counts, [0, 1]);
 });
 
 void test('AC4: the refresh of the page draws the same opened plan again at once without the last failure', async () => {
@@ -81,13 +99,13 @@ void test('AC4: the refresh of the page draws the same opened plan again at once
     ...makePageDeps(makeHost(['root'], drawn)),
     onRefresh: () => Promise.resolve({ data: prepare(plan()), sync }),
   });
-  const failed = { ...sync, error: 'the tracker did not answer' };
+  const failed = { ...sync, failure: 'silent' as const, error: 'the tracker did not answer' };
   const opened = { plan: { ...plan(), sync: failed }, strip: '', state: 'ready' } as const;
   draw(opened, null);
   await drawn.props[0]?.onRefresh?.();
   assert.deepEqual(
     drawn.props.map((props) => props.syncError),
-    ['the tracker did not answer', null],
+    [{ kind: 'silent', message: 'the tracker did not answer' }, null],
   );
 });
 

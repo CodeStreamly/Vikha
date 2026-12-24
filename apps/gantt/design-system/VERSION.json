@@ -1,9 +1,9 @@
 {
   "what": "The Vikha design system, vendored as published: the page draws only with it (nothing redrawn). These files are copied unchanged from the design repository named in source, at the commit written there, from the paths under files.",
-  "source": "https://github.com/CodeStreamly/Vikha-design at tag v2026.12.22.4 (commit dfa82f8c584962888a1bfaa1bd6accbe435e4fa4), its release checked against SHA256SUMS",
+  "source": "https://github.com/CodeStreamly/Vikha-design at tag v2026.12.23 (commit 7180ed2cf64d855b674fba96489322f56d541bcc), its release checked against SHA256SUMS",
   "repository": "CodeStreamly/Vikha-design",
-  "commit": "dfa82f8c584962888a1bfaa1bd6accbe435e4fa4",
-  "version": "v2026.12.22.4",
+  "commit": "7180ed2cf64d855b674fba96489322f56d541bcc",
+  "version": "v2026.12.23",
   "files": {
     "bundle.js": "project/components/bundle.js",
     "bundle.css": "project/components/bundle.css",
@@ -34,10 +34,10 @@
   },
   "update": "Take a newer version only by its tag: .venv/bin/python scripts/checks/design_release.py <tag> downloads the version's GitHub release, checks every file against its SHA256SUMS and writes the version, the commit and each file's sha256 here; then read the change records in the design repository's project/dialogs/archive (canvas-...) newer than this version and run the tests (they check the files against the sha256 below).",
   "sha256": {
-    "bundle.js": "574d89c6d28a66746977d810a81b4677e5692997464ead9eab0a31fcee6749a9",
-    "bundle.css": "8200f9199b38c8414bc7c4808212d3e1d497444d803f7c5a4a48c2966fd9cbae",
-    "tokens.css": "a7392952500dc4c1f51f00a95c5801cb0f3b6b4fabdeb04162ff187d52a65de0",
-    "index.d.ts": "a5dba2bdc91278b35cb2b1e01b888f0185d75c816afaab958957f24958bdac27",
+    "bundle.js": "28235ef2c764bcf5e7bb499e3c88444e34d0b9b53e8a21e958ee2583c0f38456",
+    "bundle.css": "3a65eac5be28bf0fc7bcad038e5202d7dffa1e3fd4bb65c8284de4c64957e4ef",
+    "tokens.css": "fb64acf670fe4a2508ff6d43346bfdd0945abbe567882e692e831c5eb8bc5462",
+    "index.d.ts": "94226cf5110e51c097eb2e5c9a693034664813c75a86a4be6665a0ab88908e3d",
     "fonts/OFL-google-sans.txt": "87df66a27df6c9a3a463f0d13c4852dafba7e315dc7c6b41a351deddd6d71bc3",
     "fonts/OFL-ibm-plex-mono.txt": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f",
     "fonts/OFL-ibm-plex-sans.txt": "d0283623ef57e722fd0eb688a8041589670c608ab780cd3612d06ba6f153d3fd",

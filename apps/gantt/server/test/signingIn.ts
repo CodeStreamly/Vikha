@@ -7,6 +7,7 @@
  * Dana of Acme signs in: the code `code-1` proven with the verifier `secret-1` (the counting secrets' first) gives
  * the session `access-1` / `refresh-1`; `refresh-1` renews it to `access-2` / `refresh-2`.
  */
+import type { MemberRights } from '@vikha/domain';
 import type { Identities } from '../src/application/ports.ts';
 import type {
   Exchanged,
@@ -139,9 +140,18 @@ export function makeStrangerEmail(): string {
   return 'omar@elsewhere.example';
 }
 
-/** The person a session names: Dana, dev-1 on the team, the workspace's owner, no photo; `over` changes some of it. */
+/** What a session says an owner may do: all of it. */
+const OWNERS: MemberRights = { role: 'owner', access: {}, state: 'active' };
+
+/** Dana as a workspace knows her: dev-1 on the team, its owner, no photo; `over` changes some of it. */
+export function makeViewerNamed(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  const shown = { name: 'Dana', email: 'dana@acme.example', picture: null };
+  return { ...shown, member: 'dev-1', role: 'owner', ...over };
+}
+
+/** The person a session names: Dana as the workspace knows her, with what she may do; `over` changes some of it. */
 export function makePersonNamed(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
-  return { name: 'Dana', email: 'dana@acme.example', picture: null, member: 'dev-1', role: 'owner', ...over };
+  return { ...makeViewerNamed(), rights: OWNERS, ...over };
 }
 
 /**

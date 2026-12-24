@@ -8,10 +8,10 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PULL_FAILURES } from '@vikha/domain';
 import { z } from 'zod';
 import { NotConnectedError, type PullState, type TaskSource } from '../../application/ports.ts';
 import { byText } from '../../domain/days.ts';
-import { PULL_FAILURES } from '../../domain/pullFailure.ts';
 import type { SourcedTask } from '../../domain/tasks.ts';
 import { ITEM, parsed } from '../parse.ts';
 import type { RawItem } from './raw.ts';

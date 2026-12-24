@@ -8,6 +8,7 @@
  * GanttApp counts the age, holds it to the workspace's threshold and draws the strip itself.
  */
 import type { GanttAppProps } from '../../../design-system/index.d.ts';
+import type { PlanSync } from '@vikha/domain';
 import type { Opened, Refreshed } from '../application/loadPlan.ts';
 import { minuteIn } from '../domain/wallClock.ts';
 
@@ -17,6 +18,12 @@ interface FreshnessWatch {
   readonly refreshing: (refresh: () => Promise<Refreshed>) => () => Promise<Refreshed>;
   /** The time now and the last failure at this draw; neither where nothing can go stale (no tracker, the demo). */
   readonly props: (opened: Opened | 'loading') => Pick<GanttAppProps, 'now' | 'syncError'>;
+}
+
+/** Why the last pull failed: its kind, which GanttApp says in the person's language, beside the server's words. */
+function whyFailed({ failure, error }: PlanSync): NonNullable<GanttAppProps['syncError']> | null {
+  if (failure === undefined) return error ?? null;
+  return { kind: failure, message: error ?? null };
 }
 
 /** Watch how the pulls go: as the plan opened last says, or a refresh since it. */
@@ -33,7 +40,7 @@ export function watchingFreshness(clock: () => Date): FreshnessWatch {
       shown = opened;
       const plan = opened === 'loading' ? null : opened.plan;
       const { sync } = refreshed ?? plan ?? {};
-      return sync === undefined ? {} : { now: minuteIn(clock(), sync.timezone), syncError: sync.error ?? null };
+      return sync === undefined ? {} : { now: minuteIn(clock(), sync.timezone), syncError: whyFailed(sync) };
     },
   };
 }

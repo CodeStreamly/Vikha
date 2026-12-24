@@ -18,7 +18,7 @@ import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
 import type { EntryService } from '../../src/application/entry.ts';
 import type { KeptName } from '../../src/application/signInPorts.ts';
 import { MemoryEnteredNames, makeEntry, openNamedCopy, type NamedMemoryCopy } from '../naming.ts';
-import { makePersonNamed } from '../signingIn.ts';
+import { makeViewerNamed } from '../signingIn.ts';
 import { makeAsked } from '../switching.ts';
 
 /** The address an older version gave a local copy's one person. */
@@ -98,7 +98,7 @@ test('a name enters as itself, named as kept, with its role in the workspace ser
   assert.deepEqual(
     [await entry.viewer('ola berg'), await entry.signedIn('Ola Berg')],
     [
-      makePersonNamed({ name: 'Ola Berg', email: nameEmail('Ola Berg'), member: 'pm-1' }),
+      makeViewerNamed({ name: 'Ola Berg', email: nameEmail('Ola Berg'), member: 'pm-1' }),
       {
         id: nameEmail('Ola Berg'),
         email: nameEmail('Ola Berg'),

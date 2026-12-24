@@ -17,7 +17,7 @@ interface PictureReply extends Reply {
 }
 
 /** The fetch that brings a photo. */
-type FetchPicture = (...asked: Parameters<Fetch<'GET'>>) => Promise<PictureReply>;
+export type FetchPicture = (...asked: Parameters<Fetch<'GET'>>) => Promise<PictureReply>;
 
 /** The status of a person who put in no photo of their own. */
 const NONE = 404;

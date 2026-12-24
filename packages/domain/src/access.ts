@@ -61,6 +61,9 @@ export interface WorkspaceMember {
   readonly state: MemberState;
 }
 
+/** What a person may do in a workspace: their role, what was changed by hand over it, and whether they are in. */
+export type MemberRights = Pick<WorkspaceMember, 'role' | 'access' | 'state'>;
+
 /** A level for every area. */
 function every(level: AccessLevel): Record<AccessArea, AccessLevel> {
   return {
@@ -115,7 +118,7 @@ export function workspaceMember(
 }
 
 /** A member's rights in full: the role's template with the changes by hand over it; the owner's are the template. */
-export function accessOf(member: WorkspaceMember): Access {
+export function accessOf(member: MemberRights): Access {
   const template = ROLE_TEMPLATES[member.role];
   if (member.role === 'owner') return template;
   return {
@@ -128,7 +131,7 @@ export function accessOf(member: WorkspaceMember): Access {
 const RANK: Readonly<Record<AccessLevel, number>> = { none: 0, view: 1, edit: 2 };
 
 /** Whether the person may do this in the area: only one who is in, and only as far as their level goes. */
-export function canDo(member: WorkspaceMember | null, area: AccessArea, need: 'view' | 'edit' = 'view'): boolean {
+export function canDo(member: MemberRights | null, area: AccessArea, need: 'view' | 'edit' = 'view'): boolean {
   if (member?.state !== 'active') return false;
   return RANK[accessOf(member).areas[area]] >= RANK[need];
 }

@@ -6,8 +6,15 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { makeEmail } from '../factories.ts';
 import { makeClaims, makeCopyClient, makeOwnParts, makeReturns, makeSessionPerson } from '../ownSignIn.ts';
-import { makeAnswer, makeOwnerSession, makePersonNamed, makeProof } from '../signingIn.ts';
+import { makeAnswer, makeOwnerSession, makePersonNamed, makeProof, makeViewerNamed } from '../signingIn.ts';
+
+/** Dana as a session shows her, and what it says an owner may do. */
+const [DANA, OWNERS] = [
+  { name: 'Dana', email: makeEmail(), picture: null },
+  { role: 'owner', access: {}, state: 'active' },
+];
 
 test("the owner's session is Dana (dev-1) as the owner, Google and the name offered, the copy not empty, fresh on every call", () => {
   assert.deepEqual(
@@ -16,7 +23,7 @@ test("the owner's session is Dana (dev-1) as the owner, Google and the name offe
       [
         200,
         {
-          person: { name: 'Dana', email: 'dana@acme.example', picture: null, member: 'dev-1', role: 'owner' },
+          person: { ...DANA, member: 'dev-1', role: 'owner', rights: OWNERS },
           ways: ['google', 'name'],
           empty: false,
         },
@@ -29,7 +36,14 @@ test("the owner's session is Dana (dev-1) as the owner, Google and the name offe
 test('the person named is Dana (dev-1), the owner, with no photo; an override changes only its field; fresh on every call', () => {
   assert.deepEqual(
     [makePersonNamed(), makePersonNamed({ role: 'member' })['role'], makePersonNamed() === makePersonNamed()],
-    [{ name: 'Dana', email: 'dana@acme.example', picture: null, member: 'dev-1', role: 'owner' }, 'member', false],
+    [{ ...makeViewerNamed(), rights: OWNERS }, 'member', false],
+  );
+});
+
+test('a workspace knows Dana as dev-1, its owner, with no photo; an override changes only its field; fresh on every call', () => {
+  assert.deepEqual(
+    [makeViewerNamed(), makeViewerNamed({ role: 'member' })['role'], makeViewerNamed() === makeViewerNamed()],
+    [{ ...DANA, member: 'dev-1', role: 'owner' }, 'member', false],
   );
 });
 

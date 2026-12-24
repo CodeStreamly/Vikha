@@ -19,6 +19,7 @@
  * At a workspace's own address (`places.ts`) only a name already in that workspace enters, into it: any other gets
  * 403, and nothing is kept or made for it.
  */
+import type { MemberRights } from '@vikha/domain';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { NAME_WAY } from '../application/entry.ts';
 import type { KeptName } from '../application/signInPorts.ts';
@@ -50,9 +51,22 @@ export function waysHere(c: Ctx, signIn: readonly string[]): string[] {
   return isLocalCopy(c) ? [...signIn, NAME_WAY] : [...signIn];
 }
 
-/** The person as the page is told them: with no address when they entered by name (#377). */
-export function toldOf<P extends { readonly email: string }>(person: P): Omit<P, 'email'> & { email: string | null } {
-  return { ...person, email: mailboxOf(person.email) };
+/** A person as the page is told them: their address, null when they entered by name (#377), and their own rights. */
+type Told<P> = Omit<P, 'email'> & { readonly email: string | null; readonly rights: MemberRights | null };
+
+/**
+ * The person as the page is told them, with what they may do in this workspace, as their own row of its access has it:
+ * null for one who is not in it.
+ *
+ * @security the rights are of the person told alone - one who may not see the people is told nobody else's
+ */
+export async function toldOf<P extends { readonly email: string }>(
+  { team }: Pick<Services, 'team'>,
+  person: P,
+): Promise<Told<P>> {
+  const member = await team.memberOf(person.email);
+  const rights = member === null ? null : { role: member.role, access: member.access, state: member.state };
+  return { ...person, email: mailboxOf(person.email), rights };
 }
 
 /** The person entering by this name: at a workspace's address only one already in it, elsewhere anyone. */
@@ -83,7 +97,7 @@ async function entered(c: Ctx, at: { services: Services; served: ServedWorkspace
   const way = { kind: 'name', name, mark: at.services.names.mark(name) } as const;
   const signIn = { slot: slotFor('name', name), at: nowOf(c), way, entered: [] };
   const opened = workspace === null ? null : { id: workspace.id, name: workspace.name };
-  const answer = json(c, 200, { person: toldOf(person) });
+  const answer = json(c, 200, { person: await toldOf(own, person) });
   const lines = await entering(c, own.reporter, { signIn, workspace: opened });
   for (const line of lines) answer.headers.append('Set-Cookie', line);
   return answer;

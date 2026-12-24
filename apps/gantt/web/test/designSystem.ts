@@ -27,11 +27,13 @@ const BUNDLE = `${import.meta.url.slice(0, import.meta.url.lastIndexOf('/web/'))
 const element = { style: {}, setAttribute: () => undefined, appendChild: () => undefined };
 
 const [addEventListener, removeEventListener] = [() => undefined, () => undefined];
-/** A browser with nothing in it; its address's hash names the screen. */
+/** The settings the browser keeps for the person: the language they read in. */
+const own = { lang: 'en' };
+/** A browser with nothing in it but the person's language; its address's hash names the screen. */
 const browser = {
   ...{ React, addEventListener, removeEventListener },
   location: { hash: '', href: 'https://vikha.acme.example/', origin: 'https://vikha.acme.example' },
-  localStorage: { getItem: () => '{"lang":"en"}', setItem: () => undefined },
+  localStorage: { getItem: () => JSON.stringify(own), setItem: () => undefined },
   matchMedia: () => ({ matches: false, addEventListener, removeEventListener }),
   document: { documentElement: element, head: element, body: element, createElement: () => element, addEventListener },
   getComputedStyle: () => ({ getPropertyValue: () => '' }),
@@ -50,10 +52,12 @@ export async function openDesignSystem(): Promise<DesignSystem> {
   return browser.Vikha;
 }
 
-/** A page drawn to text: its window, the strips above its content and its menus' rows, as a person reads them. */
+/** A page drawn to text: its window, the strips above its content, its buttons and its menus' rows, as a person reads them. */
 interface DrawnWindow {
   readonly window: Host;
   readonly strips: () => string[];
+  /** The words on every button of the page, in its order. */
+  readonly buttons: () => string[];
   /** Each named row of the page's menus in its order, `*` after the one open now. */
   readonly menu: () => string[];
 }
@@ -63,9 +67,10 @@ function textOf(html: string): string {
   return html.replaceAll(/<svg.*?<\/svg>|<[^>]*>/gsu, '');
 }
 
-/** A window whose page is drawn to text on this screen. */
-export function makeDrawnWindow(vikha: DesignSystem, screen = ''): DrawnWindow {
+/** A window whose page is drawn to text on this screen, for a person who reads in this language. */
+export function makeDrawnWindow(vikha: DesignSystem, screen = '', lang = 'en'): DrawnWindow {
   browser.location.hash = `#/${screen}`;
+  own.lang = lang;
   let drawn = '';
   const render: ReturnType<Host['ReactDOM']['createRoot']>['render'] = (node) => {
     drawn = renderToString(node);
@@ -77,6 +82,7 @@ export function makeDrawnWindow(vikha: DesignSystem, screen = ''): DrawnWindow {
       const [above = ''] = drawn.split('<main');
       return [...above.matchAll(/<div class="vk-strip.*?<\/div>/gsu)].map(([strip]) => textOf(strip));
     },
+    buttons: () => [...drawn.matchAll(/<button.*?<\/button>/gsu)].map(([button]) => textOf(button)),
     menu: () =>
       [...drawn.matchAll(/<nav.*?<\/nav>/gsu)]
         .flatMap(([nav]) => [...nav.matchAll(/<button.*?<\/button>/gsu)])

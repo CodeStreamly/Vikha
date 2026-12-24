@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What the chart needs from outside, as interfaces: infrastructure implements them, tests give fakes. */
-import type { CostAction, LogEntry, NightRun } from '@vikha/domain';
+import type { CostAction, LogEntry, NightRun, PullFailure } from '@vikha/domain';
 import type { KeptSettings } from '../domain/conflict.ts';
 import type { RawPaymentsDoc } from '../domain/raw.ts';
-import type { PullFailure } from '../domain/pullFailure.ts';
 import type { StoredCost } from '../domain/stored.ts';
 import type { SourcedTask } from '../domain/tasks.ts';
 import type { Team } from '../domain/team.ts';
@@ -15,7 +14,6 @@ import type { Opened } from './paymentPorts.ts';
 export type { AgentAccessStore, Moment, ReturnMarks, Secrets } from './accessPorts.ts';
 export type { ChangeFeed } from './changePorts.ts';
 export type { DecisionsStore, KeptDecisions } from './decisionPorts.ts';
-export type { PullFailure } from '../domain/pullFailure.ts';
 export type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from './paymentPorts.ts';
 export type { ProjectsStore } from './projectPorts.ts';
 export type { CopyClients, EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';

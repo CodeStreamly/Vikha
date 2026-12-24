@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What kind of failure an error of a pull is, in the core's words; the error's own text is never read. */
 import { ZodError } from 'zod';
-import type { PullFailure } from '../../application/ports.ts';
+import type { PullState } from '../../application/ports.ts';
 import { HttpStatusError } from '../http.ts';
 import { PrivateAddressError } from '../publicAddress.ts';
+
+/** Why a pull failed, as the port names it. */
+type PullFailure = NonNullable<PullState['failure']>;
 
 /** The kinds the site says by an answer's status; a search in a project it does not know is a 400. */
 const BY_STATUS: ReadonlyMap<number, PullFailure> = new Map([

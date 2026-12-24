@@ -115,7 +115,8 @@ their data apart. At a workspace's own address, and on a copy that answers any p
 refused.
 A copy an older version entered by name knew its one person as `owner@vikha.localhost`: the first name entered after
 the update takes that address, and with it that workspace. The server keeps the
-name in an `HttpOnly` cookie (`server/src/interface/who.ts`: `POST /api/who`; `GET /api/session` names the person;
+name in an `HttpOnly` cookie (`server/src/interface/who.ts`: `POST /api/who`; `GET /api/session` names the person and
+gives their own rights in the workspace, by which the page offers them their buttons, on the team or off it;
 `POST /api/sign-out`, «Sign out» in the person's own menu, forgets them and the first visit asks again). A copy that
 answers any public name has no entering by name, whatever host a request names (the Host header is the sender's to
 write): `/api/who` answers 404 and the session lists only Google's way, and a copy
@@ -138,7 +139,8 @@ only the copy's owner sets it, logged in the workspace's history, and an agent d
 
 **Switching between workspaces.** The workspace switcher at the top of the side menu lists every workspace this
 browser entered, each with the email it is entered with (none for a name typed) and the person's role
-there, the open one checked (`GET /api/workspaces`, `server/src/interface/switcher.ts`). Picking another opens it
+there, the open one checked (`GET /api/workspaces`, `server/src/interface/switcher.ts`). A sign-in started from it and refused
+comes back to the open workspace, which says why once. Picking another opens it
 (`PUT /api/session`) and the page loads again from it, so nothing of the one before stays on screen; a reload opens
 the workspace last picked. A row whose sign-in ran out says so and leads to signing in with Google again. «New
 workspace» opens a page of steps (`/?new=workspace`, the design system's WorkspaceSteps,
@@ -401,8 +403,8 @@ whatever the others are or were called; one under an id no project has is of the
 reads as that id (its Latin letters and digits). A project known by its name alone is kept as one of its own once a
 former name of another gives its id, so its records stay its own when no task names it any more.
 
-A project is also renamed in Vikha, given a short code and former names by hand (`POST /api/projects/<id>`,
-`server/src/domain/changingProjects.ts`), by one who may edit the chart or the workspace's settings and sees the
+A project is also renamed in Vikha, given a short code and former names by hand (the project's own window,
+`web/src/application/projects.ts`; `POST /api/projects/<id>`, `server/src/domain/changingProjects.ts`), by one who may edit the chart or the workspace's settings and sees the
 project: the owner any, a manager those opened to them. The name given in Vikha holds until Jira itself calls the
 project something else. Each change is a line of the project's history with who, when and why, and is put back from it;
 the history goes only to those who may see the settings or make such a change. A name or a code that another project has
@@ -423,9 +425,10 @@ With the tracker's account set, the server also pulls it every fifteen minutes, 
 pg-boss queue in the app's own PostgreSQL: a failed pull is tried again up to five times, a minute and then longer
 apart, and one that fails every time is reported.
 Why the last pull failed is kept with the tasks (`state.json` of the task copy) as a kind of failure, never the tracker's
-own words, and leaves on the plan as `sync` (`server/src/domain/pullFailure.ts`), for an agent too. Once the tasks are
-older than the threshold in Settings, GanttApp draws a strip over every screen with their time, their age and that
-reason; a workspace with no tracker, and the demo, have no `sync` and no strip.
+own words, and leaves on the plan as `sync`, for an agent too: the kind (`failure`), said by the page in the viewer's
+language, and the same in an English sentence (`error`, `server/src/domain/pullFailure.ts`). Once the tasks are as old as
+the threshold in Settings, GanttApp draws a strip over every screen with their time, their age and that reason; a
+workspace with no tracker, and the demo, have no `sync` and no strip.
 `docker compose logs -f` shows what was pulled and every payment that could not be placed. Nothing has to stay open:
 the containers read the chart's code from this checkout and pick up changes by themselves (the server restarts under
 `node --watch`, the page rebuilds under esbuild's watch); `up -d --build` again only when a lock file changes.
@@ -496,6 +499,7 @@ web/src/                    the page (TypeScript)
                             earnedFigures.ts (its earned value, in the design system's names),
                             changes.ts (following what others change), rereading.ts and again.ts (the page read again after one),
                             problems.ts (where problems go, for every member), decisions.ts (deciding about the problems),
+                            projects.ts (what a project is called), savingStores.ts (where what GanttApp saves goes),
                             profile.ts (the viewer's own name and photo, one taken away put back),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
                             signInPage.ts (the page a sign-in ends on), invitation.ts (inviting by a link, joining with it),
@@ -503,7 +507,9 @@ web/src/                    the page (TypeScript)
                             setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
                             server, the parts the page keeps)
   infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpEntry.ts,
-                            httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts, httpDecisions.ts, httpProfile.ts and workspaceAnswer.ts (the server)
+                            httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts, httpKept.ts (what GanttApp
+                            saves: httpPayments.ts, httpProjects.ts, httpDecisions.ts, httpProfile.ts) and workspaceAnswer.ts
+                            (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp, savingProps.ts what it saves through; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts WorkspaceDeletePage, signInHere.ts the ways in for a person not signed in on either;
                             invitation.ts SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps; firstVisit.ts JoinPage;

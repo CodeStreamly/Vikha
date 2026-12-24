@@ -12,6 +12,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { TeamAccess } from '../../src/application/teamAccess.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import type { Services } from '../../src/interface/services.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
@@ -180,8 +181,8 @@ test('signing out forgets the person, and the session asks again', async () => {
 });
 
 test('the one person of an empty local copy owns its new demo, in its PM seat', async () => {
-  const { copy } = await openCopy();
-  const send = await appOver({ workspace: copy, entry: makeEntry(copy) });
+  const { copy, members } = await openCopy();
+  const send = await appOver({ workspace: copy, entry: makeEntry(copy), team: new TeamAccess(copy, members) });
   const [status, body] = await send({ path: '/api/who', body: { name: 'Ola Berg' } });
   assert.deepEqual([status, body, copy.isEmpty()], [200, { person: makeLocalOwner('Ola Berg', 'pm-1') }, false]);
 });

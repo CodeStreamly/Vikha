@@ -84,7 +84,8 @@ test('a week is under below loadUnder per cent of its norm, over above loadOver,
 });
 
 test('a week with no norm has no share of it: over when it holds hours, else no tone', () => {
-  const week = loadOf(makePlan({ items: [makeWork()] }), makeLoadRules())(makePerson({ norm: 0 }));
+  const rules = makeLoadRules({ hoursMonth: new Map([['dana', 0]]) });
+  const week = loadOf(makePlan({ items: [makeWork()] }), rules)(makePerson());
   assert.deepEqual([week('2026-12-07').share, week('2026-12-07').tone], [null, 'over']);
   assert.deepEqual([week('2026-12-14').share, week('2026-12-14').tone], [null, null]);
 });

@@ -24,11 +24,11 @@ const ANSWERED = {
   statuses: { Doing: 'In Progress' as const },
 };
 
-/** The settings' menu, open on this part, of a workspace whose tracker is so. */
-function menu(part: string, tracker: Partial<WorkspaceView['tracker']> = {}): string[] {
+/** The settings' menu, open on this part, of a workspace whose tracker is so and whose time off is read from this calendar. */
+function menu(part: string, tracker: Partial<WorkspaceView['tracker']> = {}, calendar = ''): string[] {
   const { window, menu: read } = makeDrawnWindow(design, `portfolio?setup=workspace:${part}`);
   const view = makeWorkspaceView();
-  const setup = setupOf({ ...view, tracker: { ...view.tracker, ...tracker } }, null);
+  const setup = setupOf({ ...view, calendar, tracker: { ...view.tracker, ...tracker } }, null);
   const workspace = workspaceSetupProps(setup, () => Promise.reject(new Error('unused')));
   mountPage({ ...makePageDeps(window), workspace: () => workspace })({ plan: plan(), strip: '', state: 'ready' }, {});
   return read();
@@ -42,6 +42,15 @@ void test('AC1, AC2: a connected tracker is under Connections, one not connected
       ['Workspace', 'People', 'Connections*', 'AI and agents', 'Rules and automations'],
     ],
   );
+});
+
+void test('AC1: the calendar the time off is read from is under Connections, after the tracker', () => {
+  assert.deepEqual(menu('connections', ANSWERED, 'time-off@acme.example').slice(2, 6), [
+    'Connections*',
+    'Jira',
+    'Team calendar',
+    'AI and agents',
+  ]);
 });
 
 void test('AC2: a tracker whose key is not kept yet is not under Connections', () => {

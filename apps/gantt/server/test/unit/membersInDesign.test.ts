@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The design system's `GanttAccess` knows a member off the team as the page relies on (`web/src/application/members.ts`):
- * by their address, apart from everyone else, and the first of them as the person looking when the page
- * knows that person as nobody.
+ * by their address, apart from everyone else, and the person looking by the own row it is handed, whatever the list.
  *
  * @remarks
  * Read from the vendored bundle's own source and run in an empty context, as `test/architecture/accessRoles.test.ts` does: a new design
- * version that finds the person looking another way fails here until the page's order of the members follows it.
+ * version that finds the person looking another way fails here until the page follows it.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -50,10 +49,12 @@ test('a member off the team is known by their address, one on it by their place 
   ]);
 });
 
-test('the person looking whom the page knows as nobody has the rights of the first member off the team', () => {
-  const looking = "[AX.of(members, null), AX.of(members, 'dev-1')].map((m) => [m.role, AX.level(m, 'money')])";
-  assert.deepEqual(designed(looking, makeMembers()), [
+test('#457: the person looking has the rights of their own row, over the list, with none, and none of an unknown', () => {
+  const own = "{ person: null, email: 'omar', role: 'finance', state: 'active' }";
+  const looking = `[AX.of(members, 'dev-1', ${own}), AX.of(null, null, ${own}), AX.of(members, 'dev-1', null)]`;
+  assert.deepEqual(designed(`${looking}.map((m) => m && [m.role, AX.level(m, 'money')])`, makeMembers()), [
     ['finance', 'edit'],
-    ['owner', 'edit'],
+    ['finance', 'edit'],
+    null,
   ]);
 });

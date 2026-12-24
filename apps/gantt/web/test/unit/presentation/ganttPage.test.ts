@@ -44,6 +44,11 @@ void test('what is decided about the problems goes through the host: onProblemSa
   assert.deepEqual([p.onProblemSave, p.onMarkSave], [deps.onProblemSave, deps.onMarkSave]);
 });
 
+void test('#459: what a project is called is saved through the host: onProjectSave wired', () => {
+  const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, {});
+  assert.equal(p.onProjectSave, deps.onProjectSave);
+});
+
 void test('the viewer’s own name and photo are saved through the host: onProfileSave wired', () => {
   const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, {});
   assert.equal(p.onProfileSave, deps.onProfileSave);

@@ -21,13 +21,14 @@ export interface PlanProblems {
 }
 
 /**
- * The plan as the server sends it: everything GanttApp reads except the index of items by key, and its problems.
+ * The plan as the server sends it: everything GanttApp reads except the index of items by key, and its problems; how its
+ * pulls go is the application's (`PulledPlan`).
  *
  * @remarks
  * Typed by the design system's contract, which GanttApp takes, and not by the shared domain's GanttPlan: the server's
  * item may have no project (null), which the design system's GanttItem does not allow yet.
  */
-export type ServerPlan = Omit<GanttDataShape, 'byKey'> & Partial<PlanProblems>;
+export type ServerPlan = Omit<GanttDataShape, 'byKey' | 'sync'> & Partial<PlanProblems>;
 
 /** The server's plan, indexed by item key, as GanttApp takes it; its problems stay on it for GanttApp's checks. */
 export function prepare(plan: ServerPlan): GanttDataShape & Partial<PlanProblems> {

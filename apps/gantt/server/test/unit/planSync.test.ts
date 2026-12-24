@@ -5,11 +5,11 @@
  * our own, told to whoever follows only when the reason changes.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
+import { PULL_FAILURES, ROLE_TEMPLATES, type PullFailure } from '@vikha/domain';
 import { test } from 'vitest';
 import type { PullState } from '../../src/application/ports.ts';
 import { PlanService } from '../../src/application/refresh.ts';
-import { PULL_FAILURES, pullFailureWords, type PullFailure } from '../../src/domain/pullFailure.ts';
+import { pullFailureWords } from '../../src/domain/pullFailure.ts';
 import { builtAsked } from '../../src/domain/planAsk.ts';
 import { builtSeen } from '../../src/domain/seen.ts';
 import { DemoTracker } from '../../src/infrastructure/demo/tracker.ts';
@@ -49,7 +49,7 @@ test('AC1: the plan says which zone its times are in, read or refreshed', async 
   );
 });
 
-test("AC2: a failed pull leaves its reason on the last plan in Vikha's words, none of the error's own", async () => {
+test("AC2: a failed pull leaves its kind and Vikha's words for it on the last plan, none of the error's own", async () => {
   const { plans, source } = makeService();
   source.failing = 'signIn';
   await assert.rejects(plans.refresh(), {
@@ -58,6 +58,7 @@ test("AC2: a failed pull leaves its reason on the last plan in Vikha's words, no
   });
   assert.deepEqual((await plans.last()).plan.sync, {
     timezone: 'Asia/Tbilisi',
+    failure: 'signIn',
     error: 'the access token has expired or was revoked',
   });
 });
@@ -121,7 +122,7 @@ test("AC5: the demo's invented tasks never go stale", async () => {
 });
 
 test('whoever sees the plan sees how its pulls go: a client of one project, and an agent that filters', () => {
-  const sync = { timezone: 'Europe/Kyiv', error: 'the tracker did not answer' };
+  const sync = { timezone: 'Europe/Kyiv', failure: 'silent' as const, error: 'the tracker did not answer' };
   const seen = builtSeen(
     { plan: makeEmptyPlan({ sync }), notes: [] },
     makeViewer({ ...ROLE_TEMPLATES.client, projects: ['site'] }),

@@ -19,7 +19,7 @@ import {
 import type { SessionSource } from '../../../src/application/session.ts';
 import { fakeNamedCall } from '../../calls.ts';
 import { reporter } from '../../fixtures.ts';
-import { makeSignedInPerson } from '../../signingIn.ts';
+import { makeRights, makeSignedInPerson } from '../../signingIn.ts';
 
 /** A server whose entering answers this (an Error is a rejection), keeping the names it was given. */
 function whoSource(entered: Error | null = null): WhoSource & { names: string[] } {
@@ -116,16 +116,17 @@ void test('any other failure, of entering or of reading the session after it, is
   );
 });
 
-void test('#378: an owner not on the team gets no list, so the workspace is all theirs; anyone else gets their access', () => {
+void test('#457: whoever may see the people is given them, on the team or off it; nobody else asks for them', () => {
   const people = [
     makeSignedInPerson({ member: null }),
-    makeSignedInPerson(),
-    makeSignedInPerson({ role: 'member', member: null }),
+    makeSignedInPerson({ role: 'member', rights: makeRights({ role: 'member' }) }),
+    makeSignedInPerson({ role: 'member', rights: makeRights({ role: 'client' }) }),
+    makeSignedInPerson({ rights: null }),
     null,
   ];
   assert.deepEqual(
     people.map((person) => readsMembers({ person, ways: ['google', 'name'], names: [] })),
-    [false, true, true, false],
+    [true, true, false, false, false],
   );
 });
 

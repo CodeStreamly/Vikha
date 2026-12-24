@@ -3,6 +3,7 @@
 /**
  * The page's test data for signing in, invented: the person a session names, and who they are in the tracker.
  */
+import type { MemberRights } from '@vikha/domain';
 import type { arrive } from '../src/presentation/arriving.ts';
 import type { GanttAppProps, SignInProps } from '../../design-system/index.d.ts';
 import type { Host } from '../src/presentation/ganttPage.ts';
@@ -14,9 +15,15 @@ import type { AskedWorkspace, WorkspaceRow, WorkspaceSource } from '../src/appli
 import { fakeNamedCall } from './calls.ts';
 import { makeEmail } from './fixtures.ts';
 
+/** What this role may do, with nothing changed by hand, for one who is in: the owner unless changed. */
+export function makeRights(over: Partial<MemberRights> = {}): MemberRights {
+  return { role: 'owner', access: {}, state: 'active', ...over };
+}
+
 /** Dana signed in, who is dev-1 in the team and the workspace's owner; `over` changes some of it. */
 export function makeSignedInPerson(over: Partial<SignedInPerson> = {}): SignedInPerson {
-  return { name: 'Dana Reyes', email: makeEmail(), member: 'dev-1', role: 'owner', picture: null, ...over };
+  const shown = { name: 'Dana Reyes', email: makeEmail(), picture: null };
+  return { ...shown, member: 'dev-1', role: 'owner', rights: makeRights(), ...over };
 }
 
 /** A session source answering this session, or failing with this error. */
@@ -33,15 +40,12 @@ export function fakeSession(session: PageSession | Error): SessionSource {
  */
 export function makeSignedInHere(over: Partial<SignedInHere> = {}): SignedInHere {
   return {
-    name: 'Dana Reyes',
-    email: makeEmail(),
-    picture: null,
-    member: 'dev-1',
-    role: 'owner',
+    ...makeSignedInPerson(),
     place: 'vikha.local',
     onSignOut: () => undefined,
     tracker: {},
     switcher: makeSwitcherHere(),
+    refusal: null,
     ...over,
   };
 }
@@ -130,6 +134,7 @@ export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
     invite: ({ person }) => steps.push(`invitation for ${person?.name ?? 'nobody'}`),
     make: ({ name }) => steps.push(`new workspace for ${name}`),
     join: ({ name }) => steps.push(`first visit of ${name}`),
-    open: ({ person }) => steps.push(`open for ${person?.name ?? 'nobody'}`),
+    open: ({ person }, refusal) =>
+      steps.push(`open for ${person?.name ?? 'nobody'}${refusal === null ? '' : `, saying ${refusal}`}`),
   };
 }
