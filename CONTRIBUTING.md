@@ -1,7 +1,7 @@
 # Contributing to Vikha
 
-Thank you for wanting to help. Vikha is early and its repository is not public yet; this file is how work is done
-here today, and how it will be done with outside contributors. Coding agents read [`AGENTS.md`](AGENTS.md) too.
+Thank you for wanting to help. Vikha is early; this file is how work is done here. Coding agents read
+[`AGENTS.md`](AGENTS.md) too.
 
 ## Set up
 
@@ -83,28 +83,15 @@ The design system's build in `apps/gantt/design-system/` is not open to changes 
 closed design repository under [a licence of its own](apps/gantt/design-system/LICENSE). A change to how Vikha looks
 is an issue, not a pull request against that folder.
 
-## How the repository is laid out
+## Dependencies and checks
 
-```
-apps/<app>/        one app: its code, pyproject.toml, tests and README
-packages/<name>/   shared code (when two apps need the same thing)
-plugins/<name>/    plugins for agents (plugins/vikha-time)
-Docs/              the stack, the quality gates, the direction, going public, the tasks
-scripts/           quality.sh, setup.sh and the repository checks (scripts/checks/, each one tested)
-pyproject.toml     the uv workspace: lists the apps and packages
-uv.lock            every Python dependency, locked for all apps at once
-package.json       the pnpm workspace (the Gantt page, the checks); pnpm-workspace.yaml holds the catalog, pnpm-lock.yaml locks it
-```
-
-- Python: one [uv](https://docs.astral.sh/uv/) workspace. `uv sync --all-packages --all-groups` at the root installs everything; run an
-  app's commands from its folder.
-- Node: one pnpm workspace; `pnpm install` at the root. Every version, Node and Python, is in one catalog: `catalog:`
-  in `pnpm-workspace.yaml`, `[tool.uv] constraint-dependencies` in the root `pyproject.toml`; manifests name
-  dependencies without versions.
+- Every version, Node and Python, is in one catalog: `catalog:` in `pnpm-workspace.yaml` and
+  `[tool.uv] constraint-dependencies` in the root `pyproject.toml`; manifests name dependencies without versions, and
+  `pnpm add` and `uv add` are run at the root.
 - Checks: `bash scripts/quality.sh` runs every test and gate locally, before every push. GitHub starts by itself
   only what takes a minute or two (the commit-message check, release-please, the images); the tests and gates are
   not repeated there, so a pull request is gated on the maintainer's machine before it is merged.
-- Deploy: none yet. The app runs on its host's own machine.
+- A team's own copy of Vikha runs from a release, not from this checkout: [`deploy/README.md`](deploy/README.md).
 
 ## Questions and problems
 

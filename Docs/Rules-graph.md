@@ -149,7 +149,6 @@ flowchart LR
   agents_one_source --> agents_technical_decisions
   agents_other_sessions --> agents_talking_to_the_owner
   agents_writing_rules --> agents_hooks
-  architecture_server --> tests_strict_and_true
   architecture_surfaces_and_packages --> architecture_duplication_and_dead_code
   architecture_tests --> tests_coverage
   calling_an_api_after_reading --> workflow_never

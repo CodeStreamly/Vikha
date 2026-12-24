@@ -11,15 +11,10 @@ paths:
 `main.ts` → `commands.ts` → `wiring.ts` → `interface/` | `infrastructure/` → `application/` → `domain/`
 (dependency-cruiser, fallow; the rules are the `server` list of `web/lint/depcruise.json`).
 
-Every package's `.dependency-cruiser.cjs` extends dependency-cruiser's `recommended-strict` preset (no deprecated
-core module or package, no orphan) and adds the shared `rules` of `web/lint/depcruise.json`: no import of a test
-file (`not-to-spec`), no optional or peer dependency (`optional-deps-used`, `peer-deps-used`), and shipped code
-imports no dev dependency but its types (`not-to-dev-dep`). On the server, reached from `main.ts`, a use case
-(`no-unreached-use-case`), a domain module (`no-unreached-domain`) and an adapter (`no-unreached-adapter`) nothing
-reaches are errors, and every adapter in `infrastructure/` reaches `application/ports.ts` (the `required` rule
-`adapter-implements-a-port`; the helpers the adapters share are named in its `pathNot`). In every package each test file
-reaches the package's own code (the `required` rule `test-runs-product-code`, `tests/strict-and-true.md`). The stages run with
-`-T err-long`, so a failure says why; `server/test/architecture/depcruise.test.ts` plants one violation per rule.
+Each package's `.dependency-cruiser.cjs` adds the shared rules of `web/lint/depcruise.json` to dependency-cruiser's
+`recommended-strict` preset; what a rule refuses is its `comment` there, or the preset's own for a rule the preset
+brings. The stages run with `-T err-long`, so a failure says why; `server/test/architecture/depcruise.test.ts` plants
+one violation per rule.
 
 - `domain/`: pure rules and types. No I/O, no clock, no environment, no npm package but `@vikha/domain`.
 - `application/`: use cases and the ports (`ports.ts` and an area's `<area>Ports.ts`: what is needed from outside, as
