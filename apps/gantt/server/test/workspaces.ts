@@ -54,9 +54,14 @@ export function makeKey(byte = 7): Buffer {
   return Buffer.alloc(32, byte);
 }
 
+/** An icon as the settings page sends it: a picture's address, `filler` letters longer than the shortest. */
+export function makeIcon(filler = 0): string {
+  return `data:image/png;base64,iVBORw0KGgo${'A'.repeat(filler)}`;
+}
+
 /**
- * A save that moves Acme's settings to Lumen Works: its tracker, calendar and Warsaw's time; no token, AI or
- * automation, its problems going to Vikha's developers.
+ * A save that moves Acme's settings to Lumen Works: its tracker, calendar and Warsaw's time; no token, AI,
+ * automation, icon or new address, its problems going to Vikha's developers.
  */
 export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
   const tracker = { site: 'https://lumen.example', email: 'pm@lumen.example', project: 'LUMEN', prioritiesPage: '7' };
@@ -69,6 +74,8 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
     ai: null,
     automations: [],
     problems: { to: 'github' },
+    logo: null,
+    address: null,
     ...over,
   };
 }

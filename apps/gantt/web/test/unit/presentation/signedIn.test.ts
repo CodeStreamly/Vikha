@@ -10,6 +10,7 @@ import { matchProps } from '../../../src/presentation/match.ts';
 import { whoProps } from '../../../src/presentation/signedIn.ts';
 import { switcherOf } from '../../../src/presentation/switcher.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
+import { makeIcon } from '../../settingUp.ts';
 import {
   fakeWorkspaceSource,
   makeMatchOffer,
@@ -192,6 +193,12 @@ void test('#360: the switcher’s head and the page name the company of the work
   const rows = [makeWorkspaceRow({ current: false }), makeWorkspaceRow({ id: 'ws-2', name: 'Lumen Works' })];
   const props = whoProps(makeSignedInHere({ switcher: makeSwitcherHere({ rows }) }));
   assert.deepEqual(props.company, { name: 'Lumen Works', logo: null, accent: null });
+});
+
+void test('#387 AC6: the menu and the switcher show each workspace’s icon, and none where it has none', () => {
+  const rows = [makeWorkspaceRow({ logo: makeIcon() }), makeWorkspaceRow({ id: 'ws-2', current: false })];
+  const props = whoProps(makeSignedInHere({ switcher: makeSwitcherHere({ rows }) }));
+  assert.deepEqual([props.company?.logo, props.workspaces?.map((one) => one.logo)], [makeIcon(), [makeIcon(), null]]);
 });
 
 void test('#360: with the list unread, or no workspace open, the page names no company, as before', () => {

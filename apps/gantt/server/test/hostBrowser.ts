@@ -30,11 +30,12 @@ interface Kept {
   readonly isWide: boolean;
 }
 
-/** What is asked: the address, and a JSON body, the method or the page it comes from when not a plain read. */
+/** What is asked: the address, and a JSON body, the method, the page it comes from or what is accepted when not a plain read. */
 interface AskedAt {
   readonly method?: string;
   readonly body?: unknown;
   readonly origin?: string;
+  readonly accept?: string;
 }
 
 /** An answer: its status, its JSON (its text when it is none), where it sends the browser. */
@@ -98,12 +99,12 @@ export class HostBrowser {
   }
 
   /** Ask for this address, sending its cookies and keeping what is set. */
-  async ask(url: string, { method = 'GET', body, origin }: AskedAt = {}): Promise<AnswerAt> {
+  async ask(url: string, { method = 'GET', body, origin, accept = '*/*' }: AskedAt = {}): Promise<AnswerAt> {
     const { host, hostname } = new URL(url);
     const text = body === undefined ? null : JSON.stringify(body);
     const cookies = this.#sentTo(hostname).map(({ name, value }) => `${name}=${value}`);
     const headers = {
-      ...{ Host: host, Cookie: cookies.join('; '), 'Content-Type': 'application/json' },
+      ...{ Host: host, Cookie: cookies.join('; '), 'Content-Type': 'application/json', Accept: accept },
       ...{ 'Content-Length': String(text?.length ?? 0), ...(origin === undefined ? {} : { Origin: origin }) },
     };
     const answer = await this.#app.fetch(new Request(url, { method, body: text, headers }));

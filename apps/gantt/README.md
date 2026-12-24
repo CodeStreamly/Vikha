@@ -84,6 +84,11 @@ certificate. Without the pattern no address is offered and the copy is as before
   team and offers another; an address no workspace has 404 `{"error", "reason": "no-workspace", "home"}`, where the page
   says there is no workspace and leads to `home` (`web/src/presentation/noWorkspace.ts`). The page's files and
   `/health` come at any address.
+- The workspace's owner gives it another address in its settings (#387); one that is taken, or cannot be an address, is
+  refused beside the field, and the page goes on at the new one from where the person was
+  (`web/src/presentation/workspaceMove.ts`). The address it left leads to it, to the same page, until another workspace
+  takes it (the table `workspace_former_addresses`, `server/src/infrastructure/database/workspaceAddresses.ts`); an
+  agent's connection there works as before. An address made from a name never takes one that was left.
 - `GET /api/workspaces` gives each row the `url` it opens at, `PUT /api/session` and `POST /api/workspaces` the `url` of
   the one opened; the field is left out where no address is offered.
 - The browser's sign-ins are then kept for the copy's name and every name under it
@@ -141,7 +146,8 @@ empty start. Only the last step makes the workspace, owned by the person, and op
 keeps an address of its own, unique in the copy (`server/src/domain/workspaceAddress.ts`): made from its name unless
 `POST /api/workspaces` gives one; `GET /api/workspaces/address` says whether one is free, and one taken meanwhile
 sends the person back to it. The switcher shows the open workspace's address, where the copy gives it one, and copies
-it as a full link (#392). A pick shows the workspace opening until the page reloads; the page's side is
+it as a full link (#392); each row shows the workspace's icon, which its settings change with its name (a square
+PNG, JPEG or WebP picture, kept with the settings, #387). A pick shows the workspace opening until the page reloads; the page's side is
 `web/src/presentation/signedIn.ts` and `web/src/presentation/switcher.ts`.
 
 **Inviting a person.** Whoever may edit the team invites a person by name, e-mail and role (`POST /api/invitations`);

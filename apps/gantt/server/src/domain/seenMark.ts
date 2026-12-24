@@ -24,6 +24,8 @@ import { settingsSeen, sightOf } from './settingsSeen.ts';
 export interface Shown {
   /** The workspace's name. */
   readonly name: string;
+  /** The workspace's icon, which every member sees beside its name. */
+  readonly logo: string | null;
   readonly built: Built;
   readonly settings: KeptSettings | null;
   readonly workspace: WorkspaceView | null;
@@ -47,12 +49,12 @@ function inOrder(_key: string, value: unknown): unknown {
 
 /** The mark of what the viewer sees of the workspace: `<their access>.<what they see>`, each digested. */
 export function seenMark(shown: Shown, viewer: Viewer, digest: (text: string) => string): string {
-  const { name, built, settings, workspace, problems, members, connections } = shown;
+  const { name, logo, built, settings, workspace, problems, members, connections } = shown;
   const { access } = viewer;
   const plan = builtSeen(built, viewer);
   const shared = settings && { ...settings, settings: settingsSeen(settings.settings, sightOf(viewer, plan.plan)) };
   const seen = {
-    ...{ name, settings: shared, problems, built: plan },
+    ...{ name, logo, settings: shared, problems, built: plan },
     workspace: access.areas.settings === 'none' ? null : workspace,
     members: access.areas.people === 'none' ? null : members,
     connections: access.areas.settings === 'edit' ? connections.map(clientSeen) : null,

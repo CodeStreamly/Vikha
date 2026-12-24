@@ -10,8 +10,9 @@
  * `GET /api/workspace` gives the workspace's settings as the copy runs on them, under `workspace` (null in an empty
  * copy), to one who may view the settings (`rights.ts`); the tokens never. `PUT /api/workspace` with
  * `{"workspace": {...}, "why": {"comment", "summary"}}` keeps the settings a save sets, logged with who and why, for
- * one who may edit them, and answers them as the copy now runs on them: 200, 400 a malformed body, 401 nobody signed
- * in or entered, 403 not allowed, 422 no workspace or a setting the copy's environment sets.
+ * one who may edit them, and answers them as the copy now runs on them: 200, 400 a malformed body, 401 nobody signed in or entered, 403 not allowed (the
+ * address is its owner's alone), 409 `{"error", "field": "address"}` an address that is not available, 422 no workspace,
+ * an address that may not be one, or a setting the copy's environment sets.
  *
  * `DELETE /api/workspace/example`, with no body, deletes the example the workspace started from (`example` in the
  * settings says whether it holds one): everything it brought, with the changes made to it, for good; what people added
@@ -31,7 +32,7 @@ import { z } from 'zod';
 import { NotOwnerError } from '../domain/workspace.ts';
 import type { SignInService } from '../application/signIn.ts';
 import { problemsIn, workspaceView } from '../application/workspaceView.ts';
-import { PROBLEMS } from '../common/workspaceSettings.ts';
+import { MAX_ICON, PROBLEMS } from '../common/workspaceSettings.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { bare } from './cookies.ts';
 import { answeredOrRefused, bodyAnswered } from './refusals.ts';
@@ -46,8 +47,8 @@ import { forgottenLines } from './who.ts';
 /** The largest body a delete takes: 1 KB. */
 const LIMIT = 1024;
 
-/** The largest body a save takes: 64 KB, the AI's guide and the automations in it. */
-const SAVE_LIMIT = 64 * 1024;
+/** The largest body a save takes: the icon, and 64 KB with the AI's guide and the automations in it. */
+const SAVE_LIMIT = MAX_ICON + 64 * 1024;
 
 /** What a delete sends: the workspace's name, as the confirmation. */
 const DELETE = z.object({ name: z.string().min(1).max(200) }).strict();

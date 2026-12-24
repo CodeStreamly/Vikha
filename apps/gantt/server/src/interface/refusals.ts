@@ -1,7 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** A change's refusals as answers: a malformed body 400, a person not allowed 403, a refused change 422. */
+/**
+ * A change's refusals as answers: a malformed body 400, a person not allowed 403, a workspace's address not available
+ * 409 `{"error", "field": "address"}`, a refused change 422.
+ */
 import { RefusedError } from '../domain/recording.ts';
+import { AddressTakenError } from '../domain/workspaceAddress.ts';
 import { json, withBody, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
 
@@ -23,6 +27,7 @@ export async function answeredOrRefused(
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: firstLine(error) });
     if (forbidding !== null && error instanceof forbidding) return json(c, 403, { error: error.message });
+    if (error instanceof AddressTakenError) return json(c, 409, { error: error.message, field: 'address' });
     if (error instanceof RefusedError) return json(c, 422, { error: error.message });
     throw error;
   }

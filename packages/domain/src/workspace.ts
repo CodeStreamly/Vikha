@@ -79,6 +79,10 @@ export type FixedPart = 'site' | 'project' | 'email' | 'token' | 'prioritiesPage
 /** The workspace's settings as the copy runs on them. */
 export interface WorkspaceView {
   readonly name: string;
+  /** The icon as a picture's `data:` address; null when it has none, so the first letter of the name stands for it. */
+  readonly logo: string | null;
+  /** The workspace's own part of its address: `acme` of https://acme.vikha.local. */
+  readonly address: string;
   readonly tracker: WorkspaceTracker;
   /** The time-off calendar's id; empty when none. */
   readonly calendar: string;
@@ -102,6 +106,10 @@ export type TrackerChange = Omit<WorkspaceTracker, 'tokenSet'>;
 /** A save of the workspace's settings: every part the server keeps, as the window left it. */
 export interface WorkspaceChange {
   readonly name: string;
+  /** The icon as a picture's `data:` address; null takes it away. */
+  readonly logo: string | null;
+  /** The workspace's own part of a new address, which its owner alone gives; null keeps the one it has. */
+  readonly address: string | null;
   readonly tracker: TrackerChange;
   /** A new token for the tracker's account; null keeps the one set. */
   readonly token: string | null;

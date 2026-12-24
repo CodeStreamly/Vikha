@@ -6,7 +6,7 @@
  */
 import type { WorkspaceChange, WorkspaceWhy } from '@vikha/domain';
 import { z } from 'zod';
-import { AI, AUTOMATIONS, PROBLEMS, TRACKER_FIELDS, TRACKER_STATUSES } from '../common/workspaceSettings.ts';
+import { AI, AUTOMATIONS, LOGO, PROBLEMS, TRACKER_FIELDS, TRACKER_STATUSES } from '../common/workspaceSettings.ts';
 
 /** A setting's text: at most 500 characters, its spaces around trimmed. */
 const TEXT = z.string().trim().max(500);
@@ -39,6 +39,8 @@ const SITE = TEXT.refine((site) => site === '' || isPlainSite(site), 'a plain we
 const CHANGE: z.ZodType<WorkspaceChange> = z
   .object({
     name: z.string().trim().min(1).max(200),
+    logo: LOGO.nullable(),
+    address: z.string().max(200).nullable(),
     tracker: z
       .object({
         site: SITE,

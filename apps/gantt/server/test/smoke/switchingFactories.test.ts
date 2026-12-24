@@ -15,8 +15,8 @@ test('a workspace entered is Acme, and a membership is Dana owning it', () => {
     [makeEntered(), makeMembership(), makeMembership({ role: 'member' })],
     [
       { id: 'acme-1', name: 'Acme' },
-      { id: 'acme-1', name: 'Acme', address: 'acme', role: 'owner' },
-      { id: 'acme-1', name: 'Acme', address: 'acme', role: 'member' },
+      { id: 'acme-1', name: 'Acme', address: 'acme', logo: null, role: 'owner' },
+      { id: 'acme-1', name: 'Acme', address: 'acme', logo: null, role: 'member' },
     ],
   );
 });

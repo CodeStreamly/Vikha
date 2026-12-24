@@ -18,6 +18,7 @@ import type { Newcomer } from '../domain/demo.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { givenName, madeDraft, type Workspace } from '../domain/workspace.ts';
 import { givenAddress, isAddress, isReserved } from '../domain/workspaceAddress.ts';
+import { membershipOf } from './membership.ts';
 import type { CopyWorkspace } from './workspace.ts';
 import type {
   Addressed,
@@ -95,9 +96,7 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     const held = await this.of(id);
     const workspace = held?.held() ?? null;
     if (held === null || workspace === null) return null;
-    const member = await this.#opening.memberOf(held, email);
-    if (member?.state !== 'active') return null;
-    return { id, name: workspace.name, address: workspace.address, role: member.role };
+    return membershipOf(workspace, await this.#opening.memberOf(held, email));
   }
 
   /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */

@@ -40,6 +40,14 @@ const ADDRESSED: readonly Addressed[] = [
   { id: 'lumen-1', name: 'Lumen Works', address: 'lumen' },
 ];
 
+/** The addresses workspaces left, each with the one its workspace has now. */
+const LEFT: ReadonlyMap<string, string> = new Map([['old-acme', 'acme']]);
+
+/** The workspace this address leads to; null when none has or had it. */
+function ledTo(address: string): Addressed | null {
+  return ADDRESSED.find((one) => one.address === (LEFT.get(address) ?? address)) ?? null;
+}
+
 /** The app over Acme and Quillbrook as {@link browserOn} browses it, and its page's folder. */
 export async function switcherApp(
   over: Partial<Services> = {},
@@ -67,7 +75,7 @@ export async function switcherApp(
   const served = {
     ...oneWorkspace(first),
     forPerson: (_: string, asked: string | null) => Promise.resolve(asked === 'quill-1' ? quill : acme),
-    at: (address: string) => Promise.resolve(ADDRESSED.find((one) => one.address === address) ?? null),
+    at: (address: string) => Promise.resolve(ledTo(address)),
     switcher: new WorkspaceSwitcher(workspaces),
   };
   return { app: makeApp(first, { static: root, hosts: new Set(around.hosts) }, served), root };

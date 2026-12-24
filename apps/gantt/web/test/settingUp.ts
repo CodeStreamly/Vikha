@@ -39,10 +39,17 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     ai: null,
     automations: [],
     problems: { to: 'github' },
+    logo: null,
+    address: 'acme',
     fixed: [],
     example: false,
     ...over,
   };
+}
+
+/** An icon as the settings page cuts it: a picture's address. */
+export function makeIcon(): string {
+  return 'data:image/png;base64,iVBORw0KGgo=';
 }
 
 /** The parts of the setup the page keeps, each set: euros, Poland's holidays, a year of log, Fireflies on. */
@@ -70,5 +77,14 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
   const { site, email, project, prioritiesPage, fields, statuses } = makeWorkspaceView().tracker;
   const tracker = { site, email, project, prioritiesPage, fields, statuses };
   const kept = { calendar: 'time-off@acme.example', ai: null, automations: [], problems: { to: 'github' } as const };
-  return { name: 'Lumen Works', tracker, token: null, timezone: 'Europe/Warsaw', ...kept, ...over };
+  return {
+    name: 'Lumen Works',
+    logo: null,
+    address: null,
+    tracker,
+    token: null,
+    timezone: 'Europe/Warsaw',
+    ...kept,
+    ...over,
+  };
 }

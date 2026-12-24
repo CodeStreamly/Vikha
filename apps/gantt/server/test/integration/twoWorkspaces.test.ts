@@ -115,6 +115,7 @@ const TABLES = [
   'projects',
   'receipts',
   'settings',
+  'workspace_former_addresses',
   'workspace_invitations',
   'workspace_log',
   'workspace_members',

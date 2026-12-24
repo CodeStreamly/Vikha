@@ -105,3 +105,17 @@ void test('once kept, the copy runs on the change, a token typed making one set'
     ['Lumen Works', 'Europe/Warsaw', true, [makeAutomation()], false, view.team],
   );
 });
+
+void test('#387: a new address is sent, the one the workspace has is not, and once kept the copy runs at the new one', () => {
+  const view = makeWorkspaceView();
+  const { address: _address, ...without } = setupOf(view, null);
+  const changes = ['lumen', 'acme'].map((address) => changeOf({ ...without, address }, view));
+  const asked = [...changes, changeOf(without, view)];
+  assert.deepEqual(
+    [asked.map((change) => change.address), asked.map((change) => viewAfter(view, change).address)],
+    [
+      ['lumen', null, null],
+      ['lumen', 'acme', 'acme'],
+    ],
+  );
+});

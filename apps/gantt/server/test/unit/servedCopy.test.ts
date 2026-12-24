@@ -31,3 +31,9 @@ test('clients register in the copy’s first workspace, held or not when the old
     ['Acme', true],
   );
 });
+
+test('#387 AC5: an address that leads to a workspace gives the one it has now, whichever was asked for', async () => {
+  const served = await makeServed(new MemoryWorkspaces(makeKeptWorkspace()), 'workspace-1');
+  const now = { id: 'workspace-1', name: 'Acme', address: 'acme' };
+  assert.deepEqual([await served.at('old-acme'), await served.at('acme')], [now, now]);
+});

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A save of the workspace's settings from its window: the name, the tracker and its token, the calendar, the time
- * zone, the AI, the automations and where problems go, made into the workspace kept next.
+ * A save of the workspace's settings from its window: the name, the icon, the address, the tracker and its token, the
+ * calendar, the time zone, the AI, the automations and where problems go, made into the workspace kept next.
  *
  * @remarks
  * In a workspace drafted from the copy's environment, a value the environment (or its team file, for the time zone)
@@ -24,6 +24,7 @@ import {
 } from '@vikha/domain';
 import { RefusedError } from './recording.ts';
 import { automationsAsked } from './settingsSeen.ts';
+import { givenAddress } from './workspaceAddress.ts';
 import { NotOwnerError, roleIn, type TrackerSettings, type Workspace, type WorkspaceSettings } from './workspace.ts';
 
 /** What the copy's environment sets for the workspace held, by part: the value it runs on. */
@@ -62,6 +63,7 @@ function settingsOf(change: WorkspaceChange, kept: WorkspaceSettings, fixed: Fix
   const team = fixed.timezone === undefined ? { ...kept.team, timezone: change.timezone } : kept.team;
   return {
     ...kept,
+    logo: change.logo ?? undefined,
     tracker: trackerOf(change, kept.tracker, chosen),
     timeOff: { calendarId: chosen('calendar', change.calendar, kept.timeOff.calendarId) },
     team,
@@ -130,8 +132,8 @@ export function changedWorkspace(held: Workspace, change: WorkspaceChange, fixed
  * A save from the workspace's settings window by the person with this email, who sees these projects, as an edit of
  * the workspace; the automations of a project they do not see stay as they were.
  *
- * @throws NotOwnerError when someone but the owner points time off at another calendar; RefusedError as
- * {@link changedWorkspace} does.
+ * @throws NotOwnerError when someone but the owner points time off at another calendar or gives another address;
+ * AddressTakenError when the address is kept for Vikha; RefusedError as {@link changedWorkspace} does, and when the address may not be one.
  */
 export function settingsSaved(sent: WorkspaceChange, by: string, projects: Access['projects']): WorkspaceEdit {
   return (held, fixed) => {
@@ -140,8 +142,21 @@ export function settingsSaved(sent: WorkspaceChange, by: string, projects: Acces
     if (movesTheCalendar(held, change, fixed) && roleIn(held.settings, by) !== 'owner') {
       throw new NotOwnerError("Only the workspace's owner changes the calendar time off is read from");
     }
-    return changedWorkspace(held, change, fixed);
+    const address = addressAfter(held, sent.address, by);
+    return { ...changedWorkspace(held, change, fixed), address };
   };
+}
+
+/**
+ * The address the workspace has after the change asked by the person with this email.
+ *
+ * @throws NotOwnerError when someone but the owner gives another; RefusedError when it may not be one; AddressTakenError
+ * when it is kept for Vikha itself.
+ */
+function addressAfter(held: Workspace, asked: string | null, by: string): string {
+  if (asked === null || asked === held.address) return held.address;
+  if (roleIn(held.settings, by) !== 'owner') throw new NotOwnerError("Only the workspace's owner changes its address");
+  return givenAddress(asked);
 }
 
 /** Where problems go set to this choice, as an edit of the workspace; the rest of it as held. */

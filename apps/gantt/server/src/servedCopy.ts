@@ -45,11 +45,11 @@ export class ServedCopy implements ServedWorkspaces {
     return this.#make(await this.#workspaces.forPerson(email, asked));
   }
 
-  /** The workspace at this address, as held now; null when no workspace has it. */
+  /** The workspace this address leads to, with the one it has now; null when no workspace has or had it. */
   async at(address: string): Promise<Addressed | null> {
     const id = await this.#addresses.idAt(address);
     const held = id === null ? null : ((await this.#workspaces.of(id))?.held() ?? null);
-    return held === null ? null : { id: held.id, name: held.name, address };
+    return held === null ? null : { id: held.id, name: held.name, address: held.address };
   }
 
   /** The services of the workspace the agent's credential is of; null when no workspace keeps it. */

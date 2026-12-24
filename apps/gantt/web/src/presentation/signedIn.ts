@@ -32,12 +32,12 @@ export interface SignedInHere {
 /** The workspace shown when the list could not be read: the one open, named by the copy's host. */
 const HERE = 'here';
 
-/** A row as the switcher draws it: who enters it, its full link and the role when known, «Signed out» when it ran out. */
+/** A row as the switcher draws it: its icon, who enters it, its full link and the role when known, «Signed out» when it ran out. */
 function workspaceOf(row: WorkspaceRow): Workspace {
   return {
     id: row.id,
     name: row.name,
-    logo: null,
+    logo: row.logo,
     email: row.email,
     ...(row.url === null ? {} : { url: row.url }),
     ...(row.role === null ? {} : { role: row.role }),
@@ -56,7 +56,7 @@ function listed(signedIn: SignedInHere): Pick<GanttAppProps, 'workspaces' | 'wor
     return { workspaces: [here], workspace: HERE };
   }
   const open = rows.find((row) => row.current);
-  const company = open === undefined ? {} : { company: { name: open.name, logo: null, accent: null } };
+  const company = open === undefined ? {} : { company: { name: open.name, logo: open.logo, accent: null } };
   return { workspaces: rows.map(workspaceOf), workspace: open?.id ?? '', ...company };
 }
 

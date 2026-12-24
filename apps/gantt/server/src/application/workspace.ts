@@ -203,7 +203,8 @@ export class CopyWorkspace implements EntryDoor {
    * Keep the workspace's settings as a save from its window by one who sees these projects sets them, logged with who and why, and hold it.
    *
    * @throws RefusedError when there is no workspace, or the change sets what the copy's environment sets;
-   * NotOwnerError when someone but the owner points time off at another calendar.
+   * NotOwnerError when someone but the owner points time off at another calendar or gives another address;
+   * AddressTakenError when the address is another workspace's or kept for Vikha.
    */
   change(change: WorkspaceChange, entry: WorkspaceEntry, projects: Access['projects']): Promise<Workspace> {
     return this.edit(settingsSaved(change, entry.by, projects), entry);

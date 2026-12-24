@@ -69,7 +69,7 @@ export function makeVikha(seen: SignInProps[]): Host['Vikha'] {
 
 /** Acme, the workspace open, entered by Dana's account as its owner; `over` changes some of it. */
 export function makeWorkspaceRow(over: Partial<WorkspaceRow> = {}): WorkspaceRow {
-  const row = { id: 'ws-1', name: 'Acme', email: makeEmail(), url: null, current: true, expired: false };
+  const row = { id: 'ws-1', name: 'Acme', email: makeEmail(), url: null, logo: null, current: true, expired: false };
   return { ...row, role: 'owner', ...over };
 }
 

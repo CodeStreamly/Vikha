@@ -17,6 +17,7 @@
  * @security the request's workspace - a cookie never opens a workspace its person does not belong to
  */
 import type { Hono, MiddlewareHandler } from 'hono';
+import { membershipOf } from '../application/membership.ts';
 import { WorkspaceSwitcher } from '../application/switcher.ts';
 import type { Addressed, Membership, SwitcherWorkspaces } from '../application/workspacePorts.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -81,9 +82,7 @@ class OneWorkspace implements SwitcherWorkspaces {
   async memberIn(id: string, email: string): Promise<Membership | null> {
     const workspace = this.#services.workspace.held();
     if (workspace?.id !== id) return null;
-    const member = await this.#services.team.memberOf(email);
-    if (member?.state !== 'active') return null;
-    return { id, name: workspace.name, address: workspace.address, role: member.role };
+    return membershipOf(workspace, await this.#services.team.memberOf(email));
   }
 
   /**

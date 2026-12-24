@@ -3,7 +3,7 @@
 /**
  * The workspace's settings as zod reads them, the same where the page sends them (`interface/workspaceBodies.ts`)
  * and where the database keeps them (`infrastructure/database/workspaces.ts`): the tracker's fields and statuses,
- * the AI, the automations and where problems go.
+ * the icon, the AI, the automations and where problems go.
  *
  * @remarks
  * It imports nothing of the server or the shared domain, as everything in `common/`; where a reading becomes a
@@ -58,6 +58,15 @@ function isFormAddress(link: string): boolean {
   const url = URL.parse(link);
   return url?.protocol === 'https:' && url.username + url.password === '';
 }
+
+/** The longest icon, as its address is written: a square of 512 pixels a side, the largest the page cuts, kept with no loss. */
+export const MAX_ICON = 1_400_000;
+
+/** How each picture the page cuts begins, by its type: its first bytes, in base64. */
+const ICON = /^data:image\/(?:png;base64,iVBORw0KGgo|jpeg;base64,\/9j\/|webp;base64,UklGR)[A-Za-z0-9+/]*={0,2}$/u;
+
+/** The workspace's icon: a PNG, JPEG or WebP picture as its `data:` address, by its type and its first bytes alike. */
+export const LOGO = z.string().max(MAX_ICON).regex(ICON, 'a PNG, JPEG or WebP picture');
 
 /** Where a person's problems go: Vikha's developers on GitHub, the team's https form, the admin's e-mail, or nowhere. */
 export const PROBLEMS = z.discriminatedUnion('to', [

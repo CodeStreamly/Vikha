@@ -18,7 +18,7 @@ import { namedCopyApp } from '../serving.ts';
 import { makeNameCookie } from '../switching.ts';
 import { makeEntry } from '../naming.ts';
 import { asDana, makeSignedInApp } from '../signedIn.ts';
-import { makeWorkspaceChange } from '../workspaces.ts';
+import { makeIcon, makeWorkspaceChange, makeWorkspaceSettings } from '../workspaces.ts';
 
 /** Dana as a manager of Nadia's workspace, her rights changed by hand as given: her requests. */
 async function asManager(access: WorkspaceMember['access']): ReturnType<typeof asDana> {
@@ -142,5 +142,40 @@ test('a manager given the settings edit right is refused 403 on another calendar
   assert.deepEqual(await send('/api/workspace', 'PUT', saveOf(makeWorkspaceChange({ token: 'token-2' }))), [
     403,
     { error: "Only the workspace's owner changes the calendar time off is read from" },
+  ]);
+});
+
+test('#387 AC6: the largest icon the page cuts is kept and read back, and taken away again', async () => {
+  const send = await asDana(makeEmail());
+  const icon = makeIcon(1_398_508);
+  const put = await send('/api/workspace', 'PUT', saveOf(makeWorkspaceChange({ logo: icon, token: 'token-2' })));
+  const gone = await send('/api/workspace', 'PUT', saveOf(makeWorkspaceChange({ logo: null, token: 'token-2' })));
+  assert.deepEqual([put[0], partOf(put[1], 'logo') === icon, gone[0], partOf(gone[1], 'logo')], [200, true, 200, null]);
+});
+
+test('#387 AC6: an icon that is no PNG, JPEG or WebP picture, or is too large, is refused and nothing is kept', async () => {
+  const send = await asDana(makeEmail());
+  const bad = [
+    'https://acme.example/icon.png',
+    'data:image/svg+xml;base64,PHN2Zz4=',
+    'data:image/png;base64,PHN2Zz4=',
+    `${makeIcon()}" onerror="x`,
+    makeIcon(1_500_000),
+  ];
+  const statuses: unknown[] = [];
+  for (const logo of bad)
+    statuses.push((await send('/api/workspace', 'PUT', saveOf(makeWorkspaceChange({ logo, token: 'token-2' }))))[0]);
+  const [, read] = await send('/api/workspace', 'GET');
+  assert.deepEqual([statuses, partOf(read, 'logo'), partOf(read, 'name')], [[400, 400, 400, 400, 400], null, 'Acme']);
+});
+
+test('#387 AC7: one who may edit the settings and is not the owner gives no other address; who may not edit saves nothing', async () => {
+  const [editor, other] = [await asManager({ areas: { settings: 'edit' } }), await asManager({})];
+  const calendar = makeWorkspaceSettings().timeOff.calendarId;
+  const body = saveOf(makeWorkspaceChange({ address: 'lumen-works', token: 'token-2', calendar }));
+  const answers = [await editor('/api/workspace', 'PUT', body), await other('/api/workspace', 'PUT', body)];
+  assert.deepEqual(answers, [
+    [403, { error: "Only the workspace's owner changes its address" }],
+    [403, { error: 'You may not edit the settings of this workspace' }],
   ]);
 });

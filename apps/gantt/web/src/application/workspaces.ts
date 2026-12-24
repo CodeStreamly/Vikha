@@ -11,16 +11,17 @@
  */
 import type { AccessRole } from '@vikha/domain';
 import { orReported } from './fallback.ts';
-import type { ErrorReporter } from './ports.ts';
+import { RequestRefusedError, type ErrorReporter } from './ports.ts';
 import { reportedUnless } from './reporting.ts';
 
 /**
- * One workspace the browser entered: its id and name, the account's address it is entered with (null: by name), the person's role there (null when the sign-in ran out), the address it opens at (null where the copy gives none, or
+ * One workspace the browser entered: its id and name, its icon as a picture's address (null: it has none, or the sign-in ran out), the account's address it is entered with (null: by name), the person's role there (null when the sign-in ran out), the address it opens at (null where the copy gives none, or
  * the sign-in ran out), whether it is the one open, and whether its sign-in ran out.
  */
 export interface WorkspaceRow {
   readonly id: string;
   readonly name: string;
+  readonly logo: string | null;
   readonly email: string | null;
   readonly role: AccessRole | null;
   readonly url: string | null;
@@ -39,9 +40,10 @@ export interface AskedWorkspace {
  * The address asked for is not available: taken, also since it was asked about, or kept for Vikha.
  *
  * @remarks
- * `field` is what the design system's WorkspaceSteps reads to go back to the address and say so there.
+ * `field` is what the design system's WorkspaceSteps and WorkspaceSettingsPage read to go back to the address and say so
+ * there.
  */
-export class AddressTakenError extends Error {
+export class AddressTakenError extends RequestRefusedError {
   readonly field = 'address';
   override readonly name = 'AddressTakenError';
 }
@@ -64,14 +66,16 @@ export interface WorkspaceSource {
 /** The page's start: what the address it is at holds (a view, a window open) is of the workspace before. */
 const START = '/';
 
-/** The server's workspaces, and where a failure goes. */
+/** The server that says whether an address is free, and where a failure goes. */
 interface Asking {
-  readonly source: WorkspaceSource;
+  readonly source: Pick<WorkspaceSource, 'isFree'>;
   readonly reporter: ErrorReporter;
 }
 
 /** What an add needs besides. */
-interface Adding extends Asking {
+interface Adding {
+  readonly source: WorkspaceSource;
+  readonly reporter: ErrorReporter;
   /** Go to a workspace's own address, or to the page's start. */
   readonly go: (url: string) => void;
 }
@@ -129,6 +133,14 @@ export function readWorkspaces(
 /** The id of the workspace open among these; undefined when none is. */
 function openIn(rows: readonly WorkspaceRow[]): string | undefined {
   return rows.find((row) => row.current)?.id;
+}
+
+/** What follows each workspace's own part of its address (`.vikha.local`); null when the copy gives its workspaces none. */
+export function endingOf(rows: readonly WorkspaceRow[] | null): string | null {
+  const url = rows?.find((row) => row.url !== null)?.url ?? null;
+  if (url === null) return null;
+  const { host } = new URL(url);
+  return host.slice(host.indexOf('.'));
 }
 
 /** The workspaces entered as the page shows them: as it opened, then as last read again. */

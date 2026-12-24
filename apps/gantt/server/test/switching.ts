@@ -32,7 +32,7 @@ export function makeEntered(over: Partial<Entered> = {}): Entered {
 
 /** Dana's place in Acme: its owner. */
 export function makeMembership(over: Partial<Membership> = {}): Membership {
-  return { id: 'acme-1', name: 'Acme', address: 'acme', role: 'owner', ...over };
+  return { id: 'acme-1', name: 'Acme', address: 'acme', logo: null, role: 'owner', ...over };
 }
 
 /** A new workspace as a person asks for it: Studio, empty, at an address made from its name. */
@@ -102,7 +102,7 @@ export class MemorySwitcherWorkspaces implements SwitcherWorkspaces {
     if (asked.address !== null && asked.address === this.raced) return Promise.reject(new AddressTakenError());
     this.made.push([email, asked]);
     const made = { id: `made-${String(this.made.length)}`, name: asked.name, address: asked.address ?? 'made' };
-    this.memberships.set(email, [...(this.memberships.get(email) ?? []), { ...made, role: 'owner' }]);
+    this.memberships.set(email, [...(this.memberships.get(email) ?? []), { ...made, logo: null, role: 'owner' }]);
     return Promise.resolve(made);
   }
 }

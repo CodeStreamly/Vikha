@@ -9,6 +9,7 @@ import { ROLE_TEMPLATES, workspaceMember, type Access, type SettingValue } from 
 import { test } from 'vitest';
 import { seenMark, type Shown } from '../../src/domain/seenMark.ts';
 import { makeConnection, makeEmail, makeLogEntry } from '../factories.ts';
+import { makeIcon } from '../workspaces.ts';
 import {
   makeDayAway,
   makeEmptyPlan,
@@ -22,6 +23,7 @@ import {
 function makeShown(over: Partial<Shown> = {}): Shown {
   return {
     name: 'Acme',
+    logo: null,
     built: { plan: makeEmptyPlan(), notes: [] },
     settings: null,
     workspace: null,
@@ -44,7 +46,7 @@ function makeView(name = 'Acme'): NonNullable<Shown['workspace']> {
     statuses: null,
   };
   const rest = { calendar: '', timezone: 'UTC', team: [], ai: null, automations: [], fixed: [], example: false };
-  return { name, tracker, ...rest, problems: { to: 'github' } };
+  return { name, logo: null, address: 'acme', tracker, ...rest, problems: { to: 'github' } };
 }
 
 /** The mark with its digest left out: the texts themselves. */
@@ -69,6 +71,7 @@ test('AC2: each thing the workspace holds moves the mark of those who may see it
       member: movedFor({ members }),
       workspace: movedFor({ workspace: makeView() }),
       name: movedFor({ name: 'Lumen Works' }),
+      logo: movedFor({ logo: makeIcon() }),
       problems: movedFor({ problems: { to: 'off' } }),
       settings: movedFor({ settings: { settings: { motto: 'Ship it' }, version: 1 } }),
     },
@@ -78,6 +81,7 @@ test('AC2: each thing the workspace holds moves the mark of those who may see it
       member: ['owner', 'manager', 'member', 'finance'],
       workspace: ['owner', 'manager'],
       name: all,
+      logo: all,
       problems: all,
       settings: all,
     },

@@ -94,9 +94,9 @@ export interface Addressed extends Entered {
   readonly address: string;
 }
 
-/** Which workspace has an address. */
+/** Which workspace an address leads to. */
 export interface WorkspaceAddresses {
-  /** The id of the workspace with this address; null when none has it. */
+  /** The id of the workspace with this address, else of the one that had it before; null when none has or had it. */
   idAt(address: string): Promise<string | null>;
 }
 
@@ -111,8 +111,10 @@ export interface AskedWorkspace extends AskedName {
   readonly start: 'example' | 'empty';
 }
 
-/** A workspace a person is in, as the switcher shows it: its id, name and address now and their role there. */
+/** A workspace a person is in, as the switcher shows it: its id, name, address and icon now and their role there. */
 export interface Membership extends Addressed {
+  /** The icon as a picture's `data:` address; null when it has none. */
+  readonly logo: string | null;
   readonly role: AccessRole;
 }
 

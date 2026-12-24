@@ -9,7 +9,7 @@ import { test } from 'vitest';
 import { RefusedError } from '../../src/domain/recording.ts';
 import { changedWorkspace, touchedFixed } from '../../src/domain/workspaceChange.ts';
 import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
-import { makeAutomation, makeFixed, makeWorkspaceChange, makeWorkspaceSecrets } from '../workspaces.ts';
+import { makeAutomation, makeFixed, makeIcon, makeWorkspaceChange, makeWorkspaceSecrets } from '../workspaces.ts';
 
 test('a save sets the name, the tracker, the calendar and the time zone, and keeps the token and the team', () => {
   const held = makeKeptWorkspace({ secrets: makeWorkspaceSecrets({ trackerToken: '' }) });
@@ -149,4 +149,11 @@ test('the environment’s token typed as it runs goes to no other tracker, and o
   );
   const kept = changedWorkspace(held, makeWorkspaceChange({ tracker: same, token: 'token-9' }), fixed);
   assert.equal(kept.secrets.trackerToken, 'token-1');
+});
+
+test('#387 AC6: an icon put in is kept, stays with a save that sends it again, and is gone once taken away', () => {
+  const held = makeKeptWorkspace({ secrets: makeWorkspaceSecrets({ trackerToken: '' }) });
+  const kept = changedWorkspace(held, makeWorkspaceChange({ logo: makeIcon() }), {});
+  const gone = changedWorkspace(kept, makeWorkspaceChange({ logo: null }), {});
+  assert.deepEqual([kept.settings.logo, gone.settings.logo], [makeIcon(), undefined]);
 });

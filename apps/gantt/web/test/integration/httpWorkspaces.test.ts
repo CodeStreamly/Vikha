@@ -11,6 +11,7 @@ import type { WorkspaceRow } from '../../src/application/workspaces.ts';
 import { httpWorkspaces } from '../../src/infrastructure/httpWorkspaces.ts';
 import { outcomesOf } from '../calls.ts';
 import { fakeServer } from '../fixtures.ts';
+import { makeIcon } from '../settingUp.ts';
 import { makeAskedWorkspace, makeTwoWorkspaceRows, makeWorkspaceRow } from '../signingIn.ts';
 
 /** The server's answer to a switch or an add: the workspace opened, by its id and name. */
@@ -32,7 +33,10 @@ function server(status: number, body: unknown) {
 }
 
 void test('AC1: the list is GET /api/workspaces, each row with its name, sign-in, role and which one is open', async () => {
-  const rows = [...makeTwoWorkspaceRows(), makeWorkspaceRow({ id: 'ws-3', url: 'https://lumen.vikha.local' })];
+  const rows = [
+    ...makeTwoWorkspaceRows(),
+    makeWorkspaceRow({ id: 'ws-3', url: 'https://lumen.vikha.local', logo: makeIcon() }),
+  ];
   const s = server(200, { workspaces: rows.map(sent) });
   assert.deepEqual(await httpWorkspaces(s.fetchFn).list(), rows);
   assert.deepEqual(s.calls, ['GET /api/workspaces']);

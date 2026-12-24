@@ -82,8 +82,10 @@ export class MemoryWorkspaces implements Workspaces {
     return true;
   }
 
-  /** The workspace kept as it is, and the entry in its history, the example's rows it names gone. */
+  /** The workspace kept as it is, unless another has its address, and the entry in its history, the example's rows it names gone. */
   keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void> {
+    const others = [this.kept, ...this.beside].filter((held) => held?.id !== workspace.id);
+    if (others.some((held) => held?.address === workspace.address)) return Promise.reject(new AddressTakenError());
     if (!this.#replaced(workspace)) return Promise.reject(new RangeError(`no workspace ${workspace.id}`));
     if (entry.gone !== undefined) this.leave(workspace.id, entry.gone);
     this.log.push(entry);

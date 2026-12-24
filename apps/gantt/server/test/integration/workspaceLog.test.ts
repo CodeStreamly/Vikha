@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A save of the workspace's settings on a real PostgreSQL: the name, settings (where problems go among them, #324 AC6)
+ * A save of the workspace's settings on a real PostgreSQL: the name, settings (where problems go, #324 AC6, and the icon, #387 AC6, among them)
  * and sealed tokens kept and read back on the next start, an entry in its history with who and why, a tracker match kept the same way, and the history
  * wiped with the workspace.
  */
@@ -13,7 +13,14 @@ import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { changedWorkspace } from '../../src/domain/workspaceChange.ts';
 import { withMatch } from '../../src/domain/trackerMatch.ts';
 import { makeEmail } from '../factories.ts';
-import { makeAutomation, makeKey, makeTeamToml, makeWorkspaceChange, makeWorkspaceDraft } from '../workspaces.ts';
+import {
+  makeAutomation,
+  makeIcon,
+  makeKey,
+  makeTeamToml,
+  makeWorkspaceChange,
+  makeWorkspaceDraft,
+} from '../workspaces.ts';
 import { withMigrated } from './databases.ts';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -87,5 +94,19 @@ test('a wipe takes the history of the settings with the workspace', async () => 
     await store.wipe(kept?.id ?? '');
     const { rows } = await sql<{ count: string }>`SELECT count(*)::text AS count FROM workspace_log`.execute(db);
     assert.deepEqual(rows, [{ count: '0' }]);
+  });
+});
+
+test('#387 AC6: an icon put in is read back over a new store, and is gone once taken away', async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const first = await store.keepFirst(makeWorkspaceDraft());
+    assert.ok(first !== null);
+    const icons: unknown[] = [];
+    for (const logo of [makeIcon(), null]) {
+      await store.keepChange(changedWorkspace(first, makeWorkspaceChange({ logo, token: 'token-2' }), {}), makeEntry());
+      icons.push((await new DbWorkspaces(db, new Sealer(makeKey())).first())?.settings.logo);
+    }
+    assert.deepEqual(icons, [makeIcon(), undefined]);
   });
 });

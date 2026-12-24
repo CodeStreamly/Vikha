@@ -21,20 +21,21 @@ import { ROLES } from './httpMembers.ts';
 import { answered, fieldOf, isTextOrNull, jsonRequest, listedIn, namedOf, oneOf, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
-/** The row, when it names the workspace, its account as text or null, the address it opens at or none, a role the page knows or null, and both flags. */
+/** What a row shows of its workspace: its id and name, its icon and its account's address as text or null; null when not. */
+function shownOf(value: unknown): Pick<WorkspaceRow, 'id' | 'name' | 'logo' | 'email'> | null {
+  const [named, logo, email] = [namedOf(value), fieldOf(value, 'logo'), fieldOf(value, 'email')];
+  return named === null || !isTextOrNull(logo) || !isTextOrNull(email) ? null : { ...named, logo, email };
+}
+
+/** The row, when it shows its workspace, the address it opens at or none, a role the page knows or null, and both flags. */
 function rowOf(value: unknown): WorkspaceRow | null {
-  const [named, email, current, expired] = [
-    namedOf(value),
-    fieldOf(value, 'email'),
-    fieldOf(value, 'current'),
-    fieldOf(value, 'expired'),
-  ];
+  const [shown, current, expired] = [shownOf(value), fieldOf(value, 'current'), fieldOf(value, 'expired')];
   const said = fieldOf(value, 'role');
   const role = oneOf(ROLES, said);
-  if (named === null || !isTextOrNull(email) || (role === null && said !== null)) return null;
+  if (shown === null || (role === null && said !== null)) return null;
   if (typeof current !== 'boolean' || typeof expired !== 'boolean') return null;
   if (!isAddressOrNone(fieldOf(value, 'url'))) return null;
-  return { ...named, email, role, url: addressIn(value), current, expired };
+  return { ...shown, role, url: addressIn(value), current, expired };
 }
 
 /** The address an answer gives a workspace; null when it gives none. */

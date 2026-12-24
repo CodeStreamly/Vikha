@@ -108,6 +108,20 @@ test('the rollback of the invitations stops while one is kept, and the link sent
   });
 }, 120_000);
 
+test('the rollback of the former addresses stops while one is kept, and the old link stays', async () => {
+  await withWorkspace(async (db, _url, id) => {
+    await sql`insert into workspace_former_addresses (workspace_id, address) values (${id}::uuid, 'old-acme')`.execute(
+      db,
+    );
+    for (const file of newerThan('20261223093257_workspace_former_addresses.sql')) await rollBack(db, file);
+    await assert.rejects(rollBack(db, '20261223093257_workspace_former_addresses.sql'), {
+      message: 'workspace_former_addresses holds 1 row(s); the old links would stop leading to their workspaces',
+    });
+    const { rows } = await sql<{ address: string }>`select address from workspace_former_addresses`.execute(db);
+    assert.deepEqual(rows, [{ address: 'old-acme' }]);
+  });
+}, 120_000);
+
 /** Keep the Acme Agent with one grant in the workspace Acme, allowed by Dana or by nobody. */
 async function keepGrant(db: Kysely<Database>, email: string | null): Promise<void> {
   const client = randomUUID();

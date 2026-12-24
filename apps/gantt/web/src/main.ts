@@ -31,6 +31,7 @@ import { ProblemsKeeper } from './application/problems.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
 import { httpWorkspaceView } from './infrastructure/httpWorkspaceView.ts';
 import { WorkspaceSetupKeeper } from './application/workspaceSetup.ts';
+import { withAddress } from './presentation/workspaceMove.ts';
 import { openSetup, type OwnerActs } from './presentation/workspaceSetup.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
@@ -179,7 +180,7 @@ function openPlan(session: PageSession, entered: Entered): void {
     window,
     versionProps: () => versionProps(versions.updates, versions.page, onUpdates),
     connections: clients.props,
-    workspace: setup.props,
+    workspace: () => withAddress(setup.props(), { ...workspaces, rows: entered.workspaces.rows(), window, go: goTo }),
     problems: () => problems.shown(),
     team: () => ({ ...people.state(), ...inviting(invitations, today) }),
     today,

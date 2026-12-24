@@ -96,6 +96,7 @@ export class ChangesService {
     if (allowed === null || held === null) return null;
     const shown = {
       name: held.name,
+      logo: held.settings.logo ?? null,
       built: await plans.last(),
       settings: await settings.read(),
       workspace: await workspaceView(workspace, allowed),

@@ -41,7 +41,7 @@ async function servedName(browser: Browser): Promise<readonly [number, unknown]>
 
 /** A row as the browser is answered it: Acme, under the name entered, its owner's, not open. */
 function makeRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
-  const row = { id: 'workspace-1', name: 'Acme', address: 'acme', email: null, role: 'owner' };
+  const row = { id: 'workspace-1', name: 'Acme', address: 'acme', logo: null, email: null, role: 'owner' };
   return { ...row, current: false, expired: false, ...over };
 }
 
@@ -52,11 +52,21 @@ test('AC1: two names entered list both workspaces, each under its name, with the
   await browser({ method: 'POST', path: '/api/who', body: { name: 'Omar' } });
   assert.deepEqual(await listed(browser), {
     workspaces: [
-      { id: 'workspace-1', name: 'Acme', address: 'acme', email: null, role: 'owner', current: true, expired: false },
+      {
+        id: 'workspace-1',
+        name: 'Acme',
+        address: 'acme',
+        logo: null,
+        email: null,
+        role: 'owner',
+        current: true,
+        expired: false,
+      },
       {
         id: 'quill-1',
         name: 'Quillbrook',
         address: 'quillbrook',
+        logo: null,
         email: null,
         role: 'member',
         current: false,
@@ -108,6 +118,7 @@ test('AC3: a Google sign-in that ran out keeps its workspace listed by its name,
             id: 'lumen-1',
             name: 'Lumen Works',
             address: null,
+            logo: null,
             email: makeEmail('omar'),
             role: null,
             current: true,

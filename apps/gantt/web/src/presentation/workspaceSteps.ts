@@ -12,7 +12,13 @@ import type { ReactElement } from 'react';
 import type { WorkspaceStep, WorkspaceStepsProps } from '../../../design-system/index.d.ts';
 import type { ErrorReporter } from '../application/ports.ts';
 import type { SignedInPerson } from '../application/session.ts';
-import { addWorkspace, askAddress, type WorkspaceRow, type WorkspaceSource } from '../application/workspaces.ts';
+import {
+  addWorkspace,
+  askAddress,
+  endingOf,
+  type WorkspaceRow,
+  type WorkspaceSource,
+} from '../application/workspaces.ts';
 import { mountInLook, type PageHost } from './viewersLook.ts';
 
 /**
@@ -48,19 +54,12 @@ export function stepsAddress(hash: string): string {
 }
 
 /**
- * What follows a workspace's own part of its address: as in the addresses the copy gives, else the host opened.
+ * Mount the steps into `#root`, in the viewer's language and theme; the workspace made opens from its start.
  *
  * @remarks
- * The steps may be opened at a workspace's own address (`acme.vikha.local`), whose first part is not the new one's.
+ * What follows the new address is as in the addresses the copy gives, since the steps may be opened at a workspace's own
+ * (`acme.vikha.local`), whose first part is not the new one's; where it gives none, the host opened.
  */
-function endingOf(host: string, rows: StepsDeps['rows']): string {
-  const url = rows?.find((row) => row.url !== null)?.url ?? null;
-  if (url === null) return `.${host}`;
-  const given = new URL(url).host;
-  return given.slice(given.indexOf('.'));
-}
-
-/** Mount the steps into `#root`, in the viewer's language and theme; the workspace made opens from its start. */
 export function mountSteps(window: StepsHost, { person, rows, source, reporter }: StepsDeps): void {
   const { host, hash } = window.location;
   const go = (url: string): void => {
@@ -68,7 +67,7 @@ export function mountSteps(window: StepsHost, { person, rows, source, reporter }
   };
   const props: WorkspaceStepsProps = {
     steps: [...STEPS],
-    ending: endingOf(host, rows),
+    ending: endingOf(rows) ?? `.${host}`,
     person: { name: person.name, picture: person.picture },
     onCheckAddress: (address) => askAddress({ source, reporter }, address),
     onFinish: ({ name, address, start }) => addWorkspace({ source, reporter, go }, { name, address, start }),

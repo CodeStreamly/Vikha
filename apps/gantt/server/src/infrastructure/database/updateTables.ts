@@ -96,9 +96,18 @@ interface WorkspaceInvitationsTable {
   updated_at: string | null;
 }
 
-/** The tables of the invitations. */
+/** One address a workspace had before the one it has now, leading to it until a workspace takes that address. */
+interface WorkspaceFormerAddressesTable {
+  id: Generated<string>;
+  workspace_id: string;
+  address: string;
+  created_at: Generated<string>;
+}
+
+/** The tables of the invitations and of the addresses workspaces left. */
 export interface InvitationTables {
   workspace_invitations: WorkspaceInvitationsTable;
+  workspace_former_addresses: WorkspaceFormerAddressesTable;
 }
 
 /** A jsonb column: any value read (validated by its reader), JSON text written. */

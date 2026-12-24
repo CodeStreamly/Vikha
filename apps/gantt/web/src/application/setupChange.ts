@@ -5,7 +5,7 @@
  * settings the copy would run on after it.
  *
  * @remarks
- * The server keeps the name, the tracker (its site, account, project, token, priorities page, fields and statuses),
+ * The server keeps the name, the icon, the address, the tracker (its site, account, project, token, priorities page, fields and statuses),
  * the calendar, the time zone, the AI, the automations and where problems go (`setupProblems.ts`). A part the window shows in a shape the server has no word
  * for (a status in the backlog's or the waiting column, a due or estimate field, all of the tracker's projects or
  * several, the AI turned on) is left as the
@@ -97,6 +97,8 @@ export function changeOf(next: WorkspaceSetup, view: WorkspaceView): WorkspaceCh
   const { jira } = next;
   return {
     name: next.name,
+    logo: next.logo ?? null,
+    address: next.address === undefined || next.address === view.address ? null : next.address,
     tracker: {
       site: jira.site,
       email: jira.email,
@@ -120,6 +122,8 @@ export function viewAfter(view: WorkspaceView, change: WorkspaceChange): Workspa
   return {
     ...view,
     name: change.name,
+    logo: change.logo,
+    address: change.address ?? view.address,
     tracker: { ...tracker, ...change.tracker, tokenSet: tracker.tokenSet || change.token !== null },
     calendar: change.calendar,
     timezone: change.timezone,

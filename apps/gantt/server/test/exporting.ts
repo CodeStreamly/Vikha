@@ -17,6 +17,8 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
   const tracker = { site: 'https://acme.example', email: 'pm@acme.example', project: 'ACME', prioritiesPage: '42' };
   return {
     name: 'Acme',
+    logo: null,
+    address: 'acme',
     tracker: { ...tracker, tokenSet: true, fields: null, statuses: null },
     calendar: 'time-off@acme.example',
     timezone: 'Europe/Kyiv',

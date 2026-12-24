@@ -48,10 +48,12 @@ export async function workspaceView(copy: HeldCopy, access: Access): Promise<Wor
   const workspace = copy.held();
   if (workspace === null) return null;
   const { fixed } = copy.parts();
-  const { timeOff, ai, automations } = workspace.settings;
+  const { logo, timeOff, ai, automations } = workspace.settings;
   const team = await copy.team();
   return {
     name: workspace.name,
+    logo: logo ?? null,
+    address: workspace.address,
     tracker: trackerOf(workspace, fixed),
     calendar: fixed.calendar ?? timeOff.calendarId,
     timezone: team.timezone,

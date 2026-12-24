@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import type { WorkspaceView } from '@vikha/domain';
 import { changeOf } from '../../../src/application/setupChange.ts';
 import { fixedTouched, keptOf, keptSetupOf, setupOf, unkeptParts } from '../../../src/application/setupParts.ts';
-import { makeAutomation, makeKeptSetup, makeWorkspaceView } from '../../settingUp.ts';
+import { makeAutomation, makeIcon, makeKeptSetup, makeWorkspaceView } from '../../settingUp.ts';
 
 void test('the window shows the copy’s real values, its own parts at their defaults until someone keeps them', () => {
   const tracker = {
@@ -21,6 +21,7 @@ void test('the window shows the copy’s real values, its own parts at their def
     name: 'Acme',
     source: 'jira',
     logo: null,
+    address: 'acme',
     jira: { site: 'https://acme.example', email: 'pm@acme.example', projects: ['ACME'], tokenSet: true },
     fields: { project: 'customfield_1', start: 'customfield_2' },
     statuses: { Doing: 'progress', Review: 'progress', Gone: 'canceled' },
@@ -82,11 +83,10 @@ void test('#432: the settings page’s save, its own empty parts put in as it op
   assert.deepEqual([unkeptParts(opened, makeWorkspaceView()), unkeptParts(picked, makeWorkspaceView())], [[], []]);
 });
 
-void test('#432: an icon, a resolution’s meaning, every project or several, and a key’s last day are named as not kept', () => {
+void test('#432: a resolution’s meaning, every project or several, and a key’s last day are named as not kept', () => {
   const view = makeWorkspaceView();
   const shown = setupOf(view, null);
   const changes = [
-    { logo: 'data:image/png;base64,AAAA' },
     { resolutions: { Declined: 'canceled' as const } },
     { jira: { ...shown.jira, projects: 'all' as const } },
     { jira: { ...shown.jira, projects: ['ACME', 'LUMEN'] } },
@@ -94,7 +94,7 @@ void test('#432: an icon, a resolution’s meaning, every project or several, an
   ];
   assert.deepEqual(
     changes.map((change) => unkeptParts({ ...shown, ...change }, view)),
-    [['logo'], ['resolutions'], ['jira'], ['jira'], ['jira']],
+    [['resolutions'], ['jira'], ['jira'], ['jira']],
   );
 });
 
@@ -176,4 +176,24 @@ void test('#378: connecting the first tracker is kept, and so is a save that con
     [unkeptParts(connected, makeUnconnected()), unkeptParts({ ...shown, name: 'Lumen' }, makeUnconnected())],
     [[], []],
   );
+});
+
+void test('#387 AC6: the window shows the icon the copy keeps, and a save that puts one in or takes it away is kept', () => {
+  const [bare, iconed] = [makeWorkspaceView(), makeWorkspaceView({ logo: makeIcon() })];
+  const [put, taken] = [
+    { ...setupOf(bare, null), logo: makeIcon() },
+    { ...setupOf(iconed, null), logo: null },
+  ];
+  assert.deepEqual(
+    [setupOf(iconed, null).logo, unkeptParts(put, bare), unkeptParts(taken, iconed)],
+    [makeIcon(), [], []],
+  );
+});
+
+void test('#387 AC1: the window shows the workspace’s own part of its address, and a save that gives another is kept', () => {
+  const view = makeWorkspaceView();
+  const shown = setupOf(view, null);
+  const { address, ...without } = shown;
+  assert.deepEqual([address, unkeptParts({ ...shown, address: 'lumen' }, view)], ['acme', []]);
+  assert.deepEqual(unkeptParts({ ...without, address: 'acme', name: 'Lumen Works' }, view), []);
 });

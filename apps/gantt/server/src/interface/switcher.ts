@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace switcher over HTTP (#245): `GET /api/workspaces` lists every workspace the browser entered, each with
- * its name, its own part of its address (`acme`; null: the sign-in ran out), the email it is entered with (null: by
+ * its name, its own part of its address (`acme`; null: the sign-in ran out), its icon as a picture's `data:` address
+ * (`logo`; null: none, or the sign-in ran out), the email it is entered with (null: by
  * name), the person's role there, the `url` it opens at where the copy offers one (`places.ts`), whether it is the one open and whether its sign-in ran out; `PUT /api/session` with
  * `{"workspace": "<id>"}` opens another; `GET /api/workspaces/address?address=acme` answers whether a new workspace may
  * have the address; `POST /api/workspaces` with `{"name": "...", "address": "acme", "start": "example"}` makes a
@@ -31,7 +32,6 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { HeldSignIn, KeptSignIn, SignInWay } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
-import { AddressTakenError } from '../domain/workspaceAddress.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { cookieOf } from './cookies.ts';
 import { urlField } from './places.ts';
@@ -170,14 +170,9 @@ async function addressAsked(c: Ctx, served: ServedWorkspaces): Promise<Response>
 async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Response> {
   const person = c.get('signedIn');
   if (person === undefined) return json(c, 401, { error: 'Enter first' });
-  try {
-    const workspace = await served.switcher.add(person, ADD.parse(JSON.parse(text)));
-    const opened = openedThrough(c, { id: workspace.id, name: workspace.name });
-    return withCookies(json(c, 201, { workspace, ...urlField(c, workspace.address) }), opened);
-  } catch (error: unknown) {
-    if (error instanceof AddressTakenError) return json(c, 409, { error: error.message, field: 'address' });
-    throw error;
-  }
+  const workspace = await served.switcher.add(person, ADD.parse(JSON.parse(text)));
+  const opened = openedThrough(c, { id: workspace.id, name: workspace.name });
+  return withCookies(json(c, 201, { workspace, ...urlField(c, workspace.address) }), opened);
 }
 
 /** The switcher's list, a switch, whether an address is free and an add. */

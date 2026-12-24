@@ -74,6 +74,8 @@ interface SwitcherRow {
   readonly name: string;
   /** The workspace's own part of its address; null when the sign-in ran out: a browser remembers only the name. */
   readonly address: string | null;
+  /** The workspace's icon; null when it has none, or the sign-in ran out. */
+  readonly logo: string | null;
   /** The address the person signs in with there; null when they entered by name. */
   readonly email: string | null;
   readonly role: Membership['role'] | null;
@@ -164,7 +166,7 @@ export class WorkspaceSwitcher {
       const email = signIn.person?.email;
       if (email === undefined) {
         const { id, name } = entered;
-        const ranOut = { address: null, email: signIn.email, role: null, expired: true };
+        const ranOut = { address: null, logo: null, email: signIn.email, role: null, expired: true };
         listing.rows.push({ id, name, ...ranOut, current: id === listing.open });
       } else {
         this.#listed(listing, signIn.email, await this.#workspaces.memberIn(entered.id, email));

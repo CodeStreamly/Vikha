@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { httpWorkspaceView } from '../../src/infrastructure/httpWorkspaceView.ts';
 import { outcomesOf } from '../calls.ts';
 import { fakeServer, makeEmail } from '../fixtures.ts';
-import { makeWorkspaceView } from '../settingUp.ts';
+import { makeWorkspaceChange, makeWorkspaceView } from '../settingUp.ts';
 
 void test('read is GET /api/workspace and answers the workspace as the server sends it', async () => {
   const fields = { project: 'customfield_1', start: 'customfield_2' };
@@ -32,6 +32,8 @@ void test('a field the page does not read is left out; a workspace it cannot rea
   const tracker = makeWorkspaceView().tracker;
   const broken: readonly (readonly [string, unknown])[] = [
     ['name', 7],
+    ['logo', 7],
+    ['address', null],
     ['timezone', null],
     ['team', [{ id: 'dev-1', name: 'Dana' }]],
     ['team', 'everyone'],
@@ -43,7 +45,7 @@ void test('a field the page does not read is left out; a workspace it cannot rea
   ];
   const answers = [...broken.map(([part, value]) => ({ ...makeWorkspaceView(), [part]: value })), 'none'];
   const read = (workspace: unknown) => httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read();
-  assert.deepEqual(await outcomesOf(answers, read), Array<string>(10).fill('HTTP 200'));
+  assert.deepEqual(await outcomesOf(answers, read), Array<string>(12).fill('HTTP 200'));
 });
 
 void test("the server's other refusals are the rejection", async () => {
@@ -73,4 +75,14 @@ void test('#386 AC5: whether the workspace still holds the example it started fr
   const read = (example: boolean) =>
     httpWorkspaceView(fakeServer(200, { workspace: makeWorkspaceView({ example }) }).fetchFn).read();
   assert.deepEqual([(await read(true))?.example, (await read(false))?.example], [true, false]);
+});
+
+void test('#387 AC3: a save that gives an address not available rejects naming the field, with the server’s reason', async () => {
+  const s = fakeServer(409, { error: 'This address is not available: choose another', field: 'address' });
+  const why = { comment: '', summary: 'Address: lumen' };
+  await assert.rejects(httpWorkspaceView(s.fetchFn).save(makeWorkspaceChange({ address: 'lumen' }), why), {
+    name: 'AddressTakenError',
+    message: 'This address is not available: choose another',
+    field: 'address',
+  });
 });

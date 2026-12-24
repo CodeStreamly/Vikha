@@ -10,6 +10,10 @@
  * 403 `{"error", "reason": "not-a-member"}` for a person signed in who is not in it, who is told nothing more. The page's
  * files come at any address, so the page can say so.
  *
+ * An address its workspace left (#387) leads to the workspace until another one takes it: a page asked for there is
+ * sent to the same page at the address it has now (302, kept by no cache), and everything else is answered as at that
+ * one, so a page open during the change and a tool that keeps the old link go on working.
+ *
  * @security every request at a workspace's address - it is served from that workspace or not at all
  */
 import type { Hono, MiddlewareHandler } from 'hono';
@@ -81,14 +85,37 @@ function placed(hosts: CopyHosts): MiddlewareHandler<Bound> {
   };
 }
 
+/** Whether a browser asks for a page here, not for a part of one. */
+function isPageAsked(c: Ctx): boolean {
+  return c.req.method === 'GET' && (c.req.header('Accept') ?? '').includes('text/html');
+}
+
+/** The same page at the address its workspace has now, when it was asked for at one it left; null when it was not. */
+async function movedPage(
+  c: Ctx,
+  served: ServedWorkspaces,
+  place: { readonly address: string; readonly base: string },
+): Promise<Response | null> {
+  const { address, base } = place;
+  if (!isPageAsked(c)) return null;
+  const at = await served.at(address);
+  if (at === null || at.address === address) return null;
+  const to = new URL(originAt(c, `${at.address}.${base}`));
+  [to.pathname, to.search] = [c.req.path, new URL(c.req.url).search];
+  c.header('Cache-Control', 'no-store');
+  return c.redirect(to.href, 302);
+}
+
 /** A request at a workspace's address learns which workspace it is, or is told there is none. */
 function addressed(served: ServedWorkspaces): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const place = c.get('place') ?? null;
-    if (place === null || place.address === null || !OF_WORKSPACE.test(c.req.path)) return next();
-    const at = await served.at(place.address);
+    if (place === null || place.address === null) return next();
+    const { address, base } = place;
+    if (!OF_WORKSPACE.test(c.req.path)) return (await movedPage(c, served, { address, base })) ?? next();
+    const at = await served.at(address);
     if (at === null) {
-      const home = originAt(c, place.base);
+      const home = originAt(c, base);
       return json(c, 404, { error: 'There is no workspace at this address', reason: 'no-workspace', home });
     }
     c.set('at', at);

@@ -68,7 +68,7 @@ function makeQuillbrookDoc(): RawPaymentsDoc {
   return { ...doc, payments };
 }
 
-/** Quillbrook's workspace row, made a day after the copy's, and the change that named it in its history; its id. */
+/** Quillbrook's workspace row, made a day after the copy's, and the change that gave it its address, in its history; its id. */
 async function quillbrookRow(db: Kysely<Database>): Promise<string> {
   const settings = JSON.stringify(makeWorkspaceSettings());
   const { rows } = await sql<{ id: string }>`INSERT INTO workspaces (name, address, settings, created_at)
@@ -76,8 +76,8 @@ async function quillbrookRow(db: Kysely<Database>): Promise<string> {
     db,
   );
   const id = rows[0]?.id ?? '';
-  const named = { id, name: 'Quillbrook Studio', address: 'quillbrook-studio', settings: makeWorkspaceSettings() };
-  const entry = { by: makeEmail('zora'), comment: '', summary: 'Quillbrook renamed' };
+  const named = { id, name: 'Quillbrook Studio', address: 'quillbrook', settings: makeWorkspaceSettings() };
+  const entry = { by: makeEmail('zora'), comment: '', summary: 'Quillbrook moved' };
   const secrets = makeWorkspaceSecrets({ trackerToken: '' });
   await new DbWorkspaces(db, new Sealer(makeKey())).keepChange({ ...named, secrets }, entry);
   return id;

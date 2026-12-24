@@ -76,6 +76,8 @@ export interface WorkspaceSettings {
   readonly matches?: TrackerMatches | undefined;
   /** Where a person's problems go; absent until the owner chooses, which sends them to Vikha's developers. */
   readonly problems?: WorkspaceProblems | undefined;
+  /** The icon as a picture's `data:` address; absent while it has none. */
+  readonly logo?: string | undefined;
 }
 
 /** The tokens a workspace holds; an empty one is not set. */

@@ -187,7 +187,7 @@ test("AC1: a person's place in a workspace is read from its own team: active mem
     workspaces.allOf(makeEmail('omar')),
   ]);
   assert.deepEqual(places, [
-    { id: 'quillbrook-1', name: 'Quillbrook', address: 'quillbrook', role: 'manager' },
+    { id: 'quillbrook-1', name: 'Quillbrook', address: 'quillbrook', logo: null, role: 'manager' },
     null,
     null,
     ['quillbrook-1'],
@@ -206,7 +206,7 @@ test('AC4: «Add» keeps an empty workspace beside the others, owned by its make
     [
       { id: 'made-1', name: 'Studio', address: 'studio' },
       [['omar@acme.example', 'made']],
-      { id: 'made-1', name: 'Studio', address: 'studio', role: 'owner' },
+      { id: 'made-1', name: 'Studio', address: 'studio', logo: null, role: 'owner' },
     ],
   );
 });

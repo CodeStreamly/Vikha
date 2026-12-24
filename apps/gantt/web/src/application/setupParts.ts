@@ -4,7 +4,7 @@
  * The workspace's settings window: the copy's real values, with the parts the page keeps itself over them.
  *
  * @remarks
- * The server keeps and runs on the name, the tracker, its fields and statuses, the calendar, the priorities page, the
+ * The server keeps and runs on the name, the icon, the address, the tracker, its fields and statuses, the calendar, the priorities page, the
  * time zone, the AI's settings and the automations (`setupChange.ts`); the window shows them as they are, and a part
  * the copy's environment sets as the environment sets it, refused when a save sets it otherwise. The page keeps for
  * everyone, in the shared settings, the parts the server does not run on: the currency, the holidays' country, how
@@ -13,7 +13,7 @@
  *
  * @knownIssue scope - the team's people and their accounts, the task source, the code connector, the other
  * connectors, the AI turned on with its key, a status in the backlog or waiting column, the due and estimate fields,
- * the workspace's icon, what a resolution means, several of the tracker's projects and the last day of its key are
+ * what a resolution means, several of the tracker's projects and the last day of its key are
  * shown and not saved from the window: the server has no way to keep them yet. (#306)
  */
 import { askedOf, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
@@ -41,7 +41,8 @@ export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceS
   const { tracker } = view;
   return {
     name: view.name,
-    logo: null,
+    logo: view.logo,
+    address: view.address,
     source: hasTrackerPart(view) ? 'jira' : 'vikha',
     jira: {
       site: tracker.site,

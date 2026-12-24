@@ -8,7 +8,7 @@ import { sql, type RawBuilder, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { Workspaces } from '../../application/ports.ts';
 import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
-import { AI, AUTOMATIONS, PROBLEMS, TRACKER_STATUSES } from '../../common/workspaceSettings.ts';
+import { AI, AUTOMATIONS, LOGO, PROBLEMS, TRACKER_STATUSES } from '../../common/workspaceSettings.ts';
 import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { AddressTakenError } from '../../domain/workspaceAddress.ts';
@@ -18,7 +18,7 @@ import { deleteExample } from './exampleRows.ts';
 import { isWorkspaceId, overTables, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
 import { SealedStore } from './sealedStore.ts';
-import { madeAddress } from './workspaceAddresses.ts';
+import { addressTurn, isAddressFree, madeAddress, moveAddress, takeFormer } from './workspaceAddresses.ts';
 
 /** A workspace's settings as kept. */
 const SETTINGS = z.object({
@@ -40,6 +40,7 @@ const SETTINGS = z.object({
   automations: AUTOMATIONS.optional(),
   matches: z.record(z.string(), z.string().nullable()).optional(),
   problems: PROBLEMS.optional(),
+  logo: LOGO.optional(),
 });
 
 /**
@@ -125,16 +126,15 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     return this.#inTurn((trx) => this.#keep(trx, draft, address));
   }
 
-  /** Whether no workspace has this address. */
-  async isAddressFree(address: string): Promise<boolean> {
-    const query = this.db.selectFrom('workspaces').select('id').where('address', '=', address);
-    return (await query.executeTakeFirst()) === undefined;
+  /** Whether no workspace has this address now. */
+  isAddressFree(address: string): Promise<boolean> {
+    return isAddressFree(this.db, address);
   }
 
-  /** Keep a workspace after the callers before this one: a transaction-level advisory lock, so each sees the last's. */
+  /** Keep a workspace after the callers before this one, so each sees the last's. */
   #inTurn<T>(keep: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
     return this.db.transaction().execute(async (trx) => {
-      await sql`SELECT pg_advisory_xact_lock(hashtext('workspaces'))`.execute(trx);
+      await addressTurn(trx);
       return await keep(trx);
     });
   }
@@ -145,12 +145,8 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
   }
 
   /**
-   * Delete the workspace and every row of its data, in one statement; another workspace's rows and the copy's mark
-   * stay.
-   *
-   * @remarks
-   * Every delete is a part of the one statement, so the keys pointing at the workspace are checked once all its rows
-   * are gone.
+   * Delete the workspace and all its rows, and nothing else: in one statement, so the keys pointing at the workspace are
+   * checked once they are gone.
    */
   async wipe(id: string): Promise<void> {
     const wipeRows = (table: keyof Database): RawBuilder<unknown> =>
@@ -169,10 +165,15 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     await this.#keepIn(id, ['caughtUpTo', day]);
   }
 
-  /** Keep the workspace as it is in it, its tokens sealed, and the entry in its history; the rows it names go. */
+  /**
+   * Keep the workspace as it is in it, its tokens sealed, and the entry in its history; the rows it names go.
+   *
+   * @throws AddressTakenError when it moves to an address another workspace has.
+   */
   async keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void> {
-    const { id, name, settings, secrets } = workspace;
+    const { id, name, address, settings, secrets } = workspace;
     await this.#changing(id, async (trx) => {
+      await moveAddress(trx, id, address);
       await trx
         .updateTable('workspaces')
         .set({ name, settings: JSON.stringify(settings), secrets: this.#sealed(secrets), updated_at: sql`now()` })
@@ -221,6 +222,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
       .returning('id')
       .executeTakeFirst();
     if (row === undefined) throw new AddressTakenError();
+    await takeFormer(trx, address);
     return { id: row.id, address, ...draft };
   }
 

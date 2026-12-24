@@ -7,11 +7,13 @@
  * @remarks
  * The answer is `{"workspace": {...}}`, null in an empty copy; to a read, a 403 (the person may not see the settings)
  * reads as none too, so the page shows no entry. A save the server refuses (400, 401, 403, 422 with `{error}`) is a
- * {@link RequestRefusedError} with its reason. An answer holding a workspace the page cannot read is refused whole.
+ * {@link RequestRefusedError} with its reason, one that gives an address not available (409) an
+ * {@link AddressTakenError}. An answer holding a workspace the page cannot read is refused whole.
  */
 import type { TaskStatus, WorkspaceChange, WorkspacePerson, WorkspaceTracker, WorkspaceView } from '@vikha/domain';
 import { RequestRefusedError, type WorkspaceViews } from '../application/ports.ts';
-import { answered, everyOf, fieldOf, jsonRequest, readRequest } from './serverAnswer.ts';
+import { AddressTakenError } from '../application/workspaces.ts';
+import { answered, everyOf, fieldOf, isTextOrNull, jsonRequest, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 import { aiOf, automationsOf, fixedOf, problemsOf } from './workspaceAnswer.ts';
 
@@ -68,18 +70,21 @@ function teamOf(value: unknown): WorkspacePerson[] | null {
 }
 
 /** What a value holds besides the tracker and the team. */
-type Extras = Pick<WorkspaceView, 'ai' | 'automations' | 'problems' | 'fixed' | 'example'>;
+type Extras = Pick<WorkspaceView, 'logo' | 'address' | 'ai' | 'automations' | 'problems' | 'fixed' | 'example'>;
 
 /**
- * The AI, the automations, where problems go, what the environment sets and whether the example is there, as a value
+ * The icon, the address, the AI, the automations, where problems go, what the environment sets and whether the example is there, as a value
  * holds them; undefined when it does not.
  */
 function extrasOf(value: unknown): Extras | undefined {
   const [ai, automations] = [aiOf(fieldOf(value, 'ai')), automationsOf(fieldOf(value, 'automations'))];
   const [problems, fixed] = [problemsOf(fieldOf(value, 'problems')), fixedOf(fieldOf(value, 'fixed'))];
-  const example = fieldOf(value, 'example');
-  if (ai === undefined || automations === null || fixed === null) return undefined;
-  return problems === null || typeof example !== 'boolean' ? undefined : { ai, automations, problems, fixed, example };
+  const [logo, address, example] = [fieldOf(value, 'logo'), textOf(value, 'address'), fieldOf(value, 'example')];
+  if (address === null) return undefined;
+  if (ai === undefined || automations === null || fixed === null || !isTextOrNull(logo)) return undefined;
+  return problems === null || typeof example !== 'boolean'
+    ? undefined
+    : { logo, address, ai, automations, problems, fixed, example };
 }
 
 /** The workspace a value holds, null for none; undefined when it is not one. */
@@ -115,10 +120,20 @@ async function viewIn(reply: Reply): Promise<WorkspaceView | null> {
   return view ?? null;
 }
 
+/** The status of a save that gives an address that is not available. */
+const TAKEN = 409;
+
+/** A save's failure as the page takes it: with the server's reason when it refused, else as it is. */
+function refusalOf(status: number, failure: unknown): unknown {
+  if (!(failure instanceof Error)) return failure;
+  if (status === TAKEN) return new AddressTakenError(failure.message);
+  return REFUSED.has(status) ? new RequestRefusedError(failure.message) : failure;
+}
+
 /** The workspace a save's reply holds; a refusal with its reason when the server refused it. */
 async function savedIn(reply: Reply): Promise<WorkspaceView> {
   const view = await viewIn(reply).catch((failure: unknown) => {
-    throw REFUSED.has(reply.status) && failure instanceof Error ? new RequestRefusedError(failure.message) : failure;
+    throw refusalOf(reply.status, failure);
   });
   if (view === null) throw new Error('The server kept no workspace');
   return view;
