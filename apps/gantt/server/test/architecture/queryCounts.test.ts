@@ -111,6 +111,7 @@ test('every database store method that reads or writes a list has a test countin
     'DbCosts.projectIds',
     'DbCosts.remove',
     'DbEnteredNames.all',
+    'DbInvitations.openTo',
     'DbMembers.kept',
     'DbPayments.keepAssigned',
     'DbPayments.keepReceipts',

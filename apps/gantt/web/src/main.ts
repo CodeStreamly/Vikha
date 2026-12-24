@@ -54,7 +54,8 @@ import { matchProps, mountMatch } from './presentation/match.ts';
 import type { SignedInHere } from './presentation/signedIn.ts';
 import { switcherOf } from './presentation/switcher.ts';
 import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
-import { EnteredWorkspaces, mustPick, readWorkspaces } from './application/workspaces.ts';
+import { httpWaitingInvitations } from './infrastructure/httpWaitingInvitations.ts';
+import { EnteredWorkspaces, readWorkspaces } from './application/workspaces.ts';
 import { stepsAddress } from './presentation/workspaceSteps.ts';
 import { mountNoWorkspace } from './presentation/noWorkspace.ts';
 import { deleteWorkspace } from './application/workspaceDelete.ts';
@@ -114,8 +115,9 @@ const signOutHere = (): void => {
 /** The copy's workspaces at the server, and where a failure to reach them goes. */
 const workspaces = { source: httpWorkspaces(fetchHere), reporter };
 
-/** The pages a person who is in opens in place of the copy. */
-const asides = asidesOf(window, { workspaces, store: kept.profile, enter });
+/** The pages opened in place of the copy, by a person who is in or an account that waits for a workspace. */
+const [invited, store] = [httpWaitingInvitations(fetchHere), kept.profile];
+const asides = asidesOf(window, { workspaces, invited, store, enter });
 
 /** The switcher's wiring: a switch at the server then a reload, the steps of an add, signing in again, drawing again. */
 const switcherWiring = {
@@ -214,8 +216,8 @@ function sayWho(session: PageSession): void {
 }
 
 /**
- * Right after entering: the workspaces to pick one from, when several are the person's and none is open; then «Which of
- * these is you?» once, when the copy pulls a tracker; else the plan.
+ * Right after entering: the list to pick from, when none of the person's workspaces is open and there are several or an
+ * invitation waits; then «Which of these is you?» once, when the copy pulls a tracker; else the plan.
  */
 async function openEntered(session: PageSession, refusal: string | null): Promise<void> {
   const { person } = session;
@@ -223,10 +225,7 @@ async function openEntered(session: PageSession, refusal: string | null): Promis
     person === null
       ? [null, null]
       : await Promise.all([readMatch(matches, reporter), readWorkspaces(workspaces.source, reporter)]);
-  if (person !== null && mustPick(rows)) {
-    await asides.choose({ ...session, person }, rows);
-    return;
-  }
+  if (person !== null && (await asides.choose({ ...session, person }, rows))) return;
   if (!mustMatch(offer)) {
     openPlan(session, { offer, refusal, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
     return;
@@ -245,6 +244,7 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
     make: (person) => void asides.make(person),
     join: (person) => void asides.join(person),
     pick: (picking) => void asides.pick(picking),
+    wait: (waiting) => void asides.wait(waiting),
     open: (entered, refusal) => void openEntered(entered, refusal),
   });
 });

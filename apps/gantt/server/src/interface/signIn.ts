@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Signing in and out over HTTP: a sign-in started and answered (`startAndBack.ts`), the sessions in cookies the page
- * cannot read (`signIns.ts`), and every `/api` route but the session's and the switcher's list in need of one.
+ * cannot read (`signIns.ts`), and every `/api` route but the session's, the switcher's list and the invitations of the
+ * browser's accounts in need of one.
  *
  * @remarks
  * Whether sign-in is set up is asked for each request, once (`signInOf`). A copy without it (`Services.signIn` null)
@@ -15,26 +16,14 @@
 import type { Hono, MiddlewareHandler } from 'hono';
 import { photoOfEntered } from '../application/profiles.ts';
 import type { SignInService } from '../application/signIn.ts';
-import type { Session, SignedIn } from '../application/signInPorts.ts';
-import type { KeptSignIn } from '../application/switcher.ts';
-import { firstOpened, openedLines, personAt } from './addressedPerson.ts';
+import type { SignedIn } from '../application/signInPorts.ts';
+import { firstOpened, openedLines } from './addressedPerson.ts';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
 import { bare, cookie, cookieOf } from './cookies.ts';
 import { keptWithinBound } from './leftSignIns.ts';
+import { personOrAccount, requestPerson, type Found } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-import {
-  carried,
-  chosenSignIn,
-  doorsOf,
-  keptSignIns,
-  leavingLines,
-  personBy,
-  OPEN,
-  renewedLines,
-  signInOf,
-  takenOver,
-  type Doors,
-} from './signIns.ts';
+import { carried, doorsOf, leavingLines, OPEN, renewedLines, signInOf, takenOver, type Doors } from './signIns.ts';
 import { isLocalCopy } from './hosts.ts';
 import { notMember } from './places.ts';
 import { startAndBack } from './startAndBack.ts';
@@ -50,22 +39,28 @@ const DROPPED = [
   cookie('vikha_refresh', '', { path: '/', seconds: 0 }),
 ];
 
-/** Who a request comes from, through which of the browser's sign-ins, the name they entered by, what it asks for. */
-interface Found {
-  readonly person: SignedIn;
-  readonly renewed: Session | null;
-  readonly by: KeptSignIn | null;
-  readonly asked: string | null;
-  /** The name typed, for a person entered by name; null for an account. */
-  readonly name: string | null;
+/**
+ * The routes answered with no session, besides the session's own: the switcher's list, what an invitation opens, and
+ * the invitations of the browser's accounts, which check each account themselves (`openInvitations.ts`).
+ */
+const OPEN_ROUTES = [
+  'GET /api/workspaces',
+  'POST /api/invitations/read',
+  'GET /api/invitations',
+  'POST /api/invitations/accept-open',
+];
+
+/** The routes an account in no workspace may ask for on a copy on its own machine: they make it a workspace (#388). */
+const MAKING_ROUTES = ['POST /api/workspaces', 'GET /api/workspaces/address'];
+
+/** Is this request for one of these routes? */
+function isAmong(c: Ctx, routes: readonly string[]): boolean {
+  return routes.includes(`${c.req.method} ${c.req.path}`);
 }
 
-/** The routes answered with no session, besides the session's own: the switcher's list, and what an invitation opens. */
-const OPEN_ROUTES = ['GET /api/workspaces', 'POST /api/invitations/read'];
-
 /**
- * Does this request need a session: every `/api` route but the one that says who is signed in, the switcher's list
- * and what an invitation's link opens, and the consent?
+ * Does this request need a session: every `/api` route but the one that says who is signed in and those answered with
+ * none, and the consent?
  *
  * @remarks
  * Entering by name (`/api/who`) is added before this guard, so it never meets it. It is asked of the path as the
@@ -73,34 +68,15 @@ const OPEN_ROUTES = ['GET /api/workspaces', 'POST /api/invitations/read'];
  */
 function isClosed(c: Ctx): boolean {
   const path = c.req.path;
-  const isOpen = path === '/api/session' || OPEN_ROUTES.includes(`${c.req.method} ${path}`);
+  const isOpen = path === '/api/session' || isAmong(c, OPEN_ROUTES);
   return (path.startsWith('/api/') && !isOpen) || path === '/mcp/consent';
 }
 
-/** Who the session kept the way a browser kept it before it kept several names, and what the request asks for. */
-export async function legacyPerson(c: Ctx, doors: Doors, asked: string | null): Promise<Found | null> {
-  const known = doors.signIn === null ? null : await doors.signIn.who(carried(c));
-  return known === null ? null : { ...known, by: null, asked, name: null };
-}
-
-/** The name typed for this sign-in; null for an account's. */
-function nameIn({ way }: KeptSignIn): string | null {
-  return way.kind === 'name' ? way.name : null;
-}
-
-/** Who the request comes from, through the sign-in it is served through; null when it names nobody now. */
-async function requestPerson(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Found | null> {
-  const at = c.get('at');
-  if (at !== undefined) {
-    const met = await personAt(c, at, { doors, served });
-    return met === null ? null : { ...met, asked: at.id, name: nameIn(met.by) };
-  }
-  const chosen = chosenSignIn(c, keptSignIns(c));
-  if (chosen === null) return null;
-  const { by, asked } = chosen;
-  if (by === null) return legacyPerson(c, doors, asked);
-  const known = await personBy(c, by.way, doors);
-  return known === null ? null : { ...known, by, asked, name: nameIn(by) };
+/** The person a closed route is asked for by: in a workspace, or an account in none where it may make one here. */
+async function closedFor(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Found | null> {
+  if (!isLocalCopy(c) || !isAmong(c, MAKING_ROUTES)) return requestPerson(c, doors, served);
+  const { found, outside } = await personOrAccount(c, doors, served);
+  return found ?? outside;
 }
 
 /**
@@ -114,7 +90,7 @@ function sessionGuard(services: Services, served: ServedWorkspaces): MiddlewareH
   return async (c, next) => {
     if (!isClosed(c)) return next();
     const doors = doorsOf(c, services);
-    const found = await requestPerson(c, doors, served);
+    const found = await closedFor(c, doors, served);
     const isOpen = doors.signIn === null && c.get('at') === undefined;
     if (found === null) return isOpen ? next() : json(c, 401, { error: SIGN_IN_FIRST });
     c.set('signedIn', found.person);
@@ -190,24 +166,37 @@ async function namesHere(c: Ctx, services: Services): Promise<{ names?: string[]
   return isLocalCopy(c) ? { names: await services.entry.known() } : {};
 }
 
+/** What an account in no workspace is told (#388): who it is, the ways in, and whether it may make a workspace here. */
+function inNoWorkspace(c: Ctx, { person }: Found, ways: object): Response {
+  const account = { name: person.name, email: person.email };
+  const told = { error: 'This account is in no workspace', reason: 'no-workspace', account };
+  return json(c, 403, { ...told, ...ways, add: isLocalCopy(c) });
+}
+
+/** The answer about this person's session, with the cookies that keep it as renewed and list the workspace opened. */
+function toldFor(c: Ctx, found: Found, answer: Response): Response {
+  for (const line of openedLines(c, found)) answer.headers.append('Set-Cookie', line);
+  return answer;
+}
+
 /**
- * Who is signed in, their role in the workspace open, the ways, and whether the copy is empty; to a browser not signed
- * in on a copy on its own machine, also the names it was entered by; to a person not in the workspace at the address,
- * the ways and the account they came with, and nothing of the workspace.
+ * Who is signed in, their role in the workspace open, the ways, and whether the copy is empty; on a copy on its own
+ * machine also the names it was entered by; to an account in no workspace, that it is in none; to a person not in the
+ * workspace at the address, the ways and the account they came with, and nothing of the workspace.
  */
 function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
   app.get('/api/session', async (c) => {
     const doors = doorsOf(c, services);
     const { error, ways } = offered(c, doors.signIn);
-    const about = { ways, empty: services.workspace.isEmpty() };
-    const found = await requestPerson(c, doors, served);
+    const { found, outside } = await personOrAccount(c, doors, served);
     if (c.get('chosen')?.isIn === false) return notMember(c, { ways, email: accountOf(found) });
+    const names = await namesHere(c, services);
+    if (outside !== null) return toldFor(c, outside, inNoWorkspace(c, outside, { ways, ...names }));
+    const about = { ways, empty: services.workspace.isEmpty(), ...names };
     const person = found === null ? null : await viewerIn(found, served);
-    if (found === null || person === null) return json(c, 401, { error, ...about, ...(await namesHere(c, services)) });
+    if (found === null || person === null) return json(c, 401, { error, ...about });
     await cameInto(served, firstOpened(c), found.person.email);
-    const answer = json(c, 200, { person, ...about });
-    for (const line of openedLines(c, found)) answer.headers.append('Set-Cookie', line);
-    return answer;
+    return toldFor(c, found, json(c, 200, { person, ...about }));
   });
 }
 

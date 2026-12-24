@@ -184,7 +184,7 @@ export interface SignInSessions {
   end(digest: string): Promise<void>;
 }
 
-/** The copy as signing in meets it: its first workspace's team, whether it is empty, who belongs, and who comes in. */
+/** The copy as signing in meets it: its first workspace's team, whether it is empty, who belongs or is invited, and who comes in. */
 export interface Door {
   /** The team people are admitted by. */
   team(): Promise<Team>;
@@ -194,6 +194,8 @@ export interface Door {
   welcome(newcomer: Newcomer): Promise<boolean>;
   /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
   belongs(email: string): Promise<boolean>;
+  /** Whether an open invitation into any of the copy's workspaces waits for the person. */
+  isInvited(email: string): Promise<boolean>;
   /** A member came in: the first one into a workspace with no owner becomes it. */
   enter(email: string): Promise<void>;
   /** The person's role in the workspace, by their email. */

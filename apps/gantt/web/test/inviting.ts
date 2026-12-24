@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The page's test data for invitations, invented: Omar invited to Acme by Dana, and a fake of the server's invitations.
+ * The page's test data for invitations, invented: Omar invited to Acme by Dana, and fakes of the server's invitations.
  */
 import type { WorkspaceMember } from '@vikha/domain';
 import type { InvitationServer, Invited, OpenInvitation } from '../src/application/invitation.ts';
+import type { WaitingInvitation, WaitingInvitationSource } from '../src/application/waitingInvitations.ts';
 import { fakeNamedCall } from './calls.ts';
 import { makeEmail } from './fixtures.ts';
 
@@ -55,4 +56,35 @@ export function fakeInvitations(answers: Answers = {}): {
     accept: () => told('accept', undefined, answers.accept),
   };
   return { server, steps };
+}
+
+/** Omar's invitation to Acme as it waits on the list for him, sent by Dana; `over` changes some of it. */
+export function makeWaitingInvitation(over: Partial<WaitingInvitation> = {}): WaitingInvitation {
+  return { workspace: { id: 'ws-1', name: 'Acme' }, logo: null, by: 'Dana', email: makeEmail('omar'), ...over };
+}
+
+/** How the fake of the waiting invitations answers: its list (an Error refuses it), an accept's refusal, the address opened. */
+interface WaitingAnswers {
+  readonly list?: readonly WaitingInvitation[] | Error;
+  readonly refusal?: Error;
+  /** The address the workspace accepted opens at; none unless given. */
+  readonly url?: string;
+}
+
+/** A fake of the invitations that wait for whoever is signed in: each read and accept kept in `steps`. */
+export function fakeWaiting(
+  { list = [], refusal, url }: WaitingAnswers = {},
+  steps: string[] = [],
+): { readonly source: WaitingInvitationSource; readonly steps: string[] } {
+  const source: WaitingInvitationSource = {
+    list: () => {
+      steps.push('read invitations');
+      return list instanceof Error ? Promise.reject(list) : Promise.resolve(list);
+    },
+    accept: ({ workspace, email }) => {
+      steps.push(`accept ${workspace.id} for ${email}`);
+      return refusal === undefined ? Promise.resolve(url ?? null) : Promise.reject(refusal);
+    },
+  };
+  return { source, steps };
 }

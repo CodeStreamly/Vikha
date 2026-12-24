@@ -1,40 +1,44 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The list of a person's workspaces after they sign in (#388): what SignIn is given to draw, and where a pick, a new
- * workspace and another account lead.
+ * The list of a person's workspaces after they sign in (#388): what SignIn is given to draw, and where a pick, an
+ * invitation accepted, a new workspace and another account lead.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SignInProps } from '../../../../design-system/index.d.ts';
-import type { SignedInPerson } from '../../../src/application/session.ts';
+import type { WaitingInvitation } from '../../../src/application/waitingInvitations.ts';
 import type { WorkspaceRow } from '../../../src/application/workspaces.ts';
 import { isPicking, mountPick, PICK_PAGE } from '../../../src/presentation/pick.ts';
-import { reporter } from '../../fixtures.ts';
+import { makeEmail, reporter } from '../../fixtures.ts';
+import { fakeWaiting, makeWaitingInvitation } from '../../inviting.ts';
 import { keptProps, LOOKS, makeAddress, makeSeen, mountedWith, type Look } from '../../mounting.ts';
 import { makeIcon } from '../../settingUp.ts';
-import {
-  fakeWorkspaceSource,
-  makeRanOutRow,
-  makeSignedInPerson,
-  makeTwoWorkspaceRows,
-  makeWorkspaceRow,
-} from '../../signingIn.ts';
+import { fakeWorkspaceSource, makeRanOutRow, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
-/** How the list is opened: whose, the copy's ways in, the server's refusal, the address workspaces open at. */
+/** How the list is opened: whose, the copy's ways in and names, the server's refusal, the address workspaces open at. */
 interface Opening {
-  readonly person?: Partial<SignedInPerson>;
+  readonly whose?: Partial<Parameters<typeof mountPick>[1]['whose']>;
+  readonly invitations?: readonly WaitingInvitation[];
   readonly ways?: readonly string[];
+  readonly names?: readonly string[];
   readonly refusal?: Error;
   readonly url?: string;
   readonly search?: string;
   readonly look?: Look;
 }
 
+/** The server that opens a workspace and accepts an invitation as this opening says, keeping both in the same steps. */
+function makeServer({ refusal, url }: Opening) {
+  const { source, steps } = fakeWorkspaceSource([], refusal, url);
+  const { source: invited } = fakeWaiting({ ...(refusal && { refusal }), ...(url && { url }) }, steps);
+  return { source, invited, steps };
+}
+
 /** The list opened over these rows by Dana, on the internet unless the ways say otherwise; what it drew and did. */
 async function makeList(rows: readonly WorkspaceRow[] | null, opening: Opening = {}) {
-  const { person = {}, ways = ['google'], refusal = null, url = null, search = '?pick=workspace', look } = opening;
-  const [{ source, steps }, seen, heard] = [fakeWorkspaceSource([], refusal, url), makeSeen<SignInProps>(), reporter()];
+  const { invitations = [], ways = ['google'], names = [], search = '?pick=workspace', look } = opening;
+  const [{ steps, ...server }, seen, heard] = [makeServer(opening), makeSeen<SignInProps>(), reporter()];
   const window = {
     ...mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, look === undefined ? {} : { look }),
     ...makeAddress(steps, { pathname: '/', search }),
@@ -43,8 +47,8 @@ async function makeList(rows: readonly WorkspaceRow[] | null, opening: Opening =
     steps.push(`enter ${name}`);
     return Promise.resolve(null);
   };
-  const session = { person: makeSignedInPerson(person), ways, names: [] };
-  await mountPick(window, { session, rows, source, reporter: heard, enter });
+  const whose = { name: 'Dana Reyes', email: makeEmail(), canAdd: true, ...opening.whose };
+  await mountPick(window, { whose, session: { ways, names }, rows, invitations, ...server, reporter: heard, enter });
   return { seen, steps, reports: heard.reports, props: seen.props.at(-1), last: () => seen.props.at(-1) };
 }
 
@@ -87,13 +91,55 @@ void test('AC2: a pick the server refuses is handed back with its reason, for th
 });
 
 void test('AC4: an account in no workspace is named, and offered a workspace of its own and another account', async () => {
-  const { props, steps } = await makeList([]);
+  const { props, steps } = await makeList([], { whose: { canAdd: true } });
   props?.onOther?.();
   props?.onNew?.();
   assert.deepEqual(
     [props?.workspaces, props?.account?.email, steps],
     [[], 'dana@acme.example', ['go /auth/start/google', 'go /?new=workspace']],
   );
+});
+
+void test('AC4: an account that may make no workspace here is not offered one, another account still', async () => {
+  const { props } = await makeList([], { whose: { canAdd: false } });
+  assert.deepEqual([props?.onNew, typeof props?.onOther], [undefined, 'function']);
+});
+
+void test('AC3: each invitation stands apart from the workspaces, with its icon, who invited and the address it is for', async () => {
+  const invitations = [makeWaitingInvitation({ logo: makeIcon() }), makeWaitingInvitation({ email: makeEmail() })];
+  const { props } = await makeList(makeUnopened(), { invitations });
+  const listed = props?.invitations ?? [];
+  assert.deepEqual(
+    [props?.workspaces?.length, listed.map(({ id: _id, ...shown }) => shown), new Set(listed.map(({ id }) => id)).size],
+    [
+      2,
+      [
+        { name: 'Acme', logo: makeIcon(), by: 'Dana', email: 'omar@acme.example' },
+        { name: 'Acme', by: 'Dana', email: 'dana@acme.example' },
+      ],
+      2,
+    ],
+  );
+});
+
+void test('AC3: an invitation accepted opens the first visit at the workspace’s own address', async () => {
+  const invitations = [makeWaitingInvitation({ email: makeEmail() }), makeWaitingInvitation()];
+  const { props, steps } = await makeList([], { invitations, url: 'https://acme.vikha.local' });
+  await props?.onAccept?.(props.invitations?.[1]?.id ?? '');
+  assert.deepEqual(steps, ['accept ws-1 for omar@acme.example', 'go https://acme.vikha.local/?new=person']);
+});
+
+void test('AC3: an accept the server refuses is handed back with its reason, for the list to say above itself', async () => {
+  const opening = { invitations: [makeWaitingInvitation()], refusal: new Error('This invitation ran out') };
+  const { props, steps, reports } = await makeList([], opening);
+  const accepted = Promise.resolve(props?.onAccept?.(props.invitations?.[0]?.id ?? ''));
+  await assert.rejects(accepted, /^Error: This invitation ran out$/u);
+  assert.deepEqual([steps, reports.length], [['accept ws-1 for omar@acme.example'], 1]);
+});
+
+void test('AC3: the one workspace a person has is listed, not opened, beside an invitation that waits', async () => {
+  const { props, steps } = await makeList(makeUnopened().slice(0, 1), { invitations: [makeWaitingInvitation()] });
+  assert.deepEqual([props?.workspaces?.length, props?.invitations?.length, steps], [1, 1, []]);
 });
 
 void test('AC5: «Create a workspace» opens the steps of making one, and makes nothing itself', async () => {
@@ -105,7 +151,7 @@ void test('AC5: «Create a workspace» opens the steps of making one, and makes 
 void test('AC6: on one’s own machine each name stands with its workspaces, and no account’s address is told', async () => {
   const rows = [makeWorkspaceRow({ email: null, person: 'Ola', current: false }), makeTwoWorkspaceRows()[1]];
   const named = rows.flatMap((row) => row ?? []);
-  const { props } = await makeList(named, { person: { name: 'Ola', email: null }, ways: ['name'] });
+  const { props } = await makeList(named, { whose: { name: 'Ola', email: null }, ways: ['name'] });
   assert.deepEqual(
     [props?.workspaces?.map(({ person, email }) => [person, email]), props?.account],
     [
@@ -139,6 +185,19 @@ void test('AC4: on one’s own machine «Use another account» shows the first v
   assert.deepEqual(
     [ways.map(({ id }) => id), last()?.workspaces, steps],
     [['name', 'google'], undefined, ['rewrite /', 'enter Omar', 'reload', 'go /auth/start/google']],
+  );
+});
+
+void test('AC4: on one’s own machine «Use another account» lists the names the copy keeps, each to enter by', async () => {
+  const { props, steps, last } = await makeList(makeUnopened(), { ways: ['google', 'name'], names: ['Ola', 'Omar'] });
+  props?.onOther?.();
+  await last()?.onPick?.('Omar');
+  assert.deepEqual(
+    [last()?.workspaces?.map(({ name }) => name), steps],
+    [
+      ['Ola', 'Omar'],
+      ['rewrite /', 'enter Omar', 'reload'],
+    ],
   );
 });
 

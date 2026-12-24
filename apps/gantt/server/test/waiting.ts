@@ -1,0 +1,112 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A copy an invitation into waits for Omar's account (#388): Acme, Dana's and the copy's first, and Quillbrook,
+ * Nadia's, beside it, each at its address, served over memory as the running server serves them.
+ *
+ * @remarks
+ * Omar's account signs in with `code-1` and is in neither workspace until a test says so.
+ */
+import { workspaceMember } from '@vikha/domain';
+import { InvitationService } from '../src/application/invitations.ts';
+import { doorOf, SignInService } from '../src/application/signIn.ts';
+import type { SignedIn } from '../src/application/signInPorts.ts';
+import type { KeptSignIn } from '../src/application/switcher.ts';
+import { TeamAccess } from '../src/application/teamAccess.ts';
+import { makeApp } from '../src/interface/http.ts';
+import { signInLine } from '../src/interface/signInCookies.ts';
+import { slotFor } from '../src/interface/signIns.ts';
+import { CountingSecrets, StoppedMoment } from './access.ts';
+import { makeKeptWorkspace } from './copying.ts';
+import { makeEmail } from './factories.ts';
+import { HostBrowser } from './hostBrowser.ts';
+import { makeSentInvitation, MemoryInvitations } from './inviting.ts';
+import { MemoryWorkspaces } from './memoryWorkspaces.ts';
+import { openNamedCopy, servedOver, type NamedMemoryCopy } from './naming.ts';
+import { folder, KeptReports, services } from './serving.ts';
+import { makeSession, makeSignedIn, MemoryIdentities } from './signingIn.ts';
+import { makeEntered, makeKeptSignIn } from './switching.ts';
+
+/** The copy's own address where it is on the internet. */
+export const NET = 'https://vikha.acme.example';
+
+/** The host names a copy on the internet answers, and those of one on its own machine. */
+const HOSTS = {
+  net: ['vikha.acme.example', '*.vikha.acme.example'],
+  machine: ['vikha.local', '*.vikha.local'],
+} as const;
+
+/** Omar's account, vouched for by the provider he signs in with. */
+export function makeOmar(over: Partial<SignedIn> = {}): SignedIn {
+  return makeSignedIn({ id: 'person-2', email: makeEmail('omar'), name: 'Omar', ...over });
+}
+
+/** The copy, and what is behind it. */
+interface WaitingCopy {
+  readonly app: ReturnType<typeof makeApp>;
+  /** A browser on it, with no cookies yet. */
+  readonly browser: HostBrowser;
+  readonly named: NamedMemoryCopy;
+  readonly identities: MemoryIdentities;
+  readonly store: MemoryInvitations;
+}
+
+/** The copy with Acme, Dana's, and Quillbrook, Nadia's: on the internet unless a test says; `account` signs in. */
+export async function waitingCopy({
+  on = 'net',
+  account = makeOmar(),
+}: { readonly on?: keyof typeof HOSTS; readonly account?: SignedIn } = {}): Promise<WaitingCopy> {
+  const kept = new MemoryWorkspaces(makeKeptWorkspace());
+  const quillbrook = makeKeptWorkspace({ name: 'Quillbrook' });
+  const settings = { ...quillbrook.settings, owner: makeEmail('nadia') };
+  kept.beside.push({ ...quillbrook, id: 'quill-1', address: 'quillbrook', settings });
+  const named = await openNamedCopy(kept);
+  await named.first.copy.enter(makeEmail());
+  const store = new MemoryInvitations(named.first.members);
+  store.shown.set('quill-1', { name: 'Quillbrook', logo: 'data:image/png;base64,QQ==' });
+  const team = new TeamAccess(named.first.copy, named.first.members);
+  const parts = { team, store, secrets: new CountingSecrets(), moment: new StoppedMoment() };
+  const invitations = new InvitationService(parts);
+  const identities = new MemoryIdentities(account);
+  const belongs = (email: string): Promise<boolean> => named.workspaces.belongs(email);
+  const door = doorOf(named.first.copy, { belongs, isInvited: (email) => invitations.hasOpen(email) });
+  const signIn = new SignInService(identities, new CountingSecrets(), door);
+  const root = folder();
+  const served = servedOver({ ...(await services(root, new KeptReports())), invitations, signIn }, named);
+  const app = makeApp(served.first(), { static: root, hosts: new Set(HOSTS[on]) }, served);
+  return { app, browser: new HostBrowser(app), named, identities, store };
+}
+
+/** Omar invited into this workspace (Acme unless a test says) by Dana, as finance. */
+export async function invited({ store }: WaitingCopy, workspace = 'workspace-1', email?: string): Promise<void> {
+  const sent = makeSentInvitation(`token of ${workspace}`);
+  const member = { ...sent.change.member, ...(email === undefined ? {} : { email }) };
+  await store.send(workspace, { ...sent, change: { ...sent.change, member } });
+}
+
+/** Omar an active member of this workspace. */
+export async function madeMember({ named }: WaitingCopy, workspace = 'workspace-1'): Promise<void> {
+  const member = workspaceMember({ email: makeEmail('omar'), person: null, role: 'member' });
+  await named.first.members.keep(workspace, { member, by: makeEmail(), note: '' });
+}
+
+/** Omar's place in this workspace: his state there; null when it has no row of his. */
+export async function omarsState({ named }: WaitingCopy, workspace = 'workspace-1'): Promise<string | null> {
+  const rows = await named.first.members.kept(workspace);
+  return rows.find(({ email }) => email === makeEmail('omar'))?.state ?? null;
+}
+
+/** A browser's sign-in of this live account, its access token `access-<id>`, with Acme entered unless a test says. */
+export function heldAs(copy: WaitingCopy, account: SignedIn, over: Partial<KeptSignIn> = {}): KeptSignIn {
+  const session = makeSession({ access: `access-${account.id}`, refresh: `refresh-${account.id}` });
+  copy.identities.live.set(session.access, account);
+  const way = { kind: 'account', session, email: account.email } as const;
+  const entered = [makeEntered({ id: 'workspace-1' })];
+  return makeKeptSignIn({ slot: slotFor('account', account.id), way, entered, ...over });
+}
+
+/** The copy's browser holding these sign-ins at this address, and this workspace open. */
+export function holding({ browser }: WaitingCopy, origin: string, held: readonly KeptSignIn[], open?: string): void {
+  const opened = open === undefined ? [] : [`vikha_workspace=${open}; Path=/`];
+  browser.keep(new URL(origin).hostname, [...held.map((one) => signInLine(one)), ...opened]);
+}

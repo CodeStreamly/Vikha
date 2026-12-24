@@ -1,0 +1,166 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The invitations that wait for an account, over HTTP (#388): listed to the browser whose account proves the address,
+ * accepted without the invitation's link, and nobody else's to see or to accept.
+ *
+ * @remarks
+ * Called without a socket, as the router answers, over the copy in memory of `test/waiting.ts`.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { makeEmail } from '../factories.ts';
+import { enterAt, HOME, openAt, said, type AnswerAt, type HostBrowser } from '../hostBrowser.ts';
+import { makeSignedIn } from '../signingIn.ts';
+import { signInAt } from '../visiting.ts';
+import { heldAs, holding, invited, madeMember, makeOmar, NET, omarsState, waitingCopy } from '../waiting.ts';
+
+/** Omar's address. */
+const OMAR = makeEmail('omar');
+
+/** What the browser is answered about the invitations that wait for it at this address. */
+function waitingAt(browser: HostBrowser, origin = NET): Promise<AnswerAt> {
+  return browser.ask(`${origin}/api/invitations`);
+}
+
+/** Accept the invitation of this workspace for this address. */
+function acceptAt(browser: HostBrowser, workspace = 'workspace-1', email = OMAR, origin = NET): Promise<AnswerAt> {
+  return browser.ask(`${origin}/api/invitations/accept-open`, { method: 'POST', body: { workspace, email } });
+}
+
+/** The names of the workspaces that wait for the browser at this address. */
+async function waitingNames(browser: HostBrowser, origin = NET): Promise<readonly unknown[]> {
+  return said(await waitingAt(browser, origin)).invitations.map(({ workspace }) => workspace.name);
+}
+
+/** The copy with Omar invited into Acme and signed in at the copy's own address. */
+async function omarWaits(): ReturnType<typeof waitingCopy> {
+  const copy = await waitingCopy();
+  await invited(copy);
+  await signInAt(copy.browser, NET);
+  return copy;
+}
+
+test('AC3: an account with only an invitation signs in and finds it, with the workspace and who invited', async () => {
+  const copy = await waitingCopy();
+  await invited(copy, 'quill-1');
+  const { to } = await signInAt(copy.browser, NET);
+  const workspace = { id: 'quill-1', name: 'Quillbrook' };
+  const waiting = { workspace, logo: 'data:image/png;base64,QQ==', by: 'Dana', email: OMAR };
+  const { status, body } = await waitingAt(copy.browser);
+  assert.deepEqual([to, status, body], ['/', 200, { invitations: [waiting] }]);
+});
+
+test('AC3: accepting lets the account in, opens the workspace, keeps the day, and the invitation waits no more', async () => {
+  const copy = await omarWaits();
+  copy.named.first.calendar.demo = '2026-12-09';
+  const { status, body } = await acceptAt(copy.browser);
+  const url = 'https://acme.vikha.acme.example';
+  assert.deepEqual([status, body], [200, { workspace: { id: 'workspace-1', name: 'Acme' }, url }]);
+  const session = await copy.browser.ask(`${NET}/api/session`);
+  assert.deepEqual(
+    [session.status, said(session).person?.name, await openAt(copy.browser, NET), await waitingNames(copy.browser)],
+    [200, 'Omar', 'Acme', []],
+  );
+  assert.deepEqual(
+    [await omarsState(copy), await copy.named.visits.lastOf('workspace-1', OMAR)],
+    ['active', '2026-12-09'],
+  );
+});
+
+test('AC3: a person in one workspace signs in with none open, theirs and the invitation both listed', async () => {
+  const copy = await waitingCopy();
+  await madeMember(copy, 'quill-1');
+  await invited(copy);
+  await signInAt(copy.browser, NET);
+  const rows = said(await copy.browser.ask(`${NET}/api/workspaces`)).workspaces;
+  assert.deepEqual(
+    [rows.map(({ name, current }) => [name, current]), await waitingNames(copy.browser)],
+    [[['Quillbrook', false]], ['Acme']],
+  );
+});
+
+test('AC3: a person in one workspace with no invitation has it open once signed in', async () => {
+  const copy = await waitingCopy();
+  await madeMember(copy, 'quill-1');
+  await signInAt(copy.browser, NET);
+  assert.deepEqual([await openAt(copy.browser, NET), await waitingNames(copy.browser)], ['Quillbrook', []]);
+});
+
+test('AC3: an address no account of the browser proves is refused, and its invitation still waits', async () => {
+  const copy = await waitingCopy();
+  await invited(copy);
+  holding(copy, NET, [heldAs(copy, makeSignedIn())], 'workspace-1');
+  const { status, body } = await acceptAt(copy.browser);
+  const error = 'This invitation is for another address; sign in with the one it was sent to';
+  assert.deepEqual([status, body], [403, { error, reason: 'otherAddress' }]);
+  assert.deepEqual([await waitingNames(copy.browser), await omarsState(copy)], [[], 'invited']);
+});
+
+test('AC3: a name entered on the copy’s own machine has no invitation, and accepts none', async () => {
+  const copy = await waitingCopy({ on: 'machine' });
+  await invited(copy);
+  await enterAt(copy.browser, HOME, 'Omar');
+  const accept = await acceptAt(copy.browser, 'workspace-1', OMAR, HOME);
+  assert.deepEqual(
+    [(await waitingAt(copy.browser, HOME)).body, accept.status, said(accept).reason, await omarsState(copy)],
+    [{ invitations: [] }, 403, 'otherAddress', 'invited'],
+  );
+});
+
+test('AC3: an account whose address nobody vouches for is nobody here, whatever its session', async () => {
+  const copy = await waitingCopy();
+  await invited(copy);
+  holding(copy, NET, [heldAs(copy, makeOmar({ emailVerified: false }), { entered: [] })]);
+  const statuses = [(await waitingAt(copy.browser)).status, (await acceptAt(copy.browser)).status];
+  assert.deepEqual([statuses, await omarsState(copy)], [[401, 401], 'invited']);
+});
+
+test('AC3: somebody not signed in sees no invitation and accepts none', async () => {
+  const copy = await waitingCopy();
+  await invited(copy);
+  const answers = [await waitingAt(copy.browser), await acceptAt(copy.browser)];
+  assert.deepEqual(
+    answers.map(({ status, body }) => [status, body]),
+    [
+      [401, { error: 'Sign in first' }],
+      [401, { error: 'Sign in first' }],
+    ],
+  );
+});
+
+test('AC3: an accept of one accepted before, of none kept there and of a malformed one is refused with its reason', async () => {
+  const copy = await omarWaits();
+  await acceptAt(copy.browser);
+  const again = await acceptAt(copy.browser);
+  const none = await acceptAt(copy.browser, 'quill-1');
+  const malformed = await acceptAt(copy.browser, 'workspace-1', 'omar');
+  assert.deepEqual(
+    [again, none, malformed].map((answer) => [answer.status, said(answer).reason]),
+    [
+      [410, 'used'],
+      [404, 'unknown'],
+      [400, undefined],
+    ],
+  );
+});
+
+test('AC3: a session renewed while the invitations are read or accepted is kept', async () => {
+  const copy = await omarWaits();
+  copy.identities.live.delete('access-1');
+  assert.deepEqual(await waitingNames(copy.browser), ['Acme']);
+  copy.identities.live.delete('access-2');
+  copy.identities.renewals.set('refresh-2', { access: 'access-3', refresh: 'refresh-3' });
+  const statuses = [(await acceptAt(copy.browser)).status, (await copy.browser.ask(`${NET}/api/session`)).status];
+  assert.deepEqual(statuses, [200, 200]);
+});
+
+test('AC3: the workspace opens under the account that accepted, out of any other sign-in that had entered it', async () => {
+  const copy = await waitingCopy();
+  await invited(copy);
+  const dana = heldAs(copy, makeSignedIn());
+  holding(copy, NET, [dana, heldAs(copy, makeOmar(), { entered: [] })], 'workspace-1');
+  await acceptAt(copy.browser);
+  const { person } = said(await copy.browser.ask(`${NET}/api/session`));
+  assert.deepEqual([person?.name, copy.identities.ended], ['Omar', ['access-person-1']]);
+});

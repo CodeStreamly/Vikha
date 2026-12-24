@@ -55,6 +55,17 @@ export interface KeptInvitation extends Invitation {
   readonly state: MemberState;
 }
 
+/** An open invitation as the person it is for finds it on their list: the workspace, its icon, who sent it. */
+export interface WaitingInvitation {
+  readonly workspace: { readonly id: string; readonly name: string };
+  /** The workspace's icon; null when it has none. */
+  readonly logo: string | null;
+  /** The name of the person who sent it. */
+  readonly by: string;
+  /** The address it is for. */
+  readonly email: string;
+}
+
 /** Why an invitation lets nobody in, or not this person (`otherAddress`). */
 export type InvitationRefusal = 'unknown' | 'used' | 'withdrawn' | 'expired' | 'otherAddress';
 

@@ -67,6 +67,7 @@ const SAID = z.object({
       }),
     )
     .default([]),
+  invitations: z.array(z.object({ workspace: z.object({ name: z.string() }) })).default([]),
 });
 
 /** What the answer's body says. */

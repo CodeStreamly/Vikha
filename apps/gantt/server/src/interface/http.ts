@@ -26,6 +26,7 @@ import { cardRoutes } from './cards.ts';
 import { decisionRoutes } from './decisions.ts';
 import { moneyRoutes } from './money.ts';
 import { oauthRoutes } from './oauth.ts';
+import { openInvitationRoutes } from './openInvitations.ts';
 import { profileRoutes } from './profiles.ts';
 import { timeOffRoutes } from './timeOff.ts';
 import type { Services, Site } from './services.ts';
@@ -93,6 +94,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   placeRoutes(app, hosts, served);
   signInRoutes(app, services, served);
   joiningRoutes(app, served, site);
+  openInvitationRoutes(app, services, served);
   requestWorkspaceRoutes(app, served);
   switcherRoutes(app, services, served);
   const reads = [rightsRoutes, memberRoutes, invitationRoutes, matchRoutes, planRoutes, changeRoutes, exportRoutes];

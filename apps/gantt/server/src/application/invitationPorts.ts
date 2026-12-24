@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What inviting a person needs from outside: where invitations are kept; `ports.ts` hands it on. */
-import type { KeptInvitation } from '../domain/invitation.ts';
+import type { KeptInvitation, WaitingInvitation } from '../domain/invitation.ts';
 import type { MemberChange } from './workspacePorts.ts';
 
 /** An invitation as it is sent: its token's digest, whom it is for, who sent it, when it runs out. */
@@ -38,4 +38,10 @@ export interface InvitationsStore {
    * Of two calls at once, one lets the member in.
    */
   redeem(digest: string, now: number): Promise<boolean>;
+  /** The invitations to this address (in lower case) open at this second, of whichever workspaces, the last sent first. */
+  openTo(email: string, now: number): Promise<WaitingInvitation[]>;
+  /** The last invitation of this workspace to this address (in lower case), open or not; null when none is kept. */
+  lastTo(workspace: string, email: string): Promise<KeptInvitation | null>;
+  /** As {@link redeem}, for the invitation of this workspace to this address (in lower case) that is open. */
+  redeemOpen(workspace: string, email: string, now: number): Promise<boolean>;
 }

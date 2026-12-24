@@ -122,7 +122,7 @@ test('AC1: the name typed is kept in a closed cookie of its own with the workspa
     [
       200,
       { person: makeLocalOwner('Ola Berg') },
-      [200, { person: makeLocalOwner('Ola Berg'), ways: ['name'], empty: false }, ''],
+      [200, { person: makeLocalOwner('Ola Berg'), ways: ['name'], empty: false, names: ['Ola Berg'] }, ''],
       [
         'vikha_in_nebbb56d772d2d839ceae_1800000000=eyJ3YXkiOnsia2luZCI6Im5hbWUiLCJuYW1lIjoiT2xhIEJlcmciLCJtYXJrIjoicm04SEZqQi1yX3hUUXUwYWtRU1kwYzJMSTIxNllhcW1xWk5qRjdiZVQtVSJ9LCJlbnRlcmVkIjpbeyJpZCI6IndvcmtzcGFjZS0xIiwibmFtZSI6IkFjbWUifV19; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
         'vikha_workspace=workspace-1; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax',
@@ -249,7 +249,7 @@ test('a local copy with sign-in offers the name beside it, and the person entere
     [
       [401, { error: 'Sign in first', ways: ['google', 'name'], empty: false, names: [] }, ''],
       200,
-      [200, { person: makeLocalOwner('Ola'), ways: ['google', 'name'], empty: false }, ''],
+      [200, { person: makeLocalOwner('Ola'), ways: ['google', 'name'], empty: false, names: ['Ola'] }, ''],
       200,
       401,
     ],

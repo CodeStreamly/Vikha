@@ -73,7 +73,7 @@ function addressIn(value: unknown): string | null {
  * The address of the workspace the reply says it opened, null when it gives none; rejects with the server's reason or
  * the status when it names no workspace.
  */
-async function opened(reply: Reply): Promise<string | null> {
+export async function openedAt(reply: Reply): Promise<string | null> {
   const answer = await answered(
     reply,
     (said): said is object => namedOf(fieldOf(said, 'workspace')) !== null && isAddressOrNone(fieldOf(said, 'url')),
@@ -100,9 +100,9 @@ function isSaid(answer: Partial<AddressAnswer>): answer is AddressAnswer {
   return typeof answer.ok === 'boolean';
 }
 
-/** The address of the workspace the reply says it made and opened, as `opened` gives it; one not available rejects as that. */
+/** The address of the workspace the reply says it made and opened, as `openedAt` gives it; one not available rejects as that. */
 async function made(reply: Reply): Promise<string | null> {
-  if (reply.status !== TAKEN) return opened(reply);
+  if (reply.status !== TAKEN) return openedAt(reply);
   const reason = fieldOf(await reply.json(), 'error');
   throw new AddressTakenError(typeof reason === 'string' ? reason : `HTTP ${String(TAKEN)}`);
 }
@@ -111,7 +111,7 @@ async function made(reply: Reply): Promise<string | null> {
 export function httpWorkspaces(fetchFn: Fetch<'GET' | 'PUT' | 'POST'>): WorkspaceSource {
   return {
     list: async () => listedIn(await fetchFn('/api/workspaces', readRequest('GET')), 'workspaces', rowOf),
-    open: async (id) => opened(await fetchFn('/api/session', jsonRequest('PUT', { workspace: id }))),
+    open: async (id) => openedAt(await fetchFn('/api/session', jsonRequest('PUT', { workspace: id }))),
     add: async ({ name, address, start, person }: AskedWorkspace) =>
       made(await fetchFn('/api/workspaces', jsonRequest('POST', { name, address, start, person }))),
     isFree: async (address) => {

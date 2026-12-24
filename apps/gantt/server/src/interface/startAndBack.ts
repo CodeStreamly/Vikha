@@ -13,8 +13,9 @@
  * line or an error report.
  *
  * It opens the workspace at the address, else the one the browser had open, else the person's first. A person in more
- * than one, whose sign-in ends on the start of the copy's own address, has none opened: the page lists theirs to pick
- * from (#388, `arriving.ts`).
+ * than one, or whom an invitation waits for, whose sign-in ends on the start of the copy's own address, has none
+ * opened: the page lists theirs to pick from (#388, `arriving.ts`). Nor has a person who is in none, whom an
+ * invitation alone let in: their sign-in ends on that start, whatever page it began on.
  *
  * On a copy on its own machine anyone's account comes in and has a workspace of its own, as by a name (`who.ts`).
  *
@@ -36,6 +37,7 @@ import { begunLine, begunSignIn, NO_BEGUN } from './begunSignIn.ts';
 import { bare, cookieOf } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
 import { inviteKept, NO_INVITE } from './inviteCookie.ts';
+import { homeStart } from './places.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
 import { nowOf, OPEN, signInOf, slotFor } from './signIns.ts';
 
@@ -98,19 +100,22 @@ interface Coming {
  *
  * @remarks
  * Where the workspace at the address is asked for, that one is entered, or none when the person is not in it: the
- * page is then told so. A person who is to choose their workspace has none opened (`arriving.ts`).
+ * page is then told so. A person who is to choose their workspace has none opened (`arriving.ts`). An account in no
+ * workspace enters none, and ends on the start of the copy's own address, whose list is all there is for it.
  */
 async function signedInto(c: Ctx, served: ServedWorkspaces, coming: Coming): Promise<Response> {
   const { person, session, asked, page, dropped } = coming;
   const { workspace: copy, reporter } = await served.forPerson(person.email, asked);
   const at = c.get('at');
-  const isHere = at?.id === asked;
-  const workspace = isHere ? await served.switcher.memberIn(at.id, person.email) : copy.held();
+  const id = at?.id === asked ? at.id : copy.held()?.id;
+  const workspace = id === undefined ? null : await served.switcher.memberIn(id, person.email);
   const way = { kind: 'account', session, email: person.email } as const;
   const signIn: KeptSignIn = { slot: slotFor('account', person.id), at: nowOf(c), way, entered: [] };
   const entered = workspace === null ? null : { id: workspace.id, name: workspace.name };
   const arrival = { email: person.email, signIn, workspace: entered, isAtStart: page === START };
-  return sentTo(c, page, [...(await arriving(c, { served, reporter }, arrival)), ...dropped]);
+  const isInNone = entered === null && (await served.switcher.memberships(person.email)).length === 0;
+  const cookies = [...(await arriving(c, { served, reporter }, arrival)), ...dropped];
+  return sentTo(c, isInNone ? homeStart(c) : page, cookies);
 }
 
 /** The address the request's sign-in is answered at. */

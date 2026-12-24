@@ -146,9 +146,11 @@ function followingOf({ db, named, feed, connecting }: Around, workspace: CopyWor
 export function servicesOf(around: Around, workspace: CopyWorkspace): Services {
   const { env, db, wide, named, own: ownIn } = around;
   const own = heldOwn(db, workspace);
+  const following = followingOf(around, workspace);
+  const isInvited = (email: string): Promise<boolean> => following.invitations.hasOpen(email);
   return {
     ...wide,
-    ...followingOf(around, workspace),
+    ...following,
     get plan() {
       return workspace.parts().plans;
     },
@@ -177,7 +179,7 @@ export function servicesOf(around: Around, workspace: CopyWorkspace): Services {
       return own().connections;
     },
     get signIn() {
-      return signInFor(env, doorOf(workspace, named.belongs), ownIn.identities());
+      return signInFor(env, doorOf(workspace, { belongs: named.belongs, isInvited }), ownIn.identities());
     },
   };
 }

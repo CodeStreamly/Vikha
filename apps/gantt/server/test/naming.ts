@@ -13,8 +13,11 @@ import { EntryService, type NamedCopy } from '../src/application/entry.ts';
 import type { EnteredNames, KeptName } from '../src/application/signInPorts.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
 import { CopyWorkspace } from '../src/application/workspace.ts';
+import { WorkspaceSwitcher } from '../src/application/switcher.ts';
 import { memberByEmail, teamFrom } from '../src/domain/team.ts';
 import type { Workspace } from '../src/domain/workspace.ts';
+import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
+import type { Services, ServedWorkspaces } from '../src/interface/services.ts';
 import { MemoryMembers, openCopy, type MemoryCopy } from './copying.ts';
 import { makeOpening, MemoryBelonging, MemoryVisits, MemoryWorkspaces } from './memoryWorkspaces.ts';
 
@@ -69,28 +72,32 @@ export function makeEntry(copy: CopyWorkspace, names?: EnteredNames): EntryServi
   return new EntryService(copy, oneCopy(copy, names));
 }
 
-/** Whether the workspace is this email's: they own it, or its team names them. */
-function isTheirs(workspace: Workspace, email: string): boolean {
-  const { settings } = workspace;
-  return settings.owner === email || memberByEmail(teamFrom(settings.team ?? {}), email) !== null;
-}
-
-/** Who belongs where, read from every workspace of the store, the owned ones first. */
+/** Who belongs where, read from every workspace of the store and its members' rows, the owned ones first. */
 class StoreBelonging extends MemoryBelonging {
   readonly #store: MemoryWorkspaces;
+  readonly #members: MemoryMembers;
 
-  /** Over this store. */
-  constructor(store: MemoryWorkspaces) {
+  /** Over this store and these members. */
+  constructor(store: MemoryWorkspaces, members: MemoryMembers) {
     super();
-    this.#store = store;
+    [this.#store, this.#members] = [store, members];
   }
 
   /** Every workspace the person belongs to, the ones they own first. */
-  override allOf(email: string): Promise<string[]> {
+  override async allOf(email: string): Promise<string[]> {
+    const address = email.toLowerCase();
     const all = [this.#store.kept, ...this.#store.beside].filter((one) => one !== null);
-    const theirs = all.filter((one) => isTheirs(one, email.toLowerCase()));
-    const owned = theirs.filter((one) => one.settings.owner === email.toLowerCase());
-    return Promise.resolve([...owned, ...theirs.filter((one) => !owned.includes(one))].map((one) => one.id));
+    const owned = all.filter((one) => one.settings.owner === address);
+    const others = all.filter((one) => !owned.includes(one));
+    const isIn = await Promise.all(others.map((one) => this.#isNamed(one, address)));
+    return [...owned, ...others.filter((_, at) => isIn[at])].map((one) => one.id);
+  }
+
+  /** Whether the person's row in the workspace is active, or its team names them when they have none. */
+  async #isNamed({ id, settings }: Workspace, email: string): Promise<boolean> {
+    const row = (await this.#members.kept(id)).find((member) => member.email === email);
+    if (row !== undefined) return row.state === 'active';
+    return memberByEmail(teamFrom(settings.team ?? {}), email) !== null;
   }
 }
 
@@ -107,7 +114,7 @@ export interface NamedMemoryCopy {
 /** The copy's workspaces over memory, holding the store's (none by default), each beside the first opened as named. */
 export async function openNamedCopy(store = new MemoryWorkspaces()): Promise<NamedMemoryCopy> {
   const first = await openCopy(store);
-  const belonging = new StoreBelonging(store);
+  const belonging = new StoreBelonging(store, first.members);
   const open = (workspace: Workspace | null): Promise<CopyWorkspace> =>
     CopyWorkspace.open({ ...first.deps, belonging, isBeside: true }, workspace);
   const teamOf = (held: CopyWorkspace): TeamAccess => new TeamAccess(held, first.members);
@@ -119,4 +126,21 @@ export async function openNamedCopy(store = new MemoryWorkspaces()): Promise<Nam
     welcome: (newcomer) => workspaces.welcome(newcomer),
   };
   return { workspaces, names, visits, first, entryIn: (held) => new EntryService(held, named) };
+}
+
+/** The copy's workspaces as a server over these services serves them, each with its plan, money, team and entry. */
+export function servedOver(base: Services, named: NamedMemoryCopy): ServedWorkspaces {
+  const servicesOf = (held: CopyWorkspace): Services => {
+    const { plans, money, costs } = held.parts();
+    const team = new TeamAccess(held, named.first.members);
+    return { ...base, workspace: held, team, entry: named.entryIn(held), plan: plans, money, costs };
+  };
+  const { store } = named.first;
+  return {
+    ...oneWorkspace(base),
+    first: () => servicesOf(named.workspaces.first()),
+    at: (address) => Promise.resolve([store.kept, ...store.beside].find((one) => one?.address === address) ?? null),
+    forPerson: async (email, asked) => servicesOf(await named.workspaces.forPerson(email, asked)),
+    switcher: new WorkspaceSwitcher(named.workspaces),
+  };
 }

@@ -168,6 +168,9 @@ export async function inviteEverything(browser: AcmeBrowser): Promise<void> {
   const token = new URL(link).hash.slice(1);
   await browser.send('POST /api/invitations/read', posted('/api/invitations/read', { token }));
   await browser.send('POST /api/invitations/accept', toCopy('/api/invitations/accept', { method: 'POST' }));
+  await browser.send('GET /api/invitations', toCopy('/api/invitations'));
+  const open = { workspace: 'quillbrook', email: lee.email };
+  await browser.send('POST /api/invitations/accept-open', posted('/api/invitations/accept-open', open));
 }
 
 /** Register Acme's client, allow it and exchange its code; then ask with Quillbrook's client. */

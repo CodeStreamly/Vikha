@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The invitations on a real PostgreSQL: one is kept by its token's digest with its member invited, joining uses it up
- * and lets the member in at once, of two joins at once one gets in, and a replaced, expired or left one lets in nobody.
+ * and lets the member in at once, of two joins at once one gets in, and a replaced, expired or left one lets in nobody;
+ * the open ones wait for their address, which joins with one as with its link (#388).
  */
 import assert from 'node:assert/strict';
 import { workspaceMember } from '@vikha/domain';
@@ -129,5 +130,83 @@ test('AC7: somebody in the workspace is not invited: nothing is kept, and they s
       [false, null],
     );
     assert.partialDeepStrictEqual(await omarIn(db, ids[0]), [{ state: 'active' }]);
+  });
+});
+
+test('AC3: an open invitation waits for its address with the workspace, its icon and who sent it, and for no other', async () => {
+  await withInvited(async ({ db, store, ids }) => {
+    const logo = 'data:image/png;base64,QQ==';
+    await sql`UPDATE workspaces SET settings = settings || ${JSON.stringify({ logo })}::jsonb
+      WHERE id = ${ids[0]}::uuid`.execute(db);
+    const name = (await store.withDigest(digestOf('one')))?.workspace.name ?? '';
+    const waiting = { workspace: { id: ids[0], name }, logo, by: 'Dana', email: makeEmail('omar') };
+    assert.deepEqual(await store.openTo(makeEmail('omar'), ENDS - 1), [waiting]);
+    assert.deepEqual(await store.openTo(makeEmail('lina'), ENDS - 1), []);
+  });
+});
+
+test('AC3: an address invited into two workspaces has both waiting, the last sent first, and one it joined no more', async () => {
+  await withInvited(async ({ store, ids }) => {
+    await store.send(ids[1], makeSentInvitation('two'));
+    const waiting = async (): Promise<string[]> =>
+      (await store.openTo(makeEmail('omar'), ENDS - 1)).map(({ workspace }) => workspace.id);
+    const both = await waiting();
+    await store.redeemOpen(ids[1], makeEmail('omar'), ENDS - 1);
+    assert.deepEqual([both, await waiting()], [[ids[1], ids[0]], [ids[0]]]);
+  });
+});
+
+test('AC3: an invitation at its last second, and one whose person is marked as left, wait for nobody', async () => {
+  await withInvited(async ({ db, store, ids }) => {
+    const atItsEnd = await store.openTo(makeEmail('omar'), ENDS);
+    const left = workspaceMember({ email: makeEmail('omar'), person: null, role: 'finance', state: 'left' });
+    await new DbMembers(db).keep(ids[0], { member: left, by: makeEmail(), note: '' });
+    assert.deepEqual([atItsEnd, await store.openTo(makeEmail('omar'), ENDS - 1)], [[], []]);
+  });
+});
+
+test('AC3: joining by the address uses the invitation up and lets its member in, in that workspace alone', async () => {
+  await withInvited(async ({ db, store, ids }) => {
+    await store.send(ids[1], makeSentInvitation('two'));
+    assert.equal(await store.redeemOpen(ids[0], makeEmail('omar'), ENDS - 1), true);
+    assert.deepEqual(
+      [
+        (await store.lastTo(ids[0], makeEmail('omar')))?.isUsed,
+        (await store.lastTo(ids[1], makeEmail('omar')))?.isUsed,
+      ],
+      [true, false],
+    );
+    assert.partialDeepStrictEqual(await omarIn(db, ids[0]), [{ state: 'active', changed_by: makeEmail('omar') }]);
+    assert.partialDeepStrictEqual(await omarIn(db, ids[1]), [{ state: 'invited' }]);
+  });
+});
+
+test('AC3: of four accepts by the address and four joins with the link at once, one gets in', async () => {
+  await withInvited(async ({ store, ids }) => {
+    const accepts = Array.from({ length: 4 }, () => store.redeemOpen(ids[0], makeEmail('omar'), ENDS - 1));
+    const joins = Array.from({ length: 4 }, () => store.redeem(digestOf('one'), ENDS - 1));
+    const all = await Promise.all([...accepts, ...joins]);
+    assert.equal(all.filter((isIn) => isIn).length, 1);
+  });
+});
+
+test('AC3: no other address, workspace, second or word for a workspace uses the invitation up', async () => {
+  await withInvited(async ({ db, store, ids }) => {
+    const refused = await Promise.all([
+      store.redeemOpen(ids[0], makeEmail('lina'), ENDS - 1),
+      store.redeemOpen(ids[1], makeEmail('omar'), ENDS - 1),
+      store.redeemOpen(ids[0], makeEmail('omar'), ENDS),
+      store.redeemOpen('acme', makeEmail('omar'), ENDS - 1),
+    ]);
+    assert.deepEqual([refused, await store.lastTo('acme', makeEmail('omar'))], [[false, false, false, false], null]);
+    assert.partialDeepStrictEqual(await omarIn(db, ids[0]), [{ state: 'invited' }]);
+  });
+});
+
+test('AC3: the last invitation to an address is the newer of two, the older withdrawn', async () => {
+  await withInvited(async ({ store, ids }) => {
+    await store.send(ids[0], { ...makeSentInvitation('two'), byName: 'Nadia' });
+    const last = await store.lastTo(ids[0], makeEmail('omar'));
+    assert.deepEqual([last?.by, last?.isWithdrawn], ['Nadia', false]);
   });
 });

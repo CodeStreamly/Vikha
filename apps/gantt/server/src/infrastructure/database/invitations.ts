@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The invitations into the workspaces in the database, each by the SHA-256 of its token.
+ * The invitations into the workspaces in the database, each by the SHA-256 of its token, or by its workspace and address.
  *
  * @remarks
  * Sending and joining both lock the invited member's row first, so of a new link and a join with the old one, or of
@@ -20,11 +20,11 @@ import { z } from 'zod';
 import { InvitationService } from '../../application/invitations.ts';
 import type { InvitationsStore, SentInvitation } from '../../application/ports.ts';
 import type { TeamAccess } from '../../application/teamAccess.ts';
-import type { KeptInvitation } from '../../domain/invitation.ts';
+import type { KeptInvitation, WaitingInvitation } from '../../domain/invitation.ts';
 import { NodeSecrets, SystemMoment } from '../secrets.ts';
 import { tellChanged } from './changes.ts';
 import { keptRow, MEMBER_ROW, memberRow } from './members.ts';
-import { DbStore, scopeFor } from './queries.ts';
+import { DbStore, isWorkspaceId, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
 
 /** An invitation's row as read, with its workspace and its member's email, role and state. */
@@ -37,13 +37,29 @@ const ROW = MEMBER_ROW.pick({ email: true, role: true, state: true }).extend({
   by: z.string(),
 });
 
+/** An open invitation's row as its person's list reads it. */
+const WAITING = ROW.pick({ email: true, workspace: true, by: true }).extend({ logo: z.string().nullable() });
+
 /** Whether nobody joined with the invitation of the row and none took its place. */
 const IS_OPEN = sql<boolean>`used_at IS NULL AND withdrawn_at IS NULL`;
 
-/** Whether the member of the row is the one the invitation with this digest is for. */
-function invitedBy(digest: string): RawBuilder<boolean> {
-  return sql<boolean>`(workspace_id, email) = (SELECT i.workspace_id, i.email FROM workspace_invitations AS i
+/** What an invitation is used up by: which rows of the members and of the invitations it is about. */
+interface UsedBy {
+  readonly member: RawBuilder<boolean>;
+  readonly invitation: RawBuilder<boolean>;
+}
+
+/** The invitation with this digest, and the member it is for. */
+function byDigest(digest: string): UsedBy {
+  const member = sql<boolean>`(workspace_id, email) = (SELECT i.workspace_id, i.email FROM workspace_invitations AS i
     WHERE i.token_hash = ${digest})`;
+  return { member, invitation: sql<boolean>`token_hash = ${digest}` };
+}
+
+/** The invitations of this workspace to this address, and the member they are for. */
+function byAddress(workspace: string, email: string): UsedBy {
+  const theirs = sql<boolean>`workspace_id = ${scopeFor(workspace)} AND email = ${email}`;
+  return { member: theirs, invitation: theirs };
 }
 
 /** This second of the epoch as the database's moment. */
@@ -87,8 +103,42 @@ export class DbInvitations extends DbStore implements InvitationsStore {
   }
 
   /** The invitation with this digest; null when none is kept. */
-  async withDigest(digest: string): Promise<KeptInvitation | null> {
-    const found = await this.db
+  withDigest(digest: string): Promise<KeptInvitation | null> {
+    return this.#lastOf(sql<boolean>`i.token_hash = ${digest}`);
+  }
+
+  /** The last invitation of this workspace to this address; null when none is kept, or the id is not one. */
+  lastTo(workspace: string, email: string): Promise<KeptInvitation | null> {
+    if (!isWorkspaceId(workspace)) return Promise.resolve(null);
+    return this.#lastOf(sql<boolean>`i.workspace_id = ${scopeFor(workspace)} AND i.email = ${email}`);
+  }
+
+  /** The invitations to this address open at this second, with the workspace and its icon, the last sent first. */
+  async openTo(email: string, now: number): Promise<WaitingInvitation[]> {
+    const isWaiting = sql<boolean>`i.email = ${email} AND ${IS_OPEN} AND i.expires_at > ${momentAt(now)}
+      AND m.state = 'invited'`;
+    return (await this.#rows(isWaiting)).map((row) => WAITING.parse(row));
+  }
+
+  /** Use the invitation up and let its member in, both at once: false, and nothing changed, when it is not open. */
+  redeem(digest: string, now: number): Promise<boolean> {
+    return this.#usedUp(byDigest(digest), now);
+  }
+
+  /** As {@link redeem}, for the open invitation of this workspace to this address; false for an id that is not one. */
+  redeemOpen(workspace: string, email: string, now: number): Promise<boolean> {
+    return isWorkspaceId(workspace) ? this.#usedUp(byAddress(workspace, email), now) : Promise.resolve(false);
+  }
+
+  /** The last invitation sent of those this is true of; null when there is none. */
+  async #lastOf(isAsked: RawBuilder<boolean>): Promise<KeptInvitation | null> {
+    const [last] = await this.#rows(isAsked);
+    return last === undefined ? null : ROW.parse(last);
+  }
+
+  /** The invitations this is true of, each with its workspace and its member, the last sent first. */
+  #rows(isAsked: RawBuilder<boolean>): Promise<unknown[]> {
+    return this.db
       .selectFrom('workspace_invitations as i')
       .innerJoin('workspaces as w', 'w.id', 'i.workspace_id')
       .innerJoin('workspace_members as m', (on) =>
@@ -97,28 +147,29 @@ export class DbInvitations extends DbStore implements InvitationsStore {
       .select(['i.email', 'i.name', 'i.invited_by_name as by', 'm.role', 'm.state'])
       .select([
         sql`json_build_object('id', w.id, 'name', w.name)`.as('workspace'),
+        sql<string | null>`w.settings->>'logo'`.as('logo'),
         sql<number>`extract(epoch FROM i.expires_at)::float8`.as('expiresAt'),
         sql<boolean>`i.used_at IS NOT NULL`.as('isUsed'),
         sql<boolean>`i.withdrawn_at IS NOT NULL`.as('isWithdrawn'),
       ])
-      .where('i.token_hash', '=', digest)
-      .executeTakeFirst();
-    return found === undefined ? null : ROW.parse(found);
+      .where(isAsked)
+      .orderBy('i.created_at', 'desc')
+      .execute();
   }
 
-  /** Use the invitation up and let its member in, both at once: false, and nothing changed, when it is not open. */
-  redeem(digest: string, now: number): Promise<boolean> {
+  /** Use up the open invitation found by this and let its member in, in one transaction: false when none is open. */
+  #usedUp(by: UsedBy, now: number): Promise<boolean> {
     return this.db.transaction().execute(async (trx) => {
       const member = await trx
         .selectFrom('workspace_members')
         .select(['id', 'workspace_id', 'email'])
-        .where(invitedBy(digest))
+        .where(by.member)
         .where('state', '=', 'invited')
         .forUpdate()
         .executeTakeFirst();
       if (member === undefined) return false;
       const used = await ending(trx, 'used_at')
-        .where('token_hash', '=', digest)
+        .where(by.invitation)
         .where('expires_at', '>', momentAt(now))
         .returning('id')
         .executeTakeFirst();

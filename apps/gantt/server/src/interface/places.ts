@@ -18,6 +18,7 @@
  */
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { CopyHosts } from '../domain/copyHosts.ts';
+import { START } from '../domain/returnPage.ts';
 import { hostOf, json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { hasLegacy } from './signIns.ts';
@@ -55,6 +56,12 @@ export function urlField(c: Ctx, address: string | null): { readonly url?: strin
 /** The origin this workspace is reached at: its own address where one is offered, else the one the request came at. */
 export function originOf(c: Ctx, address: string): string {
   return workspaceUrl(c, address) ?? siteOrigin(c);
+}
+
+/** The start of the copy's own address, as the request's browser reaches it: from a workspace's address, in full. */
+export function homeStart(c: Ctx): string {
+  const place = c.get('place') ?? null;
+  return place === null || c.get('at') === undefined ? START : `${originAt(c, place.base)}${START}`;
 }
 
 /** The refusal of a person signed in who is not in the workspace at the address. */

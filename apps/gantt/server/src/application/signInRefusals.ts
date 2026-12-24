@@ -12,3 +12,8 @@ export function notAdmitted(who: string): NotSignedIn {
 export function unvouched(account: string, reason: string): NotSignedIn {
   return { ok: false, reason, why: 'address not vouched for', account };
 }
+
+/** The refusal of an account whose provider does not say that its address is its own. */
+export function unproven(email: string): NotSignedIn {
+  return unvouched(email, `This account does not prove that ${email} is its own; confirm it there, or use another`);
+}

@@ -16,6 +16,7 @@ import type { IssuedToken } from '../../src/domain/access.ts';
 import { termsOf } from '../../src/domain/stored.ts';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
+import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
@@ -24,11 +25,12 @@ import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
 import { makeEmail, makeGrant, makeIssuedToken, makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
+import { makeSentInvitation } from '../inviting.ts';
 import { makeKnown, makeProjectStep } from '../projects.ts';
 import { importedDoc, storedPayment } from '../support.ts';
 import { makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
 import { issued } from './agentGrants.ts';
-import { COPY_WORKSPACE, queriesOf, withMigrated, withWorkspace } from './databases.ts';
+import { COPY_WORKSPACE, queriesOf, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
 
 /** Copies of the first imported payment, numbered from `from` to `to`, with its invoices, receipts and log. */
 function makePayments(from: number, to: number): ReturnType<typeof importedDoc> {
@@ -253,5 +255,17 @@ test('the projects are read and kept in the same number of queries for one and f
         await store.all();
       });
     assert.deepEqual([await run(1), await run(20)], [7, 7]);
+  });
+});
+
+test('AC3: the invitations that wait for an address are read in one query, for one workspace as for two', async () => {
+  await withMigrated(async (db) => {
+    const ids = await twoWorkspaces(db);
+    const read = (): Promise<number> =>
+      queriesOf(db, (counting) => new DbInvitations(counting).openTo(makeEmail('omar'), 1_800_000_000));
+    await new DbInvitations(db).send(ids[0], makeSentInvitation('one'));
+    const one = await read();
+    await new DbInvitations(db).send(ids[1], makeSentInvitation('two'));
+    assert.deepEqual([one, await read()], [1, 1]);
   });
 });

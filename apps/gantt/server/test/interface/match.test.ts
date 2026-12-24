@@ -93,6 +93,7 @@ test('a match kept is answered, and the session names the person entered as that
         person: { ...makePersonNamed({ name: 'Ola', member: 'pm-1' }), email: null },
         ways: ['name'],
         empty: false,
+        names: ['Ola'],
       },
     ],
   );

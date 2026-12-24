@@ -57,9 +57,9 @@ Google» goes through the local Supabase stack's Auth (`supabase/config.jsonc` �
 secret is `VIKHA_GOOGLE_SIGN_IN_SECRET` in `supabase/.env.local`, which git ignores). The server keeps the session in
 `HttpOnly` cookies, asks Auth who the person is on every request (so «Sign out» holds at once), takes everything the account gives (the
 full name, the photo, whether the email is verified, a company account's domain), and matches the person to the team
-by an email the provider has verified. Only the team gets in: an account whose verified email is not in the team
-is sent back to the sign-in screen with the reason, its session ended at once, and a session of someone taken off the
-team opens nothing. In development the first Google account to sign in after
+by an email the provider has verified. Only the team gets in: an account whose verified email is not in the team, and
+which no open invitation is for, is sent back to the sign-in screen with the reason, its session ended at once, and a
+session of someone taken off the team opens nothing. In development the first Google account to sign in after
 `scripts/seed.sh` owns the demo, in its PM's seat, and every change is recorded as that person's. The
 server's settings for sign-in are `VIKHA_SIGN_IN_URL` (Auth as the browser reaches it), `VIKHA_SIGN_IN_SERVER_URL` (as the
 server reaches it, if different), `VIKHA_SIGN_IN_KEY` (Auth's publishable key) and `VIKHA_SIGN_IN_WAYS` (`google`), set
@@ -107,9 +107,26 @@ who signs in or enters by name at the copy's own address and ends on its start, 
 the copy's own machine, with its icon, address, number of members and the day the person last came in. One picked opens
 at the server (`PUT /api/session`), then at its address; a refusal is said above the list. «Create a workspace» opens
 the steps below; «Use another account» signs in with Google again, or shows the first visit's screen where a name can be
-entered. The list has an address of its own, `/?pick=workspace`, where the only workspace a person has opens at once. An
-account in no workspace never comes to it: its sign-in is refused, or on the copy's own machine gives it one. A sign-in
-that ends on another page, or began on an invitation, opens its workspace as before.
+entered. The list has an address of its own, `/?pick=workspace`, where the only workspace a person has opens at once. A
+sign-in that ends on another page, or began on an invitation, opens its workspace as before.
+
+The invitations that wait for a person stand on the list apart from their workspaces, each with who invited them
+(`web/src/presentation/waitingInvitations.ts`), and are accepted there without the link. One that waits is enough for
+the list to show, whether the person has one workspace or none.
+
+- `GET /api/invitations` answers `{"invitations": [{"workspace": {"id", "name"}, "logo", "by", "email"}]}`: the open ones
+  to the address of every account the browser is signed in with. A name proves no address, so it has none.
+- `POST /api/invitations/accept-open` with `{"workspace", "email"}` lets that address in, once and only when an account of
+  the browser proves it, opens the workspace as a switch does and answers as a switch (`PUT /api/session`); the page
+  then asks for the person's name and photo. It is refused as the link is
+  (`server/src/interface/openInvitations.ts`).
+
+An account in no workspace is let in to the list alone, and only when an invitation waits for it: its sign-in ends on
+the start of the copy's own address, and a route that belongs to a workspace answers it 401. `GET /api/session` answers it there 403
+`{"error", "reason": "no-workspace", "account": {"name", "email"}, "ways", "add"}`
+(`server/src/interface/requestPerson.ts`). With no invitation, as after it is taken out of its last workspace, the list
+says that it is in none and offers «Use another account». `add` says whether it may make a workspace: on a copy on its
+own machine only, where «Create a workspace» is offered too.
 
 **Entering a copy on its own machine.** On a local copy, one whose every host name (`ALLOWED_HOSTS`) is local
 (`localhost`, `127.0.0.1`, `[::1]`, names under `.local`, `.localhost` and `.test`), the first visit asks only for a name:
@@ -119,7 +136,7 @@ whatever its case or spacing, known by an address of its own under `vikha.localh
 a hash, `server/src/domain/enteredNames.ts`), never told to a person as theirs, so its data stays apart from every other name's as two accounts' do: a
 new name owns a workspace of its own, the copy's first when the copy is empty or nobody owns it yet, else a fresh demo
 beside the others, and a name is served only the workspaces it is in. The copy keeps every name entered (the table
-`entered_names`) and `GET /api/session` lists them, as first spelt, to a browser not signed in, on a local copy only.
+`entered_names`) and `GET /api/session` lists them, as first spelt, to any browser, signed in or not, on a local copy only.
 A name leaves the list when its owner deletes its last workspace; typed again, it gets a new demo.
 A Google account is met there as a name is: one that belongs to no workspace of the copy comes in and owns a new one
 (`server/src/interface/startAndBack.ts`), so several people, or one with several accounts, share the machine and keep
@@ -576,6 +593,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             changes.ts (/api/changes, the stream that tells an open page something changed),
                             connections.ts (/api/connections, the connected AI clients),
                             invitations.ts (/api/invitations, a person invited by a link and joining with it),
+                            openInvitations.ts (the invitations that wait for the browser's accounts, one accepted),
                             exports.ts (/api/export), exportFile.ts (the exported file as it is read),
                             updater.ts (the updater's own server), answering.ts (JSON answers, request ids),
                             mcp.ts (/mcp for agents), agentTools.ts, agentPlan.ts, agentRecords.ts, agentDecisions.ts, agentAsks.ts
@@ -604,20 +622,23 @@ web/src/                    the page (TypeScript)
                             personCards.ts (a person's card), notes.ts (the viewer's notes on people),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
                             signInPage.ts (the page a sign-in ends on), invitation.ts (inviting by a link), invited.ts (what its page shows, joining),
+                            waitingInvitations.ts (the invitations that wait for a person, one accepted on the list),
                             workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
                             setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
                             server, the parts the page keeps), setupCalendar.ts (the team's calendar in it),
                             teamCalendar.ts (an account let in to its calendars)
   infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpEntry.ts,
-                            httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpTeamCalendar.ts, httpProblems.ts, httpKept.ts (what GanttApp
+                            httpInvitations.ts, httpWaitingInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpTeamCalendar.ts, httpProblems.ts, httpKept.ts (what GanttApp
                             saves: httpPayments.ts, httpProjects.ts, httpDecisions.ts, httpTimeOff.ts, httpPersonCards.ts, httpNotes.ts,
                             httpProfile.ts) and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp, savingProps.ts what it saves through; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts WorkspaceDeletePage, signInHere.ts the ways in for a person not signed in on either;
                             invitation.ts InvitePage or SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps; firstVisit.ts JoinPage;
-                            pick.ts SignIn with the person's workspaces; asides.ts reads those for the three;
+                            pick.ts SignIn with the person's workspaces, waitingInvitations.ts the invitations on it; asides.ts reads
+                            those for the pages;
                             noWorkspace.ts NoWorkspacePage; arriving.ts picks the page's screen: no workspace here, an
-                            invitation, the name, the sign-in, the steps, the first visit, the list or the copy;
+                            invitation, the list of an account in no workspace, the name, the sign-in, the steps, the first visit,
+                            the list or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;
                             accountWindow.ts opens the window a calendar's account is chosen in;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time

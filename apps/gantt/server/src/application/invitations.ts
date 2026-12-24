@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Inviting a person into the workspace by a link, and joining with it: only the invited address, once, in time.
+ * Inviting a person into the workspace, and joining it by the invitation's link or by the invited address: only that
+ * address, once, in time.
  *
  * @remarks
- * Sending is the held workspace's; opening and joining are the copy's, since a link names its workspace itself. The
- * rules are `domain/invitation.ts`.
+ * Sending is the held workspace's; opening and joining are the copy's, since a link names its workspace itself and an
+ * address may be invited into several (#388). The rules are `domain/invitation.ts`.
  *
- * @security joining a workspace - the token is made here, handed out once in the link and kept only as its digest
+ * @security joining a workspace - the token is made here, handed out once in the link and kept only as its digest; an
+ * address joins without it only when its account proves the address, which the caller has checked
  */
 import type { WorkspaceMember } from '@vikha/domain';
 import {
@@ -18,6 +20,7 @@ import {
   openInvitation,
   type Invitation,
   type Invitee,
+  type WaitingInvitation,
 } from '../domain/invitation.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { InvitationsStore, Moment, Secrets } from './ports.ts';
@@ -110,6 +113,32 @@ export class InvitationService {
     const { store, secrets, moment } = this.#parts;
     if (await store.redeem(secrets.digest(token), moment.seconds())) return invitation;
     await this.open(token);
+    throw new InvitationRefused('used');
+  }
+
+  /** The invitations that wait for this proven address, any case, in whichever of the copy's workspaces. */
+  openTo(email: string): Promise<WaitingInvitation[]> {
+    const { store, moment } = this.#parts;
+    return store.openTo(email.toLowerCase(), moment.seconds());
+  }
+
+  /** Whether an invitation waits for this proven address. */
+  async hasOpen(email: string): Promise<boolean> {
+    return (await this.openTo(email)).length > 0;
+  }
+
+  /**
+   * Let the person with this proven address into the workspace that invited it, using the invitation up.
+   *
+   * @throws InvitationRefused when no invitation of the workspace to the address is open; nothing is used up then.
+   */
+  async joinOpen(workspace: string, email: string): Promise<Invitation> {
+    const [{ store, moment }, address] = [this.#parts, email.toLowerCase()];
+    const opened = async (): Promise<Invitation> =>
+      openInvitation(await store.lastTo(workspace, address), moment.seconds());
+    const invitation = await opened();
+    if (await store.redeemOpen(workspace, address, moment.seconds())) return invitation;
+    await opened();
     throw new InvitationRefused('used');
   }
 

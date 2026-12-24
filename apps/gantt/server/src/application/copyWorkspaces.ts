@@ -35,7 +35,7 @@ import type {
 
 /** What opening a workspace beside the copy's first needs: where it is read, who belongs, who came in when, how it is held. */
 interface Opening {
-  readonly store: Pick<Workspaces, 'byId' | 'isAddressFree' | 'keepBeside'>;
+  readonly store: Pick<Workspaces, 'byId' | 'hadOne' | 'isAddressFree' | 'keepBeside'>;
   readonly belonging: Belonging;
   readonly visits: Visits;
   /** The workspace held (none: one a demo is made in), its parts made as a workspace beside the copy's first. */
@@ -160,13 +160,13 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
    * first request.
    *
    * @remarks
-   * A copy whose first was deleted still makes one for a person of any other.
+   * A copy whose first was deleted still makes one, for a person left in none too (#388).
    *
    * @throws RefusedError when the name or the address is not one, or the copy holds no workspace yet: its first person
    * gets the demo; AddressTakenError when the address is another workspace's or kept for Vikha.
    */
   async make(maker: Newcomer, asked: AskedWorkspace): Promise<Addressed> {
-    if (this.#first.isEmpty() && !(await this.belongs(maker.email))) {
+    if (this.#first.isEmpty() && !(await this.#opening.store.hadOne())) {
       throw new RefusedError('This copy holds no workspace yet: sign in to make one');
     }
     const name = givenName(asked.name);

@@ -66,15 +66,24 @@ function momentOf(seconds: number): string {
   return new Date(seconds * 1000).toISOString();
 }
 
-/** The answer over an invitation, or why it lets nobody in: the browser keeps only one that may still let somebody in. */
-async function orRefused(c: Ctx, answer: () => Promise<Response>): Promise<Response> {
+/** The answer over an invitation, or why it lets nobody in, with the cookies a refusal for that reason sets. */
+export async function orRefusedInvitation(
+  c: Ctx,
+  answer: () => Promise<Response>,
+  cookiesOf: (why: InvitationRefusal) => readonly string[] = () => [],
+): Promise<Response> {
   try {
     return await answer();
   } catch (error: unknown) {
     if (!(error instanceof InvitationRefused)) throw error;
     const refused = json(c, STATUS[error.why], { error: error.message, reason: error.why });
-    return withCookies(refused, error.why === 'otherAddress' ? [] : [NO_INVITE]);
+    return withCookies(refused, cookiesOf(error.why));
   }
+}
+
+/** The answer over the link's invitation: the browser keeps only one that may still let somebody in. */
+function orRefused(c: Ctx, answer: () => Promise<Response>): Promise<Response> {
+  return orRefusedInvitation(c, answer, (why) => (why === 'otherAddress' ? [] : [NO_INVITE]));
 }
 
 /** The token of the invitation the browser keeps. */
@@ -106,7 +115,11 @@ function opened(c: Ctx, { invitations }: Services): Promise<Response> {
   });
 }
 
-/** The person signed in let in by the invitation the browser keeps, its workspace opened. */
+/**
+ * The person signed in let in by the invitation the browser keeps, its workspace opened.
+ *
+ * @knownIssue behaviour - another sign-in of the browser that had entered the workspace is the one served (#473)
+ */
 function accepted(c: Ctx, { invitations }: Services, served: ServedWorkspaces): Promise<Response> {
   return orRefused(c, async () => {
     const token = keptToken(c);

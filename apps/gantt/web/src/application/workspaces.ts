@@ -15,6 +15,7 @@ import { orReported } from './fallback.ts';
 import { RequestRefusedError, type ErrorReporter } from './ports.ts';
 import type { SentFace } from './profile.ts';
 import { reported, reportedUnless } from './reporting.ts';
+import type { WaitingInvitation } from './waitingInvitations.ts';
 
 /** One workspace the browser entered. */
 export interface WorkspaceRow {
@@ -171,9 +172,17 @@ function openIn(rows: readonly WorkspaceRow[]): string | undefined {
   return rows.find((row) => row.current)?.id;
 }
 
-/** Whether the person picks a workspace before the plan opens: several are theirs, as read, and none of them is open. */
-export function mustPick(rows: readonly WorkspaceRow[] | null): boolean {
-  return rows !== null && rows.length > 1 && openIn(rows) === undefined;
+/** Whether the workspaces were read and none of them is open. */
+export function isNoneOpen(rows: readonly WorkspaceRow[] | null): rows is readonly WorkspaceRow[] {
+  return rows !== null && openIn(rows) === undefined;
+}
+
+/**
+ * Whether the person picks before the plan opens: none of their workspaces, as read, is open, and there are several or
+ * an invitation waits.
+ */
+export function mustPick(rows: readonly WorkspaceRow[] | null, invitations: readonly WaitingInvitation[]): boolean {
+  return isNoneOpen(rows) && (rows.length > 1 || invitations.length > 0);
 }
 
 /** The person's own workspace among these, to go back to: the one open, else the first they can go to; null for none. */

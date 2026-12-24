@@ -19,7 +19,7 @@ import { CountingSecrets } from '../access.ts';
 import { makeEmail } from '../factories.ts';
 import { HOME, hostBrowser, QUILLBROOK } from '../hostBrowser.ts';
 import { openNamedCopy } from '../naming.ts';
-import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import { makeSignedIn, MemoryIdentities, NOBODY } from '../signingIn.ts';
 
 /** Where Omar's sign-in at an address of Ola's copy sent the browser, whose the copy's workspaces are, the sessions ended. */
 interface Came {
@@ -46,7 +46,8 @@ async function omarComes({ account = {}, origin = HOME, hosts, isKnown = false }
   await entry.enter('Ola');
   if (isKnown) await named.workspaces.welcome({ id: 'person-1', email: OMAR, name: 'Omar' });
   const identities = new MemoryIdentities(makeSignedIn({ email: OMAR, name: 'Omar', ...account }));
-  const door = doorOf(named.first.copy, (email) => named.workspaces.belongs(email));
+  const belongs = (email: string): Promise<boolean> => named.workspaces.belongs(email);
+  const door = doorOf(named.first.copy, { ...NOBODY, belongs });
   const signIn = new SignInService(identities, new CountingSecrets(), door);
   const browser = await hostBrowser({ entry, signIn }, hosts === undefined ? {} : { hosts });
   await browser.ask(`${origin}/auth/start/google`);

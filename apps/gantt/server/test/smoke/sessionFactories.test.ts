@@ -9,6 +9,7 @@ import { test } from 'vitest';
 import { makeEmail } from '../factories.ts';
 import { makeClaims, makeCopyClient, makeOwnParts, makeReturns, makeSessionPerson } from '../ownSignIn.ts';
 import { makeAnswer, makeOwnerSession, makePersonNamed, makeProof, makeViewerNamed } from '../signingIn.ts';
+import { makeOmar } from '../waiting.ts';
 
 /** Dana as a session shows her, and what it says an owner may do. */
 const [DANA, OWNERS] = [
@@ -16,7 +17,7 @@ const [DANA, OWNERS] = [
   { role: 'owner', access: {}, state: 'active' },
 ];
 
-test("the owner's session is Dana (dev-1) as the owner, Google and the name offered, the copy not empty, fresh on every call", () => {
+test("the owner's session is Dana (dev-1) as the owner, Google and the name offered, the copy not empty, no name entered in it, fresh on every call", () => {
   assert.deepEqual(
     [makeOwnerSession(), makeOwnerSession() === makeOwnerSession()],
     [
@@ -26,11 +27,21 @@ test("the owner's session is Dana (dev-1) as the owner, Google and the name offe
           person: { ...DANA, member: 'dev-1', role: 'owner', rights: OWNERS },
           ways: ['google', 'name'],
           empty: false,
+          names: [],
         },
       ],
       false,
     ],
   );
+});
+
+test('Omar’s account is his own, vouched for by Google; an override changes only its field; fresh on every call', () => {
+  assert.deepEqual(makeOmar(), {
+    ...{ id: 'person-2', email: 'omar@acme.example', name: 'Omar', picture: null, emailVerified: true },
+    ...{ domain: null, ways: ['google'] },
+  });
+  assert.deepEqual(makeOmar({ emailVerified: false }), { ...makeOmar(), emailVerified: false });
+  assert.notEqual(makeOmar(), makeOmar());
 });
 
 test('the person named is Dana (dev-1), the owner, with no photo; an override changes only its field; fresh on every call', () => {

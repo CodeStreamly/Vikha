@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { PageSession } from '../../../src/application/session.ts';
 import { arrive } from '../../../src/presentation/arriving.ts';
+import { makeEmail } from '../../fixtures.ts';
 import { makeScreens, makeSignedInPerson } from '../../signingIn.ts';
 
 /** The steps taken when somebody with this session opens the start with this query. */
@@ -84,6 +85,15 @@ void test('#388 AC1: a person who is in gets the list of their workspaces at its
       arrivedAt({ person: null, ways: [], names: [] }, list),
     ],
     [['workspaces of Dana Reyes'], ['sign in'], ['open for nobody']],
+  );
+});
+
+void test('#388 AC4: an account in no workspace gets the list at the start, before any screen that asks to sign in', () => {
+  const waiting = { name: 'Omar', email: makeEmail('omar'), canAdd: true };
+  const inNone: PageSession = { person: null, ways: ['google', 'name'], names: ['Ola'], waiting };
+  assert.deepEqual(
+    [arrivedAt(inNone), arrivedAt(inNone, '?pick=workspace'), arrivedAt(inNone, '', '/invite')],
+    [['invitations of Omar'], ['invitations of Omar'], ['invitation for nobody']],
   );
 });
 

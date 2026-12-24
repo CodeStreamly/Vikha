@@ -19,6 +19,7 @@ import {
   switchWorkspace,
 } from '../../../src/application/workspaces.ts';
 import { reporter } from '../../fixtures.ts';
+import { makeWaitingInvitation } from '../../inviting.ts';
 import { fakeWorkspaceSource, makeAskedWorkspace, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
 /**
@@ -70,8 +71,16 @@ void test('#385 AC2: where workspaces have addresses, a switch and an add go to 
 void test('#388 AC1: a person picks first when several workspaces are theirs and none is open, and only then', () => {
   const none = makeTwoWorkspaceRows().map((row) => ({ ...row, current: false }));
   assert.deepEqual(
-    [none, makeTwoWorkspaceRows(), none.slice(0, 1), [], null].map((rows) => mustPick(rows)),
+    [none, makeTwoWorkspaceRows(), none.slice(0, 1), [], null].map((rows) => mustPick(rows, [])),
     [true, false, false, false, false],
+  );
+});
+
+void test('#388 AC3: with an invitation waiting one workspace or none is enough to pick, unless one is open', () => {
+  const none = makeTwoWorkspaceRows().map((row) => ({ ...row, current: false }));
+  assert.deepEqual(
+    [none, none.slice(0, 1), [], makeTwoWorkspaceRows(), null].map((rows) => mustPick(rows, [makeWaitingInvitation()])),
+    [true, true, true, false, false],
   );
 });
 

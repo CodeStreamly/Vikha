@@ -12,10 +12,15 @@ import { test } from 'vitest';
 import { doorOf, SignInService } from '../../src/application/signIn.ts';
 import { CountingSecrets } from '../access.ts';
 import { ask, folder, get, KeptReports, running, services } from '../serving.ts';
-import { cookieHeader, cookiesSet, makeOwnerSession, makeProof, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
-
-/** Who belongs to the copy's other workspaces: nobody, as the fixtures' copy holds no other. */
-const nobody = (): Promise<boolean> => Promise.resolve(false);
+import {
+  cookieHeader,
+  cookiesSet,
+  makeOwnerSession,
+  makeProof,
+  makeSignedIn,
+  MemoryIdentities,
+  NOBODY,
+} from '../signingIn.ts';
 
 /** Run the body with sign-in set up over this server in memory. */
 async function signingIn<T>(
@@ -25,18 +30,12 @@ async function signingIn<T>(
 ): Promise<T> {
   const root = folder();
   const served = await services(root, new KeptReports());
-  const signedInto = {
-    ...served,
-    signIn: new SignInService(identities, new CountingSecrets(), doorOf(served.workspace, nobody)),
-  };
-  return running(signedInto, root, body, hosts);
+  const signIn = new SignInService(identities, new CountingSecrets(), doorOf(served.workspace, NOBODY));
+  return running({ ...served, signIn }, root, body, hosts);
 }
 
 /** Start a sign-in and bring Dana's answer back: the cookies the browser then holds, and where it was sent. */
-async function signedIn(
-  url: string,
-  code = 'code-1',
-): Promise<{ readonly cookies: string; readonly location: string }> {
+async function signedIn(url: string, code = 'code-1'): Promise<Readonly<Record<'cookies' | 'location', string>>> {
   const started = await ask(`${url}/auth/start/google`);
   const verifier = cookieHeader(cookiesSet(started.headers['set-cookie']));
   const back = await ask(`${url}/auth/back?code=${code}`, { headers: { Cookie: verifier } });

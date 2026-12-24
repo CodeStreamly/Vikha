@@ -12,7 +12,7 @@ import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { InvitationService } from '../src/application/invitations.ts';
 import type { InvitationsStore, SentInvitation } from '../src/application/ports.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
-import type { Invitee, KeptInvitation } from '../src/domain/invitation.ts';
+import type { Invitee, KeptInvitation, WaitingInvitation } from '../src/domain/invitation.ts';
 import { CountingSecrets, StoppedMoment } from './access.ts';
 import { MemoryBelonging } from './memoryWorkspaces.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
@@ -56,6 +56,8 @@ interface Held {
 export class MemoryInvitations implements InvitationsStore {
   /** Every invitation sent, in order. */
   readonly held: Held[] = [];
+  /** What each workspace is called and its icon, by its id: Acme with none where a test says nothing. */
+  readonly shown = new Map<string, { readonly name: string; readonly logo: string | null }>();
   /** What happens just before the next write, once: another request that got there first. */
   meanwhile: (() => Promise<void>) | null = null;
   readonly #members: MemoryMembers;
@@ -73,30 +75,70 @@ export class MemoryInvitations implements InvitationsStore {
     const { email } = sent.change.member;
     if ((await this.#member(workspace, email))?.state === 'active') return false;
     await this.#members.keep(workspace, sent.change);
-    const open = this.held.find((one) => one.sent.change.member.email === email && one.end === null);
-    if (open !== undefined) open.end = 'withdrawn';
+    const open = this.#lastIn(workspace, email);
+    if (open?.end === null) open.end = 'withdrawn';
     this.held.push({ workspace, sent, end: null });
     return true;
   }
 
   /** The invitation with this digest, its member as kept now. */
-  async withDigest(digest: string): Promise<KeptInvitation | null> {
-    const found = this.held.find((one) => one.sent.digest === digest);
+  withDigest(digest: string): Promise<KeptInvitation | null> {
+    return this.#kept(this.held.find((one) => one.sent.digest === digest));
+  }
+
+  /** The last invitation of this workspace to this address, its member as kept now. */
+  lastTo(workspace: string, email: string): Promise<KeptInvitation | null> {
+    return this.#kept(this.#lastIn(workspace, email));
+  }
+
+  /** The invitations to this address open at this second, the last sent first. */
+  async openTo(email: string, now: number): Promise<WaitingInvitation[]> {
+    const theirs = this.held.filter(({ sent, end }) => sent.change.member.email === email && end === null);
+    const kept = await Promise.all(theirs.reverse().map((one) => this.#kept(one)));
+    return kept.flatMap((one) =>
+      one?.state === 'invited' && one.expiresAt > now
+        ? [{ workspace: one.workspace, logo: this.#shownAs(one.workspace.id).logo, by: one.by, email }]
+        : [],
+    );
+  }
+
+  /** The invitation used up and its member in, when it is open. */
+  redeem(digest: string, now: number): Promise<boolean> {
+    return this.#usedUp(() => this.held.find((one) => one.sent.digest === digest), now);
+  }
+
+  /** The last invitation of this workspace to this address used up and its member in, when it is open. */
+  redeemOpen(workspace: string, email: string, now: number): Promise<boolean> {
+    return this.#usedUp(() => this.#lastIn(workspace, email), now);
+  }
+
+  /** What the workspace is called, and its icon. */
+  #shownAs(workspace: string): { readonly name: string; readonly logo: string | null } {
+    return this.shown.get(workspace) ?? { name: 'Acme', logo: null };
+  }
+
+  /** The last invitation sent of this workspace to this address. */
+  #lastIn(workspace: string, email: string): Held | undefined {
+    return this.held.findLast((one) => one.workspace === workspace && one.sent.change.member.email === email);
+  }
+
+  /** The invitation as kept, its member as kept now; null for none. */
+  async #kept(found: Held | undefined): Promise<KeptInvitation | null> {
     if (found === undefined) return null;
     const { workspace, sent, end } = found;
     const { email, role } = sent.change.member;
     const member = await this.#member(workspace, email);
     return {
-      ...{ workspace: { id: workspace, name: 'Acme' }, email, name: sent.name, by: sent.byName },
+      ...{ workspace: { id: workspace, name: this.#shownAs(workspace).name }, email, name: sent.name, by: sent.byName },
       ...{ role: member?.role ?? role, state: member?.state ?? 'left', expiresAt: sent.expiresAt },
       ...{ isUsed: end === 'used', isWithdrawn: end === 'withdrawn' },
     };
   }
 
-  /** The invitation used up and its member in, when it is open. */
-  async redeem(digest: string, now: number): Promise<boolean> {
+  /** The invitation found once what happens in between has happened, used up and its member in, when it is open. */
+  async #usedUp(find: () => Held | undefined, now: number): Promise<boolean> {
     await this.#interrupted();
-    const found = this.held.find((one) => one.sent.digest === digest);
+    const found = find();
     if (found === undefined) return false;
     const { workspace, sent } = found;
     const member = await this.#member(workspace, sent.change.member.email);
@@ -104,7 +146,7 @@ export class MemoryInvitations implements InvitationsStore {
     found.end = 'used';
     const { email } = member;
     await this.#members.keep(workspace, { member: { ...member, state: 'active' }, by: email, note: 'Joined' });
-    this.#belonging.theirs.set(email, [workspace]);
+    this.#belonging.theirs.set(email, [...(this.#belonging.theirs.get(email) ?? []), workspace]);
     return true;
   }
 

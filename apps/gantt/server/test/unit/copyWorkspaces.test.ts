@@ -214,7 +214,7 @@ test('AC4: «Add» keeps an empty workspace beside the others, owned by its make
 
 test('AC4: «Add» with a name that is not one, or in a copy that holds no workspace yet, is refused and keeps nothing', async () => {
   const { workspaces, store } = await makeCopy();
-  const empty = await makeCopy(0, (await openCopy()).copy);
+  const empty = await openNamedCopy();
   const refusals = await Promise.all([
     workspaces
       .make(makeNewcomer(), makeAsked({ name: '   ' }))
@@ -227,7 +227,7 @@ test('AC4: «Add» with a name that is not one, or in a copy that holds no works
       .catch((error: unknown) => (error instanceof Error ? error.message : null)),
   ]);
   assert.deepEqual(
-    [refusals, store.beside.length + empty.store.beside.length],
+    [refusals, store.beside.length + empty.first.store.beside.length],
     [
       [
         "A workspace's name is 1 to 200 characters",
@@ -273,11 +273,16 @@ test("once every workspace was deleted the next newcomer's demo is the copy's fi
   assert.deepEqual([reopened.first().held()?.settings.owner, store.beside], ['zora@acme.example', []]);
 });
 
-test('«Add» in a copy whose first was deleted makes a workspace for a person of one beside it, and refuses a stranger', async () => {
+test('AC4: «Add» in a copy whose first was deleted makes a workspace for a person of one beside it, and of none', async () => {
   const { store, reopened } = await openWithoutFirst();
-  const made = await reopened.make(makeNewcomer({ email: makeEmail('omar') }), makeAsked());
-  await assert.rejects(reopened.make(makeNewcomer({ email: makeEmail('zora') }), makeAsked({ name: 'Zora' })), {
-    message: 'This copy holds no workspace yet: sign in to make one',
-  });
-  assert.deepEqual([made.name, store.beside.map(({ name }) => name)], ['Studio', ['Demo', 'Studio']]);
+  await reopened.make(makeNewcomer({ email: makeEmail('omar') }), makeAsked());
+  await reopened.make(makeNewcomer({ email: makeEmail('zora') }), makeAsked({ name: 'Zora' }));
+  assert.deepEqual(
+    store.beside.map(({ name, settings }) => [name, settings.owner]),
+    [
+      ['Demo', makeEmail('omar')],
+      ['Studio', makeEmail('omar')],
+      ['Zora', makeEmail('zora')],
+    ],
+  );
 });

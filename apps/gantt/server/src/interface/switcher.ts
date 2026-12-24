@@ -41,8 +41,8 @@ import { cookieOf } from './cookies.ts';
 import { urlField } from './places.ts';
 import { FACE, PROFILE_LIMIT } from './profileBodies.ts';
 import { bodyAnswered } from './refusals.ts';
+import { legacyPerson } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-import { legacyPerson } from './signIn.ts';
 import {
   chosenSignIn,
   doorsOf,

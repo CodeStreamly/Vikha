@@ -18,7 +18,7 @@ import type {
   SignInAnswer,
   SignInProof,
 } from './signInPorts.ts';
-import { notAdmitted, unvouched } from './signInRefusals.ts';
+import { notAdmitted, unproven } from './signInRefusals.ts';
 
 /** A sign-in begun: where the browser goes, and the proof it keeps until its answer comes back. */
 interface Begun {
@@ -50,24 +50,22 @@ interface Viewer {
   readonly role: WorkspaceRole;
 }
 
+/** What signing in asks of the whole copy: who belongs to any of its workspaces, and whom one of them invited. */
+type CopyAsked = Pick<Door, 'belongs' | 'isInvited'>;
+
 /**
  * The copy's door as signing in meets it: the workspace served lets the person in, and who belongs anywhere is asked
- * of the whole copy, as its rights guard asks it.
+ * of the whole copy, as its rights guard asks it, as is who is invited.
  */
-export function doorOf(served: Omit<Door, 'belongs'>, belongs: Door['belongs']): Door {
+export function doorOf(served: Omit<Door, keyof CopyAsked>, { belongs, isInvited }: CopyAsked): Door {
   return {
     team: () => served.team(),
     isEmpty: () => served.isEmpty(),
     welcome: (newcomer) => served.welcome(newcomer),
-    belongs,
+    ...{ belongs, isInvited },
     enter: (email) => served.enter(email),
     roleOf: (email) => served.roleOf(email),
   };
-}
-
-/** The refusal of an account whose provider does not say that its address is its own. */
-function unproven(email: string): NotSignedIn {
-  return unvouched(email, `This account does not prove that ${email} is its own; confirm it there, or use another`);
 }
 
 /** Signing in and out over the copy's sign-in server. */
@@ -132,11 +130,12 @@ export class SignInService {
 
   /**
    * The session for the code the provider sent back, and whose it is, only for someone who belongs to a workspace of
-   * the copy, or for the first person into an empty copy, who gets a workspace as its owner.
+   * the copy or has an open invitation into one, or for the first person into an empty copy, who gets a workspace as
+   * its owner.
    *
    * @remarks
    * Anyone with an account at the provider can come back with a code; a person whose verified email belongs nowhere
-   * in the copy gets no session: one already made is ended at once and the reason goes back to the page. Somebody who
+   * in the copy and is invited nowhere gets no session: one already made is ended at once and the reason goes back to the page. Somebody who
    * comes by an `entrance` (an invitation) is let in by it alone, never as a member besides.
    */
   async finish(answer: SignInAnswer, proof: SignInProof, entrance: Entrance | null = null): Promise<Finished> {
@@ -161,16 +160,33 @@ export class SignInService {
     return { admits: vouched(entrance.admits), enters: vouched(entrance.enters) };
   }
 
-  /** Why this person may not come in; null when they are the first into an empty copy, or belong to it. */
+  /** Why this person may not come in; null when they are the first into an empty copy, belong to it, or are invited. */
   async #refusal(person: SignedIn): Promise<NotSignedIn | null> {
-    const isIn = (await this.#welcomed(person)) || (await this.#admits(person));
+    const isIn = (await this.#welcomed(person)) || (await this.#admits(person)) || (await this.#invited(person));
     return isIn ? null : notAdmitted(person.email);
+  }
+
+  /** Does an open invitation wait for this vouched-for person? */
+  async #invited(person: SignedIn): Promise<boolean> {
+    return this.#vouched(person) && this.#door.isInvited(person.email);
   }
 
   /** The person a request comes from, its access token renewed when refused; null when nobody or a stranger. */
   async who(carried: Carried): Promise<Known | null> {
     const known = await this.#known(carried);
     return known !== null && (await this.#admits(known.person)) ? known : null;
+  }
+
+  /**
+   * The vouched-for account a live session is of, renewed as `who` renews it, in a workspace or in none (#388); null
+   * for a session that names nobody now, or an address nobody vouches for.
+   *
+   * @security an account in no workspace - known only to be told so, to be shown the invitations sent to its address
+   * and accept one, and, on a copy on its own machine, to make a workspace; everything else asks `who`
+   */
+  async account(carried: Carried): Promise<Known | null> {
+    const known = await this.#known(carried);
+    return known !== null && this.#vouched(known.person) ? known : null;
   }
 
   /** The person the session's tokens name, renewing an expired access token; null when neither opens it. */

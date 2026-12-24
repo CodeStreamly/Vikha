@@ -1,17 +1,23 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The pages opened in place of the copy by a person who is in (#388): each drawn over their workspaces as read. */
+/**
+ * The pages opened in place of the copy (#388): each drawn over the workspaces of a person who is in, as read, and the
+ * list over the invitations that wait for an account in none.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { JoinPageProps, SignInProps, WorkspaceStepsProps } from '../../../../design-system/index.d.ts';
+import type { OwnSession } from '../../../src/application/session.ts';
+import type { WaitingInvitation } from '../../../src/application/waitingInvitations.ts';
 import type { WorkspaceRow } from '../../../src/application/workspaces.ts';
 import { asidesOf } from '../../../src/presentation/asides.ts';
-import { reporter } from '../../fixtures.ts';
+import { makeEmail, reporter } from '../../fixtures.ts';
+import { fakeWaiting, makeWaitingInvitation } from '../../inviting.ts';
 import { keptProps, makeAddress, makeSeen, mountedWith } from '../../mounting.ts';
 import { fakeWorkspaceSource, makeSignedInPerson, makeTwoWorkspaceRows } from '../../signingIn.ts';
 
-/** The asides of Dana's page, the server listing these workspaces; what each drew, where the page went, the reports. */
-function makeAsides(listed: WorkspaceRow[] | Error) {
+/** The asides of Dana's page, the server listing these workspaces and invitations; what each drew, the steps, the reports. */
+function makeAsides(listed: WorkspaceRow[] | Error, waiting: WaitingInvitation[] = []) {
   const [{ source, steps }, heard] = [fakeWorkspaceSource(listed), reporter()];
   const [made, joined, picked] = [[] as WorkspaceStepsProps[], [] as JoinPageProps[], [] as SignInProps[]];
   const drawn = {
@@ -26,7 +32,8 @@ function makeAsides(listed: WorkspaceRow[] | Error) {
     location: { ...address.location, host: 'vikha.local' },
   };
   const store = { keep: () => Promise.resolve() };
-  const deps = { workspaces: { source, reporter: heard }, store, enter: () => Promise.resolve(null) };
+  const { source: invited } = fakeWaiting({ list: waiting }, steps);
+  const deps = { workspaces: { source, reporter: heard }, invited, store, enter: () => Promise.resolve(null) };
   return { asides: asidesOf(window, deps), made, joined, picked, steps, reports: heard.reports };
 }
 
@@ -64,8 +71,55 @@ void test('a list the server does not give is reported, and the start says what 
   assert.deepEqual([picked, steps, reports], [[], ['go /'], [['HTTP 502', { action: 'read the workspaces' }]]]);
 });
 
-void test('AC1: the start shows the list over the workspaces it has read already, without asking again', async () => {
+/** Acme and Lumen Works, neither open. */
+function makeUnopened(): WorkspaceRow[] {
+  return makeTwoWorkspaceRows().map((row) => ({ ...row, current: false }));
+}
+
+/** Dana's session where an account signs in. */
+function makeDanas(): OwnSession {
+  return { person: makeSignedInPerson(), ways: ['google'], names: [] };
+}
+
+void test('AC1: the start shows the list over the workspaces it has read already, without asking for them again', async () => {
   const { asides, picked, reports } = makeAsides(new Error('HTTP 502'));
-  await asides.choose({ person: makeSignedInPerson(), ways: ['google'], names: [] }, makeTwoWorkspaceRows());
-  assert.deepEqual([picked[0]?.workspaces?.length, reports], [2, []]);
+  const isShown = await asides.choose(makeDanas(), makeUnopened());
+  assert.deepEqual([isShown, picked[0]?.workspaces?.length, reports], [true, 2, []]);
+});
+
+void test('AC3: the start shows the list to a person with one workspace whom an invitation waits for', async () => {
+  const { asides, picked } = makeAsides([], [makeWaitingInvitation()]);
+  const isShown = await asides.choose(makeDanas(), makeUnopened().slice(0, 1));
+  assert.deepEqual(
+    [isShown, picked.map(({ workspaces, invitations }) => [workspaces?.length, invitations?.length])],
+    [true, [[1, 1]]],
+  );
+});
+
+void test('AC3: a page opened into a workspace asks for no invitation and shows no list', async () => {
+  const { asides, picked, steps } = makeAsides([], [makeWaitingInvitation()]);
+  const shown = [await asides.choose(makeDanas(), makeTwoWorkspaceRows()), await asides.choose(makeDanas(), null)];
+  assert.deepEqual([shown, picked, steps], [[false, false], [], []]);
+});
+
+void test('AC3: one workspace, not open, with no invitation shows no list', async () => {
+  const { asides, picked, steps } = makeAsides([]);
+  const isShown = await asides.choose(makeDanas(), makeUnopened().slice(0, 1));
+  assert.deepEqual([isShown, picked, steps], [false, [], ['read invitations']]);
+});
+
+void test('AC3: a copy where nobody signs in with an account is asked for no invitation', async () => {
+  const { asides, picked, steps } = makeAsides(makeTwoWorkspaceRows(), [makeWaitingInvitation()]);
+  await asides.pick({ ...makeDanas(), ways: ['name'] });
+  assert.deepEqual([picked.map(({ invitations }) => invitations), steps], [[[]], []]);
+});
+
+void test('AC3: an account in no workspace is shown the invitations that wait for it, its workspaces never asked for', async () => {
+  const { asides, picked, reports } = makeAsides(new Error('HTTP 401'), [makeWaitingInvitation()]);
+  const waiting = { name: 'Omar', email: makeEmail('omar'), canAdd: false };
+  await asides.wait({ person: null, ways: ['google'], names: [], waiting });
+  assert.deepEqual(
+    [picked.map(({ workspaces, invitations, account }) => [workspaces, invitations?.length, account]), reports],
+    [[[[], 1, { name: 'Omar', email: makeEmail('omar') }]], []],
+  );
 });

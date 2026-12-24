@@ -3,7 +3,7 @@
 /** The invitations' factories in `test/inviting.ts`: their defaults written out, fresh each call, one field overridden. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { makeInvitedMember, makeOpenInvitation } from '../inviting.ts';
+import { makeInvitedMember, makeOpenInvitation, makeWaitingInvitation } from '../inviting.ts';
 
 void test('an invitation is Omar’s to Acme as a member, by Dana, and he is kept as invited, off the team', () => {
   assert.deepEqual(makeOpenInvitation(), {
@@ -21,8 +21,17 @@ void test('an invitation is Omar’s to Acme as a member, by Dana, and he is kep
   });
 });
 
+void test('an invitation that waits is Omar’s to Acme (ws-1), which has no icon, by Dana', () => {
+  assert.deepEqual(makeWaitingInvitation(), {
+    ...{ workspace: { id: 'ws-1', name: 'Acme' }, logo: null },
+    ...{ by: 'Dana', email: 'omar@acme.example' },
+  });
+});
+
 void test('an override changes its field alone, and each call is a fresh object', () => {
   assert.deepEqual(makeOpenInvitation({ role: 'finance' }), { ...makeOpenInvitation(), role: 'finance' });
   assert.deepEqual(makeInvitedMember({ role: 'client' }), { ...makeInvitedMember(), role: 'client' });
+  assert.deepEqual(makeWaitingInvitation({ by: 'Nadia' }), { ...makeWaitingInvitation(), by: 'Nadia' });
   assert.notEqual(makeInvitedMember().access, makeInvitedMember().access);
+  assert.notEqual(makeWaitingInvitation().workspace, makeWaitingInvitation().workspace);
 });

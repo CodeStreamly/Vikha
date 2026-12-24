@@ -57,6 +57,25 @@ async function replacing(
   return before.filter((one) => nameOf(one) !== nameOf(signIn)).map((one) => droppedLine(one));
 }
 
+/** Those of these sign-ins that keep no workspace once this one entered its own. */
+function leftBy(held: readonly KeptSignIn[], { signIn, workspace }: Entering): KeptSignIn[] {
+  const { dropped } = enteredWith(held, signIn, workspace);
+  return held.filter(({ slot }) => dropped.includes(slot));
+}
+
+/**
+ * The Set-Cookie lines that open another workspace under this sign-in of the browser's, among these it keeps: the
+ * workspace moved out of any other, and the session of one left with none ended.
+ */
+export async function reentering(
+  c: Ctx,
+  { held, reporter }: { readonly held: readonly KeptSignIn[]; readonly reporter: ErrorReporter },
+  entered: Entering,
+): Promise<readonly string[]> {
+  await endSessions(c, reporter, leftBy(held, entered));
+  return enteringLines(held, entered.signIn, entered.workspace);
+}
+
 /** The Set-Cookie lines that keep this sign-in among the browser's own, the sessions it takes the place of ended. */
 export async function entering(
   c: Ctx,
@@ -64,8 +83,7 @@ export async function entering(
   { signIn, workspace }: Entering,
 ): Promise<readonly string[]> {
   const held = lastOfEach(c, sentSignIns(c));
-  const { dropped } = enteredWith(held, signIn, workspace);
-  const left = held.filter(({ slot }) => dropped.includes(slot));
+  const left = leftBy(held, { signIn, workspace });
   return [...(await replacing(c, reporter, { signIn, left })), ...enteringLines(held, signIn, workspace)];
 }
 

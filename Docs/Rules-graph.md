@@ -93,6 +93,7 @@ flowchart LR
     product_workspaces_and_access["workspaces-and-access"]
   end
   subgraph dir_security ["security"]
+    security_account_in_none["account-in-none"]
     security_every_endpoint["every-endpoint"]
     security_invitations["invitations"]
     security_row_level_security["row-level-security"]
@@ -165,10 +166,15 @@ flowchart LR
   naming_scope --> database_naming
   product_releases --> versioning_compatibility
   product_what_vikha_is --> architecture_connectors
+  security_account_in_none --> security_invitations
+  security_account_in_none --> security_sign_in_ends
+  security_every_endpoint --> security_account_in_none
   security_scope --> product_later_not_now
   security_scope --> security_sessions
+  security_sessions --> security_account_in_none
   security_sessions --> security_invitations
   security_sessions --> security_sign_in_ends
+  security_sign_in_ends --> security_account_in_none
   tests_coverage --> tests_every_assertion_can_fail
   tests_coverage --> tests_mutation
   tests_scope --> architecture_tests

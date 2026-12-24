@@ -164,6 +164,37 @@ void test('#385 AC4: a person who is not in the workspace at the address is nobo
   );
 });
 
+/** The server's answer to an account that is in no workspace: Omar's, who may make none here; `over` changes some of it. */
+function makeInNone(over: object = {}): object {
+  const told = { error: 'This account is in no workspace', reason: 'no-workspace', add: false };
+  return { ...told, account: { name: 'Omar', email: makeEmail('omar') }, ways: ['google'], ...over };
+}
+
+void test('#388 AC4: an account in no workspace is nobody, told who it is and whether it may make a workspace here', async () => {
+  const bodies = [makeInNone(), makeInNone({ add: true, ways: ['google', 'name'], names: ['Ola'] })];
+  const read = await Promise.all(bodies.map((body) => httpSession(fakeServer(403, body).fetchFn).read()));
+  const waiting = { name: 'Omar', email: makeEmail('omar') };
+  assert.deepEqual(read, [
+    { person: null, ways: ['google'], names: [], waiting: { ...waiting, canAdd: false } },
+    { person: null, ways: ['google', 'name'], names: ['Ola'], waiting: { ...waiting, canAdd: true } },
+  ]);
+});
+
+void test('#388 AC4: an account in no workspace the server does not name in full is plainly nobody', async () => {
+  const odd = [
+    { account: null },
+    { account: { name: 'Omar', email: null } },
+    { account: { email: 'x' } },
+    { add: 'yes' },
+  ];
+  const read = await Promise.all(odd.map((part) => httpSession(fakeServer(403, makeInNone(part)).fetchFn).read()));
+  assert.deepEqual(read, Array<object>(4).fill({ person: null, ways: ['google'], names: [] }));
+});
+
+void test('#388 AC4: an account in no workspace is told so by a 403 alone; at an address no workspace has it is no session', async () => {
+  assert.equal(await readOutcome(404, makeInNone()), 'The session could not be read: HTTP 404');
+});
+
 void test('#385 AC4: a refusal for another reason is no session, and is told by its status', async () => {
   const other = { error: 'This request came from another address', ways: ['google'] };
   assert.equal(await readOutcome(403, other), 'The session could not be read: HTTP 403');

@@ -16,16 +16,16 @@ paths:
 - **Only the team gets in.** A session is kept only for an account signed in through a way the copy offers whose
   verified email is in the copy's team; anyone else's is ended at once (`application/signIn.ts`), and the guard
   re-checks it on every request, on the path as the router matches it (`c.req.path`). Two come in besides: whoever an
-  open invitation names (`security/invitations.md`), and, in a copy with no workspace, the first person in, who owns
-  its new demo workspace (`application/workspace.ts`); both by an offered way and a verified email. Password sign-up
-  is off in the Auth configuration (`supabase/config.jsonc` → `auth.email.enabled`).
+  open invitation names (`security/invitations.md`; in no workspace until they join, `security/account-in-none.md`),
+  and, in a copy with no workspace, the first person in, who owns its new demo workspace (`application/workspace.ts`);
+  both verified, by an offered way. Password sign-up is off in the Auth configuration (`auth.email.enabled`).
 - **The person comes from a verified token, never from input.** The token is checked on every request with the Auth
   server (`getUser`) or, in a copy with its own Google client, against its kept session; a token that is merely
   present proves nothing.
 - **Sessions end server side.** Supabase Auth keeps its own. A copy with its own client keeps them in
   `sign_in_sessions`: only the token's SHA-256, and signing out deletes the row. No other token table for people.
 - **A session that leaves the browser ends at the server too** (`interface/leftSignIns.ts`): replaced by signing in
-  again, left with no workspace, or past the bound a browser keeps; one that cannot be ended is only reported.
+  again, its last workspace entered by another of the browser's, or past the bound it keeps; else only reported.
 - **Google's `sub` is the person** in a copy with its own client: an address known under another `sub` is refused,
   signed in or not (`sign_in_accounts`). It is bound to an address only once the person is admitted; nothing is kept
   of anyone refused. The address counts as theirs only where Google answers for it (`@gmail.com`, or a verified one
@@ -34,7 +34,7 @@ paths:
   one answer: the client changes while the copy runs. Another client, or none, ends every session the old one gave,
   and a client whose secret cannot be opened is reported and still counts as sign-in: never as a copy without one,
   whose `/api` is open.
-- Where a sign-in's answer goes and which page it ends on: `security/sign-in-ends.md`.
 - No passwords stored by us. The Google client's secret lives in the Supabase configuration, outside git, or, a
-  copy's own, sealed in `copy_sign_in`; the server never returns it.
+  copy's own, sealed in `copy_sign_in`; the server never returns it. Where a sign-in's answer goes and which page
+  it ends on: `security/sign-in-ends.md`.
 - The token never reaches the domain or the page's presentation layer and is never logged.

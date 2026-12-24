@@ -43,6 +43,7 @@ import { MemoryProjects } from './projects.ts';
 import { paymentsDoc, sourcedTasks, teamFile } from './support.ts';
 import { MemoryConnecting } from './connecting.ts';
 import { MemoryBelonging, MemoryFolders, MemoryWorkspaces } from './memoryWorkspaces.ts';
+import { NOBODY } from './signingIn.ts';
 import { makeWorkspaceDraft, makeWorkspaceSettings } from './workspaces.ts';
 
 /** The fixtures' team as its file is written: Dana (dev-1, with her email) and Pat (pm-1, with none). */
@@ -209,7 +210,7 @@ export interface MemoryCopy extends MemoryRecords {
   readonly connecting: MemoryConnecting;
   /** What the copy is kept with, for one held beside it. */
   readonly deps: CopyDeps;
-  /** The copy as signing in meets it: who belongs is asked of the copy's belonging. */
+  /** The copy as signing in meets it: who belongs is asked of the copy's belonging, and nobody is invited. */
   readonly door: Door;
 }
 
@@ -260,7 +261,8 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
   const say = (line: string): number => said.push(line);
   const deps = { store, belonging, files: folders, demo: studio, members, partsOf, say };
   const copy = await CopyWorkspace.open(deps, await store.first());
-  const door = doorOf(copy, async (email) => (await belonging.firstOf(email)) !== null);
+  const belongs = async (email: string): Promise<boolean> => (await belonging.firstOf(email)) !== null;
+  const door = doorOf(copy, { ...NOBODY, belongs });
   return { copy, calendar, store, folders, studio, members, belonging, ...records, said, connecting, deps, door };
 }
 

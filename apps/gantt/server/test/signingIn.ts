@@ -159,13 +159,19 @@ export function makePersonNamed(over: Readonly<Record<string, unknown>> = {}): R
  * offered), the copy not empty.
  */
 export function makeOwnerSession(): [number, unknown] {
-  return [200, { person: makePersonNamed(), ways: ['google', 'name'], empty: false }];
+  return [200, { person: makePersonNamed(), ways: ['google', 'name'], empty: false, names: [] }];
 }
 
 /** What a sign-in is proven by: the counting secrets' first three. */
 export function makeProof(overrides: Partial<SignInProof> = {}): SignInProof {
   return { verifier: 'secret-1', state: 'secret-2', nonce: 'secret-3', ...overrides };
 }
+
+/** No. */
+const no = (): Promise<boolean> => Promise.resolve(false);
+
+/** A copy where nobody belongs beside its workspace's own people, and nobody is invited. */
+export const NOBODY = { belongs: no, isInvited: no };
 
 /** A copy's door that admits anyone. */
 export function anyone(): Promise<null> {

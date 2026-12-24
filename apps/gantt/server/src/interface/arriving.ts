@@ -5,8 +5,8 @@
  * where they are to choose one.
  *
  * @remarks
- * A person in more than one workspace chooses when the sign-in ends on the start of the copy's own address: no
- * workspace is entered or open then and no day is kept, so the page shows the list of theirs. A workspace's own address
+ * A person in more than one workspace, or whom an invitation waits for, chooses when the sign-in ends on the start of
+ * the copy's own address: no workspace is entered or open then and no day is kept, so the page shows the list of theirs. A workspace's own address
  * and any other page have chosen already.
  */
 import type { ErrorReporter } from '../application/ports.ts';
@@ -25,14 +25,21 @@ interface Arrival {
   readonly isAtStart: boolean;
 }
 
+/** Whether the person who signed in is to choose: a name proves no address, so no invitation waits for it. */
+async function isToChoose(served: ServedWorkspaces, { email, signIn }: Arrival): Promise<boolean> {
+  const isInvited = signIn.way.kind === 'account' && (await served.first().invitations.hasOpen(email));
+  return served.switcher.shouldChoose(email, isInvited);
+}
+
 /** The Set-Cookie lines that keep the sign-in: with its workspace open and the day kept, or for its person to choose one. */
 export async function arriving(
   c: Ctx,
   { served, reporter }: { readonly served: ServedWorkspaces; readonly reporter: ErrorReporter },
-  { email, signIn, workspace, isAtStart }: Arrival,
+  arrival: Arrival,
 ): Promise<readonly string[]> {
+  const { email, signIn, workspace, isAtStart } = arrival;
   const isUndecided = isAtStart && c.get('at') === undefined;
-  if (isUndecided && (await served.switcher.shouldChoose(email))) return choosing(c, reporter, signIn);
+  if (isUndecided && (await isToChoose(served, arrival))) return choosing(c, reporter, signIn);
   await cameInto(served, workspace, email);
   return entering(c, reporter, { signIn, workspace });
 }

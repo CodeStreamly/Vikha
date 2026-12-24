@@ -32,7 +32,7 @@ function makeAccount(over: Partial<KeptSignIn> = {}, session = makeSession({ acc
   return makeKeptSignIn({ slot: slotFor('account', 'person-1'), way, entered, ...over });
 }
 
-/** What the copy differs in, and the workspaces Dana is in as the switcher counts them (none by default). */
+/** What the copy differs in, and the workspaces Dana is in (Acme alone by default). */
 interface CopyWith {
   readonly over?: Partial<Services>;
   readonly danaIn?: readonly Membership[];
@@ -42,7 +42,7 @@ interface CopyWith {
 async function browserKeeping(
   identities: MemoryIdentities,
   kept: readonly KeptSignIn[],
-  { over = {}, danaIn = [] }: CopyWith = {},
+  { over = {}, danaIn = [makeMembership({ id: 'workspace-1' })] }: CopyWith = {},
 ): Promise<{ readonly browser: Browser; readonly reports: KeptReports }> {
   const reports = new KeptReports();
   const signIn = new SignInService(identities, new CountingSecrets(), (await openKeptCopy()).door);

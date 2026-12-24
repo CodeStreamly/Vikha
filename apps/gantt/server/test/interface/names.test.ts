@@ -3,8 +3,8 @@
 /**
  * Each name entered on a copy on its own machine is a person of its own, over HTTP (#379): a new name gets a
  * workspace of its own that starts from the demo and opens; a name never reaches another name's workspace, even when
- * its browser asks for it; the session lists the copy's names to a browser not signed in, on a local copy only; a name
- * leaves that list with its workspace, and with nothing less.
+ * its browser asks for it; the session lists the copy's names to any browser, on a local copy only; a name leaves that
+ * list with its workspace, and with nothing less.
  *
  * @remarks
  * Called without a socket, as the router answers. The copy is empty, its workspaces in memory as the server holds them
@@ -13,24 +13,12 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { WorkspaceSwitcher } from '../../src/application/switcher.ts';
-import { TeamAccess } from '../../src/application/teamAccess.ts';
-import type { CopyWorkspace } from '../../src/application/workspace.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { makeApp } from '../../src/interface/http.ts';
-import { oneWorkspace } from '../../src/interface/requestWorkspace.ts';
-import type { Services, ServedWorkspaces } from '../../src/interface/services.ts';
-import { openNamedCopy, type NamedMemoryCopy } from '../naming.ts';
+import { openNamedCopy, servedOver } from '../naming.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makePersonNamed } from '../signingIn.ts';
 import { browsing, makeNameCookie, type Browser } from '../switching.ts';
-
-/** The fixtures' services with this workspace's own: its plan, money, team and entering by name. */
-function makeServicesOf(base: Services, named: NamedMemoryCopy, held: CopyWorkspace): Services {
-  const { plans, money, costs } = held.parts();
-  const team = new TeamAccess(held, named.first.members);
-  return { ...base, workspace: held, team, entry: named.entryIn(held), plan: plans, money, costs };
-}
 
 /**
  * The app over an empty copy on its own machine, each workspace served with its own parts, a delete failing with
@@ -41,13 +29,7 @@ async function copyOnHosts(wipeFailure: Error | null = null): Promise<(kept?: Re
   const base = await services(root, new KeptReports());
   const named = await openNamedCopy();
   named.first.store.wipeFailure = wipeFailure;
-  const make = (held: CopyWorkspace): Services => makeServicesOf(base, named, held);
-  const served: ServedWorkspaces = {
-    ...oneWorkspace(base),
-    first: () => make(named.workspaces.first()),
-    forPerson: async (email, asked) => make(await named.workspaces.forPerson(email, asked)),
-    switcher: new WorkspaceSwitcher(named.workspaces),
-  };
+  const served = servedOver(base, named);
   const app = makeApp(served.first(), { static: root, hosts: new Set() }, served);
   return (kept = {}) => browsing(app, kept);
 }
@@ -90,7 +72,7 @@ test('AC2: a name the copy does not have gets a workspace of its own from the de
     [
       200,
       { person: danaAsOwner },
-      { person: danaAsOwner, ways: ['name'], empty: false },
+      { person: danaAsOwner, ways: ['name'], empty: false, names: ['Ola', 'Dana'] },
       'Demo',
       { id: 'pm-1', name: 'Dana', email: nameEmail('Dana') },
     ],
