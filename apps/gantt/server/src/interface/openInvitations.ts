@@ -90,7 +90,7 @@ async function liveIn(c: Ctx, doors: Doors): Promise<Live[]> {
 
 /** `GET /api/invitations`: what waits for the addresses these sign-ins prove, each address asked about once. */
 async function listed(c: Ctx, { invitations }: Services, live: readonly Live[]): Promise<Response> {
-  const proven = new Set(live.flatMap(({ proves }) => proves ?? []));
+  const proven = new Set(live.map(({ proves }) => proves).filter((email) => email !== null));
   const waiting = await Promise.all([...proven].map((email) => invitations.openTo(email)));
   return json(c, 200, { invitations: waiting.flat() });
 }
