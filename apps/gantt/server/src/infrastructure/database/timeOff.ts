@@ -122,7 +122,7 @@ export class DbTimeOff extends WorkspaceStore implements TimeOffStore {
       const own = trx.selectFrom('time_off').selectAll().where('id', '=', id).where('workspace_id', '=', at.scope);
       const row = await own.forUpdate().executeTakeFirst();
       if (row === undefined) throw new ConflictError('This time off is kept no more. Reload the page.');
-      const log = (await logs(at, id)).get(id) ?? [];
+      const log = [...(await logs(at, id)).values()].flat();
       unchangedSince(log, seen, 'time off');
       const moved = move(timeOffOf(row, log));
       const written = trx
