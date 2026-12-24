@@ -9,7 +9,7 @@
  * holds yet. The `source` a problem of money names is the source of payments the workspace trusts, null while it is Vikha's own.
  */
 import { dayNumber } from './days.ts';
-import { expectedDue, lateSince, receivedOf } from './paymentDue.ts';
+import { expectedDue, isPaid, lateSince, receivedOf } from './paymentDue.ts';
 import type { GanttFinance, GanttPayment } from './plan.ts';
 import type { PlanFacts } from './planFacts.ts';
 import type { Problem, ProblemRule } from './problem.ts';
@@ -18,11 +18,6 @@ import type { Problem, ProblemRule } from './problem.ts';
 function told({ id, task, project }: GanttPayment, rule: ProblemRule, args: Problem['args']): Problem {
   const about = task === null ? {} : { key: task };
   return { id: `${rule}:${id}`, rule, msg: rule, payment: id, project, args, ...about };
-}
-
-/** Whether enough of the payment came to count as paid. */
-function isPaid(payment: GanttPayment, { paidShare }: GanttFinance): boolean {
-  return receivedOf(payment) / payment.amount >= paidShare;
 }
 
 /**

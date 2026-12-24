@@ -11,7 +11,7 @@
  * design system's third basis, the day the client accepted, never applies.
  */
 import { addDays } from './days.ts';
-import type { GanttItem, GanttPayment, GanttPlan, IsoDate } from './plan.ts';
+import type { GanttFinance, GanttItem, GanttPayment, GanttPlan, IsoDate } from './plan.ts';
 import { isLater } from './problem.ts';
 
 /** What a payment's expected day is counted from: its contract, its first invoice, or a forecast from its milestone. */
@@ -60,6 +60,11 @@ export function receivedOf({ received }: Pick<GanttPayment, 'received'>): number
   return received.reduce((sum, receipt) => sum + receipt.amount, 0);
 }
 
+/** Whether enough of the payment came to count as paid. */
+export function isPaid(payment: GanttPayment, { paidShare }: GanttFinance): boolean {
+  return receivedOf(payment) / payment.amount >= paidShare;
+}
+
 /**
  * The day the payment's money was expected by, once that has passed and it is still out; null while it is not late.
  *
@@ -70,5 +75,5 @@ export function receivedOf({ received }: Pick<GanttPayment, 'received'>): number
 export function lateSince({ items, today, finance }: GanttPlan, payment: GanttPayment): IsoDate | null {
   const { day, basis } = expectedDue(items, payment);
   if (finance === undefined || basis === 'forecast' || !isLater(today, day)) return null;
-  return receivedOf(payment) / payment.amount >= finance.paidShare ? null : day;
+  return isPaid(payment, finance) ? null : day;
 }
