@@ -36,36 +36,51 @@ async function opened(
   return { shown, reports: heard.reports };
 }
 
-void test('AC1: a person invited is listed off the team as invited today, with the link to copy', async () => {
-  const [fake, heard] = [fakeInvitations(), reporter()];
-  const invite = inviting({ server: fake.server, reporter: heard }, '2026-12-03');
-  const invited = await invite({ name: 'Omar Reed', email: makeEmail('omar'), role: 'member' }, BY);
-  assert.deepEqual([fake.steps, heard.reports], [['invite Omar Reed omar@acme.example member'], []]);
-  assert.deepEqual(invited, {
-    member: { person: null, email: 'omar@acme.example', role: 'member', state: 'invited', invited: '2026-12-03' },
-    person: null,
-    link: LINK,
-  });
-});
-
-void test('AC1: an invitation with no name or no address is asked for both and sent nowhere', async () => {
-  const [fake, heard] = [fakeInvitations(), reporter()];
-  const invite = inviting({ server: fake.server, reporter: heard }, '2026-12-03');
-  const why = { message: 'Type the person’s name and e-mail: the link works only for that address' };
-  await assert.rejects(invite({ name: '', email: makeEmail('omar'), role: 'member' }, BY), why);
-  await assert.rejects(invite({ name: 'Omar Reed', email: '', role: 'member' }, BY), why);
-  assert.deepEqual([fake.steps, heard.reports], [[], []]);
-});
-
-void test('AC7: a refused invitation gives no link and says why; only a failure of the server is reported', async () => {
-  const reasons = [new InvitationRefusedError('This person is in the workspace already', false), new Error('HTTP 500')];
+/** «Invite» and «Send again» on 3 December over this fake server, and what is reported. */
+function makeInviting(fake: ReturnType<typeof fakeInvitations>) {
   const heard = reporter();
-  const told = await outcomesOf(reasons, (reason) => {
-    const invite = inviting({ server: fakeInvitations({ invite: reason }).server, reporter: heard }, '2026-12-03');
-    return invite({ name: 'Omar Reed', email: makeEmail('omar'), role: 'member' }, BY);
+  return { ...inviting({ server: fake.server, reporter: heard }, '2026-12-03'), reports: heard.reports };
+}
+
+/** How GanttApp lists somebody invited on 3 December by `dev-1`, their link good until the 10th. */
+function makeListed(email: string): object {
+  const row = { person: null, email, role: 'member', state: 'invited', by: 'dev-1' };
+  return { ...row, invited: '2026-12-03', until: '2026-12-10', link: LINK };
+}
+
+void test('AC1: everybody invited is listed as invited today, each with their link and its last day', async () => {
+  const fake = fakeInvitations();
+  const { onInvite, reports } = makeInviting(fake);
+  const emails = [makeEmail('omar'), makeEmail('nadia')];
+  assert.deepEqual(await onInvite({ emails, role: 'member' }, BY), emails.map(makeListed));
+  const sent = emails.map((email) => `invite ${email} ${email} member`);
+  assert.deepEqual([fake.steps, reports], [sent, []]);
+});
+
+void test('AC1: sending again invites the same person anew; one with no e-mail is sent nothing', async () => {
+  const fake = fakeInvitations();
+  const { onInviteAgain } = makeInviting(fake);
+  const member = { person: null, role: 'member', state: 'invited' } as const;
+  assert.deepEqual(await onInviteAgain({ ...member, email: makeEmail('omar') }, BY), makeListed(makeEmail('omar')));
+  await assert.rejects(onInviteAgain(member, BY), { message: 'They have no e-mail to be invited by' });
+  assert.deepEqual(fake.steps, ['invite omar@acme.example omar@acme.example member']);
+});
+
+void test('AC7: a refused invitation stops the rest and says why; only a failure of the server is reported', async () => {
+  const refused = fakeInvitations({
+    invite: new InvitationRefusedError('This person is in the workspace already', false),
   });
+  const failed = fakeInvitations({ invite: new Error('HTTP 500') });
+  const asked = { emails: [makeEmail('omar'), makeEmail('nadia')], role: 'member' } as const;
+  const [first, second] = [makeInviting(refused), makeInviting(failed)];
+  const told = await outcomesOf([first, second], ({ onInvite }) =>
+    onInvite({ ...asked, emails: [...asked.emails] }, BY),
+  );
   assert.deepEqual(told, ['This person is in the workspace already', 'HTTP 500']);
-  assert.deepEqual(heard.reports, [['HTTP 500', { action: 'invite a person' }]]);
+  assert.deepEqual(
+    [refused.steps.length, first.reports, second.reports],
+    [1, [], [['HTTP 500', { action: 'invite a person' }]]],
+  );
 });
 
 void test('AC2: whoever is not signed in sees what the link opens, and joins only by signing in', async () => {

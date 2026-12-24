@@ -4,7 +4,7 @@
  * The workspace switcher (#245): every workspace this browser entered, opening another, and making a new one.
  *
  * @remarks
- * The server keeps which workspace is open (a cookie), so a switch or an add reloads the page: everything it shows is
+ * The server keeps which workspace is open (a cookie), so a switch or an add loads the page again: everything it shows is
  * read again from the workspace opened, nothing of the one before is kept, and a later reload opens it again. Where the
  * copy gives its workspaces addresses (#385) the page goes to the one opened instead, since an address shows its own
  * workspace whatever is opened from it.
@@ -12,40 +12,73 @@
 import type { AccessRole } from '@vikha/domain';
 import { orReported } from './fallback.ts';
 import type { ErrorReporter } from './ports.ts';
+import { reportedUnless } from './reporting.ts';
 
 /**
- * One workspace the browser entered: its id and name, the account's address it is entered with (null: by name), the person's role there (null when the sign-in ran out), whether it is the one open, and whether its
- * sign-in ran out.
+ * One workspace the browser entered: its id and name, the account's address it is entered with (null: by name), the person's role there (null when the sign-in ran out), the address it opens at (null where the copy gives none, or
+ * the sign-in ran out), whether it is the one open, and whether its sign-in ran out.
  */
 export interface WorkspaceRow {
   readonly id: string;
   readonly name: string;
   readonly email: string | null;
   readonly role: AccessRole | null;
+  readonly url: string | null;
   readonly current: boolean;
   readonly expired: boolean;
 }
 
-/** The server's workspace switcher (`GET` and `POST /api/workspaces`, `PUT /api/session`). */
+/** What a person asks a new workspace to be: its name, its own part of its address, the example in it or nothing. */
+export interface AskedWorkspace {
+  readonly name: string;
+  readonly address: string;
+  readonly start: 'example' | 'empty';
+}
+
+/**
+ * The address asked for is not available: taken, also since it was asked about, or kept for Vikha.
+ *
+ * @remarks
+ * `field` is what the design system's WorkspaceSteps reads to go back to the address and say so there.
+ */
+export class AddressTakenError extends Error {
+  readonly field = 'address';
+  override readonly name = 'AddressTakenError';
+}
+
+/** The server's workspace switcher (`GET` and `POST /api/workspaces`, `PUT /api/session`, `GET /api/workspaces/address`). */
 export interface WorkspaceSource {
   /** Every workspace the browser entered; rejects when the server cannot be reached or answers something else. */
   list(): Promise<readonly WorkspaceRow[]>;
   /** Open this workspace, its address when it has one to open at; rejects when the server refuses, a workspace no sign-in of this browser belongs to too. */
   open(id: string): Promise<string | null>;
-  /** Make an empty workspace with this name, owned by the person, and open it as `open` does; rejects when refused. */
-  add(name: string): Promise<string | null>;
+  /**
+   * Make a workspace as asked, owned by the person, and open it as `open` does; rejects with an
+   * {@link AddressTakenError} when its address is not available, else when the server refuses.
+   */
+  add(asked: AskedWorkspace): Promise<string | null>;
+  /** Whether a new workspace may have this address; rejects when the server does not say. */
+  isFree(address: string): Promise<boolean>;
 }
 
 /** The page's start: what the address it is at holds (a view, a window open) is of the workspace before. */
 const START = '/';
 
-/** What a switch or an add needs: the server, where a refusal goes, and the page loaded again onto the workspace opened. */
-export interface Switching {
+/** The server's workspaces, and where a failure goes. */
+interface Asking {
   readonly source: WorkspaceSource;
   readonly reporter: ErrorReporter;
-  readonly reload: () => void;
+}
+
+/** What an add needs besides. */
+interface Adding extends Asking {
   /** Go to a workspace's own address, or to the page's start. */
   readonly go: (url: string) => void;
+}
+
+/** What a switch needs besides: the page loaded again onto the workspace opened, where it has no address. */
+export interface Switching extends Adding {
+  readonly reload: () => void;
 }
 
 /** Open another workspace, then go to its address, or reload the page onto it when it has none; false when the server refused and the page stays. */
@@ -63,17 +96,26 @@ export async function switchWorkspace(at: Switching, id: string): Promise<boolea
 }
 
 /**
- * Make a new empty workspace of the person's own under this name, then open it from its start, at its address when it has one.
+ * Make a workspace of the person's own as asked, then open it from its start, at its address when it has one.
  *
  * @remarks
- * Rejects with the server's reason when it was not made, reported too: the window that asked the name says it (#358).
+ * Rejects with the server's reason when it was not made, which the steps say; any but an address not available is
+ * reported too.
  */
-export async function addWorkspace(at: Switching, name: string): Promise<void> {
-  const url = await at.source.add(name).catch((error: unknown) => {
-    at.reporter.report(error, { action: 'add a workspace' });
-    throw error;
-  });
+export async function addWorkspace(at: Adding, asked: AskedWorkspace): Promise<void> {
+  const taken = { kind: AddressTakenError, action: 'add a workspace' };
+  const url = await reportedUnless(at.reporter, taken, () => at.source.add(asked));
   at.go(url ?? START);
+}
+
+/** Whether a new workspace may have this address, as the steps ask it; a question that fails is reported and rejects. */
+export async function askAddress(at: Asking, address: string): Promise<{ readonly ok: boolean }> {
+  try {
+    return { ok: await at.source.isFree(address) };
+  } catch (error: unknown) {
+    at.reporter.report(error, { action: 'ask whether an address is free' });
+    throw error;
+  }
 }
 
 /** The workspaces the browser entered, or null once a failure to read them is reported. */

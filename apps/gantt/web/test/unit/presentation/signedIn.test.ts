@@ -59,17 +59,14 @@ void test('AC2 and AC4: picking a workspace, «Add» and signing in again go to 
   const heard: string[] = [];
   const switcher = makeSwitcherHere({
     onSwitch: (id) => heard.push(`switch ${id}`),
-    onAdd: (name) => {
-      heard.push(`add ${name}`);
-      return Promise.resolve();
-    },
+    onAdd: () => heard.push('add'),
     onSignIn: (id) => heard.push(`sign in ${id}`),
   });
   const props = whoProps(makeSignedInHere({ switcher }));
   props.onWorkspace?.('ws-2');
-  void props.onAddWorkspace?.('Lumen Works');
+  props.onAddWorkspace?.();
   props.onSignIn?.('ws-3');
-  assert.deepEqual(heard, ['switch ws-2', 'add Lumen Works', 'sign in ws-3']);
+  assert.deepEqual(heard, ['switch ws-2', 'add', 'sign in ws-3']);
 });
 
 void test('a copy with no account to sign in again with offers no way back in', () => {
@@ -86,7 +83,7 @@ void test('a list that could not be read, or is empty, still shows the workspace
   );
 });
 
-void test('a person signed in who is in the team enters changes as themself, and signs out from the switcher', () => {
+void test('a person signed in who is in the team enters changes as themself, and signs out from their own menu', () => {
   const signOut = (): void => undefined;
   const props = whoProps(makeSignedInHere({ member: 'dev-1', onSignOut: signOut }));
   assert.deepEqual([props.author, props.onSignOut], ['dev-1', signOut]);
@@ -97,7 +94,7 @@ void test('a person signed in whom the team does not list is asked who they are,
   assert.deepEqual(['author' in props, typeof props.onSignOut], [false, 'function']);
 });
 
-void test('the person who entered carries who they are in the tracker to the workspace menu, and nothing without it', () => {
+void test('the person who entered carries who they are in the tracker to their own menu, and nothing without it', () => {
   const tracker = matchProps(makeMatchOffer({ current: 'pm-1' }), () => Promise.resolve());
   const [matched, unmatched] = [whoProps(makeSignedInHere({ tracker })), whoProps(makeSignedInHere())];
   assert.deepEqual([matched.match?.tracker, matched.match?.current, 'match' in unmatched], ['Trackly', 'pm-1', false]);
@@ -120,7 +117,8 @@ function makeSwitcherWorld(refusal: Error | null = null) {
   };
   const start = (way: string): void => void steps.push(`start ${way}`);
   const redraw = (): void => void steps.push('redraw');
-  return { steps, at: { switching, ways: [], start, redraw } };
+  const add = (): void => void steps.push('steps');
+  return { steps, at: { switching, ways: [], start, add, redraw } };
 }
 
 void test('AC2: picking a workspace opens it at the server, then the page reloads onto it', async () => {
@@ -132,16 +130,10 @@ void test('AC2: picking a workspace opens it at the server, then the page reload
   assert.deepEqual([switcher.rows, switcher.opening(), world.steps], [rows, 'ws-2', ['redraw', 'open ws-2', 'reload']]);
 });
 
-void test('#358: «Add» makes a workspace under the name typed, then the page opens it from its start', async () => {
+void test('#386 AC1: «Add» opens the steps of making a workspace, and makes none itself', () => {
   const world = makeSwitcherWorld();
-  await switcherOf(() => null, world.at).onAdd('Lumen Works');
-  assert.deepEqual(world.steps, ['add Lumen Works', 'go /']);
-});
-
-void test('#358: an add the server refuses rejects with its reason, for the window that asked the name, the page kept', async () => {
-  const world = makeSwitcherWorld(new Error('Enter first'));
-  await assert.rejects(switcherOf(() => null, world.at).onAdd('Lumen Works'), /^Error: Enter first$/u);
-  assert.deepEqual(world.steps, ['add Lumen Works']);
+  switcherOf(() => null, world.at).onAdd();
+  assert.deepEqual(world.steps, ['steps']);
 });
 
 void test('AC3: a sign-in that ran out leads to signing in with the account again, where the copy offers it', () => {

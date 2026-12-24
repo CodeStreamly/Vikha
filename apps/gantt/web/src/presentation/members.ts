@@ -9,8 +9,10 @@ import type { ErrorReporter } from '../application/ports.ts';
 export interface TeamState {
   readonly members: WorkspaceMember[] | null;
   readonly onMemberSave: NonNullable<GanttAppProps['onMemberSave']>;
-  /** «Invite»: the person invited, with the link to send them. */
+  /** «Invite»: the people invited, each with the link to send them. */
   readonly onInvite?: NonNullable<GanttAppProps['onInvite']>;
+  /** «Send again»: the person invited anew, with a new link. */
+  readonly onInviteAgain?: NonNullable<GanttAppProps['onInviteAgain']>;
 }
 
 /**

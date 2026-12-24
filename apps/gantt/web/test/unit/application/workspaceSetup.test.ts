@@ -201,7 +201,7 @@ function makeWorkspaceSetupShape() {
   return {
     name: '',
     source: 'jira' as const,
-    jira: { site: '', email: '', tokenSet: false, project: null },
+    jira: { site: '', email: '', tokenSet: false, projects: [] },
     fields: {},
     statuses: {},
     team: [],

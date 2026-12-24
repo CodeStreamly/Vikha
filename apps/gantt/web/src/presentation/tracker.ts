@@ -27,7 +27,7 @@ interface TrackerWatch {
 function hasAccount({ workspaceSetup }: SetupProps): boolean {
   if (!workspaceSetup) return false;
   const { jira } = workspaceSetup;
-  return [jira.site, jira.email, jira.project, jira.tokenSet].every(Boolean);
+  return [jira.site, jira.email, jira.projects?.length, jira.tokenSet].every(Boolean);
 }
 
 /**

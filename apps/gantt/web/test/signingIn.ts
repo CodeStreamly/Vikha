@@ -3,13 +3,14 @@
 /**
  * The page's test data for signing in, invented: the person a session names, and who they are in the tracker.
  */
+import type { arrive } from '../src/presentation/arriving.ts';
 import type { GanttAppProps, SignInProps } from '../../design-system/index.d.ts';
 import type { Host } from '../src/presentation/ganttPage.ts';
 import type { SignedInHere } from '../src/presentation/signedIn.ts';
 import type { SwitcherHere } from '../src/presentation/switcher.ts';
 import type { PageSession, SessionSource, SignedInPerson } from '../src/application/session.ts';
 import type { MatchOffer } from '../src/application/match.ts';
-import type { WorkspaceRow, WorkspaceSource } from '../src/application/workspaces.ts';
+import type { AskedWorkspace, WorkspaceRow, WorkspaceSource } from '../src/application/workspaces.ts';
 import { fakeNamedCall } from './calls.ts';
 import { makeEmail } from './fixtures.ts';
 
@@ -68,7 +69,8 @@ export function makeVikha(seen: SignInProps[]): Host['Vikha'] {
 
 /** Acme, the workspace open, entered by Dana's account as its owner; `over` changes some of it. */
 export function makeWorkspaceRow(over: Partial<WorkspaceRow> = {}): WorkspaceRow {
-  return { id: 'ws-1', name: 'Acme', email: makeEmail(), role: 'owner', current: true, expired: false, ...over };
+  const row = { id: 'ws-1', name: 'Acme', email: makeEmail(), url: null, current: true, expired: false };
+  return { ...row, role: 'owner', ...over };
 }
 
 /** The switcher with no list read, whose switch, «Add» and way back in do nothing; `over` changes some of it. */
@@ -77,7 +79,7 @@ export function makeSwitcherHere(over: Partial<SwitcherHere> = {}): SwitcherHere
     rows: null,
     opening: () => null,
     onSwitch: () => undefined,
-    onAdd: () => Promise.resolve(),
+    onAdd: () => undefined,
     onSignIn: () => undefined,
     ...over,
   };
@@ -91,9 +93,15 @@ export function makeTwoWorkspaceRows(): WorkspaceRow[] {
   ];
 }
 
+/** Lumen Works asked for at `lumen-works`, started empty; `over` changes some of it. */
+export function makeAskedWorkspace(over: Partial<AskedWorkspace> = {}): AskedWorkspace {
+  return { name: 'Lumen Works', address: 'lumen-works', start: 'empty', ...over };
+}
+
 /**
- * A fake of the server's switcher: its list (an Error refuses it), and every switch and add answered alike (null: done;
- * an Error: refused), at this address (null: none), each kept in `steps`.
+ * A fake of the server's switcher: its list (an Error refuses it), and every switch, add and question about an address
+ * answered alike (null: done, and only `lumen-works` is free; an Error: refused), the workspace opened at this address
+ * (null: none), each kept in `steps`.
  */
 export function fakeWorkspaceSource(
   list: readonly WorkspaceRow[] | Error = [],
@@ -104,7 +112,19 @@ export function fakeWorkspaceSource(
   const source: WorkspaceSource = {
     list: () => (list instanceof Error ? Promise.reject(list) : Promise.resolve(list)),
     open: (id) => act(`open ${id}`).then(() => url),
-    add: (name) => act(`add ${name}`).then(() => url),
+    add: ({ name, address, start }) => act(`add ${name} at ${address}, ${start}`).then(() => url),
+    isFree: (address) => act(`ask ${address}`).then(() => address === 'lumen-works'),
   };
   return { source, steps };
+}
+
+/** Every screen a person may arrive at, each saying in `steps` what it was given. */
+export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
+  return {
+    sayWho: ({ names }) => steps.push(`name ${names.join()}`),
+    signIn: () => steps.push('sign in'),
+    invite: ({ person }) => steps.push(`invitation for ${person?.name ?? 'nobody'}`),
+    make: ({ name }) => steps.push(`new workspace for ${name}`),
+    open: ({ person }) => steps.push(`open for ${person?.name ?? 'nobody'}`),
+  };
 }

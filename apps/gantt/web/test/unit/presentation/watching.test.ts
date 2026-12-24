@@ -12,7 +12,11 @@ import { settled } from '../../following.ts';
 function makeWatched() {
   const listeners = new Map<string, () => void>();
   const [timers, observers]: [[() => void, number][], Set<() => void>] = [[], new Set()];
-  const page = { visibilityState: 'visible', selectors: ['[role="dialog"][aria-modal="true"]'], observed: [''] };
+  const page = {
+    visibilityState: 'visible',
+    selectors: ['[role="dialog"][aria-modal="true"], .vk-setpage'],
+    observed: [''],
+  };
   const listen = (type: string, heard: () => void): void => void listeners.set(type, heard);
   const at: WatchedWindow = {
     document: {
@@ -69,7 +73,7 @@ void test('the time is the browser’s clock, and work comes by its timer', () =
   assert.deepEqual([pulseIn(at).now(), timers], [1234, [[work, 2000]]]);
 });
 
-void test('AC6: a window is open until it leaves the page; the page is observed only while that is waited for', async () => {
+void test('AC6 and #432: a window, or the settings page, is open until it leaves the page; the page is observed only while that is waited for', async () => {
   const { at, page, observers, change } = makeWatched();
   const [windows, steps]: [ReturnType<typeof windowsIn>, string[]] = [windowsIn(at), []];
   const waiting = windows.closed().then(() => steps.push('closed'));

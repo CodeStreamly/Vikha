@@ -7,7 +7,8 @@
  * @remarks
  * The server keeps the name, the tracker (its site, account, project, token, priorities page, fields and statuses),
  * the calendar, the time zone, the AI, the automations and where problems go (`setupProblems.ts`). A part the window shows in a shape the server has no word
- * for (a status in the backlog's or the waiting column, a due or estimate field, the AI turned on) is left as the
+ * for (a status in the backlog's or the waiting column, a due or estimate field, all of the tracker's projects or
+ * several, the AI turned on) is left as the
  * server holds it, so the window's setup after the save differs there and the save names it as not kept
  * (`setupParts.ts`).
  */
@@ -27,13 +28,13 @@ const COLUMNS: Readonly<Record<TaskStatus, GanttTask['status']>> = {
 };
 
 /** The chart's status a column stands for, where it has one. */
-const STATUS_OF: Readonly<Partial<Record<GanttTask['status'], TaskStatus>>> = {
-  todo: 'To Do',
-  progress: 'In Progress',
-  blocked: 'Blocked',
-  done: 'Done',
-  canceled: 'Canceled',
-};
+const STATUS_OF: ReadonlyMap<string, TaskStatus> = new Map([
+  ['todo', 'To Do'],
+  ['progress', 'In Progress'],
+  ['blocked', 'Blocked'],
+  ['done', 'Done'],
+  ['canceled', 'Canceled'],
+]);
 
 /** The tracker's statuses as the board's columns; none when the tracker's usual ones are read. */
 export function columnsOf(statuses: WorkspaceView['tracker']['statuses']): WorkspaceSetup['statuses'] {
@@ -46,7 +47,7 @@ function statusesOf(set: WorkspaceSetup['statuses'], held: WorkspaceView['tracke
   return Object.fromEntries(
     Object.entries(set).flatMap(([name, column]) => {
       const kept = held?.[name];
-      const status = kept !== undefined && COLUMNS[kept] === column ? kept : STATUS_OF[column];
+      const status = kept !== undefined && COLUMNS[kept] === column ? kept : STATUS_OF.get(column);
       return status === undefined ? [] : [[name, status] as const];
     }),
   );
@@ -59,6 +60,16 @@ type TrackerStatuses = WorkspaceView['tracker']['statuses'];
 function fieldsOf(set: WorkspaceSetup['fields'], held: WorkspaceView['tracker']['fields']): TrackerFields {
   const { project, start } = set;
   return typeof project === 'string' && typeof start === 'string' ? { project, start } : held;
+}
+
+/** The tracker's projects as the settings list them: the one the copy reads, or none. */
+export function projectsOf(project: string): string[] {
+  return project === '' ? [] : [project];
+}
+
+/** The tracker's project as set: the one chosen or none; as held when all or several are, which the copy cannot read. */
+function projectOf({ projects = [] }: WorkspaceSetup['jira'], held: string): string {
+  return projects === 'all' || projects.length > 1 ? held : (projects[0] ?? '');
 }
 
 /** The tracker's fields as the server keeps them. */
@@ -89,7 +100,7 @@ export function changeOf(next: WorkspaceSetup, view: WorkspaceView): WorkspaceCh
     tracker: {
       site: jira.site,
       email: jira.email,
-      project: jira.project ?? '',
+      project: projectOf(jira, view.tracker.project),
       prioritiesPage: next.priorities,
       fields: fieldsOf(next.fields, view.tracker.fields),
       statuses: statusesOf(next.statuses, view.tracker.statuses),

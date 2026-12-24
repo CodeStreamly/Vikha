@@ -44,9 +44,13 @@ export function fakeInvitations(answers: Answers = {}): {
     await done;
     return answer;
   };
-  const invited: Invited = { member: makeInvitedMember(), link: LINK };
+  const invited = (email: string): Invited => ({
+    member: makeInvitedMember({ email }),
+    link: LINK,
+    until: '2026-12-10',
+  });
   const server: InvitationServer = {
-    invite: ({ name, email, role }) => told(`invite ${name} ${email} ${role}`, invited, answers.invite),
+    invite: ({ name, email, role }) => told(`invite ${name} ${email} ${role}`, invited(email), answers.invite),
     read: (token) => told(`read ${token ?? 'the one kept'}`, makeOpenInvitation(), answers.read),
     accept: () => told('accept', undefined, answers.accept),
   };

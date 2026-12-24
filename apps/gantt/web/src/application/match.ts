@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Who the person who entered is among the tracker's people (#274): asked once right after entering, changed or undone
- * later from the workspace menu.
+ * later from their own menu.
  *
  * @remarks
  * A match, not a sign-in: it proves nothing and opens nothing. The server offers it only to the person who entered the

@@ -11,7 +11,7 @@
  * either
  */
 import type { AccessRole, IsoDate, WorkspaceMember } from '@vikha/domain';
-import type { GanttAppProps } from '../../../design-system/index.d.ts';
+import type { GanttAppProps, WorkspaceMember as ListedMember } from '../../../design-system/index.d.ts';
 import type { ErrorReporter } from './ports.ts';
 import { reportedUnless } from './reporting.ts';
 import type { SignedInPerson } from './session.ts';
@@ -23,10 +23,11 @@ interface Invitee {
   readonly role: AccessRole;
 }
 
-/** A person invited: the member the server keeps, and the link, shown this once. */
+/** A person invited: the member the server keeps, and the link, shown this once, with the last day it works. */
 export interface Invited {
   readonly member: WorkspaceMember;
   readonly link: string;
+  readonly until: IsoDate;
 }
 
 /** What an open invitation says: the workspace's name, the invited address, the role, and who invites. */
@@ -77,26 +78,32 @@ export interface InvitationShown {
   readonly canJoin: boolean;
 }
 
+/** «Invite» and «Send again» as GanttApp takes them. */
+type Inviting = Required<Pick<GanttAppProps, 'onInvite' | 'onInviteAgain'>>;
+
 /**
- * GanttApp's «Invite» (`onInvite`): the person invited, listed as off the team and invited `today`, and the link.
+ * GanttApp's «Invite» and «Send again»: each person invited `today`, with their link and its last day.
  *
  * @remarks
- * Rejects with the reason GanttApp says: the server's, or that both the name and the address are needed.
- *
- * @knownIssue design - «Invite» marks the name and the e-mail optional and says the e-mail may be skipped, while an
- * invitation is only for the address it names; the page refuses one without them (#461)
+ * The server takes one person at a time, so the addresses go one after another, and the first refused stops the rest and
+ * rejects with the server's reason. Those invited before it stay so; inviting them again only makes a new link. The form
+ * asks for no name, so the address stands for it. The server sends no mail: the links are the person's to send.
  */
-export function inviting(
-  { server, reporter }: InvitationPorts,
-  today: IsoDate,
-): NonNullable<GanttAppProps['onInvite']> {
-  return async ({ name, email, role }) => {
-    if (name === '' || email === '')
-      throw new Error('Type the person’s name and e-mail: the link works only for that address');
-    const expected = { kind: InvitationRefusedError, action: 'invite a person' };
-    const { member, link } = await reportedUnless(reporter, expected, () => server.invite({ name, email, role }));
-    const listed = { person: null, email: member.email, role: member.role, state: member.state, invited: today };
-    return { member: listed, person: null, link };
+export function inviting({ server, reporter }: InvitationPorts, today: IsoDate): Inviting {
+  const expected = { kind: InvitationRefusedError, action: 'invite a person' };
+  const invite = async (email: string, role: AccessRole, by: string | null): Promise<ListedMember> => {
+    const sent = await reportedUnless(reporter, expected, () => server.invite({ name: email, email, role }));
+    const { person, state } = sent.member;
+    return { person, email: sent.member.email, role, state, by, invited: today, until: sent.until, link: sent.link };
+  };
+  return {
+    onInvite: ({ emails, role }, { by }) =>
+      emails.reduce<Promise<ListedMember[]>>(
+        async (before, email) => [...(await before), await invite(email, role, by)],
+        Promise.resolve([]),
+      ),
+    onInviteAgain: ({ email, role }, { by }) =>
+      email === undefined ? Promise.reject(new Error('They have no e-mail to be invited by')) : invite(email, role, by),
   };
 }
 

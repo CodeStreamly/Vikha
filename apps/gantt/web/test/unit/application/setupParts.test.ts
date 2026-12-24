@@ -20,9 +20,11 @@ void test('the window shows the copy’s real values, its own parts at their def
   assert.deepEqual(setupOf(makeWorkspaceView({ tracker }), null), {
     name: 'Acme',
     source: 'jira',
-    jira: { site: 'https://acme.example', email: 'pm@acme.example', project: 'ACME', tokenSet: true },
+    logo: null,
+    jira: { site: 'https://acme.example', email: 'pm@acme.example', projects: ['ACME'], tokenSet: true },
     fields: { project: 'customfield_1', start: 'customfield_2' },
     statuses: { Doing: 'progress', Review: 'progress', Gone: 'canceled' },
+    resolutions: {},
     team: [{ id: 'dev-1', name: 'Dana', email: 'dana@acme.example', on: true, accounts: null }],
     calendar: 'time-off@acme.example',
     priorities: '42',
@@ -45,7 +47,7 @@ void test('the AI and the automations the copy keeps are shown as kept', () => {
 void test('a tracker with no project, its usual fields and statuses shows none of them', () => {
   const tracker = { ...makeWorkspaceView().tracker, project: '', tokenSet: false };
   const shown = setupOf(makeWorkspaceView({ tracker }), null);
-  assert.deepEqual([shown.jira.project, shown.jira.tokenSet, shown.fields, shown.statuses], [null, false, {}, {}]);
+  assert.deepEqual([shown.jira.projects, shown.jira.tokenSet, shown.fields, shown.statuses], [[], false, {}, {}]);
 });
 
 void test('the parts the page keeps are shown over the defaults', () => {
@@ -71,6 +73,29 @@ void test('the window’s save, an empty token dropped and the default AI added,
   const shown = setupOf(makeWorkspaceView(), null);
   const saved = { ...shown, jira: { ...shown.jira, token: '' }, ai: { on: false, provider: 'anthropic' as const } };
   assert.deepEqual(unkeptParts(saved, makeWorkspaceView()), []);
+});
+
+void test('#432: the settings page’s save, its own empty parts put in as it opened, leaves nothing unkept', () => {
+  const { logo: _logo, resolutions: _resolutions, ...shown } = setupOf(makeWorkspaceView(), null);
+  const opened = { ...shown, logo: null, resolutions: {} };
+  const picked = { ...opened, jira: { ...opened.jira, projects: ['LUMEN'], project: null } };
+  assert.deepEqual([unkeptParts(opened, makeWorkspaceView()), unkeptParts(picked, makeWorkspaceView())], [[], []]);
+});
+
+void test('#432: an icon, a resolution’s meaning, every project or several, and a key’s last day are named as not kept', () => {
+  const view = makeWorkspaceView();
+  const shown = setupOf(view, null);
+  const changes = [
+    { logo: 'data:image/png;base64,AAAA' },
+    { resolutions: { Declined: 'canceled' as const } },
+    { jira: { ...shown.jira, projects: 'all' as const } },
+    { jira: { ...shown.jira, projects: ['ACME', 'LUMEN'] } },
+    { jira: { ...shown.jira, until: '2027-03-01' } },
+  ];
+  assert.deepEqual(
+    changes.map((change) => unkeptParts({ ...shown, ...change }, view)),
+    [['logo'], ['resolutions'], ['jira'], ['jira'], ['jira']],
+  );
 });
 
 void test('a change to the name, the tracker, its token, the time zone and the automations is kept', () => {

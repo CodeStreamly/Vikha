@@ -23,12 +23,12 @@ function makeRead(over: Record<string, unknown> = {}): Record<string, unknown> {
   };
 }
 
-void test('AC1: inviting posts the name, address and role, and answers the member with the link', async () => {
+void test('AC1: inviting posts the name, address and role, and answers the member with the link and its last day', async () => {
   const s = fakeServer(201, { member: makeInvitedMember(), person: null, link: LINK, expires: '2026-12-10T09:00:00Z' });
   const omar = { name: 'Omar Reed', email: makeEmail('omar'), role: 'member' } as const;
   const invited = await httpInvitations(s.fetchFn).invite(omar);
   assert.deepEqual(s.calls, [`POST /api/invitations ${JSON.stringify(omar)}`]);
-  assert.deepEqual(invited, { member: makeInvitedMember(), link: LINK });
+  assert.deepEqual(invited, { member: makeInvitedMember(), link: LINK, until: '2026-12-10' });
 });
 
 void test('AC2: a link is read by its token sent in the body, and the one kept by none', async () => {
@@ -103,7 +103,13 @@ void test('an answer the page cannot read is refused whole', async () => {
   const read = await outcomesOf(broken, (body) => httpInvitations(fakeServer(200, body).fetchFn).read('token-1'));
   assert.deepEqual(read, Array<string>(6).fill('HTTP 200'));
   const omar = { name: 'Omar Reed', email: makeEmail('omar'), role: 'member' } as const;
-  const sent = [{ member: makeInvitedMember() }, { member: 'Omar', link: LINK }];
+  const expires = '2026-12-10T09:00:00Z';
+  const [member, link] = [makeInvitedMember(), LINK];
+  const sent = [
+    { member, expires },
+    { member: 'Omar', link, expires },
+    { member, link },
+  ];
   const invited = await outcomesOf(sent, (body) => httpInvitations(fakeServer(201, body).fetchFn).invite(omar));
-  assert.deepEqual(invited, ['HTTP 201', 'HTTP 201']);
+  assert.deepEqual(invited, ['HTTP 201', 'HTTP 201', 'HTTP 201']);
 });

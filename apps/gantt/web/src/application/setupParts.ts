@@ -12,13 +12,14 @@
  * makes one is refused with the parts named, rather than shown as saved and lost.
  *
  * @knownIssue scope - the team's people and their accounts, the task source, the code connector, the other
- * connectors, the AI turned on with its key, a status in the backlog or waiting column and the due and estimate
- * fields are shown and not saved from the window: the server has no way to keep them yet. (#306)
+ * connectors, the AI turned on with its key, a status in the backlog or waiting column, the due and estimate fields,
+ * the workspace's icon, what a resolution means, several of the tracker's projects and the last day of its key are
+ * shown and not saved from the window: the server has no way to keep them yet. (#306)
  */
 import { askedOf, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { canonical } from '../domain/canonical.ts';
-import { changeOf, columnsOf, viewAfter } from './setupChange.ts';
+import { changeOf, columnsOf, projectsOf, viewAfter } from './setupChange.ts';
 import { problemsAsked, problemsShown } from './setupProblems.ts';
 
 /** The parts of the setup the page keeps itself, in the shared settings. */
@@ -40,15 +41,17 @@ export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceS
   const { tracker } = view;
   return {
     name: view.name,
+    logo: null,
     source: hasTrackerPart(view) ? 'jira' : 'vikha',
     jira: {
       site: tracker.site,
       email: tracker.email,
-      project: tracker.project === '' ? null : tracker.project,
+      projects: projectsOf(tracker.project),
       tokenSet: tracker.tokenSet,
     },
     fields: { ...tracker.fields },
     statuses: columnsOf(tracker.statuses),
+    resolutions: {},
     team: view.team.map(({ id, name, email }) => ({ id, name, email, on: true, accounts: null })),
     calendar: view.calendar,
     priorities: tracker.prioritiesPage,
@@ -74,11 +77,11 @@ export function keptOf(next: WorkspaceSetup): KeptSetup {
 }
 
 /**
- * The setup's parts as text, compared one by one: the tracker without its token, which is never shown back, and where
- * problems go as the server keeps it.
+ * The setup's parts as text, compared one by one: the tracker without its token, which is never shown back, and
+ * without the single project the settings empty when they list the projects; where problems go as the server keeps it.
  */
 function comparable(setup: WorkspaceSetup): Record<string, string> {
-  const { token: _token, ...jira } = setup.jira;
+  const { token: _token, project: _project, ...jira } = setup.jira;
   const parts = { ...setup, jira, problems: problemsAsked(setup.problems) };
   return Object.fromEntries(Object.entries(parts).map(([part, value]) => [part, canonical(value)]));
 }

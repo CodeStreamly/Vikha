@@ -23,8 +23,11 @@ export interface WatchedWindow {
   setInterval(work: () => void, ms: number): unknown;
 }
 
-/** A window of the design system over the page: every record, form and setting opens in one. */
-const WINDOW = '[role="dialog"][aria-modal="true"]';
+/**
+ * Where a person may be typing: a window of the design system over the page, which every record and form opens in, or
+ * the workspace's settings, a page with a draft of its own.
+ */
+const WINDOW = '[role="dialog"][aria-modal="true"], .vk-setpage';
 
 /** Whether the page is shown; heard when that changes and when the network is back. */
 export function presenceIn(at: WatchedWindow): Presence {
@@ -48,7 +51,7 @@ export function pulseIn(at: WatchedWindow): Pulse {
 }
 
 /**
- * The design system's windows open over the page.
+ * The design system's windows open over the page, the workspace's settings among them.
  *
  * @remarks
  * GanttApp tells the host of none, and its address does not name every one, so they are found as a screen reader finds

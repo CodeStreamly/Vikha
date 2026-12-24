@@ -37,7 +37,7 @@ function makeWatch() {
 
 /** The settings with this tracker account over a whole one. */
 function makeSetup(account: Partial<WorkspaceSetup['jira']> = {}): WorkspaceSetup {
-  const whole = { site: 'https://acme.example', email: 'pat@acme.example', project: 'DEMO', tokenSet: true };
+  const whole = { site: 'https://acme.example', email: 'pat@acme.example', projects: ['DEMO'], tokenSet: true };
   return { ...setupOf(makeWorkspaceView(), null), jira: { ...whole, ...account } };
 }
 
@@ -82,7 +82,7 @@ void test('a refresh that finds no tracker says so; one that only failed changes
 
 void test('a whole account in the settings is a tracker connected, before any refresh; a part of one is not', () => {
   const { props } = makeWatch();
-  const accounts = [{}, { site: '' }, { email: '' }, { project: null }, { tokenSet: false }];
+  const accounts = [{}, { site: '' }, { email: '' }, { projects: [] }, { tokenSet: false }];
   assert.deepEqual(
     accounts.map((account) => props(NONE, { workspaceSetup: makeSetup(account) }).trackerConnected),
     [true, false, false, false, false],

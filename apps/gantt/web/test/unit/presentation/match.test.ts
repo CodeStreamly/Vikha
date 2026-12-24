@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * «Which of these is you?»: SignIn's step mounted with the offer, its match and skip handed through, and GanttApp's
- * `match` for the workspace menu, or none without an offer.
+ * `match` for the person's own menu, or none without an offer.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -56,7 +56,7 @@ void test('a page without #root is refused the step', () => {
   }, /The page has no #root/u);
 });
 
-void test('GanttApp gets the offer with its keeping for the workspace menu, and nothing without an offer', async () => {
+void test('GanttApp gets the offer with its keeping for the person’s own menu, and nothing without an offer', async () => {
   const heard: (string | null)[] = [];
   const onMatch = (person: string | null): Promise<void> => {
     heard.push(person);

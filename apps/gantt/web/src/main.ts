@@ -40,7 +40,7 @@ import { inviting } from './application/invitation.ts';
 import { httpInvitations } from './infrastructure/httpInvitations.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
 import { mountSignInHere } from './presentation/signInHere.ts';
-import { readSession, signOut, type PageSession } from './application/session.ts';
+import { readSession, signOut, type PageSession, type SignedInPerson } from './application/session.ts';
 import { httpSession } from './infrastructure/httpSession.ts';
 import { moveToHttps } from './application/secureAddress.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
@@ -53,6 +53,7 @@ import type { SignedInHere } from './presentation/signedIn.ts';
 import { switcherOf } from './presentation/switcher.ts';
 import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
 import { EnteredWorkspaces, readWorkspaces } from './application/workspaces.ts';
+import { mountSteps, stepsAddress } from './presentation/workspaceSteps.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
 
 /** The browser's fetch, as every server call of the page takes it. */
@@ -80,6 +81,10 @@ let redraw = (): void => undefined;
 const reloadHere = (): void => {
   window.location.reload();
 };
+/** Go to another page of the copy, or to another of its addresses. */
+const goTo = (url: string): void => {
+  window.location.assign(url);
+};
 const following: Following = {
   source: updatesSource,
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -105,18 +110,17 @@ const signOutHere = (): void => {
 /** What a person does from «Updates», over the last answer about versions. */
 const onUpdates = updateActions(following, () => versions.updates);
 
-/** The switcher's wiring: a switch or an add at the server then a reload, signing in again, drawing again. */
+/** The copy's workspaces at the server, and where a failure to reach them goes. */
+const workspaces = { source: httpWorkspaces(fetchHere), reporter };
+
+/** The switcher's wiring: a switch at the server then a reload, the steps of an add, signing in again, drawing again. */
 const switcherWiring = {
-  switching: {
-    source: httpWorkspaces(fetchHere),
-    reporter,
-    reload: reloadHere,
-    go: (url: string): void => {
-      window.location.assign(url);
-    },
+  switching: { ...workspaces, reload: reloadHere, go: goTo },
+  add: (): void => {
+    goTo(stepsAddress(window.location.hash));
   },
   start: (way: string): void => {
-    window.location.assign(startOf(way));
+    goTo(startOf(way));
   },
   redraw: (): void => {
     redraw();
@@ -169,7 +173,7 @@ function openPlan(session: PageSession, entered: Entered): void {
     connections: clients.props,
     workspace: setup.props,
     problems: () => problems.shown(),
-    team: () => ({ ...people.state(), onInvite: inviting(invitations, today) }),
+    team: () => ({ ...people.state(), ...inviting(invitations, today) }),
     today,
     clock: () => new Date(),
     onRefresh: () => refresh(source),
@@ -211,12 +215,17 @@ async function openEntered(session: PageSession): Promise<void> {
   const [offer, rows] =
     session.person === null
       ? [null, null]
-      : await Promise.all([readMatch(matches, reporter), readWorkspaces(switcherWiring.switching.source, reporter)]);
+      : await Promise.all([readMatch(matches, reporter), readWorkspaces(workspaces.source, reporter)]);
   if (!mustMatch(offer)) {
-    openPlan(session, { offer, workspaces: new EnteredWorkspaces(switcherWiring.switching.source, rows) });
+    openPlan(session, { offer, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
     return;
   }
   mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });
+}
+
+/** The steps of making a workspace, for the person who is in. */
+async function openSteps(person: SignedInPerson): Promise<void> {
+  mountSteps(window, { person, rows: await readWorkspaces(workspaces.source, reporter), ...workspaces });
 }
 
 void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), reporter }).then(async (isMoving) => {
@@ -226,6 +235,7 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
     sayWho,
     signIn: mountSignIn,
     invite: (invited) => void mountInvitation(window, invited, invitations),
+    make: (person) => void openSteps(person),
     open: (entered) => void openEntered(entered),
   });
 });

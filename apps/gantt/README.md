@@ -104,12 +104,12 @@ refused.
 A copy an older version entered by name knew its one person as `owner@vikha.localhost`: the first name entered after
 the update takes that address, and with it that workspace. The server keeps the
 name in an `HttpOnly` cookie (`server/src/interface/who.ts`: `POST /api/who`; `GET /api/session` names the person;
-`POST /api/sign-out`, «Sign out» in the workspace switcher, forgets them and the first visit asks again). A copy that
+`POST /api/sign-out`, «Sign out» in the person's own menu, forgets them and the first visit asks again). A copy that
 answers any public name has no entering by name, whatever host a request names (the Host header is the sender's to
 write): `/api/who` answers 404 and the session lists only Google's way, and a copy
 without Google sign-in answers there nothing but a refusal (its `/health` apart): a copy on the internet signs in with
 Google only (`server/src/interface/hosts.ts`). The screen is the design system's SignIn: the names entered in the copy
-so far (`names` in the session's answer, the first entered first) as its list, one picked entering under it and «New
+so far (`names` in the session's answer) as its list, one picked entering under it and «Create a
 workspace» opening the field; with no name yet, its `name` way, and its `google` way beside it when set up
 (`web/src/presentation/who.ts`). A Google sign-in refused or cancelled comes back to the field, which shows the reason
 once. The cookies are `Secure`, so a browser drops them over `http://`: a page opened there
@@ -119,7 +119,7 @@ moves to the same address over `https://` once the copy answers it (`web/src/app
 **Who you are in the tracker.** Nobody is added to a copy entered by name, so when its tracker brings people the
 person who entered says which of them they are (`server/src/application/trackerMatch.ts`, `GET` and `PUT /api/match`):
 asked once right after entering when nobody in the team has their email, skippable («Not me» keeps «nobody», so it
-is not asked again), and changed any time from «Who you are in …» in the workspace menu. The chart then names them as
+is not asked again), and changed any time from «Who you are in …» in the person's own menu. The chart then names them as
 that tracker person, their tasks and load included. It is a match, not a sign-in: it proves nothing and opens nothing;
 only the copy's owner sets it, logged in the workspace's history, and an agent does the same with
 `read_tracker_match` and `match_tracker_person`. A person signed in with Google is matched by the team's records.
@@ -129,10 +129,13 @@ browser entered, each with the email it is entered with (none for a name typed) 
 there, the open one checked (`GET /api/workspaces`, `server/src/interface/switcher.ts`). Picking another opens it
 (`PUT /api/session`) and the page loads again from it, so nothing of the one before stays on screen; a reload opens
 the workspace last picked. A row whose sign-in ran out says so and leads to signing in with Google again. «New
-workspace» asks its name, makes an empty workspace owned by the person and opens it without signing out
-(`POST /api/workspaces`); a refusal is said in that window. Each workspace keeps an address of its own, unique in the
-copy (`server/src/domain/workspaceAddress.ts`): made from its name unless `POST /api/workspaces` gives one, which may
-also ask for the example instead of an empty start; `GET /api/workspaces/address` says whether one is free. A pick
+workspace» opens a page of steps (`/?new=workspace`, the design system's WorkspaceSteps,
+`web/src/presentation/workspaceSteps.ts`): the company's name with the address made from it, then the example or an
+empty start. Only the last step makes the workspace, owned by the person, and opens it without signing out
+(`POST /api/workspaces`); leaving before it makes nothing and goes back to the view the person was at. Each workspace
+keeps an address of its own, unique in the copy (`server/src/domain/workspaceAddress.ts`): made from its name unless
+`POST /api/workspaces` gives one; `GET /api/workspaces/address` says whether one is free, and one taken meanwhile
+sends the person back to it. A workspace does not open at its address yet: it opens where the copy does. A pick
 shows the workspace opening until the page reloads; the page's side is `web/src/presentation/signedIn.ts` and `web/src/presentation/switcher.ts`.
 
 **Inviting a person.** Whoever may edit the team invites a person by name, e-mail and role (`POST /api/invitations`);
@@ -151,7 +154,7 @@ system's SignIn: the invitation, or the one workspace to pick when the invited a
 **What others change shows by itself.** An open page follows the server's stream of changes (`GET /api/changes`,
 Server-Sent Events), which says only that something this person sees changed. The page then reads the plan as last
 built, the settings, the members, the workspace and where problems go again and shows them without a reload; it never
-pulls the tracker for it (`web/src/application/changes.ts`, `web/src/application/rereading.ts`). While a window is open over the page
+pulls the tracker for it (`web/src/application/changes.ts`, `web/src/application/rereading.ts`). While a window, or the workspace's settings, is open over the page
 nothing under it changes: the page catches up once it is closed. When the person's rights change, they leave, or
 another workspace is opened in another tab, the page loads again at once. A hidden tab holds no stream and catches up
 when shown, so many tabs do not use up the browser's connections. The connected AI clients are the one part shown at
@@ -461,8 +464,8 @@ web/src/                    the page (TypeScript)
                             httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts DecideForm, signInHere.ts the ways in for a person not signed in on either;
-                            invitation.ts SignIn at /invite; arriving.ts picks the page's screen: an invitation, the
-                            name, the sign-in or the copy;
+                            invitation.ts SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps; arriving.ts picks
+                            the page's screen: an invitation, the name, the sign-in, the steps or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time
   index.html, main.ts       the page and its composition root
@@ -475,7 +478,7 @@ design-system/              the Vikha design system, a published version, vendor
 
 Atoms, molecules, organisms, views and tokens are the design system's (`design-system/index.d.ts` lists them). The
 page adds no component of its own: ESLint fails any element created outside `presentation/`, and there only
-the design system's components are mounted (GanttApp, SignIn, ClientConsent).
+the design system's components are mounted (GanttApp, SignIn, ClientConsent, WorkspaceSteps).
 
 The look is the design system's and nothing else: a change of the design comes from Design as a new version in its
 own repository, `CodeStreamly/Vikha-design` (its `CHANGELOG.md` says what each version gives the developer), taken

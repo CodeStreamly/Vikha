@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The person signed in, as GanttApp shows them: who enters changes, and the workspace switcher that lists every
- * workspace this browser entered and holds «Add», «Sign out» and who they are in the tracker.
+ * workspace this browser entered and holds «Add»; the person's own menu holds «Sign out» and who they are in the
+ * tracker.
  */
 import type { GanttAppProps, Workspace } from '../../../design-system/index.d.ts';
 import type { WorkspaceRow } from '../application/workspaces.ts';
@@ -23,7 +24,7 @@ export interface SignedInHere {
   /** Where they are signed in: this copy's host. */
   readonly place: string;
   readonly onSignOut: () => void;
-  /** Who they are in the tracker, for the workspace menu (presentation/match.ts); empty when nothing is offered. */
+  /** Who they are in the tracker, for their own menu (presentation/match.ts); empty when nothing is offered. */
   readonly tracker: Pick<GanttAppProps, 'match'>;
   readonly switcher: SwitcherHere;
 }
@@ -45,7 +46,7 @@ function workspaceOf(row: WorkspaceRow): Workspace {
 
 /**
  * The switcher's list, the current one and the company it is: the rows read, the open one's name as the company;
- * else the workspace here alone, so «Sign out» stays, and no company.
+ * else the workspace here alone, and no company.
  */
 function listed(signedIn: SignedInHere): Pick<GanttAppProps, 'workspaces' | 'workspace' | 'company'> {
   const { rows } = signedIn.switcher;

@@ -159,14 +159,14 @@ function lastProps(visit: Visit): SignInProps | undefined {
   return visit.seen.props.at(-1);
 }
 
-void test('#379 AC1: the copy names are listed, each its own workspace, the first entered first, and no field', () => {
+void test('#379 AC1: the copy names are listed, each signed out until picked, under no account of its own, and no field', () => {
   const props = lastProps(makeListVisit());
   assert.deepEqual(
     [props?.workspaces, props?.ways, typeof props?.onNew],
     [
       [
-        { id: 'Dana Reyes', name: 'Dana Reyes', logo: null, email: 'Dana Reyes', role: 'owner' },
-        { id: 'Omar', name: 'Omar', logo: null, email: 'Omar', role: 'owner' },
+        { id: 'Dana Reyes', name: 'Dana Reyes', logo: null, email: null, expired: true },
+        { id: 'Omar', name: 'Omar', logo: null, email: null, expired: true },
       ],
       undefined,
       'function',
@@ -181,7 +181,7 @@ void test('#379 AC1: with no name entered yet, the page asks for the first one i
 
 void test('#379 AC1: picking a name from the list enters under it and goes on to the chart', async () => {
   const visit = makeListVisit();
-  lastProps(visit)?.onPick?.('Omar');
+  void lastProps(visit)?.onPick?.('Omar');
   await settled();
   assert.deepEqual([visit.entered, visit.onward], [['Omar'], ['chart']]);
 });
@@ -200,7 +200,7 @@ void test('#379 AC1: «Another name» shows the field, Google beside it, and ent
 
 void test("#379 AC1: a name picked and refused shows the server's reason over the field, and the page stays", async () => {
   const visit = makeListVisit('Too long');
-  lastProps(visit)?.onPick?.('Omar');
+  void lastProps(visit)?.onPick?.('Omar');
   await settled();
   assert.deepEqual([lastProps(visit)?.error, lastProps(visit)?.workspaces, visit.onward], ['Too long', undefined, []]);
 });

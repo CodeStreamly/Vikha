@@ -116,6 +116,7 @@
   --pay-none: var(--stone-400);
   --pay-invoiced: var(--warning);
   --pay-paid: var(--good);
+  --pay-unconfirmed: var(--warning);
   --pay-overdue: var(--danger);
   --info: var(--blue-700);
   --info-soft: var(--blue-100);
@@ -181,6 +182,7 @@
   --pay-none: var(--stone-300);
   --pay-invoiced: var(--warning);
   --pay-paid: var(--good);
+  --pay-unconfirmed: var(--warning);
   --pay-overdue: var(--danger);
   --info: var(--blue-300);
   --info-soft: var(--blue-900);
@@ -311,6 +313,7 @@
   --field-w: 340px;
   --field-w-s: 112px;
   --search-w: 240px;
+  --crop-w: 240px;
   --slider-w: 220px;
   --slider-w-min: 96px;
   --row-h-nav: 36px;

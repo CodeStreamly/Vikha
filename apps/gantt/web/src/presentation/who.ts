@@ -45,16 +45,22 @@ function drawField(draw: DrawSignIn, deps: WhoDeps, error: string | null = null)
   draw(error === null ? { ways } : { ways, error });
 }
 
-/** A name of the copy as SignIn lists it: a workspace of its own, which the name owns. */
-const nameRow = (name: string): Workspace => ({ id: name, name, logo: null, email: name, role: 'owner' });
+/**
+ * A name of the copy as SignIn lists it: a workspace of its own whose sign-in ran out, which nobody at this screen has.
+ *
+ * @remarks
+ * SignIn lists workspaces under the address each belongs to, so a name, which has none, stands in the one list; and one
+ * with no last sign-in, unless it ran out, it would call never opened.
+ */
+const nameRow = (name: string): Workspace => ({ id: name, name, logo: null, email: null, expired: true });
 
 /**
  * The copy's names as SignIn's list: one picked enters under it (a refusal shows the field with its reason), and
  * «Another name» shows the field.
  *
- * @knownIssue design - with no screen drawn for it, the names are SignIn's workspace list under its own words («Which
- * workspace to open», «Yours», «New workspace» standing for «Another name»), and Google shows only after «New
- * workspace» (#379)
+ * @knownIssue design - with no screen drawn for it, the names are SignIn's workspace list in its own order, by the
+ * alphabet, and under its own words («Which workspace to open», «Your workspaces», «Create a workspace» standing for
+ * «Another name»), and Google shows only after «Create a workspace» (#379)
  */
 function drawNames(draw: DrawSignIn, deps: WhoDeps): void {
   const onPick = (name: string): void => {

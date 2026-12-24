@@ -2,18 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace switcher's use cases (#245): the list read (a failure reported, the page going on without it), and a
- * switch or an add that reloads the page onto the workspace opened, or stays and reports when the server refuses.
+ * switch or an add that loads the page onto the workspace opened, or stays and reports when the server refuses; whether
+ * a new workspace's address is free (#386).
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   addWorkspace,
+  AddressTakenError,
+  askAddress,
   EnteredWorkspaces,
   readWorkspaces,
   switchWorkspace,
 } from '../../../src/application/workspaces.ts';
 import { reporter } from '../../fixtures.ts';
-import { fakeWorkspaceSource, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
+import { fakeWorkspaceSource, makeAskedWorkspace, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
 /**
  * A switcher over a server answering so (null: done), each workspace at this address (null: none), its steps, the page's
@@ -46,16 +49,19 @@ void test('AC1: the switcher lists what the server says; a list that cannot be r
 void test('AC2 and #358: a switch reloads the page where it is; an add opens the new workspace from its start, no window kept', async () => {
   const { at, steps, reports } = makeSwitching(null);
   const didReload = await switchWorkspace(at, 'ws-2');
-  await addWorkspace(at, 'Lumen Works');
-  assert.deepEqual([didReload, steps, reports], [true, ['open ws-2', 'reload', 'add Lumen Works', 'go /'], []]);
+  await addWorkspace(at, makeAskedWorkspace());
+  assert.deepEqual(
+    [didReload, steps, reports],
+    [true, ['open ws-2', 'reload', 'add Lumen Works at lumen-works, empty', 'go /'], []],
+  );
 });
 
 void test('#385 AC2: where workspaces have addresses, a switch and an add go to the one opened, and reload nothing', async () => {
   const { at, steps } = makeSwitching(null, 'https://lumen.vikha.local');
   const isOpened = await switchWorkspace(at, 'ws-2');
-  await addWorkspace(at, 'Lumen Works');
+  await addWorkspace(at, makeAskedWorkspace());
   const gone = 'go https://lumen.vikha.local';
-  assert.deepEqual([isOpened, steps], [true, ['open ws-2', gone, 'add Lumen Works', gone]]);
+  assert.deepEqual([isOpened, steps], [true, ['open ws-2', gone, 'add Lumen Works at lumen-works, empty', gone]]);
 });
 
 void test('a switch the server refuses is reported, and the page stays where it is', async () => {
@@ -69,8 +75,28 @@ void test('a switch the server refuses is reported, and the page stays where it 
 
 void test('#358: an add the server refuses rejects with its reason and is reported, and the page stays', async () => {
   const { at, steps, reports } = makeSwitching(new Error('Enter first'));
-  await assert.rejects(addWorkspace(at, 'Lumen Works'), /^Error: Enter first$/u);
-  assert.deepEqual([steps, reports], [['add Lumen Works'], [['Enter first', { action: 'add a workspace' }]]]);
+  await assert.rejects(addWorkspace(at, makeAskedWorkspace()), /^Error: Enter first$/u);
+  assert.deepEqual(
+    [steps, reports],
+    [['add Lumen Works at lumen-works, empty'], [['Enter first', { action: 'add a workspace' }]]],
+  );
+});
+
+void test('#386 AC2: an address taken meanwhile rejects naming its field, no fault to report, and the page stays', async () => {
+  const taken = new AddressTakenError('Choose another');
+  const { at, steps, reports } = makeSwitching(taken);
+  await assert.rejects(addWorkspace(at, makeAskedWorkspace()), taken);
+  assert.deepEqual([taken.field, steps, reports], ['address', ['add Lumen Works at lumen-works, empty'], []]);
+});
+
+void test('#386 AC2: an address is said free or not as the server says; a question that fails is reported and rejects', async () => {
+  const [answering, failing] = [makeSwitching(null), makeSwitching(new Error('HTTP 502'))];
+  const said = [await askAddress(answering.at, 'lumen-works'), await askAddress(answering.at, 'acme')];
+  await assert.rejects(askAddress(failing.at, 'acme'), /^Error: HTTP 502$/u);
+  assert.deepEqual(
+    [said, answering.reports, failing.reports],
+    [[{ ok: true }, { ok: false }], [], [['HTTP 502', { action: 'ask whether an address is free' }]]],
+  );
 });
 
 void test('the workspaces read again are shown once taken up; another one open at the server is seen before that', async () => {

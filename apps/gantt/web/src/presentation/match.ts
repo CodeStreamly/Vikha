@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * «Which of these is you?»: SignIn's step right after entering, and GanttApp's `match`, whose workspace menu opens
+ * «Which of these is you?»: SignIn's step right after entering, and GanttApp's `match`, whose menu of the person opens
  * TrackerMatch in a window to change or undo it.
  *
  * @remarks

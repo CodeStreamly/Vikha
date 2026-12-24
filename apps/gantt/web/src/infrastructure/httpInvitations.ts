@@ -43,10 +43,14 @@ function invitationOf(body: unknown): OpenInvitation | null {
   return role === null ? null : { workspace, email, role, by };
 }
 
-/** The member invited and their link, as an answer gives them; null when it lacks one. */
+/** The length of a day in a moment the server writes: `2026-12-10`. */
+const DAY = 10;
+
+/** The member invited, their link and its last day, as an answer gives them; null when it lacks one. */
 function invitedOf(body: unknown): Invited | null {
-  const [member, link] = [memberOf(fieldOf(body, 'member')), fieldOf(body, 'link')];
-  return member === null || typeof link !== 'string' ? null : { member, link };
+  const [member, link, expires] = [memberOf(fieldOf(body, 'member')), fieldOf(body, 'link'), fieldOf(body, 'expires')];
+  if (member === null || typeof link !== 'string' || typeof expires !== 'string') return null;
+  return { member, link, until: expires.slice(0, DAY) };
 }
 
 /** What a reply that is a success says; any other is thrown as the failure it is. */
