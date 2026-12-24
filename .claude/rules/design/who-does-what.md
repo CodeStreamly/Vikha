@@ -19,9 +19,17 @@ paths:
 | sign-in, sessions, a workspace's address, updates, e-mails              | Dev; Design draws the screens                                                                                                             |
 | what the server tells a person                                          | Dev sends a fixed kind beside its English sentence; Design owns the kind's text, and the page shows the sentence while a kind has no text |
 
-- Each side tests its own rows.
+- Each side tests its own rows, nobody the other's: a test of the page asserts what Dev passed (names, figures,
+  kinds, which control is there), never a whole sentence of the design's.
 - A design version is taken only by its tag (`design/take-every-new-version.md`), never from the state between two.
 - The split changes only when both sides agree, and then in both repositories; a thing the table does not name is
   agreed before either writes it.
-- The access rules the design already wrote, with their tests, stay until Dev's test of that record exists; then the
-  design keeps only what draws each role's screen.
+- Design works on mock data: a screen is drawn from the sample, a role's screen from what the sample gives that role.
+  Design writes no new access rule as code and reviews none for security: the issue's two tables say the rule, Dev
+  builds and tests it. The prototype's stand-in takes on no new rule either: it puts a save into the sample and
+  answers with the state a lever names (saved, refused with its kind, failed, empty, loading).
+- The access rules Design already wrote, with their tests, and what the stand-in decides today stay until Dev's test
+  of that record exists. Dev says so in a comment on the record's issue («Dev's test: `<path>`»); the rule then leaves
+  with the design's next version, by the owner's word, and Design keeps only what draws the role's screen.
+- A part that takes a kind and the server's sentence shows its own words for a kind it knows and the sentence only for
+  a kind it has no words for, never both; what happened on the way to the page has a property of its own.
