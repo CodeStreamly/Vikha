@@ -16,8 +16,9 @@ import { paymentSave } from './paymentBodies.ts';
 import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
-import { authorOf } from '../application/author.ts';
-import { accessIn, namingAccessIn, NamingRefusedError } from './rights.ts';
+import { authorOf, type Asker } from '../application/author.ts';
+import { keepSettings, readSettings, type SettingsSources } from '../application/sharedSettings.ts';
+import { accessIn, askerIn, namingAccessIn, NamingRefusedError } from './rights.ts';
 
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
@@ -103,18 +104,24 @@ async function rate(c: Ctx, services: Services): Promise<Response> {
   }
 }
 
+/** Where the settings are read and kept, and who asks. */
+function settingsOf(c: Ctx, services: Services): readonly [SettingsSources, Asker] {
+  const { settings, plan, workspace } = services;
+  return [{ settings, plans: plan, copy: workspace }, askerIn(c, services)];
+}
+
 /** The settings, kept for everyone over the version the page read; answered with their new version, or 400 with why not. */
-function keepSettings(c: Ctx, services: Services): Promise<Response> {
+function settingsKept(c: Ctx, services: Services): Promise<Response> {
   const refused = (error: unknown): string | null =>
     isMalformed(error) || error instanceof RangeError || error instanceof RefusedError ? firstLine(error) : null;
   return withBody(c, MAX_BODY, (text) =>
-    refusing(c, async () => ({ ...(await services.settings.keep(...settingsSave(text))) }), refused),
+    refusing(c, async () => ({ ...(await keepSettings(...settingsOf(c, services), settingsSave(text))) }), refused),
   );
 }
 
-/** The settings kept and their version; both null before anyone saved any. */
-async function keptSettings(c: Ctx, services: Services): Promise<Response> {
-  const kept = await services.settings.read();
+/** The settings kept, as the person may see them, and their version; both null before anyone saved any. */
+async function settingsRead(c: Ctx, services: Services): Promise<Response> {
+  const kept = await readSettings(...settingsOf(c, services));
   return json(c, 200, { settings: kept?.settings ?? null, version: kept?.version ?? null });
 }
 
@@ -190,8 +197,8 @@ function recordRoutes(app: Hono<Bound>): void {
 
 /** The routes that write, and the rates. */
 export function moneyRoutes(app: Hono<Bound>, services: Services): void {
-  app.get('/api/settings', (c) => keptSettings(c, servicesIn(c)));
-  app.put('/api/settings', (c) => keepSettings(c, servicesIn(c)));
+  app.get('/api/settings', (c) => settingsRead(c, servicesIn(c)));
+  app.put('/api/settings', (c) => settingsKept(c, servicesIn(c)));
   recordRoutes(app);
   app.get('/api/rates', (c) => rate(c, services));
   app.post('/api/errors', (c) => pageError(c, services));

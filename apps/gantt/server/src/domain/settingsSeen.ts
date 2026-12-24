@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The workspace's settings as a person may see them, and a save by one who sees a part of them.
+ *
+ * @remarks
+ * The shared settings name projects (their order, the ones switched off, their deadlines' mode) and people (their
+ * order, the ones switched off, their hours a month). One limited to some projects gets the entries of the projects
+ * they see and of the people the plan shows them; a person's hours are the load area's, and their own. Every other
+ * setting is everyone's. An automation for a project is seen with that project, one for every project by all.
+ *
+ * @security everyone in the workspace - what is left out is never lost or set by a save: it stays as it was kept
+ */
+import type { Access, GanttPlan, Settings, SettingValue, WorkspaceAutomation } from '@vikha/domain';
+import { isProjectReached, type Viewer } from './seen.ts';
+
+/** Whose an entry of a setting is: a project's, a person's, or a person's with how long they work. */
+type Owned = 'project' | 'person' | 'hours';
+
+/** The settings whose entries are each of one project or person: a list of ids, or values by id. */
+const OWNED: ReadonlyMap<string, Owned> = new Map([
+  ['hiddenProjects', 'project'],
+  ['priorities', 'project'],
+  ['deadlines', 'project'],
+  ['hiddenPeople', 'person'],
+  ['peopleOrder', 'person'],
+  ['people', 'hours'],
+]);
+
+/** Whether the entry of this id is seen. */
+type Sight = (owned: Owned, id: string) => boolean;
+
+/** What this person sees of the settings, on the plan already narrowed to them. */
+export function sightOf({ access, person }: Viewer, plan: Pick<GanttPlan, 'people'>): Sight {
+  const people = new Set(plan.people.map(({ id }) => id));
+  const isPersonSeen = (id: string): boolean => access.projects === 'all' || people.has(id) || id === person;
+  return (owned, id) => {
+    if (owned === 'project') return isProjectReached(access.projects, id);
+    return isPersonSeen(id) && (owned === 'person' || access.areas.load !== 'none' || id === person);
+  };
+}
+
+/** The value with only the entries of these ids; one that holds no entries as it is. */
+function entriesOf(value: SettingValue, isKept: (id: string) => boolean): SettingValue {
+  if (Array.isArray(value)) return value.filter((id) => typeof id === 'string' && isKept(id));
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).filter(([id]) => isKept(id)));
+}
+
+/** The settings with only the entries this keeps, by whose each is. */
+function narrowed(settings: Settings, isKept: Sight): Settings {
+  const parts = Object.entries(settings).map(([key, value]): [string, SettingValue] => {
+    const owned = OWNED.get(key);
+    return [key, owned === undefined ? value : entriesOf(value, (id) => isKept(owned, id))];
+  });
+  return Object.fromEntries(parts);
+}
+
+/** The shared settings as one with this sight sees them. */
+export function settingsSeen(settings: Settings, sight: Sight): Settings {
+  return narrowed(settings, sight);
+}
+
+/** The entries of both, the first's before the second's; the first alone when they are not of one kind. */
+function joined(one: SettingValue | undefined, other: SettingValue): SettingValue {
+  if (one === undefined) return other;
+  if (Array.isArray(one)) return Array.isArray(other) ? [...one, ...other] : one;
+  const isBoth = [one, other].every((value) => typeof value === 'object' && value !== null);
+  return isBoth && !Array.isArray(other) ? Object.assign({}, one, other) : one;
+}
+
+/** The settings a save asks for, by one with this sight: the entries they do not see stay as kept. */
+export function settingsAsked(asked: Settings, kept: Settings, sight: Sight): Settings {
+  const unseen = narrowed(kept, (owned, id) => !sight(owned, id));
+  const left = Object.entries(unseen).filter(([key]) => OWNED.has(key));
+  const seen = narrowed(asked, sight);
+  return { ...seen, ...Object.fromEntries(left.map(([key, value]) => [key, joined(seen[key], value)])) };
+}
+
+/** Whether one seeing these projects sees the automation: one for every project, or for one of theirs. */
+function isAutomationSeen(projects: Access['projects'], { project }: WorkspaceAutomation): boolean {
+  return project === null || isProjectReached(projects, project);
+}
+
+/** The automations one seeing these projects sees. */
+export function automationsSeen(
+  automations: readonly WorkspaceAutomation[],
+  projects: Access['projects'],
+): WorkspaceAutomation[] {
+  return automations.filter((one) => isAutomationSeen(projects, one));
+}
+
+/** The automations a save asks for, by one seeing these projects: the ones they do not see stay as kept, after them. */
+export function automationsAsked(
+  asked: readonly WorkspaceAutomation[],
+  kept: readonly WorkspaceAutomation[],
+  projects: Access['projects'],
+): WorkspaceAutomation[] {
+  return [...automationsSeen(asked, projects), ...kept.filter((one) => !isAutomationSeen(projects, one))];
+}

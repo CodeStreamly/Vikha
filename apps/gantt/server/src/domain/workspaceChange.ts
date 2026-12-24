@@ -14,8 +14,16 @@
  * @knownIssue scope - nothing runs the automations or the AI yet: their settings are kept and shown, and take effect
  * once the parts that run them exist. (#95, #164)
  */
-import { askedOf, FIXED_PARTS, type FixedPart, type WorkspaceChange, type WorkspaceProblems } from '@vikha/domain';
+import {
+  askedOf,
+  FIXED_PARTS,
+  type Access,
+  type FixedPart,
+  type WorkspaceChange,
+  type WorkspaceProblems,
+} from '@vikha/domain';
 import { RefusedError } from './recording.ts';
+import { automationsAsked } from './settingsSeen.ts';
 import { NotOwnerError, roleIn, type TrackerSettings, type Workspace, type WorkspaceSettings } from './workspace.ts';
 
 /** What the copy's environment sets for the workspace held, by part: the value it runs on. */
@@ -119,13 +127,16 @@ export function changedWorkspace(held: Workspace, change: WorkspaceChange, fixed
 }
 
 /**
- * A save from the workspace's settings window by the person with this email, as an edit of the workspace.
+ * A save from the workspace's settings window by the person with this email, who sees these projects, as an edit of
+ * the workspace; the automations of a project they do not see stay as they were.
  *
  * @throws NotOwnerError when someone but the owner points time off at another calendar; RefusedError as
  * {@link changedWorkspace} does.
  */
-export function settingsSaved(change: WorkspaceChange, by: string): WorkspaceEdit {
+export function settingsSaved(sent: WorkspaceChange, by: string, projects: Access['projects']): WorkspaceEdit {
   return (held, fixed) => {
+    const automations = automationsAsked(sent.automations, held.settings.automations ?? [], projects);
+    const change = { ...sent, automations };
     if (movesTheCalendar(held, change, fixed) && roleIn(held.settings, by) !== 'owner') {
       throw new NotOwnerError("Only the workspace's owner changes the calendar time off is read from");
     }

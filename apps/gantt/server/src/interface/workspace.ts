@@ -71,7 +71,8 @@ function saved(c: Ctx, services: Services): Promise<Response> {
     const person = askingPerson(c, services);
     if (person === null) return json(c, 401, { error: 'Enter first' });
     const [change, why] = workspaceSave(text);
-    await services.workspace.change(change, { by: person.email.toLowerCase(), ...why });
+    const { projects } = accessIn(c, services);
+    await services.workspace.change(change, { by: person.email.toLowerCase(), ...why }, projects);
     return viewed(c, services);
   });
 }

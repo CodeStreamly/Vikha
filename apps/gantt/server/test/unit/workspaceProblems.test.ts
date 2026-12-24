@@ -28,7 +28,7 @@ test('AC6: a save of an admin’s e-mail is kept with who and why, and the setti
   const draft = { settings: makeWorkspaceSettings({ owner: makeEmail('nadia') }) };
   const { copy, store } = await openKeptCopy(draft);
   const problems = { to: 'email', email: makeEmail('help') } as const;
-  await copy.change(makeWorkspaceChange({ token: 'token-2', problems }), makeEntry());
+  await copy.change(makeWorkspaceChange({ token: 'token-2', problems }), makeEntry(), 'all');
   const view = await workspaceView(copy, ROLE_TEMPLATES.owner);
   assert.deepEqual([store.kept?.settings.problems, store.log, view?.problems], [problems, [makeEntry()], problems]);
 });

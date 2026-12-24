@@ -4,7 +4,7 @@
  * What the page sends in a request body, validated strictly at the boundary.
  */
 import { randomUUID } from 'node:crypto';
-import { ACCESS_AREAS, type CostChange, type GanttCost, type WorkspaceMember } from '@vikha/domain';
+import { ACCESS_AREAS, type CostChange, type GanttCost, type Settings, type WorkspaceMember } from '@vikha/domain';
 import { z } from 'zod';
 import type { AgentRights } from '../domain/access.ts';
 import { scrub } from '../application/scrub.ts';
@@ -32,7 +32,7 @@ const COST_CHANGE = z.object({ action: z.enum(['cost.add', 'cost.edit', 'cost.de
 
 /** A settings save: the document and the version the page read (null when there was none). */
 const SETTINGS_SAVE = z
-  .object({ settings: z.record(z.string(), z.unknown()), version: z.number().int().min(1).nullable() })
+  .object({ settings: z.record(z.string(), z.json()), version: z.number().int().min(1).nullable() })
   .strict();
 
 /** A procurement as the window sends it. */
@@ -166,10 +166,10 @@ export function updateVersion(text: string): string {
   return read(UPDATE, text).version;
 }
 
-/** The settings document of a save, as JSON text for the store to validate, and the version the page read. */
-export function settingsSave(text: string): readonly [string, number | null] {
-  const sent = read(SETTINGS_SAVE, text);
-  return [JSON.stringify(sent.settings), sent.version];
+/** The settings of a save, for the store to validate, and the version the page read. */
+export function settingsSave(text: string): { readonly settings: Settings; readonly seen: number | null } {
+  const { settings, version } = read(SETTINGS_SAVE, text);
+  return { settings, seen: version };
 }
 
 /** The procurement and the change of a procurement's save. */

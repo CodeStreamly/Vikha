@@ -12,6 +12,7 @@
  */
 import { FIXED_PARTS, type Access, type WorkspaceProblems, type WorkspaceView } from '@vikha/domain';
 import { holdsExample } from '../domain/example.ts';
+import { automationsSeen } from '../domain/settingsSeen.ts';
 import type { Team } from '../domain/team.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { Fixed } from '../domain/workspaceChange.ts';
@@ -61,7 +62,7 @@ export async function workspaceView(copy: HeldCopy, access: Access): Promise<Ans
     timezone: team.timezone,
     team: access.areas.people === 'none' ? [] : team.members.map(({ id, name, email }) => ({ id, name, email })),
     ai: ai ?? null,
-    automations: automations ?? [],
+    automations: automationsSeen(automations ?? [], access.projects),
     problems: problemsIn(copy),
     fixed: FIXED_PARTS.filter((part) => fixed[part] !== undefined),
     example: holdsExample(workspace.settings),

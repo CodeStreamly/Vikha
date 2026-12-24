@@ -7,7 +7,8 @@
  * @remarks
  * What is digested is narrowed as each route narrows its answer: the plan to what the person may see (`seen.ts`), the
  * workspace's settings to the settings area, the members to the people area, the connected AI clients to those who may
- * edit the settings; the shared settings and where problems go are everyone's in the workspace. The keys are put in one
+ * edit the settings; the shared settings are everyone's but for the entries of what they do not see (`settingsSeen.ts`), and where
+ * problems go is everyone's. The keys are put in one
  * order, so the same things read back from the database in another order make the same mark.
  *
  * @security every follower - what a person may not see never changes their mark, so it cannot tell them of it
@@ -17,6 +18,7 @@ import type { Connection } from './access.ts';
 import type { KeptSettings } from './conflict.ts';
 import { byText } from './days.ts';
 import { builtSeen, type Built, type Viewer } from './seen.ts';
+import { settingsSeen, sightOf } from './settingsSeen.ts';
 
 /** What the workspace holds that a page shows. */
 export interface Shown {
@@ -47,8 +49,10 @@ function inOrder(_key: string, value: unknown): unknown {
 export function seenMark(shown: Shown, viewer: Viewer, digest: (text: string) => string): string {
   const { name, built, settings, workspace, problems, members, connections } = shown;
   const { access } = viewer;
+  const plan = builtSeen(built, viewer);
+  const shared = settings && { ...settings, settings: settingsSeen(settings.settings, sightOf(viewer, plan.plan)) };
   const seen = {
-    ...{ name, settings, problems, built: builtSeen(built, viewer) },
+    ...{ name, settings: shared, problems, built: plan },
     workspace: access.areas.settings === 'none' ? null : workspace,
     members: access.areas.people === 'none' ? null : members,
     connections: access.areas.settings === 'edit' ? connections.map(clientSeen) : null,

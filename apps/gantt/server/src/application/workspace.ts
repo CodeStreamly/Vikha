@@ -22,7 +22,7 @@ import { settingsSaved, type WorkspaceEdit } from '../domain/workspaceChange.ts'
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
 import type { AskedName, WorkspaceEntry } from './workspacePorts.ts';
-import { Serial, type WorkspaceChange } from '@vikha/domain';
+import { Serial, type Access, type WorkspaceChange } from '@vikha/domain';
 
 /** The copy's workspace, its parts, and what changes it. */
 export class CopyWorkspace implements EntryDoor {
@@ -200,13 +200,13 @@ export class CopyWorkspace implements EntryDoor {
   }
 
   /**
-   * Keep the workspace's settings as a save from its window sets them, logged with who and why, and hold it.
+   * Keep the workspace's settings as a save from its window by one who sees these projects sets them, logged with who and why, and hold it.
    *
    * @throws RefusedError when there is no workspace, or the change sets what the copy's environment sets;
    * NotOwnerError when someone but the owner points time off at another calendar.
    */
-  change(change: WorkspaceChange, entry: WorkspaceEntry): Promise<Workspace> {
-    return this.edit(settingsSaved(change, entry.by), entry);
+  change(change: WorkspaceChange, entry: WorkspaceEntry, projects: Access['projects']): Promise<Workspace> {
+    return this.edit(settingsSaved(change, entry.by, projects), entry);
   }
 
   /**
