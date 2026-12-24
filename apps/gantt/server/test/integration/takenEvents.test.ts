@@ -5,11 +5,12 @@
  * time off that began with it; two servers at once, each workspace apart, and what the way back refuses.
  */
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { sql } from 'kysely';
 import { test } from 'vitest';
 import { RefusedError } from '../../src/domain/recording.ts';
 import type { TakenIn } from '../../src/domain/takingIn.ts';
-import { migrate } from '../../src/infrastructure/database/connection.ts';
+import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
@@ -19,6 +20,7 @@ import {
   newerThan,
   queriesOf,
   rollBack,
+  runFile,
   twoWorkspaces,
   withMigrated,
   withWorkspace,
@@ -94,7 +96,7 @@ test('a calendar read before the minute was kept has none, and gets it at its ne
     const store = new DbTakenEvents(db, COPY_WORKSPACE);
     await store.take(KEY, [makeTaken('a')], AT);
     for (const file of [...newerThan(READ_AT), READ_AT]) await rollBack(db, file);
-    await migrate(db);
+    for (const file of [READ_AT, ...newerThan(READ_AT).reverse()]) await runFile(db, join(MIGRATIONS, file));
     const [before] = [await store.taken(KEY)];
     await store.take(KEY, [], '2026-12-03T14:20');
     assert.deepEqual(

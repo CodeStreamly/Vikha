@@ -5,18 +5,20 @@
  * version they were opened at; the log's checks; and the rollback that stops while such a line is kept.
  */
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { sql } from 'kysely';
 import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
 import type { TermsStep } from '../../src/application/ports.ts';
 import { termsOf, type StoredTerms } from '../../src/domain/stored.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
+import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { makeLogEntry, makeReceipt } from '../factories.ts';
 import { makeKnown, makeProjectStep } from '../projects.ts';
 import { importedDoc, storedPayment } from '../support.ts';
-import { COPY_WORKSPACE, newerThan, rollBack, withWorkspace } from './databases.ts';
+import { COPY_WORKSPACE, newerThan, rollBack, runFile, withWorkspace } from './databases.ts';
 
 /** The migration that keeps the terms before a change. */
 const MIGRATION = '20261222142436_payment_changes.sql';
@@ -128,6 +130,7 @@ test('AC4: the rollback stops while a change of a payment is kept, and the line 
     await assert.rejects(rollBack(db, MIGRATION), {
       message: 'the payments log holds changes of payments; keep this migration while any exists',
     });
+    for (const file of newerThan(MIGRATION).reverse()) await runFile(db, join(MIGRATIONS, file));
     assert.deepEqual((await store.get('PL-1'))?.log, [editOf('PL-1')]);
   });
 }, 120_000);

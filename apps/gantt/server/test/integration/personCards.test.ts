@@ -6,11 +6,13 @@
  * delete of the workspace taking them, and what the database itself refuses.
  */
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { changedCard, type CardSent, type ChangedCard, type KeptCard } from '../../src/domain/keepingCards.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
+import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { DbCards } from '../../src/infrastructure/database/personCards.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -29,6 +31,7 @@ import {
   newerThan,
   queriesOf,
   rollBack,
+  runFile,
   twoWorkspaces,
   withMigrated,
   withWorkspace,
@@ -183,22 +186,24 @@ test('#426: the rollback of the days of leave stops once any were set, ones take
 
 test('#425: the rollback of the countries stops once any was set, one taken back since too', async () => {
   await withWorkspace(async (db) => {
-    for (const file of newerThan(PUBLIC_HOLIDAYS)) await rollBack(db, file);
     const store = new DbCards(db, COPY_WORKSPACE);
     await store.change({ id: 'dev-1', seen: 0 }, changedTo({ countries: [makeCountry()] }));
+    for (const file of newerThan(PUBLIC_HOLIDAYS)) await rollBack(db, file);
     const message = 'person_cards holds a country somebody set; keep this migration while any was';
     await assert.rejects(rollBack(db, PUBLIC_HOLIDAYS), { message });
+    for (const file of newerThan(PUBLIC_HOLIDAYS).reverse()) await runFile(db, join(MIGRATIONS, file));
     await store.change({ id: 'dev-1', seen: 1 }, changedTo({ countries: [] }));
+    for (const file of newerThan(PUBLIC_HOLIDAYS)) await rollBack(db, file);
     await assert.rejects(rollBack(db, PUBLIC_HOLIDAYS), { message });
   });
 }, 120_000);
 
 test('#424: the rollback of the weeks stops once any was set, then a card is as it was without them', async () => {
   await withWorkspace(async (db) => {
-    for (const file of newerThan(PERSON_WEEKS)) await rollBack(db, file);
     const store = new DbCards(db, COPY_WORKSPACE);
     await store.change({ id: 'dev-1', seen: 0 }, changedTo({ weeks: [makeWeek()] }));
     await store.change({ id: 'dev-1', seen: 1 }, changedTo({ weeks: [] }));
+    for (const file of newerThan(PERSON_WEEKS)) await rollBack(db, file);
     const message = 'person_cards holds a working week somebody set; keep this migration while any was';
     await assert.rejects(rollBack(db, PERSON_WEEKS), { message });
     await sql`delete from person_cards`.execute(db);
@@ -211,8 +216,8 @@ test('#424: the rollback of the weeks stops once any was set, then a card is as 
 
 test('the rollback stops while any card or note is kept, then drops the three tables', async () => {
   await withWorkspace(async (db) => {
-    for (const file of newerThan(PERSON_CARDS)) await rollBack(db, file);
     await new DbCards(db, COPY_WORKSPACE).change({ id: 'dev-1', seen: 0 }, changedTo());
+    for (const file of newerThan(PERSON_CARDS)) await rollBack(db, file);
     const kept = (what: string) => ({ message: `${what}; keep this migration while any exists` });
     await assert.rejects(rollBack(db, PERSON_CARDS), kept("person_cards holds somebody's card"));
     await sql`delete from person_cards`.execute(db);
