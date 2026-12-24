@@ -28,10 +28,7 @@ export const PICK_PAGE = '/?pick=workspace';
 /** The window the list mounts into, and the first visit's screen after it. */
 type PickHost = Parameters<typeof mountSignInHere>[0];
 
-/**
- * Whose the list is: the name and address it says (no address when entered by name), and whether they may make a
- * workspace.
- */
+/** Whose the list is: their name, their address (none when entered by name), whether they may make a workspace. */
 interface Whose extends Pick<WaitingAccount, 'name' | 'canAdd'> {
   readonly email: string | null;
 }
@@ -134,6 +131,7 @@ async function hasOpenedOnly(deps: PickDeps, rows: readonly WorkspaceRow[], go: 
  * sign-in with another account was refused leaves the address, so it is not said later over something else.
  *
  * @knownIssue design - the list has no place to say why signing in with another account came to nothing (#469)
+ * @knownIssue defect - one whose only workspace opens with no list is told that reason nowhere (#614)
  */
 export async function mountPick(window: PickHost, deps: PickDeps): Promise<void> {
   const { rows } = deps;
