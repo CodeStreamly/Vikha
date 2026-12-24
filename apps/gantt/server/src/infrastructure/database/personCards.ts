@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The cards of a workspace's people, in the database: one row each as it stands now, and one row a change of it. */
 import { AGREEMENT_FIELDS } from '@vikha/domain';
-import { sql, type Insertable, type Selectable } from 'kysely';
+import { sql, type Insertable, type RawBuilder, type Selectable, type SqlBool } from 'kysely';
 import { z } from 'zod';
 import type { CardsStore, Opened } from '../../application/ports.ts';
 import { unchangedSince } from '../../domain/conflict.ts';
@@ -56,24 +56,20 @@ function cardRow({ card }: ChangedCard): Omit<Insertable<Database['person_cards'
   return { role, email, chat, time_zone: tz, contract, ...days, terms, ...set, leave_days: card.leave?.days ?? null };
 }
 
-/** The histories of the workspace's cards (of this person's when one is given), each in order, by the person. */
-async function logs(
-  { db, scope }: In,
-  person: string | null = null,
-): Promise<ReadonlyMap<string, readonly CardStep[]>> {
+/** The histories of the workspace's cards whose person is asked for, each in order, by the person. */
+async function logs({ db, scope }: In, asked: RawBuilder<SqlBool>): Promise<ReadonlyMap<string, readonly CardStep[]>> {
   const all = db.selectFrom('person_card_log').where('workspace_id', '=', scope);
-  const asked = person === null ? all : all.where('person', '=', person);
-  const lines = asked.select(['person', 'at', 'by_person', 'action', 'summary', 'comment', 'fields_before']);
+  const lines = all.where(asked).select(['person', 'at', 'by_person', 'action', 'summary', 'comment', 'fields_before']);
   const rows = await lines.orderBy('person').orderBy('position').execute();
   return linesBy(rows, (row) => row.person, stepOf);
 }
 
 /** The workspace's cards (this person's alone when one is given), by the person, each with its history. */
 async function cards(at: In, person: string | null = null): Promise<KeptCard[]> {
+  const asked = person === null ? sql<SqlBool>`true` : sql<SqlBool>`person = ${person}`;
   const all = at.db.selectFrom('person_cards').where('workspace_id', '=', at.scope);
-  const asked = person === null ? all : all.where('person', '=', person);
-  const rows = asked.selectAll().orderBy('person').execute();
-  const [kept, byPerson] = await Promise.all([rows, logs(at, person)]);
+  const rows = all.where(asked).selectAll().orderBy('person').execute();
+  const [kept, byPerson] = await Promise.all([rows, logs(at, asked)]);
   return kept.map((row) => cardOf(row, byPerson.get(row.person) ?? []));
 }
 

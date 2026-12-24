@@ -22,7 +22,7 @@ export function holdsExample(settings: WorkspaceSettings): boolean {
 /** The workspace's team with its owner alone, by either of their addresses, none of the example's time off theirs. */
 function ownerAlone(settings: WorkspaceSettings): TeamToml {
   const { team = {} } = settings;
-  const people = (team.person ?? []).filter(({ email = '' }) => roleIn(settings, email) === 'owner');
+  const people = (team.person ?? []).filter(({ email }) => email !== undefined && roleIn(settings, email) === 'owner');
   return { ...team, person: people.map((person) => ({ ...person, away: [] })) };
 }
 

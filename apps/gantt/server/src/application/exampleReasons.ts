@@ -20,5 +20,5 @@ export function reasonOf(span: DemoSpan): string {
 
 /** Whether the time off is the example's: asked for with it, whatever was made of it since. */
 export function isOfExample({ log }: KeptTimeOff): boolean {
-  return new RegExp(EXAMPLE_REASON, 'u').test(log[0]?.comment ?? '');
+  return log[0]?.comment.search(EXAMPLE_REASON) === 0;
 }

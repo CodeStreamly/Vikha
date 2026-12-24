@@ -57,7 +57,7 @@ export function studioCards(day: string): readonly DemoCard[] {
   return people
     .filter(([person]) => person !== seat)
     .map(([person, name, email, , role]) => {
-      const chat = `@${name.replace(/ .*$/u, '').toLowerCase()}`;
+      const chat = `@${name.replace(/ .*/u, '').toLowerCase()}`;
       const contacts = { role: role.charAt(0).toUpperCase() + role.slice(1), email, chat, tz: timezone };
       const days = { weeks: weeks.get(person) ?? [], countries: countries.get(person) ?? [], leave: { days: LEAVE } };
       return { person, card: { ...contacts, ...agreements.get(person), ...days } };

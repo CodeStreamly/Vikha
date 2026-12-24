@@ -94,7 +94,7 @@ export async function withRecords(built: GanttPlan, sources: RecordSources, now:
   const told = new Set([...got.payments, ...got.unplaced].map(({ id }) => id));
   const logs = stored.flatMap(({ id, log }) => (told.has(id) ? log : []));
   const stamps = [finance.since, ...logs.map(({ at }) => at)];
-  const asOf = stamps.reduce((a, b) => (b > a ? b : a));
+  const asOf = stamps.toSorted().reduceRight((latest) => latest);
   const withPayments: GanttPlan = { ...plan, payments: got.payments, finance: got.finance, paymentsAsOf: asOf };
   if (got.unplaced.length > 0) withPayments.unplaced = got.unplaced;
   return { plan: withPayments, notes: got.gaps.map((gap) => `${PAYMENTS_NOTE}${gap}`) };
