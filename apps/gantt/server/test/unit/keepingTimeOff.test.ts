@@ -1,0 +1,221 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Keeping time off (#423): who may ask, enter, decide, change and take back, where the time off then stands, and what
+ * its history keeps.
+ *
+ * @remarks
+ * Dana (`dev-1`) is a member and Pat (`pm-1`) may edit time off; now is 14:05 on 3 Dec 2026 (`test/timeOff.ts`).
+ */
+import assert from 'node:assert/strict';
+import { ROLE_TEMPLATES, type KeptTimeOff, type TimeOffAction } from '@vikha/domain';
+import { test } from 'vitest';
+import { DecisionRefusedError } from '../../src/domain/deciding.ts';
+import { movedTimeOff, type TimeOffMaking, type TimeOffSent } from '../../src/domain/keepingTimeOff.ts';
+import { RefusedError } from '../../src/domain/recording.ts';
+import { makeDeciding, makeKeptTimeOff, makeMaking, makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
+
+/** The time off as kept once approved by Pat. */
+function makeApproved(over: Partial<KeptTimeOff> = {}): KeptTimeOff {
+  return makeKeptTimeOff({ state: 'approved', by: 'pm-1', ...over });
+}
+
+/** Why this change of the time off is refused, with whether for want of the right to it; null when it is taken. */
+function refusal(held: KeptTimeOff | null, making: TimeOffMaking, sent = makeSentTimeOff()): [boolean, string] | null {
+  try {
+    movedTimeOff(held, sent, making);
+    return null;
+  } catch (error: unknown) {
+    assert.ok(error instanceof DecisionRefusedError || error instanceof RefusedError);
+    return [error instanceof DecisionRefusedError, error.message];
+  }
+}
+
+/** What asking for these days is refused with. */
+function askedFor(over: Partial<TimeOffSent>): string | undefined {
+  return refusal(null, makeMaking('timeOff.ask'), makeSentTimeOff(over))?.[1];
+}
+
+/** Whether each action on this time off is refused as one that does not fit where it stands. */
+function unfitting(held: KeptTimeOff | null, actions: readonly TimeOffAction[]): boolean[] {
+  const sent = makeSentTimeOff({ reason: 'We ship that week' });
+  return actions.map((action) => refusal(held, makeDeciding(action), sent)?.[0] === false);
+}
+
+/** Every action on time off already kept. */
+const ON_KEPT = ['timeOff.approve', 'timeOff.decline', 'timeOff.edit', 'timeOff.withdraw'] as const;
+
+test('AC1: what a person asks for waits, with the day it was asked and nobody deciding yet', () => {
+  const { off, step } = movedTimeOff(null, makeSentTimeOff({ note: ' Trip ', reason: 'x' }), makeMaking('timeOff.ask'));
+  assert.deepEqual({ id: makeKeptTimeOff().id, log: [], ...off }, makeKeptTimeOff());
+  assert.deepEqual([off.state, off.note, off.reason, off.asked, off.by], ['asked', 'Trip', '', '2026-12-03', null]);
+  assert.deepEqual(step, { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-03T14:05' });
+});
+
+test('AC1: hours are of one day, above zero and at most eight, kept to a hundredth', () => {
+  const day = { from: '2026-12-07', to: '2026-12-07' };
+  const asked = (hours: number): unknown =>
+    movedTimeOff(null, makeSentTimeOff({ ...day, hours }), makeMaking('timeOff.ask')).off.hours;
+  assert.deepEqual([asked(8), asked(1.234)], [8, 1.23]);
+  const range = 'the hours of a day are above zero and at most 8';
+  assert.deepEqual(
+    [askedFor({ ...day, hours: 0 }), askedFor({ ...day, hours: 8.01 }), askedFor({ hours: 2 })],
+    [range, range, 'hours are of one day only'],
+  );
+});
+
+test('AC1: hours that round to nothing are not taken', () => {
+  assert.equal(askedFor({ to: '2026-12-07', hours: 0.001 }), 'the hours of a day are above zero and at most 8');
+});
+
+test('AC1: days that end before they start, are without end or carry too long a note are refused', () => {
+  assert.deepEqual(
+    [
+      askedFor({ to: '2026-12-06' }),
+      askedFor({ to: '2031-12-12' }),
+      askedFor({ note: 'a'.repeat(2001) }),
+      askedFor({ to: '2031-12-10' }),
+      askedFor({ note: 'a'.repeat(2000) }),
+    ],
+    [
+      'the last day cannot be before the first',
+      'time off is five years long at most',
+      'the note is up to 2000 characters',
+      undefined,
+      undefined,
+    ],
+  );
+});
+
+test('AC3: approving takes the days as they were asked for, whatever else is sent, and keeps who decided', () => {
+  const sent = makeSentTimeOff({ person: 'pm-1', to: '2026-12-31', note: 'Other' });
+  const { off, step } = movedTimeOff(makeKeptTimeOff(), sent, makeDeciding('timeOff.approve'));
+  assert.deepEqual({ id: makeKeptTimeOff().id, log: [], ...off }, makeApproved());
+  assert.equal('before' in step, false);
+});
+
+test('AC3: a decline keeps its reason, and is refused without one', () => {
+  const decline = makeDeciding('timeOff.decline');
+  const { off } = movedTimeOff(makeKeptTimeOff(), makeSentTimeOff({ reason: ' We ship that week ' }), decline);
+  assert.deepEqual([off.state, off.reason, off.by], ['declined', 'We ship that week', 'pm-1']);
+  const reasons = [' ', 'a'.repeat(2001)].map((reason) =>
+    refusal(makeKeptTimeOff(), decline, makeSentTimeOff({ reason })),
+  );
+  const said = [false, 'a decline needs its reason (up to 2000 characters)'];
+  assert.deepEqual(reasons, [said, said]);
+});
+
+test('AC4: one who may edit time off enters it for a person, approved at once by them', () => {
+  const { off } = movedTimeOff(null, makeSentTimeOff(), makeDeciding('timeOff.add'));
+  assert.deepEqual([off.person, off.state, off.by, off.asked], ['dev-1', 'approved', 'pm-1', '2026-12-03']);
+  assert.deepEqual(refusal(null, makeDeciding('timeOff.add'), makeSentTimeOff({ person: 'dev-9' })), [
+    false,
+    'who is away is not a person of the plan',
+  ]);
+});
+
+test('AC6: a change of approved days keeps what they were before it, and who changed them', () => {
+  const sent = makeSentTimeOff({ from: '2026-12-08', to: '2026-12-08', hours: 4, kind: 'sick', note: '' });
+  const { off, step } = movedTimeOff(makeApproved({ by: 'dev-1' }), sent, makeDeciding('timeOff.edit'));
+  assert.deepEqual([off.from, off.to, off.hours, off.kind, off.note], ['2026-12-08', '2026-12-08', 4, 'sick', '']);
+  assert.deepEqual([off.state, off.by, off.asked], ['approved', 'pm-1', '2026-12-03']);
+  const { from, to, hours, kind, note } = makeApproved();
+  assert.deepEqual(step.before, { from, to, hours, kind, note });
+});
+
+test('AC6: a change to days that do not fit is refused', () => {
+  const sent = makeSentTimeOff({ to: '2026-12-01' });
+  assert.deepEqual(refusal(makeApproved(), makeDeciding('timeOff.edit'), sent), [
+    false,
+    'the last day cannot be before the first',
+  ]);
+});
+
+test('AC6: a person takes back their own, waiting or approved, until its last day has passed', () => {
+  const back = makeMaking('timeOff.withdraw');
+  const { off } = movedTimeOff(makeApproved(), makeSentTimeOff(), back);
+  assert.deepEqual([off.state, off.by, off.to], ['withdrawn', 'pm-1', '2026-12-09']);
+  assert.equal(movedTimeOff(makeKeptTimeOff(), makeSentTimeOff(), back).off.by, null);
+  assert.deepEqual(
+    [refusal(makeApproved({ to: '2026-12-03' }), back), refusal(makeApproved({ to: '2026-12-02' }), back)],
+    [null, [true, 'These days have passed: ask one who may edit time off to change them']],
+  );
+});
+
+test('AC6: one who may edit time off deletes approved days of anybody, but declines what waits with a reason', () => {
+  const back = makeDeciding('timeOff.withdraw');
+  assert.equal(movedTimeOff(makeApproved({ to: '2026-12-02' }), makeSentTimeOff(), back).off.state, 'withdrawn');
+  assert.deepEqual(
+    [refusal(makeKeptTimeOff(), back), refusal(makeKeptTimeOff({ person: 'pm-1' }), back)],
+    [[false, 'it waits for a decision: decline it, saying why'], null],
+  );
+});
+
+test('AC7: a member decides on nothing, enters nothing and asks in nobody else’s name', () => {
+  const others = makeKeptTimeOff({ person: 'pm-1' });
+  const decides = 'Only one who may edit time off does this';
+  const answers = [
+    refusal(makeKeptTimeOff(), makeMaking('timeOff.approve')),
+    refusal(makeKeptTimeOff(), makeMaking('timeOff.decline')),
+    refusal(makeApproved(), makeMaking('timeOff.edit')),
+    refusal(null, makeMaking('timeOff.add')),
+    refusal(others, makeMaking('timeOff.withdraw')),
+  ];
+  assert.deepEqual(
+    answers,
+    Array.from({ length: 5 }, () => [true, decides]),
+  );
+  const inName = [true, 'A person asks for their own time off only'];
+  const pats = makeSentTimeOff({ person: 'pm-1' });
+  assert.deepEqual(
+    [refusal(null, makeMaking('timeOff.ask'), pats), refusal(null, makeDeciding('timeOff.ask'))],
+    [inName, inName],
+  );
+});
+
+test('AC7: a client does nothing here, whatever rights they were given', () => {
+  const client = { role: 'client' as const, access: ROLE_TEMPLATES.manager };
+  const said = [true, 'A client asks for no time off here'];
+  assert.deepEqual(
+    [
+      refusal(null, makeMaking('timeOff.ask', client)),
+      refusal(makeKeptTimeOff(), makeDeciding('timeOff.approve', client)),
+    ],
+    [said, said],
+  );
+});
+
+test('each action fits only where the time off stands', () => {
+  assert.deepEqual(unfitting(null, ON_KEPT), [true, true, true, true]);
+  assert.deepEqual(unfitting(makeKeptTimeOff({ person: 'pm-1' }), ON_KEPT), [false, false, true, false]);
+  assert.deepEqual(unfitting(makeApproved(), ON_KEPT), [true, true, false, false]);
+  assert.deepEqual(unfitting(makeKeptTimeOff({ state: 'declined' }), ON_KEPT), [true, true, true, true]);
+  assert.deepEqual(unfitting(makeKeptTimeOff({ state: 'withdrawn' }), ON_KEPT), [true, true, true, true]);
+  assert.deepEqual(unfitting(makeApproved(), ['timeOff.add']), [true]);
+});
+
+test('a refusal says where the time off stands, or that it is not kept', () => {
+  const approve = makeDeciding('timeOff.approve');
+  assert.deepEqual(
+    [refusal(makeApproved(), approve), refusal(null, approve)],
+    [
+      [false, 'this time off is approved: that cannot be done to it now'],
+      [false, 'this time off is not kept yet'],
+    ],
+  );
+});
+
+test('a change is by a person of the plan and says what it was', () => {
+  const [nobody, silent] = [{ by: 'dev-9' }, { summary: ' ' }].map((over) =>
+    refusal(null, makeMaking('timeOff.ask', { change: makeTimeOffChange('timeOff.ask', over) }), {
+      ...makeSentTimeOff({ person: 'by' in over ? 'dev-9' : 'dev-1' }),
+    }),
+  );
+  assert.deepEqual(
+    [nobody, silent],
+    [
+      [false, 'who enters it is not a person of the plan'],
+      [false, 'the change needs its summary (up to 500 characters)'],
+    ],
+  );
+});

@@ -3,6 +3,7 @@
 /** The tables of what people decided about the problems, each only ever added to, and of what they are known by. */
 import type { ColumnType, Generated } from 'kysely';
 import type { Picture } from '../../domain/profile.ts';
+import type { TimeOffTables } from './timeOffTables.ts';
 import type { ProjectTables } from './updateTables.ts';
 
 /** A decision: its place among all, who, when, in words and why. */
@@ -57,8 +58,8 @@ export interface ProfilesTable {
   updated_at: string | null;
 }
 
-/** The tables of the projects, of what was decided about their problems and of what people chose to be known by, by name. */
-export interface PlanTables extends ProjectTables {
+/** The tables of the projects, the time off, what was decided about problems and what people are known by, by name. */
+export interface PlanTables extends ProjectTables, TimeOffTables {
   problem_checks: ProblemChecksTable;
   problem_dismissals: ProblemDismissalsTable;
   item_marks: ItemMarksTable;

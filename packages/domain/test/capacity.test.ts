@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { loadOf } from '../src/load.ts';
-import type { GanttPerson, TimeOffEntry } from '../src/plan.ts';
+import type { GanttPerson } from '../src/plan.ts';
+import { TIME_OFF_STATES, type TimeOffEntry } from '../src/timeOff.ts';
 import { makeLoadRules, makePerson, makePlan, makeTimeOff } from './plans.ts';
 
 /** Dana's norm in the weeks of 30 Nov and 7 Dec 2026, with this time off and these hours a month. */
@@ -68,4 +69,16 @@ test('an absence that names no hours is whole days off, as one with none', () =>
   const away = { person: 'dana', from: '2026-12-09', to: '2026-12-10' };
   const week = loadOf({ today: '2026-12-03', items: [], timeOff: [away] }, makeLoadRules())(makePerson())('2026-12-07');
   assert.deepEqual([week.offDays, week.offHours, week.norm, week.logged], [2, 0, 24, 0]);
+});
+
+test('#423 AC1 AC3: only approved time off takes hours, whole days and part of one alike', () => {
+  const norms = (over: Partial<TimeOffEntry>): (number | undefined)[] =>
+    TIME_OFF_STATES.map((state) => normsOf([makeTimeOff({ state, ...over })])[1]);
+  assert.deepEqual(
+    [norms({}), norms({ hours: 2 })],
+    [
+      [40, 32, 40, 40],
+      [40, 38, 40, 40],
+    ],
+  );
 });

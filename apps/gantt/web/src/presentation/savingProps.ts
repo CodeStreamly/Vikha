@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What GanttApp saves through the server besides the settings: money, procurements, what the projects are called, what is
- * decided about the problems, and the viewer's own name and photo.
+ * decided about the problems, the time off, and the viewer's own name and photo.
  */
 import type { GanttAppProps } from '../../../design-system/index.d.ts';
 import { saveCost } from '../application/costs.ts';
@@ -22,12 +22,20 @@ interface SavingDeps extends SavingStores {
 export type SavingProps = Required<
   Pick<
     GanttAppProps,
-    'onPaymentSave' | 'getRate' | 'onCostSave' | 'onProjectSave' | 'onProblemSave' | 'onMarkSave' | 'onProfileSave'
+    | 'onPaymentSave'
+    | 'getRate'
+    | 'onCostSave'
+    | 'onProjectSave'
+    | 'onProblemSave'
+    | 'onMarkSave'
+    | 'onTimeOffSave'
+    | 'onProfileSave'
   >
 >;
 
 /** GanttApp's callbacks over these stores. */
-export function savingProps({ money, decisions, projects, profile, reporter }: SavingDeps): SavingProps {
+export function savingProps(deps: SavingDeps): SavingProps {
+  const { money, decisions, projects, timeOff, profile, reporter } = deps;
   const own = new ProfileKeeper(profile);
   return {
     onPaymentSave: (payment, change) => savePayment(money, payment, change),
@@ -36,12 +44,15 @@ export function savingProps({ money, decisions, projects, profile, reporter }: S
     onProjectSave: (project, change) => saveProject(projects, project, change),
     onProblemSave: (about, change) => saveDecision(decisions, about, change),
     onMarkSave: (mark, change) => decisions.mark(mark, change),
+    onTimeOffSave: (off, change) => timeOff.save(off, change),
     onProfileSave: (person, patch) => own.save(person, patch),
   };
 }
 
 /** Only what GanttApp saves through, of everything the page is made from. */
 export function savedThrough(deps: SavingProps): SavingProps {
-  const { onPaymentSave, getRate, onCostSave, onProjectSave, onProblemSave, onMarkSave, onProfileSave } = deps;
-  return { onPaymentSave, getRate, onCostSave, onProjectSave, onProblemSave, onMarkSave, onProfileSave };
+  const { onPaymentSave, getRate, onCostSave, onProjectSave, ...told } = deps;
+  const { onProblemSave, onMarkSave, onTimeOffSave, onProfileSave } = told;
+  const own = { onProblemSave, onMarkSave, onTimeOffSave, onProfileSave };
+  return { onPaymentSave, getRate, onCostSave, onProjectSave, ...own };
 }

@@ -5,17 +5,19 @@
  *
  * @remarks
  * The names and the weekly hours go to anyone who sees the plan, which carries them; the work email only with the
- * people area, the days away only with the time off area. A day's note may say why somebody is away, so it goes only
- * to one who may edit time off and to the person themselves.
+ * people area. A person's own days away always go to them, and a colleague's only with the time off area; what waits,
+ * where it stands and why somebody is away go only to one who may edit time off and to the person themselves.
  *
  * @security one who sees the plan but not the team's cards - no email, day away or note beyond their rights leaves
  */
 import type { GanttPlan, TimeOffEntry } from '@vikha/domain';
-import { isReasonSeen, type Viewer } from './seen.ts';
+import type { Viewer } from './seen.ts';
+import { isTimeOffWhole, timeOffSeen } from './seenTimeOff.ts';
 import { byId, type Team } from './team.ts';
 
-/** A day or days away; `note` only for one who may know why. */
-type AwaySeen = Pick<TimeOffEntry, 'from' | 'to' | 'hours'> & Partial<Pick<TimeOffEntry, 'note'>>;
+/** A day or days away; where they stand and why only for one who may know. */
+type AwaySeen = Pick<TimeOffEntry, 'from' | 'to' | 'hours'> &
+  Partial<Pick<TimeOffEntry, 'note' | 'kind' | 'state' | 'reason' | 'asked' | 'by'>>;
 
 /** A person of the plan; `email` (null: none known) and `timeOff` only for one who may see them. */
 export interface PersonSeen {
@@ -26,12 +28,25 @@ export interface PersonSeen {
   readonly timeOff?: readonly AwaySeen[];
 }
 
-/** The person's days away, each with its note when the viewer may know why. */
+/** Where time off stands and why, without what the days or their person's row already say. */
+function whyOf(away: Partial<TimeOffEntry>): Omit<AwaySeen, 'from' | 'to' | 'hours'> {
+  const why = { ...away };
+  delete why.id;
+  delete why.person;
+  delete why.log;
+  return why;
+}
+
+/** The person's days away, each saying where it stands and why when the viewer may know. */
 function awaySeen(plan: GanttPlan, id: string, viewer: Viewer): AwaySeen[] {
-  const isNoteSeen = isReasonSeen(viewer, id);
-  return plan.timeOff
-    .filter((away) => away.person === id)
-    .map(({ from, to, hours, note }) => ({ from, to, hours, ...(isNoteSeen ? { note } : {}) }));
+  const isWhole = isTimeOffWhole(viewer, id);
+  const own = plan.timeOff.filter((away) => away.person === id);
+  return timeOffSeen(own, viewer).map(({ from, to, hours, ...away }) => ({
+    from,
+    to,
+    hours,
+    ...(isWhole ? whyOf(away) : {}),
+  }));
 }
 
 /** The people of the plan in its order, each as the viewer may see them. */
@@ -43,7 +58,7 @@ export function peopleSeen(plan: GanttPlan, team: Team, viewer: Viewer): PersonS
     return {
       ...{ id, name, weekHours: norm },
       ...(people === 'none' ? {} : { email: email === '' ? null : email }),
-      ...(timeOff === 'none' ? {} : { timeOff: awaySeen(plan, id, viewer) }),
+      ...(timeOff === 'none' && viewer.person !== id ? {} : { timeOff: awaySeen(plan, id, viewer) }),
     };
   });
 }

@@ -9,7 +9,7 @@
  *
  * @security one who exports - a field nobody decided on reaches no file
  */
-import type { WorkspaceExport } from '@vikha/domain';
+import { TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_STATES, type WorkspaceExport } from '@vikha/domain';
 import { z } from 'zod';
 import { AI, AUTOMATIONS, TASK_STATUSES, TRACKER_FIELDS, TRACKER_STATUSES } from '../common/workspaceSettings.ts';
 import { COST, read } from './bodies.ts';
@@ -30,8 +30,19 @@ const NUMBER = z.number().nullable();
 /** A person of the plan. */
 const PERSON = z.object({ id: SAID, name: SAID, short: SAID, norm: z.number(), email: TEXT });
 
-/** Days away. */
-const AWAY = z.object({ person: SAID, from: SAID, to: SAID, note: SAID, hours: NUMBER });
+/** Days away; those kept in Vikha with where they stand, why and their history. */
+const AWAY = z.object({
+  ...{ person: SAID, from: SAID, to: SAID, note: SAID, hours: NUMBER },
+  id: SAID.exactOptional(),
+  kind: z.enum(TIME_OFF_KINDS).exactOptional(),
+  state: z.enum(TIME_OFF_STATES).exactOptional(),
+  reason: SAID.exactOptional(),
+  asked: SAID.exactOptional(),
+  by: TEXT.exactOptional(),
+  log: z
+    .array(z.object({ at: SAID, by: SAID, action: z.enum(TIME_OFF_ACTIONS), summary: SAID, comment: SAID }))
+    .exactOptional(),
+});
 
 /** A project and what it is called. */
 const PROJECT = z.object({

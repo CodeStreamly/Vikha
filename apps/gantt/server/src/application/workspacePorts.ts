@@ -3,6 +3,7 @@
 /** What keeping the copy's workspace needs from outside: the database's workspaces and the files beside them; `ports.ts` hands them on. */
 import type { AccessRole, GanttCost, GanttReceipt, ProblemRule, WorkspaceMember } from '@vikha/domain';
 import type { Newcomer } from '../domain/demo.ts';
+import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
 import type { Picture } from '../domain/profile.ts';
 import type { RawPayment, RawPaymentsDoc } from '../domain/raw.ts';
 import type { TeamToml } from '../domain/team.ts';
@@ -66,7 +67,10 @@ export interface ExampleRows {
   readonly payments: readonly string[];
   /** Its members' emails, lower case; what they chose to be known by goes with them. */
   readonly members: readonly string[];
-  /** Its procurements and what it decided about its problems: who recorded each, and the pattern of the reason they gave. */
+  /**
+   * Its procurements and what it decided about its problems: who recorded each, and the pattern of the reason they gave;
+   * its time off by the reason alone, since each person asked for their own.
+   */
   readonly recorded: RecordedBy;
 }
 
@@ -173,6 +177,12 @@ export interface DemoEvents {
   readonly costs: readonly DemoCost[];
 }
 
+/** Time off one of the studio's people asks for, and what the PM decides on it (null: it waits). */
+export interface DemoRequest {
+  readonly off: TimeOffSent;
+  readonly decided: 'approved' | 'declined' | null;
+}
+
 /** The invented studio a demo is filled with: one timeline, of which a day (`YYYY-MM-DD`) shows up to six months ahead. */
 export interface DemoContent {
   /** The id of the PM's seat: the newcomer takes it, and the demo's changes are theirs. */
@@ -183,6 +193,8 @@ export interface DemoContent {
   events(span: DemoSpan): DemoEvents;
   /** Who sees what besides the owner, the projects named as known on the day. */
   members(day: string): readonly DemoMember[];
+  /** The time off its people ask for on the day the demo is made. */
+  requests(day: string): readonly DemoRequest[];
   /** The rule of the check the studio switched off, and of the problem it said is not one. */
   readonly decided: { readonly off: ProblemRule; readonly dismissed: ProblemRule };
   /** The photos its people put in, each by their email. */

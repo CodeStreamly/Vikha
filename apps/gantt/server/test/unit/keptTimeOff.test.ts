@@ -1,0 +1,60 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Keeping time off through the use case (#423): judged on the plan as the one asking sees it, at the workspace's own
+ * time, over whichever workspace the copy holds.
+ *
+ * @remarks
+ * Dana (`dev-1`) is a member of a team with Pat (`pm-1`), who owns it; now is 14:05 on 9 Dec 2026, the last day of
+ * Dana's leave.
+ */
+import assert from 'node:assert/strict';
+import { ROLE_TEMPLATES, type KeptTimeOff, type TimeOffAction } from '@vikha/domain';
+import { test } from 'vitest';
+import { heldTimeOff, keepTimeOff, type TimeOffSources } from '../../src/application/keptTimeOff.ts';
+import { NotFoundError } from '../../src/application/money.ts';
+import { teamFrom } from '../../src/domain/team.ts';
+import { makeKeptWorkspace, makeNewcomer, makeSeedTeam, openCopy } from '../copying.ts';
+import { makeEmail } from '../factories.ts';
+import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
+import { makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts';
+import { makeWorkspaceSettings } from '../workspaces.ts';
+
+/** The workspace's time off, its plan showing what is kept. */
+function makeSources(timeOff: MemoryTimeOff): TimeOffSources {
+  const settings = makeWorkspaceSettings({ team: makeSeedTeam(), owner: makeEmail('pat') });
+  const copy = { held: () => makeKeptWorkspace({ settings }), team: async () => teamFrom(makeSeedTeam()) };
+  const { people } = makePeopleAway(['dev-1', 'pm-1']);
+  const last = async () => ({ plan: makeEmptyPlan({ people, timeOff: [...(await timeOff.all())] }), notes: [] });
+  return { plans: { last }, copy, clock: { minute: () => '2026-12-09T14:05' }, timeOff };
+}
+
+/** Dana, a member, doing this to the time off with this id (null: it begins). */
+function byDana(timeOff: MemoryTimeOff, action: TimeOffAction, id: string | null): Promise<KeptTimeOff> {
+  const asker = { access: ROLE_TEMPLATES.member, email: makeEmail() };
+  const who = { asker, role: 'member' as const, change: makeTimeOffChange(action) };
+  return keepTimeOff(makeSources(timeOff), { id, seen: 0, off: makeSentTimeOff() }, who);
+}
+
+test('AC1 AC6: a member asks today for their own, and takes back days whose last is today', async () => {
+  const timeOff = new MemoryTimeOff(makeKeptTimeOff({ id: 'own', state: 'approved', by: 'pm-1' }));
+  const [asked, back] = [await byDana(timeOff, 'timeOff.ask', null), await byDana(timeOff, 'timeOff.withdraw', 'own')];
+  assert.deepEqual([asked.state, asked.asked], ['asked', '2026-12-09']);
+  assert.deepEqual([back.state, back.log.map(({ at }) => at)], ['withdrawn', ['2026-12-09T14:05']]);
+});
+
+test('AC5: what a colleague asked for is not found by a member, and neither is what is not kept', async () => {
+  const timeOff = new MemoryTimeOff(makeKeptTimeOff({ id: 'pats', person: 'pm-1' }));
+  await assert.rejects(byDana(timeOff, 'timeOff.withdraw', 'pats'), new NotFoundError('pats'));
+  await assert.rejects(byDana(timeOff, 'timeOff.withdraw', 'none'), new NotFoundError('none'));
+});
+
+test('the time off served is of whichever workspace the copy holds at each call', async () => {
+  const { copy, timeOff } = await openCopy();
+  const held = heldTimeOff(copy);
+  await copy.welcome(makeNewcomer());
+  const step = { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-09T14:05' };
+  const { id } = await held.add({ off: makeKeptTimeOff(), step });
+  const moved = await held.move({ id, seen: 1 }, (kept) => ({ off: { ...kept, note: 'Later' }, step }));
+  assert.deepEqual([await held.all(), await timeOff.all()], [[moved], [moved]]);
+});

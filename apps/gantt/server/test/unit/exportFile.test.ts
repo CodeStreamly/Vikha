@@ -11,15 +11,18 @@ import { exported } from '../../src/domain/exporting.ts';
 import { exportRead } from '../../src/interface/exportFile.ts';
 import { makeMovedFrom, makeTwoProjectPlan, makeWorkspaceView } from '../exporting.ts';
 import { makeLogEntry } from '../factories.ts';
-import { makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
+import { makeDayAway, makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
+import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 
-/** A plan whose task, payment and procurement have every field one may have. */
+/** A plan whose task, payment, procurement and time off have every field one may have. */
 function makeFullPlan(): GanttPlan {
   const moved = { field: 'due', from: null, to: '2026-12-10', by: 'pm-1', at: '2026-12-01' } as const;
   const receipt = { date: '2026-12-02', amount: 400, invoice: 'A-1', rate: 1.1, rateSource: 'nbu' } as const;
   const logged = { ...receipt, currency: 'EUR' };
+  const asked = { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-01T10:00' };
   const bought = { at: '2026-12-01T10:00', by: 'pm-1', action: 'cost.add', summary: 'Added', comment: 'tool' } as const;
   return makeTwoProjectPlan({
+    timeOff: [makeDayAway(), makeKeptTimeOff({ log: [asked] }), makeKeptTimeOff({ state: 'approved', by: 'pm-1' })],
     items: [
       makeMilestone({ loe: true, invoice: true, blockedBy: ['AC-9'], history: [moved], labels: ['launch'] }),
       makeMilestone({ key: 'AC-2', blockedSince: '2026-12-01', blockedNote: 'Waits for the client' }),

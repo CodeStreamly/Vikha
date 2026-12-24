@@ -161,13 +161,13 @@ test('a fee of a plan with no payments yet names none', () => {
   assert.deepEqual([seen.payments, seen.costs?.map(({ payments }) => payments)], [undefined, [undefined, []]]);
 });
 
-test('why somebody is away is told to one who may edit time off and to the person themselves', () => {
+test('why somebody is away is told to one who may edit time off, and to the person themselves whatever their rights', () => {
   const told = (timeOff: Access['areas']['timeOff'], person: string | null): string[] =>
     planSeen(makeNamingPlan(), makeViewer(makeTimeOffAccess(timeOff), person)).timeOff.map(({ note }) => note);
   const all = makeNamingPlan().timeOff.map(({ note }) => note);
   assert.deepEqual(
     [told('edit', null), told('view', 'buyer'), told('view', null), told('none', 'buyer')],
-    [all, ['', 'buyer is ill', '', '', '', ''], ['', '', '', '', '', ''], []],
+    [all, ['', 'buyer is ill', '', '', '', ''], ['', '', '', '', '', ''], ['buyer is ill']],
   );
 });
 

@@ -10,8 +10,8 @@
  * null, a blocked task, a blocker or a fee's payment not seen is left out of its list, a payment's history names no
  * project not seen, and of the people only those the seen records name, and the person themselves, are there, with their days away.
  * Without the money area no payment, procurement, rate or receivable leaves, and no invoice task: its hours, its key on
- * another task and whoever the tasks name on invoice ones alone go with it, the workspace's own people stay. Without
- * the time off area no day away leaves, and without the load area nobody's hours (`seenHours.ts`). The notes about payments name them, so they go only with the money of every
+ * another task and whoever the tasks name on invoice ones alone go with it, the workspace's own people stay. Whose days
+ * away leave, and how much of them: `seenTimeOff.ts`; nobody's hours without the load area (`seenHours.ts`). The notes about payments name them, so they go only with the money of every
  * project, and a note about time off only with the time off area. Who renamed a project and why goes only with the
  * settings area, and to one who may rename it. The history starts with the tasks seen (today when
  * there is none); for one limited to some projects the payments are as of the last change of one they see, of no time
@@ -21,8 +21,7 @@
  * A blocker the plan does not hold is named only to one who sees every project and the money area: whose it is, or
  * whether it is an invoice task, is not known here. A task left with no blocker to name does not say it had one.
  *
- * @security every plan sent - an invoice task leaves only with the money area; a day away says why only to one who
- * may edit time off and to the person themselves
+ * @security every plan sent - an invoice task leaves only with the money area
  */
 import {
   mayNameProjects,
@@ -33,13 +32,13 @@ import {
   type GanttPlan,
   type LogEntry,
   type PaymentLogEntry,
-  type TimeOffEntry,
 } from '@vikha/domain';
 import { PAYMENTS_NOTE } from './placing.ts';
 import { historyStartOf, paymentsChanged } from './planDates.ts';
 import { withDecisionsSeen } from './seenDecisions.ts';
 import { withRuledParts } from './seenFields.ts';
 import { hoursUntold } from './seenHours.ts';
+import { decidersOf, timeOffSeen } from './seenTimeOff.ts';
 import { TIME_OFF_NOTE } from './timeOff.ts';
 
 /** A plan, and what could not be read or placed while building it. */
@@ -160,9 +159,9 @@ function withPeople(plan: GanttPlan, isKept: (id: string) => boolean): GanttPlan
   };
 }
 
-/** The plan with only the people its records name, and this person. */
+/** The plan with only the people its records name, this person, and whoever decided on their time off. */
 function withPeopleNamed(plan: GanttPlan, person: string | null): GanttPlan {
-  const named = peopleNamed(plan).add(person);
+  const named = new Set([...peopleNamed(plan), person, ...decidersOf(plan.timeOff, person)]);
   return withPeople(plan, (id) => named.has(id));
 }
 
@@ -178,17 +177,6 @@ function withoutInvoiceTasks(plan: GanttPlan, { person, team }: Viewer): GanttPl
   const left = { ...withTasks(plan, items), projects };
   const [before, after] = [peopleNamed(plan), peopleNamed(left).add(person)];
   return withPeople(left, (id) => team.has(id) || after.has(id) || !before.has(id));
-}
-
-/** Whether the viewer may know why this person is away: one who may edit time off, and the person themselves. */
-export function isReasonSeen({ access, person }: Viewer, away: string): boolean {
-  return access.areas.timeOff === 'edit' || person === away;
-}
-
-/** The days away the viewer may see, each saying why only to one who may know it. */
-function daysSeen(days: readonly TimeOffEntry[], viewer: Viewer): TimeOffEntry[] {
-  if (viewer.access.areas.timeOff === 'none') return [];
-  return days.map((away) => (isReasonSeen(viewer, away.person) ? away : { ...away, note: '' }));
 }
 
 /** The plan without its money, the invoice tasks included. */
@@ -223,7 +211,7 @@ export function planSeen(plan: GanttPlan, viewer: Viewer): GanttPlan {
   const decided = withDecisionsSeen(logged, viewer.access);
   const peopled = projects === 'all' ? decided : withPeopleNamed(decided, viewer.person);
   const historyStart = historyStartOf(peopled.items, plan.today);
-  return withRuledParts({ ...peopled, historyStart, timeOff: daysSeen(peopled.timeOff, viewer) });
+  return withRuledParts({ ...peopled, historyStart, timeOff: timeOffSeen(peopled.timeOff, viewer) });
 }
 
 /** The built plan and its notes as the viewer may see them. */

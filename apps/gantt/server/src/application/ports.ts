@@ -18,6 +18,7 @@ export type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from '
 export type { ProjectsStore } from './projectPorts.ts';
 export type { CopyClients, EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { InvitationsStore, SentInvitation } from './invitationPorts.ts';
+export type { TimeOffStore } from './timeOffPorts.ts';
 export type { BuildFeed, ChannelStore } from './updatePorts.ts';
 export type {
   DemoContent,
@@ -25,6 +26,7 @@ export type {
   DemoEvents,
   DemoMember,
   DemoReceipt,
+  DemoRequest,
   DemoSpan,
   MemberChange,
   MembersStore,

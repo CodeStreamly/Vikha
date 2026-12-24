@@ -50,7 +50,7 @@ const TOOLS: readonly Registering[] = [
       title: 'Read the team',
       description:
         'Everyone on the plan: id, name, weekly hours, work email and time off, without what the person you act for ' +
-        'may not see. The id is what record_receipt and record_cost take as «by».',
+        'may not see. Time off takes hours only once approved: its state says so, and days with no state are. The id is what record_receipt and record_cost take as «by».',
       need: PEOPLE,
     },
     async (services, caller) => {

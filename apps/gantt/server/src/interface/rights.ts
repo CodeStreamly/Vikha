@@ -11,7 +11,15 @@
  * to it (`domain/seen.ts`). Anyone in the workspace may allow an AI client: its grant carries them, and its agent
  * reads with their access (`agentReach.ts`).
  */
-import { accessOf, canDo, mayNameProjects, ROLE_TEMPLATES, type Access, type AccessArea } from '@vikha/domain';
+import {
+  accessOf,
+  canDo,
+  mayNameProjects,
+  ROLE_TEMPLATES,
+  type Access,
+  type AccessArea,
+  type AccessRole,
+} from '@vikha/domain';
 import type { Asker } from '../application/author.ts';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
@@ -37,6 +45,7 @@ const NEEDS: readonly Need[] = [
   { method: 'POST', path: /^\/api\/refresh$/, area: 'chart', level: 'view' },
   { method: 'POST', path: /^\/api\/problems(\/checks)?$/, area: 'chart', level: 'view' },
   { method: 'POST', path: /^\/api\/problems\/marks$/, area: 'chart', level: 'edit' },
+  { method: 'POST', path: /^\/api\/time-off$/, area: 'chart', level: 'view' },
   { method: 'PUT', path: /^\/api\/settings$/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/workspace$/, area: 'settings', level: 'view' },
   { method: 'PUT', path: /^\/api\/workspace$/, area: 'settings', level: 'edit' },
@@ -70,8 +79,14 @@ function rightsGuard(): MiddlewareHandler<Bound> {
       return json(c, 403, { error: `You may not ${need.level} the ${need.area} of this workspace` });
     }
     c.set('access', accessOf(member));
+    c.set('role', member.role);
     return next();
   };
+}
+
+/** Whether a request of a copy without sign-in names nobody: it is the owner's. */
+function isOfNobody(c: Ctx, services: Services): boolean {
+  return services.signIn === null && c.get('signedIn') === undefined;
 }
 
 /**
@@ -81,8 +96,16 @@ function rightsGuard(): MiddlewareHandler<Bound> {
  * @throws Error when sign-in is set up and the guard did not run before the route: a closed route needs it.
  */
 export function accessIn(c: Ctx, services: Services): Access {
-  const isNobody = services.signIn === null && c.get('signedIn') === undefined;
-  return isNobody ? ROLE_TEMPLATES.owner : keptBy(c, 'access', 'the rights guard');
+  return isOfNobody(c, services) ? ROLE_TEMPLATES.owner : keptBy(c, 'access', 'the rights guard');
+}
+
+/**
+ * The role of the person the request comes from, found and missed as their access is ({@link accessIn}).
+ *
+ * @throws Error as {@link accessIn}.
+ */
+export function roleOfAsker(c: Ctx, services: Services): AccessRole {
+  return isOfNobody(c, services) ? 'owner' : keptBy(c, 'role', 'the rights guard');
 }
 
 /** A change of what a project is called, by one who may not make it: refused, saying why. */

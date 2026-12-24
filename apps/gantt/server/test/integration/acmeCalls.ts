@@ -16,6 +16,7 @@ import { makeDecisionChange } from '../decisions.ts';
 import { makeProjectChange } from '../projects.ts';
 import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest, toolsWith } from '../authorizing.ts';
 import { makeFee } from '../support.ts';
+import { makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
 import { ACME_KEY, type AcmeBrowser } from './acmeCopy.ts';
 import { ANSWERS, PAIR } from './agentGrants.ts';
@@ -109,6 +110,11 @@ async function decideEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/problems/marks', posted('/api/problems/marks', mark));
 }
 
+/** Dana's leave asked for, as her page sends it. */
+function makeAcmeLeave(): Record<string, unknown> {
+  return { id: null, seen: 0, off: makeSentTimeOff(), change: makeTimeOffChange('timeOff.ask') };
+}
+
 /** Enter by name as Dana, then read every page and answer that only reads. */
 export async function readEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/who', posted('/api/who', { name: 'Dana' }));
@@ -117,7 +123,7 @@ export async function readEverything(browser: AcmeBrowser): Promise<void> {
   await browser.follow('GET /api/changes', toCopy('/api/changes'));
 }
 
-/** Write as the page does: settings, receipts on the first payment, a fee, a project's name, her own name, a refresh, a report, updates, a person, a match, the workspace, a new one. */
+/** Write as the page does: settings, receipts on the first payment, a fee, a project's name, her own name, her leave, a refresh, a report, updates, a person, a match, the workspace, a new one. */
 export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send(
     'PUT /api/settings',
@@ -129,6 +135,7 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/projects/:id{[a-z0-9]+}', posted('/api/projects/acmewebsite', makeAcmeRename()));
   await decideEverything(browser);
   await browser.send('PUT /api/profile', sent('PUT', '/api/profile', { person: null, name: 'Dana Rivers' }));
+  await browser.send('POST /api/time-off', posted('/api/time-off', makeAcmeLeave()));
   await browser.send('POST /api/refresh', toCopy('/api/refresh', { method: 'POST' }));
   const report = { error: { name: 'TypeError', message: 'boom', stack: null }, context: {} };
   await browser.send('POST /api/errors', posted('/api/errors', report));

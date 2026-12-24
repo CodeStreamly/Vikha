@@ -24,6 +24,7 @@ import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor, type Scope } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
+import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { NodeSecrets, SystemMoment } from '../../src/infrastructure/secrets.ts';
@@ -41,6 +42,7 @@ import {
 import { makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeKnown } from '../projects.ts';
 import { importedDoc, paymentsDoc } from '../support.ts';
+import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 import { PAIR } from './agentGrants.ts';
 
@@ -112,6 +114,13 @@ async function quillbrookProject(db: Kysely<Database>, scope: Scope): Promise<vo
   await new DbProjects(db, scope).change({ id: 'acmewebsite', seen: 0 }, () => change);
 }
 
+/** The leave Quillbrook's person under the id of the copy's Dana asked for. */
+async function quillbrookLeave(db: Kysely<Database>, scope: Scope): Promise<void> {
+  const change = makeTimeOffChange('timeOff.ask', { comment: 'quillbrook reason', summary: 'Quillbrook asked' });
+  const step = { ...change, at: '2026-12-03T14:05' };
+  await new DbTimeOff(db, scope).add({ off: makeKeptTimeOff({ note: 'Quillbrook trip' }), step });
+}
+
 /** What Quillbrook decided about the problems, under the ids of the copy's own project and task. */
 async function quillbrookDecisions(db: Kysely<Database>, scope: Scope): Promise<void> {
   const store = new DbDecisions(db, scope);
@@ -161,6 +170,7 @@ export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   await quillbrookMoney(db, scope);
   await quillbrookProject(db, scope);
   await quillbrookDecisions(db, scope);
+  await quillbrookLeave(db, scope);
   const agents = await quillbrookAgents(db, scope);
   const member = workspaceMember({ email: makeEmail('omar'), person: 'quillbrook-1', role: 'manager' });
   await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });

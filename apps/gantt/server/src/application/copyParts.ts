@@ -5,7 +5,7 @@ import type { Fixed } from '../domain/workspaceChange.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { CostsService } from './costs.ts';
 import type { PaymentsService } from './money.ts';
-import type { Clock, DecisionsStore, TeamSource } from './ports.ts';
+import type { Clock, DecisionsStore, TeamSource, TimeOffStore } from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
 import type { ProjectsService } from './projectChanges.ts';
 import type { PlanService } from './refresh.ts';
@@ -22,6 +22,8 @@ export interface Parts {
   readonly projects: ProjectsService;
   /** What was decided about the plan's problems. */
   readonly decisions: DecisionsStore;
+  /** The time off its people ask for in Vikha. */
+  readonly timeOff: TimeOffStore;
   /** What its people chose to be known by. */
   readonly profiles: ProfilesService;
   readonly team: TeamSource;

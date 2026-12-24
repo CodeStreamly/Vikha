@@ -41,7 +41,7 @@ test('the ids an agent reads are the ones a receipt and a procurement are record
   );
 });
 
-test("a member's client reads Dana's own email and days away; without those areas, only what the plan carries", async () => {
+test("a member's client reads Dana's own email and days away; without those areas, her days and what the plan carries", async () => {
   const [member, chartOnly] = [
     await danasClient('read'),
     await danasClient('read', { dana: { access: { areas: { people: 'none', timeOff: 'none' } } } }),
@@ -49,16 +49,9 @@ test("a member's client reads Dana's own email and days away; without those area
   const [whole, narrowed] = [await readByClient(member), await readByClient(chartOnly)].map(
     (text) => PEOPLE.parse(JSON.parse(text)).people[0],
   );
-  assert.deepEqual(
-    [whole, narrowed],
-    [
-      {
-        ...{ id: 'dev-1', name: 'Dana Developer', weekHours: 30, email: makeEmail() },
-        timeOff: [{ from: '2026-12-24', to: '2026-12-26', hours: null, note: 'Day off' }],
-      },
-      { id: 'dev-1', name: 'Dana Developer', weekHours: 30 },
-    ],
-  );
+  const timeOff = [{ from: '2026-12-24', to: '2026-12-26', hours: null, note: 'Day off' }];
+  const carried = { id: 'dev-1', name: 'Dana Developer', weekHours: 30, timeOff };
+  assert.deepEqual([whole, narrowed], [{ ...carried, email: makeEmail() }, carried]);
 });
 
 test('the team is read with the people area alone, and refused without it and the chart', async () => {

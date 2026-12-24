@@ -30,19 +30,11 @@ import type { Services } from '../src/interface/services.ts';
 import { main, type Hooked } from '../src/commands.ts';
 import { LOG } from '../src/interface/log.ts';
 import { makeEntry } from './naming.ts';
-import { MemoryDecisions } from './decisions.ts';
 import { MemorySettings } from './memorySettings.ts';
-import { MemoryProfiles, profilesOver } from './profiles.ts';
+import { makeRecords } from './memoryRecords.ts';
+import { profilesOver } from './profiles.ts';
 import { MemoryProjects } from './projects.ts';
-import {
-  FakeNbu,
-  FIXTURES,
-  loadedPayments,
-  MemoryCosts,
-  MemoryRates,
-  rawItems,
-  type MemoryPayments,
-} from './support.ts';
+import { FakeNbu, FIXTURES, loadedPayments, MemoryRates, rawItems, type MemoryPayments } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver, CountingSecrets, StoppedMoment } from './access.ts';
 import { invitationsIn } from './inviting.ts';
@@ -93,16 +85,23 @@ export function folder(): string {
   return mkdtempSync(join(tmpdir(), 'vikha-http-'));
 }
 
-/** The use cases over the fixtures: Jira from a cache, no credentials, payments (the fixtures' unless given) and costs in memory. */
-export async function services(root: string, reporter: ErrorReporter, kept?: MemoryPayments): Promise<Services> {
+/** The tracker's cache under this folder, holding the fixtures' tasks as of 3 Dec 2026, 19:40. */
+function filledCache(root: string): JiraCache {
   const cache = new JiraCache(join(root, 'data', 'jira'));
   for (const raw of rawItems()) cache.save(raw);
   cache.writeState({ asOf: '2026-12-03T19:40', updated: {} });
-  const [payments, costs] = [kept ?? (await loadedPayments()), new MemoryCosts()];
+  return cache;
+}
+
+/** The use cases over the fixtures: Jira from a cache, no credentials, payments (the fixtures' unless given) and costs in memory. */
+export async function services(root: string, reporter: ErrorReporter, kept?: MemoryPayments): Promise<Services> {
+  const cache = filledCache(root);
+  const [records, projects] = [makeRecords(), new MemoryProjects()];
+  const [payments, profiles] = [kept ?? (await loadedPayments()), profilesOver(records.profiles)];
+  const { costs, decisions, timeOff } = records;
   const [team, settings] = [new TomlTeamFile(`${FIXTURES}config.toml`), new MemorySettings()];
-  const [projects, decisions, tasks] = [new MemoryProjects(), new MemoryDecisions(), new NoCredentials(cache)];
-  const profiles = profilesOver(new MemoryProfiles());
-  const plans = new PlanService({ tasks, team, clock: CLOCK, payments, costs, projects, decisions, profiles });
+  const own = { payments, costs, projects, decisions, timeOff, profiles };
+  const plans = new PlanService({ tasks: new NoCredentials(cache), team, clock: CLOCK, ...own });
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
   const [store, agents] = [new MemoryMembers(), accessOver()];
@@ -116,6 +115,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     costs: new CostsService(costs, books),
     projects: new ProjectsService({ store: projects, plans, clock: CLOCK }),
     decisions,
+    timeOff,
     profiles,
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
     version: '1.4.0',

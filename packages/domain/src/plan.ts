@@ -15,6 +15,7 @@ import type { GanttProject } from './project.ts';
 
 import type { GanttCharter } from './charter.ts';
 import type { PlanSync } from './planSync.ts';
+import type { TimeOffEntry } from './timeOff.ts';
 
 /** An ISO day, `2026-12-01`. */
 export type IsoDate = string;
@@ -73,15 +74,6 @@ export interface GanttPerson {
   norm: number;
   /** The address of the photo they chose for this workspace; null once they took it away, absent until they chose. */
   picture?: string | null;
-}
-
-/** A day or days away; `hours` is set for part of one day. */
-export interface TimeOffEntry {
-  person: string;
-  from: IsoDate;
-  to: IsoDate;
-  note: string;
-  hours: number | null;
 }
 
 /** An invoice of a payment. */

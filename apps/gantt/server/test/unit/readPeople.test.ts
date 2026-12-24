@@ -66,9 +66,12 @@ test('the owner reads everyone on the plan: id, name, weekly hours, email (null 
   ]);
 });
 
-test('without the people and time off areas only the ids, names and weekly hours the plan carries are read', async () => {
+test('#423 AC5: without the people and time off areas only what the plan carries is read, and one’s own days', async () => {
   assert.deepEqual(await readBy(makeAreas({ people: 'none', timeOff: 'none' }), makeEmail()), [
-    { id: 'dev-1', name: 'Dana Developer', weekHours: 30 },
+    {
+      ...{ id: 'dev-1', name: 'Dana Developer', weekHours: 30 },
+      timeOff: [{ from: '2026-12-07', to: '2026-12-08', hours: null, note: 'Dana - sick' }],
+    },
     { id: 'pm-1', name: 'Pat', weekHours: 40 },
     { id: 'dev-9', name: 'Lee', weekHours: 40 },
   ]);

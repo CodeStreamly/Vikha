@@ -9,7 +9,7 @@
  * it sends one), else it gets 403: a page on another site cannot reach the server through a DNS name it points at
  * 127.0.0.1 (DNS rebinding) nor make the browser write here (cross-site requests).
  */
-import type { Access } from '@vikha/domain';
+import type { Access, AccessRole } from '@vikha/domain';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn } from '../application/signInPorts.ts';
@@ -24,7 +24,7 @@ import { logLine } from './log.ts';
  * What the routes keep about a request: its id, the second it came at, the copy's sign-in as it stood when the request came (null: none), the
  * person its session names once the guard checked it, the browser's
  * sign-in it came through (null: the session kept before) and the workspace it asks for, the services of the workspace
- * it is served from, the person's access there.
+ * it is served from, the person's access and role there.
  *
  * @remarks
  * Where workspaces have host names (#385): where the request came (`places.ts`), the workspace at that address, the
@@ -43,6 +43,7 @@ export interface Bound {
     asked?: string | null;
     services?: Services;
     access?: Access;
+    role?: AccessRole;
     place?: Place | null;
     at?: Addressed;
     cookies?: string;
@@ -55,7 +56,7 @@ export interface Bound {
 export type Ctx = Context<Bound, string>;
 
 /** What a guard keeps about a request for the routes after it. */
-type Kept = 'now' | 'signedIn' | 'access' | 'services';
+type Kept = 'now' | 'signedIn' | 'access' | 'role' | 'services';
 
 /**
  * What the guard kept about the request under this name.

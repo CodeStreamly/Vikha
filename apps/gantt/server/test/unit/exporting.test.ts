@@ -164,7 +164,7 @@ test('AC3: without the settings right the file holds no settings; with a look at
   assert.deepEqual([none.settings, view.settings?.tracker.project], [null, 'ACME']);
 });
 
-test('AC3: a project’s file says why somebody is away only to one who may know it', () => {
+test('AC3: a project’s file says why somebody is away only to one who may know it, themselves always', () => {
   const plan = makeTwoProjectPlan({
     payments: [makePlanPayment()],
     costs: [makePlanCost({ owner: 'pm-1' })],
@@ -181,7 +181,7 @@ test('AC3: a project’s file says why somebody is away only to one who may know
         ['dev-1', 'Sick'],
         ['pm-1', 'Sick'],
       ],
-      [],
+      [['dev-1', 'Sick']],
     ],
   );
 });

@@ -20,10 +20,10 @@ import type {
   GanttPayment,
   GanttPerson,
   GanttPlan,
-  TimeOffEntry,
   UnplacedPayment,
   Worklog,
 } from '../src/plan.ts';
+import type { TimeOffEntry } from '../src/timeOff.ts';
 
 /** A plan of Thursday 3 Dec 2026 with nobody and nothing in it. */
 export function makePlan(over: Partial<GanttPlan> = {}): GanttPlan {

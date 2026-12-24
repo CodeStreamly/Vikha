@@ -1,16 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What our database keeps of a plan put into it: the payments, the procurements, what was decided about its problems and
- * what its people chose to be known by.
+ * What our database keeps of a plan put into it: the payments, the procurements, what was decided about its problems,
+ * the time off kept in Vikha and what its people chose to be known by.
  */
 import type { GanttPlan } from '@vikha/domain';
+import { byKeys } from '../domain/days.ts';
 import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
 import { withProfiles } from '../domain/profile.ts';
 import type { Built } from '../domain/seen.ts';
 import { costShown, paymentMoved } from '../domain/stored.ts';
 import type { DecisionsStore } from './decisionPorts.ts';
-import type { CostsStore, PaymentsStore } from './ports.ts';
+import type { CostsStore, PaymentsStore, TimeOffStore } from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
 
 /** Where the records are read. */
@@ -19,6 +20,8 @@ export interface RecordSources {
   readonly costs?: CostsStore | null;
   /** What was decided about the problems; without it every problem found is listed. */
   readonly decisions?: DecisionsStore | null;
+  /** The time off kept in Vikha; without it only what the calendar and the team say is known. */
+  readonly timeOff?: TimeOffStore | null;
   /** What people chose to be known by; without it everybody is as the tracker and the team name them. */
   readonly profiles?: Pick<ProfilesService, 'chosen'> | null;
 }
@@ -46,13 +49,26 @@ async function peopleKnown({ profiles }: RecordSources, built: GanttPlan): Promi
 }
 
 /**
+ * The days away the plan is built with, and the time off kept in Vikha of its people, by the first day and the person;
+ * what an earlier reading put in is read again.
+ */
+async function timeOffNow({ timeOff: store }: RecordSources, built: GanttPlan): Promise<GanttPlan['timeOff']> {
+  if (!store) return built.timeOff;
+  const people = new Set(built.people.map(({ id }) => id));
+  const kept = (await store.all()).filter(({ person }) => people.has(person));
+  const read = built.timeOff.filter(({ id }) => id === undefined);
+  return [...read, ...kept].sort(byKeys((away) => [away.from, away.person]));
+}
+
+/**
  * The built plan with the records as they are kept now, in place of those it held, and the notes about its payments; its
  * people are to be as the tracker and the team name them, since a choice taken back leaves nothing to undo it by.
  */
 export async function withRecords(built: GanttPlan, sources: RecordSources, now: ProjectNow): Promise<Built> {
   const { costs: store, payments } = sources;
   const people = await peopleKnown(sources, built);
-  const plan: GanttPlan = { ...built, people, ...(await decidedIn(sources, now)) };
+  const timeOff = await timeOffNow(sources, built);
+  const plan: GanttPlan = { ...built, people, timeOff, ...(await decidedIn(sources, now)) };
   delete plan.costs;
   delete plan.payments;
   delete plan.unplaced;

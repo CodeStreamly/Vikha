@@ -10,7 +10,14 @@
  * a person of the plan; the comment is required.
  */
 import { byText } from './days.ts';
-import type { Change, GanttReceipt, LogEntry, ReceiptAction, ReceiptChange } from '@vikha/domain';
+import {
+  TIME_OFF_ACTIONS,
+  type Change,
+  type GanttReceipt,
+  type LogEntry,
+  type ReceiptAction,
+  type ReceiptChange,
+} from '@vikha/domain';
 import { receiptKept, type StoredPayment, type StoredReceipt } from './stored.ts';
 
 /** The reporting currency: every rate is to it. */
@@ -63,12 +70,13 @@ interface Recording {
 
 /**
  * The changes that ask no reason, since their summary says it all: the «Undo» of a delete, money not come, a check
- * switched, a problem taken back and a mark on a task.
+ * switched, a problem taken back, a mark on a task, and time off, whose decline has a reason of its own.
  */
 const SELF_TOLD: ReadonlySet<string> = new Set([
   ...['receipt.restore', 'cost.restore'],
   ...['payment.notCome', 'payment.unsaid'],
   ...['check.off', 'check.on', 'check.keep', 'problem.return', 'item.mark'],
+  ...TIME_OFF_ACTIONS,
 ]);
 
 /** What is wrong with who makes a change or with why; null when nothing is. */

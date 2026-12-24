@@ -4,19 +4,21 @@
  * A person's capacity in a week: their norm in hours, less their days off and the hours of part-day absences.
  *
  * @remarks
+ * Only approved time off counts (`timeOff.ts`).
  * The design system's `GanttRules.offDays`, `partOff` and the norm of `weeklyLoad`. The norm is the person's hours a
  * month from Settings, spread over each month's working days (a week across two months takes its share of each), else
  * their weekly norm, forty hours for a person with none. A part-day absence takes its hours from the day it starts (none
  * when they are none or below), two on one day summed, at most a working day (the weekly norm over five).
  */
 import { dayNumber, monthOf, workingDays } from './days.ts';
-import type { GanttPerson, TimeOffEntry } from './plan.ts';
+import type { GanttPerson } from './plan.ts';
+import { isTaken, type TimeOffEntry } from './timeOff.ts';
 
 /** What of a person their capacity reads. */
 export type Worker = Pick<GanttPerson, 'id' | 'norm'>;
 
-/** What of the plan's time off a capacity reads; no `hours` is whole days off, as null is. */
-export type Absence = Pick<TimeOffEntry, 'person' | 'from' | 'to'> & Partial<Pick<TimeOffEntry, 'hours'>>;
+/** What of the plan's time off a capacity reads; no `hours` is whole days off, as null is, and no `state` is approved. */
+export type Absence = Pick<TimeOffEntry, 'person' | 'from' | 'to'> & Partial<Pick<TimeOffEntry, 'hours' | 'state'>>;
 
 /** A person's week as the time they have for work, and what time off took from it. */
 export interface Capacity {
@@ -50,10 +52,15 @@ function isWhole({ hours }: Absence): boolean {
   return hours === undefined || hours === null;
 }
 
+/** The person's time off that takes their hours: what waits for a decision, was declined or withdrawn does not. */
+function takenBy(timeOff: readonly Absence[], person: string): Absence[] {
+  return timeOff.filter((away) => away.person === person && isTaken(away));
+}
+
 /** The day numbers of a person's whole days off. */
 export function wholeDaysOff(timeOff: readonly Absence[], person: string): ReadonlySet<number> {
   const days = new Set<number>();
-  for (const { from, to } of timeOff.filter((away) => away.person === person && isWhole(away))) {
+  for (const { from, to } of takenBy(timeOff, person).filter(isWhole)) {
     for (let day = dayNumber(from); day <= dayNumber(to); day++) days.add(day);
   }
   return days;
@@ -68,7 +75,7 @@ function normOf({ norm }: Worker): number {
 function awayOf(timeOff: readonly Absence[], person: Worker): Away {
   const hours = new Map<number, number>();
   const dayHours = normOf(person) / WORKDAYS;
-  for (const { from, hours: away } of timeOff.filter((entry) => entry.person === person.id)) {
+  for (const { from, hours: away } of takenBy(timeOff, person.id)) {
     if (away === undefined || away === null) continue;
     const day = dayNumber(from);
     hours.set(day, Math.min(dayHours, (hours.get(day) ?? 0) + Math.max(0, away)));

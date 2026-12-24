@@ -6,6 +6,7 @@ import { httpDecisions } from './httpDecisions.ts';
 import { httpPayments } from './httpPayments.ts';
 import { httpProfile, type FetchPicture } from './httpProfile.ts';
 import { httpProjects } from './httpProjects.ts';
+import { httpTimeOff } from './httpTimeOff.ts';
 import type { Fetch } from './serverAnswer.ts';
 
 /** The stores over HTTP. */
@@ -14,6 +15,7 @@ export function httpKept(fetchFn: Fetch<'GET' | 'POST' | 'PUT'> & FetchPicture):
     money: httpPayments(fetchFn),
     decisions: httpDecisions(fetchFn),
     projects: httpProjects(fetchFn),
+    timeOff: httpTimeOff(fetchFn),
     profile: httpProfile(fetchFn),
   };
 }

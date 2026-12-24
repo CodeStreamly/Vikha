@@ -17,6 +17,7 @@ import { ahead } from './calendar.ts';
 import { moneyOf, studioTools } from './ledger.ts';
 import { studioTeam } from './people.ts';
 import { projectsUntil } from './projects.ts';
+import { studioRequests } from './requests.ts';
 import { photoBeside, studioFile } from './sources.ts';
 
 /** Whether a record of this day falls in the span, the span's days moved by `lead` (six months ahead, or none). */
@@ -72,6 +73,7 @@ export const STUDIO: DemoContent = {
   team,
   events,
   members,
+  requests: studioRequests,
   decided: { off: 'dayOff', dismissed: 'duplicate' },
   get photos() {
     return studioFile().photos.map(([email, file]) => ({ email, picture: photoOf(file) }));

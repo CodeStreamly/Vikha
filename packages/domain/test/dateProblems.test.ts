@@ -10,6 +10,7 @@ import type { GanttItem, GanttPlan } from '../src/plan.ts';
 import { factsOf } from '../src/planFacts.ts';
 import type { Problem } from '../src/problem.ts';
 import type { ProblemSettings } from '../src/problemSettings.ts';
+import { TIME_OFF_STATES, type TimeOffState } from '../src/timeOff.ts';
 import { makeLoadRules, makePlan, makeProblem, makeProblemSettings, makeTimeOff, makeWork } from './plans.ts';
 
 /** The problems of the first of these tasks, on a plan of them all. */
@@ -222,6 +223,12 @@ test('days off at both ends of the work count; those outside it, at a weekend, o
     [1, 1, 0, 0, 0],
   );
   assert.deepEqual([off('2026-12-07', { hours: 3 }), off('2026-12-07', { person: 'omar' })], [0, 0]);
+});
+
+test('#423 AC1 AC6: days asked for, declined or withdrawn are no day off of the work on them', () => {
+  const told = (state: TimeOffState): number =>
+    problemsAmong([makeWork()], { plan: { timeOff: [makeTimeOff({ state })] } }).length;
+  assert.deepEqual(TIME_OFF_STATES.map(told), [0, 1, 0, 0]);
 });
 
 test('a milestone, done work, and work with no start, no due day or nobody on it have no day off', () => {

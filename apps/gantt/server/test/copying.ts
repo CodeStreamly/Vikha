@@ -19,6 +19,7 @@ import type {
   DemoCost,
   DemoEvents,
   DemoReceipt,
+  DemoRequest,
   DemoMember,
   DemoSpan,
   MemberChange,
@@ -86,6 +87,8 @@ class MemoryStudio implements DemoContent {
   readonly decided = { off: 'lowEvm', dismissed: 'blockedLong' } as const;
   /** The photos its people put in: none unless a test puts one in. */
   readonly photos: DemoContent['photos'] = [];
+  /** The time off its people ask for: none unless a test says. */
+  readonly asked: DemoRequest[] = [];
   /** The days its team was asked for. */
   readonly days: string[] = [];
   /** The spans its events were asked for. */
@@ -100,6 +103,11 @@ class MemoryStudio implements DemoContent {
   secondPart: number | null = null;
   /** The day Lee starts to see the website, when it is not from the start. */
   websiteFrom: string | null = null;
+
+  /** The time off its people ask for. */
+  requests(): readonly DemoRequest[] {
+    return this.asked;
+  }
 
   /** The fixtures' team. */
   team(day: string): TeamToml {
@@ -214,19 +222,20 @@ interface MadeOver extends MemoryRecords {
 
 /** The parts of this workspace (null: of a copy that holds none) over memory. */
 function partsOver({ calendar, fixed, ...records }: MadeOver, workspace: Workspace | null): Parts {
-  const { payments, costs, decisions } = records;
+  const { payments, costs, decisions, timeOff } = records;
   const settings = workspace?.settings.team ?? {};
   const team = { read: () => Promise.resolve(teamFrom(settings)) };
   const zone = workspace === null ? 'UTC' : teamFrom(settings).timezone;
   const clock = { today: () => (zone === 'UTC' ? '2026-12-03' : calendar.demo), minute: () => `now in ${zone}` };
   const { matches } = workspace?.settings ?? {};
   const profiles = new ProfilesService({ store: records.profiles, team, matches });
-  const plans = new PlanService({ tasks: tasksOf(workspace), team, payments, costs, decisions, profiles, clock });
+  const kept = { payments, costs, decisions, timeOff, profiles };
+  const plans = new PlanService({ tasks: tasksOf(workspace), team, clock, ...kept });
   const books = { payments, plans, clock };
   const projects = new ProjectsService({ store: new MemoryProjects(), plans, clock });
   const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books), projects, decisions };
   const own = { profiles, team, zone, clock, tracker: trackerOf(workspace), fixed: workspace === null ? {} : fixed };
-  return { plans, ...parts, ...own };
+  return { plans, timeOff, ...parts, ...own };
 }
 
 /** The copy opened over memory, holding the store's workspace (none by default), its environment setting these. */
