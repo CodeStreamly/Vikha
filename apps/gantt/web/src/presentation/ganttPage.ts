@@ -13,11 +13,11 @@
  * presentation/helpProps.ts, rules from application/rules.ts.
  */
 import { SUPPORT } from '../domain/support.ts';
-import type { ReactElement } from 'react';
-import type { GanttAppProps, GanttSettingsShape, SignInProps } from '../../../design-system/index.d.ts';
+import type { GanttAppProps, GanttSettingsShape } from '../../../design-system/index.d.ts';
 import { refreshing, withMembers, type TeamState } from './members.ts';
 import { keepingPlan } from './keptPlan.ts';
 import { whoProps, type SignedInHere } from './signedIn.ts';
+import type { OwnNotes } from '../application/notes.ts';
 import type { SharedSettings } from '../application/ports.ts';
 import type { Opened, Refreshed } from '../application/loadPlan.ts';
 import { DOMAIN_RULES } from '../application/rules.ts';
@@ -26,26 +26,9 @@ import { watchingFreshness } from './freshness.ts';
 import { watchingTracker } from './tracker.ts';
 import type { VersionProps } from './versionProps.ts';
 import type { openSetup } from './workspaceSetup.ts';
+import type { Host } from './host.ts';
 import { helpProps, type HelpDeps } from './helpProps.ts';
 import { savedThrough, type SavingProps } from './savingProps.ts';
-
-/**
- * The part of the window the page mounts into: `#root`, React, ReactDOM and the design system.
- *
- * @remarks
- * The bundle's types declare GanttApp as a method, yet React only calls it as a plain function, so `this` plays no
- * part, as typing it as a function component says. `#root` is any element ReactDOM takes, which only it reads.
- */
-export interface Host {
-  readonly document: { getElementById(id: string): object | null };
-  readonly React: { createElement<P extends object>(type: (props: P) => ReactElement, props: P): ReactElement };
-  readonly ReactDOM: { createRoot(host: object): { render(node: ReactElement): void } };
-  readonly Vikha: {
-    readonly GanttApp: (props: GanttAppProps) => ReactElement;
-    readonly SignIn: (props: SignInProps) => ReactElement;
-    readonly GanttSettings: { shared(settings: GanttSettingsShape): SharedSettings };
-  };
-}
 
 /** What the page needs from the composition root: the window it lives in, today, and the use cases it calls. */
 interface PageDeps extends HelpDeps, SavingProps {
@@ -58,6 +41,8 @@ interface PageDeps extends HelpDeps, SavingProps {
   readonly workspace: () => ReturnType<ReturnType<typeof openSetup>['props']>;
   /** «Team and access», as it stands at each draw (presentation/members.ts). */
   readonly team: () => TeamState;
+  /** The viewer's own notes on people, read before the first draw (application/notes.ts). */
+  readonly notes: () => ReturnType<OwnNotes['props']>;
   readonly today: string;
   readonly clock: () => Date;
   readonly onRefresh: () => Promise<Refreshed>;
@@ -74,7 +59,10 @@ interface PageDeps extends HelpDeps, SavingProps {
 }
 
 /** What GanttApp's props are made from: the page's needs without the window, and the design system's share. */
-export type PropDeps = Omit<PageDeps, 'window' | 'versionProps' | 'connections' | 'workspace' | 'team' | 'signedIn'> & {
+export type PropDeps = Omit<
+  PageDeps,
+  'window' | 'versionProps' | 'connections' | 'workspace' | 'team' | 'notes' | 'signedIn'
+> & {
   /** The design system's GanttSettings.shared. */
   readonly share: (settings: GanttSettingsShape) => SharedSettings;
 };
@@ -135,6 +123,7 @@ export function mountPage(
       ...freshness.props(opened),
       ...deps.versionProps(),
       ...deps.connections(),
+      ...deps.notes(),
       ...tracker.props(opened, deps.workspace(), () => {
         draw(opened, settings);
       }),

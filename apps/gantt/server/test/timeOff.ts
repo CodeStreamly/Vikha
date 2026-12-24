@@ -11,6 +11,7 @@ import { ROLE_TEMPLATES, type KeptTimeOff, type TimeOffAction, type TimeOffChang
 import type { Opened, TimeOffStore } from '../src/application/ports.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import type { MovedTimeOff, TimeOffMaking, TimeOffSent } from '../src/domain/keepingTimeOff.ts';
+import { MemoryKept } from './memoryKept.ts';
 
 /** The id of the first time off a store in memory keeps. */
 export const FIRST_ID = '00000000-0000-4000-8000-000000000001';
@@ -49,17 +50,10 @@ export function makeDeciding(action: TimeOffAction, over: Partial<TimeOffMaking>
 }
 
 /** The time off kept in memory, each under an id numbered from {@link FIRST_ID}. */
-export class MemoryTimeOff implements TimeOffStore {
-  readonly kept = new Map<string, KeptTimeOff>();
-
+export class MemoryTimeOff extends MemoryKept<KeptTimeOff> implements TimeOffStore {
   /** The store with these kept before. */
   constructor(...given: readonly KeptTimeOff[]) {
-    for (const off of given) this.kept.set(off.id, off);
-  }
-
-  /** All of it, in the order it was kept. */
-  all(): Promise<readonly KeptTimeOff[]> {
-    return Promise.resolve([...this.kept.values()]);
+    super(given, ({ id }) => id);
   }
 
   /** Keep time off that begins. */

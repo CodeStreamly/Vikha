@@ -39,15 +39,6 @@ interface TimeOffBy {
   readonly change: TimeOffChange;
 }
 
-/** The time off of whichever workspace the copy holds at each call. */
-export function heldTimeOff(copy: PartsHolder): TimeOffStore {
-  return {
-    all: () => copy.parts().timeOff.all(),
-    add: (begun) => copy.parts().timeOff.add(begun),
-    move: (opened, move) => copy.parts().timeOff.move(opened, move),
-  };
-}
-
 /** The sources of one workspace's time off, over whichever workspace the copy holds at each. */
 export function timeOffSources(of: {
   readonly plan: PlanService;

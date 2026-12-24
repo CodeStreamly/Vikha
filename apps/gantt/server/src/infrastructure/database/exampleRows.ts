@@ -7,12 +7,12 @@ import type { In } from './queries.ts';
 
 /**
  * Delete the example's rows of the workspace: its procurements, deleted ones too, with their history; its payments
- * with all they hold; what it decided about its problems; the time off its people asked for; its members, with what they chose to be known by; and the
+ * with all they hold; what it decided about its problems; the time off its people asked for; the cards first filled in with it; its members, with what they chose to be known by; and the
  * planning rates once no payment is left.
  *
  * @remarks
  * A person's own fee stays and names only the payments that stay. A payment's invoices, receipts and history go by
- * their keys (`on delete cascade`), and so does the history of time off; a procurement's history has none, so it is deleted last, once the procurements
+ * their keys (`on delete cascade`), and so does the history of time off and of a card; a procurement's history has none, so it is deleted last, once the procurements
  * found by it are gone.
  */
 export async function deleteExample({ db, scope }: In, gone: ExampleRows): Promise<void> {
@@ -33,6 +33,8 @@ export async function deleteExample({ db, scope }: In, gone: ExampleRows): Promi
       AND comment ~ ${reason}`.execute(db);
   }
   await sql`DELETE FROM time_off WHERE workspace_id = ${scope} AND id IN (SELECT time_off_id FROM time_off_log
+    WHERE workspace_id = ${scope} AND position = 0 AND comment ~ ${reason})`.execute(db);
+  await sql`DELETE FROM person_cards WHERE workspace_id = ${scope} AND person IN (SELECT person FROM person_card_log
     WHERE workspace_id = ${scope} AND position = 0 AND comment ~ ${reason})`.execute(db);
   for (const table of ['workspace_members', 'profiles'] as const) {
     await sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${scope} AND email = ANY(${members}::text[])`.execute(

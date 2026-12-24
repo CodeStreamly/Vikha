@@ -189,7 +189,7 @@ studio (`server/src/infrastructure/demo/`), six people with the PM's seat taken 
 client (names from Faker, seeded per month), its milestones, each blocking the next, and tasks from the pools in
 `pools.json`, with hours
 logged on working days, an advance and a payment per milestone (some paid late, some in two parts), the studio's tools,
-each project's contractor and subscriptions, one referral fee, one person's photo, and everyone's time off with the rush
+each project's contractor and subscriptions, one referral fee, one person's photo, the people's cards, and everyone's time off with the rush
 the week before it. The studio is one fixed timeline: the same day always tells the same story, and a later day only adds to it. Its
 tasks come from an invented tracker that lays the timeline out for the day it is read on («Refresh» works); its
 payments, money received, procurements and members' access are put in through the same use cases the page and an
@@ -298,6 +298,16 @@ own whole, as does one who may edit time off with everybody's; a colleague who m
 somebody is away, on which days and for how many hours, once it is approved (`server/src/domain/seenTimeOff.ts`). A save
 over a history that has grown since the page read it is refused. The connected calendar's days are read beside the kept
 ones, as approved and without an id. The example has a request waiting, an approved one and a declined one.
+
+**A person's card** (`person_cards`, its history in `person_card_log`; `POST /api/people/<id>/card`,
+`server/src/interface/cards.ts`) says what they do, how they are reached and their time zone, and the agreement they work
+under: its kind, its days and its terms. One who may edit people changes it (`server/src/domain/keepingCards.ts`). Whoever
+sees people gets the first part; the agreement leaves the server only to one who sees people and money and to the person
+themselves (`server/src/domain/seenCards.ts`), on the page, to an agent and in an exported file alike. Anyone else gets of
+a change to it only who made it and when, and a card they save keeps the agreement as it was. **A note on a person**
+(`person_notes`, `/api/notes`) is its author's alone, by the address they sign in with: it is on no plan, in no file and
+in no agent's answer, and neither the person nor the workspace's owner is told of it
+(`server/src/application/personNotes.ts`).
 
 Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
 are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it
@@ -475,6 +485,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             page follows), planReading.ts (the plan and its problems as a person reads them),
                             decisions.ts (deciding about the problems), profiles.ts (a person's own name and photo),
                             keptTimeOff.ts (time off asked for, decided on, changed or withdrawn),
+                            personCards.ts (a person's card), personNotes.ts (a member's own notes on people),
                             exporting.ts (the workspace or a project as a file)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
                             Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), google/ (a copy's own sign-in),
@@ -487,6 +498,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             decisions.ts (/api/problems, its checks and marks: what is decided about the problems),
                             profiles.ts (/api/profile and /api/people/<id>/picture, a person's own name and photo),
                             timeOff.ts (/api/time-off, time off asked for, decided on, changed or withdrawn),
+                            cards.ts (/api/people/<id>/card and /api/notes, a person's card and the notes on them),
                             changes.ts (/api/changes, the stream that tells an open page something changed),
                             connections.ts (/api/connections, the connected AI clients),
                             invitations.ts (/api/invitations, a person invited by a link and joining with it),
@@ -515,6 +527,7 @@ web/src/                    the page (TypeScript)
                             problems.ts (where problems go, for every member), decisions.ts (deciding about the problems),
                             projects.ts (what a project is called), savingStores.ts (where what GanttApp saves goes),
                             profile.ts (the viewer's own name and photo, one taken away put back), timeOff.ts (time off),
+                            personCards.ts (a person's card), notes.ts (the viewer's notes on people),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
                             signInPage.ts (the page a sign-in ends on), invitation.ts (inviting by a link), invited.ts (what its page shows, joining),
                             workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
@@ -522,8 +535,8 @@ web/src/                    the page (TypeScript)
                             server, the parts the page keeps)
   infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpEntry.ts,
                             httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts, httpKept.ts (what GanttApp
-                            saves: httpPayments.ts, httpProjects.ts, httpDecisions.ts, httpTimeOff.ts, httpProfile.ts) and workspaceAnswer.ts
-                            (the server)
+                            saves: httpPayments.ts, httpProjects.ts, httpDecisions.ts, httpTimeOff.ts, httpPersonCards.ts, httpNotes.ts,
+                            httpProfile.ts) and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp, savingProps.ts what it saves through; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts WorkspaceDeletePage, signInHere.ts the ways in for a person not signed in on either;
                             invitation.ts InvitePage or SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps; firstVisit.ts JoinPage;

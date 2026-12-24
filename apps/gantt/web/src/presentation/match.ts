@@ -9,7 +9,7 @@
  */
 import type { GanttAppProps, SignInProps } from '../../../design-system/index.d.ts';
 import type { MatchOffer } from '../application/match.ts';
-import type { Host } from './ganttPage.ts';
+import type { Host } from './host.ts';
 
 /** What the step does: keep a match (null: nobody), resolving once kept; skip it. */
 interface MatchDeps {

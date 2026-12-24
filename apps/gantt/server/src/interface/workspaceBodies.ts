@@ -12,7 +12,7 @@ import { AI, AUTOMATIONS, LOGO, PROBLEMS, TRACKER_FIELDS, TRACKER_STATUSES } fro
 const TEXT = z.string().trim().max(500);
 
 /** A time zone the copy can count days in, by its IANA name; the clock's own refusal when it is none. */
-const ZONE = z
+export const ZONE = z
   .string()
   .min(1)
   .max(100)

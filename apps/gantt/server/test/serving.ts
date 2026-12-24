@@ -98,9 +98,9 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const cache = filledCache(root);
   const [records, projects] = [makeRecords(), new MemoryProjects()];
   const [payments, profiles] = [kept ?? (await loadedPayments()), profilesOver(records.profiles)];
-  const { costs, decisions, timeOff } = records;
+  const { costs, decisions, timeOff, cards, notes } = records;
   const [team, settings] = [new TomlTeamFile(`${FIXTURES}config.toml`), new MemorySettings()];
-  const own = { payments, costs, projects, decisions, timeOff, profiles };
+  const own = { payments, costs, projects, decisions, timeOff, cards, profiles };
   const plans = new PlanService({ tasks: new NoCredentials(cache), team, clock: CLOCK, ...own });
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
@@ -115,7 +115,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     costs: new CostsService(costs, books),
     projects: new ProjectsService({ store: projects, plans, clock: CLOCK }),
     decisions,
-    timeOff,
+    ...{ timeOff, cards, notes },
     profiles,
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
     version: '1.4.0',

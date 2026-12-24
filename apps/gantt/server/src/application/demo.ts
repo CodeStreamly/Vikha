@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The demo workspace filled and caught up through the use cases the page and an agent call: its payments imported,
- * the money received recorded, its procurements added, its problems decided about, its time off asked for, its members'
- * access set by the owner, the photos of its people put in.
+ * the money received recorded, its procurements added, its problems decided about, its time off asked for, its
+ * people's cards filled in, its members' access set by the owner, the photos of its people put in.
  *
  * @remarks
  * Its tasks need no step: the demo's task source is the invented tracker, which lays the studio out for each day it is
@@ -19,6 +19,7 @@ import type { CostsService } from './costs.ts';
 import type { PaymentsService } from './money.ts';
 import type { ProfilesService } from './profiles.ts';
 import { decideDemo, type DecidingParts } from './demoDecisions.ts';
+import { cardDemo, type CardingParts } from './demoCards.ts';
 import { askDemo, type AskingParts } from './demoTimeOff.ts';
 
 /** Why the demo's first changes were made, as its history says. */
@@ -30,8 +31,8 @@ const MOVED_ON = 'The demo moved on to ';
 /** Matches every reason the demo's own changes are made for ({@link reasonOf}), as PostgreSQL and JavaScript read it. */
 export const EXAMPLE_REASON = `^(${SET_UP}|${MOVED_ON}[0-9]{4}-[0-9]{2}-[0-9]{2})$`;
 
-/** The parts a demo is put in through: its plan, money, procurements, decisions, time off and profiles. */
-interface DemoParts extends DecidingParts, AskingParts {
+/** The parts a demo is put in through: its plan, money, procurements, decisions, time off, cards and profiles. */
+interface DemoParts extends DecidingParts, AskingParts, CardingParts {
   readonly profiles: Pick<ProfilesService, 'keep'>;
   readonly money: PaymentsService;
   readonly costs: CostsService;
@@ -160,15 +161,16 @@ async function widenMembers(catching: DemoCatching, admitting: DemoAdmitting): P
 }
 
 /**
- * The demo's life up to the day it was made, what it decided about its problems, the time off its people asked for, then
- * its members and the photos of its people, each through its use case; whom the studio names with the owner's email is left out, since the owner is
- * already in and their photo is theirs to choose.
+ * The demo's life up to the day it was made, what it decided about its problems, the time off its people asked for,
+ * their cards, then its members and the photos of its people, each through its use case; whom the studio names with the
+ * owner's email is left out, since the owner is already in and their photo is theirs to choose.
  */
 export async function fillDemo(filling: DemoFilling): Promise<void> {
   const { parts, content, team, owner, made } = filling;
   await catchUpDemo({ parts, content, span: { after: null, upTo: made } }, { team, owner });
   await decideDemo(parts, content, SET_UP);
   await askDemo(parts, content, SET_UP);
+  await cardDemo(parts, content, SET_UP);
   const idOf = await projectIds(parts);
   const isOther = ({ email }: { readonly email: string }): boolean => email.toLowerCase() !== owner.toLowerCase();
   const others = content.members(made).filter(isOther);

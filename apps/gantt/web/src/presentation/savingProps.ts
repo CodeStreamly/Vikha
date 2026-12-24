@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What GanttApp saves through the server besides the settings: money, procurements, what the projects are called, what is
- * decided about the problems, the time off, and the viewer's own name and photo.
+ * decided about the problems, the time off, people's cards, and the viewer's own name and photo.
  */
 import type { GanttAppProps } from '../../../design-system/index.d.ts';
 import { saveCost } from '../application/costs.ts';
@@ -14,7 +14,7 @@ import { saveProject } from '../application/projects.ts';
 import type { SavingStores } from '../application/savingStores.ts';
 
 /** Where each is kept, and where a failure to read a rate goes. */
-interface SavingDeps extends SavingStores {
+interface SavingDeps extends Omit<SavingStores, 'notes'> {
   readonly reporter: ErrorReporter;
 }
 
@@ -29,13 +29,14 @@ export type SavingProps = Required<
     | 'onProblemSave'
     | 'onMarkSave'
     | 'onTimeOffSave'
+    | 'onPersonSave'
     | 'onProfileSave'
   >
 >;
 
 /** GanttApp's callbacks over these stores. */
 export function savingProps(deps: SavingDeps): SavingProps {
-  const { money, decisions, projects, timeOff, profile, reporter } = deps;
+  const { money, decisions, projects, timeOff, cards, profile, reporter } = deps;
   const own = new ProfileKeeper(profile);
   return {
     onPaymentSave: (payment, change) => savePayment(money, payment, change),
@@ -45,6 +46,7 @@ export function savingProps(deps: SavingDeps): SavingProps {
     onProblemSave: (about, change) => saveDecision(decisions, about, change),
     onMarkSave: (mark, change) => decisions.mark(mark, change),
     onTimeOffSave: (off, change) => timeOff.save(off, change),
+    onPersonSave: (person, change) => cards.save(person, change),
     onProfileSave: (person, patch) => own.save(person, patch),
   };
 }
@@ -52,7 +54,7 @@ export function savingProps(deps: SavingDeps): SavingProps {
 /** Only what GanttApp saves through, of everything the page is made from. */
 export function savedThrough(deps: SavingProps): SavingProps {
   const { onPaymentSave, getRate, onCostSave, onProjectSave, ...told } = deps;
-  const { onProblemSave, onMarkSave, onTimeOffSave, onProfileSave } = told;
-  const own = { onProblemSave, onMarkSave, onTimeOffSave, onProfileSave };
+  const { onProblemSave, onMarkSave, onTimeOffSave, onPersonSave, onProfileSave } = told;
+  const own = { onProblemSave, onMarkSave, onTimeOffSave, onPersonSave, onProfileSave };
   return { onPaymentSave, getRate, onCostSave, onProjectSave, ...own };
 }

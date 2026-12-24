@@ -3,7 +3,7 @@
 /**
  * The example's rows deleted on a real PostgreSQL, in the transaction that keeps the workspace without it: its
  * payments with all they hold, its procurements with their history (deleted ones too), its members and its planning
- * rates, what it decided about its problems, the time off its people asked for, what its members chose to be known by; a
+ * rates, what it decided about its problems, the time off its people asked for, their cards, what its members chose to be known by; a
  * person's own rows, and another workspace's, stay.
  */
 import assert from 'node:assert/strict';
@@ -15,6 +15,7 @@ import { movedTimeOff } from '../../src/domain/keepingTimeOff.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
+import { DbCards } from '../../src/infrastructure/database/personCards.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbProfiles } from '../../src/infrastructure/database/profiles.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
@@ -22,6 +23,7 @@ import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { makeAgreement, makeCardSent, makeCardStep } from '../cards.ts';
 import { makeDecisionChange } from '../decisions.ts';
 import { makeEmail, makeLogEntry, makeReceipt, makeStoredFee, makeStoredTool } from '../factories.ts';
 import { importedDoc, storedPayment } from '../support.ts';
@@ -61,6 +63,20 @@ async function askLeave(db: Kysely<Database>, id: string, comment: string): Prom
   await store.move({ id: asked.id, seen: 1 }, (held) => movedTimeOff(held, makeSentTimeOff(), approving));
 }
 
+/** This person's card filled in with this comment, then changed with another. */
+async function fillCard(db: Kysely<Database>, id: string, { person, comment }: Filled): Promise<void> {
+  const store = new DbCards(db, scopeFor(id));
+  const card = { ...makeCardSent(), ...makeAgreement() };
+  await store.change({ id: person, seen: 0 }, () => ({ card, step: makeCardStep({ comment }) }));
+  await store.change({ id: person, seen: 1 }, () => ({ card, step: makeCardStep({ comment: 'Later' }) }));
+}
+
+/** Whose card is filled in, and why. */
+interface Filled {
+  readonly person: string;
+  readonly comment: string;
+}
+
 /** The example's rows in the workspace: the fixtures' payments, money received, a tool, one deleted, a member. */
 async function plantExample(db: Kysely<Database>, id: string): Promise<void> {
   const [payments, costs] = [new DbPayments(db, scopeFor(id)), new DbCosts(db, scopeFor(id))];
@@ -74,6 +90,7 @@ async function plantExample(db: Kysely<Database>, id: string): Promise<void> {
   await new DbProfiles(db, scopeFor(id)).keep(makeEmail('nadia'), { name: 'Nadia K' });
   await decide(db, id, 'Set up');
   await askLeave(db, id, 'Set up');
+  await fillCard(db, id, { person: 'acct-nadia', comment: 'Set up' });
 }
 
 /** A person's own rows beside them: a payment, a fee paid for it and for one of the example's, a member. */
@@ -88,6 +105,7 @@ async function plantOwn(db: Kysely<Database>, id: string): Promise<void> {
   await new DbProfiles(db, scopeFor(id)).keep(makeEmail('omar'), { name: 'Omar H' });
   await decide(db, id, 'Ours');
   await askLeave(db, id, 'Ours');
+  await fillCard(db, id, { person: 'dev-1', comment: 'Ours' });
 }
 
 /** What the workspace holds: its payments, its procurements' ids ever given, its fees' payments, members and rates. */
@@ -150,6 +168,20 @@ test('AC5: the time off the example’s people asked for goes with its history, 
   });
 });
 
+test('#12: the cards the example filled in go with their history, changed since too, and a person’s own stays', async () => {
+  await withMigrated(async (db) => {
+    const [acme] = await twoWorkspaces(db);
+    await plantExample(db, acme);
+    await plantOwn(db, acme);
+    await clear(db, acme, PAYMENTS);
+    const left = await new DbCards(db, scopeFor(acme)).all();
+    assert.deepEqual(
+      left.map(({ person, log }) => [person, log.map(({ comment }) => comment)]),
+      [['dev-1', ['Ours', 'Later']]],
+    );
+  });
+});
+
 test('AC5: what the example’s member chose to be known by goes with them, and a person’s own choice stays', async () => {
   await withMigrated(async (db) => {
     const [acme] = await twoWorkspaces(db);
@@ -198,6 +230,6 @@ test('AC5: an example of one payment and one of three leave in the same number o
     await plantExample(db, acme);
     const one = await queriesOf(db, (counting) => clear(counting, acme, ['PL-1']));
     const rest = await queriesOf(db, (counting) => clear(counting, acme, PAYMENTS));
-    assert.deepEqual([one, rest], [14, 14]);
+    assert.deepEqual([one, rest], [15, 15]);
   });
 });

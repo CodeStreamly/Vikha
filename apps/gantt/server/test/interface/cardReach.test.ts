@@ -1,0 +1,167 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * People's cards and the notes on them over HTTP (#12): a card is kept by one who may edit people, each recorded by
+ * whoever the request comes from, and answered as they may see it; a note is kept and read by its author alone.
+ *
+ * @remarks
+ * Dana (`dev-1`) signs in (`test/grantPeople.ts`), Nadia owning the copy. The plan names Dana and Pat (`pm-1`), and the
+ * copy's clock says `now in Europe/Kyiv`.
+ */
+import assert from 'node:assert/strict';
+import type { AccessLevel, GanttPerson, WorkspaceMember } from '@vikha/domain';
+import { test } from 'vitest';
+import { z } from 'zod';
+import { withRecords } from '../../src/application/planRecords.ts';
+import type { CardSent, KeptCard } from '../../src/domain/keepingCards.ts';
+import { posted, read, toCopy } from '../authorizing.ts';
+import { makeAgreement, makeCardChange, makeCardSent, makeKeptCard, MemoryCards, MemoryNotes } from '../cards.ts';
+import { makeEmail } from '../factories.ts';
+import { danasClient, fromDana, toldBy, type DanasClient } from '../grantPeople.ts';
+import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
+import { folder, KeptReports, services } from '../serving.ts';
+import { MemoryPayments } from '../support.ts';
+
+/** Dana's client with the stores behind her copy. */
+type Carded = DanasClient & { readonly cards: MemoryCards; readonly notes: MemoryNotes };
+
+/** Dana's client over a plan with Dana and Pat and these cards kept, Dana a member with these rights. */
+async function carded(dana: Partial<WorkspaceMember>, ...kept: readonly KeptCard[]): Promise<Carded> {
+  const [cards, notes] = [new MemoryCards(...kept), new MemoryNotes()];
+  const { plan: plans } = await services(folder(), new KeptReports());
+  const { people } = makePeopleAway(['dev-1', 'pm-1']);
+  const last = () => withRecords(makeEmptyPlan({ people }), { payments: new MemoryPayments(), cards }, (id) => id);
+  const plan = Object.assign(plans, { last, refresh: last });
+  return { ...(await danasClient('propose', { dana, swapped: { plan, cards, notes } })), cards, notes };
+}
+
+/** A member with these looks at the people and the money. */
+function makeLooking(people: AccessLevel, money: AccessLevel): Partial<WorkspaceMember> {
+  return { role: 'member', access: { areas: { people, money } } };
+}
+
+/** What Dana is answered when she saves this person's card, opened at this length of its history. */
+async function savedBy(dana: DanasClient, person: string, card: object, seen = 0): Promise<[number, unknown]> {
+  const change = makeCardChange({ by: 'pm-1' });
+  return read(await dana.fetch(fromDana(posted(`/api/people/${person}/card`, { seen, card, change }))));
+}
+
+/** The people on the plan Dana opens. */
+async function peopleOf(dana: DanasClient): Promise<GanttPerson[]> {
+  const [, answer] = await read(await dana.fetch(fromDana(toCopy('/api/plan'))));
+  const people = z.array(z.custom<GanttPerson>((value) => typeof value === 'object'));
+  return z.object({ plan: z.object({ people }) }).parse(answer).plan.people;
+}
+
+/** What Dana is answered when she keeps this note. */
+async function noted(dana: DanasClient, note: object): Promise<[number, unknown]> {
+  const body = JSON.stringify(note);
+  const headers = { 'Content-Type': 'application/json', 'Content-Length': String(body.length) };
+  return read(await dana.fetch(fromDana(toCopy('/api/notes', { method: 'PUT', body, headers }))));
+}
+
+/** The notes Dana reads. */
+async function notesOf(dana: DanasClient): Promise<[number, unknown]> {
+  return read(await dana.fetch(fromDana(toCopy('/api/notes'))));
+}
+
+/** Pat's card as Dana left it, with what else it says. */
+function patsCard(more: Partial<CardSent>): object {
+  const line = { ...makeCardChange({ by: 'dev-1' }), at: 'now in Europe/Kyiv' };
+  return { ...makeCardSent(), ...more, log: [line] };
+}
+
+test('AC1 AC2: one who edits people and sees money keeps the whole card, recorded by them whoever the page names', async () => {
+  const dana = await carded(makeLooking('edit', 'view'));
+  const sent = { ...makeCardSent(), ...makeAgreement() };
+  const [status, answer] = await savedBy(dana, 'pm-1', sent);
+  const { people } = makePeopleAway(['pm-1']);
+  const person = { ...people[0], card: patsCard(makeAgreement()) };
+  assert.deepEqual([status, answer], [200, { person }]);
+  assert.deepEqual((await peopleOf(dana))[1], person);
+});
+
+test('AC2 AC3: one who sees no money is sent no agreement, and what they save leaves it as it was', async () => {
+  const dana = await carded(makeLooking('edit', 'none'), makeKeptCard({ person: 'pm-1' }));
+  const { card } = (await peopleOf(dana))[1] ?? {};
+  assert.deepEqual(card, { ...makeCardSent(), log: [] });
+  const [status, answer] = await savedBy(
+    dana,
+    'pm-1',
+    makeCardSent({ role: 'Lead', ...makeAgreement({ terms: 'x' }) }),
+  );
+  const shown = z.object({ person: z.object({ card: z.record(z.string(), z.unknown()) }) }).parse(answer).person.card;
+  assert.deepEqual([status, shown['role'], 'terms' in shown], [200, 'Lead', false]);
+  assert.equal(dana.cards.kept.get('pm-1')?.terms, 'By the hour');
+});
+
+test('AC4: one who only sees people is refused with 403 on a colleague’s card and on their own', async () => {
+  const dana = await carded(makeLooking('view', 'edit'));
+  const refused = [await savedBy(dana, 'pm-1', makeCardSent()), await savedBy(dana, 'dev-1', makeCardSent())];
+  assert.deepEqual([refused.map(([status]) => status), await dana.cards.all()], [[403, 403], []]);
+});
+
+test('AC6: a card a colleague changed since it was opened is refused with 409, and stays', async () => {
+  const dana = await carded(makeLooking('edit', 'edit'));
+  const first = await savedBy(dana, 'pm-1', makeCardSent());
+  const [status] = await savedBy(dana, 'pm-1', makeCardSent({ role: 'Lead' }), 0);
+  assert.deepEqual([first[0], status, dana.cards.kept.get('pm-1')?.role], [200, 409, 'Developer']);
+});
+
+test('a card that does not fit is refused with its field, and a body of another shape as malformed', async () => {
+  const dana = await carded(makeLooking('edit', 'edit'));
+  assert.deepEqual(await savedBy(dana, 'pm-1', makeCardSent({ email: 'at home' })), [
+    422,
+    { error: 'this is no e-mail address', field: 'email' },
+  ]);
+  const wrong = [{ tz: 'Mars/Base' }, { contract: 'partner' }, { contractFrom: '2026-02-30' }, { rate: 90 }];
+  const answers = await Promise.all(wrong.map((over) => savedBy(dana, 'pm-1', { ...makeCardSent(), ...over })));
+  const [nobody] = await savedBy(dana, 'dev-9', makeCardSent());
+  assert.deepEqual([answers.map(([status]) => status), nobody], [[400, 400, 400, 400], 404]);
+  assert.deepEqual(await dana.cards.all(), []);
+});
+
+test('AC5: a note is answered to its author alone, and is in no plan and no answer to their agent', async () => {
+  const dana = await carded(makeLooking('view', 'none'));
+  await dana.notes.keep(makeEmail('nadia'), 'dev-1', { text: 'Nadia’s own', at: '2026-12-09T14:05' });
+  const note = { text: 'Likes a call', at: 'now in Europe/Kyiv' };
+  assert.deepEqual(await noted(dana, { person: 'pm-1', text: ' Likes a call ' }), [200, { note }]);
+  assert.deepEqual(await notesOf(dana), [200, { notes: { 'pm-1': note } }]);
+  const told = [await toldBy(dana, 'read_people'), await toldBy(dana, 'read_plan'), await peopleOf(dana)];
+  assert.equal(JSON.stringify(told).includes('Likes a call'), false);
+});
+
+test('AC5: an emptied note is gone; one on nobody, too long, or without the people area is refused', async () => {
+  const dana = await carded(makeLooking('view', 'none'));
+  await noted(dana, { person: 'pm-1', text: 'One' });
+  assert.deepEqual(await noted(dana, { person: 'pm-1', text: '' }), [200, { note: null }]);
+  assert.deepEqual(await notesOf(dana), [200, { notes: {} }]);
+  const refused = [
+    await noted(dana, { person: 'dev-9', text: 'x' }),
+    await noted(dana, { person: 'pm-1', text: 'x'.repeat(5001) }),
+    await noted(dana, { person: 'pm-1' }),
+    await noted(await carded(makeLooking('none', 'none')), { person: 'dev-1', text: 'x' }),
+  ];
+  assert.deepEqual(
+    refused.map(([status]) => status),
+    [404, 422, 400, 403],
+  );
+});
+
+test('AC7: an agent is told of each card what the person it acts for sees', async () => {
+  const card = makeKeptCard({ person: 'pm-1' });
+  const [seeing, not] = [
+    await carded(makeLooking('view', 'view'), card),
+    await carded(makeLooking('view', 'none'), card),
+  ];
+  const cards = z.object({ people: z.array(z.object({ card: z.unknown().optional() })) });
+  const told = async (dana: DanasClient): Promise<unknown> =>
+    cards.parse(JSON.parse(await toldBy(dana, 'read_people'))).people[1]?.card;
+  assert.deepEqual(
+    [await told(seeing), await told(not)],
+    [
+      { ...makeCardSent(), ...makeAgreement(), log: [] },
+      { ...makeCardSent(), log: [] },
+    ],
+  );
+});

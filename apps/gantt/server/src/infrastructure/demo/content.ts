@@ -14,6 +14,7 @@ import type { DemoContent, DemoEvents, DemoMember, DemoSpan } from '../../applic
 import type { Picture } from '../../domain/profile.ts';
 import type { TeamToml } from '../../domain/team.ts';
 import { ahead } from './calendar.ts';
+import { studioCards } from './cards.ts';
 import { moneyOf, studioTools } from './ledger.ts';
 import { studioTeam } from './people.ts';
 import { projectsUntil } from './projects.ts';
@@ -74,6 +75,7 @@ export const STUDIO: DemoContent = {
   events,
   members,
   requests: studioRequests,
+  cards: studioCards,
   decided: { off: 'dayOff', dismissed: 'duplicate' },
   get photos() {
     return studioFile().photos.map(([email, file]) => ({ email, picture: photoOf(file) }));

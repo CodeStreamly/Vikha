@@ -12,7 +12,7 @@
  */
 import type { ReactElement } from 'react';
 import type { GanttSettingsShape, Lang } from '../../../design-system/index.d.ts';
-import type { Host } from './ganttPage.ts';
+import type { Host } from './host.ts';
 
 /** The query that says the system is dark. */
 const DARK = '(prefers-color-scheme: dark)';

@@ -11,6 +11,7 @@ import { ConflictError } from '../../src/application/ports.ts';
 import { httpDecisions } from '../../src/infrastructure/httpDecisions.ts';
 import { httpPayments } from '../../src/infrastructure/httpPayments.ts';
 import { httpProjects } from '../../src/infrastructure/httpProjects.ts';
+import { httpPersonCards } from '../../src/infrastructure/httpPersonCards.ts';
 import { httpTimeOff } from '../../src/infrastructure/httpTimeOff.ts';
 import { savingProps, type SavingProps } from '../../src/presentation/savingProps.ts';
 import { fakeServer } from '../fixtures.ts';
@@ -23,9 +24,10 @@ function makeChange(action: string): Parameters<SavingProps['onProblemSave']>[1]
 /** GanttApp's callbacks over this server. */
 function saving(server: ReturnType<typeof fakeServer>): SavingProps {
   const over = { money: httpPayments(server.fetchFn), decisions: httpDecisions(server.fetchFn) };
-  const [projects, timeOff] = [httpProjects(server.fetchFn), httpTimeOff(server.fetchFn)];
+  const people = { timeOff: httpTimeOff(server.fetchFn), cards: httpPersonCards(server.fetchFn) };
+  const projects = httpProjects(server.fetchFn);
   const profile = { picture: () => Promise.resolve(null), keep: () => Promise.resolve() };
-  return savingProps({ ...over, projects, timeOff, profile, reporter: { report: () => undefined } });
+  return savingProps({ ...over, ...people, projects, profile, reporter: { report: () => undefined } });
 }
 
 /** The site's check for late work, as GanttApp hands it over to be switched off. */

@@ -18,6 +18,8 @@ import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
 import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
+import { DbCards } from '../../src/infrastructure/database/personCards.ts';
+import { DbNotes } from '../../src/infrastructure/database/personNotes.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbProfiles } from '../../src/infrastructure/database/profiles.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
@@ -39,6 +41,7 @@ import {
   makeStoredFee,
   makeTokenAsk,
 } from '../factories.ts';
+import { makeAgreement, makeCardSent, makeCardStep } from '../cards.ts';
 import { makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeKnown } from '../projects.ts';
 import { importedDoc, paymentsDoc } from '../support.ts';
@@ -121,6 +124,14 @@ async function quillbrookLeave(db: Kysely<Database>, scope: Scope): Promise<void
   await new DbTimeOff(db, scope).add({ off: makeKeptTimeOff({ note: 'Quillbrook trip' }), step });
 }
 
+/** The card of Quillbrook's person under the id of the copy's Dana, and a note on them by the address Acme's Dana has. */
+async function quillbrookCard(db: Kysely<Database>, scope: Scope): Promise<void> {
+  const step = makeCardStep({ comment: 'quillbrook reason', summary: 'Quillbrook changed' });
+  const card = { ...makeCardSent({ role: 'Quillbrook lead' }), ...makeAgreement({ terms: 'Quillbrook terms' }) };
+  await new DbCards(db, scope).change({ id: 'dev-1', seen: 0 }, () => ({ card, step }));
+  await new DbNotes(db, scope).keep(makeEmail(), 'dev-1', { text: 'Quillbrook note', at: '2026-12-03T14:05' });
+}
+
 /** What Quillbrook decided about the problems, under the ids of the copy's own project and task. */
 async function quillbrookDecisions(db: Kysely<Database>, scope: Scope): Promise<void> {
   const store = new DbDecisions(db, scope);
@@ -171,6 +182,7 @@ export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   await quillbrookProject(db, scope);
   await quillbrookDecisions(db, scope);
   await quillbrookLeave(db, scope);
+  await quillbrookCard(db, scope);
   const agents = await quillbrookAgents(db, scope);
   const member = workspaceMember({ email: makeEmail('omar'), person: 'quillbrook-1', role: 'manager' });
   await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });

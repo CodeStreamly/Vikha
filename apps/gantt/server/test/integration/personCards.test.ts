@@ -1,0 +1,141 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The cards a workspace keeps on a real PostgreSQL (#12): each as it stands now with every change in order and what the
+ * changed fields were, changed only when nobody changed it since it was opened, each workspace reading only its own, a
+ * delete of the workspace taking them, and what the database itself refuses.
+ */
+import assert from 'node:assert/strict';
+import { sql, type Kysely } from 'kysely';
+import { test } from 'vitest';
+import { ConflictError } from '../../src/domain/conflict.ts';
+import { changedCard, type ChangedCard, type KeptCard } from '../../src/domain/keepingCards.ts';
+import { RefusedError } from '../../src/domain/recording.ts';
+import { DbCards } from '../../src/infrastructure/database/personCards.ts';
+import { scopeFor } from '../../src/infrastructure/database/queries.ts';
+import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
+import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { makeAgreement, makeCardChanging, makeCardFields, makeCardSent, makeCardStep, makeKeptCard } from '../cards.ts';
+import { makeKey } from '../workspaces.ts';
+import {
+  COPY_WORKSPACE,
+  newerThan,
+  queriesOf,
+  rollBack,
+  twoWorkspaces,
+  withMigrated,
+  withWorkspace,
+} from './databases.ts';
+
+/** The migration that keeps cards and notes. */
+const PERSON_CARDS = '20261223120014_person_cards.sql';
+
+/** Pat's change of the card held to these fields. */
+function changedTo(...over: Parameters<typeof makeCardSent>): (held: KeptCard | null) => ChangedCard {
+  return (held) => changedCard(held, makeCardSent(...over), makeCardChanging());
+}
+
+test('AC1 AC2: a card filled in and changed is read back as it stands, with each change and what it changed', async () => {
+  await withWorkspace(async (db) => {
+    const store = new DbCards(db, COPY_WORKSPACE);
+    await store.change({ id: 'dev-1', seen: 0 }, changedTo({ role: '', tz: '' }));
+    const agreed = await store.change({ id: 'dev-1', seen: 1 }, changedTo({ tz: '', ...makeAgreement() }));
+    const { contract, contractFrom, contractTo } = makeKeptCard({
+      contract: 'none',
+      contractFrom: null,
+      contractTo: null,
+    });
+    const log = [
+      makeCardStep({ before: { email: '', chat: '' } }),
+      makeCardStep({ before: { role: '', contract, contractFrom, contractTo, terms: '' } }),
+    ];
+    assert.deepEqual(agreed, makeKeptCard({ tz: '', log }));
+    assert.deepEqual(await store.all(), [agreed]);
+  });
+});
+
+test('AC6: a card changed since it was opened, or whose change is refused, stays as it was', async () => {
+  await withWorkspace(async (db) => {
+    const store = new DbCards(db, COPY_WORKSPACE);
+    const kept = await store.change({ id: 'dev-1', seen: 0 }, changedTo());
+    await assert.rejects(store.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Lead' })), ConflictError);
+    await assert.rejects(store.change({ id: 'dev-1', seen: 1 }, changedTo()), RefusedError);
+    assert.deepEqual(await store.all(), [kept]);
+  });
+});
+
+test('AC6: of two who fill in one card at once, the second is told that it changed', async () => {
+  await withWorkspace(async (db) => {
+    const store = new DbCards(db, COPY_WORKSPACE);
+    const both = await Promise.allSettled([
+      store.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Lead' })),
+      store.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Head' })),
+    ]);
+    assert.deepEqual(both.map(({ status }) => status).sort(), ['fulfilled', 'rejected']);
+    assert.equal((await store.all())[0]?.log.length, 1);
+  });
+});
+
+test('two workspaces keep the card of one person apart, and the delete of one takes its own alone', async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await twoWorkspaces(db);
+    const [ours, theirs] = [new DbCards(db, scopeFor(acme)), new DbCards(db, scopeFor(lumen))];
+    await ours.change({ id: 'dev-1', seen: 0 }, changedTo());
+    const before = await theirs.all();
+    const kept = await theirs.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Lead' }));
+    await new DbWorkspaces(db, new Sealer(makeKey())).wipe(acme);
+    assert.deepEqual([before, await ours.all(), await theirs.all()], [[], [], [kept]]);
+  });
+});
+
+/** What the database refuses a card with this agreement for: the constraint's name. */
+async function refusedBy(db: Kysely<Database>, ...over: Parameters<typeof makeAgreement>): Promise<string> {
+  const card = makeCardFields(...over);
+  try {
+    await new DbCards(db, COPY_WORKSPACE).change({ id: 'dev-1', seen: 0 }, () => ({ card, step: makeCardStep() }));
+    return 'kept';
+  } catch (error: unknown) {
+    return /constraint "([^"]+)"/u.exec(String(error))?.[1] ?? String(error);
+  }
+}
+
+test('the database itself refuses days of an agreement out of order, and days of none', async () => {
+  await withWorkspace(async (db) => {
+    assert.deepEqual(
+      [await refusedBy(db, { contractTo: '2025-12-31' }), await refusedBy(db, { contract: 'none' })],
+      ['person_cards_days_in_order', 'person_cards_days_of_an_agreement'],
+    );
+  });
+});
+
+test('one card and twenty are read in the same number of queries', async () => {
+  await withWorkspace(async (db) => {
+    const store = new DbCards(db, COPY_WORKSPACE);
+    const read = (): Promise<number> => queriesOf(db, (counting) => new DbCards(counting, COPY_WORKSPACE).all());
+    await store.change({ id: 'dev-1', seen: 0 }, changedTo());
+    const one = await read();
+    for (let n = 2; n <= 20; n += 1) await store.change({ id: `dev-${String(n)}`, seen: 0 }, changedTo());
+    assert.deepEqual([one, await read()], [2, 2]);
+  });
+});
+
+test('the rollback stops while any card or note is kept, then drops the three tables', async () => {
+  await withWorkspace(async (db) => {
+    for (const file of newerThan(PERSON_CARDS)) await rollBack(db, file);
+    await new DbCards(db, COPY_WORKSPACE).change({ id: 'dev-1', seen: 0 }, changedTo());
+    const kept = (what: string) => ({ message: `${what}; keep this migration while any exists` });
+    await assert.rejects(rollBack(db, PERSON_CARDS), kept("person_cards holds somebody's card"));
+    await sql`delete from person_cards`.execute(db);
+    await sql`insert into person_notes (workspace_id, author, person, note, written_at)
+      select id, 'x', 'dev-1', 'x', '2026-12-03T14:05' from workspaces`.execute(db);
+    await assert.rejects(rollBack(db, PERSON_CARDS), kept("person_notes holds somebody's note"));
+    await sql`delete from person_notes`.execute(db);
+    await rollBack(db, PERSON_CARDS);
+    const { rows } = await sql<{ gone: boolean }>`select to_regclass('public.person_cards') is null
+      and to_regclass('public.person_card_log') is null and to_regclass('public.person_notes') is null as gone`.execute(
+      db,
+    );
+    assert.deepEqual(rows, [{ gone: true }]);
+  });
+}, 120_000);

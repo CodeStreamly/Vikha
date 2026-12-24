@@ -10,11 +10,19 @@ import { test } from 'vitest';
 import { exported } from '../../src/domain/exporting.ts';
 import { exportRead } from '../../src/interface/exportFile.ts';
 import { makeMovedFrom, makeTwoProjectPlan, makeWorkspaceView } from '../exporting.ts';
+import { cardShown } from '../../src/domain/keepingCards.ts';
+import { makeCardStep, makeKeptCard } from '../cards.ts';
 import { makeLogEntry } from '../factories.ts';
 import { makeDayAway, makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 
-/** A plan whose task, payment, procurement and time off have every field one may have. */
+/** The people of the plan of two projects, each with a card changed twice, once in the agreement. */
+function makeCarded(): GanttPlan['people'] {
+  const log = [makeCardStep(), makeCardStep({ before: { terms: '' } })];
+  return makeTwoProjectPlan().people.map((one) => ({ ...one, card: cardShown(makeKeptCard({ log })) }));
+}
+
+/** A plan whose people, task, payment, procurement and time off have every field one may have. */
 function makeFullPlan(): GanttPlan {
   const moved = { field: 'due', from: null, to: '2026-12-10', by: 'pm-1', at: '2026-12-01' } as const;
   const receipt = { date: '2026-12-02', amount: 400, invoice: 'A-1', rate: 1.1, rateSource: 'nbu' } as const;
@@ -22,6 +30,7 @@ function makeFullPlan(): GanttPlan {
   const asked = { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-01T10:00' };
   const bought = { at: '2026-12-01T10:00', by: 'pm-1', action: 'cost.add', summary: 'Added', comment: 'tool' } as const;
   return makeTwoProjectPlan({
+    people: makeCarded(),
     timeOff: [makeDayAway(), makeKeptTimeOff({ log: [asked] }), makeKeptTimeOff({ state: 'approved', by: 'pm-1' })],
     items: [
       makeMilestone({ loe: true, invoice: true, blockedBy: ['AC-9'], history: [moved], labels: ['launch'] }),

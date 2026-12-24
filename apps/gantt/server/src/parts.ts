@@ -45,6 +45,8 @@ import { DbDecisions } from './infrastructure/database/decisions.ts';
 import { DbPayments } from './infrastructure/database/payments.ts';
 import { DbProfiles } from './infrastructure/database/profiles.ts';
 import { DbProjects } from './infrastructure/database/projects.ts';
+import { DbCards } from './infrastructure/database/personCards.ts';
+import { DbNotes } from './infrastructure/database/personNotes.ts';
 import { DbTimeOff } from './infrastructure/database/timeOff.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
@@ -165,7 +167,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const payments = new DbPayments(ground.db, scope);
   const known = new DbProjects(ground.db, scope);
   const decisions = new DbDecisions(ground.db, scope);
-  const timeOff = new DbTimeOff(ground.db, scope);
+  const [timeOff, cards] = [new DbTimeOff(ground.db, scope), new DbCards(ground.db, scope)];
   const { matches } = workspace?.settings ?? {};
   const profiles = new ProfilesService({ store: new DbProfiles(ground.db, scope), team, matches });
   const plans = new PlanService({
@@ -179,6 +181,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     projects: workspace === null ? null : known,
     decisions,
     timeOff,
+    cards,
     profiles,
     taskUrlBase: browseBase(siteOf(env)),
     tell: () => tellChanged({ db: ground.db, scope }),
@@ -187,6 +190,6 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const money = new PaymentsService(books);
   const costs = new CostsService(new DbCosts(ground.db, scope), books);
   const projects = new ProjectsService({ store: known, plans, clock });
-  const kept = { decisions, timeOff, profiles, team, fixed };
+  const kept = { decisions, timeOff, cards, notes: new DbNotes(ground.db, scope), profiles, team, fixed };
   return { plans, money, costs, projects, ...kept, tracker: trackerOf(env, tasks), zone, clock };
 }

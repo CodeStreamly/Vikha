@@ -99,6 +99,16 @@ export function entryOf<A extends string>(row: EntryColumns, actions: readonly [
   };
 }
 
+/** The lines of each history, in the order their rows came, by the id of what each is of. */
+export function linesBy<R, L>(
+  rows: readonly R[],
+  ownerOf: (row: R) => string,
+  lineOf: (row: R) => L,
+): ReadonlyMap<string, L[]> {
+  const owned = Map.groupBy(rows, ownerOf);
+  return new Map([...owned].map(([owner, own]) => [owner, own.map(lineOf)]));
+}
+
 /** The columns every log has. */
 type EntryColumns = Omit<LogRow, 'owner' | 'terms_before' | 'removed' | 'added'>;
 

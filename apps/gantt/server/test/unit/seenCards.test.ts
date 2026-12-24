@@ -1,0 +1,71 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Whose card a person sees, and how much of it (#12): the contacts with the people area, the agreement with the money
+ * area too or on one's own card, nothing without the people area.
+ *
+ * @remarks
+ * Dana (`dev-1`) has a card changed twice: its role by Pat (`pm-1`), then its terms by Lee (`dev-9`).
+ */
+import assert from 'node:assert/strict';
+import { ROLE_TEMPLATES, type Access, type AccessLevel, type GanttPlan, type PersonCard } from '@vikha/domain';
+import { test } from 'vitest';
+import { cardShown } from '../../src/domain/keepingCards.ts';
+import { planSeen } from '../../src/domain/seen.ts';
+import { makeCardChange, makeCardSent, makeCardStep, makeKeptCard } from '../cards.ts';
+import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
+
+/** The change of the terms, by Lee, with a reason. */
+const RAISED = makeCardStep({ by: 'dev-9', comment: 'A raise', before: { terms: '' } });
+
+/** Dana's card on the plan. */
+const CARD = cardShown(makeKeptCard({ log: [makeCardStep(), RAISED] }));
+
+/** The plan with Dana, Pat and Lee, Dana with her card. */
+function makeCardedPlan(): GanttPlan {
+  const { people } = makePeopleAway(['dev-1', 'pm-1', 'dev-9']);
+  return makeEmptyPlan({ people: people.map((one) => (one.id === 'dev-1' ? { ...one, card: CARD } : one)) });
+}
+
+/** A member with these looks at the people and the money. */
+function makeLooking(people: AccessLevel, money: AccessLevel, projects: Access['projects'] = 'all'): Access {
+  return { projects, areas: { ...ROLE_TEMPLATES.member.areas, people, money } };
+}
+
+/** Dana's card as one with this access sees it, being this person. */
+function cardSeenBy(access: Access, person: string | null): PersonCard | undefined {
+  const { people } = planSeen(makeCardedPlan(), { ...makeViewer(access), person });
+  return people.find(({ id }) => id === 'dev-1')?.card;
+}
+
+test('AC2: one who sees people and money, and the person themself, are sent the whole card', () => {
+  const seen = [
+    cardSeenBy(makeLooking('view', 'view'), null),
+    cardSeenBy(makeLooking('view', 'none'), 'dev-1'),
+    cardSeenBy(makeLooking('none', 'none'), 'dev-1'),
+  ];
+  assert.deepEqual(seen, [CARD, CARD, CARD]);
+});
+
+test('AC1 AC2: a colleague is sent the contacts, and of a change of the agreement only who and when', () => {
+  const { at, by } = RAISED;
+  const told = { ...makeCardChange({ by, summary: 'Card changed' }), at, money: false };
+  const open = { ...makeCardChange(), at, money: false };
+  assert.deepEqual(cardSeenBy(makeLooking('view', 'none'), 'pm-1'), { ...makeCardSent(), log: [open, told] });
+});
+
+test('AC2: without the people area no card is sent, whatever is seen of the money', () => {
+  assert.deepEqual(
+    [cardSeenBy(makeLooking('none', 'edit'), null), cardSeenBy(ROLE_TEMPLATES.client, null)],
+    [undefined, undefined],
+  );
+});
+
+test('AC1: one limited to a project is told the names of who changed the card they see, and nobody else', () => {
+  const named = (access: Access, person: string): string[] =>
+    planSeen(makeCardedPlan(), { ...makeViewer(access), person }).people.map(({ id }) => id);
+  assert.deepEqual(
+    [named(makeLooking('none', 'none', ['site']), 'dev-1'), named(makeLooking('view', 'none', ['site']), 'pm-1')],
+    [['dev-1', 'pm-1', 'dev-9'], ['pm-1']],
+  );
+});

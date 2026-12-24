@@ -1,0 +1,51 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A person's card: how they are reached and what they do, the agreement they work under, and who changed either.
+ *
+ * @remarks
+ * The contacts are for everyone who sees people. The agreement is for those who see money too and for the person: the
+ * server leaves it out of the card of anyone else.
+ */
+import type { Change, LogEntry } from './history.ts';
+
+/** The kinds of agreement a person works under. */
+export const CONTRACT_KINDS = ['none', 'contractor', 'employee', 'other'] as const;
+
+/** How a person is reached and what they do, each empty while nobody said; the time zone by its IANA name. */
+export interface CardContacts {
+  role: string;
+  email: string;
+  chat: string;
+  tz: string;
+}
+
+/** The agreement a person works under: its kind, its first and last day (`YYYY-MM-DD`, null: none said), and its terms in words. */
+export interface CardAgreement {
+  contract: (typeof CONTRACT_KINDS)[number];
+  contractFrom: string | null;
+  contractTo: string | null;
+  terms: string;
+}
+
+/** The fields of the agreement, as a card names them. */
+export const AGREEMENT_FIELDS = [
+  'contract',
+  'contractFrom',
+  'contractTo',
+  'terms',
+] as const satisfies readonly (keyof CardAgreement)[];
+
+/** One change of a card. */
+export interface CardLine extends LogEntry<'person.edit'> {
+  /** Set on a line that tells nothing of the agreement; the design system leaves out the others for who sees no money. */
+  money?: false;
+}
+
+/** What the page sends with a change of a card. */
+export type CardChange = Change<'person.edit'>;
+
+/** A person's card; the agreement only for one it is sent to. */
+export interface PersonCard extends CardContacts, Partial<CardAgreement> {
+  log: CardLine[];
+}

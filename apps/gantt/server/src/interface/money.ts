@@ -26,7 +26,7 @@ const CURRENCY = /^[A-Z]{3,5}$/u;
 
 /** What a save is of: its answer's key, what a malformed body is not, and what a missing one is. */
 interface Saving {
-  readonly name: 'payment' | 'cost' | 'project' | 'check' | 'problem' | 'mark' | 'timeOff';
+  readonly name: 'payment' | 'cost' | 'project' | 'check' | 'problem' | 'mark' | 'timeOff' | 'person' | 'note';
   readonly what: string;
   readonly missing: string;
 }

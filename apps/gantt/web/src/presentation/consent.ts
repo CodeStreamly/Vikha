@@ -11,7 +11,7 @@
 import type { ReactElement } from 'react';
 import type { ClientConsentProps } from '../../../design-system/index.d.ts';
 import type { ConsentChoice, ConsentOpened } from '../application/consent.ts';
-import type { Host } from './ganttPage.ts';
+import type { Host } from './host.ts';
 import { inViewersLook, type LookHost } from './viewersLook.ts';
 
 /** The part of the window the consent window mounts into and reads: `#root`, the viewer's look, the design system, the address. */

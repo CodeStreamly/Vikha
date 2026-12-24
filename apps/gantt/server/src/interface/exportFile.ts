@@ -9,7 +9,7 @@
  *
  * @security one who exports - a field nobody decided on reaches no file
  */
-import { TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_STATES, type WorkspaceExport } from '@vikha/domain';
+import { CONTRACT_KINDS, TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_STATES, type WorkspaceExport } from '@vikha/domain';
 import { z } from 'zod';
 import { AI, AUTOMATIONS, TASK_STATUSES, TRACKER_FIELDS, TRACKER_STATUSES } from '../common/workspaceSettings.ts';
 import { COST, read } from './bodies.ts';
@@ -27,8 +27,28 @@ const TEXT = SAID.nullable();
 /** A number that may be absent, as null. */
 const NUMBER = z.number().nullable();
 
+/** The fields every line of a history has besides its action. */
+const LINE = { at: SAID, by: SAID, summary: SAID, comment: SAID };
+
+/** The agreement on a card, only when the person exporting is sent it. */
+const AGREEMENT = {
+  contract: z.enum(CONTRACT_KINDS).exactOptional(),
+  terms: SAID.exactOptional(),
+  ...{ contractFrom: TEXT.exactOptional(), contractTo: TEXT.exactOptional() },
+};
+
+/** A person's card. */
+const CARD = z.object({
+  ...{ role: SAID, email: SAID, chat: SAID, tz: SAID },
+  ...AGREEMENT,
+  log: z.array(z.object({ ...LINE, action: z.literal('person.edit'), money: z.literal(false).exactOptional() })),
+});
+
 /** A person of the plan. */
-const PERSON = z.object({ id: SAID, name: SAID, short: SAID, norm: z.number(), email: TEXT });
+const PERSON = z.object({
+  ...{ id: SAID, name: SAID, short: SAID, norm: z.number(), email: TEXT },
+  card: CARD.exactOptional(),
+});
 
 /** Days away; those kept in Vikha with where they stand, why and their history. */
 const AWAY = z.object({
@@ -39,9 +59,7 @@ const AWAY = z.object({
   reason: SAID.exactOptional(),
   asked: SAID.exactOptional(),
   by: TEXT.exactOptional(),
-  log: z
-    .array(z.object({ at: SAID, by: SAID, action: z.enum(TIME_OFF_ACTIONS), summary: SAID, comment: SAID }))
-    .exactOptional(),
+  log: z.array(z.object({ ...LINE, action: z.enum(TIME_OFF_ACTIONS) })).exactOptional(),
 });
 
 /** A project and what it is called. */
@@ -104,7 +122,8 @@ const LOGGED_RECEIPT = RECEIPT.and(z.object({ currency: SAID })).nullable();
 /** A payment's history. */
 const PAYMENT_LOG = z.array(
   z.object({
-    ...{ at: SAID, by: SAID, action: PAYMENT_ACTION, summary: SAID, comment: SAID },
+    ...LINE,
+    action: PAYMENT_ACTION,
     before: z.object({ ...TERMS, step: z.number() }).exactOptional(),
     receipt: z.object({ before: LOGGED_RECEIPT, after: LOGGED_RECEIPT }).exactOptional(),
   }),

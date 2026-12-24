@@ -1,0 +1,54 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Keeping a person's card: changed by one who may edit people, over the version they opened
+ * (`domain/keepingCards.ts`).
+ *
+ * @remarks
+ * It is judged on the plan as the one asking sees it: a person that plan does not name is not found. What comes back is
+ * the person as the one asking sees them, since the page puts them in place of its own.
+ */
+import type { CardChange, GanttPerson } from '@vikha/domain';
+import { cardShown, changedCard, type CardSent } from '../domain/keepingCards.ts';
+import { planSeen } from '../domain/seen.ts';
+import { isAgreementSeen, withCardSeen } from '../domain/seenCards.ts';
+import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
+import { NotFoundError } from './money.ts';
+import type { CardsStore, Clock } from './ports.ts';
+import type { PlanService } from './refresh.ts';
+
+/** What cards are kept with: the plan as last built, the copy that knows who asks, the clock and the store. */
+export interface CardSources {
+  readonly plans: Pick<PlanService, 'last'>;
+  readonly copy: AuthoredCopy;
+  readonly clock: Pick<Clock, 'minute'>;
+  readonly cards: CardsStore;
+}
+
+/** A card as the page sends it: whose, the length of the history it was opened with, and what it says. */
+export interface CardAsked {
+  readonly person: string;
+  readonly seen: number;
+  readonly card: CardSent;
+}
+
+/**
+ * Keep what this change makes of the person's card; returns the person as the one asking sees them.
+ *
+ * @throws NotFoundError for a person the one asking does not see; ConflictError when the card changed since it was
+ * opened; RefusedError as `changedCard`.
+ */
+export async function keepCard(
+  { plans, copy, clock, cards }: CardSources,
+  { person: id, seen, card }: CardAsked,
+  { asker, change }: { readonly asker: Asker; readonly change: CardChange },
+): Promise<GanttPerson> {
+  const { plan } = await plans.last();
+  const viewer = await viewerOf(copy, asker);
+  const person = planSeen(plan, viewer).people.find((one) => one.id === id);
+  if (person === undefined) throw new NotFoundError(id);
+  const people = new Set(plan.people.map((one) => one.id));
+  const changing = { change, people, isAgreementSeen: isAgreementSeen(viewer, id), at: clock.minute() };
+  const kept = await cards.change({ id, seen }, (held) => changedCard(held, card, changing));
+  return withCardSeen({ ...person, card: cardShown(kept) }, viewer);
+}

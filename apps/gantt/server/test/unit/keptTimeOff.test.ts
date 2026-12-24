@@ -11,7 +11,8 @@
 import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, type KeptTimeOff, type TimeOffAction } from '@vikha/domain';
 import { test } from 'vitest';
-import { heldTimeOff, keepTimeOff, type TimeOffSources } from '../../src/application/keptTimeOff.ts';
+import { heldPeople } from '../../src/application/heldPeople.ts';
+import { keepTimeOff, type TimeOffSources } from '../../src/application/keptTimeOff.ts';
 import { NotFoundError } from '../../src/application/money.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import { makeKeptWorkspace, makeNewcomer, makeSeedTeam, openCopy } from '../copying.ts';
@@ -51,7 +52,7 @@ test('AC5: what a colleague asked for is not found by a member, and neither is w
 
 test('the time off served is of whichever workspace the copy holds at each call', async () => {
   const { copy, timeOff } = await openCopy();
-  const held = heldTimeOff(copy);
+  const held = heldPeople(copy).timeOff;
   await copy.welcome(makeNewcomer());
   const step = { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-09T14:05' };
   const { id } = await held.add({ off: makeKeptTimeOff(), step });

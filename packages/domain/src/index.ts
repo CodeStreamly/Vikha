@@ -21,6 +21,8 @@ export type * from './decisions.ts';
 export type * from './exported.ts';
 export type * from './history.ts';
 export type * from './plan.ts';
+export { AGREEMENT_FIELDS, CONTRACT_KINDS } from './personCard.ts';
+export type * from './personCard.ts';
 export { PROBLEM_RULES, type Problem, type ProblemRule } from './problem.ts';
 export { keptProblems } from './problemFilter.ts';
 export { problemsOf } from './problems.ts';

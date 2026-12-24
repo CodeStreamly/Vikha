@@ -17,9 +17,9 @@ import { ChangesService } from './application/changes.ts';
 import { CopyWorkspaces } from './application/copyWorkspaces.ts';
 import { EntryService, type NamedCopy } from './application/entry.ts';
 import { planEventsOver } from './application/planEvents.ts';
-import { heldTimeOff } from './application/keptTimeOff.ts';
+import { heldPeople } from './application/heldPeople.ts';
 import type { OwnSignIn } from './application/ownSignIn.ts';
-import type { ChangeFeed, ErrorReporter, Identities, SettingsStore } from './application/ports.ts';
+import type { ChangeFeed, ErrorReporter, Identities, PeopleStores, SettingsStore } from './application/ports.ts';
 import { doorOf, SignInService } from './application/signIn.ts';
 import type { Door } from './application/signInPorts.ts';
 import { TeamAccess } from './application/teamAccess.ts';
@@ -143,17 +143,9 @@ function followedOver(own: () => Own, followed: Followed): ChangesService {
 /** The services of a workspace that find what it holds at each call by themselves. */
 type Following = Pick<
   Services,
-  | 'planEvents'
-  | 'changes'
-  | 'settings'
-  | 'agentKeys'
-  | 'team'
-  | 'invitations'
-  | 'entry'
-  | 'match'
-  | 'timeOff'
-  | 'workspace'
->;
+  'planEvents' | 'changes' | 'settings' | 'agentKeys' | 'team' | 'invitations' | 'entry' | 'match' | 'workspace'
+> &
+  PeopleStores;
 
 /** The services over the workspace and its own stores, each the same one whatever the workspace holds later. */
 function followingOf({ db, named, feed }: Around, workspace: CopyWorkspace): Following {
@@ -168,7 +160,7 @@ function followingOf({ db, named, feed }: Around, workspace: CopyWorkspace): Fol
     invitations: invitationsOver(db, team),
     entry: new EntryService(workspace, named),
     match: new TrackerMatchService(workspace),
-    timeOff: heldTimeOff(workspace),
+    ...heldPeople(workspace),
     workspace,
   };
 }

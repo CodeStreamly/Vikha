@@ -3,6 +3,7 @@
 /** What keeping the copy's workspace needs from outside: the database's workspaces and the files beside them; `ports.ts` hands them on. */
 import type { AccessRole, GanttCost, GanttReceipt, ProblemRule, WorkspaceMember } from '@vikha/domain';
 import type { Newcomer } from '../domain/demo.ts';
+import type { CardSent } from '../domain/keepingCards.ts';
 import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
 import type { Picture } from '../domain/profile.ts';
 import type { RawPayment, RawPaymentsDoc } from '../domain/raw.ts';
@@ -69,7 +70,7 @@ export interface ExampleRows {
   readonly members: readonly string[];
   /**
    * Its procurements and what it decided about its problems: who recorded each, and the pattern of the reason they gave;
-   * its time off by the reason alone, since each person asked for their own.
+   * its time off and its people's cards by the reason alone, since each person asked for their own time off.
    */
   readonly recorded: RecordedBy;
 }
@@ -183,6 +184,12 @@ export interface DemoRequest {
   readonly decided: 'approved' | 'declined' | null;
 }
 
+/** What the card of one of the studio's people says. */
+export interface DemoCard {
+  readonly person: string;
+  readonly card: CardSent;
+}
+
 /** The invented studio a demo is filled with: one timeline, of which a day (`YYYY-MM-DD`) shows up to six months ahead. */
 export interface DemoContent {
   /** The id of the PM's seat: the newcomer takes it, and the demo's changes are theirs. */
@@ -195,6 +202,8 @@ export interface DemoContent {
   members(day: string): readonly DemoMember[];
   /** The time off its people ask for on the day the demo is made. */
   requests(day: string): readonly DemoRequest[];
+  /** The cards its people have on that day. */
+  cards(day: string): readonly DemoCard[];
   /** The rule of the check the studio switched off, and of the problem it said is not one. */
   readonly decided: { readonly off: ProblemRule; readonly dismissed: ProblemRule };
   /** The photos its people put in, each by their email. */

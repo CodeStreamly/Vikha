@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SignInProps } from '../../../../design-system/index.d.ts';
-import type { Host } from '../../../src/presentation/ganttPage.ts';
+import type { Host } from '../../../src/presentation/host.ts';
 import { matchProps, mountMatch } from '../../../src/presentation/match.ts';
 import { makeMatchOffer, makeVikha } from '../../signingIn.ts';
 

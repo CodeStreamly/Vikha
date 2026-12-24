@@ -13,8 +13,8 @@ import type {
   DecisionsStore,
   ErrorReporter,
   Moment,
+  PeopleStores,
   SettingsStore,
-  TimeOffStore,
 } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
 import type { PlanEventsService } from '../application/planEvents.ts';
@@ -38,7 +38,7 @@ import type { Addressed } from '../application/workspacePorts.ts';
  * The use cases and stores of one workspace the routes call, the product's version and build, and the reporter of
  * what fails.
  */
-export interface Services {
+export interface Services extends PeopleStores {
   readonly plan: PlanService;
   /** What happened in the plan since a follower's mark: the agents' events. */
   readonly planEvents: PlanEventsService;
@@ -87,8 +87,6 @@ export interface Services {
   readonly projects: ProjectsService;
   /** What was decided about the plan's problems. */
   readonly decisions: DecisionsStore;
-  /** The time off its people ask for in Vikha. */
-  readonly timeOff: TimeOffStore;
   /** What its people chose to be known by: their names and photos. */
   readonly profiles: ProfilesService;
   /** The copy's workspace these are of: whether it holds one, and its delete. */

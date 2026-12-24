@@ -8,7 +8,7 @@ import { ConflictError, unchangedSince } from '../../domain/conflict.ts';
 import type { MovedTimeOff, TimeOffStep } from '../../domain/keepingTimeOff.ts';
 import { changing } from './changes.ts';
 import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
-import { entryOf, entryRow } from './rows.ts';
+import { entryOf, entryRow, linesBy } from './rows.ts';
 import type { Database } from './schema.ts';
 
 /** One time off's history. */
@@ -37,12 +37,8 @@ async function logs({ db, scope }: In, id: string | null = null): Promise<Readon
     .orderBy('time_off_id')
     .orderBy('position')
     .execute();
-  const byId = new Map<string, Log>();
-  for (const row of rows) {
-    const log = byId.get(row.time_off_id) ?? [];
-    byId.set(row.time_off_id, [...log, entryOf(row, TIME_OFF_ACTIONS)]);
-  }
-  return byId;
+  const lineOf = (row: (typeof rows)[number]): Log[number] => entryOf(row, TIME_OFF_ACTIONS);
+  return linesBy(rows, (row) => row.time_off_id, lineOf);
 }
 
 /** Where a step goes: the time off's id and the place in its history. */

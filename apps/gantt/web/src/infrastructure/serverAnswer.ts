@@ -112,6 +112,11 @@ export async function answered<A extends { error?: string }>(
   return answer;
 }
 
+/** What tells an answer complete: that it says something under this key. */
+export function holds<A>(key: keyof A): (answer: Partial<A>) => answer is A {
+  return (answer): answer is A => answer[key] !== undefined;
+}
+
 /** An answer that lists items, with the server's reason when it refused. */
 interface Listing {
   error?: string;

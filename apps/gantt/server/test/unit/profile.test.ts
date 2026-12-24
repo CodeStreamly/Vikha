@@ -6,13 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import {
-  profilesOnChart,
-  shownAddress,
-  withoutPictures,
-  withProfiles,
-  type Profile,
-} from '../../src/domain/profile.ts';
+import { profilesOnChart, shownAddress, withoutPicture, withProfiles, type Profile } from '../../src/domain/profile.ts';
 import type { Team } from '../../src/domain/team.ts';
 import { makeEmail, makeMember } from '../factories.ts';
 import { makeProfile } from '../profiles.ts';
@@ -96,5 +90,5 @@ test('the choice of the address the team gives counts over one who only said the
 
 test('who reads the people as text gets nobody’s photo', () => {
   const people = [{ ...DANA, picture: '/x' }, { ...DANA, picture: null }, DANA];
-  assert.deepEqual(withoutPictures(people), [DANA, DANA, DANA]);
+  assert.deepEqual(people.map(withoutPicture), [DANA, DANA, DANA]);
 });

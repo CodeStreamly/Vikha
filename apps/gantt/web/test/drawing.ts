@@ -6,7 +6,8 @@
  */
 import type { ReactElement } from 'react';
 import type { GanttAppProps } from '../../design-system/index.d.ts';
-import type { Host, mountPage, PropDeps } from '../src/presentation/ganttPage.ts';
+import type { mountPage, PropDeps } from '../src/presentation/ganttPage.ts';
+import type { Host } from '../src/presentation/host.ts';
 import { versionProps } from '../src/presentation/versionProps.ts';
 
 /** What a page drew: every root it made and the props of every GanttApp it drew. */
@@ -62,6 +63,7 @@ export function makePropDeps(heard: unknown[] = []): PropDeps {
     onProblemSave: unused,
     onMarkSave: unused,
     onTimeOffSave: unused,
+    onPersonSave: unused,
     onProfileSave: unused,
     getRate: unused,
     share: ({ lang: _lang, theme: _theme, ...shared }) => shared,
@@ -84,6 +86,7 @@ export function makePageDeps(window: Host, heard: unknown[] = []): Parameters<ty
     connections: () => ({}),
     workspace: () => ({}),
     team: () => ({ members: null, onMemberSave: unused }),
+    notes: () => ({}),
     signedIn: null,
   };
 }

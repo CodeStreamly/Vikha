@@ -14,6 +14,7 @@ import type { Change, LogEntry } from './history.ts';
 import type { GanttProject } from './project.ts';
 
 import type { GanttCharter } from './charter.ts';
+import type { PersonCard } from './personCard.ts';
 import type { PlanSync } from './planSync.ts';
 import type { TimeOffEntry } from './timeOff.ts';
 
@@ -74,6 +75,8 @@ export interface GanttPerson {
   norm: number;
   /** The address of the photo they chose for this workspace; null once they took it away, absent until they chose. */
   picture?: string | null;
+  /** Their card; absent until something is said of them, and for one who may not see it. */
+  card?: PersonCard;
 }
 
 /** An invoice of a payment. */

@@ -6,7 +6,7 @@
  */
 import type { ReactElement } from 'react';
 import type { GanttSettingsShape, Lang } from '../../design-system/index.d.ts';
-import type { Host } from '../src/presentation/ganttPage.ts';
+import type { Host } from '../src/presentation/host.ts';
 import type { LookHost } from '../src/presentation/viewersLook.ts';
 
 /** The viewer's language and theme in this browser, and whether the system is dark. */

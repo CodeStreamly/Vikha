@@ -70,12 +70,12 @@ interface Recording {
 
 /**
  * The changes that ask no reason, since their summary says it all: the «Undo» of a delete, money not come, a check
- * switched, a problem taken back, a mark on a task, and time off, whose decline has a reason of its own.
+ * switched, a problem taken back, a mark on a task, a person's card, and time off, whose decline has a reason of its own.
  */
 const SELF_TOLD: ReadonlySet<string> = new Set([
   ...['receipt.restore', 'cost.restore'],
   ...['payment.notCome', 'payment.unsaid'],
-  ...['check.off', 'check.on', 'check.keep', 'problem.return', 'item.mark'],
+  ...['check.off', 'check.on', 'check.keep', 'problem.return', 'item.mark', 'person.edit'],
   ...TIME_OFF_ACTIONS,
 ]);
 

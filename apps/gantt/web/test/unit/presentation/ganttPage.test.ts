@@ -54,6 +54,11 @@ void test('#423: time off is asked for and decided on through the host: onTimeOf
   assert.equal(p.onTimeOffSave, deps.onTimeOffSave);
 });
 
+void test('#12: a person’s card is saved through the host: onPersonSave wired', () => {
+  const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, {});
+  assert.equal(p.onPersonSave, deps.onPersonSave);
+});
+
 void test('the viewer’s own name and photo are saved through the host: onProfileSave wired', () => {
   const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, {});
   assert.equal(p.onProfileSave, deps.onProfileSave);

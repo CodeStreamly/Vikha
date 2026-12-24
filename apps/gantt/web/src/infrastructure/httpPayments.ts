@@ -11,7 +11,7 @@ import type {
   GanttPayment as WindowPayment,
 } from '../../../design-system/index.d.ts';
 import type { CostsStore, PaymentsStore } from '../application/ports.ts';
-import { answered, jsonRequest, type Fetch, readRequest } from './serverAnswer.ts';
+import { answered, holds, jsonRequest, type Fetch, readRequest } from './serverAnswer.ts';
 
 interface Saved {
   payment: WindowPayment;
@@ -27,10 +27,6 @@ interface Kept {
   cost: GanttCost;
   error?: string;
 }
-
-const hasCost = (answer: Partial<Kept>): answer is Kept => answer.cost !== undefined;
-const hasPayment = (answer: Partial<Saved>): answer is Saved => answer.payment !== undefined;
-const hasRate = (answer: Partial<Rate>): answer is Rate => answer.rate !== undefined;
 
 /**
  * What a save of the payment sends beside its version and the change, by the change's action.
@@ -71,7 +67,7 @@ export function httpPayments(fetchFn: Fetch<'GET' | 'POST'>): PaymentsStore & Co
             `/api/payments/${encodeURIComponent(payment.id)}`,
             jsonRequest('POST', { ...changedOf(payment, change), seen: payment.log?.length ?? 0, change }),
           ),
-          hasPayment,
+          holds<Saved>('payment'),
         )
       ).payment,
     rate: async (date: IsoDate, currency: string) =>
@@ -81,10 +77,10 @@ export function httpPayments(fetchFn: Fetch<'GET' | 'POST'>): PaymentsStore & Co
             `/api/rates?date=${encodeURIComponent(date)}&currency=${encodeURIComponent(currency)}`,
             readRequest('GET'),
           ),
-          hasRate,
+          holds<Rate>('rate'),
         )
       ).rate,
     keep: async (cost: WindowCost, change: CostChange) =>
-      (await answered(await fetchFn('/api/costs', jsonRequest('POST', { cost, change })), hasCost)).cost,
+      (await answered(await fetchFn('/api/costs', jsonRequest('POST', { cost, change })), holds<Kept>('cost'))).cost,
   };
 }

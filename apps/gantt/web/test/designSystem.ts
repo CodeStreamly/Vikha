@@ -9,7 +9,7 @@
  */
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
-import type { Host } from '../src/presentation/ganttPage.ts';
+import type { Host } from '../src/presentation/host.ts';
 import type { LookHost, PageHost } from '../src/presentation/viewersLook.ts';
 
 /** What of the bundle the tests use. */

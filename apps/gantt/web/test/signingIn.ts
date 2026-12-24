@@ -6,7 +6,7 @@
 import type { MemberRights } from '@vikha/domain';
 import type { arrive } from '../src/presentation/arriving.ts';
 import type { GanttAppProps, SignInProps } from '../../design-system/index.d.ts';
-import type { Host } from '../src/presentation/ganttPage.ts';
+import type { Host } from '../src/presentation/host.ts';
 import type { SignedInHere } from '../src/presentation/signedIn.ts';
 import type { SwitcherHere } from '../src/presentation/switcher.ts';
 import type { PageSession, SessionSource, SignedInPerson } from '../src/application/session.ts';

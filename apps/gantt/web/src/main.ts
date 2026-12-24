@@ -26,6 +26,7 @@ import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
 import { httpKept } from './infrastructure/httpKept.ts';
 import { httpProblems } from './infrastructure/httpProblems.ts';
 import { ProblemsKeeper } from './application/problems.ts';
+import { OwnNotes } from './application/notes.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
 import { httpWorkspaceView } from './infrastructure/httpWorkspaceView.ts';
 import { WorkspaceSetupKeeper } from './application/workspaceSetup.ts';
@@ -68,6 +69,7 @@ const keeper = new SettingsKeeper(settings);
 const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), { settings: keeper, reporter });
 const kept = httpKept(fetchHere);
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
+const notes = new OwnNotes(kept.notes);
 const members = httpMembers(fetchHere);
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), `${window.location.origin}/mcp`);
 /** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
@@ -176,6 +178,7 @@ function openPlan(session: PageSession, entered: Entered): void {
     connections: clients.props,
     workspace: () => withAddress(setup.props(), { ...workspaces, rows: entered.workspaces.rows(), window, go: goTo }),
     problems: () => problems.shown(),
+    notes: () => notes.props(),
     team: () => ({ ...people.state(), ...inviting(invitations, today) }),
     today,
     clock: () => new Date(),
@@ -184,7 +187,7 @@ function openPlan(session: PageSession, entered: Entered): void {
     onSettings: (reported) => keepSettings({ keeper, reporter }, reported),
     ...savingProps({ ...kept, reporter }),
   });
-  const ready = Promise.all([people.opened, setup.opened, problems.open(reporter)]);
+  const ready = Promise.all([people.opened, setup.opened, problems.open(reporter), notes.open(reporter)]);
   const show = drawnAfter(ready, (...state: Parameters<typeof draw>) => {
     last = state;
     draw(...state);

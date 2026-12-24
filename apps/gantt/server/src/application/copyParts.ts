@@ -5,25 +5,23 @@ import type { Fixed } from '../domain/workspaceChange.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { CostsService } from './costs.ts';
 import type { PaymentsService } from './money.ts';
-import type { Clock, DecisionsStore, TeamSource, TimeOffStore } from './ports.ts';
+import type { Clock, DecisionsStore, PeopleStores, TeamSource } from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
 import type { ProjectsService } from './projectChanges.ts';
 import type { PlanService } from './refresh.ts';
 import type { Belonging, DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 
 /**
- * What follows the workspace: its plan, money, projects and team, the tracker it pulls (if any), its time zone and clock,
+ * What follows the workspace: its plan, money, projects and team, what is kept about its people, the tracker it pulls (if any), its time zone and clock,
  * and the settings the copy's environment sets for it.
  */
-export interface Parts {
+export interface Parts extends PeopleStores {
   readonly plans: PlanService;
   readonly money: PaymentsService;
   readonly costs: CostsService;
   readonly projects: ProjectsService;
   /** What was decided about the plan's problems. */
   readonly decisions: DecisionsStore;
-  /** The time off its people ask for in Vikha. */
-  readonly timeOff: TimeOffStore;
   /** What its people chose to be known by. */
   readonly profiles: ProfilesService;
   readonly team: TeamSource;

@@ -2,16 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What our database keeps of a plan put into it: the payments, the procurements, what was decided about its problems,
- * the time off kept in Vikha and what its people chose to be known by.
+ * the time off kept in Vikha, its people's cards and what they chose to be known by.
  */
 import type { GanttPlan } from '@vikha/domain';
 import { byKeys } from '../domain/days.ts';
 import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
 import { withProfiles } from '../domain/profile.ts';
+import { cardShown } from '../domain/keepingCards.ts';
 import type { Built } from '../domain/seen.ts';
 import { costShown, paymentMoved } from '../domain/stored.ts';
 import type { DecisionsStore } from './decisionPorts.ts';
-import type { CostsStore, PaymentsStore, TimeOffStore } from './ports.ts';
+import type { CardsStore, CostsStore, PaymentsStore, TimeOffStore } from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
 
 /** Where the records are read. */
@@ -22,6 +23,8 @@ export interface RecordSources {
   readonly decisions?: DecisionsStore | null;
   /** The time off kept in Vikha; without it only what the calendar and the team say is known. */
   readonly timeOff?: TimeOffStore | null;
+  /** The people's cards; without it nobody has one. */
+  readonly cards?: CardsStore | null;
   /** What people chose to be known by; without it everybody is as the tracker and the team name them. */
   readonly profiles?: Pick<ProfilesService, 'chosen'> | null;
 }
@@ -43,9 +46,14 @@ async function decidedIn(
   };
 }
 
-/** The people the plan is built with, each as they chose to be known. */
-async function peopleKnown({ profiles }: RecordSources, built: GanttPlan): Promise<GanttPlan['people']> {
-  return profiles ? withProfiles(built.people, await profiles.chosen()) : built.people;
+/** The people the plan is built with, each as they chose to be known and with their card. */
+async function peopleKnown({ profiles, cards }: RecordSources, built: GanttPlan): Promise<GanttPlan['people']> {
+  const people = profiles ? withProfiles(built.people, await profiles.chosen()) : built.people;
+  const kept = new Map(((await cards?.all()) ?? []).map((card) => [card.person, cardShown(card)]));
+  return people.map((person) => {
+    const card = kept.get(person.id);
+    return card === undefined ? person : { ...person, card };
+  });
 }
 
 /**
