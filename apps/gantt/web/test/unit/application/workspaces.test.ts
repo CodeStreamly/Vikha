@@ -12,6 +12,7 @@ import {
   AddressTakenError,
   askAddress,
   EnteredWorkspaces,
+  ownIn,
   readWorkspaces,
   switchWorkspace,
 } from '../../../src/application/workspaces.ts';
@@ -115,4 +116,19 @@ void test('a page opened without the workspaces asks for none again and stays wh
   const again = await entered.again();
   again.take();
   assert.deepEqual([again.isElsewhere, entered.rows()], [false, null]);
+});
+
+void test('#461 AC4: the workspace to go back to is the one open, else one with an address, never one signed out of', () => {
+  const away = { current: false, url: 'https://quillbrook.vikha.local' };
+  const quillbrook = makeWorkspaceRow({ name: 'Quillbrook', ...away });
+  const lists = [
+    [quillbrook, makeWorkspaceRow()],
+    [makeWorkspaceRow({ expired: true }), makeWorkspaceRow({ current: false }), quillbrook],
+    [makeWorkspaceRow({ expired: true, ...away })],
+    null,
+  ];
+  assert.deepEqual(
+    lists.map((rows) => ownIn(rows)?.name),
+    ['Acme', 'Quillbrook', undefined, undefined],
+  );
 });

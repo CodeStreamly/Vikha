@@ -158,14 +158,16 @@ PNG, JPEG or WebP picture, kept with the settings, #387). A pick shows the works
 the answer is a link, shown this once, which they send themselves. It works seven days (`INVITED_FOR` in
 `server/src/domain/invitation.ts`) and once, only for the address it was made for; inviting the same address again
 replaces it, and marking the person as left closes it. The link opens `/invite`, at the workspace's own address where
-it has one, with its token in the fragment, so no server or log sees it; the page reads what it opens (`POST /api/invitations/read`), which the browser then keeps for
-the sign-in. The person joins by signing in from that page (`/auth/start/google?page=/invite`) or, signed in already,
-at once (`POST /api/invitations/accept`), with the role kept for them in «Team and access» at that moment. A used,
-replaced or expired link and another address are refused with a sentence and a fixed reason
-(`server/src/interface/invitations.ts`). A copy without sign-in has no invitations. `/invite` is the copy's own page
-(`index.html`), which takes the token out of its address before it asks the server anything and shows the design
-system's SignIn: the invitation, or the one workspace to pick when the invited address is signed in already
-(`web/src/presentation/invitation.ts`). Whoever joined arrives at `/?new=person`, where the design system's JoinPage
+it has one, with its token in the fragment, so no server or log sees it; the page reads what it opens
+(`POST /api/invitations/read`), which the browser then keeps for the sign-in. The person joins by signing in from that
+page (`/auth/start/google?page=/invite`) or, signed in already, at once (`POST /api/invitations/accept`), with the role
+kept for them in «Team and access» at that moment. A used, replaced or expired link, another address and an address the
+account does not prove are refused with a sentence and a fixed reason (`server/src/interface/invitations.ts`,
+`startAndBack.ts`). A copy without sign-in has no invitations. `/invite` is the copy's own page (`index.html`), which
+takes the token out of its address before it asks the server anything (`web/src/presentation/invitation.ts`). Whoever is
+signed in with an account sees the design system's InvitePage: who invites them where, as whom and with which account
+they join, another account to take instead, or why the link does not let them in, in their language, and the way back to
+their own workspace. Anybody else sees its SignIn with the invitation, and why instead when the link is dead. Whoever joined arrives at `/?new=person`, where the design system's JoinPage
 asks how their teammates will see them (`web/src/presentation/firstVisit.ts`), then the workspace opens.
 
 **What others change shows by itself.** An open page follows the server's stream of changes (`GET /api/changes`,
@@ -502,7 +504,7 @@ web/src/                    the page (TypeScript)
                             projects.ts (what a project is called), savingStores.ts (where what GanttApp saves goes),
                             profile.ts (the viewer's own name and photo, one taken away put back),
                             connections.ts (Settings → Connections), consent.ts (the consent window's Allow and Cancel),
-                            signInPage.ts (the page a sign-in ends on), invitation.ts (inviting by a link, joining with it),
+                            signInPage.ts (the page a sign-in ends on), invitation.ts (inviting by a link), invited.ts (what its page shows, joining),
                             workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
                             setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
                             server, the parts the page keeps)
@@ -512,7 +514,7 @@ web/src/                    the page (TypeScript)
                             (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp, savingProps.ts what it saves through; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts WorkspaceDeletePage, signInHere.ts the ways in for a person not signed in on either;
-                            invitation.ts SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps; firstVisit.ts JoinPage;
+                            invitation.ts InvitePage or SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps; firstVisit.ts JoinPage;
                             noWorkspace.ts NoWorkspacePage; arriving.ts picks the page's screen: no workspace here, an
                             invitation, the name, the sign-in, the steps, the first visit or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;

@@ -235,7 +235,7 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
     nowhere: mountNoWorkspace,
     sayWho,
     signIn: mountSignIn,
-    invite: (invited) => void mountInvitation(window, invited, invitations),
+    invite: (invited) => void mountInvitation(window, invited, { ...invitations, ...workspaces }),
     make: (person) => void openSteps(person),
     join: (person) => void openFirstVisit(person),
     open: (entered, refusal) => void openEntered(entered, refusal),

@@ -205,6 +205,7 @@ export function makeUnvouched(email: string): NotSignedIn {
     ok: false,
     reason: `Google answers only for Gmail and Google Workspace addresses, so it cannot say that ${email} is yours; sign in with one of those, or ask the owner of this copy to allow this account`,
     why: 'address not vouched for',
+    account: email,
   };
 }
 

@@ -55,8 +55,8 @@ export interface KeptInvitation extends Invitation {
   readonly state: MemberState;
 }
 
-/** Why an invitation lets nobody in, or not this person (`address`). */
-export type InvitationRefusal = 'unknown' | 'used' | 'withdrawn' | 'expired' | 'address';
+/** Why an invitation lets nobody in, or not this person (`otherAddress`). */
+export type InvitationRefusal = 'unknown' | 'used' | 'withdrawn' | 'expired' | 'otherAddress';
 
 /** What the person is told, by why. */
 const TOLD: Readonly<Record<InvitationRefusal, string>> = {
@@ -64,7 +64,7 @@ const TOLD: Readonly<Record<InvitationRefusal, string>> = {
   used: 'This invitation was used already; sign in as usual, or ask for a new one',
   withdrawn: 'This invitation is no longer open; ask for a new one',
   expired: 'This invitation ran out; ask for a new one',
-  address: 'This invitation is for another address; sign in with the one it was sent to',
+  otherAddress: 'This invitation is for another address; sign in with the one it was sent to',
 };
 
 /** An invitation that does not let the person in; the message is for them. */

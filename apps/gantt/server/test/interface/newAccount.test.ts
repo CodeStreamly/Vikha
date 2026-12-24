@@ -78,5 +78,10 @@ test('a workspace’s own address lets no new account in and makes nothing for i
 
 test('an account whose address nobody vouches for gets no workspace, on its own machine too', async () => {
   const came = await omarComes({ account: { emailVerified: false } });
-  assert.deepEqual(came, { to: REFUSED, owners: [nameEmail('Ola')], ended: ['access-1'] });
+  const why = `This account does not prove that ${OMAR} is its own; confirm it there, or use another`;
+  assert.deepEqual(came, {
+    to: `/?signIn=${encodeURIComponent(why)}`,
+    owners: [nameEmail('Ola')],
+    ended: ['access-1'],
+  });
 });

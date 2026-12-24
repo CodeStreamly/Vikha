@@ -103,10 +103,10 @@ async function makeInvitingApp(account = makeOmar()): Promise<
   return { ...inviting, identities, dana, omar: new Browser(app), fresh: () => new Browser(app) };
 }
 
-/** The refusal's sentence and reason, as the page's address carries them. */
-function toldAt(location: string | null): (string | null)[] {
+/** The page a refusal goes back to and all its address says: the sentence, the reason, the account another one mends. */
+function toldAt(location: string | null): string[] {
   const at = new URL(location ?? '', 'http://127.0.0.1');
-  return [at.pathname, at.searchParams.get('signIn'), at.searchParams.get('reason')];
+  return [at.pathname, ...at.searchParams.values()];
 }
 
 /** What a refused invitation answers. */
@@ -203,14 +203,15 @@ test('AC5: a link the copy does not know, and none at all, are refused', async (
     await omar.post('/api/invitations/read', {}),
   ];
   assert.deepEqual([mangled.status, mangled.body, none.status, none.body], [404, told, 404, told]);
-  assert.deepEqual(toldAt(await omar.signIn()), ['/invite', 'Open the invitation link again, then sign in', null]);
+  assert.deepEqual(toldAt(await omar.signIn()), ['/invite', 'Open the invitation link again, then sign in']);
 });
 
 test('AC6: another address gets no session and is told why, and the link still works for Omar', async () => {
   const { dana, omar, identities, invitations } = await makeInvitingApp(makeOmar({ email: makeEmail('lee') }));
   await dana.post('/api/invitations', makeInvitee());
   await omar.post('/api/invitations/read', { token: 'secret-1' });
-  const told = ['/invite', 'This invitation is for another address; sign in with the one it was sent to', 'address'];
+  const said = 'This invitation is for another address; sign in with the one it was sent to';
+  const told = ['/invite', said, 'otherAddress', makeEmail('lee')];
   assert.deepEqual([toldAt(await omar.signIn()), identities.ended], [told, ['access-1']]);
   assert.deepEqual([omar.jar.get('vikha_invite'), (await invitations.open('secret-1')).role], ['secret-1', 'member']);
 });
@@ -219,9 +220,12 @@ test('AC6: the invited address the provider does not vouch for gets no session',
   const { dana, omar, identities, team } = await makeInvitingApp(makeOmar({ emailVerified: false }));
   await dana.post('/api/invitations', makeInvitee());
   await omar.post('/api/invitations/read', { token: 'secret-1' });
-  const [page] = toldAt(await omar.signIn());
+  const [page, , ...why] = toldAt(await omar.signIn());
   const state = (await team.memberOf(makeEmail('omar')))?.state;
-  assert.deepEqual([page, identities.ended, state], ['/invite', ['access-1'], 'invited']);
+  assert.deepEqual(
+    [page, why, identities.ended, state],
+    ['/invite', ['unproven', makeEmail('omar')], ['access-1'], 'invited'],
+  );
 });
 
 test('AC6: somebody signed in with another address does not join, and keeps the invitation', async () => {
@@ -230,7 +234,7 @@ test('AC6: somebody signed in with another address does not join, and keeps the 
   await dana.post('/api/invitations/read', { token: 'secret-1' });
   const refused = await dana.post('/api/invitations/accept');
   const told = 'This invitation is for another address; sign in with the one it was sent to';
-  assert.deepEqual([refused.status, refused.body], [403, makeRefusal('address', told)]);
+  assert.deepEqual([refused.status, refused.body], [403, makeRefusal('otherAddress', told)]);
   assert.equal(dana.jar.get('vikha_invite'), 'secret-1');
 });
 

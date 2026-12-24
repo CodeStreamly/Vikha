@@ -15,15 +15,16 @@
  * On a copy on its own machine anyone's account comes in and has a workspace of its own, as by a name (`who.ts`).
  *
  * One begun on an invitation's page lets its person in by the invitation the browser keeps (`invitations.ts`), and ends
- * where its workspace asks them for their name and photo; a refused one goes back to that page, `reason=<why>` beside the sentence when
- * it is the invitation that refused.
+ * where its workspace asks them for their name and photo; a refused one goes back to that page, beside the sentence
+ * `reason=<why>` when it is the invitation that refused (`unproven`: nobody vouches for the account's address), and
+ * `account=<address>` when another account is what mends it.
  */
 import type { Hono } from 'hono';
 import type { InvitationService } from '../application/invitations.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { Entrance, Finished, NotSignedIn, Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
-import { FIRST_VISIT, INVITE_PAGE } from '../domain/invitation.ts';
+import { FIRST_VISIT, INVITE_PAGE, type InvitationRefusal } from '../domain/invitation.ts';
 import { returnPage, START, toldOn } from '../domain/returnPage.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { begunLine, begunSignIn, NO_BEGUN } from './begunSignIn.ts';
@@ -58,10 +59,25 @@ function endOf(c: Ctx): string {
   return begunSignIn(c)?.page ?? START;
 }
 
+/** What an invitation's page is told beside the sentence: why it did not let its person in, and the account refused. */
+interface InviteTold {
+  readonly reason?: InvitationRefusal | 'unproven';
+  readonly account?: string;
+}
+
 /** The page the sign-in started from, told why it did not happen. */
-function refused(c: Ctx, reason: string, why?: NotSignedIn['invitation']): Response {
-  const told = `signIn=${encodeURIComponent(reason)}${why === undefined ? '' : `&reason=${why}`}`;
-  return sentTo(c, toldOn(endOf(c), told), [NO_BEGUN]);
+function refused(c: Ctx, reason: string, beside: InviteTold = {}): Response {
+  const told = Object.entries({ signIn: reason, ...beside }).map(
+    ([name, value]) => `${name}=${encodeURIComponent(value)}`,
+  );
+  return sentTo(c, toldOn(endOf(c), told.join('&')), [NO_BEGUN]);
+}
+
+/** The invitation's page told why it did not let its person in: an address nobody vouches for proves nobody. */
+function notJoined(c: Ctx, { reason, why, invitation, account }: NotSignedIn): Response {
+  const kind = why === 'address not vouched for' ? 'unproven' : invitation;
+  if (kind === undefined) return refused(c, reason);
+  return refused(c, reason, { reason: kind, ...(account === undefined ? {} : { account }) });
 }
 
 /** A sign-in the copy let in, and where it ends: the workspace asked for, the page, and the cookies dropped there. */
@@ -115,9 +131,9 @@ async function joined(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise
   const token = inviteKept(c);
   if (token === null) return refused(c, OPEN_AGAIN);
   const entrance = await entranceBy(served.first().invitations, token);
-  if (!entrance.ok) return refused(c, entrance.reason, entrance.invitation);
+  if (!entrance.ok) return notJoined(c, entrance);
   const finished = await finish(entrance);
-  if (!finished.ok) return refused(c, finished.reason, finished.invitation);
+  if (!finished.ok) return notJoined(c, finished);
   const dropped = [NO_BEGUN, NO_INVITE];
   return signedInto(c, served, { ...finished, asked: entrance.workspace, page: FIRST_VISIT, dropped });
 }

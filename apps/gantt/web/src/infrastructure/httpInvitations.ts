@@ -6,8 +6,8 @@
  *
  * @remarks
  * A refusal (400, 401, 403, 404, 410 or 422) carries `{error}`, a sentence for the person, and is an
- * {@link InvitationRefusedError}; after a 404 or a 410 the link lets nobody in any more. The token goes in the body, so
- * no address and no log holds it.
+ * {@link InvitationRefusedError}, with `{reason}` where the link is what is wrong. The token goes in the body, so no
+ * address and no log holds it.
  */
 import {
   InvitationRefusedError,
@@ -21,17 +21,14 @@ import { fieldOf, jsonRequest, oneOf, type Fetch, type Reply } from './serverAns
 /** The statuses the server refuses with, saying why. */
 const REFUSED = new Set([400, 401, 403, 404, 410, 422]);
 
-/** Those after which the link opens nothing any more. */
-const OVER = new Set([404, 410]);
-
 /** The first status that is no success. */
 const FAILED = 300;
 
-/** The error a failed answer is: the server's refusal in its words, else its status. */
+/** The error a failed answer is: the server's refusal in its words with why, else its status. */
 function failureOf(status: number, body: unknown): Error {
-  const said = fieldOf(body, 'error');
-  if (REFUSED.has(status) && typeof said === 'string') return new InvitationRefusedError(said, OVER.has(status));
-  return new Error(`HTTP ${String(status)}`);
+  const [said, why] = [fieldOf(body, 'error'), fieldOf(body, 'reason')];
+  if (!REFUSED.has(status) || typeof said !== 'string') return new Error(`HTTP ${String(status)}`);
+  return new InvitationRefusedError(said, typeof why === 'string' ? why : null);
 }
 
 /** The invitation an answer says a link opens; null when a field is missing or of another type. */

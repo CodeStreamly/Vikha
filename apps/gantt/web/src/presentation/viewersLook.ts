@@ -63,15 +63,23 @@ export function inViewersLook(window: LookHost, draw: (lang: Lang) => ReactEleme
   });
 }
 
+/** What a page is drawn into. */
+export type PageRoot = ReturnType<Host['ReactDOM']['createRoot']>;
+
 /**
- * Mount a page of its own into `#root`, in the viewer's look, once.
+ * The page's `#root`, to draw into as often as the page changes.
  *
  * @throws Error when the page has no `#root`.
  */
-export function mountInLook(window: PageHost<object>, draw: () => ReactElement): void {
+export function pageRoot(window: PageHost<object>): PageRoot {
   const root = window.document.getElementById('root');
   if (root === null) throw new Error('The page has no #root');
-  window.ReactDOM.createRoot(root).render(inViewersLook(window, draw));
+  return window.ReactDOM.createRoot(root);
+}
+
+/** Mount a page of its own into `#root`, in the viewer's look, once. */
+export function mountInLook(window: PageHost<object>, draw: () => ReactElement): void {
+  pageRoot(window).render(inViewersLook(window, draw));
 }
 
 /** The page's language and the switch that changes it. */
@@ -88,7 +96,7 @@ interface LanguageChoice {
  */
 export function renderWithLanguage(
   window: LookHost,
-  root: { render(node: ReactElement): void },
+  root: PageRoot,
   draw: (choice: LanguageChoice) => ReactElement,
 ): void {
   const onLang = (lang: Lang): void => {

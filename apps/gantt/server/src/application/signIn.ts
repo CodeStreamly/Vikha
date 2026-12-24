@@ -18,6 +18,7 @@ import type {
   SignInAnswer,
   SignInProof,
 } from './signInPorts.ts';
+import { notAdmitted, unvouched } from './signInRefusals.ts';
 
 /** A sign-in begun: where the browser goes, and the proof it keeps until its answer comes back. */
 interface Begun {
@@ -64,9 +65,9 @@ export function doorOf(served: Omit<Door, 'belongs'>, belongs: Door['belongs']):
   };
 }
 
-/** The refusal of someone, by their address, who belongs nowhere in the copy. */
-function notAdmitted(who: string): NotSignedIn {
-  return { ok: false, reason: `${who} may not sign in to this copy; ask its owner to add you` };
+/** The refusal of an account whose provider does not say that its address is its own. */
+function unproven(email: string): NotSignedIn {
+  return unvouched(email, `This account does not prove that ${email} is its own; confirm it there, or use another`);
 }
 
 /** Signing in and out over the copy's sign-in server. */
@@ -155,7 +156,7 @@ export class SignInService {
     const own: Admission = (person) => this.#refusal(person);
     if (entrance === null) return { admits: own, enters: own };
     const vouched = (word: Admission): Admission => {
-      return (person) => (this.#vouched(person) ? word(person) : Promise.resolve(notAdmitted(person.email)));
+      return (person) => (this.#vouched(person) ? word(person) : Promise.resolve(unproven(person.email)));
     };
     return { admits: vouched(entrance.admits), enters: vouched(entrance.enters) };
   }

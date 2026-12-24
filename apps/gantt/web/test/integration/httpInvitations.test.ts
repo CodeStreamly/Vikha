@@ -55,25 +55,19 @@ function refusalOf(status: number, body: unknown): Promise<unknown> {
     );
 }
 
-/** Each refusal of the server's, and whether the link is over with it. */
-const REFUSALS: readonly (readonly [number, boolean])[] = [
-  [400, false],
-  [401, false],
-  [403, false],
-  [404, true],
-  [410, true],
-  [422, false],
-];
-
-for (const [status, isOver] of REFUSALS) {
-  void test(`AC5: ${String(status)} with its reason is a refusal, after which the link is ${isOver ? 'over' : 'still good'}`, async () => {
-    const refusal = await refusalOf(status, { error: 'Not this one', reason: 'any' });
-    assert.ok(refusal instanceof InvitationRefusedError);
-    assert.deepEqual([String(refusal), refusal.isOver], ['InvitationRefusedError: Not this one', isOver]);
+for (const status of [400, 401, 403, 404, 410, 422]) {
+  void test(`AC5: ${String(status)} with a sentence is a refusal, with why where the link is what is wrong`, async () => {
+    const answers = [{ error: 'Not this one', reason: 'used' }, { error: 'Not this one' }];
+    const refusals = await Promise.all(answers.map((body) => refusalOf(status, body)));
+    assert.deepEqual(refusals, [
+      new InvitationRefusedError('Not this one', 'used'),
+      new InvitationRefusedError('Not this one', null),
+    ]);
+    assert.deepEqual(refusals.map(String), Array<string>(2).fill('InvitationRefusedError: Not this one'));
   });
 }
 
-void test('a failure of the server, and a refusal that gives no reason, are no refusals', async () => {
+void test('a failure of the server, and a refusal that gives no sentence, are no refusals', async () => {
   const failures = [await refusalOf(500, { error: 'Something went wrong' }), await refusalOf(410, {})];
   assert.deepEqual(
     failures.map((one) => [one instanceof InvitationRefusedError, String(one)]),

@@ -10,10 +10,17 @@
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
 import type { Host } from '../src/presentation/ganttPage.ts';
+import type { LookHost, PageHost } from '../src/presentation/viewersLook.ts';
 
 /** What of the bundle the tests use. */
-interface DesignSystem extends Omit<Host['Vikha'], 'GanttSettings'> {
+interface DesignSystem
+  extends
+    Omit<Host['Vikha'], 'GanttSettings'>,
+    Omit<LookHost['Vikha'], 'GanttSettings'>,
+    Pick<Window['Vikha'], 'GanttInvite' | 'InvitePage'> {
   readonly GanttSettings: Host['Vikha']['GanttSettings'] & {
+    readonly load: LookHost['Vikha']['GanttSettings']['load'];
+    readonly save: LookHost['Vikha']['GanttSettings']['save'];
     readonly DEFAULTS: { readonly staleHours: number };
     readonly BOUNDS: { readonly staleHours: readonly [number, number] };
   };
@@ -52,6 +59,12 @@ export async function openDesignSystem(): Promise<DesignSystem> {
   return browser.Vikha;
 }
 
+/** A page of its own drawn to text: the window it mounts into, and the words a person reads on it, piece by piece. */
+interface DrawnPage {
+  readonly window: PageHost<Pick<DesignSystem, 'InvitePage' | 'SignIn'>>;
+  readonly words: () => string[];
+}
+
 /** A page drawn to text: its window, the strips above its content, its buttons and its menus' rows, as a person reads them. */
 interface DrawnWindow {
   readonly window: Host;
@@ -88,5 +101,21 @@ export function makeDrawnWindow(vikha: DesignSystem, screen = '', lang = 'en'): 
         .flatMap(([nav]) => [...nav.matchAll(/<button.*?<\/button>/gsu)])
         .map(([row]) => `${textOf(row)}${row.includes('aria-current="page"') ? '*' : ''}`)
         .filter((row) => row !== ''),
+  };
+}
+
+/** A window whose page of its own is drawn to text for a person who reads in this language. */
+export function makeDrawnPage(vikha: DesignSystem, lang = 'en'): DrawnPage {
+  own.lang = lang;
+  let drawn = '';
+  const document = { getElementById: (id: string) => ({ id }), documentElement: element };
+  const root = {
+    render: (node: React.ReactElement) => {
+      drawn = renderToString(node);
+    },
+  };
+  return {
+    window: { document, matchMedia: browser.matchMedia, React, ReactDOM: { createRoot: () => root }, Vikha: vikha },
+    words: () => [...drawn.matchAll(/<(h1|p|button)\b.*?<\/\1>/gsu)].map(([piece]) => textOf(piece)),
   };
 }

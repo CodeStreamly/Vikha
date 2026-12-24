@@ -85,7 +85,7 @@ test('AC5: seven days after it was sent an invitation lets nobody in', async () 
 
 test('AC6: another address is refused and uses nothing up', async () => {
   const { invitations, team } = await makeInvited();
-  await assert.rejects(invitations.join('secret-1', makeEmail('nadia')), { why: 'address' });
+  await assert.rejects(invitations.join('secret-1', makeEmail('nadia')), { why: 'otherAddress' });
   assert.equal((await team.memberOf(makeEmail('omar')))?.state, 'invited');
   assert.equal((await invitations.join('secret-1', makeEmail('omar'))).email, makeEmail('omar'));
 });
@@ -125,5 +125,8 @@ test('AC6: signing in by a link admits the invited address alone, and that uses 
   assert.ok(omar !== undefined && lina !== undefined);
   assert.equal(await way.admits(omar), null);
   const refused = await way.admits(lina);
-  assert.deepEqual([refused?.invitation, await way.enters(omar)], ['address', null]);
+  assert.deepEqual(
+    [refused?.invitation, refused?.account, await way.enters(omar)],
+    ['otherAddress', 'lina@acme.example', null],
+  );
 });

@@ -180,6 +180,8 @@ test.each([[false], [undefined]])('an email Google does not vouch for (%s) is re
   assert.deepEqual(await signedInAs({ email_verified: verified }), {
     ok: false,
     reason: 'Google does not vouch for dana@acme.example; verify it there first',
+    why: 'address not vouched for',
+    account: 'dana@acme.example',
   });
 });
 

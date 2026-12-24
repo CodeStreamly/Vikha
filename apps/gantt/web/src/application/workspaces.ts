@@ -140,6 +140,12 @@ function openIn(rows: readonly WorkspaceRow[]): string | undefined {
   return rows.find((row) => row.current)?.id;
 }
 
+/** The person's own workspace among these, to go back to: the one open, else the first they can go to; null for none. */
+export function ownIn(rows: readonly WorkspaceRow[] | null): WorkspaceRow | null {
+  const live = rows?.filter((row) => !row.expired) ?? [];
+  return live.find((row) => row.current) ?? live.find((row) => row.url !== null) ?? null;
+}
+
 /** What follows each workspace's own part of its address (`.vikha.local`); null when the copy gives its workspaces none. */
 export function endingOf(rows: readonly WorkspaceRow[] | null): string | null {
   const url = rows?.find((row) => row.url !== null)?.url ?? null;

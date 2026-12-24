@@ -57,15 +57,16 @@ export interface SignInAnswer {
 }
 
 /**
- * Why there is no session: `reason` is for the person; `why` marks a refusal the copy's owner can lift, an address
- * known as another account's or one the provider does not answer for; `invitation` why the one they came with lets
- * them in no more, or not them.
+ * Why there is no session: `reason` is for the person; `why` marks a refusal about the account's address, known as
+ * another account's or not vouched for by the provider; `invitation` why the one they came with lets them in no more,
+ * or not them; `account` the address of the account refused, where another account is what mends it.
  */
 export interface NotSignedIn {
   readonly ok: false;
   readonly reason: string;
   readonly why?: 'address of another account' | 'address not vouched for';
   readonly invitation?: InvitationRefusal;
+  readonly account?: string;
 }
 
 /** What came of a sign-in: a session, or the reason there is none. */

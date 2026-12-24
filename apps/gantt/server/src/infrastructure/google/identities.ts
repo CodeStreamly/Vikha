@@ -43,6 +43,7 @@ import type {
   SignInAsked,
   SignInProof,
 } from '../../application/signInPorts.ts';
+import { unvouched } from '../../application/signInRefusals.ts';
 import type { SignInReturns } from '../../application/signInReturns.ts';
 import { KEPT } from '../../common/kept.ts';
 import { CLAIMS, isAnsweredFor, personOf, type Claims } from './claims.ts';
@@ -192,7 +193,7 @@ export class GoogleIdentities implements Identities {
     const company = this.#closedBy(claims.hd ?? null);
     if (company !== null) return { ok: false, reason: `Only accounts of ${company} may sign in to this copy` };
     if (claims.email_verified) return null;
-    return { ok: false, reason: `Google does not vouch for ${claims.email}; verify it there first` };
+    return unvouched(claims.email, `Google does not vouch for ${claims.email}; verify it there first`);
   }
 
   /** Why the address is not proven to be this account's; null when it is known as theirs, or Google answers for it. */
@@ -202,7 +203,7 @@ export class GoogleIdentities implements Identities {
     if (known !== null) return anothers(claims.email);
     if (isAnsweredFor(claims)) return null;
     const reason = `Google answers only for Gmail and Google Workspace addresses, so it cannot say that ${claims.email} is yours; sign in with one of those, or ask the owner of this copy to allow this account`;
-    return { ok: false, reason, why: 'address not vouched for' };
+    return unvouched(claims.email, reason);
   }
 
   /** The company whose accounts alone may sign in, when an account of this domain (null: of none) is not its; else null. */

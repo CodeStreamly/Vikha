@@ -13,7 +13,7 @@ import type { ReactElement } from 'react';
 import type { SignInProps, SignInWay } from '../../../design-system/index.d.ts';
 import type { PageSession } from '../application/session.ts';
 import { pageOf, type PageAddress } from '../application/signInPage.ts';
-import { renderWithLanguage, type PageHost } from './viewersLook.ts';
+import { pageRoot, renderWithLanguage, type PageHost, type PageRoot } from './viewersLook.ts';
 
 /** Draws SignIn with these props in the page's `#root`, in place of what it showed. */
 export type DrawSignIn = (props: SignInProps) => void;
@@ -25,15 +25,17 @@ export type DrawSignIn = (props: SignInProps) => void;
  * On a copy with no workspace yet (`isEmpty`) it says that whoever signs in first owns it.
  */
 export function drawingSignIn(window: SignInHost, isEmpty = false): DrawSignIn {
-  const host = window.document.getElementById('root');
-  if (host === null) throw new Error('The page has no #root');
-  const root = window.ReactDOM.createRoot(host);
-  const copy = isEmpty ? { emptyCopy: true } : {};
+  const [root, copy] = [pageRoot(window), isEmpty ? { emptyCopy: true } : {}];
   return (props) => {
-    renderWithLanguage(window, root, (choice) =>
-      window.React.createElement(window.Vikha.SignIn, { ...copy, ...props, ...choice }),
-    );
+    drawSignIn(window, root, { ...copy, ...props });
   };
+}
+
+/** Draw SignIn with these props into this root, in the viewer's language and theme, with its language switch. */
+export function drawSignIn(window: SignInHost, root: PageRoot, props: SignInProps): void {
+  renderWithLanguage(window, root, (choice) =>
+    window.React.createElement(window.Vikha.SignIn, { ...props, ...choice }),
+  );
 }
 
 /** The part of the window the sign-in screen mounts into: `#root`, the viewer's look, React and SignIn. */

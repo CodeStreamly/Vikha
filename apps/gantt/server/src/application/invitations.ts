@@ -56,6 +56,12 @@ async function toldBy<T>(asked: Promise<T>): Promise<T | NotSignedIn> {
   }
 }
 
+/** Why the invitation does not let this account in, naming it when it is for another; null when it does. */
+async function refusalOf(account: string, asked: Promise<Invitation>): Promise<NotSignedIn | null> {
+  const told = await toldBy(asked.then(() => null));
+  return told?.invitation === 'otherAddress' ? { ...told, account } : told;
+}
+
 /** The invitations of the held workspace, and the links of the whole copy. */
 export class InvitationService {
   readonly #parts: InvitationParts;
@@ -116,8 +122,8 @@ export class InvitationService {
       this.open(token).then(({ workspace }) => ({
         ok: true,
         workspace: workspace.id,
-        admits: (person) => toldBy(this.#openFor(token, person.email).then(() => null)),
-        enters: (person) => toldBy(this.join(token, person.email).then(() => null)),
+        admits: ({ email }) => refusalOf(email, this.#openFor(token, email)),
+        enters: ({ email }) => refusalOf(email, this.join(token, email)),
       })),
     );
   }
@@ -125,7 +131,7 @@ export class InvitationService {
   /** The open invitation, when it is for this address, any case. */
   async #openFor(token: string, email: string): Promise<Invitation> {
     const invitation = await this.open(token);
-    if (invitation.email !== email.toLowerCase()) throw new InvitationRefused('address');
+    if (invitation.email !== email.toLowerCase()) throw new InvitationRefused('otherAddress');
     return invitation;
   }
 }

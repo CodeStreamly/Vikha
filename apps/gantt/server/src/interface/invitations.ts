@@ -12,7 +12,7 @@
  * Only where sign-in is set up: 404 without it. Somebody not signed in joins by signing in from the invitation's page
  * (`/auth/start/<way>?page=/invite`, `startAndBack.ts`). Inviting: 400 a malformed body, 403 not allowed, 422 the
  * person is in already. An invitation that lets nobody in answers `{"error", "reason"}`: 404 `unknown`, 410 `used`,
- * `withdrawn` or `expired`, 403 `address` (it is for another address).
+ * `withdrawn` or `expired`, 403 `otherAddress`.
  *
  * @security reading an invitation, open to anyone who holds its token - the token comes in a body, never in an address,
  * so no log holds it, and joining takes a person proven to have the invited address
@@ -57,7 +57,7 @@ const STATUS: Readonly<Record<InvitationRefusal, number>> = {
   used: 410,
   withdrawn: 410,
   expired: 410,
-  address: 403,
+  otherAddress: 403,
 };
 
 /** This second of the epoch as the page reads a moment. */
@@ -72,7 +72,7 @@ async function orRefused(c: Ctx, answer: () => Promise<Response>): Promise<Respo
   } catch (error: unknown) {
     if (!(error instanceof InvitationRefused)) throw error;
     const refused = json(c, STATUS[error.why], { error: error.message, reason: error.why });
-    return withCookies(refused, error.why === 'address' ? [] : [NO_INVITE]);
+    return withCookies(refused, error.why === 'otherAddress' ? [] : [NO_INVITE]);
   }
 }
 
@@ -109,7 +109,7 @@ function opened(c: Ctx, { invitations }: Services): Promise<Response> {
 function accepted(c: Ctx, { invitations }: Services): Promise<Response> {
   return orRefused(c, async () => {
     const token = keptToken(c);
-    if (c.get('signedInBy')?.way.kind === 'name') throw new InvitationRefused('address');
+    if (c.get('signedInBy')?.way.kind === 'name') throw new InvitationRefused('otherAddress');
     const { workspace } = await invitations.join(token, signedInPerson(c).email);
     return withCookies(json(c, 200, { workspace }), [...openedThrough(c, workspace), NO_INVITE]);
   });
