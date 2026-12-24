@@ -17,6 +17,7 @@ interface DesignSystem extends Omit<Host['Vikha'], 'GanttSettings'> {
     readonly DEFAULTS: { readonly staleHours: number };
     readonly BOUNDS: { readonly staleHours: readonly [number, number] };
   };
+  readonly GanttSetup: { readonly steps: (source: 'jira' | 'vikha') => string[] };
 }
 
 /** The bundle's address: beside this package, wherever a copy of the package's tests runs inside it. */
@@ -49,8 +50,21 @@ export async function openDesignSystem(): Promise<DesignSystem> {
   return browser.Vikha;
 }
 
-/** A window whose page is drawn to text on this screen, and the strips above its content as a person reads them. */
-export function makeDrawnWindow(vikha: DesignSystem, screen = ''): { window: Host; strips: () => string[] } {
+/** A page drawn to text: its window, the strips above its content and its menus' rows, as a person reads them. */
+interface DrawnWindow {
+  readonly window: Host;
+  readonly strips: () => string[];
+  /** Each named row of the page's menus in its order, `*` after the one open now. */
+  readonly menu: () => string[];
+}
+
+/** What a person reads of a piece of the page. */
+function textOf(html: string): string {
+  return html.replaceAll(/<svg.*?<\/svg>|<[^>]*>/gsu, '');
+}
+
+/** A window whose page is drawn to text on this screen. */
+export function makeDrawnWindow(vikha: DesignSystem, screen = ''): DrawnWindow {
   browser.location.hash = `#/${screen}`;
   let drawn = '';
   const render: ReturnType<Host['ReactDOM']['createRoot']>['render'] = (node) => {
@@ -61,9 +75,12 @@ export function makeDrawnWindow(vikha: DesignSystem, screen = ''): { window: Hos
     window: { document, React, ReactDOM: { createRoot: () => ({ render }) }, Vikha: vikha },
     strips: () => {
       const [above = ''] = drawn.split('<main');
-      return [...above.matchAll(/<div class="vk-strip.*?<\/div>/gsu)].map(([strip]) =>
-        strip.replaceAll(/<svg.*?<\/svg>|<[^>]*>/gsu, ''),
-      );
+      return [...above.matchAll(/<div class="vk-strip.*?<\/div>/gsu)].map(([strip]) => textOf(strip));
     },
+    menu: () =>
+      [...drawn.matchAll(/<nav.*?<\/nav>/gsu)]
+        .flatMap(([nav]) => [...nav.matchAll(/<button.*?<\/button>/gsu)])
+        .map(([row]) => `${textOf(row)}${row.includes('aria-current="page"') ? '*' : ''}`)
+        .filter((row) => row !== ''),
   };
 }
