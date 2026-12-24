@@ -17,12 +17,17 @@ export const CLAIMS = z.object({
 /** What Google signed about the person, once read. */
 export type Claims = z.infer<typeof CLAIMS>;
 
+/** The name Google signs for the person; their address when it signs none, or spaces alone. */
+function nameIn({ name, email }: Claims): string {
+  return name === undefined || name.trim() === '' ? email : name;
+}
+
 /** The person in Vikha's words. */
 export function personOf(claims: Claims): SessionPerson {
   return {
     id: claims.sub,
     email: claims.email,
-    name: claims.name ?? claims.email,
+    name: nameIn(claims),
     picture: claims.picture ?? null,
     domain: claims.hd ?? null,
   };

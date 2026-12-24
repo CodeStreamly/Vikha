@@ -90,10 +90,7 @@ export class GoogleTrial implements TrialProvider {
       const claims = CLAIMS.parse(tokens.claims());
       const { name, email, domain } = personOf(claims);
       const refusal = await unprovenAddress(claims, this.#over.sessions);
-      return {
-        account: { name: name.trim() === '' ? email : name, email, domain },
-        unvouched: refusal?.reason ?? null,
-      };
+      return { account: { name, email, domain }, unvouched: refusal?.reason ?? null };
     } catch (error: unknown) {
       return failureIn(error);
     }
