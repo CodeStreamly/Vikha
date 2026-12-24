@@ -100,3 +100,11 @@ test('a week with no hours is a person who does not work: nothing of theirs is c
   const [, week] = weeksOf([{ from: '2026-12-07', hours: [0, 0, 0, 0, 0, 0, 0] }], { timeOff: [makeTimeOff()] });
   assert.deepEqual([week?.norm, week?.offDays, week?.tone], [0, 0, null]);
 });
+
+test('a week that holds hours for its first days only leaves the days after them not worked', () => {
+  const short = makePerson({ weeks: [{ from: '2026-12-07', hours: [6, 6, 6] }] });
+  const { isOn, hoursOn } = workdaysOf(short, undefined);
+  const days = Array.from({ length: 7 }, (_, place) => dayNumber('2026-12-07') + place);
+  assert.deepEqual(days.map(isOn), [true, true, true, false, false, false, false]);
+  assert.deepEqual(days.map(hoursOn), [6, 6, 6, 0, 0, 0, 0]);
+});
