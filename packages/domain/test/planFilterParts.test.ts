@@ -137,6 +137,11 @@ test('a project comes with what was decided about it and the whole workspace, by
   );
   const named = plan.people.map(({ id }) => id);
   assert.deepEqual([named.includes('pat'), named.includes('ira')], [true, false]);
+  const ofApp = filterPlan(makeDecidedPlan(), { projects: ['app'] }, TODAY).plan;
+  assert.deepEqual(
+    ofApp.dismissed?.map(({ id }) => id),
+    ['overdue:AC-2'],
+  );
 });
 
 test('a plan nobody decided about gets no decisions from a filter', () => {

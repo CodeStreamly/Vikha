@@ -59,7 +59,14 @@ test('AC2: a week counts from its day until the next one’s, and what was befor
   assert.deepEqual(normsOf([{ from: '2026-12-07', hours: WEEKEND }]), [40, 8, 8]);
   assert.deepEqual(normsOf([{ from: '2026-12-09', hours: FOUR_DAYS }]), [40, 36, 40]);
   const later = { from: '2026-12-14', hours: WEEKEND };
-  assert.deepEqual(normsOf([later, { from: '2026-12-07', hours: FOUR_DAYS }]), [40, 40, 8]);
+  const earlier = { from: '2026-12-07', hours: FOUR_DAYS };
+  assert.deepEqual(
+    [normsOf([later, earlier]), normsOf([earlier, later])],
+    [
+      [40, 40, 8],
+      [40, 40, 8],
+    ],
+  );
 });
 
 test('AC2: work is spread over the days its person works, over the weekdays when they work on none of them', () => {

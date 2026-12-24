@@ -115,7 +115,14 @@ test('AC5: a country counts from its day until the next one’s, and the past st
       { from: '2026-12-01', country: 'DE' },
     ],
   };
-  assert.deepEqual(weeksOf({ person: back })[0], [40, 0]);
+  const oldestFirst = { countries: [...back.countries].reverse() };
+  assert.deepEqual(
+    [weeksOf({ person: back })[0], weeksOf({ person: oldestFirst })[0]],
+    [
+      [40, 0],
+      [40, 0],
+    ],
+  );
 });
 
 test('a plan with no public holidays, and a country with no list, take nothing', () => {

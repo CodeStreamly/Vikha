@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { expectedDue, lateSince } from '../src/paymentDue.ts';
+import type { GanttPayment } from '../src/plan.ts';
 import { makeFinance, makePayment, makePlan, makeWork } from './plans.ts';
 
 /** The payment's milestone, due 11 Dec 2026, open. */
@@ -55,16 +56,20 @@ test('money is late since its day once that passed and it is still out; paid, du
     items: [makeWork({ key: 'AC-9', type: 'epic', due: '2026-11-01' })],
   });
   const late = { epic: null, dueByContract: '2026-12-02' };
-  const paid = { received: [{ date: '2026-12-01', amount: 1000, rate: 1 }] };
+  const got = (amount: number): Pick<GanttPayment, 'received'> => ({
+    received: [{ date: '2026-12-01', amount, rate: 1 }],
+  });
   const cases = [
     late,
     { ...late, dueByContract: '2026-12-03' },
-    { ...late, ...paid },
+    { ...late, ...got(1000) },
+    { ...late, ...got(950) },
+    { ...late, ...got(949) },
     {},
     { ...late, dueByContract: null },
   ];
   assert.deepEqual(
     cases.map((over) => lateSince(plan, makePayment(over))),
-    ['2026-12-02', null, null, null, null],
+    ['2026-12-02', null, null, null, '2026-12-02', null, null],
   );
 });

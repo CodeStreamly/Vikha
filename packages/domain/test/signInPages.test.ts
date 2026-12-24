@@ -23,9 +23,10 @@ test('#433 AC5: a fragment that names a view of the plan is told from any other'
     '#token-1',
     '#//evil.example',
     '/portfolio',
+    '#token-1#/portfolio',
   ];
   assert.deepEqual(
     fragments.map((hash) => isViewNamed(hash)),
-    [true, true, false, false, false, false, false, false],
+    [true, true, false, false, false, false, false, false, false],
   );
 });

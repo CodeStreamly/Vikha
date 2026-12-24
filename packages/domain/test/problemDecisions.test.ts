@@ -84,6 +84,12 @@ test('AC6: the facts are what a problem tells but names, days gone by and small 
   ]);
 });
 
+test('AC6: the figures behind an index pass for the rule that tells the indexes, and are facts of any other', () => {
+  const args = { ev: 8, pv: 16, ac: 9 };
+  const told = [makeProblem('lowEvm', { args }), makeProblem('overdue', { args })].map(factsOfProblem);
+  assert.deepEqual(told, ['', 'ac=9;ev=8;pv=16']);
+});
+
 test('the rules about money take the word of one who edits it, the rest of one who edits the chart', () => {
   const ofMoney = PROBLEM_RULES.filter((rule) => areaOfRule(rule) === 'money');
   assert.deepEqual(ofMoney, ['payOverdue', 'payUnconfirmed', 'invoiceDate', 'noInvoiceTask', 'noRate']);
