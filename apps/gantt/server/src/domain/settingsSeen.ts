@@ -49,10 +49,15 @@ export function sightOf({ access, person }: Viewer, plan: Pick<GanttPlan, 'peopl
   };
 }
 
+/** Whether the value is values by id. */
+function isById(value: SettingValue): value is Settings {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /** The value with only the entries of these ids; one that holds no entries as it is. */
 function entriesOf(value: SettingValue, isKept: (id: string) => boolean): SettingValue {
   if (Array.isArray(value)) return value.filter((id) => typeof id === 'string' && isKept(id));
-  if (typeof value !== 'object' || value === null) return value;
+  if (!isById(value)) return value;
   return Object.fromEntries(Object.entries(value).filter(([id]) => isKept(id)));
 }
 
@@ -70,15 +75,27 @@ export function settingsSeen(settings: Settings, sight: Sight): Settings {
   return narrowed(settings, sight);
 }
 
-/** The entries of both, the first's before the second's; the first alone when they are not of one kind. */
-function joined(one: SettingValue | undefined, other: SettingValue): SettingValue {
-  if (one === undefined) return other;
-  if (Array.isArray(one)) return Array.isArray(other) ? [...one, ...other] : one;
-  const isBoth = [one, other].every((value) => typeof value === 'object' && value !== null);
-  return isBoth && !Array.isArray(other) ? Object.assign({}, one, other) : one;
+/** The ids the value holds an entry of; none in one that holds no entries. */
+function idsIn(value: SettingValue): readonly unknown[] {
+  if (Array.isArray(value)) return value;
+  return isById(value) ? Object.keys(value) : [];
 }
 
-/** The settings a save asks for, by one with this sight: the entries they do not see stay as kept. */
+/**
+ * A setting sent, then the entries kept of it that the save does not see (`unseen`).
+ *
+ * @remarks
+ * Sent as another kind than it is kept as, the two cannot be joined: the entries not seen stay alone, and what was sent
+ * stands only where there are none.
+ */
+function joined(sent: SettingValue | undefined, unseen: SettingValue): SettingValue {
+  if (sent === undefined) return unseen;
+  if (Array.isArray(sent) && Array.isArray(unseen)) return [...sent, ...unseen];
+  if (isById(sent) && isById(unseen)) return { ...sent, ...unseen };
+  return idsIn(unseen).length > 0 ? unseen : sent;
+}
+
+/** The settings a save asks for, by one with this sight: the entries they do not see stay as kept, whatever is sent. */
 export function settingsAsked(asked: Settings, kept: Settings, sight: Sight): Settings {
   const unseen = narrowed(kept, (owned, id) => !sight(owned, id));
   const left = Object.entries(unseen).filter(([key]) => OWNED.has(key));

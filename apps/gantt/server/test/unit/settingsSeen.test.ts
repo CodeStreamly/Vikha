@@ -6,7 +6,7 @@
  * every project is changed only by one who sees them all.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type Settings, type WorkspaceAutomation } from '@vikha/domain';
+import { ROLE_TEMPLATES, type Access, type Settings, type SettingValue, type WorkspaceAutomation } from '@vikha/domain';
 import { test } from 'vitest';
 import { OutOfReachError } from '../../src/domain/seen.ts';
 import {
@@ -97,11 +97,29 @@ test('a save by one who sees everything is kept as sent, with no entry brought b
   assert.deepEqual([saved['blockedLimit'], saved['priorities'], saved['hiddenProjects']], [5, { site: 1 }, []]);
 });
 
-test('a setting sent as another kind than it is kept as is kept as sent', () => {
-  const kept = { hiddenProjects: ['app'], priorities: { app: 1 } };
-  const asked = { hiddenProjects: { site: 1 }, priorities: null };
-  assert.deepEqual(settingsAsked(asked, kept, sight(['site'], 'view')), asked);
-  assert.deepEqual(settingsAsked({ priorities: ['site'] }, kept, sight(['site'], 'view'))['priorities'], ['site']);
+/** Values of another kind than values by id, and values of another kind than a list, each naming the site alone. */
+const [NOT_BY_ID, NO_LIST]: [SettingValue[], SettingValue[]] = [
+  [null, 'none', 7, ['site']],
+  [null, { site: 1 }],
+];
+
+/** What the setting is after a save of each of these over it kept as this, by one seeing these projects. */
+function savedAs(sent: readonly SettingValue[], kept: SettingValue, projects: Access['projects']): unknown[] {
+  return sent.map(
+    (value) => settingsAsked({ deadlines: value }, { deadlines: kept }, sight(projects, 'view'))['deadlines'],
+  );
+}
+
+test('an entry the save does not see stays as kept, alone, whatever is sent as another kind in its place', () => {
+  assert.deepEqual(savedAs(NOT_BY_ID, { app: 1, site: 2 }, ['site']), Array(4).fill({ app: 1 }));
+  assert.deepEqual(savedAs(NO_LIST, ['app', 'site'], ['site']), Array(2).fill(['app']));
+});
+
+test('a setting sent as another kind is kept as sent when it is kept with no entry the save does not see', () => {
+  assert.deepEqual(savedAs(NOT_BY_ID, { app: 1, site: 2 }, 'all'), NOT_BY_ID);
+  assert.deepEqual(savedAs(NO_LIST, ['app', 'site'], 'all'), NO_LIST);
+  assert.deepEqual(savedAs(NOT_BY_ID, { site: 2 }, ['site']), NOT_BY_ID);
+  assert.deepEqual(savedAs(NO_LIST, 'none', ['site']), NO_LIST);
 });
 
 test('of the settings of the whole workspace a limited save asks for the kept ones, each left out as it is kept', () => {

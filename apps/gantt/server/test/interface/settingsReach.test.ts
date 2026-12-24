@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import type { MemberAccess } from '@vikha/domain';
 import { test } from 'vitest';
 import { posted, read, toCopy } from '../authorizing.ts';
+import { makeEmail } from '../factories.ts';
 import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 
@@ -76,6 +77,26 @@ test('settings sent as the page shows them, with more than is kept, change the e
     { settings: shown, version: 2 },
   ]);
   assert.deepEqual(await kept(), MOVED);
+});
+
+test('the order of a project one limited to the website does not see is read by the owner whatever they send for it', async () => {
+  const { settings } = await services(folder(), new KeptReports());
+  await settings.keep(JSON.stringify(KEPT), null);
+  const dana = await danasClient('read', { dana: { role: 'manager', access: OF_THE_WEBSITE }, swapped: { settings } });
+  const owner = await danasClient('read', { signedIn: { email: makeEmail('nadia') }, swapped: { settings } });
+  const statuses = [
+    (await dana.fetch(saveOf({ blockedLimit: 3, priorities: null, people: 'none' }))).status,
+    (await dana.fetch(saveOf({ blockedLimit: 3, priorities: ['website'], people: [] }, 2))).status,
+  ];
+  const shown = await read(await owner.fetch(fromDana(toCopy('/api/settings'))));
+  const left = { ...KEPT, priorities: { app: 90 } };
+  assert.deepEqual(
+    [statuses, shown],
+    [
+      [200, 200],
+      [200, { settings: left, version: 3 }],
+    ],
+  );
 });
 
 test('a setting of the whole workspace left out by one limited to the website stays as kept', async () => {

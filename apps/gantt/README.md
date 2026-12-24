@@ -491,11 +491,12 @@ first day logged, of nobody (`person` empty), and only the person's own stay as 
 The shared settings and the automations are narrowed the same way (`server/src/domain/settingsSeen.ts`): one limited to
 some projects reads the entries of those (their place in the order, whether they are hidden, the mode of their
 deadlines, their automations) and of the people the plan shows them; anybody's hours a month but their own need the
-load area. A save by somebody who sees a part of them leaves the rest as it was kept. An automation for every project is
-read by all and changed only by one who sees every project: a save by anybody else that changes, adds or leaves out one
-is refused whole, 403. A setting of no project and no person (a check's limit, what a view shows, the currency) is never
-taken from their `PUT /api/settings`: it stays as kept when they leave it out, one not kept yet is not kept from them, and
-a kept one sent otherwise refuses the save whole, 403; a save over a version kept no more is told so first, 409.
+load area. A save by somebody who sees a part of them leaves the rest as it was kept, whatever it sends in its place. An
+automation for every project is read by all and changed only by one who sees every project: a save by anybody else that
+changes, adds or leaves out one is refused whole, 403. A setting of no project and no person (a check's limit, what a
+view shows, the currency) is never taken from their `PUT /api/settings`: it stays as kept when they leave it out, one
+not kept yet is not kept from them, and a kept one sent otherwise refuses the save whole, 403; a save over a version
+kept no more is told so first, 409.
 
 Until people sign in, a change an agent records names the person of the plan it acts for, as the page's author does,
 and its summary starts `Agent:`.
