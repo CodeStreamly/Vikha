@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace's delete page's composition root: the copy's session and workspace endpoints wired to the design
- * system's DecideForm, and the ways into the copy for a person not signed in.
+ * system's WorkspaceDeletePage, and the ways into the copy for a person not signed in.
  *
  * @remarks
  * Bundled into `dist/workspaceDelete.js`, loaded by `workspaceDelete.html`, which the server sends for
  * `/workspace/delete`.
  */
-import { deleteWorkspace, openDelete, START } from './application/workspaceDelete.ts';
+import { deleteWorkspace, openDelete } from './application/workspaceDelete.ts';
 import type { PageSession } from './application/session.ts';
 import { moveToHttps } from './application/secureAddress.ts';
 import { httpEntry } from './infrastructure/httpEntry.ts';
@@ -40,13 +40,11 @@ const ports = {
 const asked = new URL(window.location.href).searchParams.get('workspace');
 const probe = httpsProbe((input, init) => window.fetch(input, init));
 
-void mountDelete({
-  window,
-  open: async () => !(await moveToHttps({ location: window.location, probe, reporter })) && openDelete(ports, asked),
-  remove: (name) => deleteWorkspace(ports, name),
-  leave: () => {
-    ports.go(START);
-  },
-}).catch((error: unknown) => {
+/** The form once the page is on https and the workspace open; null when the page moves, or shows no form. */
+const open = async (): ReturnType<typeof openDelete> =>
+  (await moveToHttps({ location: window.location, probe, reporter })) ? null : openDelete(ports, asked);
+const page = { window, open, remove: (workspace: { name: string }) => deleteWorkspace(ports, workspace) };
+
+void mountDelete(page).catch((error: unknown) => {
   reporter.report(error, { action: "open the workspace's delete" });
 });

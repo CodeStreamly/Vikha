@@ -18,8 +18,8 @@ export function fakeProblems(...answers: (WorkspaceProblems | Error)[]): Problem
 
 /**
  * Acme's workspace as the copy runs on it: its tracker at acme.example with a token set, a calendar, Kyiv's time and
- * Dana on the team, no AI or automation saved, problems going to Vikha's developers, nothing set by the environment;
- * `over` changes some of it.
+ * Dana on the team, no AI or automation saved, problems going to Vikha's developers, nothing set by the environment, no
+ * example in it; `over` changes some of it.
  */
 export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceView {
   return {
@@ -40,6 +40,7 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     automations: [],
     problems: { to: 'github' },
     fixed: [],
+    example: false,
     ...over,
   };
 }

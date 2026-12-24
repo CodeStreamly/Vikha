@@ -72,3 +72,11 @@ void test("AC2: an invitation's page shows the invitation to whoever opens it, i
     [['invitation for nobody'], ['invitation for Dana Reyes']],
   );
 });
+
+void test('#385 AC5: an address no workspace has shows that there is none here, whatever page of it was opened', () => {
+  const nowhere: PageSession = { person: null, ways: [], names: [], home: 'https://vikha.local' };
+  assert.deepEqual(
+    [arrivedAt(nowhere), arrivedAt(nowhere, '?new=workspace'), arrivedAt(nowhere, REFUSED, '/invite')],
+    Array<string[]>(3).fill(['no workspace, home is https://vikha.local']),
+  );
+});

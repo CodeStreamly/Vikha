@@ -28,6 +28,7 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     automations: [makeAutomation()],
     problems: { to: 'email', email: makeEmail('help') },
     fixed: [],
+    example: false,
     ...over,
   };
 }

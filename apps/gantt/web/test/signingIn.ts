@@ -121,6 +121,7 @@ export function fakeWorkspaceSource(
 /** Every screen a person may arrive at, each saying in `steps` what it was given. */
 export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
   return {
+    nowhere: (_window, home) => steps.push(`no workspace, home is ${home}`),
     sayWho: ({ names }) => steps.push(`name ${names.join()}`),
     signIn: () => steps.push('sign in'),
     invite: ({ person }) => steps.push(`invitation for ${person?.name ?? 'nobody'}`),

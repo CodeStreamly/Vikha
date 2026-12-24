@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The local server's workspace settings (`GET` and `PUT /api/workspace`, `apps/gantt/server/src/interface/workspace.ts`)
- * as the page's WorkspaceViews.
+ * The local server's workspace settings (`GET` and `PUT /api/workspace`, `DELETE /api/workspace/example`,
+ * `apps/gantt/server/src/interface/workspace.ts`) as the page's WorkspaceViews.
  *
  * @remarks
  * The answer is `{"workspace": {...}}`, null in an empty copy; to a read, a 403 (the person may not see the settings)
@@ -67,12 +67,19 @@ function teamOf(value: unknown): WorkspacePerson[] | null {
   return everyOf(value, personOf);
 }
 
-/** The AI, the automations, where problems go and what the environment sets a value holds; undefined when one is not. */
-function extrasOf(value: unknown): Pick<WorkspaceView, 'ai' | 'automations' | 'problems' | 'fixed'> | undefined {
+/** What a value holds besides the tracker and the team. */
+type Extras = Pick<WorkspaceView, 'ai' | 'automations' | 'problems' | 'fixed' | 'example'>;
+
+/**
+ * The AI, the automations, where problems go, what the environment sets and whether the example is there, as a value
+ * holds them; undefined when it does not.
+ */
+function extrasOf(value: unknown): Extras | undefined {
   const [ai, automations] = [aiOf(fieldOf(value, 'ai')), automationsOf(fieldOf(value, 'automations'))];
   const [problems, fixed] = [problemsOf(fieldOf(value, 'problems')), fixedOf(fieldOf(value, 'fixed'))];
+  const example = fieldOf(value, 'example');
   if (ai === undefined || automations === null || fixed === null) return undefined;
-  return problems === null ? undefined : { ai, automations, problems, fixed };
+  return problems === null || typeof example !== 'boolean' ? undefined : { ai, automations, problems, fixed, example };
 }
 
 /** The workspace a value holds, null for none; undefined when it is not one. */
@@ -117,8 +124,8 @@ async function savedIn(reply: Reply): Promise<WorkspaceView> {
   return view;
 }
 
-/** GET reads the workspace's settings, PUT keeps a change to them. */
-export function httpWorkspaceView(fetchFn: Fetch<'GET' | 'PUT'>): WorkspaceViews {
+/** GET reads the workspace's settings, PUT keeps a change to them, DELETE takes the example out of the workspace. */
+export function httpWorkspaceView(fetchFn: Fetch<'GET' | 'PUT' | 'DELETE'>): WorkspaceViews {
   return {
     read: async () => {
       const reply = await fetchFn('/api/workspace', readRequest('GET'));
@@ -126,5 +133,6 @@ export function httpWorkspaceView(fetchFn: Fetch<'GET' | 'PUT'>): WorkspaceViews
     },
     save: async (workspace: WorkspaceChange, why) =>
       savedIn(await fetchFn('/api/workspace', jsonRequest('PUT', { workspace, why }))),
+    clearExample: async () => savedIn(await fetchFn('/api/workspace/example', readRequest('DELETE'))),
   };
 }

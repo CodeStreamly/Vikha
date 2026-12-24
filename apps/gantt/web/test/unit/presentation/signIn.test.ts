@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SignInProps } from '../../../../design-system/index.d.ts';
 import { mountSignIn, startOf } from '../../../src/presentation/signIn.ts';
+import { makeEmail } from '../../fixtures.ts';
 import { keptProps, makeSeen as makeSeenOf, mountedWith, type Look, type Seen as Drawn } from '../../mounting.ts';
 
 /** The viewer keeps English and the dark theme. */
@@ -39,6 +40,9 @@ function makeWindow(page: string, seen: Seen, hasRoot = true): Parameters<typeof
     },
   };
 }
+
+/** Omar's account, at the address of a workspace he is not in. */
+const OUTSIDER = { email: makeEmail('omar'), why: 'You are not in the workspace at this address' };
 
 /** Nothing seen yet. */
 const makeSeen = (): Seen => ({ ...makeSeenOf<SignInProps>(), went: [], rewritten: [] });
@@ -104,4 +108,27 @@ void test('a sign-in refused on another page shows its reason there, stays on it
       ['/auth/start/google?page=%2Fworkspace%2Fdelete%3Fworkspace%3Dlumen-1'],
     ],
   );
+});
+
+void test('#266: on a copy with no workspace yet the screen says whoever signs in first owns it, and nowhere else', () => {
+  const [empty, held] = [makeSeen(), makeSeen()];
+  mountSignIn(makeWindow('/', empty), { isEmpty: true });
+  mountSignIn(makeWindow('/', held), {});
+  assert.deepEqual([empty.props[0]?.emptyCopy, 'emptyCopy' in (held.props[0] ?? {})], [true, false]);
+});
+
+void test('#385 AC4: an account not in the team is told which one it is, and starts with another', async () => {
+  const seen = makeSeen();
+  mountSignIn(makeWindow('/', seen), { outsider: OUTSIDER });
+  await seen.props[0]?.ways?.find((way) => way.id === 'google')?.onStart();
+  assert.deepEqual(
+    [seen.props[0]?.refused, seen.props[0]?.error, seen.went],
+    [{ email: OUTSIDER.email, why: null }, null, ['/auth/start/google']],
+  );
+});
+
+void test('#385 AC4: a sign-in refused on the way to another account keeps the account shown, with its reason', () => {
+  const seen = makeSeen();
+  mountSignIn(makeWindow('/?signIn=The%20person%20cancelled', seen), { outsider: OUTSIDER });
+  assert.deepEqual(seen.props[0]?.refused, { email: OUTSIDER.email, why: 'The person cancelled' });
 });

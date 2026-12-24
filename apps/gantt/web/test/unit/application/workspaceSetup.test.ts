@@ -40,6 +40,7 @@ function views(view: WorkspaceView | null | Error, sent: Sent, after: WorkspaceV
       sent.push([change, why]);
       return after instanceof Error ? Promise.reject(after) : Promise.resolve(after);
     },
+    clearExample: () => Promise.reject(new Error('unused')),
   };
 }
 

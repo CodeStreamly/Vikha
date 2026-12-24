@@ -13,7 +13,7 @@ import type { WorkspaceStep, WorkspaceStepsProps } from '../../../design-system/
 import type { ErrorReporter } from '../application/ports.ts';
 import type { SignedInPerson } from '../application/session.ts';
 import { addWorkspace, askAddress, type WorkspaceRow, type WorkspaceSource } from '../application/workspaces.ts';
-import { inViewersLook, type PageHost } from './viewersLook.ts';
+import { mountInLook, type PageHost } from './viewersLook.ts';
 
 /**
  * The steps there are: the company with its address, then the example or an empty start.
@@ -62,8 +62,6 @@ function endingOf(host: string, rows: StepsDeps['rows']): string {
 
 /** Mount the steps into `#root`, in the viewer's language and theme; the workspace made opens from its start. */
 export function mountSteps(window: StepsHost, { person, rows, source, reporter }: StepsDeps): void {
-  const root = window.document.getElementById('root');
-  if (root === null) throw new Error('The page has no #root');
   const { host, hash } = window.location;
   const go = (url: string): void => {
     window.location.assign(url);
@@ -78,6 +76,5 @@ export function mountSteps(window: StepsHost, { person, rows, source, reporter }
       go(`/${hash}`);
     },
   };
-  const page = inViewersLook(window, () => window.React.createElement(window.Vikha.WorkspaceSteps, props));
-  window.ReactDOM.createRoot(root).render(page);
+  mountInLook(window, () => window.React.createElement(window.Vikha.WorkspaceSteps, props));
 }

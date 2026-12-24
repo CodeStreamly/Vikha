@@ -26,14 +26,28 @@ export interface SignedInPerson {
   readonly picture: string | null;
 }
 
+/** A person signed in, at the address of a workspace they are not in: their account's email, null for a name, and why. */
+export interface Outsider {
+  readonly email: string | null;
+  readonly why: string;
+}
+
 /**
  * The session as the server tells it: the person signed in or null, the ways this copy signs in by, and the names
  * entered in a copy on its own machine, the first entered first (none elsewhere, or before the first).
+ *
+ * @remarks
+ * `home` is there only when no workspace has the address opened: the copy's own address, where the start page is;
+ * `isEmpty` only when the copy has no workspace yet, so whoever enters first owns it; `outsider` only when whoever
+ * asks is signed in but not in the workspace at the address.
  */
 export interface PageSession {
   readonly person: SignedInPerson | null;
   readonly ways: readonly string[];
   readonly names: readonly string[];
+  readonly home?: string;
+  readonly isEmpty?: true;
+  readonly outsider?: Outsider;
 }
 
 /** The server's sessions (`/api/session`, `/api/sign-out`). */

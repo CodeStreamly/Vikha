@@ -1,155 +1,89 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The workspace's delete page: DecideForm mounted into `#root` for a person who may see it, asking for the name as a
- * danger, its submit, cancel and close handed to the use cases.
+ * The workspace's delete page (#266): the design system's WorkspaceDeletePage mounted into `#root` for a person who may
+ * see it, told who they are, their role and the workspace, its delete handed to the use case.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mountDelete, type DeleteHost } from '../../../src/presentation/workspaceDelete.ts';
-import { DELETE_WORDS } from '../../../src/presentation/pageWords.ts';
-import {
-  keptProps,
-  LIGHT_RU,
-  makeSeen,
-  mountedWith,
-  type Look,
-  type Seen as MountSeen,
-  LOOKS,
-} from '../../mounting.ts';
+import type { Deleting } from '../../../src/application/workspaceDelete.ts';
+import { mountDelete, type DeleteHost, type DeletePageProps } from '../../../src/presentation/workspaceDelete.ts';
+import { keptProps, LOOKS, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
+import { makeSignedInPerson } from '../../signingIn.ts';
 
-/** What the page did: DecideForm's props, and what its use cases were given. */
-type Seen = MountSeen<Parameters<DeleteHost['Vikha']['DecideForm']>[0]>;
+/** Dana, Acme's owner, on its delete page. */
+const DANA: Deleting = { person: makeSignedInPerson(), workspace: { id: 'ws-1', name: 'Acme' }, role: 'owner' };
 
-/** A window in the viewer's look, with `#root` when `hasRoot`, DecideForm's props written to `seen`. */
-function makeWindow(seen: Seen, hasRoot = true, look: Look = LIGHT_RU): DeleteHost {
-  return mountedWith(seen, { DecideForm: keptProps('DecideForm', seen.props) }, { look, hasRoot });
+/** What the page did for `shown` (null: a person not let in), the delete failing with `refusal`; how the window is set up. */
+interface Opening {
+  readonly shown?: Deleting | null;
+  readonly refusal?: Error;
+  readonly look?: Look;
+  readonly hasRoot?: boolean;
+  readonly context?: unknown;
 }
 
-/** The page's dependencies over `window`, the person let in when `isLetIn`, every call written to `seen`. */
-function makeDeps(window: DeleteHost, seen: Seen, isLetIn = true): Parameters<typeof mountDelete>[0] {
-  return {
-    window,
-    open: () => {
-      seen.asked.push('open');
-      return Promise.resolve(isLetIn);
-    },
-    remove: (name) => {
-      seen.asked.push(`remove ${name}`);
-      return Promise.resolve();
-    },
-    leave: () => {
-      seen.asked.push('leave');
-    },
+/** The page's window and dependencies, every call written to `seen`, and the mount itself. */
+function makePage({ shown = DANA, refusal, context, ...setup }: Opening = {}) {
+  const seen: Seen<DeletePageProps> = makeSeen();
+  const drawn = mountedWith(seen, { WorkspaceDeletePage: keptProps('WorkspaceDeletePage', seen.props) }, setup);
+  const window: DeleteHost =
+    context === undefined ? drawn : { ...drawn, Vikha: { ...drawn.Vikha, GanttI18nContext: context } };
+  const open = (): Promise<Deleting | null> => {
+    seen.asked.push('open');
+    return Promise.resolve(shown);
   };
+  const remove: DeletePageProps['onDelete'] = ({ name }) => {
+    seen.asked.push(`remove ${name}`);
+    return refusal === undefined ? Promise.resolve({ ok: true }) : Promise.reject(refusal);
+  };
+  return { seen, mounted: mountDelete({ window, open, remove }) };
 }
 
-void test('a person let in gets the page drawn once, a form asking for the name, as a danger that cannot be undone', async () => {
-  const seen: Seen = makeSeen();
-  await mountDelete(makeDeps(makeWindow(seen, true, { lang: 'en', theme: 'light', isSystemDark: false }), seen));
-  const shown = seen.props[0];
+void test('a person let in gets the page drawn once, told who they are, their role and the workspace it deletes', async () => {
+  const { seen, mounted } = makePage();
+  await mounted;
+  const [page] = seen.props;
   assert.deepEqual(
-    [
-      seen.asked,
-      seen.rendered.length,
-      shown?.title,
-      shown?.lead,
-      shown?.label,
-      shown?.required,
-      shown?.submitLabel,
-      shown?.danger,
-    ],
-    [
-      ['open'],
-      1,
-      'Delete the workspace for good',
-      'Its plan, money, people, settings and connections are deleted, and nothing can bring them back. You are ' +
-        'signed out after; the next person to sign in gets a demo workspace.',
-      "The workspace's name",
-      true,
-      'Delete for good',
-      true,
-    ],
+    [seen.asked, seen.rendered.length, page?.person, page?.role, page?.workspace],
+    [['open'], 1, { name: 'Dana Reyes', email: 'dana@acme.example' }, 'owner', { id: 'ws-1', name: 'Acme' }],
   );
 });
 
-/** The words each language shows, written out: title, lead, label and button. */
-const WORDS: Record<'en' | 'ru' | 'uk', readonly [string, string, string, string]> = {
-  en: [
-    'Delete the workspace for good',
-    'Its plan, money, people, settings and connections are deleted, and nothing can bring them back. You are signed out after; the next person to sign in gets a demo workspace.',
-    "The workspace's name",
-    'Delete for good',
-  ],
-  ru: [
-    '\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u043f\u0440\u043e\u0441\u0442\u0440\u0430\u043d\u0441\u0442\u0432\u043e \u043d\u0430\u0432\u0441\u0435\u0433\u0434\u0430',
-    '\u0415\u0433\u043e \u043f\u043b\u0430\u043d, \u0434\u0435\u043d\u044c\u0433\u0438, \u043b\u044e\u0434\u0438, \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u0438 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f \u0431\u0443\u0434\u0443\u0442 \u0443\u0434\u0430\u043b\u0435\u043d\u044b, \u0438 \u0432\u0435\u0440\u043d\u0443\u0442\u044c \u0438\u0445 \u0431\u0443\u0434\u0435\u0442 \u043d\u0435\u043b\u044c\u0437\u044f. \u041f\u043e\u0441\u043b\u0435 \u044d\u0442\u043e\u0433\u043e \u0432\u044b \u0432\u044b\u0439\u0434\u0435\u0442\u0435; \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439, \u043a\u0442\u043e \u0432\u043e\u0439\u0434\u0451\u0442, \u043f\u043e\u043b\u0443\u0447\u0438\u0442 \u0434\u0435\u043c\u043e-\u043f\u0440\u043e\u0441\u0442\u0440\u0430\u043d\u0441\u0442\u0432\u043e.',
-    '\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u043f\u0440\u043e\u0441\u0442\u0440\u0430\u043d\u0441\u0442\u0432\u0430',
-    '\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u043d\u0430\u0432\u0441\u0435\u0433\u0434\u0430',
-  ],
-  uk: [
-    '\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438 \u043f\u0440\u043e\u0441\u0442\u0456\u0440 \u043d\u0430\u0437\u0430\u0432\u0436\u0434\u0438',
-    '\u0419\u043e\u0433\u043e \u043f\u043b\u0430\u043d, \u0433\u0440\u043e\u0448\u0456, \u043b\u044e\u0434\u0438, \u043d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0439 \u043f\u0456\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u043d\u044f \u0431\u0443\u0434\u0435 \u0432\u0438\u0434\u0430\u043b\u0435\u043d\u043e, \u0456 \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u0438 \u0457\u0445 \u043d\u0435 \u0432\u0434\u0430\u0441\u0442\u044c\u0441\u044f. \u041f\u0456\u0441\u043b\u044f \u0446\u044c\u043e\u0433\u043e \u0432\u0438 \u0432\u0438\u0439\u0434\u0435\u0442\u0435; \u043d\u0430\u0441\u0442\u0443\u043f\u043d\u0438\u0439, \u0445\u0442\u043e \u0443\u0432\u0456\u0439\u0434\u0435, \u043e\u0442\u0440\u0438\u043c\u0430\u0454 \u0434\u0435\u043c\u043e-\u043f\u0440\u043e\u0441\u0442\u0456\u0440.',
-    '\u041d\u0430\u0437\u0432\u0430 \u043f\u0440\u043e\u0441\u0442\u043e\u0440\u0443',
-    '\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438 \u043d\u0430\u0437\u0430\u0432\u0436\u0434\u0438',
-  ],
-};
-
-for (const [look, theme] of LOOKS) {
-  void test(`the page speaks ${look.lang} in the ${theme} theme when the viewer's settings say ${look.theme}`, async () => {
-    const seen: Seen = makeSeen();
-    await mountDelete(makeDeps(makeWindow(seen, true, look), seen));
-    const shown = seen.props[0];
-    assert.deepEqual(
-      [seen.attributes, seen.provided.map((props) => ('value' in props ? props.value : null))],
-      [[`lang=${look.lang}`, `data-theme=${theme}`], [{ lang: look.lang }]],
-    );
-    assert.deepEqual([shown?.title, shown?.lead, shown?.label, shown?.submitLabel], WORDS[look.lang]);
-  });
-}
-
-void test('every language has every word, and only English is written in Latin letters', () => {
-  const noLatin = /^[^a-z]*$/u;
-  const langs = ['en', 'ru', 'uk'] as const;
-  const looked = langs.map((lang) => {
-    const { title, lead, label, submit } = DELETE_WORDS[lang];
-    const all = [title, lead, label, submit];
-    return [lang, all.every((word) => word.length > 0 && noLatin.test(word) === (lang !== 'en'))];
-  });
-  assert.deepEqual(looked, [
-    ['en', true],
-    ['ru', true],
-    ['uk', true],
-  ]);
+void test('the delete is done by the workspace’s name, and a refusal is the form’s to say', async () => {
+  const [done, refused] = [makePage(), makePage({ refusal: new Error('Only the owner may') })];
+  await Promise.all([done.mounted, refused.mounted]);
+  const acme = DANA.workspace;
+  assert.deepEqual(await done.seen.props[0]?.onDelete(acme), { ok: true });
+  await assert.rejects(refused.seen.props[0]?.onDelete(acme) ?? Promise.resolve(), /Only the owner may/u);
+  assert.deepEqual(done.seen.asked, ['open', 'remove Acme']);
 });
 
-void test('submit hands the name typed on, and cancel and close both leave', async () => {
-  const seen: Seen = makeSeen();
-  await mountDelete(makeDeps(makeWindow(seen), seen));
-  await seen.props[0]?.onSubmit('Acme');
-  seen.props[0]?.onCancel();
-  seen.props[0]?.onClose();
-  assert.deepEqual(seen.asked, ['open', 'remove Acme', 'leave', 'leave']);
+void test('the page speaks the viewer’s language in their theme', async () => {
+  const drawn = LOOKS.map(([look]) => makePage({ look }));
+  await Promise.all(drawn.map((page) => page.mounted));
+  assert.deepEqual(
+    drawn.map(({ seen }) => seen.attributes),
+    LOOKS.map(([{ lang }, theme]) => [`lang=${lang}`, `data-theme=${theme}`]),
+  );
 });
 
 void test('a person not let in gets no form', async () => {
-  const seen: Seen = makeSeen();
-  await mountDelete(makeDeps(makeWindow(seen), seen, false));
+  const { seen, mounted } = makePage({ shown: null });
+  await mounted;
   assert.deepEqual([seen.asked, seen.props], [['open'], []]);
 });
 
 void test('a page with no #root is refused before anyone is asked', async () => {
-  const seen: Seen = makeSeen();
-  await assert.rejects(mountDelete(makeDeps(makeWindow(seen, false), seen)), /The page has no #root/u);
+  const { seen, mounted } = makePage({ hasRoot: false });
+  await assert.rejects(mounted, /The page has no #root/u);
   assert.deepEqual(seen.asked, []);
 });
 
 for (const context of [null, {}, 'Provider']) {
   void test(`a design system whose language context is ${JSON.stringify(context)} is refused, nothing drawn`, async () => {
-    const seen: Seen = makeSeen();
-    const window = makeWindow(seen);
-    const bare: DeleteHost = { ...window, Vikha: { ...window.Vikha, GanttI18nContext: context } };
-    await assert.rejects(mountDelete(makeDeps(bare, seen)), /The design system has no GanttI18nContext/u);
+    const { seen, mounted } = makePage({ context });
+    await assert.rejects(mounted, /The design system has no GanttI18nContext/u);
     assert.deepEqual(seen.rendered, []);
   });
 }

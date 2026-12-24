@@ -32,13 +32,14 @@ export interface SignedInHere {
 /** The workspace shown when the list could not be read: the one open, named by the copy's host. */
 const HERE = 'here';
 
-/** A row as the switcher draws it: the address under the name, the role when known, «Signed out» when it ran out. */
+/** A row as the switcher draws it: who enters it, its full link and the role when known, «Signed out» when it ran out. */
 function workspaceOf(row: WorkspaceRow): Workspace {
   return {
     id: row.id,
     name: row.name,
     logo: null,
     email: row.email,
+    ...(row.url === null ? {} : { url: row.url }),
     ...(row.role === null ? {} : { role: row.role }),
     ...(row.expired ? { expired: true } : {}),
   };

@@ -31,7 +31,7 @@ interface Entry {
  */
 export function mountSignInHere(window: SignInHereHost, session: PageSession, { enter, page }: Entry): void {
   if (!mustSayWho(session)) {
-    mountSignIn(window, page);
+    mountSignIn(window, page === undefined ? session : { ...session, page });
     return;
   }
   mountWho(window, {
@@ -41,6 +41,8 @@ export function mountSignInHere(window: SignInHereHost, session: PageSession, { 
     },
     ways: signInWays(session),
     names: session.names,
+    isEmpty: session.isEmpty ?? false,
+    refusal: session.outsider?.why ?? null,
     start: (way) => {
       window.location.assign(startOf(way, page ?? pageOf(window.location)));
     },

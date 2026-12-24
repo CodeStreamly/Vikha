@@ -24,6 +24,10 @@ interface WhoDeps {
   readonly ways: readonly string[];
   /** The names entered in this copy so far, the first entered first. */
   readonly names: readonly string[];
+  /** Whether the copy has no workspace yet. */
+  readonly isEmpty: boolean;
+  /** Why whoever is in already is asked again: they are not in the workspace at the address; null when nobody is in. */
+  readonly refusal: string | null;
   /** Start signing in this way. */
   readonly start: (way: string) => void;
 }
@@ -85,8 +89,8 @@ function drawNames(draw: DrawSignIn, deps: WhoDeps): void {
  * After a sign-in that came back refused it is the field in either case, since SignIn shows no reason over its list.
  */
 export function mountWho(window: WhoHost, deps: WhoDeps): void {
-  const draw = drawingSignIn(window);
-  const refusal = takeRefusal(window);
+  const draw = drawingSignIn(window, deps.isEmpty);
+  const refusal = takeRefusal(window) ?? deps.refusal;
   if (refusal !== null || deps.names.length === 0) drawField(draw, deps, refusal);
   else drawNames(draw, deps);
 }

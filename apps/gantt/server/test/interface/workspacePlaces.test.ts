@@ -157,7 +157,7 @@ test('AC4: a person signed in who is not in the workspace is refused everywhere 
   const refused = { status: 403, body: NOT_IN, to: null };
   assert.deepEqual(
     [answers, added, session],
-    [CLOSED.map(() => refused), refused, { ...refused, body: { ...NOT_IN, ways: ['name'] } }],
+    [CLOSED.map(() => refused), refused, { ...refused, body: { ...NOT_IN, ways: ['name'], email: null } }],
   );
 });
 

@@ -25,6 +25,7 @@ import { emptyPlan, prepare } from '../domain/plan.ts';
 import { watchingFreshness } from './freshness.ts';
 import { watchingTracker } from './tracker.ts';
 import type { VersionProps } from './versionProps.ts';
+import type { openSetup } from './workspaceSetup.ts';
 import { helpProps, type HelpDeps } from './helpProps.ts';
 
 /**
@@ -52,8 +53,8 @@ interface PageDeps extends HelpDeps {
   readonly versionProps: () => VersionProps;
   /** Settings → Connections, as it stands at each draw (presentation/connections.ts). */
   readonly connections: () => Pick<GanttAppProps, 'mcp' | 'onMcpSave'>;
-  /** The workspace's settings window, as it stands at each draw (presentation/workspaceSetup.ts). */
-  readonly workspace: () => Pick<GanttAppProps, 'workspaceSetup' | 'onWorkspaceSave'>;
+  /** The workspace's settings and its owner's acts, as they stand at each draw (presentation/workspaceSetup.ts). */
+  readonly workspace: () => ReturnType<ReturnType<typeof openSetup>['props']>;
   /** «Team and access», as it stands at each draw (presentation/members.ts). */
   readonly team: () => TeamState;
   readonly today: string;

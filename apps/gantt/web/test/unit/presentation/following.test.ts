@@ -29,6 +29,7 @@ async function makeFollowing() {
   const views = {
     read: () => Promise.resolve(makeWorkspaceView({ name: names.shift() ?? 'Acme Studio' })),
     save: unused,
+    clearExample: unused,
   };
   const setup = new WorkspaceSetupKeeper(views, { settings, reporter: reporter() });
   const team = openTeam(new MembersKeeper({ list: unused, save: unused }), reporter(), false);

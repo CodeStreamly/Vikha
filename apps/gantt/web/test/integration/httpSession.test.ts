@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { httpSession } from '../../src/infrastructure/httpSession.ts';
-import { fakeServer } from '../fixtures.ts';
+import { fakeServer, makeEmail } from '../fixtures.ts';
 import { makeSignedInPerson } from '../signingIn.ts';
 
 void test('a person signed in is read with the ways, from GET /api/session', async () => {
@@ -132,4 +132,39 @@ void test('#379 AC4: after a sign-out the session lists the copy names again, th
   const s = fakeServer(401, { error: 'Sign in first', ways: ['name'], empty: false, names: ['Dana Reyes'] });
   const session = await httpSession(s.fetchFn).read();
   assert.deepEqual([session.person, session.names], [null, ['Dana Reyes']]);
+});
+
+void test('#385 AC5: at an address no workspace has, the session is nobody’s and names the copy’s own address', async () => {
+  const body = { error: 'There is no workspace at this address', reason: 'no-workspace', home: 'https://vikha.local' };
+  const session = await httpSession(fakeServer(404, body).fetchFn).read();
+  assert.deepEqual(session, { person: null, ways: [], names: [], home: 'https://vikha.local' });
+});
+
+void test('#385 AC5: any other 404, or one that names no address of the copy, is refused with its status', async () => {
+  const answers = [{ error: 'Not Found' }, { reason: 'no-workspace' }, { reason: 'gone', home: 'https://vikha.local' }];
+  const refusals = await Promise.all(answers.map((body) => readOutcome(404, body)));
+  assert.deepEqual(refusals, Array<string>(3).fill('The session could not be read: HTTP 404'));
+});
+
+void test('#266: a copy with no workspace yet says so with its session, and any other says nothing of it', async () => {
+  const bodies = [true, false, 'yes'].map((empty) => ({ error: 'Sign in first', ways: ['google'], empty }));
+  const read = await Promise.all(bodies.map((body) => httpSession(fakeServer(401, body).fetchFn).read()));
+  const nobody = { person: null, ways: ['google'], names: [] };
+  assert.deepEqual(read, [{ ...nobody, isEmpty: true }, nobody, nobody]);
+});
+
+void test('#385 AC4: a person who is not in the workspace at the address is nobody there, told as whom and why', async () => {
+  const refused = { error: 'You are not in the workspace at this address', reason: 'not-a-member', ways: ['google'] };
+  const bodies = [{ ...refused, email: makeEmail('omar') }, { ...refused, email: null }, refused];
+  const read = await Promise.all(bodies.map((body) => httpSession(fakeServer(403, body).fetchFn).read()));
+  const nobody = { person: null, ways: ['google'], names: [] };
+  assert.deepEqual(
+    read,
+    [makeEmail('omar'), null, null].map((email) => ({ ...nobody, outsider: { email, why: refused.error } })),
+  );
+});
+
+void test('#385 AC4: a refusal for another reason is no session, and is told by its status', async () => {
+  const other = { error: 'This request came from another address', ways: ['google'] };
+  assert.equal(await readOutcome(403, other), 'The session could not be read: HTTP 403');
 });

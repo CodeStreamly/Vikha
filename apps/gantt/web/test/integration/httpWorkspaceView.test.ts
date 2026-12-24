@@ -39,10 +39,11 @@ void test('a field the page does not read is left out; a workspace it cannot rea
     ['tracker', { ...tracker, fields: { project: 'customfield_1' } }],
     ['tracker', { ...tracker, statuses: { Doing: 'Somewhere' } }],
     ['tracker', null],
+    ['example', 'yes'],
   ];
   const answers = [...broken.map(([part, value]) => ({ ...makeWorkspaceView(), [part]: value })), 'none'];
   const read = (workspace: unknown) => httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read();
-  assert.deepEqual(await outcomesOf(answers, read), Array<string>(9).fill('HTTP 200'));
+  assert.deepEqual(await outcomesOf(answers, read), Array<string>(10).fill('HTTP 200'));
 });
 
 void test("the server's other refusals are the rejection", async () => {
@@ -66,4 +67,10 @@ void test('AC6: where problems go is read as the server keeps it; a choice the p
     problems,
   }));
   assert.deepEqual(await outcomesOf(broken, read), Array<string>(4).fill('HTTP 200'));
+});
+
+void test('#386 AC5: whether the workspace still holds the example it started from is read with its settings', async () => {
+  const read = (example: boolean) =>
+    httpWorkspaceView(fakeServer(200, { workspace: makeWorkspaceView({ example }) }).fetchFn).read();
+  assert.deepEqual([(await read(true))?.example, (await read(false))?.example], [true, false]);
 });

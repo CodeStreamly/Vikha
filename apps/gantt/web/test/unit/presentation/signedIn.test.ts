@@ -48,6 +48,17 @@ void test('AC3: a workspace whose sign-in ran out stays listed, marked so, with 
   );
 });
 
+void test('#392 AC1, AC2: a workspace the copy gives an address is listed with its full link, one without it with none', () => {
+  const [acme, lumen] = makeTwoWorkspaceRows();
+  const rows = [acme, lumen].flatMap((row) => row ?? []);
+  const linked = rows.map((row) => (row.id === 'ws-1' ? { ...row, url: 'https://acme.vikha.local' } : row));
+  const { workspaces } = whoProps(makeSignedInHere({ switcher: makeSwitcherHere({ rows: linked }) }));
+  assert.deepEqual(
+    workspaces?.map((one) => ('url' in one ? one.url : 'none')),
+    ['https://acme.vikha.local', 'none'],
+  );
+});
+
 void test('a list where no workspace is open marks none as current', () => {
   const props = whoProps(
     makeSignedInHere({ switcher: makeSwitcherHere({ rows: [makeWorkspaceRow({ current: false })] }) }),

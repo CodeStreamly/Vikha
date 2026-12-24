@@ -219,4 +219,6 @@ export interface WorkspaceViews {
    * copy's environment sets, one the person may not edit), else with an Error.
    */
   save(change: WorkspaceChange, why: WorkspaceWhy): Promise<WorkspaceView>;
+  /** Delete the example the workspace started from, for good; resolves with the settings after it, rejects as `save`. */
+  clearExample(): Promise<WorkspaceView>;
 }

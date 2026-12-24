@@ -120,7 +120,7 @@ export async function askAddress(at: Asking, address: string): Promise<{ readonl
 
 /** The workspaces the browser entered, or null once a failure to read them is reported. */
 export function readWorkspaces(
-  source: WorkspaceSource,
+  source: Pick<WorkspaceSource, 'list'>,
   reporter: ErrorReporter,
 ): Promise<readonly WorkspaceRow[] | null> {
   return orReported(() => source.list(), reporter, { action: 'read the workspaces' });

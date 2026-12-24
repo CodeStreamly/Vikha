@@ -43,7 +43,7 @@ function makeView(name = 'Acme'): NonNullable<Shown['workspace']> {
     fields: null,
     statuses: null,
   };
-  const rest = { calendar: '', timezone: 'UTC', team: [], ai: null, automations: [], fixed: [] };
+  const rest = { calendar: '', timezone: 'UTC', team: [], ai: null, automations: [], fixed: [], example: false };
   return { name, tracker, ...rest, problems: { to: 'github' } };
 }
 

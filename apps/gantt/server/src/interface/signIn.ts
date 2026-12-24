@@ -159,6 +159,11 @@ export async function signedOut(c: Ctx, signIn: SignInService): Promise<Response
   return bare(c, { status: 204, cookies: leavingLines(by) });
 }
 
+/** The email of the account a person came with; null for one entered by name, whose address is made up. */
+function accountOf(found: Found | null): string | null {
+  return found?.name === null ? found.person.email : null;
+}
+
 /** The person as the page is told, in the workspace the request is served from: their role there. */
 async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown> {
   const services = await served.forPerson(found.person.email, found.asked);
@@ -180,7 +185,8 @@ async function namesHere(c: Ctx, services: Services): Promise<{ names?: string[]
 
 /**
  * Who is signed in, their role in the workspace open, the ways, and whether the copy is empty; to a browser not signed
- * in on a copy on its own machine, also the names it was entered by.
+ * in on a copy on its own machine, also the names it was entered by; to a person not in the workspace at the address,
+ * the ways and the account they came with, and nothing of the workspace.
  */
 function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
   app.get('/api/session', async (c) => {
@@ -188,7 +194,7 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     const { error, ways } = offered(c, doors.signIn);
     const about = { ways, empty: services.workspace.isEmpty() };
     const found = await requestPerson(c, doors, served);
-    if (c.get('chosen')?.isIn === false) return notMember(c, { ways });
+    if (c.get('chosen')?.isIn === false) return notMember(c, { ways, email: accountOf(found) });
     const person = found === null ? null : await viewerIn(found, served);
     if (found === null || person === null) return json(c, 401, { error, ...about, ...(await namesHere(c, services)) });
     const answer = json(c, 200, { person, ...about });

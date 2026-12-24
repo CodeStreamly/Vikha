@@ -63,6 +63,17 @@ export function inViewersLook(window: LookHost, draw: (lang: Lang) => ReactEleme
   });
 }
 
+/**
+ * Mount a page of its own into `#root`, in the viewer's look, once.
+ *
+ * @throws Error when the page has no `#root`.
+ */
+export function mountInLook(window: PageHost<object>, draw: () => ReactElement): void {
+  const root = window.document.getElementById('root');
+  if (root === null) throw new Error('The page has no #root');
+  window.ReactDOM.createRoot(root).render(inViewersLook(window, draw));
+}
+
 /** The page's language and the switch that changes it. */
 interface LanguageChoice {
   readonly lang: Lang;

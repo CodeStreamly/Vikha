@@ -182,7 +182,8 @@ void test('#378: a plan opened with no tracker is drawn again as connected once 
 void test('every drawn state carries Connections and the workspace’s settings as the host has them at that draw', () => {
   const drawn = makeDrawn();
   const states = [{}, { mcp: { url: 'https://vikha.acme.example/mcp', clients: [] } }];
-  const setups = [{}, { workspaceSetup: setupOf(makeWorkspaceView(), null) }];
+  const onWorkspaceDelete = (): Promise<{ ok: true }> => Promise.resolve({ ok: true });
+  const setups = [{}, { workspaceSetup: setupOf(makeWorkspaceView(), null), onWorkspaceDelete }];
   const draw = mountPage({
     ...makePageDeps(makeHost(PAGE, drawn)),
     connections: () => states.shift() ?? {},
@@ -191,10 +192,10 @@ void test('every drawn state carries Connections and the workspace’s settings 
   draw('loading', {});
   draw('loading', {});
   assert.deepEqual(
-    drawn.props.map((p) => [p.mcp, p.workspaceSetup?.name]),
+    drawn.props.map((p) => [p.mcp, p.workspaceSetup?.name, p.onWorkspaceDelete]),
     [
-      [undefined, undefined],
-      [{ url: 'https://vikha.acme.example/mcp', clients: [] }, 'Acme'],
+      [undefined, undefined, undefined],
+      [{ url: 'https://vikha.acme.example/mcp', clients: [] }, 'Acme', onWorkspaceDelete],
     ],
   );
 });

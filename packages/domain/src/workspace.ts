@@ -92,6 +92,8 @@ export interface WorkspaceView {
   readonly problems: WorkspaceProblems;
   /** The settings the copy's environment sets, shown with its values: changed there, never here. */
   readonly fixed: readonly FixedPart[];
+  /** Whether the workspace still holds the example it started from. */
+  readonly example: boolean;
 }
 
 /** The tracker as a save sets it: what the view shows, without whether a token is set. */

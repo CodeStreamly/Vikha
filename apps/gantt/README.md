@@ -80,8 +80,10 @@ under that name, `https://acme.vikha.local`, whatever is open elsewhere; the nam
 certificate. Without the pattern no address is offered and the copy is as before.
 
 - Everything the server answers there is of that workspace (`server/src/interface/places.ts`). Nobody signed in gets
-  401; a person not in it 403 `{"error", "reason": "not-a-member"}`; an address no workspace has 404
-  `{"error", "reason": "no-workspace", "home"}`. The page's files and `/health` come at any address.
+  401; a person not in it 403 `{"error", "reason": "not-a-member"}`, where the page says which account is not in the
+  team and offers another; an address no workspace has 404 `{"error", "reason": "no-workspace", "home"}`, where the page
+  says there is no workspace and leads to `home` (`web/src/presentation/noWorkspace.ts`). The page's files and
+  `/health` come at any address.
 - `GET /api/workspaces` gives each row the `url` it opens at, `PUT /api/session` and `POST /api/workspaces` the `url` of
   the one opened; the field is left out where no address is offered.
 - The browser's sign-ins are then kept for the copy's name and every name under it
@@ -138,8 +140,9 @@ empty start. Only the last step makes the workspace, owned by the person, and op
 (`POST /api/workspaces`); leaving before it makes nothing and goes back to the view the person was at. Each workspace
 keeps an address of its own, unique in the copy (`server/src/domain/workspaceAddress.ts`): made from its name unless
 `POST /api/workspaces` gives one; `GET /api/workspaces/address` says whether one is free, and one taken meanwhile
-sends the person back to it. A workspace does not open at its address yet: it opens where the copy does. A pick
-shows the workspace opening until the page reloads; the page's side is `web/src/presentation/signedIn.ts` and `web/src/presentation/switcher.ts`.
+sends the person back to it. The switcher shows the open workspace's address, where the copy gives it one, and copies
+it as a full link (#392). A pick shows the workspace opening until the page reloads; the page's side is
+`web/src/presentation/signedIn.ts` and `web/src/presentation/switcher.ts`.
 
 **Inviting a person.** Whoever may edit the team invites a person by name, e-mail and role (`POST /api/invitations`);
 the answer is a link, shown this once, which they send themselves. It works seven days (`INVITED_FOR` in
@@ -193,20 +196,19 @@ read it, it offers no «Report a problem» rather than guess GitHub (`web/src/ap
 `PUT /api/workspace` with the change and why, the server keeps it with who made it in `workspace_log` and the copy
 runs on it at once (the next refresh reads the new tracker, the chart the new time zone). What the copy's `.env` or
 team file sets is shown as it runs and refused when a save sets it otherwise; the window says to change it there.
-The owner deletes the workspace for good, with every setting, payment, procurement, agent connection and
-the task cache, by typing its name on the page `/workspace/delete` (`web/src/workspaceDeleteMain.ts` mounts the design
-system's DecideForm), which posts `POST /api/workspace/delete` with `{"name": "Demo"}` (the session ends with it, or on a
-copy without sign-in the name entered is forgotten). It
-is the only way: an agent never deletes the workspace. The copy is then empty and stays empty after a restart or an
-upgrade, until the next person signs in and gets a fresh demo. Nothing in the chart links to the page yet (the design
-system has no control for it); the agent's `delete_workspace` gives or opens it with its workspace in the link
-(`?workspace=<id>`), and the page opens that workspace first. A person not signed in signs in on the page itself and is
+The owner deletes the workspace for good, with every setting, payment, procurement, agent connection and the task
+cache, by typing its name in the workspace's settings («Owner and deletion») or on the page `/workspace/delete`
+(`web/src/workspaceDeleteMain.ts` mounts the design system's WorkspaceDeletePage; a person who is not the owner is told
+whom to ask). Both post `POST /api/workspace/delete` with `{"name": "Demo"}` (the session ends with it, or on a copy
+without sign-in the name entered is forgotten). An agent never deletes the workspace: its `delete_workspace` gives or
+opens the page with its workspace in the link (`?workspace=<id>`), and the page opens that workspace first. A copy whose
+last workspace is deleted is empty and stays empty after a restart or an upgrade, until the next person signs in and
+gets a fresh demo; its sign-in screen says so. A person not signed in signs in on the page itself and is
 back on it, its workspace still named (`server/src/domain/returnPage.ts` lists the pages a sign-in may end on; any
 other address ends on the start). The page, like the consent window, is
-drawn in the viewer's own language and theme, as kept in this browser (`presentation/viewersLook.ts`); its own words,
-in English, Russian and Ukrainian, are in `presentation/pageWords.ts` until the design system holds them.
-The owner deletes the demo alone with `DELETE /api/workspace/example` (`server/src/application/example.ts`; the page
-has no control for it yet, #386): its projects, people, payments and procurements go for good, with the changes made to
+drawn in the viewer's own language and theme, as kept in this browser (`presentation/viewersLook.ts`).
+The owner deletes the demo alone in the workspace's settings («Data and backups»), while the workspace still holds it
+(`DELETE /api/workspace/example`, `server/src/application/example.ts`): its projects, people, payments and procurements go for good, with the changes made to
 them. The workspace with its name, address, owner, settings and AI clients stays, and so does every payment,
 procurement and member a person added (such a payment, on a project of the demo, waits off the chart until it is given
 another). `GET /api/workspace` says in `example` whether the workspace still holds the demo.
@@ -466,9 +468,10 @@ web/src/                    the page (TypeScript)
   infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpEntry.ts,
                             httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp; consent.ts mounts ClientConsent; workspaceDelete.ts
-                            mounts DecideForm, signInHere.ts the ways in for a person not signed in on either;
-                            invitation.ts SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps; arriving.ts picks
-                            the page's screen: an invitation, the name, the sign-in, the steps or the copy;
+                            mounts WorkspaceDeletePage, signInHere.ts the ways in for a person not signed in on either;
+                            invitation.ts SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps;
+                            noWorkspace.ts NoWorkspacePage; arriving.ts picks the page's screen: no workspace here, an
+                            invitation, the name, the sign-in, the steps or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time
   index.html, main.ts       the page and its composition root

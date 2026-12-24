@@ -80,8 +80,8 @@ void test('AC3: Omar, signed in already, picks Acme among those he is invited to
     [props[0]?.workspaces, props[0]?.invite],
     [[{ id: 'invited', name: 'Acme', logo: null, email: 'omar@acme.example', role: 'member' }], undefined],
   );
-  props[0]?.onPick?.('invited');
-  props[0]?.onPick?.('invited');
+  void props[0]?.onPick?.('invited');
+  void props[0]?.onPick?.('invited');
   await new Promise(setImmediate);
   assert.deepEqual(steps.slice(3), ['accept', 'go /']);
 });
@@ -89,7 +89,7 @@ void test('AC3: Omar, signed in already, picks Acme among those he is invited to
 void test('AC4: Omar told the link was used meanwhile sees the reason, and signs in to the copy itself', async () => {
   const used = new InvitationRefusedError('This invitation was used already', true);
   const { props, steps } = await opened(OMAR, fakeInvitations({ accept: used }));
-  props[0]?.onPick?.('invited');
+  void props[0]?.onPick?.('invited');
   await new Promise(setImmediate);
   await pressGoogle(props[1]);
   assert.deepEqual(

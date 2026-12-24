@@ -31,7 +31,7 @@ import { ProblemsKeeper } from './application/problems.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
 import { httpWorkspaceView } from './infrastructure/httpWorkspaceView.ts';
 import { WorkspaceSetupKeeper } from './application/workspaceSetup.ts';
-import { openSetup } from './presentation/workspaceSetup.ts';
+import { openSetup, type OwnerActs } from './presentation/workspaceSetup.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
 import { arrive } from './presentation/arriving.ts';
@@ -41,11 +41,10 @@ import { httpInvitations } from './infrastructure/httpInvitations.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
 import { mountSignInHere } from './presentation/signInHere.ts';
 import { readSession, signOut, type PageSession, type SignedInPerson } from './application/session.ts';
-import { httpSession } from './infrastructure/httpSession.ts';
+import { httpEntry } from './infrastructure/httpEntry.ts';
 import { moveToHttps } from './application/secureAddress.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
-import { httpWho } from './infrastructure/httpWho.ts';
-import { enterAs, readsMembers } from './application/who.ts';
+import { readsMembers } from './application/who.ts';
 import { httpMatch } from './infrastructure/httpMatch.ts';
 import { mustMatch, readMatch, skipMatch, type MatchOffer } from './application/match.ts';
 import { matchProps, mountMatch } from './presentation/match.ts';
@@ -54,6 +53,9 @@ import { switcherOf } from './presentation/switcher.ts';
 import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
 import { EnteredWorkspaces, readWorkspaces } from './application/workspaces.ts';
 import { mountSteps, stepsAddress } from './presentation/workspaceSteps.ts';
+import { mountNoWorkspace } from './presentation/noWorkspace.ts';
+import { deleteWorkspace } from './application/workspaceDelete.ts';
+import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
 
 /** The browser's fetch, as every server call of the page takes it. */
@@ -95,7 +97,7 @@ const following: Following = {
   },
   reporter,
 };
-const sessions = httpSession(fetchHere);
+const { session: sessions, enter } = httpEntry(fetchHere, reporter);
 const matches = httpMatch(fetchHere);
 const invitations = { server: httpInvitations(fetchHere), reporter };
 
@@ -125,6 +127,12 @@ const switcherWiring = {
   redraw: (): void => {
     redraw();
   },
+};
+
+/** What the workspace's owner alone does in its settings: delete it, then the copy's start; the example's delete draws again. */
+const ownerActs: OwnerActs = {
+  remove: (asked) => deleteWorkspace({ workspace: httpWorkspace(fetchHere), reporter, go: goTo }, asked),
+  redraw: switcherWiring.redraw,
 };
 
 /** What the page shows of the person who entered: who they are in the tracker, and the workspaces they entered. */
@@ -163,9 +171,9 @@ function follow({ readOver, ...opened }: OpenedParts, started: PageState): void 
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
 function openPlan(session: PageSession, entered: Entered): void {
   const clients = openClients(connections, reporter, switcherWiring.redraw);
-  const team = new MembersKeeper(members, session.person);
   const today = new Date().toISOString().slice(0, 10);
-  const [people, setup] = [openTeam(team, reporter, readsMembers(session)), openSetup(setups, reporter)];
+  const people = openTeam(new MembersKeeper(members, session.person), reporter, readsMembers(session));
+  const setup = openSetup(setups, reporter, session.person?.role === 'owner' ? ownerActs : null);
   const draw = mountPage({
     signedIn: signedInHere(session, entered),
     window,
@@ -206,8 +214,7 @@ function openPlan(session: PageSession, entered: Entered): void {
 
 /** Entering a copy on its own machine: a name of the copy's, another typed, or Google; then the chart opens again. */
 function sayWho(session: PageSession): void {
-  const who = httpWho(fetchHere);
-  mountSignInHere(window, session, { enter: (name) => enterAs({ who, sessions, reporter }, name) });
+  mountSignInHere(window, session, { enter });
 }
 
 /** Right after entering, «Which of these is you?» once, when the copy pulls a tracker; else the plan. */
@@ -232,6 +239,7 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
   if (isMoving) return;
   const session = await readSession(sessions, reporter);
   arrive(window, session, {
+    nowhere: mountNoWorkspace,
     sayWho,
     signIn: mountSignIn,
     invite: (invited) => void mountInvitation(window, invited, invitations),

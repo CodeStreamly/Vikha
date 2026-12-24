@@ -67,11 +67,11 @@ export class WorkspaceSetupKeeper {
     return view === null ? null : this.#setupOver(view);
   }
 
-  /** The setup over the copy's values, the same object while they and the kept part stay as they are. */
+  /** The setup over the copy's values, the same object while nothing in it changes. */
   #setupOver(view: WorkspaceView): WorkspaceSetup {
-    const kept = this.#ports.settings.workspace();
-    const key = canonical([view, kept]);
-    if (this.#shown?.key !== key) this.#shown = { key, setup: setupOf(view, kept) };
+    const setup = setupOf(view, this.#ports.settings.workspace());
+    const key = canonical(setup);
+    if (this.#shown?.key !== key) this.#shown = { key, setup };
     return this.#shown.setup;
   }
 
@@ -102,6 +102,22 @@ export class WorkspaceSetupKeeper {
     const conflict = { kind: ConflictError, action: 'save the workspace’s settings' };
     await reportedUnless(reporter, conflict, () => settings.keepWorkspace(keptOf(next)));
     return this.#setupOver(after);
+  }
+
+  /** Whether the workspace still holds the example it started from, as last read. */
+  holdsExample(): boolean {
+    return this.#view.value()?.example ?? false;
+  }
+
+  /**
+   * Delete the example the workspace started from; what people added stays.
+   *
+   * @remarks
+   * Rejects when it was not deleted; the server's refusal is the person's to read, any other failure is reported.
+   */
+  async clearExample(): Promise<void> {
+    const refusal = { kind: RequestRefusedError, action: 'delete the example' };
+    this.#view.keep(await reportedUnless(this.#ports.reporter, refusal, () => this.#views.clearExample()));
   }
 }
 

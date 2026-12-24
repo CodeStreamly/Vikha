@@ -96,3 +96,14 @@ void test('a save answered with no workspace, or with none the page can read, is
   await assert.rejects(none, { message: 'The server kept no workspace' });
   await assert.rejects(broken, (error: unknown) => !(error instanceof RequestRefusedError));
 });
+
+void test('#386 AC5: the example’s delete is DELETE /api/workspace/example, and answers the workspace after it', async () => {
+  const s = fakeServer(200, { workspace: makeWorkspaceView({ example: false }) });
+  const after = await httpWorkspaceView(s.fetchFn).clearExample();
+  assert.deepEqual([after, s.calls], [makeWorkspaceView(), ['DELETE /api/workspace/example']]);
+});
+
+void test('#386 AC5: an example the server does not delete is a refusal with its reason', async () => {
+  const refused = httpWorkspaceView(fakeServer(422, { error: 'The workspace holds no example' }).fetchFn);
+  await assert.rejects(refused.clearExample(), new RequestRefusedError('The workspace holds no example'));
+});

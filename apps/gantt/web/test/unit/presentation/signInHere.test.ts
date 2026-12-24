@@ -28,7 +28,11 @@ function askedOn(
   ways: readonly string[],
   ...[names = [], search = LUMEN, page]: [names?: readonly string[], search?: string, page?: string]
 ): Asked {
-  const session: PageSession = { person: null, ways, names };
+  return askedBy({ person: null, ways, names }, search, page);
+}
+
+/** The page mounted at this query for this session, an account's sign-in ending on `page` when given. */
+function askedBy(session: PageSession, search = LUMEN, page?: string): Asked {
   const [seen, steps] = [makeSeen<SignInProps>(), [] as string[]];
   const window = {
     ...mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }),
@@ -89,4 +93,20 @@ void test('a page that names another to end on starts the account there, and a n
   await wayOf(internet, 'google')?.onStart();
   const started = 'go /auth/start/google?page=%2Fconnect%3Fstate%3Dstate-1';
   assert.deepEqual([local.steps, internet.steps], [[started, 'enter Nadia', 'reload'], [started]]);
+});
+
+void test('#266: a copy with no workspace yet says so beside the name and beside the account alike', () => {
+  const said = [['name'], ['google'], ['name', 'google']].map(
+    (ways) => askedBy({ person: null, ways, names: [], isEmpty: true }).props?.emptyCopy,
+  );
+  assert.deepEqual([said, askedOn(['name']).props?.emptyCopy], [[true, true, true], undefined]);
+});
+
+void test('#385 AC4: on a copy on its own machine who is not in the workspace reads why beside every way in', () => {
+  const outsider = { email: null, why: 'You are not in the workspace at this address' };
+  const { props } = askedBy({ person: null, ways: ['name', 'google'], names: [], outsider });
+  assert.deepEqual(
+    [props?.ways?.map((way) => way.id), props?.error, props?.refused],
+    [['name', 'google'], outsider.why, undefined],
+  );
 });

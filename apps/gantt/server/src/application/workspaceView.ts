@@ -24,11 +24,6 @@ interface HeldCopy {
   parts(): { readonly fixed: Fixed };
 }
 
-/** The settings as the server answers them: also whether the workspace still holds the example it started from. */
-interface AnsweredView extends WorkspaceView {
-  readonly example: boolean;
-}
-
 /** The tracker as the copy runs on it: the environment's value where it sets one. */
 function trackerOf(workspace: Workspace, fixed: Fixed): WorkspaceView['tracker'] {
   const { tracker } = workspace.settings;
@@ -49,7 +44,7 @@ export function problemsIn(copy: Pick<HeldCopy, 'held'>): WorkspaceProblems {
 }
 
 /** The workspace's settings as the copy runs on them, as this access may see them; null in an empty copy. */
-export async function workspaceView(copy: HeldCopy, access: Access): Promise<AnsweredView | null> {
+export async function workspaceView(copy: HeldCopy, access: Access): Promise<WorkspaceView | null> {
   const workspace = copy.held();
   if (workspace === null) return null;
   const { fixed } = copy.parts();

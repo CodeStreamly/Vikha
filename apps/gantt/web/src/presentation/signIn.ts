@@ -11,20 +11,27 @@
  */
 import type { ReactElement } from 'react';
 import type { SignInProps, SignInWay } from '../../../design-system/index.d.ts';
+import type { PageSession } from '../application/session.ts';
 import { pageOf, type PageAddress } from '../application/signInPage.ts';
 import { renderWithLanguage, type PageHost } from './viewersLook.ts';
 
 /** Draws SignIn with these props in the page's `#root`, in place of what it showed. */
 export type DrawSignIn = (props: SignInProps) => void;
 
-/** SignIn's drawing into `#root`, in the viewer's language and theme, with its language switch; refused without `#root`. */
-export function drawingSignIn(window: SignInHost): DrawSignIn {
+/**
+ * SignIn's drawing into `#root`, in the viewer's language and theme, with its language switch; refused without `#root`.
+ *
+ * @remarks
+ * On a copy with no workspace yet (`isEmpty`) it says that whoever signs in first owns it.
+ */
+export function drawingSignIn(window: SignInHost, isEmpty = false): DrawSignIn {
   const host = window.document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
   const root = window.ReactDOM.createRoot(host);
+  const copy = isEmpty ? { emptyCopy: true } : {};
   return (props) => {
     renderWithLanguage(window, root, (choice) =>
-      window.React.createElement(window.Vikha.SignIn, { ...props, ...choice }),
+      window.React.createElement(window.Vikha.SignIn, { ...copy, ...props, ...choice }),
     );
   };
 }
@@ -83,19 +90,28 @@ export function waysOf(offered: readonly string[], actions: WayActions): SignInW
   return [...byName, ...google];
 }
 
-/** SignIn's props: the Google way, started as `start` does, and the reason the last sign-in failed. */
-function signInProps(refusal: string | null, start: WayActions['start']): SignInProps {
-  return { ways: waysOf(['google'], { start, enter: null }), error: refusal };
+/** Where the sign-in ends when not on the page the person is on, and what the session says of the copy and the person. */
+interface Arrival extends Pick<PageSession, 'isEmpty' | 'outsider'> {
+  readonly page?: string;
+}
+
+/**
+ * Why the person is asked to sign in, as SignIn says it: their account is not in the workspace's team, with the reason
+ * the last sign-in failed under it, or that reason alone.
+ */
+function reasonProps(refusal: string | null, email: string | null): Pick<SignInProps, 'refused' | 'error'> {
+  return email === null ? { error: refusal } : { refused: { email, why: refusal }, error: null };
 }
 
 /**
  * Mount the sign-in screen into `#root`, in the viewer's language and theme, with its language switch; the sign-in ends
  * on `page`, the one the person is on unless given.
  */
-export function mountSignIn(window: SignInHost & Address, page?: string): void {
-  const draw = drawingSignIn(window);
-  const props = signInProps(takeRefusal(window), (way) => {
+export function mountSignIn(window: SignInHost & Address, { page, isEmpty, outsider }: Arrival = {}): void {
+  const draw = drawingSignIn(window, isEmpty);
+  const refusal = takeRefusal(window);
+  const start = (way: string): void => {
     window.location.assign(startOf(way, page ?? pageOf(window.location)));
-  });
-  draw(props);
+  };
+  draw({ ways: waysOf(['google'], { start, enter: null }), ...reasonProps(refusal, outsider?.email ?? null) });
 }

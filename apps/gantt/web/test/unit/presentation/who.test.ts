@@ -53,6 +53,8 @@ function makeVisit(reason: string | null, offered: readonly string[] = [], kept:
       entered: () => onward.push('chart'),
       ways: offered,
       names,
+      isEmpty: false,
+      refusal: null,
       start: (way) => onward.push(way),
     },
   );
@@ -136,6 +138,8 @@ void test('a page without #root is refused', () => {
         entered: () => undefined,
         ways: [],
         names: [],
+        isEmpty: false,
+        refusal: null,
         start: () => undefined,
       },
     );

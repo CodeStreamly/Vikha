@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The workspace's settings as GanttApp's props: the setup its window shows, and the save that keeps it. */
+/**
+ * The workspace's settings as GanttApp's props: the setup its page shows, the save that keeps it, and what its owner
+ * alone does there: deleting the example it started from, and the workspace itself.
+ */
 import type { WorkspaceWhy } from '@vikha/domain';
 import type { GanttAppProps, WorkspaceSetup } from '../../../design-system/index.d.ts';
 import type { ErrorReporter } from '../application/ports.ts';
@@ -25,14 +28,37 @@ export function workspaceSetupProps(
   };
 }
 
-/** The workspace's settings window of an open page: when its first read is done, and its props at each draw. */
-interface SetupHere {
-  readonly opened: Promise<void>;
-  readonly props: () => ReturnType<typeof workspaceSetupProps>;
+/** What the owner's acts go through: the workspace's delete by its name, after which the page leaves it, and a redraw. */
+export interface OwnerActs {
+  readonly remove: NonNullable<GanttAppProps['onWorkspaceDelete']>;
+  readonly redraw: () => void;
 }
 
-/** The workspace's settings window for this page: the setup as last read or saved. */
-export function openSetup(keeper: WorkspaceSetupKeeper, reporter: ErrorReporter): SetupHere {
+/** GanttApp's props for the owner's acts. */
+type OwnerProps = Pick<GanttAppProps, 'onWorkspaceDelete' | 'onExampleDelete'>;
+
+/** The owner's acts: the workspace's delete, and the example's while it is there; none for anybody else (null). */
+function ownerProps(keeper: WorkspaceSetupKeeper, owner: OwnerActs | null): OwnerProps {
+  if (owner === null) return {};
+  return {
+    onWorkspaceDelete: owner.remove,
+    ...(keeper.holdsExample() ? { onExampleDelete: () => keeper.clearExample().then(owner.redraw) } : {}),
+  };
+}
+
+/** The workspace's settings of an open page: when their first read is done, and their props at each draw. */
+interface SetupHere {
+  readonly opened: Promise<void>;
+  readonly props: () => ReturnType<typeof workspaceSetupProps> & OwnerProps;
+}
+
+/** The workspace's settings for this page, as last read or saved, with the owner's acts; `owner` null for a member. */
+export function openSetup(
+  keeper: WorkspaceSetupKeeper,
+  reporter: ErrorReporter,
+  owner: OwnerActs | null = null,
+): SetupHere {
   const opened = openWorkspaceSetup(keeper, reporter);
-  return { opened, props: () => workspaceSetupProps(keeper.shown(), (next, why) => keeper.save(next, why)) };
+  const save = (next: WorkspaceSetup, why: WorkspaceWhy): Promise<WorkspaceSetup> => keeper.save(next, why);
+  return { opened, props: () => ({ ...workspaceSetupProps(keeper.shown(), save), ...ownerProps(keeper, owner) }) };
 }

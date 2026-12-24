@@ -42,6 +42,7 @@ void test('the page has no window before its first read, then the setup read, th
   const views = {
     read: () => Promise.resolve(makeWorkspaceView()),
     save: () => Promise.resolve(makeWorkspaceView({ name: 'Lumen Works' })),
+    clearExample: () => Promise.reject(new Error('unused')),
   };
   const settings = new SettingsKeeper(makeSettingsServer().store);
   await settings.read();

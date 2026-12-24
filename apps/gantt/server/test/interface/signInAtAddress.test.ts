@@ -11,7 +11,7 @@ import type { Membership } from '../../src/application/workspacePorts.ts';
 import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
-import { ACME, HOME, hostBrowser, openAt, QUILLBROOK, said, type HostBrowser } from '../hostBrowser.ts';
+import { ACME, HOME, hostBrowser, openAt, QUILLBROOK, type HostBrowser } from '../hostBrowser.ts';
 import { makeGoogle, stopTheClock } from '../ownSignIn.ts';
 import { makeMembership } from '../switching.ts';
 
@@ -67,5 +67,6 @@ test('AC4: a person of the copy who signs in at the address of a workspace they 
   const kept = Buffer.from(line.slice(line.indexOf('=') + 1, line.indexOf(';')), 'base64url').toString();
   const { entered } = JSON.parse(kept) as { entered: unknown };
   const home = await browser.ask(`${HOME}/api/session`);
-  assert.deepEqual([status, said({ body }).reason, entered, home.status], [403, 'not-a-member', [], 200]);
+  const { reason, email } = body as { reason: unknown; email: unknown };
+  assert.deepEqual([status, reason, email, entered, home.status], [403, 'not-a-member', makeEmail(), [], 200]);
 });

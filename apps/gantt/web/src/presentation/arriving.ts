@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Where a person who opens the copy's page arrives: an invitation at its own address; at the start, entering by name on the copy's own machine, the account's sign-in on
- * the internet; once they are in, the steps of making a workspace at their address, or the copy itself.
+ * Where a person who opens the copy's page arrives: at an address no workspace has, the page that says so; an
+ * invitation at its own address; at the start, entering by name on the copy's own machine, the account's sign-in on the
+ * internet; once they are in, the steps of making a workspace at their address, or the copy itself.
  *
  * @remarks
  * A sign-in started from the workspace switcher and refused comes back to a person who is still in. The sign-in screens
@@ -18,8 +19,10 @@ import { isMakingWorkspace } from './workspaceSteps.ts';
 
 /** The screens of the copy's page, each mounted for the session. */
 interface Screens<W> {
+  /** No workspace has this address; `home` is the copy's own. */
+  readonly nowhere: (window: W, home: string) => void;
   readonly sayWho: (session: PageSession) => void;
-  readonly signIn: (window: W) => void;
+  readonly signIn: (window: W, session: PageSession) => void;
   readonly invite: (session: PageSession) => void;
   readonly make: (person: SignedInPerson) => void;
   readonly open: (session: PageSession) => void;
@@ -27,9 +30,10 @@ interface Screens<W> {
 
 /** Show the screen this session arrives at; the copy opens at an address without a refused sign-in's reason. */
 export function arrive<W extends Address>(window: W, session: PageSession, screens: Screens<W>): void {
-  if (window.location.pathname === INVITE_PAGE) screens.invite(session);
+  if (session.home !== undefined) screens.nowhere(window, session.home);
+  else if (window.location.pathname === INVITE_PAGE) screens.invite(session);
   else if (mustSayWho(session)) screens.sayWho(session);
-  else if (mustSignIn(session)) screens.signIn(window);
+  else if (mustSignIn(session)) screens.signIn(window, session);
   else if (session.person !== null && isMakingWorkspace(window.location.search)) screens.make(session.person);
   else {
     takeRefusal(window);
