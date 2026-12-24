@@ -16,9 +16,10 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { openChangingCopy } from '../changingSignIn.ts';
 import { MemoryAccounts } from '../connecting.ts';
+import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeCopyClient, stopTheClock } from '../ownSignIn.ts';
-import { folder } from '../serving.ts';
+import { folder, namedCopyApp } from '../serving.ts';
 import { makeSignedInApp, sendingAsDana, type Send } from '../signedIn.ts';
 import { cookieHeader } from '../signingIn.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
@@ -100,6 +101,10 @@ test('AC1: a person lets an account in, is offered its calendars, and the one th
   );
   const back = await cameBack(copy, cookie, { state, code: 'code-1' });
   assert.deepEqual([back.status, await back.text(), back.headers.get('X-Frame-Options')], [200, PAGE, 'DENY']);
+  assert.deepEqual(
+    copy.accounts.answered.map(([{ code }]) => code),
+    ['code-1'],
+  );
   const calendars = [
     { id: 'team-calendar', name: 'Team time off', right: 'write' },
     { id: 'holidays', name: 'Holidays', right: 'read' },
@@ -126,10 +131,21 @@ test('AC6: a connected calendar is let go with its key by a save, and what came 
   );
 });
 
+test('a save that says nothing of the team’s calendar leaves what an account gave, for the save that connects it', async () => {
+  const copy = await connecting();
+  await letIn(copy);
+  const workspace = makeWorkspaceChange({ calendar: 'time-off@acme.example', token: 'token-2' });
+  const other = JSON.stringify({ workspace, why: { comment: '', summary: 'Settings' } });
+  const [between] = await copy.send('/api/workspace', 'PUT', other);
+  const connected = saveOf({ account: makeEmail(), id: 'team-calendar', again: true });
+  const saved = await copy.send('/api/workspace', 'PUT', connected);
+  assert.deepEqual([between, saved[0], calendarOf(saved)?.['id']], [200, 200, 'team-calendar']);
+});
+
 test('an account that closed the door is told with its reason, and nothing can be saved from it', async () => {
   const copy = await connecting();
   const { state, cookie } = await begun(copy);
-  await cameBack(copy, cookie, { state, error: 'access_denied' });
+  await cameBack(copy, cookie, { state, error: 'access_denied', code: 'code-1' });
   assert.deepEqual(await copy.send(PATH), [422, { error: 'The account did not let Vikha in', why: 'cancelled' }]);
   const [status] = await copy.send(
     '/api/workspace',
@@ -151,7 +167,7 @@ test('an answer another browser brings, or one with another state, gives nobody 
     [strangers.map(({ status }) => status), copy.accounts.answered, (await copy.send(PATH))[0]],
     [[200, 200, 200], [], 404],
   );
-  assert.match(strangers[0]?.headers.get('Set-Cookie') ?? '', /^vikha_calendar=; .*Max-Age=0/u);
+  assert.match(strangers[0]?.headers.get('Set-Cookie') ?? '', /^vikha_calendar=; Path=\/auth; Max-Age=0;/u);
 });
 
 test('AC1: only one who may edit the settings connects a calendar, and nobody who is not signed in', async () => {
@@ -160,6 +176,16 @@ test('AC1: only one who may edit the settings connects a calendar, and nobody wh
   assert.deepEqual([await copy.send(PATH, 'POST'), await copy.send(PATH)], Array(2).fill([403, { error: refused }]));
   const nobody = await copy.fetched(PATH, { method: 'POST', headers: { Host: '127.0.0.1:63300' } });
   assert.deepEqual([nobody.status, copy.accounts.begun], [401, []]);
+});
+
+test('AC1: on a copy without sign-in nobody entered by name begins no calendar and is offered none', async () => {
+  const app = await namedCopyApp(await openKeptCopy());
+  const headers = { Host: '127.0.0.1' };
+  const asked = ['POST', 'GET'].map(async (method) => {
+    const answer = await app.fetch(new Request(`http://127.0.0.1${PATH}`, { method, headers }));
+    return [answer.status, await answer.json()];
+  });
+  assert.deepEqual(await Promise.all(asked), Array(2).fill([401, { error: 'Enter first' }]));
 });
 
 test('a copy with no sign-in client of its own begins nothing, and says so', async () => {

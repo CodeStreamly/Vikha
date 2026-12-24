@@ -72,7 +72,7 @@ test('AC1: days that end before they start, are without end or carry too long a 
   assert.deepEqual(
     [
       askedFor({ to: '2026-12-06' }),
-      askedFor({ to: '2031-12-12' }),
+      askedFor({ to: '2031-12-11' }),
       askedFor({ note: 'a'.repeat(2001) }),
       askedFor({ to: '2031-12-10' }),
       askedFor({ note: 'a'.repeat(2000) }),
@@ -103,6 +103,9 @@ test('AC3: a decline keeps its reason, and is refused without one', () => {
   );
   const said = [false, 'a decline needs its reason (up to 2000 characters)'];
   assert.deepEqual(reasons, [said, said]);
+  const longest = 'a'.repeat(2000);
+  const kept = movedTimeOff(makeKeptTimeOff(), makeSentTimeOff({ reason: longest }), decline);
+  assert.equal(kept.off.reason, longest);
 });
 
 test('AC4: one who may edit time off enters it for a person, approved at once by them', () => {

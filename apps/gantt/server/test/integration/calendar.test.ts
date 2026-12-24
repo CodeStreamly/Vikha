@@ -115,10 +115,11 @@ test('each page is asked with the token, the next page by its token', async () =
   );
   const pages = [
     first?.searchParams.get('singleEvents'),
+    first?.searchParams.get('maxResults'),
     first?.searchParams.get('pageToken'),
     second?.searchParams.get('pageToken'),
   ];
-  assert.deepEqual(pages, ['true', null, 'p2']);
+  assert.deepEqual(pages, ['true', '2500', null, 'p2']);
   assert.deepEqual(
     [asked.filter((r) => r.method === 'POST').length, asked[1]?.headers],
     [1, { Authorization: 'Bearer a1' }],

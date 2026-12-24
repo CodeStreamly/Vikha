@@ -75,6 +75,14 @@ test('an event with no id is known by its start and its title', () => {
   assert.deepEqual([idOf('SUMMARY:Dana away') === own, idOf('SUMMARY:Pat away') === own], [true, false]);
 });
 
+test('two events with no id and one title are told apart by their starts', () => {
+  const [monday, friday] = ['20261207', '20261211'].map((day) =>
+    idOf('SUMMARY:Dana away', `DTSTART;VALUE=DATE:${day}`),
+  );
+  assert.match(monday ?? '', /^[0-9a-f]{64}$/u);
+  assert.notEqual(monday, friday);
+});
+
 test('an all-day event ends the day before its end, and a cancelled one is dropped', () => {
   const events = timeOffEvents(ICS, 'Europe/Kyiv');
   assert.deepEqual(events.map((e) => [e.summary, e.first, e.last]).sort(), [

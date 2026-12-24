@@ -81,6 +81,30 @@ test('a client is sent only the days the workspace itself is off, with nothing s
   );
 });
 
+test('a client is sent the days in order, one the workspace added itself in place of the listed one', async () => {
+  const own = [
+    { date: '2026-12-23', name: 'Office closed' },
+    { date: '2027-01-06', name: 'Winter break' },
+  ];
+  const { holidays } = planSeen(
+    await planned({ off: [], own }),
+    makeViewer({ ...ROLE_TEMPLATES.client, projects: 'all' }),
+  );
+  assert.deepEqual(
+    holidays?.own
+      .filter(({ date }) => date > '2026-12-20' && date < '2027-02-01')
+      .map(({ date, name }) => [date, name]),
+    [
+      ['2026-12-23', 'Office closed'],
+      ['2026-12-24', 'Christmas Eve'],
+      ['2026-12-25', 'Christmas Day'],
+      ['2026-12-26', 'Second Day of Christmas'],
+      ['2027-01-01', "New Year's Day"],
+      ['2027-01-06', 'Winter break'],
+    ],
+  );
+});
+
 test('an agent reads the lists only of the countries the workspace and its people have', async () => {
   const plan = await planned();
   const { holidays } = leftToAct({ plan, notes: [], problems: [] }).plan;

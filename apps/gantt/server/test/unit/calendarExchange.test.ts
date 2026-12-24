@@ -14,6 +14,7 @@ import { test } from 'vitest';
 import { CalendarExchange } from '../../src/application/calendarExchange.ts';
 import type { ErrorReporter, TimeOffCalendar } from '../../src/application/ports.ts';
 import { PlanService } from '../../src/application/refresh.ts';
+import type { EventChange } from '../../src/domain/shownTimeOff.ts';
 import { makeCalendar, makeCalendarSources, makeReading, MemoryCalendar } from '../calendars.ts';
 import { makeLogEntry, makeTimeOff } from '../factories.ts';
 import { makePlanSources } from '../moneyServices.ts';
@@ -90,6 +91,19 @@ test('AC5: a calendar that stops answering half-way is asked no further, told, a
   assert.deepEqual([(await shownIn(calendar)).length, (await exchange.state())?.unwritten], [2, 0]);
 });
 
+test('AC5: what was written before the calendar stopped answering is not counted as lacking', async () => {
+  const calendar = new MemoryCalendar();
+  const change = (asked: EventChange): Promise<boolean> => {
+    if (calendar.asked.length === 1) calendar.onChange = 'silent';
+    return calendar.change(asked);
+  };
+  const { key } = calendar;
+  const stopping = { key, events: () => calendar.events(), change };
+  const exchange = await exchanging(stopping, { reporter: new KeptReports() });
+  await exchange.write(makeReading().people);
+  assert.deepEqual(await exchange.state(), { syncedAt: NOW, why: 'down', unwritten: 1 });
+});
+
 test('AC5: a calendar that cannot be read is not written; what changed since it last answered is counted', async () => {
   const calendar = new MemoryCalendar();
   calendar.isDown = true;
@@ -125,7 +139,9 @@ test('AC4: a calendar nothing was taken in from yet is not written', async () =>
 test('a calendar Vikha only ever reads is not read again to be written, and lacks nothing', async () => {
   let reads = 0;
   const calendar = { ...makeCalendar(), events: () => ((reads += 1), Promise.reject(new Error('down'))) };
-  const exchange = await exchanging(calendar);
+  const [dana, ...others] = bothAway();
+  const later = makeKeptTimeOff({ ...dana, log: [makeLogEntry('timeOff.approve', { at: '2026-12-02T18:01' })] });
+  const exchange = await exchanging(calendar, { kept: [later, ...others] });
   await exchange.write(makeReading().people);
   assert.equal(reads, 0);
   assert.deepEqual(await exchange.state(), { syncedAt: '2026-12-02T18:00', why: 'down', unwritten: 0 });

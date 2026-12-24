@@ -72,15 +72,16 @@ test('AC1 AC3: one written before, or deleted since, is put whole in its place',
     ],
   );
   assert.equal(sent[0]?.body, sent[1]?.body);
-  assert.equal((await asking(WRITE, answer('taken', 409), answer('no', 403)))[0], false);
+  const refused = await Promise.all(
+    [400, 403].map(async (status) => (await asking(WRITE, answer('taken', 409), answer('no', status)))[0]),
+  );
+  assert.deepEqual(refused, [false, false]);
 });
 
 test('AC1: an event goes, and one that is gone already is as good as removed', async () => {
-  const [isMade, sent] = await asking(REMOVE, answer('', 204));
-  assert.deepEqual(
-    [isMade, sent.map(({ method, url, body }) => [method, url, body])],
-    [true, [['DELETE', `${EVENTS}/event%2F1?sendUpdates=none`, undefined]]],
-  );
+  const headers = { Authorization: 'Bearer access-1', 'Content-Type': 'application/json' };
+  const url = `${EVENTS}/event%2F1?sendUpdates=none`;
+  assert.deepEqual(await asking(REMOVE, answer('', 204)), [true, [{ method: 'DELETE', url, headers, timeout: 20 }]]);
   assert.deepEqual(await madeWith(REMOVE, 404, 410), [true, true]);
 });
 

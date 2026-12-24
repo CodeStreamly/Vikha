@@ -115,6 +115,19 @@ test('AC4: what a first reading would begin is counted before it, and is nothing
   assert.deepEqual([before, isUnread, await begunBy(from, reading)], [2, true, 0]);
 });
 
+test('AC4: days kept in Vikha already are not counted among what a first reading would begin', async () => {
+  const [dana, pats] = [makeTimeOff({ first: '2026-12-07', last: '2026-12-09' }), LATER];
+  const from = makeCalendarSources(makeCalendar(dana, pats), new MemoryTimeOff(makeKeptTimeOff()));
+  assert.equal(await begunBy(from, { ...makeReading(), clock: CLOCK }), 1);
+});
+
+test('AC4: a calendar read before is taken in also when the tasks are to be pulled anew', async () => {
+  const from = makeCalendarSources(makeCalendar());
+  await taking(from, []);
+  await taking(from, [LATER], { pulledAt: '' });
+  assert.deepEqual(await standing(from), ['Pat away: asked']);
+});
+
 test('AC5: how the calendar was last read is told without reading it again, and is nothing without one', async () => {
   let reads = 0;
   const counted = { ...makeCalendar(), events: () => ((reads += 1), Promise.reject(new Error('down'))) };

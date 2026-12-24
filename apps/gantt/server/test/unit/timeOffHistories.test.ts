@@ -11,11 +11,12 @@
 import assert from 'node:assert/strict';
 import type { Kysely, KyselyPlugin, QueryId } from 'kysely';
 import { test } from 'vitest';
+import { ConflictError } from '../../src/domain/conflict.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
-import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
+import { DbTimeOff, stepRow } from '../../src/infrastructure/database/timeOff.ts';
 import { openDatabase } from '../servingEmpty.ts';
-import { FIRST_ID, makeKeptTimeOff } from '../timeOff.ts';
+import { FIRST_ID, makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 
 /** Dana's leave as the table of time off holds it. */
 function makeTimeOffRow(): Record<string, unknown> {
@@ -27,14 +28,14 @@ function makeTimeOffRow(): Record<string, unknown> {
 }
 
 /** A database whose histories were read before this row was added, and its time off after. */
-function openMidway(row: Record<string, unknown>): Kysely<Database> {
+function openMidway(...found: readonly Record<string, unknown>[]): Kysely<Database> {
   const histories = new WeakSet<QueryId>();
   const answering: KyselyPlugin = {
     transformQuery: ({ node, queryId }) => {
       if (JSON.stringify(node).includes('time_off_log')) histories.add(queryId);
       return node;
     },
-    transformResult: ({ queryId }) => Promise.resolve({ rows: histories.has(queryId) ? [] : [row] }),
+    transformResult: ({ queryId }) => Promise.resolve({ rows: histories.has(queryId) ? [] : [...found] }),
   };
   return openDatabase(() => undefined).withPlugin(answering);
 }
@@ -42,4 +43,18 @@ function openMidway(row: Record<string, unknown>): Kysely<Database> {
 test('time off added while the list is read is listed with no history yet', async () => {
   const store = new DbTimeOff(openMidway(makeTimeOffRow()), scopeFor(null));
   assert.deepEqual(await store.all(), [makeKeptTimeOff({ log: [] })]);
+});
+
+test('time off kept no more, or changed since it was opened, is not moved, and the refusal says which', async () => {
+  const moving = (...found: readonly Record<string, unknown>[]): Promise<unknown> =>
+    new DbTimeOff(openMidway(...found), scopeFor('workspace-1')).move({ id: FIRST_ID, seen: 1 }, () => {
+      throw new Error('it is not to be moved');
+    });
+  await assert.rejects(moving(), new ConflictError('This time off is kept no more. Reload the page.'));
+  await assert.rejects(moving(makeTimeOffRow()), /^ConflictError: This time off changed since you opened it/u);
+});
+
+test('a step that changed no terms keeps none from before it', () => {
+  const step = { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-03T14:05' };
+  assert.equal(stepRow({ time_off_id: FIRST_ID, position: 0 }, step).terms_before, null);
 });

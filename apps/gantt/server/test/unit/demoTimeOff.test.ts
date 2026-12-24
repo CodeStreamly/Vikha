@@ -77,6 +77,37 @@ test('the studio asks for a week that waits, three hours approved and a week dec
   );
 });
 
+/** What the studio asks for when the demo is made on this day: whose, from, to and the note. */
+function askedOn(day: string): string[] {
+  return STUDIO.requests(day).map(({ off }) => [off.person, off.from, off.to, off.note].join(' '));
+}
+
+test('each asks for the first week they are not away in, saying what it is for', () => {
+  assert.deepEqual(askedOn('2026-12-18'), [
+    'acct-omar 2027-01-04 2027-01-08 A trip to the sea',
+    'acct-lee 2026-12-23 2026-12-23 Dentist',
+    'acct-theo 2026-12-28 2027-01-01 A course',
+  ]);
+});
+
+test('one who is away in the week they would ask for asks for the first one after it', () => {
+  assert.deepEqual(
+    [askedOn('2027-04-27'), askedOn('2027-02-23')],
+    [
+      [
+        'acct-omar 2027-05-17 2027-05-21 A trip to the sea',
+        'acct-lee 2027-05-19 2027-05-19 Dentist',
+        'acct-theo 2027-05-10 2027-05-14 A course',
+      ],
+      [
+        'acct-omar 2027-03-15 2027-03-19 A trip to the sea',
+        'acct-lee 2027-03-03 2027-03-03 Dentist',
+        'acct-theo 2027-03-15 2027-03-19 A course',
+      ],
+    ],
+  );
+});
+
 test('whatever day the demo is made on, nobody asks for a week they are away in already', () => {
   const days = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2026, 11, 18 + 7 * week)).toISOString());
   const clashes = days.flatMap((day) => {

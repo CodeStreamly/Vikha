@@ -53,3 +53,12 @@ test('a week is the hours of seven days, none to twenty-four on each, and one al
     ['kept', 'week', 'week', 'week', 'weekFrom'],
   );
 });
+
+test('a refused week says what is wrong with it', () => {
+  assert.throws(() => weeksOf([makeWeek({ hours: [8, 8, 8, 8, 8] })]), {
+    message: 'the hours of a day are from none to 24',
+  });
+  assert.throws(() => weeksOf([makeWeek(), makeWeek({ hours: FULL })]), {
+    message: 'two cannot count from one day',
+  });
+});
