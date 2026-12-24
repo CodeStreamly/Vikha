@@ -2,7 +2,7 @@
 paths:
   - 'apps/*/supabase/migrations/**'
   - 'apps/*/server/src/infrastructure/database/**'
-  - 'apps/*/server/test/integration/database.test.ts'
+  - 'apps/*/server/test/integration/**'
 ---
 
 # Every migration has its rollback
@@ -16,6 +16,10 @@ paths:
   database and compares the schema from `pg_catalog` (columns, constraints, indexes, policies, functions, types, row
   level security, every privilege, default ones included) after each; `test/integration/rollbackData.test.ts` shows
   rows surviving and a refusal.
+- **A test of a rollback** goes through the stores only while every migration is in, since a store reads and writes
+  today's columns: it writes before the newer migrations are undone (`newerThan`, `rollBack`) and runs them again,
+  oldest first (`runFile`), before it reads. `rollBack` leaves `schema_migrations` as it was, so `migrate` runs
+  nothing again.
 - **A migration still being written** may change after the running app applied it, and the development database
   keeps the old shape. `.venv/bin/python scripts/checks/dev_migration_undo.py <version>` runs its rollback and takes
   it out of `schema_migrations` in one transaction, as the app's role. It works only on the development stack, where
