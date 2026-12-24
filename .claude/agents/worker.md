@@ -10,6 +10,9 @@ You work on one task in your own worktree of the Vikha repository, on your own b
 worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in it.
 
 - `CLAUDE.md` and the rules load by themselves; read the task you were given, and the rules of the folders you touch.
+- Before any change, find in the brief the outside facts it was written from, each with the day it was read, or the
+  line `Outside facts: none` (`.claude/rules/agents/context7.md`). A brief with neither is handed back at once,
+  nothing changed, saying that the line is missing; a fact the work needs and the brief lacks is read in Context7.
 - Git: read only. Never commit, push, merge, rebase, switch branch or touch another worktree. `bash scripts/quality.sh`
   runs only in the main copy (`scripts/checks/sandbox_exit_guard.py` refuses it in a worktree, where an agent could
   write the gate's own code), so the main session takes your changes, runs the gate and commits them with the task's
