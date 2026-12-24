@@ -27,8 +27,55 @@ function nameOn(code: string, date: string): string | undefined {
   return holidayLists('2026-12-23')[code]?.find((holiday) => holiday.date === date)?.name;
 }
 
+/** A country's holidays of one year, each as its month, day and name, by day. */
+function namedIn(code: string, year: number): string[] {
+  const listed = holidayLists(`${String(year)}-06-01`)[code] ?? [];
+  return listed.filter(({ date }) => date.startsWith(String(year))).map(({ date, name }) => `${date.slice(5)} ${name}`);
+}
+
 test.each(['UA', 'PL', 'DE', 'GB', 'US'])('the days counted for %s are the official ones', (code) => {
   assert.deepEqual(countedDays(code), officialDays(code));
+});
+
+test.each([
+  [
+    'UA',
+    2023,
+    ["01-01 New Year's Day", '01-07 Christmas Day (Julian calendar)', "03-08 International Women's Day"],
+    ['04-16 Easter Sunday', '05-01 Labour Day', '05-09 Victory day over Nazism in World War II'],
+    ['06-04 Trinity Sunday', '06-28 Constitution Day', '07-28 Statehood Day', '08-24 Independence Day'],
+    ['10-01 Defenders of Ukraine Day', '12-25 Christmas Day'],
+  ],
+  [
+    'PL',
+    2025,
+    ["01-01 New Year's Day", '01-06 Epiphany', '04-20 Easter Sunday', '04-21 Easter Monday', '05-01 Labour Day'],
+    ['05-03 Constitution Day', '06-08 Pentecost', '06-19 Corpus Christi', '08-15 Assumption Day'],
+    ["11-01 All Saints' Day", '11-11 Independence Day', '12-24 Christmas Eve', '12-25 Christmas Day'],
+    ['12-26 Second Day of Christmas'],
+  ],
+  [
+    'DE',
+    2023,
+    ["01-01 New Year's Day", '04-07 Good Friday', '04-10 Easter Monday', '05-01 Labour Day', '05-18 Ascension Day'],
+    ['05-29 Whit Monday', '10-03 German Unity Day', '12-25 Christmas Day', '12-26 Second Day of Christmas'],
+  ],
+  [
+    'GB',
+    2023,
+    ["01-02 New Year's Day", '04-07 Good Friday', '04-10 Easter Monday', '05-01 Early May bank holiday'],
+    ['05-08 Bank holiday for the coronation', '05-29 Spring bank holiday', '08-28 Summer bank holiday'],
+    ['12-25 Christmas Day', '12-26 Boxing Day'],
+  ],
+  [
+    'US',
+    2023,
+    ["01-02 New Year's Day", '01-16 Birthday of Martin Luther King, Jr.', "02-20 Washington's Birthday"],
+    ['05-29 Memorial Day', '06-19 Juneteenth National Independence Day', '07-04 Independence Day'],
+    ['09-04 Labor Day', '10-09 Columbus Day', '11-10 Veterans Day', '11-23 Thanksgiving Day', '12-25 Christmas Day'],
+  ],
+] as const)('every holiday of %s in %s carries the name its calendar gives it', (code, year, ...rows) => {
+  assert.deepEqual(namedIn(code, year), rows.flat());
 });
 
 test('the lists run from 2023 to two years after today’s', () => {
