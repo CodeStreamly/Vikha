@@ -17,6 +17,7 @@ import {
   makeCardStep,
   makeKeptCard,
 } from '../cards.ts';
+import { makeEmail } from '../factories.ts';
 
 /** No agreement at all. */
 const NO_AGREEMENT = { contract: 'none', contractFrom: null, contractTo: null, terms: '' } as const;
@@ -61,6 +62,11 @@ test('AC3: a change of the agreement alone by one who is not sent it changes not
   );
 });
 
+test('an address is kept with no space around it', () => {
+  const { card } = changedCard(null, makeCardSent({ email: ` ${makeEmail()} ` }), makeCardChanging());
+  assert.equal(card.email, 'dana@acme.example');
+});
+
 /** The field one who is sent the agreement is refused for. */
 function refusedField(over: Partial<CardSent>): string {
   try {
@@ -81,6 +87,13 @@ test('an address that is none, or a last day before the first, is refused for it
     ],
     ['email', 'contractTo', 'kept', 'kept'],
   );
+});
+
+test('a last day before the first is refused in words the form shows', () => {
+  const sent = { ...makeCardSent(), ...makeAgreement({ contractTo: '2025-12-31' }) };
+  assert.throws(() => changedCard(null, sent, makeCardChanging()), {
+    ...{ field: 'contractTo', message: 'the last day cannot be before the first' },
+  });
 });
 
 test('a change by nobody of the plan is refused', () => {

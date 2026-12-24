@@ -141,6 +141,23 @@ test('AC6: a photo taken away, or left to the account again, is no longer given'
   assert.deepEqual(statuses, [404, 404]);
 });
 
+test('a photo that is not there is answered as not found, in words', async () => {
+  const client = await known();
+  const answer = await client.fetch(fromDana(toCopy('/api/people/dev-1/picture')));
+  assert.deepEqual(await read(answer), [404, { error: 'Not Found' }]);
+});
+
+test('AC3: a picture of exactly 1 MB is taken, one byte more is not', async () => {
+  const [client, { bytes }] = [await known(), makePicture()];
+  const sized = (size: number): string =>
+    dataAddress({ ...makePicture(), bytes: Buffer.concat([bytes, Buffer.alloc(size - bytes.length)]) });
+  const statuses = [
+    (await sent(client, { person: 'dev-1', picture: sized(1_048_576) }))[0],
+    (await sent(client, { person: 'dev-1', picture: sized(1_048_577) }))[0],
+  ];
+  assert.deepEqual(statuses, [200, 400]);
+});
+
 test('AC3: a picture of another type, or over 1 MB, is refused, saying which are taken', async () => {
   const store = new MemoryProfiles();
   const client = await known(store);

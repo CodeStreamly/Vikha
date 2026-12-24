@@ -93,6 +93,23 @@ test('AC6: a problem said not to be one is kept with the facts the server found,
   );
 });
 
+test('AC6: of two problems said not to be one, the one taken back is told with its own facts', async () => {
+  const second = makeDismissed({ id: 'overdue:AC-2', project: 'app', facts: LATE });
+  const kept = { dismissed: [makeDismissed({ facts: LATE }), second] };
+  const dana = await deciding(undefined, new MemoryDecisions(kept));
+  const back = { problem: { id: 'overdue:AC-1' }, change: makeDecisionChange('problem.return') };
+  const about = { id: 'overdue:AC-1', rule: 'overdue', project: 'site', facts: LATE };
+  assert.deepEqual(await sent(dana, '', back), [200, { problem: { ...about, returned: true, ...DANAS } }]);
+});
+
+test('AC6: a problem said not to be one that is no longer found cannot be taken back', async () => {
+  const kept = { dismissed: [makeDismissed({ id: 'overdue:AC-7' })] };
+  const dana = await deciding(undefined, new MemoryDecisions(kept));
+  const back = { problem: { id: 'overdue:AC-7' }, change: makeDecisionChange('problem.return') };
+  const refusal = [404, { error: 'no problem overdue:AC-7 on the chart' }];
+  assert.deepEqual([await sent(dana, '', back), dana.decisions.told], [refusal, []]);
+});
+
 test('AC6: a problem that changed since the page read it is not taken off the list', async () => {
   const dana = await deciding();
   const problem = { id: 'overdue:AC-1', facts: 'due=2026-11-01;status=To Do' };

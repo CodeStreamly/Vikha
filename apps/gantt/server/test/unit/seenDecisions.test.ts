@@ -70,6 +70,14 @@ test('one who sees neither the people nor edits anything is told of no decision,
   assert.deepEqual([told(outside), checks, dismissed.length], [[[], 0], makeChecks(), 1]);
 });
 
+test('one who sees the people is told of the decisions without editing anything', () => {
+  const [checks, dismissed] = told(makeAccess({ people: 'view', chart: 'view', money: 'view' }));
+  assert.deepEqual(
+    [checks, dismissed],
+    [['charterMissing site', 'charterMissing app', 'overNorm *', 'payOverdue site'], 1],
+  );
+});
+
 test('one who edits the chart or the money decides, so is told of the decisions without seeing the people', () => {
   const [chart, money] = [
     makeAccess({ people: 'none', money: 'none' }),

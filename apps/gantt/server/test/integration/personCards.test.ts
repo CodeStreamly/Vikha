@@ -124,14 +124,24 @@ test('AC6: a card changed since it was opened, or whose change is refused, stays
   });
 });
 
+/** The cards over connections already open, so that two changes begin at the same moment, neither waiting to connect. */
+async function connectedCards(db: Kysely<Database>): Promise<DbCards> {
+  const store = new DbCards(db, COPY_WORKSPACE);
+  await Promise.all([store.all(), store.all()]);
+  return store;
+}
+
 test('AC6: of two who fill in one card at once, the second is told that it changed', async () => {
   await withWorkspace(async (db) => {
-    const store = new DbCards(db, COPY_WORKSPACE);
+    const store = await connectedCards(db);
     const both = await Promise.allSettled([
       store.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Lead' })),
       store.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Head' })),
     ]);
-    assert.deepEqual(both.map(({ status }) => status).sort(), ['fulfilled', 'rejected']);
+    const refusals = both.flatMap((one) => (one.status === 'rejected' ? [String(one.reason)] : []));
+    const why =
+      'This card changed since you opened it: 2026-12-03T14:05 pm-1. Reload the page and enter your change again.';
+    assert.deepEqual(refusals, [`ConflictError: ${why}`]);
     assert.equal((await store.all())[0]?.log.length, 1);
   });
 });

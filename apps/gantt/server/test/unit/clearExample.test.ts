@@ -172,3 +172,11 @@ test('AC5: an example whose people were all taken off its team, or that has no t
   });
   assert.deepEqual(teams, [{ person: [] }, { timezone: 'Europe/Kyiv', person: [] }]);
 });
+
+test('AC5: one of the example’s people with no address goes with it', () => {
+  const owner = makeEmail('pat');
+  const pat = { name: 'Pat Lee', account: 'pm-1', email: owner };
+  const team = { person: [{ name: 'Omar', account: 'dev-9' }, pat] };
+  const held = makeKeptWorkspace({ settings: makeWorkspaceSettings({ origin: 'demo', owner, team }) });
+  assert.deepEqual(exampleCleared(owner)(held, {}).settings.team, { person: [{ ...pat, away: [] }] });
+});

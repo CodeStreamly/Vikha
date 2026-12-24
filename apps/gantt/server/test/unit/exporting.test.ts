@@ -232,3 +232,11 @@ test('AC3: a part added to the plan with no rule of its own reaches no file', ()
     ...['asOf', 'items', 'people', 'projects', 'taskUrlBase', 'timeOff', 'worklogs'],
   ]);
 });
+
+test('a person of whom nothing was set has no empty card, weeks, countries or leave in the file', () => {
+  const { plan } = fileOf(makeRights());
+  assert.deepEqual(
+    plan.people.map((person) => Object.keys(person).sort()),
+    Array.from({ length: 3 }, () => ['email', 'id', 'name', 'norm', 'short']),
+  );
+});

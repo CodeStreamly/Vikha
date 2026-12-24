@@ -65,9 +65,9 @@ test('#434: the example’s people put in their photos, all but its owner’s, a
   const photos = ['dana', 'pat'].map((name) => ({ email: makeEmail(name), picture: makePicture() }));
   Object.assign(memory.studio, { photos });
   await memory.copy.welcome(makeNewcomer());
-  const kept = [...memory.profiles.kept.keys()];
+  const kept = [...memory.profiles.kept].map(([email, { profile }]) => [email, profile.picture]);
   await memory.copy.clearExample(makeNewcomer().email);
-  assert.deepEqual([kept, memory.profiles.kept.size], [[makeEmail()], 0]);
+  assert.deepEqual([kept, memory.profiles.kept.size], [[[makeEmail(), { version: 'a' }]], 0]);
 });
 
 test('the studio decides about problems its plan has', () => {

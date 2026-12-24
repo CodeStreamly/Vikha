@@ -19,7 +19,7 @@ import {
 import { test } from 'vitest';
 import { withCard } from '../../src/domain/keepingCards.ts';
 import { planSeen } from '../../src/domain/seen.ts';
-import { cardAuthorsOf } from '../../src/domain/seenCards.ts';
+import { cardAuthorsOf, isAgreementSeen } from '../../src/domain/seenCards.ts';
 import { makeCardChange, makeCardSent, makeCardStep, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
 
@@ -76,6 +76,19 @@ test('AC2: without the people area no card is sent, whatever is seen of the mone
   assert.deepEqual(
     [cardSeenBy(makeLooking('none', 'edit'), null), cardSeenBy(ROLE_TEMPLATES.client, null)],
     [undefined, undefined],
+  );
+});
+
+test('AC2: the agreement is for one who sees both people and money, and for the person themself', () => {
+  const seenBy = (access: Access, person: string | null): boolean => isAgreementSeen({ access, person }, 'dev-1');
+  assert.deepEqual(
+    [
+      seenBy(makeLooking('view', 'view'), 'pm-1'),
+      seenBy(makeLooking('none', 'edit'), 'pm-1'),
+      seenBy(makeLooking('edit', 'none'), 'pm-1'),
+      seenBy(makeLooking('none', 'none'), 'dev-1'),
+    ],
+    [true, false, false, true],
   );
 });
 

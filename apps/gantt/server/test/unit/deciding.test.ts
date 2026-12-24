@@ -10,7 +10,6 @@ import { test } from 'vitest';
 import {
   checkDecided,
   checkShown,
-  DecisionRefusedError,
   markDecided,
   problemDecided,
   problemShown,
@@ -147,5 +146,8 @@ test('AC2, AC3: a milestone may live without a date and a task be shared, never 
 
 test('AC3: a task is marked only by an editor of the chart', () => {
   const viewer = makeDeciding('item.mark', { access: makeAreas({ chart: 'view' }) });
-  assert.throws(() => markDecided(makeMilestone(), { mark: 'noDate', on: true }, viewer), DecisionRefusedError);
+  assert.throws(
+    () => markDecided(makeMilestone(), { mark: 'noDate', on: true }, viewer),
+    refused('You may not edit the chart'),
+  );
 });

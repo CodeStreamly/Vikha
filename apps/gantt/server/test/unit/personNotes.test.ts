@@ -80,6 +80,12 @@ test('a note on nobody of the plan, one too long and one nobody is known to writ
   assert.deepEqual(await ownNotes(unowned, OWNER), {});
 });
 
+test('a note of exactly the longest length is kept whole', async () => {
+  const text = 'x'.repeat(5000);
+  const kept = await keepNote(makeSources(), { person: 'pm-1', text }, makeAsker(makeEmail()));
+  assert.deepEqual(kept, { text, at: '2026-12-09T14:05' });
+});
+
 test('the notes served are of whichever workspace the copy holds at each call', async () => {
   const { copy, notes } = await openCopy();
   const held = heldPeople(copy).notes;

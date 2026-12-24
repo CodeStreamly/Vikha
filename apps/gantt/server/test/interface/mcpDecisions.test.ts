@@ -110,6 +110,20 @@ test('AC2: a mark an agent sets and takes off again is told as each in the histo
   );
 });
 
+test('each switch and each word about a problem is told in the history as the agent’s', async () => {
+  const { plan, decisions } = await services(folder(), new KeptReports());
+  assert.ok(decisions instanceof MemoryDecisions);
+  const fetch = await app(undefined, { decisions, plan });
+  const { id, rule } = await firstProblem(fetch);
+  await tool(fetch, 'switch_check', { rule, project: null, to: 'keep', ...WHY });
+  await tool(fetch, 'dismiss_problem', { problem: id, ...WHY });
+  await tool(fetch, 'dismiss_problem', { problem: id, isProblem: true, ...WHY });
+  assert.deepEqual(
+    decisions.told.map(({ entry }) => entry.summary),
+    [`Agent: check ${rule} keep`, `Agent: ${id} is not a problem`, `Agent: ${id} is a problem after all`],
+  );
+});
+
 test('a decision about what is not there, or by nobody of the plan, comes back as a readable error', async () => {
   const fetch = await app();
   const refused = async (name: string, args: object): Promise<unknown> => {

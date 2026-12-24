@@ -138,3 +138,12 @@ test('a procurement’s history tells its words to one who sees every project, t
     ],
   );
 });
+
+test('a procurement of a project a person does not see is not moved by them to one they see', async () => {
+  const [books, store] = await sharedBooks();
+  const costs = new CostsService(store, books);
+  const kept = await costs.save(makeFee({ project: 'acmeapp', payments: [] }), costChange('cost.add'), 'all');
+  const before = await store.get('CO-001');
+  await assert.rejects(costs.save({ ...kept, project: 'acmewebsite' }, costChange('cost.edit'), WEBSITE), NOT_SEEN);
+  assert.deepEqual([await store.get('CO-001'), before?.project], [before, 'acmeapp']);
+});

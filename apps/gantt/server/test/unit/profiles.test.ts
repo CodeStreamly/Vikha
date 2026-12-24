@@ -7,8 +7,11 @@
 import assert from 'node:assert/strict';
 import type { GanttPerson } from '@vikha/domain';
 import { test } from 'vitest';
-import { ProfilesService } from '../../src/application/profiles.ts';
+import type { AuthoredCopy } from '../../src/application/author.ts';
+import { NotThemselvesError, photoOfEntered, ProfilesService } from '../../src/application/profiles.ts';
 import { PlanService } from '../../src/application/refresh.ts';
+import { teamFrom } from '../../src/domain/team.ts';
+import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makePlanSources } from '../moneyServices.ts';
 import { makePicture, makeProfile, MemoryProfiles, profilesOver } from '../profiles.ts';
@@ -83,4 +86,32 @@ test('the team is not read while nobody chose anything', async () => {
   const team = { read: () => Promise.reject(new Error('read')) };
   const profiles = new ProfilesService({ store: new MemoryProfiles(), team, settings: {} });
   assert.equal((await profiles.chosen()).size, 0);
+});
+
+test('one account’s photo is kept also when a teammate’s account has the same one', async () => {
+  const [account, pat] = ['https://photos.example/team.png', makeEmail('pat')];
+  const store = new MemoryProfiles(makeProfile({ account }));
+  await profilesOver(store).cameIn(pat, account);
+  assert.deepEqual(await store.all(), [makeProfile({ account }), makeProfile({ email: pat, account })]);
+});
+
+/** What is kept once Dana came with this address, vouched for or not, into a copy that holds a workspace or none. */
+async function keptOfEntered(emailVerified: boolean, isHeld: boolean): Promise<unknown> {
+  const store = new MemoryProfiles();
+  const held = isHeld ? makeKeptWorkspace() : null;
+  const copy: AuthoredCopy = { held: () => held, team: () => Promise.resolve(teamFrom(makeSeedTeam())) };
+  const person = { email: makeEmail(), picture: 'https://photos.example/dana.png', emailVerified };
+  await photoOfEntered({ copy, profiles: profilesOver(store) }, person);
+  return (await store.all()).map(({ email }) => email);
+}
+
+test('the account’s photo is kept only for an address the account vouches for, in a copy that holds a workspace', async () => {
+  assert.deepEqual(
+    [await keptOfEntered(true, true), await keptOfEntered(false, true), await keptOfEntered(true, false)],
+    [[makeEmail()], [], []],
+  );
+});
+
+test('the refusal to change another’s profile is told by its own name', () => {
+  assert.equal(new NotThemselvesError('Not theirs').name, 'NotThemselvesError');
 });
